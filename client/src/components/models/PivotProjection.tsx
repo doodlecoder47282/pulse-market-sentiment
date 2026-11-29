@@ -17,6 +17,7 @@
 // Touch/UI-friendly: tap any level to see what's stacked there + how many
 // historical reactions it has triggered in the last 90 days.
 
+import { pivotName, PIVOT_FAMILIES } from "@shared/pivotNames";
 import PlainRead from "@/components/PlainRead";
 import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_PIVOT_PROJECTION } from "@shared/plainReads";
@@ -119,7 +120,7 @@ function patternLabel(s: Pattern["setup"]): string {
 const CHART_W = 720;
 const CHART_H = 360;
 const PAD_L = 50;
-const PAD_R = 150; // right-edge labels up to "zeroGamma · 6881.08 ×2" (monospace 10 px)
+const PAD_R = 226; // right-edge labels in whole words, up to "Quarterly resistance 3 · 6881.08 ×2" (monospace 11 px)
 const PAD_T = 12;
 const PAD_B = 28;
 const PLOT_W = CHART_W - PAD_L - PAD_R;
@@ -393,7 +394,7 @@ export default function PivotProjection({
                         fontFamily="monospace"
                         fontWeight={lv.tier === "magnet" ? 700 : 400}
                       >
-                        {lv.label} · {lv.price.toFixed(2)}
+                        {pivotName(lv.label)} · {lv.price.toFixed(2)}
                         {lv.confluence > 1 ? ` ×${lv.confluence}` : ""}
                       </text>
                     </g>
@@ -463,7 +464,7 @@ export default function PivotProjection({
                 <div className="mt-3 rounded border border-amber-500/30 bg-amber-500/5 p-3 font-mono text-[11px]">
                   <div className="flex items-center gap-2">
                     <Target className="h-3 w-3 text-amber-400" />
-                    <span className="font-bold text-amber-300">{lv.label}</span>
+                    <span className="font-bold text-amber-300">{pivotName(lv.label)}</span>
                     <span className="text-muted-foreground">·</span>
                     <span className="text-foreground">{lv.price.toFixed(2)}</span>
                     <span className="text-muted-foreground">·</span>
@@ -471,7 +472,7 @@ export default function PivotProjection({
                       {sourceLabel(lv.source)}
                     </Badge>
                     <Badge variant="outline" className="px-1 py-0 text-[11px]">
-                      confluence ×{lv.confluence}
+                      {lv.confluence} kinds of level on this price
                     </Badge>
                     <Badge
                       variant="outline"
@@ -517,18 +518,29 @@ export default function PivotProjection({
               );
             })()}
 
+            {/* What the level names mean (shared/pivotNames.ts). */}
+            <details open className="mt-3 rounded border border-border/30 bg-muted/10 px-2 py-1.5 text-[12px]" data-testid="pivot-names-legend">
+              <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono">What the level names mean</summary>
+              <dl className="mt-1.5 space-y-1">
+                {PIVOT_FAMILIES.map((f) => (
+                  <div key={f.name}><dt className="inline font-semibold text-foreground">{f.name}:</dt>{" "}<dd className="inline text-muted-foreground">{f.means}</dd></div>
+                ))}
+                <div><dt className="inline font-semibold text-foreground">×2, ×3:</dt>{" "}<dd className="inline text-muted-foreground">that many different kinds of level land on about the same price. A thicker line only means more kinds agree there.</dd></div>
+              </dl>
+            </details>
+
             {/* Legend */}
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block h-0.5 w-6 bg-amber-500" />
-                magnet (≥3 confluence)
+                strongest: three or more kinds of level on one price
               </span>
               <span className="inline-flex items-center gap-1">
                 <span
                   className="inline-block h-0.5 w-6"
                   style={{ background: "#fbbf24", backgroundImage: "repeating-linear-gradient(90deg,#fbbf24 0 4px,transparent 4px 7px)" }}
                 />
-                key (2 confluence)
+                strong: two kinds of level on one price
               </span>
               <span className="inline-flex items-center gap-1">
                 <span

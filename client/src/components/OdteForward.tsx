@@ -373,7 +373,7 @@ export default function OdteForward() {
         <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">{data.symbol} · exp {data.expiry} · {sessionLabel}{data.chainStale ? " · chain stale" : ""}</span>
         <AsOfNote asOf={data.chainAsOfMs ?? null} label="chain" />
         <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider ${regime === "indeterminate" ? "border-border text-muted-foreground" : regime === "long_gamma" ? "border-lime-500/40 text-lime-400" : "border-red-500/40 text-red-400"}`} data-testid="odte-regime">
-          {regime === "indeterminate" ? "gamma sign not determined" : regime === "long_gamma" ? "long gamma at spot" : "short gamma at spot"}
+          {regime === "indeterminate" ? "side of the turning point not determined" : regime === "long_gamma" ? "calmer side: hedging leans against moves" : "bigger-swing side: hedging leans with moves"}
         </span>
       </div>
 
@@ -404,7 +404,7 @@ export default function OdteForward() {
                 <li><span className="text-foreground/85">Shaded bands on the chart:</span> where price sits at each time under the random-walk assumption. Darkest band holds half of outcomes, the next four in five, the widest 95 in 100. They are ranges at a moment, not paths price will follow.</li>
                 <li><span className="text-foreground/85">The bands start from now:</span> they are redrawn from the current price on every refresh, and today's path so far is the line to their left. They show the range ahead from here, so the chart does not show whether the session has already left this morning's bands.</li>
                 <li><span className="text-foreground/85">Touch by close:</span> the share of random walks that trade at that level at least once before the close. <span className="text-foreground/85">Close above:</span> the share that finish above it. A level 1σ away is touched about one time in three.</li>
-                <li><span className="text-foreground/85">1σ to the close:</span> one standard deviation of the remaining move, {w!.sigmaSource === "atm_iv" ? "from the 0DTE at-the-money implied volatility" : "from the price of the 0DTE at-the-money straddle (no implied volatility was available)"}. It normally shrinks through the day as time runs out; a rise in implied volatility can offset that.</li>
+                <li><span className="text-foreground/85">One typical move to the close:</span> one standard deviation of the remaining move, {w!.sigmaSource === "atm_iv" ? "from the 0DTE at-the-money implied volatility" : "from the price of the 0DTE at-the-money straddle (no implied volatility was available)"}. It normally shrinks through the day as time runs out; a rise in implied volatility can offset that.</li>
                 <li><span className="text-foreground/85">Pin, walls, flip:</span> dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.</li>
                 <li><span className="text-foreground/85">Morning odds scorecard:</span> each morning's stated odds are compared after the close with what happened. Until {sc?.minDays ?? 50} days are scored the odds are untested and say so.</li>
                 <li><span className="text-foreground/85">What it leaves out:</span> trend, news, dealer hedging and jumps. Real sessions have fatter tails than this model.</li>
@@ -417,7 +417,7 @@ export default function OdteForward() {
               sub={w!.varianceProfile?.source === "empirical" ? `busiest 5 min ${w!.varianceProfile.peakRatio}x flat; bands only`
                 : /unreadable/.test(w!.varianceProfile?.note ?? "") ? "flat: stored bars unreadable"
                 : w!.varianceProfile ? `flat: ${w!.varianceProfile.sessions} of 10 sessions stored` : "flat: even spread"} />
-            <Chip label="1σ to the close" testId="odte-em-sigma" value={`±${w!.sigmaToClose}`} sub={w!.sigmaSource === "atm_iv" ? `ATM IV ${data.atmIV}%${w!.sigmaFromStraddle != null ? `; straddle implies ±${w!.sigmaFromStraddle}` : ""}` : "from the ATM straddle (no IV)"} />
+            <Chip label="one typical move to the close" testId="odte-em-sigma" value={`±${w!.sigmaToClose}`} sub={w!.sigmaSource === "atm_iv" ? `ATM IV ${data.atmIV}%${w!.sigmaFromStraddle != null ? `; straddle implies ±${w!.sigmaFromStraddle}` : ""}` : "from the ATM straddle (no IV)"} />
             <Chip label="Expected high left" testId="odte-exp-high" value={`${w!.expected!.high}`} sub="mean of the remaining high" />
             <Chip label="Expected low left" testId="odte-exp-low" value={`${w!.expected!.low}`} sub="mean of the remaining low" />
             <Chip label="Expected range left" testId="odte-exp-range" value={`${w!.expected!.range} pts`} sub="mean high minus low" />

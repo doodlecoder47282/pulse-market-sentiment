@@ -141,8 +141,8 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
             )}
             <div className="grid grid-cols-1 gap-x-4 gap-y-1 font-mono text-[11px] sm:grid-cols-3">
               <div><span className="text-muted-foreground">gap </span>{m.gap.points != null ? `${m.gap.read} ${m.gap.points >= 0 ? "+" : ""}${m.gap.points.toFixed(1)} (open ${lvl(m.gap.open)} vs ${lvl(m.gap.priorClose)})` : "open or prior close not available"}</div>
-              <div><span className="text-muted-foreground">straddle </span>{m.range.straddle != null ? `${m.range.straddle.toFixed(1)} → ${lvl(m.range.low)}–${lvl(m.range.high)}` : "n/a"}{m.range.sigma != null ? <span className="text-muted-foreground"> · 1σ to close {lvl(m.range.sigmaLow)}–{lvl(m.range.sigmaHigh)}</span> : null}</div>
-              <div><span className="text-muted-foreground">gamma at spot </span><span className={m.band.atSpot === "long" ? "text-emerald-300" : m.band.atSpot === "short" ? "text-rose-300" : ""}>{m.band.atSpot}</span>{bandLine(m.band)}{m.landmarks.flip != null ? ` · flip ${lvl(m.landmarks.flip)}` : ""}</div>
+              <div><span className="text-muted-foreground">priced move (at-the-money call plus put) </span>{m.range.straddle != null ? `${m.range.straddle.toFixed(1)} → ${lvl(m.range.low)}–${lvl(m.range.high)}` : "n/a"}{m.range.sigma != null ? <span className="text-muted-foreground"> · one typical move to the close {lvl(m.range.sigmaLow)}–{lvl(m.range.sigmaHigh)}</span> : null}</div>
+              <div><span className="text-muted-foreground">at this price </span><span className={m.band.atSpot === "long" ? "text-emerald-300" : m.band.atSpot === "short" ? "text-rose-300" : ""}>{m.band.atSpot === "long" ? "calmer side (hedging leans against moves)" : m.band.atSpot === "short" ? "bigger-swing side (hedging leans with moves)" : "side not determined"}</span>{bandLine(m.band)}{m.landmarks.flip != null ? ` · turning point ${lvl(m.landmarks.flip)}` : ""}</div>
             </div>
 
             {priced && shown.length > 0 && (
