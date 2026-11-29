@@ -19,7 +19,7 @@
 //
 // Data source: GET /api/models?symbol=^GSPC|SPY
 
-import { isRegularSessionOpen } from "@shared/exchangeCalendar";
+import { etDate } from "@shared/exchangeCalendar";
 import { MODEL_LEVEL_WORDS, modelLevelTag } from "@shared/modelLevelWords";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
@@ -2127,11 +2127,14 @@ const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(
 
 /** One sentence on where ceiling, floor and turning point come from (server/sharedLevels.ts). */
 export function levelSourceLine(ls: LevelSourceView): string {
-  // With the market closed the Signals card calls these "levels for the next session"; the same words here.
-  const view = ls.view === "today" ? (isRegularSessionOpen(Date.now()) ? "Today" : "next-session") : "This week";
+  // From the expiry the levels were read for, not the viewer's clock (a build can be half an hour old):
+  // an expiry dated today is "Today", before the open as well, the way the Signals card says it; a later
+  // one is the next session's.
+  const forToday = !ls.expiry || ls.expiry <= etDate(Date.now());
+  const view = ls.view === "today" ? (forToday ? "Today" : "next-session") : "This week";
   const exp = ls.expiry ? ` (options expiring ${shortDate(ls.expiry)})` : "";
   const read = ls.readAtMs != null ? ` Read ${etDayTimeLabel(ls.readAtMs)}; the Signals card re-reads every minute while the market is open and this tab every half hour, so the two can differ by the latest move.` : "";
-  if (!ls.shared.length) return `The Signals card reads no ceiling, floor or turning point for ${ls.view === "today" ? "today" : "this week"}${exp} right now, so the ones here are this model's own, from all expiries in its window.`;
+  if (!ls.shared.length) return `The Signals card reads no ceiling, floor or turning point for ${ls.view === "today" ? (forToday ? "today" : "the next session") : "this week"}${exp} right now, so the ones here are this model's own, from all expiries in its window.`;
   const own = ls.own.length ? ` The Signals card reads no ${listWords(ls.own).replace(" and ", " or ")} right now; ${ls.own.length > 1 ? "those" : "the one"} shown here ${ls.own.length > 1 ? "are" : "is"} this model's own, from all expiries in its window.` : "";
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
 }

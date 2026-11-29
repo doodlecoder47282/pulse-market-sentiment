@@ -18,7 +18,7 @@ export function OiOnlyCompare({ oiOnly, testId }: { oiOnly: OiOnlyLevels | null 
   );
 }
 
-export interface OptionDataFactsView { readAtMs: number | null; pricedAsOfMs: number | null; contractsPriced: number | null; contractsUnpriced: number | null; openInterest: number | null; volume: number | null }
+export interface OptionDataFactsView { readAtMs: number | null; pricedAsOfMs: number | null; contractsPriced: number | null; contractsUnpriced: number | null; openInterest: number | null; volume: number | null; levelsHeldSinceMs?: number | null; intraday?: boolean }
 
 const big = (v: number | null | undefined) => (v == null ? "not read" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : String(Math.round(v)));
 
@@ -30,6 +30,11 @@ export function OptionDataFacts({ facts, testId }: { facts: OptionDataFactsView 
   if (facts.pricedAsOfMs != null && facts.readAtMs != null && Math.abs(facts.pricedAsOfMs - facts.readAtMs) > 5 * 60_000) parts.push(`priced as of ${etDayTimeLabel(facts.pricedAsOfMs)}`);
   if (facts.contractsPriced != null) parts.push(`${facts.contractsPriced.toLocaleString("en-US")} contracts priced${facts.contractsUnpriced ? `, ${facts.contractsUnpriced.toLocaleString("en-US")} not` : ""}`);
   parts.push(`open interest ${big(facts.openInterest)}`);
-  parts.push(`today's volume ${big(facts.volume)}`);
+  // Outside the session the chain's volume is the last session's, not "today's".
+  parts.push(`${facts.intraday ? "today's volume" : "the last session's volume"} ${big(facts.volume)}`);
+  // Levels kept from an earlier read: these figures are the latest read's, so say which is which.
+  if (facts.levelsHeldSinceMs != null) {
+    return <p className="text-xs text-muted-foreground" data-testid={testId}>The levels above are kept from the read at {etDayTimeLabel(facts.levelsHeldSinceMs)}, because the option data has not changed since. Latest option data: {parts.join(" · ")}.</p>;
+  }
   return <p className="text-xs text-muted-foreground" data-testid={testId}>Option data behind these levels: {parts.join(" · ")}.</p>;
 }
