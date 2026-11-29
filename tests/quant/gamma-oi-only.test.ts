@@ -26,3 +26,14 @@ test("both views of the map carry the open-interest-only levels, and both cards 
   assert.match(read("client/src/components/TodayCard.tsx"), /<OiOnlyCompare oiOnly=\{\(m as any\)\.oiOnly\} testId="today-oi-only"/);
   assert.match(read("client/src/components/TodayWeek.tsx"), /testId="today-week-oi-only"/);
 });
+
+test("the inputs behind the levels are on the card: read time, contracts priced, open interest, volume", () => {
+  const r = read("server/routes.ts");
+  // The facts carry whether the levels are a kept copy, so the line never passes one read off as another.
+  assert.match(r, /dataFacts: dataFacts\(fwd\.body, nearHeld\.heldSinceMs \?\? null\)/);
+  assert.match(r, /dataFacts: dataFacts\(b, wkHeld\.heldSinceMs \?\? null\)/);
+  assert.match(read("client/src/components/OiOnlyCompare.tsx"), /The levels above are kept from the read at/);
+  assert.match(read("client/src/components/OiOnlyCompare.tsx"), /facts\.intraday \? "today's volume" : "the last session's volume"/);
+  assert.match(read("client/src/components/TodayCard.tsx"), /<OptionDataFacts facts=\{\(m as any\)\.dataFacts\} testId="today-data-facts"/);
+  assert.match(read("client/src/components/OiOnlyCompare.tsx"), /Option data behind these levels:/);
+});
