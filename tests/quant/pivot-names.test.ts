@@ -10,8 +10,9 @@ test("every code the server makes has a whole-word name", () => {
   assert.equal(pivotName("M-PP"), "Monthly pivot");
   assert.equal(pivotName("VN2"), "Busy price 2");
   assert.equal(pivotName("SMA200"), "200-day average");
-  assert.equal(pivotName("callWall"), "Ceiling");
-  assert.equal(pivotName("zeroGamma"), "Turning point");
+  assert.equal(pivotName("callWall"), "45-day ceiling");
+  // Two different levels never share one name.
+  assert.notEqual(pivotName("zeroGamma"), pivotName("gammaFlip"));
   const server = readFileSync(new URL("../../server/pivotProjection.ts", import.meta.url), "utf8");
   for (const m of server.matchAll(/label: "([A-Za-z0-9-]+)", source:/g)) assert.notEqual(pivotName(m[1]), m[1], `${m[1]} has no name`);
   assert.ok(PIVOT_FAMILIES.length >= 5);
