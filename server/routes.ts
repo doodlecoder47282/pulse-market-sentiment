@@ -3757,6 +3757,16 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         _oiOnlyCache.set(key, { fp, levels });
         return levels;
       };
+      // The inputs behind the levels, so a level that moves can be traced to the input that moved (seen live
+      // 2026-11-25: ceiling 7,200 -> 7,300 with the market closed and the read time unchanged; cause not found).
+      const dataFacts = (b: any) => ({
+        readAtMs: b?.chainAsOfMs ?? null,
+        pricedAsOfMs: b?.pricedAsOfMs ?? null,
+        contractsPriced: b?.gexContracts?.priced ?? null,
+        contractsUnpriced: b?.gexContracts?.unpriced ?? null,
+        openInterest: b?.weightTotals?.oi ?? null,
+        volume: b?.weightTotals?.volume ?? null,
+      });
       const oiOnlyBuild = async (pick: "nearest" | "week") => {
         try {
           const f = await buildOdteForward(symbol, Date.now(), undefined, pick, "oi");
@@ -3774,13 +3784,13 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         const b: any = wk.body;
         // Outside the session the map is held while the option data is unchanged (server/odteMapHold.ts).
         const wkHeld = holdWhileUnchanged(`${symbol}|week`, b, composeOdteMap(b, { edition: editionFromEnv() }), Date.now());
-        return res.json({ ...wkHeld.body, oiOnly: await oiOnlyLevels("week", b), heldSinceMs: wkHeld.heldSinceMs, expiryPick: "week", weekEnd: b.weekEnd ?? null, sameAsNearest: b.sameAsNearest === true, forwardAsOf: b.asOf, source: b.source ?? "schwab" });
+        return res.json({ ...wkHeld.body, oiOnly: await oiOnlyLevels("week", b), dataFacts: dataFacts(b), heldSinceMs: wkHeld.heldSinceMs, expiryPick: "week", weekEnd: b.weekEnd ?? null, sameAsNearest: b.sameAsNearest === true, forwardAsOf: b.asOf, source: b.source ?? "schwab" });
       }
       const fwd = await buildOdteForward(symbol);
       if (fwd.status !== 200) return res.status(fwd.status).json(fwd.body);
       const out = composeAndRemember(fwd.body, editionFromEnv());
       const nearHeld = holdWhileUnchanged(`${symbol}|nearest`, fwd.body as any, out.map, Date.now());
-      res.json({ ...nearHeld.body, oiOnly: await oiOnlyLevels("nearest", fwd.body), heldSinceMs: nearHeld.heldSinceMs, ledger: { kept: out.kept, why: out.why }, forwardAsOf: fwd.body.asOf, source: fwd.body.source ?? "schwab" });
+      res.json({ ...nearHeld.body, oiOnly: await oiOnlyLevels("nearest", fwd.body), dataFacts: dataFacts(fwd.body), heldSinceMs: nearHeld.heldSinceMs, ledger: { kept: out.kept, why: out.why }, forwardAsOf: fwd.body.asOf, source: fwd.body.source ?? "schwab" });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ error: "internal", message: e?.message });
