@@ -9,7 +9,7 @@ import { apiRequest } from "@/lib/queryClient";
 import type { LevelRecord, LevelTouch } from "@shared/levelRecord";
 import { etTime } from "@shared/etTime";
 
-interface Part { measure: string; record: LevelRecord; rows: string[]; recent?: LevelTouch[] }
+interface Part { measure: string; record: LevelRecord; rows: string[]; recent?: LevelTouch[]; caution?: string | null }
 const OUT: Record<string, string> = { held: "held", broke: "broke", neither: "neither in the time allowed", ungraded: "not graded (a minute of prices missing, or too near the close)" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 interface View { state: "ok" | "unavailable"; reason: string | null; rule: string; current: Part | null; earlier: Part | null; dataNote?: string | null }
@@ -27,6 +27,7 @@ function PartLine({ lead, p, testId }: { lead: string; p: Part; testId: string }
         {lead}, {sessions(r.sessions)}{notRead}, {span(r)}: {p.rows.join(" · ")}.
         {r.startedNear ? ` "Already at the price" means the level began within ${r.rules.awayPts} points of the index, so reaching it says nothing; those are not scored.` : ""}
       </p>
+      {p.caution && <p className="text-amber-300" data-testid={`${testId}-caution`}>{p.caution}</p>}
       {(p.recent?.length ?? 0) > 0 && (
         <details data-testid={`${testId}-touches`}>
           <summary className="cursor-pointer underline">Each time a level was reached ({p.recent!.length})</summary>

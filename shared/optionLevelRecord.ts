@@ -120,19 +120,22 @@ export function optionLevelRows(r: LevelRecord & { kinds?: KindCounts }): string
     const parts = [`${t.held} held`, `${t.broke} broke`];
     if (t.neither) parts.push(`${t.neither} neither`);
     if (t.ungraded) parts.push(`${t.ungraded} not graded`);
-    return `${lead}reached ${times(t.touches)}, ${parts.join(", ")}`;
+    const left = k ? k.named - k.startedNear - t.touches : 0;
+    return `${lead}reached ${times(t.touches)}, ${parts.join(", ")}${left > 0 ? `, not reached on ${left}` : ""}`;
   });
 }
 
 /** The rule in one sentence, from the numbers in force. */
 export function optionLevelRule(rules: LevelRecordRules = LEVEL_RECORD_RULES): string {
-  return `Held means the index closed a minute ${rules.awayPts} points back from the level before it closed one ${rules.throughPts} points beyond it, within ${rules.horizonMin} minutes of first reaching it; broke is the reverse. Only the morning's levels are scored, and only the first time each is reached that day.`;
+  return `Held means the index closed a minute ${rules.awayPts} points back from the level before it closed one ${rules.throughPts} points beyond it, within ${rules.horizonMin} minutes of first reaching it; broke is the reverse. Only the morning's levels are scored, and only the first time each is reached that day. A level is reached only on days the price moved all the way to it, and the level scored is the morning's: it can move during the day.`;
 }
 
 export interface OptionLevelRecordPart {
   measure: string;
   record: OptionLevelRecord;
   rows: string[];
+  /** Set while the touches are too few to read as a rate. */
+  caution: string | null;
   recent: LevelTouch[];
 }
 
@@ -164,7 +167,7 @@ export function buildOptionLevelParts(plans: MapDayPlan[], sessions: Map<string,
   const part = (measure: string, days: MapDayPlan[]): OptionLevelRecordPart => {
     const outs: OptionSessionTouches[] = days.map((d) => optionSessionTouches(d.dateEt, sessions.get(d.dateEt) ?? [], d.plan, nowMs));
     const record = combineOptionLevelRecord(outs);
-    return { measure, record, rows: optionLevelRows(record), recent: outs.flatMap((o) => o.touches ?? []).sort((a, b) => b.touchedAt - a.touchedAt).slice(0, 30) };
+    return { measure, record, rows: optionLevelRows(record), caution: fewTouchesNote(record), recent: outs.flatMap((o) => o.touches ?? []).sort((a, b) => b.touchedAt - a.touchedAt) };
   };
   const now = plans.filter((p) => p.kind === "oi");
   const before = plans.filter((p) => p.kind !== "oi");
@@ -172,4 +175,13 @@ export function buildOptionLevelParts(plans: MapDayPlan[], sessions: Map<string,
     current: part("open interest alone", now),
     earlier: before.length ? part("open interest plus a quarter of the day's volume", before) : null,
   };
+}
+
+/** Fewer touches than this is too few to read as a rate; the card says so with the count. */
+export const FEW_TOUCHES = 20;
+/** The caution shown while the touches are few; null once there are enough. */
+export function fewTouchesNote(r: LevelRecord): string | null {
+  const n = r.total.touches;
+  if (!n || n >= FEW_TOUCHES) return null;
+  return `${n} touch${n === 1 ? "" : "es"} in ${r.sessions} session${r.sessions === 1 ? "" : "s"} from one stretch of time: too few to read as a rate, and days next to each other are not independent.`;
 }

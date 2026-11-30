@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { etWallToEpochMs, REGULAR_OPEN_MIN } from "../../shared/exchangeCalendar";
-import { optionSessionTouches, combineOptionLevelRecord, optionLevelRows, optionLevelRule, buildOptionLevelParts, planOfRow } from "../../shared/optionLevelRecord";
+import { fewTouchesNote, optionSessionTouches, combineOptionLevelRecord, optionLevelRows, optionLevelRule, buildOptionLevelParts, planOfRow } from "../../shared/optionLevelRecord";
 import type { IntraBar } from "../../shared/levelBoard";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -113,4 +113,18 @@ test("a level that was never named, or began at the price, is not reported as si
     optionSessionTouches("2026-11-17", day(7000).map((b) => ({ ...b, t: b.t - 86_400_000 })), { takenAtMs: OPEN - 86_400_000 + 5 * 60_000, ceiling: 7100, floor: null, turningPoint: null }, AFTER),
   ]);
   assert.equal(optionLevelRows(two)[0], "Ceiling: named on 2 days, already at the price on 1, not reached on the other 1");
+});
+
+test("a reached row accounts for every named day, and few touches carry a caution with the count", () => {
+  const d2 = "2026-11-17";
+  const shift = (bs: IntraBar[]) => bs.map((b) => ({ ...b, t: b.t - 86_400_000 }));
+  const rec = combineOptionLevelRecord([
+    optionSessionTouches(DATE, day(7000, { 60: { high: 7050, close: 7049 }, 61: { low: 7038, close: 7039 } }), plan(5, 7050, null, null), AFTER),
+    optionSessionTouches(d2, shift(day(7000)), { takenAtMs: OPEN - 86_400_000 + 5 * 60_000, ceiling: 7100, floor: null, turningPoint: null }, AFTER),
+  ]);
+  assert.equal(optionLevelRows(rec)[0], "Ceiling: named on 2 days, reached 1 time, 1 held, 0 broke, not reached on 1");
+  assert.match(fewTouchesNote(rec) ?? "", /^1 touch in 2 sessions .* too few to read as a rate/);
+  assert.equal(fewTouchesNote({ ...rec, total: { ...rec.total, touches: 20 } }), null);
+  assert.equal(fewTouchesNote({ ...rec, total: { ...rec.total, touches: 0 } }), null);
+  assert.match(optionLevelRule(), /the level scored is the morning's: it can move during the day/);
 });
