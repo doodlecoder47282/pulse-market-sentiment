@@ -512,7 +512,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       {/* Double Zero Zone */}
       <RailDivider label="where hedging flips" />
       {a.charmZero && <RailRow label="TIME-DECAY FLIP" value={fmtK(a.charmZero)} sub={distPct(a.charmZero)} color={COLORS.charm} />}
-      <RailRow label="FLIP ZONE" value={dzStr} color={COLORS.dz} highlight />
+      <RailRow label="TURNING ZONE" value={dzStr} color={COLORS.dz} highlight />
       {zeroGamma && <RailRow label="TURNING POINT" value={pFmt(zeroGamma.price)} sub={distPct(zeroGamma.price)} color={COLORS.zeroGamma} backtestKind="zeroGamma" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {charmPocketLow && <RailRow label="DECAY PULL ZONE" value={charmPocketStr} color={COLORS.charm} />}
       {domMag && <RailRow label="STRONGEST PIN" value={pFmt(domMag.price)} sub={domMag.gex != null ? `${(domMag.gex/1e6).toFixed(1)}M` : undefined} color={COLORS.base} backtestKind="dominantMag" backtestHorizon={horizon.horizon as BacktestHorizon} />}
@@ -655,8 +655,8 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         </span>
         <span>|</span>
         <span>
-          GEX: <span className={a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
-            {fmtSignedM(a.gexTotal)}/1%
+          Net gamma: <span className={a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
+            {fmtSignedM(a.gexTotal)} per 1% move
           </span>
         </span>
         <span>|</span>
@@ -665,8 +665,8 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         </span>
         <span>|</span>
         <span>
-          CHARM: <span className={a.charmPerDay >= 0 ? "text-green-400" : "text-red-400"}>
-            {fmtSignedB(a.charmPerDay)}/d
+          Hedging drift from time passing: <span className={a.charmPerDay >= 0 ? "text-green-400" : "text-red-400"}>
+            {fmtSignedB(a.charmPerDay)} per day
           </span>
         </span>
       </div>
@@ -674,7 +674,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
       {/* Line 6: Double zero zone */}
       {(dzLow != null || zg != null) && (
         <div className="mt-0.5">
-          <span className="text-yellow-400 font-semibold">FLIP ZONE {dzStr}</span>
+          <span className="text-yellow-400 font-semibold">TURNING ZONE {dzStr}</span>
           <span className="ml-2 text-muted-foreground">| {aboveDz}</span>
         </div>
       )}
@@ -766,9 +766,9 @@ function scenarioSourceLabel(src: ModelAudit["scenarioProbSource"]): string {
   return src === "risk-neutral-implied" ? "risk-neutral, options-implied" : "heuristic, hand-set";
 }
 
-/** Short tag after BEAR/BASE/BULL odds: "(RN)" when options-implied, "(heur.)" when hand-set. */
+/** Short tag after BEAR/BASE/BULL odds: "(priced by options)" when options-implied, "(hand-set)" otherwise. */
 function probSourceTag(src: ModelAudit["scenarioProbSource"]): string {
-  return src === "risk-neutral-implied" ? "(RN)" : "(heur.)";
+  return src === "risk-neutral-implied" ? "(priced by options)" : "(hand-set)";
 }
 
 function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
@@ -831,9 +831,9 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
 // ─── MM Probability Matrix — 5×5 regime × zone heatmap ─────────────────────
 
 const REGIME_LABEL: Record<MMRegime, string> = {
-  LONG_GAMMA:   "LONG Γ",
+  LONG_GAMMA:   "CALMER · long gamma",
   NEUTRAL:      "NEUTRAL",
-  SHORT_GAMMA:  "SHORT Γ",
+  SHORT_GAMMA:  "BIGGER SWINGS · short gamma",
   VANNA_DRIVEN: "VANNA",
   CHARM_DRIVEN: "CHARM",
 };
@@ -1000,7 +1000,7 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
           <span>|</span>
         </>
       )}
-      <span>FLIP ZONE {dzStr}</span>
+      <span>TURNING ZONE {dzStr}</span>
       <span>|</span>
       <span className="text-red-400">BEAR {probs.bear}%</span>
       <span>/</span>
@@ -2209,7 +2209,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
           <><span>·</span><span>VIX unavailable: vol level not read</span></>
         )}
         <span>·</span>
-        <span>γ at spot: <span className={
+        <span>dealer gamma at this price: <span className={
           horizon.confidence === "HIGH" ? "text-green-400" :
           horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
         }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
