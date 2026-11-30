@@ -143,10 +143,16 @@ function deterministicVerdict(
   // which has no win probability or payoff in it, so it was not Kelly.
 
   const px = (n: number | null) => (n != null ? n.toFixed(2) : "none mapped");
-  const headlines = alpha.news.events?.length ?? 0;
-  const headlineText = headlines > 0 ? `headline tone ${alpha.rollup.newsBias} from ${headlines} headline${headlines === 1 ? "" : "s"}` : "no headlines read";
-  // The chatter figure printed is the raw one the social panel shows, with its post count.
-  const chatterText = alpha.social.score != null ? `chatter tone ${alpha.social.score} from ${alpha.social.messageCount} posts` : "chatter tone not available";
+  const social = alpha.rollup.socialBias;
+  // Headlines that were scored up or down: the ones that count toward a lean (tickerAlpha.ts, rollupBias).
+  const headlines = (alpha.news.events ?? []).filter((e: any) => e.initialBias === "BULL" || e.initialBias === "BEAR").length;
+  const headlineText = headlines > 0 ? `headline tone ${alpha.rollup.newsBias} from ${headlines} scored headline${headlines === 1 ? "" : "s"}` : "no headline scored up or down";
+  // The chatter figure the lean uses is halved under 20 posts; the sentence says so, so its numbers add up
+  // with the social panel's raw figure.
+  const halved = alpha.social.score != null && social != null && social !== alpha.social.score;
+  const chatterText = alpha.social.score != null
+    ? `chatter tone ${alpha.social.score} from ${alpha.social.messageCount} posts${halved ? ` (counted at half, ${social}, for fewer than 20 posts)` : ""}`
+    : "chatter tone not available";
   // Sentences state what was computed. The old text asserted conditions nobody checked (crowded longs, a
   // tailwind from positioning) in the same words on every ticker.
   const counter =
@@ -169,7 +175,7 @@ function deterministicVerdict(
       direction === "NEUTRAL"
         ? headlines > 0
           ? `No lean: ${headlineText} and ${chatterText} net to ${c} on a scale of -100 to 100; a lean needs ${LEAN_LINE} either way.`
-          : `No lean: no headlines were read for this ticker, and chatter alone does not set one (${chatterText}).`
+          : `No lean: no headline for this ticker was scored up or down, and chatter alone does not set one (${chatterText}).`
         : `Leans ${direction === "BULL" ? "up" : "down"}: ${headlineText}, ${chatterText}, net ${c}. Nearest mapped level that way ${px(target)}; the other way ${px(invalidation)}.`,
     positioningNote: POSITIONING_NOT_SCORED,
     scenarios: {

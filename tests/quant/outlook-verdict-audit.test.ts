@@ -23,7 +23,8 @@ test("option positioning is not scored, and the score code no longer reads it", 
   const roll = a.slice(a.indexOf("function rollupBias("), a.indexOf("// ---- Main entry ----"));
   assert.match(roll, /const posBias = 0;/);
   assert.ok(!/positioning\.(regime|pcrOi|ivSkew25d|distToCallWallPct|distToPutWallPct)/.test(roll), "gamma sign, put/call, skew and wall distance are not direction inputs");
-  assert.match(roll, /const composite = leanScore\(newsBias, socialBias, newsHeavy, news\.events\?\.length \?\? 0\);/);
+  assert.match(roll, /const composite = leanScore\(newsBias, socialBias, newsHeavy, directional\);/);
+  assert.match(roll, /filter\(\(e: any\) => e\.initialBias === "BULL" \|\| e\.initialBias === "BEAR"\)\.length/, "a headline with no direction does not open the gate for chatter");
   assert.ok(!/"environmental"/.test(roll.slice(roll.indexOf("let edgeType"))), "chatter tone alone no longer earns an edge badge");
   assert.match(POSITIONING_NOT_SCORED, /not part of the lean/);
   assert.match(src("client/src/components/TickerOutlookCard.tsx"), /outlook-positioning-note/);
@@ -53,12 +54,14 @@ test("the S&P 500 index has one name before anything is asked, and Schwab's symb
 test("the nearest level is the nearest, and the card's words match the numbers", () => {
   const o = src("server/tickerOutlook.ts");
   assert.match(o, /levelAbove = above\[0\]\?\.price \?\? null;/);
-  assert.match(o, /no headlines were read for this ticker, and chatter alone does not set one/);
+  assert.match(o, /no headline for this ticker was scored up or down, and chatter alone does not set one/);
+  assert.match(o, /counted at half, \$\{social\}, for fewer than 20 posts/, "the sentence's chatter figure adds up with the panel's");
   const c = src("client/src/components/TickerOutlookCard.tsx");
   assert.match(c, /the lean no longer holds \$\{up \? "below" : "above"\}/, "a down lean stops holding ABOVE its level");
   assert.ok(!/stuck sideways/.test(c), "no lean is not a forecast of sideways");
   assert.ok(!/\{v\.confidence\}\/100/.test(c), "the rescaled 25-70 score is no longer printed as out of 100");
   assert.match(c, /dataKey="band80"/);
+  assert.ok(!/\n\s*ai outlook\n/.test(c) && !/\{v\.edgeType\} edge/.test(c), "no AI label on a rule-based card, and no edge claimed without a record");
   assert.ok(!/<Area dataKey="q25"[^>]*fill="#0a0a0a"/.test(c), "no black fill painting over the lower half of the 80% band");
   assert.ok(!/R:R \$\{v\.rr/.test(c) && !/value: `stop \$/.test(c), "mapped levels are not framed as a trade");
 });

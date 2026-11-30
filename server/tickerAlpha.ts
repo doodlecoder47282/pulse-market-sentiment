@@ -552,7 +552,10 @@ function rollupBias(
   // POSITIONING_NOT_SCORED). The facts stay on the card.
   const posBias = 0;
   const newsHeavy = (news.events?.length ?? 0) >= 3;
-  const composite = leanScore(newsBias, socialBias, newsHeavy, news.events?.length ?? 0);
+  // Only a headline that was scored up or down opens the gate: one with no direction adds 0 to the headline
+  // tone, so counting it would let chatter alone set the lean.
+  const directional = (news.events ?? []).filter((e: any) => e.initialBias === "BULL" || e.initialBias === "BEAR").length;
+  const composite = leanScore(newsBias, socialBias, newsHeavy, directional);
 
   // Edge type
   let edgeType: TickerAlpha["rollup"]["edgeType"] = "none";

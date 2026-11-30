@@ -3,7 +3,7 @@
 // HERO single-name outlook card — appears at the bottom of the Chart tab when
 // a ticker is selected. Restructured for the overnight build:
 //
-//   1. AI HEADLINE: huge verdict (BULL/BEAR/NEUTRAL) + confidence + edge type +
+//   1. HEADLINE (rule-based): huge verdict (BULL/BEAR/NEUTRAL) + confidence + edge type +
 //      a single plain-English thesis sentence (15-year-old reading level).
 //   2. CATALYSTS ROW: next earnings (date, days-out, EPS est, IV expected move
 //      if available), closest macro events (FOMC/CPI/NFP/OPEX). This is the
@@ -390,7 +390,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                ai outlook
+                outlook
               </span>
               <span className="font-mono text-base font-bold text-foreground">{ticker}</span>
               <AsOfNote asOf={q.data?.asOf} />
@@ -424,7 +424,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 </span>
                 {v.edgeType && v.edgeType !== "none" && (
                   <span className={`rounded border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${dirBorder(dir)} ${dirText(dir)}`}>
-                    {v.edgeType} edge
+                    {v.edgeType === "informational" ? "Tier-1 headline" : v.edgeType === "behavioral" ? "unusual chatter volume" : v.edgeType}
                   </span>
                 )}
               </div>
@@ -638,7 +638,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 </div>
               </div>
 
-              {/* Scenarios: weights are heuristic (hand-set or AI-written), not calibrated */}
+              {/* Scenarios: weights are heuristic (hand-set), not calibrated */}
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 scenario weights · heuristic, not calibrated probabilities
               </div>
