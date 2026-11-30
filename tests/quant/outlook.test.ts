@@ -240,7 +240,7 @@ test("levels within a few points are one line on the picture, named by the optio
   assert.equal(shortLevelName("prior-month close"), "prior-month close");
   assert.equal(shortLevelName("pivot R1 7,352 + wall above 7,350", true), "wall above", "the option name is used wherever it sits in a joined line");
   assert.equal(shortLevelName("pivot R1 7,352 + wall above 7,350"), "pivot R1");
-  const joined = outlookChart("2026-11-30", spot, ex, rankLevels([{ price: 7352, label: "pivot R1 7,352 + wall above 7,350", source: "option map, joined with board levels within a few points" }, { price: 7355, label: "prior-day high", source: "level board" }], spot), [])!;
-  assert.deepEqual(joined.levels.map((l) => [l.price, l.short, l.also]), [[7352, "wall above", 2]], "the group is named by its option-map level, by source, not by where the name sits");
+  const joined = outlookChart("2026-11-30", spot, ex, rankLevels([{ price: 7382, label: "pivot R1 7,382 + wall above 7,380", source: "option map, joined with board levels within a few points" }, { price: 7380, label: "prior-day high", source: "level board" }], spot), [])!;
+  assert.deepEqual(joined.levels.map((l) => [l.price, l.short, l.also]), [[7382, "wall above", 2]], "the group is named by its option-map level, by source, not by where the name sits");
   assert.equal(ch.levelsNotDrawn, levels.length - ch.levels.length);
 });
