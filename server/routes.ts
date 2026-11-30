@@ -3766,6 +3766,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         levelsHeldSinceMs: heldSinceMs,
         intraday: b?.session?.state === "intraday",
         readAtMs: b?.chainAsOfMs ?? null,
+        fetchedAtMs: b?.chainReceivedAtMs ?? null,
+        indexQuoteTime: b?.chainAsOfIsIndexQuote === true,
         pricedAsOfMs: b?.pricedAsOfMs ?? null,
         contractsPriced: b?.gexContracts?.priced ?? null,
         contractsUnpriced: b?.gexContracts?.unpriced ?? null,

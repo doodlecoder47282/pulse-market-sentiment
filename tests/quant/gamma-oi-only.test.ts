@@ -82,3 +82,22 @@ test("two definitions of the levels are never added into one tally, and a held m
   // After the close Schwab's volume reads zero: the card does not claim that adding it "does not move" the levels.
   assert.match(read("client/src/components/OiOnlyCompare.tsx"), /not available after the close, so there is no with-trading reading to compare/);
 });
+
+test("the card separates when the index last traded from when the option quotes were fetched", () => {
+  // Seen live 2026-11-29: "read Nov 27, 1:38 PM ET" beside a volume that had changed minutes before.
+  assert.match(read("server/odteForward.ts"), /chainReceivedAtMs: Number\.isFinite\(Number\(\(chain as any\)\.receivedAtMs\)\)/);
+  assert.match(read("server/routes.ts"), /fetchedAtMs: b\?\.chainReceivedAtMs \?\? null,/);
+  const c = read("client/src/components/OiOnlyCompare.tsx");
+  assert.match(c, /facts\.indexQuoteTime\) parts\.push\(`index last priced \$\{etDayTimeLabel\(facts\.readAtMs\)\}/);
+  assert.match(c, /option quotes fetched \$\{etDayTimeLabel\(facts\.fetchedAtMs\)\}/);
+  assert.doesNotMatch(read("shared/todayPlan.ts"), /from option data read/);
+});
+
+test("a list without a record is not put in front of the reader as a signal", () => {
+  const w = read("client/src/components/WhaleFlowPanel.tsx");
+  assert.match(w, /<details className="rounded border border-border\/40 px-3 py-2" data-testid="fresh-whales-details">/);
+  assert.match(w, /Not a signal: of the 5 positions from this list that had closed when last counted \(Nov 24\), 1 finished ahead after costs/);
+  const n = read("client/src/components/NewsPanel.tsx");
+  assert.match(n, /const \[showOther, setShowOther\] = useState\(false\);/);
+  assert.match(n, /data-testid="news-toggle-other"/);
+});

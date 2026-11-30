@@ -81,7 +81,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const state = m.dataState === "no_gex" ? "no_data" : m.dataState === "stale_session" ? "last_session" : m.dataState === "stale" ? "stale"
     // Before the open: overnight the option data is hours old (seen: "OK" on a 10-hour-old read) and is the
     // last session's; nearer the open it is re-read every minute and is a live pre-market read.
-    : preopenIsLastSession(m.session.state, m.chainAsOfMs ?? null, Date.now()) ? "last_session" : "ok";
+    // Judged on when the option quotes were fetched: the index's own quote time stands at the prior close
+    // all morning, which would call a one-minute-old pre-market read "last session".
+    : preopenIsLastSession(m.session.state, (m as any).dataFacts?.fetchedAtMs ?? m.chainAsOfMs ?? null, Date.now()) ? "last_session" : "ok";
   const aboveOi = m.strikes.find((s) => s.strike === above);
   const belowOi = m.strikes.find((s) => s.strike === below);
   const share = (s?: { share: number }) => (s ? `${(s.share * 100).toFixed(0)}% of the option map nearby` : "");
@@ -99,7 +101,8 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const plan = todayPlan({
     symbol, spot, sessionState: m.session.state, dataState: m.dataState, atSpot: m.band.atSpot,
     straddle: m.range.straddle, low: m.range.low, high: m.range.high, above, below, flip,
-    readAtMs: m.chainAsOfMs ?? null,
+    // Only when it is the index's own quote time; a receive time standing in for it is not "last priced".
+    readAtMs: (m as any).dataFacts?.indexQuoteTime === false ? null : (m.chainAsOfMs ?? null),
   });
 
   return (
