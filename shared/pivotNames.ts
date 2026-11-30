@@ -27,5 +27,5 @@ export const PIVOT_FAMILIES: Array<{ name: string; means: string }> = [
   { name: "Quarterly pivot, resistance, support", means: "the same idea from last quarter's high, low and close, spaced by fixed ratios of that range." },
   { name: "Busy price", means: "a price where an unusually large share of past trading took place. 1 is the busiest." },
   { name: "20-, 50- and 200-day average", means: "the average closing price over that many sessions." },
-  { name: "45-day ceiling, floor, turning point", means: "option levels from all expiries inside 45 days. They are not the Today levels on the Signals card, which use one expiry, so the numbers differ." },
+  { name: "45-day ceiling, floor, turning point", means: "option levels from all SPY expiries inside 45 days; on the SPX chart they are converted to SPX points at the current SPX-to-SPY price ratio. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ." },
 ];

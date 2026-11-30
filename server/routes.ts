@@ -110,6 +110,7 @@ import { startSetupEngine, getSetupLog } from "./setupEngine";
 import { scanTicker, validScanSymbol } from "./tickerScan";
 import { startResearchStore, getSnapshotIndex, getEventReplay } from "./researchStore";
 import { buildChainAudit } from "./chainAudit";
+import { pairedSpxOverSpy } from "../shared/indexRatio";
 import { buildHeatseeker } from "./heatseeker";
 import {
   insertGreekSnapshot,
@@ -1523,16 +1524,23 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
       const spot = bars[bars.length - 1].close;
       // Try to fetch gamma walls — pivots still work without them.
-      // SPY/SPX share the same underlying; SPX is ~10x SPY price, so scale walls.
+      // The walls are read from the SPY chain. For $SPX they are converted at the live $SPX / SPY price
+      // ratio (it was a fixed x10: the ratio is not 10, and it moves with dividends and the day). With no
+      // ratio the $SPX chart carries no option levels rather than approximate ones.
       let gammaWalls: any = null;
       const isIndex = symbol === "$SPX";
       if (symbol === "SPY" || isIndex) {
         try {
           const r = await internalFetch("/api/gamma-levels-enhanced");
-          if (r.ok) {
+          let scale: number | null = 1;
+          if (isIndex) {
+            const qs: any[] = await schwabGetQuotes(["$SPX", "SPY"]).catch(() => []);
+            const spxQ = qs.find((x) => x?.symbol === "$SPX"), spyQ = qs.find((x) => x?.symbol === "SPY");
+            scale = pairedSpxOverSpy({ spxLast: spxQ?.last ?? null, spyLast: spyQ?.last ?? null, spyRegularLast: spyQ?.regularMarketLast ?? null, regularSessionOpen: isRegularSessionOpen() });
+          }
+          if (r.ok && scale != null) {
             // Endpoint shape is { symbol, supported, enhanced: { callWall, ... } }
             const g = (await r.json())?.enhanced;
-            const scale = isIndex ? 10 : 1;
             const cw = g?.callWall?.value;
             const pw = g?.putWall?.value;
             const gf = g?.gammaFlip?.value;
