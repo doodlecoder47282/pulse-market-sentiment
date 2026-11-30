@@ -552,13 +552,12 @@ function rollupBias(
   // POSITIONING_NOT_SCORED). The facts stay on the card.
   const posBias = 0;
   const newsHeavy = (news.events?.length ?? 0) >= 3;
-  const composite = leanScore(newsBias, socialBias, newsHeavy);
+  const composite = leanScore(newsBias, socialBias, newsHeavy, news.events?.length ?? 0);
 
   // Edge type
   let edgeType: TickerAlpha["rollup"]["edgeType"] = "none";
   if (news.events?.some((e: any) => e.tier === "TIER_1")) edgeType = "informational";
   else if (social.volumeZ >= 2) edgeType = "behavioral";
-  else if (Math.abs(composite) >= 20) edgeType = "environmental";
 
   return {
     newsBias: Math.max(-100, Math.min(100, newsBias)),

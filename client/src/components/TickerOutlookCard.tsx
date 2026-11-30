@@ -63,7 +63,7 @@ interface OutlookVerdict {
     bear: { prob: number; targetPct: number | null; thesis: string };
   };
   triggers: string[];
-  provider?: "anthropic" | "openai" | "deterministic";
+  provider?: "deterministic";
 }
 
 interface PivotLevel {
@@ -259,19 +259,15 @@ function fmtGex(n: number | null | undefined): string {
 }
 
 function plainEnglishThesis(v: OutlookVerdict, ticker: string, calendar: TickerCalendarResponse | undefined): string {
-  // 15-year-old reading level summary. Always one sentence, blunt.
-  const dirWord = v.direction === "BULL" ? "going up" : v.direction === "BEAR" ? "going down" : "stuck sideways";
-  const conf =
-    v.confidence >= 70 ? "strong lean" :
-    v.confidence >= 55 ? "lean" :
-    v.confidence >= 45 ? "low-conviction" : "no lean";
+  // One blunt sentence. "No lean" is not "sideways": it says the inputs do not point either way, nothing about
+  // what the price will do. The level the read stops holding at is below for an up lean and ABOVE for a down one.
   const ern = calendar?.nextEarnings;
-  const ernNote = ern && ern.daysOut <= 7
-    ? ` Earnings in ${ern.daysOut}d (an event inside the horizon).`
-    : "";
-  const target = v.targetPrice != null ? ` toward ${fmtMoney(v.targetPrice)}` : "";
-  const stop = v.invalidation != null ? `, the read no longer holds below ${fmtMoney(v.invalidation)}` : "";
-  return `${ticker} is a ${conf} ${dirWord} call${target}${stop}.${ernNote}`;
+  const ernNote = ern && ern.daysOut <= 7 ? ` Earnings in ${ern.daysOut}d (an event inside the horizon).` : "";
+  if (v.direction === "NEUTRAL") return `${ticker}: no lean either way.${ernNote}`;
+  const up = v.direction === "BULL";
+  const toward = v.targetPrice != null ? `, nearest mapped level that way ${fmtMoney(v.targetPrice)}` : "";
+  const other = v.invalidation != null ? `; the lean no longer holds ${up ? "below" : "above"} ${fmtMoney(v.invalidation)}` : "";
+  return `${ticker}: the inputs lean ${up ? "up" : "down"}${toward}${other}.${ernNote}`;
 }
 
 // ────────────────────── component ──────────────────────
@@ -356,6 +352,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
       day: 0,
       date: "now",
       q10: spot, q25: spot, q50: spot, q75: spot, q90: spot,
+      band80: [spot, spot], band50: [spot, spot],
     });
     for (const b of proj.data.bands) {
       out.push({
@@ -366,6 +363,8 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
         q50: b.q50,
         q75: b.q75,
         q90: b.q90,
+        band80: [b.q10, b.q90],
+        band50: [b.q25, b.q75],
       });
     }
     return out;
@@ -400,9 +399,9 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   ${fmtMoney(q.data.spot)}
                 </span>
               )}
-              {v?.provider && (
-                <span className="rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                  {v.provider}
+              {v && (
+                <span className="rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground" title="Every figure and sentence on this card comes from stated rules. No language model writes any of it.">
+                  stated rules
                 </span>
               )}
             </div>
@@ -415,14 +414,13 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 >
                   {v.direction}
                 </span>
-                <span className="font-mono text-2xl font-bold text-foreground">
-                  {v.confidence}/100
+                {/* The lean itself, against its line. The old "42/100" was the lean rescaled into 25-70 and printed as
+                    if out of 100, so a read with no lean still showed 42. */}
+                <span className="font-mono text-2xl font-bold text-foreground" data-testid="text-headline-lean">
+                  lean {(q.data?.alpha.rollup.composite ?? 0) > 0 ? "+" : ""}{q.data?.alpha.rollup.composite ?? 0}
                 </span>
-                <span
-                  className="text-xs uppercase tracking-wider text-muted-foreground"
-                  title="Heuristic score from the composite read (or the AI write-up), not a calibrated probability."
-                >
-                  score (heuristic)
+                <span className="text-xs uppercase tracking-wider text-muted-foreground" title="Headline tone and chatter tone on a scale of -100 to 100. The 25 line is hand-set and has no record behind it yet.">
+                  needs 25 either way · hand-set, no record yet
                 </span>
                 {v.edgeType && v.edgeType !== "none" && (
                   <span className={`rounded border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${dirBorder(dir)} ${dirText(dir)}`}>
@@ -507,7 +505,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <KV label="spot" value={fmtMoney(q.data.spot)} />
                 <KV
-                  label="target"
+                  label="level that way"
                   value={fmtMoney(v.targetPrice)}
                   hint={
                     v.expectedMovePct != null
@@ -516,9 +514,8 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   }
                 />
                 <KV
-                  label="invalidation"
+                  label="level the other way"
                   value={fmtMoney(v.invalidation)}
-                  hint={v.rr != null ? `R:R ${v.rr.toFixed(2)}x` : undefined}
                 />
                 {/* No position size: single names have no fitted win
                     probability, so a Kelly size cannot be computed honestly. */}
@@ -581,24 +578,23 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                         <Tooltip
                           contentStyle={{ background: "rgba(15,15,20,0.95)", border: "1px solid rgba(255,255,255,0.15)", fontSize: 11 }}
                           labelStyle={{ color: "rgba(255,255,255,0.7)" }}
-                          formatter={(val: any, name: string) => [`$${Number(val).toFixed(2)}`, name]}
+                          formatter={(val: any, name: string) => [Array.isArray(val) ? `$${Number(val[0]).toFixed(2)} to $${Number(val[1]).toFixed(2)}` : `$${Number(val).toFixed(2)}`, name]}
                           labelFormatter={(d: number) => d === 0 ? "today" : `+${d} sessions`}
                         />
-                        {/* 80% band: q10-q90 outer */}
-                        <Area dataKey="q90" stroke="none" fill={dir === "BULL" ? "#10b98140" : dir === "BEAR" ? "#f43f5e40" : "#f59e0b40"} fillOpacity={0.18} isAnimationActive={false} />
-                        <Area dataKey="q10" stroke="none" fill="#0a0a0a" fillOpacity={1} isAnimationActive={false} />
-                        {/* 50% band: q25-q75 inner */}
-                        <Area dataKey="q75" stroke="none" fill={dir === "BULL" ? "#10b98180" : dir === "BEAR" ? "#f43f5e80" : "#f59e0b80"} fillOpacity={0.30} isAnimationActive={false} />
-                        <Area dataKey="q25" stroke="none" fill="#0a0a0a" fillOpacity={1} isAnimationActive={false} />
+                        {/* Bands as ranges [low, high]. The old four areas each filled from the axis floor and the last
+                            black fill painted over q10-q25, so the lower half of the 80% band never showed. One neutral
+                            colour: the cone has zero drift, so it does not take the lean's green or red. */}
+                        <Area dataKey="band80" stroke="none" fill="#38bdf8" fillOpacity={0.14} isAnimationActive={false} name="80% band (q10–q90)" />
+                        <Area dataKey="band50" stroke="none" fill="#38bdf8" fillOpacity={0.28} isAnimationActive={false} name="50% band (q25–q75)" />
                         {/* median = spot (zero drift) */}
-                        <Line type="monotone" dataKey="q50" stroke={dir === "BULL" ? "#10b981" : dir === "BEAR" ? "#f43f5e" : "#f59e0b"} strokeWidth={2} dot={false} isAnimationActive={false} />
+                        <Line type="monotone" dataKey="q50" stroke="#38bdf8" strokeWidth={2} dot={false} isAnimationActive={false} />
                         {/* target / invalidation */}
                         {v.targetPrice != null && (
                           <ReferenceLine
                             y={v.targetPrice}
                             stroke="#22d3ee"
                             strokeDasharray="3 3"
-                            label={{ value: `target ${fmtMoney(v.targetPrice)}`, position: "right", fill: "#22d3ee", fontSize: 10 }}
+                            label={{ value: `that way ${fmtMoney(v.targetPrice)}`, position: "right", fill: "#22d3ee", fontSize: 10 }}
                           />
                         )}
                         {v.invalidation != null && (
@@ -606,7 +602,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                             y={v.invalidation}
                             stroke="#f59e0b"
                             strokeDasharray="3 3"
-                            label={{ value: `stop ${fmtMoney(v.invalidation)}`, position: "right", fill: "#f59e0b", fontSize: 10 }}
+                            label={{ value: `other way ${fmtMoney(v.invalidation)}`, position: "right", fill: "#f59e0b", fontSize: 10 }}
                           />
                         )}
                       </ComposedChart>
@@ -616,11 +612,11 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 {proj.data && (
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                     <span className="flex items-center gap-1">
-                      <span className={`inline-block h-2 w-3 rounded-sm ${dir === "BULL" ? "bg-emerald-500/60" : dir === "BEAR" ? "bg-rose-500/60" : "bg-amber-500/60"}`} />
+                      <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/60" />
                       50% band (q25–q75)
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className={`inline-block h-2 w-3 rounded-sm ${dir === "BULL" ? "bg-emerald-500/25" : dir === "BEAR" ? "bg-rose-500/25" : "bg-amber-500/25"}`} />
+                      <span className="inline-block h-2 w-3 rounded-sm bg-sky-400/25" />
                       80% band (q10–q90)
                     </span>
                     <span className="opacity-70" title={proj.data.honestyNote}>zero drift · Student-t(4) tails · coverage untested</span>
@@ -677,7 +673,8 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   <KV label="put wall" value={fmtMoney(q.data.alpha.positioning.putWall)} />
                   <KV label="gamma flip" value={fmtMoney(q.data.alpha.positioning.gammaFlip)} />
                   <KV
-                    label="iv skew"
+                    label="put minus call IV, 8% out"
+                    title="Implied volatility at the put about 8% under the price minus the call about 8% over it, each from the earliest expiry that lists that strike. Not a 25-delta skew, and the two legs can be different expiries. Shown as a fact; not part of the lean."
                     value={
                       q.data.alpha.positioning.ivSkew25d != null
                         ? `${(q.data.alpha.positioning.ivSkew25d * 100).toFixed(1)}pp`
@@ -695,7 +692,8 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                     value={q.data.alpha.positioning.pcrVol != null ? q.data.alpha.positioning.pcrVol.toFixed(2) : "—"}
                   />
                   <KV
-                    label="atm iv"
+                    label="IV near the price"
+                    title="The mean of the four option quotes nearest the price across every expiry inside 45 days. It mixes expiries, same-day ones included; it is not a 30-day figure."
                     value={
                       q.data.alpha.positioning.atmIv != null
                         ? `${(q.data.alpha.positioning.atmIv * 100).toFixed(1)}%`

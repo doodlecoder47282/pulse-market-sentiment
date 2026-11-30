@@ -74,8 +74,13 @@ export function normalizeScenarioWeights(
 export const POSITIONING_NOT_SCORED =
   "Option positioning is shown as facts and is not part of the lean. The gamma sign says how large moves tend to be, not which way. Put/call and skew were scored against fixed lines an index fund crosses every day, so they added the same numbers daily; scoring them against the ticker's own history needs a history this card does not keep yet.";
 
-/** The lean on a -100..100 scale: headline tone and chatter tone at their former relative weights. */
-export function leanScore(newsBias: number, socialBias: number | null, newsHeavy: boolean): number {
+/**
+ * The lean on a -100..100 scale: headline tone and chatter tone at their former relative weights. With no
+ * scored headline there is no lean at all: "no headlines" is missing, not neutral, and chatter tone alone
+ * (self-labelled posts, no record) does not set a direction.
+ */
+export function leanScore(newsBias: number, socialBias: number | null, newsHeavy: boolean, headlines: number): number {
+  if (!(headlines > 0)) return 0;
   const n = Number.isFinite(newsBias) ? newsBias : 0;
   const raw = socialBias == null || !Number.isFinite(socialBias)
     ? n
@@ -92,7 +97,13 @@ export function pctTo(level: number | null | undefined, spot: number): number | 
   return Number((((level - spot) / spot) * 100).toFixed(2));
 }
 
-/** The Schwab symbol for the S&P 500 index however it was typed; any other ticker unchanged. */
-export function outlookSchwabSymbol(tickerNoPrefix: string): string {
-  return ["SPX", "GSPC", "SPXW"].includes(tickerNoPrefix.toUpperCase()) ? "$SPX" : tickerNoPrefix;
+/** One name for the S&P 500 index however it was typed (^GSPC, SPXW, $SPX): "SPX". Any other ticker unchanged. */
+export function outlookTicker(raw: string): string {
+  const t = raw.toUpperCase().replace(/^[$^]/, "");
+  return t === "GSPC" || t === "SPXW" ? "SPX" : t;
+}
+
+/** The symbol Schwab answers price history under: "$SPX" for the index, the ticker itself otherwise. */
+export function outlookSchwabSymbol(ticker: string): string {
+  return outlookTicker(ticker) === "SPX" ? "$SPX" : ticker;
 }

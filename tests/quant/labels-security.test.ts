@@ -318,7 +318,7 @@ test("F6.1: Outlook reports no size and never takes kellyFrac from the composite
   // Old formulas: |c|/100 x 0.25 and Number(raw.kellyFrac ...) from the model.
   assert.doesNotMatch(src, /Math\.abs\(c\) \/ 100\) \* 0\.25/);
   assert.doesNotMatch(src, /raw\.kellyFrac/);
-  assert.equal((src.match(/kellyFrac: 0,/g) ?? []).length, 2, "both verdict paths pin kellyFrac to 0");
+  assert.equal((src.match(/kellyFrac: 0,/g) ?? []).length, 1, "the one verdict path (rule-based; the model-written path was removed 2026-11-30) pins kellyFrac to 0");
   assert.doesNotMatch(src, /"kellyFrac": <0-1 number>/, "LLM prompt no longer asks for a size");
   const card = readFileSync(path.join(ROOT, "client/src/components/TickerOutlookCard.tsx"), "utf8");
   assert.doesNotMatch(card, /label="kelly"|quarter-Kelly|v\.kellyFrac \* 100/);

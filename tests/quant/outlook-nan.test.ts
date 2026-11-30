@@ -16,12 +16,12 @@ test("NaN serialises as null, which is why the server must never emit it", () =>
   assert.equal(JSON.stringify({ targetPct: (0 - 0) / 0 }), '{"targetPct":null}');
 });
 
-test("server: expected move is null without a positive spot; a language model supplies sentences only", () => {
+test("server: expected move is null without a positive spot; no language model writes the verdict", () => {
   const s = src("server/tickerOutlook.ts");
   assert.match(s, /const expectedMovePct = target != null && spot > 0 \? \(\(target - spot\) \/ spot\) \* 100 : null;/);
-  // A language model no longer supplies scenario targets at all: each scenario keeps the rule-based numbers.
-  assert.equal((s.match(/(bull|base|bear): \{ \.\.\.fallback\.scenarios\.\1, thesis: text\(/g) || []).length, 3);
-  assert.ok(!/raw\.(direction|confidence|targetPrice|expectedMovePct|rr|invalidation)\b/.test(s), "no number or direction is taken from a narrative model");
+  // No language model writes any part of the verdict: nothing is read from a model's reply.
+  assert.ok(!/raw\.(direction|confidence|targetPrice|expectedMovePct|rr|invalidation|thesis|counterargument|triggers)\b/.test(s));
+  assert.ok(!/@anthropic-ai\/sdk|from "openai"|ANTHROPIC_API_KEY|OPENAI_API_KEY/.test(s));
 });
 
 test("client: the scenario card prints n/a for a null or non-finite target instead of calling toFixed on it", () => {
