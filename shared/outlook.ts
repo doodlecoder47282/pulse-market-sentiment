@@ -203,14 +203,46 @@ export interface OutlookChart {
   /** The implied range at each expiry that has one: x and the y of price plus and minus one standard deviation. */
   cone: Array<{ expiry: string; x: number; yHi: number; yLo: number; sigmaPts: number }>;
   ySpot: number;
-  /** Levels drawn as lines: the nearest few on each side of the price that fall inside the price axis. */
-  levels: Array<OutlookLevel & { y: number }>;
+  /**
+   * Levels drawn as lines: the nearest two groups on each side of the price, plus one at the price. Levels
+   * within OUTLOOK_GROUP_PCT of each other are ONE line and one label (they sit on the same pixels of a
+   * months-long picture): `short` is the name shown, `also` how many more levels are in that group.
+   */
+  levels: Array<OutlookLevel & { y: number; short: string; also: number }>;
   /** Levels that exist but are not drawn (further out, or outside the axis): counted, never silently dropped. */
   levelsNotDrawn: number;
   expiries: Array<{ expiry: string; x: number; share: number | null }>;
   events: Array<OutlookEvent & { x: number }>;
 }
-export const OUTLOOK_LINES_PER_SIDE = 4;
+/** A reader takes in the nearest level each way and the one beyond it; the rest is in the list. */
+export const OUTLOOK_LINES_PER_SIDE = 2;
+/** Levels this close together (a tenth of a percent of the price, about 7 SPX points) are one line on the picture. */
+export const OUTLOOK_GROUP_PCT = 0.001;
+
+/** A level from the option map is the group's name before a chart level at the same place. */
+const OPTION_NAME = /wall|magnet|flip|pin|ceiling|floor|turning/i;
+/** The first name of a joined label, without the price it repeats: "ceiling above 7,360 + top of ..." gives "ceiling above". */
+export function shortLevelName(label: string): string {
+  return label.split(" + ")[0].replace(/\s+[\d,]+(?:\.\d+)?$/, "").trim();
+}
+/** How many names a label carries ("a + b + c" is three). */
+const namesIn = (label: string) => label.split(" + ").length;
+
+/** Nearest-first levels on one side, joined into groups no wider than `widthPts`; each group is named by an option-map level when it has one. */
+function groupLevels(sorted: OutlookLevel[], widthPts: number): Array<OutlookLevel & { short: string; also: number }> {
+  const out: Array<OutlookLevel & { short: string; also: number }> = [];
+  let i = 0;
+  while (i < sorted.length) {
+    const members = [sorted[i]];
+    let j = i + 1;
+    while (j < sorted.length && Math.abs(sorted[j].price - sorted[i].price) <= widthPts) members.push(sorted[j++]);
+    const head = members.find((m) => OPTION_NAME.test(m.label)) ?? members[0];
+    const names = members.reduce((n, m) => n + namesIn(m.label), 0);
+    out.push({ ...head, short: shortLevelName(head.label), also: names - 1 });
+    i = j;
+  }
+  return out;
+}
 
 const dayNumber = (d: string) => Math.round(Date.parse(`${d}T12:00:00Z`) / 86_400_000);
 
@@ -226,8 +258,12 @@ export function outlookChart(today: string, spot: number | null | undefined, exp
   const from = today, to = ahead[ahead.length - 1].expiry;
   const span = Math.max(1, dayNumber(to) - dayNumber(from));
   const x = (d: string) => Math.min(1, Math.max(0, (dayNumber(d) - dayNumber(from)) / span));
-  const near = (side: "above" | "below") => levels.filter((l) => l.side === side).sort((a, b) => Math.abs(a.distPts) - Math.abs(b.distPts)).slice(0, OUTLOOK_LINES_PER_SIDE);
-  const pick = [...near("above"), ...levels.filter((l) => l.side === "at"), ...near("below")];
+  const widthPts = spot * OUTLOOK_GROUP_PCT;
+  const byDist = (side: OutlookLevel["side"]) => levels.filter((l) => l.side === side).sort((a, b) => Math.abs(a.distPts) - Math.abs(b.distPts));
+  const near = (side: "above" | "below") => groupLevels(byDist(side), widthPts).slice(0, OUTLOOK_LINES_PER_SIDE);
+  // Everything "at" the price is one line: by definition those levels are within a tenth of a percent of it.
+  const at = groupLevels(byDist("at"), Infinity);
+  const pick = [...near("above"), ...at, ...near("below")];
   const maxSigma = ahead.reduce((m, e) => Math.max(m, e.sigmaPts ?? 0), 0);
   // The axis holds the widest implied range with a margin; a level is drawn only if it fits within twice that
   // (or, with no range at all, within 5% of the price), so one far-away level cannot flatten the picture.
