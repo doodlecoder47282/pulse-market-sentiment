@@ -423,14 +423,14 @@ export function buildPivotProjection(
   if (brokenUp) {
     patterns.push({
       setup: "stack-break",
-      message: `Broke above stacked level ${brokenUp.label} (${brokenUp.price.toFixed(2)}, ${brokenUp.stackedWith.length} sources)`,
+      message: `Broke above stacked level ${brokenUp.label} (${brokenUp.price.toFixed(2)}, ${brokenUp.confluence} kinds of level)`,
       confidence: 0.7,
     });
   }
   if (brokenDown) {
     patterns.push({
       setup: "stack-break",
-      message: `Broke below stacked level ${brokenDown.label} (${brokenDown.price.toFixed(2)}, ${brokenDown.stackedWith.length} sources)`,
+      message: `Broke below stacked level ${brokenDown.label} (${brokenDown.price.toFixed(2)}, ${brokenDown.confluence} kinds of level)`,
       confidence: 0.7,
     });
   }

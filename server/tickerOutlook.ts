@@ -459,7 +459,9 @@ export async function buildTickerOutlook(ticker: string, opts?: { forceVerdict?:
         callWall: alpha.positioning.callWall,
         putWall: alpha.positioning.putWall,
         gammaFlip: alpha.positioning.gammaFlip,
-        zeroGamma: alpha.positioning.gammaFlip,
+        // The one turning point is passed once (it was passed again under a second key, which drew one price
+        // under two names).
+        zeroGamma: null,
       },
     });
   } else {

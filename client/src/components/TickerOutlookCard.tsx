@@ -38,6 +38,7 @@ import {
 } from "recharts";
 
 import AsOfNote from "@/components/AsOfNote";
+import { pivotName } from "@shared/pivotNames";
 type Direction = "BULL" | "BEAR" | "NEUTRAL";
 
 interface OutlookVerdict {
@@ -825,7 +826,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                                 : "border-border/60 bg-muted/30 text-muted-foreground"
                             }`}
                           >
-                            {l.label}
+                            {pivotName(l.label, l.side)}
                           </span>
                           {l.confluence > 1 && (
                             <span className="font-mono text-[11px] text-amber-300">
@@ -834,7 +835,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                           )}
                           {l.stackedWith.length > 0 && (
                             <span className="text-[11px] text-muted-foreground">
-                              + {l.stackedWith.join(", ")}
+                              + {l.stackedWith.map((c) => pivotName(c, q.data?.pivots?.levels.find((x) => x.label === c)?.side)).join(", ")}
                             </span>
                           )}
                         </div>
