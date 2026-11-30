@@ -716,7 +716,7 @@ export default function NewsPanel() {
                 className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition ${topicFilter === null ? "border-foreground/60 bg-foreground/10 text-foreground" : "border-border/40 text-muted-foreground hover:text-foreground"}`}
                 data-testid="topic-all"
               >
-                ALL
+                {showOther ? "All" : "All topics"}
               </button>
               {topicFilter === null && (
                 <button
@@ -724,7 +724,7 @@ export default function NewsPanel() {
                   className="rounded border border-border/40 px-1.5 py-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground hover:text-foreground"
                   data-testid="news-toggle-other"
                 >
-                  {showOther ? "Hide uncategorised" : `Show uncategorised too (${data.topics.find((t) => t.topic === "OTHER")?.count ?? 0})`}
+                  {showOther ? "Hide uncategorised" : `Show uncategorised too (${data.headlines.filter((h) => h.topics.length === 0 || (h.topics.length === 1 && h.topics[0] === "OTHER")).length})`}
                 </button>
               )}
               {data.topics.map(({ topic, count }) => (
@@ -750,7 +750,7 @@ export default function NewsPanel() {
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-md border border-border/40 bg-muted/10 p-4 text-center text-sm text-muted-foreground">
-              {data.headlines.length === 0 ? "Sources answered with no dated stories." : "No stories match your filter."}
+              {data.headlines.length === 0 ? "Sources answered with no dated stories." : !topicFilter && !query.trim() && !showOther ? "Every story in the feed right now is uncategorised. Use \"Show uncategorised too\" above to see them." : "No stories match your filter."}
             </div>
           ) : (
             filtered.map((h) => (

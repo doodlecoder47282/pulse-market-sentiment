@@ -1097,7 +1097,7 @@ export default function WhaleFlowPanel() {
             average -76%, all from one day. A list with that record is not put in front of the reader as a signal;
             it stays one click away, with the record said first, until a rule earns a better one. */}
         <details className="rounded border border-border/40 px-3 py-2" data-testid="fresh-whales-details">
-        <summary className="cursor-pointer text-xs text-muted-foreground">Largest single option buys today ({totalWhales}). Not a signal: when last counted (Nov 25), 1 of 5 of these finished ahead after costs. Open to see them anyway.</summary>
+        <summary className="cursor-pointer text-xs text-muted-foreground">Largest single option buys today ({totalWhales}). Not a signal: of the 5 positions from this list that had closed when last counted (Nov 24), 1 finished ahead after costs. Open to see them anyway.</summary>
         <section data-testid="section-fresh-whales" className="pt-2">
           <SectionHeader icon={<TrendingUp className="h-3.5 w-3.5" />} label="Fresh Whales" count={totalWhales} />
           {previewQuery.isLoading ? (

@@ -479,6 +479,8 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     symbol, asOf: new Date(nowMs).toISOString(), spot, source: (chain as any).source || "schwab",
     // When this server received the option chain. `chainAsOfMs` is the index's own last quote time, which
     // stands still after the close while option quotes and volume go on changing in the overnight session.
+    // True when chainAsOfMs is the index's own quote time; otherwise it fell back to our receive time.
+    chainAsOfIsIndexQuote: (chain as any).asOfBasis === "underlying_quote_time",
     chainReceivedAtMs: Number.isFinite(Number((chain as any).receivedAtMs)) ? Number((chain as any).receivedAtMs) : null,
     chainAsOfMs, chainAgeMs: chainAsOfMs != null ? Math.max(0, nowMs - chainAsOfMs) : null, chainStale,
     chainStaleReason: chainStale ? ((chain as any).staleReason ?? "re-served from cache after a failed refresh") : null,
