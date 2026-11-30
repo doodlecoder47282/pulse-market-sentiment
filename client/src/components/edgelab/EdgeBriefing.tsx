@@ -296,7 +296,7 @@ export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
               )}
               {["SPX", "$SPX", "$SPX.X", "^GSPC", "SPXW"].includes(String(d.symbol).toUpperCase()) && (
                 <div className="text-[11px] text-muted-foreground" data-testid="briefing-levels-scope-spx">
-                  The ceiling and floor here are SPY levels (every expiry out to 45 days) converted to SPX points at the current SPX-to-SPY price ratio. The turning point is read from SPX options out to 45 days. None of the three is the Signals card's level, which uses one SPX expiry.
+                  The ceiling and floor here are SPY levels (every expiry out to 45 days) converted to SPX points at the current SPX-to-SPY price ratio.{d.levels.zeroGamma != null ? " The turning point is read from SPX options out to 45 days." : ""} None of these is the Signals card's level, which uses one SPX expiry.
                 </div>
               )}
               {(() => {
