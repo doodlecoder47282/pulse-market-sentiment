@@ -12,6 +12,7 @@ import { ThemeProvider } from "@/components/ThemeContext";
 import PreMarketGate from "@/components/PreMarketGate";
 import ConnectionGate from "@/components/ConnectionGate";
 import { useEffect, useState } from "react";
+import { forgetLoginLink } from "@shared/loginLinkKeep";
 import { toast } from "@/hooks/use-toast";
 import { premarketGateEnabled } from "@/lib/prefs";
 import { SpeedInsights } from "@vercel/speed-insights/react";
@@ -35,6 +36,14 @@ function App() {
   // checklist is a personal opt-in (Settings), off by default, and never
   // required to reach the app.
   const [showPremarket, setShowPremarket] = useState(premarketGateEnabled);
+
+  // A page that loads with a sign-in result has used its login link, whatever the result: the server consumes
+  // the link's state on every callback. Forget the kept link during the first render, before Settings can
+  // read it back and show a dead link as usable (shared/loginLinkKeep.ts).
+  useState(() => {
+    try { if (new URLSearchParams(window.location.search).get("schwab")) forgetLoginLink(window.sessionStorage); } catch { /* storage or location unavailable */ }
+    return null;
+  });
 
   // Return from Schwab's sign-in page (automatic callback): show the result
   // once, refresh Schwab-fed data, and clean the address bar.
