@@ -51,3 +51,17 @@ test("the same option data gives the same levels at 6 PM, at 11 PM and at 3 AM",
   }
   assert.equal(six.pricedAsOfMs, settle);
 });
+
+import { pricingClockAt } from "../../server/odteForward";
+import { readFileSync } from "node:fs";
+
+test("Heatseeker prices its map on the same clock as the Signals map", () => {
+  assert.equal(pricingClockAt(etWallToEpochMs(DAY, 20 * 60)), settle, "evening: the last settle");
+  const noon = etWallToEpochMs(DAY, 12 * 60);
+  assert.equal(pricingClockAt(noon), noon, "session: now");
+  assert.equal(pricingClockAt(etWallToEpochMs("2026-10-13", 3 * 60)), settle, "small hours: still the last settle");
+  const hs = readFileSync(new URL("../../server/heatseeker.ts", import.meta.url), "utf8");
+  assert.match(hs, /const pricingMs = nowMsArg != null \? nowMsArg : pricingClockAt\(nowMs\);/);
+  assert.match(hs, /const T = contractYears\(expKey, c, pricingMs\);/);
+  assert.match(hs, /rowsFromChain\(chain, \{ expiryKeys: \[expKey\], spot, nowMs: pricingMs \}\)/);
+});

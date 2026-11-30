@@ -105,6 +105,18 @@ export function pricingClockMs(sessionState: "preopen" | "intraday" | "closed", 
   return settled != null && settled <= nowMs ? settled : nowMs;
 }
 
+/** The pricing clock for an instant, working out the session state from the exchange calendar itself. For
+ *  every map that prices options (Heatseeker's too), so two maps of one expiry never disagree by the clock. */
+export function pricingClockAt(nowMs: number): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(nowMs));
+  const hh = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10) % 24;
+  const mm = parseInt(parts.find((p) => p.type === "minute")?.value ?? "0", 10);
+  const nowMin = hh * 60 + mm;
+  const close = sessionCloseMinutes(etDate(nowMs));
+  const state = close != null && nowMin < REGULAR_OPEN_MIN ? "preopen" : close != null && nowMin < close ? "intraday" : "closed";
+  return pricingClockMs(state, nowMin, nowMs);
+}
+
 /** Which contract count the gamma figures use: open interest plus a quarter of today's volume (as served
  *  today), or open interest alone (the standard notional-gamma measure; master list X15). */
 export type GammaWeightMode = "hybrid" | "oi";
