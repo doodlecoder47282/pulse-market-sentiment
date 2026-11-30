@@ -12,6 +12,7 @@
  * Returned to the frontend every 5s (client-driven polling).
  */
 
+import { pricingClockAt } from "./odteForward";
 import type { OptionChainResponse } from "./schwab";
 import { contractYears, ivForClock } from "./chainClock";
 import { timeToExpiry } from "./timeToExpiry";
@@ -200,6 +201,10 @@ export function buildHeatseeker(
   // (T = 0), so picking it drew "unavailable" all evening while tomorrow's
   // chain was sitting there (server/odteForward.ts skips settled keys too, by date).
   const nowMs = nowMsArg ?? Date.now();
+  // The same pricing clock as the option map behind the Signals card (server/odteForward.ts): now during the
+  // session, the last settle outside it. Seen live 2026-11-29 with the market closed: this map's turning
+  // point 7,350 against the card's 7,298 for the same expiry, the two priced at different instants.
+  const pricingMs = nowMsArg != null ? nowMsArg : pricingClockAt(nowMs);
   // A key has settled when every contract in it has (AM SPX and PM SPXW can share a date key and
   // settle at different times, so the date alone does not decide it); a key with no contracts
   // falls back to the PM settlement of its date.
@@ -298,7 +303,7 @@ export function buildHeatseeker(
       if (!isFinite(strike)) continue;
       const contracts = strikesObj[strikeStr] || [];
       for (const c of contracts) {
-        const T = contractYears(expKey, c, nowMs);
+        const T = contractYears(expKey, c, pricingMs);
         if (!(T > 0)) continue; // settled: no risk left
         const vega = Number(c.vega) || 0;
         const theta = Number(c.theta) || 0;
@@ -421,14 +426,14 @@ export function buildHeatseeker(
   // across the window and take the zero crossing of net dealer gamma nearest
   // spot (gammaProfile.ts). Same per-contract clock as the greeks above
   // (rowsFromChain defaults to chainClock.contractYears).
-  const flipRows = rowsFromChain(chain, { expiryKeys: [expKey], spot, nowMs });
+  const flipRows = rowsFromChain(chain, { expiryKeys: [expKey], spot, nowMs: pricingMs });
   const flipOpts = {
     r,
     q,
     lowPct: 1 - windowPct / 100,
     highPct: 1 + windowPct / 100,
     nLevels: 121,
-    nowMs,
+    nowMs: pricingMs,
   };
   const flip = repricedFlipFromRows(flipRows, spot, flipOpts);
   const zeroGamma: number | null = flip.rowsUsed > 0 ? flip.zeroGamma : null;
