@@ -222,7 +222,7 @@ test("levels within a few points are one line on the picture, named by the optio
     { price: 7370, label: "max pain, Nov 30 expiry", source: "open interest" },
     { price: 7360, label: "wall above 7,360 + straddle high 7,359", source: "option map" },
     { price: 7335, label: "pin + magnet below", source: "option map" },
-    { price: 7331, label: "R1 7,331 + straddle low 7,329 + today's open 7,328", source: "level board" },
+    { price: 7331, label: "pivot R1 7,331 + today's open 7,328", source: "level board" },
     { price: 7323, label: "opening-range low", source: "level board" },
     { price: 7250, label: "prior-day low", source: "level board" },
   ], spot);
@@ -231,12 +231,16 @@ test("levels within a few points are one line on the picture, named by the optio
   assert.equal(below.length, 2);
   assert.equal(below[0].price, 7335, "the group is drawn at its option-map level");
   assert.equal(below[0].short, "pin");
-  assert.equal(below[0].also, 4, "pin + magnet below (2 names) and the three joined at 7,331: five names, one shown");
+  assert.equal(below[0].also, 3, "pin + magnet below (2 names) and the two joined at 7,331: four names, one shown");
   assert.equal(below[1].price, 7323);
   assert.ok(7335 - 7331 <= spot * OUTLOOK_GROUP_PCT && 7335 - 7323 > spot * OUTLOOK_GROUP_PCT);
   const above = ch.levels.filter((l) => l.side === "above");
   assert.deepEqual(above.map((l) => [l.price, l.short, l.also]), [[7370, "max pain, Nov 30 expiry", 0], [7360, "wall above", 1]]);
   assert.equal(shortLevelName("ceiling above 7,360 + top of the priced move 7,359"), "ceiling above");
   assert.equal(shortLevelName("prior-month close"), "prior-month close");
+  assert.equal(shortLevelName("pivot R1 7,352 + wall above 7,350", true), "wall above", "the option name is used wherever it sits in a joined line");
+  assert.equal(shortLevelName("pivot R1 7,352 + wall above 7,350"), "pivot R1");
+  const joined = outlookChart("2026-11-30", spot, ex, rankLevels([{ price: 7352, label: "pivot R1 7,352 + wall above 7,350", source: "option map, joined with board levels within a few points" }, { price: 7355, label: "prior-day high", source: "level board" }], spot), [])!;
+  assert.deepEqual(joined.levels.map((l) => [l.price, l.short, l.also]), [[7352, "wall above", 2]], "the group is named by its option-map level, by source, not by where the name sits");
   assert.equal(ch.levelsNotDrawn, levels.length - ch.levels.length);
 });

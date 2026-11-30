@@ -126,7 +126,7 @@ export default function Outlook({ active = true }: { active?: boolean }) {
         ) : (
           <>
             <div className="relative h-[300px] w-full overflow-hidden rounded border border-border/40 bg-background/40 sm:h-[340px]" data-testid="outlook-chart" role="img"
-              aria-label={`SPX ${px(spot!)} with the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} mapped levels and ${chart.events.length} scheduled events`}>
+              aria-label={`SPX ${px(spot!)} with the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} lines for ${chart.levels.length + chart.levelsNotDrawn} mapped levels and ${chart.events.length} scheduled events`}>
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
                 {/* the implied range: from the price today, widening to each expiry */}
                 {chart.cone.length > 0 && (
@@ -163,7 +163,7 @@ export default function Outlook({ active = true }: { active?: boolean }) {
               <span>time: today to {shortDate(chart.to)} · price axis: {px(chart.lo)} to {px(chart.hi)}</span>
             </div>
             {chart.levelsNotDrawn > 0 && (
-              <p className="mt-1 text-[11px] text-muted-foreground" data-testid="outlook-not-drawn">The picture shows the nearest two levels each way; levels within a few points of each other share one line. All {chart.levels.length + chart.levelsNotDrawn} are in the list below.</p>
+              <p className="mt-1 text-[11px] text-muted-foreground" data-testid="outlook-not-drawn">The picture shows the nearest two lines each way; levels within a few points of each other share one line. All {chart.levels.length + chart.levelsNotDrawn} are in the list below.</p>
             )}
             {chart.events.length > 0 && (
               <p className="mt-1 text-[11px] text-muted-foreground">Events: {chart.events.map((e) => `${e.label} ${shortDate(e.date)}`).join(" · ")}</p>

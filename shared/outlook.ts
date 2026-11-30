@@ -209,7 +209,7 @@ export interface OutlookChart {
    * months-long picture): `short` is the name shown, `also` how many more levels are in that group.
    */
   levels: Array<OutlookLevel & { y: number; short: string; also: number }>;
-  /** Levels that exist but are not drawn (further out, or outside the axis): counted, never silently dropped. */
+  /** Levels without a line of their own (further out, outside the axis, or sharing a drawn line): counted, never silently dropped. */
   levelsNotDrawn: number;
   expiries: Array<{ expiry: string; x: number; share: number | null }>;
   events: Array<OutlookEvent & { x: number }>;
@@ -219,11 +219,16 @@ export const OUTLOOK_LINES_PER_SIDE = 2;
 /** Levels this close together (a tenth of a percent of the price, about 7 SPX points) are one line on the picture. */
 export const OUTLOOK_GROUP_PCT = 0.001;
 
-/** A level from the option map is the group's name before a chart level at the same place. */
-const OPTION_NAME = /wall|magnet|flip|pin|ceiling|floor|turning/i;
+/** A level from the option map is the group's name before a chart level at the same place (the source says which). */
+const fromOptionMap = (l: { source: string }) => l.source.startsWith("option map");
+/** The option-map names a joined label can carry, wherever they sit in it. */
+const OPTION_NAME = /wall|magnet|flip|pin|straddle|ceiling|floor|turning/i;
 /** The first name of a joined label, without the price it repeats: "ceiling above 7,360 + top of ..." gives "ceiling above". */
-export function shortLevelName(label: string): string {
-  return label.split(" + ")[0].replace(/\s+[\d,]+(?:\.\d+)?$/, "").trim();
+export function shortLevelName(label: string, preferOption = false): string {
+  const parts = label.split(" + ");
+  // A joined board line can carry the option name anywhere ("pivot R1 7,352 + wall above 7,350").
+  const pick = (preferOption ? parts.find((x) => OPTION_NAME.test(x)) : undefined) ?? parts[0];
+  return pick.replace(/\s+[\d,]+(?:\.\d+)?$/, "").trim();
 }
 /** How many names a label carries ("a + b + c" is three). */
 const namesIn = (label: string) => label.split(" + ").length;
@@ -236,9 +241,9 @@ function groupLevels(sorted: OutlookLevel[], widthPts: number): Array<OutlookLev
     const members = [sorted[i]];
     let j = i + 1;
     while (j < sorted.length && Math.abs(sorted[j].price - sorted[i].price) <= widthPts) members.push(sorted[j++]);
-    const head = members.find((m) => OPTION_NAME.test(m.label)) ?? members[0];
+    const head = members.find(fromOptionMap) ?? members[0];
     const names = members.reduce((n, m) => n + namesIn(m.label), 0);
-    out.push({ ...head, short: shortLevelName(head.label), also: names - 1 });
+    out.push({ ...head, short: shortLevelName(head.label, fromOptionMap(head)), also: names - 1 });
     i = j;
   }
   return out;
