@@ -21,7 +21,7 @@ import OpenAI from "openai";
 import { getTickerAlpha, type TickerAlpha } from "./tickerAlpha";
 import { buildPivotProjection, type PivotProjectionResponse } from "./pivotProjection";
 import { getPriceHistory } from "./schwab";
-import { noOutlookSizing, normalizeScenarioWeights } from "./outlookVerdictMath";
+import { noOutlookSizing, LEAN_LINE, pctTo, outlookSchwabSymbol, POSITIONING_NOT_SCORED } from "./outlookVerdictMath";
 
 export type Direction = "BULL" | "BEAR" | "NEUTRAL";
 
@@ -49,11 +49,13 @@ export interface OutlookVerdict {
   counterargument: string;
   /** One-line plain-English thesis */
   thesis: string;
+  /** Why option positioning is shown as facts and is not part of the lean. */
+  positioningNote?: string;
   /** Three-path scenarios — sum to 100 */
   scenarios: {
-    bull: { prob: number; targetPct: number; thesis: string };
-    base: { prob: number; targetPct: number; thesis: string };
-    bear: { prob: number; targetPct: number; thesis: string };
+    bull: { prob: number; targetPct: number | null; thesis: string };
+    base: { prob: number; targetPct: number | null; thesis: string };
+    bear: { prob: number; targetPct: number | null; thesis: string };
   };
   /** What to watch for confirmation/invalidation */
   triggers: string[];
@@ -109,42 +111,24 @@ function deterministicVerdict(
   pivots: PivotProjectionResponse | null,
   spot: number,
 ): OutlookVerdict {
-  const c = alpha.rollup.composite; // -100..100
+  const c = alpha.rollup.composite; // -100..100: headline tone and chatter tone (positioning is not scored)
   let direction: Direction = "NEUTRAL";
-  if (c >= 25) direction = "BULL";
-  else if (c <= -25) direction = "BEAR";
+  if (c >= LEAN_LINE) direction = "BULL";
+  else if (c <= -LEAN_LINE) direction = "BEAR";
 
-  // Use nearest magnet on the side of the bias as the target; nearest opposite
-  // magnet as the invalidation level. Re-anchor side using live spot — the pivot
-  // engine tags side from its own (potentially stale) bar spot, so we re-bucket.
-  let target: number | null = null;
-  let invalidation: number | null = null;
+  // The nearest mapped level each way, measured from the live spot (the pivot engine tags sides from its own
+  // bar close). A level two or more kinds agree on is preferred. No level: null, never an invented percentage
+  // (the old fallback was spot +4% / -2%).
+  let levelAbove: number | null = null;
+  let levelBelow: number | null = null;
   if (pivots && pivots.levels?.length > 0 && spot > 0) {
-    const above = pivots.levels
-      .filter((l) => l.price > spot)
-      .sort((a, b) => a.price - b.price); // closest above first
-    const below = pivots.levels
-      .filter((l) => l.price < spot)
-      .sort((a, b) => b.price - a.price); // closest below first
-    if (direction === "BULL") {
-      const magnetAbove = above.find((l) => l.confluence >= 2) ?? above[0];
-      const magnetBelow = below.find((l) => l.confluence >= 2) ?? below[0];
-      target = magnetAbove?.price ?? null;
-      invalidation = magnetBelow?.price ?? null;
-    } else if (direction === "BEAR") {
-      const magnetBelow = below.find((l) => l.confluence >= 2) ?? below[0];
-      const magnetAbove = above.find((l) => l.confluence >= 2) ?? above[0];
-      target = magnetBelow?.price ?? null;
-      invalidation = magnetAbove?.price ?? null;
-    } else {
-      target = null;
-      invalidation = null;
-    }
+    const above = pivots.levels.filter((l) => l.price > spot).sort((a, b) => a.price - b.price);
+    const below = pivots.levels.filter((l) => l.price < spot).sort((a, b) => b.price - a.price);
+    levelAbove = (above.find((l) => l.confluence >= 2) ?? above[0])?.price ?? null;
+    levelBelow = (below.find((l) => l.confluence >= 2) ?? below[0])?.price ?? null;
   }
-  if (target == null && direction !== "NEUTRAL") {
-    target = direction === "BULL" ? spot * 1.04 : spot * 0.96;
-    invalidation = direction === "BULL" ? spot * 0.98 : spot * 1.02;
-  }
+  const target = direction === "BULL" ? levelAbove : direction === "BEAR" ? levelBelow : null;
+  const invalidation = direction === "BULL" ? levelBelow : direction === "BEAR" ? levelAbove : null;
 
   // Without a spot (no Schwab) the move is undefined: null, never NaN (NaN
   // serialises as null and crashed the card's toFixed).
@@ -156,7 +140,7 @@ function deterministicVerdict(
     rr = risk > 0 ? Number((reward / risk).toFixed(2)) : null;
   }
 
-  // Scenarios — distribute around composite
+  // Scenario weights: hand-set, not probabilities (the card says so).
   const bullProb = direction === "BULL" ? 50 : direction === "BEAR" ? 20 : 30;
   const bearProb = direction === "BEAR" ? 50 : direction === "BULL" ? 20 : 30;
   const baseProb = 100 - bullProb - bearProb;
@@ -165,12 +149,14 @@ function deterministicVerdict(
   // No position size. The former "quarter-Kelly" was |composite|/100 x 0.25,
   // which has no win probability or payoff in it, so it was not Kelly.
 
+  const px = (n: number | null) => (n != null ? n.toFixed(2) : "none mapped");
+  const social = alpha.rollup.socialBias;
+  // Sentences state what was computed. The old text asserted conditions nobody checked (crowded longs, a
+  // tailwind from positioning) in the same words on every ticker.
   const counter =
-    direction === "BULL"
-      ? "Crowded long sentiment + close to call wall = limited upside before dealers fade the move."
-      : direction === "BEAR"
-      ? "Put wall + heavy P/C OI = strong downside hedge already on; positioning fuel for a squeeze."
-      : "No directional signal — pass or wait for a hard catalyst.";
+    direction === "NEUTRAL"
+      ? "Nothing in the inputs leans either way."
+      : "This lean comes from headline tone and chatter tone only. Neither has a measured record on this card, and option positioning is not part of it.";
 
   return {
     direction,
@@ -185,39 +171,32 @@ function deterministicVerdict(
     counterargument: counter,
     thesis:
       direction === "NEUTRAL"
-        ? `No edge — pass. Composite ${c}. Wait for a hard catalyst or social vol spike.`
-        : `${direction === "BULL" ? "Bullish" : "Bearish"} bias from composite ${c} (news ${alpha.rollup.newsBias}/social ${alpha.rollup.socialBias ?? "not available"}/positioning ${alpha.rollup.positioningBias}). Magnet ${target?.toFixed(2) ?? "n/a"}, invalidation ${invalidation?.toFixed(2) ?? "n/a"}.`,
+        ? `No lean. Headline tone ${alpha.rollup.newsBias} and chatter tone ${social ?? "not available"} net to ${c} on a scale of -100 to 100; a lean needs ${LEAN_LINE} either way.`
+        : `Leans ${direction === "BULL" ? "up" : "down"}: headline tone ${alpha.rollup.newsBias}, chatter tone ${social ?? "not available"}, net ${c}. Nearest mapped level that way ${px(target)}; the other way ${px(invalidation)}.`,
+    positioningNote: POSITIONING_NOT_SCORED,
     scenarios: {
       bull: {
         prob: bullProb,
-        targetPct:
-          direction === "BULL"
-            ? expectedMovePct ?? 3
-            : Math.abs(expectedMovePct ?? 3) * 0.5,
-        thesis: "Magnet to nearest stacked resistance, positioning tailwind.",
+        targetPct: pctTo(levelAbove, spot),
+        thesis: levelAbove != null ? `Up to the nearest mapped level above, ${levelAbove.toFixed(2)}.` : "No mapped level above.",
       },
       base: {
         prob: baseProb,
         targetPct: 0,
-        thesis: "Range-bound chop around current pivots, no catalyst.",
+        thesis: "Stays between the nearest mapped levels.",
       },
       bear: {
         prob: bearProb,
-        targetPct:
-          direction === "BEAR"
-            ? expectedMovePct ?? -3
-            : -Math.abs(expectedMovePct ?? 3) * 0.5,
-        thesis: "Reject magnet, lose put wall, gamma flip negative.",
+        targetPct: pctTo(levelBelow, spot),
+        thesis: levelBelow != null ? `Down to the nearest mapped level below, ${levelBelow.toFixed(2)}.` : "No mapped level below.",
       },
     },
     triggers: [
-      target != null
-        ? `Close ${direction === "BULL" ? "above" : "below"} ${target.toFixed(2)} confirms`
-        : "No clean confirmation level — pass",
-      invalidation != null ? `Invalidation at ${invalidation.toFixed(2)}` : "No clean invalidation level",
+      target != null ? `Nearest mapped level in the direction of the lean: ${target.toFixed(2)}` : "No lean, so no level to watch for it",
+      invalidation != null ? `Nearest mapped level against the lean: ${invalidation.toFixed(2)}` : "No level against a lean",
       alpha.social.volumeZ >= 2
-        ? `Social vol z=${alpha.social.volumeZ.toFixed(1)} — unusual chatter, weight behavioral edge`
-        : "Social volume normal",
+        ? `Chatter volume is unusual (z ${alpha.social.volumeZ.toFixed(1)})`
+        : "Chatter volume normal",
     ],
     provider: "deterministic",
   };
@@ -380,46 +359,20 @@ async function callOpenAiSynthesis(payload: string): Promise<any | null> {
 function normalizeVerdict(raw: any, fallback: OutlookVerdict, provider: OutlookVerdict["provider"]): OutlookVerdict {
   if (!raw || typeof raw !== "object") return fallback;
   const sc = raw.scenarios || {};
-  // Heuristic weights forced to integers summing to exactly 100 (bull + bear
-  // above 100 are scaled down; non-numeric values fall back).
-  const w = normalizeScenarioWeights(sc.bull?.prob, sc.bear?.prob, {
-    bull: fallback.scenarios.bull.prob,
-    bear: fallback.scenarios.bear.prob,
-  });
-  const bp = w.bull;
-  const xp = w.bear;
-  const np = w.base;
+  // A language model writes sentences here, nothing else. Direction, score, levels, percentages and scenario
+  // weights are the rule-based ones: a number a narrative model wrote is not a calculation, and the card
+  // would have shown it as one.
+  const text = (x: unknown, fb: string) => (typeof x === "string" && x.trim() ? x : fb);
   return {
-    direction: (raw.direction === "BULL" || raw.direction === "BEAR" || raw.direction === "NEUTRAL")
-      ? raw.direction : fallback.direction,
-    confidence: Math.max(0, Math.min(100, Number(raw.confidence ?? fallback.confidence))),
-    targetPrice: typeof raw.targetPrice === "number" ? raw.targetPrice : fallback.targetPrice,
-    expectedMovePct: typeof raw.expectedMovePct === "number" ? raw.expectedMovePct : fallback.expectedMovePct,
-    rr: typeof raw.rr === "number" ? raw.rr : fallback.rr,
-    // Never take a size from a narrative model: kellyFrac is always 0.
+    ...fallback,
     kellyFrac: 0,
     sizing: noOutlookSizing(),
-    invalidation: typeof raw.invalidation === "number" ? raw.invalidation : fallback.invalidation,
-    edgeType: ["informational","analytical","behavioral","environmental","none"].includes(raw.edgeType)
-      ? raw.edgeType : fallback.edgeType,
-    counterargument: typeof raw.counterargument === "string" ? raw.counterargument : fallback.counterargument,
-    thesis: typeof raw.thesis === "string" ? raw.thesis : fallback.thesis,
+    counterargument: text(raw.counterargument, fallback.counterargument),
+    thesis: text(raw.thesis, fallback.thesis),
     scenarios: {
-      bull: {
-        prob: bp,
-        targetPct: finiteOr(Number(sc.bull?.targetPct), fallback.scenarios.bull.targetPct),
-        thesis: String(sc.bull?.thesis ?? fallback.scenarios.bull.thesis),
-      },
-      base: {
-        prob: np,
-        targetPct: finiteOr(Number(sc.base?.targetPct), fallback.scenarios.base.targetPct),
-        thesis: String(sc.base?.thesis ?? fallback.scenarios.base.thesis),
-      },
-      bear: {
-        prob: xp,
-        targetPct: finiteOr(Number(sc.bear?.targetPct), fallback.scenarios.bear.targetPct),
-        thesis: String(sc.bear?.thesis ?? fallback.scenarios.bear.thesis),
-      },
+      bull: { ...fallback.scenarios.bull, thesis: text(sc.bull?.thesis, fallback.scenarios.bull.thesis) },
+      base: { ...fallback.scenarios.base, thesis: text(sc.base?.thesis, fallback.scenarios.base.thesis) },
+      bear: { ...fallback.scenarios.bear, thesis: text(sc.bear?.thesis, fallback.scenarios.bear.thesis) },
     },
     triggers: Array.isArray(raw.triggers) && raw.triggers.length > 0
       ? raw.triggers.slice(0, 6).map(String) : fallback.triggers,
@@ -429,7 +382,6 @@ function normalizeVerdict(raw: any, fallback: OutlookVerdict, provider: OutlookV
 
 // ---- 10-min synthesis cache ----
 
-const finiteOr = (n: number, fallback: number): number => (Number.isFinite(n) ? n : Number.isFinite(fallback) ? fallback : 0);
 
 const _verdictCache = new Map<string, { ts: number; verdict: OutlookVerdict }>();
 const VERDICT_TTL_MS = 10 * 60 * 1000;
@@ -441,7 +393,9 @@ export async function buildTickerOutlook(ticker: string, opts?: { forceVerdict?:
   const warnings: string[] = [];
 
   // Bars for pivot projection
-  const schwabSymbol = t === "^GSPC" ? "$SPX" : t;
+  // The prefix is stripped above, so "^GSPC" never matched here and the index was asked for under a symbol
+  // Schwab does not answer (no bars, so no pivot levels on this card for SPX).
+  const schwabSymbol = outlookSchwabSymbol(t);
   const bars = await getBarsFor(schwabSymbol);
   if (bars.length < 30) warnings.push(`Insufficient bars for ${t} (${bars.length})`);
 

@@ -16,10 +16,12 @@ test("NaN serialises as null, which is why the server must never emit it", () =>
   assert.equal(JSON.stringify({ targetPct: (0 - 0) / 0 }), '{"targetPct":null}');
 });
 
-test("server: expected move is null without a positive spot; LLM scenario targets fall back when not finite", () => {
+test("server: expected move is null without a positive spot; a language model supplies sentences only", () => {
   const s = src("server/tickerOutlook.ts");
   assert.match(s, /const expectedMovePct = target != null && spot > 0 \? \(\(target - spot\) \/ spot\) \* 100 : null;/);
-  assert.equal((s.match(/targetPct: finiteOr\(Number\(sc\.(bull|base|bear)\?\.targetPct\), fallback\.scenarios\.\1\.targetPct\)/g) || []).length, 3);
+  // A language model no longer supplies scenario targets at all: each scenario keeps the rule-based numbers.
+  assert.equal((s.match(/(bull|base|bear): \{ \.\.\.fallback\.scenarios\.\1, thesis: text\(/g) || []).length, 3);
+  assert.ok(!/raw\.(direction|confidence|targetPrice|expectedMovePct|rr|invalidation)\b/.test(s), "no number or direction is taken from a narrative model");
 });
 
 test("client: the scenario card prints n/a for a null or non-finite target instead of calling toFixed on it", () => {

@@ -54,11 +54,13 @@ interface OutlookVerdict {
   invalidation: number | null;
   edgeType: "informational" | "analytical" | "behavioral" | "environmental" | "none";
   counterargument: string;
+  /** Why option positioning is shown as facts and is not part of the lean. */
+  positioningNote?: string;
   thesis: string;
   scenarios: {
-    bull: { prob: number; targetPct: number; thesis: string };
-    base: { prob: number; targetPct: number; thesis: string };
-    bear: { prob: number; targetPct: number; thesis: string };
+    bull: { prob: number; targetPct: number | null; thesis: string };
+    base: { prob: number; targetPct: number | null; thesis: string };
+    bear: { prob: number; targetPct: number | null; thesis: string };
   };
   triggers: string[];
   provider?: "anthropic" | "openai" | "deterministic";
@@ -653,8 +655,11 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
               {/* Positioning row */}
               <div className="rounded border border-border/40 bg-muted/10 p-2">
                 <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  positioning
+                  positioning · facts, not part of the lean
                 </div>
+                {v.positioningNote && (
+                  <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground" data-testid="outlook-positioning-note">{v.positioningNote}</p>
+                )}
                 <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 md:grid-cols-6">
                   <KV
                     label="regime"
