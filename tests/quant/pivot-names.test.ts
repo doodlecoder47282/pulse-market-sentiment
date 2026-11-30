@@ -55,7 +55,7 @@ test("the pivot route passes its turning point once, so it is not counted as agr
 test("the Chart tab's outlook card names its levels too, and the stack-break line counts kinds of level", () => {
   const c = readFileSync(new URL("../../client/src/components/TickerOutlookCard.tsx", import.meta.url), "utf8");
   assert.match(c, /\{pivotName\(l\.label, l\.side\)\}/);
-  assert.match(c, /stackedWith\.map\(\(c\) => pivotName\(c\)\)/);
+  assert.match(c, /stackedWith\.map\(\(c\) => pivotName\(c, q\.data\?\.pivots\?\.levels\.find\(/, "a stacked level carries its own side, from the full list");
   // The key stays the code.
   assert.match(c, /data-testid=\{`pivot-\$\{l\.label\}`\}/);
   const t = readFileSync(new URL("../../server/tickerOutlook.ts", import.meta.url), "utf8");

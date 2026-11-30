@@ -835,7 +835,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                           )}
                           {l.stackedWith.length > 0 && (
                             <span className="text-[11px] text-muted-foreground">
-                              + {l.stackedWith.map((c) => pivotName(c)).join(", ")}
+                              + {l.stackedWith.map((c) => pivotName(c, q.data?.pivots?.levels.find((x) => x.label === c)?.side)).join(", ")}
                             </span>
                           )}
                         </div>
