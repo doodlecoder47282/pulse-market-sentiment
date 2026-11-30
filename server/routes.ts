@@ -1551,7 +1551,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               callWall: cw != null ? cw * scale : null,
               putWall: pw != null ? pw * scale : null,
               gammaFlip: gf != null ? gf * scale : null,
-              zeroGamma: gf != null ? gf * scale : null,
+              // Not a second measure: this route has one turning point. Passing it twice drew one price under
+              // two names and counted it as two kinds of level agreeing ("x2" on its own copy).
+              zeroGamma: null,
             };
             if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = "the SPY option snapshot holds no ceiling, floor or turning point right now"; }
           } else {

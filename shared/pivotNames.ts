@@ -2,7 +2,12 @@
 // The server keeps the codes as keys (history and selection are keyed on them); this is what the reader sees.
 
 /** "Q-S1" -> "Quarterly support 1", "VN2" -> "Busy price 2", "callWall" -> "45-day ceiling". Unknown codes pass through. */
-export function pivotName(code: string): string {
+export function pivotName(code: string, side?: "above" | "below" | "at" | null): string {
+  // A "floor" above the price, or a "ceiling" below it, is a contradiction to the reader (seen live
+  // 2026-11-30: "Drifting toward 45-day floor (7314.32, +0.23%)", the biggest put strike sitting above the
+  // index). On the wrong side the level is named for what it is, not for a job it is not doing.
+  if (code === "putWall" && side === "above") return "45-day biggest put level";
+  if (code === "callWall" && side === "below") return "45-day biggest call level";
   const m = /^([MQ])-(PP|R|S)(\d)?$/.exec(code);
   if (m) {
     const span = m[1] === "M" ? "Monthly" : "Quarterly";
@@ -22,8 +27,8 @@ export function pivotName(code: string): string {
 }
 
 /** A sentence that carries level codes ("Drifting toward putWall ... stacked with M-S2, Q-S2"), with each code in whole words. */
-export function pivotWords(text: string): string {
-  return text.replace(/\b(?:[MQ]-(?:PP|[RS]\d)|VN\d+|SMA\d+|callWall|putWall|gammaFlip|zeroGamma)\b/g, (code) => pivotName(code));
+export function pivotWords(text: string, sideOf?: (code: string) => "above" | "below" | "at" | null | undefined): string {
+  return text.replace(/\b(?:[MQ]-(?:PP|[RS]\d)|VN\d+|SMA\d+|callWall|putWall|gammaFlip|zeroGamma)\b/g, (code) => pivotName(code, sideOf?.(code) ?? null));
 }
 
 /** One sentence per family of level, for the list under the chart. */
@@ -32,5 +37,5 @@ export const PIVOT_FAMILIES: Array<{ name: string; means: string }> = [
   { name: "Quarterly pivot, resistance, support", means: "the same idea from last quarter's high, low and close, spaced by fixed ratios of that range." },
   { name: "Busy price", means: "a price where an unusually large share of past trading took place. 1 is the busiest." },
   { name: "20-, 50- and 200-day average", means: "the average closing price over that many sessions." },
-  { name: "45-day ceiling, floor, turning point", means: "option levels from all SPY expiries inside 45 days; on the SPX chart they are converted to SPX points at the current SPX-to-SPY price ratio. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ." },
+  { name: "45-day ceiling, floor, turning point", means: "option levels from all SPY expiries inside 45 days; on the SPX chart they are converted to SPX points at the current SPX-to-SPY price ratio. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ. The floor is the strike with the most put positioning and the ceiling the one with the most call positioning; when that strike is on the other side of the price it is shown as the biggest put level or biggest call level, since it is not acting as a floor or ceiling there." },
 ];

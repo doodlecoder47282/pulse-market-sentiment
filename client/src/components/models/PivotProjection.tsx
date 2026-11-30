@@ -264,7 +264,7 @@ export default function PivotProjection({
                     data-testid={`badge-pattern-${p.setup}`}
                   >
                     <span className="font-bold uppercase tracking-wider">{patternLabel(p.setup)}</span>
-                    <span className="ml-2 min-w-0 text-muted-foreground/80">{pivotWords(p.message)}</span>
+                    <span className="ml-2 min-w-0 text-muted-foreground/80">{pivotWords(p.message, (code) => data.levels.find((l) => l.label === code)?.side)}</span>
                     <span className="ml-2 font-mono text-[11px] opacity-70">
                       score {(p.confidence * 100).toFixed(0)}/100 hand-set
                     </span>
@@ -396,7 +396,7 @@ export default function PivotProjection({
                         fontFamily="monospace"
                         fontWeight={lv.tier === "magnet" ? 700 : 400}
                       >
-                        {pivotName(lv.label)} · {lv.price.toFixed(2)}
+                        {pivotName(lv.label, lv.side)} · {lv.price.toFixed(2)}
                         {lv.confluence > 1 ? ` ×${lv.confluence}` : ""}
                       </text>
                     </g>
@@ -466,7 +466,7 @@ export default function PivotProjection({
                 <div className="mt-3 rounded border border-amber-500/30 bg-amber-500/5 p-3 font-mono text-[11px]">
                   <div className="flex items-center gap-2">
                     <Target className="h-3 w-3 text-amber-400" />
-                    <span className="font-bold text-amber-300">{pivotName(lv.label)}</span>
+                    <span className="font-bold text-amber-300">{pivotName(lv.label, lv.side)}</span>
                     <span className="text-muted-foreground">·</span>
                     <span className="text-foreground">{lv.price.toFixed(2)}</span>
                     <span className="text-muted-foreground">·</span>
@@ -496,7 +496,7 @@ export default function PivotProjection({
                   {lv.stackedWith.length > 0 && (
                     <div className="mt-1.5 text-muted-foreground">
                       stacked with:{" "}
-                      <span className="text-foreground">{lv.stackedWith.map(pivotName).join(", ")}</span>
+                      <span className="text-foreground">{lv.stackedWith.map((c) => pivotName(c, data.levels.find((l) => l.label === c)?.side)).join(", ")}</span>
                     </div>
                   )}
                   <div className="mt-1 text-muted-foreground">
