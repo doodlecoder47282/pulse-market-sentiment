@@ -39,7 +39,7 @@ test("labels: unknown gamma is not shown as positive, no knife edge without a zo
   assert.doesNotMatch(p, /a\.gammaAtSpot >= 0\s*\?\s*\{ text: "POS/);
   assert.match(p, /side of the turning point not read/);
   assert.doesNotMatch(p, /KNIFE EDGE|Sell zone|Buy zone|FIRST FLIP|NEG-Γ ENTRY/);
-  assert.match(p, /NO DOUBLE-ZERO ZONE \(charm zero not found\)/);
+  assert.match(p, /NO TIME-DECAY FLIP FOUND, so there is no zone to be inside or outside/);
   assert.match(p, /near charm zero/);
   const h = read("server/headline.ts");
   assert.match(h, /function regimeTone\(_r: string\): "bull" \| "bear" \| "neutral" \| "warning" \{\s*return "neutral";/);
