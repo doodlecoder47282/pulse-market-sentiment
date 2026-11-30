@@ -543,7 +543,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
 
       <div className="mt-2 text-[11px] text-muted-foreground leading-tight [column-span:all]">
         Red = resistance · Green = support<br />
-        Cyan = pivot/data · Yellow = flip zone<br />
+        Cyan = pivot/data · Yellow = turning point to time-decay flip<br />
         Above the turning point hedging calms moves · below it hedging adds to them
       </div>
     </div>
@@ -991,7 +991,7 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
       </span>
       <span>|</span>
       <span>
-        {horizon.levelSource ? "model net gamma" : "GAMMA"} {a.gammaAtSpot >= 0 ? "+" : ""}{a.gammaAtSpot.toLocaleString()}
+        dealer net gamma {a.gammaAtSpot >= 0 ? "+" : "-"}${Math.abs(a.gammaAtSpot).toLocaleString()}M per 1% move
       </span>
       <span>|</span>
       {zg && (
