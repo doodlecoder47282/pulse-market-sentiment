@@ -4178,6 +4178,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   // 5-second cache — matches frontend polling cadence
   const heatseekerCache = new Map<string, { at: number; data: any }>();
   const HEATSEEKER_CACHE_MS = 5_000;
+  const sharedTurningPointCache = new Map<string, { at: number; value: any }>();
+  const SHARED_TURNING_POINT_MS = 60_000;
 
   // Trade environment — fused no-trade/chop/normal/loaded/strike classifier
   app.get("/api/trade-environment", async (_req, res) => {
@@ -4261,6 +4263,26 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       result.chainCoverage = chain.strikeCoverage
         ? { belowPct: chain.strikeCoverage.belowPct, abovePct: chain.strikeCoverage.abovePct, complete: chain.strikeCoverage.complete }
         : null;
+      // One turning point across tabs (docs/OPERATING_FRAMEWORK.md section 7): when this map's expiry is the
+      // one behind the Signals card ("Today" or "This week"), the header shows that card's turning point.
+      // The map's own figure stays in totals.zeroGamma (the trade environment reads it) and is named as this
+      // tab's own in the details row. Expiries further out than a week are never the card's, so are not asked.
+      result.sharedTurningPoint = null;
+      if (usedSymbol === "$SPX" && typeof result.dte === "number" && result.dte <= 8) {
+        // Kept a minute per expiry: this route is polled every 5 seconds, and each ask re-prices the whole
+        // shared map and, with only this tab open, costs Schwab requests of its own.
+        const kept = sharedTurningPointCache.get(result.expiry);
+        if (kept && Date.now() - kept.at < SHARED_TURNING_POINT_MS) {
+          result.sharedTurningPoint = kept.value;
+        } else {
+          try {
+            const { sharedLevels, sharedTurningPointFor } = await import("./sharedLevels");
+            result.sharedTurningPoint = await sharedTurningPointFor(result.expiry, (view) => sharedLevels("$SPX", view));
+          } catch { result.sharedTurningPoint = null; }
+          if (sharedTurningPointCache.size > 32) sharedTurningPointCache.clear();
+          sharedTurningPointCache.set(result.expiry, { at: Date.now(), value: result.sharedTurningPoint });
+        }
+      }
       heatseekerCache.set(cacheKey, { at: Date.now(), data: result });
       res.json(result);
     } catch (e: any) {
