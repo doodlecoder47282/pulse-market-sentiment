@@ -21,6 +21,11 @@ export function pivotName(code: string): string {
   return code;
 }
 
+/** A sentence that carries level codes ("Drifting toward putWall ... stacked with M-S2, Q-S2"), with each code in whole words. */
+export function pivotWords(text: string): string {
+  return text.replace(/\b(?:[MQ]-(?:PP|[RS]\d)|VN\d+|SMA\d+|callWall|putWall|gammaFlip|zeroGamma)\b/g, (code) => pivotName(code));
+}
+
 /** One sentence per family of level, for the list under the chart. */
 export const PIVOT_FAMILIES: Array<{ name: string; means: string }> = [
   { name: "Monthly pivot, resistance, support", means: "worked out from last month's high, low and close. Resistance 1 to 3 sit above the pivot, support 1 to 3 below." },

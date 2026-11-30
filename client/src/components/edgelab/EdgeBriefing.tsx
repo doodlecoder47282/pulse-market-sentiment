@@ -289,6 +289,16 @@ export default function EdgeBriefing({ defaultSymbol = "SPY" }: Props) {
                 <LevelChip label="your lower level" value={d.levels.vomma.down} hint="typed in by you on Heatseeker (weekly targets); entered there as lower vomma" />
                 <LevelChip label="your pin level" value={d.levels.charm} hint="typed in by you on Heatseeker (weekly targets); entered there as charm" />
               </div>
+              {String(d.symbol).toUpperCase() === "SPY" && (
+                <div className="text-[11px] text-muted-foreground" data-testid="briefing-levels-scope">
+                  These three are read from SPY options across every expiry out to 45 days, in SPY prices. They are a different measure from the SPX levels on the Signals card, which use one expiry, so the two sets are not meant to line up.
+                </div>
+              )}
+              {["SPX", "$SPX", "$SPX.X", "^GSPC", "SPXW"].includes(String(d.symbol).toUpperCase()) && (
+                <div className="text-[11px] text-muted-foreground" data-testid="briefing-levels-scope-spx">
+                  The ceiling and floor here are SPY levels (every expiry out to 45 days) converted to SPX points at the current SPX-to-SPY price ratio.{d.levels.zeroGamma != null ? " The turning point is read from SPX options out to 45 days." : ""} None of these is the Signals card's level, which uses one SPX expiry.
+                </div>
+              )}
               {(() => {
                 const missing = ([["ceiling above", d.levels.callWall], ["floor below", d.levels.putWall], ["turning point", d.levels.zeroGamma]] as Array<[string, number | null]>).filter(([, v]) => v == null).map(([n]) => n);
                 return missing.length ? <div className="text-[11px] text-amber-300" data-testid="briefing-levels-missing">Not read in this run: {missing.join(", ")}.</div> : null;

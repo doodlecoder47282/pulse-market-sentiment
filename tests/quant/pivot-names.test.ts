@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { pivotName, PIVOT_FAMILIES } from "../../shared/pivotNames";
+import { pivotName, pivotWords, PIVOT_FAMILIES } from "../../shared/pivotNames";
 
 test("every code the server makes has a whole-word name", () => {
   assert.equal(pivotName("Q-S1"), "Quarterly support 1");
@@ -24,4 +24,16 @@ test("the chart prints the names and explains them", () => {
   assert.match(c, /data-testid="pivot-names-legend"/);
   // The key stays the code: selection and history are keyed on it.
   assert.match(c, /data-testid=\{`pivot-level-\$\{lv\.label\}`\}/);
+});
+
+test("a sentence carrying level codes reads in whole words", () => {
+  assert.equal(
+    pivotWords("Drifting toward putWall (7300.00, +0.03%) · stacked with M-S2, Q-S2"),
+    "Drifting toward 45-day floor (7300.00, +0.03%) · stacked with Monthly support 2, Quarterly support 2",
+  );
+  assert.equal(pivotWords("M-PP rejection, closed lower"), "Monthly pivot rejection, closed lower");
+  assert.equal(pivotWords("no codes here, SMA200 aside"), "no codes here, 200-day average aside");
+  const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
+  assert.match(c, /pivotWords\(p\.message\)/);
+  assert.match(c, /stackedWith\.map\(pivotName\)/);
 });

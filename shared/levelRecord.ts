@@ -91,38 +91,53 @@ export function sessionTouches(date: string, bars: IntraBar[], daily: DayBar[], 
   for (const g of groups) {
     const { from, price } = g;
     if (from >= bars.length) continue;
-    // Where the level sits before it can be touched: the open for calendar levels, the last close inside the range for the opening range.
-    const ref = from === 0 ? bars[0].open : bars[from - 1].close;
-    if (Math.abs(price - ref) < rules.awayPts) { startedNear++; continue; }
-    const side: "above" | "below" = price > ref ? "above" : "below";
-    let ti = -1;
-    let gapBefore = false;
-    for (let i = from; i < bars.length; i++) {
-      if (i > 0 && bars[i].t - bars[i - 1].t > 60_000) gapBefore = true; // the first scanned bar is checked against the one before it too
-      if (side === "above" ? bars[i].high >= price : bars[i].low <= price) { ti = i; break; }
-    }
-    if (ti < 0) continue;
-    const t0 = bars[ti].t;
-    const end = t0 + rules.horizonMin * 60_000;
-    const through = (b: IntraBar) => (side === "above" ? b.close >= price + rules.throughPts : b.close <= price - rules.throughPts);
-    const away = (b: IntraBar) => (side === "above" ? b.close <= price - rules.awayPts : b.close >= price + rules.awayPts);
-    let outcome: TouchOutcome = "neither";
-    let last = t0;
-    let gap = gapBefore;
-    let resolved = false;
-    // The touch bar's own close counts, either way.
-    if (!gap && through(bars[ti])) { outcome = "broke"; resolved = true; }
-    else if (!gap && away(bars[ti])) { outcome = "held"; resolved = true; }
-    for (let i = ti + 1; !gap && !resolved && i < bars.length && bars[i].t <= end; i++) {
-      if (bars[i].t - last > 60_000) { gap = true; break; }
-      last = bars[i].t;
-      if (through(bars[i])) { outcome = "broke"; resolved = true; }
-      else if (away(bars[i])) { outcome = "held"; resolved = true; }
-    }
-    if (gap || (!resolved && last < end)) outcome = "ungraded"; // a missing minute, or the session ended inside the horizon
-    touches.push({ date, key: g.keys.join("+"), label: g.labels.join(" + "), keys: g.keys, price, side, touchedAt: t0, outcome });
+    const g1 = gradeFirstTouch(bars, from, price, rules);
+    if (g1 === "started_near") { startedNear++; continue; }
+    if (g1 == null) continue;
+    touches.push({ date, key: g.keys.join("+"), label: g.labels.join(" + "), keys: g.keys, price, side: g1.side, touchedAt: g1.touchedAt, outcome: g1.outcome });
   }
   return { date, skipped: null, touches: touches.sort((a, b) => a.touchedAt - b.touchedAt), startedNear };
+}
+
+/**
+ * The first touch of ONE price from bar `from` on, and what followed, by the rules above. "started_near": the
+ * price sat within `awayPts` of where the index was when the level could first be acted on. null: never
+ * reached. Shared by the calendar-level record here and the option-level record (shared/optionLevelRecord.ts),
+ * so both are scored by one yardstick.
+ */
+export function gradeFirstTouch(bars: IntraBar[], from: number, price: number, rules: LevelRecordRules = LEVEL_RECORD_RULES):
+  "started_near" | null | { side: "above" | "below"; touchedAt: number; outcome: TouchOutcome } {
+  if (from >= bars.length) return null;
+  // Where the level sits before it can be touched: the open when it exists from the first bar, else the last close before it.
+  const ref = from === 0 ? bars[0].open : bars[from - 1].close;
+  if (Math.abs(price - ref) < rules.awayPts) return "started_near";
+  const side: "above" | "below" = price > ref ? "above" : "below";
+  let ti = -1;
+  let gapBefore = false;
+  for (let i = from; i < bars.length; i++) {
+    if (i > 0 && bars[i].t - bars[i - 1].t > 60_000) gapBefore = true; // the first scanned bar is checked against the one before it too
+    if (side === "above" ? bars[i].high >= price : bars[i].low <= price) { ti = i; break; }
+  }
+  if (ti < 0) return null;
+  const t0 = bars[ti].t;
+  const end = t0 + rules.horizonMin * 60_000;
+  const through = (b: IntraBar) => (side === "above" ? b.close >= price + rules.throughPts : b.close <= price - rules.throughPts);
+  const away = (b: IntraBar) => (side === "above" ? b.close <= price - rules.awayPts : b.close >= price + rules.awayPts);
+  let outcome: TouchOutcome = "neither";
+  let last = t0;
+  let gap = gapBefore;
+  let resolved = false;
+  // The touch bar's own close counts, either way.
+  if (!gap && through(bars[ti])) { outcome = "broke"; resolved = true; }
+  else if (!gap && away(bars[ti])) { outcome = "held"; resolved = true; }
+  for (let i = ti + 1; !gap && !resolved && i < bars.length && bars[i].t <= end; i++) {
+    if (bars[i].t - last > 60_000) { gap = true; break; }
+    last = bars[i].t;
+    if (through(bars[i])) { outcome = "broke"; resolved = true; }
+    else if (away(bars[i])) { outcome = "held"; resolved = true; }
+  }
+  if (gap || (!resolved && last < end)) outcome = "ungraded"; // a missing minute, or the session ended inside the horizon
+  return { side, touchedAt: t0, outcome };
 }
 
 export interface LevelTally { key: string; label: string; touches: number; held: number; broke: number; neither: number; ungraded: number }

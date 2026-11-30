@@ -17,7 +17,7 @@
 // Touch/UI-friendly: tap any level to see what's stacked there + how many
 // historical reactions it has triggered in the last 90 days.
 
-import { pivotName, PIVOT_FAMILIES } from "@shared/pivotNames";
+import { pivotName, pivotWords, PIVOT_FAMILIES } from "@shared/pivotNames";
 import PlainRead from "@/components/PlainRead";
 import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_PIVOT_PROJECTION } from "@shared/plainReads";
@@ -264,7 +264,7 @@ export default function PivotProjection({
                     data-testid={`badge-pattern-${p.setup}`}
                   >
                     <span className="font-bold uppercase tracking-wider">{patternLabel(p.setup)}</span>
-                    <span className="ml-2 min-w-0 text-muted-foreground/80">{p.message}</span>
+                    <span className="ml-2 min-w-0 text-muted-foreground/80">{pivotWords(p.message)}</span>
                     <span className="ml-2 font-mono text-[11px] opacity-70">
                       score {(p.confidence * 100).toFixed(0)}/100 hand-set
                     </span>
@@ -496,7 +496,7 @@ export default function PivotProjection({
                   {lv.stackedWith.length > 0 && (
                     <div className="mt-1.5 text-muted-foreground">
                       stacked with:{" "}
-                      <span className="text-foreground">{lv.stackedWith.join(", ")}</span>
+                      <span className="text-foreground">{lv.stackedWith.map(pivotName).join(", ")}</span>
                     </div>
                   )}
                   <div className="mt-1 text-muted-foreground">
