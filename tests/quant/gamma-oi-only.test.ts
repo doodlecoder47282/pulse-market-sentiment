@@ -72,3 +72,13 @@ test("open interest not posted: the blend is served and labelled, not an empty m
   assert.equal(served.gexValid, true);
   assert.equal(served.weighting?.kind, "oi_plus_quarter_volume");
 });
+
+test("two definitions of the levels are never added into one tally, and a held map never carries the other reading's note", () => {
+  const l = read("server/odteMapLedger.ts");
+  assert.match(l, /const onOpenInterest = \(r: MapDayRow\) => \(r\.first as any\)\?\.weighting\?\.kind === "oi";/);
+  assert.match(l, /earlierMeasure: earlierRows\.length/);
+  assert.match(read("client/src/components/OdteMapCard.tsx"), /data-testid="odte-map-ledger-earlier"/);
+  assert.match(read("server/odteMapHold.ts"), /Math\.round\(oi\), \(f as any\)\.weighting\?\.kind \?\? ""\]/);
+  // After the close Schwab's volume reads zero: the card does not claim that adding it "does not move" the levels.
+  assert.match(read("client/src/components/OiOnlyCompare.tsx"), /not available after the close, so there is no with-trading reading to compare/);
+});

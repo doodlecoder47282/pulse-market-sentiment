@@ -50,7 +50,7 @@ export default function TodayWeek({ symbol, active }: { symbol: string; active: 
             <span><span className="text-muted-foreground">{plan.labels.flip}</span> <span className="font-mono font-semibold text-amber-200">{lvl(m.landmarks.flip)}</span></span>
             <span><span className="text-muted-foreground">{plan.labels.below}</span> <span className="font-mono font-semibold text-emerald-300">{lvl(below)}</span></span>
           </div>
-          <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} testId="today-week-with-volume" />
+          <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-week-with-volume" />
             <OptionDataFacts facts={(m as any).dataFacts} testId="today-week-data-facts" />
           <ol className="list-decimal space-y-1 pl-5 text-sm leading-snug">
             {plan.path.map((line, i) => <li key={i}>{line}</li>)}

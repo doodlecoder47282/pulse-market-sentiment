@@ -12,12 +12,14 @@ const n = (v: number | null | undefined) => (v == null ? "none" : Math.round(v).
 /** The served levels, for comparing with the with-volume ones. */
 export interface ServedLevels { ceiling: number | null; floor: number | null; turningPoint: number | null }
 
-export function WithVolumeCompare({ served, withVolume, fallback, intraday, testId }: { served: ServedLevels; withVolume: OiOnlyLevels | null | undefined; fallback?: string | null; intraday?: boolean; testId: string }) {
+export function WithVolumeCompare({ served, withVolume, fallback, intraday, volume, testId }: { served: ServedLevels; withVolume: OiOnlyLevels | null | undefined; fallback?: string | null; intraday?: boolean; volume?: number | null; testId: string }) {
   if (fallback) {
     return <p className="text-xs text-amber-300" data-testid={testId}>Open interest is not posted for enough of these contracts, so the levels above count the session's trading volume as well. They will be re-read on open interest alone once it is posted.</p>;
   }
   const basis = <>The levels above count open interest alone: positions as of the last close.</>;
   if (!withVolume) return <p className="text-xs text-muted-foreground" data-testid={testId}>{basis}</p>;
+  // Schwab reports the session's volume as zero once the session is over: nothing was measured, so nothing is claimed.
+  if (!intraday && !(volume != null && volume > 0)) return <p className="text-xs text-muted-foreground" data-testid={testId}>{basis} The session's trading volume is not available after the close, so there is no with-trading reading to compare.</p>;
   const r = (v: number | null | undefined) => (v == null ? null : Math.round(v));
   const same = r(served.ceiling) === r(withVolume.ceiling) && r(served.floor) === r(withVolume.floor) && r(served.turningPoint) === r(withVolume.turningPoint);
   if (same) return <p className="text-xs text-muted-foreground" data-testid={testId}>{basis} Adding {intraday ? "today's" : "the last session's"} trading volume does not move them.</p>;

@@ -196,6 +196,12 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
             )}
             {ledger.data && (
               <div className="rounded-md border border-border/40 p-2 text-[11px]" data-testid="odte-map-ledger">
+                {/* The record is for the measure in use; days on the earlier measure are counted apart, never added in. */}
+                {(ledger.data as any).earlierMeasure && (
+                  <div className="mb-1 text-muted-foreground" data-testid="odte-map-ledger-earlier">
+                    This record counts days since the levels moved to open interest alone (2026-11-30). {(ledger.data as any).earlierMeasure.days} earlier days used {(ledger.data as any).earlierMeasure.measure} and are kept apart.
+                  </div>
+                )}
                 {ledger.data.tally.days === 0 ? (
                   <div><span className="font-semibold uppercase tracking-wider text-muted-foreground">settle ledger</span> <span className="text-muted-foreground">{ledger.data.edition === "demo" ? ledger.data.note : "no settled days yet; the first settle is recorded after 16:06 ET on a session day with a morning map"}</span></div>
                 ) : (

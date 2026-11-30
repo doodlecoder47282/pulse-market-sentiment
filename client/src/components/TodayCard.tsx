@@ -155,7 +155,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               </div>
             </div>
 
-            <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} testId="today-with-volume" />
+            <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
             <OptionDataFacts facts={(m as any).dataFacts} testId="today-data-facts" />
 
             {plan.path.length > 0 && (

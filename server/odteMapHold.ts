@@ -24,7 +24,9 @@ export interface HoldableForward {
 export function dataFingerprint(f: HoldableForward): string {
   let oi = 0, n = 0;
   for (const s of f.strikes ?? []) { oi += (s.callOI ?? 0) * 3 + (s.putOI ?? 0) * 7 + s.strike; n++; }
-  return [f.expiry ?? "", f.spot ?? "", f.expectedMove?.straddle ?? "", n, Math.round(oi)].join("|");
+  // The weighting in use is part of the data's identity: a map that falls back from open interest to the
+  // blend (or returns from it) is a different reading, so it is never held under the other one's note.
+  return [f.expiry ?? "", f.spot ?? "", f.expectedMove?.straddle ?? "", n, Math.round(oi), (f as any).weighting?.kind ?? ""].join("|");
 }
 
 /**

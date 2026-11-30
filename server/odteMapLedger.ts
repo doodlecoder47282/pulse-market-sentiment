@@ -106,11 +106,21 @@ export function recordSettle(dateEt: string, symbol: string, inputs: { settle: n
 
 /** The ledger for the caller's edition: zone outcomes and zone tallies only in the personal edition. */
 export function ledgerSummary(symbol: string, edition = editionFromEnv()) {
-  const rows = listSettled(symbol, 250);
+  const all = listSettled(symbol, 250);
+  // From 2026-11-30 the morning map counts open interest alone; before that it added a quarter of the day's
+  // volume. Two definitions of the levels are never added into one tally: the record shown is for the measure
+  // in use, and the earlier days are counted apart and named.
+  const onOpenInterest = (r: MapDayRow) => (r.first as any)?.weighting?.kind === "oi";
+  const rows = all.filter(onOpenInterest);
+  const earlierRows = all.filter((r) => !onOpenInterest(r));
   const evals = rows.map((r) => r.settle!).filter(Boolean);
   const personal = edition === "personal";
   return {
     symbol,
+    measure: "open interest alone",
+    earlierMeasure: earlierRows.length
+      ? { measure: "open interest plus a quarter of the day's volume", days: earlierRows.length, tally: tallySettles(earlierRows.map((r) => r.settle!).filter(Boolean), personal) }
+      : null,
     tally: tallySettles(evals, personal),
     // Morning Wiener odds against what happened: counts and calibration, not a claim of edge.
     wienerScorecard: wienerScorecard(evals.map((e) => e.wiener ?? []).filter((d) => d.length > 0)),
