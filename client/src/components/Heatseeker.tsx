@@ -966,7 +966,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
               )}
               {data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) && (
                 <div data-testid="heatseeker-own-turning-point">
-                  The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to {totals.zeroGamma.toFixed(0)}{totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}; the two reads are taken moments apart.
+                  The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to {totals.zeroGamma.toFixed(0)}{totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}.
                 </div>
               )}
               {data.dealerSensitivity && data.dealerSensitivity.conventions.length > 0 && (
