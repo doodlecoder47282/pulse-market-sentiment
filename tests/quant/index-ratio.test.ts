@@ -15,7 +15,8 @@ test("the ratio is the two live prices divided, and missing or implausible price
 test("the pivot route no longer scales SPX walls by a fixed 10", () => {
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
   assert.ok(!/isIndex \? 10 : 1/.test(r));
-  assert.match(r, /scale = pairedSpxOverSpy\(/);
+  assert.match(r, /scale = await liveSpxOverSpy\(\)/);
+  assert.match(r, /return pairedSpxOverSpy\(/);
   assert.match(r, /if \(r\.ok && scale != null\)/);
 });
 
@@ -32,4 +33,14 @@ test("a chart without its option levels says why", () => {
   assert.match(r, /no SPX-to-SPY price ratio could be read/);
   const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
   assert.match(c, /pivot-option-levels-missing/);
+});
+
+test("the playbook and the quarterly trajectory take the paired ratio, and the dead fixed-10 helper is gone", () => {
+  const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.ok(!/rescaleLevelsForSpy/.test(r));
+  assert.ok(!/spxPx \/ spyPx/.test(r), "the trajectory no longer divides a fresh index quote by the snapshot's SPY price");
+  assert.match(r, /const ratio = await liveSpxOverSpy\(\)/);
+  assert.match(r, /spxOverSpy: await liveSpxOverSpy\(\)/);
+  const p = readFileSync(new URL("../../server/dailyPlaybook.ts", import.meta.url), "utf8");
+  assert.match(p, /if \(snap\.spxOverSpy === null\) throw new UpstreamUnavailableError/);
 });
