@@ -30,6 +30,8 @@ type SnapshotLike = {
   spy?: { price?: number | null };
   /** Schwab $SPX last, for the SPX view (real SPX/SPY ratio, not x10). */
   spxSpot?: number | null;
+  /** $SPX / SPY, the two prices paired at the same instant. Undefined only where a caller predates the field. */
+  spxOverSpy?: number | null;
   gamma: {
     spot: number; totalGex: number; callWall: number; putWall: number;
     zeroGamma: number | null; maxPain: number | null;
@@ -154,7 +156,11 @@ export async function buildDailyPlaybook(symbol: "SPY" | "SPX" = "SPY"): Promise
     if (snap.spxSpot == null || !(snap.spxSpot > 0) || !(spyPx > 0)) {
       throw new UpstreamUnavailableError("SPX playbook unavailable: no Schwab $SPX quote to map SPY-chain levels");
     }
-    scale = snap.spxSpot / spyPx;
+    // The provider's ratio pairs the two prices at the same instant (shared/indexRatio.ts): outside the
+    // session the snapshot's SPY price can be an extended-hours print while the index stands at its close.
+    // A provider that supplies the field and has no ratio leaves the SPX playbook unavailable.
+    if (snap.spxOverSpy === null) throw new UpstreamUnavailableError("SPX playbook unavailable: no SPX-to-SPY price ratio to map SPY-chain levels");
+    scale = snap.spxOverSpy ?? snap.spxSpot / spyPx;
   }
   // Missing inputs make the playbook unavailable; they are never defaulted.
   if (g.zeroGamma == null) throw new UpstreamUnavailableError("Playbook unavailable: no gamma flip in the scanned range of the Schwab SPY chain");

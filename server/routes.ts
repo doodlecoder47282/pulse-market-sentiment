@@ -314,53 +314,13 @@ async function getOrBuild(force = false): Promise<Snapshot_Public> {
 }
 
 /**
- * Source-aware rescale of GammaLevels into SPY scale.
- * The buildGammaLevelsEnhanced output mixes scales:
- *   - source: "computed"     → already SPY-scale (callWall, putWall, gammaFlip, topGexStrikes)
- *   - source: "user_targets" → SPX-scale (vanna, charm, vomma, zomma, mopex, weeklyTargets)
- * We only divide the SPX-scale entries. Computed SPY entries pass through untouched.
+ * The live $SPX / SPY price ratio from one quotes call, the two prices paired at the same instant
+ * (shared/indexRatio.ts). Null when it cannot be read: callers then show no converted level.
  */
-function rescaleLevelsForSpy(input: any, factor = 10): any {
-  if (!input || typeof input !== "object") return input;
-  const div = (n: number | null | undefined) =>
-    n == null || !Number.isFinite(n) ? n : n / factor;
-  // Only rescale entries flagged as SPX-scale via source: "user_targets".
-  // Computed entries are already SPY-scale and pass through.
-  const rescaleEntry = (e: any) => {
-    if (!e || typeof e !== "object" || !("value" in e)) return e;
-    if (e.source === "user_targets") return { ...e, value: div(e.value) };
-    return e;
-  };
-  return {
-    ...input,
-    gammaFlip: rescaleEntry(input.gammaFlip),
-    callWall: rescaleEntry(input.callWall),
-    putWall: rescaleEntry(input.putWall),
-    vanna: rescaleEntry(input.vanna),
-    charm: rescaleEntry(input.charm),
-    vommaUpper: rescaleEntry(input.vommaUpper),
-    vommaLower: rescaleEntry(input.vommaLower),
-    zomma: rescaleEntry(input.zomma),
-    negGamma: rescaleEntry(input.negGamma),
-    mopex: rescaleEntry(input.mopex),
-    weeklyTargets: input.weeklyTargets
-      ? {
-          upside: rescaleEntry(input.weeklyTargets.upside),
-          downside: rescaleEntry(input.weeklyTargets.downside),
-          t2Up: rescaleEntry(input.weeklyTargets.t2Up),
-          t2Down: rescaleEntry(input.weeklyTargets.t2Down),
-        }
-      : input.weeklyTargets,
-    topGexStrikes: Array.isArray(input.topGexStrikes)
-      ? input.topGexStrikes.map((s: any) =>
-          s?.source === "user_targets"
-            ? { ...s, strike: div(s.strike) }
-            : s,
-        )
-      : input.topGexStrikes,
-    // spxNow is SPX-scale by definition — always divide
-    spxNow: typeof input.spxNow === "number" ? div(input.spxNow) : input.spxNow,
-  };
+async function liveSpxOverSpy(): Promise<number | null> {
+  const qs: any[] = await schwabGetQuotes(["$SPX", "SPY"]).catch(() => []);
+  const spxQ = qs.find((x) => x?.symbol === "$SPX"), spyQ = qs.find((x) => x?.symbol === "SPY");
+  return pairedSpxOverSpy({ spxLast: spxQ?.last ?? null, spyLast: spyQ?.last ?? null, spyRegularLast: spyQ?.regularMarketLast ?? null, regularSessionOpen: isRegularSessionOpen() });
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
@@ -827,9 +787,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           // Missing ratio, VIX or flip leave the trajectory unavailable rather
           // than defaulted (VIX 16 before); a missing composite skips the tilt.
           const isSPX = symbol === "^GSPC";
-          const spyPx = snap.spy?.price ?? null;
-          const spxPx = isSPX ? q.spot : (await getQuote("^GSPC").catch(() => ({ last: null }))).last;
-          const ratio = spyPx != null && spyPx > 0 && spxPx != null && spxPx > 0 ? spxPx / spyPx : null;
+          // Both prices from one quotes call, paired at the same instant: the snapshot's SPY price can be an
+          // extended-hours print while the index stands at its close.
+          const ratio = await liveSpxOverSpy();
           // A missing market-data composite skips the drift tilt (labelled
           // below); ratio, VIX and flip are required inputs.
           const missing = [
@@ -1537,9 +1497,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           const r = await internalFetch("/api/gamma-levels-enhanced");
           let scale: number | null = 1;
           if (r.ok && isIndex) {
-            const qs: any[] = await schwabGetQuotes(["$SPX", "SPY"]).catch(() => []);
-            const spxQ = qs.find((x) => x?.symbol === "$SPX"), spyQ = qs.find((x) => x?.symbol === "SPY");
-            scale = pairedSpxOverSpy({ spxLast: spxQ?.last ?? null, spyLast: spyQ?.last ?? null, spyRegularLast: spyQ?.regularMarketLast ?? null, regularSessionOpen: isRegularSessionOpen() });
+            scale = await liveSpxOverSpy();
           }
           if (r.ok && scale != null) {
             // Endpoint shape is { symbol, supported, enhanced: { callWall, ... } }
@@ -5479,7 +5437,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
     setSnapshotProvider(async () => {
       const snap = await getOrBuild(false);
       const spx = await getQuote("^GSPC").catch(() => ({ last: null }));
-      return { ...snap, spxSpot: spx.last ?? null } as any;
+      return { ...snap, spxSpot: spx.last ?? null, spxOverSpy: await liveSpxOverSpy() } as any;
     });
     const { startPlaybookScheduler } = await import("./playbookScheduler");
     startPlaybookScheduler();

@@ -62,7 +62,7 @@ These are done once and every tab gets them. They come first within the tab that
 | X4 | The strip above the tabs in plain words. | Reads "Volatility expansion — VIX backwardation (26.7/28.3/25.5) + dealers short gamma", "NET GEX -16%", "RULE TIER: HIGH", "read 03:17 AM". | DONE: seen live 2026-11-25 noon ("Stress rising: VIX 32.7, up 24.0% today ..."). X3 still decides the label rules |
 | X5 | One set of names everywhere: ceiling, turning point, floor, expected move. | Signals and the line under the tabs use them; Outlook says "wall above" and "gamma flip"; Edge Lab "CALL WALL / PUT WALL / ZERO Γ"; Models "DOM MAG", "0-Γ FLIP"; Heatseeker "PIN · WALLS · FLIP". | PART: Signals, the strip, Models (panel, chart, paths, legend in #183), Outlook, Trade Desk board/log/record and Edge Lab tiles use the shared names. Heatseeker, Chart and Regime not done |
 | X6 | Times the normal way in Eastern time on every tab, no leading zero. | Trade Desk shows 45 24-hour times, Models 22, Crypto 8; the strip says "03:17 AM". | DONE: seen live 2026-11-25 after #174 and #179: Trade Desk 69 to 0, Models 28 to 0, Heatseeker 0 |
-| X7 | A record for option levels (how often a ceiling, floor or turning point held or broke), shown beside every read that uses them. | The existing level record counts calendar levels only. No option-level read has a record. | OPEN |
+| X7 | A record for option levels (how often a ceiling, floor or turning point held or broke), shown beside every read that uses them. | The existing level record counts calendar levels only. No option-level read has a record. | PART: built for the Signals top card (#194, #198), seen live 2026-11-30. Not yet beside the other reads that use option levels (Models, Heatseeker, Outlook) |
 | X8 | Remove hand-set scores, or show the measured inputs they were built from. | "x/100" scores on screen tonight: Regime 16, Trade Desk 9, Edge Lab 3, Signals 2. None is graded. | PART: Edge Lab "STRONG BEAR 75/100" replaced by the rule tally and the Trade Desk squeeze number labelled as a hand-set tally (#172, seen live). Regime 16, other Trade Desk and Chart scores remain |
 | X9 | Before the open, the data chip says how old the data is in words. | At 3:16 AM the top card's chip read "OK · Schwab 10h 21m": ten-hour-old data labelled OK. | PART: top card and Chart level card done (#168), seen live at noon as "OK · Schwab 27s"; pre-open and overnight wording still to be seen live; other tabs' chips not changed |
 | X10 | Less page furniture: tools start 220px down a 900px window on every tab, and the top card plus stock search repeat above every tab. | Measured tonight on all twelve tabs. | OPEN |
@@ -73,6 +73,7 @@ These are done once and every tab gets them. They come first within the tab that
 | X15 | One gamma weighting on every tab: notional gamma on open interest alone. Owner approved 2026-11-25, 8:02 PM ET ("as long as this is the cleanest and most professional way"). | Every tab already uses the same notional formula (gamma x contracts x 100 x price squared x 1%). What differs is the contract count: Models and the chain audit use open interest; the option map behind the Signals card, Outlook, the Trade Desk board and the daily and weekly Models levels uses open interest plus a quarter of today's volume (`server/odteForward.ts`); the Killbox switches between open interest, volume or both (`server/routes.ts`). Volume is not position: a contract traded twice counts twice. Plan: open interest only for every gamma figure and level; today's volume shown beside it as its own named line. This moves the Today and This-week ceiling, floor and turning point, so it needs a before-and-after table on live data, a full review, and the level record restarted from the change. | PART: the option map (Signals card, Outlook, Trade Desk board, daily and weekly Models) serves open interest alone, with the with-volume reading beside it by name and a labelled fallback when open interest is not posted. Seen live 2026-11-29: Schwab reports the last session's volume as 0 on a Sunday, so the old blend moved levels when no position changed. The Killbox still switches weights; to be seen live in a session |
 | X16 | The app must not run out of Schwab requests in normal use. | Seen live 2026-11-25: "Daily model not built: Schwab SPY chain unavailable, self-throttle (100 requests/min)"; quotes, price history, chains and gamma levels all "Unavailable" within five minutes. By feature after three quick tab changes: Signals flow 14, Mag 7 price history 14, Trade Desk board 8, flow preview 8, snapshot 7, others about 29. Causes: each tab asks for its own symbols on first open; a restart empties the cache; the SPX Models view reads both the SPY and the SPX chain (10 requests where 5 would do). Fixes: keep the cache across restarts, share symbol reads between tabs, deploy in batches outside the session, and the stream (X12). | OPEN |
 | X17 | The weekly Schwab reconnect must not fail on a reload. | Seen 2026-11-29: a browser that opens the Schwab login in the same tab reloads Batcave on return; the panel then holds a new login link and rejects the callback ("does not match this sign-in"). The server keeps 50 pending links for 15 minutes, so the fix is in the panel: keep the link across a reload (session storage) or accept any pending link the server still holds. The owner reconnected in Safari. | OPEN |
+| X18 | No fixed 10:1 SPX/SPY conversion, and a ratio only from two prices taken at the same instant. | Found by review 2026-11-30: the SPX pivot chart multiplied SPY levels by a fixed 10 (real ratio 10.02, about 14 points low); the playbook and the quarterly trajectory divided the index close by an after-hours SPY price (0.4%, about 30 points). | #196 (pivot chart, states why levels are missing) and #197 (playbook, trajectory, dead helper removed): reviewed, merging 2026-11-30. Open: `spyPerSpxRatio` in the ML features gives no ratio after hours instead of using SPY's regular-session price |
 
 ## 2. Tab by tab
 
@@ -91,7 +92,7 @@ seen yet); the page reloads to the new version after a deploy.
 | # | Fix | Status |
 |---|---|---|
 | S1 | The strip and one regime label (X3, X4). | OPEN |
-| S2 | Record for option levels beside the top read (X7). Decide how "held" is scored. | OPEN: scoring rule decided 2026-11-30 (owner: "do what is best"): the level board's rule, a touch within 10 points, held if price then moves 10 points away before going 10 points through, inside 30 minutes. Not built |
+| S2 | Record for option levels beside the top read (X7). Decide how "held" is scored. | DONE for the morning levels: seen live 2026-11-30 (build fcd897ef). First counts, earlier weighting, 8 sessions 2026-11-09 to 2026-11-27: ceiling reached 5, held 0, broke 4, 1 not graded; turning point reached 2, held 0, broke 2. Too few to read as a rate; the card says so (#198). Record on open interest alone starts 2026-11-30. Open: split touches by whether gamma was positive at the touch; score later maps of the day |
 | S3 | Hold levels still without new data (X2). | OPEN |
 | S4 | Remove "Why levels differ" and the "Projected path · three reads of the centre" card (it ends "None of these lines is a forecast"). | PART: path card removed (live); "Why levels differ" stays until the other tabs read the shared source (X1) |
 | S5 | A plain line for the case where the week's ceiling sits below its turning point (seen: 7,250 under 7,278). | Merged (#161); not yet seen live because the case has not recurred |
@@ -171,6 +172,8 @@ quantile; the 2x reflection rule needs about 50%)". Chip "LAST SESSION · SPY ch
 | M12 | "Connect Schwab to fill this tab" showed above a model that had built (7:15 PM ET). | OPEN: cause not looked at |
 | M13 | After the close the source line says "Today levels" for options expiring Friday; the Signals card says "levels for the next session". | DONE in code (#187): the word comes from the expiry date |
 | M14 | Client guide to the Models tab (12-page PDF: layout, every level, how each is calculated, routine, limits). | DONE: sent 2026-11-25. Owner to decide whether clients see the exact target steps and the 9-held, 29-broke record, and to have the disclaimer read |
+| M15 | The pivot chart's summary line and tooltip still carried codes ("Drifting toward putWall ... stacked with M-S2, Q-S2"). | #195 reviewed, merging 2026-11-30 |
+| M16 | Header chips still in shorthand: "γ at spot", "GEX", "DEX", "CHARM", "FLIP ZONE", "LONG Γ", "DEX slope", "ROTATION: VALUE-LED -1.9Σ". Seen live 2026-11-30. | OPEN |
 
 ### 2.5 Heatseeker
 
@@ -183,7 +186,7 @@ other Greeks 29, 0DTE 14. Two input boxes (ticker, expiry).
 
 | # | Fix | Status |
 |---|---|---|
-| H1 | One turning point per named view; the map and the card under it showed different ones for one expiry. | OPEN |
+| H1 | One turning point per named view; the map and the card under it showed different ones for one expiry. | DONE: seen live 2026-11-30 (build 3cba171e). #191 one pricing clock (7,293 on both tabs); #192 the header takes the Signals card's turning point for the card's own expiry (7,292 on both). Other expiries keep the tab's own, labelled |
 | H2 | Shared names (X5); "SPOT" becomes "price" across the whole tab together. | OPEN |
 | H3 | Its expected move agrees with Signals for the same expiry (118 on both for Nov 27 so far, not checked at one moment). | OPEN, check at open |
 | H4 | The level odds table (each level with its distance and touch odds, and a scorecard that beats the base rate) moves up: it is the best record in the terminal. | OPEN |
@@ -262,7 +265,7 @@ three-path playbook with weights. No chart on first view.
 | # | Fix | Status |
 |---|---|---|
 | E1 | Replace "STRONG BEAR 75/100" (five hand-set votes; it said strong bear on a day SPY rose 4.7%) with the measured inputs. | DONE: "Rule tally leans down · 4 of 5 inputs lean down, 0 lean up" seen live 2026-11-25 |
-| E2 | Daily and weekly levels from the shared source (X1), with the path. | OPEN |
+| E2 | Daily and weekly levels from the shared source (X1), with the path. | PART: #193 (seen live) says the key levels are SPY, all expiries to 45 days, not the Signals card's. Moving Edge Lab onto the shared SPX source is still open |
 | E3 | Remove the empty tiles: a dash is not information. | DONE: seen live ("Not read in this run: ceiling above, floor below" in place of dashes) |
 | E4 | The playbook's weights are hand-set: say so or remove (X8). | OPEN |
 | E5 | Cross-asset table carries its close date. | DONE |

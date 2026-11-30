@@ -3517,3 +3517,46 @@ link no longer matched the callback. Completed in Safari. Master list X17.
 
 Not changed: the Killbox still chooses between open interest, volume or both; Heatseeker's own walls are a
 different measure and are named as such (#188).
+
+## 2026-11-30 (overnight): one turning point on Heatseeker, the option-level record, the SPX/SPY ratio
+
+Owner away; instruction "do what is best ... give them accurate info". Each change reviewed independently
+and merged after CI; each seen on the live site unless marked.
+
+Seen live:
+- #190 (build a88a7254): the Signals card shows "index last priced" and "option quotes fetched" as two
+  times; the whale list is closed behind its record; News hides uncategorised headlines by default.
+- #191 (a88a7254): Heatseeker prices on the option map's clock (`pricingClockAt`). Turning point 7,293 on
+  both tabs; it was 7,350 against 7,298 on 2026-11-29.
+- #192 (3cba171e): `sharedTurningPointFor` in `server/sharedLevels.ts`; `/api/heatseeker` adds
+  `sharedTurningPoint` for `$SPX` expiries within 8 days (kept 60 s per expiry); the header reads "Turning
+  point 7292 · same as the Signals card (Today)". `totals.zeroGamma` is unchanged for the trade environment.
+- #193 (fcd897ef): Edge Lab names the scope of its key levels (SPY, all expiries to 45 days; on the SPX
+  path, SPY levels converted at the live ratio).
+- #194 (fcd897ef): the option-level record. `gradeFirstTouch` in `shared/levelRecord.ts` is the one scoring
+  rule for both records; `shared/optionLevelRecord.ts` scores each morning plan (`odte_map_days.first_json`)
+  from the first whole minute after it was taken; `GET /api/odte/level-record`; `OptionLevelRecordLine` on
+  the top card. Days on the earlier weighting are counted apart.
+
+First counts (earlier weighting, 8 sessions 2026-11-09 to 2026-11-27, 2 more not readable): ceiling reached
+5, held 0, broke 4, 1 not graded; turning point reached 2, held 0, broke 2; floor not reached. Reviewer's
+reading: the rule is symmetric and does not lean to "broke", but the sample does. A ceiling is reached only
+on days that rose to it, the level graded is the morning's and can have moved, the pin counts as the ceiling
+on days it stood in, and positive- and negative-gamma touches are mixed. Seven touches from one stretch of
+time is not a rate. #198 puts that on the card.
+
+Reviewed, merging at the time of writing (not yet seen live): #195 pivot chart summary line in whole words;
+#196 SPX pivot option levels at the live SPX/SPY ratio, never a fixed 10, with the reason stated when they
+are missing; #197 the playbook and quarterly trajectory on the same paired ratio (`liveSpxOverSpy`,
+`shared/indexRatio.ts`); #198 the record says on how many days each level was named or already at the
+price, lists each touch, and carries a caution while touches are fewer than 20.
+
+Open after tonight: the record split by gamma sign at the touch; the record beside the other option-level
+reads (X7); Edge Lab onto the shared SPX source (E2); Models header shorthand (M16); Models chart tag
+overlap (M11); the TickerOutlookCard on Chart still prints level codes raw (its walls come from a different
+source, so the 45-day names must not be copied without checking); the pivot "(N sources)" count is one low;
+Killbox weighting; the Schwab request budget (X16) and reconnect (X17).
+
+To check at the Monday open: #189 with real volume; the pre-open badge; the 8:00 AM pricing-clock step; the
+first session of the record on open interest alone.
+
