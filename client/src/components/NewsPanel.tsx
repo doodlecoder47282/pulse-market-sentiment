@@ -615,12 +615,16 @@ export default function NewsPanel() {
   });
 
   const [topicFilter, setTopicFilter] = useState<NewsTopic | null>(null);
+  const [showOther, setShowOther] = useState(false);
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
     if (!data) return [] as Headline[];
     let list = data.headlines;
     if (topicFilter) list = list.filter((h) => h.topics.includes(topicFilter));
+    // Uncategorised headlines are about two thirds of the feed and the least useful part (seen live: 136 of
+    // 204). They are left out of the default view and one click brings them back (owner, 2026-11-30).
+    else if (!showOther && !query.trim()) list = list.filter((h) => !(h.topics.length === 1 && h.topics[0] === "OTHER") && h.topics.length > 0);
     if (query.trim()) {
       const q = query.trim().toLowerCase();
       list = list.filter(
@@ -631,7 +635,7 @@ export default function NewsPanel() {
       );
     }
     return list;
-  }, [data, topicFilter, query]);
+  }, [data, topicFilter, query, showOther]);
 
   if (isLoading && !data) {
     return (
@@ -714,6 +718,15 @@ export default function NewsPanel() {
               >
                 ALL
               </button>
+              {topicFilter === null && (
+                <button
+                  onClick={() => setShowOther((v) => !v)}
+                  className="rounded border border-border/40 px-1.5 py-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground hover:text-foreground"
+                  data-testid="news-toggle-other"
+                >
+                  {showOther ? "Hide uncategorised" : `Show uncategorised too (${data.topics.find((t) => t.topic === "OTHER")?.count ?? 0})`}
+                </button>
+              )}
               {data.topics.map(({ topic, count }) => (
                 <button
                   key={topic}

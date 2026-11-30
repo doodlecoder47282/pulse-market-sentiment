@@ -31,7 +31,7 @@ export function WithVolumeCompare({ served, withVolume, fallback, intraday, volu
   );
 }
 
-export interface OptionDataFactsView { readAtMs: number | null; pricedAsOfMs: number | null; contractsPriced: number | null; contractsUnpriced: number | null; openInterest: number | null; volume: number | null; levelsHeldSinceMs?: number | null; intraday?: boolean }
+export interface OptionDataFactsView { readAtMs: number | null; pricedAsOfMs: number | null; contractsPriced: number | null; contractsUnpriced: number | null; openInterest: number | null; volume: number | null; levelsHeldSinceMs?: number | null; intraday?: boolean; fetchedAtMs?: number | null }
 
 const big = (v: number | null | undefined) => (v == null ? "not read" : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : String(Math.round(v)));
 
@@ -39,7 +39,10 @@ const big = (v: number | null | undefined) => (v == null ? "not read" : v >= 1e6
 export function OptionDataFacts({ facts, testId }: { facts: OptionDataFactsView | null | undefined; testId: string }) {
   if (!facts) return null;
   const parts: string[] = [];
-  if (facts.readAtMs != null) parts.push(`read ${etDayTimeLabel(facts.readAtMs)}`);
+  // Two different times (seen live 2026-11-29: "read Nov 27, 1:38 PM" beside a volume that had just changed):
+  // when the index itself last traded, and when the option quotes were fetched. Overnight the second moves on.
+  if (facts.readAtMs != null) parts.push(`index last priced ${etDayTimeLabel(facts.readAtMs)}`);
+  if (facts.fetchedAtMs != null) parts.push(`option quotes fetched ${etDayTimeLabel(facts.fetchedAtMs)}`);
   if (facts.pricedAsOfMs != null && facts.readAtMs != null && Math.abs(facts.pricedAsOfMs - facts.readAtMs) > 5 * 60_000) parts.push(`priced as of ${etDayTimeLabel(facts.pricedAsOfMs)}`);
   if (facts.contractsPriced != null) parts.push(`${facts.contractsPriced.toLocaleString("en-US")} contracts priced${facts.contractsUnpriced ? `, ${facts.contractsUnpriced.toLocaleString("en-US")} not` : ""}`);
   parts.push(`open interest ${big(facts.openInterest)}`);
