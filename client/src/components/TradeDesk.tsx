@@ -13,6 +13,7 @@ import EdgeStatsPanel from "@/components/EdgeStatsPanel";
 import { PositionSizer } from "@/components/PositionSizer";
 import OfiHistogram from "@/components/OfiHistogram";
 import { RegimeChip } from "@/components/RegimeChip";
+import QuickDetails from "@/components/QuickDetails";
 import DeskBoard from "@/components/DeskBoard";
 import DeskProtocols from "@/components/DeskProtocols";
 import LevelRecordCard from "@/components/LevelRecordCard";
@@ -200,47 +201,52 @@ export default function TradeDesk() {
       {/* Level board: the bull and bear case for the index and the nearest levels across tickers (server/deskBoard.ts) */}
       <DeskBoard />
 
-      {/* Protocol book: if-then rules for the index, the conditions met now, a counts-only record, and the level-hit log (server/protocolEngine.ts) */}
-      <DeskProtocols />
-      <LevelRecordCard />
+      {/* Answer first (master list V5): the level board above is the tab's main view. Everything else is one
+          tap away, in four named sections that start closed and remember the reader's choice. A closed section
+          does not mount its panels, so it makes no requests either. */}
+      <QuickDetails id="desk-charts" startClosed label="intraday charts, pivots, the gamma map, squeeze and the playbook">
+        {!data ? (
+          <Card className="border-rose-500/30" data-testid="trade-desk-unavailable">
+            <CardContent className="p-4">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-500">
+                <AlertTriangle className="h-4 w-4" /> Trade Desk feed
+              </div>
+              <UnavailablePanel
+                title="Intraday quotes, pivots, gamma map, squeeze and playbook"
+                state={feedErr?.dataState ?? "unavailable"}
+                reason={feedErr?.reason ?? friendlyError(error, "no response from the server")}
+              />
+            </CardContent>
+          </Card>
+        ) : (
+          <TradeDeskFeed data={data} range={range} setRange={setRange} pivotSystem={pivotSystem} setPivotSystem={setPivotSystem} secReason={secReason} />
+        )}
+      </QuickDetails>
 
-      {/* Regime now: the current read and how the drivers score each regime (not a forecast) */}
-      {/* 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */}
-      <OdteMapCard />
+      <QuickDetails id="desk-map" startClosed label="today's option map, and your own chart levels against it">
+        {/* 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */}
+        <OdteMapCard />
+        {/* The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */}
+        <ChartLevelsCard />
+      </QuickDetails>
 
-      {/* The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */}
-      <ChartLevelsCard />
+      <QuickDetails id="desk-rules" startClosed label="the rule book, the setup log, and how the levels have done">
+        {/* Protocol book: if-then rules for the index, the conditions met now, a counts-only record, and the level-hit log (server/protocolEngine.ts) */}
+        <DeskProtocols />
+        <LevelRecordCard />
+        {/* Setup event log: the rule book, why nothing fires now, the log and its graded summary (server/setupEngine.ts) */}
+        <SetupLogCard />
+      </QuickDetails>
 
-      {/* Setup event log: the rule book, why nothing fires now, the log and its graded summary (server/setupEngine.ts) */}
-      <SetupLogCard />
-
-      {/* Tier-1 releases against the record, and the desk's own chain store (server/researchStore.ts) */}
-      <EventReplayCard />
-
-      <RegimePredictPanel />
-
-      {/* Closed-loop edge tracking — rolling hit-rates + threshold tuning suggestions */}
-      <EdgeStatsPanel />
-
-      {/* MISSION FIX #2 — risk-first sizer + net-EV survival waterfall */}
-      <PositionSizer />
-
-      {!data ? (
-        <Card className="border-rose-500/30" data-testid="trade-desk-unavailable">
-          <CardContent className="p-4">
-            <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-500">
-              <AlertTriangle className="h-4 w-4" /> Trade Desk feed
-            </div>
-            <UnavailablePanel
-              title="Intraday quotes, pivots, gamma map, squeeze and playbook"
-              state={feedErr?.dataState ?? "unavailable"}
-              reason={feedErr?.reason ?? friendlyError(error, "no response from the server")}
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        <TradeDeskFeed data={data} range={range} setRange={setRange} pivotSystem={pivotSystem} setPivotSystem={setPivotSystem} secReason={secReason} />
-      )}
+      <QuickDetails id="desk-research" startClosed label="past releases, the regime read, the edge record and the sizer">
+        {/* Tier-1 releases against the record, and the desk's own chain store (server/researchStore.ts) */}
+        <EventReplayCard />
+        <RegimePredictPanel />
+        {/* Closed-loop edge tracking: rolling hit-rates + threshold tuning suggestions */}
+        <EdgeStatsPanel />
+        {/* Risk-first sizer + net-EV survival waterfall */}
+        <PositionSizer />
+      </QuickDetails>
 
       {/* EOD Play Maker: personal edition only (trade setups are not offered to subscribers) */}
       {edition != null && featureAllowed("eod-trade-setup", edition) && (

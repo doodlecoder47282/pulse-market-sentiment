@@ -5,6 +5,8 @@
  * On phones (under 1024 px) it starts closed, so a tab shows its answer and
  * nothing else until the reader asks for more; on wider screens it starts
  * open. The reader's own choice is remembered per section on this device.
+ * `startClosed` starts a section closed at every width: used where a tab ran
+ * to many screens (Trade Desk: 4,973 words over 9.4 screens on 2026-11-30).
  *
  * Closed sections do not mount their children, so their rendering (and any
  * requests made by the panels themselves) wait until opened. Data the parent
@@ -16,12 +18,13 @@ import { ChevronDown } from "lucide-react";
 
 const KEY = (id: string) => `batcave:quick:${id}`;
 
-function initialOpen(id: string): boolean {
+function initialOpen(id: string, startClosed = false): boolean {
   try {
     const saved = window.localStorage.getItem(KEY(id));
     if (saved === "1") return true;
     if (saved === "0") return false;
   } catch { /* storage blocked: fall through to the width default */ }
+  if (startClosed) return false;
   return typeof window !== "undefined" && window.innerWidth >= 1024;
 }
 
@@ -30,10 +33,12 @@ interface Props {
   /** What is inside, in plain words: "Breadth, sentiment gauges, gamma and term structure". */
   label: string;
   children: ReactNode;
+  /** Start closed at every width (a long tab's supporting sections); the reader's own choice still wins once made. */
+  startClosed?: boolean;
 }
 
-export default function QuickDetails({ id, label, children }: Props) {
-  const [open, setOpen] = useState(() => initialOpen(id));
+export default function QuickDetails({ id, label, children, startClosed }: Props) {
+  const [open, setOpen] = useState(() => initialOpen(id, startClosed));
   const toggle = () => {
     const next = !open;
     setOpen(next);
