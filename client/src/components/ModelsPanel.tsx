@@ -339,6 +339,11 @@ function fmtPct(n: number | null, d = 2): string {
   return `${n >= 0 ? "+" : ""}${n.toFixed(d)}%`;
 }
 
+/** What the yellow band is: the stretch between the turning point and the time-decay flip, or the turning point alone when no time-decay flip was found. */
+function zoneLabel(low: number | null | undefined, high: number | null | undefined): string {
+  return low != null && high != null ? "TURNING POINT TO TIME-DECAY FLIP" : "TURNING POINT (no time-decay flip found)";
+}
+
 function fmtSignedM(n: number): string {
   if (!isFinite(n)) return "—";
   return `${n >= 0 ? "+" : ""}${(n / 1e6).toFixed(1)}M`;
@@ -512,7 +517,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       {/* Double Zero Zone */}
       <RailDivider label="where hedging flips" />
       {a.charmZero && <RailRow label="TIME-DECAY FLIP" value={fmtK(a.charmZero)} sub={distPct(a.charmZero)} color={COLORS.charm} />}
-      <RailRow label="FLIP ZONE" value={dzStr} color={COLORS.dz} highlight />
+      <RailRow label={zoneLabel(dzLow, dzHigh)} value={dzStr} color={COLORS.dz} highlight />
       {zeroGamma && <RailRow label="TURNING POINT" value={pFmt(zeroGamma.price)} sub={distPct(zeroGamma.price)} color={COLORS.zeroGamma} backtestKind="zeroGamma" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {charmPocketLow && <RailRow label="DECAY PULL ZONE" value={charmPocketStr} color={COLORS.charm} />}
       {domMag && <RailRow label="STRONGEST PIN" value={pFmt(domMag.price)} sub={domMag.gex != null ? `${(domMag.gex/1e6).toFixed(1)}M` : undefined} color={COLORS.base} backtestKind="dominantMag" backtestHorizon={horizon.horizon as BacktestHorizon} />}
@@ -538,7 +543,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
 
       <div className="mt-2 text-[11px] text-muted-foreground leading-tight [column-span:all]">
         Red = resistance · Green = support<br />
-        Cyan = pivot/data · Yellow = flip zone<br />
+        Cyan = pivot/data · Yellow = turning point to time-decay flip<br />
         Above the turning point hedging calms moves · below it hedging adds to them
       </div>
     </div>
@@ -571,7 +576,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
   // Both bounds are needed to place spot against the zone; with no charm zero there is no zone, and the line
   // used to read as a knife edge whatever the distance to the flip. The gamma sign comes from the audit's zone.
   const zoneSign = a.gammaZone === "y+" ? "model gamma positive" : a.gammaZone === "y-" ? "model gamma negative" : "gamma sign unknown";
-  const aboveDz = dzLow == null || dzHigh == null ? `NO DOUBLE-ZERO ZONE (charm zero not found) · ${zoneSign}`
+  const aboveDz = dzLow == null || dzHigh == null ? `NO TIME-DECAY FLIP FOUND, so there is no zone to be inside or outside · ${zoneSign}`
     : spot > dzHigh ? `SPOT ABOVE THE ZONE · ${zoneSign}`
     : spot < dzLow ? `SPOT BELOW THE ZONE · ${zoneSign}`
     : `SPOT INSIDE THE ZONE · ${zoneSign}`;
@@ -647,16 +652,11 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
       {/* Line 5: Gamma at spot */}
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span>
-          {/* With shared levels the side of the turning point is the map's; this figure is the model's own sum, so it carries no side colour. */}
-          {horizon.levelSource ? "model net gamma, all expiries in its window" : "GAMMA zSpot"}:{" "}
-          <span className={horizon.levelSource ? "text-muted-foreground" : a.gammaAtSpot >= 0 ? "text-green-400" : "text-red-400"}>
-            {a.gammaAtSpot >= 0 ? "+" : ""}{a.gammaAtSpot.toLocaleString()}
-          </span>
-        </span>
-        <span>|</span>
-        <span>
-          GEX: <span className={a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
-            {fmtSignedM(a.gexTotal)}/1%
+          {/* One figure, once (it was printed twice under two names). With shared levels the side of the turning
+              point is the map's; this is the model's own sum over its window, so it carries no side colour then. */}
+          Dealer net gamma (model, all expiries in its window):{" "}
+          <span className={horizon.levelSource ? "text-muted-foreground" : a.gexTotal >= 0 ? "text-green-400" : "text-red-400"}>
+            {a.gexTotal >= 0 ? "+" : "-"}${(Math.abs(a.gexTotal) / 1e6).toFixed(1)}M change in dealer delta per 1% move
           </span>
         </span>
         <span>|</span>
@@ -665,8 +665,8 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         </span>
         <span>|</span>
         <span>
-          CHARM: <span className={a.charmPerDay >= 0 ? "text-green-400" : "text-red-400"}>
-            {fmtSignedB(a.charmPerDay)}/d
+          Change in dealer delta from one day passing: <span className="text-cyan-400">
+            {a.charmPerDay >= 0 ? "+" : "-"}${Math.abs(a.charmPerDay).toFixed(2)}B
           </span>
         </span>
       </div>
@@ -674,7 +674,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
       {/* Line 6: Double zero zone */}
       {(dzLow != null || zg != null) && (
         <div className="mt-0.5">
-          <span className="text-yellow-400 font-semibold">FLIP ZONE {dzStr}</span>
+          <span className="text-yellow-400 font-semibold">{zoneLabel(dzLow, dzHigh)} {dzStr}</span>
           <span className="ml-2 text-muted-foreground">| {aboveDz}</span>
         </div>
       )}
@@ -766,9 +766,9 @@ function scenarioSourceLabel(src: ModelAudit["scenarioProbSource"]): string {
   return src === "risk-neutral-implied" ? "risk-neutral, options-implied" : "heuristic, hand-set";
 }
 
-/** Short tag after BEAR/BASE/BULL odds: "(RN)" when options-implied, "(heur.)" when hand-set. */
+/** Short tag after BEAR/BASE/BULL odds: "(priced by options)" when options-implied, "(hand-set)" otherwise. */
 function probSourceTag(src: ModelAudit["scenarioProbSource"]): string {
-  return src === "risk-neutral-implied" ? "(RN)" : "(heur.)";
+  return src === "risk-neutral-implied" ? "(priced by options)" : "(hand-set)";
 }
 
 function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
@@ -831,9 +831,9 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
 // ─── MM Probability Matrix — 5×5 regime × zone heatmap ─────────────────────
 
 const REGIME_LABEL: Record<MMRegime, string> = {
-  LONG_GAMMA:   "LONG Γ",
+  LONG_GAMMA:   "dealers hedge against moves · long gamma",
   NEUTRAL:      "NEUTRAL",
-  SHORT_GAMMA:  "SHORT Γ",
+  SHORT_GAMMA:  "dealers hedge with moves · short gamma",
   VANNA_DRIVEN: "VANNA",
   CHARM_DRIVEN: "CHARM",
 };
@@ -991,7 +991,7 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
       </span>
       <span>|</span>
       <span>
-        {horizon.levelSource ? "model net gamma" : "GAMMA"} {a.gammaAtSpot >= 0 ? "+" : ""}{a.gammaAtSpot.toLocaleString()}
+        dealer net gamma {a.gammaAtSpot >= 0 ? "+" : "-"}${Math.abs(a.gammaAtSpot).toLocaleString()}M per 1% move
       </span>
       <span>|</span>
       {zg && (
@@ -1000,7 +1000,7 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
           <span>|</span>
         </>
       )}
-      <span>FLIP ZONE {dzStr}</span>
+      <span>{zoneLabel(a.doubleZeroLow, a.doubleZeroHigh)} {dzStr}</span>
       <span>|</span>
       <span className="text-red-400">BEAR {probs.bear}%</span>
       <span>/</span>
@@ -2209,7 +2209,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
           <><span>·</span><span>VIX unavailable: vol level not read</span></>
         )}
         <span>·</span>
-        <span>γ at spot: <span className={
+        <span>dealer gamma at this price: <span className={
           horizon.confidence === "HIGH" ? "text-green-400" :
           horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
         }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
