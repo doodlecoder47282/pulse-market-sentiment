@@ -1528,12 +1528,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       // ratio (it was a fixed x10: the ratio is not 10, and it moves with dividends and the day). With no
       // ratio the $SPX chart carries no option levels rather than approximate ones.
       let gammaWalls: any = null;
+      // Why the chart carries no 45-day option levels, when it does not (a missing state is stated, not silent).
+      let gammaWallsReason: string | null = null;
       const isIndex = symbol === "$SPX";
+      if (symbol !== "SPY" && !isIndex) gammaWallsReason = `45-day option levels are read for SPY and SPX only, not ${rawSymbol}`;
       if (symbol === "SPY" || isIndex) {
         try {
           const r = await internalFetch("/api/gamma-levels-enhanced");
           let scale: number | null = 1;
-          if (isIndex) {
+          if (r.ok && isIndex) {
             const qs: any[] = await schwabGetQuotes(["$SPX", "SPY"]).catch(() => []);
             const spxQ = qs.find((x) => x?.symbol === "$SPX"), spyQ = qs.find((x) => x?.symbol === "SPY");
             scale = pairedSpxOverSpy({ spxLast: spxQ?.last ?? null, spyLast: spyQ?.last ?? null, spyRegularLast: spyQ?.regularMarketLast ?? null, regularSessionOpen: isRegularSessionOpen() });
@@ -1550,8 +1553,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               gammaFlip: gf != null ? gf * scale : null,
               zeroGamma: gf != null ? gf * scale : null,
             };
+            if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = "the SPY option snapshot holds no ceiling, floor or turning point right now"; }
+          } else {
+            gammaWallsReason = !r.ok ? "the SPY option levels could not be read"
+              : "no SPX-to-SPY price ratio could be read, so the SPY levels are not converted to SPX points";
           }
-        } catch { /* gamma optional */ }
+        } catch { gammaWalls = null; gammaWallsReason = "the SPY option levels could not be read"; }
       }
       // Echo the user-requested symbol on the response so the UI label stays consistent
       const projection = buildPivotProjection({ symbol: rawSymbol, spot, bars, gammaWalls });
@@ -1563,7 +1570,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         l: b.low,
         c: b.close,
       }));
-      res.json({ ...projection, chartBars });
+      res.json({ ...projection, chartBars, gammaWallsReason });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build pivot projection" });

@@ -25,3 +25,11 @@ test("outside the session the index close pairs with SPY's regular-session price
   assert.ok(Math.abs(pairedSpxOverSpy({ ...q, regularSessionOpen: true })! - 7297 / 731.3) < 1e-9);
   assert.equal(pairedSpxOverSpy({ ...q, spyRegularLast: null, regularSessionOpen: false }), null, "no regular-session SPY price: no ratio, no approximate level");
 });
+
+test("a chart without its option levels says why", () => {
+  const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(r, /res\.json\(\{ \.\.\.projection, chartBars, gammaWallsReason \}\)/);
+  assert.match(r, /no SPX-to-SPY price ratio could be read/);
+  const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
+  assert.match(c, /pivot-option-levels-missing/);
+});

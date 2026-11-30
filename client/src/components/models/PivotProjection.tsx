@@ -65,6 +65,8 @@ type Resp = {
   historicalReactions: Record<string, number>;
   patterns: Pattern[];
   chartBars: Bar[];
+  /** Why the chart has no 45-day option levels, when it has none. */
+  gammaWallsReason?: string | null;
 };
 
 function sourceLabel(s: Level["source"]): string {
@@ -527,6 +529,9 @@ export default function PivotProjection({
                 ))}
                 <div><dt className="inline font-semibold text-foreground">×2, ×3:</dt>{" "}<dd className="inline text-muted-foreground">that many different kinds of level land on about the same price. A thicker line only means more kinds agree there.</dd></div>
               </dl>
+              {data.gammaWallsReason && (
+                <p className="mt-1.5 text-amber-400" data-testid="pivot-option-levels-missing">No 45-day option levels on this chart: {data.gammaWallsReason}.</p>
+              )}
             </details>
 
             {/* Legend */}
