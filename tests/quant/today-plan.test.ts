@@ -9,7 +9,7 @@ const live = { symbol: "$SPX", spot: 7201, sessionState: "closed", dataState: "s
 
 test("the worked example reads as a setup, a priced move and an if-then path", () => {
   const p = todayPlan({ ...live, readAtMs: Date.parse("2026-11-24T21:54:10Z") });
-  assert.equal(p.headline, "Bigger swings are the setup for the next session: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 81 points either way by the next close: roughly 7,120 to 7,282. Market closed: these are levels for the next session, from option data read Nov 24, 4:54 PM ET.");
+  assert.equal(p.headline, "Bigger swings are the setup for the next session: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 81 points either way by the next close: roughly 7,120 to 7,282. Market closed: these are levels for the next session, with the index last priced Nov 24, 4:54 PM ET.");
   assert.deepEqual(p.path, [
     "If SPX gets above 7,224, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).",
     "While it stays below 7,224, it is on the bigger-swing side.",
@@ -68,7 +68,7 @@ test("before the open the line says the levels are for today and when the data w
   const p = todayPlan({ ...live, sessionState: "preopen", dataState: "ok", atSpot: "long", readAtMs: Date.parse("2026-11-24T21:54:10Z") });
   assert.match(p.headline, /^Smaller swings are the setup today: /);
   assert.match(p.headline, /by today's close/);
-  assert.match(p.headline, / Market not open yet: these are levels for today, from option data read Nov 24, 4:54 PM ET\.$/);
+  assert.match(p.headline, / Market not open yet: these are levels for today, with the index last priced Nov 24, 4:54 PM ET\.$/);
 });
 
 test("a ceiling under the turning point, or a floor over it, gets a plain line", () => {

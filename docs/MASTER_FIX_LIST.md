@@ -91,12 +91,12 @@ seen yet); the page reloads to the new version after a deploy.
 | # | Fix | Status |
 |---|---|---|
 | S1 | The strip and one regime label (X3, X4). | OPEN |
-| S2 | Record for option levels beside the top read (X7). Decide how "held" is scored. | OPEN, needs owner's view |
+| S2 | Record for option levels beside the top read (X7). Decide how "held" is scored. | OPEN: scoring rule decided 2026-11-30 (owner: "do what is best"): the level board's rule, a touch within 10 points, held if price then moves 10 points away before going 10 points through, inside 30 minutes. Not built |
 | S3 | Hold levels still without new data (X2). | OPEN |
 | S4 | Remove "Why levels differ" and the "Projected path · three reads of the centre" card (it ends "None of these lines is a forecast"). | PART: path card removed (live); "Why levels differ" stays until the other tabs read the shared source (X1) |
 | S5 | A plain line for the case where the week's ceiling sits below its turning point (seen: 7,250 under 7,278). | Merged (#161); not yet seen live because the case has not recurred |
 | S6 | One "worth a look" flow list in place of Fresh whales, UOA clusters and Tracking. Plain words for "CONFLUX", "vol/OI", "gate: $2.5M • 15x • 1-3DTE • AT_ASK", "BURN". | OPEN |
-| S7 | Decide the whale list: its record is 1 of 5 after costs, average -76%, all from one day. Fix the rule or remove the list. | OPEN, needs owner's view |
+| S7 | Decide the whale list: its record is 1 of 5 after costs, average -76%, all from one day. Fix the rule or remove the list. | DONE in code: owner 2026-11-30 "do what is best". The list is closed by default behind a line that states its record (1 of 5 ahead after costs when last counted); it returns to the front only if a rule earns a better one |
 | S8 | Flow alerts: the remaining kinds (heavy strike, put/call shift, wall) still repeat one line per strike. Group them. | OPEN |
 | S9 | Put/call table says "NO BASELINE YET 5/20 sessions" on every row: show it once, not per row. | DONE: seen live ("No baseline yet for these symbols: 6 of the 20 sessions needed are recorded ...") |
 | S10 | Call/put flow chart redrawn: labelled series, stops at the close, readable at a glance. | OPEN |
@@ -137,7 +137,7 @@ sources, raw StockTwits posts.
 | # | Fix | Status |
 |---|---|---|
 | C1 | The chart first; the other panels below or moved. | OPEN |
-| C2 | Pivot magnet labels ("A+", "Q-S1", "VN2") in plain words (owner). | OPEN |
+| C2 | Pivot magnet labels ("A+", "Q-S1", "VN2") in plain words (owner). | DONE: seen live 2026-11-29 ("Quarterly support 3", "Busy price 1", "45-day floor"), with a list of what each family is (#188) |
 | C3 | Levels from the shared source with the shared names (X1, X5). | OPEN |
 | C4 | Its data chip maps "last session" correctly (same fix as the Signals card). | Merged (#168); to be seen live after the close |
 | C5 | AI Outlook card: remove the hand-set playbook and score; stop counting one number as two sources; drop raw social posts. | OPEN |
@@ -166,10 +166,10 @@ quantile; the 2x reflection rule needs about 50%)". Chip "LAST SESSION · SPY ch
 | M7 | Label fixes from 2026-11-25 are live (three overlaps gone). | DONE |
 | M8 | Record for its ranges and paths. | OPEN |
 | M9 | Full live read, plan and scope check. | OPEN |
-| M10 | Every chart line explained on the tab itself. Owner, 2026-11-25, on "TURN PT 7,362": nothing says what it is. | PART: #183 built (whole-word tags, "What the lines mean" list), waiting on checks; to be seen on a phone |
+| M10 | Every chart line explained on the tab itself. Owner, 2026-11-25, on "TURN PT 7,362": nothing says what it is. | DONE: seen live at phone width 2026-11-25 (whole-word tags and "What the lines mean") |
 | M11 | Chart tags must not sit on the path lines, and the last date on the axis must not run into a price ("WED 12/16 7,768"). Seen in the owner's phone screenshot. | OPEN |
 | M12 | "Connect Schwab to fill this tab" showed above a model that had built (7:15 PM ET). | OPEN: cause not looked at |
-| M13 | After the close the source line says "Today levels" for options expiring Friday; the Signals card says "levels for the next session". | OPEN |
+| M13 | After the close the source line says "Today levels" for options expiring Friday; the Signals card says "levels for the next session". | DONE in code (#187): the word comes from the expiry date |
 | M14 | Client guide to the Models tab (12-page PDF: layout, every level, how each is calculated, routine, limits). | DONE: sent 2026-11-25. Owner to decide whether clients see the exact target steps and the 9-held, 29-broke record, and to have the disclaimer read |
 
 ### 2.5 Heatseeker
@@ -188,7 +188,7 @@ other Greeks 29, 0DTE 14. Two input boxes (ticker, expiry).
 | H3 | Its expected move agrees with Signals for the same expiry (118 on both for Nov 27 so far, not checked at one moment). | OPEN, check at open |
 | H4 | The level odds table (each level with its distance and touch odds, and a scorecard that beats the base rate) moves up: it is the best record in the terminal. | OPEN |
 | H5 | Pivot bands: seven "ACCEL, FRESH 100" bands ten points apart with one sentence each. Group them. | OPEN |
-| H6 | 3D view: keep only if it reads at a glance. | OPEN, needs owner's view |
+| H6 | 3D view: keep only if it reads at a glance. | DONE: the map already opens on the grid; the 3D surface is one of three view buttons, never the default |
 | H7 | Full map visible (owner). | OPEN |
 | H8 | Greek profile labels stacked in rows. | DONE |
 | H9 | Full live read, plan and scope check. | OPEN |
@@ -246,7 +246,7 @@ Two thirds are "OTHER".
 | # | Fix | Status |
 |---|---|---|
 | N1 | The Alpha run states direction, today's and the week's levels and the path, from the shared source, with its record. | OPEN |
-| N2 | "OTHER" hidden by default, or sorted better: 136 of 204. | OPEN, needs owner's view |
+| N2 | "OTHER" hidden by default, or sorted better: 136 of 204. | DONE in code: uncategorised headlines are left out of the default view, with a one-click switch and no effect on search |
 | N3 | The event calendar (the most useful part) nearer the top. | OPEN |
 | N4 | Week-ahead buckets use Eastern dates; the first-Friday jobs chip uses the published dates. | OPEN |
 | N5 | Full live read, plan and scope check. | OPEN |

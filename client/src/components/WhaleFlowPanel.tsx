@@ -1093,7 +1093,12 @@ export default function WhaleFlowPanel() {
         <PerformanceCard />
 
         {/* ── FRESH WHALES ── */}
-        <section data-testid="section-fresh-whales">
+        {/* Closed by default (owner, 2026-11-30): when last counted, 1 of 5 of these finished ahead after costs,
+            average -76%, all from one day. A list with that record is not put in front of the reader as a signal;
+            it stays one click away, with the record said first, until a rule earns a better one. */}
+        <details className="rounded border border-border/40 px-3 py-2" data-testid="fresh-whales-details">
+        <summary className="cursor-pointer text-xs text-muted-foreground">Largest single option buys today ({totalWhales}). Not a signal: of the 5 positions from this list that had closed when last counted (Nov 24), 1 finished ahead after costs. Open to see them anyway.</summary>
+        <section data-testid="section-fresh-whales" className="pt-2">
           <SectionHeader icon={<TrendingUp className="h-3.5 w-3.5" />} label="Fresh Whales" count={totalWhales} />
           {previewQuery.isLoading ? (
             <div className="space-y-2">
@@ -1121,6 +1126,7 @@ export default function WhaleFlowPanel() {
             </div>
           )}
         </section>
+        </details>
 
         {/* ── UOA CLUSTERS ── */}
         <section data-testid="section-uoa">

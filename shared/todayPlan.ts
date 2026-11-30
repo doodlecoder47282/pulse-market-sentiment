@@ -83,7 +83,7 @@ export function todayPlan(m: TodayPlanInput): TodayPlan {
     : here === "calmer" ? `Smaller swings are the setup ${when}: at this price, the option map has the hedging of big option dealers leaning against moves, which tends to pull ${sym} back toward the middle.`
     : `The option map does not say ${when} whether dealer hedging leans with moves or against them.`);
   // After the close the map is for the next expiry, read after the close: say when it was read.
-  const readOn = fin(m.readAtMs) ? `, from option data read ${etDayTimeLabel(m.readAtMs)}` : "";
+  const readOn = fin(m.readAtMs) ? `, with the index last priced ${etDayTimeLabel(m.readAtMs)}` : "";
   const readAt = week ? ""
     : closed ? ` Market closed: these are levels for the next session${readOn}.`
     : preopen ? ` Market not open yet: these are levels for today${readOn}.`
