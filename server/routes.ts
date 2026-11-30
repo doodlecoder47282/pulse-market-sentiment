@@ -110,6 +110,7 @@ import { startSetupEngine, getSetupLog } from "./setupEngine";
 import { scanTicker, validScanSymbol } from "./tickerScan";
 import { startResearchStore, getSnapshotIndex, getEventReplay } from "./researchStore";
 import { buildChainAudit } from "./chainAudit";
+import { pairedSpxOverSpy } from "../shared/indexRatio";
 import { buildHeatseeker } from "./heatseeker";
 import {
   insertGreekSnapshot,
@@ -1523,16 +1524,26 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
       const spot = bars[bars.length - 1].close;
       // Try to fetch gamma walls — pivots still work without them.
-      // SPY/SPX share the same underlying; SPX is ~10x SPY price, so scale walls.
+      // The walls are read from the SPY chain. For $SPX they are converted at the live $SPX / SPY price
+      // ratio (it was a fixed x10: the ratio is not 10, and it moves with dividends and the day). With no
+      // ratio the $SPX chart carries no option levels rather than approximate ones.
       let gammaWalls: any = null;
+      // Why the chart carries no 45-day option levels, when it does not (a missing state is stated, not silent).
+      let gammaWallsReason: string | null = null;
       const isIndex = symbol === "$SPX";
+      if (symbol !== "SPY" && !isIndex) gammaWallsReason = `45-day option levels are read for SPY and SPX only, not ${rawSymbol}`;
       if (symbol === "SPY" || isIndex) {
         try {
           const r = await internalFetch("/api/gamma-levels-enhanced");
-          if (r.ok) {
+          let scale: number | null = 1;
+          if (r.ok && isIndex) {
+            const qs: any[] = await schwabGetQuotes(["$SPX", "SPY"]).catch(() => []);
+            const spxQ = qs.find((x) => x?.symbol === "$SPX"), spyQ = qs.find((x) => x?.symbol === "SPY");
+            scale = pairedSpxOverSpy({ spxLast: spxQ?.last ?? null, spyLast: spyQ?.last ?? null, spyRegularLast: spyQ?.regularMarketLast ?? null, regularSessionOpen: isRegularSessionOpen() });
+          }
+          if (r.ok && scale != null) {
             // Endpoint shape is { symbol, supported, enhanced: { callWall, ... } }
             const g = (await r.json())?.enhanced;
-            const scale = isIndex ? 10 : 1;
             const cw = g?.callWall?.value;
             const pw = g?.putWall?.value;
             const gf = g?.gammaFlip?.value;
@@ -1542,8 +1553,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               gammaFlip: gf != null ? gf * scale : null,
               zeroGamma: gf != null ? gf * scale : null,
             };
+            if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = "the SPY option snapshot holds no ceiling, floor or turning point right now"; }
+          } else {
+            gammaWallsReason = !r.ok ? "the SPY option levels could not be read"
+              : "no SPX-to-SPY price ratio could be read, so the SPY levels are not converted to SPX points";
           }
-        } catch { /* gamma optional */ }
+        } catch { gammaWalls = null; gammaWallsReason = "the SPY option levels could not be read"; }
       }
       // Echo the user-requested symbol on the response so the UI label stays consistent
       const projection = buildPivotProjection({ symbol: rawSymbol, spot, bars, gammaWalls });
@@ -1555,7 +1570,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         l: b.low,
         c: b.close,
       }));
-      res.json({ ...projection, chartBars });
+      res.json({ ...projection, chartBars, gammaWallsReason });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build pivot projection" });

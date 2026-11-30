@@ -1,0 +1,35 @@
+// SPY-chain levels on an SPX chart use the live price ratio, never a fixed 10.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { spxOverSpy, pairedSpxOverSpy } from "../../shared/indexRatio";
+
+test("the ratio is the two live prices divided, and missing or implausible prices give none", () => {
+  assert.ok(Math.abs(spxOverSpy(7297, 731.3)! - 9.978) < 0.001);
+  assert.equal(spxOverSpy(null, 731.3), null);
+  assert.equal(spxOverSpy(7297, 0), null);
+  assert.equal(spxOverSpy(7297, NaN), null);
+  assert.equal(spxOverSpy(731.3, 731.3), null, "the same price twice is a wrong-symbol quote, not a ratio");
+});
+
+test("the pivot route no longer scales SPX walls by a fixed 10", () => {
+  const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.ok(!/isIndex \? 10 : 1/.test(r));
+  assert.match(r, /scale = pairedSpxOverSpy\(/);
+  assert.match(r, /if \(r\.ok && scale != null\)/);
+});
+
+test("outside the session the index close pairs with SPY's regular-session price, not its extended-hours one", () => {
+  const q = { spxLast: 7297, spyLast: 731.3, spyRegularLast: 728.32 };
+  assert.ok(Math.abs(pairedSpxOverSpy({ ...q, regularSessionOpen: false })! - 7297 / 728.32) < 1e-9);
+  assert.ok(Math.abs(pairedSpxOverSpy({ ...q, regularSessionOpen: true })! - 7297 / 731.3) < 1e-9);
+  assert.equal(pairedSpxOverSpy({ ...q, spyRegularLast: null, regularSessionOpen: false }), null, "no regular-session SPY price: no ratio, no approximate level");
+});
+
+test("a chart without its option levels says why", () => {
+  const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(r, /res\.json\(\{ \.\.\.projection, chartBars, gammaWallsReason \}\)/);
+  assert.match(r, /no SPX-to-SPY price ratio could be read/);
+  const c = readFileSync(new URL("../../client/src/components/models/PivotProjection.tsx", import.meta.url), "utf8");
+  assert.match(c, /pivot-option-levels-missing/);
+});
