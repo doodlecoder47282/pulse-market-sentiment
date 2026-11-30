@@ -6,9 +6,12 @@
 // number of sessions always beside them; the measure in use and the earlier one are never added together.
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import type { LevelRecord } from "@shared/levelRecord";
+import type { LevelRecord, LevelTouch } from "@shared/levelRecord";
+import { etTime } from "@shared/etTime";
 
-interface Part { measure: string; record: LevelRecord; rows: string[] }
+interface Part { measure: string; record: LevelRecord; rows: string[]; recent?: LevelTouch[] }
+const OUT: Record<string, string> = { held: "held", broke: "broke", neither: "neither in the time allowed", ungraded: "not graded (a minute of prices missing, or too near the close)" };
+const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 interface View { state: "ok" | "unavailable"; reason: string | null; rule: string; current: Part | null; earlier: Part | null; dataNote?: string | null }
 
 const span = (r: LevelRecord) => (r.firstSession && r.lastSession ? (r.firstSession === r.lastSession ? r.firstSession : `${r.firstSession} to ${r.lastSession}`) : "");
@@ -19,10 +22,22 @@ function PartLine({ lead, p, testId }: { lead: string; p: Part; testId: string }
   const notRead = r.skipped.length ? ` (${r.skipped.length} more could not be read)` : "";
   if (!r.sessions) return <p data-testid={testId}>{lead}: no finished session read yet{notRead}.</p>;
   return (
-    <p data-testid={testId}>
-      {lead}, {sessions(r.sessions)}{notRead}, {span(r)}: {p.rows.join(" · ")}.
-      {r.startedNear ? ` ${r.startedNear} level${r.startedNear === 1 ? "" : "s"} started within ${r.rules.awayPts} points of the price and ${r.startedNear === 1 ? "was" : "were"} not scored.` : ""}
-    </p>
+    <div data-testid={testId}>
+      <p>
+        {lead}, {sessions(r.sessions)}{notRead}, {span(r)}: {p.rows.join(" · ")}.
+        {r.startedNear ? ` "Already at the price" means the level began within ${r.rules.awayPts} points of the index, so reaching it says nothing; those are not scored.` : ""}
+      </p>
+      {(p.recent?.length ?? 0) > 0 && (
+        <details data-testid={`${testId}-touches`}>
+          <summary className="cursor-pointer underline">Each time a level was reached ({p.recent!.length})</summary>
+          <ul className="mt-1 space-y-0.5">
+            {p.recent!.map((t) => (
+              <li key={`${t.date}-${t.key}`}>{t.date} · {t.label} {px(t.price)} · reached {etTime(t.touchedAt)} ET from {t.side === "above" ? "below" : "above"} · {OUT[t.outcome] ?? t.outcome}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 

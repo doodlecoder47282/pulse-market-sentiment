@@ -30,7 +30,7 @@ test("a ceiling reached and closed 10 points back is held; a floor closed 10 poi
   assert.deepEqual(byKey, { ceiling: "held", floor: "broke" });
   const rec = combineOptionLevelRecord([out]);
   assert.deepEqual(rec.byLevel.map((r) => r.key), ["ceiling", "floor", "turning_point"]);
-  assert.deepEqual(optionLevelRows(rec), ["Ceiling: reached 1 time, 1 held, 0 broke", "Floor: reached 1 time, 0 held, 1 broke", "Turning point: not reached"]);
+  assert.deepEqual(optionLevelRows(rec), ["Ceiling: named on 1 day, reached 1 time, 1 held, 0 broke", "Floor: named on 1 day, reached 1 time, 0 held, 1 broke", "Turning point: not named on any day read"]);
 });
 
 test("a level is scored only after the morning map was taken", () => {
@@ -102,4 +102,15 @@ test("the pin is scored as ceiling or floor on a day the card showed it there", 
 
 test("today without stored bars yet is in progress, not unreadable", () => {
   assert.equal(optionSessionTouches(DATE, [], plan(5, 7050, 6950, 7000), OPEN + 60_000).skipped, "session still in progress");
+});
+
+test("a level that was never named, or began at the price, is not reported as simply not reached", () => {
+  const near = combineOptionLevelRecord([optionSessionTouches(DATE, day(7000), plan(5, 7005, 6900, null), AFTER)]);
+  assert.deepEqual(near.kinds, { ceiling: { named: 1, startedNear: 1 }, floor: { named: 1, startedNear: 0 }, turning_point: { named: 0, startedNear: 0 } });
+  assert.deepEqual(optionLevelRows(near), ["Ceiling: named on 1 day, already at the price on 1", "Floor: named on 1 day, not reached", "Turning point: not named on any day read"]);
+  const two = combineOptionLevelRecord([
+    optionSessionTouches(DATE, day(7000), plan(5, 7005, null, null), AFTER),
+    optionSessionTouches("2026-11-17", day(7000).map((b) => ({ ...b, t: b.t - 86_400_000 })), { takenAtMs: OPEN - 86_400_000 + 5 * 60_000, ceiling: 7100, floor: null, turningPoint: null }, AFTER),
+  ]);
+  assert.equal(optionLevelRows(two)[0], "Ceiling: named on 2 days, already at the price on 1, not reached on the other 1");
 });
