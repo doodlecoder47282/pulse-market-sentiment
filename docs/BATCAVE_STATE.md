@@ -3560,3 +3560,40 @@ Killbox weighting; the Schwab request budget (X16) and reconnect (X17).
 To check at the Monday open: #189 with real volume; the pre-open badge; the 8:00 AM pricing-clock step; the
 first session of the record on open interest alone.
 
+## 2026-11-30 (overnight, part two): pivot chart, Models header, Schwab reconnect
+
+Seen live:
+- #195 and #196 (build dee9ba22): the pivot summary line in whole words; SPX pivot option levels at the
+  live SPX/SPY ratio (`shared/indexRatio.ts`, `pairedSpxOverSpy`: both last prices in the session, otherwise
+  the index's last with SPY's regular-session last). Floor 7,314.32 where the fixed x10 gave 7,300.00.
+- #200 (8976ff93; replaces #197, which conflicted after #196 was squash-merged): `liveSpxOverSpy()` in
+  `server/routes.ts` feeds the pivot route, the quarterly trajectory and the playbook snapshot provider
+  (`snap.spxOverSpy`). Edge Lab's SPY levels read 740 / 730 / 732.86 after it.
+- #198 (8976ff93): the option-level record says per level on how many days it was named, already at the
+  price, reached and not reached; lists every touch; carries a caution under 20 touches. Earlier weighting,
+  8 sessions: ceiling named 7, reached 5 (0 held, 4 broke, 1 not graded), not reached 2; floor named 3,
+  already at the price 2, not reached 1; turning point named 8, already at the price 2, reached 2 (0 held,
+  2 broke), not reached 4. All seven touches were from below.
+- #201 (b8206050): a put wall above the chart's price is named "45-day put level" (the wall is picked below
+  the SPY price when the chain was read; SPY at 731.30 after hours against an index close of 7,297 put it
+  above the chart price). The route passes its turning point once. Correction recorded: the "x2" count was
+  never inflated by the copy; it counts other sources only.
+- #202 (8c853eb2): Models header shorthand in plain words. Three of the first labels were untrue and were
+  corrected in review (the yellow band is turning point to time-decay flip, not a zone round the turning
+  point; the time-decay figure is a change in dealer delta, whose hedge is the opposite sign; "calmer" was
+  an outcome with no record, replaced by the mechanism).
+- #203 (7c83742e): the Schwab login link survives a reload of the tab (`shared/loginLinkKeep.ts`). Security
+  review: the link holds client id, redirect address and state only; no server check changed; the callback
+  and its code are never stored.
+
+Merged, not yet seen live at the time of writing: #204 (Chart tab outlook card names).
+
+Observed and not a defect: the morning card named a floor on 3 of 8 mornings. The floor is the largest
+calming strike within 2% below the price; on the other mornings there was none and the card said so.
+
+Observed, to watch: minutes after a deploy Edge Lab read "Not read in this run: ceiling above, floor below"
+and had them a minute later; the settings dialog showed 72 of 100 Schwab requests used in the minute after a
+restart with one tab open (X16).
+
+Scheduled: pre-open checks at 8:06 AM ET and in-session checks at 9:42 AM ET.
+
