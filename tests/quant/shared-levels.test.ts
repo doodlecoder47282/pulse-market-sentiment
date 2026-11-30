@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { levelSourceOf, ownAuditOver, sharedLevels, wallBucket } from "../../server/sharedLevels";
+import { levelSourceOf, ownAuditOver, sharedLevels, sharedTurningPointFor, wallBucket, type SharedLevels } from "../../server/sharedLevels";
 import { _clearHeldMaps } from "../../server/odteMapHold";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -77,4 +77,22 @@ test("the audit graded alerts read keeps every enriched input and the model's ow
 test("the alerts' pivot and wick zones are built from the model's own turning point", () => {
   assert.match(read("server/auditEnrich.ts"), /export function ownPivotFields[\s\S]{0,700}levels: own\.levels \?\? \[\],\s+audit: own\.audit,/);
   assert.match(read("server/routes.ts"), /if \(pv\) d\.own\.audit = \{ \.\.\.d\.own\.audit, \.\.\.pv \}/);
+});
+
+const lv = (view: "today" | "week", expiry: string, turningPoint: number | null): SharedLevels => ({ view, expiry, ceiling: null, floor: null, turningPoint, atSpot: "indeterminate", readAtMs: 1 });
+
+test("Heatseeker takes the Signals card's turning point only for the card's own expiry", async () => {
+  const asked: string[] = [];
+  const get = async (v: "today" | "week") => { asked.push(v); return v === "today" ? lv("today", "2026-11-30", 7298) : lv("week", "2026-12-04", 7310); };
+  assert.deepEqual(await sharedTurningPointFor("2026-11-30", get), { view: "today", value: 7298, readAtMs: 1 });
+  assert.deepEqual(asked, ["today"], "the week's map is not built when today's already matches");
+  assert.deepEqual(await sharedTurningPointFor("2026-12-04", get), { view: "week", value: 7310, readAtMs: 1 });
+  assert.equal(await sharedTurningPointFor("2026-12-02", get), null, "an expiry that is neither view keeps the tab's own");
+  assert.equal(await sharedTurningPointFor(null, get), null);
+});
+
+test("no shared turning point when the card has none or cannot be read", async () => {
+  assert.equal(await sharedTurningPointFor("2026-11-30", async () => lv("today", "2026-11-30", null)), null);
+  assert.equal(await sharedTurningPointFor("2026-11-30", async () => null), null);
+  assert.equal(await sharedTurningPointFor("2026-11-30", async () => { throw new Error("down"); }), null);
 });

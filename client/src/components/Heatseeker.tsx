@@ -151,6 +151,8 @@ interface HeatseekerData {
     note: string;
   };
   availableExpiries?: { date: string; dte: number }[];
+  /** The Signals card's turning point for this expiry, when this expiry is the one behind "Today" or "This week". */
+  sharedTurningPoint?: { view: "today" | "week"; value: number; readAtMs: number | null } | null;
   requestedExpiry?: string | null;
   /** Nearest expiry that has not settled; null when the chain read holds none. */
   nearestLiveExpiry?: string | null;
@@ -913,7 +915,16 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   Largest bigger-swing level below {totals.putWall.toFixed(0)}
                 </Badge>
               )}
-              {totals.zeroGamma !== null && (
+              {data.sharedTurningPoint ? (
+                <Badge
+                  variant="outline"
+                  className="border-amber-500/40 bg-amber-500/5 text-amber-400"
+                  title="The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number."
+                  data-testid="heatseeker-shared-turning-point"
+                >
+                  Turning point {data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card ({data.sharedTurningPoint.view === "week" ? "This week" : "Today"})
+                </Badge>
+              ) : totals.zeroGamma !== null && (
                 <Badge
                   variant="outline"
                   className="border-amber-500/40 bg-amber-500/5 text-amber-400"
@@ -950,7 +961,12 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                 <div>
                   Flip and Net GEX inputs: {data.flipInputs.label}. Net GEX covers every strike of this expiry
                   {totals.netGexWindow != null ? ` (displayed window: ${fmtM(totals.netGexWindow)})` : ""}.
-                  Signals uses all expiries 0-45 DTE, so its flip can differ.
+                  The dealer gamma structure panel on Signals and the 45-day turning point on the Models pivot chart use every expiry out to 45 days, so theirs is a different level.
+                </div>
+              )}
+              {data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) && (
+                <div data-testid="heatseeker-own-turning-point">
+                  The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to {totals.zeroGamma.toFixed(0)}{totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}; the two reads are taken moments apart.
                 </div>
               )}
               {data.dealerSensitivity && data.dealerSensitivity.conventions.length > 0 && (

@@ -89,3 +89,31 @@ export function ownAuditOver<T extends Record<string, any>>(enriched: T, sharedB
   }
   return out as T;
 }
+
+/** The shared map's turning point for one expiry, for a tab that draws its own map of that expiry (Heatseeker). */
+export interface SharedTurningPoint {
+  view: SharedView;
+  value: number;
+  /** When the option data behind the shared map was read (epoch ms). */
+  readAtMs: number | null;
+}
+
+/**
+ * The turning point the Signals card shows for `expiry`, when that expiry is the one behind "Today" or
+ * "This week". Null for any other expiry, or when the shared map has no turning point: the caller then
+ * shows its own and says it is its own. "Today" is asked first; "This week" only when it does not match.
+ */
+export async function sharedTurningPointFor(
+  expiry: string | null | undefined,
+  get: (view: SharedView) => Promise<SharedLevels | null>,
+): Promise<SharedTurningPoint | null> {
+  if (!expiry) return null;
+  for (const view of ["today", "week"] as const) {
+    let s: SharedLevels | null = null;
+    try { s = await get(view); } catch { s = null; }
+    if (s && s.expiry === expiry) {
+      return s.turningPoint != null && Number.isFinite(s.turningPoint) ? { view, value: s.turningPoint, readAtMs: s.readAtMs } : null;
+    }
+  }
+  return null;
+}

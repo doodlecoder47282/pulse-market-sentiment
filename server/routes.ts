@@ -4250,6 +4250,17 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       result.chainCoverage = chain.strikeCoverage
         ? { belowPct: chain.strikeCoverage.belowPct, abovePct: chain.strikeCoverage.abovePct, complete: chain.strikeCoverage.complete }
         : null;
+      // One turning point across tabs (docs/OPERATING_FRAMEWORK.md section 7): when this map's expiry is the
+      // one behind the Signals card ("Today" or "This week"), the header shows that card's turning point.
+      // The map's own figure stays in totals.zeroGamma (the trade environment reads it) and is named as this
+      // tab's own in the details row. Expiries further out than a week are never the card's, so are not asked.
+      result.sharedTurningPoint = null;
+      if (usedSymbol === "$SPX" && typeof result.dte === "number" && result.dte <= 8) {
+        try {
+          const { sharedLevels, sharedTurningPointFor } = await import("./sharedLevels");
+          result.sharedTurningPoint = await sharedTurningPointFor(result.expiry, (view) => sharedLevels("$SPX", view));
+        } catch { result.sharedTurningPoint = null; }
+      }
       heatseekerCache.set(cacheKey, { at: Date.now(), data: result });
       res.json(result);
     } catch (e: any) {
