@@ -39,12 +39,12 @@ test("a sentence carrying level codes reads in whole words", () => {
 });
 
 test("a put level above the price is not called a floor, nor a call level below it a ceiling", () => {
-  assert.equal(pivotName("putWall", "above"), "45-day biggest put level");
+  assert.equal(pivotName("putWall", "above"), "45-day put level");
   assert.equal(pivotName("putWall", "below"), "45-day floor");
   assert.equal(pivotName("putWall"), "45-day floor");
-  assert.equal(pivotName("callWall", "below"), "45-day biggest call level");
+  assert.equal(pivotName("callWall", "below"), "45-day call level");
   assert.equal(pivotName("callWall", "above"), "45-day ceiling");
-  assert.equal(pivotWords("Drifting toward putWall (7314.32, +0.23%)", (c) => (c === "putWall" ? "above" : null)), "Drifting toward 45-day biggest put level (7314.32, +0.23%)");
+  assert.equal(pivotWords("Drifting toward putWall (7314.32, +0.23%)", (c) => (c === "putWall" ? "above" : null)), "Drifting toward 45-day put level (7314.32, +0.23%)");
 });
 
 test("the pivot route passes its turning point once, so it is not counted as agreeing with itself", () => {
