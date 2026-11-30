@@ -1,6 +1,7 @@
-// Before-and-after for one gamma weighting (master list X15). The served levels count open interest plus a
-// quarter of today's volume; this line shows the same three levels on open interest alone, the standard
-// notional-gamma measure, so the size of the change is visible before the served levels switch to it.
+// One gamma weighting (master list X15). The levels on the card count open interest alone: positions as of the
+// last close, the standard notional-gamma measure. Today's trading is not in open interest until tomorrow, so
+// the same levels with a quarter of the session's volume added are shown beside them, by name, when they
+// differ. Two questions, two named answers; neither is folded into the other.
 
 import { etDayTimeLabel } from "@shared/etTime";
 
@@ -8,12 +9,24 @@ export interface OiOnlyLevels { ceiling: number | null; floor: number | null; tu
 
 const n = (v: number | null | undefined) => (v == null ? "none" : Math.round(v).toLocaleString("en-US"));
 
-export function OiOnlyCompare({ oiOnly, testId }: { oiOnly: OiOnlyLevels | null | undefined; testId: string }) {
-  if (!oiOnly) return null;
+/** The served levels, for comparing with the with-volume ones. */
+export interface ServedLevels { ceiling: number | null; floor: number | null; turningPoint: number | null }
+
+export function WithVolumeCompare({ served, withVolume, fallback, intraday, volume, testId }: { served: ServedLevels; withVolume: OiOnlyLevels | null | undefined; fallback?: string | null; intraday?: boolean; volume?: number | null; testId: string }) {
+  if (fallback) {
+    return <p className="text-xs text-amber-300" data-testid={testId}>Open interest is not posted for enough of these contracts, so the levels above count the session's trading volume as well. They will be re-read on open interest alone once it is posted.</p>;
+  }
+  const basis = <>The levels above count open interest alone: positions as of the last close.</>;
+  if (!withVolume) return <p className="text-xs text-muted-foreground" data-testid={testId}>{basis}</p>;
+  // Schwab reports the session's volume as zero once the session is over: nothing was measured, so nothing is claimed.
+  if (!intraday && !(volume != null && volume > 0)) return <p className="text-xs text-muted-foreground" data-testid={testId}>{basis} The session's trading volume is not available after the close, so there is no with-trading reading to compare.</p>;
+  const r = (v: number | null | undefined) => (v == null ? null : Math.round(v));
+  const same = r(served.ceiling) === r(withVolume.ceiling) && r(served.floor) === r(withVolume.floor) && r(served.turningPoint) === r(withVolume.turningPoint);
+  if (same) return <p className="text-xs text-muted-foreground" data-testid={testId}>{basis} Adding {intraday ? "today's" : "the last session's"} trading volume does not move them.</p>;
   return (
     <p className="text-xs text-muted-foreground" data-testid={testId}>
-      Counting open interest alone (no part of today's volume added): ceiling {n(oiOnly.ceiling)} · turning point {n(oiOnly.turningPoint)} · floor {n(oiOnly.floor)}.
-      The levels above also count a quarter of today's volume; they are moving to open interest alone.
+      {basis} Including {intraday ? "today's" : "the last session's"} trading (a quarter of its volume added): ceiling {n(withVolume.ceiling)} · turning point {n(withVolume.turningPoint)} · floor {n(withVolume.floor)}.
+      {" "}Trading is not position: a contract bought and sold again counts twice.
     </p>
   );
 }
@@ -34,7 +47,7 @@ export function OptionDataFacts({ facts, testId }: { facts: OptionDataFactsView 
   parts.push(`${facts.intraday ? "today's volume" : "the last session's volume"} ${big(facts.volume)}`);
   // Levels kept from an earlier read: these figures are the latest read's, so say which is which.
   if (facts.levelsHeldSinceMs != null) {
-    return <p className="text-xs text-muted-foreground" data-testid={testId}>The levels above are kept from the read at {etDayTimeLabel(facts.levelsHeldSinceMs)}, because the option data has not changed since. Latest option data: {parts.join(" · ")}.</p>;
+    return <p className="text-xs text-muted-foreground" data-testid={testId}>The levels above were last worked out at {etDayTimeLabel(facts.levelsHeldSinceMs)} and are kept while the option data is unchanged. Option data: {parts.join(" · ")}.</p>;
   }
   return <p className="text-xs text-muted-foreground" data-testid={testId}>Option data behind these levels: {parts.join(" · ")}.</p>;
 }

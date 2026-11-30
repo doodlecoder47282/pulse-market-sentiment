@@ -109,7 +109,26 @@ export function pricingClockMs(sessionState: "preopen" | "intraday" | "closed", 
  *  today), or open interest alone (the standard notional-gamma measure; master list X15). */
 export type GammaWeightMode = "hybrid" | "oi";
 
-export async function buildOdteForward(symbolIn: string, nowMs: number = Date.now(), depsIn?: OdteForwardDeps, pick: ExpiryPick = "nearest", weightMode: GammaWeightMode = "hybrid"): Promise<OdteForwardResult> {
+/**
+ * The option map every tab reads. Its gamma figures count OPEN INTEREST ALONE (owner, 2026-11-25 and
+ * 2026-11-29: one weighting everywhere, the standard notional-gamma measure). The earlier blend added a
+ * quarter of the day's volume; seen live, Schwab resets that volume figure after the close (it read 0 on a
+ * Sunday), so blended levels moved when no position had changed.
+ *
+ * One fallback: when open interest does not sign the map (fewer than 10 contracts carry any, as on a new
+ * expiry's first day or before the count is posted), the blend is used and the result says so
+ * (`weightFallback`), because a labelled reading beats no levels.
+ */
+export async function buildOdteForward(symbolIn: string, nowMs: number = Date.now(), depsIn?: OdteForwardDeps, pick: ExpiryPick = "nearest", weightMode?: GammaWeightMode): Promise<OdteForwardResult> {
+  if (weightMode) return buildOdteForwardWith(symbolIn, nowMs, depsIn, pick, weightMode);
+  const oi = await buildOdteForwardWith(symbolIn, nowMs, depsIn, pick, "oi");
+  if (oi.status !== 200 || (oi.body as any)?.gexValid !== false) return oi;
+  const blend = await buildOdteForwardWith(symbolIn, nowMs, depsIn, pick, "hybrid");
+  if (blend.status !== 200 || (blend.body as any)?.gexValid !== true) return oi;
+  return { ...blend, body: { ...(blend.body as any), weightFallback: "open_interest_not_posted" } } as OdteForwardResult;
+}
+
+async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: OdteForwardDeps | undefined, pick: ExpiryPick, weightMode: GammaWeightMode): Promise<OdteForwardResult> {
   const contractWeight = (oi: number, vol: number) => (weightMode === "oi" ? oi : oi + vol * HYBRID_VOLUME_WEIGHT);
   const symbol = String(symbolIn || "$SPX").trim().toUpperCase() || "$SPX";
   // schwab.ts has narrower parameter types than the generic deps shape; the calls below stay inside them.

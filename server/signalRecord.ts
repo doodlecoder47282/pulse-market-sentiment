@@ -566,10 +566,12 @@ export async function loadDeps(): Promise<SignalRecordDeps> {
     }),
     scenarioBrier: (days) => rollingBrier(days),
     mapDayCounts: (symbol) => {
+      // Days on the measure in use only (open interest alone), the same rows the scorecard grades: a day mapped
+      // on the earlier blend is not "excluded for having no scored levels", it belongs to the other record.
       const r = one(`SELECT
           COALESCE(SUM(CASE WHEN first_json IS NOT NULL THEN 1 ELSE 0 END), 0) AS mapped,
           COALESCE(SUM(CASE WHEN first_json IS NOT NULL AND settle_json IS NOT NULL THEN 1 ELSE 0 END), 0) AS settled
-        FROM odte_map_days WHERE symbol = ?`, symbol);
+        FROM odte_map_days WHERE symbol = ? AND json_extract(first_json, '$.weighting.kind') = 'oi'`, symbol);
       return { mapped: num(r.mapped), settled: num(r.settled) };
     },
     wienerScorecard: (symbol) => ledgerSummary(symbol).wienerScorecard,

@@ -160,7 +160,8 @@ export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
   const bandPct = opts.bandPct ?? 0.02;
   const minShare = opts.minShare ?? 0.01;
   const method = [
-    "GEX = Black-Scholes gamma x (open interest + 0.25 x today's volume) x 100 x S^2 x 0.01, dealer long calls / short puts, one clock to the settlement instant",
+    // The contract count follows the forward's own weighting stamp: open interest alone unless it fell back.
+    `GEX = Black-Scholes gamma x ${f.weighting?.kind === "oi_plus_quarter_volume" ? "(open interest + 0.25 x the session's volume)" : "open interest"} x 100 x S^2 x 0.01 (notional gamma per 1% move), dealer long calls / short puts, one clock to the settlement instant`,
     "per point = per 1% / (S / 100)",
     "straddle range = spot +- the ATM straddle mid; sigma range = spot +- one standard deviation to the close from the same straddle",
     "long-gamma band = between the re-priced zero crossings of this expiry's net gamma nearest spot (+-5% grid)",
