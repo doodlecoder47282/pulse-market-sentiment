@@ -903,12 +903,14 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {totals.callWall !== null && (
                 <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/5 text-emerald-400">
-                  Call Wall {totals.callWall.toFixed(0)}
+                  {/* Not the Signals "ceiling": this is the largest calming strike at or above the price on open interest, with no distance limit. */}
+                  Largest calming level above {totals.callWall.toFixed(0)}
                 </Badge>
               )}
               {totals.putWall !== null && (
                 <Badge variant="outline" className="border-rose-500/40 bg-rose-500/5 text-rose-400">
-                  Put Wall {totals.putWall.toFixed(0)}
+                  {/* Not the Signals "floor" (a calming level): this is the strike with the most move-adding positioning at or below the price. */}
+                  Largest bigger-swing level below {totals.putWall.toFixed(0)}
                 </Badge>
               )}
               {totals.zeroGamma !== null && (
@@ -917,7 +919,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   className="border-amber-500/40 bg-amber-500/5 text-amber-400"
                   title="Gamma flip: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel)."
                 >
-                  0γ {totals.zeroGamma.toFixed(0)}{totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}
+                  Turning point on this map {totals.zeroGamma.toFixed(0)}{totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}
                 </Badge>
               )}
               {totals.zeroGammaCumulative != null && (
