@@ -8,6 +8,7 @@ import { etTimeLabel, etDayTimeLabel } from "@shared/etTime";
 import { streamFeedLabel } from "@shared/streamFeed";
 import BackgroundPicker from "@/components/BackgroundPicker";
 import { useState, useEffect, useRef, useMemo } from "react";
+import { readKeptLoginLink, keepLoginLink, forgetLoginLink, type KeyValueStore } from "@shared/loginLinkKeep";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiJson, queryClient, AUTH_REQUIRED_EVENT, API_BASE_STORAGE_KEY, isNativeApp } from "@/lib/queryClient";
 import PersonalServerHandoff from "./PersonalServerHandoff";
@@ -245,6 +246,11 @@ interface SchwabSettingsProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** This tab's session storage, or null where it is unavailable (private mode, blocked site data). */
+function tabStore(): KeyValueStore | null {
+  try { return typeof window !== "undefined" ? window.sessionStorage : null; } catch { return null; }
+}
+
 export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsProps) {
   const { toast } = useToast();
   const [redirectedUrl, setRedirectedUrl] = useState("");
@@ -328,7 +334,13 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
   const { data: authUrlData, error: authUrlError, refetch: refetchAuthUrl } = useQuery<{ url: string; automatic?: boolean; returnTo?: "web" | "app" }>({
     queryKey: ["/api/schwab/auth-url", native ? "app" : "web"],
     queryFn: async () => {
-      return apiJson<{ url: string; automatic?: boolean; returnTo?: "web" | "app" }>("GET", native ? "/api/schwab/auth-url?return=app" : "/api/schwab/auth-url");
+      // A reload of this tab (some browsers open the Schwab sign-in in the same tab and reload Batcave on the
+      // way back) finds the link it had, so the callback from that sign-in still matches (shared/loginLinkKeep.ts).
+      const kept = readKeptLoginLink(tabStore(), native ? "app" : "web", Date.now(), AUTH_URL_KEEP_MS);
+      if (kept) return { url: kept.url, automatic: kept.automatic, returnTo: kept.returnTo };
+      const fresh = await apiJson<{ url: string; automatic?: boolean; returnTo?: "web" | "app" }>("GET", native ? "/api/schwab/auth-url?return=app" : "/api/schwab/auth-url");
+      keepLoginLink(tabStore(), { ...fresh, returnTo: fresh.returnTo ?? (native ? "app" : "web") }, Date.now());
+      return fresh;
     },
     enabled: open,
     staleTime: AUTH_URL_KEEP_MS,
@@ -337,6 +349,8 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
     refetchOnReconnect: false,
     retry: false,
   });
+  /** A new link on purpose (the "fresh link" buttons, or after a refused callback): drop the kept one first. */
+  const freshAuthUrl = () => { forgetLoginLink(tabStore()); return refetchAuthUrl(); };
   const authUrlNeedsKey = !!authUrlError && /^401\b/.test(String((authUrlError as Error).message));
 
   // Closing the dialog clears the paste box and step, never the link.
@@ -354,6 +368,8 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
       onReturn: (r) => {
         setSheetOpen(false);
         void closeInAppBrowser();
+        // Either result means the server has consumed this link's state.
+        forgetLoginLink(tabStore());
         if (r.result === "connected") {
           toast({ title: "Schwab authorization saved", description: "Checking connection and data availability." });
           void queryClient.invalidateQueries({ predicate: q => q.queryKey[0] !== "/api/schwab/auth-url" });
@@ -368,13 +384,22 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
           const message = reasons[r.reason ?? ""] ?? "Schwab sign-in did not complete.";
           setConnectionError(message);
           toast({ title: "Connection not confirmed", description: message, variant: "destructive" });
-          void refetchAuthUrl();
+          void freshAuthUrl();
         }
         void refetchStatus();
       },
       onSheetClosed: () => { setSheetOpen(false); void refetchStatus(); },
     });
   }, [open, native]);
+
+  // A sign-in that completed by itself (automatic callback) has used the kept link's state: forget the link.
+  // Only on a change this tab saw happen (disconnected, then connected), so a reload in the middle of
+  // re-linking an account that is still connected keeps its link.
+  const sawDisconnected = useRef(false);
+  useEffect(() => {
+    if (status && !status.connected) sawDisconnected.current = true;
+    else if (status?.connected && sawDisconnected.current) { sawDisconnected.current = false; forgetLoginLink(tabStore()); }
+  }, [status?.connected]);
 
   useEffect(() => {
     if (status?.connected && !wasConnected.current) {
@@ -394,6 +419,7 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
       return apiJson("POST", "/api/schwab/callback", { redirectedUrl: url.trim(), state });
     },
     onSuccess: () => {
+      forgetLoginLink(tabStore()); // used: its state is consumed on the server
       toast({ title: "Schwab connected", description: "Sign-in saved. Live data is loading; you can close this window." });
       setRedirectedUrl("");
       setStep("idle");
@@ -414,7 +440,7 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
       // The server consumes the sign-in state before the exchange, so the link
       // shown is dead after any failure: mint a new one rather than let the
       // user re-copy a link that will be refused.
-      void refetchAuthUrl();
+      void freshAuthUrl();
     },
     onSettled: () => { connectionInFlight.current = false; },
   });
@@ -747,7 +773,7 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
                     ) : (
                       <>
                         Can't build the Schwab login link: {friendlyError(authUrlError, "the server did not answer")}
-                        <Button size="sm" variant="outline" className="mt-2 w-full min-h-[44px] text-xs" onClick={() => refetchAuthUrl()}>
+                        <Button size="sm" variant="outline" className="mt-2 w-full min-h-[44px] text-xs" onClick={() => freshAuthUrl()}>
                           Try again
                         </Button>
                       </>
@@ -904,7 +930,7 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
                 <div className="flex flex-wrap gap-2">
                   {!authUrlData.automatic && <Button variant="outline" className="min-h-[44px]" onClick={() => refetchStatus()} data-testid="schwab-check-connection">Check connection</Button>}
                   <Button variant="outline" className="min-h-[44px]" disabled={connectMut.isPending}
-                    onClick={() => { setRedirectedUrl(""); setConnectionError(""); setStep("idle"); void refetchAuthUrl(); }}
+                    onClick={() => { setRedirectedUrl(""); setConnectionError(""); setStep("idle"); void freshAuthUrl(); }}
                     data-testid="schwab-fresh-login">Get a fresh login link</Button>
                 </div>
               )}
