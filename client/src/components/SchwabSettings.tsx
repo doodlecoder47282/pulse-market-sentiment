@@ -368,6 +368,8 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
       onReturn: (r) => {
         setSheetOpen(false);
         void closeInAppBrowser();
+        // Either result means the server has consumed this link's state.
+        forgetLoginLink(tabStore());
         if (r.result === "connected") {
           toast({ title: "Schwab authorization saved", description: "Checking connection and data availability." });
           void queryClient.invalidateQueries({ predicate: q => q.queryKey[0] !== "/api/schwab/auth-url" });

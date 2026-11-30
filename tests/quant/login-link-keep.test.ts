@@ -47,3 +47,12 @@ test("the panel reads the kept link first, drops it for a fresh one, and never s
   const k = readFileSync(new URL("../../shared/loginLinkKeep.ts", import.meta.url), "utf8");
   assert.ok(!/code=|redirectedUrl/.test(k.replace(/\/\/[^\n]*/g, "")), "the keeper handles the login address only");
 });
+
+test("a return from Schwab with a result forgets the kept link before the panel can read it", () => {
+  const app = readFileSync(new URL("../../client/src/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /useState\(\(\) => \{\s*try \{ if \(new URLSearchParams\(window\.location\.search\)\.get\("schwab"\)\) forgetLoginLink\(window\.sessionStorage\)/);
+  assert.ok(app.indexOf("forgetLoginLink(window.sessionStorage)") < app.indexOf("window.history.replaceState"), "forgotten before the address bar is cleaned");
+  const p = readFileSync(new URL("../../client/src/components/SchwabSettings.tsx", import.meta.url), "utf8");
+  const onReturn = p.slice(p.indexOf("onReturn: (r) => {"), p.indexOf("onSheetClosed"));
+  assert.ok(onReturn.indexOf("forgetLoginLink(tabStore())") >= 0 && onReturn.indexOf("forgetLoginLink(tabStore())") < onReturn.indexOf('r.result === "connected"'), "both results forget it");
+});
