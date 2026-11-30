@@ -3498,3 +3498,22 @@ may be the cause; check again on a settled server before calling it a defect.
 
 Next: see #180 live beside the Signals card; Heatseeker and Chart names (X5); the single regime label (X3);
 page furniture (X10); inputs (X14).
+
+## 2026-11-29: open interest is the one gamma weighting on the option map
+
+Owner approved 2026-11-25 and again 2026-11-29 ("do what is best"). `buildOdteForward` with no weight mode
+serves open interest alone; `buildOdteForwardWith(..., "hybrid")` is the old blend, used for the named
+"including the session's trading" line on both Signals cards and as the fallback when fewer than 10
+contracts carry open interest (`weightFallback: "open_interest_not_posted"`, said on the card).
+
+Evidence, read off the card's own data line (#187) on Sunday 2026-11-29: "open interest 438K · the last
+session's volume 0". Schwab resets volume after the session, so the blend moved levels with no change in
+positions; that is the likely cause of the ceiling going 7,200 -> 7,300 on the evening of 2026-11-25, which
+#186 (pricing clock) did not explain.
+
+Schwab reconnect, 2026-11-29: the refresh token expired (seven days). The owner could not complete the
+sign-in inside the Claude app's browser panel: it reused the tab, Batcave reloaded, and the panel's new login
+link no longer matched the callback. Completed in Safari. Master list X17.
+
+Not changed: the Killbox still chooses between open interest, volume or both; Heatseeker's own walls are a
+different measure and are named as such (#188).

@@ -12,7 +12,7 @@
  * levels, so the top of the app answers "what is
  * today" before anything else.
  */
-import { OiOnlyCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
+import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
@@ -155,7 +155,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               </div>
             </div>
 
-            <OiOnlyCompare oiOnly={(m as any).oiOnly} testId="today-oi-only" />
+            <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} testId="today-with-volume" />
             <OptionDataFacts facts={(m as any).dataFacts} testId="today-data-facts" />
 
             {plan.path.length > 0 && (
