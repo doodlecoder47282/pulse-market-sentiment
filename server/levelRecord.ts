@@ -40,7 +40,7 @@ const LIMITS = [
   "Both outcomes are measured the same way: a 1-minute close 10 points from the level, back on the side price came from or beyond it, whichever comes first, the touch bar included. A wick that far with a close nearer the level counts as neither.",
   "A price that starts a session within 10 points of where the index is trading is not read as a touch (the index is already at it); those are counted apart. A session that opens beyond a level meets it from the far side.",
   "The points are hand-set for the index at its current level and are the same for every level kind; a change of any number starts a new version of the record.",
-  "Option levels (walls, gamma flip, straddle range) are not included: past option chains are not stored minute by minute.",
+  "Option levels are not in this record. The morning ceiling, floor and turning point have their own record on the Signals card, scored by this same rule; the straddle range is not scored.",
   "A session is read only with at least 95% of its 1-minute bars and the daily bar of the session before it. The opening range is a level only when all 30 of its minutes are present. A touch with a minute missing anywhere before its outcome, or too near the close, is not graded; a level only touched inside missing minutes is not seen at all.",
 ];
 

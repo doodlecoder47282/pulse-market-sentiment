@@ -1,0 +1,140 @@
+// shared/optionLevelRecord.ts
+//
+// WHAT PRICE DID AT THE OPTION LEVELS. The top card on Signals names a ceiling, a floor and a turning point
+// each morning. This counts, over past sessions, what the index did the first time it reached each one after
+// the morning map was taken: closed back away from it, closed through it, or neither. Scored by the same
+// yardstick as the calendar levels (shared/levelRecord.ts, gradeFirstTouch): a 1-minute close 10 points back
+// or 10 points through, whichever comes first, inside 30 minutes of the first touch.
+//
+// It is a record of what happened, in counts. It makes no claim that a level will hold next time, and the
+// sessions are neighbours in time, so the counts are not independent events.
+//
+// The levels graded are the ones of the day's FIRST map in the regular session (the morning plan,
+// server/odteMapLedger.ts), and only from the first whole minute after that map was taken: a level cannot be
+// acted on before it is shown. Later maps of the day are not graded; the levels can move during the session.
+// Pure, no I/O.
+
+import type { IntraBar } from "./levelBoard";
+import { etWallToEpochMs, sessionCloseMinutes, REGULAR_OPEN_MIN } from "./exchangeCalendar";
+import { combineLevelRecord, gradeFirstTouch, LEVEL_RECORD_RULES, type LevelRecord, type LevelRecordRules, type LevelTouch, type SessionTouches } from "./levelRecord";
+
+export const OPTION_LEVEL_RECORD_VERSION = "2026.11.30-1";
+
+export interface MorningPlan {
+  /** When the morning map was taken (epoch ms). */
+  takenAtMs: number;
+  ceiling: number | null;
+  floor: number | null;
+  turningPoint: number | null;
+}
+
+export const OPTION_LEVEL_KINDS: Array<{ key: "ceiling" | "floor" | "turning_point"; label: string; of: (p: MorningPlan) => number | null }> = [
+  { key: "ceiling", label: "Ceiling", of: (p) => p.ceiling },
+  { key: "floor", label: "Floor", of: (p) => p.floor },
+  { key: "turning_point", label: "Turning point", of: (p) => p.turningPoint },
+];
+
+/** Two levels this close in price are the same price (as in shared/levelRecord.ts). */
+const SAME_PRICE = 0.005;
+
+/** The first touch of each of the morning plan's levels in ONE finished session, with what followed. */
+export function optionSessionTouches(date: string, bars: IntraBar[], plan: MorningPlan, nowMs: number, rules: LevelRecordRules = LEVEL_RECORD_RULES): SessionTouches {
+  const skip = (reason: string): SessionTouches => ({ date, skipped: reason, touches: null });
+  const closeMin = sessionCloseMinutes(date);
+  if (closeMin == null) return skip("not a trading session");
+  if (!bars.length) return skip("no 1-minute bars stored for that session");
+  const openMs = etWallToEpochMs(date, REGULAR_OPEN_MIN);
+  const closeMs = etWallToEpochMs(date, closeMin);
+  if (nowMs < closeMs) return skip("session still in progress");
+  const expected = closeMin - REGULAR_OPEN_MIN;
+  if (bars[0].t !== openMs) return skip("no 1-minute bar starting at 09:30");
+  if (bars.length < expected * rules.minCoverage) return skip(`${bars.length} of ${expected} 1-minute bars present`);
+  if (!Number.isFinite(plan.takenAtMs) || plan.takenAtMs < openMs || plan.takenAtMs >= closeMs) return skip("the morning map was not taken inside that session");
+  // The first whole minute after the map was taken: the bar the map was taken in holds trading from before it.
+  const fromMs = Math.floor(plan.takenAtMs / 60_000) * 60_000 + 60_000;
+  const from = bars.findIndex((b) => b.t >= fromMs);
+  if (from < 0) return skip("no 1-minute bar after the morning map was taken");
+
+  const groups: Array<{ keys: string[]; labels: string[]; price: number }> = [];
+  for (const k of OPTION_LEVEL_KINDS) {
+    const price = k.of(plan);
+    if (price == null || !Number.isFinite(price) || !(price > 0)) continue;
+    const g = groups.find((x) => Math.abs(x.price - price) < SAME_PRICE);
+    if (g) { g.keys.push(k.key); g.labels.push(k.label); } else groups.push({ keys: [k.key], labels: [k.label], price });
+  }
+  if (!groups.length) return skip("the morning map named no ceiling, floor or turning point");
+
+  const touches: LevelTouch[] = [];
+  let startedNear = 0;
+  for (const g of groups) {
+    const r = gradeFirstTouch(bars, from, g.price, rules);
+    if (r === "started_near") { startedNear++; continue; }
+    if (r == null) continue;
+    touches.push({ date, key: g.keys.join("+"), label: g.labels.join(" + "), keys: g.keys, price: g.price, side: r.side, touchedAt: r.touchedAt, outcome: r.outcome });
+  }
+  return { date, skipped: null, touches: touches.sort((a, b) => a.touchedAt - b.touchedAt), startedNear };
+}
+
+/** The sessions combined, rows in the card's order (ceiling, floor, turning point); a kind never reached has a row of zeros. */
+export function combineOptionLevelRecord(sessions: SessionTouches[], rules: LevelRecordRules = LEVEL_RECORD_RULES): LevelRecord {
+  const r = combineLevelRecord(sessions.filter((s) => s.skipped !== "session still in progress"), rules);
+  const byLevel = OPTION_LEVEL_KINDS.map((k) => r.byLevel.find((x) => x.key === k.key) ?? { key: k.key, label: k.label, touches: 0, held: 0, broke: 0, neither: 0, ungraded: 0 });
+  return { ...r, version: OPTION_LEVEL_RECORD_VERSION, byLevel };
+}
+
+const times = (n: number) => `${n} time${n === 1 ? "" : "s"}`;
+
+/** One line per level kind, counts only: "Ceiling: reached 3 times, 2 held, 1 broke". */
+export function optionLevelRows(r: LevelRecord): string[] {
+  return r.byLevel.map((t) => {
+    if (!t.touches) return `${t.label}: not reached`;
+    const parts = [`${t.held} held`, `${t.broke} broke`];
+    if (t.neither) parts.push(`${t.neither} neither`);
+    if (t.ungraded) parts.push(`${t.ungraded} not graded`);
+    return `${t.label}: reached ${times(t.touches)}, ${parts.join(", ")}`;
+  });
+}
+
+/** The rule in one sentence, from the numbers in force. */
+export function optionLevelRule(rules: LevelRecordRules = LEVEL_RECORD_RULES): string {
+  return `Held means the index closed a minute ${rules.awayPts} points back from the level before it closed one ${rules.throughPts} points beyond it, within ${rules.horizonMin} minutes of first reaching it; broke is the reverse. Only the morning's levels are scored, and only the first time each is reached that day.`;
+}
+
+export interface OptionLevelRecordPart {
+  measure: string;
+  record: LevelRecord;
+  rows: string[];
+  recent: LevelTouch[];
+}
+
+
+export interface MapDayPlan { dateEt: string; kind: string | null; plan: MorningPlan }
+
+/** The morning plan of a ledger row; null when the row holds no readable first map. */
+export function planOfRow(r: { date_et: string; first_at: number | null; first_json: string | null }): MapDayPlan | null {
+  if (!r.first_json || r.first_at == null) return null;
+  let m: any;
+  try { m = JSON.parse(r.first_json); } catch { return null; }
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const lm = m?.landmarks ?? {};
+  return {
+    dateEt: r.date_et,
+    kind: typeof m?.weighting?.kind === "string" ? m.weighting.kind : null,
+    plan: { takenAtMs: r.first_at, ceiling: num(lm.wallAbove), floor: num(lm.magnetBelow), turningPoint: num(lm.flip) },
+  };
+}
+
+/** Pure: plans and bars in, the two parts out. */
+export function buildOptionLevelParts(plans: MapDayPlan[], sessions: Map<string, IntraBar[]>, nowMs: number): { current: OptionLevelRecordPart; earlier: OptionLevelRecordPart | null } {
+  const part = (measure: string, days: MapDayPlan[]): OptionLevelRecordPart => {
+    const outs: SessionTouches[] = days.map((d) => optionSessionTouches(d.dateEt, sessions.get(d.dateEt) ?? [], d.plan, nowMs));
+    const record = combineOptionLevelRecord(outs);
+    return { measure, record, rows: optionLevelRows(record), recent: outs.flatMap((o) => o.touches ?? []).sort((a, b) => b.touchedAt - a.touchedAt).slice(0, 30) };
+  };
+  const now = plans.filter((p) => p.kind === "oi");
+  const before = plans.filter((p) => p.kind !== "oi");
+  return {
+    current: part("open interest alone", now),
+    earlier: before.length ? part("open interest plus a quarter of the day's volume", before) : null,
+  };
+}

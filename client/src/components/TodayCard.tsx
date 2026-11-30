@@ -13,6 +13,7 @@
  * today" before anything else.
  */
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
+import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
@@ -160,6 +161,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
 
             <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
             <OptionDataFacts facts={(m as any).dataFacts} testId="today-data-facts" />
+            <OptionLevelRecordLine />
 
             {plan.path.length > 0 && (
               <div data-testid="today-path-steps">
