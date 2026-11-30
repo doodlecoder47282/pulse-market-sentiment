@@ -21,11 +21,16 @@ export function pivotName(code: string): string {
   return code;
 }
 
+/** A sentence that carries level codes ("Drifting toward putWall ... stacked with M-S2, Q-S2"), with each code in whole words. */
+export function pivotWords(text: string): string {
+  return text.replace(/\b(?:[MQ]-(?:PP|[RS]\d)|VN\d+|SMA\d+|callWall|putWall|gammaFlip|zeroGamma)\b/g, (code) => pivotName(code));
+}
+
 /** One sentence per family of level, for the list under the chart. */
 export const PIVOT_FAMILIES: Array<{ name: string; means: string }> = [
   { name: "Monthly pivot, resistance, support", means: "worked out from last month's high, low and close. Resistance 1 to 3 sit above the pivot, support 1 to 3 below." },
   { name: "Quarterly pivot, resistance, support", means: "the same idea from last quarter's high, low and close, spaced by fixed ratios of that range." },
   { name: "Busy price", means: "a price where an unusually large share of past trading took place. 1 is the busiest." },
   { name: "20-, 50- and 200-day average", means: "the average closing price over that many sessions." },
-  { name: "45-day ceiling, floor, turning point", means: "option levels from all expiries inside 45 days. They are not the Today levels on the Signals card, which use one expiry, so the numbers differ." },
+  { name: "45-day ceiling, floor, turning point", means: "option levels from all SPY expiries inside 45 days; on the SPX chart they are converted to SPX points at the current SPX-to-SPY price ratio. They are not the Today levels on the Signals card, which use one SPX expiry, so the numbers differ." },
 ];

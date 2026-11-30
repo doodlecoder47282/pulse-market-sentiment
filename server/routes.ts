@@ -110,6 +110,7 @@ import { startSetupEngine, getSetupLog } from "./setupEngine";
 import { scanTicker, validScanSymbol } from "./tickerScan";
 import { startResearchStore, getSnapshotIndex, getEventReplay } from "./researchStore";
 import { buildChainAudit } from "./chainAudit";
+import { pairedSpxOverSpy } from "../shared/indexRatio";
 import { buildHeatseeker } from "./heatseeker";
 import {
   insertGreekSnapshot,
@@ -313,53 +314,13 @@ async function getOrBuild(force = false): Promise<Snapshot_Public> {
 }
 
 /**
- * Source-aware rescale of GammaLevels into SPY scale.
- * The buildGammaLevelsEnhanced output mixes scales:
- *   - source: "computed"     → already SPY-scale (callWall, putWall, gammaFlip, topGexStrikes)
- *   - source: "user_targets" → SPX-scale (vanna, charm, vomma, zomma, mopex, weeklyTargets)
- * We only divide the SPX-scale entries. Computed SPY entries pass through untouched.
+ * The live $SPX / SPY price ratio from one quotes call, the two prices paired at the same instant
+ * (shared/indexRatio.ts). Null when it cannot be read: callers then show no converted level.
  */
-function rescaleLevelsForSpy(input: any, factor = 10): any {
-  if (!input || typeof input !== "object") return input;
-  const div = (n: number | null | undefined) =>
-    n == null || !Number.isFinite(n) ? n : n / factor;
-  // Only rescale entries flagged as SPX-scale via source: "user_targets".
-  // Computed entries are already SPY-scale and pass through.
-  const rescaleEntry = (e: any) => {
-    if (!e || typeof e !== "object" || !("value" in e)) return e;
-    if (e.source === "user_targets") return { ...e, value: div(e.value) };
-    return e;
-  };
-  return {
-    ...input,
-    gammaFlip: rescaleEntry(input.gammaFlip),
-    callWall: rescaleEntry(input.callWall),
-    putWall: rescaleEntry(input.putWall),
-    vanna: rescaleEntry(input.vanna),
-    charm: rescaleEntry(input.charm),
-    vommaUpper: rescaleEntry(input.vommaUpper),
-    vommaLower: rescaleEntry(input.vommaLower),
-    zomma: rescaleEntry(input.zomma),
-    negGamma: rescaleEntry(input.negGamma),
-    mopex: rescaleEntry(input.mopex),
-    weeklyTargets: input.weeklyTargets
-      ? {
-          upside: rescaleEntry(input.weeklyTargets.upside),
-          downside: rescaleEntry(input.weeklyTargets.downside),
-          t2Up: rescaleEntry(input.weeklyTargets.t2Up),
-          t2Down: rescaleEntry(input.weeklyTargets.t2Down),
-        }
-      : input.weeklyTargets,
-    topGexStrikes: Array.isArray(input.topGexStrikes)
-      ? input.topGexStrikes.map((s: any) =>
-          s?.source === "user_targets"
-            ? { ...s, strike: div(s.strike) }
-            : s,
-        )
-      : input.topGexStrikes,
-    // spxNow is SPX-scale by definition — always divide
-    spxNow: typeof input.spxNow === "number" ? div(input.spxNow) : input.spxNow,
-  };
+async function liveSpxOverSpy(): Promise<number | null> {
+  const qs: any[] = await schwabGetQuotes(["$SPX", "SPY"]).catch(() => []);
+  const spxQ = qs.find((x) => x?.symbol === "$SPX"), spyQ = qs.find((x) => x?.symbol === "SPY");
+  return pairedSpxOverSpy({ spxLast: spxQ?.last ?? null, spyLast: spyQ?.last ?? null, spyRegularLast: spyQ?.regularMarketLast ?? null, regularSessionOpen: isRegularSessionOpen() });
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
@@ -826,9 +787,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           // Missing ratio, VIX or flip leave the trajectory unavailable rather
           // than defaulted (VIX 16 before); a missing composite skips the tilt.
           const isSPX = symbol === "^GSPC";
-          const spyPx = snap.spy?.price ?? null;
-          const spxPx = isSPX ? q.spot : (await getQuote("^GSPC").catch(() => ({ last: null }))).last;
-          const ratio = spyPx != null && spyPx > 0 && spxPx != null && spxPx > 0 ? spxPx / spyPx : null;
+          // Both prices from one quotes call, paired at the same instant: the snapshot's SPY price can be an
+          // extended-hours print while the index stands at its close.
+          const ratio = await liveSpxOverSpy();
           // A missing market-data composite skips the drift tilt (labelled
           // below); ratio, VIX and flip are required inputs.
           const missing = [
@@ -1523,16 +1484,24 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
       const spot = bars[bars.length - 1].close;
       // Try to fetch gamma walls — pivots still work without them.
-      // SPY/SPX share the same underlying; SPX is ~10x SPY price, so scale walls.
+      // The walls are read from the SPY chain. For $SPX they are converted at the live $SPX / SPY price
+      // ratio (it was a fixed x10: the ratio is not 10, and it moves with dividends and the day). With no
+      // ratio the $SPX chart carries no option levels rather than approximate ones.
       let gammaWalls: any = null;
+      // Why the chart carries no 45-day option levels, when it does not (a missing state is stated, not silent).
+      let gammaWallsReason: string | null = null;
       const isIndex = symbol === "$SPX";
+      if (symbol !== "SPY" && !isIndex) gammaWallsReason = `45-day option levels are read for SPY and SPX only, not ${rawSymbol}`;
       if (symbol === "SPY" || isIndex) {
         try {
           const r = await internalFetch("/api/gamma-levels-enhanced");
-          if (r.ok) {
+          let scale: number | null = 1;
+          if (r.ok && isIndex) {
+            scale = await liveSpxOverSpy();
+          }
+          if (r.ok && scale != null) {
             // Endpoint shape is { symbol, supported, enhanced: { callWall, ... } }
             const g = (await r.json())?.enhanced;
-            const scale = isIndex ? 10 : 1;
             const cw = g?.callWall?.value;
             const pw = g?.putWall?.value;
             const gf = g?.gammaFlip?.value;
@@ -1542,8 +1511,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
               gammaFlip: gf != null ? gf * scale : null,
               zeroGamma: gf != null ? gf * scale : null,
             };
+            if (cw == null && pw == null && gf == null) { gammaWalls = null; gammaWallsReason = "the SPY option snapshot holds no ceiling, floor or turning point right now"; }
+          } else {
+            gammaWallsReason = !r.ok ? "the SPY option levels could not be read"
+              : "no SPX-to-SPY price ratio could be read, so the SPY levels are not converted to SPX points";
           }
-        } catch { /* gamma optional */ }
+        } catch { gammaWalls = null; gammaWallsReason = "the SPY option levels could not be read"; }
       }
       // Echo the user-requested symbol on the response so the UI label stays consistent
       const projection = buildPivotProjection({ symbol: rawSymbol, spot, bars, gammaWalls });
@@ -1555,7 +1528,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         l: b.low,
         c: b.close,
       }));
-      res.json({ ...projection, chartBars });
+      res.json({ ...projection, chartBars, gammaWallsReason });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build pivot projection" });
@@ -5461,7 +5434,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
     setSnapshotProvider(async () => {
       const snap = await getOrBuild(false);
       const spx = await getQuote("^GSPC").catch(() => ({ last: null }));
-      return { ...snap, spxSpot: spx.last ?? null } as any;
+      return { ...snap, spxSpot: spx.last ?? null, spxOverSpy: await liveSpxOverSpy() } as any;
     });
     const { startPlaybookScheduler } = await import("./playbookScheduler");
     startPlaybookScheduler();

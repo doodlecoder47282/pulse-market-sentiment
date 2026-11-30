@@ -38,7 +38,14 @@ export const OPTION_LEVEL_KINDS: Array<{ key: "ceiling" | "floor" | "turning_poi
 const SAME_PRICE = 0.005;
 
 /** The first touch of each of the morning plan's levels in ONE finished session, with what followed. */
-export function optionSessionTouches(date: string, bars: IntraBar[], plan: MorningPlan, nowMs: number, rules: LevelRecordRules = LEVEL_RECORD_RULES): SessionTouches {
+export type OptionSessionTouches = SessionTouches & {
+  /** Level kinds the morning map named that day. */
+  named?: string[];
+  /** Of those, the kinds that started within `awayPts` of the price and were not scored. */
+  nearKeys?: string[];
+};
+
+export function optionSessionTouches(date: string, bars: IntraBar[], plan: MorningPlan, nowMs: number, rules: LevelRecordRules = LEVEL_RECORD_RULES): OptionSessionTouches {
   const skip = (reason: string): SessionTouches => ({ date, skipped: reason, touches: null });
   const closeMin = sessionCloseMinutes(date);
   if (closeMin == null) return skip("not a trading session");
@@ -67,44 +74,68 @@ export function optionSessionTouches(date: string, bars: IntraBar[], plan: Morni
 
   const touches: LevelTouch[] = [];
   let startedNear = 0;
+  const named = groups.flatMap((g) => g.keys);
+  const nearKeys: string[] = [];
   for (const g of groups) {
     const r = gradeFirstTouch(bars, from, g.price, rules);
-    if (r === "started_near") { startedNear++; continue; }
+    if (r === "started_near") { startedNear++; nearKeys.push(...g.keys); continue; }
     if (r == null) continue;
     touches.push({ date, key: g.keys.join("+"), label: g.labels.join(" + "), keys: g.keys, price: g.price, side: r.side, touchedAt: r.touchedAt, outcome: r.outcome });
   }
-  return { date, skipped: null, touches: touches.sort((a, b) => a.touchedAt - b.touchedAt), startedNear };
+  return { date, skipped: null, touches: touches.sort((a, b) => a.touchedAt - b.touchedAt), startedNear, named, nearKeys };
 }
 
+/** Per level kind: on how many read sessions the morning map named it, and on how many it began at the price. */
+export type KindCounts = Record<string, { named: number; startedNear: number }>;
+export type OptionLevelRecord = LevelRecord & { kinds: KindCounts };
+
 /** The sessions combined, rows in the card's order (ceiling, floor, turning point); a kind never reached has a row of zeros. */
-export function combineOptionLevelRecord(sessions: SessionTouches[], rules: LevelRecordRules = LEVEL_RECORD_RULES): LevelRecord {
+export function combineOptionLevelRecord(sessions: OptionSessionTouches[], rules: LevelRecordRules = LEVEL_RECORD_RULES): OptionLevelRecord {
   const r = combineLevelRecord(sessions.filter((s) => s.skipped !== "session still in progress"), rules);
   const byLevel = OPTION_LEVEL_KINDS.map((k) => r.byLevel.find((x) => x.key === k.key) ?? { key: k.key, label: k.label, touches: 0, held: 0, broke: 0, neither: 0, ungraded: 0 });
-  return { ...r, version: OPTION_LEVEL_RECORD_VERSION, byLevel };
+  const kinds: KindCounts = Object.fromEntries(OPTION_LEVEL_KINDS.map((k) => [k.key, { named: 0, startedNear: 0 }]));
+  for (const s of sessions) {
+    if (s.skipped != null) continue;
+    for (const k of s.named ?? []) if (kinds[k]) kinds[k].named++;
+    for (const k of s.nearKeys ?? []) if (kinds[k]) kinds[k].startedNear++;
+  }
+  return { ...r, version: OPTION_LEVEL_RECORD_VERSION, byLevel, kinds };
 }
 
 const times = (n: number) => `${n} time${n === 1 ? "" : "s"}`;
 
 /** One line per level kind, counts only: "Ceiling: reached 3 times, 2 held, 1 broke". */
-export function optionLevelRows(r: LevelRecord): string[] {
+export function optionLevelRows(r: LevelRecord & { kinds?: KindCounts }): string[] {
+  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
   return r.byLevel.map((t) => {
-    if (!t.touches) return `${t.label}: not reached`;
+    const k = r.kinds?.[t.key];
+    // Where the count comes from: a level never named, or already at the price, is not one that "was not reached".
+    if (k && !k.named) return `${t.label}: not named on any day read`;
+    const lead = k ? `${t.label}: named on ${days(k.named)}${k.startedNear ? `, already at the price on ${k.startedNear}` : ""}, ` : `${t.label}: `;
+    if (!t.touches) {
+      const rest = k ? k.named - k.startedNear : null;
+      if (rest === 0) return lead.replace(/, $/, "");
+      return `${lead}not reached${k && k.startedNear ? ` on the other ${rest}` : ""}`;
+    }
     const parts = [`${t.held} held`, `${t.broke} broke`];
     if (t.neither) parts.push(`${t.neither} neither`);
     if (t.ungraded) parts.push(`${t.ungraded} not graded`);
-    return `${t.label}: reached ${times(t.touches)}, ${parts.join(", ")}`;
+    const left = k ? k.named - k.startedNear - t.touches : 0;
+    return `${lead}reached ${times(t.touches)}, ${parts.join(", ")}${left > 0 ? `, not reached on ${left}` : ""}`;
   });
 }
 
 /** The rule in one sentence, from the numbers in force. */
 export function optionLevelRule(rules: LevelRecordRules = LEVEL_RECORD_RULES): string {
-  return `Held means the index closed a minute ${rules.awayPts} points back from the level before it closed one ${rules.throughPts} points beyond it, within ${rules.horizonMin} minutes of first reaching it; broke is the reverse. Only the morning's levels are scored, and only the first time each is reached that day.`;
+  return `Held means the index closed a minute ${rules.awayPts} points back from the level before it closed one ${rules.throughPts} points beyond it, within ${rules.horizonMin} minutes of first reaching it; broke is the reverse. Only the morning's levels are scored, and only the first time each is reached that day. A level is reached only on days the price moved all the way to it, and the level scored is the morning's: it can move during the day.`;
 }
 
 export interface OptionLevelRecordPart {
   measure: string;
-  record: LevelRecord;
+  record: OptionLevelRecord;
   rows: string[];
+  /** Set while the touches are too few to read as a rate. */
+  caution: string | null;
   recent: LevelTouch[];
 }
 
@@ -134,9 +165,9 @@ export function planOfRow(r: { date_et: string; first_at: number | null; first_j
 /** Pure: plans and bars in, the two parts out. */
 export function buildOptionLevelParts(plans: MapDayPlan[], sessions: Map<string, IntraBar[]>, nowMs: number): { current: OptionLevelRecordPart; earlier: OptionLevelRecordPart | null } {
   const part = (measure: string, days: MapDayPlan[]): OptionLevelRecordPart => {
-    const outs: SessionTouches[] = days.map((d) => optionSessionTouches(d.dateEt, sessions.get(d.dateEt) ?? [], d.plan, nowMs));
+    const outs: OptionSessionTouches[] = days.map((d) => optionSessionTouches(d.dateEt, sessions.get(d.dateEt) ?? [], d.plan, nowMs));
     const record = combineOptionLevelRecord(outs);
-    return { measure, record, rows: optionLevelRows(record), recent: outs.flatMap((o) => o.touches ?? []).sort((a, b) => b.touchedAt - a.touchedAt).slice(0, 30) };
+    return { measure, record, rows: optionLevelRows(record), caution: fewTouchesNote(record), recent: outs.flatMap((o) => o.touches ?? []).sort((a, b) => b.touchedAt - a.touchedAt) };
   };
   const now = plans.filter((p) => p.kind === "oi");
   const before = plans.filter((p) => p.kind !== "oi");
@@ -144,4 +175,13 @@ export function buildOptionLevelParts(plans: MapDayPlan[], sessions: Map<string,
     current: part("open interest alone", now),
     earlier: before.length ? part("open interest plus a quarter of the day's volume", before) : null,
   };
+}
+
+/** Fewer touches than this is too few to read as a rate; the card says so with the count. */
+export const FEW_TOUCHES = 20;
+/** The caution shown while the touches are few; null once there are enough. */
+export function fewTouchesNote(r: LevelRecord): string | null {
+  const n = r.total.touches;
+  if (!n || n >= FEW_TOUCHES) return null;
+  return `${n} touch${n === 1 ? "" : "es"} in ${r.sessions} session${r.sessions === 1 ? "" : "s"} from one stretch of time: too few to read as a rate, and days next to each other are not independent.`;
 }
