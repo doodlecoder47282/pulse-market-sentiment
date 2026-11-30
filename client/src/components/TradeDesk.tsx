@@ -223,19 +223,19 @@ export default function TradeDesk() {
         )}
       </QuickDetails>
 
-      <QuickDetails id="desk-map" startClosed label="today's option map, and your own chart levels against it">
-        {/* 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */}
-        <OdteMapCard />
-        {/* The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */}
-        <ChartLevelsCard />
-      </QuickDetails>
-
       <QuickDetails id="desk-rules" startClosed label="the rule book, the setup log, and how the levels have done">
         {/* Protocol book: if-then rules for the index, the conditions met now, a counts-only record, and the level-hit log (server/protocolEngine.ts) */}
         <DeskProtocols />
         <LevelRecordCard />
         {/* Setup event log: the rule book, why nothing fires now, the log and its graded summary (server/setupEngine.ts) */}
         <SetupLogCard />
+      </QuickDetails>
+
+      <QuickDetails id="desk-map" startClosed label="today's option map, and your own chart levels against it">
+        {/* 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */}
+        <OdteMapCard />
+        {/* The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */}
+        <ChartLevelsCard />
       </QuickDetails>
 
       <QuickDetails id="desk-research" startClosed label="past releases, the regime read, the edge record and the sizer">
