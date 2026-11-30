@@ -5,7 +5,36 @@ Version 3 · updated 2026-11-30, 6:45 PM ET (version 2: 2026-11-25; version 1: 3
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
-## Where things stand (2026-11-25, 8:10 PM ET)
+## Where things stand (2026-11-30, 6:45 PM ET)
+
+Sixteen changes were built on 2026-11-29 and 2026-11-30 (#190 to #205). All are merged and each code change
+was seen on the live site. #206 (Outlook map) is built and reviewed and waits on a CI retry (X19).
+
+| Change | What it did | Seen on the live site |
+|---|---|---|
+| #190 | Signals: "index last priced" and "option quotes fetched" as two times; whale list closed behind its record; uncategorised news hidden by default | Yes |
+| #191, #192 | Heatseeker: one pricing clock, then the Signals card's own turning point in the header | Yes: 7,292 on both tabs |
+| #193 | Edge Lab says its levels are SPY, all expiries to 45 days | Yes |
+| #194, #198 | Signals: a record for the morning ceiling, floor and turning point, every touch listed | Yes |
+| #195, #201, #204 | Models and Chart: pivot levels in whole words; no "floor" above the price | Yes |
+| #196, #200 | No fixed x10 for SPX; one same-instant SPX/SPY ratio | Yes: floor 7,314.32 where x10 gave 7,300.00 |
+| #202 | Models header shorthand in plain words | Yes, computer and phone |
+| #203 | The Schwab login link survives a page reload | Yes |
+| #199, #205 | This list and the state file | n/a |
+
+What these two days taught us:
+
+1. **The first measured record of the option levels is poor.** Earlier weighting, 8 sessions: the morning
+   ceiling was reached 5 times and held 0 (4 broke, 1 not graded); the turning point was reached twice and
+   broke twice. Seven touches is too few to call a rate, and the card says so.
+2. **The two ways of counting gamma disagree by a lot late in the day.** 2026-11-30, 3:01 PM: turning point
+   7,287 on open interest alone, 7,337 with the day's trading added, price 7,350. Next build: record both
+   each morning so the record decides which is the headline.
+3. **The screens are too long to read.** Signals runs to 7,734 words over twelve screens; Trade Desk to
+   4,986. Section 8 is the plan to fix that, tab by tab.
+4. **Live checks need the Mac awake.** The overnight pre-open and opening checks were missed when it slept.
+
+## Earlier: where things stood (2026-11-25, 8:10 PM ET)
 
 Thirteen changes were built today (#171 to #183). Twelve are merged; #183 is waiting on its checks.
 
