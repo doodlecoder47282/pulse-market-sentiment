@@ -51,3 +51,16 @@ test("the pivot route passes its turning point once, so it is not counted as agr
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
   assert.ok(!/zeroGamma: gf != null/.test(r));
 });
+
+test("the Chart tab's outlook card names its levels too, and the stack-break line counts kinds of level", () => {
+  const c = readFileSync(new URL("../../client/src/components/TickerOutlookCard.tsx", import.meta.url), "utf8");
+  assert.match(c, /\{pivotName\(l\.label, l\.side\)\}/);
+  assert.match(c, /stackedWith\.map\(\(c\) => pivotName\(c\)\)/);
+  // The key stays the code.
+  assert.match(c, /data-testid=\{`pivot-\$\{l\.label\}`\}/);
+  const t = readFileSync(new URL("../../server/tickerOutlook.ts", import.meta.url), "utf8");
+  assert.ok(!/zeroGamma: alpha\.positioning\.gammaFlip/.test(t), "one turning point, passed once");
+  const p = readFileSync(new URL("../../server/pivotProjection.ts", import.meta.url), "utf8");
+  assert.ok(!/stackedWith\.length\} sources\)/.test(p), "the count was one short and counted levels, not kinds");
+  assert.match(p, /\$\{brokenUp\.confluence\} kinds of level\)/);
+});

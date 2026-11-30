@@ -19,7 +19,8 @@ export function pivotName(code: string, side?: "above" | "below" | "at" | null):
   if (vn) return `Busy price ${vn[1]}`;
   const sma = /^SMA(\d+)$/.exec(code);
   if (sma) return `${sma[1]}-day average`;
-  // These four come from the desk's 45-day option snapshot (SPY chain), not the nearest-expiry map behind the
+  // These four come from a 45-day option chain (SPY's on the Models pivot chart, the ticker's own on the Chart
+  // tab's outlook card), not the nearest-expiry map behind the
   // Signals card, so they carry that in the name: the same word must not sit on two different prices.
   if (code === "callWall") return "45-day ceiling";
   if (code === "putWall") return "45-day floor";
