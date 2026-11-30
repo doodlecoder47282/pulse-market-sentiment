@@ -393,7 +393,7 @@ export function renderOdteMapText(m: OdteMap, units: "pct" | "pt" = "pct"): stri
   if (m.dataState === "no_gex") {
     lines.push(`map: ${m.reason}`);
   } else {
-    lines.push(`map (${u}, dealer-signed, ${(m.weighting as any)?.kind === "oi" ? "open interest alone" : (m.weighting as any)?.kind === "hybrid" ? "OI + 1/4 volume" : "weighting not recorded"}; labelled strikes and the largest, ${m.strikes.length} within 2% in the data):`);
+    lines.push(`map (${u}, dealer-signed, ${(m.weighting as any)?.kind === "oi" ? "open interest alone" : (m.weighting as any)?.kind === "oi_plus_quarter_volume" ? "OI + 1/4 volume" : "weighting not recorded"}; labelled strikes and the largest, ${m.strikes.length} within 2% in the data):`);
     const shown = new Set<number>(m.strikes.filter((r) => r.label).map((r) => r.strike));
     for (const r of [...m.strikes].sort((a, b) => b.share - a.share)) { if (shown.size >= 14) break; shown.add(r.strike); }
     for (const r of m.strikes) if (shown.has(r.strike)) lines.push(`  ${fmtLvl(r.strike).padStart(7)}  ${val(r).padStart(9)}  ${r.label ?? ""}`.replace(/\s+$/, ""));

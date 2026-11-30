@@ -70,11 +70,12 @@ test("sessions that cannot be read are skipped with the reason; a session in pro
 test("the two measures are never added together", () => {
   const row = (kind: string | null) => planOfRow({ date_et: DATE, first_at: OPEN + 5 * 60_000, first_json: JSON.stringify({ landmarks: { wallAbove: 7050, magnetBelow: 6950, flip: null }, weighting: kind ? { kind } : undefined }) })!;
   const bars = new Map([[DATE, day(7000, { 60: { high: 7050, close: 7049 }, 61: { low: 7038, close: 7039 } })]]);
-  const hybrid = buildOptionLevelParts([row("hybrid")], bars, AFTER);
-  assert.equal(hybrid.current.record.sessions, 0, "a day mapped on the earlier measure is not in the current record");
-  assert.equal(hybrid.earlier!.record.total.held, 1);
+  const other = buildOptionLevelParts([row("oi_plus_quarter_volume")], bars, AFTER);
+  assert.equal(other.current.record.sessions, 0, "a day mapped on the earlier measure is not in the current record");
   const unknown = buildOptionLevelParts([row(null)], bars, AFTER);
   assert.equal(unknown.current.record.sessions, 0, "a day with no recorded measure is not claimed for the current one");
+  const hybrid = buildOptionLevelParts([row("oi_plus_quarter_volume")], bars, AFTER);
+  assert.equal(hybrid.earlier!.record.total.held, 1);
   const oi = buildOptionLevelParts([row("oi")], bars, AFTER);
   assert.equal(oi.current.record.total.held, 1);
   assert.equal(oi.earlier, null);
@@ -89,4 +90,16 @@ test("the rule sentence states the numbers in force and the card shows counts wi
   assert.match(c, /not a forecast/);
   assert.ok(!/%/.test(c.replace(/\/\/[^\n]*/g, "")), "counts only: no rate without its n");
   assert.match(read("client/src/components/TodayCard.tsx"), /<OptionLevelRecordLine \/>/);
+});
+
+test("the pin is scored as ceiling or floor on a day the card showed it there", () => {
+  const p = (lm: any, spot: number) => planOfRow({ date_et: DATE, first_at: OPEN + 5 * 60_000, first_json: JSON.stringify({ spot, landmarks: lm }) })!.plan;
+  assert.equal(p({ wallAbove: null, magnetBelow: 6950, pin: 7040, flip: null }, 7000).ceiling, 7040);
+  assert.equal(p({ wallAbove: 7050, magnetBelow: null, pin: 6960, flip: null }, 7000).floor, 6960);
+  assert.equal(p({ wallAbove: 7050, magnetBelow: 6950, pin: 7040, flip: null }, 7000).ceiling, 7050, "a wall is never replaced by the pin");
+  assert.equal(p({ wallAbove: null, magnetBelow: null, pin: 7000, flip: null }, 7000).ceiling, null);
+});
+
+test("today without stored bars yet is in progress, not unreadable", () => {
+  assert.equal(optionSessionTouches(DATE, [], plan(5, 7050, 6950, 7000), OPEN + 60_000).skipped, "session still in progress");
 });

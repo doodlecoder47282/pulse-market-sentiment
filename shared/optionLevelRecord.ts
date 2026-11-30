@@ -42,10 +42,11 @@ export function optionSessionTouches(date: string, bars: IntraBar[], plan: Morni
   const skip = (reason: string): SessionTouches => ({ date, skipped: reason, touches: null });
   const closeMin = sessionCloseMinutes(date);
   if (closeMin == null) return skip("not a trading session");
-  if (!bars.length) return skip("no 1-minute bars stored for that session");
   const openMs = etWallToEpochMs(date, REGULAR_OPEN_MIN);
   const closeMs = etWallToEpochMs(date, closeMin);
+  // Before anything about the bars: today's session is not "unreadable" for having no stored bars yet.
   if (nowMs < closeMs) return skip("session still in progress");
+  if (!bars.length) return skip("no 1-minute bars stored for that session");
   const expected = closeMin - REGULAR_OPEN_MIN;
   if (bars[0].t !== openMs) return skip("no 1-minute bar starting at 09:30");
   if (bars.length < expected * rules.minCoverage) return skip(`${bars.length} of ${expected} 1-minute bars present`);
@@ -117,10 +118,16 @@ export function planOfRow(r: { date_et: string; first_at: number | null; first_j
   try { m = JSON.parse(r.first_json); } catch { return null; }
   const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
   const lm = m?.landmarks ?? {};
+  // The card's own rule (client/src/components/TodayCard.tsx): with no wall above, the pin stands in as the
+  // ceiling when it is above the price; with no level below, as the floor when it is below. The record scores
+  // the level the card showed.
+  const spot = num(m?.spot), pin = num(lm.pin);
+  const ceiling = num(lm.wallAbove) ?? (pin != null && spot != null && pin > spot ? pin : null);
+  const floor = num(lm.magnetBelow) ?? (pin != null && spot != null && pin < spot ? pin : null);
   return {
     dateEt: r.date_et,
     kind: typeof m?.weighting?.kind === "string" ? m.weighting.kind : null,
-    plan: { takenAtMs: r.first_at, ceiling: num(lm.wallAbove), floor: num(lm.magnetBelow), turningPoint: num(lm.flip) },
+    plan: { takenAtMs: r.first_at, ceiling, floor, turningPoint: num(lm.flip) },
   };
 }
 
