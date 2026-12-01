@@ -1,0 +1,178 @@
+// TR1: the option-implied range for a ticker's expiry, in words, and its record.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { quantileOf, rangeOf, chanceAbove, rangeRead, insideOutcome, summarizeRangeRecord, RANGE_RECORD_MIN, type RangeBucket, type RangeRow } from "../../shared/impliedRange";
+import { impliedClose } from "../../shared/impliedClose";
+
+// A simple shape: 5% below 90, then 90-92 10%, 92-94 20%, 94-96 30%, 96-98 20%, 98-100 10%, 5% above 100.
+const B: RangeBucket[] = [
+  { lo: null, hi: 90, p: 0.05 }, { lo: 90, hi: 92, p: 0.10 }, { lo: 92, hi: 94, p: 0.20 }, { lo: 94, hi: 96, p: 0.30 },
+  { lo: 96, hi: 98, p: 0.20 }, { lo: 98, hi: 100, p: 0.10 }, { lo: 100, hi: null, p: 0.05 },
+];
+const near = (a: number | null, b: number, tol = 1e-9) => assert.ok(a != null && Math.abs(a - b) <= tol, `${a} vs ${b}`);
+
+test("quantiles are read linearly inside a bucket, and not at all inside an open-ended end", () => {
+  near(quantileOf(B, 0.5), 95);
+  near(quantileOf(B, 0.25), 93);       // 5 + 10 + half of the 20
+  near(quantileOf(B, 0.75), 97);
+  near(quantileOf(B, 0.1), 91);
+  near(quantileOf(B, 0.9), 99);
+  assert.equal(quantileOf(B, 0.03), null, "inside the low tail");
+  assert.equal(quantileOf(B, 0.97), null, "inside the high tail");
+  const r = rangeOf(B);
+  assert.deepEqual([r.lowTail, r.highTail], [0.05, 0.05]);
+});
+
+test("chance of finishing above a level; unreadable past the strikes quoted", () => {
+  near(chanceAbove(B, 95), 0.5);
+  near(chanceAbove(B, 100), 0.05);
+  near(chanceAbove(B, 90), 0.95);
+  near(chanceAbove(B, 97), 0.25);
+  assert.equal(chanceAbove(B, 104), null);
+  assert.equal(chanceAbove(B, 85), null);
+});
+
+test("the read: the two ranges, the middle, and the priced chance at each level, with no direction and no advice", () => {
+  const r = rangeRead({ symbol: "SNDK", spot: 93.12, expiryLabel: "Fri Dec 4", sessionsLeft: 3, state: "ok", reason: null, buckets: B,
+    levels: [{ name: "ceiling", price: 95 }, { name: "turning point", price: 96.25 }, { name: "floor", price: 87.5 }, { name: "biggest strike", price: 100 }] });
+  assert.equal(r.state, "ok");
+  assert.equal(r.heading, "Where options price SNDK to finish by the close on Fri Dec 4");
+  assert.deepEqual(r.lines, [
+    "The middle half of the pricing: 93.00 to 97.00.",
+    "The middle 80% of the pricing: 91.00 to 99.00.",
+    "The middle of it is 95.00, 1.88 above the price now.",
+    "Priced chance of finishing: 50% above the ceiling 95.00; 33% above the turning point 96.25; 5% above the biggest strike 100.00.",
+  ]);
+  assert.doesNotMatch(r.lines.join(" "), /should|will|target|bull|bear|buy|sell|expect/i);
+});
+
+test("an end of a range past the strikes quoted is said, not guessed", () => {
+  const wide: RangeBucket[] = [{ lo: null, hi: 90, p: 0.15 }, { lo: 90, hi: 95, p: 0.35 }, { lo: 95, hi: 100, p: 0.35 }, { lo: 100, hi: null, p: 0.15 }];
+  const r = rangeRead({ symbol: "XYZ", spot: 95, expiryLabel: "Fri Dec 4", sessionsLeft: 0, state: "ok", reason: null, buckets: wide });
+  assert.equal(r.heading, "Where options price XYZ to finish at today's close");
+  assert.match(r.lines[1], /^The middle 80% of the pricing runs past both ends of the strikes quoted, so it cannot be placed\.$/);
+  assert.match(r.lines[2], /about where the price is now/);
+});
+
+test("unreadable quotes: the straddle as a named fallback, or plainly not readable", () => {
+  const fb = rangeRead({ symbol: "SNDK", spot: 93.12, expiryLabel: "Fri Dec 4", sessionsLeft: 3, state: "unavailable", reason: "4 consecutive strikes with two-sided mids; 7 needed", buckets: [], straddle: 4.2 });
+  assert.equal(fb.state, "fallback");
+  assert.equal(fb.lines[0], "The full distribution could not be read from these option quotes (4 consecutive strikes with two-sided mids; 7 needed).");
+  assert.match(fb.lines[1], /a move of about 4\.20 either way, roughly 88\.92 to 97\.32\. No chance of finishing above a level is given from this\./);
+  const no = rangeRead({ symbol: "SNDK", spot: 93.12, expiryLabel: "Fri Dec 4", sessionsLeft: 3, state: "unavailable", reason: null, buckets: [] });
+  assert.deepEqual([no.state, no.lines], ["unavailable", ["Not readable from these option quotes."]]);
+});
+
+test("an index reads in whole points", () => {
+  const spx: RangeBucket[] = [{ lo: null, hi: 7300, p: 0.05 }, { lo: 7300, hi: 7400, p: 0.45 }, { lo: 7400, hi: 7500, p: 0.45 }, { lo: 7500, hi: null, p: 0.05 }];
+  const r = rangeRead({ symbol: "SPX", spot: 7402, expiryLabel: "Fri Dec 4", sessionsLeft: 3, state: "ok", reason: null, buckets: spx });
+  assert.match(r.lines[0], /7,344 to 7,456\./);
+});
+
+test("the real butterfly reader feeds it: a made-up chain priced at 2% for the week gives a range around the price", () => {
+  // Calls and puts on a 1-point grid from a normal distribution of the settle (mean 100, sd 2).
+  const cdf = (x: number) => 0.5 * (1 + erf(x / Math.SQRT2));
+  function erf(x: number) { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; }
+  const pdf = (x: number) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+  const call = (K: number) => { const d = (100 - K) / 2; return (100 - K) * cdf(d) + 2 * pdf(d); };
+  const quotes = [];
+  for (let K = 90; K <= 110; K++) quotes.push({ strike: K, callMid: call(K), putMid: call(K) - (100 - K) });
+  const ic = impliedClose(100, quotes, 1);
+  assert.equal(ic.state, "ok", ic.reason ?? "");
+  const r = rangeOf(ic.buckets);
+  near(r.q50, 100, 0.15);
+  near(r.q25, 100 - 0.6745 * 2, 0.2);
+  near(r.q75, 100 + 0.6745 * 2, 0.2);
+  near(r.q10, 100 - 1.2816 * 2, 0.25);
+  near(r.q90, 100 + 1.2816 * 2, 0.25);
+  near(chanceAbove(ic.buckets, 102), 1 - cdf(1), 0.02);
+});
+
+const row = (o: Partial<RangeRow>): RangeRow => ({ ticker: "SNDK", expiry: "2026-12-04", takenDay: "2026-12-01", readMs: 0, spot: 93, q10: 91, q25: 93, q75: 97, q90: 99, settle: null, ...o });
+
+test("the record: counts for both ranges, a range that could not be placed is left out of its count, nothing is a rate without its n", () => {
+  assert.equal(insideOutcome(91, 99, 91), "inside");
+  assert.equal(insideOutcome(91, 99, 99.01), "outside");
+  assert.equal(insideOutcome(null, 99, 95), "not placed");
+  assert.match(summarizeRangeRecord([], "SNDK").sentence, /^Record of this pricing for SNDK: not measured yet\. A range is saved at the first read/);
+  assert.equal(summarizeRangeRecord([row({}), row({ expiry: "2026-12-11" })], "SNDK").sentence, "Record of this pricing for SNDK: not measured yet. 2 saved, 2 waiting for their expiry.");
+  const rows = [row({ settle: 95 }), row({ expiry: "2026-12-11", settle: 98 }), row({ expiry: "2026-12-18", settle: 104 }), row({ expiry: "2026-12-24", q10: null, settle: 95 }), row({ expiry: "2026-12-31" })];
+  const s = summarizeRangeRecord(rows, "all tickers");
+  assert.deepEqual([s.graded, s.held80, s.of80, s.held50, s.of50, s.waiting], [4, 2, 3, 2, 4, 1]);
+  assert.equal(s.sentence, `Record of this pricing for all tickers: the middle 80% held 2 of 3, the middle half 2 of 4. Fair pricing holds about 8 in 10 and 5 in 10. Too few to read (under ${RANGE_RECORD_MIN}). 1 more waiting for expiry.`);
+  assert.doesNotMatch(s.sentence, /%\./);
+});
+
+import { impliedForChain, strikeSteps, straddleOf, liveRangeRead, sessionsUntil, expiryLabel, settleToGrade, settleDue } from "../../shared/impliedRange";
+import { sessionCloseMs, etWallToEpochMs } from "../../shared/exchangeCalendar";
+
+function normalChain(mean: number, sd: number, strikes: number[]) {
+  const erf = (x: number) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const cdf = (x: number) => 0.5 * (1 + erf(x / Math.SQRT2));
+  const pdf = (x: number) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+  const call = (K: number) => { const d = (mean - K) / sd; return (mean - K) * cdf(d) + sd * pdf(d); };
+  return strikes.map((K) => ({ strike: K, callMid: Math.max(call(K), 0.0001), putMid: Math.max(call(K) - (mean - K), 0.0001) }));
+}
+
+test("a stock chain with a dollar step near the price and five further out: the step that leaves least past the ends is used", () => {
+  const strikes = [70, 75, 80, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 105, 110, 115];
+  assert.deepEqual(strikeSteps(strikes).slice(0, 2), [1, 5]);
+  const narrow = impliedForChain(93, normalChain(93, 2, strikes));
+  assert.equal(narrow.state, "ok", narrow.reason ?? "");
+  assert.equal(narrow.bucket, 1, "a 2-point spread sits inside the dollar strikes");
+  const r = rangeOf(narrow.buckets);
+  near(r.q50, 93, 0.2); near(r.q10, 93 - 2.563, 0.3); near(r.q90, 93 + 2.563, 0.3);
+  // A 9-point spread runs far past the dollar strikes: the five-dollar grid reads more of it.
+  const wide = impliedForChain(93, normalChain(93, 9, [60, 65, ...strikes, 120, 125]));
+  assert.equal(wide.state, "ok", wide.reason ?? "");
+  assert.equal(wide.bucket, 5);
+});
+
+test("too few strikes: unavailable with the reader's own reason, and the straddle still reads", () => {
+  const q = normalChain(93, 2, [91, 92, 93, 94, 95]);
+  const r = impliedForChain(93, q);
+  assert.equal(r.state, "unavailable");
+  assert.match(r.reason ?? "", /consecutive strikes with two-sided mids; 7 needed/);
+  near(straddleOf(93, q), 2 * 2 * 0.39894, 0.01);
+  assert.equal(straddleOf(93, normalChain(93, 2, [80, 81])), null, "no two-sided strike near the price");
+  assert.equal(impliedForChain(93, []).state, "unavailable");
+});
+
+test("a range is saved only from a recent in-session chain; sessions left and the label", () => {
+  const at = (d: string, m: number) => etWallToEpochMs(d, m);
+  const now = at("2026-12-01", 10 * 60);
+  assert.equal(liveRangeRead(now - 60_000, now), true);
+  assert.equal(liveRangeRead(now - 6 * 60_000, now), false, "older than five minutes");
+  assert.equal(liveRangeRead(at("2026-12-01", 9 * 60 + 29), at("2026-12-01", 9 * 60 + 31)), false, "a pre-open chain");
+  assert.equal(liveRangeRead(at("2026-12-01", 16 * 60 + 5) - 60_000, at("2026-12-01", 16 * 60 + 5)), false, "after the close");
+  assert.equal(liveRangeRead(null, now), false);
+  assert.equal(sessionsUntil("2026-12-01", "2026-12-04"), 3);
+  assert.equal(sessionsUntil("2026-12-04", "2026-12-04"), 0);
+  assert.equal(sessionsUntil("2026-12-05", "2026-12-11"), 4, "from a Saturday: Monday is the first session, Friday four after it");
+  assert.equal(sessionsUntil("2026-12-05", "2026-12-04"), -1);
+  assert.equal(expiryLabel("2026-12-04"), "Fri Dec 4");
+});
+
+test("grading: the expiry day's own bar, and only from bars read after that close settled", () => {
+  const bar = (d: string, close: number) => ({ t: Math.floor(Date.parse(`${d}T05:00:00Z`) / 1000), close });
+  const bars = [bar("2026-12-03", 94), bar("2026-12-04", 96.4)];
+  const close = sessionCloseMs("2026-12-04") as number;
+  assert.equal(settleToGrade("2026-12-04", bars, close + 21 * 60_000), 96.4);
+  assert.equal(settleToGrade("2026-12-04", bars, close + 5 * 60_000), null, "read too soon after the bell");
+  assert.equal(settleToGrade("2026-12-04", bars, close - 60_000), null, "read in session: a running price");
+  assert.equal(settleToGrade("2026-12-04", [bar("2026-12-03", 94)], close + 86_400_000), null, "no bar for that day");
+  assert.equal(settleToGrade("2026-12-04", bars, 0), null, "no data time");
+  assert.equal(settleDue("2026-12-04", close + 19 * 60_000), false);
+  assert.equal(settleDue("2026-12-04", close + 20 * 60_000), true);
+});
+
+import { savedRangeLine, notSavedLine } from "../../shared/impliedRange";
+test("the saved range and the reason nothing is saved are said plainly", () => {
+  assert.equal(savedRangeLine({ spot: 93.1, q10: 88, q25: 91, q75: 96, q90: 98.5 }, "Dec 1, 10:02 AM ET"),
+    "Saved for the record on Dec 1, 10:02 AM ET with the price at 93.10: middle 80% 88.00 to 98.50; middle half 91.00 to 96.00. This saved range, not a later one, is what gets graded at the close on expiry day.");
+  assert.match(savedRangeLine({ spot: 93.1, q10: null, q25: 91, q75: 96, q90: 98.5 }, ""), /^Saved for the record with the price at 93\.10: middle 80% not placed \(an end ran past the strikes quoted\); middle half 91\.00 to 96\.00\./);
+  assert.match(notSavedLine({ stale: false, lastSession: true }, true), /last session's closing quotes/);
+  assert.match(notSavedLine({ stale: true, lastSession: false }, true), /older copy/);
+  assert.match(notSavedLine({ stale: false, lastSession: false }, true), /under five minutes old/);
+  assert.match(notSavedLine(null, false), /no readable range to save/);
+});

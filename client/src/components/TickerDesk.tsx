@@ -5,6 +5,7 @@
 // on this device. Each card says what it rests on; none of them is a forecast.
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
+import TickerRangeCard from "@/components/TickerRangeCard";
 import TickerHeatmapCard from "@/components/TickerHeatmapCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
@@ -52,7 +53,7 @@ export default function TickerDesk() {
     <section className="space-y-4" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border/60 bg-card/40 px-3 py-2">
         <h2 className="text-sm font-semibold">One ticker <span className="font-mono text-base">{symbol}</span></h2>
-        <span className="text-[11px] text-muted-foreground">gamma map · unusual option activity · off-exchange levels · follows the chart's ticker</span>
+        <span className="text-[11px] text-muted-foreground">priced range · gamma map · unusual option activity · off-exchange levels · follows the chart's ticker</span>
         <form className="ml-auto flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); pick(typed); }}>
           {PRESETS.map((s) => (
             <button key={s} type="button" onClick={() => pick(s)} aria-pressed={symbol === s} data-testid={`ticker-desk-preset-${s}`}
@@ -62,6 +63,7 @@ export default function TickerDesk() {
           <button type="submit" className="min-h-[44px] rounded border border-border/60 px-3 text-xs text-muted-foreground hover:text-foreground lg:min-h-0 lg:py-1.5" data-testid="ticker-desk-go">show</button>
         </form>
       </div>
+      <TickerRangeCard symbol={symbol} />
       <TickerHeatmapCard symbol={symbol} />
       <TickerFlowCard symbol={symbol} />
       <OffExchangeCard symbol={symbol} />
