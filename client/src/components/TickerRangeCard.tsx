@@ -1,0 +1,118 @@
+// client/src/components/TickerRangeCard.tsx
+//
+// TR1 (owner, 2026-12-01: "the PDF calculation ... to calculate future candle closes"; a friend's challenge,
+// "show me this information is useful and give me a prediction"): where the options market prices this
+// ticker to finish at the week's last expiry, the priced chance of finishing past each gamma-map level, and
+// how that pricing has done. It is the market's pricing with its record beside it, not a forecast of ours
+// and not a direction. Wording and rules: shared/impliedRange.ts.
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import UnavailablePanel from "@/components/UnavailablePanel";
+import DataStateChip from "@/components/DataStateChip";
+import { etDayTimeLabel } from "@shared/etTime";
+import { notSavedLine, rangeRead, savedRangeLine, type RangeBucket, type RangeRecordSummary } from "@shared/impliedRange";
+
+interface Resp {
+  state: "ok" | "demo" | "unsupported" | "unavailable";
+  symbol: string; reason: string | null; spot: number | null;
+  expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null;
+  implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[] };
+  straddle: number | null;
+  chain: { asOfMs: number | null; stale: boolean; staleReason: string | null; lastSession: boolean } | null;
+  saved: { takenDay: string; readMs: number; spot: number; q10: number | null; q25: number | null; q75: number | null; q90: number | null } | null;
+  record: { ticker: RangeRecordSummary; all: RangeRecordSummary } | null;
+  basis: string;
+}
+interface Heat { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
+
+/** The strip: the middle 80% as a light band, the middle half darker, a tick at the price. */
+function Strip({ q10, q25, q50, q75, q90, spot }: { q10: number; q25: number | null; q50: number | null; q75: number | null; q90: number; spot: number }) {
+  const pad = (q90 - q10) * 0.12 || 1;
+  const lo = Math.min(q10, spot) - pad, hi = Math.max(q90, spot) + pad;
+  const at = (v: number) => `${(((v - lo) / (hi - lo)) * 100).toFixed(2)}%`;
+  const w = (a: number, b: number) => `${(((b - a) / (hi - lo)) * 100).toFixed(2)}%`;
+  const f = (n: number) => (spot >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2));
+  return (
+    <div className="pt-1" data-testid="ticker-range-strip" role="img" aria-label={`Middle 80 percent ${f(q10)} to ${f(q90)}; price now ${f(spot)}`}>
+      <div className="relative h-6 rounded bg-background/60">
+        <div className="absolute inset-y-1 rounded bg-sky-500/25" style={{ left: at(q10), width: w(q10, q90) }} />
+        {q25 != null && q75 != null && <div className="absolute inset-y-1 rounded bg-sky-500/50" style={{ left: at(q25), width: w(q25, q75) }} />}
+        {q50 != null && <div className="absolute inset-y-0 w-px bg-sky-200/80" style={{ left: at(q50) }} />}
+        <div className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: at(spot) }} />
+      </div>
+      <div className="relative mt-1 h-4 font-mono text-[11px] tabular-nums text-muted-foreground">
+        <span className="absolute -translate-x-1/2" style={{ left: at(q10) }}>{f(q10)}</span>
+        <span className="absolute -translate-x-1/2" style={{ left: at(q90) }}>{f(q90)}</span>
+      </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">Light band: middle 80%. Dark band: middle half. Thin line: the middle. Solid line: the price now, {f(spot)}.</p>
+    </div>
+  );
+}
+
+export default function TickerRangeCard({ symbol }: { symbol: string }) {
+  const q = useQuery<Resp>({
+    queryKey: ["/api/ticker-range", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/ticker-range?symbol=${encodeURIComponent(symbol)}`)).json(),
+    refetchInterval: 5 * 60_000,
+    staleTime: 2 * 60_000,
+    retry: false,
+  });
+  // The gamma map's own request (same key, so no second request): its levels are priced below.
+  const heat = useQuery<Heat>({
+    queryKey: ["/api/heatmap/thermal", symbol, "gex", 45],
+    queryFn: async () => (await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=45`)).json(),
+    refetchInterval: 5 * 60_000,
+    staleTime: 2 * 60_000,
+    retry: false,
+  });
+  const d = q.data;
+  const read = useMemo(() => {
+    if (!d || d.state !== "ok" || d.spot == null || !d.expiryLabel) return null;
+    const lv = heat.data?.levels;
+    const levels = [
+      { name: "ceiling", price: lv?.callWall ?? NaN }, { name: "turning point", price: lv?.gammaFlip ?? NaN }, { name: "floor", price: lv?.putWall ?? NaN },
+    ].filter((l) => Number.isFinite(l.price) && l.price > 0).sort((a, b) => b.price - a.price);
+    return rangeRead({ symbol: d.symbol.replace(/^\$/, ""), spot: d.spot, expiryLabel: d.expiryLabel, sessionsLeft: d.sessionsLeft ?? 1, state: d.implied.state, reason: d.implied.reason, buckets: d.implied.buckets, straddle: d.straddle, levels });
+  }, [d, heat.data]);
+  const name = symbol.replace(/^\$/, "");
+  return (
+    <Card data-testid="ticker-range-card">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold">
+          <span data-testid="ticker-range-heading">{read ? read.heading : `Where options price ${name} to finish this week`}</span>
+          {d?.chain && <DataStateChip state={d.chain.stale ? "stale" : "ok"} reason={d.chain.staleReason} asOf={d.chain.asOfMs} stale={d.chain.stale} lastSession={d.chain.lastSession} source="option chain" testId="ticker-range-state" />}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {q.isLoading ? (
+          <p className="text-sm text-muted-foreground">Reading the option chain…</p>
+        ) : q.isError || !d ? (
+          <UnavailablePanel title="Priced range" error={q.error} testId="ticker-range-unavailable" />
+        ) : d.state !== "ok" || !read ? (
+          <p className="text-sm text-amber-300" data-testid="ticker-range-reason">Not shown: {d.reason ?? "no range could be read"}.</p>
+        ) : (
+          <>
+            {read.range && read.range.q10 != null && read.range.q90 != null && d.spot != null && (
+              <Strip q10={read.range.q10} q25={read.range.q25} q50={read.range.q50} q75={read.range.q75} q90={read.range.q90} spot={d.spot} />
+            )}
+            <ul className="space-y-1 text-sm" data-testid="ticker-range-lines">
+              {read.lines.map((l, i) => <li key={i} className={read.state === "ok" ? "text-foreground" : "text-amber-200"}>{l}</li>)}
+            </ul>
+            <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-saved">
+              {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok")}
+            </p>
+            {d.record && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record">{d.record.ticker.sentence}</p>}
+            {d.record && d.record.all.logged > d.record.ticker.logged && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record-all">{d.record.all.sentence}</p>}
+            <details className="text-[12px] text-muted-foreground" data-testid="ticker-range-about">
+              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not</summary>
+              <p className="mt-1">{d.basis}</p>
+              <p className="mt-1">A chance shown beside a level is the priced chance of the close on that day being past it, not of the price touching it on the way. The levels are the gamma map's, counted over every expiry it read (to 45 days); the range is this one expiry. Ranges are saved only for tickers someone opened, and ranges from the same week move together, so the counts are not independent tries. {d.implied.state === "ok" && d.implied.step != null ? `Read from ${d.implied.strikes} strikes ${d.implied.step} apart.` : ""}</p>
+            </details>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

@@ -1,9 +1,37 @@
 # Batcave master fix list
 
-Version 7 · updated 2026-12-01, 2:05 PM ET (version 6: 10:10 AM ET that day; version 5: 6:05 AM ET that day; version 4: 2:45 AM ET that day; version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
+Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; version 6: 10:10 AM ET that day; version 5: 6:05 AM ET that day; version 4: 2:45 AM ET that day; version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
 `docs/OPERATING_FRAMEWORK.md`. Every fix still needed, tab by tab, the order to do them in, and what can
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
+
+## ON HOLD from 2026-12-01, 3:41 PM ET: the owner's direction, and the plan that replaces the order below
+
+Owner, 3:35 to 3:43 PM ET: a friend asked of the gamma map "show me this information is useful and give me a
+prediction". The owner: the terminal should compile it for the user. On the Chart tab, for the loaded ticker,
+pair the gamma map's levels with chart levels (the 4-hour timeframe weighted above shorter ones) and chart
+patterns; add the PDF Bloomberg derives from option prices for where price finishes; use the SPX model as the
+backdrop; the ticker's own performance, Regime-style; the VIX (this week or next); earnings and news, and
+which dates the open interest is loaded into. Signals stock research finds nothing for SNDK (a bounded
+list) and duplicates the Chart tab: no tab should do another's job. "Whatever we were previously working on,
+just put that on hold until we can figure this out, but also keep track of what we're doing."
+
+**The list below is on hold.** Still running because they only read: the 4:25 PM read of how the first
+morning levels were graded; measuring the Signals trim (#253).
+
+**The ticker read (TR), after an independent survey and scope check:**
+
+| ID | What | Status |
+|---|---|---|
+| TR1 | The options market's own distribution for the ticker's weekly expiry (`shared/impliedClose.ts`, used today for SPX same-day only and never graded): the middle 50% and 80% of where it finishes, and the chance of finishing above or below a named level. Labelled the market's pricing, not our forecast. Logged at the first in-session read and graded at expiry: "the 80% range held N of M". The priced move from the straddle is the fallback when the quotes are too thin, said as such. No new Schwab request: the chain is already read. | Building first |
+| TR2 | The read block at the top of the Chart tab's one-ticker area, composed from what the tab already fetches: TR1's range; regime and turning point; levels each way from the option map and the daily chart, each tagged with its source and ordered by distance ("nearer", never "must break"); the ticker against SPY today, over 5 and over 20 sessions, as numbers; which side of its turning point SPX is on; VIX and VIX9D in one clause; next earnings and today's releases. No score, no lean. | After TR1 |
+| TR3 | The lean: a few stated rules, each shown as its own vote with its own record of agreeing with the next close. Never added up into a score or a confidence until the combination itself has a record. Its own table or version tag, apart from the tone-only lean of #238. | After TR2 |
+| TR4 | 4-hour levels (swing highs and lows) with a first-touch record like the SPX option levels'. Needs minute history: the costliest addition in requests; history depth from Schwab not yet verified. | After TR3 |
+| TR5 | Fold, so the Chart tab (4.9 screens) does not grow: the read block replaces the Outlook card's verdict and scenarios (news detail behind a tap); the projection cone behind a tap; the three desk cards closed below the block. | With TR2 |
+| TR6 | Signals stock research: remove it, or make it a search box that opens the ticker on the Chart tab. | Owner decision |
+
+Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
+card's dropped positioning score.
 
 ## Where things stand (2026-12-01, 2:05 PM ET)
 
