@@ -7,8 +7,8 @@ without a note saying why.
 
 ## Where things stand (2026-12-01, 2:45 AM ET)
 
-Twenty-one changes merged between the evening of 2026-11-30 and 2:30 AM on 2026-12-01 (#206 to #226, less
-the two that were rebuilt under new numbers). Three more are in the merge run as this is written (#228,
+Nineteen changes merged between the evening of 2026-11-30 and 2:30 AM on 2026-12-01 (#206 to #226, less
+#218 and #223, which were rebuilt under new numbers). Three more are in the merge run as this is written (#228,
 #229, #230). Every merged change that can show outside market hours was looked at on the live site.
 
 | Change | What it did | Seen on the live site |
