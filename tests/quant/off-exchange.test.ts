@@ -33,7 +33,7 @@ test("bad rows are dropped, not counted as zero; nothing off-exchange gives no l
   assert.equal(validPrint({ tradeMs: T, price: NaN, size: 5 }), false);
   const r = offExchangeLevels([p(50, 100, "XNYS"), { tradeMs: T, price: 50, size: 0, mic: "FINN" }], 3);
   assert.deepEqual(r.levels, []); assert.equal(r.step, null);
-  assert.equal(offExchangeBasis(r), "1 sampled trade, none reported through an off-exchange facility.");
+  assert.equal(offExchangeBasis(r), "1 sampled trade, none carrying a FINRA facility code (FINN, FINC, FINY, XADF).");
   assert.match(offExchangeBasis(offExchangeLevels([])), /No trades have been sampled/);
 });
 
@@ -63,7 +63,11 @@ test("the recorder samples fresh stock quotes only, keeps one row per trade, and
   assert.match(st, /INSERT OR IGNORE INTO sampled_prints/);
   assert.match(st, /const SYMBOL_OK = \/\^\[A-Z\]\[A-Z0-9\.\\-\]\{0,9\}\$\//, "no index, future or option symbol");
   assert.match(st, /if \(reading \|\| !isSessionOpen\(\)\) return;/);
-  assert.match(st, /getQuotes\(list\)/, "one batched read for the whole list");
+  assert.match(st, /getQuotes\(list, \{ restOnly: true \}\)/, "one batched REST read for the whole list: streamed tickers are sampled too");
+  assert.match(st, /everyMs = 30_000/, "no faster than the quote read's own 30 s keep");
+  assert.match(st, /if \(!isRegularSessionOpen\(row\.tradeMs as number\)\) return;/, "trades outside the regular session are not kept");
+  assert.match(sch, /if \(!opts\?\.restOnly\) for \(const w of wireSymbols\)/);
+  assert.match(read("client/src/components/OffExchangeCard.tsx"), /read about twice a minute while the market is open/);
   assert.match(st, /editionFromEnv\(\) === "demo"/);
   const rt = read("server/routes.ts");
   assert.match(rt, /app\.get\("\/api\/offexchange\/levels"/);

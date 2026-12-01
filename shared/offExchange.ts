@@ -12,6 +12,9 @@
  * The result says how many trades it rests on and over which days. It is a count of where sampled
  * off-exchange trading happened, not a forecast and not a claim about who traded or why.
  *
+ * Only trades timed inside the regular session are kept (server/offExchangeStore.ts): outside it nearly every
+ * trade reports through these facilities.
+ *
  * What it cannot say. A reporting facility is not an execution venue: the code tells you the trade was off
  * exchange, not which dark pool. Trade conditions (late reports, average-price trades, corrections) are not
  * in the quote, so they cannot be excluded.
@@ -95,7 +98,9 @@ export const OFF_EXCHANGE_MIN_PRINTS = 30;
 export function offExchangeBasis(r: OffExchangeLevels): string {
   const s = r.sample;
   if (!s.prints) return "No trades have been sampled for this ticker yet. The desk records the last trade each time it reads this ticker's quote.";
-  if (!s.offExchangePrints) return `${s.prints.toLocaleString("en-US")} sampled trade${s.prints === 1 ? "" : "s"}, none reported through an off-exchange facility.`;
+  // Said by code, not by conclusion: until a live day's venue list has been checked, an unexpected code from
+  // the feed would look the same as "no off-exchange trading".
+  if (!s.offExchangePrints) return `${s.prints.toLocaleString("en-US")} sampled trade${s.prints === 1 ? "" : "s"}, none carrying a FINRA facility code (${Object.keys(OFF_EXCHANGE_MICS).join(", ")}).`;
   const few = s.offExchangePrints < OFF_EXCHANGE_MIN_PRINTS ? ` Too few to call a level (under ${OFF_EXCHANGE_MIN_PRINTS}).` : "";
   return `From ${s.offExchangePrints.toLocaleString("en-US")} off-exchange trade${s.offExchangePrints === 1 ? "" : "s"} the desk saw on ${s.days} day${s.days === 1 ? "" : "s"}, out of ${s.prints.toLocaleString("en-US")} trades sampled. A sample of the tape (one trade per quote read), not all of it.${few}`;
 }

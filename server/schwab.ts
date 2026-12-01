@@ -908,7 +908,9 @@ export function quoteRefusalReason(symbol: string): QuoteRefusalCode | null {
 let _futureKeysLogged = false;
 
 /** Get quotes for multiple symbols via Schwab. Returns empty array if not authenticated. */
-export async function getQuotes(symbols: string[]): Promise<NormalizedQuote[]> {
+/** `restOnly`: skip the stream and read from REST (the off-exchange sampler needs the quote block's last trade
+ *  with its venue code, which the stream path does not carry). */
+export async function getQuotes(symbols: string[], opts?: { restOnly?: boolean }): Promise<NormalizedQuote[]> {
   if (!symbols.length) return [];
   const futureRoots = symbols.filter(isFutureRoot);
   for (const f of futureRoots) _quoteRefusals.delete(f);
@@ -922,7 +924,7 @@ export async function getQuotes(symbols: string[]): Promise<NormalizedQuote[]> {
   // streamStore's validity rule) is used as is; only the rest go to REST.
   const nowMs = Date.now();
   const streamed = new Map<string, NormalizedQuote>();
-  for (const w of wireSymbols) {
+  if (!opts?.restOnly) for (const w of wireSymbols) {
     const sq = _streamedQuote(w, wireToOriginal.get(w) ?? w, nowMs);
     if (sq) streamed.set(w, sq);
   }

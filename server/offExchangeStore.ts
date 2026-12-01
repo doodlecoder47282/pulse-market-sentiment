@@ -5,11 +5,12 @@
 // quote read. Read-only data, no message, no order. Off in the demo edition (its quotes are made up).
 //
 // Tickers a reader asks about are kept on a short watch list and read together in ONE quote request every
-// 15 seconds during the regular session, so the sample grows without a page open and without a request per
+// 30 seconds during the regular session (the quote read keeps an answer for 30 s, so asking sooner adds nothing), so the sample grows without a page open and without a request per
 // ticker.
 
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
+import { isRegularSessionOpen } from "../shared/exchangeCalendar";
 import { offExchangeLevels, offExchangeBasis, validPrint, OFF_EXCHANGE_MICS, type OffExchangeLevels, type SampledPrint } from "../shared/offExchange";
 
 sqlite.exec(`
@@ -40,6 +41,9 @@ export function recordSampledPrint(symbol: string, q: { tradeTime?: unknown; las
     if (editionFromEnv() === "demo" || !SYMBOL_OK.test(symbol)) return;
     const row = { tradeMs: q.tradeTime, price: q.lastPrice, size: q.lastSize };
     if (!validPrint(row)) return;
+    // Regular-session trades only: before the open and after the close nearly every trade reports through
+    // these facilities, so they would crowd the levels with a different kind of trading.
+    if (!isRegularSessionOpen(row.tradeMs as number)) return;
     const mic = typeof q.lastMICId === "string" && q.lastMICId.trim() ? q.lastMICId.trim().toUpperCase().slice(0, 8) : null;
     sqlite.prepare("INSERT OR IGNORE INTO sampled_prints (symbol, trade_ms, price, size, mic) VALUES (?, ?, ?, ?, ?)")
       .run(symbol, Math.round(row.tradeMs as number), row.price as number, Math.round(row.size as number), mic);
@@ -82,8 +86,8 @@ export function getOffExchangeView(symbolIn: string, days = 30, nowMs: number = 
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let reading = false;
-/** One batched quote read for the watch list every 15 s in the regular session; old rows pruned hourly. */
-export function startOffExchangeSampler(isSessionOpen: () => boolean, getQuotes: (symbols: string[]) => Promise<unknown>, everyMs = 15_000): void {
+/** One batched REST quote read for the watch list every 30 s in the regular session; old rows pruned hourly. */
+export function startOffExchangeSampler(isSessionOpen: () => boolean, getQuotes: (symbols: string[], opts?: { restOnly?: boolean }) => Promise<unknown>, everyMs = 30_000): void {
   if (timer || editionFromEnv() === "demo") return;
   let lastPrune = 0;
   timer = setInterval(() => {
@@ -101,7 +105,8 @@ export function startOffExchangeSampler(isSessionOpen: () => boolean, getQuotes:
     if (!list.length) return;
     reading = true;
     // The quote read itself records each ticker's last trade (server/schwab.ts).
-    getQuotes(list).catch(() => {}).finally(() => { reading = false; });
+    // REST only: tickers the stream carries (SPY, QQQ and the like) would otherwise never be sampled.
+    getQuotes(list, { restOnly: true }).catch(() => {}).finally(() => { reading = false; });
   }, everyMs);
   (timer as any).unref?.();
 }

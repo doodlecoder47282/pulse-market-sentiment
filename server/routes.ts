@@ -3830,7 +3830,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       const days = Number(req.query.days ?? 30);
       const view = getOffExchangeView(symbol, Number.isFinite(days) ? days : 30);
       // Reading the quote now adds this ticker's latest trade to the sample; the answer does not wait for it.
-      if (view.state === "ok") schwabGetQuotes([view.symbol]).catch(() => {});
+      if (view.state === "ok") schwabGetQuotes([view.symbol], { restOnly: true }).catch(() => {});
       res.json(view);
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
@@ -5627,7 +5627,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   setTimeout(() => { killboxAutoSeed().catch(onSeedErr); }, 10_000);
   setInterval(() => { killboxAutoSeed().catch(onSeedErr); }, 5 * 60 * 1000);
 
-  // Off-exchange sample: one batched quote read for the watched tickers every 15 s in the regular session.
+  // Off-exchange sample: one batched REST quote read for the watched tickers every 30 s in the regular session.
   import("./offExchangeStore").then((m) => m.startOffExchangeSampler(isRegularSessionOpen, schwabGetQuotes)).catch((e: any) => console.warn(`[off-exchange] sampler start failed: ${e?.message ?? e}`));
 
   // Tracked signals: marks, peaks and expiry kept current on the server, not by whichever page is open.
