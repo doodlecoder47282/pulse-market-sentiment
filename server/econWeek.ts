@@ -147,7 +147,7 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
   const sources: NonNullable<EconWeek["sources"]> = [
     { name: "BLS", tier: "primary", state: st(bls) },
     { name: "BEA", tier: "primary", state: st(bea) },
-    { name: "Nasdaq (unofficial API)", tier: "weak", state: nasdaq.value ? (nasdaq.value.failedDays ? "partial" : st(nasdaq)) : "failed" },
+    { name: "Nasdaq (unofficial API)", tier: "weak", state: nasdaq.value ? (nasdaq.value.failedDays ? "partial" : st(nasdaq)) : "failed", note: nasdaq.value ? nasdaqTimeNote(nasdaqEvents, nasdaq.value.fieldNames ?? []) : undefined },
     { name: "Cadence rule (estimate)", tier: "weak", state: "ok", note: "placeholders only for releases no official calendar covered" },
     { name: "Nasdaq earnings (unofficial API)", tier: "weak", state: earningsRes.ok ? "ok" : "failed" },
   ];
@@ -234,6 +234,17 @@ export function officialChips(agency: "BLS" | "BEA", events: IcsEvent[], fromMs:
 // ---------------------------------------------------------------------------
 // Source 1: Nasdaq economic-events API (undocumented; labeled unofficial)
 // ---------------------------------------------------------------------------
+/**
+ * How many of Nasdaq's US rows came with a clock time, and the field names it sent. Said when most have none:
+ * the API is undocumented, and a renamed time field would show up exactly like this.
+ */
+export function nasdaqTimeNote(chips: EconChip[], fieldNames: string[]): string | undefined {
+  if (!chips.length) return undefined;
+  const timed = chips.filter((c) => c.timeLabel !== "time TBA").length;
+  if (timed * 2 >= chips.length) return undefined;
+  return `${timed} of ${chips.length} US rows this week came with a clock time${fieldNames.length ? ` (fields sent: ${fieldNames.join(", ")})` : ""}`;
+}
+
 /** Pure: Nasdaq rows -> chips. A non-clock time ("All Day") is not guessed. */
 export function nasdaqChips(rows: Array<{ date: string; time: string; eventName: string; country: string; impact: number }>): EconChip[] {
   const out: EconChip[] = [];

@@ -182,12 +182,21 @@ const BROWSER_UA = "Mozilla/5.0 (compatible; Batcave/1.0)";
  * consensus values and releases missing from the official calendars, and it
  * is cached for 30 minutes (previously 14 requests per 25 s UI poll).
  */
-export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows: NasdaqEconRow[]; failedDays: number }>> {
+export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows: NasdaqEconRow[]; failedDays: number; fieldNames: string[] }>> {
   const t = ttl("nasdaq_econ");
   return cache.get(`nasdaq:econ:${dates[0]}:${dates.length}`, t, 6 * 60 * 60_000, async () => {
+    const fieldNames: string[] = [];
     const settled = await Promise.allSettled(dates.map(async (date) => {
       const j = JSON.parse(await fetchText(`https://api.nasdaq.com/api/calendar/economicevents?date=${date}`, BROWSER_UA, "application/json", 5000));
       const rows: any[] = j?.data?.rows ?? [];
+      // The names of the fields the API sent (names only): it is undocumented, and on 2026-12-01 no row on the
+      // card carried a clock time, which is what a renamed time field would look like.
+      if (!fieldNames.length && rows[0] && typeof rows[0] === "object") {
+        fieldNames.push(...Object.keys(rows[0]).slice(0, 12));
+        // One sample of what the time field held (a renamed field and a new time format look the same from the count alone).
+        const sample = rows.map((r) => String(r?.time ?? "").trim()).find((v) => v.length > 0);
+        fieldNames.push(`time sample: ${sample ? JSON.stringify(sample.slice(0, 12)) : "none"}`);
+      }
       return rows.map((row): NasdaqEconRow => ({
         date,
         time: String(row.time ?? ""),
@@ -202,6 +211,6 @@ export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows
     const rows = settled.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
     const failedDays = settled.filter((x) => x.status === "rejected").length;
     if (failedDays === dates.length) throw new Error("every Nasdaq calendar day failed");
-    return { rows, failedDays };
+    return { rows, failedDays, fieldNames };
   });
 }

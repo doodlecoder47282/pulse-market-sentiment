@@ -22,6 +22,7 @@ export default function TodayCalendarLines({ active }: { active: boolean }) {
       {c.releases && <p data-testid="today-calendar-releases">{c.releases}</p>}
       {c.earnings && <p data-testid="today-calendar-earnings">{c.earnings}</p>}
       {c.missing && <p className="text-amber-300" data-testid="today-calendar-missing">{c.missing}</p>}
+      {c.timesNote && <p data-testid="today-calendar-times" title={c.timesDetail ?? undefined}>{c.timesNote}</p>}
     </div>
   );
 }

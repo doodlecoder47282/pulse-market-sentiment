@@ -48,7 +48,7 @@ test("a release whose time has passed is marked already out; one with no clock t
 test("more than five releases: the most important are kept, in time order, and the rest are counted", () => {
   const many = [1, 2, 3, 4, 5, 6, 7].flatMap((i) => nq(`10:0${i}`, `Release ${i}`, i === 7 ? 3 : i > 4 ? 1 : 2));
   const c = todayCalendar(week(many), DAY, NINE);
-  assert.equal(c.releases, "Scheduled today (ET): 10:01 AM Release 1; 10:02 AM Release 2; 10:03 AM Release 3; 10:04 AM Release 4; 10:07 AM Release 7; and 2 more.");
+  assert.equal(c.releases, "Scheduled today (ET): 10:01 AM Release 1; 10:02 AM Release 2; 10:03 AM Release 3; 10:04 AM Release 4; 10:07 AM Release 7; and 2 more on the Models tab.");
 });
 
 test("no earnings from the list on a day the earnings source was read: said, and said to be that list only", () => {
@@ -77,7 +77,7 @@ test("a source that was not read is named: a missing release must not look like 
 });
 
 test("loading says nothing; a failed read and a weekend are said as such", () => {
-  assert.deepEqual(todayCalendar(null, DAY, NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null });
+  assert.deepEqual(todayCalendar(null, DAY, NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null, timesNote: null, timesDetail: null });
   assert.equal(todayCalendar(null, DAY, NINE, { failed: true }).releases, "Today's calendar: not read just now.");
   assert.equal(todayCalendar(null, DAY, NINE).state, "unavailable");
   const wk = todayCalendar(week([]), "2026-12-05", NINE);
@@ -98,4 +98,39 @@ test("the lines are under the VIX line on Signals and read the calendar the Mode
   assert.match(d, /enabled: active/);
   const p = read("client/src/pages/dashboard.tsx");
   assert.ok(p.indexOf("today-vix-line") < p.indexOf("<TodayCalendarLines"));
+});
+
+// What the live line showed at 12:57 PM ET on 2026-12-01: "Chicago PMI; Dallas Fed Mfg Business Index; 3-Month
+// Bill Auction; 6-Month Bill Auction; 10:00 AM ISM Manufacturing PMI (date is an estimate), already out; and 17 more."
+test("with a timed release on the day only timed ones are named; untimed are counted; a duplicate estimate is dropped", async () => {
+  const { nasdaqTimeNote } = await import("../../server/econWeek");
+  const untimed = ["Chicago PMI", "Dallas Fed Mfg Business Index", "3-Month Bill Auction", "6-Month Bill Auction", "ISM Manufacturing PMI", "Construction Spending"].flatMap((n) => nq("", n));
+  const est = { ...nq("10:00", "ISM Manufacturing PMI")[0], estimated: true, longTitle: "ISM Manufacturing PMI · 10:00am et · ESTIMATE (cadence rule)" };
+  const timedReal = nq("09:45", "S&P Global Manufacturing PMI");
+  const note = nasdaqTimeNote([...untimed, ...timedReal] as any, ["gmt", "country", "eventName", 'time sample: none']);
+  assert.equal(note, '1 of 7 US rows this week came with a clock time (fields sent: gmt, country, eventName, time sample: none)');
+  assert.equal(nasdaqTimeNote(timedReal as any, []), undefined, "most rows timed: nothing to say");
+  const c = todayCalendar(week([...untimed, est, ...timedReal], [...OK.slice(0, 1), { name: "Nasdaq (unofficial API)", state: "ok", note }, OK[2]]), DAY, ELEVEN);
+  assert.equal(c.releases, "Scheduled today (ET): 9:45 AM S&P Global Manufacturing PMI, already out; and 6 more on the Models tab.");
+  assert.equal(c.timesNote, "6 of today's 7 releases came with no clock time from the calendar, and are counted, not named.");
+  assert.equal(c.timesDetail, note, "the field names stay in a tooltip, off the card's text");
+  assert.doesNotMatch(c.timesNote!, /fields sent/);
+});
+
+test("with no timed release at all, known releases are named before auctions and the like", () => {
+  const rows = [...nq("", "3-Month Bill Auction"), ...nq("", "6-Month Bill Auction"), { ...nq("", "ISM Manufacturing PMI")[0], family: "ISM" }, { ...nq("", "JOLTS Job Openings")[0], family: "JOLTS" }];
+  const c = todayCalendar(week(rows), DAY, NINE);
+  assert.match(c.releases!, /^Scheduled today \(ET\): ISM Manufacturing PMI; JOLTS Job Openings; 3-Month Bill Auction; 6-Month Bill Auction\.$/);
+  assert.equal(c.timesNote, "4 of today's 4 releases came with no clock time from the calendar.");
+});
+
+test("an estimate is dropped by release family even when the names differ, never by an empty name; kept and labelled otherwise", () => {
+  const est = (name: string, family: string | null) => ({ ...nq("08:30", name)[0], estimated: true, family });
+  const byFamily = todayCalendar(week([est("Consumer Price Index", "CPI"), { ...nq("08:30", "CPI")[0], family: "CPI" }]), DAY, NINE);
+  assert.doesNotMatch(byFamily.releases!, /estimate/);
+  const blank = todayCalendar(week([est("Core PCE Price Index", "PCE"), ...nq("10:00", "&nbsp;"), ...nq("10:00", "---")]), DAY, NINE);
+  assert.match(blank.releases!, /8:30 AM Core PCE Price Index \(date is an estimate\)/, "a real row with no usable name drops nothing");
+  const kept = todayCalendar(week([est("Core PCE Price Index", "PCE"), ...nq("10:00", "ISM Manufacturing PMI")]), DAY, NINE);
+  assert.match(kept.releases!, /8:30 AM Core PCE Price Index \(date is an estimate\)/);
+  assert.equal(kept.timesNote, null);
 });
