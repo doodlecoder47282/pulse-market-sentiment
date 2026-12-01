@@ -1,11 +1,49 @@
 # Batcave master fix list
 
-Version 3 · updated 2026-11-30, 6:45 PM ET (version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
+Version 4 · updated 2026-12-01, 2:45 AM ET (version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
 `docs/OPERATING_FRAMEWORK.md`. Every fix still needed, tab by tab, the order to do them in, and what can
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
-## Where things stand (2026-11-30, 6:45 PM ET)
+## Where things stand (2026-12-01, 2:45 AM ET)
+
+Nineteen changes merged between the evening of 2026-11-30 and 2:30 AM on 2026-12-01 (#206 to #226, less
+#218 and #223, which were rebuilt under new numbers). Three more are in the merge run as this is written (#228,
+#229, #230). Every merged change that can show outside market hours was looked at on the live site.
+
+| Change | What it did | Seen on the live site |
+|---|---|---|
+| #206 | Outlook map: two lines each way, close levels joined, short names | Yes: 5 labels, none touching |
+| #208 | AI Outlook audit: score inputs corrected, invented fallback numbers and the language-model text removed, "stated rules" | Yes: "lean 0 · needs 25 either way" |
+| #210 | CI: the whale-flow sample check no longer fails on a day the samples drift out of the gate | n/a |
+| #209, #217, #221 | Trade Desk: board first, the rest in closed sections; one line per ticker with shared caveats said once; the play maker form starts collapsed | Yes: 4,973 words to 373 |
+| #211, #220 | ML lab says plainly when it is not running, and when it could not be read | #211 yes; #220 merged, its state not on screen |
+| #212 | Signals and Models: main view first, the rest closed; tracked signals kept current by the server; an unmarked signal is unscored, not a loss | Yes |
+| #213, #222 | Heatseeker and Regime: main view first; strike grids in a box that opens on the price | Yes: 7.4 and 11.1 screens to 2.1 and 4.3 |
+| #214 | News: headlines grouped by topic, three per topic | Yes |
+| #215, #224 | Outlook: one sentence above the picture, level names in a list beside it | Yes |
+| #216 | Both gamma measures recorded each morning and graded on the same days from the same minute | Not yet: first comparison after the 2026-12-01 open |
+| #218 as #226 | Crypto: the brief keeps its headline, sections start closed | Yes: 1,384 words to 326 |
+| #219 | Models: remaining shorthand in plain words | Merged; not read on screen yet |
+| #225 | No button, tab or select under 24 px from 1024 px wide | Tried on the open page before merge; not re-read since |
+| #207 | This list, version 3 | n/a |
+
+What this stretch taught us:
+
+1. **Moving things behind a tap halves the words but not always the height.** Heatseeker and Regime stayed
+   7 and 11 screens after their sections were closed, because one row per strike made two grids 4,900 and
+   6,010 px tall. Measure screens as well as words.
+2. **A closed section stops whatever only ran while it was open.** Tracked signals were marked and expired
+   only when their panel asked. The review caught it; the server now does it on a timer. Ask "what stops
+   running" before closing anything.
+3. **Closing a form must not unmount it.** The first play maker change would have thrown away typed values.
+4. **A count that sits on its ceiling fails at random.** CI's count of controls under 24 px sat at 29 of 29
+   and failed two unrelated changes. Fixed at the cause (#225), not by raising the ceiling (X20).
+5. **Several changes appending to one test file collide at merge.** New tests go in a file of their own.
+6. **A label is checked against the code that computes the figure.** Four of mine said more than the code
+   does and were caught in review ("options expiry within a day" is true every day for SPX).
+
+## Earlier: where things stood (2026-11-30, 6:45 PM ET)
 
 Sixteen changes were built on 2026-11-29 and 2026-11-30 (#190 to #205). All are merged and each code change
 was seen on the live site. #206 (Outlook map) is built and reviewed and waits on a CI retry (X19).
@@ -100,10 +138,11 @@ These are done once and every tab gets them. They come first within the tab that
 | X13 | Seasonality dates from one calculation. | The hover date and the "best buy and sell dates" on the same panel are worked out two ways and can differ by days. | DONE in code (#176, cache key v4); not confirmed on screen (panel is collapsed) |
 | X14 | Nothing asks the user to type to get a read. | Trade Desk has 36 input boxes, Crypto 12. | OPEN |
 | X15 | One gamma weighting on every tab: notional gamma on open interest alone. Owner approved 2026-11-25, 8:02 PM ET ("as long as this is the cleanest and most professional way"). | Every tab already uses the same notional formula (gamma x contracts x 100 x price squared x 1%). What differs is the contract count: Models and the chain audit use open interest; the option map behind the Signals card, Outlook, the Trade Desk board and the daily and weekly Models levels uses open interest plus a quarter of today's volume (`server/odteForward.ts`); the Killbox switches between open interest, volume or both (`server/routes.ts`). Volume is not position: a contract traded twice counts twice. Plan: open interest only for every gamma figure and level; today's volume shown beside it as its own named line. This moves the Today and This-week ceiling, floor and turning point, so it needs a before-and-after table on live data, a full review, and the level record restarted from the change. | PART: the option map (Signals card, Outlook, Trade Desk board, daily and weekly Models) serves open interest alone, with the with-volume reading beside it by name and a labelled fallback when open interest is not posted. Seen live 2026-11-29: Schwab reports the last session's volume as 0 on a Sunday, so the old blend moved levels when no position changed. The Killbox still switches weights; to be seen live in a session |
-| X16 | The app must not run out of Schwab requests in normal use. | Seen live 2026-11-25: "Daily model not built: Schwab SPY chain unavailable, self-throttle (100 requests/min)"; quotes, price history, chains and gamma levels all "Unavailable" within five minutes. By feature after three quick tab changes: Signals flow 14, Mag 7 price history 14, Trade Desk board 8, flow preview 8, snapshot 7, others about 29. Causes: each tab asks for its own symbols on first open; a restart empties the cache; the SPX Models view reads both the SPY and the SPX chain (10 requests where 5 would do). Fixes: keep the cache across restarts, share symbol reads between tabs, deploy in batches outside the session, and the stream (X12). | OPEN |
+| X16 | The app must not run out of Schwab requests in normal use. | Seen live 2026-11-25: "Daily model not built: Schwab SPY chain unavailable, self-throttle (100 requests/min)"; quotes, price history, chains and gamma levels all "Unavailable" within five minutes. By feature after three quick tab changes: Signals flow 14, Mag 7 price history 14, Trade Desk board 8, flow preview 8, snapshot 7, others about 29. Causes: each tab asks for its own symbols on first open; a restart empties the cache; the SPX Models view reads both the SPY and the SPX chain (10 requests where 5 would do). Fixes: keep the cache across restarts, share symbol reads between tabs, deploy in batches outside the session, and the stream (X12). | OPEN. 2026-12-01, 1:00 AM ET, build 1546a5ac: a fresh load and three quick tab changes used 35 of 100 (80 on 2026-11-25), because closed sections make no requests. After hours; repeat in session before closing |
 | X17 | The weekly Schwab reconnect must not fail on a reload. | Seen 2026-11-29: a browser that opens the Schwab login in the same tab reloads Batcave on return; the panel then holds a new login link and rejects the callback ("does not match this sign-in"). The server keeps 50 pending links for 15 minutes, so the fix is in the panel: keep the link across a reload (session storage) or accept any pending link the server still holds. The owner reconnected in Safari. | DONE in code and seen live 2026-11-30 (#203, build 7c83742e): the settings panel shows the same login link before and after a page reload (kept in the tab's session storage for its 14-minute window; forgotten on any return from Schwab with a result). No server check changed. To confirm at the next weekly reconnect done inside the Claude app's browser panel |
 | X18 | No fixed 10:1 SPX/SPY conversion, and a ratio only from two prices taken at the same instant. | Found by review 2026-11-30: the SPX pivot chart multiplied SPY levels by a fixed 10 (real ratio 10.02, about 14 points low); the playbook and the quarterly trajectory divided the index close by an after-hours SPY price (0.4%, about 30 points). | DONE for the three sites, seen live 2026-11-30: #196 SPX pivot levels at the live ratio (floor 7,314.32 where x10 gave 7,300.00), reason stated when levels are missing; #200 playbook and quarterly trajectory on the same paired ratio; dead fixed-10 helper removed. Open: `spyPerSpxRatio` in the ML features gives no ratio after hours instead of using SPY's regular-session price |
 | X19 | CI's whale-flow check on sample data fails on some dates through no fault of the change under test. | 2026-11-30 after the close: all seven of that date's sample sweeps had drifted outside the whale filter's 0.20 to 0.80 delta band (they are placed at the prior close's delta), so the check found none and blocked #206 twice. Passed 2026-11-25, 2026-11-29 and for 2026-12-01. | OPEN: make the sample data or the check robust to a day's move; do not loosen the product filter |
+| X20 | CI's count of controls under 24 px sat on its ceiling (29 at tablet landscape) and failed unrelated changes (#212: 32 and 34; #222: 30). | Cause: "min-h-[44px] ... lg:min-h-0" lets controls shrink to their text from 1024 px, and a touch tablet in landscape is that wide. | #225: one stylesheet rule sets a 24 px floor there for buttons, tabs and selects. Open: lower the ceiling in tests/ux/budget.json once a few runs show the new counts |
 
 ## 2. Tab by tab
 
@@ -427,6 +466,26 @@ trader wants a terminal to look.
 The ML lab sits inside Models, behind a closed "ML lab and the daily playbook" control. It has not been
 opened and read yet (V9).
 
+### 8.1a The same measurement after the first pass (live site, build 1459f3e7, 2026-12-01, 2:41 AM ET, 1247 x 808)
+
+| Tab | Words before | Words now | Screens before | Screens now | Target met |
+|---|---|---|---|---|---|
+| Signals | 7,734 | 1,189 | 11.9 | 3.0 | No: the Today card is 1,009 of the words (#229 moves its notes behind a tap) |
+| Trade Desk | 4,986 | 373 | 9.4 | 1.4 | Yes (under 600 words) |
+| Models | 3,504 | 1,755 | 7.4 | 5.6 | No: #230 folds about 600 more words; the model view itself is long |
+| Heatseeker | 2,817 | 1,488 | 7.7 | 2.1 | Close |
+| Regime | 1,813 | 878 | 9.0 | 4.3 | No: the thermal map and order flow are tall |
+| Crypto | 1,766 | 326 | 2.5 | 1.6 | Yes |
+| Outlook | 896 | 877 | 1.2 | 2.3 | Text is off the picture; the list beside it adds height |
+| News | 874 | 509 | 2.1 | 2.3 | Close |
+| Chart | 643 | 774 | 2.3 | 4.1 | Not worked on for length; grew with the audit's plain wording |
+| Edge Lab | 776 | not measured (still loading after a restart) | 2.0 | n/a | Already one tool at a time |
+| Cosmos | 533 | 550 | 1.8 | 2.9 | Left as it is |
+| Take Five | 387 | 372 | 1.4 | 2.2 | Left as it is |
+
+Screens depend on the window: the "before" column was read in a taller window the evening before, so
+compare the words first.
+
 ### 8.2 The rules every tab is designed to
 
 1. **Answer first.** One sentence at the top says what is happening, in plain words.
@@ -440,26 +499,29 @@ opened and read yet (V9).
    screens on a computer and reads in under a minute.
 
 A mock-up of three screens to these rules (AI Outlook, Outlook map, Trade Desk rows) is on the design canvas
-"Batcave AI Outlook redesign", made 2026-11-30 with numbers from the live site. Owner has not chosen yet.
+"Batcave AI Outlook redesign", made 2026-11-30 with numbers from the live site. Owner has not chosen yet;
+the Outlook map and Trade Desk rows were built to it on the owner's instruction to finish the visual pass.
 
 ### 8.3 The work, in order
 
 | # | Tab | What changes | Target for the main view | Status |
 |---|---|---|---|---|
-| V1 | Outlook | The map draws two lines each way, joins levels within a few points, shows short names; full names in the list. | At most five labels, none touching | #206 built and reviewed 2026-11-30; held: CI's whale-flow sample check failed on that date's sample data (see X19) |
-| V2 | Outlook | Level names move off the chart into a clean list beside it; one sentence above ("between a ceiling 15 points up and a floor 10 down"). | Chart with no text on it but the price | Mock-up made; waiting on the owner |
-| V3 | Chart (AI Outlook) | Audit the calculations first (C10, and the card's own "heuristic", "no fitted win prob", "coverage untested"). Then: verdict sentence, three levels with distances in points, what would change the read, the 30-day range as one bar instead of the cone, quant terms behind "Show the detail". Works for any ticker. | One screen | Mock-up made; audit not started |
-| V4 | Chart (AI Outlook) | A record for the verdict, or the plain statement "not measured yet" until there is one. | One line | Not started |
-| V5 | Trade Desk | One line per ticker (where it is, next level up, next level down); the full read opens on tap. The regime and volatility notes move below the tickers. | Under 600 words before anything is opened (4,986 today) | Mock-up made; waiting on the owner |
-| V6 | Signals | Keep the top card. Everything under it grouped into four closed sections (today's options, this week, flow, records) instead of eleven open screens. | Two screens (11.9 today) | Not started |
-| V7 | Models | One read at the top; one chart; the level table. The chain audit, pivot chart, scenario matrix, ML lab and playbook each behind their own closed control. Finish M11 (chart labels on a phone) and M16 (remaining shorthand) here. | Two screens (7.4 today) | Not started |
-| V8 | Heatseeker | The strike map first, at full width, with its three levels in a row above. The Wiener map's method paragraph and the dealer-convention table behind "How this is worked out". | Two screens (7.7 today) | Not started |
-| V9 | Models (ML lab) | Open it, read what it shows, and either fill it honestly or say on the page that it is not built yet. | n/a | Not looked at yet |
-| V10 | Regime | The regime in one sentence and four dials. Formulas and the per-instrument table behind "Method". | Two screens (9.0 today); no formula in the main view | Not started |
-| V11 | Edge Lab | Read, three levels, cross-asset table. Research tools (IV/RV, skew, backtest) as a row of buttons that open one at a time. | Unchanged length; one tool open at a time | Not started |
-| V12 | News | Headlines grouped by topic with the count, three per topic shown. | Two screens | Not started |
-| V13 | Crypto | Watch list as rows like the Trade Desk; score explained once, not on every row. | Two screens | Not started |
-| V14 | Every tab | One shared header strip (price, state, time of the read) and one shared card style, so the eye finds the same thing in the same place. Done as each tab is rebuilt, not as a separate sweep. | n/a | Not started |
+| V1 | Outlook | The map draws two lines each way, joins levels within a few points, shows short names; full names in the list. | At most five labels, none touching | DONE #206, seen live: 5 labels, none touching |
+| V2 | Outlook | Level names move off the chart into a clean list beside it; one sentence above ("between a ceiling 15 points up and a floor 10 down"). | Chart with no text on it but the price | DONE #215 and #224, seen live: the picture carries only the price |
+| V3 | Chart (AI Outlook) | Audit the calculations first (C10, and the card's own "heuristic", "no fitted win prob", "coverage untested"). Then: verdict sentence, three levels with distances in points, what would change the read, the 30-day range as one bar instead of the cone, quant terms behind "Show the detail". Works for any ticker. | One screen | Audit DONE #208, seen live. The one-bar range and three-level layout from the mock-up are not built |
+| V4 | Chart (AI Outlook) | A record for the verdict, or the plain statement "not measured yet" until there is one. | One line | "hand-set, no record yet" is on the card (#208). A measured record is not built |
+| V5 | Trade Desk | One line per ticker (where it is, next level up, next level down); the full read opens on tap. The regime and volatility notes move below the tickers. | Under 600 words before anything is opened (4,986 today) | DONE #209, #217, #221, seen live: 373 words |
+| V6 | Signals | Keep the top card. Everything under it grouped into four closed sections (today's options, this week, flow, records) instead of eleven open screens. | Two screens (11.9 today) | Structure DONE #212, seen live: 1,189 words, 3.0 screens. Today card trim in #229 |
+| V7 | Models | One read at the top; one chart; the level table. The chain audit, pivot chart, scenario matrix, ML lab and playbook each behind their own closed control. Finish M11 (chart labels on a phone) and M16 (remaining shorthand) here. | Two screens (7.4 today) | Structure DONE #212 and wording DONE #219. 1,755 words, 5.6 screens; #230 folds the legend, the hand-set table and the odds note. M11: no overlapping chart text at 375 px on 2026-11-30; a tag on a path line not measured |
+| V8 | Heatseeker | The strike map first, at full width, with its three levels in a row above. The Wiener map's method paragraph and the dealer-convention table behind "How this is worked out". | Two screens (7.7 today) | DONE #213 and #222, seen live: 2.1 screens, the grid opens on the price row |
+| V9 | Models (ML lab) | Open it, read what it shows, and either fill it honestly or say on the page that it is not built yet. | n/a | DONE #211 (says it is not running and why) and #220 (failed request). Owner decision open: install the Python service or not |
+| V10 | Regime | The regime in one sentence and four dials. Formulas and the per-instrument table behind "Method". | Two screens (9.0 today); no formula in the main view | Structure DONE #213 and #222, seen live: 878 words, 4.3 screens. The formulas are behind "Methodology"; thermal map and order flow still tall |
+| V11 | Edge Lab | Read, three levels, cross-asset table. Research tools (IV/RV, skew, backtest) as a row of buttons that open one at a time. | Unchanged length; one tool open at a time | Already one tool open at a time (tabs); not changed. Not re-read live |
+| V12 | News | Headlines grouped by topic with the count, three per topic shown. | Two screens | DONE #214, seen live: 509 words, three per topic |
+| V13 | Crypto | Watch list as rows like the Trade Desk; score explained once, not on every row. | Two screens | DONE as #226, seen live: 326 words. One-line rows like the Trade Desk not built |
+| V14 | Every tab | One shared header strip (price, state, time of the read) and one shared card style, so the eye finds the same thing in the same place. Done as each tab is rebuilt, not as a separate sweep. | n/a | In part: every reworked tab uses the same closed-section control and tab headline. One shared header strip not built |
+| V15 | New (owner, 2026-12-01) | A per-ticker heat map like the owner's friend's: strikes down, expiries across, the price as a line through it, ceiling, floor and turning point marked at the right edge, trimmed to strikes near the price, any ticker. Schwab chain only. | One screen | Not started |
+| V16 | New (owner, 2026-12-01) | Off-exchange ("dark pool") price levels worked out from the desk's own sampled trades: Schwab's quote names the last trade with its venue code; trades through FINRA's facilities are added up by price. A sample, labelled with its counts. | Three levels and the count they rest on | #228 built and reviewed; in the merge run. To check at the open: which venue codes Schwab sends, and whether trade size is in shares |
 
 Each tab follows the framework's nine steps: live read, plan, scope check, build, code review, acceptance
 check on the live site at computer and phone width, owner sign-off.
