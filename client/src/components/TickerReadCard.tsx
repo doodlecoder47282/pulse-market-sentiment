@@ -4,23 +4,49 @@
 // option pricing, chart, off-exchange), ordered by distance, with the priced chance of the week finishing
 // past it and a mark where two sources agree; then the short sentences in a fixed order. No score and no
 // direction: shared/tickerRead.ts. It reuses the requests the cards below already make (same query keys).
-import { useMemo } from "react";
+import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { etDayTimeLabel } from "@shared/etTime";
 import { rangeOf, type RangeBucket } from "@shared/impliedRange";
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
-import { levelLine, tickerRead, READ_BASIS, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
+import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
+import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 
 interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[] } }
-interface Heat { spot?: number; levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
+interface Heat extends Partial<HeatCells> { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
 interface OffEx { state: string; levels: Array<{ price: number }>; sample?: { offExchangePrints: number } }
-interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; priceDay?: string | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string }
-interface Cal { nextEarnings: { date: string; timingLabel: string } | null }
+interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; priceDay?: string | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string; afterHours?: { price: number; timeMs: number | null } | null; averageRange?: number | null; macro?: MacroTie[] }
+interface Cal { nextEarnings: { date: string; timingLabel: string } | null; macro?: Array<{ date: string; label: string; importance: string; daysOut: number }> }
 
 const get = (url: string) => async () => (await apiRequest("GET", url)).json();
 const shortDay = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }); };
+
+const SIDE = {
+  up: { title: "Upside", ring: "border-emerald-400/25 bg-emerald-400/[0.06]", dot: "bg-emerald-300", word: "above", back: "under" },
+  down: { title: "Downside", ring: "border-rose-400/25 bg-rose-400/[0.06]", dot: "bg-rose-300", word: "below", back: "over" },
+} as const;
+
+/** One side of the play card: trigger, stop, targets. */
+function Side({ s, fx }: { s: PlaySide; fx: (n: number) => string }) {
+  const k = SIDE[s.side];
+  const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+    <div className="grid grid-cols-[4.5rem_1fr] items-baseline gap-2"><dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="text-sm text-foreground">{children}</dd></div>
+  );
+  return (
+    <div className={`rounded-lg border p-3 ${k.ring}`} data-testid={`ticker-play-${s.side}`}>
+      <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-foreground"><span className={`h-1.5 w-1.5 rounded-full ${k.dot}`} />{k.title}</div>
+      <dl className="space-y-1.5">
+        <Row label="Trigger">1-hour close {k.word} <span className="font-mono font-semibold tabular-nums">{fx(s.trigger.price)}</span> <span className="text-[12px] text-muted-foreground">({s.trigger.what}{s.trigger.agrees ? "; two sources agree" : ""})</span></Row>
+        <Row label="Stop">{s.stop != null ? <>back {k.back} <span className="font-mono tabular-nums">{fx(s.stop)}</span></> : <span className="text-muted-foreground">not set: too few daily bars for an average range</span>}</Row>
+        <Row label="Targets">{s.targets.length ? s.targets.map((t, j) => (
+          <span key={j} className="mr-3 inline-block"><span className="font-mono tabular-nums">{fx(t.price)}</span> <span className="text-[12px] text-muted-foreground">({t.what}{t.chance != null ? `; priced ${Math.round(t.chance * 100)}% to finish ${k.word} it this week` : ""})</span></span>
+        )) : <span className="text-muted-foreground">no level mapped beyond the trigger</span>}</Row>
+      </dl>
+    </div>
+  );
+}
 
 export default function TickerReadCard({ symbol }: { symbol: string }) {
   const s = encodeURIComponent(symbol);
@@ -33,7 +59,8 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
 
   const name = symbol.replace(/^\$/, "");
   const view = useMemo(() => {
-    const spot = ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
+    // Levels are placed against the latest price: the after-hours trade when there is one, else the session's.
+    const spot = ctx.data?.afterHours?.price ?? ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
     if (spot == null || !(spot > 0)) return null;
     const levels: SourcedLevel[] = [];
     const lv = heat.data?.levels;
@@ -49,14 +76,24 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     const scheduled: string[] = [];
     if (e?.date) scheduled.push(`earnings ${shortDay(e.date)}${e.timingLabel ? `, ${e.timingLabel.toLowerCase()}` : ""}${range.data?.expiry && (e.date < range.data.expiry || (e.date === range.data.expiry && /before/i.test(e.timingLabel ?? ""))) ? " (before this week's options expire, so the priced range includes it)" : ""}`);
     const sl = range.data?.sessionsLeft;
-    return tickerRead({
+    const when = ok && range.data!.expiryLabel ? (sl != null && sl <= 0 ? "at today's close" : `by the close on ${range.data!.expiryLabel}`) : null;
+    const ties = ctx.data?.state === "ok" ? ctx.data.macro ?? [] : [];
+    const macro = macroLine(name, ties);
+    // The next market-wide release is named only for a ticker tied to the market or to bonds.
+    const next = ties.some((t) => t.tied && (t.key === "market" || t.key === "bonds")) ? (cal.data?.macro ?? []).filter((m) => m.importance === "HIGH" && m.daysOut >= 0).sort((a, b) => a.daysOut - b.daysOut)[0] : undefined;
+    const watch = [...scheduled, ...(next ? [`${next.label} on ${shortDay(next.date)} (a market-wide release, and ${name} has moved with ${ties.find((t) => t.tied && t.key === "market") ? "the market" : "bonds"})`] : [])];
+    const read = tickerRead({
       symbol: name, spot, levels, step: ok ? range.data!.implied.step : null, buckets: ok ? range.data!.implied.buckets : null,
-      when: ok && range.data!.expiryLabel ? (sl != null && sl <= 0 ? "at today's close" : `by the close on ${range.data!.expiryLabel}`) : null,
-      range: r, turningPoint: lv?.gammaFlip ?? null, strength: ctx.data?.state === "ok" ? ctx.data.strength : null, marketName: ctx.data?.market, scheduled,
+      when, range: r, turningPoint: lv?.gammaFlip ?? null, strength: ctx.data?.state === "ok" ? ctx.data.strength : null, marketName: ctx.data?.market, scheduled,
     });
+    const h = heat.data;
+    const shape = h && h.strikes && h.expiries && h.cells ? mapShape({ spot, strikes: h.strikes, expiries: h.expiries, cells: h.cells }) : null;
+    return { ...read, macro, watch, shape, play: playCard({ spot, levels: read.levels, averageRange: ctx.data?.state === "ok" ? ctx.data.averageRange ?? null : null }) };
   }, [ctx.data, range.data, heat.data, offx.data, cal.data, name]);
 
-  const spot = ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
+  const spot = ctx.data?.afterHours?.price ?? ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
+  const ah = ctx.data?.afterHours ?? null;
+  const fx = (n: number) => ((spot ?? 0) >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2));
   const loading = ctx.isLoading && range.isLoading && heat.isLoading;
   const missing = [
     ctx.isError || ctx.data?.state === "unavailable" ? "chart levels and the comparison with SPY" : null,
@@ -72,7 +109,8 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold">
           <span>The read · {name}{spot ? <span className="ml-2 font-mono font-normal text-muted-foreground">price {spot >= 1000 ? spot.toLocaleString("en-US", { maximumFractionDigits: 0 }) : spot.toFixed(2)}</span> : null}</span>
-          {ctx.data?.priceTimeMs ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price read {etDayTimeLabel(ctx.data.priceTimeMs)}</span> : ctx.data?.priceDay ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price from the {ctx.data.priceDay} session</span> : null}
+          {ah && ctx.data?.spot ? <span className="text-[11px] font-normal text-amber-200/90" data-testid="ticker-read-afterhours">latest trade outside regular hours{ah.timeMs ? `, ${etDayTimeLabel(ah.timeMs)}` : ""}; the regular session closed at {ctx.data.spot >= 1000 ? ctx.data.spot.toLocaleString("en-US", { maximumFractionDigits: 0 }) : ctx.data.spot.toFixed(2)}. Levels below are placed against the latest price.</span> : null}
+          {!ah && ctx.data?.priceTimeMs ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price read {etDayTimeLabel(ctx.data.priceTimeMs)}</span> : ctx.data?.priceDay ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price from the {ctx.data.priceDay} session</span> : null}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -83,8 +121,36 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
         ) : (
           <>
             <ul className="space-y-1.5 text-sm" data-testid="ticker-read-lines">
-              {view.lines.map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}
+              {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}
             </ul>
+            {view.macro && <p className="text-sm text-foreground" data-testid="ticker-read-macro">{view.macro}</p>}
+            {(view.play.up || view.play.down) && (
+              <section className="rounded-xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-4" data-testid="ticker-read-plan" aria-label={`How to play ${name}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold tracking-tight text-foreground">How to play {name}</h3>
+                  <span className="text-[11px] text-muted-foreground">both sides, by rule · no record yet{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
+                </div>
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  {view.play.up && <Side s={view.play.up} fx={fx} />}
+                  {view.play.down && <Side s={view.play.down} fx={fx} />}
+                </div>
+                {view.shape && (
+                  <div className="mt-3 space-y-2 rounded-lg bg-background/40 p-3" data-testid="ticker-read-shape">
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Gamma map</div>
+                    <p className="text-sm leading-relaxed text-foreground">{view.shape.path.join(" ")}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {view.shape.chips.map((c) => <span key={c} className="rounded-full border border-border/50 bg-card/60 px-2.5 py-0.5 text-[11px] text-muted-foreground">{c}</span>)}
+                    </div>
+                  </div>
+                )}
+                {view.watch.length > 0 && <p className="mt-3 text-[12px] text-foreground" data-testid="ticker-read-watch"><span className="text-muted-foreground">What could change this: </span>{view.watch.join("; ")}.</p>}
+                <details className="mt-2 text-[12px] text-muted-foreground">
+                  <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How these are set</summary>
+                  {view.play.notes.map((n, k) => <p key={k} className="mt-1">{n}</p>)}
+                  <p className="mt-1">Gamma map words: a node is a strike holding at least a quarter of the largest strike's hedging dollars; positive gamma means calls outweigh puts there in the model, negative the reverse; stacked means the largest strike of more than one expiry.</p>
+                </details>
+              </section>
+            )}
             <details className="text-[12px] text-muted-foreground" data-testid="ticker-read-levels">
               <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Every labelled level, nearest first ({view.levels.length}{view.agreeing ? `; ${view.agreeing} where two sources agree` : ""})</summary>
               <ul className="mt-1 space-y-1 font-mono text-[11px]">

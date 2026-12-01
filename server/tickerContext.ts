@@ -9,7 +9,9 @@ import { editionFromEnv } from "../shared/edition";
 import { etDate } from "../shared/exchangeCalendar";
 import { tickerSpelling } from "../shared/tickerFlow";
 import { barDay } from "../shared/outlookRecord";
-import { chartLevels, changeOver, priceSession, type DayBar, type SourcedLevel, type StrengthRow } from "../shared/tickerRead";
+import { chartLevels, changeOver, macroTie, priceSession, type DayBar, type MacroFactor, type MacroTie, type SourcedLevel, type StrengthRow } from "../shared/tickerRead";
+import { isRegularSessionOpen } from "../shared/exchangeCalendar";
+import { averageRange } from "../shared/tickerPlay";
 import { getPriceHistory, getQuotes } from "./schwab";
 
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
@@ -26,6 +28,35 @@ export interface TickerContextResponse {
   chartLevels: SourcedLevel[];
   strength: StrengthRow[];
   market: string;
+  /** The latest trade outside the regular session, when it differs from the regular-session price. */
+  afterHours: { price: number; timeMs: number | null } | null;
+  /** Average true range of the last 14 settled sessions, in price units; null with too few bars. */
+  averageRange: number | null;
+  /** How the ticker has moved with the market, long bonds, the dollar and oil over the last 60 sessions. */
+  macro: MacroTie[];
+}
+
+/** What each macro factor is, in the reader's words. */
+const FACTORS: Array<{ key: string; symbol: string; name: string }> = [
+  { key: "market", symbol: "SPY", name: "the market (SPY)" },
+  { key: "bonds", symbol: "TLT", name: "long-dated Treasury bonds (TLT, which fall when interest rates rise)" },
+  { key: "dollar", symbol: "UUP", name: "the dollar (UUP)" },
+  { key: "oil", symbol: "USO", name: "oil (USO)" },
+];
+const FACTOR_TTL_MS = 30 * 60_000;
+let _factors: { ts: number; list: MacroFactor[] } | null = null;
+async function macroFactors(nowMs: number): Promise<MacroFactor[]> {
+  if (_factors && nowMs - _factors.ts < FACTOR_TTL_MS) return _factors.list;
+  const list: MacroFactor[] = [];
+  for (const f of FACTORS) {
+    try {
+      const { bars } = await dailyBars(f.symbol);
+      if (bars.length) list.push({ key: f.key, name: f.name, closes: Object.fromEntries(bars.map((b) => [b.day, b.close])) });
+    } catch { /* that factor is left out */ }
+  }
+  // A partial list is not kept: the missing factor is asked for again on the next read.
+  if (list.length === FACTORS.length) _factors = { ts: nowMs, list };
+  return list;
 }
 
 async function dailyBars(symbol: string): Promise<{ bars: DayBar[]; failed: string | null }> {
@@ -44,7 +75,7 @@ async function dailyBars(symbol: string): Promise<{ bars: DayBar[]; failed: stri
 const sessionName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 
 const off = (symbol: string, state: TickerContextResponse["state"], reason: string): TickerContextResponse =>
-  ({ state, symbol, reason, spot: null, priceTimeMs: null, priceDay: null, priorDay: null, chartLevels: [], strength: [], market: MARKET });
+  ({ state, symbol, reason, spot: null, priceTimeMs: null, priceDay: null, priorDay: null, chartLevels: [], strength: [], market: MARKET, afterHours: null, averageRange: null, macro: [] });
 
 export async function buildTickerContext(raw: string, nowMs: number = Date.now()): Promise<TickerContextResponse> {
   const key = tickerSpelling(raw);
@@ -83,10 +114,38 @@ export async function buildTickerContext(raw: string, nowMs: number = Date.now()
     }
   } catch { /* no market side: the read goes without the comparison */ }
 
+  // Outside the regular session the latest trade can sit well away from the close: said beside it.
+  let afterHours: TickerContextResponse["afterHours"] = null;
+  try {
+    const q: any = find(key);
+    const lastAny = typeof q?.last === "number" && q.last > 0 ? q.last : null;
+    if (!isRegularSessionOpen(nowMs) && q?.regularMarketLast != null && lastAny != null && Math.abs(lastAny / mine.price - 1) > 0.0005) {
+      afterHours = { price: lastAny, timeMs: typeof q.lastTradeTimeMs === "number" ? q.lastTradeTimeMs : typeof q.quoteTimeMs === "number" ? q.quoteTimeMs : null };
+    }
+  } catch { /* no extended-hours price */ }
+  let macro: MacroTie[] = [];
+  try {
+    const mineByDay = Object.fromEntries(bars.map((b) => [b.day, b.close]));
+    macro = (await macroFactors(nowMs)).filter((f) => !(f.key === "market" && (key === MARKET || key === "$SPX"))).filter((f) => !FACTORS.some((x) => x.key === f.key && x.symbol === key)).map((f) => macroTie(mineByDay, f));
+  } catch { /* the read goes without the macro line */ }
+
+  // The price's own session is not in the settled bars yet: its high and low (and its close, once the
+  // session is over) come from the quote, named for what they are.
+  const levels = chartLevels(bars);
+  try {
+    const q: any = find(key);
+    const open = isRegularSessionOpen(nowMs) && mine.day === etDate(nowMs);
+    const whose = mine.day === etDate(nowMs) ? "today's" : "last session's";
+    const hi = Number(q?.dayHigh), lo = Number(q?.dayLow);
+    if (Number.isFinite(hi) && hi > 0) levels.push({ price: hi, name: `${whose} high${open ? " so far" : ""}`, source: "chart" });
+    if (Number.isFinite(lo) && lo > 0) levels.push({ price: lo, name: `${whose} low${open ? " so far" : ""}`, source: "chart" });
+    if (!open) levels.push({ price: mine.price, name: `${whose} close`, source: "chart" });
+  } catch { /* the quote carried no session range */ }
+
   const body: TickerContextResponse = {
     state: "ok", symbol: key, reason: null, spot: mine.price, priceTimeMs: mine.when, priceDay: mine.day, priorDay: bars[bars.length - 1].day,
     // An index against the fund that tracks it says nothing: no comparison for SPY or the S&P 500 index.
-    chartLevels: chartLevels(bars), strength: key === MARKET || key === "$SPX" ? [] : strength, market: MARKET,
+    chartLevels: levels, strength: key === MARKET || key === "$SPX" ? [] : strength, market: MARKET, afterHours, averageRange: averageRange(bars), macro,
   };
   _cache.set(key, { ts: nowMs, body });
   if (_cache.size > 200) _cache.delete(_cache.keys().next().value as string);
