@@ -574,6 +574,9 @@ jobs:
               await wp.locator('[data-testid="bottomnav-more"]').click({ timeout: 10000 });
               await wp.locator('[data-testid="moresheet-heatseeker"]').click({ timeout: 10000 });
             }
+            // The path chart sits in a closed section under the strike map: open it the way a reader would.
+            await wp.locator('[data-testid="quick-details-toggle-heat-forward"]').waitFor({ timeout: 60000 });
+            if ((await wp.locator('[data-testid="quick-details-heat-forward"]').getAttribute("data-open")) !== "1") await wp.locator('[data-testid="quick-details-toggle-heat-forward"]').click();
             await wp.locator('[data-testid="odte-forward-panel"], [data-testid="odte-forward-error"]').first().waitFor({ timeout: 60000 });
             const panel = await wp.locator('[data-testid="odte-forward-panel"]').count();
             const unavailable = await wp.locator('[data-testid="odte-wiener-unavailable"]').count();
