@@ -5,7 +5,7 @@
 // the thermal endpoint's (server/thermalHeatmap.ts: open interest only, dollars of dealer delta change per 1%
 // move, calls counted as dealer-long and puts as dealer-short: a model convention, said on the card).
 // shared/tickerHeatmap.ts only chooses which rows and columns fit.
-import { Fragment, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +25,8 @@ interface Resp extends HeatIn {
 const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL"];
 const MARK_CLS: Record<string, string> = { ceiling: "border-emerald-400/70 text-emerald-300", floor: "border-rose-400/70 text-rose-300", "turning point": "border-amber-400/70 text-amber-300" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+/** "2026-12-04" -> "12/04": the year is in the read time under the grid. Anything else passes through. */
+export const shortExpiry = (label: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(label); return m ? `${m[1]}/${m[2]}` : label; };
 
 /** Blue where the cell's net is positive (calls outweigh puts in the model's convention), red where negative;
  *  depth by size within the column. Alpha stays at or under 0.5 and the blue is a dark one, so the light text
@@ -48,6 +50,18 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSy
   });
   const d = q.data;
   const view = useMemo(() => (d && Array.isArray(d.cells) ? tickerHeatView(d) : null), [d]);
+  // Open the grid on the price row (seen live 2026-12-01: 36 rows are 961 px in a 564 px box, and it opened
+  // at the highest strike with the price at the bottom edge). Once per ticker; never against the reader's scroll.
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const centred = useRef<string | null>(null);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || !view || view.rows.length === 0 || centred.current === symbol) return;
+    const row = box.querySelector<HTMLElement>('[data-testid="ticker-heatmap-price-row"]');
+    if (!row) return;
+    box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2);
+    centred.current = symbol;
+  }, [view, symbol]);
   const pick = (s: string) => { const u = s.trim().toUpperCase(); if (u) { setTyped(u); setSymbol(u); } };
   return (
     <Card data-testid="ticker-heatmap-card">
@@ -79,7 +93,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSy
               <span className="mx-1 inline-block h-2 w-3 rounded-sm bg-rose-700/60 align-middle" />red: puts outweigh calls · darker is larger within its expiry ·
               each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.
             </p>
-            <div className="hscroll-contain max-h-[70vh] overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
+            <div ref={boxRef} className="relative hscroll-contain max-h-[70vh] overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
               <table className="w-full min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
                 <thead className="sticky top-0 z-10 bg-card">
                   <tr>
@@ -87,7 +101,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSy
                     {view.expiries.map((e) => (
                       <th key={e.label} className="px-1.5 py-1 text-center font-semibold text-foreground">
                         <div className={`text-[10px] font-normal ${e.net >= 0 ? "text-sky-300" : "text-rose-300"}`}>{heatMoney(e.net)}</div>
-                        {e.label}
+                        {shortExpiry(e.label)}
                       </th>
                     ))}
                     <th className="px-1.5 py-1 text-left font-normal text-muted-foreground">Level</th>

@@ -70,3 +70,15 @@ test("the card says what the colours assume, marks the price, and claims no fore
   assert.match(c, /Open interest only; today's trading is not in these figures\./);
   assert.ok(!/accelerat|dampen|bullish|bearish|smart money|institution/i.test(c), "no claim about what the positioning will do or who holds it");
 });
+
+test("expiry headers are month/day, and the grid opens on the price row once per ticker", async () => {
+  const { readFileSync } = await import("node:fs");
+  const c = readFileSync(new URL("../../client/src/components/TickerHeatmapCard.tsx", import.meta.url), "utf8");
+  const fn = /export const shortExpiry = \(label: string\) => \{ const m = \/\^\\d\{4\}-\(\\d\{2\}\)-\(\\d\{2\}\)\$\/\.exec\(label\); return m \? `\$\{m\[1\]\}\/\$\{m\[2\]\}` : label; \};/;
+  assert.match(c, fn);
+  const short = (label: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(label); return m ? `${m[1]}/${m[2]}` : label; };
+  assert.deepEqual(["2026-12-04", "12/04", "Dec 4"].map(short), ["12/04", "12/04", "Dec 4"]);
+  assert.match(c, /\{shortExpiry\(e\.label\)\}/);
+  assert.match(c, /centred\.current === symbol\) return;/);
+  assert.match(c, /box\.scrollTop = Math\.max\(0, row\.offsetTop - box\.clientHeight \/ 2\);/);
+});
