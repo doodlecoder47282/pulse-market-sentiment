@@ -201,6 +201,22 @@ export default function ThermalHeatmap() {
     return { height, width, cellW, nStrikes, nExps };
   }, [data]);
 
+  // Open the scroll box on the current price (strikes run high to low down the canvas).
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const centredFor = useRef<string | null>(null);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || !data || !grid || viewMode !== "grid") return;
+    const key = `${data.symbol ?? ""}|${grid.nStrikes}`;
+    if (centredFor.current === key) return; // once per symbol and strike set: never fight the reader's own scrolling
+    const spotIdx = data.strikes.findIndex((k) => k >= data.spot);
+    if (spotIdx < 0) return;
+    const y = marginTop + (grid.nStrikes - 1 - spotIdx) * rowH + rowH / 2;
+    // After the canvas has been sized by the drawing effect below.
+    const id = requestAnimationFrame(() => { box.scrollTop = Math.max(0, y - box.clientHeight / 2); centredFor.current = key; });
+    return () => cancelAnimationFrame(id);
+  }, [data, grid, viewMode]);
+
   useEffect(() => {
     if (!data || !grid || viewMode !== "grid") return;
     const canvas = canvasRef.current;
@@ -469,7 +485,10 @@ export default function ThermalHeatmap() {
         </Suspense>
       )}
       {canPlot && data && grid && viewMode === "grid" && (
-        <div className="relative hscroll-contain rounded-md bg-slate-950">
+        // Seen live 2026-11-30: this grid was 6,010 px tall (one 20 px row per strike). It now scrolls inside a box
+        // that opens on the current price; the tap readout names the date and strike of any cell.
+        <div className="relative">
+        <div ref={boxRef} className="hscroll-contain max-h-[70vh] overflow-y-auto rounded-md bg-slate-950" data-testid="thermal-heatmap-box">
           <canvas
             ref={canvasRef}
             onMouseMove={onMove}
@@ -480,6 +499,8 @@ export default function ThermalHeatmap() {
             aria-label={`${greek.toUpperCase()} exposure grid. Exact values are available in the data table below.`}
             className="cursor-crosshair"
           />
+        </div>
+          {/* Outside the scroll box, so the readout stays at the top right of the visible grid however far it is scrolled. */}
           {hover && (
             <div
               data-testid="thermal-heatmap-tooltip"

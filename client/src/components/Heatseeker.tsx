@@ -29,7 +29,7 @@ import LivenessBadge from "@/components/LivenessBadge";
 import DataAgeChip from "@/components/DataAgeChip";
 import GammaBasisStamp from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import {
   ComposedChart,
   Line,
@@ -832,6 +832,18 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     });
   }, [strikes, hideZeroVol, atmStrike, effectiveLevels]);
 
+  // Open the strike box on the row at the price: once per symbol and expiry, never fighting the reader's scroll.
+  const gridBoxRef = useRef<HTMLDivElement | null>(null);
+  const centredFor = useRef<string | null>(null);
+  useEffect(() => {
+    const box = gridBoxRef.current;
+    const key = `${symbol}|${expiry}|${rows.length > 0 ? 1 : 0}`;
+    if (!box || rows.length === 0 || centredFor.current === key) return;
+    const row = box.querySelector<HTMLElement>('[data-spot-row="1"]');
+    if (!row) return;
+    box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2);
+    centredFor.current = key;
+  }, [symbol, expiry, rows]);
   const hiddenCount = strikes.length - rows.length;
 
   // Chart data — ascending for x-axis
@@ -1043,10 +1055,12 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="relative hscroll-contain hscroll-hint">
+          {/* Seen live 2026-11-30: one row per strike made this card 4,900 px tall. It scrolls inside a box that
+              opens on the row at the price; the header row stays in view. */}
+          <div ref={gridBoxRef} className="relative hscroll-contain hscroll-hint max-h-[70vh] overflow-y-auto" data-testid="heatseeker-grid-box">
             <div className="min-w-[640px]">
               {/* Header row */}
-              <div className="grid grid-cols-[92px_repeat(4,1fr)_96px] gap-px border-b pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+              <div className="sticky top-0 z-20 grid grid-cols-[92px_repeat(4,1fr)_96px] gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
                 <div className="sticky left-0 z-10 bg-card pr-1">Strike</div>
                 <div className="text-center">
                   <span className="text-emerald-400">call</span>
@@ -1077,6 +1091,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleRowClick(); } }}
                     data-testid={`row-heatmap-${s.strike}`}
+                    data-spot-row={isSpotRow ? "1" : undefined}
                     className={`grid cursor-pointer grid-cols-[92px_repeat(4,1fr)_96px] gap-px border-b border-border/30 py-1 transition-colors hover:bg-sky-500/10 ${
                       isSelectedRow ? "bg-sky-500/15 ring-1 ring-sky-500/40" : isSpotRow ? "bg-primary/10 ring-1 ring-primary/30" : ""
                     }`}
