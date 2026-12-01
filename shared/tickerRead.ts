@@ -189,3 +189,83 @@ export function priceSession(q: { price: number | null | undefined; tradeMs?: nu
   if (openMs != null && q.quoteMs >= openMs) return { price: q.price, when: q.quoteMs, day: qDay };
   return { price: q.price, when: null, day: prevTradingDay(qDay) };
 }
+
+// ── how to play the levels, and macro ties ───────────────────────────────────────────────────────────────
+// Owner, 2026-12-01: "a more defined summary of the stock levels to see how to play it ... how to trade this
+// ticker", for every ticker, "factoring macro things for tickers that are more macro involved".
+// The plan is the level list said as scenarios: where the price sits, what is next on each side and how the
+// options market prices finishing past it, and what is scheduled that could change it. Scenarios with their
+// numbers; never an instruction to buy or sell.
+
+export interface GamePlanInput {
+  symbol: string; spot: number;
+  levels: readonly ReadLevel[];
+  range?: { q10: number | null; q90: number | null } | null;
+  /** "by the close on Fri Dec 4" */
+  when?: string | null;
+  /** Already worded things that could change the picture: earnings, a macro release. */
+  watch?: readonly string[] | null;
+}
+
+const what = (l: ReadLevel) => l.parts.map((p) => `${p.name}, ${p.source}`).join(" + ");
+
+export function gamePlan(i: GamePlanInput): string[] {
+  const p = (n: number) => fmt(n, i.spot);
+  const up = i.levels.filter((l) => l.side === "above"), down = i.levels.filter((l) => l.side === "below");
+  if (!up.length && !down.length) return [];
+  const out: string[] = [];
+  if (up[0] && down[0]) out.push(`Now: ${i.symbol} is between ${p(down[0].price)} (${what(down[0])}) and ${p(up[0].price)} (${what(up[0])}).`);
+  const side = (xs: ReadLevel[], dir: "above" | "below") => {
+    const a = xs[0]; if (!a) return;
+    const chance = a.chancePast != null ? ` Options price a ${Math.round(a.chancePast * 100)}% chance of the week finishing ${dir} it.` : "";
+    const next = xs[1] ? `the next level is ${p(xs[1].price)} (${what(xs[1])})` : "no further level is mapped";
+    const end = dir === "above" ? i.range?.q90 : i.range?.q10;
+    const edge = end != null && i.when ? ` The priced range ${i.when} ${dir === "above" ? "tops out" : "bottoms out"} near ${p(end)}${xs[1] && (dir === "above" ? xs[1].price > end : xs[1].price < end) ? ", short of that next level" : ""}.` : "";
+    out.push(`${dir === "above" ? "If it gets above" : "If it gets below"} ${p(a.price)}${a.agrees ? " (two sources agree on this level)" : ""}: ${next}.${chance}${edge}`);
+  };
+  side(up, "above"); side(down, "below");
+  const w = (i.watch ?? []).filter(Boolean);
+  if (w.length) out.push(`What could change this: ${w.join("; ")}.`);
+  out.push("Scenarios from the levels and option prices above, not instructions: where to act, and whether to, is the reader's call.");
+  return out;
+}
+
+export interface MacroFactor { key: string; name: string; closes: Readonly<Record<string, number>> }
+export interface MacroTie { key: string; name: string; days: number; sameWay: number; opposite: number; beta: number; corr: number; tied: "with" | "against" | null }
+
+/** A tie is called only from this many shared sessions. Hand-set. */
+export const MACRO_MIN_DAYS = 40;
+/** ...and when the two moved the same way (or opposite ways) on at least this share of them, with this correlation. Hand-set. */
+export const MACRO_SAME_SHARE = 0.62;
+export const MACRO_MIN_CORR = 0.45;
+
+/** Daily percent changes on the days both have, most recent `window` of them. */
+export function macroTie(ticker: Readonly<Record<string, number>>, f: MacroFactor, window = 60): MacroTie {
+  const days = Object.keys(ticker).filter((d) => f.closes[d] != null).sort();
+  const a: number[] = [], b: number[] = [];
+  for (let k = 1; k < days.length; k++) {
+    const t0 = ticker[days[k - 1]], t1 = ticker[days[k]], m0 = f.closes[days[k - 1]], m1 = f.closes[days[k]];
+    if (![t0, t1, m0, m1].every((v) => Number.isFinite(v) && v > 0)) continue;
+    a.push(t1 / t0 - 1); b.push(m1 / m0 - 1);
+  }
+  const x = a.slice(-window), y = b.slice(-window), n = x.length;
+  if (n < 2) return { key: f.key, name: f.name, days: n, sameWay: 0, opposite: 0, beta: 0, corr: 0, tied: null };
+  const mx = x.reduce((s, v) => s + v, 0) / n, my = y.reduce((s, v) => s + v, 0) / n;
+  // A day when either side did not move is neither the same way nor the opposite way.
+  let sxy = 0, sxx = 0, syy = 0, same = 0, opp = 0;
+  for (let k = 0; k < n; k++) { sxy += (x[k] - mx) * (y[k] - my); sxx += (x[k] - mx) ** 2; syy += (y[k] - my) ** 2; if (x[k] * y[k] > 0) same++; else if (x[k] * y[k] < 0) opp++; }
+  const corr = sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0, beta = syy > 0 ? sxy / syy : 0;
+  const tied = n >= MACRO_MIN_DAYS && Math.abs(corr) >= MACRO_MIN_CORR ? (corr > 0 && same / n >= MACRO_SAME_SHARE ? "with" as const : corr < 0 && opp / n >= MACRO_SAME_SHARE ? "against" as const : null) : null;
+  return { key: f.key, name: f.name, days: n, sameWay: same, opposite: opp, beta, corr, tied };
+}
+
+/** One sentence, only when at least one tie is called; null otherwise (the line then does not appear). */
+export function macroLine(symbol: string, ties: readonly MacroTie[]): string | null {
+  const t = ties.filter((x) => x.tied);
+  if (!t.length) return null;
+  const say = (x: MacroTie) => x.tied === "with"
+    ? `the same way as ${x.name} on ${x.sameWay} of the last ${x.days} sessions (about ${Math.abs(x.beta).toFixed(1)}% for each 1% in it)`
+    : `the opposite way to ${x.name} on ${x.opposite} of the last ${x.days} sessions (about ${Math.abs(x.beta).toFixed(1)}% against each 1% in it)`;
+  const rest = ties.filter((x) => !x.tied && x.days >= MACRO_MIN_DAYS).map((x) => x.name);
+  return `Macro ties: ${symbol} has moved ${t.map(say).join("; ")}.${rest.length ? ` No steady tie to ${rest.join(", ")}.` : ""} What has been, over one stretch; ties come and go.`;
+}

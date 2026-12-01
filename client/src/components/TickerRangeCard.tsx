@@ -18,7 +18,7 @@ interface Resp {
   state: "ok" | "demo" | "unsupported" | "unavailable";
   symbol: string; reason: string | null; spot: number | null;
   expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null;
-  implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[] };
+  implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[]; series?: string | null };
   straddle: number | null;
   chain: { asOfMs: number | null; stale: boolean; staleReason: string | null; lastSession: boolean } | null;
   saved: { takenDay: string; readMs: number; spot: number; q10: number | null; q25: number | null; q75: number | null; q90: number | null } | null;
@@ -108,7 +108,7 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             <details className="text-[12px] text-muted-foreground" data-testid="ticker-range-about">
               <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not</summary>
               <p className="mt-1">{d.basis}</p>
-              <p className="mt-1">A chance shown beside a level is the priced chance of the close on that day being past it, not of the price touching it on the way. The levels are the gamma map's, counted over every expiry it read (to 45 days); the range is this one expiry. Ranges are saved only for tickers someone opened, and ranges from the same week move together, so the counts are not independent tries. {d.implied.state === "ok" ? `Read from ${d.implied.strikes} strikes.` : ""}</p>
+              <p className="mt-1">A chance shown beside a level is the priced chance of the close on that day being past it, not of the price touching it on the way. The levels are the gamma map's, counted over every expiry it read (to 45 days); the range is this one expiry. Ranges are saved only for tickers someone opened, and ranges from the same week move together, so the counts are not independent tries. {d.implied.state === "ok" ? (d.implied.series ? `This one was ${d.implied.series}.` : `Read from ${d.implied.strikes} strikes.`) : ""}</p>
             </details>
           </>
         )}

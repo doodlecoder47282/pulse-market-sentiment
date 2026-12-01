@@ -202,7 +202,29 @@ export const RANGE_MAX_TAIL = 0.1;
  * chances as quoted, before any clipping to 0..1, on average and at the worst gap inside the middle 80%),
  * or when the middle 80% falls inside fewer than three strike gaps.
  */
-export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose {
+export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose & { series?: string | null } {
+  const all = readStrikes(spot, quotes);
+  if (all.state === "ok") return all;
+  // A chain can carry two strike series (seen live: SNDK's 0.625 steps beside a few whole dollars), and the
+  // thinly quoted one can spoil the read. Each series is tried alone: strikes on one step's grid, the largest
+  // first. The result says which strikes it used. When none reads, the whole chain's reason stands.
+  const strikes = Array.from(new Set(quotes.map((q) => q.strike).filter((k) => Number.isFinite(k) && k > 0))).sort((a, b) => a - b);
+  const steps = new Map<number, number>();
+  for (let i = 1; i < strikes.length; i++) { const d = r4(strikes[i] - strikes[i - 1]); if (d > 0) steps.set(d, (steps.get(d) ?? 0) + 1); }
+  const tried = new Set<string>();
+  const families = [...steps.keys()].map((g) => strikes.filter((k) => Math.abs(k / g - Math.round(k / g)) <= 0.02))
+    .filter((f) => f.length >= UNEVEN_MIN_STRIKES && f.length < strikes.length)
+    .sort((a, b) => b.length - a.length);
+  for (const f of families) {
+    const key = f.join(","); if (tried.has(key)) continue; tried.add(key);
+    const keep = new Set(f);
+    const r = readStrikes(spot, quotes.filter((q) => keep.has(q.strike)));
+    if (r.state === "ok") return { ...r, series: `read from the main strike series only (${r.diagnostics.strikes} of ${all.diagnostics.strikes || strikes.length} quoted strikes): the others' quotes did not line up` };
+  }
+  return all;
+}
+
+function readStrikes(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose {
   const base = { method: "slopes of option mids between neighbouring strikes (calls above the parity forward, puts below via parity), zero rate, made non-decreasing by pooling", bucket: null as number | null, buckets: [] as RangeBucket[], sigma: null, mean: null, median: null, forward: null as number | null, resolution: null, diagnostics: { strikes: 0, clipped: 0, lowTail: 0, highTail: 0, renormalised: 0 } };
   const bad = (reason: string, extra: Partial<typeof base> = {}): ImpliedClose => ({ ...base, ...extra, state: "unavailable", reason });
   if (!(spot > 0)) return bad("no spot");

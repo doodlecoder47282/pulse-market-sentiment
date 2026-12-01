@@ -49,7 +49,7 @@ export interface TickerRangeResponse {
   expiry: string | null;
   expiryLabel: string | null;
   sessionsLeft: number | null;
-  implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[] };
+  implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[]; series?: string | null };
   straddle: number | null;
   chain: { asOfMs: number | null; stale: boolean; staleReason: string | null; lastSession: boolean } | null;
   /** The range saved for this expiry at its first in-session read, when there is one. */
@@ -172,7 +172,7 @@ export async function buildTickerRange(raw: string, nowMs: number = Date.now()):
 
   return {
     state: "ok", symbol: key, reason: null, spot, expiry, expiryLabel: expiryLabel(expiry), sessionsLeft: sessionsUntil(etDate(nowMs), expiry),
-    implied: { state: implied.state, reason: implied.reason, step: implied.bucket, strikes: implied.diagnostics.strikes, buckets: implied.buckets },
+    implied: { state: implied.state, reason: implied.reason, step: implied.bucket, strikes: implied.diagnostics.strikes, buckets: implied.buckets, series: (implied as { series?: string | null }).series ?? null },
     straddle: straddleOf(spot, quotes), chain: chainMeta, saved, record, basis: RANGE_BASIS,
   };
 }

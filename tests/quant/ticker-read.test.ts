@@ -94,3 +94,46 @@ test("the session a price belongs to: a pre-open or weekend quote without a trad
   assert.equal(priceSession({ price: null, quoteMs: 1 }), null);
   assert.equal(priceSession({ price: 93 }), null);
 });
+
+import { gamePlan, macroTie, macroLine, type MacroFactor } from "../../shared/tickerRead";
+test("how to play the levels: where it sits, each side as a scenario with its numbers, what could change it, and no instruction", () => {
+  const levels = mergeLevels(93.1, L, { buckets: B });
+  const g = gamePlan({ symbol: "SNDK", spot: 93.1, levels, range: { q10: 91, q90: 99 }, when: "by the close on Fri Dec 4", watch: ["earnings Dec 9, after close"] });
+  assert.deepEqual(g, [
+    "Now: SNDK is between 92.60 (level #1, off-exchange) and 95.00 (ceiling, gamma map + prior-day high, chart).",
+    "If it gets above 95.00 (two sources agree on this level): the next level is 97.50 (20-session high, chart). Options price a 50% chance of the week finishing above it. The priced range by the close on Fri Dec 4 tops out near 99.00.",
+    "If it gets below 92.60: the next level is 91.50 (floor, gamma map). Options price a 21% chance of the week finishing below it. The priced range by the close on Fri Dec 4 bottoms out near 91.00.",
+    "What could change this: earnings Dec 9, after close.",
+    "Scenarios from the levels and option prices above, not instructions: where to act, and whether to, is the reader's call.",
+  ]);
+  assert.doesNotMatch(g.join(" "), /\bbuy\b|\bsell\b|should|target|bullish|bearish|\bputs\b|\bcalls\b/i);
+  assert.deepEqual(gamePlan({ symbol: "X", spot: 10, levels: [] }), []);
+  const one = gamePlan({ symbol: "X", spot: 50, levels: mergeLevels(50, [{ price: 52, name: "prior-day high", source: "chart" }]) });
+  assert.equal(one[0], "If it gets above 52.00: no further level is mapped.");
+});
+
+test("macro ties: called only from enough sessions moving together, said as counts; nothing said when there is none", () => {
+  const days = Array.from({ length: 62 }, (_, k) => `d${String(k).padStart(2, "0")}`);
+  const mk = (f: (k: number) => number) => { let v = 100; const o: Record<string, number> = {}; days.forEach((d, k) => { v *= 1 + f(k); o[d] = v; }); return o; };
+  const mkt = mk((k) => (k % 2 ? 0.01 : -0.008) * (1 + (k % 5) / 10));
+  const twice = Object.fromEntries(days.map((d, k) => [d, 0])) as Record<string, number>;
+  { let v = 50; days.forEach((d, k) => { const r = k ? mkt[d] / mkt[days[k - 1]] - 1 : 0; v *= 1 + 2 * r + (k % 7 === 0 ? -0.001 : 0.0005); twice[d] = v; }); }
+  const noise = mk((k) => ((k * 7919) % 13 - 6) / 1000);
+  const F: MacroFactor = { key: "spy", name: "the market (SPY)", closes: mkt };
+  const tie = macroTie(twice, F);
+  assert.equal(tie.tied, "with");
+  assert.ok(tie.days === 60 && tie.sameWay >= 55 && Math.abs(tie.beta - 2) < 0.1, JSON.stringify(tie));
+  const none = macroTie(noise, F);
+  assert.equal(none.tied, null);
+  const inv = macroTie(Object.fromEntries(days.map((d) => [d, 10000 / mkt[d]])), { ...F, key: "tlt", name: "long bonds (TLT)" });
+  assert.equal(inv.tied, "against");
+  assert.ok(inv.opposite >= 55 && inv.sameWay + inv.opposite <= inv.days);
+  // Days with no move on one side count for neither.
+  const flatHalf = Object.fromEntries(days.map((d, k) => [d, k % 2 ? 100 : 100])) as Record<string, number>;
+  const flat = macroTie(flatHalf, F);
+  assert.deepEqual([flat.sameWay, flat.opposite, flat.tied], [0, 0, null]);
+  assert.equal(macroTie(Object.fromEntries(days.slice(0, 20).map((d) => [d, twice[d]])), F).tied, null, "too few shared sessions");
+  const line = macroLine("SNDK", [tie, { ...none, name: "oil (USO)" }])!;
+  assert.match(line, /^Macro ties: SNDK has moved the same way as the market \(SPY\) on \d+ of the last 60 sessions \(about 2\.0% for each 1% in it\)\. No steady tie to oil \(USO\)\. What has been, over one stretch; ties come and go\.$/);
+  assert.equal(macroLine("SNDK", [none]), null);
+});
