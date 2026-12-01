@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import PlainRead from "@/components/PlainRead";
 import { Layers } from "lucide-react";
-import { boardAnswer, boardNotes, type BoardLevel, type DeskCase, type RelRead, type VixRead } from "@shared/levelBoard";
+import { boardAnswer, boardNotes, boardScopeLine, type BoardLevel, type DeskCase, type RelRead, type VixRead } from "@shared/levelBoard";
 
 interface Ticker {
   symbol: string; label: string; kind: string; price: number | null; changePct: number | null; changeBasis?: "session" | "last_session" | "since_close" | "unknown";
@@ -146,6 +146,7 @@ export default function DeskBoard() {
             );
           })}
         </ul>
+        <p className="break-words text-[11px] text-muted-foreground" data-testid="desk-board-scope">{boardScopeLine(b.cases.optionsState)}</p>
         {notes.length > 0 && (
           <details className="text-[11px] text-muted-foreground" data-testid="desk-board-notes">
             <summary className="cursor-pointer py-1 text-amber-400">{notes.length === 1 ? "1 note" : `${notes.length} notes`} on these prices and levels ({Array.from(new Set(notes.flatMap((n) => n.tickers))).map(plainLevelName).join(", ")})</summary>
