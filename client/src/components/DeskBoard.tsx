@@ -107,6 +107,7 @@ export default function DeskBoard() {
                     {t.quoteState !== "ok" && <span className="ml-1 text-[11px] text-amber-400">{t.quoteState === "age_unknown" ? "age unknown" : t.quoteState}</span>}
                     {!dead && t.at.length > 0 && <span className="ml-1 text-[11px] text-amber-300">at {px(t.at[0].price)}</span>}
                     {noted && <span className="ml-1 text-[11px] text-amber-400" title="see the note under the list">note</span>}
+                    <span className="ml-1 text-[11px] text-muted-foreground sm:hidden">· {isOpen ? "less" : "open"}</span>
                   </span>
                   {dead ? (
                     <span className="col-span-2 min-w-0 break-words text-[11px] text-muted-foreground">{t.quoteState === "unavailable" ? `${t.quoteReason ?? "no price read"}${t.levelsReason ? ` · ${t.levelsReason}` : ""}` : `No levels: ${t.levelsReason}`}</span>
@@ -147,7 +148,7 @@ export default function DeskBoard() {
         </ul>
         {notes.length > 0 && (
           <details className="text-[11px] text-muted-foreground" data-testid="desk-board-notes">
-            <summary className="cursor-pointer py-1 text-amber-400">{notes.length === 1 ? "1 note" : `${notes.length} notes`} on where these prices and levels come from ({Array.from(new Set(notes.flatMap((n) => n.tickers))).map(plainLevelName).join(", ")})</summary>
+            <summary className="cursor-pointer py-1 text-amber-400">{notes.length === 1 ? "1 note" : `${notes.length} notes`} on these prices and levels ({Array.from(new Set(notes.flatMap((n) => n.tickers))).map(plainLevelName).join(", ")})</summary>
             <ul className="mt-1 space-y-1">
               {notes.map((n) => <li key={n.text} className="break-words"><span className="font-semibold text-foreground">{n.tickers.map(plainLevelName).join(", ")}:</span> {n.text}</li>)}
             </ul>
