@@ -31,9 +31,13 @@ const ANCHORS: Array<[RegExp, number]> = [
   [/^(existing|new) home sales\b/i, 10 * 60],
 ];
 
-/** "10:00", "9:45", "03:00 PM" -> minutes after midnight; null for "24H", "All Day", "" and anything else. */
+/**
+ * "10:00", "9:45", "13:30:00", "03:00 PM" and the time part of "2026-12-01T13:30:00Z" -> minutes after
+ * midnight; null for "24H", "All Day", "" and anything else.
+ */
 export function clockMinutes(raw: string | null | undefined): number | null {
-  const m = /^(\d{1,2}):(\d{2})(?:\s*([AP])\.?M\.?)?$/i.exec(String(raw ?? "").replace(/&nbsp;|&#160;| /g, " ").trim());
+  const text = String(raw ?? "").replace(/&nbsp;|&#160;|\u00a0/g, " ").trim().replace(/^\d{4}-\d{2}-\d{2}[T ]/, "").replace(/(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/i, "");
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP])\.?M\.?)?$/i.exec(text);
   if (!m) return null;
   let h = Number(m[1]);
   const min = Number(m[2]);
@@ -48,7 +52,8 @@ export function etOffsetMinutes(date: string): number {
   return (17 - h) * 60;
 }
 
-const isUs = (c: string) => /^(US|USA|United States)$/i.test(String(c ?? "").trim());
+/** A US row, exactly. "Australia", "Russia" and "Belarus" contain "us" and are not; a row with no country is not assumed US. */
+export const isUs = (c: string | null | undefined) => /^(US|USA|United States)$/i.test(String(c ?? "").trim());
 
 export interface NasdaqClockRead { basis: NasdaqClockBasis; etVotes: number; gmtVotes: number; otherVotes: number; note: string }
 
