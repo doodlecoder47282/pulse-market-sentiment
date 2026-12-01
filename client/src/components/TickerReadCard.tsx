@@ -110,7 +110,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
         <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold">
           <span>The read · {name}{spot ? <span className="ml-2 font-mono font-normal text-muted-foreground">price {spot >= 1000 ? spot.toLocaleString("en-US", { maximumFractionDigits: 0 }) : spot.toFixed(2)}</span> : null}</span>
           {ah && ctx.data?.spot ? <span className="text-[11px] font-normal text-amber-200/90" data-testid="ticker-read-afterhours">latest trade outside regular hours{ah.timeMs ? `, ${etDayTimeLabel(ah.timeMs)}` : ""}; the regular session closed at {ctx.data.spot >= 1000 ? ctx.data.spot.toLocaleString("en-US", { maximumFractionDigits: 0 }) : ctx.data.spot.toFixed(2)}. Levels below are placed against the latest price.</span> : null}
-          {!ah && ctx.data?.priceTimeMs ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price read {etDayTimeLabel(ctx.data.priceTimeMs)}</span> : ctx.data?.priceDay ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price from the {ctx.data.priceDay} session</span> : null}
+          {!ah && ctx.data?.priceTimeMs ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price read {etDayTimeLabel(ctx.data.priceTimeMs)}</span> : !ah && ctx.data?.priceDay ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price from the {ctx.data.priceDay} session</span> : null}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
