@@ -213,9 +213,13 @@ export default function TradeDesk() {
 
       {/* EOD Play Maker: personal edition only (trade setups are not offered to subscribers) */}
       {edition != null && featureAllowed("eod-trade-setup", edition) && (
-        <section>
-          <EodPlayMaker />
-        </section>
+        // Seen live 2026-11-30: this form was 1,499 px of a 2,850 px phone view, open under the board. Closed, it
+        // does not mount, so its three polls wait until it is opened.
+        <QuickDetails id="desk-playmaker" startClosed label="the end-of-day play maker form">
+          <section>
+            <EodPlayMaker />
+          </section>
+        </QuickDetails>
       )}
     </div>
   );

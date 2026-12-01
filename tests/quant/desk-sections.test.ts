@@ -23,7 +23,7 @@ test("the desk shows the level board and four closed sections holding every othe
   assert.match(charts, /queryKey: \["\/api\/trade-desk", range\]/);
   const firstSection = body.indexOf("<QuickDetails ");
   assert.ok(body.indexOf("<DeskBoard />") > 0 && body.indexOf("<DeskBoard />") < firstSection, "the board is outside and above the sections");
-  assert.deepEqual([...body.matchAll(/<QuickDetails id="([a-z-]+)" startClosed /g)].map((m) => m[1]), ["desk-charts", "desk-rules", "desk-map", "desk-research"]);
+  assert.deepEqual([...body.matchAll(/<QuickDetails id="([a-z-]+)" startClosed /g)].map((m) => m[1]), ["desk-charts", "desk-rules", "desk-map", "desk-research", "desk-playmaker"]);
   // Nothing was removed: every panel the desk had is still rendered, inside a section.
   for (const panel of ["<DeskCharts />", "<DeskProtocols />", "<LevelRecordCard />", "<SetupLogCard />", "<OdteMapCard />", "<ChartLevelsCard />", "<EventReplayCard />", "<RegimePredictPanel />", "<EdgeStatsPanel />", "<PositionSizer />"]) {
     assert.ok(body.indexOf(panel) > firstSection, `${panel} is inside a section`);
@@ -38,4 +38,9 @@ test("the Signals link to the full ladder opens the section that holds it", () =
   const q = src("client/src/components/QuickDetails.tsx");
   assert.match(q, /export function openQuickDetails\(id: string\): void/);
   assert.match(q, /window\.addEventListener\("batcave:quick-open", on\)/);
+});
+
+test("the play maker form is a fifth closed section, still gated to the personal edition", () => {
+  const d = src("client/src/components/TradeDesk.tsx");
+  assert.match(d, /featureAllowed\("eod-trade-setup", edition\) && \(\s*(\/\/[^\n]*\n\s*)*<QuickDetails id="desk-playmaker" startClosed [^>]*>\s*<section>\s*<EodPlayMaker \/>/);
 });
