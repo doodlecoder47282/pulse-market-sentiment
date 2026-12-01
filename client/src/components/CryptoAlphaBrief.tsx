@@ -8,7 +8,8 @@ import { buildCryptoBrief, type BriefInputs, type BriefLine } from "@shared/cryp
 const TONE: Record<string, string> = { good: "text-emerald-300", warn: "text-amber-300/90", bad: "text-rose-300" };
 
 export default function CryptoAlphaBrief({ inputs, onPick }: { inputs: BriefInputs; onPick: (coin: NonNullable<BriefLine["coin"]>) => void }) {
-  const [open, setOpen] = useState(true);
+  // The headline is the read; the sections under it open on request (master list V13: the tab ran 1,384 words, this body 443).
+  const [open, setOpen] = useState(false);
   const brief = useMemo(() => buildCryptoBrief(inputs), [inputs]);
   return (
     <div className="rounded-xl border border-fuchsia-400/30 bg-card/60 p-3" data-testid="crypto-alpha-brief">
