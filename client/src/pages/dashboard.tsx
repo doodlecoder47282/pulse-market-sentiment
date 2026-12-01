@@ -623,7 +623,7 @@ export default function Dashboard() {
               </Suspense>
             </ErrorBoundary>
 
-            <QuickDetails id="models-detail" label="ML lab and the daily playbook">
+            <QuickDetails id="models-detail" startClosed label="ML lab and the daily playbook">
             <>
             {/* ── ML Lab ── */}
             <Separator className="my-2" />
