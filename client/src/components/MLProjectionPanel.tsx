@@ -33,7 +33,7 @@
 //
 // No localStorage / sessionStorage / cookies. No emojis.
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { sqrtTimeExtension } from "@shared/coneExtension";
@@ -494,6 +494,8 @@ export default function MLProjectionPanel() {
     return m >= 0 && m <= 390;
   }, []);
 
+  // The whole panel behind a control while the service that draws it is not running (see `notRunning` below).
+  const [showEmpty, setShowEmpty] = useState(false);
   const { data, isLoading, error, refetch, isRefetching } = useQuery<ProjectionSpyResponse>({
     queryKey: ["/api/ml/projection-spy"],
     queryFn: () =>
@@ -942,6 +944,31 @@ export default function MLProjectionPanel() {
     : learned && lean === "DOWN" ? "border-rose-800 bg-rose-950/40 text-rose-200"
     : "border-slate-700 bg-slate-900/60 text-slate-200";
   const verdictTag = !learned ? "BASELINE" : lean === "UP" ? "LEAN UP" : lean === "DOWN" ? "LEAN DOWN" : "FLAT";
+
+  // Owner, 2026-11-30: "the ML lab seems like nothing is in there". He was right: with the ML service not
+  // running the panel drew a 345-word frame of dashes (no band, no levels, scenarios "$-"). One plain
+  // statement instead; the empty frame stays one tap away for anyone who wants to see what would be there.
+  const notRunning = !hasBands && served?.source === "unavailable";
+  if (notRunning && !showEmpty) {
+    return (
+      <Card data-testid="panel-ml-projection" className="border-border/60">
+        <CardContent className="space-y-2 p-4">
+          <div className="text-sm font-semibold text-foreground" data-testid="ml-lab-not-running">The ML lab is not running. Nothing here is a model output.</div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Reason: {served?.reason ?? "its inputs are not available"}. No projected path, band or scenario is drawn, and none is estimated in its place. The path to the close for SPX is in the Today card at the top of Signals.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" className="min-h-[44px] lg:min-h-0" onClick={() => refetch()} data-testid="button-refresh-ml-projection">
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> check again
+            </Button>
+            <Button size="sm" variant="ghost" className="min-h-[44px] lg:min-h-0" onClick={() => setShowEmpty(true)} data-testid="ml-lab-show-empty">
+              show the empty panel
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card data-testid="panel-ml-projection" className="border-border/60">
