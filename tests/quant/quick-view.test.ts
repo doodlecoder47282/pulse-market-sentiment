@@ -77,3 +77,22 @@ test("headline answer lines: dealer levels from what was read; missing inputs ar
   assert.doesNotMatch(h, /topLine: headlineRegime \|\| \(known \? `\$\{cap\(regimeWord\(currentRegime\)\)\} regime; the 20-minute/, "Trade Desk does not lead with forecast wording");
   assert.match(h, /the predictor did not answer/);
 });
+
+test("tracked signals expire and are re-marked by the server, not by an open panel", async () => {
+  const t = await import("../../server/signalTracker.ts");
+  t._clearAll();
+  const past = t.track({ source: "manual", symbol: "SPY", type: "CALL", strike: 700, expiration: "2026-11-27", entry: { mark: 1 } } as any);
+  const future = t.track({ source: "manual", symbol: "SPY", type: "CALL", strike: 700, expiration: "2099-01-15", entry: { mark: 1 } } as any);
+  const noDate = t.track({ source: "manual", symbol: "QQQ" } as any);
+  const now = Date.parse("2026-11-30T20:00:00Z");
+  assert.equal(t.expirePast(now), 1);
+  assert.equal(t.getById(past.id)?.status, "EXPIRED");
+  assert.equal(t.getById(past.id)?.statusAt, now);
+  assert.equal(t.getById(future.id)?.status, "OPEN");
+  assert.equal(t.getById(noDate.id)?.status, "OPEN");
+  assert.equal(t.expirePast(now), 0, "already expired signals are not touched again");
+  t._clearAll();
+  const s = readFileSync(new URL("../../server/signalTracker.ts", import.meta.url), "utf8");
+  assert.match(s, /expirePast\(\); \} catch[^\n]*\n\s*if \(isSessionOpen\(\)\) refreshLiveMarks\(\)/);
+  assert.match(readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8"), /startTrackedSignalRefresh\(isRegularSessionOpen\)/);
+});
