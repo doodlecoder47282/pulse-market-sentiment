@@ -17,7 +17,8 @@ import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
 import { levelSheet } from "@shared/levelSheet";
 import { etDate, sessionOpenMs } from "@shared/exchangeCalendar";
-import { morningSheet, recordByKind, type MorningLevels, type TodaySoFar } from "@shared/morningSheet";
+import { morningSheet, recordByKind, recordSummaryLine, type MorningLevels, type TodaySoFar } from "@shared/morningSheet";
+import QuickDetails from "@/components/QuickDetails";
 import { levelCheckLine } from "@shared/odteLevelCheck";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -110,16 +111,6 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const aboveOi = m.strikes.find((s) => s.strike === above);
   const belowOi = m.strikes.find((s) => s.strike === below);
   const share = (s?: { share: number }) => (s ? `${(s.share * 100).toFixed(0)}% of the option map nearby` : "");
-
-  // Position of the three levels and spot on one line, as fractions of [lo, hi].
-  const lo = Math.min(...[below, flip, spot, m.range.low ?? spot].filter((x): x is number => x != null)) - 5;
-  const hi = Math.max(...[above, flip, spot, m.range.high ?? spot].filter((x): x is number => x != null)) + 5;
-  const pos = (x: number | null) => (x == null ? null : `${Math.max(0, Math.min(100, ((x - lo) / (hi - lo)) * 100)).toFixed(1)}%`);
-  const gammaLine = m.band.atSpot === "long"
-    ? `Long gamma at spot: dealer hedging dampens moves${m.band.low != null || m.band.high != null ? ` between ${m.band.low == null ? "<-5%" : lvl(m.band.low)} and ${m.band.high == null ? ">+5%" : lvl(m.band.high)}` : ""}.`
-    : m.band.atSpot === "short"
-      ? "Short gamma at spot: dealer hedging adds to moves."
-      : "Gamma sign at spot not determined.";
 
   const plan = todayPlan({
     symbol, spot, sessionState: m.session.state, dataState: m.dataState, atSpot: m.band.atSpot,
@@ -243,6 +234,10 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 below it, in order. Descriptive: the order is distance, not a forecast. The four-step list it
                 replaces is one tap away, in the notes under the record. */}
             <div className="space-y-1.5" data-testid="today-level-sheet">
+              {/* The turning-point sentence stays in view (the if-then); the two columns are one tap away: the tiles
+                  and the morning sheet already give the levels, the columns add what lies beyond them (V26). */}
+              {flip != null && plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
+              <QuickDetails id="today-now-ladder" label="What sits above and below the price now, in order" startClosed>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {([["above", "Above the price", sheet.above, "border-rose-500/40"], ["below", "Below the price", sheet.below, "border-emerald-500/40"]] as const).map(([key, title, side, tone]) => (
                   <div key={key} className={`rounded-md border ${tone} bg-background/40 p-2`} data-testid={`today-sheet-${key}`} data-kind={side.kind}>
@@ -252,33 +247,23 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                   </div>
                 ))}
               </div>
-              {flip != null && plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
-              <p className="text-xs text-muted-foreground" data-testid="today-sheet-order">{sheet.order}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground" data-testid="today-sheet-order">{sheet.order}</p>
+              </QuickDetails>
             </div>
 
-            {/* the position bar repeats the tiles: from 640 px only, so the phone gets to the path sooner */}
-            <div className="hidden space-y-1 sm:block">
-              <div className="relative h-2.5 rounded-full bg-gradient-to-r from-emerald-500/30 via-muted/40 to-rose-500/30">
-                {pos(flip) && <div className="absolute -top-0.5 h-3.5 w-0.5 bg-amber-400" style={{ left: pos(flip)! }} title={`turning point ${lvl(flip)}`} />}
-                {pos(spot) && <div className="absolute -top-0.5 h-3.5 w-0.5 bg-foreground" style={{ left: pos(spot)! }} title={`price ${lvl(spot)}`} />}
-              </div>
-              <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
-                <span title="bar extent: the lower of the magnet, flip and straddle low">{lvl(lo + 5)}</span>
-                {/* the two labels in price order, so each sits on the side of the bar its mark is on */}
-                {flip != null && flip <= spot && <span className="text-amber-300">turning point {lvl(flip)}</span>}
-                <span className="text-foreground">price {lvl(spot)}</span>
-                {flip != null && flip > spot && <span className="text-amber-300">turning point {lvl(flip)}</span>}
-                <span title="bar extent: the higher of the wall, flip and straddle high">{lvl(hi - 5)}</span>
-              </div>
-            </div>
+            {/* The position bar and the "long gamma at spot" line are gone (V26): the tiles, the morning sheet and the
+                plain read already say where the levels are and which side the price is on. */}
+            {onOpenDesk && (
+              <p className="text-xs text-muted-foreground">
+                <button type="button" onClick={onOpenDesk} className="inline-flex min-h-[44px] items-center text-amber-300 underline-offset-2 hover:underline sm:min-h-0" data-testid="today-open-desk">full ladder on the Trade Desk</button>
+              </p>
+            )}
 
-            <p className="text-xs text-muted-foreground">
-              {/* the sign and the straddle are in the plain read above; only the long-gamma band adds something here */}
-              {m.band.atSpot === "long" && (m.band.low != null || m.band.high != null) ? gammaLine : ""}
-              {onOpenDesk && <> <button type="button" onClick={onOpenDesk} className="inline-flex min-h-[44px] items-center text-amber-300 underline-offset-2 hover:underline sm:min-h-0" data-testid="today-open-desk">full ladder on the Trade Desk</button></>}
-            </p>
-
+            {/* One line of the record in view, with its counts; every level's tally and each touch one tap away. */}
+            <p className="text-xs text-muted-foreground" data-testid="today-record-summary">{recordSummaryLine(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError)}</p>
+            <QuickDetails id="today-record" label="The full record of these levels" startClosed>
             <OptionLevelRecordLine />
+            </QuickDetails>
 
             {/* How the levels are counted and when they were read: one tap away (seen live 2026-11-30: these three
                 notes were 163 of the card's 1,009 words, between the levels and what to watch). */}
@@ -305,7 +290,12 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
         )}
 
         {/* the same levels for the week's last expiry (index only) */}
-        {priced && symbol === "$SPX" && <TodayWeek symbol={symbol} active={active} />}
+        {priced && symbol === "$SPX" && (
+          <QuickDetails id="today-week" label="This week's levels (the week's last expiry)" startClosed>
+            {/* Closed sections are not mounted, so the week's map is not requested until it is opened. */}
+            <TodayWeek symbol={symbol} active={active} />
+          </QuickDetails>
+        )}
 
 
         {/* The projected-path card ("three reads of the centre", ending "None of these lines is a forecast")

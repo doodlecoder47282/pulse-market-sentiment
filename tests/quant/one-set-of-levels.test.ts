@@ -75,7 +75,7 @@ test("the Models tab no longer prints 'BULL region' / 'BEAR region' for range od
   {
     // The scope line sits in the card's "how these levels are counted" details, inside the branch that draws the levels.
     const tc = read("TodayCard.tsx");
-    const levels = tc.slice(tc.indexOf("{!priced ? ("), tc.indexOf("{priced && symbol === \"$SPX\" && <TodayWeek"));
+    const levels = tc.slice(tc.indexOf("{!priced ? ("), tc.indexOf("{priced && symbol === \"$SPX\" && ("));
     assert.ok(levels.indexOf('data-testid="today-about"') > 0 && levels.indexOf('<LevelScopeNote panel="today" />') > levels.indexOf('data-testid="today-about"'), "no scope line when there are no levels to scope");
     assert.equal(tc.split('<LevelScopeNote panel="today" />').length - 1, 1);
   }
