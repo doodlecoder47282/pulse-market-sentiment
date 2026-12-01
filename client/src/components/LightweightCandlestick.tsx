@@ -245,9 +245,9 @@ export default function LightweightCandlestick({
       gammaLinesRef.current.push(line);
     };
     // A wall can be missing (no positive/negative strike): skip it, never call .toFixed on null.
-    if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `Call Wall ${gamma.callWall.toFixed(0)}`);
-    if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `Put Wall ${gamma.putWall.toFixed(0)}`);
-    if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `0γ ${gamma.zeroGamma.toFixed(0)}`);
+    if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `Ceiling ${gamma.callWall.toFixed(0)}`);
+    if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `Floor ${gamma.putWall.toFixed(0)}`);
+    if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `Turning point ${gamma.zeroGamma.toFixed(0)}`);
     if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}`, 1);
   }, [gamma, showGamma]);
 

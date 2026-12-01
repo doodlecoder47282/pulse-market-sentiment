@@ -11,6 +11,7 @@ import { etTimeLabel } from "@shared/etTime";
 import { asOfToMs } from "@shared/asOfTime";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { chartRegimeLabel, CHART_LEVEL_WORDS, gammaSizeNote } from "@shared/chartBannerWords";
 
 export type GammaLevels = {
   /** null when the chain had no positive (negative) strike: the pill is not shown. */
@@ -46,12 +47,15 @@ function fmtDist(spot: number, level: number) {
 }
 
 function LevelPill({
+  id,
   label,
   value,
   color,
   spot,
   hint,
 }: {
+  /** Stable test id, independent of the wording. */
+  id: string;
   label: string;
   value: number | null | undefined;
   color: string;
@@ -63,11 +67,11 @@ function LevelPill({
   return (
     <div
       className="flex min-w-[120px] flex-col gap-0.5 rounded-md border border-border/40 bg-background/40 px-2 py-1.5"
-      data-testid={`gamma-pill-${label.toLowerCase().replace(/\s/g, "-")}`}
+      data-testid={`gamma-pill-${id}`}
     >
-      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <span className={`h-1.5 w-1.5 rounded-sm ${color}`} />
-        <span>{label}</span>
+        <span className="font-semibold text-foreground/80">{label}</span>
         {hint && <span className="text-muted-foreground">· {hint}</span>}
       </div>
       <div className="flex items-baseline gap-1.5">
@@ -105,7 +109,7 @@ export default function GammaContextBanner({
       >
         <Zap className="h-3 w-3 text-muted-foreground" />
         <span className="font-semibold uppercase tracking-wider text-muted-foreground">
-          Gamma walls
+          Ceiling and floor
         </span>
         <span className="text-muted-foreground" data-testid="gamma-banner-unsupported-reason">
           {unsupportedReason
@@ -121,7 +125,7 @@ export default function GammaContextBanner({
   const regimeNegative = levels.regime === "negative";
   const tvNote =
     engine === "tv"
-      ? "TV engine · overlay stripped, levels shown here"
+      ? "TradingView chart: the level lines cannot be drawn on it, so they are listed here"
       : null;
 
   return (
@@ -141,13 +145,7 @@ export default function GammaContextBanner({
           }
           data-testid="gamma-banner-regime"
         >
-          {regimePositive
-            ? "POS GAMMA · mean-revert"
-            : regimeNegative
-              ? "NEG GAMMA · trend / breakout"
-              : levels.regime === "neutral"
-                ? "NET GAMMA NEAR ZERO · no regime read"
-                : "GAMMA SIGN UNKNOWN"}
+          {chartRegimeLabel(levels.regime)}
         </Badge>
         <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
           {symbol} · {timeframe}
@@ -157,7 +155,7 @@ export default function GammaContextBanner({
         )}
         {typeof levels.totalGex === "number" && (
           <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-            Net GEX{" "}
+            Net gamma (model){" "}
             <span
               className={
                 levels.totalGex >= 0 ? "text-emerald-300" : "text-rose-300"
@@ -179,40 +177,36 @@ export default function GammaContextBanner({
 
       <div className="flex flex-wrap gap-2">
         <LevelPill
-          label="Call wall"
+          id="call-wall"
+          label={CHART_LEVEL_WORDS.callWall.label}
           value={levels.callWall}
           color="bg-rose-500"
           spot={spot}
-          hint={
-            levels.callWallGex
-              ? `${(levels.callWallGex / 1e6).toFixed(0)}M γ`
-              : undefined
-          }
+          hint={gammaSizeNote(levels.callWallGex) ?? CHART_LEVEL_WORDS.callWall.note}
         />
         <LevelPill
-          label="0γ flip"
+          id="turning-point"
+          label={CHART_LEVEL_WORDS.zeroGamma.label}
           value={levels.zeroGamma}
           color="bg-amber-400"
           spot={spot}
-          hint="regime pivot"
+          hint={CHART_LEVEL_WORDS.zeroGamma.note}
         />
         <LevelPill
-          label="Put wall"
+          id="put-wall"
+          label={CHART_LEVEL_WORDS.putWall.label}
           value={levels.putWall}
           color="bg-emerald-500"
           spot={spot}
-          hint={
-            levels.putWallGex
-              ? `${(Math.abs(levels.putWallGex) / 1e6).toFixed(0)}M γ`
-              : undefined
-          }
+          hint={gammaSizeNote(levels.putWallGex) ?? CHART_LEVEL_WORDS.putWall.note}
         />
         <LevelPill
-          label="Max pain"
+          id="max-pain"
+          label={CHART_LEVEL_WORDS.maxPain.label}
           value={levels.maxPain}
           color="bg-violet-500"
           spot={spot}
-          hint="expiry gravity"
+          hint={CHART_LEVEL_WORDS.maxPain.note}
         />
       </div>
     </div>

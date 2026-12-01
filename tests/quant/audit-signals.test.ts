@@ -9,8 +9,10 @@ const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url),
 test("S1/S14/S18: the chart's gamma banner has four regime states and the SPY route sends the snapshot's regime and the chain's time", () => {
   const b = read("client/src/components/GammaContextBanner.tsx");
   assert.match(b, /regime: "positive" \| "negative" \| "neutral" \| "unknown";/);
-  assert.match(b, /NET GAMMA NEAR ZERO/);
-  assert.match(b, /GAMMA SIGN UNKNOWN/);
+  const w = read("shared/chartBannerWords.ts");
+  assert.match(w, /Net gamma near zero/);
+  assert.match(w, /Gamma sign unknown/);
+  assert.match(b, /chartRegimeLabel\(levels\.regime\)/);
   // Anything that is not "positive" used to read NEG GAMMA.
   assert.doesNotMatch(b, /regimePositive\s*\?\s*"POS GAMMA · mean-revert"\s*:\s*"NEG GAMMA/);
   const r = read("server/routes.ts");
