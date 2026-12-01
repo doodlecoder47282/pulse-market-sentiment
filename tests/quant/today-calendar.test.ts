@@ -48,7 +48,7 @@ test("a release whose time has passed is marked already out; one with no clock t
 test("more than five releases: the most important are kept, in time order, and the rest are counted", () => {
   const many = [1, 2, 3, 4, 5, 6, 7].flatMap((i) => nq(`10:0${i}`, `Release ${i}`, i === 7 ? 3 : i > 4 ? 1 : 2));
   const c = todayCalendar(week(many), DAY, NINE);
-  assert.equal(c.releases, "Scheduled today (ET): 10:01 AM Release 1; 10:02 AM Release 2; 10:03 AM Release 3; 10:04 AM Release 4; 10:07 AM Release 7; and 2 more.");
+  assert.equal(c.releases, "Scheduled today (ET): 10:01 AM Release 1; 10:02 AM Release 2; 10:03 AM Release 3; 10:04 AM Release 4; 10:07 AM Release 7; and 2 more on the Models tab.");
 });
 
 test("no earnings from the list on a day the earnings source was read: said, and said to be that list only", () => {
@@ -77,7 +77,7 @@ test("a source that was not read is named: a missing release must not look like 
 });
 
 test("loading says nothing; a failed read and a weekend are said as such", () => {
-  assert.deepEqual(todayCalendar(null, DAY, NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null });
+  assert.deepEqual(todayCalendar(null, DAY, NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null, timesNote: null });
   assert.equal(todayCalendar(null, DAY, NINE, { failed: true }).releases, "Today's calendar: not read just now.");
   assert.equal(todayCalendar(null, DAY, NINE).state, "unavailable");
   const wk = todayCalendar(week([]), "2026-12-05", NINE);
@@ -99,3 +99,28 @@ test("the lines are under the VIX line on Signals and read the calendar the Mode
   const p = read("client/src/pages/dashboard.tsx");
   assert.ok(p.indexOf("today-vix-line") < p.indexOf("<TodayCalendarLines"));
 });
+
+// What the live line showed at 12:57 PM ET on 2026-12-01: "Chicago PMI; Dallas Fed Mfg Business Index; 3-Month
+// Bill Auction; 6-Month Bill Auction; 10:00 AM ISM Manufacturing PMI (date is an estimate), already out; and 17 more."
+test("releases with a clock time are kept ahead of untimed ones, and an estimate is dropped beside the real release", async () => {
+  const { nasdaqTimeNote } = await import("../../server/econWeek");
+  const untimed = ["Chicago PMI", "Dallas Fed Mfg Business Index", "3-Month Bill Auction", "6-Month Bill Auction", "ISM Manufacturing PMI", "Construction Spending"].flatMap((n) => nq("", n));
+  const est = { ...nq("10:00", "ISM Manufacturing PMI")[0], estimated: true, longTitle: "ISM Manufacturing PMI · 10:00am et · ESTIMATE (cadence rule)" };
+  const timedReal = nq("09:45", "S&P Global Manufacturing PMI");
+  const note = nasdaqTimeNote([...untimed, ...timedReal] as any, ["gmt", "country", "eventName"]);
+  assert.equal(note, "1 of 7 US rows this week came with a clock time (fields sent: gmt, country, eventName)");
+  assert.equal(nasdaqTimeNote(timedReal as any, []), undefined, "most rows timed: nothing to say");
+  const c = todayCalendar(week([...untimed, est, ...timedReal], [...OK.slice(0, 1), { name: "Nasdaq (unofficial API)", state: "ok", note }, OK[2]]), DAY, ELEVEN);
+  assert.match(c.releases!, /^Scheduled today \(ET\): 9:45 AM S&P Global Manufacturing PMI, already out; /, "the timed release leads");
+  assert.doesNotMatch(c.releases!, /estimate/, "the estimate is dropped: the real ISM row is on the calendar");
+  assert.match(c.releases!, /; and 2 more on the Models tab\.$/);
+  assert.equal(c.timesNote, "6 of today's 7 releases came with no clock time from the calendar. Nasdaq's calendar: 1 of 7 US rows this week came with a clock time (fields sent: gmt, country, eventName).");
+});
+
+test("an estimate with no real release of that name is kept and labelled; all timed means no times note", () => {
+  const est = { ...nq("08:30", "Core PCE Price Index")[0], estimated: true };
+  const c = todayCalendar(week([est, ...nq("10:00", "ISM Manufacturing PMI")]), DAY, NINE);
+  assert.match(c.releases!, /8:30 AM Core PCE Price Index \(date is an estimate\)/);
+  assert.equal(c.timesNote, null);
+});
+

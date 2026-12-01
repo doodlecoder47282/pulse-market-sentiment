@@ -25,7 +25,7 @@ export interface CalendarEvent {
 }
 export interface CalendarWeek {
   days: Array<{ iso: string; events: CalendarEvent[] }>;
-  sources?: Array<{ name: string; state: "ok" | "stale" | "failed" | "partial" }>;
+  sources?: Array<{ name: string; state: "ok" | "stale" | "failed" | "partial"; note?: string }>;
 }
 
 export interface TodayCalendar {
@@ -34,6 +34,8 @@ export interface TodayCalendar {
   earnings: string | null;
   /** Sources that were not read, named; null when all were. */
   missing: string | null;
+  /** Said when releases on the line have no clock time: how many, and the calendar's own note about it. */
+  timesNote: string | null;
 }
 
 export const CALENDAR_MAX_RELEASES = 5;
@@ -61,27 +63,42 @@ export const EARNINGS_LIST_WORDS = `the ${EARNINGS_LIST_COMPANIES} large compani
 const rank = { HIGH: 0, MED: 1, LOW: 2 } as const;
 
 export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: string, nowMs: number, opts: { loading?: boolean; failed?: boolean } = {}): TodayCalendar {
-  const empty = { releases: null, earnings: null, missing: null };
+  const empty = { releases: null, earnings: null, missing: null, timesNote: null };
   if (opts.loading) return { state: "loading", ...empty };
   if (opts.failed || !week || !Array.isArray(week.days)) return { state: "unavailable", ...empty, releases: "Today's calendar: not read just now." };
   const bad = (week.sources ?? []).filter((s) => s.state === "failed" || s.state === "partial").map((s) => `${s.name}${s.state === "partial" ? " (in part)" : ""}`);
   const missing = bad.length ? `Not read: ${bad.join(", ")}. A release from there would be missing from this line.` : null;
   const day = week.days.find((d) => d.iso === todayIso);
-  if (!day) return { state: "no_day", releases: "No calendar for today: the calendar covers Monday to Friday of this week.", earnings: null, missing };
+  if (!day) return { state: "no_day", releases: "No calendar for today: the calendar covers Monday to Friday of this week.", earnings: null, missing, timesNote: null };
 
-  const econ = day.events.filter((e) => e.kind !== "EARN");
   const earn = day.events.filter((e) => e.kind === "EARN");
+  // An estimate (a date worked out by cadence rule) is dropped when the calendar has the real release of the
+  // same name that day: seen 2026-12-01, "ISM Manufacturing PMI (date is an estimate)" beside the real row.
+  const norm = (e: CalendarEvent) => nameOf(e).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const all = day.events.filter((e) => e.kind !== "EARN");
+  const real = all.filter((e) => !e.estimated).map(norm);
+  const econ = all.filter((e) => !e.estimated || !real.some((r) => r === norm(e) || r.includes(norm(e)) || norm(e).includes(r)));
   let releases: string | null = null;
+  let timesNote: string | null = null;
   if (econ.length) {
-    // The most important first when the list must be cut, then shown in time order.
-    const kept = [...econ].sort((a, b) => rank[a.importance] - rank[b.importance] || a.when - b.when).slice(0, CALENDAR_MAX_RELEASES).sort((a, b) => a.when - b.when);
+    // What is kept when the list must be cut: releases with a clock time before those without (seen
+    // 2026-12-01: four untimed rows, two of them bill auctions, filled the line and pushed the timed ones out),
+    // then the calendar's own importance, then the time. Shown in time order, untimed ones last.
+    const timed = (e: CalendarEvent) => (clockOf(e) ? 0 : 1);
+    const kept = [...econ].sort((a, b) => timed(a) - timed(b) || rank[a.importance] - rank[b.importance] || a.when - b.when).slice(0, CALENDAR_MAX_RELEASES)
+      .sort((a, b) => timed(a) - timed(b) || a.when - b.when);
     const item = (e: CalendarEvent) => {
       const t = clockOf(e);
       const out = e.when * 1000 <= nowMs && t ? ", already out" : "";
       return `${t ? `${t} ` : ""}${nameOf(e)}${e.estimated ? " (date is an estimate)" : ""}${out}`;
     };
     const more = econ.length - kept.length;
-    releases = `Scheduled today (ET): ${kept.map(item).join("; ")}${more > 0 ? `; and ${more} more` : ""}.`;
+    releases = `Scheduled today (ET): ${kept.map(item).join("; ")}${more > 0 ? `; and ${more} more on the Models tab` : ""}.`;
+    const untimed = econ.filter((e) => !clockOf(e)).length;
+    if (untimed > 0) {
+      const src = (week.sources ?? []).map((x) => x.note).filter((n): n is string => !!n && /clock time/.test(n))[0];
+      timesNote = `${untimed} of today's ${econ.length} releases came with no clock time from the calendar${src ? `. Nasdaq's calendar: ${src}` : ""}.`;
+    }
   }
   let earnings: string | null = null;
   if (earn.length) {
@@ -98,7 +115,7 @@ export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: s
     earnings = `None of ${EARNINGS_LIST_WORDS} report today. Other companies are not listed here.`;
   }
   if (!releases) {
-    return { state: earn.length ? "ok" : "none_today", releases: "No release scheduled today on the desk's calendar.", earnings, missing };
+    return { state: earn.length ? "ok" : "none_today", releases: "No release scheduled today on the desk's calendar.", earnings, missing, timesNote: null };
   }
-  return { state: "ok", releases, earnings, missing };
+  return { state: "ok", releases, earnings, missing, timesNote };
 }
