@@ -13,6 +13,8 @@ test("the sentence names the nearest line each way, in whole points, and nothing
   assert.equal(outlookSentence([L("above", 8, "ceiling")]), "The nearest mapped level is ceiling (8 points up); none is drawn below.");
   assert.equal(outlookSentence([L("below", -8, "floor"), L("at", 0.5, "pivot")]), "The nearest mapped level is floor (8 points down); none is drawn above. It is sitting on a mapped level now.");
   assert.equal(outlookSentence([]), null);
+  assert.equal(outlookSentence([L("above", 12, "yesterday's pivot (average of high, low and close)"), L("below", -8, "max pain, Dec 3 expiry")]),
+    "The price is between yesterday's pivot (average of high, low and close), 12 points up and max pain, Dec 3 expiry (8 points down).");
   assert.equal(outlookSentence([L("above", 5, "GEX wall")], (s) => s.replace("GEX wall", "ceiling")), "The nearest mapped level is ceiling (5 points up); none is drawn below.");
   for (const s of [outlookSentence([L("above", 5, "a"), L("below", -5, "b")])!]) assert.ok(!/will|should|expect|target|likely/i.test(s), "no forecast wording");
 });
