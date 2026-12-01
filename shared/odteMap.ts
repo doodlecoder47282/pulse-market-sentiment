@@ -17,6 +17,8 @@ import type { WienerMap } from "./odteWiener";
 export interface ForwardStrike { strike: number; gex: number; callOI: number; putOI: number }
 
 /** The fields of the /api/odte/forward payload the composer reads. */
+import { compareLevels } from "./odteLevelCheck";
+
 export interface ForwardLike {
   symbol: string;
   asOf: string;
@@ -46,6 +48,8 @@ export interface ForwardLike {
   weighting?: import("./gammaBasis").GammaWeighting | null;
   /** The Wiener baseline (shared/odteWiener.ts), when the forward computed one. */
   wiener?: WienerMap | null;
+  /** The levels worked out a second time by separate code (shared/odteLevelCheck.ts); null when that did not run. */
+  levelRecheck?: import("./odteLevelCheck").LevelRecheck | null;
 }
 
 export type MapLabel = "pin" | "wall above" | "magnet below" | "pocket above" | "pocket below" | "shelf" | "pocket";
@@ -131,6 +135,12 @@ export interface OdteMap {
   weighting: import("./gammaBasis").GammaWeighting | null;
   /** The Wiener level odds at the time of this map (kept with the morning plan and scored after the close). */
   wiener: WienerSnapshot | null;
+  /**
+   * The ceiling, floor, pin level and turning point compared with a second, separate calculation. null when
+   * the map is not priced, the second calculation did not run, or this map was composed with non-default
+   * bands (the check uses the default ones).
+   */
+  levelCheck: import("./odteLevelCheck").LevelCheck | null;
 }
 
 export type WienerSnapshot = Pick<WienerMap, "state" | "spot" | "sigmaToClose" | "minutesLeft" | "levels">;
@@ -346,6 +356,9 @@ export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
     weighting: f.weighting ?? null,
     wiener: f.wiener && f.wiener.state === "ok"
       ? { state: f.wiener.state, spot: f.wiener.spot, sigmaToClose: f.wiener.sigmaToClose, minutesLeft: f.wiener.minutesLeft, levels: f.wiener.levels }
+      : null,
+    levelCheck: gexOk && f.levelRecheck && opts.bandPct == null && opts.minShare == null
+      ? compareLevels({ pin: pinRow?.strike ?? null, ceiling: wallAbove?.strike ?? null, floor: magnetBelow?.strike ?? null, turningPoint: flip }, f.levelRecheck)
       : null,
   };
 }

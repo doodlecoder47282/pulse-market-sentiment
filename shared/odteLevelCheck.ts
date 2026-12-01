@@ -1,0 +1,335 @@
+// A second, separate working-out of the SPX same-day (0DTE) option levels, used to check the first.
+//
+// The served levels come from server/odteForward.ts (per-strike exposures), server/gammaProfile.ts (the
+// turning point) and shared/odteMap.ts (which strike is the ceiling, floor and pin). This module redoes all
+// of that arithmetic from the same raw inputs with its own code: its own normal distribution, its own
+// option-price formula and volatility solver, its own gamma, its own sums, its own search for the turning
+// point and its own choice of strikes. It imports none of those modules. If the two disagree, one of them
+// has a mistake, and the card says which level and by how much.
+//
+// What it can prove: the arithmetic of the stated method. What it cannot: that the method's assumptions are
+// right (above all, that dealers are long every call and short every put), or that a level will hold.
+// It shares the raw inputs with the first calculation: Schwab's bid, ask, open interest and volatility for
+// each contract, the index price, and the time left to settlement. A wrong input is wrong in both.
+
+export interface CheckContract {
+  strike: number;
+  side: "C" | "P";
+  /** Contracts counted (open interest, or the labelled fallback weight). */
+  weight: number;
+  bid: number | null;
+  ask: number | null;
+  /** Schwab's volatility as a decimal; 0 when it gave none. */
+  vendorIv: number;
+  /** Years to this contract's settlement, on the calendar clock. */
+  T: number;
+}
+
+// ── own normal distribution ────────────────────────────────────────────────────────────────────────────
+const SQRT_PI = 1.7724538509055160273;
+const SQRT_2 = 1.4142135623730950488;
+
+/** erf by its Taylor series for |x| < 3 and by a continued fraction for the tail. Accurate to ~1e-13. */
+export function checkErf(x: number): number {
+  if (!Number.isFinite(x)) return x > 0 ? 1 : x < 0 ? -1 : NaN;
+  const a = Math.abs(x);
+  let v: number;
+  if (a < 3) {
+    let term = a, sum = a;
+    for (let n = 1; n < 200; n++) {
+      term *= -(a * a) / n;
+      const add = term / (2 * n + 1);
+      sum += add;
+      if (Math.abs(add) < 1e-17 * Math.abs(sum)) break;
+    }
+    v = (2 / SQRT_PI) * sum;
+  } else {
+    // erfc(a) = exp(-a^2) / (a sqrt(pi)) x 1 / (1 + 1/(2a^2) / (1 + 2/(2a^2) / (1 + ...)))
+    let f = 0;
+    for (let k = 60; k >= 1; k--) f = (k / 2) / (a + f);
+    v = 1 - Math.exp(-a * a) / (SQRT_PI * (a + f));
+  }
+  return x < 0 ? -v : v;
+}
+
+export function checkNormCdf(x: number): number {
+  return 0.5 * (1 + checkErf(x / SQRT_2));
+}
+
+function density(x: number): number {
+  return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+}
+
+// ── own option price, volatility solver and gamma ──────────────────────────────────────────────────────
+export function checkPrice(S: number, K: number, sigma: number, T: number, r: number, q: number, side: "C" | "P"): number {
+  const vol = sigma * Math.sqrt(T);
+  const fwd = S * Math.exp((r - q) * T);
+  const dPlus = Math.log(fwd / K) / vol + vol / 2;
+  const dMinus = dPlus - vol;
+  const disc = Math.exp(-r * T);
+  return side === "C"
+    ? disc * (fwd * checkNormCdf(dPlus) - K * checkNormCdf(dMinus))
+    : disc * (K * checkNormCdf(-dMinus) - fwd * checkNormCdf(-dPlus));
+}
+
+/** The volatility whose price equals `price`, by halving the interval [0.001, 5]; null when none is inside it. */
+export function checkSolveSigma(price: number, S: number, K: number, T: number, r: number, q: number, side: "C" | "P"): number | null {
+  if (!(price > 0 && S > 0 && K > 0 && T > 0)) return null;
+  let lo = 0.001, hi = 5;
+  const fLo = checkPrice(S, K, lo, T, r, q, side) - price;
+  const fHi = checkPrice(S, K, hi, T, r, q, side) - price;
+  if (!(fLo <= 0 && fHi >= 0)) return null; // the price is under the least or over the most this range can give
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (checkPrice(S, K, mid, T, r, q, side) < price) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Inside this many years a contract's volatility is solved from its own bid and ask. */
+export const CHECK_SOLVE_MAX_T = 3 / 365;
+
+/**
+ * The volatility the method uses for one contract: solved from the middle of a two-sided quote when
+ * settlement is within three days and the answer is between 0.5% and 499%, otherwise Schwab's figure.
+ */
+export function checkSigma(c: CheckContract, spot: number, r: number, q: number): number {
+  const { bid, ask, T } = c;
+  if (T > 0 && T <= CHECK_SOLVE_MAX_T && bid != null && ask != null && Number.isFinite(bid) && Number.isFinite(ask)
+    && bid > 0 && ask >= bid && spot > 0 && c.strike > 0) {
+    const s = checkSolveSigma((bid + ask) / 2, spot, c.strike, T, r, q, c.side);
+    if (s != null && s > 0.005 && s < 4.99) return s;
+  }
+  return c.vendorIv;
+}
+
+export function checkGamma(S: number, K: number, sigma: number, T: number, r: number, q: number): number {
+  if (!(S > 0 && K > 0 && sigma > 0 && T > 0)) return 0;
+  const vol = sigma * Math.sqrt(T);
+  const dPlus = (Math.log(S / K) + (r - q) * T) / vol + vol / 2;
+  return Math.exp(-q * T) * density(dPlus) / (S * vol);
+}
+
+/** Dollars of dealer hedging per 1% move for `contracts` contracts: gamma x contracts x 100 x S^2 x 1%. */
+function exposure(gamma: number, contracts: number, S: number): number {
+  return gamma * contracts * 100 * S * S * 0.01;
+}
+
+// ── the levels, worked out again ───────────────────────────────────────────────────────────────────────
+export interface RecomputedLevels {
+  /** Net exposure per strike within 3% of the price (the strikes the map is drawn from). */
+  strikes: Array<{ strike: number; gex: number }>;
+  priced: number;
+  unpriced: number;
+  pin: number | null;
+  ceiling: number | null;
+  floor: number | null;
+  /** The turning point as the method defines it (volatility solved with the carry r and q). */
+  turningPoint: number | null;
+  /** The same search with the exposures' own volatility (solved with no carry): how far that one choice moves it. */
+  turningPointSameVol: number | null;
+}
+
+export interface RecomputeInput {
+  spot: number;
+  contracts: readonly CheckContract[];
+  /** Rate and dividend yield the method prices gamma with. */
+  r: number;
+  q: number;
+}
+
+const BAND = 0.02;        // strikes within 2% of the price can be a level
+const MIN_SHARE = 0.01;   // and must carry at least 1% of the gross exposure
+const PIN_BAND = 0.015;   // the pin is within 1.5%
+const AT_BAND = 0.0003;   // within 0.03% a strike is "at" the price: neither above nor below
+const MAP_BAND = 0.03;    // the map keeps strikes within 3%
+const GRID_LOW = 0.95, GRID_HIGH = 1.05, GRID_POINTS = 101;
+const NOISE = 1e-6;       // a crossing between points under a millionth of the peak is rounding, not a level
+
+function turningPointOf(rows: Array<{ strike: number; sign: number; sigma: number; T: number; weight: number }>, spot: number, r: number, q: number): number | null {
+  if (!(spot > 0) || rows.length === 0) return null;
+  const net = (S: number) => {
+    let t = 0;
+    for (const x of rows) t += x.sign * exposure(checkGamma(S, x.strike, x.sigma, x.T, r, q), x.weight, S);
+    return t;
+  };
+  const lo = GRID_LOW * spot, step = (GRID_HIGH * spot - lo) / (GRID_POINTS - 1);
+  const pts: Array<{ s: number; g: number }> = [];
+  for (let i = 0; i < GRID_POINTS; i++) { const s = lo + i * step; pts.push({ s, g: net(s) }); }
+  let peak = 0;
+  for (const p of pts) if (Number.isFinite(p.g)) peak = Math.max(peak, Math.abs(p.g));
+  const floor = NOISE * peak;
+  let best: number | null = null;
+  let last: { s: number; g: number } | null = null;
+  for (const p of pts) {
+    if (!Number.isFinite(p.g) || p.g === 0 || Math.abs(p.g) < floor) continue;
+    if (last && (last.g > 0) !== (p.g > 0)) {
+      let a = last.s, b = p.s;
+      const positiveAtA = last.g > 0;
+      for (let i = 0; i < 60 && b - a > 1e-9 * Math.max(1, Math.abs(a)); i++) {
+        const m = (a + b) / 2, g = net(m);
+        if (g === 0) { a = b = m; break; }
+        if ((g > 0) === positiveAtA) a = m; else b = m;
+      }
+      const root = (a + b) / 2;
+      if (best == null || Math.abs(root - spot) < Math.abs(best - spot)) best = root;
+    }
+    last = p;
+  }
+  return best;
+}
+
+export function recomputeLevels(input: RecomputeInput): RecomputedLevels {
+  const { spot, r, q } = input;
+  const byStrike = new Map<number, number>();
+  const flipRows: Array<{ strike: number; sign: number; sigma: number; T: number; weight: number }> = [];
+  const sameVolRows: typeof flipRows = [];
+  let priced = 0, unpriced = 0;
+  for (const c of input.contracts) {
+    if (!(c.T > 0) || !Number.isFinite(c.strike)) continue;
+    if (!(c.weight > 0)) continue;
+    const sign = c.side === "C" ? 1 : -1;
+    // Exposures: volatility solved with no carry (the forward's choice), gamma priced with r and q.
+    const sigma = checkSigma(c, spot, 0, 0);
+    const g = checkGamma(spot, c.strike, sigma, c.T, r, q);
+    if (g > 0 && Number.isFinite(g)) {
+      byStrike.set(c.strike, (byStrike.get(c.strike) ?? 0) + sign * exposure(g, c.weight, spot));
+      priced++;
+      sameVolRows.push({ strike: c.strike, sign, sigma, T: c.T, weight: c.weight });
+    } else {
+      if (!byStrike.has(c.strike)) byStrike.set(c.strike, 0);
+      unpriced++;
+    }
+    // Turning point: volatility solved with r and q (the profile's choice); no usable volatility, no row.
+    const vendor = c.vendorIv > 0 ? c.vendorIv : NaN;
+    const sigmaCarry = checkSigma({ ...c, vendorIv: vendor }, spot, r, q);
+    if (Number.isFinite(sigmaCarry) && sigmaCarry > 0) flipRows.push({ strike: c.strike, sign, sigma: sigmaCarry, T: c.T, weight: c.weight });
+  }
+  const strikes = Array.from(byStrike, ([strike, gex]) => ({ strike, gex }))
+    .filter((s) => Math.abs(s.strike - spot) / spot <= MAP_BAND)
+    .sort((a, b) => a.strike - b.strike);
+
+  // Which strike is which: whole dollars, as the map shows them; among equals the higher strike.
+  let gross = 0;
+  for (const s of strikes) gross += Math.abs(s.gex);
+  type Pick = { strike: number; v: number } | null;
+  let pin = null as Pick;
+  let ceiling = null as Pick;
+  let floor = null as Pick;
+  if (priced >= 10) {
+    for (let i = strikes.length - 1; i >= 0; i--) {
+      const s = strikes[i];
+      const dist = Math.abs(s.strike - spot) / spot;
+      if (dist > BAND || !(gross > 0) || Math.abs(s.gex) / gross < MIN_SHARE) continue;
+      const v = Math.round(s.gex);
+      if (!(v > 0)) continue;
+      const at = Math.abs(s.strike - spot) < spot * AT_BAND;
+      if (dist <= PIN_BAND && (!pin || v > pin.v)) pin = { strike: s.strike, v };
+      if (!at && s.strike > spot && (!ceiling || v > ceiling.v)) ceiling = { strike: s.strike, v };
+      if (!at && s.strike < spot && (!floor || v > floor.v)) floor = { strike: s.strike, v };
+    }
+  }
+  return {
+    strikes, priced, unpriced,
+    pin: pin?.strike ?? null, ceiling: ceiling?.strike ?? null, floor: floor?.strike ?? null,
+    turningPoint: priced >= 10 ? turningPointOf(flipRows, spot, r, q) : null,
+    turningPointSameVol: priced >= 10 ? turningPointOf(sameVolRows, spot, r, q) : null,
+  };
+}
+
+// ── the comparison the card shows ──────────────────────────────────────────────────────────────────────
+/** What the forward keeps of the second calculation: its levels, and the exposure that differs most. */
+export interface LevelRecheck {
+  priced: number;
+  pin: number | null;
+  ceiling: number | null;
+  floor: number | null;
+  turningPoint: number | null;
+  turningPointSameVol: number | null;
+  /** The strike whose exposure differs most between the two, as a share of the largest exposure on the map. */
+  worstStrike: { strike: number; servedGex: number; checkedGex: number; sharePct: number } | null;
+}
+
+/** Compares the two calculations' per-strike exposures and keeps the second one's levels. */
+export function summarizeRecheck(servedStrikes: ReadonlyArray<{ strike: number; gex: number }>, re: RecomputedLevels): LevelRecheck {
+  let peak = 0;
+  for (const s of servedStrikes) peak = Math.max(peak, Math.abs(s.gex));
+  for (const s of re.strikes) peak = Math.max(peak, Math.abs(s.gex));
+  const mine = new Map(re.strikes.map((s) => [s.strike, s.gex] as const));
+  const theirs = new Map(servedStrikes.map((s) => [s.strike, s.gex] as const));
+  let worst: LevelRecheck["worstStrike"] = null;
+  for (const k of new Set([...mine.keys(), ...theirs.keys()])) {
+    const a = theirs.get(k) ?? 0, b = mine.get(k) ?? 0;
+    const sharePct = peak > 0 ? (Math.abs(a - b) / peak) * 100 : 0;
+    if (!worst || sharePct > worst.sharePct) worst = { strike: k, servedGex: a, checkedGex: b, sharePct };
+  }
+  return {
+    priced: re.priced, pin: re.pin, ceiling: re.ceiling, floor: re.floor,
+    turningPoint: re.turningPoint, turningPointSameVol: re.turningPointSameVol, worstStrike: worst,
+  };
+}
+
+export interface ServedLevels {
+  pin: number | null;
+  ceiling: number | null;
+  floor: number | null;
+  /** Served to the whole point. */
+  turningPoint: number | null;
+}
+
+export interface LevelCheckRow { name: "ceiling" | "floor" | "pin level" | "turning point"; served: number | null; checked: number | null; match: boolean }
+
+export interface LevelCheck {
+  state: "match" | "differs";
+  rows: LevelCheckRow[];
+  contracts: number;
+  worstStrike: LevelRecheck["worstStrike"];
+  /** How far the turning point moves if it used the exposures' own volatility. Information, not a failure. */
+  turningPointVolChoicePts: number | null;
+  sentence: string;
+  basis: string;
+}
+
+/** Two exposures agree when they are within this share of the largest exposure on the map. */
+export const CHECK_EXPOSURE_TOL = 0.005;
+/** The turning point is served to the whole point; within this many points the two agree. */
+export const CHECK_TURNING_TOL_PTS = 1;
+
+export const LEVEL_CHECK_BASIS =
+  "Every level is worked out a second time by separate code from the same raw option data (each contract's bid, ask, open interest and time to settlement, and the index price) and the two answers are compared. It proves the arithmetic. It does not prove the method's assumptions (dealers long every call and short every put), and it says nothing about whether a level will hold.";
+
+const lvl = (n: number | null) => (n == null ? "none" : n.toLocaleString("en-US", { maximumFractionDigits: 0 }));
+
+export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelCheck {
+  const rows: LevelCheckRow[] = [
+    { name: "ceiling", served: served.ceiling, checked: re.ceiling, match: served.ceiling === re.ceiling },
+    { name: "floor", served: served.floor, checked: re.floor, match: served.floor === re.floor },
+    { name: "pin level", served: served.pin, checked: re.pin, match: served.pin === re.pin },
+    {
+      name: "turning point", served: served.turningPoint, checked: re.turningPoint == null ? null : Math.round(re.turningPoint),
+      match: served.turningPoint == null || re.turningPoint == null
+        ? served.turningPoint == null && re.turningPoint == null
+        : Math.abs(served.turningPoint - re.turningPoint) <= CHECK_TURNING_TOL_PTS,
+    },
+  ];
+  const worst = re.worstStrike;
+  const exposuresAgree = !worst || worst.sharePct <= CHECK_EXPOSURE_TOL * 100;
+  const bad = rows.filter((x) => !x.match);
+  const state: LevelCheck["state"] = bad.length === 0 && exposuresAgree ? "match" : "differs";
+  const volPts = re.turningPoint != null && re.turningPointSameVol != null ? Math.abs(re.turningPoint - re.turningPointSameVol) : null;
+  let sentence: string;
+  if (state === "match") {
+    sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts gives the same ceiling, floor, pin level and turning point.`;
+  } else {
+    const parts = bad.map((x) => `${x.name}: shown ${lvl(x.served)}, the check gives ${lvl(x.checked)}`);
+    if (!exposuresAgree && worst) parts.push(`the exposure at ${lvl(worst.strike)} differs by ${worst.sharePct.toFixed(1)}% of the largest on the map`);
+    sentence = `Check failed: the second calculation does not agree (${parts.join("; ")}). Treat the levels with care until this is resolved.`;
+  }
+  return { state, rows, contracts: re.priced, worstStrike: worst, turningPointVolChoicePts: volPts, sentence, basis: LEVEL_CHECK_BASIS };
+}
+
+/** The card's line: the check's own sentence, or a plain statement that these levels were not checked. */
+export function levelCheckLine(c: LevelCheck | null | undefined): string {
+  return c ? c.sentence : "Not checked: the second calculation did not run for this read, so these levels have not been verified.";
+}
+

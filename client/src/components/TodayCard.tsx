@@ -15,6 +15,7 @@
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
+import { levelCheckLine } from "@shared/odteLevelCheck";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
@@ -166,6 +167,17 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 <div className="hidden font-mono text-[10px] text-muted-foreground sm:block">{plan.notes.below}{below != null && share(belowOi) ? ` · ${share(belowOi)}` : ""}</div>
               </div>
             </div>
+
+            {/* The levels compared with a second, separate calculation (shared/odteLevelCheck.ts). A match is one quiet
+                line; a difference is in amber and stays in view; no check is said as no check, never as a match. */}
+            <p
+              className={`text-[11px] ${m.levelCheck?.state === "differs" ? "rounded border border-amber-500/50 bg-amber-500/10 px-2 py-1 font-medium text-amber-200" : "text-muted-foreground"}`}
+              data-testid="today-level-check"
+              data-state={m.levelCheck?.state ?? "none"}
+              title={m.levelCheck?.basis}
+            >
+              {levelCheckLine(m.levelCheck)}
+            </p>
 
             {/* A fallback to the blended count is a state of the levels themselves, so it stays in view. */}
             {showCompare && (
