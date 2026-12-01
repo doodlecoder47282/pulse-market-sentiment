@@ -11,7 +11,7 @@ import { etTimeLabel } from "@shared/etTime";
 import { asOfToMs } from "@shared/asOfTime";
 import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { chartRegimeLabel, CHART_LEVEL_WORDS, gammaSizeNote } from "@shared/chartBannerWords";
+import { chartRegimeLabel, chartRegimeNote, CHART_LEVEL_WORDS, CHART_LEVELS_CONVENTION, gammaSizeNote } from "@shared/chartBannerWords";
 
 export type GammaLevels = {
   /** null when the chain had no positive (negative) strike: the pill is not shown. */
@@ -147,6 +147,9 @@ export default function GammaContextBanner({
         >
           {chartRegimeLabel(levels.regime)}
         </Badge>
+        <span className="min-w-0 text-[11px] text-muted-foreground" data-testid="gamma-banner-regime-note">
+          {chartRegimeNote(levels.regime)}
+        </span>
         <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
           {symbol} · {timeframe}
         </span>
@@ -155,14 +158,14 @@ export default function GammaContextBanner({
         )}
         {typeof levels.totalGex === "number" && (
           <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-            Net gamma (model){" "}
+            Net gamma (model, per 1% move){" "}
             <span
               className={
                 levels.totalGex >= 0 ? "text-emerald-300" : "text-rose-300"
               }
             >
-              {levels.totalGex >= 0 ? "+" : ""}
-              {(levels.totalGex / 1e9).toFixed(2)}B
+              {levels.totalGex >= 0 ? "+" : "-"}$
+              {(Math.abs(levels.totalGex) / 1e9).toFixed(2)}B
             </span>
           </span>
         )}
@@ -182,7 +185,7 @@ export default function GammaContextBanner({
           value={levels.callWall}
           color="bg-rose-500"
           spot={spot}
-          hint={gammaSizeNote(levels.callWallGex) ?? CHART_LEVEL_WORDS.callWall.note}
+          hint={gammaSizeNote(levels.callWallGex) ?? undefined}
         />
         <LevelPill
           id="turning-point"
@@ -190,7 +193,6 @@ export default function GammaContextBanner({
           value={levels.zeroGamma}
           color="bg-amber-400"
           spot={spot}
-          hint={CHART_LEVEL_WORDS.zeroGamma.note}
         />
         <LevelPill
           id="put-wall"
@@ -198,7 +200,7 @@ export default function GammaContextBanner({
           value={levels.putWall}
           color="bg-emerald-500"
           spot={spot}
-          hint={gammaSizeNote(levels.putWallGex) ?? CHART_LEVEL_WORDS.putWall.note}
+          hint={gammaSizeNote(levels.putWallGex) ?? undefined}
         />
         <LevelPill
           id="max-pain"
@@ -206,9 +208,19 @@ export default function GammaContextBanner({
           value={levels.maxPain}
           color="bg-violet-500"
           spot={spot}
-          hint={CHART_LEVEL_WORDS.maxPain.note}
         />
       </div>
+      <details className="text-[11px] text-muted-foreground" data-testid="gamma-banner-about">
+        <summary className="cursor-pointer select-none">What these levels are</summary>
+        <ul className="mt-1 space-y-0.5">
+          {(["callWall", "zeroGamma", "putWall", "maxPain"] as const).map((k) => (
+            <li key={k}>
+              <span className="font-semibold text-foreground/80">{CHART_LEVEL_WORDS[k].label}:</span> {CHART_LEVEL_WORDS[k].note}.
+            </li>
+          ))}
+          <li>{CHART_LEVELS_CONVENTION}</li>
+        </ul>
+      </details>
     </div>
   );
 }

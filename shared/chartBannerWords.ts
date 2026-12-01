@@ -6,30 +6,48 @@
 
 export type ChartGammaRegime = "positive" | "negative" | "neutral" | "unknown";
 
-/** One line for the strip's badge. A model reading of dealer hedging, said as one. */
+/** Short name for the strip's badge (a badge cannot wrap, so it stays short). */
 export function chartRegimeLabel(regime: ChartGammaRegime): string {
   switch (regime) {
     case "positive":
-      return "Positive gamma · model: dealer hedging leans against moves";
+      return "Positive gamma";
     case "negative":
-      return "Negative gamma · model: dealer hedging adds to moves";
+      return "Negative gamma";
     case "neutral":
-      return "Net gamma near zero · no read either way";
+      return "Net gamma near zero";
     default:
       return "Gamma sign unknown";
   }
 }
 
+/** What the badge means, as wrapping text beside it. A model reading of dealer hedging, said as one. */
+export function chartRegimeNote(regime: ChartGammaRegime): string {
+  switch (regime) {
+    case "positive":
+      return "model: dealer hedging leans against moves";
+    case "negative":
+      return "model: dealer hedging adds to moves";
+    case "neutral":
+      return "no read either way";
+    default:
+      return "the model could not give a sign";
+  }
+}
+
 export const CHART_LEVEL_WORDS = {
-  callWall: { label: "Ceiling", line: "CEILING", note: "strike with the most positive gamma" },
-  putWall: { label: "Floor", line: "FLOOR", note: "strike with the most negative gamma" },
-  zeroGamma: { label: "Turning point", line: "TURNING PT", note: "where net gamma changes sign" },
-  maxPain: { label: "Max pain", line: "MAX PAIN", note: "strike where expiring options pay out least" },
+  callWall: { label: "Ceiling", line: "CEILING", note: "the strike at or above the price with the most call gamma" },
+  putWall: { label: "Floor", line: "FLOOR", note: "the strike below the price with the most put gamma" },
+  zeroGamma: { label: "Turning point", line: "TURNING PT", note: "the price where the model's net gamma changes sign" },
+  maxPain: { label: "Max pain", line: "MAX PAIN", note: "the strike where the options counted would pay out least at expiry" },
 } as const;
 
-/** "112M gamma" from the model's gamma figure (no currency sign: the unit is the model's own); null when there is none. */
+/** "$112M per 1% move": the model's dollars of dealer hedging per 1% move at that strike; null when there is none. */
 export function gammaSizeNote(gex: number | null | undefined): string | null {
   if (gex == null || !Number.isFinite(gex) || gex === 0) return null;
   const m = Math.abs(gex) / 1e6;
-  return m >= 1000 ? `${(m / 1000).toFixed(1)}B gamma` : m >= 1 ? `${m.toFixed(0)}M gamma` : `under 1M gamma`;
+  const size = m >= 1000 ? `$${(m / 1000).toFixed(1)}B` : m >= 1 ? `$${m.toFixed(0)}M` : "under $1M";
+  return `${size} per 1% move`;
 }
+
+/** The model's convention, said once under the pills. */
+export const CHART_LEVELS_CONVENTION = "Model: calls are counted as dealer-long and puts as dealer-short. Sizes are dollars of hedging per 1% move.";

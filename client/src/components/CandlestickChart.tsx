@@ -288,7 +288,7 @@ export function CandlestickChart({
           );
         })()}
 
-        {/* Gamma walls (SPY only) */}
+        {/* Ceiling, floor, turning point and max pain lines */}
         {gammaApplies && gamma && (
           <g>
             {/* Call wall — red resistance */}
