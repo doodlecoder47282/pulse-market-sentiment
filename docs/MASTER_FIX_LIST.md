@@ -1,11 +1,43 @@
 # Batcave master fix list
 
-Version 4 · updated 2026-12-01, 2:45 AM ET (version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
+Version 5 · updated 2026-12-01, 6:05 AM ET (version 4: 2:45 AM ET that day; version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
 `docs/OPERATING_FRAMEWORK.md`. Every fix still needed, tab by tab, the order to do them in, and what can
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
-## Where things stand (2026-12-01, 2:45 AM ET)
+## Where things stand (2026-12-01, 6:05 AM ET)
+
+Seven more changes merged between 2:45 AM and 5:50 AM (#228 to #235, less #231 which was version 4 of this
+list). All were seen on the live site (build f3800a0c at 5:58 AM ET).
+
+| Change | What it did | Seen on the live site |
+|---|---|---|
+| #229 | Today card: what to watch right after the three levels; counting and timing notes one tap away; a with-volume reading that moves a level 10 points stays on the card | Yes: Signals 996 words, 2.8 screens; the comparison was on the card (turning point 12 points apart) |
+| #230 | Models: legend, hand-set table and two-odds note open on request | Yes: 1,318 words, 4.4 screens; no shorthand left |
+| #228 | Off-exchange price levels from the desk's own sampled trades (V16) | Yes: "No trades have been sampled" before the open, as expected |
+| #232, #233 | Per-ticker gamma map on one screen (V15) | Yes: SPY 36 strikes, six expiries, price line between 735 and 734; NVDA ceiling 170, floor 150, turning point 144 |
+| #234 | One ticker box drives three cards: gamma map, unusual option activity (new), off-exchange levels | Yes: NVDA switched all three; 375 px wide with no sideways scroll |
+| #235 | Chart tab: the chart first, market-wide panels in a closed section; the desk follows the chart's ticker | Yes: QQQ and SPY followed, a crypto pair not followed; 1,130 words, 4.9 screens (1,226 and 5.6 before) |
+
+Owner, 1:43 AM: per-ticker screens like his friend's (a gamma heat map, an active-flow list, dark pool levels)
+"for visual effect and ease of navigation", and "we can create our own calculations" for dark pool levels.
+What was built is the part Schwab's data supports, each card saying what it rests on:
+
+- **Gamma map (V15):** the thermal endpoint's own numbers, trimmed to the strikes near the price. A cell is the
+  net of calls and puts; a ceiling or floor is marked only on its own strike.
+- **Unusual option activity:** contracts trading at least twice their open interest, largest dollars first.
+  No "sweep", "ask 100%" or "bull" tag: the chain does not say bought or sold, one order or many, or who.
+- **Off-exchange levels (V16):** Schwab's quote names the last trade with a venue code; trades through FINRA's
+  facilities are added up by price. A sample (one trade per read), regular session only, with its counts.
+
+To check at the 2026-12-01 open (reminders set for 8:05 and 9:42 AM ET; they need the owner's Mac awake):
+which venue codes Schwab sends in `lastMICId` and whether `lastSize` is shares (V16); the first morning with
+both gamma measures (#216); the request count in session (X16); the flow card with live volume.
+
+Owner decision open: a paid options-flow and dark pool feed (sweeps, ask-side, full dark pool tape), or
+Schwab only as built.
+
+## Earlier: where things stood (2026-12-01, 2:45 AM ET)
 
 Nineteen changes merged between the evening of 2026-11-30 and 2:30 AM on 2026-12-01 (#206 to #226, less
 #218 and #223, which were rebuilt under new numbers). Three more are in the merge run as this is written (#228,
@@ -511,8 +543,8 @@ the Outlook map and Trade Desk rows were built to it on the owner's instruction 
 | V3 | Chart (AI Outlook) | Audit the calculations first (C10, and the card's own "heuristic", "no fitted win prob", "coverage untested"). Then: verdict sentence, three levels with distances in points, what would change the read, the 30-day range as one bar instead of the cone, quant terms behind "Show the detail". Works for any ticker. | One screen | Audit DONE #208, seen live. The one-bar range and three-level layout from the mock-up are not built |
 | V4 | Chart (AI Outlook) | A record for the verdict, or the plain statement "not measured yet" until there is one. | One line | "hand-set, no record yet" is on the card (#208). A measured record is not built |
 | V5 | Trade Desk | One line per ticker (where it is, next level up, next level down); the full read opens on tap. The regime and volatility notes move below the tickers. | Under 600 words before anything is opened (4,986 today) | DONE #209, #217, #221, seen live: 373 words |
-| V6 | Signals | Keep the top card. Everything under it grouped into four closed sections (today's options, this week, flow, records) instead of eleven open screens. | Two screens (11.9 today) | Structure DONE #212, seen live: 1,189 words, 3.0 screens. Today card trim in #229 |
-| V7 | Models | One read at the top; one chart; the level table. The chain audit, pivot chart, scenario matrix, ML lab and playbook each behind their own closed control. Finish M11 (chart labels on a phone) and M16 (remaining shorthand) here. | Two screens (7.4 today) | Structure DONE #212 and wording DONE #219. 1,755 words, 5.6 screens; #230 folds the legend, the hand-set table and the odds note. M11: no overlapping chart text at 375 px on 2026-11-30; a tag on a path line not measured |
+| V6 | Signals | Keep the top card. Everything under it grouped into four closed sections (today's options, this week, flow, records) instead of eleven open screens. | Two screens (11.9 today) | DONE #212 and #229, seen live: 996 words, 2.8 screens (the Today card is 793 of them) |
+| V7 | Models | One read at the top; one chart; the level table. The chain audit, pivot chart, scenario matrix, ML lab and playbook each behind their own closed control. Finish M11 (chart labels on a phone) and M16 (remaining shorthand) here. | Two screens (7.4 today) | DONE #212, #219, #230, seen live: 1,318 words, 4.4 screens, no shorthand. Still over two screens: the model view itself is long. M11: no overlapping chart text at 375 px on 2026-11-30; a tag on a path line not measured |
 | V8 | Heatseeker | The strike map first, at full width, with its three levels in a row above. The Wiener map's method paragraph and the dealer-convention table behind "How this is worked out". | Two screens (7.7 today) | DONE #213 and #222, seen live: 2.1 screens, the grid opens on the price row |
 | V9 | Models (ML lab) | Open it, read what it shows, and either fill it honestly or say on the page that it is not built yet. | n/a | DONE #211 (says it is not running and why) and #220 (failed request). Owner decision open: install the Python service or not |
 | V10 | Regime | The regime in one sentence and four dials. Formulas and the per-instrument table behind "Method". | Two screens (9.0 today); no formula in the main view | Structure DONE #213 and #222, seen live: 878 words, 4.3 screens. The formulas are behind "Methodology"; thermal map and order flow still tall |
@@ -520,8 +552,10 @@ the Outlook map and Trade Desk rows were built to it on the owner's instruction 
 | V12 | News | Headlines grouped by topic with the count, three per topic shown. | Two screens | DONE #214, seen live: 509 words, three per topic |
 | V13 | Crypto | Watch list as rows like the Trade Desk; score explained once, not on every row. | Two screens | DONE as #226, seen live: 326 words. One-line rows like the Trade Desk not built |
 | V14 | Every tab | One shared header strip (price, state, time of the read) and one shared card style, so the eye finds the same thing in the same place. Done as each tab is rebuilt, not as a separate sweep. | n/a | In part: every reworked tab uses the same closed-section control and tab headline. One shared header strip not built |
-| V15 | New (owner, 2026-12-01) | A per-ticker heat map like the owner's friend's: strikes down, expiries across, the price as a line through it, ceiling, floor and turning point marked at the right edge, trimmed to strikes near the price, any ticker. Schwab chain only. | One screen | Not started |
-| V16 | New (owner, 2026-12-01) | Off-exchange ("dark pool") price levels worked out from the desk's own sampled trades: Schwab's quote names the last trade with its venue code; trades through FINRA's facilities are added up by price. A sample, labelled with its counts. | Three levels and the count they rest on | #228 built and reviewed; in the merge run. To check at the open: which venue codes Schwab sends, and whether trade size is in shares |
+| V15 | New (owner, 2026-12-01) | A per-ticker heat map like the owner's friend's: strikes down, expiries across, the price as a line through it, ceiling, floor and turning point marked at the right edge, trimmed to strikes near the price, any ticker. Schwab chain only. | One screen | DONE #232, #233, #234, seen live. One ticker box on the Chart tab drives it; it follows the chart's ticker (#235) |
+| V16 | New (owner, 2026-12-01) | Off-exchange ("dark pool") price levels worked out from the desk's own sampled trades: Schwab's quote names the last trade with its venue code; trades through FINRA's facilities are added up by price. A sample, labelled with its counts. | Three levels and the count they rest on | Built and live (#228, #234): collecting starts at the open. NOT YET VERIFIED: the venue codes Schwab sends and whether trade size is shares. Until then the dollar figures are not to be trusted |
+| V17 | Chart | Main view first for the Chart tab: the chart leads, market-wide panels closed below it; then the outlook card (1,611 px) to the mock-up's layout (verdict, three levels, one range bar). The chart's own banner still reads "POS GAMMA · mean-revert", "CALL WALL", "0Γ FLIP · REGIME PIVOT", "MAX PAIN · EXPIRY GRAVITY": rename to the site's words. | Two screens | Chart first DONE #235 (4.9 screens). Outlook card layout and banner wording not started |
+| V18 | Chart (one ticker) | Unusual option activity for one ticker as rows to scan. | Eight rows | DONE #234, seen live in its empty state before the open; not yet seen with live volume |
 
 Each tab follows the framework's nine steps: live read, plan, scope check, build, code review, acceptance
 check on the live site at computer and phone width, owner sign-off.
