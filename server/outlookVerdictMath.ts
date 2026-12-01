@@ -103,7 +103,11 @@ export function outlookTicker(raw: string): string {
   return t === "GSPC" || t === "SPXW" ? "SPX" : t;
 }
 
-/** The symbol Schwab answers price history under: "$SPX" for the index, the ticker itself otherwise. */
+/** Cash indexes Schwab answers under a "$" name (the same set the option read uses). */
+export const OUTLOOK_CASH_INDEXES: ReadonlySet<string> = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "OEX", "XSP"]);
+
+/** The symbol Schwab answers price history and quotes under: "$SPX", "$NDX" ... for a cash index, the ticker itself otherwise. */
 export function outlookSchwabSymbol(ticker: string): string {
-  return outlookTicker(ticker) === "SPX" ? "$SPX" : ticker;
+  const t = outlookTicker(ticker);
+  return OUTLOOK_CASH_INDEXES.has(t) ? `$${t}` : ticker;
 }

@@ -101,7 +101,7 @@ interface TickerOutlookResponse {
   asOf: string;
   spot: number | null;
   /** The lean's measured record (shared/outlookRecord.ts); null when it could not be read. */
-  leanRecord?: { sentence: string; basis: string; graded: number } | null;
+  leanRecord?: { state: string; sentence: string; basis: string } | null;
   verdict: OutlookVerdict;
   alpha: {
     ticker: string;
@@ -442,7 +442,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
             )}
             {v && (
               <p className="mt-1 max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-record" title={q.data?.leanRecord?.basis}>
-                {q.data?.leanRecord ? q.data.leanRecord.sentence : "Lean record: could not be read just now."}
+                {q.data?.leanRecord?.sentence ?? "Lean record: could not be read just now."}
               </p>
             )}
           </div>
