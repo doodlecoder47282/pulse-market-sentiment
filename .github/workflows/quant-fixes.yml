@@ -303,7 +303,7 @@ jobs:
               // In the session the map is "ok"; after the close it is "stale_session" (the card marks it), never "no_gex" on the sample chain.
               const priced = j.dataState === "ok" || (j.dataState === "stale_session" && j.session && j.session.state === "closed");
               // In the last half hour 0DTE gamma sits on a handful of strikes, so few clear the 1% share floor.
-              const nearClose = j.session && j.session.state === "open" && j.session.minutesToClose <= 30;
+              const nearClose = j.session && j.session.state === "intraday" && j.session.minutesToClose <= 30; // the map names the open session "intraday"
               // From the Friday close to the Monday open the one-day chain window holds no expiry: "unavailable / no_expiries" is the honest answer.
               const weekendGap = process.env.NO_EXPIRY_EXPECTED === "1"; // exchange calendar: no expiry inside the one-day window
               if (weekendGap && j.dataState === "unavailable" && j.error === "no_expiries") { console.log("PASS 0DTE map: no expiry inside the one-day window per the exchange calendar (unavailable / no_expiries, as it should be)"); process.exit(0); }
