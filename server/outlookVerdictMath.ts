@@ -57,3 +57,53 @@ export function normalizeScenarioWeights(
   const x = Math.min(100 - b, Math.round(bear));
   return { bull: b, base: 100 - b - x, bear: x };
 }
+
+// ─── The lean (audit 2026-11-30) ─────────────────────────────────────────────
+//
+// The composite used to include a "positioning bias". Each of its four parts scored something that is not
+// evidence of direction:
+//   - the gamma sign (+15 / -15): it describes how large moves tend to be, not which way;
+//   - put/call open interest above 1.2 or below 0.7 (-20 / +20): an index fund has more puts than calls
+//     open as a matter of course (QQQ 1.39, 2026-11-30), so it scored -20 every day;
+//   - 25-delta skew above 3 points (+10): puts on an index fund are always priced richer (QQQ 9.3 points
+//     the same day), so it scored +10 every day;
+//   - which wall is nearer (+8 / -8): a distance, not a direction.
+// A rule that fires every day carries no information, and two of them fired in opposite directions. Scoring
+// them against the ticker's OWN history would be a real measure; no such history is stored. Until it is,
+// positioning is shown as facts and is not part of the lean.
+export const POSITIONING_NOT_SCORED =
+  "Option positioning is shown as facts and is not part of the lean. The gamma sign says how large moves tend to be, not which way. Put/call and skew were scored against fixed lines an index fund crosses every day, so they added the same numbers daily; scoring them against the ticker's own history needs a history this card does not keep yet.";
+
+/**
+ * The lean on a -100..100 scale: headline tone and chatter tone at their former relative weights. With no
+ * scored headline there is no lean at all: "no headlines" is missing, not neutral, and chatter tone alone
+ * (self-labelled posts, no record) does not set a direction.
+ */
+export function leanScore(newsBias: number, socialBias: number | null, newsHeavy: boolean, headlines: number): number {
+  if (!(headlines > 0)) return 0;
+  const n = Number.isFinite(newsBias) ? newsBias : 0;
+  const raw = socialBias == null || !Number.isFinite(socialBias)
+    ? n
+    : newsHeavy ? (0.45 * n + 0.25 * socialBias) / 0.70 : (0.30 * n + 0.30 * socialBias) / 0.60;
+  return Math.max(-100, Math.min(100, Math.round(raw)));
+}
+
+/** A lean needs this much either way; inside it the read is "no lean". Hand-set, with no record behind it. */
+export const LEAN_LINE = 25;
+
+/** Percent from spot to a level, or null when either is missing (never an invented figure). */
+export function pctTo(level: number | null | undefined, spot: number): number | null {
+  if (level == null || !Number.isFinite(level) || !(spot > 0)) return null;
+  return Number((((level - spot) / spot) * 100).toFixed(2));
+}
+
+/** One name for the S&P 500 index however it was typed (^GSPC, SPXW, $SPX): "SPX". Any other ticker unchanged. */
+export function outlookTicker(raw: string): string {
+  const t = raw.toUpperCase().replace(/^[$^]/, "");
+  return t === "GSPC" || t === "SPXW" ? "SPX" : t;
+}
+
+/** The symbol Schwab answers price history under: "$SPX" for the index, the ticker itself otherwise. */
+export function outlookSchwabSymbol(ticker: string): string {
+  return outlookTicker(ticker) === "SPX" ? "$SPX" : ticker;
+}

@@ -32,6 +32,7 @@ import { getOptionChain, getQuotes } from "./schwab";
 import { gexByStrikeFromChain, gexRegime } from "./gammaProfile";
 import { contractYears } from "./chainClock";
 import { schwabNum } from "./schwabChainRows";
+import { leanScore } from "./outlookVerdictMath";
 
 // ---- Types ----
 
@@ -528,7 +529,7 @@ export async function gatherPositioningForTicker(ticker: string): Promise<Positi
 function rollupBias(
   news: { events: any[] },
   social: SocialExposure,
-  positioning: PositioningSnapshot,
+  _positioning: PositioningSnapshot,
 ): TickerAlpha["rollup"] {
   // News bias: weighted by tier + initial bias
   let newsScore = 0;
@@ -547,45 +548,20 @@ function rollupBias(
   let socialBias: number | null = social.score;
   if (socialBias != null && social.messageCount < 20) socialBias = Math.round(socialBias * 0.5);
 
-  // Positioning bias: combine GEX regime + P/C OI + skew
-  let posBias = 0;
-  if (positioning.regime === "positive") posBias += 15;
-  else if (positioning.regime === "negative") posBias -= 15;
-  if (positioning.pcrOi != null) {
-    // P/C OI > 1.2 → put-heavy (bearish hedge demand); < 0.7 → call-heavy (bullish chase)
-    if (positioning.pcrOi > 1.2) posBias -= 20;
-    else if (positioning.pcrOi < 0.7) posBias += 20;
-  }
-  if (positioning.ivSkew25d != null) {
-    // Positive skew = put IV > call IV = fear bid = contrarian bull (small weight)
-    if (positioning.ivSkew25d > 0.03) posBias += 10;
-    else if (positioning.ivSkew25d < -0.01) posBias -= 10;
-  }
-  if (positioning.distToCallWallPct != null && positioning.distToPutWallPct != null) {
-    // Closer to call wall than put wall = pinned by chasers above
-    const aboveDist = Math.abs(positioning.distToCallWallPct);
-    const belowDist = Math.abs(positioning.distToPutWallPct);
-    if (aboveDist < belowDist * 0.5) posBias += 8;
-    if (belowDist < aboveDist * 0.5) posBias -= 8;
-  }
-  posBias = Math.max(-100, Math.min(100, posBias));
-
-  // Composite: equal-weight by default; if news is heavy, weight news more
-  const newsHeavy = (news.events?.length ?? 0) >= 3;
-  const composite = socialBias == null
-    ? (newsHeavy
-        ? Math.round((0.45 * newsBias + 0.30 * posBias) / 0.75)
-        : Math.round((0.30 * newsBias + 0.40 * posBias) / 0.70))
-    : newsHeavy
-      ? Math.round(0.45 * newsBias + 0.25 * socialBias + 0.30 * posBias)
-      : Math.round(0.30 * newsBias + 0.30 * socialBias + 0.40 * posBias);
+  // Positioning is not scored (audit 2026-11-30; the reasons are in outlookVerdictMath.ts,
+  // POSITIONING_NOT_SCORED). The facts stay on the card.
+  const posBias = 0;
+  const directional = (news.events ?? []).filter((e: any) => e.initialBias === "BULL" || e.initialBias === "BEAR").length;
+  // Heavier headline weight needs three headlines that say something, not three of any kind.
+  const newsHeavy = directional >= 3;
+  // Only a headline that was scored up or down opens the gate: one with no direction adds 0 to the headline
+  // tone, so counting it would let chatter alone set the lean.
+  const composite = leanScore(newsBias, socialBias, newsHeavy, directional);
 
   // Edge type
   let edgeType: TickerAlpha["rollup"]["edgeType"] = "none";
   if (news.events?.some((e: any) => e.tier === "TIER_1")) edgeType = "informational";
   else if (social.volumeZ >= 2) edgeType = "behavioral";
-  else if (Math.abs(posBias) >= 25) edgeType = "analytical";
-  else if (Math.abs(composite) >= 20) edgeType = "environmental";
 
   return {
     newsBias: Math.max(-100, Math.min(100, newsBias)),
