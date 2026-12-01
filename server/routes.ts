@@ -86,6 +86,7 @@ import { CASH_INDEX_TO_SCHWAB } from "./schwabSymbols";
 import { buildNewsSnapshot, type NewsResponse } from "./news";
 import { getAlphaEventsForTicker, getAlphaVerdict } from "./alphaNews";
 import { buildTickerOutlook } from "./tickerOutlook";
+import { buildTickerRange } from "./tickerRange";
 import { gatherPositioningForTicker } from "./tickerAlpha";
 import { buildEconWeek, type EconWeek } from "./econWeek";
 import { buildModelsSnapshot, type ModelsResponse, type Horizon } from "./models";
@@ -1327,6 +1328,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to build ticker outlook" });
+    }
+  });
+
+  // Where the options market prices a ticker to finish at this week's last expiry, and that pricing's record.
+  app.get("/api/ticker-range", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol || "").trim().toUpperCase();
+      if (!symbol) return res.status(400).json({ message: "symbol required" });
+      res.json(await buildTickerRange(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the ticker's priced range" });
     }
   });
 
