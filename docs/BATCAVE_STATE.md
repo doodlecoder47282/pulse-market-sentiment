@@ -3649,3 +3649,33 @@ Owed: the pre-open (8:00 AM step) and opening checks for 2026-12-01, which need 
 Owner decisions open: a paid options-flow and dark pool feed or Schwab only; the ML Python service; the
 look of the mock-ups; the control-room kit (Windows PC or not).
 
+## 2026-12-01 (2:45 to 6:05 AM ET): the one-ticker desk
+
+Owner, 1:43 AM: per-ticker screens like his friend's (gamma heat map, active flow, dark pool levels), and work
+out dark pool levels ourselves. Merged and seen live on build f3800a0c:
+
+- #228: `server/offExchangeStore.ts`, `shared/offExchange.ts`, `GET /api/offexchange/levels`. Every fresh REST
+  stock quote records its last trade once (regular session only); trades whose `lastMICId` is FINN, FINC,
+  FINY or XADF are added up by price step. A watch list (40 tickers, 7 days) is read in one batched REST
+  request every 30 s in session (`getQuotes(list, { restOnly: true })`, so streamed tickers are sampled too).
+- #232, #233: `shared/tickerHeatmap.ts`, `TickerHeatmapCard.tsx`: the thermal endpoint's grid trimmed to 36
+  strikes and six expiries; a cell is the net of calls and puts; walls only on their own strike; opens on the
+  price row.
+- #234: `TickerDesk.tsx` (one ticker box, kept on the device), `TickerFlowCard.tsx` + `shared/tickerFlow.ts`
+  (rows from `/api/flow/unusual`; `tickerSpelling` gives all three cards one spelling: `$SPX`, `BRK/B`).
+- #235: `ChartPanel.tsx` chart first, `chart-context` closed section; the desk follows `activeChart` (last
+  value kept at module level because the tab unmounts; `hasListedOptions` excludes by format only).
+- #229, #230: Today card and Models view trims (`shared/levelNotes.ts` decides what stays on the card).
+
+Measured live at 5:58 AM ET: Signals 996 words / 2.8 screens; Models 1,318 / 4.4; Chart 1,130 / 4.9;
+Trade Desk 373 / 1.4; Heatseeker 1,488 / 2.1; Regime 878 / 4.3; Crypto 326 / 1.6; News 509 / 2.3.
+
+Not verified until a session: `lastMICId` values and `lastSize` units (off-exchange levels); the flow card
+with live volume; the two-measure morning record; the request count in session. Reminders are set for
+8:05 and 9:42 AM ET and need the owner's Mac awake. No merges between 9:20 and 10:00 AM ET unless urgent.
+
+Review findings worth keeping: a hook on the REST quote path misses every streamed ticker; after-hours trades
+all report through the FINRA facilities; a heat-map cell is a net, not "call open interest"; a component
+inside a tab loses its refs when the tab closes; exclude symbols by format, never by name (SOL, BTC and ETH
+are listed tickers).
+
