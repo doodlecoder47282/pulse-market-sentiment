@@ -20,6 +20,10 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   const sig = d.slice(d.indexOf('<TabsContent value="signals"'), d.indexOf("</TabsContent>", d.indexOf('<TabsContent value="signals"')));
   const cut = sig.indexOf('<QuickDetails id="signals-detail"');
   assert.ok(cut > 0);
+  // V6: the flow widgets and the detail both start closed at every width; the Today card is the main view.
+  assert.match(sig, /<QuickDetails id="signals-flow" startClosed label="option flow: /);
+  assert.match(sig, /<QuickDetails id="signals-detail" startClosed /);
+  assert.ok(sig.indexOf('<QuickDetails id="signals-flow"') < sig.indexOf('<WidgetStack tab="signals"') && sig.indexOf('<WidgetStack tab="signals"') < cut);
   for (const keep of ['<TabHeadline tab="signals"', "<TickerScanCard", "<WidgetStack tab=\"signals\""]) {
     const at = sig.indexOf(keep);
     assert.ok(at > 0 && at < cut, `${keep} stays above the fold`);

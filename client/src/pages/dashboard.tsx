@@ -757,11 +757,15 @@ export default function Dashboard() {
               zeroGamma={gamma?.zeroGamma ?? null}
             />
 
-            {/* Customizable widget stack — reorder, hide, or add widgets from anywhere */}
-            <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} />
+            {/* Option flow (master list V6): measured 2026-11-30, the put/call flow panel alone ran to 4,175 words and
+                the tab to 20.8 screens. The flow widgets start closed, one tap away; the Today card above is the answer. */}
+            <QuickDetails id="signals-flow" startClosed label="option flow: the largest option buys, tracked signals and put/call flow">
+              {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
+              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} />
+            </QuickDetails>
 
             {/* Answer first: everything below opens on tap on phones (QuickDetails). */}
-            <QuickDetails id="signals-detail" label="breadth, sentiment gauges, gamma and term structure, social and Fear & Greed">
+            <QuickDetails id="signals-detail" startClosed label="breadth, sentiment gauges, gamma and term structure, social and Fear & Greed">
             <>
             {/* MISSION FIX #6 — sampled participation breadth from cached daily bars */}
             <Suspense fallback={null}><BreadthCard /></Suspense>
