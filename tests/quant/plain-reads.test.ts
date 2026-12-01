@@ -178,7 +178,7 @@ test("every wired panel shows its read through the shared component, answer firs
   const cmp = read("components/PlainRead.tsx");
   assert.match(cmp, /\{read\.answer\}/);
   assert.match(cmp, /\{open && <p[^>]*>\{read\.detail\}<\/p>\}/, "the detail is hidden until asked for");
-  assert.match(cmp, /min-h-\[44px\][^"]*lg:min-h-0/, "a phone-sized tap target");
+  assert.match(cmp, /min-h-\[44px\][^"]*lg:min-h-\[28px\]/, "a phone-sized tap target; at least 24 px on wide touch screens");
   const audit = read("components/ChainAudit.tsx");
   for (const id of ["section-kpi", "section-gex-decay", "section-vol-surface", "section-dex", "section-pinning", "section-unusual-vol", "section-vrp", "section-greeks2"]) assert.match(audit, new RegExp(`testId="${id}" plain=`), id);
   assert.match(audit, /\{plain && <PlainRead read=\{plain\}/);
