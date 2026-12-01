@@ -12,7 +12,7 @@ import { etTime } from "@shared/etTime";
 interface Part { measure: string; record: LevelRecord; rows: string[]; recent?: LevelTouch[]; caution?: string | null }
 const OUT: Record<string, string> = { held: "held", broke: "broke", neither: "neither in the time allowed", ungraded: "not graded (a minute of prices missing, or too near the close)" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-interface View { state: "ok" | "unavailable"; reason: string | null; rule: string; current: Part | null; earlier: Part | null; dataNote?: string | null }
+interface View { state: "ok" | "unavailable"; reason: string | null; rule: string; current: Part | null; earlier: Part | null; comparison?: { shown: Part; other: Part; daysDiffering: number; days: number } | null; dataNote?: string | null }
 
 const span = (r: LevelRecord) => (r.firstSession && r.lastSession ? (r.firstSession === r.lastSession ? r.firstSession : `${r.firstSession} to ${r.lastSession}`) : "");
 const sessions = (n: number) => `${n} session${n === 1 ? "" : "s"}`;
@@ -58,6 +58,16 @@ export default function OptionLevelRecordLine() {
       <div className="font-semibold uppercase tracking-wider">How these levels have done</div>
       <PartLine lead={`Morning levels as counted now (${v.current.measure})`} p={v.current} testId="option-level-record-current" />
       {v.earlier && <PartLine lead={`Earlier days, counted apart (levels then used ${v.earlier.measure})`} p={v.earlier} testId="option-level-record-earlier" />}
+      {v.comparison && (
+        <details data-testid="option-level-record-comparison">
+          <summary className="cursor-pointer underline">The same {sessions(v.comparison.days)} counted both ways ({v.comparison.daysDiffering} with different levels)</summary>
+          <div className="mt-1 space-y-1">
+            <PartLine lead={`Levels the card showed (${v.comparison.shown.measure})`} p={v.comparison.shown} testId="option-level-record-comparison-shown" />
+            <PartLine lead={`Levels it would have shown on the other measure (${v.comparison.other.measure}), read within ten minutes of the morning levels`} p={v.comparison.other} testId="option-level-record-comparison-other" />
+            <p>Same days, same price bars. This is how the two measures are being compared; neither tally is a forecast.</p>
+          </div>
+        </details>
+      )}
       <p data-testid="option-level-record-rule">{v.rule} A count of what happened, not a forecast.</p>
       {v.dataNote && <p className="text-amber-400" data-testid="option-level-record-data-note">Price bars behind this record: {v.dataNote}.</p>}
     </div>
