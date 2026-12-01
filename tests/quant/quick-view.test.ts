@@ -34,6 +34,12 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   assert.match(d, /<div hidden=\{activeTab !== "signals"\} className="mb-4" data-testid="today-block">/);
   const models = d.slice(d.indexOf('<TabsContent value="models"'), d.indexOf("</TabsContent>", d.indexOf('<TabsContent value="models"')));
   assert.ok(models.indexOf("<ModelsPanel") < models.indexOf('<QuickDetails id="models-detail"'));
+  // V7: the model view is the main view; its record and longer-range tools start closed, as does the ML lab.
+  assert.match(models, /<QuickDetails id="models-detail" startClosed /);
+  const mp = src("client/src/components/ModelsPanel.tsx");
+  assert.deepEqual([...mp.matchAll(/<QuickDetails id="(models-[a-z]+)" startClosed /g)].map((m) => m[1]), ["models-record", "models-longer"]);
+  assert.ok(mp.indexOf('<ErrorBoundary label="BATCAVE Model View">') < mp.indexOf('<QuickDetails id="models-record"'), "the model view stays outside and above");
+  for (const panel of ["<BacktestPanel ", "<MLAccuracyCard ", "<MultiDayCone ", "<PivotProjection ", "<ChainAudit />"]) assert.ok(mp.includes(panel), `${panel} is still rendered`);
   const c = src("client/src/components/CryptoPanel.tsx");
   assert.ok(c.indexOf("<DeskBrief") < c.indexOf('<QuickDetails id="crypto-context"'));
   assert.ok(c.indexOf("<AutopsyCard") < c.indexOf('<QuickDetails id="crypto-context"'));
