@@ -446,6 +446,12 @@ jobs:
             const ok = (todayOk && (cellsOk || noGex)) || unavailable;
             console.log((ok ? "PASS" : "FAIL") + " today card: " + (todayOk ? "rendered, " + nums + " of 3 levels named, cells " + JSON.stringify(cells) + (noGex ? " (no gex state)" : "") : unavailable ? "unavailable state shown (no map)" : "missing"));
             await p.locator('[data-testid="tab-tradedesk"]').first().click({ timeout: 5000 });
+            // The desk's supporting panels sit in sections that start closed (master list V5): open the ones checked here.
+            const openDesk = async (id) => {
+              await p.locator('[data-testid="quick-details-toggle-' + id + '"]').waitFor({ timeout: 30000 });
+              if ((await p.locator('[data-testid="quick-details-' + id + '"]').getAttribute("data-open")) === "0") await p.locator('[data-testid="quick-details-toggle-' + id + '"]').click();
+            };
+            await openDesk("desk-map");
             await p.locator('[data-testid="chart-levels-card"]').waitFor({ timeout: 30000 });
             await p.locator('[data-testid="chart-levels-input"]').fill("7686, 7643 7600");
             await p.locator('[data-testid="chart-levels-add"]').click();
@@ -466,6 +472,8 @@ jobs:
             await p.locator('[data-testid="ticker-scan-card"]').screenshot({ path: "rep/demo/17-ticker-scan.png" });
             console.log((scanSections === 4 ? "PASS" : "FAIL") + " ticker scan card: " + scanSections + " section states for QQQ");
             await p.locator('[data-testid="tab-tradedesk"]').first().click({ timeout: 5000 });
+            await openDesk("desk-rules");
+            await openDesk("desk-research");
             await p.locator('[data-testid="setup-log-card"]').waitFor({ timeout: 30000 });
             const setupCounts = await p.locator('[data-testid="setup-log-counts"]').count();
             const setupMethod = await p.locator('[data-testid="setup-log-method"]').count();
@@ -566,6 +574,9 @@ jobs:
               await wp.locator('[data-testid="bottomnav-more"]').click({ timeout: 10000 });
               await wp.locator('[data-testid="moresheet-heatseeker"]').click({ timeout: 10000 });
             }
+            // The path chart sits in a closed section under the strike map: open it the way a reader would.
+            await wp.locator('[data-testid="quick-details-toggle-heat-forward"]').waitFor({ timeout: 60000 });
+            if ((await wp.locator('[data-testid="quick-details-heat-forward"]').getAttribute("data-open")) !== "1") await wp.locator('[data-testid="quick-details-toggle-heat-forward"]').click();
             await wp.locator('[data-testid="odte-forward-panel"], [data-testid="odte-forward-error"]').first().waitFor({ timeout: 60000 });
             const panel = await wp.locator('[data-testid="odte-forward-panel"]').count();
             const unavailable = await wp.locator('[data-testid="odte-wiener-unavailable"]').count();

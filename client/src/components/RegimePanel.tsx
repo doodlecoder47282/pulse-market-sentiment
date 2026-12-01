@@ -1,3 +1,4 @@
+import QuickDetails from "@/components/QuickDetails";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -147,14 +148,6 @@ export default function RegimePanel() {
 
   return (
     <div className="space-y-6" data-testid="regime-panel">
-      {/* Reactive sector web — the new "market constellation" view */}
-      <SectorWeb />
-
-      {/* Prime Underperformer Watcher — largest relative drawdowns */}
-      <ErrorBoundary label="Prime Underperformer Watcher">
-        <UnderperformerWatcher />
-      </ErrorBoundary>
-
       {/* Window selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -205,29 +198,6 @@ export default function RegimePanel() {
         </CardContent>
       </Card>
 
-      {/* Fresh + Durable columns */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ThemeColumn
-          title="Fresh this week"
-          subtitle="New breaches of the bootstrap 5% line in the last 5 trading days (BH q≤0.05 across all 21 readings)"
-          themes={data.freshThemes}
-          tone="fresh"
-          icon={<Sparkle className="h-4 w-4" />}
-          emptyText="No fresh significant breaches. Leadership is in continuation mode."
-        />
-        <ThemeColumn
-          title="Durable trends"
-          subtitle="Same-direction |z|≥1.5 for 6+ weeks, longer than a no-regime bootstrap allows (BH q≤0.05)"
-          themes={data.durableThemes}
-          tone="durable"
-          icon={<Clock className="h-4 w-4" />}
-          emptyText="No durable regimes. Rotations are all early stage."
-        />
-      </div>
-
-      {/* Catch-up opportunities strip — laggards with oversold RSI + big gap to leader */}
-      <CatchupStrip leadersLaggards={data.leadersLaggards} />
-
       {/* Four-axis detail grid — each card expands to full Leaders/Laggards breakdown */}
       <div>
         <div className="mb-3 flex items-center justify-between">
@@ -248,6 +218,43 @@ export default function RegimePanel() {
           ))}
         </div>
       </div>
+
+      {/* Read first, four axes second; the rest one tap away (2026-11-30: this panel ran 1,423 words). Closed
+          sections do not mount, so their own requests wait until opened. */}
+      <QuickDetails id="regime-themes" startClosed label="what is new this week, what has lasted, and laggards that may catch up">
+        {/* Fresh + Durable columns */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <ThemeColumn
+            title="Fresh this week"
+            subtitle="New breaches of the bootstrap 5% line in the last 5 trading days (BH q≤0.05 across all 21 readings)"
+            themes={data.freshThemes}
+            tone="fresh"
+            icon={<Sparkle className="h-4 w-4" />}
+            emptyText="No fresh significant breaches. Leadership is in continuation mode."
+          />
+          <ThemeColumn
+            title="Durable trends"
+            subtitle="Same-direction |z|≥1.5 for 6+ weeks, longer than a no-regime bootstrap allows (BH q≤0.05)"
+            themes={data.durableThemes}
+            tone="durable"
+            icon={<Clock className="h-4 w-4" />}
+            emptyText="No durable regimes. Rotations are all early stage."
+          />
+        </div>
+
+        {/* Catch-up opportunities strip — laggards with oversold RSI + big gap to leader */}
+        <CatchupStrip leadersLaggards={data.leadersLaggards} />
+      </QuickDetails>
+
+      <QuickDetails id="regime-web" startClosed label="sector map and the largest relative drawdowns">
+        {/* Reactive sector web — the new "market constellation" view */}
+        <SectorWeb />
+
+        {/* Prime Underperformer Watcher — largest relative drawdowns */}
+        <ErrorBoundary label="Prime Underperformer Watcher">
+          <UnderperformerWatcher />
+        </ErrorBoundary>
+      </QuickDetails>
 
       {/* Warnings only (methodology collapsed into help link) */}
       {data.warnings.length > 0 && (
@@ -286,11 +293,11 @@ export default function RegimePanel() {
       <Separator className="my-2" />
 
       {/* Section: Seasonality Research (any ticker) */}
-      <div>
+      <QuickDetails id="regime-seasonality-research" startClosed label="seasonality research for any ticker">
         <ErrorBoundary label="Seasonality Research">
           <SeasonalityResearch />
         </ErrorBoundary>
-      </div>
+      </QuickDetails>
 
       {/* Section: Seasonality — collapsible (collapsed below the fold to keep tab scannable on iPad) */}
       <CollapsibleCard
