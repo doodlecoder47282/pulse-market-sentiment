@@ -15,3 +15,10 @@ test("with no band and the service unavailable the panel is one plain statement,
   // The state hook sits with the other hooks, before any early return.
   assert.ok(p.indexOf("const [showEmpty, setShowEmpty] = useState(false);") < p.indexOf("if (isLoading) {", p.indexOf("function MLProjectionPanel")) || p.indexOf("const [showEmpty, setShowEmpty] = useState(false);") < p.lastIndexOf("if (isLoading) {"));
 });
+
+test("a failed request says the lab could not be read, under no title that promises a path", () => {
+  const p = readFileSync(new URL("../../client/src/components/MLProjectionPanel.tsx", import.meta.url), "utf8");
+  const branch = p.slice(p.indexOf("if (error || !data) {"), p.indexOf("const notRunning ="));
+  assert.match(branch, /The ML lab could not be read\. Nothing here is a model output\./);
+  assert.ok(!/Projected Path|ML service unreachable/.test(branch.slice(0, branch.indexOf("  }\n\n"))), "no path title and no claim about the service on a failed request");
+});
