@@ -127,6 +127,11 @@ test("macro ties: called only from enough sessions moving together, said as coun
   assert.equal(none.tied, null);
   const inv = macroTie(Object.fromEntries(days.map((d) => [d, 10000 / mkt[d]])), { ...F, key: "tlt", name: "long bonds (TLT)" });
   assert.equal(inv.tied, "against");
+  assert.ok(inv.opposite >= 55 && inv.sameWay + inv.opposite <= inv.days);
+  // Days with no move on one side count for neither.
+  const flatHalf = Object.fromEntries(days.map((d, k) => [d, k % 2 ? 100 : 100])) as Record<string, number>;
+  const flat = macroTie(flatHalf, F);
+  assert.deepEqual([flat.sameWay, flat.opposite, flat.tied], [0, 0, null]);
   assert.equal(macroTie(Object.fromEntries(days.slice(0, 20).map((d) => [d, twice[d]])), F).tied, null, "too few shared sessions");
   const line = macroLine("SNDK", [tie, { ...none, name: "oil (USO)" }])!;
   assert.match(line, /^Macro ties: SNDK has moved the same way as the market \(SPY\) on \d+ of the last 60 sessions \(about 2\.0% for each 1% in it\)\. No steady tie to oil \(USO\)\. What has been, over one stretch; ties come and go\.$/);

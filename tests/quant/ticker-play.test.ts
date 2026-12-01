@@ -21,7 +21,9 @@ test("map shape: nodes each way with their sign, the largest strike and its expi
   assert.deepEqual(m.stacked, [{ strike: 87.5, expiries: 2 }]);
   assert.equal(m.heavier!.side, "below");
   assert.deepEqual(m.chips, ["two-way", "air pocket down (5.9% to next node)", "stacked 87.50 (2 expiries)", "gamma heavier below (2.3x)", "largest strike 87.50 12/18 (negative gamma)"]);
-  assert.deepEqual(m.path, ["Under 95, the next node down is 87.50 (negative gamma), then 80 (negative gamma).", "Through 95, the next node up is 100 (positive gamma)."]);
+  assert.deepEqual(m.path, ["Below the price, the next node down is 87.50 (negative gamma), then 80 (negative gamma).", "Above it, the next node up is 95 (positive gamma), then 100 (positive gamma)."]);
+  const lop = mapShape({ ...H, cells: H.cells.filter((c) => H.strikes[c.strikeIdx] < 93) })!;
+  assert.ok(lop.chips.includes("all mapped gamma below the price"));
   assert.equal(mapShape(null), null);
   assert.equal(mapShape({ ...H, cells: [] }), null);
 });
@@ -36,10 +38,15 @@ test("average range needs 15 bars; the play card sets trigger, stop and targets 
   ];
   const c = playCard({ spot: 93.1, levels: mergeLevels(93.1, L), averageRange: 5 });
   assert.deepEqual(c.up, { side: "up", trigger: { price: 95, what: "ceiling + prior-day high", agrees: true }, stop: 92.5,
-    targets: [{ price: 97.5, what: "20-session high", chance: null, fromRange: false }, { price: 105, what: "two average daily ranges past the trigger", chance: null, fromRange: true }] });
+    targets: [{ price: 97.5, what: "20-session high", chance: null, fromRange: false }, { price: 100, what: "one average daily range past the trigger", chance: null, fromRange: true }] });
   assert.deepEqual([c.down!.trigger.price, c.down!.stop, c.down!.targets.map((t) => t.price)], [91.5, 94, [88, 86]]);
   const bare = playCard({ spot: 50, levels: mergeLevels(50, [{ price: 52, name: "prior-day high", source: "chart" }]), averageRange: null });
   assert.deepEqual([bare.up!.stop, bare.up!.targets, bare.down], [null, [], null]);
   assert.match(c.notes.join(" "), /no record yet/);
+  // A mapped target further than two average ranges: range targets never come after it out of order.
+  const far = playCard({ spot: 100, levels: mergeLevels(100, [{ price: 101, name: "prior-day high", source: "chart" }, { price: 110, name: "ceiling", source: "gamma map" }]), averageRange: 2 });
+  assert.deepEqual(far.up!.targets.map((t) => t.price), [110]);
+  const near = playCard({ spot: 100, levels: mergeLevels(100, [{ price: 101, name: "prior-day high", source: "chart" }, { price: 102, name: "ceiling", source: "gamma map" }]), averageRange: 2 });
+  assert.deepEqual(near.up!.targets.map((t) => t.price), [102, 105]);
   assert.doesNotMatch(c.notes.join(" "), /\bbuy\b|\bsell\b|should|will\b/i);
 });

@@ -67,12 +67,14 @@ export function mapShape(h: HeatCells | null | undefined): MapShape | null {
   if (airDownPct != null && airDownPct >= AIR_POCKET_PCT) chips.push(`air pocket down (${airDownPct.toFixed(1)}% to next node)`);
   for (const s of stacked.slice(0, 2)) chips.push(`stacked ${p(s.strike)} (${s.expiries} expiries)`);
   if (heavier) chips.push(`gamma heavier ${heavier.side} (${heavier.ratio.toFixed(1)}x)`);
+  else if (below > 0 && !(above > 0)) chips.push("all mapped gamma below the price");
+  else if (above > 0 && !(below > 0)) chips.push("all mapped gamma above the price");
   const crown = { ...top, expiry: crownExp };
   chips.push(`largest strike ${p(crown.strike)}${crown.expiry ? ` ${shortExp(crown.expiry)}` : ""} (${crown.sign} gamma)`);
   const say = (n: MapNode) => `${p(n.strike)} (${n.sign} gamma)`;
   const path: string[] = [];
-  if (down[0]) path.push(`Under ${up[0] ? p(up[0].strike) : "the price"}, the next node down is ${say(down[0])}${down[1] ? `, then ${say(down[1])}` : ""}.`);
-  if (up[0]) path.push(`Through ${p(up[0].strike)}${up[1] ? `, the next node up is ${say(up[1])}` : ", no further node is mapped above"}.`);
+  if (down[0]) path.push(`Below the price, the next node down is ${say(down[0])}${down[1] ? `, then ${say(down[1])}` : ""}.`);
+  if (up[0]) path.push(`Above it, the next node up is ${say(up[0])}${up[1] ? `, then ${say(up[1])}` : ""}.`);
   return { nodes, up, down, crown, stacked, heavier, airUpPct, airDownPct, chips, path };
 }
 
@@ -106,11 +108,18 @@ export function playCard(i: { spot: number; levels: readonly ReadLevel[]; averag
     const dir = side === "up" ? 1 : -1;
     const what = (l: ReadLevel) => l.parts.map((p) => p.name).join(" + ");
     const targets: PlaySide["targets"] = xs.slice(1, 3).map((l) => ({ price: l.price, what: what(l), chance: l.chancePast, fromRange: false }));
-    if (atr != null) for (let k = targets.length + 1; targets.length < 2; k++) targets.push({ price: t.price + dir * k * atr, what: `${k === 1 ? "one average daily range" : "two average daily ranges"} past the trigger`, chance: null, fromRange: true });
+    // Range targets only fill in beyond the last mapped one, so targets always run nearest first.
+    if (atr != null) {
+      const far = targets.length ? Math.abs(targets[targets.length - 1].price - t.price) : 0;
+      for (let k = 1; k <= 2 && targets.length < 2; k++) {
+        if (k * atr <= far + 1e-9) continue;
+        targets.push({ price: t.price + dir * k * atr, what: `${k === 1 ? "one average daily range" : "two average daily ranges"} past the trigger`, chance: null, fromRange: true });
+      }
+    }
     return { side, trigger: { price: t.price, what: what(t), agrees: t.agrees }, stop: atr != null ? t.price - dir * STOP_RANGES * atr : null, targets };
   };
   const notes = [
-    "Both sides are shown; nothing here picks one. A trigger is the nearest mapped level on that side: an hourly close through it is the condition a trader would wait for.",
+    "Both sides are shown; nothing here picks one. A trigger is the nearest mapped level on that side: an hourly close through it is the condition a trader would wait for. The desk does not check whether that close has happened.",
     `The stop is ${STOP_RANGES === 0.5 ? "half" : STOP_RANGES} an average daily range (last 14 sessions) back through the trigger. Targets are the next mapped levels; where the map has none, one and two average ranges.`,
     "These rules are hand-set and have no record yet: how often a trigger reached its first target before its stop has not been measured. A plan laid out from levels, not a recommendation, and the desk never places orders.",
   ];

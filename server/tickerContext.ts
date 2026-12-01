@@ -54,7 +54,8 @@ async function macroFactors(nowMs: number): Promise<MacroFactor[]> {
       if (bars.length) list.push({ key: f.key, name: f.name, closes: Object.fromEntries(bars.map((b) => [b.day, b.close])) });
     } catch { /* that factor is left out */ }
   }
-  if (list.length) _factors = { ts: nowMs, list };
+  // A partial list is not kept: the missing factor is asked for again on the next read.
+  if (list.length === FACTORS.length) _factors = { ts: nowMs, list };
   return list;
 }
 
@@ -128,10 +129,23 @@ export async function buildTickerContext(raw: string, nowMs: number = Date.now()
     macro = (await macroFactors(nowMs)).filter((f) => !(f.key === "market" && (key === MARKET || key === "$SPX"))).filter((f) => !FACTORS.some((x) => x.key === f.key && x.symbol === key)).map((f) => macroTie(mineByDay, f));
   } catch { /* the read goes without the macro line */ }
 
+  // The price's own session is not in the settled bars yet: its high and low (and its close, once the
+  // session is over) come from the quote, named for what they are.
+  const levels = chartLevels(bars);
+  try {
+    const q: any = find(key);
+    const open = isRegularSessionOpen(nowMs) && mine.day === etDate(nowMs);
+    const whose = mine.day === etDate(nowMs) ? "today's" : "last session's";
+    const hi = Number(q?.dayHigh), lo = Number(q?.dayLow);
+    if (Number.isFinite(hi) && hi > 0) levels.push({ price: hi, name: `${whose} high${open ? " so far" : ""}`, source: "chart" });
+    if (Number.isFinite(lo) && lo > 0) levels.push({ price: lo, name: `${whose} low${open ? " so far" : ""}`, source: "chart" });
+    if (!open) levels.push({ price: mine.price, name: `${whose} close`, source: "chart" });
+  } catch { /* the quote carried no session range */ }
+
   const body: TickerContextResponse = {
     state: "ok", symbol: key, reason: null, spot: mine.price, priceTimeMs: mine.when, priceDay: mine.day, priorDay: bars[bars.length - 1].day,
     // An index against the fund that tracks it says nothing: no comparison for SPY or the S&P 500 index.
-    chartLevels: chartLevels(bars), strength: key === MARKET || key === "$SPX" ? [] : strength, market: MARKET, afterHours, averageRange: averageRange(bars), macro,
+    chartLevels: levels, strength: key === MARKET || key === "$SPX" ? [] : strength, market: MARKET, afterHours, averageRange: averageRange(bars), macro,
   };
   _cache.set(key, { ts: nowMs, body });
   if (_cache.size > 200) _cache.delete(_cache.keys().next().value as string);

@@ -231,7 +231,7 @@ export function gamePlan(i: GamePlanInput): string[] {
 }
 
 export interface MacroFactor { key: string; name: string; closes: Readonly<Record<string, number>> }
-export interface MacroTie { key: string; name: string; days: number; sameWay: number; beta: number; corr: number; tied: "with" | "against" | null }
+export interface MacroTie { key: string; name: string; days: number; sameWay: number; opposite: number; beta: number; corr: number; tied: "with" | "against" | null }
 
 /** A tie is called only from this many shared sessions. Hand-set. */
 export const MACRO_MIN_DAYS = 40;
@@ -249,14 +249,14 @@ export function macroTie(ticker: Readonly<Record<string, number>>, f: MacroFacto
     a.push(t1 / t0 - 1); b.push(m1 / m0 - 1);
   }
   const x = a.slice(-window), y = b.slice(-window), n = x.length;
-  if (n < 2) return { key: f.key, name: f.name, days: n, sameWay: 0, beta: 0, corr: 0, tied: null };
+  if (n < 2) return { key: f.key, name: f.name, days: n, sameWay: 0, opposite: 0, beta: 0, corr: 0, tied: null };
   const mx = x.reduce((s, v) => s + v, 0) / n, my = y.reduce((s, v) => s + v, 0) / n;
-  let sxy = 0, sxx = 0, syy = 0, same = 0;
-  for (let k = 0; k < n; k++) { sxy += (x[k] - mx) * (y[k] - my); sxx += (x[k] - mx) ** 2; syy += (y[k] - my) ** 2; if (x[k] * y[k] > 0) same++; }
+  // A day when either side did not move is neither the same way nor the opposite way.
+  let sxy = 0, sxx = 0, syy = 0, same = 0, opp = 0;
+  for (let k = 0; k < n; k++) { sxy += (x[k] - mx) * (y[k] - my); sxx += (x[k] - mx) ** 2; syy += (y[k] - my) ** 2; if (x[k] * y[k] > 0) same++; else if (x[k] * y[k] < 0) opp++; }
   const corr = sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0, beta = syy > 0 ? sxy / syy : 0;
-  const share = same / n;
-  const tied = n >= MACRO_MIN_DAYS && Math.abs(corr) >= MACRO_MIN_CORR ? (corr > 0 && share >= MACRO_SAME_SHARE ? "with" as const : corr < 0 && 1 - share >= MACRO_SAME_SHARE ? "against" as const : null) : null;
-  return { key: f.key, name: f.name, days: n, sameWay: same, beta, corr, tied };
+  const tied = n >= MACRO_MIN_DAYS && Math.abs(corr) >= MACRO_MIN_CORR ? (corr > 0 && same / n >= MACRO_SAME_SHARE ? "with" as const : corr < 0 && opp / n >= MACRO_SAME_SHARE ? "against" as const : null) : null;
+  return { key: f.key, name: f.name, days: n, sameWay: same, opposite: opp, beta, corr, tied };
 }
 
 /** One sentence, only when at least one tie is called; null otherwise (the line then does not appear). */
@@ -265,7 +265,7 @@ export function macroLine(symbol: string, ties: readonly MacroTie[]): string | n
   if (!t.length) return null;
   const say = (x: MacroTie) => x.tied === "with"
     ? `the same way as ${x.name} on ${x.sameWay} of the last ${x.days} sessions (about ${Math.abs(x.beta).toFixed(1)}% for each 1% in it)`
-    : `the opposite way to ${x.name} on ${x.days - x.sameWay} of the last ${x.days} sessions (about ${Math.abs(x.beta).toFixed(1)}% against each 1% in it)`;
+    : `the opposite way to ${x.name} on ${x.opposite} of the last ${x.days} sessions (about ${Math.abs(x.beta).toFixed(1)}% against each 1% in it)`;
   const rest = ties.filter((x) => !x.tied && x.days >= MACRO_MIN_DAYS).map((x) => x.name);
   return `Macro ties: ${symbol} has moved ${t.map(say).join("; ")}.${rest.length ? ` No steady tie to ${rest.join(", ")}.` : ""} What has been, over one stretch; ties come and go.`;
 }
