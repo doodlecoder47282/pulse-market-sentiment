@@ -1,72 +1,101 @@
-// Today's releases and earnings under the Signals Today card.
+// Today's releases and earnings under the Signals Today card. Fixtures are built by the server's own chip
+// builders, so the labels are the ones the route really sends ("10:00am et", not "10:00 AM ET").
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { todayCalendar, type CalendarEvent, type CalendarWeek } from "../../shared/todayCalendar";
+import { todayCalendar, clockOf, EARNINGS_LIST_TICKERS, EARNINGS_LIST_COMPANIES, type CalendarEvent, type CalendarWeek } from "../../shared/todayCalendar";
+import { nasdaqChips } from "../../server/econWeek";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 
-const at = (hh: number, mm: number) => etWallToEpochMs("2026-12-01", hh * 60 + mm) / 1000;
-const ev = (o: Partial<CalendarEvent>): CalendarEvent => ({ kind: "ECON", title: "x", longTitle: "x", importance: "MED", when: at(10, 0), timeLabel: "10:00 AM ET", ...o });
-const week = (events: CalendarEvent[], sources?: CalendarWeek["sources"]): CalendarWeek => ({ days: [{ iso: "2026-11-30", events: [] }, { iso: "2026-12-01", events }], sources });
-const NINE = etWallToEpochMs("2026-12-01", 9 * 60);
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+const DAY = "2026-12-01";
+const nq = (time: string, eventName: string, impact = 2) => nasdaqChips([{ date: DAY, time, eventName, country: "United States", impact }]) as unknown as CalendarEvent[];
+const earn = (ticker: string, tag: "AC" | "BMO" | "TBD"): CalendarEvent => ({ kind: "EARN", title: `${ticker} ${tag}`, longTitle: `${ticker} Earnings · x · Nasdaq (unofficial)`, importance: "MED", when: etWallToEpochMs(DAY, tag === "AC" ? 990 : 420) / 1000, timeLabel: tag, ticker, note: tag });
+const OK = [{ name: "BLS", state: "ok" as const }, { name: "Nasdaq (unofficial API)", state: "ok" as const }, { name: "Nasdaq earnings (unofficial API)", state: "ok" as const }];
+const week = (events: CalendarEvent[], sources: CalendarWeek["sources"] = OK): CalendarWeek => ({ days: [{ iso: "2026-11-30", events: [] }, { iso: DAY, events }], sources });
+const NINE = etWallToEpochMs(DAY, 9 * 60);
+const ELEVEN = etWallToEpochMs(DAY, 11 * 60);
+
+test("the calendar's own time label is read: '10:00am et' is 10:00 AM; 'all day', 'time TBA' and earnings tags have no clock", () => {
+  const [chip] = nq("10:00", "ISM Manufacturing PMI");
+  assert.match(chip.timeLabel, /^10:00am et$/i, `the server writes ${chip.timeLabel}`);
+  assert.equal(clockOf(chip), "10:00 AM");
+  assert.equal(clockOf({ timeLabel: "8:30am et" }), "8:30 AM");
+  assert.equal(clockOf({ timeLabel: "2:00pm et" }), "2:00 PM");
+  for (const none of ["all day", "time TBA", "AC", "BMO", "TBD", ""]) assert.equal(clockOf({ timeLabel: none }), "", none);
+});
 
 test("releases in time order with their clock times; earnings by before the open and after the close", () => {
   const c = todayCalendar(week([
-    ev({ longTitle: "ISM Manufacturing PMI · 10:00 AM ET · Nasdaq (unofficial)", importance: "HIGH" }),
-    ev({ longTitle: "S&P Global Manufacturing PMI · 9:45 AM ET · Nasdaq (unofficial)", when: at(9, 45), timeLabel: "9:45 AM ET" }),
-    ev({ longTitle: "JOLTS Job Openings · 10:00 AM ET · BLS (official)", importance: "HIGH" }),
-    ev({ kind: "EARN", title: "MRVL AC", longTitle: "MRVL Earnings · After Close · Nasdaq (unofficial)", ticker: "MRVL", note: "AC", timeLabel: "AC", when: at(16, 30) }),
-    ev({ kind: "EARN", title: "CPRT BMO", ticker: "CPRT", note: "BMO", timeLabel: "BMO", when: at(7, 0) }),
-    ev({ kind: "EARN", title: "OKTA AC", ticker: "OKTA", note: "AC", timeLabel: "AC", when: at(16, 30) }),
-  ]), "2026-12-01", NINE);
+    ...nq("10:00", "ISM Manufacturing PMI", 3), ...nq("09:45", "S&P Global Manufacturing PMI"), ...nq("10:00", "JOLTS Job Openings", 3),
+    earn("NVDA", "AC"), earn("COST", "BMO"), earn("AVGO", "AC"),
+  ]), DAY, NINE);
   assert.equal(c.state, "ok");
   assert.equal(c.releases, "Scheduled today (ET): 9:45 AM S&P Global Manufacturing PMI; 10:00 AM ISM Manufacturing PMI; 10:00 AM JOLTS Job Openings.");
-  assert.equal(c.earnings, "Earnings today, from the desk's watch list only: before the open CPRT; after the close MRVL, OKTA.");
+  assert.equal(c.earnings, "Earnings today among the 18 large companies the desk tracks (the Mag 7 and 11 others): before the open COST; after the close AVGO, NVDA. Other companies are not listed here.");
   assert.equal(c.missing, null);
 });
 
-test("a release whose time has passed is marked already out; an estimated date is said to be an estimate", () => {
-  const c = todayCalendar(week([
-    ev({ longTitle: "Jobless Claims · 8:30 AM ET", when: at(8, 30), timeLabel: "8:30 AM ET" }),
-    ev({ longTitle: "Core PCE Price Index · 8:30 AM ET · ESTIMATE (cadence rule)", when: at(8, 30), timeLabel: "8:30 AM ET", estimated: true }),
-    ev({ longTitle: "Fed speaker · All Day", timeLabel: "All Day", when: at(0, 0), importance: "LOW" }),
-  ]), "2026-12-01", NINE);
-  assert.equal(c.releases, "Scheduled today (ET): Fed speaker; 8:30 AM Jobless Claims, already out; 8:30 AM Core PCE Price Index (date is an estimate), already out.");
+test("a release whose time has passed is marked already out; one with no clock time never is; an estimate says so", () => {
+  const est = { ...nq("08:30", "Core PCE Price Index")[0], estimated: true };
+  const c = todayCalendar(week([...nq("10:00", "ISM Manufacturing PMI"), ...nq("14:00", "Fed speech"), est, ...nq("All Day", "Auto sales")]), DAY, ELEVEN);
+  assert.match(c.releases!, /8:30 AM Core PCE Price Index \(date is an estimate\), already out/);
+  assert.match(c.releases!, /10:00 AM ISM Manufacturing PMI, already out/);
+  assert.match(c.releases!, /2:00 PM Fed speech(;|\.)/);
+  assert.doesNotMatch(c.releases!, /Auto sales, already out/);
 });
 
 test("more than five releases: the most important are kept, in time order, and the rest are counted", () => {
-  const many = [1, 2, 3, 4, 5, 6, 7].map((i) => ev({ longTitle: `Release ${i} · 10:0${i} AM ET`, when: at(10, i), timeLabel: `10:0${i} AM ET`, importance: i === 7 ? "HIGH" : i > 4 ? "LOW" : "MED" }));
-  const c = todayCalendar(week(many), "2026-12-01", NINE);
+  const many = [1, 2, 3, 4, 5, 6, 7].flatMap((i) => nq(`10:0${i}`, `Release ${i}`, i === 7 ? 3 : i > 4 ? 1 : 2));
+  const c = todayCalendar(week(many), DAY, NINE);
   assert.equal(c.releases, "Scheduled today (ET): 10:01 AM Release 1; 10:02 AM Release 2; 10:03 AM Release 3; 10:04 AM Release 4; 10:07 AM Release 7; and 2 more.");
 });
 
+test("no earnings from the list on a day the earnings source was read: said, and said to be that list only", () => {
+  const c = todayCalendar(week(nq("10:00", "ISM Manufacturing PMI")), DAY, NINE);
+  assert.equal(c.earnings, "None of the 18 large companies the desk tracks (the Mag 7 and 11 others) report today. Other companies are not listed here.");
+  const unread = todayCalendar(week(nq("10:00", "ISM Manufacturing PMI"), [{ name: "Nasdaq earnings (unofficial API)", state: "failed" }]), DAY, NINE);
+  assert.equal(unread.earnings, null, "not read: no claim that none report");
+  assert.match(unread.missing!, /^Not read: Nasdaq earnings \(unofficial API\)\./);
+});
+
+test("the list size in the words is the server's list size", () => {
+  const src = read("server/econWeek.ts");
+  const block = /EARNINGS_WATCHLIST = new Set\(\[([\s\S]*?)\]\)/.exec(src)![1];
+  const tickers = block.match(/"[A-Z]+"/g) ?? [];
+  assert.equal(tickers.length, EARNINGS_LIST_TICKERS);
+  // Alphabet is listed under both of its tickers: one company.
+  assert.ok(tickers.includes('"GOOGL"') && tickers.includes('"GOOG"'));
+  assert.equal(tickers.length - 1, EARNINGS_LIST_COMPANIES);
+});
+
 test("a source that was not read is named: a missing release must not look like a quiet day", () => {
-  const c = todayCalendar(week([], [{ name: "BLS", state: "ok" }, { name: "Nasdaq (unofficial API)", state: "failed" }, { name: "BEA", state: "partial" }]), "2026-12-01", NINE);
+  const c = todayCalendar(week([], [{ name: "BLS", state: "ok" }, { name: "Nasdaq (unofficial API)", state: "failed" }, { name: "BEA", state: "partial" }]), DAY, NINE);
   assert.equal(c.state, "none_today");
-  assert.equal(c.releases, "Nothing scheduled today on the desk's calendar.");
+  assert.equal(c.releases, "No release scheduled today on the desk's calendar.");
   assert.equal(c.missing, "Not read: Nasdaq (unofficial API), BEA (in part). A release from there would be missing from this line.");
 });
 
 test("loading says nothing; a failed read and a weekend are said as such", () => {
-  assert.deepEqual(todayCalendar(null, "2026-12-01", NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null });
-  assert.equal(todayCalendar(null, "2026-12-01", NINE, { failed: true }).releases, "Today's calendar: not read just now.");
-  assert.equal(todayCalendar(null, "2026-12-01", NINE).state, "unavailable");
+  assert.deepEqual(todayCalendar(null, DAY, NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null });
+  assert.equal(todayCalendar(null, DAY, NINE, { failed: true }).releases, "Today's calendar: not read just now.");
+  assert.equal(todayCalendar(null, DAY, NINE).state, "unavailable");
   const wk = todayCalendar(week([]), "2026-12-05", NINE);
   assert.equal(wk.state, "no_day");
   assert.match(wk.releases!, /^No calendar for today/);
 });
 
 test("earnings with no time given are said so; no line says what a release will do", () => {
-  const c = todayCalendar(week([ev({ kind: "EARN", title: "NIO TBD", ticker: "NIO", note: "TBD", timeLabel: "TBD" }), ev({ longTitle: "ISM Manufacturing PMI · 10:00 AM ET" })]), "2026-12-01", NINE);
-  assert.equal(c.earnings, "Earnings today, from the desk's watch list only: time not given NIO.");
+  const c = todayCalendar(week([earn("JPM", "TBD"), ...nq("10:00", "ISM Manufacturing PMI")]), DAY, NINE);
+  assert.match(c.earnings!, /: time not given JPM\. Other companies/);
   assert.doesNotMatch(`${c.releases} ${c.earnings}`, /expect|watch for|should|risk|bull|bear|move the/i);
 });
 
 test("the lines are under the VIX line on Signals and read the calendar the Models tab already uses", () => {
-  const d = readFileSync(new URL("../../client/src/components/TodayCalendarLines.tsx", import.meta.url), "utf8");
+  const d = read("client/src/components/TodayCalendarLines.tsx");
   assert.match(d, /queryKey: \["\/api\/econ-week", "today"\]/);
   assert.match(d, /data-testid="today-calendar"/);
   assert.match(d, /enabled: active/);
-  const p = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
+  const p = read("client/src/pages/dashboard.tsx");
   assert.ok(p.indexOf("today-vix-line") < p.indexOf("<TodayCalendarLines"));
 });

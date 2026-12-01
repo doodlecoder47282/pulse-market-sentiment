@@ -6,7 +6,7 @@
 // the Federal Reserve schedule, Nasdaq's unofficial calendar, and date ESTIMATES by cadence rule. No Schwab
 // request. What a line may say is limited by that:
 //   - an estimated date is said to be an estimate;
-//   - earnings are only the names on the desk's own earnings watch list, and the line says so;
+//   - earnings are only a fixed list of 18 large companies (the Mag 7 and 11 others), and the line says so;
 //   - a source that was not read is named, because a missing release then looks like a quiet day;
 //   - nothing says what a release will do to the market.
 
@@ -42,11 +42,22 @@ export const CALENDAR_MAX_RELEASES = 5;
 function nameOf(e: CalendarEvent): string {
   return (e.longTitle || e.title || "").split(" · ")[0].trim() || e.title;
 }
-/** "10:00 AM" from "10:00 AM ET"; "" when the source gave no clock time. */
-function clockOf(e: CalendarEvent): string {
-  const m = /^(\d{1,2}:\d{2} [AP]M)/.exec((e.timeLabel || "").trim());
-  return m ? m[1] : "";
+/**
+ * "10:00 AM" from the calendar's own label, which is written "10:00am et" (server/econWeek.ts
+ * formatTimeLabel); "" for "time TBA", "all day" and the earnings tags, which carry no clock time.
+ */
+export function clockOf(e: Pick<CalendarEvent, "timeLabel">): string {
+  const m = /^(\d{1,2}):(\d{2})\s*([ap])\.?m\b/i.exec((e.timeLabel || "").trim());
+  return m ? `${Number(m[1])}:${m[2]} ${m[3].toUpperCase()}M` : "";
 }
+
+/**
+ * The fixed list the calendar's earnings come from (server/econWeek.ts EARNINGS_WATCHLIST): 19 tickers, which
+ * is 18 companies (Alphabet has two), the Mag 7 and 11 others.
+ */
+export const EARNINGS_LIST_TICKERS = 19;
+export const EARNINGS_LIST_COMPANIES = 18;
+export const EARNINGS_LIST_WORDS = `the ${EARNINGS_LIST_COMPANIES} large companies the desk tracks (the Mag 7 and ${EARNINGS_LIST_COMPANIES - 7} others)`;
 const rank = { HIGH: 0, MED: 1, LOW: 2 } as const;
 
 export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: string, nowMs: number, opts: { loading?: boolean; failed?: boolean } = {}): TodayCalendar {
@@ -81,10 +92,13 @@ export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: s
     if (bmo.length) parts.push(`before the open ${bmo.join(", ")}`);
     if (ac.length) parts.push(`after the close ${ac.join(", ")}`);
     if (other.length) parts.push(`time not given ${other.join(", ")}`);
-    earnings = `Earnings today, from the desk's watch list only: ${parts.join("; ")}.`;
+    earnings = `Earnings today among ${EARNINGS_LIST_WORDS}: ${parts.join("; ")}. Other companies are not listed here.`;
+  } else if ((week.sources ?? []).some((x) => /earnings/i.test(x.name) && x.state === "ok")) {
+    // Read, and none of the list reports: said, so an empty line is not taken for "no earnings today".
+    earnings = `None of ${EARNINGS_LIST_WORDS} report today. Other companies are not listed here.`;
   }
-  if (!releases && !earnings) {
-    return { state: "none_today", releases: "Nothing scheduled today on the desk's calendar.", earnings: null, missing };
+  if (!releases) {
+    return { state: earn.length ? "ok" : "none_today", releases: "No release scheduled today on the desk's calendar.", earnings, missing };
   }
   return { state: "ok", releases, earnings, missing };
 }
