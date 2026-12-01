@@ -23,7 +23,10 @@ export function chartPriceNote(lastBarSec: number | null | undefined, interval: 
     if (nowMs - ms <= Number(m[1]) * 60_000 + CHART_PRICE_FRESH_MS) return null;
     return `last chart bar: ${etDayTimeLabel(ms)}`;
   }
-  // Daily and weekly bars are stamped near midnight; +12 h keeps the stamp on its own day.
+  // A weekly bar is stamped at the start of its week and a monthly bar on the 1st, while its close is the
+  // latest day's: the stamp is not the day the price is from, so those charts carry no note.
+  if (interval !== "1d") return null;
+  // A daily bar is stamped near midnight; +12 h keeps the stamp on its own day.
   const day = DAY.format(new Date(ms + 12 * 60 * 60_000));
   if (day === DAY.format(new Date(nowMs))) return null;
   return `last chart bar: ${day}`;

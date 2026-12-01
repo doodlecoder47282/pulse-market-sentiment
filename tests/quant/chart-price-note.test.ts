@@ -28,7 +28,10 @@ test("daily bars: today's bar has no note, an earlier day's is named by date onl
   const today = at("2026-12-01", 60) / 1000; // stamped 1:00 AM ET (midnight Central)
   assert.equal(chartPriceNote(today, "1d", at("2026-12-01", 11 * 60)), null);
   assert.equal(chartPriceNote(at("2026-11-30", 60) / 1000, "1d", at("2026-12-01", 7 * 60)), "last chart bar: Nov 30");
-  assert.equal(chartPriceNote(Date.UTC(2026, 10, 30) / 1000, "1wk", at("2026-12-01", 7 * 60)), "last chart bar: Nov 30", "a midnight-UTC stamp stays on its day");
+  assert.equal(chartPriceNote(Date.UTC(2026, 10, 30) / 1000, "1d", at("2026-12-01", 7 * 60)), "last chart bar: Nov 30", "a midnight-UTC stamp stays on its day");
+  // A weekly bar's stamp is the week's start, not the day its close is from: no note, never a wrong date.
+  assert.equal(chartPriceNote(at("2026-11-30", 60) / 1000, "1wk", at("2026-12-03", 11 * 60)), null);
+  assert.equal(chartPriceNote(at("2026-12-01", 60) / 1000, "1mo", at("2026-12-15", 11 * 60)), null);
 });
 
 test("no bar, no note", () => {
