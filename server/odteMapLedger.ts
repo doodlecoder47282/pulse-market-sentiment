@@ -11,7 +11,9 @@ import { editionFromEnv } from "../shared/edition";
 import { etDate, REGULAR_OPEN_MIN, sessionCloseMinutes } from "./exchangeCalendar";
 import { composeOdteMap, type OdteMap, type ForwardLike } from "../shared/odteMap";
 import { evaluateSettle, tallySettles, wienerScoringStartMs, type SettleEvaluation } from "../shared/odteSettle";
-import { altMorningDue } from "../shared/optionLevelRecord";
+import { altMorningDue, planOfRow } from "../shared/optionLevelRecord";
+import { levelSheet } from "../shared/levelSheet";
+import type { MorningLevels } from "../shared/morningSheet";
 import { wienerScorecard } from "../shared/odteWiener";
 import { settleFromCandles } from "./odteSettleInputs";
 
@@ -87,6 +89,31 @@ export function rememberMap(map: OdteMap, nowMs = Date.now()): { kept: boolean; 
     ON CONFLICT(date_et, symbol) DO UPDATE SET last_at = excluded.last_at, last_json = excluded.last_json
   `).run({ d: date, s: map.symbol, t: nowMs, j: json });
   return { kept: true, why: "kept" };
+}
+
+/**
+ * Today's morning levels for the sheet on the Signals card (shared/morningSheet.ts): the first map of the
+ * session, read through planOfRow, the same reading the record grades, so the sheet and the record name
+ * the same prices. null until the first in-session map is kept. Only what the sheet shows is returned.
+ */
+export function morningLevelsOf(symbol: string, nowMs = Date.now()): { state: "ok" | "not_taken" | "demo"; levels: MorningLevels | null } {
+  if (editionFromEnv() === "demo") return { state: "demo", levels: null };
+  const r = sqlite.prepare("SELECT date_et, first_at, first_json FROM odte_map_days WHERE date_et = @d AND symbol = @s").get({ d: etDate(nowMs), s: symbol }) as any;
+  const day = r ? planOfRow(r) : null;
+  const first = parse<OdteMap>(r?.first_json);
+  if (!day || !first || !Number.isFinite(first.spot)) return { state: "not_taken", levels: null };
+  const { ceiling, floor, turningPoint, takenAtMs } = day.plan;
+  // The next level past the ceiling and the floor, from the morning map's own ladder, in the reader's words.
+  const sheet = levelSheet({ spot: first.spot, above: ceiling, below: floor, high: first.range?.high ?? null, low: first.range?.low ?? null, ladders: first.ladders ?? { above: [], below: [] } });
+  const past = (side: typeof sheet.above, level: number | null) => (level != null && side.level === level ? side.beyond[0] ?? null : null);
+  return {
+    state: "ok",
+    levels: {
+      takenAtMs, chainAsOfMs: Number.isFinite(Number(first.chainAsOfMs)) ? Number(first.chainAsOfMs) : null,
+      spot: first.spot, weightingKind: day.kind, ceiling, floor, turningPoint,
+      beyondAbove: past(sheet.above, ceiling), beyondBelow: past(sheet.below, floor),
+    },
+  };
 }
 
 export function getMapDay(dateEt: string, symbol: string): MapDayRow | null {
