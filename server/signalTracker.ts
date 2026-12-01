@@ -237,6 +237,36 @@ export async function refreshLiveMarks(): Promise<void> {
   }
 }
 
+/**
+ * Mark every open signal whose expiry day has closed as EXPIRED. No network: the mark refresh above only
+ * expires a signal after a chain call for its ticker, and only while something asks for the list.
+ * Returns how many were changed.
+ */
+export function expirePast(nowMs: number = Date.now()): number {
+  let n = 0;
+  tracked.forEach((s) => {
+    if (s.status !== "OPEN" || !s.expiration) return;
+    if (nowMs > etCloseMs(s.expiration)) { s.status = "EXPIRED"; s.statusAt = nowMs; n++; }
+  });
+  return n;
+}
+
+/**
+ * Keep tracked signals current without a page open. The list used to be refreshed only when the Signals
+ * panel asked for it (every 30 s while mounted); that panel now sits in a closed section, and the
+ * scoreboard reads the same store. Every minute: expire what has passed its close; during the regular
+ * session also re-read marks, so the peak is sampled all day. With no open signal this does nothing.
+ */
+let refreshTimer: ReturnType<typeof setInterval> | null = null;
+export function startTrackedSignalRefresh(isSessionOpen: () => boolean, everyMs = 60_000): void {
+  if (refreshTimer) return;
+  refreshTimer = setInterval(() => {
+    try { expirePast(); } catch { /* next tick */ }
+    if (isSessionOpen()) refreshLiveMarks().catch(() => {});
+  }, everyMs);
+  (refreshTimer as any).unref?.();
+}
+
 export function _clearAll(): void {
   tracked.clear();
 }

@@ -5611,6 +5611,9 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   setTimeout(() => { killboxAutoSeed().catch(onSeedErr); }, 10_000);
   setInterval(() => { killboxAutoSeed().catch(onSeedErr); }, 5 * 60 * 1000);
 
+  // Tracked signals: marks, peaks and expiry kept current on the server, not by whichever page is open.
+  import("./signalTracker").then((m) => m.startTrackedSignalRefresh(isRegularSessionOpen)).catch((e: any) => console.warn(`[signals] refresh start failed: ${e?.message ?? e}`));
+
   // Kick off Exit Brain (30s confluence eval over tracked 0DTE positions)
   try {
     const { startExitBrain, getExitBrainSnapshot, evaluateOnce } = await import("./exitBrain");
