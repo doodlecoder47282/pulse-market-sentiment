@@ -100,6 +100,8 @@ interface TickerOutlookResponse {
   ticker: string;
   asOf: string;
   spot: number | null;
+  /** The lean's measured record (shared/outlookRecord.ts); null when it could not be read. */
+  leanRecord?: { state: string; sentence: string; basis: string } | null;
   verdict: OutlookVerdict;
   alpha: {
     ticker: string;
@@ -419,8 +421,8 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 <span className="font-mono text-2xl font-bold text-foreground" data-testid="text-headline-lean">
                   lean {(q.data?.alpha.rollup.composite ?? 0) > 0 ? "+" : ""}{q.data?.alpha.rollup.composite ?? 0}
                 </span>
-                <span className="text-xs uppercase tracking-wider text-muted-foreground" title="Headline tone and chatter tone on a scale of -100 to 100. The 25 line is hand-set and has no record behind it yet.">
-                  needs 25 either way · hand-set, no record yet
+                <span className="text-xs uppercase tracking-wider text-muted-foreground" title="Headline tone and chatter tone on a scale of -100 to 100. The 25 line is hand-set.">
+                  needs 25 either way · hand-set
                 </span>
                 {v.edgeType && v.edgeType !== "none" && (
                   <span className={`rounded border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${dirBorder(dir)} ${dirText(dir)}`}>
@@ -436,6 +438,11 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 data-testid="text-plain-thesis"
               >
                 {plainEnglishThesis(v, ticker, cal.data)}
+              </p>
+            )}
+            {v && (
+              <p className="mt-1 max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-record" title={q.data?.leanRecord?.basis}>
+                {q.data?.leanRecord?.sentence ?? "Lean record: could not be read just now."}
               </p>
             )}
           </div>

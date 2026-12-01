@@ -12,8 +12,11 @@
 
 import { getTickerAlpha, type TickerAlpha } from "./tickerAlpha";
 import { buildPivotProjection, type PivotProjectionResponse } from "./pivotProjection";
-import { getPriceHistory } from "./schwab";
+import { getPriceHistory, getQuotes } from "./schwab";
 import { noOutlookSizing, LEAN_LINE, pctTo, outlookSchwabSymbol, outlookTicker, POSITIONING_NOT_SCORED } from "./outlookVerdictMath";
+
+import { gradeAndSummarizeLean, leanRecordKey, needsLeanRead, recordLean } from "./outlookRecordStore";
+import type { LeanRecordView } from "../shared/outlookRecord";
 
 export type Direction = "BULL" | "BEAR" | "NEUTRAL";
 
@@ -67,16 +70,31 @@ export interface TickerOutlookResponse {
   alpha: TickerAlpha;
   pivots: PivotProjectionResponse;
   warnings: string[];
+  /** The lean's measured record for this ticker, or the reason there is none. */
+  leanRecord: LeanRecordView;
 }
 
 // ---- Bar fetch (shared with pivot endpoint) ----
 
-const _barsCache = new Map<string, { ts: number; bars: any[] }>();
+const _barsCache = new Map<string, { ts: number; bars: any[]; dataMs: number }>();
 const BARS_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * When Schwab answered with these bars: the response's own time, not the time this function ran. The request
+ * layer can serve a copy that is minutes (or, after a failure, hours) old, and a copy taken in session can
+ * hold a running bar. No time on the response: 0, which grades nothing.
+ */
+function barsDataMs(resp: { asOfMs?: number | null } | null | undefined): number {
+  const ms = resp?.asOfMs;
+  return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+/** The data time of the bars last returned for a symbol (0: unknown). A grade needs bars from after the close settled. */
+const _barsFetchedAt = new Map<string, number>();
 
 async function getBarsFor(symbol: string): Promise<any[]> {
   const cached = _barsCache.get(symbol);
-  if (cached && Date.now() - cached.ts < BARS_TTL_MS) return cached.bars;
+  if (cached && Date.now() - cached.ts < BARS_TTL_MS) { _barsFetchedAt.set(symbol, cached.dataMs); return cached.bars; }
   try {
     const resp = await getPriceHistory(symbol, "month", 6, "daily", 1);
     const bars = (resp.candles || [])
@@ -89,9 +107,11 @@ async function getBarsFor(symbol: string): Promise<any[]> {
         close: c.close,
         volume: c.volume,
       }));
-    if (bars.length >= 30) _barsCache.set(symbol, { ts: Date.now(), bars });
+    if (bars.length >= 30) _barsCache.set(symbol, { ts: Date.now(), bars, dataMs: barsDataMs(resp) });
+    _barsFetchedAt.set(symbol, barsDataMs(resp));
     return bars;
   } catch {
+    _barsFetchedAt.set(symbol, cached?.dataMs ?? 0);
     return cached?.bars ?? [];
   }
 }
@@ -158,7 +178,7 @@ function deterministicVerdict(
   const counter =
     direction === "NEUTRAL"
       ? "Nothing in the inputs leans either way."
-      : "This lean comes from headline tone and chatter tone only. Neither has a measured record on this card, and option positioning is not part of it.";
+      : "This lean comes from headline tone and chatter tone only. Its record is the line under the read above, and option positioning is not part of it.";
 
   return {
     direction,
@@ -258,6 +278,19 @@ export async function buildTickerOutlook(ticker: string, _opts?: { forceVerdict?
 
   const verdict = deterministicVerdict(alpha, pivots, spot ?? 0);
 
+  // The lean at the session's first read is kept with a live price, and graded against the next trading
+  // day's close (shared/outlookRecord.ts). The card's own spot can be minutes old or a bar close, so the
+  // price recorded is a fresh quote asked for once per ticker per session, and only if its own time is
+  // inside the regular session.
+  const leanKey = leanRecordKey(t);
+  if (needsLeanRead(leanKey)) {
+    try {
+      const q = (await getQuotes([schwabSymbol]))?.[0];
+      recordLean(leanKey, { direction: verdict.direction, score: alpha.rollup.composite, price: q?.last ?? null, quoteMs: q?.quoteTimeMs ?? null });
+    } catch { /* no live price: nothing is recorded for this read */ }
+  }
+  const leanRecord = gradeAndSummarizeLean(leanKey, bars, _barsFetchedAt.get(schwabSymbol) ?? 0);
+
   return {
     ticker: t,
     asOf: new Date().toISOString(),
@@ -266,5 +299,6 @@ export async function buildTickerOutlook(ticker: string, _opts?: { forceVerdict?
     alpha,
     pivots,
     warnings,
+    leanRecord,
   };
 }
