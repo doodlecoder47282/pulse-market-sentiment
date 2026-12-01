@@ -4,8 +4,10 @@
  * In: the contracts /api/flow/unusual already flags (server/schwabFlow.ts: today's volume at least twice the
  * open interest and at least 100 contracts, from the Schwab chain). Out: the largest by dollars, each with
  * plain facts. What is NOT here, because the Schwab chain does not carry it: whether the volume was bought or
- * sold, whether it was one sweep or many small trades, and who traded. "Last trade at the ask" is a fact
- * about the single most recent trade against the quote at that moment, not about the day's volume.
+ * sold, whether it was one sweep or many small trades, and who traded. "Last trade at the ask" compares the
+ * last trade's price with the bid and ask in the same chain read; the quote may have moved since that trade.
+ * Dollars = contracts traded x 100 shares x the option's mark (Schwab's mark when inside the bid and ask,
+ * else the last trade or the middle of the quote: server/schwabFlow.ts calcMid).
  */
 export interface FlowContractIn {
   type: "C" | "P"; strike: number; expiration: string; dte: number;
@@ -36,10 +38,28 @@ export function tickerFlowRows(contracts: FlowContractIn[] | null | undefined, m
     type: c.type, strike: c.strike, dte: c.dte,
     expiry: /^\d{4}-\d{2}-\d{2}$/.test(c.expiration) ? `${c.expiration.slice(5, 7)}/${c.expiration.slice(8, 10)}` : c.expiration,
     dollars: c.notional, volume: c.volume, openInterest: c.openInterest,
-    against: c.isNewStrike || !(c.openInterest > 0) ? "no open interest before today" : `${(c.volume / c.openInterest).toFixed(1)}x open interest`,
+    against: c.isNewStrike || !(c.openInterest > 0) ? "no open interest before this session" : `${(c.volume / c.openInterest).toFixed(1)}x open interest`,
     lastTrade: c.tag && LAST_TRADE[c.tag] ? LAST_TRADE[c.tag] : null,
   }));
   return { rows, leftOut: sorted.length - rows.length, calls: ok.filter((c) => c.type === "C").length, puts: ok.filter((c) => c.type === "P").length };
+}
+
+/** The scan keeps at most this many contracts, largest dollars first (server/schwabFlow.ts `limit`). */
+export const FLOW_SCAN_LIMIT = 200;
+/** The scan reads expiries out to this many days (server/schwabFlow.ts `maxDte`). */
+export const FLOW_SCAN_DAYS = 90;
+
+/**
+ * One spelling of a ticker for every card: upper case; a bare cash-index name gets Schwab's "$" ("SPX" ->
+ * "$SPX"); a class share takes Schwab's slash ("BRK.B" and "BRK-B" -> "BRK/B"). Anything else passes through.
+ */
+const CASH_INDEXES = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "XSP"]);
+export function tickerSpelling(raw: string): string {
+  const s = String(raw ?? "").trim().toUpperCase().replace(/[^A-Z0-9.$/-]/g, "").slice(0, 10);
+  if (!s) return "";
+  if (CASH_INDEXES.has(s)) return `$${s}`;
+  const cls = /^([A-Z]{1,5})[.-]([A-Z])$/.exec(s);
+  return cls ? `${cls[1]}/${cls[2]}` : s;
 }
 
 export function flowMoney(n: number): string {

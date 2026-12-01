@@ -8,10 +8,12 @@ import { Input } from "@/components/ui/input";
 import TickerHeatmapCard from "@/components/TickerHeatmapCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
+import { tickerSpelling } from "@shared/tickerFlow";
 
 const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL", "IWM"];
 const KEY = "batcave:ticker-desk";
-const clean = (s: string) => s.trim().toUpperCase().replace(/[^A-Z0-9.$/-]/g, "").slice(0, 10);
+// One spelling for all three cards (index names get "$", class shares the slash): shared/tickerFlow.ts.
+const clean = tickerSpelling;
 
 function saved(): string {
   try { const s = clean(window.localStorage.getItem(KEY) ?? ""); if (s) return s; } catch { /* storage blocked: the default below */ }

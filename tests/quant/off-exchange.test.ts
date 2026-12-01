@@ -61,7 +61,10 @@ test("the recorder samples fresh stock quotes only, keeps one row per trade, and
   const st = read("server/offExchangeStore.ts");
   assert.match(st, /PRIMARY KEY \(symbol, trade_ms, price, size\)/);
   assert.match(st, /INSERT OR IGNORE INTO sampled_prints/);
-  assert.match(st, /const SYMBOL_OK = \/\^\[A-Z\]\[A-Z0-9\.\\-\]\{0,9\}\$\//, "no index, future or option symbol");
+  assert.match(st, /const SYMBOL_OK = \/\^\[A-Z\]\[A-Z0-9\.\\-\\\/\]\{0,9\}\$\//, "no index, future or option symbol");
+  const ok = /^[A-Z][A-Z0-9.\-\/]{0,9}$/;
+  for (const s of ["SPY", "BRK/B", "BRK.B", "NVDA"]) assert.equal(ok.test(s), true, s);
+  for (const s of ["$SPX", "/ES", "SPY   261204C00700000", "", "spy"]) assert.equal(ok.test(s), false, s);
   assert.match(st, /if \(reading \|\| !isSessionOpen\(\)\) return;/);
   assert.match(st, /getQuotes\(list, \{ restOnly: true \}\)/, "one batched REST read for the whole list: streamed tickers are sampled too");
   assert.match(st, /everyMs = 30_000/, "no faster than the quote read's own 30 s keep");

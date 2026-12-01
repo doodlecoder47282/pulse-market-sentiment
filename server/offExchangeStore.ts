@@ -33,7 +33,7 @@ export const WATCH_DAYS = 7;
 export const WATCH_MAX = 40;
 const DAY = 86_400_000;
 
-const SYMBOL_OK = /^[A-Z][A-Z0-9.\-]{0,9}$/; // a stock or ETF ticker: no index ($SPX), future (/ES) or option symbol
+const SYMBOL_OK = /^[A-Z][A-Z0-9.\-\/]{0,9}$/; // a stock or ETF ticker (BRK/B included): no index ($SPX), future (/ES starts with a slash) or option symbol (spaces)
 
 /** Called for every fresh Schwab stock quote. Never throws: recording must not break a quote read. */
 export function recordSampledPrint(symbol: string, q: { tradeTime?: unknown; lastPrice?: unknown; lastSize?: unknown; lastMICId?: unknown }): void {

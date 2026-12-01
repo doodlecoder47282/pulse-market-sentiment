@@ -15,7 +15,7 @@ test("rows are the largest by dollars, with facts only", () => {
   assert.equal(r.rows[1].lastTrade, null);
   assert.equal(r.leftOut, 1); assert.equal(r.calls, 1); assert.equal(r.puts, 2);
   const all = tickerFlowRows([c("P", 92, 242_000, { openInterest: 0, isNewStrike: true })]);
-  assert.equal(all.rows[0].against, "no open interest before today", "never a made-up ratio for a strike with no open interest");
+  assert.equal(all.rows[0].against, "no open interest before this session", "never a made-up ratio for a strike with no open interest");
   assert.deepEqual(tickerFlowRows(null).rows, []);
   assert.deepEqual(tickerFlowRows([c("C", 95, NaN)]).rows, []);
 });
@@ -37,7 +37,7 @@ test("one ticker box drives the three cards; each card still works alone", () =>
   const desk = r("components/TickerDesk.tsx");
   for (const c of ["<TickerHeatmapCard symbol={symbol} />", "<TickerFlowCard symbol={symbol} />", "<OffExchangeCard symbol={symbol} />"]) assert.ok(desk.includes(c), c);
   assert.ok(desk.indexOf("<TickerHeatmapCard") < desk.indexOf("<TickerFlowCard") && desk.indexOf("<TickerFlowCard") < desk.indexOf("<OffExchangeCard"));
-  assert.match(desk, /replace\(\/\[\^A-Z0-9\.\$\/-\]\/g, ""\)\.slice\(0, 10\)/, "what is typed is cleaned before it is used or saved");
+  assert.match(desk, /const clean = tickerSpelling;/, "what is typed is cleaned and spelled one way before it is used or saved");
   for (const f of ["components/TickerHeatmapCard.tsx", "components/OffExchangeCard.tsx"]) {
     const c = r(f);
     assert.match(c, /const symbol = controlled \?\? own;/);
@@ -46,4 +46,18 @@ test("one ticker box drives the three cards; each card still works alone", () =>
   const d = r("pages/dashboard.tsx");
   assert.equal(d.split("<TickerDesk />").length - 1, 1);
   assert.ok(!/<OffExchangeCard \/>|<TickerHeatmapCard \/>/.test(d), "the cards are not also rendered on their own");
+});
+
+test("one spelling of a ticker for all three cards", async () => {
+  const { tickerSpelling } = await import("../../shared/tickerFlow.ts");
+  assert.deepEqual(["spy", " nvda ", "SPX", "$SPX", "BRK.B", "BRK-B", "BRK/B", "vix", "", "a;b<c>"].map(tickerSpelling), ["SPY", "NVDA", "$SPX", "$SPX", "BRK/B", "BRK/B", "BRK/B", "$VIX", "", "ABC"]);
+});
+
+test("the flow card says what the dollars are, when the quote was read, and passes on a stale-scan note", () => {
+  const card = readFileSync(new URL("../../client/src/components/TickerFlowCard.tsx", import.meta.url), "utf8");
+  assert.match(card, /Dollars are contracts traded × 100 shares × the option's mark\./);
+  assert.match(card, /compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade/);
+  assert.match(card, /\{d\?\.note && !unavailable && v && v\.rows\.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">/);
+  assert.match(card, /expiring within \{FLOW_SCAN_DAYS\} days that traded at least twice their open interest in the latest session/);
+  assert.ok(!/\btoday\b/.test(card), "the session's volume is not called today's: overnight it is the last session's");
 });

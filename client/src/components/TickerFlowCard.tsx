@@ -1,13 +1,13 @@
 // client/src/components/TickerFlowCard.tsx
 //
 // One ticker's unusual option activity as rows to scan (shared/tickerFlow.ts): the contracts whose volume
-// today is at least twice their open interest, largest dollars first. Facts from the Schwab chain only.
+// in the latest session is at least twice their open interest, largest dollars first. Facts from the Schwab chain only.
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
-import { tickerFlowRows, flowMoney, type FlowContractIn } from "@shared/tickerFlow";
+import { tickerFlowRows, flowMoney, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
 interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null }
 
@@ -27,7 +27,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
           <span>Unusual option activity · {symbol}</span>
-          <span className="text-[11px] font-normal text-muted-foreground">contracts trading at least twice their open interest today, largest dollars first</span>
+          <span className="text-[11px] font-normal text-muted-foreground">contracts expiring within {FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -38,7 +38,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
         ) : unavailable ? (
           <p className="text-sm text-amber-300" data-testid="ticker-flow-reason">Not shown: {d.note ?? "the option chain could not be read"}</p>
         ) : v.rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground" data-testid="ticker-flow-empty">No contract in {symbol} has traded twice its open interest (and at least 100 contracts) in this read.{d.note ? ` ${d.note}` : ""}</p>
+          <p className="text-sm text-muted-foreground" data-testid="ticker-flow-empty">No contract in {symbol} expiring within {FLOW_SCAN_DAYS} days has traded twice its open interest (and at least 100 contracts) in the latest session.{d.note ? ` ${d.note}` : ""}</p>
         ) : (
           <>
             <ul className="divide-y divide-border/40 rounded-md border border-border/60" data-testid="ticker-flow-rows">
@@ -56,13 +56,15 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
               ))}
             </ul>
             <p className="text-xs text-muted-foreground" data-testid="ticker-flow-basis">
-              {v.calls} call{v.calls === 1 ? "" : "s"} and {v.puts} put{v.puts === 1 ? "" : "s"} flagged{v.leftOut > 0 ? `; ${v.leftOut} smaller not shown` : ""}. Read {etDayTimeLabel(d.asOf * 1000)}. Dollars are contracts traded today times the mid price.
+              {v.calls + v.puts >= FLOW_SCAN_LIMIT ? `The ${FLOW_SCAN_LIMIT} largest flagged contracts: ` : ""}{v.calls} call{v.calls === 1 ? "" : "s"} and {v.puts} put{v.puts === 1 ? "" : "s"} flagged{v.leftOut > 0 ? `; ${v.leftOut} smaller not shown` : ""}. Read {etDayTimeLabel(d.asOf * 1000)}. Dollars are contracts traded × 100 shares × the option's mark.
             </p>
           </>
         )}
+        {/* A scan re-served after a failed read says so, whether or not it has rows. */}
+        {d?.note && !unavailable && v && v.rows.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">{d.note}</p>}
         <details className="text-xs text-muted-foreground" data-testid="ticker-flow-method">
           <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What this can and cannot say</summary>
-          <p className="mt-1">Blue is a call, red is a put. A row is here because more contracts changed hands today than existed at the last close. It does not say whether the contracts were bought or sold, whether it was one large order or many small ones, or who traded. "Last trade at the ask" describes only the single most recent trade against the quote at that moment. A count of activity, not a forecast.</p>
+          <p className="mt-1">Blue is a call, red is a put. A row is here because more contracts changed hands in the latest session than existed at the close before it. It does not say whether the contracts were bought or sold, whether it was one large order or many small ones, or who traded. "Last trade at the ask" compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade. A count of activity, not a forecast.</p>
         </details>
       </CardContent>
     </Card>
