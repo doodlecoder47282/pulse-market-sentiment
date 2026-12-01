@@ -67,3 +67,12 @@ test("headline answer lines: dealer levels from what was read; missing inputs ar
   assert.doesNotMatch(h, /topLine: headlineRegime \|\| \(known \? `\$\{cap\(regimeWord\(currentRegime\)\)\} regime; the 20-minute/, "Trade Desk does not lead with forecast wording");
   assert.match(h, /the predictor did not answer/);
 });
+
+test("Crypto: the desk read and the lists are the main view; the brief's sections, the market context and the structure notes start closed", () => {
+  const c = readFileSync(new URL("../../client/src/components/CryptoPanel.tsx", import.meta.url), "utf8");
+  assert.match(c, /<QuickDetails id="crypto-context" startClosed /);
+  assert.match(c, /<QuickDetails id="crypto-structure" startClosed [^>]*>\s*<MemeStructureSection \/>\s*<\/QuickDetails>/);
+  const b = readFileSync(new URL("../../client/src/components/CryptoAlphaBrief.tsx", import.meta.url), "utf8");
+  assert.match(b, /const \[open, setOpen\] = useState\(false\);/);
+  assert.ok(b.indexOf('data-testid="crypto-alpha-brief-headline"') < b.indexOf("{open && ("), "the headline shows while the sections are closed");
+});
