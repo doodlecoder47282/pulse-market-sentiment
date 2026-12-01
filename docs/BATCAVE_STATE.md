@@ -3729,3 +3729,22 @@ Not verified: the format of Nasdaq's `gmt` values (after #250 deploys, read the 
 times note); today's morning levels graded in the record (after the close).
 Next: read #250 live; then V26 (trim Signals) and V25 (make the Chart-tab cards findable).
 
+## 2026-12-01, 3:41 PM ET: master list on hold; the ticker read
+
+Owner direction: compile a per-ticker read on the Chart tab (gamma levels, chart levels with the 4-hour
+weighted up, the option-implied distribution, SPX backdrop, the ticker against the market, VIX, earnings and
+news); no tab doing another's job; the master list on hold, with a record kept. Plan TR1 to TR6 is at the
+top of `docs/MASTER_FIX_LIST.md`.
+
+Since 2:05 PM: #250 (Nasdaq's time is under `gmt`; Eastern or GMT decided from anchor releases), #252 (only
+exact-US rows, filed under their New York day), #253 (Signals trim: live columns, full record and this
+week's levels closed by default; record summary line). Seen live at 3:02 PM: the calendar line names
+today's US releases with times.
+
+A mistake to keep: the review fixes for #250 were written by a script that failed, the failure was not
+checked, #250 merged without them, and the owner was told they were in. Corrected to him at 2:20 PM and
+shipped in #252. Rule: after any scripted edit, check the exit status and the diff before committing, and
+the remote head before merging.
+
+Next: TR1.
+
