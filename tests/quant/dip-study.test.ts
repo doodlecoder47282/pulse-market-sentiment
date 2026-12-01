@@ -39,7 +39,7 @@ test("a 2% drop today: past drops of that size are counted with what followed, t
   assert.deepEqual(by, { 1: [1, 3], 5: [2, 3], 20: [2, 3] });
   assert.match(s.lines[0], /^SPX is -2\.1% at the last close\. Past cases of a one-day drop of 2% or more in 2\.4 years of daily closes: 3\. Too few to read much into \(under 20\)\.$/);
   assert.match(s.lines[1], /^After those: the next session: higher in 1 of 3 \(middle case -0\.1%, worst -0\.5%\); 5 sessions later: higher in 2 of 3 /);
-  assert.match(s.lines[s.lines.length - 2], /^For comparison, any day in the same history: the next session higher in \d+ of \d+; 5 sessions later higher in \d+ of \d+; 20 sessions later higher in \d+ of \d+\.$/);
+  assert.match(s.lines[s.lines.length - 2], /^For comparison, any day in the same history \(every day counted, so these overlap\): the next session higher in \d+ of \d+; 5 sessions later higher in \d+ of \d+; 20 sessions later higher in \d+ of \d+\.$/);
   assert.match(s.lines[s.lines.length - 1], /^Counts of what happened, not a forecast/);
   assert.doesNotMatch(s.lines.join(" "), /\bbuy\b|\bsell\b|should|likely|signal|chance|probab/i);
 });
@@ -59,6 +59,8 @@ test("the fear gauge split uses the side it is on now, and only days whose gauge
   const drop = s.found[0];
   assert.deepEqual([drop.vix?.side, drop.vix?.cases], ["above", 2]);
   assert.match(s.lines[2], /^Of those, with the fear gauge at 20 or more that day, as it is now: 2\. the next session: higher in 2 of 2/);
+  const gap = dipStudy({ name: "SPX", days: series(ev, 97.9), vixNow: 24, vixByDay: { d100: 25, d300: 31 } });
+  assert.match(gap.lines[2], /as it is now: 2 \(1 more had no gauge close on record\)\./);
   const none = dipStudy({ name: "SPX", days: series(ev, 97.9) });
   assert.equal(none.found[0].vix, null);
 });
@@ -77,4 +79,20 @@ test("a pullback is counted from the day the close first went that far under its
 test("under a year of closes: unavailable, with the count", () => {
   const s = dipStudy({ name: "NEW", days: series({}).slice(0, 120) });
   assert.deepEqual([s.state, s.reason], ["unavailable", "only 120 daily closes: at least a year is needed to count past cases"]);
+});
+
+test("a running price is never the outcome of a past case; a settled close is", () => {
+  // A drop on the second-to-last day; the last day is higher.
+  const ev: Record<number, number> = { 100: 97.5, 101: 100, 598: 97.5 };
+  const settled = dipStudy({ name: "SPX", days: series(ev, 95.4) });
+  const running = dipStudy({ name: "SPX", days: series(ev, 95.4), lastIsRunning: true });
+  const next = (s: ReturnType<typeof dipStudy>) => s.found.find((f) => f.kind === "drop")!.after.find((a) => a.horizon === 1)!;
+  assert.deepEqual([next(settled).n, next(settled).higher], [2, 1], "yesterday's drop is scored against today's settled close");
+  assert.deepEqual([next(running).n, next(running).higher], [1, 1], "and not against a price from a session still open");
+  assert.equal(running.baseline[0].n, settled.baseline[0].n - 1);
+});
+
+test("a failed read is said as a failed read, not as a short history", () => {
+  const s = dipStudy({ name: "SPX", days: [], readFailed: "Schwab not connected" });
+  assert.deepEqual([s.state, s.reason], ["unavailable", "the price history could not be read just now (Schwab not connected)"]);
 });

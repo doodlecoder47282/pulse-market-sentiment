@@ -18,7 +18,8 @@ const _cache = new Map<string, { ts: number; body: DipStudyResponse }>();
 
 export interface DipStudyResponse extends DipStudy { symbol: string; asOf: number; priceTimeMs: number | null; lastIsRunning: boolean }
 
-async function closes(symbol: string): Promise<DayClose[]> {
+/** `failed`: the reason when the read itself failed (not connected, an error, the throttle); null when it answered. */
+async function closes(symbol: string): Promise<{ days: DayClose[]; failed: string | null }> {
   const resp: any = await getPriceHistory(symbol, "year", YEARS, "daily", 1);
   const out: DayClose[] = [];
   for (const c of resp?.candles ?? []) {
@@ -27,7 +28,8 @@ async function closes(symbol: string): Promise<DayClose[]> {
     const day = barDay(Math.floor(t / 1000));
     if (out.length && out[out.length - 1].day === day) out[out.length - 1] = { day, close }; else out.push({ day, close });
   }
-  return out;
+  const failed = !out.length && (resp?.dataState === "unavailable" || resp?.error || resp?.reason) ? String(resp?.reason ?? resp?.error ?? "no answer from the data feed") : null;
+  return { days: out, failed };
 }
 
 const off = (symbol: string, reason: string, nowMs: number): DipStudyResponse => ({
@@ -42,7 +44,7 @@ export async function buildDipStudy(raw: string, nowMs: number = Date.now()): Pr
   const hit = _cache.get(key);
   if (hit && nowMs - hit.ts < TTL_MS) return hit.body;
 
-  const days = await closes(key);
+  const { days, failed } = await closes(key);
   // Today's price, when the daily bars do not hold today yet: the quote, only if it was made in today's session.
   const today = etDate(nowMs);
   let priceTimeMs: number | null = null, lastIsRunning = false;
@@ -64,10 +66,10 @@ export async function buildDipStudy(raw: string, nowMs: number = Date.now()): Pr
   } catch { /* no quote: the read is as of the last daily close */ }
 
   let vixByDay: Record<string, number> | undefined;
-  try { vixByDay = Object.fromEntries((await closes("$VIX")).map((d) => [d.day, d.close])); } catch { vixByDay = undefined; }
+  try { vixByDay = Object.fromEntries((await closes("$VIX")).days.map((d) => [d.day, d.close])); } catch { vixByDay = undefined; }
 
-  const body: DipStudyResponse = { symbol: key, asOf: nowMs, priceTimeMs, lastIsRunning, ...dipStudy({ name: key.replace(/^\$/, ""), days, lastIsRunning, vixByDay, vixNow }) };
-  _cache.set(key, { ts: nowMs, body });
+  const body: DipStudyResponse = { symbol: key, asOf: nowMs, priceTimeMs, lastIsRunning, ...dipStudy({ name: key.replace(/^\$/, ""), days, lastIsRunning, vixByDay, vixNow, readFailed: failed }) };
+  if (failed == null) _cache.set(key, { ts: nowMs, body });
   if (_cache.size > 200) _cache.delete(_cache.keys().next().value as string);
   return body;
 }

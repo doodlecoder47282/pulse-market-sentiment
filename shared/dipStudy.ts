@@ -26,7 +26,7 @@ export const VIX_SPLIT = 20;
 const HIGH_WINDOW = 20;
 
 export interface AfterCount { horizon: number; n: number; higher: number; median: number | null; worst: number | null; best: number | null }
-export interface DipCase { kind: "drop" | "rally" | "pullback"; size: number; cases: number; firstDay: string | null; lastDay: string | null; after: AfterCount[]; vix: { side: "above" | "below"; cases: number; after: AfterCount[] } | null }
+export interface DipCase { kind: "drop" | "rally" | "pullback"; size: number; cases: number; firstDay: string | null; lastDay: string | null; after: AfterCount[]; vix: { side: "above" | "below"; cases: number; unknown: number; after: AfterCount[] } | null }
 export interface DipStudy {
   state: "ok" | "quiet" | "unavailable";
   reason: string | null;
@@ -41,10 +41,11 @@ export interface DipStudy {
 
 const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-function afterOf(closes: readonly number[], idx: readonly number[]): AfterCount[] {
+/** `end`: the last index usable as an outcome. A running price is not an outcome: the session has not finished. */
+function afterOf(closes: readonly number[], idx: readonly number[], end: number): AfterCount[] {
   return HORIZONS.map((h) => {
     const rets: number[] = [];
-    for (const i of idx) if (i + h < closes.length) rets.push((closes[i + h] / closes[i] - 1) * 100);
+    for (const i of idx) if (i + h <= end) rets.push((closes[i + h] / closes[i] - 1) * 100);
     return { horizon: h, n: rets.length, higher: rets.filter((r) => r > 0).length, median: median(rets), worst: rets.length ? Math.min(...rets) : null, best: rets.length ? Math.max(...rets) : null };
   });
 }
@@ -82,11 +83,14 @@ export interface DipInput {
   vixByDay?: Readonly<Record<string, number>>;
   /** The fear gauge now. */
   vixNow?: number | null;
+  /** Set when the history could not be read at all: said as that, not as a short history. */
+  readFailed?: string | null;
 }
 
 export function dipStudy(i: DipInput): DipStudy {
   const days = i.days.filter((d) => d && Number.isFinite(d.close) && d.close > 0);
   const base = { sessions: days.length, fromDay: days[0]?.day ?? null, toDay: days[days.length - 1]?.day ?? null, movePct: null, underHighPct: null, found: [] as DipCase[], baseline: [] as AfterCount[], lines: [] as string[] };
+  if (i.readFailed != null && !days.length) return { ...base, state: "unavailable", reason: `the price history could not be read just now${i.readFailed ? ` (${i.readFailed})` : ""}` };
   if (days.length < 260) return { ...base, state: "unavailable", reason: `only ${days.length} daily closes: at least a year is needed to count past cases` };
   const c = days.map((d) => d.close);
   const n = c.length, last = n - 1;
@@ -95,17 +99,19 @@ export function dipStudy(i: DipInput): DipStudy {
   const movePct = ret(last), underHighPct = under(last);
   // Past days only: the day being read is never one of its own cases.
   const past = Array.from({ length: last - HIGH_WINDOW }, (_, k) => k + HIGH_WINDOW);
-  const baseline = afterOf(c, past);
+  const end = i.lastIsRunning ? last - 1 : last;
+  const baseline = afterOf(c, past, end);
 
   const vixSide = i.vixNow != null && Number.isFinite(i.vixNow) ? (i.vixNow >= VIX_SPLIT ? "above" : "below") as "above" | "below" : null;
   const withVix = (idx: number[]) => {
     if (!vixSide || !i.vixByDay) return null;
     const sub = idx.filter((k) => { const v = i.vixByDay![days[k].day]; return v != null && Number.isFinite(v) && (vixSide === "above" ? v >= VIX_SPLIT : v < VIX_SPLIT); });
-    return { side: vixSide, cases: sub.length, after: afterOf(c, sub) };
+    const unknown = idx.filter((k) => { const v = i.vixByDay![days[k].day]; return v == null || !Number.isFinite(v); }).length;
+    return { side: vixSide, cases: sub.length, unknown, after: afterOf(c, sub, end) };
   };
   const mk = (kind: DipCase["kind"], size: number, raw: number[]): DipCase => {
     const idx = spaced(raw);
-    return { kind, size, cases: idx.length, firstDay: idx.length ? days[idx[0]].day : null, lastDay: idx.length ? days[idx[idx.length - 1]].day : null, after: afterOf(c, idx), vix: withVix(idx) };
+    return { kind, size, cases: idx.length, firstDay: idx.length ? days[idx[0]].day : null, lastDay: idx.length ? days[idx[idx.length - 1]].day : null, after: afterOf(c, idx, end), vix: withVix(idx) };
   };
 
   const found: DipCase[] = [];
@@ -130,9 +136,9 @@ export function dipStudy(i: DipInput): DipStudy {
     const few = f.cases < DIP_MIN_CASES ? ` Too few to read much into (under ${DIP_MIN_CASES}).` : "";
     lines.push(`${today}. Past cases of ${what} in ${years} years of daily closes: ${f.cases}.${few}`);
     if (f.cases) lines.push(`After those: ${f.after.map(countsLine).join("; ")}.`);
-    if (f.vix && f.cases) lines.push(`Of those, with the fear gauge ${f.vix.side === "above" ? `at ${VIX_SPLIT} or more` : `under ${VIX_SPLIT}`} that day, as it is now: ${f.vix.cases}${f.vix.cases ? `. ${f.vix.after.map(countsLine).join("; ")}` : ""}.`);
+    if (f.vix && f.cases) lines.push(`Of those, with the fear gauge ${f.vix.side === "above" ? `at ${VIX_SPLIT} or more` : `under ${VIX_SPLIT}`} that day, as it is now: ${f.vix.cases}${f.vix.unknown ? ` (${f.vix.unknown} more had no gauge close on record)` : ""}${f.vix.cases ? `. ${f.vix.after.map(countsLine).join("; ")}` : ""}.`);
   }
-  lines.push(`For comparison, any day in the same history: ${baseline.map((a) => `${horizonWords(a.horizon)} higher in ${a.higher} of ${a.n}`).join("; ")}.`);
+  lines.push(`For comparison, any day in the same history (every day counted, so these overlap): ${baseline.map((a) => `${horizonWords(a.horizon)} higher in ${a.higher} of ${a.n}`).join("; ")}.`);
   lines.push(`Counts of what happened, not a forecast: cases bunch together in the same weeks (ones under ${CASE_GAP} sessions apart count once), and the next case need not go the way the past ones did.`);
   return { ...base, state: "ok", reason: null, movePct, underHighPct, found, baseline, lines };
 }
