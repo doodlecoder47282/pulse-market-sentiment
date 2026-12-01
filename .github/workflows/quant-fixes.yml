@@ -324,8 +324,17 @@ jobs:
               const quiet = !["Sat", "Sun"].includes(p.weekday) && mins < 9 * 60 + 45;
               const whales = Object.values(j.byTicker || {}).flatMap((t) => t.whales || []);
               const reasonsOk = whales.every((w) => /premium \((at observed prices|volume x mid, first scan)\)/.test(w.reason || ""));
-              const ok = j.dataState === "ok" && j.tickersScanned >= 10 && reasonsOk && (quiet ? true : whales.length >= 1);
-              console.log((ok ? "PASS" : "FAIL") + " whale flow preview: state " + j.dataState + ", " + j.tickersScanned + " tickers, " + j.totalScanned + " contracts, " + whales.length + " whales" + (quiet ? " (pre-open: none expected)" : "") + (whales[0] ? ", e.g. " + whales[0].symbol + " " + whales[0].occ.trim() + " " + whales[0].reason : ""));
+              // The sample sweeps are placed at a 0.30-0.55 delta as of the PRIOR close and keep that strike all day.
+              // After a large enough sample move every one of them can sit outside the whale gate's delta band
+              // (2026-11-30: deltas 0.11 to 0.14 and 0.82), and the gate is then right to show none. That day is
+              // told apart from a broken scan by the rejections: the gate tests premium, side and days to expiry
+              // BEFORE delta, so a "|delta|=... outside" rejection is a sweep that got through all three and was
+              // turned away for drift alone. No whales and no such rejection is still a failure.
+              const rejects = Object.values(j.byTicker || {}).flatMap((t) => t.rejected || []);
+              const drifted = rejects.filter((r) => /^\|delta\|=[0-9.]+ outside/.test(r.reason || "")).length;
+              const driftOnly = whales.length === 0 && drifted >= 1;
+              const ok = j.dataState === "ok" && j.tickersScanned >= 10 && reasonsOk && (quiet ? true : whales.length >= 1 || driftOnly);
+              console.log((ok ? "PASS" : "FAIL") + " whale flow preview: state " + j.dataState + ", " + j.tickersScanned + " tickers, " + j.totalScanned + " contracts, " + whales.length + " whales" + (quiet ? " (pre-open: none expected)" : "") + (driftOnly ? " (" + drifted + " sample sweep" + (drifted === 1 ? "" : "s") + " passed premium, side and expiry and were outside the delta band after the day's move)" : "") + (whales[0] ? ", e.g. " + whales[0].symbol + " " + whales[0].occ.trim() + " " + whales[0].reason : ""));
             '
             # Scan any ticker: every section carries a state; an unknown symbol never comes back as zeros; a bad symbol is 400.
             curl -s -m 60 "$B/api/scan?symbol=SPY" > rep/demo/scan-spy.json
