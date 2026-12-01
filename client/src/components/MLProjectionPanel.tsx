@@ -35,6 +35,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { friendlyError } from "@/lib/friendlyError";
 import { apiRequest } from "@/lib/queryClient";
 import { sqrtTimeExtension } from "@shared/coneExtension";
 import {
@@ -814,26 +815,18 @@ export default function MLProjectionPanel() {
   }
 
   if (error || !data) {
+    // Seen live 2026-11-30 during a restart: the request failed and the card still carried a title that
+    // promised a path, over words that blamed the ML service. Neither was known. Say only what is known.
     return (
       <Card data-testid="panel-ml-projection" className="border-border/60">
-        <CardHeader>
-          <CardTitle>SPY — Projected Path</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
-            <span className="text-muted-foreground">
-              ML service unreachable
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => refetch()}
-              data-testid="button-refresh-ml-projection"
-            >
-              <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-              retry
-            </Button>
-          </div>
+        <CardContent className="space-y-2 p-4">
+          <div className="text-sm font-semibold text-foreground" data-testid="ml-lab-not-read">The ML lab could not be read. Nothing here is a model output.</div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {error ? `The request for it failed: ${friendlyError(error, "the server did not answer")}.` : "The server answered with nothing to show."} This says nothing about whether the service is running; it is asked again on its own, or now with the button.
+          </p>
+          <Button size="sm" variant="outline" className="min-h-[44px] lg:min-h-0" onClick={() => refetch()} data-testid="button-refresh-ml-projection">
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> check again
+          </Button>
         </CardContent>
       </Card>
     );
