@@ -1,11 +1,42 @@
 # Batcave master fix list
 
-Version 5 · updated 2026-12-01, 6:05 AM ET (version 4: 2:45 AM ET that day; version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
+Version 6 · updated 2026-12-01, 10:10 AM ET (version 5: 6:05 AM ET that day; version 4: 2:45 AM ET that day; version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
 `docs/OPERATING_FRAMEWORK.md`. Every fix still needed, tab by tab, the order to do them in, and what can
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
-## Where things stand (2026-12-01, 6:05 AM ET)
+## Where things stand (2026-12-01, 10:10 AM ET)
+
+Owner, 9:04 to 9:07 AM: the SPX same-day (0DTE) levels are "the most important and critical" thing on the
+terminal and must be "calculated 100% correct"; offer them on Signals in the shape of a friend's sheet
+(levels above and below in order, the why, VIX, the calendar); and "what have we gotten done" on dark pools.
+
+Merged and seen live since 6:05 AM (#237 to #240):
+
+| Change | What it did | Seen on the live site |
+|---|---|---|
+| #237 | Chart gamma strip and level lines in the site's words (Ceiling, Turning point, Floor, Max pain); sizes as dollars per 1% move; the badge short, the model sentence beside it | Yes, 6:51 AM, computer and 375 px |
+| #238 | A measured record for the Outlook card's lean (V4): first read of each session with a live in-session price, graded on the next trading day's close from bars fetched after it settled | Yes: "Not measured yet" before the open; at 9:43 AM "1 session recorded, 1 with no lean, none graded" |
+| #239 | Chart header says when its price is from ("last chart bar: Nov 30, 3:55 PM ET") when the last bar is not current | Yes, 8:06 AM; gone in session as intended |
+| #240 | Level board says which rows include option levels (only SPX) | Yes, 8:45 AM |
+
+Reviewed and queued to merge after 10:00 AM (no merges 9:20 to 10:00): #241 the alert strip in the site's
+words; #242 a second, separate calculation that checks the SPX 0DTE ceiling, floor, pin level and turning
+point (V19); #243 the level sheet on the Today card (V20).
+
+Opening check, 9:43 AM ET, build aac4c2fa:
+
+- **Off-exchange levels (V16): the assumptions hold.** Of 54 SPY trades sampled since 9:30, 24 carried XADF
+  (off exchange); the rest XNAS 13, ARCX 5, BATS 3, IEGX 3, XNYS 3, BATY 1, EDGA 1, MEMX 1. FINN, FINC and
+  FINY did not appear: Schwab reports off-exchange trades under XADF. Sizes are shares: $735, 24 trades,
+  8,471 shares, $6.2M. NVDA: $157, 6 trades, 2,097 shares.
+- **Today card:** SPX 7,370, ceiling 7,400, floor 7,360, turning point 7,339 (calmer side). With volume:
+  turning point 7,350, floor 7,365. The friend's sheet for the same morning named 7,400 and 7,360 as its edges.
+- **Two-measure morning record (#216):** today is logged both ways, with different levels; graded after the close.
+- **Unusual option activity (V18):** live rows (735 put expiring today, 36,439 traded, 17.2 times open interest).
+- **Not checked:** the request count in session (X16): it is not shown on these tabs.
+
+## Earlier: where things stood (2026-12-01, 6:05 AM ET)
 
 Seven more changes merged between 2:45 AM and 5:50 AM (#228 to #235, less #231 which was version 4 of this
 list). All were seen on the live site (build f3800a0c at 5:58 AM ET).
@@ -541,7 +572,7 @@ the Outlook map and Trade Desk rows were built to it on the owner's instruction 
 | V1 | Outlook | The map draws two lines each way, joins levels within a few points, shows short names; full names in the list. | At most five labels, none touching | DONE #206, seen live: 5 labels, none touching |
 | V2 | Outlook | Level names move off the chart into a clean list beside it; one sentence above ("between a ceiling 15 points up and a floor 10 down"). | Chart with no text on it but the price | DONE #215 and #224, seen live: the picture carries only the price |
 | V3 | Chart (AI Outlook) | Audit the calculations first (C10, and the card's own "heuristic", "no fitted win prob", "coverage untested"). Then: verdict sentence, three levels with distances in points, what would change the read, the 30-day range as one bar instead of the cone, quant terms behind "Show the detail". Works for any ticker. | One screen | Audit DONE #208, seen live. The one-bar range and three-level layout from the mock-up are not built |
-| V4 | Chart (AI Outlook) | A record for the verdict, or the plain statement "not measured yet" until there is one. | One line | "hand-set, no record yet" is on the card (#208). A measured record is not built |
+| V4 | Chart (AI Outlook) | A record for the verdict, or the plain statement "not measured yet" until there is one. | One line | DONE #238, seen live. The grading rule (next trading day's close) is the builder's choice: the card never stated a time frame. Only sessions when the outlook was read are in the record |
 | V5 | Trade Desk | One line per ticker (where it is, next level up, next level down); the full read opens on tap. The regime and volatility notes move below the tickers. | Under 600 words before anything is opened (4,986 today) | DONE #209, #217, #221, seen live: 373 words |
 | V6 | Signals | Keep the top card. Everything under it grouped into four closed sections (today's options, this week, flow, records) instead of eleven open screens. | Two screens (11.9 today) | DONE #212 and #229, seen live: 996 words, 2.8 screens (the Today card is 793 of them) |
 | V7 | Models | One read at the top; one chart; the level table. The chain audit, pivot chart, scenario matrix, ML lab and playbook each behind their own closed control. Finish M11 (chart labels on a phone) and M16 (remaining shorthand) here. | Two screens (7.4 today) | DONE #212, #219, #230, seen live: 1,318 words, 4.4 screens, no shorthand. Still over two screens: the model view itself is long. M11: no overlapping chart text at 375 px on 2026-11-30; a tag on a path line not measured |
@@ -553,9 +584,13 @@ the Outlook map and Trade Desk rows were built to it on the owner's instruction 
 | V13 | Crypto | Watch list as rows like the Trade Desk; score explained once, not on every row. | Two screens | DONE as #226, seen live: 326 words. One-line rows like the Trade Desk not built |
 | V14 | Every tab | One shared header strip (price, state, time of the read) and one shared card style, so the eye finds the same thing in the same place. Done as each tab is rebuilt, not as a separate sweep. | n/a | In part: every reworked tab uses the same closed-section control and tab headline. One shared header strip not built |
 | V15 | New (owner, 2026-12-01) | A per-ticker heat map like the owner's friend's: strikes down, expiries across, the price as a line through it, ceiling, floor and turning point marked at the right edge, trimmed to strikes near the price, any ticker. Schwab chain only. | One screen | DONE #232, #233, #234, seen live. One ticker box on the Chart tab drives it; it follows the chart's ticker (#235) |
-| V16 | New (owner, 2026-12-01) | Off-exchange ("dark pool") price levels worked out from the desk's own sampled trades: Schwab's quote names the last trade with its venue code; trades through FINRA's facilities are added up by price. A sample, labelled with its counts. | Three levels and the count they rest on | Built and live (#228, #234): collecting starts at the open. NOT YET VERIFIED: the venue codes Schwab sends and whether trade size is shares. Until then the dollar figures are not to be trusted |
-| V17 | Chart | Main view first for the Chart tab: the chart leads, market-wide panels closed below it; then the outlook card (1,611 px) to the mock-up's layout (verdict, three levels, one range bar). The chart's own banner still reads "POS GAMMA · mean-revert", "CALL WALL", "0Γ FLIP · REGIME PIVOT", "MAX PAIN · EXPIRY GRAVITY": rename to the site's words. | Two screens | Chart first DONE #235 (4.9 screens). Outlook card layout and banner wording not started |
-| V18 | Chart (one ticker) | Unusual option activity for one ticker as rows to scan. | Eight rows | DONE #234, seen live in its empty state before the open; not yet seen with live volume |
+| V16 | New (owner, 2026-12-01) | Off-exchange ("dark pool") price levels worked out from the desk's own sampled trades: Schwab's quote names the last trade with its venue code; trades through FINRA's facilities are added up by price. A sample, labelled with its counts. | Three levels and the count they rest on | DONE #228, #234, verified live 2026-12-01 9:43 AM ET: Schwab sends XADF for off-exchange trades and sizes are shares. The sample is thin on day one ("too few to call a level" under 30 trades) |
+| V17 | Chart | Main view first for the Chart tab: the chart leads, market-wide panels closed below it; then the outlook card (1,611 px) to the mock-up's layout (verdict, three levels, one range bar). The chart's own banner still reads "POS GAMMA · mean-revert", "CALL WALL", "0Γ FLIP · REGIME PIVOT", "MAX PAIN · EXPIRY GRAVITY": rename to the site's words. | Two screens | Chart first DONE #235; strip and line wording DONE #237; price note DONE #239. Outlook card layout (1,611 px) not started |
+| V18 | Chart (one ticker) | Unusual option activity for one ticker as rows to scan. | Eight rows | DONE #234, seen live with volume 2026-12-01 9:43 AM ET |
+| V19 | Signals (SPX 0DTE) | Owner 2026-12-01: these levels must be calculated correctly. A second, separate calculation of the ceiling, floor, pin level and turning point from the raw contract inputs (own math, no shared code), compared on every read; the card says "Checked", which level differs, or "Not checked". It shows the two calculations agree on the arithmetic; it does not check the inputs they share or the method's assumptions. | One line | #242 reviewed (three passes), queued. On the demo chain the two agree at 9:45 AM, noon and 3:30 PM. NOT YET SEEN on a live chain. Found on the way: the turning point's weight did not clean Schwab's -999 marker (fixed in #242) |
+| V20 | Signals (SPX 0DTE) | Owner 2026-12-01: the levels in the shape of a trader's sheet. Phase 1: two columns, above and below the price: the ceiling or floor, what is on the way, up to three levels beyond it in order, in plain words; no trigger, target or arrow wording; the record's own rule for broken and held. | Two short columns | #243 reviewed, queued |
+| V21 | Signals (SPX 0DTE) | Phase 2 of the sheet, one PR each: a VIX line (level, priced range, next levels); today's calendar and earnings; charm by time of day (needs per-strike charm served); a close read from the level odds with its scorecard. | One line each | Not started |
+| V22 | Trade Desk | SPY and QQQ rows carry price-history levels only, so "next level up" can be far (775.64 for SPY on 2026-12-01 while its option ceiling was 740). #240 says so. Adding their own option levels costs two more chain reads every few minutes. | Same rows | Owner decision |
 
 Each tab follows the framework's nine steps: live read, plan, scope check, build, code review, acceptance
 check on the live site at computer and phone width, owner sign-off.
