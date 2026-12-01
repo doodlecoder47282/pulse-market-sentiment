@@ -191,7 +191,12 @@ export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows
       const rows: any[] = j?.data?.rows ?? [];
       // The names of the fields the API sent (names only): it is undocumented, and on 2026-12-01 no row on the
       // card carried a clock time, which is what a renamed time field would look like.
-      if (!fieldNames.length && rows[0] && typeof rows[0] === "object") fieldNames.push(...Object.keys(rows[0]).slice(0, 12));
+      if (!fieldNames.length && rows[0] && typeof rows[0] === "object") {
+        fieldNames.push(...Object.keys(rows[0]).slice(0, 12));
+        // One sample of what the time field held (a renamed field and a new time format look the same from the count alone).
+        const sample = rows.map((r) => String(r?.time ?? "").trim()).find((v) => v.length > 0);
+        fieldNames.push(`time sample: ${sample ? JSON.stringify(sample.slice(0, 12)) : "none"}`);
+      }
       return rows.map((row): NasdaqEconRow => ({
         date,
         time: String(row.time ?? ""),
