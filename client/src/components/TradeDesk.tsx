@@ -167,29 +167,6 @@ type PivotSystem = "classic" | "fib" | "cam" | "all";
 
 export default function TradeDesk() {
   const edition = useEdition();
-  const [range, setRange] = useState<"1d" | "5d">("1d");
-  const [pivotSystem, setPivotSystem] = useState<PivotSystem>("classic");
-
-  const { data, isLoading, isError, error } = useQuery<TradeDeskPayload>({
-    queryKey: ["/api/trade-desk", range],
-    queryFn: async () => {
-      const r = await apiRequest("GET", `/api/trade-desk?range=${range}`);
-      return r.json();
-    },
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
-    staleTime: 15_000,
-  });
-
-  if (isLoading) return <TradeDeskSkeleton />;
-
-  // The independent panels (regime forecast, edge stats, sizer, EOD play
-  // maker) render whatever the trade-desk feed does. When the feed is 503
-  // (Schwab cannot answer) or partial, the Schwab sections show the state
-  // and reason instead of the whole tab collapsing to one error card.
-  const feedErr = isError || !data ? parseUnavailableError(error) : null;
-  const secReason = (k: "gammaMap" | "squeeze" | "playbook" | "composite") =>
-    data?.sections?.[k]?.reason ?? data?.dataStateReason ?? "Schwab did not answer";
 
   return (
     <div className="space-y-4">
@@ -203,24 +180,10 @@ export default function TradeDesk() {
 
       {/* Answer first (master list V5): the level board above is the tab's main view. Everything else is one
           tap away, in four named sections that start closed and remember the reader's choice. A closed section
-          does not mount its panels, so it makes no requests either. */}
+          does not mount its panels, so it makes no requests either: the desk feed's own query lives inside
+          the charts section (DeskCharts), so the board above never waits for it. */}
       <QuickDetails id="desk-charts" startClosed label="intraday charts, pivots, the gamma map, squeeze and the playbook">
-        {!data ? (
-          <Card className="border-rose-500/30" data-testid="trade-desk-unavailable">
-            <CardContent className="p-4">
-              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-500">
-                <AlertTriangle className="h-4 w-4" /> Trade Desk feed
-              </div>
-              <UnavailablePanel
-                title="Intraday quotes, pivots, gamma map, squeeze and playbook"
-                state={feedErr?.dataState ?? "unavailable"}
-                reason={feedErr?.reason ?? friendlyError(error, "no response from the server")}
-              />
-            </CardContent>
-          </Card>
-        ) : (
-          <TradeDeskFeed data={data} range={range} setRange={setRange} pivotSystem={pivotSystem} setPivotSystem={setPivotSystem} secReason={secReason} />
-        )}
+        <DeskCharts />
       </QuickDetails>
 
       <QuickDetails id="desk-rules" startClosed label="the rule book, the setup log, and how the levels have done">
@@ -256,6 +219,53 @@ export default function TradeDesk() {
       )}
     </div>
   );
+}
+
+/**
+ * The intraday feed (quotes, pivots, gamma map, squeeze, playbook) with its own query. It lives inside the
+ * charts section so the feed is asked for only while that section is open, and the level board above it
+ * never waits on it.
+ */
+function DeskCharts() {
+  const [range, setRange] = useState<"1d" | "5d">("1d");
+  const [pivotSystem, setPivotSystem] = useState<PivotSystem>("classic");
+
+  const { data, isLoading, isError, error } = useQuery<TradeDeskPayload>({
+    queryKey: ["/api/trade-desk", range],
+    queryFn: async () => {
+      const r = await apiRequest("GET", `/api/trade-desk?range=${range}`);
+      return r.json();
+    },
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+    staleTime: 15_000,
+  });
+
+  if (isLoading) return <TradeDeskSkeleton />;
+
+  // When the feed is 503 (Schwab cannot answer) or partial, the Schwab sections show the state and reason
+  // instead of the whole section collapsing to one error card.
+  const feedErr = isError || !data ? parseUnavailableError(error) : null;
+  const secReason = (k: "gammaMap" | "squeeze" | "playbook" | "composite") =>
+    data?.sections?.[k]?.reason ?? data?.dataStateReason ?? "Schwab did not answer";
+
+  if (!data) {
+    return (
+      <Card className="border-rose-500/30" data-testid="trade-desk-unavailable">
+        <CardContent className="p-4">
+          <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-500">
+            <AlertTriangle className="h-4 w-4" /> Trade Desk feed
+          </div>
+          <UnavailablePanel
+            title="Intraday quotes, pivots, gamma map, squeeze and playbook"
+            state={feedErr?.dataState ?? "unavailable"}
+            reason={feedErr?.reason ?? friendlyError(error, "no response from the server")}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+  return <TradeDeskFeed data={data} range={range} setRange={setRange} pivotSystem={pivotSystem} setPivotSystem={setPivotSystem} secReason={secReason} />;
 }
 
 function TradeDeskFeed({

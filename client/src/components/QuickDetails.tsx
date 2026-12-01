@@ -13,7 +13,7 @@
  * page already fetched is not affected.
  */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 const KEY = (id: string) => `batcave:quick:${id}`;
@@ -28,6 +28,15 @@ function initialOpen(id: string, startClosed = false): boolean {
   return typeof window !== "undefined" && window.innerWidth >= 1024;
 }
 
+/**
+ * Open a section from elsewhere (a link that promises what the section holds: "full ladder on the Trade
+ * Desk"). Saves the choice, so a section that mounts afterwards starts open, and tells one already mounted.
+ */
+export function openQuickDetails(id: string): void {
+  try { window.localStorage.setItem(KEY(id), "1"); } catch { /* storage blocked: the event below still reaches a mounted section */ }
+  try { window.dispatchEvent(new CustomEvent("batcave:quick-open", { detail: id })); } catch { /* no window */ }
+}
+
 interface Props {
   id: string;
   /** What is inside, in plain words: "Breadth, sentiment gauges, gamma and term structure". */
@@ -39,6 +48,11 @@ interface Props {
 
 export default function QuickDetails({ id, label, children, startClosed }: Props) {
   const [open, setOpen] = useState(() => initialOpen(id, startClosed));
+  useEffect(() => {
+    const on = (e: Event) => { if ((e as CustomEvent).detail === id) setOpen(true); };
+    window.addEventListener("batcave:quick-open", on);
+    return () => window.removeEventListener("batcave:quick-open", on);
+  }, [id]);
   const toggle = () => {
     const next = !open;
     setOpen(next);
