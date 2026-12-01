@@ -65,10 +65,14 @@ export function tickerSpelling(raw: string): string {
   return cls ? `${cls[1]}/${cls[2]}` : s;
 }
 
-/** A ticker with no listed options to map (crypto pairs on the chart's watch list): the desk does not follow it. */
+/**
+ * False for the formats that are not a US stock, ETF or index: a pair ("BTC-USD", "ETH/USDT") and Yahoo's
+ * suffixed symbols ("EURUSD=X", "ES=F"). By format only, never by name: SOL, BTC and ETH are also listed
+ * tickers with options, and a name list would silently drop them.
+ */
 export function hasListedOptions(raw: string): boolean {
   const up = String(raw ?? "").trim().toUpperCase();
-  return !!up && !/-USD$|USDT?$|=X$|^BTC$|^ETH$|^SOL$/.test(up);
+  return !!up && !/[-\/]USDT?$|=/.test(up);
 }
 
 export function flowMoney(n: number): string {

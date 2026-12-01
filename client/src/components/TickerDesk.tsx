@@ -3,7 +3,7 @@
 // One ticker, three views (owner, 2026-12-01: "for visual effect and ease of navigation"): pick a ticker once
 // and the gamma map, the unusual option activity and the off-exchange levels all show it. The choice is kept
 // on this device. Each card says what it rests on; none of them is a forecast.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import TickerHeatmapCard from "@/components/TickerHeatmapCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
@@ -21,6 +21,11 @@ function saved(): string {
   return "SPY";
 }
 
+// The chart's ticker as this desk last saw it. Kept outside the component: the Chart tab unmounts when another
+// tab is open, and a ticker clicked elsewhere (the sector web, a theme basket) changes the chart's ticker and
+// opens this tab in one step. A value kept inside the component would call that the "first load" and miss it.
+let lastChartSeen: string | null = null;
+
 export default function TickerDesk() {
   const [symbol, setSymbol] = useState(saved);
   const [typed, setTyped] = useState(symbol);
@@ -30,16 +35,15 @@ export default function TickerDesk() {
     setTyped(s); setSymbol(s);
     try { window.localStorage.setItem(KEY, s); } catch { /* per-device convenience only */ }
   };
-  // Follow the chart: choosing a ticker in the chart's watch list shows it here too. Only when the chart's
-  // ticker CHANGES (not on first load, so the remembered choice stands), and not for a crypto pair, which
-  // has no listed options to map.
+  // Follow the chart: a ticker chosen for the chart, here or from another tab, shows in the desk too. Only
+  // when the chart's ticker CHANGES (not on the page's first load, so the remembered choice stands), and not
+  // for a pair or a suffixed symbol, which has no listed options to map.
   const { activeChart } = useTickers();
-  const lastChart = useRef<string | null>(null);
   useEffect(() => {
     if (!activeChart) return;
-    const first = lastChart.current === null;
-    const changed = lastChart.current !== activeChart;
-    lastChart.current = activeChart;
+    const first = lastChartSeen === null;
+    const changed = lastChartSeen !== activeChart;
+    lastChartSeen = activeChart;
     if (first || !changed || !hasListedOptions(activeChart)) return;
     pick(activeChart);
     // eslint-disable-next-line react-hooks/exhaustive-deps

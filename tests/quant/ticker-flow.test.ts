@@ -70,7 +70,10 @@ test("the chart comes first on its tab; the desk follows the chart's ticker but 
   for (const p of ["<Mag7Panel />", "<FlowStrip />", "<OfiHistogram />"]) assert.ok(i(p) > i('<QuickDetails id="chart-context"'), `${p} is inside the section`);
   const { tickerSpelling, hasListedOptions } = await import("../../shared/tickerFlow.ts");
   assert.deepEqual(["^GSPC", "^VIX", "^NDX"].map(tickerSpelling), ["$SPX", "$VIX", "$NDX"]);
-  assert.deepEqual(["SPY", "NVDA", "^GSPC", "BTC-USD", "ETH-USD", "BTC", "EURUSD=X", ""].map(hasListedOptions), [true, true, true, false, false, false, false, false]);
+  assert.deepEqual(["SPY", "NVDA", "^GSPC", "SOL", "BTC", "ETH", "AUSD", "BTC-USD", "ETH/USDT", "EURUSD=X", "ES=F", "CL=F", ""].map(hasListedOptions),
+    [true, true, true, true, true, true, true, false, false, false, false, false, false], "by format only: SOL, BTC and ETH are listed tickers too");
   const desk = r("components/TickerDesk.tsx");
   assert.match(desk, /if \(first \|\| !changed \|\| !hasListedOptions\(activeChart\)\) return;/, "the remembered ticker stands on first load; a crypto pair is not followed");
+  assert.match(desk, /^let lastChartSeen: string \| null = null;$/m, "kept outside the component: the Chart tab unmounts, and a ticker clicked on another tab must still be followed");
+  assert.ok(!/useRef/.test(desk));
 });
