@@ -576,7 +576,7 @@ export default function CryptoPanel() {
       {/* tracking-mode banner until the graded sample is large enough */}
       <TrackingBanner sig={sigQ.data} view={view} />
 
-      <QuickDetails id="crypto-context" label="BTC, ETH and SOL prices, funding and open interest, narrative heat">
+      <QuickDetails id="crypto-context" startClosed label="BTC, ETH and SOL prices, funding and open interest, narrative heat">
       <>
       {/* BTC / ETH / SOL exchange-direct, cross-checked */}
       <MajorsStrip majors={feed?.majors ?? null} loaded={!!feed} />
@@ -670,7 +670,9 @@ export default function CryptoPanel() {
               />
             </>
           )}
-          <MemeStructureSection />
+          <QuickDetails id="crypto-structure" startClosed label="how a launch is built: structure categories, costs and rotation">
+            <MemeStructureSection />
+          </QuickDetails>
         </div>
       ) : (
         <SignalLog sig={sigQ.data} loading={sigQ.isLoading} />

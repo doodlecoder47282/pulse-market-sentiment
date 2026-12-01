@@ -165,7 +165,7 @@ test("the tab renders the brief from the payloads it already loads, above the gu
   assert.ok(panel.indexOf("<CryptoAlphaBrief ") < panel.indexOf("<CryptoHowTo />"));
   const cmp = readFileSync(new URL("../../client/src/components/CryptoAlphaBrief.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(cmp, /useQuery|fetch\(/, "no request of its own");
-  assert.match(cmp, /useState\(true\)/, "open by default");
+  assert.match(cmp, /useState\(false\)/, "the headline is the read; the sections open on request (master list V13, 2026-11-30; it was open by default before)");
   assert.match(cmp, /onClick=\{\(\) => onPick\(l\.coin!\)\}/);
   assert.match(cmp, /min-h-\[44px\]/);
 });
