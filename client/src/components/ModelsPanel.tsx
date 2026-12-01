@@ -50,6 +50,7 @@ import { RefreshCw, AlertTriangle, Activity } from "lucide-react";
 import { BatmanLogo } from "./BatmanLogo";
 import { apiRequest } from "@/lib/queryClient";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import QuickDetails from "@/components/QuickDetails";
 import ChainAudit from "@/components/ChainAudit";
 import DataAgeChip from "@/components/DataAgeChip";
 import GammaBasisStamp from "@/components/GammaBasisStamp";
@@ -2487,23 +2488,27 @@ export default function ModelsPanel() {
         </ErrorBoundary>
       )}
 
-      {/* ── Backtest accuracy overlay ── */}
-      <BacktestPanel defaultHorizon={horizon as BacktestHorizon} />
+      {/* Answer first (master list V7): the model view above is the tab's main view. Measured 2026-11-30: 3,113
+          words over 11.6 screens. The record and the longer-range tools are one tap away and start closed. */}
+      <QuickDetails id="models-record" startClosed label="how the model has done: the backtest and the accuracy history">
+        {/* Backtest accuracy overlay */}
+        <BacktestPanel defaultHorizon={horizon as BacktestHorizon} />
+        {/* ML Agent Scorecard: honest accuracy history */}
+        <ErrorBoundary label="ML Accuracy">
+          <MLAccuracyCard defaultSymbol={symbol} />
+        </ErrorBoundary>
+      </QuickDetails>
 
-      {/* ── ML Agent Scorecard ─ honest accuracy history ── */}
-      <ErrorBoundary label="ML Accuracy">
-        <MLAccuracyCard defaultSymbol={symbol} />
-      </ErrorBoundary>
-
-      {/* ── Multi-Day Forward Cone ─ vol-based, 10 sessions ── */}
-      <ErrorBoundary label="Multi-Day Cone">
-        <MultiDayCone defaultSymbol={symbol} />
-      </ErrorBoundary>
-
-      {/* ── Pivot Point Projection ─ 1-2 month directional outlook ── */}
-      <ErrorBoundary label="Pivot Projection">
-        <PivotProjection defaultSymbol={symbol} />
-      </ErrorBoundary>
+      <QuickDetails id="models-longer" startClosed label="longer range: the 10-session range and the monthly and quarterly levels">
+        {/* Multi-Day Forward Cone: vol-based, 10 sessions */}
+        <ErrorBoundary label="Multi-Day Cone">
+          <MultiDayCone defaultSymbol={symbol} />
+        </ErrorBoundary>
+        {/* Pivot Point Projection: 1-2 month levels */}
+        <ErrorBoundary label="Pivot Projection">
+          <PivotProjection defaultSymbol={symbol} />
+        </ErrorBoundary>
+      </QuickDetails>
 
       {/* ── Live Chain Audit section ── */}
       <div

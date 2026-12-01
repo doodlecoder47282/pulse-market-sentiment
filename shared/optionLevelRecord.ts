@@ -162,20 +162,63 @@ export function planOfRow(r: { date_et: string; first_at: number | null; first_j
   };
 }
 
+/** Pure: one measure's days graded against the stored bars. */
+export function optionLevelPart(measure: string, days: MapDayPlan[], sessions: Map<string, IntraBar[]>, nowMs: number): OptionLevelRecordPart {
+  const outs: OptionSessionTouches[] = days.map((d) => optionSessionTouches(d.dateEt, sessions.get(d.dateEt) ?? [], d.plan, nowMs));
+  const record = combineOptionLevelRecord(outs);
+  return { measure, record, rows: optionLevelRows(record), caution: fewTouchesNote(record), recent: outs.flatMap((o) => o.touches ?? []).sort((a, b) => b.touchedAt - a.touchedAt) };
+}
+
+const MEASURE_NAME: Record<string, string> = { oi: "open interest alone", oi_plus_quarter_volume: "open interest plus a quarter of the day's volume" };
+
 /** Pure: plans and bars in, the two parts out. */
 export function buildOptionLevelParts(plans: MapDayPlan[], sessions: Map<string, IntraBar[]>, nowMs: number): { current: OptionLevelRecordPart; earlier: OptionLevelRecordPart | null } {
-  const part = (measure: string, days: MapDayPlan[]): OptionLevelRecordPart => {
-    const outs: OptionSessionTouches[] = days.map((d) => optionSessionTouches(d.dateEt, sessions.get(d.dateEt) ?? [], d.plan, nowMs));
-    const record = combineOptionLevelRecord(outs);
-    return { measure, record, rows: optionLevelRows(record), caution: fewTouchesNote(record), recent: outs.flatMap((o) => o.touches ?? []).sort((a, b) => b.touchedAt - a.touchedAt) };
-  };
   const now = plans.filter((p) => p.kind === "oi");
   const before = plans.filter((p) => p.kind !== "oi");
   return {
-    current: part("open interest alone", now),
-    earlier: before.length ? part("open interest plus a quarter of the day's volume", before) : null,
+    current: optionLevelPart(MEASURE_NAME.oi, now, sessions, nowMs),
+    earlier: before.length ? optionLevelPart(MEASURE_NAME.oi_plus_quarter_volume, before, sessions, nowMs) : null,
   };
 }
+
+export interface OptionLevelComparison {
+  /** The measure the card used on these days, graded on these days only. */
+  shown: OptionLevelRecordPart;
+  /** The other measure, read within minutes of the morning map on the same days. Never shown as the card's levels. */
+  other: OptionLevelRecordPart;
+  /** Days on which the two measures named a different ceiling, floor or turning point. */
+  daysDiffering: number;
+  days: number;
+}
+
+/**
+ * Pure: the same mornings graded on both measures. Only days that hold both a morning map on the measure in
+ * use (open interest alone) and a comparison map on the blend are counted, so the two tallies cover the same
+ * days and the same price bars. Null when no day holds both.
+ */
+export function buildOptionLevelComparison(plans: MapDayPlan[], alts: MapDayPlan[], sessions: Map<string, IntraBar[]>, nowMs: number): OptionLevelComparison | null {
+  const altBy = new Map(alts.filter((a) => a.kind === "oi_plus_quarter_volume").map((a) => [a.dateEt, a] as const));
+  const both = plans.filter((p) => p.kind === "oi" && altBy.has(p.dateEt));
+  if (!both.length) return null;
+  // Both measures are graded from the same minute: the later of the two reads. Otherwise the level shown
+  // first could score a touch in the gap that the other never had the chance to.
+  const from = (p: MapDayPlan) => Math.max(p.plan.takenAtMs, altBy.get(p.dateEt)!.plan.takenAtMs);
+  const shown = both.map((p) => ({ ...p, plan: { ...p.plan, takenAtMs: from(p) } }));
+  const others = both.map((p) => { const a = altBy.get(p.dateEt)!; return { ...a, plan: { ...a.plan, takenAtMs: from(p) } }; });
+  // The turning point is a re-priced crossing read minutes apart at a different price, so it is compared
+  // within a few points; ceiling and floor are strikes and are compared exactly.
+  const near = (a: number | null, b: number | null) => (a == null || b == null ? a === b : Math.abs(a - b) <= COMPARISON_TURNING_POINT_PTS);
+  const differs = (a: MorningPlan, b: MorningPlan) => a.ceiling !== b.ceiling || a.floor !== b.floor || !near(a.turningPoint, b.turningPoint);
+  return {
+    shown: optionLevelPart(MEASURE_NAME.oi, shown, sessions, nowMs),
+    other: optionLevelPart(MEASURE_NAME.oi_plus_quarter_volume, others, sessions, nowMs),
+    daysDiffering: both.filter((p) => differs(p.plan, altBy.get(p.dateEt)!.plan)).length,
+    days: both.length,
+  };
+}
+
+/** Turning points this close on the two measures count as the same level in the comparison's day count. */
+export const COMPARISON_TURNING_POINT_PTS = 5;
 
 /** Fewer touches than this is too few to read as a rate; the card says so with the count. */
 export const FEW_TOUCHES = 20;
@@ -185,3 +228,19 @@ export function fewTouchesNote(r: LevelRecord): string | null {
   if (!n || n >= FEW_TOUCHES) return null;
   return `${n} touch${n === 1 ? "" : "es"} in ${r.sessions} session${r.sessions === 1 ? "" : "s"} from one stretch of time: too few to read as a rate, and days next to each other are not independent.`;
 }
+
+/** The comparison map is only kept when it was read within this long of the morning map: later than that it
+ *  describes a different moment and comparing the two would say nothing about the measures. */
+export const ALT_MORNING_WITHIN_MS = 10 * 60_000;
+
+/** Pure: which measure to read for the comparison, or why not. The morning map on open interest alone is
+ *  compared with the blend (open interest plus a quarter of the day's volume), and the other way round. */
+export function altMorningDue(day: { firstAt: number | null; firstKind: string | null; hasAlt: boolean } | null, nowMs: number): { due: boolean; mode: "oi" | "hybrid" | null; why: string } {
+  if (!day || day.firstAt == null) return { due: false, mode: null, why: "no morning map yet" };
+  if (day.hasAlt) return { due: false, mode: null, why: "already kept" };
+  if (nowMs - day.firstAt > ALT_MORNING_WITHIN_MS) return { due: false, mode: null, why: "too long after the morning map to compare" };
+  if (day.firstKind === "oi") return { due: true, mode: "hybrid", why: "due" };
+  if (day.firstKind === "oi_plus_quarter_volume") return { due: true, mode: "oi", why: "due" };
+  return { due: false, mode: null, why: "the morning map does not say which measure it used" };
+}
+

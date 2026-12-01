@@ -94,7 +94,7 @@ export default function TrackButton(props: Props) {
       type="button"
       onClick={onClick}
       disabled={pending}
-      className={`rounded border font-mono uppercase tracking-wider transition-colors ${sizeClass} ${
+      className={`min-h-[24px] rounded border font-mono uppercase tracking-wider transition-colors ${sizeClass} ${
         isTracked
           ? "border-orange-500/50 bg-orange-500/10 text-orange-400 hover:bg-orange-500/20"
           : "border-emerald-500/50 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"

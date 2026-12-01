@@ -12,7 +12,7 @@ import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { sessionsOf } from "../shared/protocolReplay";
 import type { IntraBar } from "../shared/levelBoard";
-import { buildOptionLevelParts, optionLevelRule, planOfRow, OPTION_LEVEL_RECORD_VERSION, type MapDayPlan, type OptionLevelRecordPart } from "../shared/optionLevelRecord";
+import { buildOptionLevelParts, buildOptionLevelComparison, type OptionLevelComparison, optionLevelRule, planOfRow, OPTION_LEVEL_RECORD_VERSION, type MapDayPlan, type OptionLevelRecordPart } from "../shared/optionLevelRecord";
 import { getProtocolReplay } from "./protocolReplay";
 
 const SYMBOL = "$SPX";
@@ -29,6 +29,8 @@ export interface OptionLevelRecordView {
   current: OptionLevelRecordPart | null;
   /** Days mapped on the earlier measure, counted apart; null when there are none. */
   earlier: OptionLevelRecordPart | null;
+  /** The same mornings graded on both measures (recorded from 2026-12-01); null until a day holds both. */
+  comparison: OptionLevelComparison | null;
   dataNote: string | null;
 }
 
@@ -37,7 +39,7 @@ let inFlight: Promise<OptionLevelRecordView> | null = null;
 
 async function compute(nowMs: number): Promise<OptionLevelRecordView> {
   const base = { asOfMs: nowMs, version: OPTION_LEVEL_RECORD_VERSION, rule: optionLevelRule(), dataNote: null as string | null };
-  if (editionFromEnv() === "demo") return { ...base, state: "unavailable", reason: "off in the demo edition: it keeps no map ledger", current: null, earlier: null };
+  if (editionFromEnv() === "demo") return { ...base, state: "unavailable", reason: "off in the demo edition: it keeps no map ledger", current: null, earlier: null, comparison: null };
   const rows = sqlite.prepare(`SELECT date_et, first_at, first_json FROM odte_map_days WHERE symbol = ? AND first_json IS NOT NULL ORDER BY date_et ASC`).all(SYMBOL) as any[];
   const plans = rows.map(planOfRow).filter((p): p is MapDayPlan => !!p);
   // The replay owns the refresh of the stored minute bars; asking for it first means every record reads the same bars.
@@ -45,8 +47,11 @@ async function compute(nowMs: number): Promise<OptionLevelRecordView> {
   try { dataNote = (await getProtocolReplay(nowMs)).refreshNote; } catch (e: any) { dataNote = `the stored bars could not be refreshed (${String(e?.message ?? e).slice(0, 80)})`; }
   const minute: IntraBar[] = (sqlite.prepare(`SELECT t, o, h, l, c FROM index_minute_bars WHERE symbol = ? ORDER BY t ASC`).all(SYMBOL) as any[])
     .map((r) => ({ t: r.t, open: r.o, high: r.h, low: r.l, close: r.c }));
-  const parts = buildOptionLevelParts(plans, sessionsOf(minute), nowMs);
-  return { ...base, state: "ok", reason: null, ...parts, dataNote };
+  const sessions = sessionsOf(minute);
+  const parts = buildOptionLevelParts(plans, sessions, nowMs);
+  const altRows = sqlite.prepare(`SELECT date_et, first_alt_at AS first_at, first_alt_json AS first_json FROM odte_map_days WHERE symbol = ? AND first_alt_json IS NOT NULL ORDER BY date_et ASC`).all(SYMBOL) as any[];
+  const alts = altRows.map(planOfRow).filter((p): p is MapDayPlan => !!p);
+  return { ...base, state: "ok", reason: null, ...parts, comparison: buildOptionLevelComparison(plans, alts, sessions, nowMs), dataNote };
 }
 
 export async function getOptionLevelRecord(nowMs: number = Date.now()): Promise<OptionLevelRecordView> {

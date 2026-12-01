@@ -39,3 +39,11 @@ test("the Signals link to the full ladder opens the section that holds it", () =
   assert.match(q, /export function openQuickDetails\(id: string\): void/);
   assert.match(q, /window\.addEventListener\("batcave:quick-open", on\)/);
 });
+
+test("the play maker form starts closed, stays mounted so typed values survive, and reads nothing until opened", () => {
+  const d = src("client/src/components/TradeDesk.tsx");
+  const f = d.slice(d.indexOf("function EodPlayMaker() {"), d.indexOf("// Derive live values from the two endpoints"));
+  assert.match(f, /const \[isCollapsed, setIsCollapsed\] = useState\(true\);/);
+  assert.equal((f.match(/enabled: !isCollapsed,/g) ?? []).length, 3, "all three reads wait for the form to be opened");
+  assert.match(d, /featureAllowed\("eod-trade-setup", edition\) && \(\s*<section>\s*<EodPlayMaker \/>/, "not inside a section that unmounts it");
+});

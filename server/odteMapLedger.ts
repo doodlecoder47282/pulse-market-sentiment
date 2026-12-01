@@ -11,6 +11,7 @@ import { editionFromEnv } from "../shared/edition";
 import { etDate, REGULAR_OPEN_MIN, sessionCloseMinutes } from "./exchangeCalendar";
 import { composeOdteMap, type OdteMap, type ForwardLike } from "../shared/odteMap";
 import { evaluateSettle, tallySettles, wienerScoringStartMs, type SettleEvaluation } from "../shared/odteSettle";
+import { altMorningDue } from "../shared/optionLevelRecord";
 import { wienerScorecard } from "../shared/odteWiener";
 import { settleFromCandles } from "./odteSettleInputs";
 
@@ -27,6 +28,11 @@ sqlite.exec(`
     PRIMARY KEY (date_et, symbol)
   );
 `);
+
+// The other way of counting gamma, kept beside the morning map (master list: the two measures disagreed by 50
+// points on 2026-11-30, so both are recorded and the record decides). Added to tables made before it existed.
+try { sqlite.exec("ALTER TABLE odte_map_days ADD COLUMN first_alt_at INTEGER"); } catch { /* already there */ }
+try { sqlite.exec("ALTER TABLE odte_map_days ADD COLUMN first_alt_json TEXT"); } catch { /* already there */ }
 
 const SETTLE_WINDOW_MIN: [number, number] = [16 * 60 + 6, 16 * 60 + 45];
 
@@ -171,6 +177,25 @@ export async function takeMorningMap(symbol: string, nowMs = Date.now()): Promis
   return { ok: kept.kept, why: kept.why };
 }
 
+/** Keep the comparison map for today, once, within ten minutes of the morning map. Never shown as the card's levels. */
+export async function takeAltMorningMap(symbol: string, nowMs = Date.now()): Promise<{ ok: boolean; why: string }> {
+  const date = etDate(nowMs);
+  const r = sqlite.prepare("SELECT first_at, first_json, first_alt_json FROM odte_map_days WHERE date_et = @d AND symbol = @s").get({ d: date, s: symbol }) as any;
+  const first = parse<OdteMap>(r?.first_json);
+  const due = altMorningDue(r ? { firstAt: r.first_at ?? null, firstKind: (first as any)?.weighting?.kind ?? null, hasAlt: !!r.first_alt_json } : null, nowMs);
+  if (!due.due || !due.mode) return { ok: false, why: due.why };
+  const { buildOdteForward } = await import("./odteForward");
+  const fwd = await buildOdteForward(symbol, nowMs, undefined, "nearest", due.mode);
+  if (fwd.status !== 200) return { ok: false, why: `forward ${fwd.status}: ${fwd.body?.reason ?? fwd.body?.error ?? ""}` };
+  const map = composeOdteMap(fwd.body, { edition: "personal" });
+  if (map.dataState !== "ok") return { ok: false, why: `comparison map not kept: ${map.dataState}` };
+  if (map.expiry !== first?.expiry) return { ok: false, why: "comparison map is for a different expiry" };
+  // Only what the record needs: the measure, the price it was read at and the named levels.
+  const json = JSON.stringify({ weighting: map.weighting, spot: map.spot, asOf: map.asOf, expiry: map.expiry, landmarks: map.landmarks });
+  sqlite.prepare("UPDATE odte_map_days SET first_alt_at = @t, first_alt_json = @j WHERE date_et = @d AND symbol = @s AND first_alt_json IS NULL").run({ t: nowMs, j: json, d: date, s: symbol });
+  return { ok: true, why: "kept" };
+}
+
 let timer: NodeJS.Timeout | null = null;
 export function startOdteMapLedger(symbols: string[] = ["$SPX"]): void {
   if (timer || editionFromEnv() === "demo") return;
@@ -183,6 +208,14 @@ export function startOdteMapLedger(symbols: string[] = ["$SPX"]): void {
         for (const s of symbols) {
           const r = await takeMorningMap(s, now);
           if (r.ok) console.log(`[odte-map] morning map kept ${s} ${etDate(now)}`);
+        }
+      }
+      // The comparison measure, once, soon after whichever read kept the morning map (this timer or the route).
+      const close = sessionCloseMinutes(etDate(now));
+      if (close != null && m >= REGULAR_OPEN_MIN && m < close) {
+        for (const s of symbols) {
+          const r = await takeAltMorningMap(s, now).catch((e: any) => ({ ok: false, why: String(e?.message ?? e) }));
+          if (r.ok) console.log(`[odte-map] comparison map kept ${s} ${etDate(now)}`);
         }
       }
       if (m >= SETTLE_WINDOW_MIN[0] && m <= SETTLE_WINDOW_MIN[1]) {
