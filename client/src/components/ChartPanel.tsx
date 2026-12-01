@@ -395,12 +395,12 @@ export default function ChartPanel() {
           )}
 
           {/* Engine-agnostic GEX banner — renders above every engine including
-              TV, so the user always has call wall / put wall / 0γ / max pain
+              TV, so the user always has ceiling / floor / turning point / max pain
               context with distance-from-spot. */}
           {/* 503 (Schwab chain unavailable) or failed request: state + reason,
               not the "chain wired for SPX/SPY only" note meant for other tickers. */}
           {viewMode === "price" && showGamma && gammaQuery.isError && (
-            <UnavailablePanel compact title={`Gamma walls (${activeChart})`} error={gammaQuery.error} testId="gamma-banner-unavailable" />
+            <UnavailablePanel compact title={`Ceiling and floor (${activeChart})`} error={gammaQuery.error} testId="gamma-banner-unavailable" />
           )}
           {/* Wait for this symbol's levels reply: while it is in flight there is no
               answer yet, so nothing is said (the CI acceptance test caught a
