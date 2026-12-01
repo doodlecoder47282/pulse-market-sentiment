@@ -23,8 +23,8 @@ morning levels were graded; measuring the Signals trim (#253).
 
 | ID | What | Status |
 |---|---|---|
-| TR1 | The options market's own distribution for the ticker's weekly expiry (`shared/impliedClose.ts`, used today for SPX same-day only and never graded): the middle 50% and 80% of where it finishes, and the chance of finishing above or below a named level. Labelled the market's pricing, not our forecast. Logged at the first in-session read and graded at expiry: "the 80% range held N of M". The priced move from the straddle is the fallback when the quotes are too thin, said as such. No new Schwab request: the chain is already read. | Building first |
-| TR2 | The read block at the top of the Chart tab's one-ticker area, composed from what the tab already fetches: TR1's range; regime and turning point; levels each way from the option map and the daily chart, each tagged with its source and ordered by distance ("nearer", never "must break"); the ticker against SPY today, over 5 and over 20 sessions, as numbers; which side of its turning point SPX is on; VIX and VIX9D in one clause; next earnings and today's releases. No score, no lean. | After TR1 |
+| TR1 (done, #255) | The options market's own distribution for the ticker's weekly expiry (`shared/impliedClose.ts`, used today for SPX same-day only and never graded): the middle 50% and 80% of where it finishes, and the chance of finishing above or below a named level. Labelled the market's pricing, not our forecast. Logged at the first in-session read and graded at expiry: "the 80% range held N of M". The priced move from the straddle is the fallback when the quotes are too thin, said as such. No new Schwab request: the chain is already read. | Building first |
+| TR2 (done, #257; play card #259) | The read block at the top of the Chart tab's one-ticker area, composed from what the tab already fetches: TR1's range; regime and turning point; levels each way from the option map and the daily chart, each tagged with its source and ordered by distance ("nearer", never "must break"); the ticker against SPY today, over 5 and over 20 sessions, as numbers; which side of its turning point SPX is on; VIX and VIX9D in one clause; next earnings and today's releases. No score, no lean. | After TR1 |
 | TR3 | The lean: a few stated rules, each shown as its own vote with its own record of agreeing with the next close. Never added up into a score or a confidence until the combination itself has a record. Its own table or version tag, apart from the tone-only lean of #238. | After TR2 |
 | TR4 | 4-hour levels (swing highs and lows) with a first-touch record like the SPX option levels'. Needs minute history: the costliest addition in requests; history depth from Schwab not yet verified. | After TR3 |
 | TR5 | Fold, so the Chart tab (4.9 screens) does not grow: the read block replaces the Outlook card's verdict and scenarios (news detail behind a tap); the projection cone behind a tap; the three desk cards closed below the block. | With TR2 |
@@ -32,6 +32,35 @@ morning levels were graded; measuring the Signals trim (#253).
 
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
+
+## The ticker read: where it stands (2026-12-01, 6:40 PM ET)
+
+Built and merged the same evening the hold began, each with an independent review before merge:
+
+| # | What | State |
+|---|---|---|
+| #255 | TR1: the option-implied range for any ticker's last expiry of the week, the priced chance at each gamma-map level, a saved-then-graded record (`shared/impliedRange.ts`, `server/tickerRange.ts`) | Live. Record: not measured yet (first saves from 9:45 AM ET on 2026-12-02) |
+| #256 | What followed past moves like today's: counts over ten years of daily closes, with the any-day comparison and the fear gauge split (`shared/dipStudy.ts`) | Live. Read on SNDK and SPY |
+| #257 | TR2: the read. Every level on one list tagged by source, "sources agree", priced chance, the ticker against SPY, earnings (`shared/tickerRead.ts`, `server/tickerContext.ts`) | Live. Read on SNDK and SPY |
+| #258 | One ticker for the whole Chart tab (the chart showed SPY over SNDK cards); the range reads unevenly spaced strikes | Live |
+| #259 | The play card (owner, 6:01 PM, a friend's desk sheet as the model): trigger, stop and targets for both sides by stated rules, the gamma map's shape in words, macro ties, the after-hours price, the main-strike-series retry (`shared/tickerPlay.ts`) | Merging |
+
+Seen live and not yet right:
+- SNDK's full priced distribution is still unreadable after the close ("quotes disagree ... up to 44 points near the price"); the card falls back to the straddle. #259 retries on the main strike series. To read again in the session, when quotes are tighter.
+- Earlier the same evening I told the owner SNDK "closed 91.78": that was the after-hours price; it closed 93.87. Corrected to him. Lesson: a chain's underlying price outside the session is the latest trade, not the close; the read now says which is which.
+- Not verified: whether Schwab's daily bars are split-adjusted (SNDK's 0.625 strike steps suggest a past split). An unadjusted split would show as a huge one-day drop in the past-moves counts.
+- Not verified: whether class shares (BRK/B) can be graded or read through `getPriceHistory`.
+
+Still to do on the read, in order:
+1. Read #259 live for SNDK, SPY, SPX, a macro-tied name; fix what the read shows.
+2. The play card's missing lines from the friend's sheet: zero-vanna levels, the active-flow line (bullish against bearish dollars, 0 to 15 days). A direction pick only with a tested rule.
+3. A record for triggers: how often a trigger reached its first target before its stop. Until then the card says "no record yet".
+4. TR5: fold the older Outlook card's verdict and scenarios into the read; one outlook per ticker.
+5. TR4: 4-hour levels with a first-touch record.
+6. TR6 (owner decision, unanswered): remove Signals stock research or make it a search that opens the Chart tab. Recommended: redirect.
+7. The dip figure for SPX itself on Signals, where the SPX sheet lives.
+
+Also fixed on the way: the demo smoke test's near-close allowance never applied (it tested for a session state the map does not use), which failed CI at 3:57 PM ET (#254).
 
 ## Where things stand (2026-12-01, 2:05 PM ET)
 

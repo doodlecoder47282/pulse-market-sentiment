@@ -5,6 +5,22 @@ Updated: 2026-10-14. This is a compact handoff, not a live-health certificate.
 
 
 
+
+## 2026-12-01 (evening): the ticker read, parts 1 and 2, and the play card
+
+Owner direction (3:35 to 6:01 PM ET): a friend asked of the SNDK gamma map "show me this information is useful and give me a prediction"; the owner wants every ticker on the Chart tab to carry its own outlook: levels from every source, the option-implied pricing ("the PDF calculation"), history after moves like today's, macro where it matters, and a "how to play it" plan in the style of a desk sheet. The master list is on hold for it.
+
+Merged: #254 (the hold and plan; a smoke-test fix), #255 (priced range and record), #256 (past moves), #257 (the read), #258 (one ticker per tab; uneven strikes), #259 (play card, macro ties, after-hours price) merging at the time of writing.
+
+Rules kept: every card says what it rests on; counts, never a rate without n; no score and no direction pick (the play card shows both sides by stated rules and says it has no record); each change reviewed independently before merge, and every review found defects that were fixed first.
+
+Mistakes and lessons:
+- Told the owner SNDK closed at 91.78 from a chain's after-hours underlying price; it closed 93.87. Corrected explicitly. A chain's underlying price outside the session is not the close.
+- A scripted conflict fix cut a route block in half; the suite caught it before the push. After a scripted merge fix, read the merged block, not only the conflict count.
+- Building one branch on top of an unmerged one meant a conflict at every squash merge. Cheaper: wait for the merge, or keep follow-ups in files the earlier branch does not touch.
+
+Browser rule in use: the owner's pane was visible all evening, so nothing in it was navigated; live reads were made in a second tab opened for the purpose and closed after.
+
 ## 2026-11-18: protocol book and level-hit log (item 5, part 2)
 
 - `shared/protocols.ts`, book `2026.11.18-1`: three if-then rules for SPX taken from the owner's own description,
