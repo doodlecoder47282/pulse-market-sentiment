@@ -17,7 +17,7 @@
 // card shows the count, "held N of M", never a rate without it.
 // Pure, no I/O.
 
-import { impliedClose, type ImpliedClose, type StrikeQuote } from "./impliedClose";
+import { type ImpliedClose, type StrikeQuote } from "./impliedClose";
 import { etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs, type IsoDate } from "./exchangeCalendar";
 
 export interface RangeBucket { lo: number | null; hi: number | null; p: number }
@@ -176,33 +176,80 @@ export function summarizeRangeRecord(rows: readonly RangeRow[], scope: string): 
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
-/** Strike steps worth trying: every step seen between neighbouring strikes, the commonest first. */
-export function strikeSteps(strikes: readonly number[]): number[] {
-  const s = Array.from(new Set(strikes.filter((k) => Number.isFinite(k) && k > 0))).sort((a, b) => a - b);
-  const counts = new Map<number, number>();
-  for (let i = 1; i < s.length; i++) { const d = r4(s[i] - s[i - 1]); if (d > 0) counts.set(d, (counts.get(d) ?? 0) + 1); }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([d]) => d);
-}
-
-/**
- * A stock's strikes are often a dollar apart near the price and five apart further out. The butterfly
- * reader needs one step, so each step seen is tried. Kept: the finest step that leaves no more than 10% of
- * the pricing past either end (so both ends of the middle 80% can be placed); when no step does, the one
- * that leaves the least past its ends. When none reads at all, the commonest step's reason is returned.
- */
-export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose {
-  const steps = strikeSteps(quotes.map((q) => q.strike)).slice(0, 4);
-  if (!steps.length) return impliedClose(spot, [...quotes], 0);
-  const read = steps.map((step) => impliedClose(spot, [...quotes], step));
-  const ok = read.filter((r) => r.state === "ok");
-  if (!ok.length) return read[0];
-  const tails = (r: ImpliedClose) => r.diagnostics.lowTail + r.diagnostics.highTail;
-  const placed = ok.filter((r) => r.diagnostics.lowTail <= RANGE_MAX_TAIL && r.diagnostics.highTail <= RANGE_MAX_TAIL);
-  if (placed.length) return placed.sort((a, b) => (a.bucket ?? 0) - (b.bucket ?? 0))[0];
-  return ok.sort((a, b) => tails(a) - tails(b) || (a.bucket ?? 0) - (b.bucket ?? 0))[0];
-}
+/** Fewer strikes with a usable price than this: unavailable. */
+export const UNEVEN_MIN_STRIKES = 7;
+/** Mean correction to the cumulative chance, per strike gap, above which the quotes are too ragged to read. Hand-set. */
+export const UNEVEN_MAX_CORRECTION = 0.05;
 /** Past either end of the strikes read, at most this share, for the middle 80% to be placeable. */
 export const RANGE_MAX_TAIL = 0.1;
+
+/**
+ * The option-implied distribution of the settle for a chain whose strikes are NOT evenly spaced (seen live
+ * 2026-12-01: SNDK lists whole dollars and 0.625 steps side by side, and the even-step reader found one
+ * usable strike).
+ *
+ * The same fact the butterfly reader rests on, taken one step earlier: between two neighbouring strikes the
+ * slope of the call price is minus the chance of finishing above them. So each gap gives the chance of
+ * finishing below its midpoint, 1 + (C2 - C1) / (K2 - K1), whatever the gap's width. Calls are used above
+ * the forward and puts below it (through parity), where early exercise matters least. Quote noise can make
+ * those chances go down from one gap to the next, which a cumulative chance cannot do: they are made
+ * non-decreasing by pooling neighbours (isotonic regression, weighted by gap width), and when that takes
+ * more than a set average correction the chain is refused with the figure.
+ */
+export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose {
+  const base = { method: "slopes of option mids between neighbouring strikes (calls above the parity forward, puts below via parity), zero rate, made non-decreasing by pooling", bucket: null as number | null, buckets: [] as RangeBucket[], sigma: null, mean: null, median: null, forward: null as number | null, resolution: null, diagnostics: { strikes: 0, clipped: 0, lowTail: 0, highTail: 0, renormalised: 0 } };
+  const bad = (reason: string, extra: Partial<typeof base> = {}): ImpliedClose => ({ ...base, ...extra, state: "unavailable", reason });
+  if (!(spot > 0)) return bad("no spot");
+  const qs = quotes.filter((q) => Number.isFinite(q.strike) && q.strike > 0).slice().sort((a, b) => a.strike - b.strike);
+  const both = qs.filter((q) => q.callMid != null && q.callMid > 0 && q.putMid != null && q.putMid > 0);
+  if (!both.length) return bad("no strike with both a call and a put mid: the forward cannot be read from the chain");
+  // The forward from parity at the five two-sided strikes nearest the price (their middle value).
+  const pool = both.slice().sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot)).slice(0, 5)
+    .map((q) => q.strike + (q.callMid as number) - (q.putMid as number)).sort((a, b) => a - b);
+  const forward = pool[(pool.length - 1) >> 1];
+  if (!(forward > 0) || Math.abs(forward - spot) > 0.05 * spot) return bad(`parity forward ${forward.toFixed(2)} is not near the spot ${spot.toFixed(2)}: the chain's mids and the underlying print disagree`, { forward });
+  const pts: Array<{ k: number; c: number }> = [];
+  for (const q of qs) {
+    const c = q.strike >= forward ? (q.callMid != null && q.callMid > 0 ? q.callMid : null) : (q.putMid != null && q.putMid > 0 ? q.putMid + forward - q.strike : null);
+    if (c == null || !Number.isFinite(c) || c < 0) continue;
+    if (pts.length && pts[pts.length - 1].k === q.strike) continue;
+    pts.push({ k: q.strike, c });
+  }
+  const n = pts.length;
+  if (n < UNEVEN_MIN_STRIKES) return bad(`${n} strikes with a two-sided quote on the side that is read; ${UNEVEN_MIN_STRIKES} needed`, { forward, diagnostics: { ...base.diagnostics, strikes: n } });
+  // Chance of finishing below each gap's midpoint, as quoted.
+  const mid: number[] = [], w: number[] = [], raw: number[] = [];
+  for (let i = 0; i + 1 < n; i++) {
+    const dk = pts[i + 1].k - pts[i].k;
+    mid.push((pts[i].k + pts[i + 1].k) / 2); w.push(dk);
+    raw.push(Math.min(1, Math.max(0, 1 + (pts[i + 1].c - pts[i].c) / dk)));
+  }
+  // Pool adjacent violators: the closest non-decreasing sequence, weighted by gap width.
+  const blocks: Array<{ v: number; w: number; n: number }> = [];
+  for (let i = 0; i < raw.length; i++) {
+    blocks.push({ v: raw[i], w: w[i], n: 1 });
+    while (blocks.length > 1 && blocks[blocks.length - 2].v > blocks[blocks.length - 1].v) {
+      const b = blocks.pop()!, a = blocks.pop()!;
+      blocks.push({ v: (a.v * a.w + b.v * b.w) / (a.w + b.w), w: a.w + b.w, n: a.n + b.n });
+    }
+  }
+  const cdf: number[] = [];
+  for (const b of blocks) for (let j = 0; j < b.n; j++) cdf.push(b.v);
+  let corr = 0, pooled = 0;
+  for (let i = 0; i < raw.length; i++) { const d = Math.abs(cdf[i] - raw[i]); corr += d; if (d > 1e-9) pooled++; }
+  corr /= raw.length;
+  const steps = w.slice().sort((a, b) => a - b);
+  const step = steps[(steps.length - 1) >> 1];
+  const diag = { strikes: n, clipped: pooled, lowTail: r4(cdf[0]), highTail: r4(1 - cdf[cdf.length - 1]), renormalised: r4(corr) };
+  if (corr > UNEVEN_MAX_CORRECTION) {
+    return bad(`the option quotes are too ragged to read: making the chances line up took an average correction of ${(corr * 100).toFixed(1)} points per strike gap, and this read accepts at most ${Math.round(UNEVEN_MAX_CORRECTION * 100)}`, { forward, bucket: step, diagnostics: diag });
+  }
+  const buckets: RangeBucket[] = [{ lo: null, hi: mid[0], p: r4(cdf[0]) }];
+  for (let i = 1; i < cdf.length; i++) buckets.push({ lo: mid[i - 1], hi: mid[i], p: r4(cdf[i] - cdf[i - 1]) });
+  buckets.push({ lo: mid[mid.length - 1], hi: null, p: r4(1 - cdf[cdf.length - 1]) });
+  const q50 = quantileOf(buckets, 0.5);
+  return { ...base, state: "ok", reason: null, bucket: step, buckets, forward: Math.round(forward * 100) / 100, median: q50, diagnostics: diag } as ImpliedClose;
+}
 
 /** The at-the-money straddle: call mid plus put mid at the two-sided strike nearest the price. */
 export function straddleOf(spot: number, quotes: readonly StrikeQuote[]): number | null {
