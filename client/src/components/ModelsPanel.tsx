@@ -823,7 +823,10 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
       )}
       {/* the same three words would otherwise carry two different sets of numbers on this tab */}
       {lg.bull.position && (
-        <div className="pt-1 font-sans text-[11px] normal-case leading-snug tracking-normal text-muted-foreground" data-testid="models-two-odds-note">{TWO_ODDS_NOTE}</div>
+        <details className="pt-1 font-sans text-[11px] normal-case leading-snug tracking-normal text-muted-foreground">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">Why this tab shows two sets of odds</summary>
+          <div data-testid="models-two-odds-note">{TWO_ODDS_NOTE}</div>
+        </details>
       )}
     </div>
   );
@@ -895,6 +898,10 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
         </div>
       </div>
 
+      {/* The read, where the model places the price and the summary line stay in view; the table itself (721 px,
+          a hand-set rule-of-thumb grid) opens on request. */}
+      <details data-testid="mm-matrix-details">
+      <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-mono text-[11px] text-muted-foreground underline underline-offset-2 lg:min-h-[28px]">Show the full hand-set table</summary>
       <div className="hscroll-contain">
         <table className="font-mono text-[11px] border-separate" style={{ borderSpacing: 2 }} data-testid="mm-matrix">
           <thead>
@@ -953,6 +960,7 @@ function MMMatrixHeatmap({ horizon }: { horizon: ModelHorizon }) {
           </tbody>
         </table>
       </div>
+      </details>
 
       <div className="mt-1.5 space-y-0.5 font-mono text-[11px] leading-tight">
         <div className="text-muted-foreground"><span className="text-amber-400">Regime:</span> {mm.notes.regime}</div>
@@ -1509,7 +1517,8 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
       </div>
 
       {/* What each line means, for the lines this chart actually draws (owner: "TURN PT?"). */}
-      <details open className="rounded border border-border/30 bg-muted/10 px-2 py-1.5" data-testid="models-level-legend">
+      {/* Starts closed (seen live 2026-12-01: 268 of the model view's 1,534 words). */}
+      <details className="rounded border border-border/30 bg-muted/10 px-2 py-1.5" data-testid="models-level-legend">
         <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono">What the lines mean</summary>
         <dl className="mt-1.5 grid gap-x-4 gap-y-1 text-[12px] sm:grid-cols-2">
           {rows.slice().sort((a, b) => b.price - a.price).map((r) => (
