@@ -19,9 +19,11 @@ export function withVolumeGapMatters(served: Three, withVolume: Three | null | u
   return far(served.ceiling, withVolume.ceiling) || far(served.floor, withVolume.floor) || far(served.turningPoint, withVolume.turningPoint);
 }
 
-/** "M of N contracts could not be priced" when at least a fifth were not; null otherwise. */
+/** The count of contracts with no usable gamma, when at least a fifth had none; null otherwise. The count is of
+ *  contracts whose gamma is not a positive number (server/odteForward.ts): no implied volatility, or a gamma that
+ *  rounds to nothing far from the price late on expiry day. It claims no consequence for the levels. */
 export function unpricedNote(priced: number | null | undefined, unpriced: number | null | undefined, share: number = UNPRICED_SHOW_SHARE): string | null {
   const p = priced ?? 0, u = unpriced ?? 0;
   if (u <= 0 || p + u <= 0 || u / (p + u) < share) return null;
-  return `${u.toLocaleString("en-US")} of ${(p + u).toLocaleString("en-US")} contracts could not be priced, so these levels rest on the rest.`;
+  return `${u.toLocaleString("en-US")} of ${(p + u).toLocaleString("en-US")} contracts in this expiry had no usable gamma (no implied volatility, or too far from the price to count this close to expiry).`;
 }

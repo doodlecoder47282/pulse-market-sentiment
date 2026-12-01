@@ -134,6 +134,6 @@ test("the with-volume comparison is on the card when it moves a level 10 points 
   assert.equal(withVolumeGapMatters(served, null, true), false);
   assert.equal(unpricedNote(470, 0), null);
   assert.equal(unpricedNote(400, 99), null, "under a fifth");
-  assert.equal(unpricedNote(400, 100), "100 of 500 contracts could not be priced, so these levels rest on the rest.");
+  assert.equal(unpricedNote(400, 100), "100 of 500 contracts in this expiry had no usable gamma (no implied volatility, or too far from the price to count this close to expiry).");
   assert.equal(unpricedNote(null, null), null);
 });
