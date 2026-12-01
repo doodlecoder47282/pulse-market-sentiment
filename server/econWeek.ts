@@ -158,7 +158,7 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
   const merged: EconChip[] = [];
   for (const list of [econ, fomc, earningsEvents]) {
     for (const ev of list) {
-      const key = `${ev.kind}|${isoDay(new Date(ev.when * 1000))}|${normalizeTitle(ev.title)}`;
+      const key = `${ev.kind}|${etDayOf(ev.when)}|${normalizeTitle(ev.title)}`; // the New York day, as the buckets below use
       if (seen.has(key)) continue;
       seen.add(key);
       merged.push(ev);

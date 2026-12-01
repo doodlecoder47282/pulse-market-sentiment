@@ -89,6 +89,7 @@ test("an event belongs to its New York calendar day: 7:30 PM ET on Monday is Mon
   assert.equal(etDayOf(etWallToEpochMs("2026-07-01", 20 * 60 + 30) / 1000), "2026-07-01", "summer too");
   const f = readFileSync(new URL("../../server/econWeek.ts", import.meta.url), "utf8");
   assert.match(f, /const key = etDayOf\(ev\.when\);/);
+  assert.match(f, /\$\{ev\.kind\}\|\$\{etDayOf\(ev\.when\)\}\|/, "the duplicate check uses the same day as the buckets");
   assert.match(f, /if \(!isUs\(row\.country\)\) continue;/);
 });
 
