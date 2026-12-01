@@ -6,6 +6,7 @@
 // source, tier and age; each source shows ok / empty / stale / failed /
 // not configured.
 
+import { groupHeadlines } from "@shared/newsGroups";
 import { etTime, etTimeLabel } from "@shared/etTime";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -603,6 +604,49 @@ function timeUntil(epoch: number): string {
   return `in ${Math.floor(s / 86400)}d`;
 }
 
+/** One headline row: title, source, age, topics and tickers. */
+function HeadlineRow({ h }: { h: Headline }) {
+  return (
+      <a
+        href={h.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block rounded-md border border-border/40 bg-card/40 p-3 transition hover:border-cyan-500/40 hover:bg-card/80"
+        data-testid={`headline-${h.id}`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1">
+            <div className="text-sm font-semibold leading-snug">{h.title}</div>
+            {h.summary && (
+              <div className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{h.summary}</div>
+            )}
+          </div>
+          <ExternalLink className="mt-0.5 h-3 w-3 flex-shrink-0 text-muted-foreground" />
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <TierBadge label={h.tierLabel} />
+          <span
+            className="font-semibold uppercase tracking-wider text-cyan-300"
+            title={`${h.publisher ?? h.source}${h.publishedUtc ? ` · published ${h.publishedUtc}` : ""}${h.fetchedAtUtc ? ` · fetched ${h.fetchedAtUtc}` : ""}`}
+          >
+            {h.source}
+          </span>
+          <span className="text-muted-foreground">· {timeAgo(h.published)}</span>
+          {h.topics.map((t) => (
+            <span key={t} className={`rounded border px-1 py-0.5 font-semibold uppercase tracking-wider ${TOPIC_COLOR[t]}`}>
+              {t}
+            </span>
+          ))}
+          {h.tickers.slice(0, 4).map((t) => (
+            <span key={t} className="rounded border border-border/40 bg-muted/40 px-1 py-0.5 font-mono font-semibold tracking-wider text-foreground">
+              ${t}
+            </span>
+          ))}
+        </div>
+      </a>
+  );
+}
+
 export default function NewsPanel() {
   const { data, isLoading, isError } = useQuery<NewsResponse>({
     queryKey: ["/api/news"],
@@ -617,6 +661,7 @@ export default function NewsPanel() {
   const [topicFilter, setTopicFilter] = useState<NewsTopic | null>(null);
   const [showOther, setShowOther] = useState(false);
   const [query, setQuery] = useState("");
+  const [openTopics, setOpenTopics] = useState<Record<string, boolean>>({});
 
   const filtered = useMemo(() => {
     if (!data) return [] as Headline[];
@@ -753,46 +798,35 @@ export default function NewsPanel() {
               {data.headlines.length === 0 ? "Sources answered with no dated stories." : !topicFilter && !query.trim() && !showOther ? "Every story in the feed right now is uncategorised. Use \"Show uncategorised too\" above to see them." : "No stories match your filter."}
             </div>
           ) : (
-            filtered.map((h) => (
-              <a
-                key={h.id}
-                href={h.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block rounded-md border border-border/40 bg-card/40 p-3 transition hover:border-cyan-500/40 hover:bg-card/80"
-                data-testid={`headline-${h.id}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold leading-snug">{h.title}</div>
-                    {h.summary && (
-                      <div className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{h.summary}</div>
+            // Default view: grouped by topic, three per topic, the rest one tap away. A topic filter or a search
+            // shows the plain list (the reader has already narrowed it).
+            !topicFilter && !query.trim() ? (
+              groupHeadlines(filtered, data.topics.map((t) => t.topic)).map((g) => {
+                const open = !!openTopics[g.topic];
+                return (
+                  <section key={g.topic} className="space-y-2" data-testid={`news-group-${g.topic}`}>
+                    <h3 className="flex items-baseline gap-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <span className="text-foreground">{g.topic === "OTHER" ? "Uncategorised" : g.topic}</span>
+                      <span>{g.total} {g.total === 1 ? "story" : "stories"}</span>
+                    </h3>
+                    {(open ? g.all : g.shown).map((h) => <HeadlineRow key={h.id} h={h} />)}
+                    {g.more > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setOpenTopics((m) => ({ ...m, [g.topic]: !open }))}
+                        aria-expanded={open}
+                        className="min-h-[44px] text-xs text-primary underline-offset-2 hover:underline lg:min-h-0"
+                        data-testid={`news-group-more-${g.topic}`}
+                      >
+                        {open ? "show fewer" : `show ${g.more} more`}
+                      </button>
                     )}
-                  </div>
-                  <ExternalLink className="mt-0.5 h-3 w-3 flex-shrink-0 text-muted-foreground" />
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <TierBadge label={h.tierLabel} />
-                  <span
-                    className="font-semibold uppercase tracking-wider text-cyan-300"
-                    title={`${h.publisher ?? h.source}${h.publishedUtc ? ` · published ${h.publishedUtc}` : ""}${h.fetchedAtUtc ? ` · fetched ${h.fetchedAtUtc}` : ""}`}
-                  >
-                    {h.source}
-                  </span>
-                  <span className="text-muted-foreground">· {timeAgo(h.published)}</span>
-                  {h.topics.map((t) => (
-                    <span key={t} className={`rounded border px-1 py-0.5 font-semibold uppercase tracking-wider ${TOPIC_COLOR[t]}`}>
-                      {t}
-                    </span>
-                  ))}
-                  {h.tickers.slice(0, 4).map((t) => (
-                    <span key={t} className="rounded border border-border/40 bg-muted/40 px-1 py-0.5 font-mono font-semibold tracking-wider text-foreground">
-                      ${t}
-                    </span>
-                  ))}
-                </div>
-              </a>
-            ))
+                  </section>
+                );
+              })
+            ) : (
+              filtered.map((h) => <HeadlineRow key={h.id} h={h} />)
+            )
           )}
         </CardContent>
       </Card>
