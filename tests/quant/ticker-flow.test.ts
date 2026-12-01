@@ -1,0 +1,49 @@
+// Per-ticker unusual option activity as scannable rows (owner request, 2026-12-01).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { tickerFlowRows, flowMoney } from "../../shared/tickerFlow.ts";
+
+const c = (type: "C" | "P", strike: number, notional: number, o: Partial<{ volume: number; openInterest: number; isNewStrike: boolean; tag: string; expiration: string; dte: number }> = {}) =>
+  ({ type, strike, expiration: "2026-12-04", dte: 3, volume: 5221, openInterest: 1000, volOiRatio: 5.2, isNewStrike: false, notional, ...o });
+
+test("rows are the largest by dollars, with facts only", () => {
+  const r = tickerFlowRows([c("P", 83, 397_000), c("C", 93, 1_230_000, { tag: "AT_ASK" }), c("P", 92, 242_000, { openInterest: 0, isNewStrike: true }), c("C", 95, 0)], 2);
+  assert.deepEqual(r.rows.map((x) => [x.type, x.strike, x.expiry, x.dollars]), [["C", 93, "12/04", 1_230_000], ["P", 83, "12/04", 397_000]]);
+  assert.equal(r.rows[0].against, "5.2x open interest");
+  assert.equal(r.rows[0].lastTrade, "last trade at the ask");
+  assert.equal(r.rows[1].lastTrade, null);
+  assert.equal(r.leftOut, 1); assert.equal(r.calls, 1); assert.equal(r.puts, 2);
+  const all = tickerFlowRows([c("P", 92, 242_000, { openInterest: 0, isNewStrike: true })]);
+  assert.equal(all.rows[0].against, "no open interest before today", "never a made-up ratio for a strike with no open interest");
+  assert.deepEqual(tickerFlowRows(null).rows, []);
+  assert.deepEqual(tickerFlowRows([c("C", 95, NaN)]).rows, []);
+});
+
+test("money", () => {
+  assert.deepEqual([397_000, 1_230_000, 21_660_000, 950, 2_400_000_000].map(flowMoney), ["$397K", "$1.23M", "$21.66M", "$950", "$2.40B"]);
+});
+
+test("the card states what the chain cannot say and never calls a row bullish, bearish, a sweep, or bought", () => {
+  const card = readFileSync(new URL("../../client/src/components/TickerFlowCard.tsx", import.meta.url), "utf8");
+  assert.match(card, /It does not say whether the contracts were bought or sold, whether it was one large order or many small ones, or who traded\./);
+  assert.ok(!/BULL|BEAR|bullish|bearish|sweep|smart money|institution|\.sentiment/i.test(card.replace(/whether it was one large order[^.]*\./, "")), "no direction and no trader claim");
+  const lib = readFileSync(new URL("../../shared/tickerFlow.ts", import.meta.url), "utf8");
+  assert.ok(!/sentiment:/.test(lib), "the scanner's sentiment field is not carried into the rows");
+});
+
+test("one ticker box drives the three cards; each card still works alone", () => {
+  const r = (f: string) => readFileSync(new URL(`../../client/src/${f}`, import.meta.url), "utf8");
+  const desk = r("components/TickerDesk.tsx");
+  for (const c of ["<TickerHeatmapCard symbol={symbol} />", "<TickerFlowCard symbol={symbol} />", "<OffExchangeCard symbol={symbol} />"]) assert.ok(desk.includes(c), c);
+  assert.ok(desk.indexOf("<TickerHeatmapCard") < desk.indexOf("<TickerFlowCard") && desk.indexOf("<TickerFlowCard") < desk.indexOf("<OffExchangeCard"));
+  assert.match(desk, /replace\(\/\[\^A-Z0-9\.\$\/-\]\/g, ""\)\.slice\(0, 10\)/, "what is typed is cleaned before it is used or saved");
+  for (const f of ["components/TickerHeatmapCard.tsx", "components/OffExchangeCard.tsx"]) {
+    const c = r(f);
+    assert.match(c, /const symbol = controlled \?\? own;/);
+    assert.match(c, /\{controlled == null && <form /, "no second ticker box when the desk owns the ticker");
+  }
+  const d = r("pages/dashboard.tsx");
+  assert.equal(d.split("<TickerDesk />").length - 1, 1);
+  assert.ok(!/<OffExchangeCard \/>|<TickerHeatmapCard \/>/.test(d), "the cards are not also rendered on their own");
+});

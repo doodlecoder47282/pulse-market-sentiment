@@ -65,8 +65,7 @@ import { useEffect, useState, useRef, lazy, Suspense } from "react";
 
 // ── Lazy-loaded heavy components (code splitting) ──────────────────────────
 const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
-const OffExchangeCard = lazy(() => import("@/components/OffExchangeCard"));
-const TickerHeatmapCard = lazy(() => import("@/components/TickerHeatmapCard"));
+const TickerDesk = lazy(() => import("@/components/TickerDesk"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
@@ -605,13 +604,9 @@ export default function Dashboard() {
                 <ChartPanelEager />
               </Suspense>
             </ErrorBoundary>
-            {/* One ticker's dealer-gamma map on one screen (owner, 2026-12-01; master list V15). */}
-            <ErrorBoundary compact label="Gamma map">
-              <Suspense fallback={null}><TickerHeatmapCard /></Suspense>
-            </ErrorBoundary>
-            {/* Off-exchange price levels for any stock or ETF, from the desk's own sampled trades (owner, 2026-12-01). */}
-            <ErrorBoundary compact label="Off-exchange levels">
-              <Suspense fallback={null}><OffExchangeCard /></Suspense>
+            {/* One ticker, three views: gamma map, unusual option activity, off-exchange levels (owner, 2026-12-01). */}
+            <ErrorBoundary compact label="One ticker">
+              <Suspense fallback={null}><TickerDesk /></Suspense>
             </ErrorBoundary>
           </TabsContent>
 

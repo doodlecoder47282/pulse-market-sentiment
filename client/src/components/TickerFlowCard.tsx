@@ -1,0 +1,70 @@
+// client/src/components/TickerFlowCard.tsx
+//
+// One ticker's unusual option activity as rows to scan (shared/tickerFlow.ts): the contracts whose volume
+// today is at least twice their open interest, largest dollars first. Facts from the Schwab chain only.
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import UnavailablePanel from "@/components/UnavailablePanel";
+import { etDayTimeLabel } from "@shared/etTime";
+import { tickerFlowRows, flowMoney, type FlowContractIn } from "@shared/tickerFlow";
+
+interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null }
+
+export default function TickerFlowCard({ symbol }: { symbol: string }) {
+  const q = useQuery<Resp>({
+    queryKey: ["/api/flow/unusual", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/flow/unusual?symbol=${encodeURIComponent(symbol)}`)).json(),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const d = q.data;
+  const v = d ? tickerFlowRows(d.contracts) : null;
+  const unavailable = d && (d.dataState === "unavailable" || d.dataState === "delayed");
+  return (
+    <Card data-testid="ticker-flow-card">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
+          <span>Unusual option activity · {symbol}</span>
+          <span className="text-[11px] font-normal text-muted-foreground">contracts trading at least twice their open interest today, largest dollars first</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {q.isLoading ? (
+          <p className="text-sm text-muted-foreground">Reading the option chain…</p>
+        ) : q.isError || !d || !v ? (
+          <UnavailablePanel title={`Unusual option activity · ${symbol}`} error={q.error} testId="ticker-flow-unavailable" />
+        ) : unavailable ? (
+          <p className="text-sm text-amber-300" data-testid="ticker-flow-reason">Not shown: {d.note ?? "the option chain could not be read"}</p>
+        ) : v.rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground" data-testid="ticker-flow-empty">No contract in {symbol} has traded twice its open interest (and at least 100 contracts) in this read.{d.note ? ` ${d.note}` : ""}</p>
+        ) : (
+          <>
+            <ul className="divide-y divide-border/40 rounded-md border border-border/60" data-testid="ticker-flow-rows">
+              {v.rows.map((r) => (
+                <li key={r.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2">
+                  <span className={`font-mono text-lg font-semibold tabular-nums ${r.type === "C" ? "text-sky-300" : "text-rose-300"}`}>
+                    {r.strike.toLocaleString("en-US", { maximumFractionDigits: 2 })} {r.type === "C" ? "call" : "put"}
+                    <span className="ml-2 text-sm font-normal text-muted-foreground">expires {r.expiry}</span>
+                  </span>
+                  <span className="min-w-0 text-[12px] text-muted-foreground">
+                    {r.volume.toLocaleString("en-US")} traded · {r.against}{r.lastTrade ? ` · ${r.lastTrade}` : ""}
+                  </span>
+                  <span className={`rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums ${r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground" data-testid="ticker-flow-basis">
+              {v.calls} call{v.calls === 1 ? "" : "s"} and {v.puts} put{v.puts === 1 ? "" : "s"} flagged{v.leftOut > 0 ? `; ${v.leftOut} smaller not shown` : ""}. Read {etDayTimeLabel(d.asOf * 1000)}. Dollars are contracts traded today times the mid price.
+            </p>
+          </>
+        )}
+        <details className="text-xs text-muted-foreground" data-testid="ticker-flow-method">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What this can and cannot say</summary>
+          <p className="mt-1">Blue is a call, red is a put. A row is here because more contracts changed hands today than existed at the last close. It does not say whether the contracts were bought or sold, whether it was one large order or many small ones, or who traded. "Last trade at the ask" describes only the single most recent trade against the quote at that moment. A count of activity, not a forecast.</p>
+        </details>
+      </CardContent>
+    </Card>
+  );
+}
