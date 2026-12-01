@@ -908,7 +908,9 @@ export function quoteRefusalReason(symbol: string): QuoteRefusalCode | null {
 let _futureKeysLogged = false;
 
 /** Get quotes for multiple symbols via Schwab. Returns empty array if not authenticated. */
-export async function getQuotes(symbols: string[]): Promise<NormalizedQuote[]> {
+/** `restOnly`: skip the stream and read from REST (the off-exchange sampler needs the quote block's last trade
+ *  with its venue code, which the stream path does not carry). */
+export async function getQuotes(symbols: string[], opts?: { restOnly?: boolean }): Promise<NormalizedQuote[]> {
   if (!symbols.length) return [];
   const futureRoots = symbols.filter(isFutureRoot);
   for (const f of futureRoots) _quoteRefusals.delete(f);
@@ -922,7 +924,7 @@ export async function getQuotes(symbols: string[]): Promise<NormalizedQuote[]> {
   // streamStore's validity rule) is used as is; only the rest go to REST.
   const nowMs = Date.now();
   const streamed = new Map<string, NormalizedQuote>();
-  for (const w of wireSymbols) {
+  if (!opts?.restOnly) for (const w of wireSymbols) {
     const sq = _streamedQuote(w, wireToOriginal.get(w) ?? w, nowMs);
     if (sq) streamed.set(w, sq);
   }
@@ -978,6 +980,10 @@ export async function getQuotes(symbols: string[]): Promise<NormalizedQuote[]> {
           // Only new payloads: a cached payload re-served carries no new information.
           if (last != null && isFinite(last) && !meta.freshness?.servedFromCache) observeQuote(origSym, last, quoteTimeMs ?? Date.now());
         } catch { /* shield must never break ingest */ }
+        // Off-exchange sample (server/offExchangeStore.ts): the last trade this quote names, with its venue code.
+        // Only new payloads, and only when the answer is the stock's own quote block.
+        // Loaded on first use: the store opens the database, which this module must not do at import.
+        if (q.quote && !meta.freshness?.servedFromCache) { const sym = origSym, block = q.quote; import("./offExchangeStore").then((m) => m.recordSampledPrint(sym, block)).catch(() => {}); }
         results.push({
           symbol: origSym,
           last,

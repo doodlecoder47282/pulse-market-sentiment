@@ -65,6 +65,7 @@ import { useEffect, useState, useRef, lazy, Suspense } from "react";
 
 // ── Lazy-loaded heavy components (code splitting) ──────────────────────────
 const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
+const OffExchangeCard = lazy(() => import("@/components/OffExchangeCard"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
@@ -602,6 +603,10 @@ export default function Dashboard() {
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
                 <ChartPanelEager />
               </Suspense>
+            </ErrorBoundary>
+            {/* Off-exchange price levels for any stock or ETF, from the desk's own sampled trades (owner, 2026-12-01). */}
+            <ErrorBoundary compact label="Off-exchange levels">
+              <Suspense fallback={null}><OffExchangeCard /></Suspense>
             </ErrorBoundary>
           </TabsContent>
 

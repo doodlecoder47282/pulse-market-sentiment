@@ -3821,6 +3821,22 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   });
   // OPTION-LEVEL RECORD (server/optionLevelRecord.ts): what the index did at the first touch of each morning's
   // ceiling, floor and turning point, scored by the level record's rule. Counts only.
+  // OFF-EXCHANGE LEVELS (server/offExchangeStore.ts): where the off-exchange trades the desk sampled were
+  // priced, by dollars. A sample of the tape (one trade per quote read), with the counts it rests on.
+  app.get("/api/offexchange/levels", async (req, res) => {
+    try {
+      const { getOffExchangeView } = await import("./offExchangeStore");
+      const symbol = String(req.query.symbol ?? "").slice(0, 12);
+      const days = Number(req.query.days ?? 30);
+      const view = getOffExchangeView(symbol, Number.isFinite(days) ? days : 30);
+      // Reading the quote now adds this ticker's latest trade to the sample; the answer does not wait for it.
+      if (view.state === "ok") schwabGetQuotes([view.symbol], { restOnly: true }).catch(() => {});
+      res.json(view);
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "off_exchange_levels_failed", message: e?.message ?? String(e) });
+    }
+  });
   app.get("/api/odte/level-record", async (_req, res) => {
     try {
       const { getOptionLevelRecord } = await import("./optionLevelRecord");
@@ -5610,6 +5626,9 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   const onSeedErr = (e: any) => console.warn(`[killbox-seed] failed: ${e?.message ?? e}`);
   setTimeout(() => { killboxAutoSeed().catch(onSeedErr); }, 10_000);
   setInterval(() => { killboxAutoSeed().catch(onSeedErr); }, 5 * 60 * 1000);
+
+  // Off-exchange sample: one batched REST quote read for the watched tickers every 30 s in the regular session.
+  import("./offExchangeStore").then((m) => m.startOffExchangeSampler(isRegularSessionOpen, schwabGetQuotes)).catch((e: any) => console.warn(`[off-exchange] sampler start failed: ${e?.message ?? e}`));
 
   // Tracked signals: marks, peaks and expiry kept current on the server, not by whichever page is open.
   import("./signalTracker").then((m) => m.startTrackedSignalRefresh(isRegularSessionOpen)).catch((e: any) => console.warn(`[signals] refresh start failed: ${e?.message ?? e}`));
