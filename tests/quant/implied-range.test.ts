@@ -146,7 +146,15 @@ test("noisy mids are smoothed into non-decreasing chances; quotes too ragged are
   const ragged = clean.map((q, k) => ({ ...q, callMid: (q.callMid as number) + (k % 2 ? 0.6 : -0.3), putMid: (q.putMid as number) + (k % 2 ? 0.6 : -0.3) }));
   const bad = impliedForChain(100, ragged);
   assert.equal(bad.state, "unavailable");
-  assert.match(bad.reason ?? "", /too ragged to read: making the chances line up took an average correction of \d+\.\d points per strike gap, and this read accepts at most 5$/);
+  assert.match(bad.reason ?? "", /^the option quotes disagree with any single distribution: lining them up moved the chance of finishing below a strike by (up to \d+ points near the price \(at most 10 accepted\)|\d+ points on average \(at most 5 accepted\))$/);
+  // Impossible prices (out-of-the-money options dearer the further out they are) clip neatly to 0 and 1: refused, not read as a tight range.
+  const nonsense = strikes.map((K) => ({ strike: K, callMid: K >= 100 ? 1 + (K - 100) * 0.5 : 12 - (K - 88) * 0.9, putMid: K <= 100 ? 1 + (100 - K) * 0.5 : 12 - (112 - K) * 0.9 }));
+  const nn = impliedForChain(100, nonsense);
+  assert.equal(nn.state, "unavailable", JSON.stringify(nn.diagnostics));
+  // A week so quiet that the whole range sits between two strikes: said, not placed.
+  const coarse = impliedForChain(100, normalChain(100, 0.3, [70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130]));
+  assert.equal(coarse.state, "unavailable");
+  assert.match(coarse.reason ?? "", /^the strikes are too far apart for this expiry: the middle 80% of the pricing falls inside \d strike gaps?, and 3 are needed to place it$/);
 });
 
 test("too few strikes: unavailable with the count, and the straddle still reads", () => {

@@ -178,8 +178,12 @@ const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /** Fewer strikes with a usable price than this: unavailable. */
 export const UNEVEN_MIN_STRIKES = 7;
-/** Mean correction to the cumulative chance, per strike gap, above which the quotes are too ragged to read. Hand-set. */
+/** Mean correction to the cumulative chance over every strike gap, above which the quotes are refused. Hand-set. */
 export const UNEVEN_MAX_CORRECTION = 0.05;
+/** The largest correction allowed at any gap inside the middle 80%. Hand-set. */
+export const UNEVEN_MAX_BODY_CORRECTION = 0.1;
+/** The middle 80% must span at least this many strike gaps, or the strikes are too coarse to place it. */
+export const UNEVEN_MIN_BODY_GAPS = 3;
 /** Past either end of the strikes read, at most this share, for the middle 80% to be placeable. */
 export const RANGE_MAX_TAIL = 0.1;
 
@@ -193,8 +197,10 @@ export const RANGE_MAX_TAIL = 0.1;
  * finishing below its midpoint, 1 + (C2 - C1) / (K2 - K1), whatever the gap's width. Calls are used above
  * the forward and puts below it (through parity), where early exercise matters least. Quote noise can make
  * those chances go down from one gap to the next, which a cumulative chance cannot do: they are made
- * non-decreasing by pooling neighbours (isotonic regression, weighted by gap width), and when that takes
- * more than a set average correction the chain is refused with the figure.
+ * non-decreasing by pooling neighbours (isotonic regression, weighted by gap width). The chain is refused,
+ * with the figure, when the quotes disagree with any single distribution by too much (measured against the
+ * chances as quoted, before any clipping to 0..1, on average and at the worst gap inside the middle 80%),
+ * or when the middle 80% falls inside fewer than three strike gaps.
  */
 export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose {
   const base = { method: "slopes of option mids between neighbouring strikes (calls above the parity forward, puts below via parity), zero rate, made non-decreasing by pooling", bucket: null as number | null, buckets: [] as RangeBucket[], sigma: null, mean: null, median: null, forward: null as number | null, resolution: null, diagnostics: { strikes: 0, clipped: 0, lowTail: 0, highTail: 0, renormalised: 0 } };
@@ -206,23 +212,32 @@ export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): I
   // The forward from parity at the five two-sided strikes nearest the price (their middle value).
   const pool = both.slice().sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot)).slice(0, 5)
     .map((q) => q.strike + (q.callMid as number) - (q.putMid as number)).sort((a, b) => a - b);
-  const forward = pool[(pool.length - 1) >> 1];
+  const forward = pool.length % 2 ? pool[(pool.length - 1) >> 1] : (pool[pool.length / 2 - 1] + pool[pool.length / 2]) / 2;
   if (!(forward > 0) || Math.abs(forward - spot) > 0.05 * spot) return bad(`parity forward ${forward.toFixed(2)} is not near the spot ${spot.toFixed(2)}: the chain's mids and the underlying print disagree`, { forward });
-  const pts: Array<{ k: number; c: number }> = [];
+  const pts: Array<{ k: number; c: number; call: number | null; put: number | null }> = [];
   for (const q of qs) {
     const c = q.strike >= forward ? (q.callMid != null && q.callMid > 0 ? q.callMid : null) : (q.putMid != null && q.putMid > 0 ? q.putMid + forward - q.strike : null);
     if (c == null || !Number.isFinite(c) || c < 0) continue;
     if (pts.length && pts[pts.length - 1].k === q.strike) continue;
-    pts.push({ k: q.strike, c });
+    pts.push({ k: q.strike, c, call: q.callMid != null && q.callMid > 0 ? q.callMid : null, put: q.putMid != null && q.putMid > 0 ? q.putMid : null });
   }
   const n = pts.length;
   if (n < UNEVEN_MIN_STRIKES) return bad(`${n} strikes with a two-sided quote on the side that is read; ${UNEVEN_MIN_STRIKES} needed`, { forward, diagnostics: { ...base.diagnostics, strikes: n } });
   // Chance of finishing below each gap's midpoint, as quoted.
-  const mid: number[] = [], w: number[] = [], raw: number[] = [];
+  // `quoted` is that chance exactly as the mids give it, which can fall outside 0..1; `raw` is it held to 0..1.
+  const mid: number[] = [], w: number[] = [], raw: number[] = [], quoted: number[] = [];
   for (let i = 0; i + 1 < n; i++) {
-    const dk = pts[i + 1].k - pts[i].k;
-    mid.push((pts[i].k + pts[i + 1].k) / 2); w.push(dk);
-    raw.push(Math.min(1, Math.max(0, 1 + (pts[i + 1].c - pts[i].c) / dk)));
+    const a = pts[i], b = pts[i + 1], dk = b.k - a.k;
+    mid.push((a.k + b.k) / 2); w.push(dk);
+    // The one gap that crosses the forward would take a converted put on one side and a call on the other,
+    // and any parity mismatch there becomes a false slope: it is read from calls on both sides (or puts on
+    // both) when both are quoted.
+    const crosses = a.k < forward && b.k >= forward;
+    const u = crosses && a.call != null && b.call != null ? 1 + (b.call - a.call) / dk
+      : crosses && a.put != null && b.put != null ? (b.put - a.put) / dk
+      : 1 + (b.c - a.c) / dk;
+    quoted.push(u);
+    raw.push(Math.min(1, Math.max(0, u)));
   }
   // Pool adjacent violators: the closest non-decreasing sequence, weighted by gap width.
   const blocks: Array<{ v: number; w: number; n: number }> = [];
@@ -235,18 +250,30 @@ export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): I
   }
   const cdf: number[] = [];
   for (const b of blocks) for (let j = 0; j < b.n; j++) cdf.push(b.v);
-  let corr = 0, pooled = 0;
-  for (let i = 0; i < raw.length; i++) { const d = Math.abs(cdf[i] - raw[i]); corr += d; if (d > 1e-9) pooled++; }
+  // The correction is measured against the chances as quoted, so impossible prices that clip neatly to 0
+  // or 1 still count against the chain.
+  let corr = 0, pooled = 0, worstBody = 0, bodyGaps = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const d = Math.abs(cdf[i] - quoted[i]);
+    corr += d; if (d > 1e-9) pooled++;
+    if (cdf[i] > 0.1 && cdf[i] < 0.9) { bodyGaps++; worstBody = Math.max(worstBody, d); }
+  }
   corr /= raw.length;
   const steps = w.slice().sort((a, b) => a - b);
   const step = steps[(steps.length - 1) >> 1];
   const diag = { strikes: n, clipped: pooled, lowTail: r4(cdf[0]), highTail: r4(1 - cdf[cdf.length - 1]), renormalised: r4(corr) };
-  if (corr > UNEVEN_MAX_CORRECTION) {
-    return bad(`the option quotes are too ragged to read: making the chances line up took an average correction of ${(corr * 100).toFixed(1)} points per strike gap, and this read accepts at most ${Math.round(UNEVEN_MAX_CORRECTION * 100)}`, { forward, bucket: step, diagnostics: diag });
+  if (corr > UNEVEN_MAX_CORRECTION || worstBody > UNEVEN_MAX_BODY_CORRECTION) {
+    const worst = Math.max(worstBody, corr);
+    return bad(`the option quotes disagree with any single distribution: lining them up moved the chance of finishing below a strike by ${worstBody > UNEVEN_MAX_BODY_CORRECTION ? `up to ${Math.round(worst * 100)} points near the price (at most ${Math.round(UNEVEN_MAX_BODY_CORRECTION * 100)} accepted)` : `${Math.round(corr * 100)} points on average (at most ${Math.round(UNEVEN_MAX_CORRECTION * 100)} accepted)`}`, { forward, bucket: step, diagnostics: diag });
   }
-  const buckets: RangeBucket[] = [{ lo: null, hi: mid[0], p: r4(cdf[0]) }];
-  for (let i = 1; i < cdf.length; i++) buckets.push({ lo: mid[i - 1], hi: mid[i], p: r4(cdf[i] - cdf[i - 1]) });
-  buckets.push({ lo: mid[mid.length - 1], hi: null, p: r4(1 - cdf[cdf.length - 1]) });
+  if (bodyGaps < UNEVEN_MIN_BODY_GAPS) {
+    return bad(`the strikes are too far apart for this expiry: the middle 80% of the pricing falls inside ${bodyGaps} strike ${bodyGaps === 1 ? "gap" : "gaps"}, and ${UNEVEN_MIN_BODY_GAPS} are needed to place it`, { forward, bucket: step, diagnostics: diag });
+  }
+  // Cumulative values are rounded first and then differenced, so the masses sum to exactly one.
+  const cum = cdf.map(r4);
+  const buckets: RangeBucket[] = [{ lo: null, hi: mid[0], p: cum[0] }];
+  for (let i = 1; i < cum.length; i++) buckets.push({ lo: mid[i - 1], hi: mid[i], p: r4(cum[i] - cum[i - 1]) });
+  buckets.push({ lo: mid[mid.length - 1], hi: null, p: r4(1 - cum[cum.length - 1]) });
   const q50 = quantileOf(buckets, 0.5);
   return { ...base, state: "ok", reason: null, bucket: step, buckets, forward: Math.round(forward * 100) / 100, median: q50, diagnostics: diag } as ImpliedClose;
 }

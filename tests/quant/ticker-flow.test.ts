@@ -79,7 +79,7 @@ test("the chart comes first on its tab; the desk follows the chart's ticker but 
   assert.deepEqual(deskSymbol("BTC-USD", "SNDK"), { symbol: "SNDK", follows: false }, "a pair has no options: the last ticker that has, and the page says so");
   assert.deepEqual(deskSymbol("", "SPY"), { symbol: "SPY", follows: false });
   assert.match(desk, /const \{ symbol, follows \} = deskSymbol\(activeChart, last\);/);
-  assert.match(desk, /if \(s && clean\(s\)\) focusChart\(s\);/, "picking in the bar changes the chart");
+  assert.match(desk, /const s = clean\(raw\);\n\s+if \(s\) focusChart\(s\);/, "picking in the bar changes the chart, with the cleaned spelling (SPX typed reaches the chart as $SPX)");
   assert.ok(!/lastChartSeen/.test(desk), "no separate desk ticker any more");
   assert.ok(!/useRef/.test(desk));
 });

@@ -42,8 +42,9 @@ export default function TickerDesk() {
   }, [symbol, follows]);
   // Picking here sets the chart's ticker; the cards follow it like any other change.
   const pick = (raw: string) => {
-    const s = raw.trim().toUpperCase();
-    if (s && clean(s)) focusChart(s);
+    // The cleaned spelling goes to the chart too: "SPX" typed here must reach it as "$SPX", which it can chart.
+    const s = clean(raw);
+    if (s) focusChart(s);
   };
   return (
     <section className="space-y-4" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>
