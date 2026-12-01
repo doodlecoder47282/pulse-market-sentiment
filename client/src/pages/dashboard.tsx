@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { vixLine } from "@shared/vixLine";
 import { etTime, etDayTimeLabel } from "@shared/etTime";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Snapshot_Public, Composite, GammaStructure, SocialSentiment } from "@shared/schema";
@@ -569,6 +570,15 @@ export default function Dashboard() {
           {/* Today, first thing on the opening tab: the plain read, the levels that matter and the projected path, before search or flow */}
           <div hidden={activeTab !== "signals"} className="mb-4" data-testid="today-block">
             <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => { openQuickDetails("heat-forward"); setActiveTab("heatseeker"); }} /></ErrorBoundary>
+            {/* The VIX and the one-day range its own options price (shared/vixLine.ts): from values this page already has, no extra request. */}
+            {(() => {
+              const now = Date.now(), day = etDate(now), o = sessionOpenMs(day), c = sessionCloseMs(day);
+              const line = vixLine({
+                vix: vol.vix.value, vvix: vol.vvix.value, stale: vol.vix.stale === true || vol.vvix.stale === true,
+                sessionOpen: o != null && c != null && now >= o && now < c, loading: isLoading, failed: isError && !data,
+              });
+              return line.sentence ? <p className="mt-2 px-1 text-xs text-muted-foreground" data-testid="today-vix-line" data-state={line.state}>{line.sentence}</p> : null;
+            })()}
           </div>
           {/* Scoreboard: every graded record the desk keeps, one sentence, rows on tap. Mounted only on Signals so it does not poll from other tabs. */}
           {activeTab === "signals" && (
