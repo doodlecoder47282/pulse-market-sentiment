@@ -16,6 +16,7 @@ import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
 import { levelSheet } from "@shared/levelSheet";
+import { morningSheet, recordByKind, type MorningLevels, type TodaySoFar } from "@shared/morningSheet";
 import { levelCheckLine } from "@shared/odteLevelCheck";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -47,6 +48,15 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     enabled: active,
     refetchInterval: active ? 60_000 : false,
     staleTime: 30_000,
+    retry: false,
+  });
+  // The option-level record, shared with the record line below (same key, so one request): the morning sheet
+  // puts each kind's counts beside its level.
+  const rec = useQuery<{ state: string; current: { record: Parameters<typeof recordByKind>[0] } | null }>({
+    queryKey: ["/api/odte/level-record"],
+    queryFn: async () => (await apiRequest("GET", "/api/odte/level-record")).json(),
+    enabled: active && symbol === "$SPX",
+    staleTime: 10 * 60_000,
     retry: false,
   });
   const m = q.data;
@@ -115,6 +125,11 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     // Only when it is the index's own quote time; a receive time standing in for it is not "last priced".
     readAtMs: (m as any).dataFacts?.indexQuoteTime === false ? null : (m.chainAsOfMs ?? null),
   });
+
+  // The day's first levels, left as they were (shared/morningSheet.ts), with what happened at each and its record.
+  const mr = (m as any).morning as { state: "ok" | "not_taken" | "demo" | "unavailable"; levels: MorningLevels | null } | undefined;
+  const morning = morningSheet(mr?.levels ?? null, ((m as any).todaySoFar as TodaySoFar | null) ?? null, recordByKind(rec.data?.current?.record),
+    { state: mr == null ? "unavailable" : mr.state === "ok" ? undefined : mr.state });
 
   // What is above and below the price, in order (shared/levelSheet.ts), from the same levels the tiles show.
   const sheet = levelSheet({ spot, above, below, aboveIsPin, belowIsPin, high: m.range.high, low: m.range.low, ladders: m.ladders });
@@ -188,6 +203,31 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
             )}
             {unpriced && <p className="text-xs text-amber-300" data-testid="today-unpriced">{unpriced}</p>}
+
+            {/* The morning sheet: today's first levels, which do not move, each with what happened at it since and
+                the record of that kind of level (owner 2026-12-01: levels that stay put and mean something). */}
+            {symbol === "$SPX" && (
+              <div className="space-y-1.5 rounded-md border border-amber-500/30 bg-background/40 p-2" data-testid="today-morning-sheet" data-state={morning.state}>
+                <div className="text-xs font-semibold text-foreground/90" data-testid="today-morning-heading">{morning.heading}</div>
+                {morning.rows.length > 0 && (
+                  <ul className="space-y-1.5">
+                    {morning.rows.map((r) => (
+                      <li key={r.key} data-testid={`today-morning-${r.key}`} data-status={r.status}>
+                        <p className="text-sm leading-snug"><span className="font-semibold capitalize">{r.name}</span> {r.line}</p>
+                        {r.beyond && <p className="text-xs leading-snug text-muted-foreground">{r.beyond}</p>}
+                        <p className="text-xs leading-snug text-muted-foreground">{r.record}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {morning.notes.length > 0 && (
+                  <details className="text-xs text-muted-foreground" data-testid="today-morning-notes">
+                    <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How to read these</summary>
+                    {morning.notes.map((n) => <p key={n} className="mt-1">{n}</p>)}
+                  </details>
+                )}
+              </div>
+            )}
 
             {/* The level sheet (shared/levelSheet.ts; owner 2026-12-01): what sits above the price and what sits
                 below it, in order. Descriptive: the order is distance, not a forecast. The four-step list it

@@ -1,0 +1,144 @@
+// The morning sheet on the Signals Today card: the day's first option levels, taken once and left as they
+// were, with what the index has done at each since and how that kind of level has done before.
+//
+// Owner, 2026-12-01: a friend posts five numbers at 9:20 AM that stay put all day; ours moved (the ceiling read
+// 7,400, 7,420 and 7,405 in one morning). "Implement this and make sure these levels are meaning something."
+//
+// The frozen levels are the map ledger's first map of the session (server/odteMapLedger.ts), read through
+// planOfRow, the same row and the same reading the record grades, so the sheet and the record can never name
+// different prices. "Meaning something" is two things beside each level, both facts:
+//   - so far today: whether a 5-minute bar reached it after the map was taken, when, and where the price is now;
+//   - the record of that kind of morning level: how often it was reached, and what followed, with the counts.
+// No verdict is given in session: the record grades on 1-minute bars after the close, by its own rule.
+
+import { etTime } from "./etTime";
+import { LEVEL_RECORD_RULES } from "./levelRecord";
+
+export interface MorningLevels {
+  takenAtMs: number;
+  /** When the option chain behind the morning map was read; null when the map did not say. */
+  chainAsOfMs: number | null;
+  spot: number;
+  /** "open_interest" or "oi_plus_quarter_volume" (the labelled fallback); null when not stated. */
+  weightingKind: string | null;
+  ceiling: number | null;
+  floor: number | null;
+  turningPoint: number | null;
+  /** The next level past the ceiling / floor on the morning map, when there was one. */
+  beyondAbove: { level: number; name: string } | null;
+  beyondBelow: { level: number; name: string } | null;
+}
+
+/** One 5-minute bar of today: its start as minutes after midnight ET, and its high, low and close. */
+export interface PathBar { min: number; high: number; low: number; close: number }
+export interface TodaySoFar { spot: number; path: readonly PathBar[] }
+
+export interface KindRecord { named: number; startedNear: number; touches: number; held: number; broke: number; neither: number; ungraded: number }
+export type RecordByKind = Partial<Record<"ceiling" | "floor" | "turning_point", KindRecord>>;
+
+export interface MorningRow {
+  key: "ceiling" | "turning_point" | "floor";
+  name: string;
+  price: number;
+  /** Where it sat against the price when the map was taken. */
+  side: "above" | "below";
+  status: "started_at" | "not_reached" | "reached";
+  reachedMin: number | null;
+  line: string;
+  beyond: string | null;
+  record: string;
+}
+
+export interface MorningSheet {
+  state: "ok" | "not_taken" | "demo" | "unavailable";
+  heading: string;
+  rows: MorningRow[];
+  notes: string[];
+}
+
+/** Touches needed before a row stops saying "too few to read". Hand-set. */
+export const MORNING_RECORD_MIN_TOUCHES = 20;
+
+const n0 = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const clock = (min: number) => {
+  const h = Math.floor(min / 60), m = min % 60;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+};
+const times = (n: number) => `${n} time${n === 1 ? "" : "s"}`;
+const days = (n: number) => `${n} morning${n === 1 ? "" : "s"}`;
+
+/** Minutes after midnight ET of the first whole minute after the map was taken (the record's own starting point). */
+export function firstMinuteAfter(takenAtMs: number): number {
+  const t = etTime(takenAtMs); // "9:31 AM"
+  const m = /^(\d{1,2}):(\d{2}) ([AP])M/.exec(t);
+  if (!m) return 24 * 60;
+  const h = (Number(m[1]) % 12) + (m[3] === "P" ? 12 : 0);
+  return h * 60 + Number(m[2]) + 1;
+}
+
+export function recordLine(name: string, r: KindRecord | null | undefined): string {
+  if (!r || r.named === 0) return `Record for the morning ${name}: none yet.`;
+  const head = `Record for the morning ${name}: named on ${days(r.named)}`;
+  const near = r.startedNear ? `, ${r.startedNear} of them starting at the price (not scored)` : "";
+  if (r.touches === 0) return `${head}${near}, not reached on a scored one yet.`;
+  const parts = [`${r.held} held`, `${r.broke} broke`, `${r.neither} neither`];
+  if (r.ungraded) parts.push(`${r.ungraded} not graded`);
+  const few = r.touches < MORNING_RECORD_MIN_TOUCHES ? ` Too few to read (under ${MORNING_RECORD_MIN_TOUCHES}).` : "";
+  return `${head}${near}; reached ${times(r.touches)}: ${parts.join(", ")}.${few}`;
+}
+
+function row(key: MorningRow["key"], name: string, price: number, m: MorningLevels, today: TodaySoFar | null, rec: KindRecord | null | undefined, beyond: MorningLevels["beyondAbove"]): MorningRow {
+  const side: MorningRow["side"] = price > m.spot ? "above" : "below";
+  const record = recordLine(name, rec);
+  const beyondLine = beyond ? `Next level past it on the morning map: ${n0(beyond.level)} (${beyond.name}).` : null;
+  const base = { key, name, price, side, beyond: beyondLine, record };
+  if (Math.abs(price - m.spot) < LEVEL_RECORD_RULES.awayPts) {
+    return { ...base, status: "started_at", reachedMin: null, line: `${n0(price)}: the index was already within ${LEVEL_RECORD_RULES.awayPts} points of it when the map was taken, so reaching it says nothing. Not scored today.` };
+  }
+  if (!today) return { ...base, status: "not_reached", reachedMin: null, line: `${n0(price)}: today's bars were not read, so what happened at it is not known.` };
+  const from = firstMinuteAfter(m.takenAtMs);
+  const bars = today.path.filter((b) => b.min >= from && Number.isFinite(b.high) && Number.isFinite(b.low));
+  const hit = bars.find((b) => (side === "above" ? b.high >= price : b.low <= price)) ?? null;
+  const now = today.spot;
+  const where = Math.abs(now - price) < 0.5 ? "the index is at it now" : `the index is now ${n0(Math.abs(now - price))} points ${now > price ? "above" : "below"} it`;
+  if (!hit) {
+    const ext = bars.length ? (side === "above" ? Math.max(...bars.map((b) => b.high)) : Math.min(...bars.map((b) => b.low))) : null;
+    const short = ext != null ? ` The ${side === "above" ? "high" : "low"} since the map was ${n0(ext)}, ${n0(Math.abs(price - ext))} points short.` : "";
+    return { ...base, status: "not_reached", reachedMin: null, line: `${n0(price)}: not reached since the map was taken.${short}` };
+  }
+  return { ...base, status: "reached", reachedMin: hit.min, line: `${n0(price)}: reached in the 5-minute bar starting ${clock(hit.min)} ET; ${where}.` };
+}
+
+export function morningSheet(m: MorningLevels | null | undefined, today: TodaySoFar | null | undefined, record: RecordByKind | null | undefined, opts: { state?: "demo" | "unavailable" | "not_taken" } = {}): MorningSheet {
+  if (opts.state === "demo") return { state: "demo", heading: "This morning's levels: not kept in the demo edition.", rows: [], notes: [] };
+  if (opts.state === "unavailable") return { state: "unavailable", heading: "This morning's levels: could not be read just now.", rows: [], notes: [] };
+  if (!m) {
+    return { state: "not_taken", heading: "Today's morning levels are taken at the first read after 9:30 AM ET and then left as they were. Until then the levels above are the last session's.", rows: [], notes: [] };
+  }
+  const rows: MorningRow[] = [];
+  if (m.ceiling != null) rows.push(row("ceiling", "ceiling", m.ceiling, m, today ?? null, record?.ceiling, m.beyondAbove));
+  if (m.turningPoint != null) rows.push(row("turning_point", "turning point", m.turningPoint, m, today ?? null, record?.turning_point, null));
+  if (m.floor != null) rows.push(row("floor", "floor", m.floor, m, today ?? null, record?.floor, m.beyondBelow));
+  rows.sort((a, b) => b.price - a.price);
+  const chain = m.chainAsOfMs != null && Math.abs(m.chainAsOfMs - m.takenAtMs) > 60_000 ? `, from option data read ${etTime(m.chainAsOfMs)} ET` : "";
+  const notes: string[] = [];
+  if (m.weightingKind === "oi_plus_quarter_volume") notes.push("This morning's map counted open interest plus a quarter of the day's volume, because open interest alone could not be read: the labelled fallback.");
+  if (!rows.length) notes.push("The morning map named no ceiling, floor or turning point.");
+  const r = LEVEL_RECORD_RULES;
+  notes.push(`These do not move during the day; the levels above do. "Reached" here is a 5-minute bar touching the price after the map was taken. Held or broke is decided after the close by the record's rule: a 1-minute close ${r.throughPts} points past it or ${r.awayPts} points back, within ${r.horizonMin} minutes of first reaching it.`);
+  return { state: "ok", heading: `Today's morning levels, taken ${etTime(m.takenAtMs)} ET with the index at ${n0(m.spot)}${chain}`, rows, notes };
+}
+
+/** The record's per-kind counts (shared/optionLevelRecord.ts) in the shape the sheet reads; null when there is no record. */
+export function recordByKind(r: { byLevel?: Array<{ key: string; touches: number; held: number; broke: number; neither: number; ungraded: number }>; kinds?: Record<string, { named: number; startedNear: number }> } | null | undefined): RecordByKind | null {
+  if (!r || !Array.isArray(r.byLevel)) return null;
+  const out: RecordByKind = {};
+  for (const key of ["ceiling", "floor", "turning_point"] as const) {
+    const t = r.byLevel.find((x) => x.key === key);
+    const k = r.kinds?.[key];
+    if (!t && !k) continue;
+    out[key] = { named: k?.named ?? 0, startedNear: k?.startedNear ?? 0, touches: t?.touches ?? 0, held: t?.held ?? 0, broke: t?.broke ?? 0, neither: t?.neither ?? 0, ungraded: t?.ungraded ?? 0 };
+  }
+  return out;
+}
+

@@ -3773,7 +3773,13 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       if (fwd.status !== 200) return res.status(fwd.status).json(fwd.body);
       const out = composeAndRemember(fwd.body, editionFromEnv());
       const nearHeld = holdWhileUnchanged(`${symbol}|nearest`, fwd.body as any, out.map, Date.now());
-      res.json({ ...nearHeld.body, withVolume: await oiOnlyLevels("nearest", fwd.body), weightFallback: (fwd.body as any).weightFallback ?? null, dataFacts: dataFacts(fwd.body, nearHeld.heldSinceMs ?? null), heldSinceMs: nearHeld.heldSinceMs, ledger: { kept: out.kept, why: out.why }, forwardAsOf: fwd.body.asOf, source: fwd.body.source ?? "schwab" });
+      // The morning sheet (shared/morningSheet.ts): today's first levels as they were taken, and today's 5-minute
+      // bars so far. Added beside the map, never inside it, so the hold above cannot keep an old copy of either.
+      const { morningLevelsOf } = await import("./odteMapLedger");
+      let morning: ReturnType<typeof morningLevelsOf> | { state: "unavailable"; levels: null };
+      try { morning = morningLevelsOf(symbol); } catch { morning = { state: "unavailable", levels: null }; }
+      const todaySoFar = Array.isArray((fwd.body as any).todayPath) ? { spot: (fwd.body as any).spot, path: (fwd.body as any).todayPath } : null;
+      res.json({ ...nearHeld.body, morning, todaySoFar, withVolume: await oiOnlyLevels("nearest", fwd.body), weightFallback: (fwd.body as any).weightFallback ?? null, dataFacts: dataFacts(fwd.body, nearHeld.heldSinceMs ?? null), heldSinceMs: nearHeld.heldSinceMs, ledger: { kept: out.kept, why: out.why }, forwardAsOf: fwd.body.asOf, source: fwd.body.source ?? "schwab" });
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ error: "internal", message: e?.message });
