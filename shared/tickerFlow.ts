@@ -54,12 +54,25 @@ export const FLOW_SCAN_DAYS = 90;
  * "$SPX"); a class share takes Schwab's slash ("BRK.B" and "BRK-B" -> "BRK/B"). Anything else passes through.
  */
 const CASH_INDEXES = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "XSP"]);
+const CARET_INDEXES: Record<string, string> = { "^GSPC": "$SPX", "^SPX": "$SPX", "^NDX": "$NDX", "^RUT": "$RUT", "^VIX": "$VIX", "^DJI": "$DJX" };
 export function tickerSpelling(raw: string): string {
-  const s = String(raw ?? "").trim().toUpperCase().replace(/[^A-Z0-9.$/-]/g, "").slice(0, 10);
+  const up = String(raw ?? "").trim().toUpperCase();
+  if (CARET_INDEXES[up]) return CARET_INDEXES[up];
+  const s = up.replace(/[^A-Z0-9.$/-]/g, "").slice(0, 10);
   if (!s) return "";
   if (CASH_INDEXES.has(s)) return `$${s}`;
   const cls = /^([A-Z]{1,5})[.-]([A-Z])$/.exec(s);
   return cls ? `${cls[1]}/${cls[2]}` : s;
+}
+
+/**
+ * False for the formats that are not a US stock, ETF or index: a pair ("BTC-USD", "ETH/USDT") and Yahoo's
+ * suffixed symbols ("EURUSD=X", "ES=F"). By format only, never by name: SOL, BTC and ETH are also listed
+ * tickers with options, and a name list would silently drop them.
+ */
+export function hasListedOptions(raw: string): boolean {
+  const up = String(raw ?? "").trim().toUpperCase();
+  return !!up && !/[-\/]USDT?$|=/.test(up);
 }
 
 export function flowMoney(n: number): string {

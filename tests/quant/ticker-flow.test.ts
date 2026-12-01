@@ -61,3 +61,19 @@ test("the flow card says what the dollars are, when the quote was read, and pass
   assert.match(card, /expiring within \{FLOW_SCAN_DAYS\} days that traded at least twice their open interest in the latest session/);
   assert.ok(!/\btoday\b/.test(card), "the session's volume is not called today's: overnight it is the last session's");
 });
+
+test("the chart comes first on its tab; the desk follows the chart's ticker but not a crypto pair", async () => {
+  const r = (f: string) => readFileSync(new URL(`../../client/src/${f}`, import.meta.url), "utf8");
+  const cp = r("components/ChartPanel.tsx");
+  const i = (x: string) => cp.indexOf(x);
+  assert.ok(i('data-testid="chart-panel"') < i('<QuickDetails id="chart-context" startClosed '), "the chart is above the market-wide section");
+  for (const p of ["<Mag7Panel />", "<FlowStrip />", "<OfiHistogram />"]) assert.ok(i(p) > i('<QuickDetails id="chart-context"'), `${p} is inside the section`);
+  const { tickerSpelling, hasListedOptions } = await import("../../shared/tickerFlow.ts");
+  assert.deepEqual(["^GSPC", "^VIX", "^NDX"].map(tickerSpelling), ["$SPX", "$VIX", "$NDX"]);
+  assert.deepEqual(["SPY", "NVDA", "^GSPC", "SOL", "BTC", "ETH", "AUSD", "BTC-USD", "ETH/USDT", "EURUSD=X", "ES=F", "CL=F", ""].map(hasListedOptions),
+    [true, true, true, true, true, true, true, false, false, false, false, false, false], "by format only: SOL, BTC and ETH are listed tickers too");
+  const desk = r("components/TickerDesk.tsx");
+  assert.match(desk, /if \(first \|\| !changed \|\| !hasListedOptions\(activeChart\)\) return;/, "the remembered ticker stands on first load; a crypto pair is not followed");
+  assert.match(desk, /^let lastChartSeen: string \| null = null;$/m, "kept outside the component: the Chart tab unmounts, and a ticker clicked on another tab must still be followed");
+  assert.ok(!/useRef/.test(desk));
+});
