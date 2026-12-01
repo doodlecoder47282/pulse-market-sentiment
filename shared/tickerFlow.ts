@@ -54,12 +54,21 @@ export const FLOW_SCAN_DAYS = 90;
  * "$SPX"); a class share takes Schwab's slash ("BRK.B" and "BRK-B" -> "BRK/B"). Anything else passes through.
  */
 const CASH_INDEXES = new Set(["SPX", "NDX", "RUT", "VIX", "DJX", "XSP"]);
+const CARET_INDEXES: Record<string, string> = { "^GSPC": "$SPX", "^SPX": "$SPX", "^NDX": "$NDX", "^RUT": "$RUT", "^VIX": "$VIX", "^DJI": "$DJX" };
 export function tickerSpelling(raw: string): string {
-  const s = String(raw ?? "").trim().toUpperCase().replace(/[^A-Z0-9.$/-]/g, "").slice(0, 10);
+  const up = String(raw ?? "").trim().toUpperCase();
+  if (CARET_INDEXES[up]) return CARET_INDEXES[up];
+  const s = up.replace(/[^A-Z0-9.$/-]/g, "").slice(0, 10);
   if (!s) return "";
   if (CASH_INDEXES.has(s)) return `$${s}`;
   const cls = /^([A-Z]{1,5})[.-]([A-Z])$/.exec(s);
   return cls ? `${cls[1]}/${cls[2]}` : s;
+}
+
+/** A ticker with no listed options to map (crypto pairs on the chart's watch list): the desk does not follow it. */
+export function hasListedOptions(raw: string): boolean {
+  const up = String(raw ?? "").trim().toUpperCase();
+  return !!up && !/-USD$|USDT?$|=X$|^BTC$|^ETH$|^SOL$/.test(up);
 }
 
 export function flowMoney(n: number): string {

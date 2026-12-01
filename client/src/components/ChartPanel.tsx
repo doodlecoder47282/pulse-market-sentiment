@@ -25,6 +25,7 @@ import UnavailablePanel from "./UnavailablePanel";
 import OfiHistogram from "./OfiHistogram";
 import { useAlphaNewsMarkers, AlphaNewsPanel, AlphaNewsToggle } from "./AlphaNewsOverlay";
 import TickerOutlookCard from "./TickerOutlookCard";
+import QuickDetails from "./QuickDetails";
 import DataStateChip from "./DataStateChip";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -208,14 +209,8 @@ export default function ChartPanel() {
 
   return (
     <div className="space-y-4" data-testid="chart-panel-wrapper">
-      <Mag7Panel />
-
-      {/* Flow strip above the chart for quick P/C read */}
-      <FlowStrip />
-
-      {/* Signed tick volume — 1-min SPY bars, tick rule (not Lee-Ready, not book OFI) */}
-      <OfiHistogram />
-
+      {/* The chart first (seen live 2026-12-01: three market-wide panels, 600 px, sat above it on a tab that is
+          about one ticker). They follow the chart in a closed section; closed, they make no requests. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]" data-testid="chart-panel">
         {/* Watchlist sidebar */}
         <aside className="min-w-0 space-y-2 rounded-xl border border-border/60 bg-card/40 p-3 backdrop-blur">
@@ -523,6 +518,16 @@ export default function ChartPanel() {
           )}
         </section>
       </div>
+
+      <QuickDetails id="chart-context" startClosed label="the wider market: the seven largest stocks, put/call flow and signed tick volume">
+        <Mag7Panel />
+
+        {/* Flow strip for a quick P/C read */}
+        <FlowStrip />
+
+        {/* Signed tick volume — 1-min SPY bars, tick rule (not Lee-Ready, not book OFI) */}
+        <OfiHistogram />
+      </QuickDetails>
     </div>
   );
 }
