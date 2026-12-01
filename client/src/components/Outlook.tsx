@@ -95,7 +95,7 @@ export default function Outlook({ active = true }: { active?: boolean }) {
   const oi = audit.data?.audit?.oiState ?? null;
   const dteRead = audit.data?.audit?.dteRead ?? null;
   // Labels pushed apart so one does not print on another (about one line of text in a 300 px plot).
-  const labelY = useMemo(() => (chart ? spreadLabels(chart.levels.map((l) => l.y), 0.055) : []), [chart]);
+  const labelY = useMemo(() => (chart ? spreadLabels(chart.levels.map((l) => l.y), 0.085) : []), [chart]);
   // The page's one-line answer, and whether the reads behind it have settled (data or a failed request).
   const settled = (!!audit.data || audit.isError) && (!!board.data || board.isError);
 
@@ -126,7 +126,7 @@ export default function Outlook({ active = true }: { active?: boolean }) {
         ) : (
           <>
             <div className="relative h-[300px] w-full overflow-hidden rounded border border-border/40 bg-background/40 sm:h-[340px]" data-testid="outlook-chart" role="img"
-              aria-label={`SPX ${px(spot!)} with the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} mapped levels and ${chart.events.length} scheduled events`}>
+              aria-label={`SPX ${px(spot!)} with the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} lines for ${chart.levels.length + chart.levelsNotDrawn} mapped levels and ${chart.events.length} scheduled events`}>
               <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
                 {/* the implied range: from the price today, widening to each expiry */}
                 {chart.cone.length > 0 && (
@@ -151,8 +151,8 @@ export default function Outlook({ active = true }: { active?: boolean }) {
               {/* labels in ordinary text, so they stay readable at every width */}
               <span className="absolute left-1 -translate-y-1/2 rounded bg-background/80 px-1 font-mono text-[11px] text-foreground" style={{ top: `${chart.ySpot * 88}%` }}>now {px(spot!)}</span>
               {chart.levels.map((l, i) => (
-                <span key={`t|${l.source}|${plainLevelName(l.label)}|${l.price}`} className={`absolute right-1 max-w-[62%] -translate-y-1/2 truncate rounded bg-background/80 px-1 font-mono text-[11px] ${SIDE_CLS[l.side]}`} style={{ top: `${(labelY[i] ?? l.y) * 88}%` }}>
-                  {px(l.price)} {plainLevelName(l.label)}
+                <span key={`t|${l.source}|${plainLevelName(l.label)}|${l.price}`} title={plainLevelName(l.label)} className={`absolute right-1 max-w-[62%] -translate-y-1/2 truncate rounded bg-background/90 px-1.5 py-0.5 font-mono text-[11px] ${SIDE_CLS[l.side]}`} style={{ top: `${(labelY[i] ?? l.y) * 88}%` }}>
+                  <span className="font-semibold">{px(l.price)}</span> {plainLevelName(l.short)}{l.also > 0 ? <span className="text-muted-foreground"> · {l.also} more here</span> : null}
                 </span>
               ))}
             </div>
@@ -163,7 +163,7 @@ export default function Outlook({ active = true }: { active?: boolean }) {
               <span>time: today to {shortDate(chart.to)} · price axis: {px(chart.lo)} to {px(chart.hi)}</span>
             </div>
             {chart.levelsNotDrawn > 0 && (
-              <p className="mt-1 text-[11px] text-muted-foreground" data-testid="outlook-not-drawn">{chart.levelsNotDrawn} more level{chart.levelsNotDrawn === 1 ? "" : "s"} in the list below, not drawn.</p>
+              <p className="mt-1 text-[11px] text-muted-foreground" data-testid="outlook-not-drawn">The picture shows the nearest two lines each way; levels within a few points of each other share one line. All {chart.levels.length + chart.levelsNotDrawn} are in the list below.</p>
             )}
             {chart.events.length > 0 && (
               <p className="mt-1 text-[11px] text-muted-foreground">Events: {chart.events.map((e) => `${e.label} ${shortDate(e.date)}`).join(" · ")}</p>
