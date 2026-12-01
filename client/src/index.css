@@ -1301,3 +1301,20 @@
   --ring: 216 100% 72%;
   --chart-3: 216 100% 72%;
 }
+
+/* No control under 24 px on wide screens (WCAG 2.2 target size minimum). Below 1024 px controls are already
+   44 px tall (the "min-h-[44px] ... lg:min-h-0" pattern); from 1024 px that pattern let them shrink to their
+   text, and a touch tablet in landscape is that wide. Measured on the live site 2026-12-01 at 1366 px: 15 px
+   "remove" buttons on Chart, 20 px "show more" on News, 20 to 23 px section bars on Crypto, and CI's count
+   sat on its ceiling of 29. !important because the utilities that shrink them win otherwise. Checkbox, radio
+   and switch controls keep their own drawn size. */
+@media (min-width: 1024px) {
+  button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]),
+  [role="button"],
+  [role="tab"],
+  select {
+    min-height: 24px !important;
+    min-width: 24px !important;
+  }
+}
+
