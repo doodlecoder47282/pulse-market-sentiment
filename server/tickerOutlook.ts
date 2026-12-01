@@ -15,6 +15,9 @@ import { buildPivotProjection, type PivotProjectionResponse } from "./pivotProje
 import { getPriceHistory } from "./schwab";
 import { noOutlookSizing, LEAN_LINE, pctTo, outlookSchwabSymbol, outlookTicker, POSITIONING_NOT_SCORED } from "./outlookVerdictMath";
 
+import { recordAndSummarizeLean } from "./outlookRecordStore";
+import type { LeanRecordSummary } from "../shared/outlookRecord";
+
 export type Direction = "BULL" | "BEAR" | "NEUTRAL";
 
 export interface OutlookVerdict {
@@ -67,6 +70,8 @@ export interface TickerOutlookResponse {
   alpha: TickerAlpha;
   pivots: PivotProjectionResponse;
   warnings: string[];
+  /** The lean's measured record for this ticker; null when the record could not be read. */
+  leanRecord: LeanRecordSummary | null;
 }
 
 // ---- Bar fetch (shared with pivot endpoint) ----
@@ -258,6 +263,11 @@ export async function buildTickerOutlook(ticker: string, _opts?: { forceVerdict?
 
   const verdict = deterministicVerdict(alpha, pivots, spot ?? 0);
 
+  // The first lean of the session is kept and graded against the next session's close (shared/outlookRecord.ts).
+  // A read with no headline scored up or down has no lean to record.
+  const scoredHeadlines = (alpha.news?.events ?? []).filter((e: any) => e.initialBias === "BULL" || e.initialBias === "BEAR").length;
+  const leanRecord = recordAndSummarizeLean(t, { direction: verdict.direction, score: alpha.rollup.composite, spot, headlines: scoredHeadlines }, bars);
+
   return {
     ticker: t,
     asOf: new Date().toISOString(),
@@ -266,5 +276,6 @@ export async function buildTickerOutlook(ticker: string, _opts?: { forceVerdict?
     alpha,
     pivots,
     warnings,
+    leanRecord,
   };
 }
