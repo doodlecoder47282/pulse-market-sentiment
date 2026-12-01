@@ -25,18 +25,25 @@ test("one tap away, and not mounted until opened: the live columns, the full rec
   assert.doesNotMatch(tc, /gammaLine/);
 });
 
-test("the record summary names both measures with their counts, never adds them, and says when it is too few", () => {
-  const cur = { measure: "open interest alone", record: { sessions: 2, total: { touches: 3, held: 1, broke: 1, neither: 1 } } };
-  const old = { measure: "open interest plus a quarter of the day's volume", record: { sessions: 8, total: { touches: 9, held: 1, broke: 7, neither: 1 } } };
+test("the record summary names both measures with their counts, never adds them, and says when today's is too few", () => {
+  const cur = { measure: "open interest alone", record: { sessions: 2, total: { touches: 4, held: 1, broke: 1, neither: 1, ungraded: 1 } } };
+  const old = { measure: "open interest plus a quarter of the day's volume", record: { sessions: 8, total: { touches: 29, held: 11, broke: 17, neither: 1, ungraded: 0 } } };
   assert.equal(recordSummaryLine(cur, old),
-    "How these levels have done: 2 sessions counted on open interest alone, 3 levels reached: 1 held, 1 broke, 1 neither; 8 sessions counted on open interest plus a quarter of the day's volume, 9 levels reached: 1 held, 7 broke, 1 neither. Too few to read as a rate.");
-  assert.doesNotMatch(recordSummaryLine(cur, old), /10 sessions|12 levels|%/);
+    "How these levels have done: 2 sessions counted on open interest alone, a level was reached 4 times: 1 held, 1 broke, 1 neither, 1 not graded; 8 sessions counted on open interest plus a quarter of the day's volume, a level was reached 29 times: 11 held, 17 broke, 1 neither. On today's measure, too few to read as a rate.");
+  assert.doesNotMatch(recordSummaryLine(cur, old), /10 sessions|33 times|%/);
   const none = { measure: "open interest alone", record: { sessions: 1, total: { touches: 0, held: 0, broke: 0, neither: 0 } } };
-  assert.equal(recordSummaryLine(none, null), "How these levels have done: 1 session counted on open interest alone, no level reached yet. Too few to read as a rate.");
+  assert.equal(recordSummaryLine(none, null), "How these levels have done: 1 session counted on open interest alone, no level reached yet. On today's measure, too few to read as a rate.");
+  const one = { measure: "open interest alone", record: { sessions: 1, total: { touches: 1, held: 0, broke: 0, neither: 1 } } };
+  assert.match(recordSummaryLine(one, null), /a level was reached 1 time: 0 held, 0 broke, 1 neither\./);
   const big = { measure: "open interest alone", record: { sessions: 30, total: { touches: 41, held: 15, broke: 20, neither: 6 } } };
-  assert.doesNotMatch(recordSummaryLine(big, null), /Too few/);
+  assert.doesNotMatch(recordSummaryLine(big, null), /too few/i);
   assert.equal(recordSummaryLine(null, null), "Record of these levels: not read just now.");
   assert.equal(recordSummaryLine(null, null, true), "Reading the record of these levels…");
   assert.equal(recordSummaryLine(cur, null, false, true), "Record of these levels: not read just now.");
   assert.equal(recordSummaryLine({ measure: "x", record: { sessions: 0 } }, null), "Record of these levels: no finished session read yet.");
+});
+
+test("the if-then sentence shows whenever the plan has one, with or without a turning point", () => {
+  assert.match(tc, /\{plan\.path\.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">\{plan\.path\[0\]\}<\/p>\}/);
+  assert.doesNotMatch(tc, /flip != null && plan\.path\.length > 0 && <p/);
 });

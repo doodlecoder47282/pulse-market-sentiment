@@ -236,7 +236,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             <div className="space-y-1.5" data-testid="today-level-sheet">
               {/* The turning-point sentence stays in view (the if-then); the two columns are one tap away: the tiles
                   and the morning sheet already give the levels, the columns add what lies beyond them (V26). */}
-              {flip != null && plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
+              {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
               <QuickDetails id="today-now-ladder" label="What sits above and below the price now, in order" startClosed>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {([["above", "Above the price", sheet.above, "border-rose-500/40"], ["below", "Below the price", sheet.below, "border-emerald-500/40"]] as const).map(([key, title, side, tone]) => (

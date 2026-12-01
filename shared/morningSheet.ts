@@ -163,7 +163,7 @@ export function recordByKind(r: { byLevel?: Array<{ key: string; touches: number
   return out;
 }
 
-interface RecordPartLike { measure: string; record: { sessions?: number; total?: { touches: number; held: number; broke: number; neither: number } } }
+interface RecordPartLike { measure: string; record: { sessions?: number; total?: { touches: number; held: number; broke: number; neither: number; ungraded?: number } } }
 
 /**
  * One line of the option-level record for the card, with its counts: both measures named, never added
@@ -176,13 +176,17 @@ export function recordSummaryLine(current: RecordPartLike | null | undefined, ea
     const n = p?.record.sessions ?? 0;
     if (!p || n === 0) return null;
     const t = p.record.total;
-    const what = t && t.touches > 0 ? `${t.touches} level${t.touches === 1 ? "" : "s"} reached: ${t.held} held, ${t.broke} broke, ${t.neither} neither` : "no level reached yet";
+    // One touch per price (a ceiling and a turning point at one price count once), and every touch is one of
+    // held, broke, neither or not graded, so the parts add up to the count.
+    const what = t && t.touches > 0
+      ? `a level was reached ${times(t.touches)}: ${t.held} held, ${t.broke} broke, ${t.neither} neither${t.ungraded ? `, ${t.ungraded} not graded` : ""}`
+      : "no level reached yet";
     return `${n} session${n === 1 ? "" : "s"} counted on ${p.measure}, ${what}`;
   };
   const parts = [part(current), part(earlier)].filter((x): x is string => !!x);
   if (!parts.length) return "Record of these levels: no finished session read yet.";
   const touches = (current?.record.total?.touches ?? 0);
-  const few = touches < MORNING_RECORD_MIN_TOUCHES ? " Too few to read as a rate." : "";
+  const few = touches < MORNING_RECORD_MIN_TOUCHES ? " On today's measure, too few to read as a rate." : "";
   return `How these levels have done: ${parts.join("; ")}.${few}`;
 }
 
