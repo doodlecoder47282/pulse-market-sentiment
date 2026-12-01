@@ -31,12 +31,15 @@ test("trimming keeps the rows nearest the price and says how many were left out"
   assert.equal(v.rows.find((r) => r.strike === 100)!.total, 653_000);
 });
 
-test("levels mark the nearest row only when they fall inside the rows shown", () => {
+test("a ceiling or floor is marked only on its own strike; the turning point on the nearest row inside the rows shown", () => {
   const v = tickerHeatView(base, 36, 6);
   assert.deepEqual(v.marks, { "100": ["ceiling"], "110": ["turning point"], "80": ["floor"] });
   const trimmed = tickerHeatView(base, 3, 3);
   assert.deepEqual(trimmed.rows.map((r) => r.strike), [95, 93, 90]);
-  assert.deepEqual(trimmed.marks, {}, "ceiling 100, turning point 109.92 and floor 80 are all outside 95 to 90: none is pinned to an edge row");
+  assert.deepEqual(trimmed.marks, {}, "ceiling 100, turning point 109.92 and floor 80 are all outside 95 to 90");
+  // A wall whose strike is not a row (its open interest sits in expiries that are not shown) is not moved to a neighbour.
+  const offRow = tickerHeatView({ ...base, levels: { callWall: 105, putWall: 91, gammaFlip: 93.4 } });
+  assert.deepEqual(offRow.marks, { "93": ["turning point"] }, "105 holds only a zero so it is not a row; 91 is not a strike here");
   assert.deepEqual(tickerHeatView({ ...base, levels: { callWall: null, putWall: null, gammaFlip: null } }).marks, {});
 });
 
@@ -56,6 +59,10 @@ test("the card says what the colours assume, marks the price, and claims no fore
   const { readFileSync } = await import("node:fs");
   const c = readFileSync(new URL("../../client/src/components/TickerHeatmapCard.tsx", import.meta.url), "utf8");
   assert.match(c, /in the model's convention \(dealers long calls, short puts\)/);
+  assert.match(c, /blue: calls outweigh puts at that strike and expiry/, "a cell is the net of calls and puts, and the legend says so");
+  assert.match(c, /each figure is the net dollars of dealer hedging per 1% move/);
+  assert.match(c, /const alpha = 0\.12 \+ 0\.38 \* Math\.sqrt\(a\);/, "cell colour stays at or under half strength so the text keeps its contrast");
+  assert.match(c, /across every expiry read \(up to twelve; six are shown\)/);
   assert.match(c, /Who holds each contract is not known\./);
   assert.match(c, /not a forecast, and it has no record of its own yet/);
   assert.match(c, /data-testid="ticker-heatmap-price-row"/);

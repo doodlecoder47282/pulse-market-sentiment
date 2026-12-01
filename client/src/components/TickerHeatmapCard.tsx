@@ -26,12 +26,14 @@ const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL"];
 const MARK_CLS: Record<string, string> = { ceiling: "border-emerald-400/70 text-emerald-300", floor: "border-rose-400/70 text-rose-300", "turning point": "border-amber-400/70 text-amber-300" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-/** Blue for positive (calls, in the model's convention), red for negative (puts); depth by size within the column. */
+/** Blue where the cell's net is positive (calls outweigh puts in the model's convention), red where negative;
+ *  depth by size within the column. Alpha stays at or under 0.5 and the blue is a dark one, so the light text
+ *  keeps its contrast on the deepest cell. */
 function cellStyle(v: number | null, colMax: number): CSSProperties {
   if (v == null || v === 0 || !(colMax > 0)) return {};
   const a = Math.min(1, Math.abs(v) / colMax);
-  const alpha = 0.12 + 0.6 * Math.sqrt(a);
-  return { backgroundColor: v > 0 ? `rgba(56,189,248,${alpha.toFixed(2)})` : `rgba(244,63,94,${alpha.toFixed(2)})` };
+  const alpha = 0.12 + 0.38 * Math.sqrt(a);
+  return { backgroundColor: v > 0 ? `rgba(37,99,235,${alpha.toFixed(2)})` : `rgba(190,18,60,${alpha.toFixed(2)})` };
 }
 
 export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSymbol?: string }) {
@@ -73,9 +75,9 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSy
         ) : (
           <>
             <p className="text-[11px] leading-snug text-muted-foreground" data-testid="ticker-heatmap-legend">
-              <span className="mr-1 inline-block h-2 w-3 rounded-sm bg-sky-400/60 align-middle" />blue: call open interest ·
-              <span className="mx-1 inline-block h-2 w-3 rounded-sm bg-rose-500/60 align-middle" />red: put open interest · darker is larger within its expiry ·
-              each figure is dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.
+              <span className="mr-1 inline-block h-2 w-3 rounded-sm bg-blue-600/60 align-middle" />blue: calls outweigh puts at that strike and expiry ·
+              <span className="mx-1 inline-block h-2 w-3 rounded-sm bg-rose-700/60 align-middle" />red: puts outweigh calls · darker is larger within its expiry ·
+              each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.
             </p>
             <div className="hscroll-contain max-h-[70vh] overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
               <table className="w-full min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
@@ -98,7 +100,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSy
                       <tr data-testid={`ticker-heatmap-row-${r.strike}`}>
                         <td className={`px-1.5 py-0.5 tabular-nums ${view.largest?.strike === r.strike ? "font-bold text-foreground" : "text-muted-foreground"}`}>{px(r.strike)}</td>
                         {r.cells.map((v, ci) => (
-                          <td key={ci} className={`px-1.5 py-0.5 text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{heatMoney(v)}</td>
+                          <td key={ci} className={`px-1.5 py-0.5 text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{v === 0 ? "–" : heatMoney(v)}</td>
                         ))}
                         <td className="px-1.5 py-0.5 text-left">
                           {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 rounded border px-1 font-sans text-[10px] ${MARK_CLS[m] ?? "border-border text-muted-foreground"}`}>{m}</span>)}
@@ -118,7 +120,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSy
             <details className="text-xs text-muted-foreground" data-testid="ticker-heatmap-method">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
               <div className="mt-1 space-y-1.5">
-                <p>Ceiling: the strike at or above the price with the largest positive total. Floor: the strike at or below the price with the most negative total. Turning point: the price nearest the current one where the model's total changes sign. A level outside the strikes shown is not marked.</p>
+                <p>Ceiling: the strike at or above the price with the largest positive total across every expiry read (up to twelve; six are shown). Floor: the strike at or below the price with the most negative total, counted the same way. Because they count more expiries than are shown, they can differ from the bold strike, which counts only the six shown. Turning point: the price nearest the current one where the model's total changes sign; it is marked on the nearest strike. A ceiling or floor whose strike is not among the rows shown is not marked.</p>
                 <p>Who holds each contract is not known. The signs assume dealers are long the calls and short the puts customers trade; where that is wrong for a ticker, the colours are wrong with it. This is a map of positioning, not a forecast, and it has no record of its own yet.</p>
                 {d.method?.dealerSignNote && <p>{d.method.dealerSignNote}</p>}
                 {d.oiState?.note && <p>Open interest: {d.oiState.note}</p>}

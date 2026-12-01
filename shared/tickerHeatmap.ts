@@ -26,7 +26,7 @@ export interface HeatView {
   /** The strike with the largest total across the expiries shown (by size, either sign). */
   largest: { strike: number; total: number } | null;
   leftOut: { strikes: number; expiries: number };
-  /** Level name by row strike, for the rows that hold one. A level between two strikes marks the nearer. */
+  /** Level name by row strike. A ceiling or floor only on its own strike; the turning point on the nearest row. */
   marks: Record<string, string[]>;
 }
 
@@ -64,18 +64,21 @@ export function tickerHeatView(h: HeatIn, maxRows: number = HEAT_MAX_ROWS, maxCo
   });
   const largestRow = rows.slice().sort((a, b) => Math.abs(b.total) - Math.abs(a.total) || a.strike - b.strike)[0];
   const marks: Record<string, string[]> = {};
-  const mark = (level: number | null, name: string) => {
-    if (level == null || !Number.isFinite(level) || !rows.length) return;
-    const near = rows.slice().sort((a, b) => Math.abs(a.strike - level) - Math.abs(b.strike - level))[0];
-    // Only when the level is inside the rows shown (within half the local spacing would be stricter; a level
-    // beyond the last row is not pinned to it).
-    const hi = rows[0].strike, lo = rows[rows.length - 1].strike;
-    if (level > hi || level < lo) return;
-    (marks[String(near.strike)] ??= []).push(name);
+  // A ceiling or floor is a strike (the server picks it from strike totals over every expiry it read, up to
+  // twelve): it is marked only on its own row, never moved to a neighbour when that strike is not shown. The
+  // turning point is a price between strikes, so it marks the nearest row, when it falls inside the rows shown.
+  const add = (strike: number, name: string) => { (marks[String(strike)] ??= []).push(name); };
+  const wall = (level: number | null, name: string) => {
+    if (level == null || !Number.isFinite(level)) return;
+    const row = rows.find((r) => r.strike === level);
+    if (row) add(row.strike, name);
   };
-  mark(h.levels.callWall, "ceiling");
-  mark(h.levels.gammaFlip, "turning point");
-  mark(h.levels.putWall, "floor");
+  wall(h.levels.callWall, "ceiling");
+  const flip = h.levels.gammaFlip;
+  if (flip != null && Number.isFinite(flip) && rows.length && flip <= rows[0].strike && flip >= rows[rows.length - 1].strike) {
+    add(rows.slice().sort((x, y) => Math.abs(x.strike - flip) - Math.abs(y.strike - flip))[0].strike, "turning point");
+  }
+  wall(h.levels.putWall, "floor");
   return {
     expiries, rows, priceAfterRow,
     largest: largestRow ? { strike: largestRow.strike, total: largestRow.total } : null,
