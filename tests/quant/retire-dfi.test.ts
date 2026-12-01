@@ -248,7 +248,7 @@ test("no user-facing string says Delta Flow or prints the slope as a magnitude",
   assert.match(src("server/discordBatcaveCard.ts"), /DEX slope: \$\{dexSlope\}/);
   assert.match(src("server/discord.ts"), /DEX slope \\`\$\{dexSlopeWord\(context\.dfi\)\}\\`/);
   const mp = src("client/src/components/ModelsPanel.tsx");
-  assert.match(mp, /DEX slope: \{dexSlopeSignFromAudit\(a\)\}/);
+  assert.match(mp, /slope of dealer delta at the price: \{dexSlopeSignFromAudit\(a\)\}/);
   assert.match(mp, /A sign only: it has no magnitude and it is not a flow measure\./);
   assert.match(mp, /flipDistanceText\(d\)/);
   const rp = src("client/src/components/RegimePredictPanel.tsx");

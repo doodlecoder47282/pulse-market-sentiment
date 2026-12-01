@@ -100,13 +100,13 @@ interface ModelPath {
 }
 
 const DEX_SLOPE_TIP =
-  "Sign of the dealer delta-exposure (DEX) slope at spot. A sign only: it has no magnitude and it is not a flow measure.";
+  "Whether the model's dealer delta rises or falls as the price rises, at the current price. A sign only: it has no magnitude and it is not a flow measure.";
 
 /** Small secondary fact: the sign of the DEX slope, in words. Never a number, never bullish / bearish. */
 function DexSlopeFact({ a }: { a: ModelAudit }) {
   return (
     <span className="text-muted-foreground" title={DEX_SLOPE_TIP} data-testid="text-dex-slope-sign">
-      DEX slope: {dexSlopeSignFromAudit(a)}
+      slope of dealer delta at the price: {dexSlopeSignFromAudit(a)}
     </span>
   );
 }
@@ -643,9 +643,9 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         </span>
         <span>|</span>
         <span>
-          VANNA:{" "}
+          <span title="The model's sum of vanna x open interest x 100 x price x 0.01 over its window, dealer-signed (calls +, puts -). A model figure, not a flow measure.">Change in dealer delta per 1 point of implied volatility (model):</span>{" "}
           <span className={a.vannaM >= 0 ? "text-cyan-400" : "text-red-400"}>
-            {a.vannaM >= 0 ? "+" : ""}{a.vannaM.toFixed(1)}M
+            {a.vannaM >= 0 ? "+" : "-"}${Math.abs(a.vannaM).toFixed(1)}M
           </span>
         </span>
       </div>
@@ -662,7 +662,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         </span>
         <span>|</span>
         <span>
-          DEX: <span className="text-cyan-400">{fmtSignedB(a.dex)}</span>
+          Dealer net delta in dollars (model): <span className="text-cyan-400">{Number.isFinite(a.dex) ? `${a.dex >= 0 ? "+" : "-"}$${Math.abs(a.dex).toFixed(2)}B` : "—"}</span>
         </span>
         <span>|</span>
         <span>
@@ -685,7 +685,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/20 pt-0.5">
           {a.charmZeros && a.charmZeros.length > 0 && (
             <span>
-              CHARM-ZERO CLUSTER:{" "}
+              <span title="Prices within 3% of the current price where the model's change in dealer delta from time passing crosses zero.">TIME-DECAY FLIP LEVELS:</span>{" "}
               <span className="text-purple-400">
                 {a.charmZeros.map((x) => fmtK(x)).join(" / ")}
               </span>
@@ -835,8 +835,10 @@ const REGIME_LABEL: Record<MMRegime, string> = {
   LONG_GAMMA:   "dealers hedge against moves · long gamma",
   NEUTRAL:      "NEUTRAL",
   SHORT_GAMMA:  "dealers hedge with moves · short gamma",
-  VANNA_DRIVEN: "VANNA",
-  CHARM_DRIVEN: "CHARM",
+  // server/mmMatrix.ts: VANNA_DRIVEN = VIX moved more than a point on the day and vanna exposure is material;
+  // CHARM_DRIVEN = Thursday or Friday (days to Friday <= 1) and the time-decay tightening flag set. Hand-set rules.
+  VANNA_DRIVEN: "volatility-led · VIX moved a point or more since the last session, and the model's volatility sensitivity is over $100M",
+  CHARM_DRIVEN: "time-decay-led · Thursday or Friday, with time-decay tightening near the price",
 };
 const ZONE_LABEL: Record<MMZone, string> = {
   ABOVE_CALL: "above ceiling",
@@ -988,7 +990,7 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
       <span>|</span>
       <span>
         <DexSlopeFact a={a} />
-        {a.dfiFlipped ? " · near charm zero" : ""}
+        {a.dfiFlipped ? " · near the time-decay flip" : ""}
       </span>
       <span>|</span>
       <span>
@@ -997,7 +999,7 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
       <span>|</span>
       {zg && (
         <>
-          <span>GZ {fmtK(zg)}{zgDist != null ? ` (${Math.abs(zgDist).toFixed(0)}pt)` : ""}</span>
+          <span>turning point {fmtK(zg)}{zgDist != null ? ` (${Math.abs(zgDist).toFixed(0)} points away)` : ""}</span>
           <span>|</span>
         </>
       )}
@@ -2174,7 +2176,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
           <span className="text-border">|</span>
           <span>
             <DexSlopeFact a={a} />
-            {a.dfiFlipped && <span className="ml-1 text-yellow-400 text-[11px]" title="spot is within 0.3% of the charm zero">near charm zero</span>}
+            {a.dfiFlipped && <span className="ml-1 text-yellow-400 text-[11px]" title="the price is within 0.3% of the level where the model's change in dealer delta from time passing crosses zero">near the time-decay flip</span>}
           </span>
         </div>
         <div className="flex items-center gap-2 text-muted-foreground text-[11px]">
@@ -2227,7 +2229,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
               <span className="text-foreground">{etTime(a.lastRecal.at)} ET</span>
               <span className="text-muted-foreground">·</span>
               <span className="text-muted-foreground" title={DEX_SLOPE_TIP}>
-                DEX slope: {a.lastRecal.dfi > 0 ? "positive" : a.lastRecal.dfi < 0 ? "negative" : "flat or unavailable"}
+                slope of dealer delta at the price: {a.lastRecal.dfi > 0 ? "positive" : a.lastRecal.dfi < 0 ? "negative" : "flat or unavailable"}
                 {a.lastRecal.dfiDeltaSinceOpen != null && (
                   <span className="ml-1">
                     ({a.lastRecal.dfiDeltaSinceOpen !== 0 ? "sign changed since open" : "same sign as the open"})
@@ -2249,7 +2251,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
                 </span>
               )}
               <span className="text-muted-foreground">·</span>
-              <span className="text-muted-foreground">CHARM</span>
+              <span className="text-muted-foreground" title="The model's change in dealer delta from one day passing, in $ billions.">dealer delta change from a day passing</span>
               <span className={a.termStructureDoD.charmNow >= 0 ? "text-green-400" : "text-red-400"}>
                 {a.termStructureDoD.charmNow >= 0 ? "+" : ""}{a.termStructureDoD.charmNow.toFixed(2)}B
               </span>
