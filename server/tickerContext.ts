@@ -9,7 +9,7 @@ import { editionFromEnv } from "../shared/edition";
 import { etDate } from "../shared/exchangeCalendar";
 import { tickerSpelling } from "../shared/tickerFlow";
 import { barDay } from "../shared/outlookRecord";
-import { chartLevels, changeOver, type DayBar, type SourcedLevel, type StrengthRow } from "../shared/tickerRead";
+import { chartLevels, changeOver, priceSession, type DayBar, type SourcedLevel, type StrengthRow } from "../shared/tickerRead";
 import { getPriceHistory, getQuotes } from "./schwab";
 
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
@@ -28,7 +28,7 @@ export interface TickerContextResponse {
   market: string;
 }
 
-async function dailyBars(symbol: string): Promise<DayBar[]> {
+async function dailyBars(symbol: string): Promise<{ bars: DayBar[]; failed: string | null }> {
   const resp: any = await getPriceHistory(symbol, "month", 3, "daily", 1);
   const out: DayBar[] = [];
   for (const c of resp?.candles ?? []) {
@@ -37,8 +37,11 @@ async function dailyBars(symbol: string): Promise<DayBar[]> {
     const b = { day: barDay(Math.floor(t / 1000)), high, low, close };
     if (out.length && out[out.length - 1].day === b.day) out[out.length - 1] = b; else out.push(b);
   }
-  return out;
+  const failed = !out.length && (resp?.dataState === "unavailable" || resp?.error || resp?.reason) ? String(resp?.reason ?? resp?.error ?? "no answer from the data feed") : null;
+  return { bars: out, failed };
 }
+
+const sessionName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 
 const off = (symbol: string, state: TickerContextResponse["state"], reason: string): TickerContextResponse =>
   ({ state, symbol, reason, spot: null, priceTimeMs: null, priceDay: null, priorDay: null, chartLevels: [], strength: [], market: MARKET });
@@ -54,23 +57,26 @@ export async function buildTickerContext(raw: string, nowMs: number = Date.now()
   const find = (k: string) => quotes.find((x: any) => tickerSpelling(String(x?.symbol ?? "")) === k);
   const read = (q: any) => {
     const price = q ? (q.regularMarketLast ?? q.last) : null;
-    const when = q ? (q.regularMarketTradeTimeMs ?? q.quoteTimeMs ?? null) : null;
-    return typeof price === "number" && price > 0 && typeof when === "number" && Number.isFinite(when) ? { price, when, day: etDate(when) } : null;
+    return priceSession({ price, tradeMs: q?.regularMarketTradeTimeMs, quoteMs: q?.quoteTimeMs });
   };
   const mine = read(find(key));
   if (!mine) return off(key, "unavailable", "no timed price for the ticker just now");
-  const bars = (await dailyBars(key)).filter((b) => b.day < mine.day);
+  const hist = await dailyBars(key);
+  if (hist.failed != null) return off(key, "unavailable", `the price history could not be read just now (${hist.failed})`);
+  const bars = hist.bars.filter((b) => b.day < mine.day);
   if (!bars.length) return off(key, "unavailable", "no settled daily bars before the price's session");
 
   const strength: StrengthRow[] = [];
   try {
     const mkt = key === MARKET ? mine : read(find(MARKET));
     if (mkt && mkt.day === mine.day) {
-      const mBars = key === MARKET ? bars : (await dailyBars(MARKET)).filter((b) => b.day < mkt.day);
+      const mBars = key === MARKET ? bars : (await dailyBars(MARKET)).bars.filter((b) => b.day < mkt.day);
       // Same settled sessions on both sides, or the comparison is of different spans.
       if (mBars.length && mBars[mBars.length - 1].day === bars[bars.length - 1].day) {
         const a = bars.map((b) => b.close), m = mBars.map((b) => b.close);
-        for (const [label, back] of [["today", 1], ["5 sessions", 5], ["20 sessions", 20]] as const) {
+        // "today" only when the price is from today's session; otherwise the session is named.
+        const first = mine.day === etDate(nowMs) ? "today" : `the ${sessionName(mine.day)} session`;
+        for (const [label, back] of [[first, 1], ["5 sessions", 5], ["20 sessions", 20]] as const) {
           strength.push({ label, ticker: changeOver(a, mine.price, back), market: changeOver(m, mkt.price, back) });
         }
       }
@@ -79,7 +85,8 @@ export async function buildTickerContext(raw: string, nowMs: number = Date.now()
 
   const body: TickerContextResponse = {
     state: "ok", symbol: key, reason: null, spot: mine.price, priceTimeMs: mine.when, priceDay: mine.day, priorDay: bars[bars.length - 1].day,
-    chartLevels: chartLevels(bars), strength: key === MARKET ? [] : strength, market: MARKET,
+    // An index against the fund that tracks it says nothing: no comparison for SPY or the S&P 500 index.
+    chartLevels: chartLevels(bars), strength: key === MARKET || key === "$SPX" ? [] : strength, market: MARKET,
   };
   _cache.set(key, { ts: nowMs, body });
   if (_cache.size > 200) _cache.delete(_cache.keys().next().value as string);

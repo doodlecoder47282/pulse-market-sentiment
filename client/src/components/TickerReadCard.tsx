@@ -16,7 +16,7 @@ import { levelLine, tickerRead, READ_BASIS, type SourcedLevel, type StrengthRow 
 interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[] } }
 interface Heat { spot?: number; levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
 interface OffEx { state: string; levels: Array<{ price: number }>; sample?: { offExchangePrints: number } }
-interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string }
+interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; priceDay?: string | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string }
 interface Cal { nextEarnings: { date: string; timingLabel: string } | null }
 
 const get = (url: string) => async () => (await apiRequest("GET", url)).json();
@@ -42,14 +42,12 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     if (lv?.gammaFlip) levels.push({ price: lv.gammaFlip, name: "turning point", source: "gamma map" });
     const ok = range.data?.state === "ok" && range.data.implied.state === "ok";
     const r = ok ? rangeOf(range.data!.implied.buckets) : null;
-    if (r?.q10 != null) levels.push({ price: r.q10, name: "low end of the middle 80%", source: "option pricing" });
-    if (r?.q90 != null) levels.push({ price: r.q90, name: "high end of the middle 80%", source: "option pricing" });
     if (ctx.data?.state === "ok") levels.push(...ctx.data.chartLevels);
     // Off-exchange levels only from a sample large enough for its own card to read.
-    if (offx.data?.state === "ok" && (offx.data.sample?.offExchangePrints ?? 0) >= OFF_EXCHANGE_MIN_PRINTS) offx.data.levels.forEach((l, k) => levels.push({ price: l.price, name: `level #${k + 1}`, source: "off-exchange" }));
+    if (offx.data?.state === "ok" && (offx.data.sample?.offExchangePrints ?? 0) >= OFF_EXCHANGE_MIN_PRINTS) offx.data.levels.forEach((l, k) => levels.push({ price: l.price, name: k === 0 ? "most-traded off-exchange price" : `#${k + 1} off-exchange price`, source: "off-exchange" }));
     const e = cal.data?.nextEarnings;
     const scheduled: string[] = [];
-    if (e?.date) scheduled.push(`earnings ${shortDay(e.date)}${e.timingLabel ? `, ${e.timingLabel.toLowerCase()}` : ""}${range.data?.expiry && e.date <= range.data.expiry ? " (before this week's option expiry, so the priced range includes it)" : ""}`);
+    if (e?.date) scheduled.push(`earnings ${shortDay(e.date)}${e.timingLabel ? `, ${e.timingLabel.toLowerCase()}` : ""}${range.data?.expiry && (e.date < range.data.expiry || (e.date === range.data.expiry && /before/i.test(e.timingLabel ?? ""))) ? " (before this week's options expire, so the priced range includes it)" : ""}`);
     const sl = range.data?.sessionsLeft;
     return tickerRead({
       symbol: name, spot, levels, step: ok ? range.data!.implied.step : null, buckets: ok ? range.data!.implied.buckets : null,
@@ -66,12 +64,15 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     heat.isError ? "the gamma map's levels" : null,
     offx.isError || (offx.data && (offx.data.state !== "ok" || (offx.data.sample?.offExchangePrints ?? 0) < OFF_EXCHANGE_MIN_PRINTS)) ? "off-exchange levels (none, or too few sampled trades)" : null,
   ].filter(Boolean) as string[];
+  const waiting = [
+    ctx.isLoading ? "chart levels" : null, range.isLoading ? "the option-priced range" : null, heat.isLoading ? "the gamma map's levels" : null, offx.isLoading ? "off-exchange levels" : null,
+  ].filter(Boolean) as string[];
   return (
     <Card data-testid="ticker-read-card">
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold">
           <span>The read · {name}{spot ? <span className="ml-2 font-mono font-normal text-muted-foreground">price {spot >= 1000 ? spot.toLocaleString("en-US", { maximumFractionDigits: 0 }) : spot.toFixed(2)}</span> : null}</span>
-          {ctx.data?.priceTimeMs ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price read {etDayTimeLabel(ctx.data.priceTimeMs)}</span> : null}
+          {ctx.data?.priceTimeMs ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price read {etDayTimeLabel(ctx.data.priceTimeMs)}</span> : ctx.data?.priceDay ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price from the {ctx.data.priceDay} session</span> : null}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -93,6 +94,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
             </details>
           </>
         )}
+        {!loading && waiting.length > 0 && <p className="text-[12px] text-muted-foreground" data-testid="ticker-read-waiting">Still reading: {waiting.join("; ")}.</p>}
         {!loading && missing.length > 0 && <p className="text-[12px] text-amber-200/90" data-testid="ticker-read-missing">Not in this read: {missing.join("; ")}.</p>}
       </CardContent>
     </Card>

@@ -5,7 +5,8 @@
 // output". A friend's challenge: "show me this information is useful".
 //
 // What this does: puts every level on one list, each tagged with where it comes from, ordered by distance
-// from the price, with the priced chance of the week finishing past it; marks where two different sources
+// from the price, with the priced chance of the week finishing past it (the priced range's own ends are not
+// levels: a quantile is 10% by construction and moves with volatility); marks where two different sources
 // land on about the same price; and says the rest as short sentences in a fixed order. A line appears only
 // when it has something to say.
 //
@@ -13,12 +14,13 @@
 // strength is its own record, and until that is measured the only ranking is agreement between sources.
 // Pure, no I/O.
 import { chanceAbove, type RangeBucket } from "./impliedRange";
+import { etDate, isTradingDay, prevTradingDay, sessionOpenMs } from "./exchangeCalendar";
 
-export type LevelSource = "gamma map" | "option pricing" | "chart" | "off-exchange";
+export type LevelSource = "gamma map" | "chart" | "off-exchange";
 export interface SourcedLevel { price: number; name: string; source: LevelSource }
 
 /** Which source's price a merged line shows first. */
-const ORDER: LevelSource[] = ["gamma map", "chart", "off-exchange", "option pricing"];
+const ORDER: LevelSource[] = ["gamma map", "chart", "off-exchange"];
 
 export interface ReadLevel {
   /** The price shown: the first source's by the order above. */
@@ -108,7 +110,7 @@ export interface TickerRead {
 
 /** Shown under the list: what the tags mean and what they do not. */
 export const READ_BASIS =
-  "Each level is tagged with where it comes from: the gamma map (a model of option positioning), option pricing (where this week's options price the finish), the chart (prices the ticker actually turned at or closed at), and off-exchange trading (where the most sampled dollars changed hands). 'Sources agree' means two different sources land within a quarter of a percent of each other; it is not a strength rating. A priced chance is of the week's close being past the level, not of the price touching it. Nothing here is added into a score or a direction.";
+  "Each level is tagged with where it comes from: the gamma map (a model of option positioning), the chart (prices the ticker actually turned at or closed at), and off-exchange trading (where the most sampled dollars changed hands). 'Sources agree' means two different sources land within a quarter of a percent of each other; it is not a strength rating. A priced chance comes from this week's option prices and is of the week's close being past the level, not of the price touching it. The ends of the priced range are not listed as levels: they are not prices anything turned at. Nothing here is added into a score or a direction.";
 
 export function tickerRead(i: TickerReadInput): TickerRead {
   const p = (n: number) => fmt(n, i.spot);
@@ -120,8 +122,10 @@ export function tickerRead(i: TickerReadInput): TickerRead {
   }
   const tp = i.turningPoint;
   if (tp != null && Number.isFinite(tp) && tp > 0) {
-    const above = i.spot >= tp;
-    lines.push({ key: "regime", text: `The price is ${above ? "above" : "below"} the gamma map's turning point ${p(tp)}: in the model, dealer hedging ${above ? "leans against moves here (smaller swings)" : "adds to moves here (larger swings)"}. A model of positioning, not a measurement.` });
+    // Which way hedging leans on each side is not said: the turning point is the sign change nearest the
+    // price, and with more than one such price the side alone does not decide the sign.
+    const d = ((tp - i.spot) / i.spot) * 100;
+    lines.push({ key: "regime", text: `The gamma map's turning point is ${p(tp)}, ${Math.abs(d).toFixed(1)}% ${d >= 0 ? "above" : "below"} the price: where the model's dealer hedging switches between leaning against moves and adding to them. A model of positioning, not a measurement.` });
   }
   const up = levels.filter((l) => l.side === "above"), down = levels.filter((l) => l.side === "below");
   if (up[0]) lines.push({ key: "above", text: `Nearest level above: ${levelLine(up[0], i.spot)}.` });
@@ -169,4 +173,19 @@ export function changeOver(closes: readonly number[], now: number, back: number)
   // closes are prior settled sessions, oldest first; back = 1 is against the last of them.
   const base = closes[closes.length - back];
   return base != null && base > 0 && now > 0 ? (now / base - 1) * 100 : null;
+}
+
+/**
+ * The session a quote's regular-session price belongs to. A regular-session trade time says it outright. A
+ * streamed quote has none: its price is today's only once today's session has opened; before the open, at a
+ * weekend or on a holiday it is the last session's close, whatever the quote's own time says.
+ */
+export function priceSession(q: { price: number | null | undefined; tradeMs?: number | null; quoteMs?: number | null }): { price: number; when: number | null; day: string } | null {
+  if (!(typeof q.price === "number" && q.price > 0)) return null;
+  if (typeof q.tradeMs === "number" && Number.isFinite(q.tradeMs)) return { price: q.price, when: q.tradeMs, day: etDate(q.tradeMs) };
+  if (!(typeof q.quoteMs === "number" && Number.isFinite(q.quoteMs))) return null;
+  const qDay = etDate(q.quoteMs);
+  const openMs = isTradingDay(qDay) ? sessionOpenMs(qDay) : null;
+  if (openMs != null && q.quoteMs >= openMs) return { price: q.price, when: q.quoteMs, day: qDay };
+  return { price: q.price, when: null, day: prevTradingDay(qDay) };
 }

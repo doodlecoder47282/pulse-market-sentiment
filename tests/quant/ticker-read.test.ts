@@ -13,7 +13,7 @@ const L: SourcedLevel[] = [
   { price: 94.85, name: "prior-day high", source: "chart" },
   { price: 97.5, name: "20-session high", source: "chart" },
   { price: 91.5, name: "floor", source: "gamma map" },
-  { price: 91, name: "middle 80% low", source: "option pricing" },
+  { price: 91, name: "#2 off-exchange price", source: "off-exchange" },
   { price: 92.6, name: "level #1", source: "off-exchange" },
   { price: 88, name: "20-session low", source: "chart" },
 ];
@@ -31,7 +31,7 @@ test("levels from every source become one list by distance; two sources on one p
 });
 
 test("a strike step wider than a quarter percent widens the merge; levels either side of the price never merge; a level at the price is left out", () => {
-  const near: SourcedLevel[] = [{ price: 91.5, name: "floor", source: "gamma map" }, { price: 91, name: "middle 80% low", source: "option pricing" }];
+  const near: SourcedLevel[] = [{ price: 91.5, name: "floor", source: "gamma map" }, { price: 91, name: "20-session low", source: "chart" }];
   assert.equal(mergeLevels(93.1, near, { step: 1 }).length, 1);
   assert.equal(mergeLevels(93.1, near).length, 2);
   const straddle: SourcedLevel[] = [{ price: 93.05, name: "prior-day close", source: "chart" }, { price: 93.2, name: "level #1", source: "off-exchange" }];
@@ -49,7 +49,7 @@ test("the read: fixed order, only lines that have something to say, no direction
   assert.deepEqual(r.lines.map((l) => l.key), ["range", "regime", "above", "below", "strength", "scheduled", "ifthen"]);
   const t = Object.fromEntries(r.lines.map((l) => [l.key, l.text]));
   assert.equal(t.range, "Options price SNDK to finish by the close on Fri Dec 4 between 91.00 and 99.00 (the middle 80% of the pricing), most tightly 93.00 to 97.00 (the middle half).");
-  assert.equal(t.regime, "The price is below the gamma map's turning point 96.25: in the model, dealer hedging adds to moves here (larger swings). A model of positioning, not a measurement.");
+  assert.equal(t.regime, "The gamma map's turning point is 96.25, 3.4% above the price: where the model's dealer hedging switches between leaning against moves and adding to them. A model of positioning, not a measurement.");
   assert.match(t.above, /^Nearest level above: 95\.00: ceiling \(gamma map\) \+ prior-day high 94\.85 \(chart\)/);
   assert.match(t.below, /^Nearest level below: 92\.60: level #1 \(off-exchange\) · 0\.5% below/);
   assert.equal(t.strength, "SNDK against SPY: today +1.2% against +0.8%; 5 sessions -3.0% against +1.1%.");
@@ -65,7 +65,8 @@ test("with little to go on the read is short, and says when nothing is mapped be
   assert.match(r.lines[1].text, /^Past 52\.00 on the way up, no labelled level is mapped beyond it\./);
   assert.deepEqual(tickerRead({ symbol: "XYZ", spot: 50, levels: [] }).lines, []);
   const idx = tickerRead({ symbol: "SPX", spot: 7404, levels: [{ price: 7430, name: "ceiling", source: "gamma map" }], turningPoint: 7335 });
-  assert.match(idx.lines[0].text, /above the gamma map's turning point 7,335: in the model, dealer hedging leans against moves here/);
+  assert.match(idx.lines[0].text, /^The gamma map's turning point is 7,335, 0\.9% below the price: where the model's dealer hedging switches/);
+  assert.doesNotMatch(idx.lines[0].text, /smaller swings|larger swings/, "the side alone does not decide the sign");
 });
 
 test("chart levels come from settled sessions; change is against the close that many sessions back", () => {
@@ -78,4 +79,18 @@ test("chart levels come from settled sessions; change is against the close that 
   assert.equal(Math.round(changeOver(closes, 110, 1)! * 100) / 100, 1.85);
   assert.equal(Math.round(changeOver(closes, 110, 5)! * 100) / 100, 10);
   assert.equal(changeOver(closes, 110, 20), null);
+});
+
+import { priceSession } from "../../shared/tickerRead";
+import { etWallToEpochMs } from "../../shared/exchangeCalendar";
+test("the session a price belongs to: a pre-open or weekend quote without a trade time is the last session's", () => {
+  const at = (d: string, m: number) => etWallToEpochMs(d, m);
+  assert.equal(priceSession({ price: 93, tradeMs: at("2026-12-01", 15 * 60), quoteMs: at("2026-12-02", 8 * 60) })!.day, "2026-12-01", "the trade time decides");
+  assert.deepEqual(priceSession({ price: 93, quoteMs: at("2026-12-02", 8 * 60) }), { price: 93, when: null, day: "2026-12-01" });
+  assert.equal(priceSession({ price: 93, quoteMs: at("2026-12-02", 9 * 60 + 31) })!.day, "2026-12-02");
+  assert.equal(priceSession({ price: 93, quoteMs: at("2026-12-01", 17 * 60) })!.day, "2026-12-01", "after the close it is still that day's session");
+  assert.equal(priceSession({ price: 93, quoteMs: at("2026-12-05", 11 * 60) })!.day, "2026-12-04", "a Saturday quote");
+  assert.equal(priceSession({ price: 93, quoteMs: at("2026-12-25", 11 * 60) })!.day, "2026-12-24", "a holiday");
+  assert.equal(priceSession({ price: null, quoteMs: 1 }), null);
+  assert.equal(priceSession({ price: 93 }), null);
 });
