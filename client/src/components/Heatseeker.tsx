@@ -49,6 +49,7 @@ import UnavailablePanel from "./UnavailablePanel";
 import OdteContractChart from "./OdteContractChart";
 import { friendlyError } from "@/lib/friendlyError";
 import PlainRead from "@/components/PlainRead";
+import QuickDetails from "@/components/QuickDetails";
 import { READ_HEATSEEKER } from "@shared/plainReads";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -1005,8 +1006,6 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
         }
       />
 
-      {/* ── Pivot bands — tight defined levels for the selected expiry ─── */}
-      <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
 
       {/* ── Heatmap grid ─────────────────────────────────────────────── */}
       {/* what the grid below is, in ordinary words: live view only (the Killbox draws something else) */}
@@ -1194,12 +1193,23 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
         );
       })()}
 
-      {/* ── Depth · Skew · Flow — 3 synchronized real-time views ─────── */}
-      <DepthSkewFlow symbol={symbol} expiry={isNearestExpiry ? null : expiry} />
+      {/* Below the strike map everything is one tap away (closed sections do not mount, so their own requests
+          wait until opened). */}
+      {pivotBands.length > 0 && (
+        <QuickDetails id="heat-levels" startClosed label="level bands for this expiry">
+          <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
+        </QuickDetails>
+      )}
 
-      {/* ── Live 0DTE tracker — directly under the Greek heatmap ───────── */}
-      <LiveOdteTracker />
+      <QuickDetails id="heat-live" startClosed label="depth, skew and flow by strike, and the contract tracker">
+        {/* ── Depth · Skew · Flow — 3 synchronized real-time views ─────── */}
+        <DepthSkewFlow symbol={symbol} expiry={isNearestExpiry ? null : expiry} />
 
+        {/* ── Live 0DTE tracker ───────── */}
+        <LiveOdteTracker />
+      </QuickDetails>
+
+      <QuickDetails id="heat-profiles" startClosed label="exposure curves across price, and the strikes ranked by how strongly they hold">
       {/* ── Greek profile curves ──────────────────────────────────────── */}
       <Card>
         <CardHeader className="pb-3">
@@ -1348,6 +1358,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
           )}
         </CardContent>
       </Card>
+      </QuickDetails>
     </div>
   );
 }

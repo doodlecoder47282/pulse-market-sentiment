@@ -17,7 +17,7 @@ export default function PlainRead({ read, testId, className = "" }: { read: Read
   return (
     <div className={frame} data-testid={testId}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-testid={testId ? `${testId}-toggle` : undefined}
-        className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left lg:min-h-0">
+        className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left lg:min-h-[28px]">
         <span className="min-w-0 break-words">{body}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground">{open ? "less" : "more"}</span>
       </button>
