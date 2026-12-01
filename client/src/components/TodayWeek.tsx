@@ -1,5 +1,6 @@
 // "This week" on the Signals top card: the same three levels and steps as today's, read for the last expiry
 // of the week (/api/odte/map?expiry=week, same rules as the nearest-expiry map).
+import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -34,6 +35,13 @@ export default function TodayWeek({ symbol, active }: { symbol: string; active: 
   const spot = m.spot;
   const above = m.landmarks.wallAbove ?? (m.landmarks.pin != null && m.landmarks.pin > spot ? m.landmarks.pin : null);
   const below = m.landmarks.magnetBelow ?? (m.landmarks.pin != null && m.landmarks.pin < spot ? m.landmarks.pin : null);
+  // Which notes must be on the card (shared/levelNotes.ts): the blended-count fallback always; the with-volume
+  // comparison when it moves a level 10 points or more; unpriced contracts when a fifth or more were not priced.
+  const df = (m as any).dataFacts;
+  const showCompare = !!(m as any).weightFallback || withVolumeGapMatters(
+    { ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null },
+    (m as any).withVolume, !!df?.intraday || (df?.volume != null && df.volume > 0));
+  const unpriced = unpricedNote(df?.contractsPriced, df?.contractsUnpriced);
   const plan = todayPlan({
     symbol, spot, sessionState: m.session.state, dataState: m.dataState, atSpot: m.band.atSpot,
     straddle: m.range.straddle, low: m.range.low, high: m.range.high, above, below, flip: m.landmarks.flip,
@@ -50,16 +58,17 @@ export default function TodayWeek({ symbol, active }: { symbol: string; active: 
             <span><span className="text-muted-foreground">{plan.labels.flip}</span> <span className="font-mono font-semibold text-amber-200">{lvl(m.landmarks.flip)}</span></span>
             <span><span className="text-muted-foreground">{plan.labels.below}</span> <span className="font-mono font-semibold text-emerald-300">{lvl(below)}</span></span>
           </div>
-          {(m as any).weightFallback && (
+          {showCompare && (
             <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-week-with-volume" />
           )}
+          {unpriced && <p className="text-xs text-amber-300" data-testid="today-week-unpriced">{unpriced}</p>}
           <ol className="list-decimal space-y-1 pl-5 text-sm leading-snug">
             {plan.path.map((line, i) => <li key={i}>{line}</li>)}
           </ol>
           <details className="text-xs text-muted-foreground" data-testid="today-week-about">
             <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How the week's levels are counted, and when they were read</summary>
             <div className="mt-1 space-y-1.5">
-              {!(m as any).weightFallback && (
+              {!showCompare && (
                 <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-week-with-volume" />
               )}
                 <OptionDataFacts facts={(m as any).dataFacts} testId="today-week-data-facts" />

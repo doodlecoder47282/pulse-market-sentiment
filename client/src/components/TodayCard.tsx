@@ -12,6 +12,7 @@
  * levels, so the top of the app answers "what is
  * today" before anything else.
  */
+import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
 import { useQuery } from "@tanstack/react-query";
@@ -78,6 +79,13 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const belowIsPin = m.landmarks.magnetBelow == null && below != null;
   const flip = m.landmarks.flip;
   const priced = m.dataState !== "no_gex";
+  // Which notes must be on the card (shared/levelNotes.ts): the blended-count fallback always; the with-volume
+  // comparison when it moves a level 10 points or more; unpriced contracts when a fifth or more were not priced.
+  const df = (m as any).dataFacts;
+  const showCompare = !!(m as any).weightFallback || withVolumeGapMatters(
+    { ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null },
+    (m as any).withVolume, !!df?.intraday || (df?.volume != null && df.volume > 0));
+  const unpriced = unpricedNote(df?.contractsPriced, df?.contractsUnpriced);
   // After the close the map is the last session's, read after it finished: that is "last session", not stale.
   const state = m.dataState === "no_gex" ? "no_data" : m.dataState === "stale_session" ? "last_session" : m.dataState === "stale" ? "stale"
     // Before the open: overnight the option data is hours old (seen: "OK" on a 10-hour-old read) and is the
@@ -160,9 +168,10 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             </div>
 
             {/* A fallback to the blended count is a state of the levels themselves, so it stays in view. */}
-            {(m as any).weightFallback && (
+            {showCompare && (
               <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
             )}
+            {unpriced && <p className="text-xs text-amber-300" data-testid="today-unpriced">{unpriced}</p>}
 
             {plan.path.length > 0 && (
               <div data-testid="today-path-steps">
@@ -202,7 +211,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             <details className="text-xs text-muted-foreground" data-testid="today-about">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How these levels are counted, and when they were read</summary>
               <div className="mt-1 space-y-1.5">
-                {!(m as any).weightFallback && (
+                {!showCompare && (
                 <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
                 )}
                 <OptionDataFacts facts={(m as any).dataFacts} testId="today-data-facts" />
