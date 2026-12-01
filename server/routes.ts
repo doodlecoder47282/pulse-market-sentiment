@@ -5611,6 +5611,9 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   setTimeout(() => { killboxAutoSeed().catch(onSeedErr); }, 10_000);
   setInterval(() => { killboxAutoSeed().catch(onSeedErr); }, 5 * 60 * 1000);
 
+  // Tracked signals: marks, peaks and expiry kept current on the server, not by whichever page is open.
+  import("./signalTracker").then((m) => m.startTrackedSignalRefresh(isRegularSessionOpen)).catch((e: any) => console.warn(`[signals] refresh start failed: ${e?.message ?? e}`));
+
   // Kick off Exit Brain (30s confluence eval over tracked 0DTE positions)
   try {
     const { startExitBrain, getExitBrainSnapshot, evaluateOnce } = await import("./exitBrain");
@@ -5737,12 +5740,14 @@ Describe the above in the JSON schema specified in the system prompt: what the n
         // MID TO MID and say so; they are listed but never mixed into the
         // overall row, which uses the whale ask-in / bid-out net-of-fee basis.
         const buildTrackedRow = (source: string, list: any[]) => {
-          let wins = 0, losses = 0, burns = 0;
+          let wins = 0, losses = 0, burns = 0, noMark = 0;
           let sumPct = 0, sumPeak = 0;
           let bestPct = -Infinity, worstPct = Infinity;
           for (const s of list) {
-            const pct = (s.live?.pctChange ?? 0) as number;
-            const peakPct = (s.live?.peakPctChange ?? 0) as number;
+            // A signal that never got a mark is not graded: missing is not 0%, and not a loss.
+            if (typeof s.live?.pctChange !== "number" || !Number.isFinite(s.live.pctChange)) { noMark++; continue; }
+            const pct = s.live.pctChange as number;
+            const peakPct = (s.live?.peakPctChange ?? pct) as number;
             if (pct > 0) wins++; else losses++;
             if (peakPct >= 0.5 && pct <= 0) burns++;
             sumPct += pct;
@@ -5753,17 +5758,17 @@ Describe the above in the JSON schema specified in the system prompt: what the n
           const decided = wins + losses;
           return {
             source,
-            count: list.length,
+            count: decided, // scored only; the unmarked ones are listed as unscored
             wins, losses, burns,
-            burnsEvaluated: list.length,
+            burnsEvaluated: decided,
             // Empty groups are null, never 0% (N-3).
             winRate: decided > 0 ? wins / decided : null,
-            avgPct: list.length > 0 ? sumPct / list.length : null,
+            avgPct: decided > 0 ? sumPct / decided : null,
             totalPnLPct: sumPct,
-            avgPeakPct: list.length > 0 ? sumPeak / list.length : null,
+            avgPeakPct: decided > 0 ? sumPeak / decided : null,
             bestPct: bestPct === -Infinity ? null : bestPct,
             worstPct: worstPct === Infinity ? null : worstPct,
-            excludedNoQuote: 0,
+            excludedNoQuote: noMark,
             excludedNoFee: 0,
             priceBasis: "mid_to_mid",
           };
