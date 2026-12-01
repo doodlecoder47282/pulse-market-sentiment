@@ -40,3 +40,15 @@ test("CI opens the path section before it checks the chart at phone width", () =
   const i = y.indexOf('quick-details-toggle-heat-forward"]\').click()');
   assert.ok(i > 0 && i < y.indexOf("0DTE Wiener map at 402px"));
 });
+
+test("the two strike grids scroll inside a box that opens on the current price", () => {
+  const h = src("client/src/components/Heatseeker.tsx");
+  assert.match(h, /ref=\{gridBoxRef\} className="relative hscroll-contain hscroll-hint max-h-\[70vh\] overflow-y-auto"/);
+  assert.match(h, /className="sticky top-0 z-20 grid grid-cols-\[92px_repeat\(4,1fr\)_96px\]/, "the header row stays in view");
+  assert.match(h, /box\.querySelector<HTMLElement>\('\[data-spot-row="1"\]'\)/);
+  assert.match(h, /centredFor\.current === key\) return;/, "centred once, never against the reader's own scrolling");
+  const t = src("client/src/components/ThermalHeatmap.tsx");
+  assert.match(t, /ref=\{boxRef\} className="relative hscroll-contain max-h-\[70vh\] overflow-y-auto/);
+  assert.match(t, /const y = marginTop \+ \(grid\.nStrikes - 1 - spotIdx\) \* rowH \+ rowH \/ 2;/);
+  assert.match(t, /if \(centredFor\.current === key\) return;/);
+});
