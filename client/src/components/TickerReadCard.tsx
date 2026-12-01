@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { etDayTimeLabel } from "@shared/etTime";
 import { rangeOf, type RangeBucket } from "@shared/impliedRange";
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
+import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 
@@ -55,6 +56,9 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const range = useQuery<RangeResp>({ queryKey: ["/api/ticker-range", symbol], queryFn: get(`/api/ticker-range?symbol=${s}`), ...common });
   const heat = useQuery<Heat>({ queryKey: ["/api/heatmap/thermal", symbol, "gex", 45], queryFn: get(`/api/heatmap/thermal?symbol=${s}&greek=gex&dte=45`), ...common });
   const offx = useQuery<OffEx>({ queryKey: ["/api/offexchange/levels", symbol], queryFn: get(`/api/offexchange/levels?symbol=${s}&days=30`), refetchInterval: 30_000, staleTime: 15_000, retry: false });
+  // The flow card's own request (same key): the play card's flow line reads it.
+  const flow = useQuery<{ dataState?: string; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 60_000, staleTime: 30_000, retry: false });
+  const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? activeFlow(flow.data.contracts).line : null;
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
 
   const name = symbol.replace(/^\$/, "");
@@ -143,6 +147,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                     </div>
                   </div>
                 )}
+                {flowLine && <p className="mt-3 text-[12px] leading-relaxed text-foreground" data-testid="ticker-read-flow">{flowLine}</p>}
                 {view.watch.length > 0 && <p className="mt-3 text-[12px] text-foreground" data-testid="ticker-read-watch"><span className="text-muted-foreground">What could change this: </span>{view.watch.join("; ")}.</p>}
                 <details className="mt-2 text-[12px] text-muted-foreground">
                   <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How these are set</summary>

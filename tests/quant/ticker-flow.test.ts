@@ -83,3 +83,15 @@ test("the chart comes first on its tab; the desk follows the chart's ticker but 
   assert.ok(!/lastChartSeen/.test(desk), "no separate desk ticker any more");
   assert.ok(!/useRef/.test(desk));
 });
+
+test("active flow: near-dated unusual dollars by where the last trade printed, the middle counted for neither, no claim about who or why", async () => {
+  const { activeFlow } = await import("../../shared/tickerFlow.ts");
+  const c = (type: "C" | "P", notional: number, tag: string | null, dte = 5) => ({ type, strike: 100, expiration: "2026-12-11", dte, volume: 10, openInterest: 2, volOiRatio: 5, isNewStrike: false, notional, tag });
+  const f = activeFlow([c("C", 2_000_000, "AT_ASK"), c("P", 1_000_000, "AT_BID"), c("P", 1_500_000, "ABOVE_ASK"), c("C", 700_000, "BELOW_BID"), c("C", 900_000, null), c("C", 5_000_000, "AT_ASK", 30)]);
+  assert.deepEqual([f.up, f.down, f.middle, f.contracts, f.lean], [3_000_000, 2_200_000, 900_000, 5, "mixed"]);
+  assert.equal(f.line, "Active flow (5 unusual contracts expiring within 15 days): $3.00M leaning up against $2.20M leaning down, mixed. $900K last traded at the middle of the quote and is counted for neither. Leaning up means calls last traded at the ask or puts at the bid; it is where one trade printed, not who traded or why.");
+  assert.equal(activeFlow([c("P", 4_000_000, "AT_ASK"), c("C", 1_000_000, "AT_ASK")]).lean, "down");
+  assert.match(activeFlow([c("C", 1_000_000, null)]).line, /none last traded at the bid or the ask\. \$1\.00M last traded at the middle/);
+  assert.equal(activeFlow([]).line, "Active flow: no unusual contracts expiring within 15 days in the latest session.");
+  assert.doesNotMatch(f.line, /bullish|bearish|bought|sold|smart|institution/i);
+});
