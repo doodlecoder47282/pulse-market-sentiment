@@ -354,3 +354,12 @@ export function boardNotes(tickers: Array<{ label: string; quoteState: string; q
   }
   return out;
 }
+
+/**
+ * Which rows carry which kind of level. Only the SPX row adds option levels (ceiling, floor, turning point);
+ * every other row is price history alone. Seen 2026-12-01 before the open: SPY's "next level up" read 775.64
+ * (a prior-month high) while the Chart tab named an option ceiling at 740 for the same ticker.
+ */
+export const BOARD_SCOPE_LINE =
+  "Only the SPX row includes option levels (ceiling, floor, turning point). The other rows are price-history levels alone: prior highs, lows, closes and pivots. A ticker's own option levels are on the Chart tab, so its next level there can be nearer than the one shown here.";
+
