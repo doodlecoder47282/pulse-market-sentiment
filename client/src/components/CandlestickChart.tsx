@@ -288,7 +288,7 @@ export function CandlestickChart({
           );
         })()}
 
-        {/* Gamma walls (SPY only) */}
+        {/* Ceiling, floor, turning point and max pain lines */}
         {gammaApplies && gamma && (
           <g>
             {/* Call wall — red resistance */}
@@ -313,7 +313,7 @@ export function CandlestickChart({
                 fontFamily="var(--font-mono)"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
-                CALL WALL {formatPriceAxis(gamma.callWall)}
+                CEILING {formatPriceAxis(gamma.callWall)}
               </text>
               </>
             )}
@@ -340,7 +340,7 @@ export function CandlestickChart({
                 fontFamily="var(--font-mono)"
                 style={{ fontVariantNumeric: "tabular-nums" }}
               >
-                PUT WALL {formatPriceAxis(gamma.putWall)}
+                FLOOR {formatPriceAxis(gamma.putWall)}
               </text>
               </>
             )}
@@ -365,7 +365,7 @@ export function CandlestickChart({
                   fill="#eab308"
                   fontFamily="var(--font-mono)"
                 >
-                  0γ {formatPriceAxis(gamma.zeroGamma)}
+                  TURNING PT {formatPriceAxis(gamma.zeroGamma)}
                 </text>
               </>
             )}
@@ -390,7 +390,7 @@ export function CandlestickChart({
                   fill="#a855f7"
                   fontFamily="var(--font-mono)"
                 >
-                  MP {formatPriceAxis(gamma.maxPain)}
+                  MAX PAIN {formatPriceAxis(gamma.maxPain)}
                 </text>
               </>
             )}
