@@ -39,6 +39,8 @@ export interface LevelSheet { above: SheetSide; below: SheetSide; rule: string; 
 
 export const SHEET_ON_THE_WAY_MAX = 2;
 export const SHEET_BEYOND_MAX = 3;
+/** The map keeps at most this many levels a side, nearest first (shared/odteMap.ts). A full side may have been cut. */
+export const MAP_LADDER_CAP = 8;
 /** Two levels this close are the same price on the sheet (the map merges within half a point too). */
 const SAME = 0.5;
 
@@ -58,8 +60,8 @@ export function rungName(what: string, side: "above" | "below"): string {
     if (t === "+1 sigma to the close") return "one typical move up";
     if (t === "-1 sigma to the close") return "one typical move down";
     if (t === "gamma flip") return "turning point";
-    if (t === "long-gamma band top" || t === "long-gamma band bottom") return "edge of the calmer zone";
-    if (t === "gamma turns positive") return "where the calmer zone starts";
+    if (t === "long-gamma band top" || t === "long-gamma band bottom") return "edge of the calmer zone (model)";
+    if (t === "gamma turns positive") return "where the calmer zone starts (model)";
     if (t === "session high") return "today's high";
     if (t === "session low") return "today's low";
     if (t === "prior close") return "yesterday's close";
@@ -76,7 +78,10 @@ function buildSide(side: "above" | "below", m: SheetInput): SheetSide {
   const main = up ? m.above : m.below;
   const isPin = up ? m.aboveIsPin === true : m.belowIsPin === true;
   const edge = up ? m.high : m.low;
-  const rungs = (up ? m.ladders.above : m.ladders.below)
+  const raw = up ? m.ladders.above : m.ladders.below;
+  // A side with the full 8 may have had further levels cut, so "none beyond" cannot be said of it.
+  const cut = raw.length >= MAP_LADDER_CAP;
+  const rungs = raw
     .filter((r) => Number.isFinite(r.level) && (up ? r.level > spot : r.level < spot))
     .map((r) => ({ level: r.level, name: rungName(r.what, side) }))
     .sort((a, b) => Math.abs(a.level - spot) - Math.abs(b.level - spot));
@@ -91,13 +96,15 @@ function buildSide(side: "above" | "below", m: SheetInput): SheetSide {
       ? `No ${word.toLowerCase()} stands out within 2%; the pin level ${n0(main)} is ${n0(Math.abs(main - spot))} points ${dir}. The record does not grade the pin level.`
       : `${word} ${n0(main)}, ${n0(Math.abs(main - spot))} points ${dir}.`];
     if (onTheWay.length) lines.push(`On the way to it: ${list(onTheWay)}.`);
-    lines.push(beyond.length ? `Mapped levels beyond it, in order: ${list(beyond)}.` : "No mapped level beyond it on this side.");
+    lines.push(beyond.length ? `Other levels beyond it, in order: ${list(beyond)}.`
+      : cut ? `None beyond it among the ${MAP_LADDER_CAP} nearest levels the map keeps on this side; further ones are not listed here.`
+      : "No other level beyond it on this side of the map.");
     return { side, kind: isPin ? "pin" : up ? "ceiling" : "floor", level: main, onTheWay, beyond, lines };
   }
   if (edge != null && Number.isFinite(edge) && (up ? edge > spot : edge < spot)) {
     const beyond = rungs.filter((r) => Math.abs(r.level - edge) > SAME).slice(0, SHEET_BEYOND_MAX);
     const lines = [`No ${word.toLowerCase()} stands out within 2%. The ${up ? "top" : "bottom"} of the move options are priced for is ${n0(edge)}, ${n0(Math.abs(edge - spot))} points ${dir}. The record does not grade that kind of level.`];
-    if (beyond.length) lines.push(`Other mapped levels on this side, in order: ${list(beyond)}.`);
+    if (beyond.length) lines.push(`Other levels on this side, nearest first: ${list(beyond)}.`);
     return { side, kind: "priced-move", level: edge, onTheWay: [], beyond, lines };
   }
   return { side, kind: "none", level: null, onTheWay: [], beyond: [], lines: [`No ${word.toLowerCase()} and no priced move could be read on this side.`] };
@@ -108,7 +115,7 @@ export function levelSheet(m: SheetInput): LevelSheet {
   return {
     above: buildSide("above", m),
     below: buildSide("below", m),
-    rule: `How the record counts it: a level is broken when a 1-minute bar closes ${r.throughPts} points past it within ${r.horizonMin} minutes of first reaching it, and held when one closes ${r.awayPts} points back first. The record below is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.`,
+    rule: `How the record counts it: a level is broken when a 1-minute bar closes ${r.throughPts} points past it within ${r.horizonMin} minutes of first reaching it, and held when one closes ${r.awayPts} points back first. A level that starts the count within ${r.awayPts} points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.`,
     order: "Levels are listed by distance from the price. The order is not a forecast.",
   };
 }
