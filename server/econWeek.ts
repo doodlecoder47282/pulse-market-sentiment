@@ -34,6 +34,7 @@
 // All times are stored as epoch seconds + a pre-formatted ET label.
 // ────────────────────────────────────────────────────────────────────────────
 
+import { isUs } from "./sources/nasdaqClock";
 import { readBlsCalendar, readBeaCalendar, readNasdaqEcon } from "./sources/official";
 import { classifyRelease, familyOfEventName, type IcsEvent } from "./sources/parse";
 
@@ -157,7 +158,7 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
   const merged: EconChip[] = [];
   for (const list of [econ, fomc, earningsEvents]) {
     for (const ev of list) {
-      const key = `${ev.kind}|${isoDay(new Date(ev.when * 1000))}|${normalizeTitle(ev.title)}`;
+      const key = `${ev.kind}|${etDayOf(ev.when)}|${normalizeTitle(ev.title)}`; // the New York day, as the buckets below use
       if (seen.has(key)) continue;
       seen.add(key);
       merged.push(ev);
@@ -168,7 +169,9 @@ export async function buildEconWeek(mondayIso?: string): Promise<EconWeek> {
   const byDay = new Map<string, EconChip[]>();
   for (const d of days) byDay.set(isoDay(d), []);
   for (const ev of merged) {
-    const key = isoDay(new Date(ev.when * 1000));
+    // The day is the New York calendar date of the event. Its UTC date put anything from 7:00 PM ET on under
+    // the next day (seen live 2026-12-01: 7:00 and 7:30 PM releases of Nov 30 listed under Dec 1).
+    const key = etDayOf(ev.when);
     if (!byDay.has(key)) continue;
     byDay.get(key)!.push(ev);
   }
@@ -249,7 +252,10 @@ export function nasdaqTimeNote(chips: EconChip[], fieldNames: string[]): string 
 export function nasdaqChips(rows: Array<{ date: string; time: string; eventName: string; country: string; impact: number }>): EconChip[] {
   const out: EconChip[] = [];
   for (const row of rows) {
-    if (row.country && !/US|United States/i.test(row.country)) continue;
+    // Exactly a US row, and a row with no country is not assumed US (as server/news.ts already does). The old
+    // test was unanchored and let an empty country through: seen live 2026-12-01, "MI Inflation Gauge" and
+    // "Company Gross Operating Profits" (Australian releases) on the US line.
+    if (!isUs(row.country)) continue;
     if (!row.eventName) continue;
     const tm = /^(\d{1,2}):(\d{2})$/.exec(row.time.trim());
     const t = tm ? `${tm[1].padStart(2, "0")}:${tm[2]}` : null;
@@ -574,6 +580,11 @@ async function fetchMag7Earnings(days: Date[]): Promise<EconChip[]> {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+/** New York calendar date (YYYY-MM-DD) of an epoch-seconds instant. */
+export function etDayOf(whenSec: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(whenSec * 1000));
+}
+
 function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
