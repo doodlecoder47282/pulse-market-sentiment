@@ -27,3 +27,16 @@ test("SPY has a sample sweep by 9:46 AM on every trading day of a month, 2026-12
 test("before the sweep minute there is none: the block arrives 15 minutes in, not at the open", () => {
   assert.equal(unusual("SPY", "2026-12-01", 9 * 60 + 40), 0);
 });
+
+import { noSessionInNextDays } from "../../server/exchangeCalendar";
+
+test("a day with no session 1 to 3 days out is known from the calendar (the smoke test then expects no sweep)", () => {
+  const noon = (d: string) => etWallToEpochMs(d, 12 * 60);
+  assert.equal(noSessionInNextDays(noon("2026-12-01"), 3), false);
+  assert.equal(noSessionInNextDays(noon("2026-12-04"), 3), false, "an ordinary Friday: Monday is 3 days out");
+  assert.equal(noSessionInNextDays(noon("2027-01-15"), 3), true, "the Friday before Martin Luther King Day");
+  assert.equal(noSessionInNextDays(noon("2027-03-25"), 3), true, "the Thursday before Good Friday");
+  // The sample chain agrees: no unusual-volume contract that day at any time.
+  assert.equal(unusual("SPY", "2027-01-15", 14 * 60), 0);
+  assert.equal(unusual("SPY", "2027-01-14", 14 * 60) >= 1, true);
+});

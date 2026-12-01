@@ -228,6 +228,11 @@ jobs:
           # (weekends, holidays, evenings before them, after a half-day close): only then is "unavailable" honest.
           NO_EXPIRY_EXPECTED=$(node --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noExpiryInOneDayWindow(Date.now()) ? "1" : "0"))')
           export NO_EXPIRY_EXPECTED
+          # No trading day 1 to 3 calendar days out (a Friday before a Monday holiday): no 1-3 day expiry exists,
+          # so the sample chain has no sweeps and the whale scan correctly finds nothing.
+          NO_NEAR_EXPIRY_EXPECTED=$(node --experimental-transform-types --no-warnings -e 'import("./server/exchangeCalendar.ts").then((c) => console.log(c.noSessionInNextDays(Date.now(), 3) ? "1" : "0"))')
+          export NO_NEAR_EXPIRY_EXPECTED
+          echo "no expiry expected 1 to 3 days out: $NO_NEAR_EXPIRY_EXPECTED"
           echo "no expiry expected in the one-day window: $NO_EXPIRY_EXPECTED"
           check() { if [ "$1" = "$2" ]; then echo "PASS $3 ($1)"; else echo "FAIL $3 (got $1, want $2)"; fail=1; fi; }
           {
@@ -333,8 +338,9 @@ jobs:
               const rejects = Object.values(j.byTicker || {}).flatMap((t) => t.rejected || []);
               const drifted = rejects.filter((r) => /^\|delta\|=[0-9.]+ outside/.test(r.reason || "")).length;
               const driftOnly = whales.length === 0 && drifted >= 1;
-              const ok = j.dataState === "ok" && j.tickersScanned >= 10 && reasonsOk && (quiet ? true : whales.length >= 1 || driftOnly);
-              console.log((ok ? "PASS" : "FAIL") + " whale flow preview: state " + j.dataState + ", " + j.tickersScanned + " tickers, " + j.totalScanned + " contracts, " + whales.length + " whales" + (quiet ? " (pre-open: none expected)" : "") + (driftOnly ? " DRIFT DAY: " + drifted + " sample sweep" + (drifted === 1 ? "" : "s") + " passed premium, side and expiry and sat outside the delta band after the move that day; the gates after delta were not exercised" : "") + (whales[0] ? ", e.g. " + whales[0].symbol + " " + whales[0].occ.trim() + " " + whales[0].reason : ""));
+              const noNear = process.env.NO_NEAR_EXPIRY_EXPECTED === "1"; // exchange calendar: no expiry 1 to 3 days out, so no sample sweep exists
+              const ok = j.dataState === "ok" && j.tickersScanned >= 10 && reasonsOk && (quiet || noNear ? true : whales.length >= 1 || driftOnly);
+              console.log((ok ? "PASS" : "FAIL") + " whale flow preview: state " + j.dataState + ", " + j.tickersScanned + " tickers, " + j.totalScanned + " contracts, " + whales.length + " whales" + (quiet ? " (pre-open: none expected)" : "") + (noNear ? " (no expiry 1 to 3 days out: none expected)" : "") + (driftOnly ? " DRIFT DAY: " + drifted + " sample sweep" + (drifted === 1 ? "" : "s") + " passed premium, side and expiry and sat outside the delta band after the move that day; the gates after delta were not exercised" : "") + (whales[0] ? ", e.g. " + whales[0].symbol + " " + whales[0].occ.trim() + " " + whales[0].reason : ""));
             '
             # Scan any ticker: every section carries a state; an unknown symbol never comes back as zeros; a bad symbol is 400.
             curl -s -m 60 "$B/api/scan?symbol=SPY" > rep/demo/scan-spy.json
