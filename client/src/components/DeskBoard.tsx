@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import PlainRead from "@/components/PlainRead";
 import { Layers } from "lucide-react";
-import { boardAnswer, type BoardLevel, type DeskCase, type RelRead, type VixRead } from "@shared/levelBoard";
+import { boardAnswer, boardNotes, type BoardLevel, type DeskCase, type RelRead, type VixRead } from "@shared/levelBoard";
 
 interface Ticker {
   symbol: string; label: string; kind: string; price: number | null; changePct: number | null; changeBasis?: "session" | "last_session" | "since_close" | "unknown";
@@ -55,6 +55,7 @@ export default function DeskBoard() {
   const spx = b.tickers.find((t) => t.symbol === b.cases.symbol);
   // The tech and VIX sentences say themselves what their change is a change of; this only marks the session as closed.
   const prefix = b.sessionOpen ? "" : "Market closed. ";
+  const notes = boardNotes(b.tickers);
   return (
     <Card className="border-cyan-500/20" data-testid="desk-board">
       <CardHeader className="pb-2">
@@ -81,48 +82,78 @@ export default function DeskBoard() {
           <span data-testid="desk-board-tech">{prefix}{plainLevelName(b.tech.text)}</span>
           <span data-testid="desk-board-vix">{prefix}{plainLevelName(b.vix.text)}</span>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {b.tickers.map((t) => (
-            <div key={t.symbol} className="rounded-md border border-border/60 p-2.5" data-testid={`desk-board-ticker-${plainLevelName(t.label)}`}>
-              <button type="button" className="flex min-h-[44px] w-full items-start justify-between gap-2 text-left lg:min-h-0" aria-expanded={open === t.symbol}
-                onClick={() => setOpen(open === t.symbol ? null : t.symbol)}>
-                <span className="min-w-0">
-                  <span className="font-mono text-sm font-semibold text-foreground">{plainLevelName(t.label)}</span>{" "}
-                  <span className="font-mono text-sm">{px(t.price)}</span>{" "}
-                  <span className={`font-mono text-[12px] ${t.changePct == null ? "" : t.changePct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{pct(t.changePct)}</span>
-                  {t.changePct != null && t.changeBasis && t.changeBasis !== "session" && (
-                    <span className="ml-1 text-[11px] text-muted-foreground">{t.changeBasis === "last_session" ? "last session" : t.changeBasis === "since_close" ? "since the last close" : "day basis unclear"}</span>
+        {/* One line per ticker: price, the nearest level each way. Names, every level and the ticker's own
+            caveat open on tap; a caveat shared by several tickers is said once under the list. */}
+        <ul className="divide-y divide-border/40 rounded-md border border-border/60" data-testid="desk-board-rows">
+          <li className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:grid" aria-hidden="true">
+            <span>Ticker</span><span>Next level up</span><span>Next level down</span><span className="w-16" />
+          </li>
+          {b.tickers.map((t) => {
+            const name = plainLevelName(t.label);
+            const isOpen = open === t.symbol;
+            const noted = notes.some((n) => n.tickers.includes(t.label));
+            const dead = t.quoteState === "unavailable" || t.levelsState === "unavailable";
+            return (
+              <li key={t.symbol} data-testid={`desk-board-ticker-${name}`}>
+                <button type="button" className="grid min-h-[44px] w-full grid-cols-2 items-baseline gap-x-3 gap-y-0.5 px-3 py-2 text-left sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" aria-expanded={isOpen}
+                  onClick={() => setOpen(isOpen ? null : t.symbol)}>
+                  <span className="col-span-2 min-w-0 sm:col-span-1">
+                    <span className="font-mono text-sm font-semibold text-foreground">{name}</span>{" "}
+                    <span className="font-mono text-sm">{px(t.price)}</span>{" "}
+                    <span className={`font-mono text-[12px] ${t.changePct == null ? "" : t.changePct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{pct(t.changePct)}</span>
+                    {t.changePct != null && t.changeBasis && t.changeBasis !== "session" && (
+                      <span className="ml-1 text-[11px] text-muted-foreground">{t.changeBasis === "last_session" ? "last session" : t.changeBasis === "since_close" ? "since the last close" : "day basis unclear"}</span>
+                    )}
+                    {t.quoteState !== "ok" && <span className="ml-1 text-[11px] text-amber-400">{t.quoteState === "age_unknown" ? "age unknown" : t.quoteState}</span>}
+                    {!dead && t.at.length > 0 && <span className="ml-1 text-[11px] text-amber-300">at {px(t.at[0].price)}</span>}
+                    {noted && <span className="ml-1 text-[11px] text-amber-400" title="see the note under the list">note</span>}
+                    <span className="ml-1 text-[11px] text-muted-foreground sm:hidden">· {isOpen ? "less" : "open"}</span>
+                  </span>
+                  {dead ? (
+                    <span className="col-span-2 min-w-0 break-words text-[11px] text-muted-foreground">{t.quoteState === "unavailable" ? `${t.quoteReason ?? "no price read"}${t.levelsReason ? ` · ${t.levelsReason}` : ""}` : `No levels: ${t.levelsReason}`}</span>
+                  ) : (
+                    <>
+                      <span className="min-w-0 font-mono text-[13px]"><span className="font-sans text-[11px] text-muted-foreground sm:hidden">up </span>{t.above ? <><span className="font-semibold text-emerald-300">{px(t.above.price)}</span> <span className="text-[11px] text-muted-foreground">{dist(t.above, t.price)}</span></> : <span className="font-sans text-[11px] text-muted-foreground">none mapped</span>}</span>
+                      <span className="min-w-0 font-mono text-[13px]"><span className="font-sans text-[11px] text-muted-foreground sm:hidden">down </span>{t.below ? <><span className="font-semibold text-rose-300">{px(t.below.price)}</span> <span className="text-[11px] text-muted-foreground">{dist(t.below, t.price)}</span></> : <span className="font-sans text-[11px] text-muted-foreground">none mapped</span>}</span>
+                    </>
                   )}
-                  {t.quoteState !== "ok" && <span className="ml-1 text-[11px] text-amber-400">{t.quoteState === "age_unknown" ? "age unknown" : t.quoteState}</span>}
-                </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground">{open === t.symbol ? "less" : "all levels"}</span>
-              </button>
-              {t.quoteState === "unavailable" ? (
-                <p className="mt-1 break-words text-[11px] text-muted-foreground">{t.quoteReason}{t.levelsReason ? ` · ${t.levelsReason}` : ""}</p>
-              ) : t.levelsState === "unavailable" ? (
-                <p className="mt-1 break-words text-[11px] text-muted-foreground">No levels: {t.levelsReason}</p>
-              ) : (
-                <div className="mt-1 space-y-0.5 font-mono text-[12px]">
-                  {t.at.map((l) => <div key={l.key} className="text-amber-300">at {px(l.price)} <span className="font-sans text-muted-foreground">{plainLevelName(l.label)}</span></div>)}
-                  <div><span className="text-muted-foreground">above</span> {t.above ? <>{px(t.above.price)} <span className="text-muted-foreground">{dist(t.above, t.price)}</span> <span className="font-sans text-muted-foreground">{plainLevelName(t.above.label)}</span></> : <span className="font-sans text-muted-foreground">none mapped</span>}</div>
-                  <div><span className="text-muted-foreground">below</span> {t.below ? <>{px(t.below.price)} <span className="text-muted-foreground">{dist(t.below, t.price)}</span> <span className="font-sans text-muted-foreground">{plainLevelName(t.below.label)}</span></> : <span className="font-sans text-muted-foreground">none mapped</span>}</div>
-                  {t.quoteReason && <p className="break-words font-sans text-[11px] text-amber-400">{t.quoteReason}</p>}
-                  {t.levelsState === "partial" && <p className="break-words font-sans text-[11px] text-amber-400">{t.levelsReason}</p>}
-                </div>
-              )}
-              {open === t.symbol && t.levels.length > 0 && (
-                <ul className="mt-2 space-y-0.5 border-t border-border/40 pt-2 font-mono text-[12px]" data-testid={`desk-board-levels-${plainLevelName(t.label)}`}>
-                  {t.levels.map((l) => (
-                    <li key={l.key} className="flex justify-between gap-2">
-                      <span>{px(l.price)}</span>
-                      <span className="min-w-0 break-words text-right font-sans text-muted-foreground">{plainLevelName(l.label)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
+                  <span className="hidden w-16 text-right text-[11px] text-muted-foreground sm:block">{isOpen ? "less" : "open"}</span>
+                </button>
+                {isOpen && (
+                  <div className="space-y-1 border-t border-border/40 px-3 py-2 text-[12px]" data-testid={`desk-board-detail-${name}`}>
+                    {!dead && (
+                      <div className="space-y-0.5">
+                        {t.at.map((l) => <div key={l.key} className="text-amber-300">at {px(l.price)} <span className="text-muted-foreground">{plainLevelName(l.label)}</span></div>)}
+                        {t.above && <div><span className="text-muted-foreground">up</span> <span className="font-mono">{px(t.above.price)}</span> <span className="text-muted-foreground">{plainLevelName(t.above.label)}</span></div>}
+                        {t.below && <div><span className="text-muted-foreground">down</span> <span className="font-mono">{px(t.below.price)}</span> <span className="text-muted-foreground">{plainLevelName(t.below.label)}</span></div>}
+                      </div>
+                    )}
+                    {!dead && t.quoteReason && <p className="break-words text-[11px] text-amber-400">{t.quoteReason}</p>}
+                    {!dead && t.levelsState === "partial" && <p className="break-words text-[11px] text-amber-400">{t.levelsReason}</p>}
+                    {t.levels.length > 0 && (
+                      <ul className="space-y-0.5 border-t border-border/40 pt-2 font-mono" data-testid={`desk-board-levels-${name}`}>
+                        {t.levels.map((l) => (
+                          <li key={l.key} className="flex justify-between gap-2">
+                            <span>{px(l.price)}</span>
+                            <span className="min-w-0 break-words text-right font-sans text-muted-foreground">{plainLevelName(l.label)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {notes.length > 0 && (
+          <details className="text-[11px] text-muted-foreground" data-testid="desk-board-notes">
+            <summary className="cursor-pointer py-1 text-amber-400">{notes.length === 1 ? "1 note" : `${notes.length} notes`} on these prices and levels ({Array.from(new Set(notes.flatMap((n) => n.tickers))).map(plainLevelName).join(", ")})</summary>
+            <ul className="mt-1 space-y-1">
+              {notes.map((n) => <li key={n.text} className="break-words"><span className="font-semibold text-foreground">{n.tickers.map(plainLevelName).join(", ")}:</span> {n.text}</li>)}
+            </ul>
+          </details>
+        )}
       </CardContent>
     </Card>
   );
