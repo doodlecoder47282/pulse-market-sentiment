@@ -15,27 +15,30 @@ test("9-day fear above 30-day fear: plain title, the ratio in the body, no short
   const [a] = edgeAlerts({ ratio9dOver30d: 1.087 });
   assert.equal(a.id, "vix9d-inversion");
   assert.equal(a.title, "Near-term fear is above 30-day fear");
-  assert.match(a.body, /VIX9D\) is 1\.09 times the 30-day gauge \(VIX\)/);
+  assert.match(a.body, /VIX9D\) is 1\.087 times the 30-day gauge \(VIX\): options covering the next 9 days are priced for bigger day-to-day swings/);
   assert.doesNotMatch(a.title + a.body, /backwardation|front-end|implied vol\b/);
   assert.equal(edgeAlerts({ vix: 20, vix9d: 22 })[0].id, "vix9d-inversion", "falls back to the two gauges");
   assert.deepEqual(edgeAlerts({ ratio9dOver30d: 1.0 }), [], "exactly equal is not above");
+  assert.match(edgeAlerts({ ratio9dOver30d: 1.002 })[0].body, /is 1\.002 times/, "a ratio just over 1 is never printed as 1.00");
 });
 
 test("VVIX above its hand-set line says what VVIX is and that the line is hand-set", () => {
   assert.deepEqual(edgeAlerts({ vvix: VVIX_ALERT_LINE }), []);
   const [a] = edgeAlerts({ vvix: 124.36 });
-  assert.equal(a.title, "VVIX 124.4: options on the fear gauge are expensive");
+  assert.equal(a.title, "VVIX 124.4: options price large swings in the VIX");
   assert.match(a.body, /a hand-set line/);
   assert.doesNotMatch(a.title + a.body, /vol-of-vol|tail risk/);
 });
 
-test("SPY at its turning point: named as SPY's, the side stated, said to be a model, and set apart from the SPX one", () => {
+test("SPY at its turning point: named as SPY's, said to be a model, no side called calm, and set apart from the SPX one", () => {
   const [a] = edgeAlerts({ spot: 735.48, zeroGamma: 733.65 });
   assert.equal(a.title, "SPY 735.48 is at its turning point 733.65");
-  assert.match(a.body, /^In the model, /);
-  assert.match(a.body, /SPY is just above it, within 0\.3%/);
-  assert.match(a.body, /the SPX turning point on the Today card is worked out separately/);
-  assert.match(edgeAlerts({ spot: 733.0, zeroGamma: 733.65 })[0].body, /SPY is just below it/);
+  assert.match(a.body, /where the model's net gamma changes sign/);
+  assert.match(a.body, /SPY is within 0\.3% of it/);
+  assert.match(a.body, /the SPX turning point on the Today card comes from the SPX chain's nearest expiry/);
+  // The nearest sign change can run either way, so no side is called the calm one.
+  assert.doesNotMatch(a.body, /above the turning point|below it|just above|just below/);
+  assert.equal(edgeAlerts({ spot: 733.0, zeroGamma: 733.65 })[0].body, a.body);
   assert.doesNotMatch(a.title + a.body, /dealer flip|zero gamma|damp|amplify/);
   assert.deepEqual(edgeAlerts({ spot: 735.48, zeroGamma: 733.0 }), [], "0.34% away is not at it");
 });

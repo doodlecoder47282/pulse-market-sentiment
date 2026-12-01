@@ -36,7 +36,7 @@ export function edgeAlerts(i: EdgeAlertInput): EdgeAlertText[] {
       id: "vix9d-inversion",
       tone: "red",
       title: "Near-term fear is above 30-day fear",
-      body: `The 9-day fear gauge (VIX9D) is ${ratio.toFixed(2)} times the 30-day gauge (VIX): options covering the next few days are priced for bigger moves than options covering the month.`,
+      body: `The 9-day fear gauge (VIX9D) is ${ratio.toFixed(3)} times the 30-day gauge (VIX): options covering the next 9 days are priced for bigger day-to-day swings than options covering the next 30 days.`,
     });
   }
 
@@ -44,18 +44,19 @@ export function edgeAlerts(i: EdgeAlertInput): EdgeAlertText[] {
     out.push({
       id: "vvix-spike",
       tone: "amber",
-      title: `VVIX ${i.vvix.toFixed(1)}: options on the fear gauge are expensive`,
+      title: `VVIX ${i.vvix.toFixed(1)}: options price large swings in the VIX`,
       body: `VVIX measures how far the VIX itself is priced to move. It is above ${VVIX_ALERT_LINE} (a hand-set line): options imply bigger swings in the VIX than at lower readings.`,
     });
   }
 
   if (num(i.spot) && num(i.zeroGamma) && i.spot > 0 && i.zeroGamma > 0 && Math.abs(i.spot - i.zeroGamma) / i.spot < TURNING_POINT_BAND) {
-    const side = i.spot >= i.zeroGamma ? "above" : "below";
+    // No "above is calm, below is not": the turning point is the sign change nearest the price, and a
+    // profile that crosses zero more than once can run either way through it.
     out.push({
       id: "gex-flip",
       tone: "amber",
       title: `SPY ${i.spot.toFixed(2)} is at its turning point ${i.zeroGamma.toFixed(2)}`,
-      body: `In the model, dealer hedging leans against moves above the turning point (smaller swings) and adds to them below it (bigger swings). SPY is just ${side} it, within 0.3%, so a small move changes sides. This is SPY's own option chain; the SPX turning point on the Today card is worked out separately.`,
+      body: "The turning point is where the model's net gamma changes sign: on one side dealer hedging leans against moves (smaller swings), on the other it adds to them (bigger swings). SPY is within 0.3% of it, so a small move can change sides. This is from SPY's own option chain (expiries to 45 days); the SPX turning point on the Today card comes from the SPX chain's nearest expiry.",
     });
   }
   return out;
