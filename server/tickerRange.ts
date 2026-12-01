@@ -129,13 +129,15 @@ export async function buildTickerRange(raw: string, nowMs: number = Date.now()):
   // beside ones that settle at the close, and a distribution needs a call and a put of the same settle. Only
   // close-settled contracts are read: "finish" here means the close. Adjusted (non-standard) contracts are left out.
   const byStrike = new Map<number, StrikeQuote>();
+  let openSettled = 0;
   for (const [side, map] of [["C", chain.callExpDateMap], ["P", chain.putExpDateMap]] as const) {
     const strikes = map?.[expKey] ?? {};
     for (const sk of Object.keys(strikes)) {
       const strike = parseFloat(sk);
       if (!Number.isFinite(strike)) continue;
       for (const c of strikes[sk] ?? []) {
-        if (c?.nonStandard === true || String(contractStyle(c)) !== "PM") continue;
+        if (c?.nonStandard === true) continue;
+        if (String(contractStyle(c)) !== "PM") { openSettled++; continue; }
         const bid = schwabNum(c.bid), ask = schwabNum(c.ask);
         if (!(bid != null && ask != null && bid > 0 && ask >= bid)) continue;
         const q = byStrike.get(strike) ?? { strike, callMid: null, putMid: null };
@@ -145,7 +147,11 @@ export async function buildTickerRange(raw: string, nowMs: number = Date.now()):
     }
   }
   const quotes = [...byStrike.values()];
-  const implied = impliedForChain(spot, quotes);
+  const read = impliedForChain(spot, quotes);
+  // Options that settle at the open (VIX, the monthly index contracts) say nothing about a close.
+  const implied = !quotes.length && openSettled > 0
+    ? { ...read, state: "unavailable" as const, reason: "this expiry's options settle at the open, not the close, so they are not read" }
+    : read;
   const range = implied.state === "ok" ? rangeOf(implied.buckets) : null;
 
   const chainMeta = { asOfMs: Number.isFinite(chain.asOfMs) ? chain.asOfMs : null, stale: !!chain.stale, staleReason: chain.staleReason ?? null, lastSession: !!chain.lastSession };

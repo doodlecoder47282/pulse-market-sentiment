@@ -99,11 +99,11 @@ test("the record: counts for both ranges, a range that could not be placed is le
   const rows = [row({ settle: 95 }), row({ expiry: "2026-12-11", settle: 98 }), row({ expiry: "2026-12-18", settle: 104 }), row({ expiry: "2026-12-24", q10: null, settle: 95 }), row({ expiry: "2026-12-31" })];
   const s = summarizeRangeRecord(rows, "all tickers");
   assert.deepEqual([s.graded, s.held80, s.of80, s.held50, s.of50, s.waiting], [4, 2, 3, 2, 4, 1]);
-  assert.equal(s.sentence, `Record of this pricing for all tickers: the middle 80% held 2 of 3, the middle half 2 of 4. Fair pricing holds about 8 in 10 and 5 in 10. Too few to read (under ${RANGE_RECORD_MIN}). 1 more waiting for expiry.`);
-  assert.doesNotMatch(s.sentence, /%\./);
+  assert.equal(s.sentence, `Record of this pricing for all tickers: the middle 80% held 2 of 3, the middle half 2 of 4. Too few to read (under ${RANGE_RECORD_MIN}). 1 more waiting for expiry. These are counts of the market's pricing, not a test of it: options usually price wider moves than follow, so the 80% range can hold more often than 8 in 10.`);
+  assert.doesNotMatch(s.sentence, /fair|should/i);
 });
 
-import { impliedForChain, strikeSteps, straddleOf, liveRangeRead, sessionsUntil, expiryLabel, settleToGrade, settleDue } from "../../shared/impliedRange";
+import { impliedForChain, strikeSteps, straddleOf, liveRangeRead, sessionsUntil, expiryLabel, settleToGrade, settleDue, settleDay } from "../../shared/impliedRange";
 import { sessionCloseMs, etWallToEpochMs } from "../../shared/exchangeCalendar";
 
 function normalChain(mean: number, sd: number, strikes: number[]) {
@@ -146,6 +146,8 @@ test("a range is saved only from a recent in-session chain; sessions left and th
   assert.equal(liveRangeRead(at("2026-12-01", 9 * 60 + 29), at("2026-12-01", 9 * 60 + 31)), false, "a pre-open chain");
   assert.equal(liveRangeRead(at("2026-12-01", 16 * 60 + 5) - 60_000, at("2026-12-01", 16 * 60 + 5)), false, "after the close");
   assert.equal(liveRangeRead(null, now), false);
+  assert.equal(liveRangeRead(at("2026-12-01", 9 * 60 + 40), at("2026-12-01", 9 * 60 + 41)), false, "the first fifteen minutes");
+  assert.equal(liveRangeRead(at("2026-12-01", 9 * 60 + 45), at("2026-12-01", 9 * 60 + 46)), true);
   assert.equal(sessionsUntil("2026-12-01", "2026-12-04"), 3);
   assert.equal(sessionsUntil("2026-12-04", "2026-12-04"), 0);
   assert.equal(sessionsUntil("2026-12-05", "2026-12-11"), 4, "from a Saturday: Monday is the first session, Friday four after it");
@@ -164,6 +166,9 @@ test("grading: the expiry day's own bar, and only from bars read after that clos
   assert.equal(settleToGrade("2026-12-04", bars, 0), null, "no data time");
   assert.equal(settleDue("2026-12-04", close + 19 * 60_000), false);
   assert.equal(settleDue("2026-12-04", close + 20 * 60_000), true);
+  // An expiry dated on a holiday settles in the session before it.
+  assert.equal(settleDay("2026-12-25"), "2026-12-24");
+  assert.equal(settleToGrade("2026-12-25", [bar("2026-12-24", 101)], (sessionCloseMs("2026-12-24") as number) + 30 * 60_000), 101);
 });
 
 import { savedRangeLine, notSavedLine } from "../../shared/impliedRange";

@@ -108,7 +108,7 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             <details className="text-[12px] text-muted-foreground" data-testid="ticker-range-about">
               <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not</summary>
               <p className="mt-1">{d.basis}</p>
-              <p className="mt-1">A chance shown beside a level is the priced chance of the close on that day being past it, not of the price touching it on the way. {d.implied.state === "ok" && d.implied.step != null ? `Read from ${d.implied.strikes} strikes ${d.implied.step} apart.` : ""}</p>
+              <p className="mt-1">A chance shown beside a level is the priced chance of the close on that day being past it, not of the price touching it on the way. The levels are the gamma map's, counted over every expiry it read (to 45 days); the range is this one expiry. Ranges are saved only for tickers someone opened, and ranges from the same week move together, so the counts are not independent tries. {d.implied.state === "ok" && d.implied.step != null ? `Read from ${d.implied.strikes} strikes ${d.implied.step} apart.` : ""}</p>
             </details>
           </>
         )}

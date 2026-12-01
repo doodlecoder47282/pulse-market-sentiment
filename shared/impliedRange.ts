@@ -18,7 +18,7 @@
 // Pure, no I/O.
 
 import { impliedClose, type ImpliedClose, type StrikeQuote } from "./impliedClose";
-import { etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, sessionCloseMs, type IsoDate } from "./exchangeCalendar";
+import { etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs, type IsoDate } from "./exchangeCalendar";
 
 export interface RangeBucket { lo: number | null; hi: number | null; p: number }
 
@@ -169,7 +169,7 @@ export function summarizeRangeRecord(rows: readonly RangeRow[], scope: string): 
   if (!graded) return { ...base, sentence: `Record of this pricing for ${scope}: not measured yet. ${rows.length} saved, ${waiting} waiting for ${waiting === 1 ? "its" : "their"} expiry.` };
   const few = graded < RANGE_RECORD_MIN ? ` Too few to read (under ${RANGE_RECORD_MIN}).` : "";
   const wait = waiting ? ` ${waiting} more waiting for expiry.` : "";
-  return { ...base, sentence: `Record of this pricing for ${scope}: the middle 80% held ${held80} of ${of80}, the middle half ${held50} of ${of50}. Fair pricing holds about 8 in 10 and 5 in 10.${few}${wait}` };
+  return { ...base, sentence: `Record of this pricing for ${scope}: the middle 80% held ${held80} of ${of80}, the middle half ${held50} of ${of50}.${few}${wait} These are counts of the market's pricing, not a test of it: options usually price wider moves than follow, so the 80% range can hold more often than 8 in 10.` };
 }
 
 // ── reading a chain whose strikes are not all one step apart ─────────────────────────────────────────────
@@ -218,6 +218,8 @@ export function straddleOf(spot: number, quotes: readonly StrikeQuote[]): number
 // ── when a read may be saved, and when it may be graded ──────────────────────────────────────────────────
 /** A saved range needs option quotes no older than this. Hand-set. */
 export const RANGE_READ_MAX_AGE_MS = 5 * 60_000;
+/** Nothing is saved in the first minutes after the open. Hand-set. */
+export const RANGE_SAVE_AFTER_OPEN_MS = 15 * 60_000;
 /** A close is used for grading only from this long after the bell. */
 export const RANGE_SETTLE_MARGIN_MS = 20 * 60_000;
 
@@ -225,6 +227,9 @@ export const RANGE_SETTLE_MARGIN_MS = 20 * 60_000;
 export function liveRangeRead(chainAsOfMs: number | null | undefined, nowMs: number): boolean {
   if (typeof chainAsOfMs !== "number" || !Number.isFinite(chainAsOfMs)) return false;
   if (!isRegularSessionOpen(nowMs) || !isRegularSessionOpen(chainAsOfMs)) return false;
+  // Not in the first minutes: opening option quotes are the widest of the day.
+  const openMs = sessionOpenMs(etDate(nowMs));
+  if (openMs == null || chainAsOfMs < openMs + RANGE_SAVE_AFTER_OPEN_MS) return false;
   return nowMs - chainAsOfMs <= RANGE_READ_MAX_AGE_MS && chainAsOfMs - nowMs <= 60_000;
 }
 
@@ -243,6 +248,11 @@ export function expiryLabel(expiry: IsoDate): string {
   return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 }
 
+/** The session an expiry settles in: the date itself, or the trading day before it when a feed dates an expiry on a holiday. */
+export function settleDay(expiry: IsoDate): IsoDate {
+  return isTradingDay(expiry) ? expiry : prevTradingDay(expiry);
+}
+
 export interface SettleBar { t: number; close: number }
 /**
  * The close a saved range is graded against: the daily bar of the expiry day itself, and only from bars
@@ -250,18 +260,19 @@ export interface SettleBar { t: number; close: number }
  * and a grade is never rewritten).
  */
 export function settleToGrade(expiry: IsoDate, bars: readonly SettleBar[], barsDataMs: number): number | null {
-  const closeMs = sessionCloseMs(expiry);
+  const day = settleDay(expiry);
+  const closeMs = sessionCloseMs(day);
   if (closeMs == null || !Number.isFinite(barsDataMs) || barsDataMs < closeMs + RANGE_SETTLE_MARGIN_MS) return null;
   for (const b of bars) {
     if (!b || !Number.isFinite(b.t) || !Number.isFinite(b.close) || !(b.close > 0)) continue;
-    if (etDate(b.t * 1000 + 12 * 60 * 60_000) === expiry) return b.close;
+    if (etDate(b.t * 1000 + 12 * 60 * 60_000) === day) return b.close;
   }
   return null;
 }
 
 /** True when an expiry's close has settled, so its bar is worth asking for. */
 export function settleDue(expiry: IsoDate, nowMs: number): boolean {
-  const closeMs = sessionCloseMs(expiry);
+  const closeMs = sessionCloseMs(settleDay(expiry));
   return closeMs != null && nowMs >= closeMs + RANGE_SETTLE_MARGIN_MS;
 }
 
@@ -277,5 +288,5 @@ export function notSavedLine(c: { stale: boolean; lastSession: boolean } | null,
   if (!readable) return "Nothing saved for the record: there is no readable range to save.";
   if (c?.lastSession) return "Nothing saved for the record yet: a range is saved at the first read in a regular session, and these are the last session's closing quotes.";
   if (c?.stale) return "Nothing saved for the record yet: these option quotes are an older copy, and only a fresh in-session read is saved.";
-  return "Nothing saved for the record yet: a range is saved at the first read in a regular session from quotes under five minutes old.";
+  return "Nothing saved for the record yet: a range is saved at the first read in a regular session from quotes under five minutes old, from 9:45 AM ET.";
 }
