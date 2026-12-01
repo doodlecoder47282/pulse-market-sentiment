@@ -1,0 +1,65 @@
+// Per-ticker dealer-gamma map on one screen (master list V15): rows and columns chosen, nothing recomputed.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { tickerHeatView, heatMoney } from "../../shared/tickerHeatmap.ts";
+
+const strikes = [80, 85, 90, 93, 95, 100, 105, 110];
+const expiries = [{ label: "12/04", dte: 3 }, { label: "12/11", dte: 10 }, { label: "12/18", dte: 17 }];
+const cell = (strike: number, expIdx: number, exposure: number) => ({ strikeIdx: strikes.indexOf(strike), expIdx, exposure });
+const base = {
+  spot: 94.58, strikes, expiries,
+  cells: [cell(110, 0, 383_000), cell(100, 0, 727_000), cell(100, 1, -74_000), cell(95, 0, 80_000), cell(93, 0, 1_200_000), cell(90, 2, -309_000), cell(85, 1, -127_000), cell(80, 2, -713_000), cell(105, 2, 0)],
+  levels: { callWall: 100, putWall: 80, gammaFlip: 109.92 },
+};
+
+test("rows are the strikes nearest the price that carry something, highest first; sums and signs are the input's", () => {
+  const v = tickerHeatView(base, 36, 6);
+  assert.deepEqual(v.rows.map((r) => r.strike), [110, 100, 95, 93, 90, 85, 80], "105 holds only a zero, so it is not a row");
+  assert.deepEqual(v.rows.find((r) => r.strike === 100)!.cells, [727_000, -74_000, null], "a missing cell is null, not 0");
+  assert.equal(v.rows.find((r) => r.strike === 100)!.total, 653_000);
+  assert.equal(v.priceAfterRow, 2, "94.58 sits between 95 and 93");
+  assert.deepEqual(v.largest, { strike: 93, total: 1_200_000 });
+  assert.deepEqual(v.expiries.map((e) => [e.label, e.net, e.peakStrike]), [["12/04", 2_390_000, 93], ["12/11", -201_000, 85], ["12/18", -1_022_000, 80]]);
+  assert.deepEqual(v.leftOut, { strikes: 0, expiries: 0 });
+});
+
+test("trimming keeps the rows nearest the price and says how many were left out", () => {
+  const v = tickerHeatView(base, 3, 2);
+  assert.deepEqual(v.rows.map((r) => r.strike), [100, 95, 93]);
+  assert.equal(v.expiries.length, 2);
+  assert.deepEqual(v.leftOut, { strikes: 2, expiries: 1 }, "110 and 85 are left out; 90 and 80 have nothing in the two expiries kept, so they were never rows");
+  assert.equal(v.rows.find((r) => r.strike === 100)!.total, 653_000);
+});
+
+test("levels mark the nearest row only when they fall inside the rows shown", () => {
+  const v = tickerHeatView(base, 36, 6);
+  assert.deepEqual(v.marks, { "100": ["ceiling"], "110": ["turning point"], "80": ["floor"] });
+  const trimmed = tickerHeatView(base, 3, 3);
+  assert.deepEqual(trimmed.rows.map((r) => r.strike), [95, 93, 90]);
+  assert.deepEqual(trimmed.marks, {}, "ceiling 100, turning point 109.92 and floor 80 are all outside 95 to 90: none is pinned to an edge row");
+  assert.deepEqual(tickerHeatView({ ...base, levels: { callWall: null, putWall: null, gammaFlip: null } }).marks, {});
+});
+
+test("price above or below every row; an empty grid", () => {
+  assert.equal(tickerHeatView({ ...base, spot: 200 }).priceAfterRow, -1);
+  assert.equal(tickerHeatView({ ...base, spot: 10 }).priceAfterRow, 6);
+  const e = tickerHeatView({ ...base, cells: [] });
+  assert.deepEqual(e.rows, []); assert.equal(e.largest, null);
+});
+
+test("money: sign kept, blank for a missing cell", () => {
+  assert.deepEqual([1_200_000, -309_000, 92, -900, 2_500_000_000, 0].map(heatMoney), ["+$1.2M", "-$309K", "+$92", "-$900", "+$2.5B", "+$0"]);
+  assert.equal(heatMoney(null), ""); assert.equal(heatMoney(NaN), "");
+});
+
+test("the card says what the colours assume, marks the price, and claims no forecast", async () => {
+  const { readFileSync } = await import("node:fs");
+  const c = readFileSync(new URL("../../client/src/components/TickerHeatmapCard.tsx", import.meta.url), "utf8");
+  assert.match(c, /in the model's convention \(dealers long calls, short puts\)/);
+  assert.match(c, /Who holds each contract is not known\./);
+  assert.match(c, /not a forecast, and it has no record of its own yet/);
+  assert.match(c, /data-testid="ticker-heatmap-price-row"/);
+  assert.match(c, /\/api\/heatmap\/thermal\?symbol=\$\{encodeURIComponent\(symbol\)\}&greek=gex&dte=45/);
+  assert.match(c, /Open interest only; today's trading is not in these figures\./);
+  assert.ok(!/accelerat|dampen|bullish|bearish|smart money|institution/i.test(c), "no claim about what the positioning will do or who holds it");
+});
