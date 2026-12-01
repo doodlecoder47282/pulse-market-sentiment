@@ -567,7 +567,7 @@ export default function Dashboard() {
           </div>
           {/* Today, first thing on the opening tab: the plain read, the levels that matter and the projected path, before search or flow */}
           <div hidden={activeTab !== "signals"} className="mb-4" data-testid="today-block">
-            <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => setActiveTab("heatseeker")} /></ErrorBoundary>
+            <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => { openQuickDetails("heat-forward"); setActiveTab("heatseeker"); }} /></ErrorBoundary>
           </div>
           {/* Scoreboard: every graded record the desk keeps, one sentence, rows on tap. Mounted only on Signals so it does not poll from other tabs. */}
           {activeTab === "signals" && (
@@ -623,7 +623,7 @@ export default function Dashboard() {
               </Suspense>
             </ErrorBoundary>
 
-            <QuickDetails id="models-detail" label="ML lab and the daily playbook">
+            <QuickDetails id="models-detail" startClosed label="ML lab and the daily playbook">
             <>
             {/* ── ML Lab ── */}
             <Separator className="my-2" />
@@ -650,16 +650,20 @@ export default function Dashboard() {
           <TabsContent value="heatseeker" className="space-y-6">
             <Suspense fallback={null}><TabHeadline tab="heatseeker" /></Suspense>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="0DTE option-chain data" />
-            <ErrorBoundary compact label="OdteForward">
-              <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <OdteForward />
-              </Suspense>
-            </ErrorBoundary>
+            {/* The strike map first (2026-11-30: this tab ran 2,487 to 2,817 words over 7.7 to 11.5 screens). The
+                path-to-the-close chart sits one tap below; the Signals links that promise it open it. */}
             <ErrorBoundary label="Heatseeker">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
                 <Heatseeker />
               </Suspense>
             </ErrorBoundary>
+            <QuickDetails id="heat-forward" startClosed label="today's path to the close: the range chart, the levels on it and how often it has held">
+              <ErrorBoundary compact label="OdteForward">
+                <Suspense fallback={<PanelSkeleton variant="chart" />}>
+                  <OdteForward />
+                </Suspense>
+              </ErrorBoundary>
+            </QuickDetails>
           </TabsContent>
 
           {/* ── Trade Desk tab (lazy) ── */}
@@ -684,8 +688,8 @@ export default function Dashboard() {
           {/* ── Regime tab (lazy) ── */}
           <TabsContent value="regime" className="space-y-6">
             <Suspense fallback={null}><TabHeadline tab="regime" /></Suspense>
-            {/* Customizable widget stack — canary, thermal, order flow, regime engine by default */}
-            <WidgetStack tab="regime" defaults={["canary", "thermal-heatmap", "order-flow", "regime-panel"]} />
+            {/* Customizable widget stack: the regime read first, then canary, thermal, order flow (a saved order still wins) */}
+            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />
           </TabsContent>
 
           {/* ── Cosmos tab (lazy) — astrology intel brief + live sky engine ── */}
@@ -757,11 +761,15 @@ export default function Dashboard() {
               zeroGamma={gamma?.zeroGamma ?? null}
             />
 
-            {/* Customizable widget stack — reorder, hide, or add widgets from anywhere */}
-            <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} />
+            {/* Option flow (master list V6): measured 2026-11-30, the put/call flow panel alone ran to 4,175 words and
+                the tab to 20.8 screens. The flow widgets start closed, one tap away; the Today card above is the answer. */}
+            <QuickDetails id="signals-flow" startClosed label="option flow: the largest option buys, tracked signals and put/call flow">
+              {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
+              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} />
+            </QuickDetails>
 
             {/* Answer first: everything below opens on tap on phones (QuickDetails). */}
-            <QuickDetails id="signals-detail" label="breadth, sentiment gauges, gamma and term structure, social and Fear & Greed">
+            <QuickDetails id="signals-detail" startClosed label="breadth, sentiment gauges, gamma and term structure, social and Fear & Greed">
             <>
             {/* MISSION FIX #6 — sampled participation breadth from cached daily bars */}
             <Suspense fallback={null}><BreadthCard /></Suspense>

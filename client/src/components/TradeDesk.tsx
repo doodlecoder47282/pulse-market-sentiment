@@ -1690,24 +1690,30 @@ function LiveField({
 
 // ─── EOD Play Maker ─────────────────────────────────────────────────────────
 function EodPlayMaker() {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // Starts closed (seen live 2026-11-30 at phone width: the open form was 1,499 px of a 2,850 px view). It
+  // stays mounted, so typed values, notes and a generated setup survive closing it; its reads wait until
+  // it is opened.
+  const [isCollapsed, setIsCollapsed] = useState(true);
 
   // —— live data pulls
   const snap = useQuery<any>({
     queryKey: ["/api/snapshot"],
     queryFn: async () => (await apiRequest("GET", "/api/snapshot")).json(),
     refetchInterval: 30_000,
+    enabled: !isCollapsed,
   });
   const models = useQuery<any>({
     queryKey: ["/api/models", "^GSPC"],
     queryFn: async () => (await apiRequest("GET", "/api/models?symbol=%5EGSPC")).json(),
     refetchInterval: 30_000,
+    enabled: !isCollapsed,
   });
   // Real SPX spot source — Schwab-backed /api/ohlc returns true $SPX (not SPY×10)
   const spxOhlc = useQuery<any>({
     queryKey: ["/api/ohlc", "^GSPC"],
     queryFn: async () => (await apiRequest("GET", "/api/ohlc?symbol=%5EGSPC&tf=1D")).json(),
     refetchInterval: livePoll(15_000),
+    enabled: !isCollapsed,
   });
 
   // Derive live values from the two endpoints
