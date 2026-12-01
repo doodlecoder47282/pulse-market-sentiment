@@ -136,27 +136,36 @@ test("no check is said as no check, never as a match", () => {
   assert.match(levelCheckLine(undefined), /have not been compared/);
 });
 
-test("a near tie between two strikes is said as a near tie, not a failure; a real difference still fails", () => {
-  const re = recomputeLevels({ spot: 7345, contracts: chain(), r: 0.05, q: 0.013 });
+test("a near tie between two qualifying strikes is said as a near tie; anything else still fails", () => {
+  // 7,405 given the same calls as 7,400 would carry less (it is further away), so give it a little more
+  // until the check's own exposures put the two within a tenth of a percent.
+  const base = chain();
+  const at = (K: number, list: CheckContract[]) => recomputeLevels({ spot: 7345, contracts: list, r: 0.05, q: 0.013 }).strikes.find((s) => s.strike === K)!.gex;
+  const perContract = (at(7405, base.map((c) => (c.strike === 7405 && c.side === "C" ? { ...c, weight: c.weight + 1000 } : c))) - at(7405, base)) / 1000;
+  const need = (at(7400, base) * 0.9995 - at(7405, base)) / perContract;
+  const tiedChain = base.map((c) => (c.strike === 7405 && c.side === "C" ? { ...c, weight: c.weight + need } : c));
+  const re = recomputeLevels({ spot: 7345, contracts: tiedChain, r: 0.05, q: 0.013 });
+  assert.equal(re.ceiling, 7400);
+  assert.deepEqual([...re.ties.ceiling].sort(), [7400, 7405]);
   const sum = summarizeRecheck(re.strikes, re);
-  const peak = Math.max(...re.strikes.map((s) => Math.abs(s.gex)));
-  const top = re.strikes.find((s) => s.strike === 7400)!.gex;
-  // The served map has 7,405 a hair above 7,400: within half a percent of the peak.
-  const tied = re.strikes.map((s) => (s.strike === 7405 ? { ...s, gex: top + 0.001 * peak } : s));
-  const served = { pin: re.pin, floor: re.floor, turningPoint: Math.round(re.turningPoint!), spot: 7345 };
-  const t = compareLevels({ ...served, ceiling: 7405, strikes: tied }, sum);
+  const served = { pin: re.pin, floor: re.floor, turningPoint: re.turningPoint == null ? null : Math.round(re.turningPoint), spot: 7345 };
+  const t = compareLevels({ ...served, ceiling: 7405 }, sum);
   assert.equal(t.rows[0].nearTie, true);
   assert.equal(t.rows[0].match, true);
-  assert.match(t.sentence, /with a near tie on the ceiling \(7,405 shown; 7,400 is as large to within half a percent\)/);
-  // 7,405 at its real, much smaller exposure is not a tie.
-  const real = compareLevels({ ...served, ceiling: 7405, strikes: re.strikes }, sum);
-  assert.equal(real.rows[0].match, false);
-  assert.match(real.sentence, /^Check failed: .*The levels shown may be wrong\.$/);
-  assert.doesNotMatch(real.sentence, /care|resolved/);
+  assert.match(t.sentence, /with a near tie on the ceiling \(7,405 shown; 7,400 is as large to within a tenth of a percent\)/);
+  // A strike that is not a tie by the check's own numbers fails, however it is dressed.
+  for (const wrong of [7410, 7300, 7345, 7500]) {
+    const w = compareLevels({ ...served, ceiling: wrong }, sum);
+    assert.equal(w.rows[0].match, false, String(wrong));
+    assert.match(w.sentence, /^Check failed: .*The levels shown may be wrong\.$/);
+    assert.doesNotMatch(w.sentence, /care|resolved/);
+  }
+  // On the plain chain nothing ties with 7,400.
+  assert.deepEqual(recomputeLevels({ spot: 7345, contracts: base, r: 0.05, q: 0.013 }).ties.ceiling, [7400]);
 });
 
 test("two sign changes about equally far from the price: either is accepted as the turning point, with a note", () => {
-  const sum = { priced: 50, pin: null, ceiling: null, floor: null, turningPoint: 7335.2, turningPointSameVol: 7335.2, crossings: [7335.2, 7355.1], worstStrike: null };
+  const sum = { priced: 50, pin: null, ceiling: null, floor: null, turningPoint: 7335.2, turningPointSameVol: 7335.2, crossings: [7335.2, 7355.1], ties: { ceiling: [], floor: [], pin: [] }, worstStrike: null };
   const a = compareLevels({ pin: null, ceiling: null, floor: null, turningPoint: 7355, spot: 7345 }, sum);
   assert.equal(a.rows[3].nearTie, true);
   assert.equal(a.state, "match");

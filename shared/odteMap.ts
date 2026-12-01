@@ -363,7 +363,7 @@ export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
       ? { state: f.wiener.state, spot: f.wiener.spot, sigmaToClose: f.wiener.sigmaToClose, minutesLeft: f.wiener.minutesLeft, levels: f.wiener.levels }
       : null,
     levelCheck: gexOk && f.levelRecheck && opts.bandPct == null && opts.minShare == null
-      ? safeLevelCheck({ pin: pinRow?.strike ?? null, ceiling: wallAbove?.strike ?? null, floor: magnetBelow?.strike ?? null, turningPoint: flip, spot, strikes: all }, f.levelRecheck)
+      ? safeLevelCheck({ pin: pinRow?.strike ?? null, ceiling: wallAbove?.strike ?? null, floor: magnetBelow?.strike ?? null, turningPoint: flip, spot }, f.levelRecheck)
       : null,
   };
 }

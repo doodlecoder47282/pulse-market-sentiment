@@ -21,6 +21,8 @@
 //     turning point, the nearest sign change;
 //   - that the method's assumptions hold (above all, dealers long every call and short every put);
 //   - that a level will hold.
+// Known gap: a sign change so small that one calculation keeps it and the other drops it as rounding (under a
+// millionth of the peak) would show as a failed check with nothing wrong. Rare, and not handled.
 // Checked: ceiling, floor, pin level and turning point. Not checked: pockets, shelves, the priced range and
 // the with-volume levels.
 
@@ -142,7 +144,15 @@ export interface RecomputedLevels {
   turningPointSameVol: number | null;
   /** Every sign change found in the turning-point search. */
   crossings: number[];
+  /**
+   * For each level, every strike that qualifies for it under the rules and whose exposure, in THIS
+   * calculation, is within CHECK_TIE_REL of the one picked. More than one entry is a near tie.
+   */
+  ties: { ceiling: number[]; floor: number[]; pin: number[] };
 }
+
+/** Two qualifying strikes are a near tie when the smaller exposure is within this share of the larger. */
+export const CHECK_TIE_REL = 0.001;
 
 export interface RecomputeInput {
   spot: number;
@@ -232,9 +242,11 @@ export function recomputeLevels(input: RecomputeInput): RecomputedLevels {
   let gross = 0;
   for (const s of strikes) gross += Math.abs(s.gex);
   type Pick = { strike: number; v: number } | null;
+  type Cand = { strike: number; v: number };
   let pin = null as Pick;
   let ceiling = null as Pick;
   let floor = null as Pick;
+  const eligible = { ceiling: [] as Cand[], floor: [] as Cand[], pin: [] as Cand[] };
   if (priced >= 10) {
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i];
@@ -243,11 +255,14 @@ export function recomputeLevels(input: RecomputeInput): RecomputedLevels {
       const v = Math.round(s.gex);
       if (!(v > 0)) continue;
       const at = Math.abs(s.strike - spot) < spot * AT_BAND;
-      if (dist <= PIN_BAND && (!pin || v > pin.v)) pin = { strike: s.strike, v };
-      if (!at && s.strike > spot && (!ceiling || v > ceiling.v)) ceiling = { strike: s.strike, v };
-      if (!at && s.strike < spot && (!floor || v > floor.v)) floor = { strike: s.strike, v };
+      const c = { strike: s.strike, v };
+      if (dist <= PIN_BAND) { eligible.pin.push(c); if (!pin || v > pin.v) pin = c; }
+      if (!at && s.strike > spot) { eligible.ceiling.push(c); if (!ceiling || v > ceiling.v) ceiling = c; }
+      if (!at && s.strike < spot) { eligible.floor.push(c); if (!floor || v > floor.v) floor = c; }
     }
   }
+  const tied = (list: Cand[], top: Pick) => (top ? list.filter((c) => c.v >= top.v * (1 - CHECK_TIE_REL)).map((c) => c.strike) : []);
+  const ties = { ceiling: tied(eligible.ceiling, ceiling), floor: tied(eligible.floor, floor), pin: tied(eligible.pin, pin) };
   const crossings = priced >= 10 ? crossingsOf(flipRows, spot, r, q) : [];
   return {
     strikes, priced, unpriced,
@@ -255,6 +270,7 @@ export function recomputeLevels(input: RecomputeInput): RecomputedLevels {
     turningPoint: nearest(crossings, spot),
     turningPointSameVol: priced >= 10 ? nearest(crossingsOf(sameVolRows, spot, r, q), spot) : null,
     crossings,
+    ties,
   };
 }
 
@@ -269,6 +285,8 @@ export interface LevelRecheck {
   turningPointSameVol: number | null;
   /** Every sign change the second calculation found (the turning point is the one nearest the price). */
   crossings: number[];
+  /** Per level, the qualifying strikes that are a near tie with the one picked, by this calculation's own exposures. */
+  ties: RecomputedLevels["ties"];
   /** The strike whose exposure differs most between the two, as a share of the largest exposure on the map. */
   worstStrike: { strike: number; servedGex: number; checkedGex: number; sharePct: number } | null;
 }
@@ -288,7 +306,7 @@ export function summarizeRecheck(servedStrikes: ReadonlyArray<{ strike: number; 
   }
   return {
     priced: re.priced, pin: re.pin, ceiling: re.ceiling, floor: re.floor,
-    turningPoint: re.turningPoint, turningPointSameVol: re.turningPointSameVol, crossings: re.crossings, worstStrike: worst,
+    turningPoint: re.turningPoint, turningPointSameVol: re.turningPointSameVol, crossings: re.crossings, ties: re.ties, worstStrike: worst,
   };
 }
 
@@ -298,9 +316,8 @@ export interface ServedLevels {
   floor: number | null;
   /** Served to the whole point. */
   turningPoint: number | null;
-  /** The index price, and the served exposure at each strike: used only to tell a near tie from a real difference. */
+  /** The index price: used only to tell two equally distant sign changes from a real difference. */
   spot?: number | null;
-  strikes?: ReadonlyArray<{ strike: number; gex: number }>;
 }
 
 export interface LevelCheckRow {
@@ -334,15 +351,13 @@ export const LEVEL_CHECK_BASIS =
 const lvl = (n: number | null) => (n == null ? "none" : n.toLocaleString("en-US", { maximumFractionDigits: 0 }));
 
 export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelCheck {
-  // Two strikes whose exposures are within the tolerance of each other are a near tie: which one is
-  // "largest" then turns on the last decimal place, and the two calculations may each pick one.
-  let peak = 0;
-  const gexAt = new Map<number, number>();
-  for (const s of served.strikes ?? []) { gexAt.set(s.strike, s.gex); peak = Math.max(peak, Math.abs(s.gex)); }
-  const strikeRow = (name: LevelCheckRow["name"], a: number | null, b: number | null): LevelCheckRow => {
+  // A near tie: the strike shown is not the one the check picked, but it qualifies for that level under the
+  // check's own rules and its exposure, in the check's own numbers, is within a tenth of a percent of the
+  // pick's. Which is "largest" then turns on the last decimal place. A strike that does not qualify (wrong
+  // side of the price, too far, too small, negative) is never a tie.
+  const strikeRow = (name: LevelCheckRow["name"], a: number | null, b: number | null, tied: readonly number[]): LevelCheckRow => {
     if (a === b) return { name, served: a, checked: b, match: true };
-    const ga = a == null ? undefined : gexAt.get(a), gb = b == null ? undefined : gexAt.get(b);
-    const tie = ga != null && gb != null && peak > 0 && Math.abs(ga - gb) <= CHECK_EXPOSURE_TOL * peak;
+    const tie = a != null && b != null && tied.includes(a);
     return { name, served: a, checked: b, match: tie, ...(tie ? { nearTie: true } : {}) };
   };
   const turningRow = (): LevelCheckRow => {
@@ -356,9 +371,9 @@ export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelChec
     return { ...base, match: tie, ...(tie ? { nearTie: true } : {}) };
   };
   const rows: LevelCheckRow[] = [
-    strikeRow("ceiling", served.ceiling, re.ceiling),
-    strikeRow("floor", served.floor, re.floor),
-    strikeRow("pin level", served.pin, re.pin),
+    strikeRow("ceiling", served.ceiling, re.ceiling, re.ties?.ceiling ?? []),
+    strikeRow("floor", served.floor, re.floor, re.ties?.floor ?? []),
+    strikeRow("pin level", served.pin, re.pin, re.ties?.pin ?? []),
     turningRow(),
   ];
   const worst = re.worstStrike;
@@ -371,7 +386,7 @@ export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelChec
   if (state === "match") {
     sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts gives the same ceiling, floor, pin level and turning point.`;
     if (ties.length) {
-      sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts agrees, with a near tie on the ${ties.map((x) => `${x.name} (${lvl(x.served)} shown; ${lvl(x.checked)} is as large to within half a percent)`).join(" and the ")}.`;
+      sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts agrees, with a near tie on the ${ties.map((x) => `${x.name} (${lvl(x.served)} shown; ${lvl(x.checked)} is as large to within a tenth of a percent)`).join(" and the ")}.`;
     }
   } else {
     const parts = bad.map((x) => `${x.name}: shown ${lvl(x.served)}, the check gives ${lvl(x.checked)}`);
