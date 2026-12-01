@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs";
 test("with no band and the service unavailable the panel is one plain statement, the empty frame one tap away", () => {
   const p = readFileSync(new URL("../../client/src/components/MLProjectionPanel.tsx", import.meta.url), "utf8");
   assert.match(p, /import \{ useMemo, useState \} from "react";/);
-  assert.match(p, /const notRunning = !hasBands && served\?\.source === "unavailable";/);
+  assert.match(p, /const notRunning = !hasBands && served\?\.source === "unavailable" && \/ML sidecar \(not installed\|unreachable\)\/i\.test\(served\?\.reason \?\? ""\);/, "said only when the service itself is down, not off-hours or with no promoted model");
+  assert.match(p, /show the SPY intraday tape and the empty panels/, "real data behind the control is named on it");
+  assert.ok(!/The path to the close for SPX is in the Today card/.test(p), "the Today card has a priced range and levels, not a projected path");
   assert.match(p, /The ML lab is not running\. Nothing here is a model output\./);
   assert.match(p, /none is estimated in its place/);
   assert.match(p, /data-testid="ml-lab-show-empty"/);
