@@ -732,7 +732,11 @@ function demoSweeps(sym: string, tradeDate: IsoDate, exps: IsoDate[], today: Iso
       exp: near[Math.floor(u(`e${i}`) * near.length)],
       call: u(`c${i}`) < 0.6,
       targetDelta: 0.3 + u(`d${i}`) * 0.25,
-      minute: 15 + Math.floor(u(`m${i}`) * Math.max(1, sessionMinutes - 45)),
+      // The first sweep of a major lands 15 minutes into the session, so the sample whale panel (and the smoke
+      // test that reads it from 9:45) has something from then on every day. Before, every sweep's minute was
+      // drawn across the whole session: on 2026-12-01 none of 15 tickers had one by 10:11 AM and the smoke
+      // test failed on main with "0 contracts" for a reason that had nothing to do with the change under test.
+      minute: major && i === 0 ? 15 : 15 + Math.floor(u(`m${i}`) * Math.max(1, sessionMinutes - 45)),
       premiumUsd: 4_000_000 + u(`p${i}`) * 6_000_000,
     });
   }
@@ -820,7 +824,11 @@ export function demoChain(params: Record<string, string | number> | undefined, t
         const d = Math.abs(Math.abs(g0.delta) - sw.targetDelta);
         if (d < bestD) { bestD = d; bestK = K; bestPx = g0.price; }
       }
-      if (bestPx > 0) sweepAt.set(`${bestK}|${sw.call ? "C" : "P"}`, { sweep: sw, size: Math.max(1, Math.round(sw.premiumUsd / (bestPx * 100))) });
+      // Two sweeps can land on the same strike: the earlier one stands (a later one used to replace it, which
+      // on 2026-12-01 pushed SPY's 9:45 AM block back to 12:02 PM).
+      const sweepKey = `${bestK}|${sw.call ? "C" : "P"}`;
+      const had = sweepAt.get(sweepKey);
+      if (bestPx > 0 && (!had || sw.minute < had.sweep.minute)) sweepAt.set(sweepKey, { sweep: sw, size: Math.max(1, Math.round(sw.premiumUsd / (bestPx * 100))) });
     }
     for (const K of strikes) {
       const mStd = clamp(Math.log(K / F) / (atm * Math.sqrt(Math.max(T, 1 / 365))), -6, 6);

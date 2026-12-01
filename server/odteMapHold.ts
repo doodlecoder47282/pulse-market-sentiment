@@ -37,7 +37,9 @@ export function dataFingerprint(f: HoldableForward): string {
  * from the map just computed, so a held response never mixes one day's session numbers with another's.
  * The ladders' model rungs can therefore still move overnight; the card's levels do not.
  */
-export const HELD_FIELDS = ["landmarks", "band", "strikes", "zones", "zonesNote"] as const;
+// `levelCheck` compares these same landmarks with a second calculation, so it is held with them: a fresh
+// check laid beside held levels would compare two different moments.
+export const HELD_FIELDS = ["landmarks", "band", "strikes", "zones", "zonesNote", "levelCheck"] as const;
 /** Slots kept at most; the oldest goes first. A slot is a symbol and a view, and the symbol comes from the request. */
 export const MAX_SLOTS = 24;
 
