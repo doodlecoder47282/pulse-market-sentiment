@@ -487,7 +487,8 @@ export default function ThermalHeatmap() {
       {canPlot && data && grid && viewMode === "grid" && (
         // Seen live 2026-11-30: this grid was 6,010 px tall (one 20 px row per strike). It now scrolls inside a box
         // that opens on the current price; the tap readout names the date and strike of any cell.
-        <div ref={boxRef} className="relative hscroll-contain max-h-[70vh] overflow-y-auto rounded-md bg-slate-950" data-testid="thermal-heatmap-box">
+        <div className="relative">
+        <div ref={boxRef} className="hscroll-contain max-h-[70vh] overflow-y-auto rounded-md bg-slate-950" data-testid="thermal-heatmap-box">
           <canvas
             ref={canvasRef}
             onMouseMove={onMove}
@@ -498,6 +499,8 @@ export default function ThermalHeatmap() {
             aria-label={`${greek.toUpperCase()} exposure grid. Exact values are available in the data table below.`}
             className="cursor-crosshair"
           />
+        </div>
+          {/* Outside the scroll box, so the readout stays at the top right of the visible grid however far it is scrolled. */}
           {hover && (
             <div
               data-testid="thermal-heatmap-tooltip"

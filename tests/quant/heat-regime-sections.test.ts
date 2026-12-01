@@ -48,7 +48,9 @@ test("the two strike grids scroll inside a box that opens on the current price",
   assert.match(h, /box\.querySelector<HTMLElement>\('\[data-spot-row="1"\]'\)/);
   assert.match(h, /centredFor\.current === key\) return;/, "centred once, never against the reader's own scrolling");
   const t = src("client/src/components/ThermalHeatmap.tsx");
-  assert.match(t, /ref=\{boxRef\} className="relative hscroll-contain max-h-\[70vh\] overflow-y-auto/);
+  assert.match(t, /ref=\{boxRef\} className="hscroll-contain max-h-\[70vh\] overflow-y-auto/);
+  const box = t.slice(t.indexOf('data-testid="thermal-heatmap-box"'), t.indexOf('data-testid="thermal-heatmap-tooltip"'));
+  assert.match(box, /<\/canvas>|\/>\s*<\/div>/, "the scroll box closes before the readout, so the readout does not scroll away");
   assert.match(t, /const y = marginTop \+ \(grid\.nStrikes - 1 - spotIdx\) \* rowH \+ rowH \/ 2;/);
   assert.match(t, /if \(centredFor\.current === key\) return;/);
 });
