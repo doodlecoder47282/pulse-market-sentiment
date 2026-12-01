@@ -16,6 +16,7 @@ import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
 import { levelSheet } from "@shared/levelSheet";
+import { etDate, sessionOpenMs } from "@shared/exchangeCalendar";
 import { morningSheet, recordByKind, type MorningLevels, type TodaySoFar } from "@shared/morningSheet";
 import { levelCheckLine } from "@shared/odteLevelCheck";
 import { useQuery } from "@tanstack/react-query";
@@ -52,7 +53,8 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   });
   // The option-level record, shared with the record line below (same key, so one request): the morning sheet
   // puts each kind's counts beside its level.
-  const rec = useQuery<{ state: string; current: { record: Parameters<typeof recordByKind>[0] } | null }>({
+  type RecPart = { measure: string; record: NonNullable<Parameters<typeof recordByKind>[0]> & { sessions?: number; firstSession?: string | null; lastSession?: string | null } };
+  const rec = useQuery<{ state: string; current: RecPart | null; earlier: RecPart | null }>({
     queryKey: ["/api/odte/level-record"],
     queryFn: async () => (await apiRequest("GET", "/api/odte/level-record")).json(),
     enabled: active && symbol === "$SPX",
@@ -128,8 +130,18 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
 
   // The day's first levels, left as they were (shared/morningSheet.ts), with what happened at each and its record.
   const mr = (m as any).morning as { state: "ok" | "not_taken" | "demo" | "unavailable"; levels: MorningLevels | null } | undefined;
-  const morning = morningSheet(mr?.levels ?? null, ((m as any).todaySoFar as TodaySoFar | null) ?? null, recordByKind(rec.data?.current?.record),
-    { state: mr == null ? "unavailable" : mr.state === "ok" ? undefined : mr.state });
+  // The record that matches this morning's count: open interest alone, or the labelled fallback's own tally
+  // (the two are never added together, shared/optionLevelRecord.ts).
+  const recPart = mr?.levels?.weightingKind === "oi_plus_quarter_volume" ? rec.data?.earlier ?? null : rec.data?.current ?? null;
+  const recordOf = recPart && recPart.record.sessions
+    ? `mornings counted on ${recPart.measure}, ${recPart.record.firstSession === recPart.record.lastSession ? recPart.record.firstSession : `${recPart.record.firstSession} to ${recPart.record.lastSession}`} (${recPart.record.sessions} session${recPart.record.sessions === 1 ? "" : "s"})`
+    : null;
+  const nowMs = Date.now(), dayEt = etDate(nowMs), openMs = sessionOpenMs(dayEt);
+  const morning = morningSheet(mr?.levels ?? null, ((m as any).todaySoFar as TodaySoFar | null) ?? null, recordByKind(recPart?.record), {
+    state: mr == null || mr.state === "unavailable" ? "unavailable" : mr.state === "demo" ? "demo" : undefined,
+    noMap: openMs == null ? "no_session" : nowMs < openMs ? "before_open" : "none_kept",
+    recordOf,
+  });
 
   // What is above and below the price, in order (shared/levelSheet.ts), from the same levels the tiles show.
   const sheet = levelSheet({ spot, above, below, aboveIsPin, belowIsPin, high: m.range.high, low: m.range.low, ladders: m.ladders });
@@ -213,9 +225,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                   <ul className="space-y-1.5">
                     {morning.rows.map((r) => (
                       <li key={r.key} data-testid={`today-morning-${r.key}`} data-status={r.status}>
-                        <p className="text-sm leading-snug"><span className="font-semibold capitalize">{r.name}</span> {r.line}</p>
-                        {r.beyond && <p className="text-xs leading-snug text-muted-foreground">{r.beyond}</p>}
-                        <p className="text-xs leading-snug text-muted-foreground">{r.record}</p>
+                        <p className="text-sm leading-snug"><span className="font-semibold capitalize">{r.name}</span> {r.line} <span className="text-xs text-muted-foreground">{r.record}</span></p>
                       </li>
                     ))}
                   </ul>
