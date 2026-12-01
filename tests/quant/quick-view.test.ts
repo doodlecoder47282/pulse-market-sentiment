@@ -101,3 +101,10 @@ test("tracked signals expire and are re-marked by the server, not by an open pan
   assert.match(r, /excludedNoQuote: noMark,/);
   assert.match(readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8"), /startTrackedSignalRefresh\(isRegularSessionOpen\)/);
 });
+
+test("small controls are at least 24 px on wide touch screens (the UX budget counts anything smaller)", () => {
+  const r = (f: string) => readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
+  assert.match(r("PlainRead.tsx"), /min-h-\[44px\] w-full items-center justify-between gap-3 text-left lg:min-h-\[28px\]/);
+  assert.match(r("FlowAlertsPanel.tsx"), /min-h-\[24px\] min-w-\[24px\][^"]*"\s*aria-label="Dismiss alert"/);
+  assert.match(r("signals/TrackButton.tsx"), /className=\{`min-h-\[24px\] rounded border/);
+});
