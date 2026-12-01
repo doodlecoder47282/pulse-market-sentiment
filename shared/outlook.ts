@@ -290,6 +290,22 @@ export function outlookChart(today: string, spot: number | null | undefined, exp
 
 /** The collar as the terminal holds it: live strikes, or the reason there are none to show. */
 export interface CollarIn { quarter?: string; rollDate?: string; longPut?: number; shortPut?: number; shortCall?: number; verification?: string; expired?: boolean; staleNote?: string | null }
+/**
+ * The Outlook map's one-sentence answer, from the lines it draws: the nearest one above and the nearest one
+ * below, in points. Names are passed through `name` so the page's plain wording is used. No direction, no
+ * forecast: it says where the price sits among mapped levels. Null when there is no line either way.
+ */
+export function outlookSentence(lines: Array<{ side: OutlookLevel["side"]; distPts: number; short: string }>, name: (s: string) => string = (s) => s): string | null {
+  const nearest = (side: "above" | "below") => lines.filter((l) => l.side === side).sort((a, b) => Math.abs(a.distPts) - Math.abs(b.distPts))[0];
+  const up = nearest("above"), down = nearest("below");
+  const pts = (d: number) => { const n = Math.round(Math.abs(d)); return `${n.toLocaleString("en-US")} ${n === 1 ? "point" : "points"}`; };
+  const at = lines.some((l) => l.side === "at") ? " It is sitting on a mapped level now." : "";
+  if (up && down) return `The price is between ${name(up.short)} ${pts(up.distPts)} up and ${name(down.short)} ${pts(down.distPts)} down.${at}`;
+  if (up) return `The nearest mapped level is ${name(up.short)}, ${pts(up.distPts)} up; none is drawn below.${at}`;
+  if (down) return `The nearest mapped level is ${name(down.short)}, ${pts(down.distPts)} down; none is drawn above.${at}`;
+  return at ? at.trim() : null;
+}
+
 export function collarLevels(c: CollarIn | null | undefined): { levels: OutlookLevelIn[]; note: string | null } {
   if (!c) return { levels: [], note: null };
   // The page's own words: the server's note for other panels ends "shown as historical reference only", and here nothing is shown.

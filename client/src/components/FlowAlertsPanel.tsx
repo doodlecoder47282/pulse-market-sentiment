@@ -236,7 +236,7 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
         />
         <button
           onClick={() => onDismiss(alert.id)}
-          className="mt-0.5 rounded p-0.5 text-muted-foreground hover:text-muted-foreground transition"
+          className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded p-0.5 text-muted-foreground hover:text-muted-foreground transition"
           aria-label="Dismiss alert"
           data-testid={`dismiss-alert-${alert.id}`}
         >

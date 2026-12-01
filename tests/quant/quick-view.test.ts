@@ -20,6 +20,10 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   const sig = d.slice(d.indexOf('<TabsContent value="signals"'), d.indexOf("</TabsContent>", d.indexOf('<TabsContent value="signals"')));
   const cut = sig.indexOf('<QuickDetails id="signals-detail"');
   assert.ok(cut > 0);
+  // V6: the flow widgets and the detail both start closed at every width; the Today card is the main view.
+  assert.match(sig, /<QuickDetails id="signals-flow" startClosed label="option flow: /);
+  assert.match(sig, /<QuickDetails id="signals-detail" startClosed /);
+  assert.ok(sig.indexOf('<QuickDetails id="signals-flow"') < sig.indexOf('<WidgetStack tab="signals"') && sig.indexOf('<WidgetStack tab="signals"') < cut);
   for (const keep of ['<TabHeadline tab="signals"', "<TickerScanCard", "<WidgetStack tab=\"signals\""]) {
     const at = sig.indexOf(keep);
     assert.ok(at > 0 && at < cut, `${keep} stays above the fold`);
@@ -30,6 +34,12 @@ test("the answer stays outside the collapsed detail on Signals, Models and Crypt
   assert.match(d, /<div hidden=\{activeTab !== "signals"\} className="mb-4" data-testid="today-block">/);
   const models = d.slice(d.indexOf('<TabsContent value="models"'), d.indexOf("</TabsContent>", d.indexOf('<TabsContent value="models"')));
   assert.ok(models.indexOf("<ModelsPanel") < models.indexOf('<QuickDetails id="models-detail"'));
+  // V7: the model view is the main view; its record and longer-range tools start closed, as does the ML lab.
+  assert.match(models, /<QuickDetails id="models-detail" startClosed /);
+  const mp = src("client/src/components/ModelsPanel.tsx");
+  assert.deepEqual([...mp.matchAll(/<QuickDetails id="(models-[a-z]+)" startClosed /g)].map((m) => m[1]), ["models-record", "models-longer"]);
+  assert.ok(mp.indexOf('<ErrorBoundary label="BATCAVE Model View">') < mp.indexOf('<QuickDetails id="models-record"'), "the model view stays outside and above");
+  for (const panel of ["<BacktestPanel ", "<MLAccuracyCard ", "<MultiDayCone ", "<PivotProjection ", "<ChainAudit />"]) assert.ok(mp.includes(panel), `${panel} is still rendered`);
   const c = src("client/src/components/CryptoPanel.tsx");
   assert.ok(c.indexOf("<DeskBrief") < c.indexOf('<QuickDetails id="crypto-context"'));
   assert.ok(c.indexOf("<AutopsyCard") < c.indexOf('<QuickDetails id="crypto-context"'));
@@ -66,4 +76,35 @@ test("headline answer lines: dealer levels from what was read; missing inputs ar
   assert.match(h, /mapWhy/, "the missing-levels line carries the map's own reason");
   assert.doesNotMatch(h, /topLine: headlineRegime \|\| \(known \? `\$\{cap\(regimeWord\(currentRegime\)\)\} regime; the 20-minute/, "Trade Desk does not lead with forecast wording");
   assert.match(h, /the predictor did not answer/);
+});
+
+test("tracked signals expire and are re-marked by the server, not by an open panel", async () => {
+  const t = await import("../../server/signalTracker.ts");
+  t._clearAll();
+  const past = t.track({ source: "manual", symbol: "SPY", type: "CALL", strike: 700, expiration: "2026-11-27", entry: { mark: 1 } } as any);
+  const future = t.track({ source: "manual", symbol: "SPY", type: "CALL", strike: 700, expiration: "2099-01-15", entry: { mark: 1 } } as any);
+  const noDate = t.track({ source: "manual", symbol: "QQQ" } as any);
+  const now = Date.parse("2026-11-30T20:00:00Z");
+  assert.equal(t.expirePast(now), 1);
+  assert.equal(t.getById(past.id)?.status, "EXPIRED");
+  assert.equal(t.getById(past.id)?.statusAt, now);
+  assert.equal(t.getById(future.id)?.status, "OPEN");
+  assert.equal(t.getById(noDate.id)?.status, "OPEN");
+  assert.equal(t.expirePast(now), 0, "already expired signals are not touched again");
+  t._clearAll();
+  const s = readFileSync(new URL("../../server/signalTracker.ts", import.meta.url), "utf8");
+  assert.match(s, /expirePast\(\); \} catch/);
+  assert.match(s, /if \(!isSessionOpen\(\) \|\| marking \|\| now - lastMarkMs < TRACKED_MARK_EVERY_MS\) return;/, "marks: in session only, every five minutes, never two runs at once");
+  assert.equal(t.TRACKED_MARK_EVERY_MS, 300_000);
+  const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(r, /if \(typeof s\.live\?\.pctChange !== "number" \|\| !Number\.isFinite\(s\.live\.pctChange\)\) \{ noMark\+\+; continue; \}/, "a signal with no mark is not a loss");
+  assert.match(r, /excludedNoQuote: noMark,/);
+  assert.match(readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8"), /startTrackedSignalRefresh\(isRegularSessionOpen\)/);
+});
+
+test("small controls are at least 24 px on wide touch screens (the UX budget counts anything smaller)", () => {
+  const r = (f: string) => readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
+  assert.match(r("PlainRead.tsx"), /min-h-\[44px\] w-full items-center justify-between gap-3 text-left lg:min-h-\[28px\]/);
+  assert.match(r("FlowAlertsPanel.tsx"), /min-h-\[24px\] min-w-\[24px\][^"]*"\s*aria-label="Dismiss alert"/);
+  assert.match(r("signals/TrackButton.tsx"), /className=\{`min-h-\[24px\] rounded border/);
 });
