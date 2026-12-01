@@ -255,14 +255,21 @@ export function expirePast(nowMs: number = Date.now()): number {
  * Keep tracked signals current without a page open. The list used to be refreshed only when the Signals
  * panel asked for it (every 30 s while mounted); that panel now sits in a closed section, and the
  * scoreboard reads the same store. Every minute: expire what has passed its close; during the regular
- * session also re-read marks, so the peak is sampled all day. With no open signal this does nothing.
+ * session re-read marks every five minutes, so the peak is sampled all day. With no open signal this does nothing.
  */
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
+let marking = false;
+let lastMarkMs = 0;
+export const TRACKED_MARK_EVERY_MS = 5 * 60_000;
 export function startTrackedSignalRefresh(isSessionOpen: () => boolean, everyMs = 60_000): void {
   if (refreshTimer) return;
   refreshTimer = setInterval(() => {
     try { expirePast(); } catch { /* next tick */ }
-    if (isSessionOpen()) refreshLiveMarks().catch(() => {});
+    // Marks cost one chain request per ticker, so they are re-read every five minutes, never two runs at once.
+    const now = Date.now();
+    if (!isSessionOpen() || marking || now - lastMarkMs < TRACKED_MARK_EVERY_MS) return;
+    marking = true; lastMarkMs = now;
+    refreshLiveMarks().catch(() => {}).finally(() => { marking = false; });
   }, everyMs);
   (refreshTimer as any).unref?.();
 }
