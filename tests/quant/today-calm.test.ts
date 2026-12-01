@@ -8,7 +8,10 @@ import { readFileSync } from "node:fs";
 test("Today card: what to watch comes right after the levels; counting and timing notes are one tap away; a fallback stays in view", () => {
   const tc = readFileSync(new URL("../../client/src/components/TodayCard.tsx", import.meta.url), "utf8");
   const i = (x: string) => tc.indexOf(x);
-  assert.ok(i('data-testid="today-flip"') < i('data-testid="today-path-steps"') && i('data-testid="today-path-steps"') < i("<OptionLevelRecordLine />") && i("<OptionLevelRecordLine />") < i('data-testid="today-about"'));
+  // 2026-12-01 (owner): the level sheet (above and below the price, in order) takes the place of the four-step
+  // list right after the levels; the step list is one tap away with the other notes.
+  assert.ok(i('data-testid="today-flip"') < i('data-testid="today-level-sheet"') && i('data-testid="today-level-sheet"') < i("<OptionLevelRecordLine />") && i("<OptionLevelRecordLine />") < i('data-testid="today-about"'));
+  assert.ok(i('data-testid="today-path-steps"') > i('data-testid="today-about"'), "the step list is inside the notes");
   assert.match(tc, /\{showCompare && \(\s*<WithVolumeCompare /, "the fallback, or a comparison that moves a level, is shown without a tap");
   assert.match(tc, /const showCompare = !!\(m as any\)\.weightFallback \|\| withVolumeGapMatters\(/);
   const about = tc.slice(i('data-testid="today-about"'), i("{priced && symbol"));
