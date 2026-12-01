@@ -93,6 +93,11 @@ test("tracked signals expire and are re-marked by the server, not by an open pan
   assert.equal(t.expirePast(now), 0, "already expired signals are not touched again");
   t._clearAll();
   const s = readFileSync(new URL("../../server/signalTracker.ts", import.meta.url), "utf8");
-  assert.match(s, /expirePast\(\); \} catch[^\n]*\n\s*if \(isSessionOpen\(\)\) refreshLiveMarks\(\)/);
+  assert.match(s, /expirePast\(\); \} catch/);
+  assert.match(s, /if \(!isSessionOpen\(\) \|\| marking \|\| now - lastMarkMs < TRACKED_MARK_EVERY_MS\) return;/, "marks: in session only, every five minutes, never two runs at once");
+  assert.equal(t.TRACKED_MARK_EVERY_MS, 300_000);
+  const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(r, /if \(typeof s\.live\?\.pctChange !== "number" \|\| !Number\.isFinite\(s\.live\.pctChange\)\) \{ noMark\+\+; continue; \}/, "a signal with no mark is not a loss");
+  assert.match(r, /excludedNoQuote: noMark,/);
   assert.match(readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8"), /startTrackedSignalRefresh\(isRegularSessionOpen\)/);
 });
