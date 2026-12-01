@@ -341,7 +341,9 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     r: FLIP_RATE,
     q: FLIP_DIV_YIELD,
     expiryKeys: [nearestKey],
-    weight: (c: any) => contractWeight(Number(c?.openInterest) || 0, Number(c?.totalVolume) || 0),
+    // Cleaned like the exposures above (Schwab sends -999 for "no value"): the turning point and the
+    // exposures must count the same contracts.
+    weight: (c: any) => contractWeight(Math.max(0, schwabNum(c?.openInterest) ?? 0), Math.max(0, schwabNum(c?.totalVolume) ?? 0)),
     lowPct: 0.95,
     highPct: 1.05,
     nLevels: 101,

@@ -133,6 +133,40 @@ test("the comparison: the same answers match; a moved level or a changed exposur
 
 test("no check is said as no check, never as a match", () => {
   assert.match(levelCheckLine(null), /^Not checked: /);
-  assert.match(levelCheckLine(undefined), /have not been verified/);
+  assert.match(levelCheckLine(undefined), /have not been compared/);
+});
+
+test("a near tie between two strikes is said as a near tie, not a failure; a real difference still fails", () => {
+  const re = recomputeLevels({ spot: 7345, contracts: chain(), r: 0.05, q: 0.013 });
+  const sum = summarizeRecheck(re.strikes, re);
+  const peak = Math.max(...re.strikes.map((s) => Math.abs(s.gex)));
+  const top = re.strikes.find((s) => s.strike === 7400)!.gex;
+  // The served map has 7,405 a hair above 7,400: within half a percent of the peak.
+  const tied = re.strikes.map((s) => (s.strike === 7405 ? { ...s, gex: top + 0.001 * peak } : s));
+  const served = { pin: re.pin, floor: re.floor, turningPoint: Math.round(re.turningPoint!), spot: 7345 };
+  const t = compareLevels({ ...served, ceiling: 7405, strikes: tied }, sum);
+  assert.equal(t.rows[0].nearTie, true);
+  assert.equal(t.rows[0].match, true);
+  assert.match(t.sentence, /with a near tie on the ceiling \(7,405 shown; 7,400 is as large to within half a percent\)/);
+  // 7,405 at its real, much smaller exposure is not a tie.
+  const real = compareLevels({ ...served, ceiling: 7405, strikes: re.strikes }, sum);
+  assert.equal(real.rows[0].match, false);
+  assert.match(real.sentence, /^Check failed: .*The levels shown may be wrong\.$/);
+  assert.doesNotMatch(real.sentence, /care|resolved/);
+});
+
+test("two sign changes about equally far from the price: either is accepted as the turning point, with a note", () => {
+  const sum = { priced: 50, pin: null, ceiling: null, floor: null, turningPoint: 7335.2, turningPointSameVol: 7335.2, crossings: [7335.2, 7355.1], worstStrike: null };
+  const a = compareLevels({ pin: null, ceiling: null, floor: null, turningPoint: 7355, spot: 7345 }, sum);
+  assert.equal(a.rows[3].nearTie, true);
+  assert.equal(a.state, "match");
+  const b = compareLevels({ pin: null, ceiling: null, floor: null, turningPoint: 7375, spot: 7345 }, { ...sum, crossings: [7335.2, 7375.1] });
+  assert.equal(b.state, "differs", "a sign change 20 points further out is not a tie");
+});
+
+test("the basis names what the two calculations share and what is not checked, and claims no proof", async () => {
+  const { LEVEL_CHECK_BASIS } = await import("../../shared/odteLevelCheck");
+  for (const w of ["open interest", "volume", "volatility", "index price", "which expiry", "time left to settlement", "how many contracts each one counts for", "same in both by design", "pockets", "with-volume levels"]) assert.ok(LEVEL_CHECK_BASIS.includes(w), w);
+  assert.doesNotMatch(LEVEL_CHECK_BASIS, /proves|Every level|verified|correct/i);
 });
 

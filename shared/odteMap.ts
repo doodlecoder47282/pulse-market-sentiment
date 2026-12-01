@@ -165,6 +165,11 @@ export function etDateOf(iso: string): string {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+/** The comparison must never take the map down with it: a throw is "not checked" (null), never a match. */
+function safeLevelCheck(served: Parameters<typeof compareLevels>[0], re: Parameters<typeof compareLevels>[1]): ReturnType<typeof compareLevels> | null {
+  try { return compareLevels(served, re); } catch { return null; }
+}
+
 export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
   const spot = f.spot;
   const bandPct = opts.bandPct ?? 0.02;
@@ -358,7 +363,7 @@ export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
       ? { state: f.wiener.state, spot: f.wiener.spot, sigmaToClose: f.wiener.sigmaToClose, minutesLeft: f.wiener.minutesLeft, levels: f.wiener.levels }
       : null,
     levelCheck: gexOk && f.levelRecheck && opts.bandPct == null && opts.minShare == null
-      ? compareLevels({ pin: pinRow?.strike ?? null, ceiling: wallAbove?.strike ?? null, floor: magnetBelow?.strike ?? null, turningPoint: flip }, f.levelRecheck)
+      ? safeLevelCheck({ pin: pinRow?.strike ?? null, ceiling: wallAbove?.strike ?? null, floor: magnetBelow?.strike ?? null, turningPoint: flip, spot, strikes: all }, f.levelRecheck)
       : null,
   };
 }

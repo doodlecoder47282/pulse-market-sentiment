@@ -7,10 +7,22 @@
 // point and its own choice of strikes. It imports none of those modules. If the two disagree, one of them
 // has a mistake, and the card says which level and by how much.
 //
-// What it can prove: the arithmetic of the stated method. What it cannot: that the method's assumptions are
-// right (above all, that dealers are long every call and short every put), or that a level will hold.
-// It shares the raw inputs with the first calculation: Schwab's bid, ask, open interest and volatility for
-// each contract, the index price, and the time left to settlement. A wrong input is wrong in both.
+// What it shows: that two separate pieces of code agree on the arithmetic. What it does not show:
+//   - that the inputs both use are right. Shared, and so not checked: Schwab's bid, ask, open interest,
+//     volume and volatility for each contract (and the cleaning of the volatility to a decimal); the index
+//     price; which expiry is "today's"; the time left to each contract's settlement, including the
+//     morning- and afternoon-settled contracts on a monthly Friday and the clock used outside the session;
+//     how many contracts each one counts for (open interest, or the labelled fallback that adds volume);
+//     the rate and dividend yield;
+//   - that the rules for choosing a level are the right rules. They are the same rules by design, copied
+//     from the first calculation: strikes within 3% of the price, a level within 2% carrying at least 1% of
+//     the exposure, the pin within 1.5%, a strike within 0.03% counted as "at" the price, whole-dollar
+//     comparison with the higher strike winning a tie, a 101-point search across 5% either way for the
+//     turning point, the nearest sign change;
+//   - that the method's assumptions hold (above all, dealers long every call and short every put);
+//   - that a level will hold.
+// Checked: ceiling, floor, pin level and turning point. Not checked: pockets, shelves, the priced range and
+// the with-volume levels.
 
 export interface CheckContract {
   strike: number;
@@ -128,6 +140,8 @@ export interface RecomputedLevels {
   turningPoint: number | null;
   /** The same search with the exposures' own volatility (solved with no carry): how far that one choice moves it. */
   turningPointSameVol: number | null;
+  /** Every sign change found in the turning-point search. */
+  crossings: number[];
 }
 
 export interface RecomputeInput {
@@ -146,8 +160,8 @@ const MAP_BAND = 0.03;    // the map keeps strikes within 3%
 const GRID_LOW = 0.95, GRID_HIGH = 1.05, GRID_POINTS = 101;
 const NOISE = 1e-6;       // a crossing between points under a millionth of the peak is rounding, not a level
 
-function turningPointOf(rows: Array<{ strike: number; sign: number; sigma: number; T: number; weight: number }>, spot: number, r: number, q: number): number | null {
-  if (!(spot > 0) || rows.length === 0) return null;
+function crossingsOf(rows: Array<{ strike: number; sign: number; sigma: number; T: number; weight: number }>, spot: number, r: number, q: number): number[] {
+  if (!(spot > 0) || rows.length === 0) return [];
   const net = (S: number) => {
     let t = 0;
     for (const x of rows) t += x.sign * exposure(checkGamma(S, x.strike, x.sigma, x.T, r, q), x.weight, S);
@@ -159,7 +173,7 @@ function turningPointOf(rows: Array<{ strike: number; sign: number; sigma: numbe
   let peak = 0;
   for (const p of pts) if (Number.isFinite(p.g)) peak = Math.max(peak, Math.abs(p.g));
   const floor = NOISE * peak;
-  let best: number | null = null;
+  const found: number[] = [];
   let last: { s: number; g: number } | null = null;
   for (const p of pts) {
     if (!Number.isFinite(p.g) || p.g === 0 || Math.abs(p.g) < floor) continue;
@@ -171,11 +185,16 @@ function turningPointOf(rows: Array<{ strike: number; sign: number; sigma: numbe
         if (g === 0) { a = b = m; break; }
         if ((g > 0) === positiveAtA) a = m; else b = m;
       }
-      const root = (a + b) / 2;
-      if (best == null || Math.abs(root - spot) < Math.abs(best - spot)) best = root;
+      found.push((a + b) / 2);
     }
     last = p;
   }
+  return found;
+}
+
+function nearest(xs: readonly number[], spot: number): number | null {
+  let best: number | null = null;
+  for (const x of xs) if (best == null || Math.abs(x - spot) < Math.abs(best - spot)) best = x;
   return best;
 }
 
@@ -229,11 +248,13 @@ export function recomputeLevels(input: RecomputeInput): RecomputedLevels {
       if (!at && s.strike < spot && (!floor || v > floor.v)) floor = { strike: s.strike, v };
     }
   }
+  const crossings = priced >= 10 ? crossingsOf(flipRows, spot, r, q) : [];
   return {
     strikes, priced, unpriced,
     pin: pin?.strike ?? null, ceiling: ceiling?.strike ?? null, floor: floor?.strike ?? null,
-    turningPoint: priced >= 10 ? turningPointOf(flipRows, spot, r, q) : null,
-    turningPointSameVol: priced >= 10 ? turningPointOf(sameVolRows, spot, r, q) : null,
+    turningPoint: nearest(crossings, spot),
+    turningPointSameVol: priced >= 10 ? nearest(crossingsOf(sameVolRows, spot, r, q), spot) : null,
+    crossings,
   };
 }
 
@@ -246,6 +267,8 @@ export interface LevelRecheck {
   floor: number | null;
   turningPoint: number | null;
   turningPointSameVol: number | null;
+  /** Every sign change the second calculation found (the turning point is the one nearest the price). */
+  crossings: number[];
   /** The strike whose exposure differs most between the two, as a share of the largest exposure on the map. */
   worstStrike: { strike: number; servedGex: number; checkedGex: number; sharePct: number } | null;
 }
@@ -265,7 +288,7 @@ export function summarizeRecheck(servedStrikes: ReadonlyArray<{ strike: number; 
   }
   return {
     priced: re.priced, pin: re.pin, ceiling: re.ceiling, floor: re.floor,
-    turningPoint: re.turningPoint, turningPointSameVol: re.turningPointSameVol, worstStrike: worst,
+    turningPoint: re.turningPoint, turningPointSameVol: re.turningPointSameVol, crossings: re.crossings, worstStrike: worst,
   };
 }
 
@@ -275,9 +298,19 @@ export interface ServedLevels {
   floor: number | null;
   /** Served to the whole point. */
   turningPoint: number | null;
+  /** The index price, and the served exposure at each strike: used only to tell a near tie from a real difference. */
+  spot?: number | null;
+  strikes?: ReadonlyArray<{ strike: number; gex: number }>;
 }
 
-export interface LevelCheckRow { name: "ceiling" | "floor" | "pin level" | "turning point"; served: number | null; checked: number | null; match: boolean }
+export interface LevelCheckRow {
+  name: "ceiling" | "floor" | "pin level" | "turning point";
+  served: number | null;
+  checked: number | null;
+  match: boolean;
+  /** Set when the two named different prices that are a near tie: not a failure, and said on the card. */
+  nearTie?: boolean;
+}
 
 export interface LevelCheck {
   state: "match" | "differs";
@@ -296,40 +329,60 @@ export const CHECK_EXPOSURE_TOL = 0.005;
 export const CHECK_TURNING_TOL_PTS = 1;
 
 export const LEVEL_CHECK_BASIS =
-  "Every level is worked out a second time by separate code from the same raw option data (each contract's bid, ask, open interest and time to settlement, and the index price) and the two answers are compared. It proves the arithmetic. It does not prove the method's assumptions (dealers long every call and short every put), and it says nothing about whether a level will hold.";
+  "The ceiling, floor, pin level and turning point above are worked out a second time by separate code and the two answers are compared. Agreement means the two calculations agree on the arithmetic. It does not check what they share: Schwab's bid, ask, open interest, volume and volatility for each contract, the index price, which expiry is used, the time left to settlement, how many contracts each one counts for, and the rate and dividend yield. The rules for choosing each level are the same in both by design. Not checked: pockets, shelves, the priced range and the with-volume levels. It does not test the method's assumptions (dealers long every call and short every put), and it says nothing about whether a level will hold.";
 
 const lvl = (n: number | null) => (n == null ? "none" : n.toLocaleString("en-US", { maximumFractionDigits: 0 }));
 
 export function compareLevels(served: ServedLevels, re: LevelRecheck): LevelCheck {
+  // Two strikes whose exposures are within the tolerance of each other are a near tie: which one is
+  // "largest" then turns on the last decimal place, and the two calculations may each pick one.
+  let peak = 0;
+  const gexAt = new Map<number, number>();
+  for (const s of served.strikes ?? []) { gexAt.set(s.strike, s.gex); peak = Math.max(peak, Math.abs(s.gex)); }
+  const strikeRow = (name: LevelCheckRow["name"], a: number | null, b: number | null): LevelCheckRow => {
+    if (a === b) return { name, served: a, checked: b, match: true };
+    const ga = a == null ? undefined : gexAt.get(a), gb = b == null ? undefined : gexAt.get(b);
+    const tie = ga != null && gb != null && peak > 0 && Math.abs(ga - gb) <= CHECK_EXPOSURE_TOL * peak;
+    return { name, served: a, checked: b, match: tie, ...(tie ? { nearTie: true } : {}) };
+  };
+  const turningRow = (): LevelCheckRow => {
+    const a = served.turningPoint, b = re.turningPoint;
+    const base = { name: "turning point" as const, served: a, checked: b == null ? null : Math.round(b) };
+    if (a == null || b == null) return { ...base, match: a == null && b == null };
+    if (Math.abs(a - b) <= CHECK_TURNING_TOL_PTS) return { ...base, match: true };
+    // Two sign changes about equally far from the price: the "nearest" is then a coin toss between them.
+    const spot = served.spot;
+    const tie = spot != null && re.crossings.some((c) => Math.abs(a - c) <= CHECK_TURNING_TOL_PTS && Math.abs(Math.abs(c - spot) - Math.abs(b - spot)) <= CHECK_TURNING_TOL_PTS);
+    return { ...base, match: tie, ...(tie ? { nearTie: true } : {}) };
+  };
   const rows: LevelCheckRow[] = [
-    { name: "ceiling", served: served.ceiling, checked: re.ceiling, match: served.ceiling === re.ceiling },
-    { name: "floor", served: served.floor, checked: re.floor, match: served.floor === re.floor },
-    { name: "pin level", served: served.pin, checked: re.pin, match: served.pin === re.pin },
-    {
-      name: "turning point", served: served.turningPoint, checked: re.turningPoint == null ? null : Math.round(re.turningPoint),
-      match: served.turningPoint == null || re.turningPoint == null
-        ? served.turningPoint == null && re.turningPoint == null
-        : Math.abs(served.turningPoint - re.turningPoint) <= CHECK_TURNING_TOL_PTS,
-    },
+    strikeRow("ceiling", served.ceiling, re.ceiling),
+    strikeRow("floor", served.floor, re.floor),
+    strikeRow("pin level", served.pin, re.pin),
+    turningRow(),
   ];
   const worst = re.worstStrike;
   const exposuresAgree = !worst || worst.sharePct <= CHECK_EXPOSURE_TOL * 100;
   const bad = rows.filter((x) => !x.match);
+  const ties = rows.filter((x) => x.nearTie);
   const state: LevelCheck["state"] = bad.length === 0 && exposuresAgree ? "match" : "differs";
   const volPts = re.turningPoint != null && re.turningPointSameVol != null ? Math.abs(re.turningPoint - re.turningPointSameVol) : null;
   let sentence: string;
   if (state === "match") {
     sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts gives the same ceiling, floor, pin level and turning point.`;
+    if (ties.length) {
+      sentence = `Checked: a second, separate calculation from the same ${re.priced.toLocaleString("en-US")} priced contracts agrees, with a near tie on the ${ties.map((x) => `${x.name} (${lvl(x.served)} shown; ${lvl(x.checked)} is as large to within half a percent)`).join(" and the ")}.`;
+    }
   } else {
     const parts = bad.map((x) => `${x.name}: shown ${lvl(x.served)}, the check gives ${lvl(x.checked)}`);
     if (!exposuresAgree && worst) parts.push(`the exposure at ${lvl(worst.strike)} differs by ${worst.sharePct.toFixed(1)}% of the largest on the map`);
-    sentence = `Check failed: the second calculation does not agree (${parts.join("; ")}). Treat the levels with care until this is resolved.`;
+    sentence = `Check failed: the second calculation does not agree (${parts.join("; ")}). The levels shown may be wrong.`;
   }
   return { state, rows, contracts: re.priced, worstStrike: worst, turningPointVolChoicePts: volPts, sentence, basis: LEVEL_CHECK_BASIS };
 }
 
 /** The card's line: the check's own sentence, or a plain statement that these levels were not checked. */
 export function levelCheckLine(c: LevelCheck | null | undefined): string {
-  return c ? c.sentence : "Not checked: the second calculation did not run for this read, so these levels have not been verified.";
+  return c ? c.sentence : "Not checked: the second calculation did not run for this read, so the levels above have not been compared.";
 }
 

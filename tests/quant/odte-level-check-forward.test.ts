@@ -73,3 +73,10 @@ test("the second calculation imports none of the first one's code, and is held t
   assert.match(f, /checkContracts\.push\(\{ strike, side, weight, bid: Number\(c\.bid\), ask: Number\(c\.ask\), vendorIv: rawIV > 0 && rawIV < 500 \? rawIV \/ 100 : 0, T \}\);/, "raw inputs only");
   assert.match(f, /\} catch \{ levelRecheck = null; \}/, "a failed check is 'did not run', never 'match'");
 });
+
+test("the turning point counts the same contracts as the exposures when Schwab sends its -999 'no value'", () => {
+  const f = read("server/odteForward.ts");
+  assert.match(f, /weight: \(c: any\) => contractWeight\(Math\.max\(0, schwabNum\(c\?\.openInterest\) \?\? 0\), Math\.max\(0, schwabNum\(c\?\.totalVolume\) \?\? 0\)\),/);
+  assert.match(read("shared/odteMap.ts"), /try \{ return compareLevels\(served, re\); \} catch \{ return null; \}/);
+});
+
