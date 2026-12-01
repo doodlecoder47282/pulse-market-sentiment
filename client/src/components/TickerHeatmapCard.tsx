@@ -1,0 +1,146 @@
+// client/src/components/TickerHeatmapCard.tsx
+//
+// One ticker's dealer-gamma map on one screen (master list V15): strikes down, expiries across, the price as
+// a line through the ladder, and the ceiling, floor and turning point named at the right edge. The numbers are
+// the thermal endpoint's (server/thermalHeatmap.ts: open interest only, dollars of dealer delta change per 1%
+// move, calls counted as dealer-long and puts as dealer-short: a model convention, said on the card).
+// shared/tickerHeatmap.ts only chooses which rows and columns fit.
+import { Fragment, useMemo, useState, type CSSProperties } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import UnavailablePanel from "@/components/UnavailablePanel";
+import DataStateChip from "@/components/DataStateChip";
+import { etDayTimeLabel } from "@shared/etTime";
+import { tickerHeatView, heatMoney, type HeatIn } from "@shared/tickerHeatmap";
+
+interface Resp extends HeatIn {
+  symbol: string; asOf: number; dataState?: "ok" | "no_iv" | "empty"; reason?: string | null;
+  method?: { dealerSignNote?: string; contractsUsed?: number; contractsNoSigma?: number };
+  chain?: { asOfMs: number | null; stale: boolean; staleReason: string | null; lastSession?: boolean };
+  oiState?: { note: string | null } | null;
+}
+
+const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL"];
+const MARK_CLS: Record<string, string> = { ceiling: "border-emerald-400/70 text-emerald-300", floor: "border-rose-400/70 text-rose-300", "turning point": "border-amber-400/70 text-amber-300" };
+const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+/** Blue for positive (calls, in the model's convention), red for negative (puts); depth by size within the column. */
+function cellStyle(v: number | null, colMax: number): CSSProperties {
+  if (v == null || v === 0 || !(colMax > 0)) return {};
+  const a = Math.min(1, Math.abs(v) / colMax);
+  const alpha = 0.12 + 0.6 * Math.sqrt(a);
+  return { backgroundColor: v > 0 ? `rgba(56,189,248,${alpha.toFixed(2)})` : `rgba(244,63,94,${alpha.toFixed(2)})` };
+}
+
+export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSymbol?: string }) {
+  const [typed, setTyped] = useState(defaultSymbol);
+  const [symbol, setSymbol] = useState(defaultSymbol);
+  const q = useQuery<Resp>({
+    queryKey: ["/api/heatmap/thermal", symbol, "gex", 45],
+    queryFn: async () => (await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=45`)).json(),
+    refetchInterval: 5 * 60_000,
+    staleTime: 2 * 60_000,
+    retry: false,
+  });
+  const d = q.data;
+  const view = useMemo(() => (d && Array.isArray(d.cells) ? tickerHeatView(d) : null), [d]);
+  const pick = (s: string) => { const u = s.trim().toUpperCase(); if (u) { setTyped(u); setSymbol(u); } };
+  return (
+    <Card data-testid="ticker-heatmap-card">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold">
+          <span>Gamma map · {symbol}{d?.spot ? <span className="ml-2 font-mono font-normal text-muted-foreground">price {px(d.spot)}</span> : null}</span>
+          {d?.chain && <DataStateChip state={d.chain.stale ? "stale" : "ok"} reason={d.chain.staleReason} asOf={d.chain.asOfMs ?? d.asOf} stale={d.chain.stale} lastSession={d.chain.lastSession ?? null} source="option chain" testId="ticker-heatmap-state" />}
+          <form className="ml-auto flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); pick(typed); }}>
+            {PRESETS.map((s) => (
+              <button key={s} type="button" onClick={() => pick(s)} aria-pressed={symbol === s} data-testid={`ticker-heatmap-preset-${s}`}
+                className={`min-h-[44px] rounded border px-2 font-mono text-[11px] lg:min-h-0 lg:py-1 ${symbol === s ? "border-foreground/60 text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>{s}</button>
+            ))}
+            <Input value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase())} className="h-9 w-24 font-mono text-xs" aria-label="Ticker" data-testid="ticker-heatmap-symbol" maxLength={10} />
+            <button type="submit" className="min-h-[44px] rounded border border-border/60 px-3 text-xs text-muted-foreground hover:text-foreground lg:min-h-0 lg:py-1.5" data-testid="ticker-heatmap-go">show</button>
+          </form>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {q.isLoading ? (
+          <p className="text-sm text-muted-foreground">Reading the option chain…</p>
+        ) : q.isError || !d ? (
+          <UnavailablePanel title={`Gamma map · ${symbol}`} error={q.error} testId="ticker-heatmap-unavailable" />
+        ) : !view || view.rows.length === 0 ? (
+          <p className="text-sm text-amber-300" data-testid="ticker-heatmap-empty">Nothing to draw for {symbol}: {d.reason ?? (d.dataState === "no_iv" ? "the chain has no usable implied volatility" : "no strike near the price carries open interest in these expiries")}.</p>
+        ) : (
+          <>
+            <p className="text-[11px] leading-snug text-muted-foreground" data-testid="ticker-heatmap-legend">
+              <span className="mr-1 inline-block h-2 w-3 rounded-sm bg-sky-400/60 align-middle" />blue: call open interest ·
+              <span className="mx-1 inline-block h-2 w-3 rounded-sm bg-rose-500/60 align-middle" />red: put open interest · darker is larger within its expiry ·
+              each figure is dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.
+            </p>
+            <div className="hscroll-contain max-h-[70vh] overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
+              <table className="w-full min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
+                <thead className="sticky top-0 z-10 bg-card">
+                  <tr>
+                    <th className="px-1.5 py-1 text-left font-semibold text-muted-foreground">Strike</th>
+                    {view.expiries.map((e) => (
+                      <th key={e.label} className="px-1.5 py-1 text-center font-semibold text-foreground">
+                        <div className={`text-[10px] font-normal ${e.net >= 0 ? "text-sky-300" : "text-rose-300"}`}>{heatMoney(e.net)}</div>
+                        {e.label}
+                      </th>
+                    ))}
+                    <th className="px-1.5 py-1 text-left font-normal text-muted-foreground">Level</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.priceAfterRow === -1 && <PriceRow cols={view.expiries.length} spot={d.spot} />}
+                  {view.rows.map((r, i) => (
+                    <Fragment key={r.strike}>
+                      <tr data-testid={`ticker-heatmap-row-${r.strike}`}>
+                        <td className={`px-1.5 py-0.5 tabular-nums ${view.largest?.strike === r.strike ? "font-bold text-foreground" : "text-muted-foreground"}`}>{px(r.strike)}</td>
+                        {r.cells.map((v, ci) => (
+                          <td key={ci} className={`px-1.5 py-0.5 text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{heatMoney(v)}</td>
+                        ))}
+                        <td className="px-1.5 py-0.5 text-left">
+                          {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 rounded border px-1 font-sans text-[10px] ${MARK_CLS[m] ?? "border-border text-muted-foreground"}`}>{m}</span>)}
+                        </td>
+                      </tr>
+                      {i === view.priceAfterRow && <PriceRow cols={view.expiries.length} spot={d.spot} />}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-muted-foreground" data-testid="ticker-heatmap-basis">
+              Outlined cell: the largest figure in that expiry. Bold strike: the largest total across the expiries shown{view.largest ? ` (${px(view.largest.strike)}, ${heatMoney(view.largest.total)})` : ""}.
+              {(view.leftOut.strikes > 0 || view.leftOut.expiries > 0) ? ` Not shown: ${view.leftOut.strikes} strike${view.leftOut.strikes === 1 ? "" : "s"} further from the price and ${view.leftOut.expiries} later expir${view.leftOut.expiries === 1 ? "y" : "ies"}.` : ""}
+              {" "}Read {etDayTimeLabel(d.chain?.asOfMs ?? d.asOf)}. Open interest only; today's trading is not in these figures.
+            </p>
+            <details className="text-xs text-muted-foreground" data-testid="ticker-heatmap-method">
+              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What the levels mean, and what this cannot say</summary>
+              <div className="mt-1 space-y-1.5">
+                <p>Ceiling: the strike at or above the price with the largest positive total. Floor: the strike at or below the price with the most negative total. Turning point: the price nearest the current one where the model's total changes sign. A level outside the strikes shown is not marked.</p>
+                <p>Who holds each contract is not known. The signs assume dealers are long the calls and short the puts customers trade; where that is wrong for a ticker, the colours are wrong with it. This is a map of positioning, not a forecast, and it has no record of its own yet.</p>
+                {d.method?.dealerSignNote && <p>{d.method.dealerSignNote}</p>}
+                {d.oiState?.note && <p>Open interest: {d.oiState.note}</p>}
+                {d.method?.contractsNoSigma ? <p>{d.method.contractsNoSigma.toLocaleString("en-US")} contracts with open interest had no usable implied volatility and are not in the figures.</p> : null}
+              </div>
+            </details>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PriceRow({ cols, spot }: { cols: number; spot: number }) {
+  return (
+    <tr data-testid="ticker-heatmap-price-row" aria-label={`price ${spot}`}>
+      <td colSpan={cols + 2} className="p-0">
+        <div className="flex items-center gap-2">
+          <span className="rounded bg-foreground px-1 font-mono text-[10px] font-semibold text-background">price {px(spot)}</span>
+          <span className="h-0 flex-1 border-t border-dashed border-foreground/60" />
+        </div>
+      </td>
+    </tr>
+  );
+}

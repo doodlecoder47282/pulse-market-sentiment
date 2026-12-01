@@ -65,6 +65,7 @@ import { useEffect, useState, useRef, lazy, Suspense } from "react";
 
 // ── Lazy-loaded heavy components (code splitting) ──────────────────────────
 const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
+const TickerHeatmapCard = lazy(() => import("@/components/TickerHeatmapCard"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
@@ -602,6 +603,10 @@ export default function Dashboard() {
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
                 <ChartPanelEager />
               </Suspense>
+            </ErrorBoundary>
+            {/* One ticker's dealer-gamma map on one screen (owner, 2026-12-01; master list V15). */}
+            <ErrorBoundary compact label="Gamma map">
+              <Suspense fallback={null}><TickerHeatmapCard /></Suspense>
             </ErrorBoundary>
           </TabsContent>
 
