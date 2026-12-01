@@ -113,3 +113,12 @@ test("wide screens: no button, tab or select can be styled under 24 px", () => {
   const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8");
   assert.match(css, /@media \(min-width: 1024px\) \{\s*button:not\(\[role="checkbox"\]\):not\(\[role="radio"\]\):not\(\[role="switch"\]\),\s*\[role="button"\],\s*\[role="tab"\],\s*select \{\s*min-height: 24px !important;\s*min-width: 24px !important;/);
 });
+
+test("Models view: the legend, the hand-set table and the two-odds note open on request; the read and the summary stay in view", () => {
+  const m = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.match(m, /<details className="rounded border border-border\/30 bg-muted\/10 px-2 py-1\.5" data-testid="models-level-legend">/, "the legend starts closed");
+  const i = (x: string) => m.indexOf(x);
+  assert.ok(i('testId="mm-matrix-plain"') < i('data-testid="mm-matrix-details"') && i("YOU ARE HERE:") < i('data-testid="mm-matrix-details"'));
+  assert.ok(i('data-testid="mm-matrix"') > i('data-testid="mm-matrix-details"') && i("{mm.notes.summary}") > i("</details>", i('data-testid="mm-matrix"')), "the table is inside; the summary line is outside");
+  assert.match(m, /<summary[^>]*>Why this tab shows two sets of odds<\/summary>\s*<div data-testid="models-two-odds-note">\{TWO_ODDS_NOTE\}<\/div>/);
+});
