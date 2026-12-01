@@ -360,6 +360,9 @@ export function boardNotes(tickers: Array<{ label: string; quoteState: string; q
  * every other row is price history alone. Seen 2026-12-01 before the open: SPY's "next level up" read 775.64
  * (a prior-month high) while the Chart tab named an option ceiling at 740 for the same ticker.
  */
-export const BOARD_SCOPE_LINE =
-  "Only the SPX row includes option levels (ceiling, floor, turning point). The other rows are price-history levels alone: prior highs, lows, closes and pivots. A ticker's own option levels are on the Chart tab, so its next level there can be nearer than the one shown here.";
-
+export function boardScopeLine(optionsState: "ok" | "stale" | "unavailable"): string {
+  const rest = "are chart levels only: from past daily bars and today's session (ES and NQ: only their quote's previous close and the day's open, high and low; VIX has no pivots). A ticker's own option levels are on the Chart tab, so its next level there can be nearer than the one shown here.";
+  return optionsState === "unavailable"
+    ? `No row includes option levels just now (they could not be read for SPX, the only row that carries them). All rows ${rest}`
+    : `Only the SPX row includes option levels (pin level, ceiling, floor, turning point, and the top and bottom of the priced move). The other rows ${rest}`;
+}
