@@ -300,9 +300,12 @@ export function outlookSentence(lines: Array<{ side: OutlookLevel["side"]; distP
   const up = nearest("above"), down = nearest("below");
   const pts = (d: number) => { const n = Math.round(Math.abs(d)); return `${n.toLocaleString("en-US")} ${n === 1 ? "point" : "points"}`; };
   const at = lines.some((l) => l.side === "at") ? " It is sitting on a mapped level now." : "";
-  if (up && down) return `The price is between ${name(up.short)} ${pts(up.distPts)} up and ${name(down.short)} ${pts(down.distPts)} down.${at}`;
-  if (up) return `The nearest mapped level is ${name(up.short)}, ${pts(up.distPts)} up; none is drawn below.${at}`;
-  if (down) return `The nearest mapped level is ${name(down.short)}, ${pts(down.distPts)} down; none is drawn above.${at}`;
+  // Distances in brackets, because a name can carry a comma of its own ("max pain, Dec 3 expiry"); a name that
+  // already ends in a bracket takes a comma instead, so two brackets never sit side by side.
+  const far = (l: { short: string; distPts: number }, way: "up" | "down") => { const nm = name(l.short); return nm.trimEnd().endsWith(")") ? `${nm}, ${pts(l.distPts)} ${way}` : `${nm} (${pts(l.distPts)} ${way})`; };
+  if (up && down) return `The price is between ${far(up, "up")} and ${far(down, "down")}.${at}`;
+  if (up) return `The nearest mapped level is ${far(up, "up")}; none is drawn below.${at}`;
+  if (down) return `The nearest mapped level is ${far(down, "down")}; none is drawn above.${at}`;
   return at ? at.trim() : null;
 }
 

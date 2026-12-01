@@ -113,3 +113,12 @@ test("wide screens: no button, tab or select can be styled under 24 px", () => {
   const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8");
   assert.match(css, /@media \(min-width: 1024px\) \{\s*button:not\(\[role="checkbox"\]\):not\(\[role="radio"\]\):not\(\[role="switch"\]\),\s*\[role="button"\],\s*\[role="tab"\],\s*select \{\s*min-height: 24px !important;\s*min-width: 24px !important;/);
 });
+
+test("Crypto: the desk read and the lists are the main view; the brief's sections, the market context and the structure notes start closed", () => {
+  const c = readFileSync(new URL("../../client/src/components/CryptoPanel.tsx", import.meta.url), "utf8");
+  assert.match(c, /<QuickDetails id="crypto-context" startClosed /);
+  assert.match(c, /<QuickDetails id="crypto-structure" startClosed [^>]*>\s*<MemeStructureSection \/>\s*<\/QuickDetails>/);
+  const b = readFileSync(new URL("../../client/src/components/CryptoAlphaBrief.tsx", import.meta.url), "utf8");
+  assert.match(b, /const \[open, setOpen\] = useState\(false\);/);
+  assert.ok(b.indexOf('data-testid="crypto-alpha-brief-headline"') < b.indexOf("{open && ("), "the headline shows while the sections are closed");
+});
