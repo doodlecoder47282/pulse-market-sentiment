@@ -50,12 +50,22 @@ export default function TodayWeek({ symbol, active }: { symbol: string; active: 
             <span><span className="text-muted-foreground">{plan.labels.flip}</span> <span className="font-mono font-semibold text-amber-200">{lvl(m.landmarks.flip)}</span></span>
             <span><span className="text-muted-foreground">{plan.labels.below}</span> <span className="font-mono font-semibold text-emerald-300">{lvl(below)}</span></span>
           </div>
-          <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-week-with-volume" />
-            <OptionDataFacts facts={(m as any).dataFacts} testId="today-week-data-facts" />
+          {(m as any).weightFallback && (
+            <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-week-with-volume" />
+          )}
           <ol className="list-decimal space-y-1 pl-5 text-sm leading-snug">
             {plan.path.map((line, i) => <li key={i}>{line}</li>)}
           </ol>
-          <div className="text-xs text-muted-foreground">Read for the options that expire {day}, with the same rules as the levels above. Options that expire sooner are not counted here.</div>
+          <details className="text-xs text-muted-foreground" data-testid="today-week-about">
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How the week's levels are counted, and when they were read</summary>
+            <div className="mt-1 space-y-1.5">
+              {!(m as any).weightFallback && (
+                <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-week-with-volume" />
+              )}
+                <OptionDataFacts facts={(m as any).dataFacts} testId="today-week-data-facts" />
+              <div>Read for the options that expire {day}, with the same rules as the levels above. Options that expire sooner are not counted here.</div>
+            </div>
+          </details>
         </>
       )}
     </div>

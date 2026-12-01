@@ -159,9 +159,10 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               </div>
             </div>
 
-            <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
-            <OptionDataFacts facts={(m as any).dataFacts} testId="today-data-facts" />
-            <OptionLevelRecordLine />
+            {/* A fallback to the blended count is a state of the levels themselves, so it stays in view. */}
+            {(m as any).weightFallback && (
+              <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
+            )}
 
             {plan.path.length > 0 && (
               <div data-testid="today-path-steps">
@@ -193,13 +194,27 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               {m.band.atSpot === "long" && (m.band.low != null || m.band.high != null) ? gammaLine : ""}
               {onOpenDesk && <> <button type="button" onClick={onOpenDesk} className="inline-flex min-h-[44px] items-center text-amber-300 underline-offset-2 hover:underline sm:min-h-0" data-testid="today-open-desk">full ladder on the Trade Desk</button></>}
             </p>
+
+            <OptionLevelRecordLine />
+
+            {/* How the levels are counted and when they were read: one tap away (seen live 2026-11-30: these three
+                notes were 163 of the card's 1,009 words, between the levels and what to watch). */}
+            <details className="text-xs text-muted-foreground" data-testid="today-about">
+              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How these levels are counted, and when they were read</summary>
+              <div className="mt-1 space-y-1.5">
+                {!(m as any).weightFallback && (
+                <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
+                )}
+                <OptionDataFacts facts={(m as any).dataFacts} testId="today-data-facts" />
+                <LevelScopeNote panel="today" />
+              </div>
+            </details>
           </>
         )}
 
         {/* the same levels for the week's last expiry (index only) */}
         {priced && symbol === "$SPX" && <TodayWeek symbol={symbol} active={active} />}
 
-        {priced && <LevelScopeNote panel="today" />}
 
         {/* The projected-path card ("three reads of the centre", ending "None of these lines is a forecast")
             is no longer on this card: it gave the reader nothing to act on. The Models and Heatseeker tabs

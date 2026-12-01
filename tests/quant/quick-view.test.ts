@@ -108,3 +108,15 @@ test("small controls are at least 24 px on wide touch screens (the UX budget cou
   assert.match(r("FlowAlertsPanel.tsx"), /min-h-\[24px\] min-w-\[24px\][^"]*"\s*aria-label="Dismiss alert"/);
   assert.match(r("signals/TrackButton.tsx"), /className=\{`min-h-\[24px\] rounded border/);
 });
+
+test("Today card: what to watch comes right after the levels; counting and timing notes are one tap away; a fallback stays in view", () => {
+  const tc = readFileSync(new URL("../../client/src/components/TodayCard.tsx", import.meta.url), "utf8");
+  const i = (x: string) => tc.indexOf(x);
+  assert.ok(i('data-testid="today-flip"') < i('data-testid="today-path-steps"') && i('data-testid="today-path-steps"') < i("<OptionLevelRecordLine />") && i("<OptionLevelRecordLine />") < i('data-testid="today-about"'));
+  assert.match(tc, /\{\(m as any\)\.weightFallback && \(\s*<WithVolumeCompare /, "the blended-count fallback is shown without a tap");
+  const about = tc.slice(i('data-testid="today-about"'), i("{priced && symbol"));
+  for (const kept of ["<WithVolumeCompare ", 'testId="today-data-facts"', '<LevelScopeNote panel="today" />']) assert.ok(about.includes(kept), `${kept} is inside the details`);
+  const tw = readFileSync(new URL("../../client/src/components/TodayWeek.tsx", import.meta.url), "utf8");
+  assert.match(tw, /data-testid="today-week-about"/);
+  assert.ok(tw.indexOf('testId="today-week-data-facts"') > tw.indexOf('data-testid="today-week-about"'));
+});
