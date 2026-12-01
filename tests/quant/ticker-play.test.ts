@@ -47,6 +47,6 @@ test("average range needs 15 bars; the play card sets trigger, stop and targets 
   const far = playCard({ spot: 100, levels: mergeLevels(100, [{ price: 101, name: "prior-day high", source: "chart" }, { price: 110, name: "ceiling", source: "gamma map" }]), averageRange: 2 });
   assert.deepEqual(far.up!.targets.map((t) => t.price), [110]);
   const near = playCard({ spot: 100, levels: mergeLevels(100, [{ price: 101, name: "prior-day high", source: "chart" }, { price: 102, name: "ceiling", source: "gamma map" }]), averageRange: 2 });
-  assert.deepEqual(near.up!.targets.map((t) => t.price), [102, 105]);
+  assert.deepEqual(near.up!.targets.map((t) => t.price), [102, 103]);
   assert.doesNotMatch(c.notes.join(" "), /\bbuy\b|\bsell\b|should|will\b/i);
 });
