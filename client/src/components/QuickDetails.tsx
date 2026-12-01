@@ -5,24 +5,36 @@
  * On phones (under 1024 px) it starts closed, so a tab shows its answer and
  * nothing else until the reader asks for more; on wider screens it starts
  * open. The reader's own choice is remembered per section on this device.
+ * `startClosed` starts a section closed at every width: used where a tab ran
+ * to many screens (Trade Desk: 4,973 words over 9.4 screens on 2026-11-30).
  *
  * Closed sections do not mount their children, so their rendering (and any
  * requests made by the panels themselves) wait until opened. Data the parent
  * page already fetched is not affected.
  */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
 const KEY = (id: string) => `batcave:quick:${id}`;
 
-function initialOpen(id: string): boolean {
+function initialOpen(id: string, startClosed = false): boolean {
   try {
     const saved = window.localStorage.getItem(KEY(id));
     if (saved === "1") return true;
     if (saved === "0") return false;
   } catch { /* storage blocked: fall through to the width default */ }
+  if (startClosed) return false;
   return typeof window !== "undefined" && window.innerWidth >= 1024;
+}
+
+/**
+ * Open a section from elsewhere (a link that promises what the section holds: "full ladder on the Trade
+ * Desk"). Saves the choice, so a section that mounts afterwards starts open, and tells one already mounted.
+ */
+export function openQuickDetails(id: string): void {
+  try { window.localStorage.setItem(KEY(id), "1"); } catch { /* storage blocked: the event below still reaches a mounted section */ }
+  try { window.dispatchEvent(new CustomEvent("batcave:quick-open", { detail: id })); } catch { /* no window */ }
 }
 
 interface Props {
@@ -30,10 +42,17 @@ interface Props {
   /** What is inside, in plain words: "Breadth, sentiment gauges, gamma and term structure". */
   label: string;
   children: ReactNode;
+  /** Start closed at every width (a long tab's supporting sections); the reader's own choice still wins once made. */
+  startClosed?: boolean;
 }
 
-export default function QuickDetails({ id, label, children }: Props) {
-  const [open, setOpen] = useState(() => initialOpen(id));
+export default function QuickDetails({ id, label, children, startClosed }: Props) {
+  const [open, setOpen] = useState(() => initialOpen(id, startClosed));
+  useEffect(() => {
+    const on = (e: Event) => { if ((e as CustomEvent).detail === id) setOpen(true); };
+    window.addEventListener("batcave:quick-open", on);
+    return () => window.removeEventListener("batcave:quick-open", on);
+  }, [id]);
   const toggle = () => {
     const next = !open;
     setOpen(next);
