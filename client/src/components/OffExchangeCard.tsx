@@ -17,9 +17,11 @@ interface View extends OffExchangeLevels { state: "ok" | "unavailable"; reason: 
 const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3).toLocaleString("en-US")}K` : `$${Math.round(n)}`);
 const px = (n: number, step: number | null) => `$${n.toLocaleString("en-US", { minimumFractionDigits: step != null && step < 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
-export default function OffExchangeCard({ defaultSymbol = "SPY" }: { defaultSymbol?: string }) {
+/** `symbol`: when given, the card shows that ticker and has no picker of its own (client/src/components/TickerDesk.tsx owns it). */
+export default function OffExchangeCard({ defaultSymbol = "SPY", symbol: controlled }: { defaultSymbol?: string; symbol?: string }) {
   const [typed, setTyped] = useState(defaultSymbol);
-  const [symbol, setSymbol] = useState(defaultSymbol);
+  const [own, setSymbol] = useState(defaultSymbol);
+  const symbol = controlled ?? own;
   const q = useQuery<View>({
     queryKey: ["/api/offexchange/levels", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/offexchange/levels?symbol=${encodeURIComponent(symbol)}&days=30`)).json(),
@@ -35,10 +37,10 @@ export default function OffExchangeCard({ defaultSymbol = "SPY" }: { defaultSymb
         <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold">
           <span>Off-exchange levels · {symbol}</span>
           <span className="text-[11px] font-normal text-muted-foreground">where sampled off-exchange trading added up to the most dollars, last 30 days</span>
-          <form className="ml-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const s = typed.trim().toUpperCase(); if (s) setSymbol(s); }}>
+          {controlled == null && <form className="ml-auto flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const s = typed.trim().toUpperCase(); if (s) setSymbol(s); }}>
             <Input value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase())} className="h-9 w-24 font-mono text-xs" aria-label="Ticker" data-testid="off-exchange-symbol" maxLength={10} />
             <button type="submit" className="min-h-[44px] rounded border border-border/60 px-3 text-xs text-muted-foreground hover:text-foreground lg:min-h-0 lg:py-1.5" data-testid="off-exchange-go">show</button>
-          </form>
+          </form>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

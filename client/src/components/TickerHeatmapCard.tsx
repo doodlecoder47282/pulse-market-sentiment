@@ -38,9 +38,11 @@ function cellStyle(v: number | null, colMax: number): CSSProperties {
   return { backgroundColor: v > 0 ? `rgba(37,99,235,${alpha.toFixed(2)})` : `rgba(190,18,60,${alpha.toFixed(2)})` };
 }
 
-export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSymbol?: string }) {
+/** `symbol`: when given, the card shows that ticker and has no picker of its own (client/src/components/TickerDesk.tsx owns it). */
+export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: controlled }: { defaultSymbol?: string; symbol?: string }) {
   const [typed, setTyped] = useState(defaultSymbol);
-  const [symbol, setSymbol] = useState(defaultSymbol);
+  const [own, setSymbol] = useState(defaultSymbol);
+  const symbol = controlled ?? own;
   const q = useQuery<Resp>({
     queryKey: ["/api/heatmap/thermal", symbol, "gex", 45],
     queryFn: async () => (await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=45`)).json(),
@@ -69,14 +71,14 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY" }: { defaultSy
         <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold">
           <span>Gamma map · {symbol}{d?.spot ? <span className="ml-2 font-mono font-normal text-muted-foreground">price {px(d.spot)}</span> : null}</span>
           {d?.chain && <DataStateChip state={d.chain.stale ? "stale" : "ok"} reason={d.chain.staleReason} asOf={d.chain.asOfMs ?? d.asOf} stale={d.chain.stale} lastSession={d.chain.lastSession ?? null} source="option chain" testId="ticker-heatmap-state" />}
-          <form className="ml-auto flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); pick(typed); }}>
+          {controlled == null && <form className="ml-auto flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); pick(typed); }}>
             {PRESETS.map((s) => (
               <button key={s} type="button" onClick={() => pick(s)} aria-pressed={symbol === s} data-testid={`ticker-heatmap-preset-${s}`}
                 className={`min-h-[44px] rounded border px-2 font-mono text-[11px] lg:min-h-0 lg:py-1 ${symbol === s ? "border-foreground/60 text-foreground" : "border-border/50 text-muted-foreground hover:text-foreground"}`}>{s}</button>
             ))}
             <Input value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase())} className="h-9 w-24 font-mono text-xs" aria-label="Ticker" data-testid="ticker-heatmap-symbol" maxLength={10} />
             <button type="submit" className="min-h-[44px] rounded border border-border/60 px-3 text-xs text-muted-foreground hover:text-foreground lg:min-h-0 lg:py-1.5" data-testid="ticker-heatmap-go">show</button>
-          </form>
+          </form>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
