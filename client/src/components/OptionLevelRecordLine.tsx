@@ -64,7 +64,7 @@ export default function OptionLevelRecordLine() {
           <div className="mt-1 space-y-1">
             <PartLine lead={`Levels the card showed (${v.comparison.shown.measure})`} p={v.comparison.shown} testId="option-level-record-comparison-shown" />
             <PartLine lead={`Levels it would have shown on the other measure (${v.comparison.other.measure}), read within ten minutes of the morning levels`} p={v.comparison.other} testId="option-level-record-comparison-other" />
-            <p>Same days, same price bars. This is how the two measures are being compared; neither tally is a forecast.</p>
+            <p>Same days, same price bars, both graded from the same minute (the later of the two reads). A turning point within 5 points on both counts as the same level. Neither tally is a forecast.</p>
           </div>
         </details>
       )}

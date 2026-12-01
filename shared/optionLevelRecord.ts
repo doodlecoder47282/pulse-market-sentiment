@@ -200,15 +200,25 @@ export function buildOptionLevelComparison(plans: MapDayPlan[], alts: MapDayPlan
   const altBy = new Map(alts.filter((a) => a.kind === "oi_plus_quarter_volume").map((a) => [a.dateEt, a] as const));
   const both = plans.filter((p) => p.kind === "oi" && altBy.has(p.dateEt));
   if (!both.length) return null;
-  const others = both.map((p) => altBy.get(p.dateEt)!);
-  const differs = (a: MorningPlan, b: MorningPlan) => a.ceiling !== b.ceiling || a.floor !== b.floor || a.turningPoint !== b.turningPoint;
+  // Both measures are graded from the same minute: the later of the two reads. Otherwise the level shown
+  // first could score a touch in the gap that the other never had the chance to.
+  const from = (p: MapDayPlan) => Math.max(p.plan.takenAtMs, altBy.get(p.dateEt)!.plan.takenAtMs);
+  const shown = both.map((p) => ({ ...p, plan: { ...p.plan, takenAtMs: from(p) } }));
+  const others = both.map((p) => { const a = altBy.get(p.dateEt)!; return { ...a, plan: { ...a.plan, takenAtMs: from(p) } }; });
+  // The turning point is a re-priced crossing read minutes apart at a different price, so it is compared
+  // within a few points; ceiling and floor are strikes and are compared exactly.
+  const near = (a: number | null, b: number | null) => (a == null || b == null ? a === b : Math.abs(a - b) <= COMPARISON_TURNING_POINT_PTS);
+  const differs = (a: MorningPlan, b: MorningPlan) => a.ceiling !== b.ceiling || a.floor !== b.floor || !near(a.turningPoint, b.turningPoint);
   return {
-    shown: optionLevelPart(MEASURE_NAME.oi, both, sessions, nowMs),
+    shown: optionLevelPart(MEASURE_NAME.oi, shown, sessions, nowMs),
     other: optionLevelPart(MEASURE_NAME.oi_plus_quarter_volume, others, sessions, nowMs),
     daysDiffering: both.filter((p) => differs(p.plan, altBy.get(p.dateEt)!.plan)).length,
     days: both.length,
   };
 }
+
+/** Turning points this close on the two measures count as the same level in the comparison's day count. */
+export const COMPARISON_TURNING_POINT_PTS = 5;
 
 /** Fewer touches than this is too few to read as a rate; the card says so with the count. */
 export const FEW_TOUCHES = 20;

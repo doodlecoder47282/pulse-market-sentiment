@@ -59,5 +59,16 @@ test("the ledger keeps the other measure once, within ten minutes, for the same 
   assert.ok(!/rememberMap\(/.test(take), "the comparison map never goes through the path that keeps the card's map");
   const card = read("client/src/components/OptionLevelRecordLine.tsx");
   assert.match(card, /data-testid="option-level-record-comparison"/);
-  assert.match(card, /Same days, same price bars\./);
+  assert.match(card, /Same days, same price bars, both graded from the same minute/);
+});
+
+test("both measures are graded from the same minute, and a turning point a few points apart is the same level", () => {
+  // The index touches 7050 at 09:38, between the morning map (09:35) and the comparison read (09:41), then never again.
+  const sessions = new Map([[D1, day(D1, 7000, { 8: { high: 7051, close: 7049 }, 9: { low: 7038, close: 7039 } })]]);
+  const c = buildOptionLevelComparison([row(D1, "oi", { wallAbove: 7050, flip: 6990 }, 5)], [row(D1, "oi_plus_quarter_volume", { wallAbove: 7050, flip: 6994 }, 11)], sessions, AFTER)!;
+  assert.equal(c.shown.record.total.touches, 0, "the shown level gets no touch the other could not have had");
+  assert.equal(c.other.record.total.touches, 0);
+  assert.equal(c.daysDiffering, 0, "4 points apart on the turning point is the same level");
+  const far = buildOptionLevelComparison([row(D1, "oi", { flip: 6990 })], [row(D1, "oi_plus_quarter_volume", { flip: 6940 })], sessions, AFTER)!;
+  assert.equal(far.daysDiffering, 1);
 });
