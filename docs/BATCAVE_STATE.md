@@ -3679,3 +3679,29 @@ all report through the FINRA facilities; a heat-map cell is a net, not "call ope
 inside a tab loses its refs when the tab closes; exclude symbols by format, never by name (SOL, BTC and ETH
 are listed tickers).
 
+## 2026-12-01 (6:05 to 10:10 AM ET): wording, the lean record, and the SPX level check
+
+Owner, 9:04 to 9:07 AM ET: the SPX 0DTE levels must be calculated correctly and offered on Signals as a
+levels sheet; dark pools status.
+
+Merged and seen live: #237 (chart strip words, `shared/chartBannerWords.ts`), #238 (lean record,
+`shared/outlookRecord.ts`, `server/outlookRecordStore.ts`, table `outlook_leans`), #239 (chart price note,
+`shared/chartPriceNote.ts`), #240 (`boardScopeLine`). Queued after 10:00 AM: #241 (`shared/edgeAlerts.ts`),
+#242 (`shared/odteLevelCheck.ts`, `levelRecheck` on the forward, `levelCheck` on the map, held with the
+landmarks), #243 (`shared/levelSheet.ts`, Today card columns).
+
+Verified at the open (9:43 AM ET): off-exchange trades arrive under venue code XADF and sizes are shares
+(SPY 24 of 54 sampled trades off exchange). The lean record wrote its first row. The two-measure morning
+record logged today both ways.
+
+Review findings worth keeping: a card's spot can be minutes old or a bar close, so a record needs its own
+fresh, in-session price; a daily bar is only a close if it was fetched after the close settled, and the
+fetch time must be the response's own; a weekly bar's stamp is not the day its close is from; the nearest
+gamma sign change can run either way, so "above is calm" is not guaranteed; VIX9D above VIX is bigger
+day-to-day swings, not a bigger total move; a check that copies the first calculation's picking rules
+cannot catch a mistake in those rules, and must say so; a near tie must be judged on the checker's own
+numbers and only among strikes that qualify.
+
+Not verified: the level check on a live chain (after #242 deploys); the request count in session.
+Next: merge #241 to #243 one at a time and read each live; then V21 (VIX line first).
+
