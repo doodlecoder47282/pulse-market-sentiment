@@ -3705,3 +3705,27 @@ numbers and only among strikes that qualify.
 Not verified: the level check on a live chain (after #242 deploys); the request count in session.
 Next: merge #241 to #243 one at a time and read each live; then V21 (VIX line first).
 
+## 2026-12-01 (10:10 AM to 2:05 PM ET): the SPX sheet
+
+Merged and seen live: #241 (alert strip), #246 (sample sweeps and the smoke check's calendar case), #242
+(`shared/odteLevelCheck.ts`: five live reads, all match), #243 (`shared/levelSheet.ts`), #245
+(`shared/vixLine.ts`), #247 and #249 (`shared/todayCalendar.ts`, `TodayCalendarLines.tsx`), #248
+(`shared/morningSheet.ts`, `morningLevelsOf` in `server/odteMapLedger.ts`, `morning` and `todaySoFar` on the
+nearest `/api/odte/map` reply, `todayPath` with high and low). Queued: #250 (`server/sources/nasdaqClock.ts`).
+
+First morning sheet: taken 9:35 AM ET at SPX 7,373: ceiling 7,400, floor 7,360, turning point 7,335.
+
+Review findings worth keeping: a bar that starts before a map exists holds trading from before the level,
+so "reached" counts whole bars that start after it and says from when; a state with no data needs its real
+reason (not yet, no session, none kept); a record must be the one for the same measure as the level beside
+it; a test fixture typed by hand can agree with the code and not with the server (build fixtures from the
+server's own builders); an unanchored /US/ matches Australia; do not guess a time zone from a field's name,
+decide it from releases whose time is public.
+
+CI: `main` failed from 10:04 AM for a reason unrelated to the change under test (the sample data had no
+unusual-volume contract yet that morning). When a merge fails in CI, read the failing step before the diff.
+
+Not verified: the format of Nasdaq's `gmt` values (after #250 deploys, read the tooltip on the calendar's
+times note); today's morning levels graded in the record (after the close).
+Next: read #250 live; then V26 (trim Signals) and V25 (make the Chart-tab cards findable).
+

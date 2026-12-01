@@ -1,11 +1,41 @@
 # Batcave master fix list
 
-Version 6 · updated 2026-12-01, 10:10 AM ET (version 5: 6:05 AM ET that day; version 4: 2:45 AM ET that day; version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
+Version 7 · updated 2026-12-01, 2:05 PM ET (version 6: 10:10 AM ET that day; version 5: 6:05 AM ET that day; version 4: 2:45 AM ET that day; version 3: 2026-11-30; version 2: 2026-11-25; version 1: 3:20 AM ET that day) · the working list for
 `docs/OPERATING_FRAMEWORK.md`. Every fix still needed, tab by tab, the order to do them in, and what can
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
-## Where things stand (2026-12-01, 10:10 AM ET)
+## Where things stand (2026-12-01, 2:05 PM ET)
+
+Owner, 12:15 to 12:29 PM: a friend's 9:20 AM post (main pivot 7,335, upside pivot 7,405, target 7,440,
+downside pivot 7,291, target 7,275) stays put all day and ours moved: "implement this and make sure these
+levels are meaning something". And: why no dark pool levels or updated gamma heat map (both are live on
+the Chart tab under the chart; he had not found them: see V25).
+
+Merged and seen live since 10:10 AM (#241 to #249):
+
+| Change | What it did | Seen on the live site |
+|---|---|---|
+| #241 | Alert strip in the site's words (shared/edgeAlerts.ts) | Yes, 10:07 AM |
+| #246 | Sample data: a major's first sweep at minute 15, an earlier sweep not replaced; the smoke check knows a day with no expiry 1 to 3 days out (X19). CI on main had failed at 10:11 AM for this alone | CI green since |
+| #242 | SPX level check (V19): a second, separate calculation of ceiling, floor, pin level and turning point | Yes: "match" at 11:16, 11:32 AM, 12:04, 1:27 and 1:44 PM on 467 to 468 contracts, with the levels moving between reads |
+| #243 | Level sheet (V20): above and below the price, in order | Yes, 12:04 PM, computer and 375 px |
+| #245 | VIX line (V21): VVIX scaled to one day, said as a band for VIX futures | Yes: 19.77, 18.61 to 20.93 at 12:04 PM |
+| #247, #249 | Today's releases and earnings (V24). On live data #247 named two bill auctions and an estimate; #249 names timed releases first, drops a duplicate estimate, counts the untimed | Yes, 1:44 PM: "10:00 AM ISM Manufacturing PMI (date is an estimate), already out; and 15 more" |
+| #248 | Morning sheet (V23): the session's first levels left as they were, with what happened at each and its record | Yes, 1:27 PM (below) |
+
+**The morning sheet on its first day (taken 9:35 AM ET, SPX 7,373):** ceiling 7,400 (reached in the 9:55 AM
+bar), floor 7,360 (reached in the 10:10 AM bar), turning point 7,335 (not reached; low 7,350). Next level
+past the ceiling 7,405, past the floor 7,340. The friend's main pivot was 7,335 and his upside pivot 7,405.
+The record on today's measure holds one session, so every row reads "too few to read".
+
+**Found by reading live:** Nasdaq's calendar sends its time under `gmt`, not `time`, so 0 of 108 US rows
+carried a clock time, and its US filter let in countries containing "us" (Australia, Russia). #250 (queued)
+reads the right field, decides Eastern or GMT from releases with a fixed public time, and fixes the filter.
+
+**Signals has grown:** 1,258 words and 3.6 screens at 1:44 PM (996 and 2.8 at 6 AM). See V26.
+
+## Earlier: where things stood (2026-12-01, 10:10 AM ET)
 
 Owner, 9:04 to 9:07 AM: the SPX same-day (0DTE) levels are "the most important and critical" thing on the
 terminal and must be "calculated 100% correct"; offer them on Signals in the shape of a friend's sheet
@@ -204,7 +234,7 @@ These are done once and every tab gets them. They come first within the tab that
 | X16 | The app must not run out of Schwab requests in normal use. | Seen live 2026-11-25: "Daily model not built: Schwab SPY chain unavailable, self-throttle (100 requests/min)"; quotes, price history, chains and gamma levels all "Unavailable" within five minutes. By feature after three quick tab changes: Signals flow 14, Mag 7 price history 14, Trade Desk board 8, flow preview 8, snapshot 7, others about 29. Causes: each tab asks for its own symbols on first open; a restart empties the cache; the SPX Models view reads both the SPY and the SPX chain (10 requests where 5 would do). Fixes: keep the cache across restarts, share symbol reads between tabs, deploy in batches outside the session, and the stream (X12). | OPEN. 2026-12-01, 1:00 AM ET, build 1546a5ac: a fresh load and three quick tab changes used 35 of 100 (80 on 2026-11-25), because closed sections make no requests. After hours; repeat in session before closing |
 | X17 | The weekly Schwab reconnect must not fail on a reload. | Seen 2026-11-29: a browser that opens the Schwab login in the same tab reloads Batcave on return; the panel then holds a new login link and rejects the callback ("does not match this sign-in"). The server keeps 50 pending links for 15 minutes, so the fix is in the panel: keep the link across a reload (session storage) or accept any pending link the server still holds. The owner reconnected in Safari. | DONE in code and seen live 2026-11-30 (#203, build 7c83742e): the settings panel shows the same login link before and after a page reload (kept in the tab's session storage for its 14-minute window; forgotten on any return from Schwab with a result). No server check changed. To confirm at the next weekly reconnect done inside the Claude app's browser panel |
 | X18 | No fixed 10:1 SPX/SPY conversion, and a ratio only from two prices taken at the same instant. | Found by review 2026-11-30: the SPX pivot chart multiplied SPY levels by a fixed 10 (real ratio 10.02, about 14 points low); the playbook and the quarterly trajectory divided the index close by an after-hours SPY price (0.4%, about 30 points). | DONE for the three sites, seen live 2026-11-30: #196 SPX pivot levels at the live ratio (floor 7,314.32 where x10 gave 7,300.00), reason stated when levels are missing; #200 playbook and quarterly trajectory on the same paired ratio; dead fixed-10 helper removed. Open: `spyPerSpxRatio` in the ML features gives no ratio after hours instead of using SPY's regular-session price |
-| X19 | CI's whale-flow check on sample data fails on some dates through no fault of the change under test. | 2026-11-30 after the close: all seven of that date's sample sweeps had drifted outside the whale filter's 0.20 to 0.80 delta band (they are placed at the prior close's delta), so the check found none and blocked #206 twice. Passed 2026-11-25, 2026-11-29 and for 2026-12-01. | OPEN: make the sample data or the check robust to a day's move; do not loosen the product filter |
+| X19 | CI's whale-flow check on sample data fails on some dates through no fault of the change under test. | 2026-11-30 after the close: all seven of that date's sample sweeps had drifted outside the whale filter's 0.20 to 0.80 delta band (they are placed at the prior close's delta), so the check found none and blocked #206 twice. Passed 2026-11-25, 2026-11-29 and for 2026-12-01. | DONE #246 |
 | X20 | CI's count of controls under 24 px sat on its ceiling (29 at tablet landscape) and failed unrelated changes (#212: 32 and 34; #222: 30). | Cause: "min-h-[44px] ... lg:min-h-0" lets controls shrink to their text from 1024 px, and a touch tablet in landscape is that wide. | #225: one stylesheet rule sets a 24 px floor there for buttons, tabs and selects. Open: lower the ceiling in tests/ux/budget.json once a few runs show the new counts |
 
 ## 2. Tab by tab
@@ -269,7 +299,7 @@ sources, raw StockTwits posts.
 
 | # | Fix | Status |
 |---|---|---|
-| C1 | The chart first; the other panels below or moved. | OPEN |
+| C1 | The chart first; the other panels below or moved. | DONE #235, seen live (chart first, market-wide panels closed below it) |
 | C2 | Pivot magnet labels ("A+", "Q-S1", "VN2") in plain words (owner). | DONE: seen live 2026-11-29 ("Quarterly support 3", "Busy price 1", "45-day floor"), with a list of what each family is (#188) |
 | C3 | Levels from the shared source with the shared names (X1, X5). | OPEN |
 | C4 | Its data chip maps "last session" correctly (same fix as the Signals card). | Merged (#168); to be seen live after the close |
@@ -587,10 +617,16 @@ the Outlook map and Trade Desk rows were built to it on the owner's instruction 
 | V16 | New (owner, 2026-12-01) | Off-exchange ("dark pool") price levels worked out from the desk's own sampled trades: Schwab's quote names the last trade with its venue code; trades through FINRA's facilities are added up by price. A sample, labelled with its counts. | Three levels and the count they rest on | DONE #228, #234, verified live 2026-12-01 9:43 AM ET: Schwab sends XADF for off-exchange trades and sizes are shares. The sample is thin on day one ("too few to call a level" under 30 trades) |
 | V17 | Chart | Main view first for the Chart tab: the chart leads, market-wide panels closed below it; then the outlook card (1,611 px) to the mock-up's layout (verdict, three levels, one range bar). The chart's own banner still reads "POS GAMMA · mean-revert", "CALL WALL", "0Γ FLIP · REGIME PIVOT", "MAX PAIN · EXPIRY GRAVITY": rename to the site's words. | Two screens | Chart first DONE #235; strip and line wording DONE #237; price note DONE #239. Outlook card layout (1,611 px) not started |
 | V18 | Chart (one ticker) | Unusual option activity for one ticker as rows to scan. | Eight rows | DONE #234, seen live with volume 2026-12-01 9:43 AM ET |
-| V19 | Signals (SPX 0DTE) | Owner 2026-12-01: these levels must be calculated correctly. A second, separate calculation of the ceiling, floor, pin level and turning point from the raw contract inputs (own math, no shared code), compared on every read; the card says "Checked", which level differs, or "Not checked". It shows the two calculations agree on the arithmetic; it does not check the inputs they share or the method's assumptions. | One line | #242 reviewed (three passes), queued. On the demo chain the two agree at 9:45 AM, noon and 3:30 PM. NOT YET SEEN on a live chain. Found on the way: the turning point's weight did not clean Schwab's -999 marker (fixed in #242) |
-| V20 | Signals (SPX 0DTE) | Owner 2026-12-01: the levels in the shape of a trader's sheet. Phase 1: two columns, above and below the price: the ceiling or floor, what is on the way, up to three levels beyond it in order, in plain words; no trigger, target or arrow wording; the record's own rule for broken and held. | Two short columns | #243 reviewed, queued |
-| V21 | Signals (SPX 0DTE) | Phase 2 of the sheet, one PR each: a VIX line (level, priced range, next levels); today's calendar and earnings; charm by time of day (needs per-strike charm served); a close read from the level odds with its scorecard. | One line each | Not started |
+| V19 | Signals (SPX 0DTE) | Owner 2026-12-01: these levels must be calculated correctly. A second, separate calculation of the ceiling, floor, pin level and turning point from the raw contract inputs (own math, no shared code), compared on every read; the card says "Checked", which level differs, or "Not checked". It shows the two calculations agree on the arithmetic; it does not check the inputs they share or the method's assumptions. | One line | DONE #242, seen live: five reads on 2026-12-01 all "match". Known gap written in the code: a sign change one calculation keeps and the other drops as rounding |
+| V20 | Signals (SPX 0DTE) | Owner 2026-12-01: the levels in the shape of a trader's sheet. Phase 1: two columns, above and below the price: the ceiling or floor, what is on the way, up to three levels beyond it in order, in plain words; no trigger, target or arrow wording; the record's own rule for broken and held. | Two short columns | DONE #243, seen live |
+| V21 | Signals (SPX 0DTE) | Phase 2 of the sheet, one PR each: a VIX line (level, priced range, next levels); today's calendar and earnings; charm by time of day (needs per-strike charm served); a close read from the level odds with its scorecard. | One line each | PART: VIX line DONE #245; calendar DONE #247, #249 (times pending #250). Charm by time of day and a close read not started |
 | V22 | Trade Desk | SPY and QQQ rows carry price-history levels only, so "next level up" can be far (775.64 for SPY on 2026-12-01 while its option ceiling was 740). #240 says so. Adding their own option levels costs two more chain reads every few minutes. | Same rows | Owner decision |
+| V23 | Signals (SPX 0DTE) | Owner 2026-12-01: levels that stay put and mean something. The session's first ceiling, turning point and floor as taken (the ledger's first map, read the way the record reads it), each with what a 5-minute bar did at it since and its kind's record. No verdict in session. | Three lines | DONE #248, seen live 1:27 PM ET. Taken at the first read after 9:30 AM, not before the open |
+| V24 | Signals | Today's releases with times and earnings. Earnings are a fixed list of 18 large companies (the Mag 7 and 11 others), said on the line. | Two lines | PART: #247, #249 live; times need #250. Owner decision: widen the earnings list |
+| V25 | Chart / navigation | The owner did not find the gamma map, the unusual-activity list or the off-exchange levels: they sit under the chart on the Chart tab. Make them findable: a link from Signals, or their own place. | One tap | OPEN, owner to say where |
+| V26 | Signals | Trim: 1,258 words, 3.6 screens after the sheet, VIX line, calendar and morning levels. Candidates: the live above/below columns behind a tap once the morning sheet is read first; the with-volume line; the plain read's second sentence. | Two screens | OPEN |
+| V27 | Signals | Offered to the owner, not yet asked for: paste a friend's morning levels and grade them by the same rule beside ours. | A count | Owner decision |
+| V28 | News | Nasdaq sends no importance, so every Nasdaq release is LOW and the News importance filter hides CPI and payrolls from it. Importance from the release family, labelled as ours. | Same filter | OPEN |
 
 Each tab follows the framework's nine steps: live read, plan, scope check, build, code review, acceptance
 check on the live site at computer and phone width, owner sign-off.
