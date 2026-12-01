@@ -3597,3 +3597,55 @@ restart with one tab open (X16).
 
 Scheduled: pre-open checks at 8:06 AM ET and in-session checks at 9:42 AM ET.
 
+## 2026-12-01 (overnight): the visual pass, first round
+
+Owner, 2026-11-30 evening: the tabs are too long and too wordy; audit the AI Outlook's calculations; do
+not stop until the list and the visual pass are complete. Plan and measurements: `docs/MASTER_FIX_LIST.md`
+section 8 (8.1a holds the after-measurements).
+
+Merged and seen live unless noted (build 1459f3e7 at 2:41 AM ET):
+
+- #206, #215, #224: Outlook map. Two lines each way, levels within 0.1% joined; names in a list beside the
+  picture; one sentence above it (`shared/outlook.ts outlookSentence`).
+- #208: AI Outlook audit (`server/outlookVerdictMath.ts`). Positioning is not scored; the lean needs a
+  scored headline; no invented fallback levels; rule-based text only.
+- #209, #217, #221: Trade Desk. `QuickDetails startClosed` sections (closed sections do not mount); the
+  board is one row per ticker with `boardNotes` saying each shared caveat once; the play maker form stays
+  mounted but starts collapsed with its three reads disabled until opened. 4,973 words to 373.
+- #211, #220: ML lab states (not running; could not be read). The Python service is not installed on
+  Railway: owner decision.
+- #212: Signals and Models sections. `startTrackedSignalRefresh` (server): expiry every minute, marks every
+  five minutes in session with an in-flight guard. A terminal signal with no mark is unscored.
+- #213, #222: Heatseeker and Regime sections; both strike grids scroll in a 70vh box that opens on the
+  price row once per symbol; the thermal readout sits outside the scroll box.
+- #214: News grouped by topic (`shared/newsGroups.ts`), three per topic.
+- #216: `odte_map_days.first_alt_json`: the other gamma measure read within ten minutes of the morning map;
+  `buildOptionLevelComparison` grades the same days from the later of the two reads. Not seen yet: the
+  first comparison needs a session.
+- #219: Models shorthand in plain words; regime rows say what the rule checks.
+- #225: stylesheet floor of 24 px for buttons, tabs and selects from 1024 px (X20).
+- #226 (was #218): Crypto sections closed; the brief keeps its headline.
+- #210: CI whale-flow check passes on a drift day when the rejections say so.
+
+In the merge run at the time of writing: #229 (Today card: steps right after the levels; notes one tap
+away; `shared/levelNotes.ts` decides what must stay on the card), #230 (Models: legend, hand-set table
+and odds note open on request), #228 (off-exchange levels, below).
+
+Off-exchange levels (#228, owner request 2026-12-01): Schwab's stock quote names the last trade with a
+venue code (`quote.lastMICId`). `server/offExchangeStore.ts` keeps that trade from every fresh REST stock
+quote during the regular session (table `sampled_prints`, 35 days) and `shared/offExchange.ts` adds up the
+trades reported through FINRA's facilities (FINN, FINC, FINY, XADF) by price. A card on the Chart tab
+shows the top three for any stock or ETF; a ticker opened there joins a watch list read in one batched
+REST request every 30 s in the session. It is a sample of the tape (one trade per read) and says so.
+NOT YET VERIFIED LIVE: which codes Schwab sends in `lastMICId`, and whether `lastSize` is shares or round
+lots. Check both on the first session after it merges before trusting a dollar figure.
+
+Process notes: tests for a change go in their own file (several changes appending to
+`tests/quant/quick-view.test.ts` collided at merge, #218 and #223/#227 had to be rebuilt). Never
+`checkout -B` in one worktree a branch another worktree has checked out. The browser pane needs a fresh
+address (`?v=timestamp`) to load a new build; a plain reload kept the old script.
+
+Owed: the pre-open (8:00 AM step) and opening checks for 2026-12-01, which need the owner's Mac awake.
+Owner decisions open: a paid options-flow and dark pool feed or Schwab only; the ML Python service; the
+look of the mock-ups; the control-room kit (Windows PC or not).
+
