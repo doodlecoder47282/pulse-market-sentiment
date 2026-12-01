@@ -225,7 +225,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                   <ul className="space-y-1.5">
                     {morning.rows.map((r) => (
                       <li key={r.key} data-testid={`today-morning-${r.key}`} data-status={r.status}>
-                        <p className="text-sm leading-snug"><span className="font-semibold capitalize">{r.name}</span> {r.line} <span className="text-xs text-muted-foreground">{r.record}</span></p>
+                        <p className="text-sm leading-snug"><span className="font-semibold">{r.name.charAt(0).toUpperCase() + r.name.slice(1)}</span> {r.line} <span className="text-xs text-muted-foreground">{r.record}</span></p>
                       </li>
                     ))}
                   </ul>
