@@ -146,7 +146,7 @@ function deterministicVerdict(
   const social = alpha.rollup.socialBias;
   // Headlines that were scored up or down: the ones that count toward a lean (tickerAlpha.ts, rollupBias).
   const headlines = (alpha.news.events ?? []).filter((e: any) => e.initialBias === "BULL" || e.initialBias === "BEAR").length;
-  const headlineText = headlines > 0 ? `headline tone ${alpha.rollup.newsBias} from ${headlines} scored headline${headlines === 1 ? "" : "s"}` : "no headline scored up or down";
+  const headlineText = headlines > 0 ? `headline tone ${alpha.rollup.newsBias} (${headlines} scored up or down of ${alpha.news.events?.length ?? headlines} read)` : "no headline scored up or down";
   // The chatter figure the lean uses is halved under 20 posts; the sentence says so, so its numbers add up
   // with the social panel's raw figure.
   const halved = alpha.social.score != null && social != null && social !== alpha.social.score;
