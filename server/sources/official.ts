@@ -172,6 +172,8 @@ export async function readEdgarWatchlist(days = 7): Promise<SourceRead<{ filings
 
 // ─── Nasdaq economic calendar (unofficial secondary), cached ─────────────
 
+import { nasdaqClockBasis, nasdaqEtTime } from "./nasdaqClock";
+
 export interface NasdaqEconRow { date: string; time: string; eventName: string; country: string; impact: number; previous?: string; forecast?: string; actual?: string }
 
 const BROWSER_UA = "Mozilla/5.0 (compatible; Batcave/1.0)";
@@ -186,20 +188,21 @@ export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows
   const t = ttl("nasdaq_econ");
   return cache.get(`nasdaq:econ:${dates[0]}:${dates.length}`, t, 6 * 60 * 60_000, async () => {
     const fieldNames: string[] = [];
+    type Raw = NasdaqEconRow & { raw: string };
     const settled = await Promise.allSettled(dates.map(async (date) => {
       const j = JSON.parse(await fetchText(`https://api.nasdaq.com/api/calendar/economicevents?date=${date}`, BROWSER_UA, "application/json", 5000));
       const rows: any[] = j?.data?.rows ?? [];
-      // The names of the fields the API sent (names only): it is undocumented, and on 2026-12-01 no row on the
-      // card carried a clock time, which is what a renamed time field would look like.
+      // The names of the fields the API sent (names only) and one sample of its time field: it is undocumented,
+      // and on 2026-12-01 the time turned out to be under "gmt", not "time".
       if (!fieldNames.length && rows[0] && typeof rows[0] === "object") {
         fieldNames.push(...Object.keys(rows[0]).slice(0, 12));
-        // One sample of what the time field held (a renamed field and a new time format look the same from the count alone).
-        const sample = rows.map((r) => String(r?.time ?? "").trim()).find((v) => v.length > 0);
+        const sample = rows.map((r) => String(r?.time ?? r?.gmt ?? "").trim()).find((v) => /\d/.test(v));
         fieldNames.push(`time sample: ${sample ? JSON.stringify(sample.slice(0, 12)) : "none"}`);
       }
-      return rows.map((row): NasdaqEconRow => ({
+      return rows.map((row): Raw => ({
         date,
-        time: String(row.time ?? ""),
+        time: "",
+        raw: String(row.time ?? row.gmt ?? ""),
         eventName: String(row.eventName ?? "").trim(),
         country: String(row.gsi ?? row.country ?? ""),
         impact: Number(row.impactLevel ?? row.impact ?? 0),
@@ -208,7 +211,11 @@ export async function readNasdaqEcon(dates: string[]): Promise<SourceRead<{ rows
         actual: row.actual ?? undefined,
       }));
     }));
-    const rows = settled.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
+    const raws = settled.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
+    // Eastern or GMT is decided from the rows themselves (server/sources/nasdaqClock.ts); unknown prints no time.
+    const clock = nasdaqClockBasis(raws);
+    fieldNames.push(clock.note);
+    const rows: NasdaqEconRow[] = raws.map(({ raw, ...r }) => ({ ...r, time: nasdaqEtTime(raw, r.date, clock.basis) }));
     const failedDays = settled.filter((x) => x.status === "rejected").length;
     if (failedDays === dates.length) throw new Error("every Nasdaq calendar day failed");
     return { rows, failedDays, fieldNames };
