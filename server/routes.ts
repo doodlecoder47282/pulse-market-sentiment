@@ -87,6 +87,7 @@ import { buildNewsSnapshot, type NewsResponse } from "./news";
 import { getAlphaEventsForTicker, getAlphaVerdict } from "./alphaNews";
 import { buildTickerOutlook } from "./tickerOutlook";
 import { buildTickerRange } from "./tickerRange";
+import { buildDipStudy } from "./dipStudy";
 import { gatherPositioningForTicker } from "./tickerAlpha";
 import { buildEconWeek, type EconWeek } from "./econWeek";
 import { buildModelsSnapshot, type ModelsResponse, type Horizon } from "./models";
@@ -1340,6 +1341,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to read the ticker's priced range" });
+    }
+  });
+
+  // What followed past moves like today's for a ticker: counts over its daily closes.
+  app.get("/api/dip-study", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol || "").trim().toUpperCase();
+      if (!symbol) return res.status(400).json({ message: "symbol required" });
+      res.json(await buildDipStudy(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to count the ticker's past moves" });
     }
   });
 

@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import TickerRangeCard from "@/components/TickerRangeCard";
+import TickerMovesCard from "@/components/TickerMovesCard";
 import TickerHeatmapCard from "@/components/TickerHeatmapCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
@@ -64,6 +65,7 @@ export default function TickerDesk() {
         </form>
       </div>
       <TickerRangeCard symbol={symbol} />
+      <TickerMovesCard symbol={symbol} />
       <TickerHeatmapCard symbol={symbol} />
       <TickerFlowCard symbol={symbol} />
       <OffExchangeCard symbol={symbol} />
