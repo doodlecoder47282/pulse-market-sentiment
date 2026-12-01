@@ -978,6 +978,10 @@ export async function getQuotes(symbols: string[]): Promise<NormalizedQuote[]> {
           // Only new payloads: a cached payload re-served carries no new information.
           if (last != null && isFinite(last) && !meta.freshness?.servedFromCache) observeQuote(origSym, last, quoteTimeMs ?? Date.now());
         } catch { /* shield must never break ingest */ }
+        // Off-exchange sample (server/offExchangeStore.ts): the last trade this quote names, with its venue code.
+        // Only new payloads, and only when the answer is the stock's own quote block.
+        // Loaded on first use: the store opens the database, which this module must not do at import.
+        if (q.quote && !meta.freshness?.servedFromCache) { const sym = origSym, block = q.quote; import("./offExchangeStore").then((m) => m.recordSampledPrint(sym, block)).catch(() => {}); }
         results.push({
           symbol: origSym,
           last,
