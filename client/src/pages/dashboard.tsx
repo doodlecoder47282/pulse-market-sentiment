@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { vixLine } from "@shared/vixLine";
+import TodayCalendarLines from "@/components/TodayCalendarLines";
 import { etTime, etDayTimeLabel } from "@shared/etTime";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Snapshot_Public, Composite, GammaStructure, SocialSentiment } from "@shared/schema";
@@ -579,6 +580,8 @@ export default function Dashboard() {
               });
               return line.sentence ? <p className="mt-2 px-1 text-xs text-muted-foreground" data-testid="today-vix-line" data-state={line.state}>{line.sentence}</p> : null;
             })()}
+            {/* Today's releases and earnings from the week calendar (shared/todayCalendar.ts); fetched only while Signals is open. */}
+            <ErrorBoundary label="Today's calendar"><TodayCalendarLines active={activeTab === "signals"} /></ErrorBoundary>
           </div>
           {/* Scoreboard: every graded record the desk keeps, one sentence, rows on tap. Mounted only on Signals so it does not poll from other tabs. */}
           {activeTab === "signals" && (
