@@ -69,7 +69,7 @@ const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
 const TabHeadline = lazy(() => import("@/components/TabHeadline"));
-import QuickDetails from "@/components/QuickDetails";
+import QuickDetails, { openQuickDetails } from "@/components/QuickDetails";
 const GexChart = lazy(() => import("@/components/GexChart"));
 const Heatseeker = lazy(() => import("@/components/Heatseeker"));
 const OdteForward = lazy(() => import("@/components/OdteForward"));
@@ -567,7 +567,7 @@ export default function Dashboard() {
           </div>
           {/* Today, first thing on the opening tab: the plain read, the levels that matter and the projected path, before search or flow */}
           <div hidden={activeTab !== "signals"} className="mb-4" data-testid="today-block">
-            <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => setActiveTab("tradedesk")} onOpenMap={() => setActiveTab("heatseeker")} /></ErrorBoundary>
+            <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => setActiveTab("heatseeker")} /></ErrorBoundary>
           </div>
           {/* Scoreboard: every graded record the desk keeps, one sentence, rows on tap. Mounted only on Signals so it does not poll from other tabs. */}
           {activeTab === "signals" && (

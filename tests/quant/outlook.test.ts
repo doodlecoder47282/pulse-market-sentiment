@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { maxPainStrike, expirySummary, rankLevels, outlookWindows, windowLines, windowHasContent, mainExpiryRows, outlookChart, collarLevels, boardOutlookLevels, spreadLabels, sharePct, shortDate, OUTLOOK_LINES_PER_SIDE, type OutlookContract } from "../../shared/outlook";
+import { shortLevelName, OUTLOOK_GROUP_PCT, maxPainStrike, expirySummary, rankLevels, outlookWindows, windowLines, windowHasContent, mainExpiryRows, outlookChart, collarLevels, boardOutlookLevels, spreadLabels, sharePct, shortDate, OUTLOOK_LINES_PER_SIDE, type OutlookContract } from "../../shared/outlook";
 import { mergeLevels, type BoardLevel } from "../../shared/levelBoard";
 
 const c = (expiry: string, dte: number, side: "call" | "put", strike: number, oi: number, iv = 0.2): OutlookContract => ({ expiry, dte, tYears: Math.max(dte, 0.5) / 365, side, strike, oi, iv });
@@ -125,7 +125,8 @@ test("the picture: time to the last expiry, the implied range widening, the near
   assert.deepEqual(ch.levels.filter((l) => l.side === "below").map((l) => l.price), [6950, 6900]);
   assert.ok(!ch.levels.some((l) => l.price === 8060), "a far level does not flatten the picture");
   assert.equal(ch.levelsNotDrawn, levels.length - ch.levels.length);
-  assert.equal(ch.levelsNotDrawn, 3);
+  assert.equal(ch.levelsNotDrawn, 5, "two groups each way; the other four above and the far collar are in the list");
+  assert.deepEqual(ch.levels.filter((l) => l.side === "above").map((l) => l.price), [7100, 7050], "the nearest two above");
   assert.ok(ch.levels.every((l) => l.y >= 0 && l.y <= 1));
   assert.deepEqual(ch.events.map((e) => e.label), ["FOMC"]);
   assert.equal(outlookChart("2026-11-21", null, ex, levels, []), null, "no price: nothing is drawn");
@@ -212,4 +213,34 @@ test("wiring: the page reads four existing endpoints, shares the audit and board
   assert.match(dash, /<Outlook active=\{activeTab === "outlook"\} \/>/);
   assert.match(dash, /\{ key: "outlook", label: "Outlook" \},/);
   assert.match(readFileSync("tests/ux/ux-audit.mjs", "utf8"), /const tabs = \["signals", "outlook", "chart",/);
+});
+
+test("levels within a few points are one line on the picture, named by the option-map level, with a count of the rest", () => {
+  const spot = 7345;
+  const ex = expirySummary([c("2026-12-01", 1, "call", 7345, 300, 0.2), c("2027-01-29", 60, "call", 7345, 900, 0.2)], spot);
+  const levels = rankLevels([
+    { price: 7370, label: "max pain, Nov 30 expiry", source: "open interest" },
+    { price: 7360, label: "wall above 7,360 + straddle high 7,359", source: "option map" },
+    { price: 7335, label: "pin + magnet below", source: "option map" },
+    { price: 7331, label: "pivot R1 7,331 + today's open 7,328", source: "level board" },
+    { price: 7323, label: "opening-range low", source: "level board" },
+    { price: 7250, label: "prior-day low", source: "level board" },
+  ], spot);
+  const ch = outlookChart("2026-11-30", spot, ex, levels, [])!;
+  const below = ch.levels.filter((l) => l.side === "below");
+  assert.equal(below.length, 2);
+  assert.equal(below[0].price, 7335, "the group is drawn at its option-map level");
+  assert.equal(below[0].short, "pin");
+  assert.equal(below[0].also, 3, "pin + magnet below (2 names) and the two joined at 7,331: four names, one shown");
+  assert.equal(below[1].price, 7323);
+  assert.ok(7335 - 7331 <= spot * OUTLOOK_GROUP_PCT && 7335 - 7323 > spot * OUTLOOK_GROUP_PCT);
+  const above = ch.levels.filter((l) => l.side === "above");
+  assert.deepEqual(above.map((l) => [l.price, l.short, l.also]), [[7370, "max pain, Nov 30 expiry", 0], [7360, "wall above", 1]]);
+  assert.equal(shortLevelName("ceiling above 7,360 + top of the priced move 7,359"), "ceiling above");
+  assert.equal(shortLevelName("prior-month close"), "prior-month close");
+  assert.equal(shortLevelName("pivot R1 7,352 + wall above 7,350", true), "wall above", "the option name is used wherever it sits in a joined line");
+  assert.equal(shortLevelName("pivot R1 7,352 + wall above 7,350"), "pivot R1");
+  const joined = outlookChart("2026-11-30", spot, ex, rankLevels([{ price: 7382, label: "pivot R1 7,382 + wall above 7,380", source: "option map, joined with board levels within a few points" }, { price: 7380, label: "prior-day high", source: "level board" }], spot), [])!;
+  assert.deepEqual(joined.levels.map((l) => [l.price, l.short, l.also]), [[7382, "wall above", 2]], "the group is named by its option-map level, by source, not by where the name sits");
+  assert.equal(ch.levelsNotDrawn, levels.length - ch.levels.length);
 });

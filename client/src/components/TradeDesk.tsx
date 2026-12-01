@@ -13,6 +13,7 @@ import EdgeStatsPanel from "@/components/EdgeStatsPanel";
 import { PositionSizer } from "@/components/PositionSizer";
 import OfiHistogram from "@/components/OfiHistogram";
 import { RegimeChip } from "@/components/RegimeChip";
+import QuickDetails from "@/components/QuickDetails";
 import DeskBoard from "@/components/DeskBoard";
 import DeskProtocols from "@/components/DeskProtocols";
 import LevelRecordCard from "@/components/LevelRecordCard";
@@ -166,6 +167,66 @@ type PivotSystem = "classic" | "fib" | "cam" | "all";
 
 export default function TradeDesk() {
   const edition = useEdition();
+
+  return (
+    <div className="space-y-4">
+      {/* Cross-tab regime conditioning chip */}
+      <div className="flex items-center gap-2">
+        <RegimeChip origin="tradedesk" />
+      </div>
+
+      {/* Level board: the bull and bear case for the index and the nearest levels across tickers (server/deskBoard.ts) */}
+      <DeskBoard />
+
+      {/* Answer first (master list V5): the level board above is the tab's main view. Everything else is one
+          tap away, in four named sections that start closed and remember the reader's choice. A closed section
+          does not mount its panels, so it makes no requests either: the desk feed's own query lives inside
+          the charts section (DeskCharts), so the board above never waits for it. */}
+      <QuickDetails id="desk-charts" startClosed label="intraday charts, pivots, the gamma map, squeeze and the playbook">
+        <DeskCharts />
+      </QuickDetails>
+
+      <QuickDetails id="desk-rules" startClosed label="the rule book, the setup log, and how the levels have done">
+        {/* Protocol book: if-then rules for the index, the conditions met now, a counts-only record, and the level-hit log (server/protocolEngine.ts) */}
+        <DeskProtocols />
+        <LevelRecordCard />
+        {/* Setup event log: the rule book, why nothing fires now, the log and its graded summary (server/setupEngine.ts) */}
+        <SetupLogCard />
+      </QuickDetails>
+
+      <QuickDetails id="desk-map" startClosed label="today's option map, and your own chart levels against it">
+        {/* 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */}
+        <OdteMapCard />
+        {/* The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */}
+        <ChartLevelsCard />
+      </QuickDetails>
+
+      <QuickDetails id="desk-research" startClosed label="past releases, the regime read, the edge record and the sizer">
+        {/* Tier-1 releases against the record, and the desk's own chain store (server/researchStore.ts) */}
+        <EventReplayCard />
+        <RegimePredictPanel />
+        {/* Closed-loop edge tracking: rolling hit-rates + threshold tuning suggestions */}
+        <EdgeStatsPanel />
+        {/* Risk-first sizer + net-EV survival waterfall */}
+        <PositionSizer />
+      </QuickDetails>
+
+      {/* EOD Play Maker: personal edition only (trade setups are not offered to subscribers) */}
+      {edition != null && featureAllowed("eod-trade-setup", edition) && (
+        <section>
+          <EodPlayMaker />
+        </section>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The intraday feed (quotes, pivots, gamma map, squeeze, playbook) with its own query. It lives inside the
+ * charts section so the feed is asked for only while that section is open, and the level board above it
+ * never waits on it.
+ */
+function DeskCharts() {
   const [range, setRange] = useState<"1d" | "5d">("1d");
   const [pivotSystem, setPivotSystem] = useState<PivotSystem>("classic");
 
@@ -182,74 +243,29 @@ export default function TradeDesk() {
 
   if (isLoading) return <TradeDeskSkeleton />;
 
-  // The independent panels (regime forecast, edge stats, sizer, EOD play
-  // maker) render whatever the trade-desk feed does. When the feed is 503
-  // (Schwab cannot answer) or partial, the Schwab sections show the state
-  // and reason instead of the whole tab collapsing to one error card.
+  // When the feed is 503 (Schwab cannot answer) or partial, the Schwab sections show the state and reason
+  // instead of the whole section collapsing to one error card.
   const feedErr = isError || !data ? parseUnavailableError(error) : null;
   const secReason = (k: "gammaMap" | "squeeze" | "playbook" | "composite") =>
     data?.sections?.[k]?.reason ?? data?.dataStateReason ?? "Schwab did not answer";
 
-  return (
-    <div className="space-y-4">
-      {/* Cross-tab regime conditioning chip */}
-      <div className="flex items-center gap-2">
-        <RegimeChip origin="tradedesk" />
-      </div>
-
-      {/* Level board: the bull and bear case for the index and the nearest levels across tickers (server/deskBoard.ts) */}
-      <DeskBoard />
-
-      {/* Protocol book: if-then rules for the index, the conditions met now, a counts-only record, and the level-hit log (server/protocolEngine.ts) */}
-      <DeskProtocols />
-      <LevelRecordCard />
-
-      {/* Regime now: the current read and how the drivers score each regime (not a forecast) */}
-      {/* 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */}
-      <OdteMapCard />
-
-      {/* The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */}
-      <ChartLevelsCard />
-
-      {/* Setup event log: the rule book, why nothing fires now, the log and its graded summary (server/setupEngine.ts) */}
-      <SetupLogCard />
-
-      {/* Tier-1 releases against the record, and the desk's own chain store (server/researchStore.ts) */}
-      <EventReplayCard />
-
-      <RegimePredictPanel />
-
-      {/* Closed-loop edge tracking — rolling hit-rates + threshold tuning suggestions */}
-      <EdgeStatsPanel />
-
-      {/* MISSION FIX #2 — risk-first sizer + net-EV survival waterfall */}
-      <PositionSizer />
-
-      {!data ? (
-        <Card className="border-rose-500/30" data-testid="trade-desk-unavailable">
-          <CardContent className="p-4">
-            <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-500">
-              <AlertTriangle className="h-4 w-4" /> Trade Desk feed
-            </div>
-            <UnavailablePanel
-              title="Intraday quotes, pivots, gamma map, squeeze and playbook"
-              state={feedErr?.dataState ?? "unavailable"}
-              reason={feedErr?.reason ?? friendlyError(error, "no response from the server")}
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        <TradeDeskFeed data={data} range={range} setRange={setRange} pivotSystem={pivotSystem} setPivotSystem={setPivotSystem} secReason={secReason} />
-      )}
-
-      {/* EOD Play Maker: personal edition only (trade setups are not offered to subscribers) */}
-      {edition != null && featureAllowed("eod-trade-setup", edition) && (
-        <section>
-          <EodPlayMaker />
-        </section>
-      )}
-    </div>
-  );
+  if (!data) {
+    return (
+      <Card className="border-rose-500/30" data-testid="trade-desk-unavailable">
+        <CardContent className="p-4">
+          <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-500">
+            <AlertTriangle className="h-4 w-4" /> Trade Desk feed
+          </div>
+          <UnavailablePanel
+            title="Intraday quotes, pivots, gamma map, squeeze and playbook"
+            state={feedErr?.dataState ?? "unavailable"}
+            reason={feedErr?.reason ?? friendlyError(error, "no response from the server")}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+  return <TradeDeskFeed data={data} range={range} setRange={setRange} pivotSystem={pivotSystem} setPivotSystem={setPivotSystem} secReason={secReason} />;
 }
 
 function TradeDeskFeed({
