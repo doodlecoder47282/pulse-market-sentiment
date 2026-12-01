@@ -11,6 +11,9 @@ test("a clock time is read from the forms a calendar writes; '24H', 'All Day' an
   assert.equal(clockMinutes("9:45"), 585);
   assert.equal(clockMinutes("03:00 PM"), 900);
   assert.equal(clockMinutes("12:15 am"), 15);
+  assert.equal(clockMinutes("13:30:00"), 810);
+  assert.equal(clockMinutes("2026-12-01T13:30:00Z"), 810);
+  assert.equal(clockMinutes("2026-12-01 08:30:00.000-05:00"), 510);
   for (const none of ["24H", "All Day", "Tentative", "", "&nbsp;", "25:00", "10:75", null, undefined]) assert.equal(clockMinutes(none as any), null, String(none));
 });
 
@@ -62,3 +65,31 @@ test("the morning sheet's label is not title-cased word by word", () => {
   assert.doesNotMatch(c, /font-semibold capitalize/);
   assert.match(c, /r\.name\.charAt\(0\)\.toUpperCase\(\) \+ r\.name\.slice\(1\)/);
 });
+
+test("only exact US rows are US: a country that merely contains 'us', or no country at all, is not", async () => {
+  const { isUs } = await import("../../server/sources/nasdaqClock");
+  for (const yes of ["US", "usa", "United States", " United States "]) assert.equal(isUs(yes), true, yes);
+  for (const no of ["Australia", "Russia", "Belarus", "Cyprus", "Austria", "", null, undefined]) assert.equal(isUs(no as any), false, String(no));
+  const { nasdaqChips } = await import("../../server/econWeek");
+  const chips = nasdaqChips([
+    { date: "2026-12-01", time: "10:00", eventName: "ISM Manufacturing PMI", country: "United States", impact: 0 },
+    { date: "2026-12-01", time: "19:30", eventName: "Unemployment Rate", country: "Australia", impact: 0 },
+    { date: "2026-12-01", time: "08:00", eventName: "Retail Sales", country: "Russia", impact: 0 },
+    // Seen live 2026-12-01: Australian releases with an empty country cell came through as US.
+    { date: "2026-11-30", time: "19:00", eventName: "MI Inflation Gauge", country: "", impact: 0 },
+  ]);
+  assert.deepEqual(chips.map((c) => c.longTitle.split(" · ")[0]), ["ISM Manufacturing PMI"]);
+});
+
+test("an event belongs to its New York calendar day: 7:30 PM ET on Monday is Monday, not Tuesday", async () => {
+  const { etDayOf } = await import("../../server/econWeek");
+  const { etWallToEpochMs } = await import("../../shared/exchangeCalendar");
+  assert.equal(etDayOf(etWallToEpochMs("2026-11-30", 19 * 60 + 30) / 1000), "2026-11-30");
+  assert.equal(etDayOf(etWallToEpochMs("2026-12-01", 10 * 60) / 1000), "2026-12-01");
+  assert.equal(etDayOf(etWallToEpochMs("2026-07-01", 20 * 60 + 30) / 1000), "2026-07-01", "summer too");
+  const f = readFileSync(new URL("../../server/econWeek.ts", import.meta.url), "utf8");
+  assert.match(f, /const key = etDayOf\(ev\.when\);/);
+  assert.match(f, /\$\{ev\.kind\}\|\$\{etDayOf\(ev\.when\)\}\|/, "the duplicate check uses the same day as the buckets");
+  assert.match(f, /if \(!isUs\(row\.country\)\) continue;/);
+});
+
