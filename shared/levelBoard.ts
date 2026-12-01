@@ -332,3 +332,25 @@ export function quoteDayLevels(q: { last?: number | null; prevClose?: number | n
   }
   return { levels, missing };
 }
+
+/**
+ * The board's caveats, said once (Trade Desk, master list V5; seen live 2026-11-30: the same 50-word sentence
+ * about the daily bar sat under SPX, SPY and QQQ, and another under ES and NQ). Each distinct reason is listed
+ * once with the tickers it applies to, in board order. A ticker with no price or no levels is not included:
+ * its row says so itself.
+ */
+export function boardNotes(tickers: Array<{ label: string; quoteState: string; quoteReason: string | null; levelsState: string; levelsReason: string | null }>): Array<{ text: string; tickers: string[] }> {
+  const out: Array<{ text: string; tickers: string[] }> = [];
+  const add = (text: string | null, label: string) => {
+    const t = (text ?? "").trim();
+    if (!t) return;
+    const hit = out.find((n) => n.text === t);
+    if (hit) { if (!hit.tickers.includes(label)) hit.tickers.push(label); } else out.push({ text: t, tickers: [label] });
+  };
+  for (const t of tickers) {
+    if (t.quoteState === "unavailable" || t.levelsState === "unavailable") continue;
+    add(t.quoteReason, t.label);
+    if (t.levelsState === "partial") add(t.levelsReason, t.label);
+  }
+  return out;
+}
