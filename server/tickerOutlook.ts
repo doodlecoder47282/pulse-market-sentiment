@@ -76,15 +76,25 @@ export interface TickerOutlookResponse {
 
 // ---- Bar fetch (shared with pivot endpoint) ----
 
-const _barsCache = new Map<string, { ts: number; bars: any[] }>();
+const _barsCache = new Map<string, { ts: number; bars: any[]; dataMs: number }>();
 const BARS_TTL_MS = 30 * 60 * 1000;
 
-/** When the bars last returned for a symbol were fetched (0: never). A grade needs bars fetched after the close settled. */
+/**
+ * When Schwab answered with these bars: the response's own time, not the time this function ran. The request
+ * layer can serve a copy that is minutes (or, after a failure, hours) old, and a copy taken in session can
+ * hold a running bar. No time on the response: 0, which grades nothing.
+ */
+function barsDataMs(resp: { asOfMs?: number | null } | null | undefined): number {
+  const ms = resp?.asOfMs;
+  return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+/** The data time of the bars last returned for a symbol (0: unknown). A grade needs bars from after the close settled. */
 const _barsFetchedAt = new Map<string, number>();
 
 async function getBarsFor(symbol: string): Promise<any[]> {
   const cached = _barsCache.get(symbol);
-  if (cached && Date.now() - cached.ts < BARS_TTL_MS) { _barsFetchedAt.set(symbol, cached.ts); return cached.bars; }
+  if (cached && Date.now() - cached.ts < BARS_TTL_MS) { _barsFetchedAt.set(symbol, cached.dataMs); return cached.bars; }
   try {
     const resp = await getPriceHistory(symbol, "month", 6, "daily", 1);
     const bars = (resp.candles || [])
@@ -97,11 +107,11 @@ async function getBarsFor(symbol: string): Promise<any[]> {
         close: c.close,
         volume: c.volume,
       }));
-    if (bars.length >= 30) _barsCache.set(symbol, { ts: Date.now(), bars });
-    _barsFetchedAt.set(symbol, Date.now());
+    if (bars.length >= 30) _barsCache.set(symbol, { ts: Date.now(), bars, dataMs: barsDataMs(resp) });
+    _barsFetchedAt.set(symbol, barsDataMs(resp));
     return bars;
   } catch {
-    _barsFetchedAt.set(symbol, cached?.ts ?? 0);
+    _barsFetchedAt.set(symbol, cached?.dataMs ?? 0);
     return cached?.bars ?? [];
   }
 }

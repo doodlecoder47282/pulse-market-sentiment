@@ -125,7 +125,9 @@ test("the store: one row per ticker per day, a live price only, three states, an
   assert.match(o, /if \(needsLeanRead\(leanKey\)\) \{/);
   assert.match(o, /price: q\?\.last \?\? null, quoteMs: q\?\.quoteTimeMs \?\? null/);
   assert.doesNotMatch(o, /recordLean\([^)]*spot[,: ]/, "the card's own spot (cached, or a bar close) is never the recorded price");
-  assert.match(o, /_barsFetchedAt\.set\(symbol, cached\?\.ts \?\? 0\);/, "a failed fetch reports the age of the copy it fell back to");
+  assert.match(o, /_barsFetchedAt\.set\(symbol, barsDataMs\(resp\)\);/, "the bars' time is the response's own, not when the function ran");
+  assert.match(o, /_barsFetchedAt\.set\(symbol, cached\?\.dataMs \?\? 0\);/, "a failed fetch reports the age of the copy it fell back to");
+  assert.doesNotMatch(o, /_barsFetchedAt\.set\(symbol, Date\.now\(\)\)/);
   assert.doesNotMatch(o, /Neither has a measured record/);
   const c = read("client/src/components/TickerOutlookCard.tsx");
   assert.match(c, /data-testid="text-lean-record"/);
