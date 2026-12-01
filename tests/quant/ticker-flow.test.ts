@@ -68,12 +68,18 @@ test("the chart comes first on its tab; the desk follows the chart's ticker but 
   const i = (x: string) => cp.indexOf(x);
   assert.ok(i('data-testid="chart-panel"') < i('<QuickDetails id="chart-context" startClosed '), "the chart is above the market-wide section");
   for (const p of ["<Mag7Panel />", "<FlowStrip />", "<OfiHistogram />"]) assert.ok(i(p) > i('<QuickDetails id="chart-context"'), `${p} is inside the section`);
-  const { tickerSpelling, hasListedOptions } = await import("../../shared/tickerFlow.ts");
+  const { tickerSpelling, hasListedOptions, deskSymbol } = await import("../../shared/tickerFlow.ts");
   assert.deepEqual(["^GSPC", "^VIX", "^NDX"].map(tickerSpelling), ["$SPX", "$VIX", "$NDX"]);
   assert.deepEqual(["SPY", "NVDA", "^GSPC", "SOL", "BTC", "ETH", "AUSD", "BTC-USD", "ETH/USDT", "EURUSD=X", "ES=F", "CL=F", ""].map(hasListedOptions),
     [true, true, true, true, true, true, true, false, false, false, false, false, false], "by format only: SOL, BTC and ETH are listed tickers too");
   const desk = r("components/TickerDesk.tsx");
-  assert.match(desk, /if \(first \|\| !changed \|\| !hasListedOptions\(activeChart\)\) return;/, "the remembered ticker stands on first load; a crypto pair is not followed");
-  assert.match(desk, /^let lastChartSeen: string \| null = null;$/m, "kept outside the component: the Chart tab unmounts, and a ticker clicked on another tab must still be followed");
+  // One ticker for the tab: the cards show the chart's ticker from the first load on, and a pick sets the chart.
+  assert.deepEqual(deskSymbol("SPY", "SNDK"), { symbol: "SPY", follows: true }, "the chart's ticker wins over the remembered one");
+  assert.deepEqual(deskSymbol("^GSPC", "SNDK"), { symbol: "$SPX", follows: true });
+  assert.deepEqual(deskSymbol("BTC-USD", "SNDK"), { symbol: "SNDK", follows: false }, "a pair has no options: the last ticker that has, and the page says so");
+  assert.deepEqual(deskSymbol("", "SPY"), { symbol: "SPY", follows: false });
+  assert.match(desk, /const \{ symbol, follows \} = deskSymbol\(activeChart, last\);/);
+  assert.match(desk, /const s = clean\(raw\);\n\s+if \(s\) focusChart\(s\);/, "picking in the bar changes the chart, with the cleaned spelling (SPX typed reaches the chart as $SPX)");
+  assert.ok(!/lastChartSeen/.test(desk), "no separate desk ticker any more");
   assert.ok(!/useRef/.test(desk));
 });

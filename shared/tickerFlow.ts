@@ -75,6 +75,17 @@ export function hasListedOptions(raw: string): boolean {
   return !!up && !/[-\/]USDT?$|=/.test(up);
 }
 
+/**
+ * The ticker the Chart tab's cards show: always the chart's own, spelled one way. The one exception is a
+ * chart symbol with no listed options (a crypto pair, a future): the cards keep the last ticker that has
+ * them, and `follows` is false so the page can say so.
+ */
+export function deskSymbol(chart: string | null | undefined, lastOptionable: string): { symbol: string; follows: boolean } {
+  const c = String(chart ?? "").trim();
+  if (c && hasListedOptions(c)) { const s = tickerSpelling(c); if (s) return { symbol: s, follows: true }; }
+  return { symbol: lastOptionable, follows: false };
+}
+
 export function flowMoney(n: number): string {
   if (!Number.isFinite(n)) return "";
   if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;

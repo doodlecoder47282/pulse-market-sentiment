@@ -103,7 +103,7 @@ test("the record: counts for both ranges, a range that could not be placed is le
   assert.doesNotMatch(s.sentence, /fair|should/i);
 });
 
-import { impliedForChain, strikeSteps, straddleOf, liveRangeRead, sessionsUntil, expiryLabel, settleToGrade, settleDue, settleDay } from "../../shared/impliedRange";
+import { impliedForChain, straddleOf, liveRangeRead, sessionsUntil, expiryLabel, settleToGrade, settleDue, settleDay } from "../../shared/impliedRange";
 import { sessionCloseMs, etWallToEpochMs } from "../../shared/exchangeCalendar";
 
 function normalChain(mean: number, sd: number, strikes: number[]) {
@@ -114,25 +114,54 @@ function normalChain(mean: number, sd: number, strikes: number[]) {
   return strikes.map((K) => ({ strike: K, callMid: Math.max(call(K), 0.0001), putMid: Math.max(call(K) - (mean - K), 0.0001) }));
 }
 
-test("a stock chain with a dollar step near the price and five further out: the step that leaves least past the ends is used", () => {
-  const strikes = [70, 75, 80, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 105, 110, 115];
-  assert.deepEqual(strikeSteps(strikes).slice(0, 2), [1, 5]);
-  const narrow = impliedForChain(93, normalChain(93, 2, strikes));
-  assert.equal(narrow.state, "ok", narrow.reason ?? "");
-  assert.equal(narrow.bucket, 1, "a 2-point spread sits inside the dollar strikes");
-  const r = rangeOf(narrow.buckets);
-  near(r.q50, 93, 0.2); near(r.q10, 93 - 2.563, 0.3); near(r.q90, 93 + 2.563, 0.3);
-  // A 9-point spread runs far past the dollar strikes: the five-dollar grid reads more of it.
-  const wide = impliedForChain(93, normalChain(93, 9, [60, 65, ...strikes, 120, 125]));
-  assert.equal(wide.state, "ok", wide.reason ?? "");
-  assert.equal(wide.bucket, 5);
+test("uneven strikes (whole dollars beside 0.625 steps, as SNDK lists them) read as one distribution", () => {
+  const strikes = [80, 81.25, 82, 82.5, 83, 83.75, 85, 86.25, 87, 87.5, 88, 88.75, 89.38, 90, 90.63, 91.25, 91.88, 92.5, 93.13, 93.75, 94.38, 95, 95.63, 96.25, 96.88, 97.5, 98.13, 98.75, 100, 101.25, 102.5, 103.75];
+  const ic = impliedForChain(91.78, normalChain(91.78, 4.5, strikes));
+  assert.equal(ic.state, "ok", ic.reason ?? "");
+  assert.equal(ic.diagnostics.strikes, strikes.length);
+  const r = rangeOf(ic.buckets);
+  near(r.q50, 91.78, 0.25); near(r.q25, 91.78 - 0.6745 * 4.5, 0.35); near(r.q75, 91.78 + 0.6745 * 4.5, 0.35);
+  near(r.q10, 91.78 - 1.2816 * 4.5, 0.4); near(r.q90, 91.78 + 1.2816 * 4.5, 0.4);
+  near(chanceAbove(ic.buckets, 95), 0.2371, 0.02);
+  near(1 - (chanceAbove(ic.buckets, 87.5) as number), 0.1708, 0.02);
+  near(ic.buckets.reduce((s0, b) => s0 + b.p, 0), 1, 0.002);
 });
 
-test("too few strikes: unavailable with the reader's own reason, and the straddle still reads", () => {
+test("an evenly spaced chain gives the same answer as the butterfly reader", () => {
+  const strikes = Array.from({ length: 21 }, (_, k) => 90 + k);
+  const q = normalChain(100, 2, strikes);
+  const a = rangeOf(impliedForChain(100, q).buckets), b = rangeOf(impliedClose(100, q, 1).buckets);
+  for (const k of ["q10", "q25", "q50", "q75", "q90"] as const) near(a[k], b[k] as number, 0.05);
+});
+
+test("noisy mids are smoothed into non-decreasing chances; quotes too ragged are refused with the figure", () => {
+  const strikes = Array.from({ length: 25 }, (_, k) => 88 + k);
+  const clean = normalChain(100, 3, strikes);
+  // A two-cent wobble on alternate strikes: the kind of noise a wide bid/ask leaves in a mid.
+  const wobble = clean.map((q, k) => ({ ...q, callMid: (q.callMid as number) + (k % 2 ? 0.02 : -0.02), putMid: (q.putMid as number) + (k % 2 ? 0.02 : -0.02) }));
+  const ic = impliedForChain(100, wobble);
+  assert.equal(ic.state, "ok", ic.reason ?? "");
+  assert.ok(ic.buckets.every((b) => b.p >= 0), "no negative chance");
+  near(rangeOf(ic.buckets).q50, 100, 0.6);
+  const ragged = clean.map((q, k) => ({ ...q, callMid: (q.callMid as number) + (k % 2 ? 0.6 : -0.3), putMid: (q.putMid as number) + (k % 2 ? 0.6 : -0.3) }));
+  const bad = impliedForChain(100, ragged);
+  assert.equal(bad.state, "unavailable");
+  assert.match(bad.reason ?? "", /^the option quotes disagree with any single distribution: lining them up moved the chance of finishing below a strike by (up to \d+ points near the price \(at most 10 accepted\)|\d+ points on average \(at most 5 accepted\))$/);
+  // Impossible prices (out-of-the-money options dearer the further out they are) clip neatly to 0 and 1: refused, not read as a tight range.
+  const nonsense = strikes.map((K) => ({ strike: K, callMid: K >= 100 ? 1 + (K - 100) * 0.5 : 12 - (K - 88) * 0.9, putMid: K <= 100 ? 1 + (100 - K) * 0.5 : 12 - (112 - K) * 0.9 }));
+  const nn = impliedForChain(100, nonsense);
+  assert.equal(nn.state, "unavailable", JSON.stringify(nn.diagnostics));
+  // A week so quiet that the whole range sits between two strikes: said, not placed.
+  const coarse = impliedForChain(100, normalChain(100, 0.3, [70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130]));
+  assert.equal(coarse.state, "unavailable");
+  assert.match(coarse.reason ?? "", /^the strikes are too far apart for this expiry: the middle 80% of the pricing falls inside \d strike gaps?, and 3 are needed to place it$/);
+});
+
+test("too few strikes: unavailable with the count, and the straddle still reads", () => {
   const q = normalChain(93, 2, [91, 92, 93, 94, 95]);
   const r = impliedForChain(93, q);
   assert.equal(r.state, "unavailable");
-  assert.match(r.reason ?? "", /consecutive strikes with two-sided mids; 7 needed/);
+  assert.match(r.reason ?? "", /^5 strikes with a two-sided quote on the side that is read; 7 needed$/);
   near(straddleOf(93, q), 2 * 2 * 0.39894, 0.01);
   assert.equal(straddleOf(93, normalChain(93, 2, [80, 81])), null, "no two-sided strike near the price");
   assert.equal(impliedForChain(93, []).state, "unavailable");
