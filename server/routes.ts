@@ -1330,7 +1330,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  // Force LLM synthesis re-run (skips verdict cache). Body or query supports symbol.
+  // Recompute the rule-based verdict (no language model writes it) (skips verdict cache). Body or query supports symbol.
   app.post("/api/ticker-outlook/synthesis", async (req, res) => {
     try {
       const symbol = String((req.body?.symbol || req.query.symbol || "")).trim().toUpperCase();
