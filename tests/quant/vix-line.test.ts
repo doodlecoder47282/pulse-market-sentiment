@@ -10,13 +10,14 @@ test("the one-day range is VIX x VVIX / 100 / sqrt(252) either way", () => {
   assert.ok(Math.abs(v.move! - 20.9 * 1.01 / Math.sqrt(252)) < 1e-12);
   // The friend's sheet for 2026-12-01: 20.90, range 19.57 to 22.23.
   assert.ok(Math.abs(v.low! - 19.57) < 0.01 && Math.abs(v.high! - 22.23) < 0.01, `${v.low} ${v.high}`);
-  assert.equal(v.sentence, "VIX 20.90. Options on the VIX price a typical one-day move of about 1.33 either way: roughly 19.57 to 22.23 (from VVIX 101.0). A typical move, not a limit: about one day in three ends outside it if the pricing is right.");
+  assert.equal(v.sentence, "VIX 20.90. VVIX 101.0 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 1.33 points: roughly 19.57 to 22.23. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more.");
+  assert.doesNotMatch(v.sentence, /one day in three|price a typical/);
 });
 
 test("no VVIX: the level without a range, and why; no VIX: said as no reading", () => {
   const a = vixLine({ vix: 20.67, vvix: null });
   assert.equal(a.state, "no_range");
-  assert.equal(a.sentence, "VIX 20.67. No one-day range: VVIX, which it is worked out from, has no reading.");
+  assert.equal(a.sentence, "VIX 20.67. No one-day band: VVIX, which it is worked out from, has no reading.");
   for (const bad of [null, undefined, 0, NaN, -3]) assert.equal(vixLine({ vix: bad as any, vvix: 100 }).state, "unavailable");
   assert.equal(vixLine({ vix: 20, vvix: 0 }).state, "no_range");
 });
@@ -27,8 +28,19 @@ test("a stale quote is said; no rule-of-thumb reading is given", () => {
   assert.doesNotMatch(vixLine({ vix: 20, vvix: 100 }).sentence, /chop|downside|upside|bull|bear|expect/i);
 });
 
+test("loading says nothing; a failed page read is not blamed on a source; outside the session the readings are named as the last session's", () => {
+  assert.equal(vixLine({ vix: null, vvix: null, loading: true }).sentence, "");
+  assert.equal(vixLine({ vix: null, vvix: null, loading: true }).state, "loading");
+  assert.equal(vixLine({ vix: null, vvix: null, failed: true }).sentence, "VIX: not available just now (the page's market read failed).");
+  assert.equal(vixLine({ vix: null, vvix: 100 }).sentence, "VIX: no reading just now.");
+  assert.match(vixLine({ vix: 20, vvix: 100, sessionOpen: false }).sentence, / Market closed: these are the last session's readings\.$/);
+  assert.doesNotMatch(vixLine({ vix: 20, vvix: 100, sessionOpen: true }).sentence, /Market closed/);
+});
+
 test("the line is on the Signals tab under the Today card, from values the page already has", () => {
   const d = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
   assert.match(d, /data-testid="today-vix-line"/);
-  assert.match(d, /vixLine\(\{ vix: vol\.vix\.value, vvix: vol\.vvix\.value, stale: vol\.vix\.stale === true \|\| vol\.vvix\.stale === true \}\)\.sentence/);
+  assert.match(d, /vix: vol\.vix\.value, vvix: vol\.vvix\.value, stale: vol\.vix\.stale === true \|\| vol\.vvix\.stale === true,/);
+  assert.match(d, /loading: isLoading, failed: isError && !data,/);
+  assert.match(d, /return line\.sentence \? <p /, "nothing is drawn while loading");
 });
