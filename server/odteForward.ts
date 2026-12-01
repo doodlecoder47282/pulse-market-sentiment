@@ -14,6 +14,7 @@ import { contractStyle, contractYears, expiryOfKey, ivForClock } from "./chainCl
 import { timeToExpiry } from "./timeToExpiry";
 import { etDate, nextTradingDay, REGULAR_OPEN_MIN, sessionCloseMinutes, sessionMinutes, weekLastTradingDay } from "./exchangeCalendar";
 import { gamma as bsGammaOurClock } from "./greeks";
+import { recomputeLevels, summarizeRecheck, type CheckContract, type LevelRecheck } from "../shared/odteLevelCheck";
 import { charmTiltNorm, contractExposure } from "./greekExposure";
 import { normCdf, wienerMap } from "../shared/odteWiener";
 import { compareCloseDistributions, impliedClose } from "../shared/impliedClose";
@@ -248,6 +249,9 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
   const twoSidedByStyle = new Map<string, Map<number, { callMid: number | null; putMid: number | null }>>();
   // Strike and side whose row quote already comes from a close-settled contract.
   const rowQuotePm = new Map<string, boolean>();
+  // The raw inputs of every contract counted, handed to the second calculation that checks the levels
+  // (shared/odteLevelCheck.ts): quotes, weight and time only, nothing this function worked out from them.
+  const checkContracts: CheckContract[] = [];
   for (const { side, map } of passes) {
     const strikes = map?.[nearestKey] || {};
     for (const sk of Object.keys(strikes)) {
@@ -293,6 +297,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
         else { row.putOI += oi; if (takeQuote) { row.putMid = mid; row.putIV = ivPct; row.T = T; } }
         const weight = contractWeight(oi, vol); // hybrid by default: 0DTE OI is stale by design, volume carries intraday info
         if (weight <= 0) continue;
+        checkContracts.push({ strike, side, weight, bid: Number(c.bid), ask: Number(c.ask), vendorIv: rawIV > 0 && rawIV < 500 ? rawIV / 100 : 0, T });
         const sigma = sigmaClock;
         const sign = side === "C" ? 1 : -1;
         // GEX in $ per 1% move (gamma x contracts x 100 x S^2 x 0.01) on the
@@ -336,7 +341,9 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     r: FLIP_RATE,
     q: FLIP_DIV_YIELD,
     expiryKeys: [nearestKey],
-    weight: (c: any) => contractWeight(Number(c?.openInterest) || 0, Number(c?.totalVolume) || 0),
+    // Cleaned like the exposures above (Schwab sends -999 for "no value"): the turning point and the
+    // exposures must count the same contracts.
+    weight: (c: any) => contractWeight(Math.max(0, schwabNum(c?.openInterest) ?? 0), Math.max(0, schwabNum(c?.totalVolume) ?? 0)),
     lowPct: 0.95,
     highPct: 1.05,
     nLevels: 101,
@@ -377,6 +384,14 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
 
   // ── path: 27 points (~every 15 min) ──
   const gexValid = validGammaCount >= 10; // need a real greek surface to trust regime/levels
+  // The levels worked out a second time by separate code from the raw inputs (shared/odteLevelCheck.ts). A
+  // failure of the check itself leaves it null: the card then says the check did not run, never "match".
+  let levelRecheck: LevelRecheck | null = null;
+  if (gexValid) {
+    try {
+      levelRecheck = summarizeRecheck(rows.map((r) => ({ strike: r.strike, gex: r.gex })), recomputeLevels({ spot, contracts: checkContracts, r: FLIP_RATE, q: FLIP_DIV_YIELD }));
+    } catch { levelRecheck = null; }
+  }
   const regime = !gexValid ? "indeterminate" : netGex >= 0 ? "long_gamma" : "short_gamma";
   const pinPullMax = regime === "long_gamma" && pin != null ? Math.min(0.6, pinMag / totalAbsGex) : 0;
   // Charm tilt: dealer charm flow to the close ($, = -netCharm) over gross
@@ -510,6 +525,7 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     netGexUnits: "$ per 1% spot move (dealer-signed)", netCharmUnits: "$ dealer delta-notional change to settlement, spot and vol held",
     gexBasis: "Black-Scholes gamma (r 5%, q 1.3%), time to the real settlement instant, sigma solved from the mid inside 3 days; same basis as Killbox and the gamma flip",
     gexContracts: { priced: validGammaCount, unpriced: unpricedGammaCount },
+    levelRecheck,
     levels: gexValid ? { callWall, putWall, gammaFlip: gammaFlip != null ? +gammaFlip.toFixed(0) : null, pin } : { callWall: null, putWall: null, gammaFlip: null, pin: null },
     flipInputs: flipInputs({ weight: weightMode === "oi" ? "open_interest" : "oi_plus_quarter_volume", universe: "single-expiry", expiryKeys: [nearestKey] }),
     weightTotals: { oi: totalOI, volume: totalVol },

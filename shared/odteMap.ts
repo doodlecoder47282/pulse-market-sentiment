@@ -17,6 +17,8 @@ import type { WienerMap } from "./odteWiener";
 export interface ForwardStrike { strike: number; gex: number; callOI: number; putOI: number }
 
 /** The fields of the /api/odte/forward payload the composer reads. */
+import { compareLevels } from "./odteLevelCheck";
+
 export interface ForwardLike {
   symbol: string;
   asOf: string;
@@ -46,6 +48,8 @@ export interface ForwardLike {
   weighting?: import("./gammaBasis").GammaWeighting | null;
   /** The Wiener baseline (shared/odteWiener.ts), when the forward computed one. */
   wiener?: WienerMap | null;
+  /** The levels worked out a second time by separate code (shared/odteLevelCheck.ts); null when that did not run. */
+  levelRecheck?: import("./odteLevelCheck").LevelRecheck | null;
 }
 
 export type MapLabel = "pin" | "wall above" | "magnet below" | "pocket above" | "pocket below" | "shelf" | "pocket";
@@ -131,6 +135,12 @@ export interface OdteMap {
   weighting: import("./gammaBasis").GammaWeighting | null;
   /** The Wiener level odds at the time of this map (kept with the morning plan and scored after the close). */
   wiener: WienerSnapshot | null;
+  /**
+   * The ceiling, floor, pin level and turning point compared with a second, separate calculation. null when
+   * the map is not priced, the second calculation did not run, or this map was composed with non-default
+   * bands (the check uses the default ones).
+   */
+  levelCheck: import("./odteLevelCheck").LevelCheck | null;
 }
 
 export type WienerSnapshot = Pick<WienerMap, "state" | "spot" | "sigmaToClose" | "minutesLeft" | "levels">;
@@ -153,6 +163,11 @@ export function etDateOf(iso: string): string {
   const p: Record<string, string> = {};
   for (const x of new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d)) p[x.type] = x.value;
   return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** The comparison must never take the map down with it: a throw is "not checked" (null), never a match. */
+function safeLevelCheck(served: Parameters<typeof compareLevels>[0], re: Parameters<typeof compareLevels>[1]): ReturnType<typeof compareLevels> | null {
+  try { return compareLevels(served, re); } catch { return null; }
 }
 
 export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
@@ -346,6 +361,9 @@ export function composeOdteMap(f: ForwardLike, opts: ComposeOptions): OdteMap {
     weighting: f.weighting ?? null,
     wiener: f.wiener && f.wiener.state === "ok"
       ? { state: f.wiener.state, spot: f.wiener.spot, sigmaToClose: f.wiener.sigmaToClose, minutesLeft: f.wiener.minutesLeft, levels: f.wiener.levels }
+      : null,
+    levelCheck: gexOk && f.levelRecheck && opts.bandPct == null && opts.minShare == null
+      ? safeLevelCheck({ pin: pinRow?.strike ?? null, ceiling: wallAbove?.strike ?? null, floor: magnetBelow?.strike ?? null, turningPoint: flip, spot }, f.levelRecheck)
       : null,
   };
 }
