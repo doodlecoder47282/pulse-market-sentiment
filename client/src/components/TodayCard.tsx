@@ -15,6 +15,8 @@
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
 import { WithVolumeCompare, OptionDataFacts } from "@/components/OiOnlyCompare";
 import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
+import { levelSheet } from "@shared/levelSheet";
+import { levelCheckLine } from "@shared/odteLevelCheck";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
@@ -114,6 +116,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     readAtMs: (m as any).dataFacts?.indexQuoteTime === false ? null : (m.chainAsOfMs ?? null),
   });
 
+  // What is above and below the price, in order (shared/levelSheet.ts), from the same levels the tiles show.
+  const sheet = levelSheet({ spot, above, below, aboveIsPin, belowIsPin, high: m.range.high, low: m.range.low, ladders: m.ladders });
+
   return (
     <Card data-testid="today-card">
       <CardContent className="min-h-[224px] space-y-3 p-3 sm:p-4">
@@ -167,20 +172,39 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               </div>
             </div>
 
+            {/* The levels compared with a second, separate calculation (shared/odteLevelCheck.ts). A match is one quiet
+                line; a difference is in amber and stays in view; no check is said as no check, never as a match. */}
+            <p
+              className={`text-[11px] ${m.levelCheck?.state === "differs" ? "rounded border border-amber-500/50 bg-amber-500/10 px-2 py-1 font-medium text-amber-200" : "text-muted-foreground"}`}
+              data-testid="today-level-check"
+              data-state={m.levelCheck?.state ?? "none"}
+              title={m.levelCheck?.basis}
+            >
+              {levelCheckLine(m.levelCheck)}
+            </p>
+
             {/* A fallback to the blended count is a state of the levels themselves, so it stays in view. */}
             {showCompare && (
               <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
             )}
             {unpriced && <p className="text-xs text-amber-300" data-testid="today-unpriced">{unpriced}</p>}
 
-            {plan.path.length > 0 && (
-              <div data-testid="today-path-steps">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">What to watch, step by step</div>
-                <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm leading-snug">
-                  {plan.path.map((line, i) => <li key={i}>{line}</li>)}
-                </ol>
+            {/* The level sheet (shared/levelSheet.ts; owner 2026-12-01): what sits above the price and what sits
+                below it, in order. Descriptive: the order is distance, not a forecast. The four-step list it
+                replaces is one tap away, in the notes under the record. */}
+            <div className="space-y-1.5" data-testid="today-level-sheet">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {([["above", "Above the price", sheet.above, "border-rose-500/40"], ["below", "Below the price", sheet.below, "border-emerald-500/40"]] as const).map(([key, title, side, tone]) => (
+                  <div key={key} className={`rounded-md border ${tone} bg-background/40 p-2`} data-testid={`today-sheet-${key}`} data-kind={side.kind}>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</div>
+                    <p className="mt-0.5 text-sm font-medium leading-snug">{side.lines[0]}</p>
+                    {side.lines.slice(1).map((l) => <p key={l} className="text-xs leading-snug text-muted-foreground">{l}</p>)}
+                  </div>
+                ))}
               </div>
-            )}
+              {flip != null && plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
+              <p className="text-xs text-muted-foreground" data-testid="today-sheet-order">{sheet.order}</p>
+            </div>
 
             {/* the position bar repeats the tiles: from 640 px only, so the phone gets to the path sooner */}
             <div className="hidden space-y-1 sm:block">
@@ -211,6 +235,15 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             <details className="text-xs text-muted-foreground" data-testid="today-about">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How these levels are counted, and when they were read</summary>
               <div className="mt-1 space-y-1.5">
+                <p data-testid="today-sheet-rule">{sheet.rule}</p>
+                {plan.path.length > 0 && (
+                  <div data-testid="today-path-steps">
+                    <div className="font-semibold uppercase tracking-wider">What to watch, step by step</div>
+                    <ol className="mt-1 list-decimal space-y-1 pl-5 leading-snug">
+                      {plan.path.map((line, i) => <li key={i}>{line}</li>)}
+                    </ol>
+                  </div>
+                )}
                 {!showCompare && (
                 <WithVolumeCompare served={{ ceiling: m.landmarks.wallAbove ?? null, floor: m.landmarks.magnetBelow ?? null, turningPoint: m.landmarks.flip ?? null }} withVolume={(m as any).withVolume} fallback={(m as any).weightFallback} intraday={(m as any).dataFacts?.intraday} volume={(m as any).dataFacts?.volume} testId="today-with-volume" />
                 )}

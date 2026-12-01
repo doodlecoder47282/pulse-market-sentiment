@@ -236,6 +236,17 @@ export function noExpiryInOneDayWindow(ms: number = Date.now()): boolean {
 }
 
 /** Regular-session minutes on a date: 390, 210 on half days, 0 when closed. */
+/**
+ * True when none of the next `days` calendar days after the ET date of `ms` is a trading day (a Friday before
+ * a Monday holiday, the Thursday before Good Friday). On such a day no option expires 1 to `days` days out,
+ * so a scan for those expiries correctly finds nothing.
+ */
+export function noSessionInNextDays(ms: number = Date.now(), days = 3): boolean {
+  const today = etDate(ms);
+  for (let d = 1; d <= days; d++) if (isTradingDay(addDays(today, d))) return false;
+  return true;
+}
+
 export function sessionMinutes(date: IsoDate): number {
   const m = sessionCloseMinutes(date);
   return m == null ? 0 : m - REGULAR_OPEN_MIN;
