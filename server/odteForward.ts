@@ -490,7 +490,10 @@ async function buildOdteForwardWith(symbolIn: string, nowMs: number, depsIn: Odt
     .map((c: any) => {
       const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(c.datetime));
       const m = (parseInt(p.find((x) => x.type === "hour")?.value || "0", 10) % 24) * 60 + parseInt(p.find((x) => x.type === "minute")?.value || "0", 10);
-      return { min: m, close: +Number(c.close).toFixed(2) };
+      // high and low ride along for the morning sheet (shared/morningSheet.ts): "reached" needs the bar's range, not its close.
+      const hl = (x: unknown, fallback: number) => (Number.isFinite(Number(x)) ? +Number(x).toFixed(2) : fallback);
+      const close = +Number(c.close).toFixed(2);
+      return { min: m, close, high: hl(c.high, close), low: hl(c.low, close) };
     })
     // Completed bars only: a bar still forming (its end after now) is left out.
     .filter((x: { min: number }) => x.min >= OPEN && (todayClose == null || x.min < todayClose) && (sessionState !== "intraday" || x.min + 5 <= nowMin));
