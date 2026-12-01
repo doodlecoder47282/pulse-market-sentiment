@@ -5,6 +5,7 @@
 
 import { etTimeLabel } from "@shared/etTime";
 import { levelsMatchChart } from "@shared/chartLevels";
+import { chartPriceNote } from "@shared/chartPriceNote";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -204,7 +205,10 @@ export default function ChartPanel() {
     const up = (ohlc.changePct ?? 0) > 0;
     const down = (ohlc.changePct ?? 0) < 0;
     const color = up ? "text-emerald-400" : down ? "text-rose-400" : "text-muted-foreground";
-    return { price: ohlc.price, changePct: ohlc.changePct, color };
+    // The price is the last bar's close. When that bar is not current (before the open, after the close),
+    // say when it is from: the page header shows the latest quote and the two differ.
+    const lastBar = ohlc.candles?.[ohlc.candles.length - 1]?.t ?? null;
+    return { price: ohlc.price, changePct: ohlc.changePct, color, note: chartPriceNote(lastBar, ohlc.interval, Date.now()) };
   }, [ohlc]);
 
   return (
@@ -306,6 +310,9 @@ export default function ChartPanel() {
                       ? `${priceDisplay.changePct >= 0 ? "+" : ""}${priceDisplay.changePct.toFixed(2)}%`
                       : "—"}
                   </div>
+                  {priceDisplay.note && (
+                    <div className="text-[11px] text-muted-foreground" data-testid="text-chart-price-note">{priceDisplay.note}</div>
+                  )}
                 </>
               )}
               {ohlc && engine !== "tv" && (
