@@ -5,6 +5,7 @@
 // on this device. Each card says what it rests on; none of them is a forecast.
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
+import TickerMovesCard from "@/components/TickerMovesCard";
 import TickerHeatmapCard from "@/components/TickerHeatmapCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
@@ -62,6 +63,7 @@ export default function TickerDesk() {
           <button type="submit" className="min-h-[44px] rounded border border-border/60 px-3 text-xs text-muted-foreground hover:text-foreground lg:min-h-0 lg:py-1.5" data-testid="ticker-desk-go">show</button>
         </form>
       </div>
+      <TickerMovesCard symbol={symbol} />
       <TickerHeatmapCard symbol={symbol} />
       <TickerFlowCard symbol={symbol} />
       <OffExchangeCard symbol={symbol} />
