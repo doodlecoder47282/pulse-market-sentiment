@@ -43,5 +43,7 @@ test("wiring: one route option, the same compose rules, shown on the card for th
   assert.match(routes, /composeOdteMap\(b, \{ edition: editionFromEnv\(\) \}\)/);
   const fwd = readFileSync("server/odteForward.ts", "utf8");
   assert.match(fwd, /const takeQuote = isPm \|\| !rowQuotePm\.get\(styleKey\);/, "a row's quote comes from one settlement style");
-  assert.match(readFileSync("client/src/components/TodayCard.tsx", "utf8"), /\{priced && symbol === "\$SPX" && <TodayWeek symbol=\{symbol\} active=\{active\} \/>\}/);
+  // 2026-12-01 (V26): this week's levels start closed (one tap away), still for the index only.
+  const card = readFileSync("client/src/components/TodayCard.tsx", "utf8");
+  assert.match(card, /\{priced && symbol === "\$SPX" && \(\s*<QuickDetails id="today-week"[^>]*startClosed>[\s\S]{0,200}<TodayWeek symbol=\{symbol\} active=\{active\} \/>/);
 });

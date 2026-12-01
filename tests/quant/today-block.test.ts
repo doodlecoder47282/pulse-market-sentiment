@@ -78,7 +78,8 @@ test("the card opens with the read, closes with the path, sits above the stock s
   assert.match(card, /data-testid="today-open-map"/, "a plain link to the full option map remains");
   assert.match(card, /above, below, aboveIsPin, belowIsPin, flip,/, "the sentence is built from the same values the tiles show");
   assert.match(card, /enabled: active,\n\s*refetchInterval: active \? 60_000 : false/, "re-enabling refetches stale data at once: no old read on return to the tab");
-  assert.match(card, /<div className="hidden space-y-1 sm:block">/, "the position bar repeats the tiles and is left off phones");
+  // 2026-12-01 (V26): the position bar repeated the tiles and the morning sheet; it is gone at every width.
+  assert.doesNotMatch(card, /<div className="hidden space-y-1 sm:block">/, "the position bar is gone");
   const dash = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
   assert.ok(dash.indexOf('data-testid="today-block"') < dash.indexOf('data-testid="stock-research-workspace"'));
   assert.match(dash, /className="mb-4" data-testid="today-block"/, "a gap before the stock search");
