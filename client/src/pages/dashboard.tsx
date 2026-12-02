@@ -590,7 +590,7 @@ export default function Dashboard() {
             </div>
           )}
           {/* Ticker lookup (was stock research, which overlapped the Chart tab): opens the ticker on the Chart tab. */}
-          <div hidden={activeTab !== "signals"} className="mb-4" data-testid="stock-research-workspace">
+          <div hidden={activeTab !== "signals"} data-testid="stock-research-workspace" className="mb-4">
             <ErrorBoundary label="Ticker lookup"><TickerLookup /></ErrorBoundary>
           </div>
 
