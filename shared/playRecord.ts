@@ -10,7 +10,14 @@
 // Counts, never a rate without its n. Pure, no I/O.
 import { etDate, sessionCloseMs, sessionOpenMs, isRegularSessionOpen, type IsoDate } from "./exchangeCalendar";
 
-export type PlayOutcome = "not fired" | "target first" | "stop first" | "same bar" | "neither by the close";
+export type PlayOutcome = "not fired" | "target first" | "stop first" | "same bar" | "neither by the close" | "not graded";
+/** A plan still ungraded this many calendar days after its session is marked "not graded": its 5-minute bars are no longer served. */
+export const PLAY_GIVE_UP_DAYS = 12;
+/** True when a plan's session is too old for its bars to be read. */
+export function playTooOld(day: IsoDate, nowMs: number): boolean {
+  const close = sessionCloseMs(day);
+  return close != null && nowMs - close > PLAY_GIVE_UP_DAYS * 86_400_000;
+}
 export interface PlayPlan { side: "up" | "down"; trigger: number; stop: number; target: number }
 export interface Bar5 { t: number; high: number; low: number; close: number }
 
@@ -71,12 +78,13 @@ export function playGradeDue(day: IsoDate, nowMs: number): boolean {
   return close != null && nowMs >= close + PLAY_GRADE_MARGIN_MS;
 }
 
-export interface PlayRecordSummary { saved: number; waiting: number; graded: number; fired: number; target: number; stop: number; sameBar: number; neither: number; sentence: string }
+export interface PlayRecordSummary { saved: number; waiting: number; lost: number; graded: number; fired: number; target: number; stop: number; sameBar: number; neither: number; sentence: string }
 
 export function summarizePlays(rows: ReadonlyArray<{ outcome: PlayOutcome | null }>, scope: string): PlayRecordSummary {
-  const c = { saved: rows.length, waiting: 0, graded: 0, fired: 0, target: 0, stop: 0, sameBar: 0, neither: 0 };
+  const c = { saved: rows.length, waiting: 0, lost: 0, graded: 0, fired: 0, target: 0, stop: 0, sameBar: 0, neither: 0 };
   for (const r of rows) {
     if (r.outcome == null) { c.waiting++; continue; }
+    if (r.outcome === "not graded") { c.lost++; continue; }
     c.graded++;
     if (r.outcome === "not fired") continue;
     c.fired++;
@@ -84,8 +92,9 @@ export function summarizePlays(rows: ReadonlyArray<{ outcome: PlayOutcome | null
   }
   const head = `Record of these triggers for ${scope}`;
   if (!c.saved) return { ...c, sentence: `${head}: not measured yet. Each side's plan is saved at the first read in a regular session (from 9:45 AM ET) and graded after that session's close.` };
-  if (!c.graded) return { ...c, sentence: `${head}: not measured yet. ${c.saved} saved, waiting for the session to close.` };
-  const wait = c.waiting ? ` ${c.waiting} more waiting for their session to close.` : "";
+  const lost = c.lost ? ` ${c.lost} could not be graded (not read again while their bars were available).` : "";
+  if (!c.graded) return { ...c, sentence: `${head}: not measured yet. ${c.waiting ? `${c.waiting} saved, waiting to be graded after the close.` : "None graded."}${lost}` };
+  const wait = `${c.waiting ? ` ${c.waiting} more waiting to be graded.` : ""}${lost}`;
   if (!c.fired) return { ...c, sentence: `${head}: ${c.graded} graded, none fired (no hourly close through the trigger that session).${wait}` };
   const few = c.fired < PLAY_RECORD_MIN_FIRED ? ` Too few to read (under ${PLAY_RECORD_MIN_FIRED} fired).` : "";
   const extra = [c.sameBar ? `${c.sameBar} touched both inside one 5-minute bar (not decided)` : "", c.neither ? `${c.neither} reached neither by the close` : ""].filter(Boolean).join("; ");

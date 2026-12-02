@@ -1,7 +1,7 @@
 // The play card's record: when a plan is saved, how it is graded, and the counts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gradePlay, livePlayRead, validPlan, playGradeDue, summarizePlays, type Bar5, type PlayPlan } from "../../shared/playRecord";
+import { gradePlay, livePlayRead, validPlan, playGradeDue, playTooOld, summarizePlays, type Bar5, type PlayPlan } from "../../shared/playRecord";
 import { etWallToEpochMs, sessionCloseMs } from "../../shared/exchangeCalendar";
 
 const DAY = "2026-12-02";
@@ -52,8 +52,11 @@ test("an hour that ended before the read does not fire the plan; the downside mi
 
 test("the record is counts, with every bucket named and nothing a rate without its n", () => {
   assert.match(summarizePlays([], "SNDK").sentence, /^Record of these triggers for SNDK: not measured yet\. Each side's plan is saved/);
-  assert.equal(summarizePlays([{ outcome: null }, { outcome: null }], "SNDK").sentence, "Record of these triggers for SNDK: not measured yet. 2 saved, waiting for the session to close.");
-  assert.equal(summarizePlays([{ outcome: "not fired" }, { outcome: "not fired" }, { outcome: null }], "SNDK").sentence, "Record of these triggers for SNDK: 2 graded, none fired (no hourly close through the trigger that session). 1 more waiting for their session to close.");
+  assert.equal(summarizePlays([{ outcome: null }, { outcome: null }], "SNDK").sentence, "Record of these triggers for SNDK: not measured yet. 2 saved, waiting to be graded after the close.");
+  assert.equal(summarizePlays([{ outcome: "not graded" }], "SNDK").sentence, "Record of these triggers for SNDK: not measured yet. None graded. 1 could not be graded (not read again while their bars were available).");
+  const close = sessionCloseMs(DAY) as number;
+  assert.deepEqual([playTooOld(DAY, close + 11 * 86_400_000), playTooOld(DAY, close + 13 * 86_400_000)], [false, true]);
+  assert.equal(summarizePlays([{ outcome: "not fired" }, { outcome: "not fired" }, { outcome: null }], "SNDK").sentence, "Record of these triggers for SNDK: 2 graded, none fired (no hourly close through the trigger that session). 1 more waiting to be graded.");
   const s = summarizePlays([{ outcome: "target first" }, { outcome: "target first" }, { outcome: "stop first" }, { outcome: "same bar" }, { outcome: "neither by the close" }, { outcome: "not fired" }, { outcome: "not fired" }], "every ticker read");
   assert.deepEqual([s.graded, s.fired, s.target, s.stop, s.sameBar, s.neither], [7, 5, 2, 1, 1, 1]);
   assert.equal(s.sentence, "Record of these triggers for every ticker read: 5 of 7 fired. Of those 5, the first target came before the stop in 2 and the stop came first in 1; 1 touched both inside one 5-minute bar (not decided); 1 reached neither by the close. Too few to read (under 20 fired). Same session only.");

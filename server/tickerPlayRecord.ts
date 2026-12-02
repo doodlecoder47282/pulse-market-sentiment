@@ -14,7 +14,7 @@ import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { OFF_EXCHANGE_MIN_PRINTS } from "../shared/offExchange";
 import { mergeLevels, type SourcedLevel } from "../shared/tickerRead";
 import { playCard } from "../shared/tickerPlay";
-import { gradePlay, livePlayRead, playGradeDue, summarizePlays, validPlan, type Bar5, type PlayOutcome, type PlayRecordSummary } from "../shared/playRecord";
+import { gradePlay, livePlayRead, playGradeDue, playTooOld, summarizePlays, validPlan, type Bar5, type PlayOutcome, type PlayRecordSummary } from "../shared/playRecord";
 import { getOptionChainLadder, getPriceHistory } from "./schwab";
 import { buildThermalHeatmap } from "./thermalHeatmap";
 import { getOffExchangeView } from "./offExchangeStore";
@@ -93,7 +93,20 @@ async function gradeDue(key: string, nowMs: number): Promise<void> {
     if (!playGradeDue(r.day, dataMs)) continue;
     const o = gradePlay({ side: r.side, trigger: r.trigger_px, stop: r.stop_px, target: r.target_px }, r.day, r.read_ms, bars);
     if (o != null) set.run(o, nowMs, key, r.day, r.side);
+    // Too old for its bars to be served: said as that, never left "waiting".
+    else if (playTooOld(r.day, nowMs)) set.run("not graded", nowMs, key, r.day, r.side);
   }
+}
+
+/** A ticker opened once would never be graded: each read also grades up to two other tickers with a plan due, at most once every ten minutes. */
+let _lastSweepMs = 0;
+async function sweepOthers(except: string, nowMs: number): Promise<void> {
+  if (nowMs - _lastSweepMs < 10 * 60_000) return;
+  _lastSweepMs = nowMs;
+  try {
+    const due = (sqlite.prepare("SELECT DISTINCT ticker, day FROM play_plans WHERE outcome IS NULL AND ticker != ? ORDER BY day").all(except) as { ticker: string; day: string }[]).filter((r) => playGradeDue(r.day, nowMs));
+    for (const t of Array.from(new Set(due.map((r) => r.ticker))).slice(0, 2)) { try { await gradeDue(t, nowMs); } catch { /* next sweep */ } }
+  } catch { /* never into the read */ }
 }
 
 export async function buildPlayRecord(raw: string, nowMs: number = Date.now()): Promise<PlayRecordResponse> {
@@ -118,6 +131,7 @@ export async function buildPlayRecord(raw: string, nowMs: number = Date.now()): 
     }
   } catch { /* saving never breaks the read */ }
   try { await gradeDue(key, nowMs); } catch { /* graded at a later read */ }
+  void sweepOthers(key, nowMs);
   const mine = rows(key);
   return {
     state: "ok", symbol: key,
