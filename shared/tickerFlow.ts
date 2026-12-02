@@ -93,3 +93,39 @@ export function flowMoney(n: number): string {
   if (n >= 1e3) return `$${Math.round(n / 1e3)}K`;
   return `$${Math.round(n)}`;
 }
+
+/** The play card's flow line counts unusual contracts expiring within this many days. Hand-set. */
+export const ACTIVE_FLOW_DAYS = 15;
+
+export interface ActiveFlow { up: number; down: number; middle: number; contracts: number; lean: "up" | "down" | "mixed" | "none"; line: string }
+
+/**
+ * Dollars in unusual near-dated contracts, split by where each one's LAST trade printed against its quote:
+ * calls at or above the ask and puts at or below the bid lean up; puts at or above the ask and calls at or
+ * below the bid lean down; a last trade at the middle is counted for neither. One trade stands in for a
+ * contract's whole session, and a print at the ask does not say who traded or why: the line says so.
+ * "Mostly" needs one side at least twice the other.
+ */
+export function activeFlow(contracts: FlowContractIn[] | null | undefined, maxDte: number = ACTIVE_FLOW_DAYS): ActiveFlow {
+  let up = 0, down = 0, middle = 0, n = 0;
+  for (const c of contracts ?? []) {
+    if (!(c.type === "C" || c.type === "P") || !Number.isFinite(c.notional) || !(c.notional > 0) || !Number.isFinite(c.dte) || c.dte < 0 || c.dte > maxDte) continue;
+    n++;
+    const atAsk = c.tag === "AT_ASK" || c.tag === "ABOVE_ASK", atBid = c.tag === "AT_BID" || c.tag === "BELOW_BID";
+    if ((c.type === "C" && atAsk) || (c.type === "P" && atBid)) up += c.notional;
+    else if ((c.type === "P" && atAsk) || (c.type === "C" && atBid)) down += c.notional;
+    else middle += c.notional;
+  }
+  // The summary word only says where more of the dollars sit; it is not a direction call.
+  const lean: ActiveFlow["lean"] = !(up + down > 0) ? "none" : up >= 2 * down ? "up" : down >= 2 * up ? "down" : "mixed";
+  const scope = `unusual contracts expiring within ${maxDte} days`;
+  const what = "Unusual means the contract traded at least twice its open interest in the latest session.";
+  if (!n) return { up, down, middle, contracts: n, lean, line: `Active flow: no ${scope} in the latest session. ${what}` };
+  const parts = [
+    `${flowMoney(up)} in contracts whose last trade was a call at the ask or a put at the bid`,
+    `${flowMoney(down)} in ones whose last trade was a put at the ask or a call at the bid`,
+    ...(middle > 0 ? [`${flowMoney(middle)} last traded at the middle`] : []),
+  ];
+  const more = lean === "up" ? " More of the dollars sit in the first group." : lean === "down" ? " More of the dollars sit in the second group." : "";
+  return { up, down, middle, contracts: n, lean, line: `Active flow (${n} ${scope}): ${parts.join("; ")}.${more} Each contract's whole session is filed by its last trade, which is one print and does not say who traded or why. ${what}` };
+}

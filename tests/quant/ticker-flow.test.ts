@@ -83,3 +83,16 @@ test("the chart comes first on its tab; the desk follows the chart's ticker but 
   assert.ok(!/lastChartSeen/.test(desk), "no separate desk ticker any more");
   assert.ok(!/useRef/.test(desk));
 });
+
+test("active flow: near-dated unusual dollars by where the last trade printed, the middle counted for neither, no claim about who or why", async () => {
+  const { activeFlow } = await import("../../shared/tickerFlow.ts");
+  const c = (type: "C" | "P", notional: number, tag: string | null, dte = 5) => ({ type, strike: 100, expiration: "2026-12-11", dte, volume: 10, openInterest: 2, volOiRatio: 5, isNewStrike: false, notional, tag });
+  const f = activeFlow([c("C", 2_000_000, "AT_ASK"), c("P", 1_000_000, "AT_BID"), c("P", 1_500_000, "ABOVE_ASK"), c("C", 700_000, "BELOW_BID"), c("C", 900_000, null), c("C", 5_000_000, "AT_ASK", 30)]);
+  assert.deepEqual([f.up, f.down, f.middle, f.contracts, f.lean], [3_000_000, 2_200_000, 900_000, 5, "mixed"]);
+  assert.equal(f.line, "Active flow (5 unusual contracts expiring within 15 days): $3.00M in contracts whose last trade was a call at the ask or a put at the bid; $2.20M in ones whose last trade was a put at the ask or a call at the bid; $900K last traded at the middle. Each contract's whole session is filed by its last trade, which is one print and does not say who traded or why. Unusual means the contract traded at least twice its open interest in the latest session.");
+  assert.match(activeFlow([c("P", 4_000_000, "AT_ASK"), c("C", 1_000_000, "AT_ASK")]).line, /More of the dollars sit in the second group\./);
+  assert.equal(activeFlow([c("P", 4_000_000, "AT_ASK"), c("C", 1_000_000, "AT_ASK")]).lean, "down");
+  assert.match(activeFlow([c("C", 1_000_000, null)]).line, /\$0 in contracts whose last trade was a call at the ask or a put at the bid; \$0 in ones .*; \$1\.00M last traded at the middle\./);
+  assert.equal(activeFlow([]).line, "Active flow: no unusual contracts expiring within 15 days in the latest session. Unusual means the contract traded at least twice its open interest in the latest session.");
+  assert.doesNotMatch(f.line, /bullish|bearish|bought|sold|smart|institution|leaning|mostly/i);
+});
