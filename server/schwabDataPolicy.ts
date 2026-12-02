@@ -426,6 +426,25 @@ export function strikeSpacingFor(symbol: string, spot: number | null): number {
   return 5;
 }
 
+/**
+ * The strike step a chain actually has near the price: the middle gap between neighbouring strikes within
+ * 10% of spot, across every expiry in the response. null with fewer than four such strikes.
+ */
+export function observedStrikeSpacing(data: { callExpDateMap?: Record<string, Record<string, unknown>>; putExpDateMap?: Record<string, Record<string, unknown>> } | null | undefined, spot: number): number | null {
+  if (!data || !(spot > 0)) return null;
+  const set = new Set<number>();
+  for (const m of [data.callExpDateMap, data.putExpDateMap]) {
+    for (const ek of Object.keys(m ?? {})) for (const sk of Object.keys((m as any)[ek] ?? {})) {
+      const k = parseFloat(sk);
+      if (Number.isFinite(k) && Math.abs(k - spot) <= 0.1 * spot) set.add(k);
+    }
+  }
+  const ks = [...set].sort((x, y) => x - y);
+  if (ks.length < 4) return null;
+  const gaps = ks.slice(1).map((k, i) => Math.round((k - ks[i]) * 10000) / 10000).filter((g) => g > 0).sort((x, y) => x - y);
+  return gaps.length ? gaps[(gaps.length - 1) >> 1] : null;
+}
+
 export type StrikeCountSemantics = "per_side" | "unknown";
 
 export interface StrikePlan {
@@ -454,12 +473,21 @@ export function chainStrikePlan(args: {
   semantics?: StrikeCountSemantics;
   /** What the request must cover (default "gamma"). */
   coverage?: ChainCoverage;
+  /**
+   * The strike step this symbol's last chain actually had near the price, when known. The table in
+   * strikeSpacingFor guesses a dollar for a $90 stock; a name listed in 0.625 steps then gets about half the
+   * price coverage the plan meant (seen live 2026-12-02: SNDK's weekly chain ended inside its own priced
+   * range). A finer observed step replaces the guess; a coarser one never does.
+   */
+  observedSpacing?: number | null;
 }): StrikePlan {
   const dte = args.dteMax != null && Number.isFinite(args.dteMax) && args.dteMax > 0 ? args.dteMax : 1;
   const iv = args.atmIv != null && Number.isFinite(args.atmIv) && args.atmIv > 0.01 && args.atmIv < 3 ? args.atmIv : DEFAULT_ATM_IV;
   const T = dte / 365;
   const coverage: ChainCoverage = args.coverage ?? "gamma";
-  const spacing = strikeSpacingFor(args.symbol, args.spot);
+  const guessed = strikeSpacingFor(args.symbol, args.spot);
+  const seen = args.observedSpacing != null && Number.isFinite(args.observedSpacing) && args.observedSpacing > 0 ? args.observedSpacing : null;
+  const spacing = seen != null && seen < guessed ? seen : guessed;
   let halfWidthPct: number;
   let basis: string;
   if (coverage === "atm") {

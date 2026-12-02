@@ -222,3 +222,11 @@ test("when the whole chain does not read, the strike series that leaves least pa
   const r = rangeOf(ic.buckets);
   assert.ok(r.q10 != null && r.q90 != null, "the wide series places the middle 80%");
 });
+
+test("when the strikes stop short of the middle 80%, the at-the-money move is given as the simpler figure", () => {
+  const wide: RangeBucket[] = [{ lo: null, hi: 90, p: 0.15 }, { lo: 90, hi: 95, p: 0.35 }, { lo: 95, hi: 100, p: 0.35 }, { lo: 100, hi: null, p: 0.15 }];
+  const r = rangeRead({ symbol: "XYZ", spot: 95, expiryLabel: "Fri Dec 4", sessionsLeft: 2, state: "ok", reason: null, buckets: wide, straddle: 9.07 });
+  assert.equal(r.lines[r.lines.length - 1], "The strikes quoted stop short of the full range, so as a simpler figure: options are priced for a move of about 9.07 either way, roughly 85.93 to 104.07.");
+  const placed = rangeRead({ symbol: "XYZ", spot: 95, expiryLabel: "Fri Dec 4", sessionsLeft: 2, state: "ok", reason: null, buckets: B, straddle: 9.07 });
+  assert.ok(!placed.lines.some((l) => /simpler figure/.test(l)));
+});

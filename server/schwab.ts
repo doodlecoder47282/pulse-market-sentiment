@@ -19,7 +19,7 @@ import { quoteFreshness } from "./quoteFreshness";
 import { gexByStrikeFromChain } from "./gammaProfile";
 import {
   FRESH_TTL_MS, freshTtlMs, schwabDataKind, staleServeDecision, freshFreshness, maxServeAgeMs, cacheEntryUnservable, lastSettledCloseMs,
-  chainStrikePlan, strikeCoverage, inferStrikeCountSemantics, atmIvFromChain, chainIsDelayed,
+  chainStrikePlan, strikeCoverage, inferStrikeCountSemantics, atmIvFromChain, chainIsDelayed, observedStrikeSpacing,
   chainAsOf, chainLadderSegments, mergeChainSegments,
   type SchwabDataKind, type SchwabFreshness, type StrikeCoverage, type StrikeCountSemantics,
   type ChainCoverage, type ChainAsOfBasis, schwabHistoryWindow, serveSettledDailyUnderPressure,
@@ -1178,6 +1178,8 @@ export type OptionChainResponse = OptionChainOk | {
 
 // Last known spot and ATM IV per wire symbol: sizes the next strikeCount.
 const _chainHints = new Map<string, { spot: number; atmIv: number | null; at: number }>();
+// The strike step each symbol's chain was last seen to have near the price: kept apart from the hint above so it outlives it.
+const _chainSpacing = new Map<string, number>();
 let _strikeCountSemantics: StrikeCountSemantics = "unknown";
 
 async function _spotHint(wireSymbol: string): Promise<{ spot: number | null; atmIv: number | null }> {
@@ -1222,7 +1224,7 @@ export async function getOptionChain(
     const hint = await _spotHint(wireSymbol);
     const plan = chainStrikePlan({
       symbol: wireSymbol, spot: hint.spot, dteMax: dte ?? 60, atmIv: hint.atmIv, semantics: _strikeCountSemantics,
-      coverage: opts?.coverage,
+      coverage: opts?.coverage, observedSpacing: _chainSpacing.get(wireSymbol) ?? null,
     });
     const params: Record<string, string | number> = {
       symbol: wireSymbol,
@@ -1264,6 +1266,7 @@ export async function getOptionChain(
     const coverage = spot != null && spot > 0 ? strikeCoverage(data, spot, plan.halfWidthPct, plan.spacing) : null;
     if (spot != null && spot > 0) {
       _chainHints.set(wireSymbol, { spot, atmIv: atmIvFromChain(data, spot), at: Date.now() });
+      try { const sp = observedStrikeSpacing(data, spot); if (sp != null) _chainSpacing.set(wireSymbol, sp); } catch { /* the guess stands */ }
       if (coverage && !r.freshness.servedFromCache && _strikeCountSemantics === "unknown") {
         const inferred = inferStrikeCountSemantics(plan.strikeCount, coverage.nearestBelow, coverage.nearestAbove);
         if (inferred !== "unknown") _strikeCountSemantics = inferred;

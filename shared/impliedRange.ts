@@ -132,6 +132,10 @@ export function rangeRead(i: RangeReadInput): RangeRead {
     priced.push(l.price >= i.spot ? `${pct(c)} above the ${l.name} ${p(l.price)}` : `${pct(1 - c)} below the ${l.name} ${p(l.price)}`);
   }
   if (priced.length) lines.push(`Priced chance of finishing: ${priced.join("; ")}.`);
+  // The quoted strikes stop short of the middle 80%: the at-the-money move stands in for its width.
+  if ((r.q10 == null || r.q90 == null) && i.straddle != null && i.straddle > 0) {
+    lines.push(`The strikes quoted stop short of the full range, so as a simpler figure: options are priced for a move of about ${p(i.straddle)} either way, roughly ${p(i.spot - i.straddle)} to ${p(i.spot + i.straddle)}.`);
+  }
   return { state: "ok", heading, lines, range: r };
 }
 
