@@ -100,8 +100,9 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             <ul className="space-y-1 text-sm" data-testid="ticker-range-lines">
               {read.lines.map((l, i) => <li key={i} className={read.state === "ok" ? "text-foreground" : "text-amber-200"}>{l}</li>)}
             </ul>
+            {d.implied.state === "ok" && d.implied.series && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-series">This was {d.implied.series}.</p>}
             <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-saved">
-              {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok")}
+              {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok", !!read.range && (read.range.q10 != null || read.range.q90 != null || (read.range.q25 != null && read.range.q75 != null)))}
             </p>
             {d.record && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record">{d.record.ticker.sentence}</p>}
             {d.record && d.record.all.logged > d.record.ticker.logged && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record-all">{d.record.all.sentence}</p>}
