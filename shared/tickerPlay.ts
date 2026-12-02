@@ -97,6 +97,8 @@ export interface PlaySide {
 }
 export interface PlayCard { up: PlaySide | null; down: PlaySide | null; range: number | null; notes: string[] }
 
+/** A mapped level counts as a target only within this many average daily ranges of the trigger. Hand-set. */
+export const TARGET_MAX_RANGES = 2;
 /** The stop sits this many average daily ranges back through the trigger. Hand-set. */
 export const STOP_RANGES = 0.5;
 
@@ -107,7 +109,10 @@ export function playCard(i: { spot: number; levels: readonly ReadLevel[]; averag
     const t = xs[0]; if (!t) return null;
     const dir = side === "up" ? 1 : -1;
     const what = (l: ReadLevel) => l.parts.map((p) => p.name).join(" + ");
-    const targets: PlaySide["targets"] = xs.slice(1, 3).map((l) => ({ price: l.price, what: what(l), chance: l.chancePast, fromRange: false }));
+    // A mapped level further than two average daily ranges past the trigger is not a target for this plan
+    // (seen live 2026-12-01: SNDK's second upside target was its 20-session high, 54% away).
+    const reach = (l: ReadLevel) => atr == null || Math.abs(l.price - t.price) <= TARGET_MAX_RANGES * atr + 1e-9;
+    const targets: PlaySide["targets"] = xs.slice(1).filter(reach).slice(0, 2).map((l) => ({ price: l.price, what: what(l), chance: l.chancePast, fromRange: false }));
     // Range targets only fill in beyond the last mapped one, so targets always run nearest first.
     if (atr != null) {
       const far = targets.length ? Math.abs(targets[targets.length - 1].price - t.price) : 0;
@@ -120,7 +125,7 @@ export function playCard(i: { spot: number; levels: readonly ReadLevel[]; averag
   };
   const notes = [
     "Both sides are shown; nothing here picks one. A trigger is the nearest mapped level on that side: an hourly close through it is the condition a trader would wait for. The desk does not check whether that close has happened.",
-    `The stop is ${STOP_RANGES === 0.5 ? "half" : STOP_RANGES} an average daily range (last 14 sessions) back through the trigger. Targets are the next mapped levels; where the map has none, one and two average ranges.`,
+    `The stop is ${STOP_RANGES === 0.5 ? "half" : STOP_RANGES} an average daily range (last 14 sessions) back through the trigger. Targets are the next mapped levels within two average ranges of the trigger; where the map has none that near, one and two average ranges.`,
     "These rules are hand-set and have no record yet: how often a trigger reached its first target before its stop has not been measured. A plan laid out from levels, not a recommendation, and the desk never places orders.",
   ];
   return { up: mk("up"), down: mk("down"), range: atr, notes };
