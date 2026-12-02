@@ -126,7 +126,7 @@ export function playCard(i: { spot: number; levels: readonly ReadLevel[]; averag
   const notes = [
     "Both sides are shown; nothing here picks one. A trigger is the nearest mapped level on that side: an hourly close through it is the condition a trader would wait for. The desk does not check whether that close has happened.",
     `The stop is ${STOP_RANGES === 0.5 ? "half" : STOP_RANGES} an average daily range (last 14 sessions) back through the trigger. Targets are the next mapped levels within two average ranges of the trigger; where the map has none that near, one and two average ranges.`,
-    "These rules are hand-set and have no record yet: how often a trigger reached its first target before its stop has not been measured. A plan laid out from levels, not a recommendation, and the desk never places orders.",
+    "These rules are hand-set. Their record is kept: each side's plan is saved at the first read in a regular session and graded after that session's close from 5-minute bars (did an hourly close go through the trigger, and then which came first, the first target or the stop). The counts are under the card; they cover only tickers someone opened, saved at whatever time that first read was, and tickers that move together on one day are not independent tries. A plan laid out from levels, not a recommendation, and the desk never places orders.",
   ];
   return { up: mk("up"), down: mk("down"), range: atr, notes };
 }
