@@ -36,7 +36,7 @@ import { RegimeChip } from "@/components/RegimeChip";
 import TakeFive, { TakeFiveFab } from "@/components/TakeFive";
 import EdgeLabPanel from "@/components/EdgeLabPanel";
 import { MacroTicker } from "@/components/MacroCarousel";
-import { TradeBriefSearch } from "@/components/TradeBriefSearch";
+import TickerLookup from "@/components/TickerLookup";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTickers, type TabKey } from "@/components/TickerContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -589,9 +589,9 @@ export default function Dashboard() {
               <ErrorBoundary label="Scoreboard"><ScoreboardCard /></ErrorBoundary>
             </div>
           )}
-          {/* Stock research (Trade Brief): kept mounted, shown on the Signals tab. */}
-          <div hidden={activeTab !== "signals"} data-testid="stock-research-workspace">
-            <ErrorBoundary label="Stock research"><TradeBriefSearch /></ErrorBoundary>
+          {/* Ticker lookup (was stock research, which overlapped the Chart tab): opens the ticker on the Chart tab. */}
+          <div hidden={activeTab !== "signals"} data-testid="stock-research-workspace" className="mb-4">
+            <ErrorBoundary label="Ticker lookup"><TickerLookup /></ErrorBoundary>
           </div>
 
           {/* ── Outlook tab (lazy): levels, expiries, implied range and events on one page ── */}
