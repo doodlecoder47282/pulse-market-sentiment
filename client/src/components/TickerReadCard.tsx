@@ -59,6 +59,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   // The flow card's own request (same key): the play card's flow line reads it.
   const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 60_000, staleTime: 30_000, retry: false });
   const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? `${activeFlow(flow.data.contracts).line}${flow.data.note ? ` Note from the scan: ${flow.data.note}` : ""}` : null;
+  const rec = useQuery<{ state: string; saved: Array<{ side: "up" | "down"; readMs: number; trigger: number; stop: number; target: number; outcome: string | null }>; record: { ticker: { sentence: string; saved: number }; all: { sentence: string; saved: number } } | null }>({ queryKey: ["/api/ticker-play-record", symbol], queryFn: get(`/api/ticker-play-record?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
 
   const name = symbol.replace(/^\$/, "");
@@ -132,7 +133,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
               <section className="rounded-xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-4" data-testid="ticker-read-plan" aria-label={`How to play ${name}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold tracking-tight text-foreground">How to play {name}</h3>
-                  <span className="text-[11px] text-muted-foreground">both sides, by rule · no record yet{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
+                  <span className="text-[11px] text-muted-foreground">both sides, by rule · record below{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   {view.play.up && <Side s={view.play.up} fx={fx} />}
@@ -149,6 +150,13 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                 )}
                 {flowLine && <p className="mt-3 text-[12px] leading-relaxed text-foreground" data-testid="ticker-read-flow">{flowLine}</p>}
                 {view.watch.length > 0 && <p className="mt-3 text-[12px] text-foreground" data-testid="ticker-read-watch"><span className="text-muted-foreground">What could change this: </span>{view.watch.join("; ")}.</p>}
+                {rec.data?.record && (
+                  <div className="mt-3 space-y-1 text-[12px] text-muted-foreground" data-testid="ticker-read-record">
+                    {rec.data.saved.length > 0 && <p>Saved for the record today at {etDayTimeLabel(rec.data.saved[0].readMs)}: {rec.data.saved.map((p) => `${p.side === "up" ? "upside" : "downside"} trigger ${fx(p.trigger)}, stop ${fx(p.stop)}, first target ${fx(p.target)}${p.outcome ? ` (${p.outcome})` : ""}`).join("; ")}. The saved plan is what gets graded, not a later one.</p>}
+                    <p>{rec.data.record.ticker.sentence}</p>
+                    {rec.data.record.all.saved > rec.data.record.ticker.saved && <p>{rec.data.record.all.sentence}</p>}
+                  </div>
+                )}
                 <details className="mt-2 text-[12px] text-muted-foreground">
                   <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How these are set</summary>
                   {view.play.notes.map((n, k) => <p key={k} className="mt-1">{n}</p>)}

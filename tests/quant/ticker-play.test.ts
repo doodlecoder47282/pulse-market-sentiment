@@ -42,7 +42,7 @@ test("average range needs 15 bars; the play card sets trigger, stop and targets 
   assert.deepEqual([c.down!.trigger.price, c.down!.stop, c.down!.targets.map((t) => t.price)], [91.5, 94, [88, 86]]);
   const bare = playCard({ spot: 50, levels: mergeLevels(50, [{ price: 52, name: "prior-day high", source: "chart" }]), averageRange: null });
   assert.deepEqual([bare.up!.stop, bare.up!.targets, bare.down], [null, [], null]);
-  assert.match(c.notes.join(" "), /no record yet/);
+  assert.match(c.notes.join(" "), /Their record is kept from 2026-12-02/);
   // A mapped target further than two average ranges: range targets never come after it out of order.
   const far = playCard({ spot: 100, levels: mergeLevels(100, [{ price: 101, name: "prior-day high", source: "chart" }, { price: 110, name: "ceiling", source: "gamma map" }]), averageRange: 2 });
   assert.deepEqual(far.up!.targets.map((t) => [t.price, t.fromRange]), [[103, true], [105, true]], "110 is 4.5 ranges past the trigger: not a target; the range targets stand in");

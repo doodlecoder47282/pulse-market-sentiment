@@ -89,6 +89,7 @@ import { buildTickerOutlook } from "./tickerOutlook";
 import { buildTickerRange } from "./tickerRange";
 import { buildDipStudy } from "./dipStudy";
 import { buildTickerContext } from "./tickerContext";
+import { buildPlayRecord } from "./tickerPlayRecord";
 import { gatherPositioningForTicker } from "./tickerAlpha";
 import { buildEconWeek, type EconWeek } from "./econWeek";
 import { buildModelsSnapshot, type ModelsResponse, type Horizon } from "./models";
@@ -1342,6 +1343,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to read the ticker's priced range" });
+    }
+  });
+
+  // The play card's record: saves the first in-session plan of the day and grades it after the close.
+  app.get("/api/ticker-play-record", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol || "").trim().toUpperCase();
+      if (!symbol) return res.status(400).json({ message: "symbol required" });
+      res.json(await buildPlayRecord(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the play record" });
     }
   });
 
