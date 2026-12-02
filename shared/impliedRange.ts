@@ -215,12 +215,21 @@ export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): I
   const families = [...steps.keys()].map((g) => strikes.filter((k) => Math.abs(k / g - Math.round(k / g)) <= 0.02))
     .filter((f) => f.length >= UNEVEN_MIN_STRIKES && f.length < strikes.length)
     .sort((a, b) => b.length - a.length);
+  // Every series that reads is compared, and the one leaving the least of the pricing past its ends is kept
+  // (seen live 2026-12-02: the first series to read for SNDK covered so few strikes that neither range
+  // could be placed). The whole chain's own reason is carried along so the card can show it.
+  let best: (ImpliedClose & { series?: string | null }) | null = null;
   for (const f of families) {
     const key = f.join(","); if (tried.has(key)) continue; tried.add(key);
     const keep = new Set(f);
     const r = readStrikes(spot, quotes.filter((q) => keep.has(q.strike)));
-    if (r.state === "ok") return { ...r, series: `read from the main strike series only (${r.diagnostics.strikes} of ${all.diagnostics.strikes || strikes.length} quoted strikes): the others' quotes did not line up` };
+    if (r.state !== "ok") continue;
+    const tails = r.diagnostics.lowTail + r.diagnostics.highTail;
+    if (!best || tails < best.diagnostics.lowTail + best.diagnostics.highTail - 1e-9) {
+      best = { ...r, series: `read from one strike series only (${r.diagnostics.strikes} of ${all.diagnostics.strikes || strikes.length} quoted strikes). The whole chain was not readable: ${all.reason ?? "no reason given"}` };
+    }
   }
+  if (best) return best;
   return all;
 }
 
@@ -380,8 +389,9 @@ export function savedRangeLine(s: { spot: number; q10: number | null; q25: numbe
 }
 
 /** Why nothing has been saved yet for this expiry, in the reader's words. */
-export function notSavedLine(c: { stale: boolean; lastSession: boolean } | null, readable: boolean): string {
+export function notSavedLine(c: { stale: boolean; lastSession: boolean } | null, readable: boolean, placed: boolean = true): string {
   if (!readable) return "Nothing saved for the record: there is no readable range to save.";
+  if (!placed) return "Nothing saved for the record: neither range could be placed inside the strikes quoted, so there is nothing to grade.";
   if (c?.lastSession) return "Nothing saved for the record yet: a range is saved at the first read in a regular session, and these are the last session's closing quotes.";
   if (c?.stale) return "Nothing saved for the record yet: these option quotes are an older copy, and only a fresh in-session read is saved.";
   return "Nothing saved for the record yet: a range is saved at the first read in a regular session from quotes under five minutes old, from 9:45 AM ET.";

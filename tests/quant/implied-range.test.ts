@@ -209,4 +209,16 @@ test("the saved range and the reason nothing is saved are said plainly", () => {
   assert.match(notSavedLine({ stale: true, lastSession: false }, true), /older copy/);
   assert.match(notSavedLine({ stale: false, lastSession: false }, true), /under five minutes old/);
   assert.match(notSavedLine(null, false), /no readable range to save/);
+  assert.match(notSavedLine({ stale: false, lastSession: false }, true, false), /neither range could be placed inside the strikes quoted/);
+});
+
+test("when the whole chain does not read, the strike series that leaves least past its ends is used, and the chain's own reason is kept", () => {
+  // Two series side by side: whole dollars across a wide span with clean prices, and a 0.625 grid near the money with ragged prices.
+  const wide = normalChain(92, 4, Array.from({ length: 31 }, (_, k) => 77 + k));
+  const fine = normalChain(92, 4, [88.125, 88.75, 89.375, 90.625, 91.25, 91.875, 92.5, 93.125, 93.75, 94.375, 95.625]).map((q, k) => ({ ...q, callMid: (q.callMid as number) + (k % 2 ? 0.9 : -0.4), putMid: (q.putMid as number) + (k % 2 ? 0.9 : -0.4) }));
+  const ic = impliedForChain(92, [...wide, ...fine]) as ReturnType<typeof impliedForChain>;
+  assert.equal(ic.state, "ok", ic.reason ?? "");
+  assert.match(ic.series ?? "", /^read from one strike series only \(31 of \d+ quoted strikes\)\. The whole chain was not readable: the option quotes disagree/);
+  const r = rangeOf(ic.buckets);
+  assert.ok(r.q10 != null && r.q90 != null, "the wide series places the middle 80%");
 });
