@@ -192,6 +192,8 @@ export const UNEVEN_MAX_CORRECTION = 0.05;
 export const UNEVEN_MAX_BODY_CORRECTION = 0.15;
 /** From this much correction inside the middle 80%, the card says the chances are rough and by how much. */
 export const ROUGH_FROM = 0.05;
+/** From this much, a chance is too uncertain to print bare beside a level: the read and play cards leave chances out and say why. */
+export const ROUGH_HIDE_FROM = 0.1;
 /** The sentence for a rough read; null when the quotes line up well enough to need none. */
 export function roughLine(worst: number | null | undefined): string | null {
   if (worst == null || !Number.isFinite(worst) || worst < ROUGH_FROM) return null;

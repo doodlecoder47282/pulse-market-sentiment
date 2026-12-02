@@ -32,11 +32,15 @@ sqlite.exec(`
     spot REAL NOT NULL,
     q10 REAL, q25 REAL, q50 REAL, q75 REAL, q90 REAL,
     step REAL,
+    rough REAL,
     settle REAL,
     graded_ms INTEGER,
     PRIMARY KEY (ticker, expiry)
   );
 `);
+
+// Added 2026-12-02: how rough the quotes were when the range was saved, so the record can later be split.
+try { sqlite.exec("ALTER TABLE implied_ranges ADD COLUMN rough REAL"); } catch { /* already there */ }
 
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
 const CHAIN_DTE = 45;
@@ -159,8 +163,8 @@ export async function buildTickerRange(raw: string, nowMs: number = Date.now()):
   let record: TickerRangeResponse["record"] = null;
   try {
     if (range && !chainMeta.stale && !chainMeta.lastSession && liveRangeRead(chainMeta.asOfMs, nowMs) && (range.q10 != null || range.q90 != null || (range.q25 != null && range.q75 != null))) {
-      sqlite.prepare("INSERT OR IGNORE INTO implied_ranges (ticker, expiry, taken_day, read_ms, spot, q10, q25, q50, q75, q90, step) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .run(key, expiry, etDate(nowMs), nowMs, spot, range.q10, range.q25, range.q50, range.q75, range.q90, implied.bucket);
+      sqlite.prepare("INSERT OR IGNORE INTO implied_ranges (ticker, expiry, taken_day, read_ms, spot, q10, q25, q50, q75, q90, step, rough) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(key, expiry, etDate(nowMs), nowMs, spot, range.q10, range.q25, range.q50, range.q75, range.q90, implied.bucket, (implied as { rough?: number | null }).rough ?? null);
     }
     try { await gradeDue(key, nowMs); } catch { /* bars unavailable: graded at a later read */ }
     void sweepOthers(key, nowMs);
