@@ -184,8 +184,21 @@ const r4 = (n: number) => Math.round(n * 10000) / 10000;
 export const UNEVEN_MIN_STRIKES = 7;
 /** Mean correction to the cumulative chance over every strike gap, above which the quotes are refused. Hand-set. */
 export const UNEVEN_MAX_CORRECTION = 0.05;
-/** The largest correction allowed at any gap inside the middle 80%. Hand-set. */
-export const UNEVEN_MAX_BODY_CORRECTION = 0.1;
+/**
+ * The largest correction allowed at any gap inside the middle 80%. Hand-set; raised from 0.10 to 0.15 on
+ * 2026-12-02 after SNDK's whole weekly chain was refused at 0.11 and the read fell back to ten strikes that
+ * could not place either range. A read accepted above ROUGH_FROM says so, with the figure, on the card.
+ */
+export const UNEVEN_MAX_BODY_CORRECTION = 0.15;
+/** From this much correction inside the middle 80%, the card says the chances are rough and by how much. */
+export const ROUGH_FROM = 0.05;
+/** From this much, a chance is too uncertain to print bare beside a level: the read and play cards leave chances out and say why. */
+export const ROUGH_HIDE_FROM = 0.1;
+/** The sentence for a rough read; null when the quotes line up well enough to need none. */
+export function roughLine(worst: number | null | undefined): string | null {
+  if (worst == null || !Number.isFinite(worst) || worst < ROUGH_FROM) return null;
+  return `These option quotes are rough: lining them up moved a chance by as much as ${Math.round(worst * 100)} points, so read each chance here as give or take about that much.`;
+}
 /** The middle 80% must span at least this many strike gaps, or the strikes are too coarse to place it. */
 export const UNEVEN_MIN_BODY_GAPS = 3;
 /** Past either end of the strikes read, at most this share, for the middle 80% to be placeable. */
@@ -206,7 +219,7 @@ export const RANGE_MAX_TAIL = 0.1;
  * chances as quoted, before any clipping to 0..1, on average and at the worst gap inside the middle 80%),
  * or when the middle 80% falls inside fewer than three strike gaps.
  */
-export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose & { series?: string | null } {
+export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose & { series?: string | null; rough?: number | null } {
   const all = readStrikes(spot, quotes);
   if (all.state === "ok") return all;
   // A chain can carry two strike series (seen live: SNDK's 0.625 steps beside a few whole dollars), and the
@@ -222,7 +235,7 @@ export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): I
   // Every series that reads is compared, and the one leaving the least of the pricing past its ends is kept
   // (seen live 2026-12-02: the first series to read for SNDK covered so few strikes that neither range
   // could be placed). The whole chain's own reason is carried along so the card can show it.
-  let best: (ImpliedClose & { series?: string | null }) | null = null;
+  let best: (ImpliedClose & { series?: string | null; rough?: number | null }) | null = null;
   for (const f of families) {
     const key = f.join(","); if (tried.has(key)) continue; tried.add(key);
     const keep = new Set(f);
@@ -237,7 +250,7 @@ export function impliedForChain(spot: number, quotes: readonly StrikeQuote[]): I
   return all;
 }
 
-function readStrikes(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose {
+function readStrikes(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose & { rough?: number | null } {
   const base = { method: "slopes of option mids between neighbouring strikes (calls above the parity forward, puts below via parity), zero rate, made non-decreasing by pooling", bucket: null as number | null, buckets: [] as RangeBucket[], sigma: null, mean: null, median: null, forward: null as number | null, resolution: null, diagnostics: { strikes: 0, clipped: 0, lowTail: 0, highTail: 0, renormalised: 0 } };
   const bad = (reason: string, extra: Partial<typeof base> = {}): ImpliedClose => ({ ...base, ...extra, state: "unavailable", reason });
   if (!(spot > 0)) return bad("no spot");
@@ -310,7 +323,7 @@ function readStrikes(spot: number, quotes: readonly StrikeQuote[]): ImpliedClose
   for (let i = 1; i < cum.length; i++) buckets.push({ lo: mid[i - 1], hi: mid[i], p: r4(cum[i] - cum[i - 1]) });
   buckets.push({ lo: mid[mid.length - 1], hi: null, p: r4(1 - cum[cum.length - 1]) });
   const q50 = quantileOf(buckets, 0.5);
-  return { ...base, state: "ok", reason: null, bucket: step, buckets, forward: Math.round(forward * 100) / 100, median: q50, diagnostics: diag } as ImpliedClose;
+  return { ...base, state: "ok", reason: null, bucket: step, buckets, forward: Math.round(forward * 100) / 100, median: q50, diagnostics: diag, rough: r4(worstBody) } as ImpliedClose & { rough?: number | null };
 }
 
 /** The at-the-money straddle: call mid plus put mid at the two-sided strike nearest the price. */

@@ -9,13 +9,13 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { etDayTimeLabel } from "@shared/etTime";
-import { rangeOf, type RangeBucket } from "@shared/impliedRange";
+import { rangeOf, roughLine, ROUGH_HIDE_FROM, type RangeBucket } from "@shared/impliedRange";
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
 import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 
-interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[] } }
+interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[]; rough?: number | null } }
 interface Heat extends Partial<HeatCells> { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
 interface OffEx { state: string; levels: Array<{ price: number }>; sample?: { offExchangePrints: number } }
 interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; priceDay?: string | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string; afterHours?: { price: number; timeMs: number | null } | null; averageRange?: number | null; macro?: MacroTie[] }
@@ -81,6 +81,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     const scheduled: string[] = [];
     if (e?.date) scheduled.push(`earnings ${shortDay(e.date)}${e.timingLabel ? `, ${e.timingLabel.toLowerCase()}` : ""}${range.data?.expiry && (e.date < range.data.expiry || (e.date === range.data.expiry && /before/i.test(e.timingLabel ?? ""))) ? " (before this week's options expire, so the priced range includes it)" : ""}`);
     const sl = range.data?.sessionsLeft;
+    const tooRough = (range.data?.implied.rough ?? 0) >= ROUGH_HIDE_FROM;
     const when = ok && range.data!.expiryLabel ? (sl != null && sl <= 0 ? "at today's close" : `by the close on ${range.data!.expiryLabel}`) : null;
     const ties = ctx.data?.state === "ok" ? ctx.data.macro ?? [] : [];
     const macro = macroLine(name, ties);
@@ -88,7 +89,8 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     const next = ties.some((t) => t.tied && (t.key === "market" || t.key === "bonds")) ? (cal.data?.macro ?? []).filter((m) => m.importance === "HIGH" && m.daysOut >= 0).sort((a, b) => a.daysOut - b.daysOut)[0] : undefined;
     const watch = [...scheduled, ...(next ? [`${next.label} on ${shortDay(next.date)} (a market-wide release, and ${name} has moved with ${ties.find((t) => t.tied && t.key === "market") ? "the market" : "bonds"})`] : [])];
     const read = tickerRead({
-      symbol: name, spot, levels, step: ok ? range.data!.implied.step : null, buckets: ok ? range.data!.implied.buckets : null,
+      // Chances beside levels are left out when the option quotes are too rough to print one bare.
+      symbol: name, spot, levels, step: ok ? range.data!.implied.step : null, buckets: ok && !(tooRough) ? range.data!.implied.buckets : null,
       when, range: r, turningPoint: lv?.gammaFlip ?? null, strength: ctx.data?.state === "ok" ? ctx.data.strength : null, marketName: ctx.data?.market, scheduled,
     });
     const h = heat.data;
@@ -98,6 +100,10 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
 
   const spot = ctx.data?.afterHours?.price ?? ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
   const ah = ctx.data?.afterHours ?? null;
+  const rough = range.data?.state === "ok" && range.data.implied.state === "ok" ? range.data.implied.rough ?? null : null;
+  const roughNote = rough != null && rough >= ROUGH_HIDE_FROM
+    ? `No priced chance is shown beside the levels: this week's option quotes are too rough (lining them up moved a chance by as much as ${Math.round(rough * 100)} points). The range card below has the figures with that caveat.`
+    : roughLine(rough);
   const fx = (n: number) => ((spot ?? 0) >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2));
   const loading = ctx.isLoading && range.isLoading && heat.isLoading;
   const missing = [
@@ -128,6 +134,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
             <ul className="space-y-1.5 text-sm" data-testid="ticker-read-lines">
               {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}
             </ul>
+            {roughNote && <p className="text-[12px] text-amber-200/90" data-testid="ticker-read-rough">{roughNote}</p>}
             {view.macro && <p className="text-sm text-foreground" data-testid="ticker-read-macro">{view.macro}</p>}
             {(view.play.up || view.play.down) && (
               <section className="rounded-xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-4" data-testid="ticker-read-plan" aria-label={`How to play ${name}`}>

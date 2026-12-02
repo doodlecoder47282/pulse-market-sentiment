@@ -146,7 +146,7 @@ test("noisy mids are smoothed into non-decreasing chances; quotes too ragged are
   const ragged = clean.map((q, k) => ({ ...q, callMid: (q.callMid as number) + (k % 2 ? 0.6 : -0.3), putMid: (q.putMid as number) + (k % 2 ? 0.6 : -0.3) }));
   const bad = impliedForChain(100, ragged);
   assert.equal(bad.state, "unavailable");
-  assert.match(bad.reason ?? "", /^the option quotes disagree with any single distribution: lining them up moved the chance of finishing below a strike by (up to \d+ points near the price \(at most 10 accepted\)|\d+ points on average \(at most 5 accepted\))$/);
+  assert.match(bad.reason ?? "", /^the option quotes disagree with any single distribution: lining them up moved the chance of finishing below a strike by (up to \d+ points near the price \(at most 15 accepted\)|\d+ points on average \(at most 5 accepted\))$/);
   // Impossible prices (out-of-the-money options dearer the further out they are) clip neatly to 0 and 1: refused, not read as a tight range.
   const nonsense = strikes.map((K) => ({ strike: K, callMid: K >= 100 ? 1 + (K - 100) * 0.5 : 12 - (K - 88) * 0.9, putMid: K <= 100 ? 1 + (100 - K) * 0.5 : 12 - (112 - K) * 0.9 }));
   const nn = impliedForChain(100, nonsense);
@@ -229,4 +229,18 @@ test("when the strikes stop short of the middle 80%, the at-the-money move is gi
   assert.equal(r.lines[r.lines.length - 1], "The strikes quoted stop short of the full range, so as a simpler figure: options are priced for a move of about 9.07 either way, roughly 85.93 to 104.07.");
   const placed = rangeRead({ symbol: "XYZ", spot: 95, expiryLabel: "Fri Dec 4", sessionsLeft: 2, state: "ok", reason: null, buckets: B, straddle: 9.07 });
   assert.ok(!placed.lines.some((l) => /simpler figure/.test(l)));
+});
+
+import { roughLine, ROUGH_FROM } from "../../shared/impliedRange";
+test("a read accepted from rough quotes says so with the figure; a clean one says nothing", () => {
+  assert.equal(roughLine(0.11), "These option quotes are rough: lining them up moved a chance by as much as 11 points, so read each chance here as give or take about that much.");
+  assert.equal(roughLine(ROUGH_FROM - 0.001), null);
+  assert.equal(roughLine(null), null);
+  const strikes = Array.from({ length: 25 }, (_, k) => 88 + k);
+  const clean = impliedForChain(100, normalChain(100, 3, strikes));
+  assert.ok((clean.rough ?? 0) < ROUGH_FROM, String(clean.rough));
+  // A wobble of 6 cents on alternate dollar strikes: accepted, and marked rough.
+  const wob = impliedForChain(100, normalChain(100, 3, strikes).map((q, k) => ({ ...q, callMid: (q.callMid as number) + (k % 2 ? 0.06 : -0.06), putMid: (q.putMid as number) + (k % 2 ? 0.06 : -0.06) })));
+  assert.equal(wob.state, "ok", wob.reason ?? "");
+  assert.ok((wob.rough ?? 0) >= ROUGH_FROM && (wob.rough ?? 0) <= 0.15, String(wob.rough));
 });
