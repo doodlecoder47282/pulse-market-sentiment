@@ -37,6 +37,7 @@ import TakeFive, { TakeFiveFab } from "@/components/TakeFive";
 import EdgeLabPanel from "@/components/EdgeLabPanel";
 import { MacroTicker } from "@/components/MacroCarousel";
 import TickerLookup from "@/components/TickerLookup";
+import TickerMovesCard from "@/components/TickerMovesCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTickers, type TabKey } from "@/components/TickerContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -582,6 +583,15 @@ export default function Dashboard() {
             })()}
             {/* Today's releases and earnings from the week calendar (shared/todayCalendar.ts); fetched only while Signals is open. */}
             <ErrorBoundary label="Today's calendar"><TodayCalendarLines active={activeTab === "signals"} /></ErrorBoundary>
+            {/* Owner, 2026-12-01: "when SPX drops a certain percent, the chances of it going up are this much". The same
+                counts card the Chart tab shows per ticker, for the S&P 500 itself; closed until asked for, so no request while closed. */}
+            {activeTab === "signals" && (
+              <div className="mt-2">
+                <QuickDetails id="today-spx-moves" startClosed label="what followed past S&P 500 moves like today's (counts over ten years)">
+                  <ErrorBoundary label="Past S&P 500 moves"><TickerMovesCard symbol="$SPX" /></ErrorBoundary>
+                </QuickDetails>
+              </div>
+            )}
           </div>
           {/* Scoreboard: every graded record the desk keeps, one sentence, rows on tap. Mounted only on Signals so it does not poll from other tabs. */}
           {activeTab === "signals" && (
