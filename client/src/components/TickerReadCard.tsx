@@ -57,8 +57,8 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const heat = useQuery<Heat>({ queryKey: ["/api/heatmap/thermal", symbol, "gex", 45], queryFn: get(`/api/heatmap/thermal?symbol=${s}&greek=gex&dte=45`), ...common });
   const offx = useQuery<OffEx>({ queryKey: ["/api/offexchange/levels", symbol], queryFn: get(`/api/offexchange/levels?symbol=${s}&days=30`), refetchInterval: 30_000, staleTime: 15_000, retry: false });
   // The flow card's own request (same key): the play card's flow line reads it.
-  const flow = useQuery<{ dataState?: string; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 60_000, staleTime: 30_000, retry: false });
-  const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? activeFlow(flow.data.contracts).line : null;
+  const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 60_000, staleTime: 30_000, retry: false });
+  const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? `${activeFlow(flow.data.contracts).line}${flow.data.note ? ` Note from the scan: ${flow.data.note}` : ""}` : null;
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
 
   const name = symbol.replace(/^\$/, "");

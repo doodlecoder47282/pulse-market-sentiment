@@ -116,12 +116,16 @@ export function activeFlow(contracts: FlowContractIn[] | null | undefined, maxDt
     else if ((c.type === "P" && atAsk) || (c.type === "C" && atBid)) down += c.notional;
     else middle += c.notional;
   }
+  // The summary word only says where more of the dollars sit; it is not a direction call.
   const lean: ActiveFlow["lean"] = !(up + down > 0) ? "none" : up >= 2 * down ? "up" : down >= 2 * up ? "down" : "mixed";
   const scope = `unusual contracts expiring within ${maxDte} days`;
-  if (!n) return { up, down, middle, contracts: n, lean, line: `Active flow: no ${scope} in the latest session.` };
-  const mid = middle > 0 ? ` ${flowMoney(middle)} last traded at the middle of the quote and is counted for neither.` : "";
-  const head = lean === "none"
-    ? `Active flow (${n} ${scope}): none last traded at the bid or the ask.`
-    : `Active flow (${n} ${scope}): ${flowMoney(up)} leaning up against ${flowMoney(down)} leaning down, ${lean === "mixed" ? "mixed" : `mostly ${lean}`}.`;
-  return { up, down, middle, contracts: n, lean, line: `${head}${mid} Leaning up means calls last traded at the ask or puts at the bid; it is where one trade printed, not who traded or why.` };
+  const what = "Unusual means the contract traded at least twice its open interest in the latest session.";
+  if (!n) return { up, down, middle, contracts: n, lean, line: `Active flow: no ${scope} in the latest session. ${what}` };
+  const parts = [
+    `${flowMoney(up)} in contracts whose last trade was a call at the ask or a put at the bid`,
+    `${flowMoney(down)} in ones whose last trade was a put at the ask or a call at the bid`,
+    ...(middle > 0 ? [`${flowMoney(middle)} last traded at the middle`] : []),
+  ];
+  const more = lean === "up" ? " More of the dollars sit in the first group." : lean === "down" ? " More of the dollars sit in the second group." : "";
+  return { up, down, middle, contracts: n, lean, line: `Active flow (${n} ${scope}): ${parts.join("; ")}.${more} Each contract's whole session is filed by its last trade, which is one print and does not say who traded or why. ${what}` };
 }
