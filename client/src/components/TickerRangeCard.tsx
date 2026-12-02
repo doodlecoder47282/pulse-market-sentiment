@@ -12,13 +12,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import DataStateChip from "@/components/DataStateChip";
 import { etDayTimeLabel } from "@shared/etTime";
-import { notSavedLine, rangeRead, savedRangeLine, type RangeBucket, type RangeRecordSummary } from "@shared/impliedRange";
+import { notSavedLine, rangeRead, roughLine, savedRangeLine, type RangeBucket, type RangeRecordSummary } from "@shared/impliedRange";
 
 interface Resp {
   state: "ok" | "demo" | "unsupported" | "unavailable";
   symbol: string; reason: string | null; spot: number | null;
   expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null;
-  implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[]; series?: string | null };
+  implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[]; series?: string | null; rough?: number | null };
   straddle: number | null;
   chain: { asOfMs: number | null; stale: boolean; staleReason: string | null; lastSession: boolean } | null;
   saved: { takenDay: string; readMs: number; spot: number; q10: number | null; q25: number | null; q75: number | null; q90: number | null } | null;
@@ -100,6 +100,7 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             <ul className="space-y-1 text-sm" data-testid="ticker-range-lines">
               {read.lines.map((l, i) => <li key={i} className={read.state === "ok" ? "text-foreground" : "text-amber-200"}>{l}</li>)}
             </ul>
+            {d.implied.state === "ok" && roughLine(d.implied.rough) && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-rough">{roughLine(d.implied.rough)}</p>}
             {d.implied.state === "ok" && d.implied.series && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-series">This was {d.implied.series}.</p>}
             <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-saved">
               {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok", !!read.range && (read.range.q10 != null || read.range.q90 != null || (read.range.q25 != null && read.range.q75 != null)))}
