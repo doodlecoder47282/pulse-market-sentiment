@@ -5,7 +5,7 @@ import type { RequestHandler } from "express";
 const readPaths = new Set([
   "snapshot", "trade-desk", "macro", "ohlc", "flow", "flow-intraday", "models",
   "exposures", "flow/unusual", "news", "alpha-news", "econ-week", "ofi", "mag7",
-  "gamma-levels", "ticker-outlook", "ticker-range", "dip-study", "ticker-context", "ticker-play-record", "ticker-projection", "ticker-calendar",
+  "gamma-levels", "ticker-outlook", "ticker-range", "dip-study", "ticker-context", "ticker-play-record", "ticker-lean", "ticker-projection", "ticker-calendar",
   "regime", "sector-web", "underperformers", "pivot-projection", "wef-themes",
   "quotes", "seasonality", "jpm-collar", "vol-calendar", "earnings", "heatseeker/levels",
   "earnings-iv", "iv-rv", "gamma-curve", "cross-asset", "skew", "fred", "cot",
