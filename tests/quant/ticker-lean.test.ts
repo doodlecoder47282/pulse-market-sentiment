@@ -115,3 +115,18 @@ test("the plain version: one sentence, up to three reasons for, one against, and
   const thin = leanPlain(tickerLean({ spot: 100, closes: [99, 100], todayPct: null, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: null, marketPct: null, vixPct: null }), "TEST");
   assert.match(thin.sentence, /^No call on TEST right now/);
 });
+
+test("the plain version never says 'still' when turning the heaviest input would reverse the call", () => {
+  const closes = Array.from({ length: 30 }, () => 100);
+  let seen = 0;
+  for (const spot of [80, 90, 95, 105, 110, 125]) {
+    const x = tickerLean({ spot, closes, todayPct: 0, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: null, marketPct: null, vixPct: null, sector5: spot > 100 ? -3 : 3, sectorFund: "XLK", sectorName: "technology", vix: 20, vix3m: 20 });
+    const c = leanPlain(x, "TEST").change;
+    if (!c) continue;
+    seen++;
+    const m = c.match(/the score would be (\d+) of 100: (.+)\.$/)!;
+    const sc = Number(m[1]), side = sc >= 58 ? "up" : sc <= 42 ? "down" : null;
+    assert.equal(m[2], side == null ? "no lean" : side === x.direction ? `still a lean ${side}` : `a lean ${side} instead`);
+  }
+  assert.ok(seen > 0);
+});

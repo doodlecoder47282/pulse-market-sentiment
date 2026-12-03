@@ -224,7 +224,8 @@ export function leanPlain(l: Lean, name: string): LeanPlain {
     const w = read.reduce((s, x) => s + x.weight, 0);
     const avg = read.reduce((s, x) => s + x.weight * (x === top ? -(x.vote as number) : (x.vote as number)), 0) / w;
     const sc = Math.round(50 + 50 * avg);
-    const then = sc >= 50 + LEAN_BAND ? "still a lean up" : sc <= 50 - LEAN_BAND ? "still a lean down" : "no lean";
+    const side = sc >= 50 + LEAN_BAND ? "up" : sc <= 50 - LEAN_BAND ? "down" : null;
+    const then = side == null ? "no lean" : side === l.direction ? `still a lean ${side}` : `a lean ${side} instead`;
     change = `The heaviest input behind this is ${top.name.toLowerCase() === top.name ? top.name : top.name.charAt(0).toLowerCase() + top.name.slice(1)}. If it read the opposite way by the same amount, the score would be ${sc} of 100: ${then}.`;
   }
   return { sentence: `${name} leans ${l.direction} right now: a ${strength} lean (${l.score} of 100, where 50 is the middle).`, strength, forIt: forIt.slice(0, 3), against, change };

@@ -102,9 +102,11 @@ function LeanBlock({ lean, name, history, saved, record }: {
         <div className="mt-4 rounded-xl bg-background/40 p-3" data-testid="ticker-lean-history">
           <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">How calls like this have gone</div>
           <p className="mt-1 text-sm leading-relaxed text-foreground">{history.lines[0]}</p>
-          {history.lines.length > 1 && (
-            <details className="mt-1 text-[12px] text-muted-foreground"><summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Compared with any day, and how this was counted</summary>
-              {history.lines.slice(1).map((l, k) => <p key={k} className="mt-1">{l}</p>)}
+          {/* The any-day count stays beside the call's count; only the note on how it was counted is behind a tap. */}
+          {(history.lines.length >= 3 ? history.lines.slice(1, -1) : history.lines.slice(1)).map((l, k) => <p key={k} className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{l}</p>)}
+          {history.lines.length >= 3 && (
+            <details className="mt-1 text-[12px] text-muted-foreground"><summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How this was counted</summary>
+              <p className="mt-1">{history.lines[history.lines.length - 1]}</p>
             </details>
           )}
         </div>
