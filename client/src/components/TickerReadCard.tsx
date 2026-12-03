@@ -138,6 +138,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                   <h3 className="text-base font-semibold tracking-tight text-foreground" data-testid="ticker-lean-headline">{lean.data.lean.headline}</h3>
                   <span className="text-[11px] text-muted-foreground">a score from stated rules, not a probability</span>
                 </div>
+                {lean.data.lean.gradeCap && <p className="mt-1 text-[12px] text-amber-200/90" data-testid="ticker-lean-cap">{lean.data.lean.gradeCap}</p>}
                 <div className="mt-2 h-1.5 w-full rounded-full bg-background/70" role="img" aria-label={`Score ${lean.data.lean.score} of 100`}>
                   <div className={`h-1.5 rounded-full ${lean.data.lean.direction === "down" ? "bg-rose-300/80" : lean.data.lean.direction === "up" ? "bg-emerald-300/80" : "bg-muted-foreground/60"}`} style={{ width: `${Math.max(2, Math.min(100, lean.data.lean.score))}%` }} />
                 </div>

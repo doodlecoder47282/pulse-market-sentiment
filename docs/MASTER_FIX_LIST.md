@@ -33,6 +33,29 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## The ticker read: update, 2026-12-03, 5:15 PM ET
+
+Owner direction changed today (2:33 PM and 2:54 PM ET): the ticker read is to give a graded direction call, built the way an options specialist would weigh it (volume, RSI, the gamma map, charm, vanna, SPX flows, then VIX, VVIX and the sector), "it doesn't matter if you're right or wrong, it just matters that we're using a system". This reverses the earlier "no score, no direction" rule on the ticker read. Two things are kept: the score is labelled as not a probability, and every call is saved and graded. Also asked (2:57 PM): fewer Schwab requests and less Railway usage. The owner is away and left the choices to the build.
+
+Merged: #274 (direction call: votes, score 0 to 100, grade, saved and graded against the next session's close), #275 (the background option scanner reads each watchlist name every two minutes instead of every minute; one range build a minute per ticker), #276 (history: the close-based votes run over ten years of the ticker's own sessions, counted beside every day's count), #277 (Trade Desk brief: targets must lie beyond the entry; no new entry after the brief's own cutoff).
+
+In this change (rules version 2, so the saved record starts again and is never read across the two rule sets):
+- Sector vote: the ticker's sector fund against SPY over 5 sessions (list in shared/sectorFund.ts; a ticker not on it has no sector vote and the card says so).
+- Market volatility vote: the 30-day fear gauge against its three-month reading. One request every five minutes serves every ticker.
+- Grade held at B while the volatility market is stressed (30-day above three-month, or VVIX 120 or more). Hand-set, said as that on the card.
+- History: the sector fund and the three-month gauge join the past calls when their histories load; the count is also given for sessions when the fear gauge closed in today's band (under 16, 16 to 24, 24 or more).
+
+Measured on the live site today:
+- Feed requests (settings panel, 2:58 PM ET, before #275): 67 of the 100-a-minute allowance in use, 38 to 40 of them background work with no page open; a ticker view costs about 15.
+- 3:56 PM ET: SNDK "Leans up: 66 of 100, grade B"; SPY "No lean: 57".
+- Trade Desk brief of about 3:48 PM ET (long from a tag of the put wall 7394, cutoff 3:45 PM): the low after the brief was 7394.42, so the trigger never touched; price then rose to 7406. The idea was right and the brief could not have been taken as written: it was issued after its own cutoff, and one target sat below the entry. Both defects are what #277 fixes.
+
+Not verified, and why: Schwab disconnected at about 4:31 PM ET ("refresh token expired"; the same panel said 6 days 23 hours left at 2:58 PM). The owner has to sign in again from Settings. Cause not known. More than ten deploys went out today and each runs the old and new server side by side for a short time; whether both refreshing the token can invalidate it is not established. Until the reconnect: #275's effect on the request count, #276 and this change on live data, today's plan grades and call grades are all unread. Whether Schwab serves $VIX3M and $VVIX quotes and ten years of $VIX3M daily bars has not been seen on a live response; if it does not, those votes say "not read".
+
+Next, in order: read all of the above live once Schwab is back; the ticker's own implied volatility against its past year and against realized, and put/call skew; dealer gamma sign, charm and vanna as votes only after their sign conventions are checked; option flow and option pricing votes; the beginner-first layout of the card (one sentence, the dial, three reasons for and one against, what would change it, the rest behind a tap). Feed: the next-largest background reader, and fewer deploys a day (changes batched).
+
+Still open on the Trade Desk picker: save and grade each play; half-day times are hard-coded; three other setup types do not route their targets through the same check.
+
 ## The ticker read: update, 2026-12-03, 12:10 PM ET
 
 Merged: #269 (settled daily history held an hour; the flow scan polled every five minutes), #270 (docs), #271 (the range card states the strikes the chain returned for the expiry and how the request was sized), #272 (a range that could not be placed is asked for again after about 75 seconds, at most twice per ticker).

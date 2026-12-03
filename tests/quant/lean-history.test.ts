@@ -52,3 +52,24 @@ test("the read: counts for calls at least as strong on the same side, beside eve
   const rare = historyRead(rows, 99, "up", "TEST", 1.6);
   assert.ok(rare.state === "thin");
 });
+
+test("the count is split by the fear gauge's band, and the sector fund joins the past calls when its history is given", () => {
+  const days = Array.from({ length: 400 }, (_, k) => ({ day: `d${String(k).padStart(4, "0")}`, close: 100 * Math.exp(0.002 * k + 0.03 * Math.sin(k / 7)) }));
+  const flat = Object.fromEntries(days.map((x) => [x.day, 400]));
+  const vix = Object.fromEntries(days.map((x, k) => [x.day, k % 2 ? 14 : 20]));
+  const calls = pastCalls(days, flat, vix);
+  assert.ok(calls.every((x) => x.vix === 14 || x.vix === 20));
+  const up = calls.filter((x) => x.direction === "up" && x.next != null);
+  const r = historyRead(calls, 58, "up", "TEST", 1.6, { vixNow: 14.2 });
+  const inBand = up.filter((x) => x.score >= 58 && x.vix === 14);
+  assert.ok(inBand.length > 0);
+  assert.match(r.lines[1], new RegExp(`^Of those, on the ${inBand.length} when the fear gauge closed under 16, as it reads now \\(14\\.2\\): higher in \\d+ and lower in \\d+`));
+  // No reading now: no band line, and the lines are as before.
+  assert.equal(historyRead(calls, 58, "up", "TEST", 1.6).lines.length, r.lines.length - 1);
+  assert.match(historyRead(calls, 58, "up", "TEST", 1.6, { inputs: "trend, momentum" }).lines[0], /price-based inputs only \(trend, momentum\)/);
+  // A sector fund that keeps beating SPY lifts the past scores; one with no history leaves them alone.
+  const fund = Object.fromEntries(days.map((x, k) => [x.day, 50 * Math.exp(0.004 * k)]));
+  const withFund = pastCalls(days, flat, vix, false, { sectorByDay: fund, sectorFund: "SMH", sectorName: "semiconductors" });
+  assert.ok(withFund.reduce((s2, x) => s2 + x.score, 0) > calls.reduce((s2, x) => s2 + x.score, 0));
+  assert.deepEqual(pastCalls(days, flat, vix, false, {}).map((x) => x.score), calls.map((x) => x.score));
+});
