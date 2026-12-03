@@ -9,14 +9,23 @@ test("whale flow splits only index chains into DTE segments (single stocks stay 
   assert.match(f, /maxDte > 14 && schwabSymbol\.startsWith\("\$"\) \? await getOptionChainLadder/);
 });
 
-test("whale scanner: priority every cycle, watchlist every other cycle, scanned count reported", () => {
+test("whale scanner: priority every cycle, the watchlist in two halves on alternate watchlist cycles, scanned count reported", () => {
   const f = src("server/flowAlertEngine.ts");
-  assert.match(f, /const scanNow = watchlistTick % 2 === 1 \? universe : universe\.filter\(\(s\) => cfg\.priority\.includes\(s\)\)/);
+  assert.match(f, /const scanNow = scanSetFor\(watchlistTick, universe, cfg\.priority\);/);
+  // The rule itself, lifted from the source (the engine cannot be imported here): four cycles cover every symbol once.
+  const body = f.match(/export function scanSetFor\([^)]*\): string\[\] \{([\s\S]*?)\n\}/)![1].replace(/: readonly string\[\]|: number/g, "");
+  const scanSetFor = new Function("tick", "universe", "priority", body) as (t: number, u: string[], p: string[]) => string[];
+  const U = ["SPX", "QQQ", "SPY", "A", "B", "C", "D", "E"], P = ["SPX", "QQQ", "SPY"];
+  assert.deepEqual(scanSetFor(1, U, P), ["SPX", "QQQ", "SPY", "A", "C", "E"]);
+  assert.deepEqual(scanSetFor(2, U, P), P);
+  assert.deepEqual(scanSetFor(3, U, P), ["SPX", "QQQ", "SPY", "B", "D"]);
+  assert.deepEqual(scanSetFor(4, U, P), P);
+  assert.deepEqual(scanSetFor(5, U, P), scanSetFor(1, U, P));
   assert.match(f, /for \(const sym of scanNow\)/);
   assert.match(f, /lastCycleScanned,/);
   // Budget arithmetic at 30 s cadence: $SPX ladder to 90 DTE = 5 segments,
-  // QQQ/SPY 1 each, 12 watchlist tickers on alternate cycles.
-  const perMin = 2 * (5 + 1 + 1) + 1 * 12;
+  // QQQ/SPY 1 each, 6 of the 12 watchlist tickers on alternate cycles.
+  const perMin = 2 * (5 + 1 + 1) + 1 * 6;
   assert.ok(perMin <= 40, `whale scanner uses ${perMin}/min of the 100/min budget`);
 });
 

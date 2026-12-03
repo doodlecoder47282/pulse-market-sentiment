@@ -113,7 +113,27 @@ async function sweepOthers(except: string, nowMs: number): Promise<void> {
   } catch { /* never into the read */ }
 }
 
+// One answer per ticker a minute, shared by every caller (the range card, the read card, the play record):
+// the chain underneath is itself held for a minute, so a second build inside it would only repeat the work.
+const RANGE_TTL_MS = 55_000;
+const _held = new Map<string, { at: number; body: TickerRangeResponse }>();
+const _flying = new Map<string, Promise<TickerRangeResponse>>();
+
 export async function buildTickerRange(raw: string, nowMs: number = Date.now()): Promise<TickerRangeResponse> {
+  const k = tickerSpelling(raw);
+  const hit = _held.get(k);
+  if (hit && nowMs - hit.at < RANGE_TTL_MS) return hit.body;
+  const going = _flying.get(k);
+  if (going) return going;
+  const p = buildTickerRangeNow(raw, nowMs).then((body) => {
+    if (body.state === "ok") { _held.set(k, { at: nowMs, body }); if (_held.size > 300) _held.delete(_held.keys().next().value as string); }
+    return body;
+  }).finally(() => { _flying.delete(k); });
+  _flying.set(k, p);
+  return p;
+}
+
+async function buildTickerRangeNow(raw: string, nowMs: number): Promise<TickerRangeResponse> {
   const key = tickerSpelling(raw);
   if (editionFromEnv() === "demo") return off(key, "demo", "the demo edition's prices are made up, so no range is read or saved");
   if (!KEY_OK.test(key) || !hasListedOptions(key)) return off(key, "unsupported", "no listed options to read a range from");
