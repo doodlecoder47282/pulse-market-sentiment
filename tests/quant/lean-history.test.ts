@@ -40,7 +40,8 @@ test("the read: counts for calls at least as strong on the same side, beside eve
   const h = historyRead(rows, 65, "up", "TEST", 1.6);
   assert.equal(h.n, h.right + h.wrong + h.flat);
   assert.match(h.lines[0], /^History for TEST, price-based inputs only \(trend, momentum, RSI, strength against SPY, market backdrop\): on \d+ past sessions they scored 65 or higher\. The next session closed higher in \d+ and lower in \d+/);
-  assert.match(h.lines[1], /^Any day in the same 1\.6 years: the next session closed higher in \d+ of \d+\.$/);
+  assert.match(h.lines[1], /^Any day in the same 1\.6 years, counted the same way: the next session closed higher in \d+ and lower in \d+(, with \d+ about flat)?\.$/);
+  assert.match(h.lines[2], /written in December 2026 and applied backwards.*sessions in a row count separately.*still trades today/);
   assert.match(h.lines[2], /leaves out everything the option market adds/);
   assert.doesNotMatch(h.lines.join(" "), /%|chance|probab|will\b/i);
   const dn = historyRead(rows, 35, "down", "TEST", 1.6);

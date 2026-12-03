@@ -10,10 +10,10 @@
 // same side at least as strong as today's: how many there were and how many were right, beside the count for
 // every day. Close to close; the live call is saved intraday, which is said. Counts, never a rate without
 // its n. Pure, no I/O.
-import { gradeLean, tickerLean, type LeanInput } from "./tickerLean";
+import { gradeLean, tickerLean, LEAN_FLAT_PCT, type LeanInput } from "./tickerLean";
 
 export interface DayClose { day: string; close: number }
-export interface PastCall { day: string; score: number; direction: "up" | "down" | "none"; outcome: "right" | "wrong" | "flat" | null; nextUp: boolean | null }
+export interface PastCall { day: string; score: number; direction: "up" | "down" | "none"; outcome: "right" | "wrong" | "flat" | null; /** The next close against this one, on the same flat band the calls are graded with. */ next: "higher" | "lower" | "flat" | null }
 
 /** The inputs the history can supply for session `k`: closes through k, SPY and the fear gauge that day. */
 export function priceOnlyInput(closes: readonly number[], k: number, spy: readonly (number | null)[], vix: readonly (number | null)[], marketIsSelf: boolean): LeanInput {
@@ -38,7 +38,7 @@ export function pastCalls(days: readonly DayClose[], spyByDay: Readonly<Record<s
     out.push({
       day: d[k].day, score: l.score, direction: l.direction,
       outcome: next == null || l.direction === "none" ? null : (gradeLean(l.direction, c[k], next) as "right" | "wrong" | "flat"),
-      nextUp: next == null ? null : next > c[k],
+      next: next == null ? null : Math.abs((next / c[k] - 1) * 100) < LEAN_FLAT_PCT ? "flat" : next > c[k] ? "higher" : "lower",
     });
   }
   return out;
@@ -52,9 +52,10 @@ export interface HistoryRead { state: "ok" | "none" | "thin"; n: number; right: 
  * from 50, and how they went, beside every day's count.
  */
 export function historyRead(calls: readonly PastCall[], score: number, direction: "up" | "down" | "none", name: string, years: number): HistoryRead {
-  const done = calls.filter((x) => x.nextUp != null);
-  const baseN = done.length, baseUp = done.filter((x) => x.nextUp).length;
-  const base = `Any day in the same ${years.toFixed(1)} years: the next session closed higher in ${baseUp} of ${baseN}.`;
+  const done = calls.filter((x) => x.next != null);
+  const baseN = done.length, baseUp = done.filter((x) => x.next === "higher").length, baseDown = done.filter((x) => x.next === "lower").length;
+  // The same footing as the calls: about-flat sessions are set aside in both.
+  const base = `Any day in the same ${years.toFixed(1)} years, counted the same way: the next session closed higher in ${baseUp} and lower in ${baseDown}${baseN - baseUp - baseDown ? `, with ${baseN - baseUp - baseDown} about flat` : ""}.`;
   if (direction === "none") return { state: "none", n: 0, right: 0, wrong: 0, flat: 0, baseUp, baseN, lines: [`The price-based inputs alone give no lean today (${score} of 100), so there is no past case to count. ${base}`] };
   const same = done.filter((x) => x.direction === direction && (direction === "up" ? x.score >= score : x.score <= score));
   const right = same.filter((x) => x.outcome === "right").length, wrong = same.filter((x) => x.outcome === "wrong").length, flat = same.length - right - wrong;
@@ -68,7 +69,7 @@ export function historyRead(calls: readonly PastCall[], score: number, direction
     lines: [
       `${head} The next session closed ${direction === "up" ? "higher" : "lower"} in ${right} and ${direction === "up" ? "lower" : "higher"} in ${wrong}${flat ? `, with ${flat} about flat` : ""}.${few}`,
       base,
-      "Counted close to close with the rules as they are today, on closes known that evening. It leaves out everything the option market adds, and past counts do not carry forward by right. The live call is saved during the session, not at the close.",
+      "Counted close to close on closes known that evening. The rules were written in December 2026 and applied backwards, so this is not a test they were made before; sessions in a row count separately, so the number of independent cases is smaller than it looks; and only a ticker that still trades today has a history to count. It leaves out everything the option market adds. The live call is saved during the session, not at the close.",
     ],
   };
 }
