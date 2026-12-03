@@ -16,6 +16,7 @@ import { barDay } from "../shared/outlookRecord";
 import { livePlayRead, playGradeDue } from "../shared/playRecord";
 import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, type Lean, type LeanInput, type LeanOutcome } from "../shared/tickerLean";
 import { historyRead, pastCalls, type HistoryRead, type PastCall } from "../shared/leanHistory";
+import { sectorFundOf } from "../shared/sectorFund";
 import { getOptionChainLadder, getPriceHistory, getQuotes } from "./schwab";
 import { settledDailyHistory } from "./settledHistory";
 import { buildThermalHeatmap } from "./thermalHeatmap";
@@ -37,7 +38,7 @@ sqlite.exec(`
   );
 `);
 /** Bumped when the rules or weights change, so a record is never read across two rule sets. */
-export const LEAN_RULES_VERSION = 1;
+export const LEAN_RULES_VERSION = 2;
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
 const TTL_MS = 60_000;
 const _cache = new Map<string, { ts: number; body: TickerLeanResponse }>();
@@ -54,8 +55,8 @@ export interface TickerLeanResponse {
 }
 
 // Past calls per ticker, held for the New York day: ten years of closes do not change during a session.
-const _past = new Map<string, { day: string; calls: PastCall[]; years: number }>();
-async function pastFor(key: string, today: string, nowMs: number): Promise<{ calls: PastCall[]; years: number } | null> {
+const _past = new Map<string, { day: string; calls: PastCall[]; years: number; inputs: string; hasSector: boolean; hasVix3m: boolean }>();
+async function pastFor(key: string, today: string, nowMs: number): Promise<{ calls: PastCall[]; years: number; inputs: string; hasSector: boolean; hasVix3m: boolean } | null> {
   const hit = _past.get(key);
   if (hit && hit.day === today) return hit;
   const series = async (sym: string) => {
@@ -69,10 +70,34 @@ async function pastFor(key: string, today: string, nowMs: number): Promise<{ cal
   const toMap = (xs: Array<{ day: string; close: number }>) => Object.fromEntries(xs.map((x) => [x.day, x.close]));
   const spy = key === "SPY" ? toMap(mine) : toMap(await series("SPY"));
   const vix = toMap(await series("$VIX"));
-  const v = { day: today, calls: pastCalls(mine, spy, vix, key === "SPY" || key === "QQQ" || key === "$SPX"), years: mine.length / 252 };
+  // The sector fund and the three-month fear gauge join the count when their histories can be read; when one
+  // cannot, that vote is left out of every past call and out of the list of what was counted.
+  const self = key === "SPY" || key === "QQQ" || key === "$SPX";
+  const sec = self ? null : sectorFundOf(key);
+  let sectorByDay: Record<string, number> | undefined, vix3mByDay: Record<string, number> | undefined;
+  if (sec) { try { const x = await series(sec.fund); if (x.length >= 300) sectorByDay = toMap(x); } catch { /* left out */ } }
+  try { const x = await series("$VIX3M"); if (x.length >= 300) vix3mByDay = toMap(x); } catch { /* left out */ }
+  const inputs = ["trend", "momentum", "RSI", ...(self ? [] : ["strength against SPY", "market backdrop"]), ...(sectorByDay ? [`its sector fund ${sec!.fund} against SPY`] : []), ...(vix3mByDay ? ["the fear gauge against its three-month reading"] : [])].join(", ");
+  const v = { day: today, calls: pastCalls(mine, spy, vix, self, { sectorByDay, sectorFund: sec?.fund, sectorName: sec?.name, vix3mByDay }), years: mine.length / 252, inputs, hasSector: !!sectorByDay, hasVix3m: !!vix3mByDay };
   _past.set(key, v);
   if (_past.size > 150) _past.delete(_past.keys().next().value as string);
   return v;
+}
+
+// The three-month fear gauge and VVIX, held five minutes for every ticker: they move slowly and are the same
+// for all of them, so one request serves the whole desk.
+let _vol: { at: number; vix3m: number | null; vvix: number | null } | null = null;
+async function volReadings(nowMs: number): Promise<{ vix3m: number | null; vvix: number | null }> {
+  if (_vol && nowMs - _vol.at < 5 * 60_000) return _vol;
+  let vix3m: number | null = null, vvix: number | null = null;
+  try {
+    const qs = await getQuotes(["$VIX3M", "$VVIX"]);
+    const last = (k: string) => { const q: any = qs.find((x: any) => tickerSpelling(String(x?.symbol ?? "")) === k); return typeof q?.last === "number" && q.last > 0 ? q.last : null; };
+    vix3m = last("$VIX3M"); vvix = last("$VVIX");
+  } catch { /* the volatility vote says it was not read */ }
+  // A miss is held one minute only, so a passing failure does not blank the vote for five.
+  _vol = { at: vix3m == null && vvix == null ? nowMs - 4 * 60_000 : nowMs, vix3m, vvix };
+  return _vol;
 }
 
 type Row = { ticker: string; day: string; read_ms: number; spot: number; score: number; direction: "up" | "down" | "none"; grade: string | null; outcome: LeanOutcome | null };
@@ -138,8 +163,11 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
 
   let volumeWhy: string | null = null;
   let todayPct: number | null = null, volumePace: number | null = null, marketPct: number | null = null, vixPct: number | null = null;
+  let vixNow: number | null = null, sector5: number | null = null, sectorWhy: string | null = null;
+  const self = key === "SPY" || key === "QQQ" || key === "$SPX";
+  const sec = self ? null : sectorFundOf(key);
   try {
-    const qs = await getQuotes([key, "SPY", "$VIX"]);
+    const qs = await getQuotes(sec ? [key, "SPY", "$VIX", sec.fund] : [key, "SPY", "$VIX"]);
     const q = (k: string): any => qs.find((x: any) => tickerSpelling(String(x?.symbol ?? "")) === k);
     const mine = q(key);
     const prev = closes.length ? closes[closes.length - 1] : null;
@@ -158,7 +186,22 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     const pctOf = (x: any) => (typeof x?.changePercent === "number" && Number.isFinite(x.changePercent) ? x.changePercent : null);
     marketPct = key === "SPY" ? null : pctOf(q("SPY"));
     vixPct = pctOf(q("$VIX"));
+    vixNow = typeof q("$VIX")?.last === "number" && q("$VIX").last > 0 ? q("$VIX").last : null;
+    // The sector fund against SPY over 5 sessions, each measured from its close five sessions back to its price now.
+    if (sec) {
+      const fq = q(sec.fund), fp = fq ? (fq.regularMarketLast ?? fq.last) : null; // the regular-session price, as the ticker and SPY are read
+      const fundNow = typeof fp === "number" && fp > 0 ? fp : null;
+      const s5m = ctx.strength.find((x) => x.label === "5 sessions")?.market ?? null;
+      const fc: number[] = [];
+      try {
+        const fh: any = await settledDailyHistory(sec.fund, "month", 3, nowMs);
+        for (const c of fh?.candles ?? []) { const cl = Number(c?.close), t = Number(c?.datetime); if (cl > 0 && Number.isFinite(t) && barDay(Math.floor(t / 1000)) < (ctx.priceDay ?? "9999")) fc.push(cl); }
+      } catch { /* said below */ }
+      if (fundNow != null && s5m != null && fc.length >= 5) sector5 = (fundNow / fc[fc.length - 5] - 1) * 100 - s5m;
+      else sectorWhy = `${sec.fund} (${sec.name}) against SPY not read just now`;
+    }
   } catch { /* those votes say they were not read */ }
+  const vol = await volReadings(nowMs);
 
   let ceiling: number | null = null, floor: number | null = null, ratio: number | null = null, pricedMiddle: number | null = null;
   if (hasListedOptions(key)) {
@@ -175,16 +218,19 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
   const s5 = ctx.strength.find((x) => x.label === "5 sessions");
   const input: LeanInput = {
     spot, closes, todayPct, volumePace, ceiling, floor, gammaBelowOverAbove: ratio, pricedMiddle,
-    volumeWhy, marketIsSelf: key === "SPY" || key === "QQQ" || key === "$SPX",
+    volumeWhy, marketIsSelf: self,
+    sector5, sectorFund: sec?.fund ?? null, sectorName: sec?.name ?? null, sectorWhy,
+    vix: vixNow, vix3m: vol.vix3m, vvix: vol.vvix,
     flowUp: null, flowDown: null, strength5: s5 && s5.ticker != null && s5.market != null ? s5.ticker - s5.market : null, marketPct, vixPct,
   };
   const lean = tickerLean(input);
   // The history counts the price-based inputs only, so today's figure for it is the call with the others left out.
   let history: TickerLeanResponse["history"] = null;
   try {
-    const priceOnly = tickerLean({ ...input, volumePace: null, ceiling: null, floor: null });
     const past = await pastFor(key, etDate(nowMs), nowMs);
-    if (past) history = { ...historyRead(past.calls, priceOnly.score, priceOnly.direction, key.replace(/^\$/, ""), past.years), priceScore: priceOnly.score, priceDirection: priceOnly.direction };
+    // Today's figure for the history uses exactly the inputs the history could count, no others.
+    const priceOnly = tickerLean({ ...input, volumePace: null, ceiling: null, floor: null, sector5: past?.hasSector ? input.sector5 : null, vix3m: past?.hasVix3m ? input.vix3m : null, vvix: null });
+    if (past) history = { ...historyRead(past.calls, priceOnly.score, priceOnly.direction, key.replace(/^\$/, ""), past.years, { vixNow, inputs: past.inputs }), priceScore: priceOnly.score, priceDirection: priceOnly.direction };
   } catch { /* the call stands without its history */ }
 
   let saved: TickerLeanResponse["saved"] = null, record: TickerLeanResponse["record"] = null;

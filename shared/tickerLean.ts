@@ -15,12 +15,12 @@
 // and the card shows the record beside the call. Charm and vanna do not vote yet: their sign conventions
 // are to be checked first. Pure, no I/O.
 
-export type VoteKey = "trend" | "momentum" | "rsi" | "volume" | "gammaRoom" | "gammaWeight" | "pricing" | "flow" | "strength" | "market";
+export type VoteKey = "trend" | "momentum" | "rsi" | "volume" | "gammaRoom" | "gammaWeight" | "pricing" | "flow" | "strength" | "market" | "sector" | "volRegime";
 export interface Vote { key: VoteKey; name: string; weight: number; vote: number | null; why: string }
 
 /** Hand-set weights. They sum to 1 across all inputs; a missing input's weight is left out of the average. */
 export const LEAN_WEIGHTS: Record<VoteKey, number> = {
-  trend: 0.14, momentum: 0.12, rsi: 0.08, volume: 0.1, gammaRoom: 0.1, gammaWeight: 0.08, pricing: 0.1, flow: 0.1, strength: 0.08, market: 0.1,
+  trend: 0.13, momentum: 0.11, rsi: 0.07, volume: 0.09, gammaRoom: 0.09, gammaWeight: 0.07, pricing: 0.09, flow: 0.09, strength: 0.07, market: 0.09, sector: 0.06, volRegime: 0.04,
 };
 /** From this far from 50 the card says "leans"; inside it, "no lean". Hand-set. */
 export const LEAN_BAND = 8;
@@ -60,12 +60,34 @@ export interface LeanInput {
   marketPct: number | null; vixPct: number | null;
   /** True for SPY, QQQ and the S&P 500 index: the market's move is their own and must not be counted twice. */
   marketIsSelf?: boolean;
+  /** The ticker's sector fund against SPY over 5 sessions, percent, with the fund and sector named; null when not read. */
+  sector5?: number | null; sectorFund?: string | null; sectorName?: string | null;
+  /** Why there is no sector reading, when there is a specific reason. */
+  sectorWhy?: string | null;
+  /** The fear gauge (30-day), its three-month reading and the gauge of its own swings (VVIX); null when not read. */
+  vix?: number | null; vix3m?: number | null; vvix?: number | null;
+}
+
+/** The curve reading where the volatility vote is zero: the 30-day gauge at this share of the three-month one. Hand-set. */
+export const VOL_CURVE_NEUTRAL = 0.92;
+/** From this VVIX the volatility market counts as stressed. Hand-set. */
+export const VVIX_STRESS = 120;
+/** Stressed: the 30-day gauge above the three-month one, or VVIX at or above its line. Null when neither could be read. */
+export function volStress(i: Pick<LeanInput, "vix" | "vix3m" | "vvix">): { stressed: boolean; why: string } | null {
+  const curve = i.vix != null && i.vix3m != null && i.vix > 0 && i.vix3m > 0 ? i.vix / i.vix3m : null;
+  if (curve == null && i.vvix == null) return null;
+  const parts: string[] = [];
+  if (curve != null && curve > 1) parts.push(`the 30-day fear gauge (${(i.vix as number).toFixed(1)}) is above its three-month reading (${(i.vix3m as number).toFixed(1)})`);
+  if (i.vvix != null && i.vvix >= VVIX_STRESS) parts.push(`VVIX is ${i.vvix.toFixed(0)} (${VVIX_STRESS} or more)`);
+  return { stressed: parts.length > 0, why: parts.join(" and ") };
 }
 
 export interface Lean {
   score: number;                       // 0..100, 50 = no lean
   direction: "up" | "down" | "none";
   grade: "A" | "B" | "C" | null;
+  /** Set when the grade was held down by the volatility rule; says why. */
+  gradeCap?: string | null;
   /** Share of the read weight that votes the lean's way. */
   agreement: number | null;
   votes: Vote[];
@@ -75,7 +97,7 @@ export interface Lean {
 }
 
 export const LEAN_NOTE =
-  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. Option flow, option pricing, the gamma map's weight, charm and vanna do not vote yet: each needs its direction settled first.";
+  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. The sector vote reads the ticker's sector fund against SPY; a ticker with no sector on the desk's list has none. The volatility vote reads the 30-day fear gauge against its three-month reading: well below it votes up, above it votes down. While the volatility market is stressed (the 30-day gauge above the three-month one, or VVIX at 120 or more) the grade is held at B at most: a hand-set rule, not a measured one. Option flow, option pricing, the gamma map's weight, charm and vanna do not vote yet: each needs its direction settled first.";
 
 export function tickerLean(i: LeanInput): Lean {
   const c = i.closes.filter((v) => Number.isFinite(v) && v > 0);
@@ -115,6 +137,14 @@ export function tickerLean(i: LeanInput): Lean {
   else if (i.marketPct != null) { const m = clamp(i.marketPct / 1), x = i.vixPct != null ? clamp(-i.vixPct / 5) : 0; add("market", "Market backdrop", i.vixPct != null ? (m + x) / 2 : m, `SPY ${pc(i.marketPct)} today${i.vixPct != null ? `, fear gauge ${pc(i.vixPct)}` : ""}`); }
   else add("market", "Market backdrop", null, "SPY's change today not read");
 
+  // Sector: the sector fund against SPY over 5 sessions; 3 points is a full vote.
+  if (i.sector5 != null && i.sectorFund) add("sector", "Its sector", i.sector5 / 3, `${i.sectorFund} (${i.sectorName ?? "sector fund"}) ${pc(i.sector5)} against SPY over 5 sessions`);
+  else add("sector", "Its sector", null, i.sectorWhy ?? (i.marketIsSelf ? "this is the market itself" : "no sector on the desk's list for this ticker"));
+  // Market volatility: the 30-day fear gauge against its three-month reading. At 92% of it the vote is zero;
+  // ten points of the ratio either way is a full vote (below votes up, above votes down).
+  if (i.vix != null && i.vix3m != null && i.vix > 0 && i.vix3m > 0) { const r = i.vix / i.vix3m; add("volRegime", "Market volatility", (VOL_CURVE_NEUTRAL - r) / 0.1, `30-day fear gauge ${i.vix.toFixed(1)} against ${i.vix3m.toFixed(1)} for three months (${Math.round(r * 100)}% of it)${i.vvix != null ? `; VVIX ${i.vvix.toFixed(0)}` : ""}`); }
+  else add("volRegime", "Market volatility", null, "the three-month fear gauge was not read");
+
   const got = v.filter((x) => x.vote != null);
   const w = got.reduce((s, x) => s + x.weight, 0);
   if (got.length < 4 || !(w > 0)) {
@@ -125,11 +155,15 @@ export function tickerLean(i: LeanInput): Lean {
   const direction = score >= 50 + LEAN_BAND ? "up" as const : score <= 50 - LEAN_BAND ? "down" as const : "none" as const;
   const sign = direction === "up" ? 1 : direction === "down" ? -1 : 0;
   const agree = sign === 0 ? null : got.filter((x) => (x.vote as number) * sign > 0.05).reduce((s, x) => s + x.weight, 0) / w;
-  const grade = agree == null ? null : agree >= 0.75 ? "A" as const : agree >= 0.55 ? "B" as const : "C" as const;
+  const raw = agree == null ? null : agree >= 0.75 ? "A" as const : agree >= 0.55 ? "B" as const : "C" as const;
+  const stress = volStress(i);
+  const capped = raw === "A" && stress != null && stress.stressed;
+  const grade = capped ? "B" as const : raw;
+  const gradeCap = capped ? `Grade held at B (it would be A): ${(stress as { why: string }).why}.` : null;
   const headline = direction === "none"
     ? `No lean: ${score} of 100 (${got.length} of ${v.length} inputs read).`
     : `Leans ${direction}: ${score} of 100, grade ${grade} (${Math.round((agree as number) * 100)}% of the read weight agrees; ${got.length} of ${v.length} inputs read).`;
-  return { score, direction, grade, agreement: agree, votes: v, read: got.length, total: v.length, headline, note: LEAN_NOTE };
+  return { score, direction, grade, gradeCap, agreement: agree, votes: v, read: got.length, total: v.length, headline, note: LEAN_NOTE };
 }
 
 // ── the record ───────────────────────────────────────────────────────────────────────────────────────────
@@ -156,4 +190,43 @@ export function summarizeLeans(rows: ReadonlyArray<{ direction: "up" | "down" | 
   const few = right + wrong < LEAN_RECORD_MIN ? ` Too few to read (under ${LEAN_RECORD_MIN}).` : "";
   const wait = `${calls.length - lostN > graded.length ? ` ${calls.length - lostN - graded.length} more waiting.` : ""}${lost}`;
   return `${head}: right in ${right} and wrong in ${wrong} of ${right + wrong} decided${flat ? ` (${flat} more closed flat)` : ""}.${few}${wait}`;
+}
+
+// ── the plain version, for someone new to this ───────────────────────────────────────────────────────────
+export interface LeanPlain {
+  /** One sentence: which way and how firmly. */
+  sentence: string;
+  /** "slight" | "clear" | "strong" for a lean; null for none. From the score's distance from 50 (8, 16, 30). Hand-set. */
+  strength: "slight" | "clear" | "strong" | null;
+  /** Up to three inputs pulling the call's way, heaviest first, and the heaviest one pulling against. */
+  forIt: Vote[]; against: Vote | null;
+  /** What the score would be with the heaviest agreeing input turned the other way; null when there is no lean. */
+  change: string | null;
+}
+const pull = (x: Vote) => x.weight * Math.abs(x.vote as number);
+export function leanPlain(l: Lean, name: string): LeanPlain {
+  const got = l.votes.filter((x) => x.vote != null && Math.abs(x.vote) > 0.05);
+  if (l.grade == null && l.direction === "none" && l.read < 4) return { sentence: `No call on ${name} right now: too few inputs could be read.`, strength: null, forIt: [], against: null, change: null };
+  if (l.direction === "none") {
+    const up = got.filter((x) => (x.vote as number) > 0).sort((a, b) => pull(b) - pull(a)), dn = got.filter((x) => (x.vote as number) < 0).sort((a, b) => pull(b) - pull(a));
+    return { sentence: `No clear lean on ${name} right now: the inputs pull both ways and about cancel (${l.score} of 100, where 50 is the middle).`, strength: null, forIt: up.slice(0, 2), against: dn[0] ?? null, change: null };
+  }
+  const sign = l.direction === "up" ? 1 : -1;
+  const d = Math.abs(l.score - 50);
+  const strength = d >= 30 ? "strong" as const : d >= 16 ? "clear" as const : "slight" as const;
+  const forIt = got.filter((x) => (x.vote as number) * sign > 0).sort((a, b) => pull(b) - pull(a));
+  const against = got.filter((x) => (x.vote as number) * sign < 0).sort((a, b) => pull(b) - pull(a))[0] ?? null;
+  let change: string | null = null;
+  const top = forIt[0];
+  if (top) {
+    // The same weighted average with that one vote's sign turned.
+    const read = l.votes.filter((x) => x.vote != null);
+    const w = read.reduce((s, x) => s + x.weight, 0);
+    const avg = read.reduce((s, x) => s + x.weight * (x === top ? -(x.vote as number) : (x.vote as number)), 0) / w;
+    const sc = Math.round(50 + 50 * avg);
+    const side = sc >= 50 + LEAN_BAND ? "up" : sc <= 50 - LEAN_BAND ? "down" : null;
+    const then = side == null ? "no lean" : side === l.direction ? `still a lean ${side}` : `a lean ${side} instead`;
+    change = `The heaviest input behind this is ${top.name.toLowerCase() === top.name ? top.name : top.name.charAt(0).toLowerCase() + top.name.slice(1)}. If it read the opposite way by the same amount, the score would be ${sc} of 100: ${then}.`;
+  }
+  return { sentence: `${name} leans ${l.direction} right now: a ${strength} lean (${l.score} of 100, where 50 is the middle).`, strength, forIt: forIt.slice(0, 3), against, change };
 }

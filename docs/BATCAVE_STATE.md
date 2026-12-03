@@ -7,6 +7,12 @@ Updated: 2026-10-14. This is a compact handoff, not a live-health certificate.
 
 
 
+## 2026-12-03 (afternoon): the direction call, by owner instruction
+
+The owner asked for a graded direction on the ticker read (it replaces "no score, no direction" there). What exists: shared/tickerLean.ts (votes, weights, score, grade, the volatility cap), shared/leanHistory.ts (ten-year count of the close-based votes, split by the fear gauge's band), shared/sectorFund.ts (ticker to sector fund), server/tickerLean.ts (composition, the saved call, grading; rules version 2). Voting: trend, momentum, RSI, volume (after 10:30 AM ET), gamma room, strength against SPY, market backdrop, sector fund against SPY, the fear gauge against its three-month reading. Listed and not voting: gamma weight, option pricing, option flow (and charm, vanna): each waits on its direction being settled. The score is not a probability and the card says so; the saved record and the history count are the only frequencies shown.
+Also merged: #275 (fewer background feed requests), #277 (Trade Desk brief targets and cutoff).
+State at 5:15 PM ET: Schwab is disconnected (refresh token rejected at about 4:31 PM ET); the owner must reconnect from Settings. Nothing since #275 has been read on live data. Detail and the measured figures: docs/MASTER_FIX_LIST.md, update of 2026-12-03, 5:15 PM ET.
+
 ## 2026-12-02 and 2026-12-03 (morning): the ticker read after first contact with live quotes
 
 Merged #261 to #268 (targets within reach, the flow line, one outlook per ticker and the ticker lookup, the play record, the S&P past-moves section on Signals, three rounds on the priced range); #269 (fewer feed requests) merging at the time of writing.

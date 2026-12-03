@@ -1,7 +1,7 @@
 // The direction call: votes by stated rules, a 0-100 score that is said not to be a probability, a grade, and a record.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tickerLean, rsi, gradeLean, summarizeLeans, LEAN_WEIGHTS, type LeanInput } from "../../shared/tickerLean";
+import { tickerLean, rsi, gradeLean, summarizeLeans, LEAN_WEIGHTS, volStress, leanPlain, type LeanInput } from "../../shared/tickerLean";
 
 const rising = Array.from({ length: 40 }, (_, k) => 80 + k * 0.5 + (k % 3 === 0 ? -0.6 : 0.2));
 const base: LeanInput = { spot: 101, closes: rising, todayPct: 2.4, volumePace: 1.8, ceiling: 110, floor: 97, gammaBelowOverAbove: 2, pricedMiddle: 102, flowUp: 3e6, flowDown: 1e6, strength5: 4, marketPct: 0.6, vixPct: -3 };
@@ -20,7 +20,7 @@ test("inputs that agree give a graded call; the headline says score, grade and h
   assert.ok(l.score > 60 && l.score <= 100, String(l.score));
   assert.equal(l.grade, "A");
   assert.equal(l.read, 8, "gamma weight and option pricing do not vote yet");
-  assert.match(l.headline, /^Leans up: \d+ of 100, grade A \(\d+% of the read weight agrees; 8 of 10 inputs read\)\.$/);
+  assert.match(l.headline, /^Leans up: \d+ of 100, grade A \(\d+% of the read weight agrees; 8 of 12 inputs read\)\.$/);
   assert.match(l.note, /not a probability/);
   assert.doesNotMatch(l.headline, /chance|probab|likely|buy|sell/i);
   const votes = Object.fromEntries(l.votes.map((x) => [x.key, x.vote]));
@@ -42,7 +42,7 @@ test("mixed inputs give no lean; a stretched RSI votes less; light volume votes 
   assert.equal(stretched.vote, 0, "RSI 100 has faded to no vote");
   const thin = tickerLean({ spot: 50, closes: [49, 50], todayPct: null, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: 1, marketPct: 0.5, vixPct: null });
   assert.deepEqual([thin.direction, thin.grade, thin.score], ["none", null, 50]);
-  assert.match(thin.headline, /^No call: only 2 of 10 inputs could be read \(4 needed\)\.$/);
+  assert.match(thin.headline, /^No call: only 2 of 12 inputs could be read \(4 needed\)\.$/);
   assert.ok(thin.votes.every((x) => x.why.length > 0), "every input says why, read or not");
 });
 
@@ -61,4 +61,72 @@ test("the record: right, wrong or flat against the next close, as counts", () =>
   assert.equal(summarizeLeans([{ direction: "up", outcome: null }, { direction: "none", outcome: null }], "SNDK"), "Record of these calls for SNDK: not measured yet. 1 saved, waiting for the next session's close.");
   assert.equal(summarizeLeans([{ direction: "up", outcome: "right" }, { direction: "down", outcome: "wrong" }, { direction: "up", outcome: "flat" }, { direction: "up", outcome: null }], "every ticker read"),
     "Record of these calls for every ticker read: right in 1 and wrong in 1 of 2 decided (1 more closed flat). Too few to read (under 20). 1 more waiting.");
+});
+
+test("the sector fund and the volatility curve vote, and say so when they were not read", () => {
+  const closes = Array.from({ length: 30 }, (_, k) => 100 + k * 0.5);
+  const base: LeanInput = { spot: 116, closes, todayPct: 1, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: 2, marketPct: 0.5, vixPct: -2 };
+  const bare = tickerLean(base);
+  const by = (l: ReturnType<typeof tickerLean>, k: string) => l.votes.find((x) => x.key === k)!;
+  assert.equal(by(bare, "sector").vote, null);
+  assert.match(by(bare, "sector").why, /no sector on the desk's list/);
+  assert.equal(by(bare, "volRegime").vote, null);
+  const full = tickerLean({ ...base, sector5: 1.5, sectorFund: "SMH", sectorName: "semiconductors", vix: 16.4, vix3m: 20, vvix: 95 });
+  assert.equal(by(full, "sector").vote, 0.5);
+  assert.equal(by(full, "sector").why, "SMH (semiconductors) +1.5% against SPY over 5 sessions");
+  // 16.4 / 20 = 0.82: ten points under the 0.92 neutral line is a full up vote.
+  assert.ok(Math.abs((by(full, "volRegime").vote as number) - 1) < 1e-9);
+  assert.match(by(full, "volRegime").why, /^30-day fear gauge 16\.4 against 20\.0 for three months \(82% of it\); VVIX 95$/);
+  // Above its three-month reading it votes down.
+  assert.ok((by(tickerLean({ ...base, vix: 26, vix3m: 24 }), "volRegime").vote as number) < 0);
+});
+
+test("a stressed volatility market holds the grade at B and says why; a calm one leaves it", () => {
+  const closes = Array.from({ length: 30 }, (_, k) => 100 + k * 0.5);
+  const base: LeanInput = { spot: 118, closes, todayPct: 1.5, volumePace: 2, ceiling: 130, floor: 116, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: 4, marketPct: 1, vixPct: -4, sector5: 2, sectorFund: "XLK", sectorName: "technology" };
+  const calm = tickerLean({ ...base, vvix: 90 });
+  assert.equal(calm.grade, "A");
+  assert.equal(calm.gradeCap, null);
+  const hot = tickerLean({ ...base, vvix: 125 });
+  assert.equal(hot.score, calm.score);
+  assert.equal(hot.grade, "B");
+  assert.equal(hot.gradeCap, "Grade held at B (it would be A): VVIX is 125 (120 or more).");
+  assert.match(hot.headline, /grade B/);
+  assert.equal(volStress({ vix: 25, vix3m: 22, vvix: null })!.why, "the 30-day fear gauge (25.0) is above its three-month reading (22.0)");
+  assert.equal(volStress({ vix: null, vix3m: null, vvix: null }), null);
+});
+
+test("the plain version: one sentence, up to three reasons for, one against, and what one input turning would do", () => {
+  const closes = Array.from({ length: 30 }, (_, k) => 100 + k * 0.5);
+  const l = tickerLean({ spot: 118, closes, todayPct: 1.5, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: -3, marketPct: 1, vixPct: -4 });
+  const p = leanPlain(l, "TEST");
+  assert.equal(l.direction, "up");
+  assert.match(p.sentence, /^TEST leans up right now: a (slight|clear|strong) lean \(\d+ of 100, where 50 is the middle\)\.$/);
+  assert.ok(p.forIt.length >= 1 && p.forIt.length <= 3);
+  assert.ok(p.forIt.every((x) => (x.vote as number) > 0));
+  assert.equal(p.against!.key, "strength");
+  // The stated "would be" score is the same average with the heaviest agreeing vote turned.
+  const top = p.forIt[0], read = l.votes.filter((x) => x.vote != null), w = read.reduce((s, x) => s + x.weight, 0);
+  const sc = Math.round(50 + 50 * read.reduce((s, x) => s + x.weight * (x === top ? -(x.vote as number) : (x.vote as number)), 0) / w);
+  assert.ok(p.change!.includes(`the score would be ${sc} of 100`));
+  assert.ok(sc < l.score);
+  const flat = tickerLean({ spot: 107.3, closes, todayPct: 0, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: 0, marketPct: 0, vixPct: 0 });
+  if (flat.direction === "none") { const q = leanPlain(flat, "TEST"); assert.match(q.sentence, /^No clear lean on TEST right now/); assert.equal(q.change, null); assert.equal(q.strength, null); }
+  const thin = leanPlain(tickerLean({ spot: 100, closes: [99, 100], todayPct: null, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: null, marketPct: null, vixPct: null }), "TEST");
+  assert.match(thin.sentence, /^No call on TEST right now/);
+});
+
+test("the plain version never says 'still' when turning the heaviest input would reverse the call", () => {
+  const closes = Array.from({ length: 30 }, () => 100);
+  let seen = 0;
+  for (const spot of [80, 90, 95, 105, 110, 125]) {
+    const x = tickerLean({ spot, closes, todayPct: 0, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: null, marketPct: null, vixPct: null, sector5: spot > 100 ? -3 : 3, sectorFund: "XLK", sectorName: "technology", vix: 20, vix3m: 20 });
+    const c = leanPlain(x, "TEST").change;
+    if (!c) continue;
+    seen++;
+    const m = c.match(/the score would be (\d+) of 100: (.+)\.$/)!;
+    const sc = Number(m[1]), side = sc >= 58 ? "up" : sc <= 42 ? "down" : null;
+    assert.equal(m[2], side == null ? "no lean" : side === x.direction ? `still a lean ${side}` : `a lean ${side} instead`);
+  }
+  assert.ok(seen > 0);
 });

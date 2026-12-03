@@ -6,6 +6,7 @@
  */
 
 // Token row access goes through the encrypted store (AES-256-GCM, BATCAVE_TOKEN_KEY).
+import { refreshExpiryAfterRefresh } from "../shared/refreshClock";
 import { futuresQuoteEntry, invalidSymbolsOf, isFutureRoot } from "./schwabFutures";
 import { regularFields } from "./schwabQuoteFields";
 import { saveDailyPayload, restoreDailyPayloads } from "./schwabCacheStore";
@@ -139,9 +140,8 @@ async function doRefresh(
     // Only extend the 7-day refresh-token clock when Schwab actually issues a
     // NEW refresh token. Extending it on every access refresh hid the real
     // expiry: status showed days left while every refresh was 401'ing.
-    const newRefreshExpiresAt = data.refresh_token
-      ? now + 7 * 24 * 60 * 60 * 1000
-      : row.refreshExpiresAt;
+    // (shared/refreshClock.ts: the same token coming back does not restart its seven days.)
+    const newRefreshExpiresAt = refreshExpiryAfterRefresh(row.refreshToken, row.refreshExpiresAt, data.refresh_token, now);
     const saved = writeSchwabTokens({
       accessToken: data.access_token,
       refreshToken: data.refresh_token || row.refreshToken,
