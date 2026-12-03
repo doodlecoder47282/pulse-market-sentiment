@@ -90,6 +90,7 @@ import { buildTickerRange } from "./tickerRange";
 import { buildDipStudy } from "./dipStudy";
 import { buildTickerContext } from "./tickerContext";
 import { buildPlayRecord } from "./tickerPlayRecord";
+import { buildTickerLean } from "./tickerLean";
 import { gatherPositioningForTicker } from "./tickerAlpha";
 import { buildEconWeek, type EconWeek } from "./econWeek";
 import { buildModelsSnapshot, type ModelsResponse, type Horizon } from "./models";
@@ -1343,6 +1344,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     } catch (e: any) {
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ message: e?.message ?? "Failed to read the ticker's priced range" });
+    }
+  });
+
+  // The direction call for a ticker: votes, score, grade, and its saved-and-graded record.
+  app.get("/api/ticker-lean", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol || "").trim().toUpperCase();
+      if (!symbol) return res.status(400).json({ message: "symbol required" });
+      res.json(await buildTickerLean(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the ticker's lean" });
     }
   });
 

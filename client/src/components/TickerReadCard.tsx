@@ -30,7 +30,7 @@ const SIDE = {
 } as const;
 
 /** One side of the play card: trigger, stop, targets. */
-function Side({ s, fx }: { s: PlaySide; fx: (n: number) => string }) {
+function Side({ s, fx, pending }: { s: PlaySide; fx: (n: number) => string; pending: boolean }) {
   const k = SIDE[s.side];
   const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
     <div className="grid grid-cols-[4.5rem_1fr] items-baseline gap-2"><dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="text-sm text-foreground">{children}</dd></div>
@@ -40,7 +40,7 @@ function Side({ s, fx }: { s: PlaySide; fx: (n: number) => string }) {
       <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-foreground"><span className={`h-1.5 w-1.5 rounded-full ${k.dot}`} />{k.title}</div>
       <dl className="space-y-1.5">
         <Row label="Trigger">1-hour close {k.word} <span className="font-mono font-semibold tabular-nums">{fx(s.trigger.price)}</span> <span className="text-[12px] text-muted-foreground">({s.trigger.what}{s.trigger.agrees ? "; two sources agree" : ""})</span></Row>
-        <Row label="Stop">{s.stop != null ? <>back {k.back} <span className="font-mono tabular-nums">{fx(s.stop)}</span></> : <span className="text-muted-foreground">not set: too few daily bars for an average range</span>}</Row>
+        <Row label="Stop">{s.stop != null ? <>back {k.back} <span className="font-mono tabular-nums">{fx(s.stop)}</span></> : <span className="text-muted-foreground">{pending ? "still reading the daily bars…" : "not set: too few daily bars for an average range"}</span>}</Row>
         <Row label="Targets">{s.targets.length ? s.targets.map((t, j) => (
           <span key={j} className="mr-3 inline-block"><span className="font-mono tabular-nums">{fx(t.price)}</span> <span className="text-[12px] text-muted-foreground">({t.what}{t.chance != null ? `; priced ${Math.round(t.chance * 100)}% to finish ${k.word} it this week` : ""})</span></span>
         )) : <span className="text-muted-foreground">no level mapped beyond the trigger</span>}</Row>
@@ -60,6 +60,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? `${activeFlow(flow.data.contracts).line}${flow.data.note ? ` Note from the scan: ${flow.data.note}` : ""}` : null;
   const rec = useQuery<{ state: string; saved: Array<{ side: "up" | "down"; readMs: number; trigger: number; stop: number; target: number; outcome: string | null }>; record: { ticker: { sentence: string; saved: number }; all: { sentence: string; saved: number } } | null }>({ queryKey: ["/api/ticker-play-record", symbol], queryFn: get(`/api/ticker-play-record?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
+  const lean = useQuery<{ state: string; reason: string | null; lean: { score: number; direction: "up" | "down" | "none"; grade: string | null; headline: string; note: string; votes: Array<{ key: string; name: string; weight: number; vote: number | null; why: string }> } | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
 
   const name = symbol.replace(/^\$/, "");
@@ -131,6 +132,32 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
           <p className="text-sm text-amber-300" data-testid="ticker-read-empty">Nothing to read for {name} just now: no price or no levels came back.</p>
         ) : (
           <>
+            {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
+              <section className={`rounded-xl border p-4 ${lean.data.lean.direction === "up" ? "border-emerald-400/30 bg-emerald-400/[0.06]" : lean.data.lean.direction === "down" ? "border-rose-400/30 bg-rose-400/[0.06]" : "border-border/50 bg-background/40"}`} data-testid="ticker-lean" aria-label={`Direction call for ${name}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base font-semibold tracking-tight text-foreground" data-testid="ticker-lean-headline">{lean.data.lean.headline}</h3>
+                  <span className="text-[11px] text-muted-foreground">a score from stated rules, not a probability</span>
+                </div>
+                <div className="mt-2 h-1.5 w-full rounded-full bg-background/70" role="img" aria-label={`Score ${lean.data.lean.score} of 100`}>
+                  <div className={`h-1.5 rounded-full ${lean.data.lean.direction === "down" ? "bg-rose-300/80" : lean.data.lean.direction === "up" ? "bg-emerald-300/80" : "bg-muted-foreground/60"}`} style={{ width: `${Math.max(2, Math.min(100, lean.data.lean.score))}%` }} />
+                </div>
+                <ul className="mt-3 grid gap-x-6 gap-y-1 text-[12px] md:grid-cols-2" data-testid="ticker-lean-votes">
+                  {lean.data.lean.votes.map((v) => (
+                    <li key={v.key} className="flex items-baseline gap-2">
+                      <span className={`w-10 shrink-0 font-mono text-[11px] ${v.vote == null ? "text-muted-foreground" : v.vote > 0.05 ? "text-emerald-300" : v.vote < -0.05 ? "text-rose-300" : "text-muted-foreground"}`}>{v.vote == null ? "n/a" : v.vote > 0.05 ? "up" : v.vote < -0.05 ? "down" : "flat"}</span>
+                      <span className="text-foreground">{v.name}</span>
+                      <span className="text-muted-foreground">{v.why}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3 space-y-1 text-[12px] text-muted-foreground" data-testid="ticker-lean-record">
+                  {lean.data.saved && <p>Saved for the record today at {etDayTimeLabel(lean.data.saved.readMs)}: {lean.data.saved.direction === "none" ? "no lean" : `leans ${lean.data.saved.direction}`}, {lean.data.saved.score} of 100{lean.data.saved.outcome ? ` (${lean.data.saved.outcome})` : ""}. The saved call is what gets graded against the next session's close.</p>}
+                  {lean.data.record && <p>{lean.data.record.ticker}</p>}
+                  {lean.data.record && lean.data.record.all !== lean.data.record.ticker && <p>{lean.data.record.all}</p>}
+                </div>
+                <details className="mt-1 text-[12px] text-muted-foreground"><summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this score is, and what it is not</summary><p className="mt-1">{lean.data.lean.note}</p></details>
+              </section>
+            ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
             <ul className="space-y-1.5 text-sm" data-testid="ticker-read-lines">
               {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}
             </ul>
@@ -143,8 +170,8 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                   <span className="text-[11px] text-muted-foreground">both sides, by rule · record below{view.play.range ? ` · average daily range ${fx(view.play.range)}` : ""}</span>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  {view.play.up && <Side s={view.play.up} fx={fx} />}
-                  {view.play.down && <Side s={view.play.down} fx={fx} />}
+                  {view.play.up && <Side s={view.play.up} fx={fx} pending={ctx.isLoading} />}
+                  {view.play.down && <Side s={view.play.down} fx={fx} pending={ctx.isLoading} />}
                 </div>
                 {view.shape && (
                   <div className="mt-3 space-y-2 rounded-lg bg-background/40 p-3" data-testid="ticker-read-shape">
