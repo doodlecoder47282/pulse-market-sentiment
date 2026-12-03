@@ -33,6 +33,35 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## The ticker read: update, 2026-12-03, 10:15 AM ET
+
+Merged since the table below, each reviewed independently first:
+
+| # | What | Seen live |
+|---|---|---|
+| #261 | Play-card targets stay within two average daily ranges of the trigger | Yes (SNDK's 144.91 target gone) |
+| #262 | The active-flow line (dollars grouped by what each contract's last trade was; no lean word) | Yes |
+| #263 | Signals: stock research replaced by a ticker lookup that opens the Chart tab; the older outlook card closed behind a tap (TR5, TR6) | Yes |
+| #264 | The play card's record: plans saved at the first in-session read, graded after the close from 5-minute bars | Yes: 4 of 6 graded plans fired, 0 target first, 0 stop first, 4 neither (too few to read) |
+| #265 | Signals: what followed past S&P 500 moves like today's, closed until opened | Yes |
+| #266 | Priced range: the strike series leaving least past its ends; the whole chain's refusal reason on the card | Yes |
+| #267 | Chain requests learn a ticker's real strike step (SNDK lists 0.625) | Deployed; effect on SNDK not separable from the listing limit below |
+| #268 | Priced range accepts quotes up to a 15-point correction and says how rough; read and play cards leave chances out from 10; saved ranges record roughness | Deployed; SNDK read clean (no caveat) on 2026-12-03 |
+| #269 | Settled daily history held an hour; flow scan polled every five minutes (the self-throttle was hit live on 2026-12-02) | Merging |
+
+What the live reads settled:
+- SNDK's swings are real (chart and cards agree at 67.02 to 144.91 over a month; outside coverage describes a selloff of that size). Not a split artifact.
+- SNDK's weekly range still cannot be placed on 2026-12-03: the whole chain reads cleanly, but after a 10% one-day rise the week's quoted strikes stop a few points above the price. Most likely the listing, not the request. The card says so and gives the at-the-money move. Not confirmed against the exchange's listing.
+- A saved plan can differ slightly from the card beside it (off-exchange levels move between the two reads). The saved one is graded and the card says so.
+
+Still to do on the read, in order:
+1. Confirm #269 cut the feed requests: read `page.requests()` and the settings diagnostics after a few ticker switches. Largest remaining costs per open ticker, by the review: the 90-day flow chain, the 45-day ladder (4 segments, shared), the 1D chart poll.
+2. Zero-vanna levels on the play card (a server repricing across spot, as `repricedFlipFromChain` does for gamma).
+3. Split the range record into clean and rough reads once rows exist (`implied_ranges.rough`).
+4. A rule that picks a side, only from the trigger record once 20 or more plans have fired.
+5. TR4: 4-hour levels with a first-touch record.
+6. The flow line's wording: the owner has not said whether he wants the short "bullish against bearish" style with the explanation behind a tap.
+
 ## The ticker read: where it stands (2026-12-01, 6:40 PM ET)
 
 Built and merged the same evening the hold began, each with an independent review before merge:
