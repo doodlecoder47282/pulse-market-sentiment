@@ -145,7 +145,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? `${activeFlow(flow.data.contracts).line}${flow.data.note ? ` Note from the scan: ${flow.data.note}` : ""}` : null;
   const rec = useQuery<{ state: string; saved: Array<{ side: "up" | "down"; readMs: number; trigger: number; stop: number; target: number; outcome: string | null }>; record: { ticker: { sentence: string; saved: number }; all: { sentence: string; saved: number } } | null }>({ queryKey: ["/api/ticker-play-record", symbol], queryFn: get(`/api/ticker-play-record?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
-  const lean = useQuery<{ state: string; reason: string | null; lean: { score: number; direction: "up" | "down" | "none"; grade: string | null; headline: string; note: string; votes: Array<{ key: string; name: string; weight: number; vote: number | null; why: string }> } | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
+  const lean = useQuery<{ state: string; reason: string | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
 
   const name = symbol.replace(/^\$/, "");
@@ -218,7 +218,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
         ) : (
           <>
             {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
-              <LeanBlock lean={lean.data.lean} name={name} history={lean.data.history} saved={lean.data.saved} record={lean.data.record} />
+              <LeanBlock lean={lean.data.lean} name={name} history={lean.data.history ?? null} saved={lean.data.saved} record={lean.data.record} />
             ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
             <ul className="space-y-1.5 text-sm" data-testid="ticker-read-lines">
               {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}
