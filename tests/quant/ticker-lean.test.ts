@@ -19,8 +19,8 @@ test("inputs that agree give a graded call; the headline says score, grade and h
   assert.equal(l.direction, "up");
   assert.ok(l.score > 60 && l.score <= 100, String(l.score));
   assert.equal(l.grade, "A");
-  assert.equal(l.read, 10);
-  assert.match(l.headline, /^Leans up: \d+ of 100, grade A \(\d+% of the read weight agrees; 10 of 10 inputs read\)\.$/);
+  assert.equal(l.read, 8, "gamma weight and option pricing do not vote yet");
+  assert.match(l.headline, /^Leans up: \d+ of 100, grade A \(\d+% of the read weight agrees; 8 of 10 inputs read\)\.$/);
   assert.match(l.note, /not a probability/);
   assert.doesNotMatch(l.headline, /chance|probab|likely|buy|sell/i);
   const votes = Object.fromEntries(l.votes.map((x) => [x.key, x.vote]));
@@ -51,6 +51,12 @@ test("the record: right, wrong or flat against the next close, as counts", () =>
   assert.equal(gradeLean("up", 100, 99), "wrong");
   assert.equal(gradeLean("down", 100, 99), "right");
   assert.equal(gradeLean("down", 100, 100.2), "flat");
+  assert.equal(summarizeLeans([{ direction: "up", outcome: "not graded" }], "SNDK"), "Record of these calls for SNDK: not measured yet. None graded. 1 could not be graded (not read again in time).");
+  const self = tickerLean({ ...base, marketIsSelf: true }).votes.find((x) => x.key === "market")!;
+  assert.deepEqual([self.vote, /already counted/.test(self.why)], [null, true]);
+  const early = tickerLean({ ...base, volumePace: null, volumeWhy: "not read before 10:30 AM ET (the open carries more than its share of the day's volume)" }).votes.find((x) => x.key === "volume")!;
+  assert.match(early.why, /^not read before 10:30 AM ET/);
+  for (const k of ["gammaWeight", "pricing"] as const) assert.equal(tickerLean(base).votes.find((x) => x.key === k)!.vote, null);
   assert.match(summarizeLeans([], "SNDK"), /^Record of these calls for SNDK: not measured yet\. A call is saved/);
   assert.equal(summarizeLeans([{ direction: "up", outcome: null }, { direction: "none", outcome: null }], "SNDK"), "Record of these calls for SNDK: not measured yet. 1 saved, waiting for the next session's close.");
   assert.equal(summarizeLeans([{ direction: "up", outcome: "right" }, { direction: "down", outcome: "wrong" }, { direction: "up", outcome: "flat" }, { direction: "up", outcome: null }], "every ticker read"),

@@ -46,6 +46,8 @@ export interface LeanInput {
   todayPct: number | null;
   /** Today's volume against the 20-session average at the same point of the day (1 = on pace); null when not read. */
   volumePace: number | null;
+  /** Why the volume pace was not read, when there is a specific reason. */
+  volumeWhy?: string | null;
   ceiling: number | null; floor: number | null;
   /** Hedging dollars mapped below the price against above (the map's own figure); >1 means heavier below. */
   gammaBelowOverAbove: number | null;
@@ -56,6 +58,8 @@ export interface LeanInput {
   strength5: number | null;
   /** SPY's change today and the fear gauge's change today, percent. */
   marketPct: number | null; vixPct: number | null;
+  /** True for SPY, QQQ and the S&P 500 index: the market's move is their own and must not be counted twice. */
+  marketIsSelf?: boolean;
 }
 
 export interface Lean {
@@ -71,7 +75,7 @@ export interface Lean {
 }
 
 export const LEAN_NOTE =
-  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close; the record below is the only measure of how often a score like this has been right. Option flow, charm and vanna do not vote yet.";
+  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. Option flow, option pricing, the gamma map's weight, charm and vanna do not vote yet: each needs its direction settled first.";
 
 export function tickerLean(i: LeanInput): Lean {
   const c = i.closes.filter((v) => Number.isFinite(v) && v > 0);
@@ -90,16 +94,16 @@ export function tickerLean(i: LeanInput): Lean {
   else add("rsi", "RSI (14)", null, "fewer than 15 settled sessions");
   // Volume: heavy volume votes with today's move, light volume votes nothing.
   if (i.volumePace != null && i.todayPct != null) { const heavy = clamp((i.volumePace - 1) / 1); add("volume", "Volume", Math.max(0, heavy) * Math.sign(i.todayPct) * Math.min(1, Math.abs(i.todayPct) / 2), `volume ${i.volumePace.toFixed(1)}x its 20-session pace on a ${pc(i.todayPct)} day`); }
-  else add("volume", "Volume", null, "volume pace not read");
+  else add("volume", "Volume", null, i.volumeWhy ?? "volume pace not read");
   // Gamma room: more room to the ceiling than to the floor votes up.
   if (i.ceiling != null && i.floor != null && i.ceiling > i.spot && i.floor < i.spot) { const upRoom = i.ceiling - i.spot, dnRoom = i.spot - i.floor; add("gammaRoom", "Gamma map: room", (upRoom - dnRoom) / (upRoom + dnRoom), `${((upRoom / i.spot) * 100).toFixed(1)}% to the ceiling, ${((dnRoom / i.spot) * 100).toFixed(1)}% to the floor`); }
   else add("gammaRoom", "Gamma map: room", null, "no ceiling above and floor below the price");
-  // Gamma weight: in the model more hedging mapped below than above is support under the price, and the reverse a lid.
-  if (i.gammaBelowOverAbove != null && i.gammaBelowOverAbove > 0) { const lr = Math.log(i.gammaBelowOverAbove); add("gammaWeight", "Gamma map: weight", lr / Math.log(3), i.gammaBelowOverAbove >= 1 ? `${i.gammaBelowOverAbove.toFixed(1)}x more hedging mapped below the price than above` : `${(1 / i.gammaBelowOverAbove).toFixed(1)}x more hedging mapped above the price than below`); }
-  else add("gammaWeight", "Gamma map: weight", null, "gamma map not read on both sides");
-  // Option pricing: the priced middle against the price; 2% is a full vote.
-  if (i.pricedMiddle != null && i.pricedMiddle > 0) { const d = (i.pricedMiddle / i.spot - 1) * 100; add("pricing", "Option pricing", d / 2, `the priced middle for the week is ${pc(d)} from the price`); }
-  else add("pricing", "Option pricing", null, "this week's pricing not readable");
+  // Gamma weight does not vote: dollars mapped below the price are mostly puts, which in the model's own
+  // convention is hedging that adds to moves, not support, so "heavier below" has no agreed direction yet.
+  add("gammaWeight", "Gamma map: weight", null, "not part of the call yet (its direction is not settled)");
+  // Option pricing does not vote: the middle of an option-implied distribution sits below the price by an
+  // amount set by volatility alone (about 0.7% for a week at 100%), so it would lean down on every volatile name.
+  add("pricing", "Option pricing", null, "not part of the call yet (its middle sits below the price for volatile names by construction)");
   // Flow: the up group's dollars against the down group's.
   if (i.flowUp != null && i.flowDown != null && i.flowUp + i.flowDown > 0) { add("flow", "Option flow", (i.flowUp - i.flowDown) / (i.flowUp + i.flowDown), `${Math.round((i.flowUp / (i.flowUp + i.flowDown)) * 100)}% of the placed unusual near-dated dollars are in the up group`); }
   else add("flow", "Option flow", null, "not part of the call yet");
@@ -107,7 +111,8 @@ export function tickerLean(i: LeanInput): Lean {
   if (i.strength5 != null) add("strength", "Against the market", i.strength5 / 6, `${pc(i.strength5)} against SPY over 5 sessions`);
   else add("strength", "Against the market", null, "comparison with SPY not read");
   // Market backdrop: SPY up and the fear gauge down votes up; 1% and 5% are full votes.
-  if (i.marketPct != null) { const m = clamp(i.marketPct / 1), x = i.vixPct != null ? clamp(-i.vixPct / 5) : 0; add("market", "Market backdrop", i.vixPct != null ? (m + x) / 2 : m, `SPY ${pc(i.marketPct)} today${i.vixPct != null ? `, fear gauge ${pc(i.vixPct)}` : ""}`); }
+  if (i.marketIsSelf) add("market", "Market backdrop", null, "this is the market itself: its own move is already counted above");
+  else if (i.marketPct != null) { const m = clamp(i.marketPct / 1), x = i.vixPct != null ? clamp(-i.vixPct / 5) : 0; add("market", "Market backdrop", i.vixPct != null ? (m + x) / 2 : m, `SPY ${pc(i.marketPct)} today${i.vixPct != null ? `, fear gauge ${pc(i.vixPct)}` : ""}`); }
   else add("market", "Market backdrop", null, "SPY's change today not read");
 
   const got = v.filter((x) => x.vote != null);
@@ -128,7 +133,9 @@ export function tickerLean(i: LeanInput): Lean {
 }
 
 // ── the record ───────────────────────────────────────────────────────────────────────────────────────────
-export type LeanOutcome = "right" | "wrong" | "flat";
+export type LeanOutcome = "right" | "wrong" | "flat" | "not graded";
+/** A call still ungraded this many days after it was saved is marked "not graded" and counted apart. */
+export const LEAN_GIVE_UP_DAYS = 21;
 /** A close within this percent of the saved price counts as flat: neither right nor wrong. Hand-set. */
 export const LEAN_FLAT_PCT = 0.25;
 export function gradeLean(direction: "up" | "down", spot: number, nextClose: number): LeanOutcome {
@@ -139,12 +146,14 @@ export function gradeLean(direction: "up" | "down", spot: number, nextClose: num
 export const LEAN_RECORD_MIN = 20;
 export function summarizeLeans(rows: ReadonlyArray<{ direction: "up" | "down" | "none"; outcome: LeanOutcome | null }>, scope: string): string {
   const calls = rows.filter((r) => r.direction !== "none");
-  const graded = calls.filter((r) => r.outcome != null);
+  const lostN = calls.filter((r) => r.outcome === "not graded").length;
+  const graded = calls.filter((r) => r.outcome != null && r.outcome !== "not graded");
+  const lost = lostN ? ` ${lostN} could not be graded (not read again in time).` : "";
   const head = `Record of these calls for ${scope}`;
   if (!calls.length) return `${head}: not measured yet. A call is saved at the first read in a regular session and graded against the next session's close.`;
-  if (!graded.length) return `${head}: not measured yet. ${calls.length} saved, waiting for the next session's close.`;
+  if (!graded.length) return `${head}: not measured yet. ${calls.length - lostN ? `${calls.length - lostN} saved, waiting for the next session's close.` : "None graded."}${lost}`;
   const right = graded.filter((r) => r.outcome === "right").length, wrong = graded.filter((r) => r.outcome === "wrong").length, flat = graded.length - right - wrong;
   const few = right + wrong < LEAN_RECORD_MIN ? ` Too few to read (under ${LEAN_RECORD_MIN}).` : "";
-  const wait = calls.length > graded.length ? ` ${calls.length - graded.length} more waiting.` : "";
+  const wait = `${calls.length - lostN > graded.length ? ` ${calls.length - lostN - graded.length} more waiting.` : ""}${lost}`;
   return `${head}: right in ${right} and wrong in ${wrong} of ${right + wrong} decided${flat ? ` (${flat} more closed flat)` : ""}.${few}${wait}`;
 }

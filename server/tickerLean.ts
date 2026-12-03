@@ -13,14 +13,12 @@ import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen, nextTradingDay, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { barDay } from "../shared/outlookRecord";
-import { rangeOf } from "../shared/impliedRange";
 import { livePlayRead, playGradeDue } from "../shared/playRecord";
-import { gradeLean, summarizeLeans, tickerLean, type Lean, type LeanOutcome } from "../shared/tickerLean";
+import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, type Lean, type LeanOutcome } from "../shared/tickerLean";
 import { getOptionChainLadder, getPriceHistory, getQuotes } from "./schwab";
 import { settledDailyHistory } from "./settledHistory";
 import { buildThermalHeatmap } from "./thermalHeatmap";
 import { buildTickerContext } from "./tickerContext";
-import { buildTickerRange } from "./tickerRange";
 
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS lean_calls (
@@ -70,9 +68,24 @@ async function gradeDue(key: string, nowMs: number): Promise<void> {
   for (const r of open) {
     const nd = nextTradingDay(r.day), close = byDay.get(nd);
     // The bars must have been read after that session settled; a running bar is never a grade.
-    if (close == null || !playGradeDue(nd, dataMs)) continue;
+    if (close == null || !playGradeDue(nd, dataMs)) {
+      // Past the window the bars are asked for: said as that, never left waiting.
+      if (nowMs - r.read_ms > LEAN_GIVE_UP_DAYS * 86_400_000) set.run(null, "not graded", key, r.day);
+      continue;
+    }
     set.run(close, gradeLean(r.direction as "up" | "down", r.spot, close), key, r.day);
   }
+}
+
+/** A ticker opened once would never be graded: each read also grades up to two other tickers with a call due, at most once every ten minutes. */
+let _lastSweepMs = 0;
+async function sweepOthers(except: string, nowMs: number): Promise<void> {
+  if (nowMs - _lastSweepMs < 10 * 60_000) return;
+  _lastSweepMs = nowMs;
+  try {
+    const due = (sqlite.prepare("SELECT DISTINCT ticker, day FROM lean_calls WHERE outcome IS NULL AND direction != 'none' AND ticker != ? ORDER BY day").all(except) as { ticker: string; day: string }[]).filter((r) => playGradeDue(nextTradingDay(r.day), nowMs));
+    for (const t of Array.from(new Set(due.map((r) => r.ticker))).slice(0, 2)) { try { await gradeDue(t, nowMs); } catch { /* next sweep */ } }
+  } catch { /* never into the read */ }
 }
 
 export async function buildTickerLean(raw: string, nowMs: number = Date.now()): Promise<TickerLeanResponse> {
@@ -98,6 +111,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     }
   } catch { /* the votes that need closes say so */ }
 
+  let volumeWhy: string | null = null;
   let todayPct: number | null = null, volumePace: number | null = null, marketPct: number | null = null, vixPct: number | null = null;
   try {
     const qs = await getQuotes([key, "SPY", "$VIX"]);
@@ -110,7 +124,9 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     const v20 = vols.slice(-20).filter(Number.isFinite);
     // Volume pace only for today's own session: the day's volume so far against the 20-session average scaled
     // to the share of the session elapsed (straight line; the open and close are busier, so this is rough).
-    if (ctx.priceDay === today && open != null && close != null && v20.length >= 10 && Number(mine?.volume) > 0 && nowMs > open) {
+    // Not before 10:30 AM ET: the opening half hour carries far more than a straight-line share of the day.
+    if (ctx.priceDay === today && open != null && nowMs < open + 60 * 60_000 && nowMs >= open) volumeWhy = "not read before 10:30 AM ET (the open carries more than its share of the day's volume)";
+    else if (ctx.priceDay === today && open != null && close != null && v20.length >= 10 && Number(mine?.volume) > 0 && nowMs > open) {
       const share = Math.min(1, Math.max(0.05, (nowMs - open) / (close - open)));
       volumePace = Number(mine.volume) / ((v20.reduce((s, x) => s + x, 0) / v20.length) * share);
     }
@@ -126,16 +142,15 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
       if (!("error" in chain)) {
         const heat: any = buildThermalHeatmap(chain, key, spot, "gex");
         ceiling = heat?.levels?.callWall ?? null; floor = heat?.levels?.putWall ?? null;
-        let below = 0, above = 0;
-        for (const c of heat?.cells ?? []) { const k = heat.strikes?.[c.strikeIdx]; if (!Number.isFinite(k) || !Number.isFinite(c.exposure)) continue; if (k < spot) below += Math.abs(c.exposure); else if (k > spot) above += Math.abs(c.exposure); }
-        ratio = below > 0 && above > 0 ? below / above : null;
+        void heat;
       }
     } catch { /* gamma votes not read */ }
-    try { const r = await buildTickerRange(key, nowMs); if (r.state === "ok" && r.implied.state === "ok") pricedMiddle = rangeOf(r.implied.buckets).q50; } catch { /* pricing vote not read */ }
+
   }
   const s5 = ctx.strength.find((x) => x.label === "5 sessions");
   const lean = tickerLean({
     spot, closes, todayPct, volumePace, ceiling, floor, gammaBelowOverAbove: ratio, pricedMiddle,
+    volumeWhy, marketIsSelf: key === "SPY" || key === "QQQ" || key === "$SPX",
     flowUp: null, flowDown: null, strength5: s5 && s5.ticker != null && s5.market != null ? s5.ticker - s5.market : null, marketPct, vixPct,
   });
 
@@ -147,6 +162,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
         .run(key, today, nowMs, spot, lean.score, lean.direction, lean.grade, LEAN_RULES_VERSION);
     }
     try { await gradeDue(key, nowMs); } catch { /* graded at a later read */ }
+    void sweepOthers(key, nowMs);
     const mine = rows(key);
     const s = mine.find((r) => r.day === today);
     saved = s ? { readMs: s.read_ms, spot: s.spot, score: s.score, direction: s.direction, grade: s.grade, outcome: s.outcome } : null;
