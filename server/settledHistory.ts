@@ -12,13 +12,15 @@
 // Only an answer that came back with bars is kept; a failed read is never cached. Callers that grade a
 // record against a close must keep calling getPriceHistory themselves: they need the bars' own read time.
 import { getPriceHistory } from "./schwab";
+import { etDate } from "../shared/exchangeCalendar";
 
 export const SETTLED_HISTORY_TTL_MS = 60 * 60_000;
 const MAX_ENTRIES = 400;
 const _held = new Map<string, { at: number; resp: any }>();
 
 export async function settledDailyHistory(symbol: string, periodType: "month" | "year", period: number, nowMs: number = Date.now()): Promise<any> {
-  const key = `${symbol}|${periodType}|${period}`;
+  // Keyed by the New York date as well, so a copy never outlives midnight, when the session just closed joins the history.
+  const key = `${symbol}|${periodType}|${period}|${etDate(nowMs)}`;
   const hit = _held.get(key);
   if (hit && nowMs - hit.at < SETTLED_HISTORY_TTL_MS) return hit.resp;
   const resp: any = await getPriceHistory(symbol, periodType, period, "daily", 1);
