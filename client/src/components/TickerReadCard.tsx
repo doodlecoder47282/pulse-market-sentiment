@@ -13,6 +13,7 @@ import { rangeOf, roughLine, ROUGH_HIDE_FROM, type RangeBucket } from "@shared/i
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
 import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
+import { leanPlain, LEAN_BAND, type Lean, type Vote } from "@shared/tickerLean";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 
 interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[]; rough?: number | null } }
@@ -46,6 +47,88 @@ function Side({ s, fx, pending }: { s: PlaySide; fx: (n: number) => string; pend
         )) : <span className="text-muted-foreground">no level mapped beyond the trigger</span>}</Row>
       </dl>
     </div>
+  );
+}
+
+const voteWord = (v: Vote) => (v.vote == null ? "n/a" : v.vote > 0.05 ? "up" : v.vote < -0.05 ? "down" : "flat");
+const voteTone = (v: Vote) => (v.vote == null ? "text-muted-foreground" : v.vote > 0.05 ? "text-emerald-300" : v.vote < -0.05 ? "text-rose-300" : "text-muted-foreground");
+
+/** The direction call, plain first: one sentence, the dial, the reasons, what would change it; the rest behind a tap. */
+function LeanBlock({ lean, name, history, saved, record }: {
+  lean: Lean; name: string;
+  history: { lines: string[] } | null;
+  saved: { readMs: number; score: number; direction: string; outcome: string | null } | null;
+  record: { ticker: string; all: string } | null;
+}) {
+  const plain = leanPlain(lean, name);
+  const tone = lean.direction === "up" ? "border-emerald-400/30 bg-emerald-400/[0.06]" : lean.direction === "down" ? "border-rose-400/30 bg-rose-400/[0.06]" : "border-border/50 bg-background/40";
+  const dot = lean.direction === "up" ? "bg-emerald-300" : lean.direction === "down" ? "bg-rose-300" : "bg-foreground/70";
+  const at = Math.max(1, Math.min(99, lean.score));
+  return (
+    <section className={`rounded-2xl border p-4 sm:p-5 ${tone}`} data-testid="ticker-lean" aria-label={`Direction call for ${name}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Direction call</span>
+        {lean.grade && <span className="rounded-full border border-border/60 px-2 py-0.5 text-[11px] text-foreground" title="How much of the inputs agree with the call: A is 75% or more of their weight, B 55% or more, C less">Grade {lean.grade}</span>}
+        <span className="text-[11px] text-muted-foreground">a score from stated rules, not a probability</span>
+      </div>
+      <h3 className="mt-2 text-lg font-semibold leading-snug tracking-tight text-foreground" data-testid="ticker-lean-plain">{plain.sentence}</h3>
+      <p className="sr-only" data-testid="ticker-lean-headline">{lean.headline}</p>
+      {lean.gradeCap && <p className="mt-1 text-[12px] text-amber-200/90" data-testid="ticker-lean-cap">{lean.gradeCap}</p>}
+
+      {/* The dial: 0 to 100, the no-lean band shaded in the middle, a marker at the score. */}
+      <div className="mt-4" role="img" aria-label={`Score ${lean.score} of 100; 50 is the middle, and ${50 - LEAN_BAND} to ${50 + LEAN_BAND} counts as no lean`} data-testid="ticker-lean-dial">
+        <div className="relative h-2 w-full rounded-full bg-gradient-to-r from-rose-400/35 via-background/60 to-emerald-400/35">
+          <div className="absolute inset-y-0 rounded-full bg-foreground/10" style={{ left: `${50 - LEAN_BAND}%`, width: `${LEAN_BAND * 2}%` }} />
+          <div className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background ${dot}`} style={{ left: `${at}%` }} />
+        </div>
+        <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground"><span>0 · down</span><span>50 · no lean</span><span>up · 100</span></div>
+      </div>
+
+      {(plain.forIt.length > 0 || plain.against) && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="ticker-lean-reasons">
+          <div className="rounded-xl bg-background/40 p-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{lean.direction === "none" ? "Pulling up" : "What is behind it"}</div>
+            {plain.forIt.length ? <ul className="mt-1.5 space-y-1.5 text-sm">{plain.forIt.map((v) => <li key={v.key}><span className="text-foreground">{v.name}:</span> <span className="text-muted-foreground">{v.why}</span></li>)}</ul> : <p className="mt-1.5 text-sm text-muted-foreground">Nothing read is pulling up.</p>}
+          </div>
+          <div className="rounded-xl bg-background/40 p-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{lean.direction === "none" ? "Pulling down" : "What is against it"}</div>
+            {plain.against ? <p className="mt-1.5 text-sm"><span className="text-foreground">{plain.against.name}:</span> <span className="text-muted-foreground">{plain.against.why}</span></p> : <p className="mt-1.5 text-sm text-muted-foreground">{lean.direction === "none" ? "Nothing read is pulling down." : "Nothing read is pulling the other way."}</p>}
+          </div>
+        </div>
+      )}
+      {plain.change && <p className="mt-3 text-sm leading-relaxed text-foreground" data-testid="ticker-lean-change"><span className="text-muted-foreground">What would change it. </span>{plain.change}</p>}
+
+      {history && (
+        <div className="mt-4 rounded-xl bg-background/40 p-3" data-testid="ticker-lean-history">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">How calls like this have gone</div>
+          <p className="mt-1 text-sm leading-relaxed text-foreground">{history.lines[0]}</p>
+          {history.lines.length > 1 && (
+            <details className="mt-1 text-[12px] text-muted-foreground"><summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Compared with any day, and how this was counted</summary>
+              {history.lines.slice(1).map((l, k) => <p key={k} className="mt-1">{l}</p>)}
+            </details>
+          )}
+        </div>
+      )}
+
+      <details className="mt-2 text-[12px] text-muted-foreground" data-testid="ticker-lean-more">
+        <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Every input ({lean.read} of {lean.total} read), and the record of these calls</summary>
+        <ul className="mt-1 grid gap-x-6 gap-y-1 md:grid-cols-2" data-testid="ticker-lean-votes">
+          {lean.votes.map((v) => (
+            <li key={v.key} className="flex items-baseline gap-2">
+              <span className={`w-10 shrink-0 font-mono text-[11px] ${voteTone(v)}`}>{voteWord(v)}</span>
+              <span className="text-foreground">{v.name}</span>
+              <span>{v.why}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 space-y-1" data-testid="ticker-lean-record">
+          {saved && <p>Saved for the record today at {etDayTimeLabel(saved.readMs)}: {saved.direction === "none" ? "no lean" : `leans ${saved.direction}`}, {saved.score} of 100{saved.outcome ? ` (${saved.outcome})` : ""}. The saved call is what gets graded against the next session's close.</p>}
+          {record && <p>{record.ticker}</p>}
+          {record && record.all !== record.ticker && <p>{record.all}</p>}
+        </div>
+        <p className="mt-3">{lean.note}</p>
+      </details>
+    </section>
   );
 }
 
@@ -133,38 +216,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
         ) : (
           <>
             {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
-              <section className={`rounded-xl border p-4 ${lean.data.lean.direction === "up" ? "border-emerald-400/30 bg-emerald-400/[0.06]" : lean.data.lean.direction === "down" ? "border-rose-400/30 bg-rose-400/[0.06]" : "border-border/50 bg-background/40"}`} data-testid="ticker-lean" aria-label={`Direction call for ${name}`}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-base font-semibold tracking-tight text-foreground" data-testid="ticker-lean-headline">{lean.data.lean.headline}</h3>
-                  <span className="text-[11px] text-muted-foreground">a score from stated rules, not a probability</span>
-                </div>
-                {lean.data.lean.gradeCap && <p className="mt-1 text-[12px] text-amber-200/90" data-testid="ticker-lean-cap">{lean.data.lean.gradeCap}</p>}
-                <div className="mt-2 h-1.5 w-full rounded-full bg-background/70" role="img" aria-label={`Score ${lean.data.lean.score} of 100`}>
-                  <div className={`h-1.5 rounded-full ${lean.data.lean.direction === "down" ? "bg-rose-300/80" : lean.data.lean.direction === "up" ? "bg-emerald-300/80" : "bg-muted-foreground/60"}`} style={{ width: `${Math.max(2, Math.min(100, lean.data.lean.score))}%` }} />
-                </div>
-                {lean.data.history && (
-                  <div className="mt-3 rounded-lg bg-background/40 p-3" data-testid="ticker-lean-history">
-                    <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">How calls like this have gone</div>
-                    <p className="mt-1 text-sm leading-relaxed text-foreground">{lean.data.history.lines[0]}</p>
-                    {lean.data.history.lines.slice(1).map((l, k) => <p key={k} className="mt-1 text-[12px] text-muted-foreground">{l}</p>)}
-                  </div>
-                )}
-                <ul className="mt-3 grid gap-x-6 gap-y-1 text-[12px] md:grid-cols-2" data-testid="ticker-lean-votes">
-                  {lean.data.lean.votes.map((v) => (
-                    <li key={v.key} className="flex items-baseline gap-2">
-                      <span className={`w-10 shrink-0 font-mono text-[11px] ${v.vote == null ? "text-muted-foreground" : v.vote > 0.05 ? "text-emerald-300" : v.vote < -0.05 ? "text-rose-300" : "text-muted-foreground"}`}>{v.vote == null ? "n/a" : v.vote > 0.05 ? "up" : v.vote < -0.05 ? "down" : "flat"}</span>
-                      <span className="text-foreground">{v.name}</span>
-                      <span className="text-muted-foreground">{v.why}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-3 space-y-1 text-[12px] text-muted-foreground" data-testid="ticker-lean-record">
-                  {lean.data.saved && <p>Saved for the record today at {etDayTimeLabel(lean.data.saved.readMs)}: {lean.data.saved.direction === "none" ? "no lean" : `leans ${lean.data.saved.direction}`}, {lean.data.saved.score} of 100{lean.data.saved.outcome ? ` (${lean.data.saved.outcome})` : ""}. The saved call is what gets graded against the next session's close.</p>}
-                  {lean.data.record && <p>{lean.data.record.ticker}</p>}
-                  {lean.data.record && lean.data.record.all !== lean.data.record.ticker && <p>{lean.data.record.all}</p>}
-                </div>
-                <details className="mt-1 text-[12px] text-muted-foreground"><summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this score is, and what it is not</summary><p className="mt-1">{lean.data.lean.note}</p></details>
-              </section>
+              <LeanBlock lean={lean.data.lean} name={name} history={lean.data.history} saved={lean.data.saved} record={lean.data.record} />
             ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
             <ul className="space-y-1.5 text-sm" data-testid="ticker-read-lines">
               {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}

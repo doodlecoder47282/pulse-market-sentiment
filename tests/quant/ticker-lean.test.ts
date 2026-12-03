@@ -1,7 +1,7 @@
 // The direction call: votes by stated rules, a 0-100 score that is said not to be a probability, a grade, and a record.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tickerLean, rsi, gradeLean, summarizeLeans, LEAN_WEIGHTS, volStress, type LeanInput } from "../../shared/tickerLean";
+import { tickerLean, rsi, gradeLean, summarizeLeans, LEAN_WEIGHTS, volStress, leanPlain, type LeanInput } from "../../shared/tickerLean";
 
 const rising = Array.from({ length: 40 }, (_, k) => 80 + k * 0.5 + (k % 3 === 0 ? -0.6 : 0.2));
 const base: LeanInput = { spot: 101, closes: rising, todayPct: 2.4, volumePace: 1.8, ceiling: 110, floor: 97, gammaBelowOverAbove: 2, pricedMiddle: 102, flowUp: 3e6, flowDown: 1e6, strength5: 4, marketPct: 0.6, vixPct: -3 };
@@ -94,4 +94,24 @@ test("a stressed volatility market holds the grade at B and says why; a calm one
   assert.match(hot.headline, /grade B/);
   assert.equal(volStress({ vix: 25, vix3m: 22, vvix: null })!.why, "the 30-day fear gauge (25.0) is above its three-month reading (22.0)");
   assert.equal(volStress({ vix: null, vix3m: null, vvix: null }), null);
+});
+
+test("the plain version: one sentence, up to three reasons for, one against, and what one input turning would do", () => {
+  const closes = Array.from({ length: 30 }, (_, k) => 100 + k * 0.5);
+  const l = tickerLean({ spot: 118, closes, todayPct: 1.5, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: -3, marketPct: 1, vixPct: -4 });
+  const p = leanPlain(l, "TEST");
+  assert.equal(l.direction, "up");
+  assert.match(p.sentence, /^TEST leans up right now: a (slight|clear|strong) lean \(\d+ of 100, where 50 is the middle\)\.$/);
+  assert.ok(p.forIt.length >= 1 && p.forIt.length <= 3);
+  assert.ok(p.forIt.every((x) => (x.vote as number) > 0));
+  assert.equal(p.against!.key, "strength");
+  // The stated "would be" score is the same average with the heaviest agreeing vote turned.
+  const top = p.forIt[0], read = l.votes.filter((x) => x.vote != null), w = read.reduce((s, x) => s + x.weight, 0);
+  const sc = Math.round(50 + 50 * read.reduce((s, x) => s + x.weight * (x === top ? -(x.vote as number) : (x.vote as number)), 0) / w);
+  assert.ok(p.change!.includes(`the score would be ${sc} of 100`));
+  assert.ok(sc < l.score);
+  const flat = tickerLean({ spot: 107.3, closes, todayPct: 0, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: 0, marketPct: 0, vixPct: 0 });
+  if (flat.direction === "none") { const q = leanPlain(flat, "TEST"); assert.match(q.sentence, /^No clear lean on TEST right now/); assert.equal(q.change, null); assert.equal(q.strength, null); }
+  const thin = leanPlain(tickerLean({ spot: 100, closes: [99, 100], todayPct: null, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: null, marketPct: null, vixPct: null }), "TEST");
+  assert.match(thin.sentence, /^No call on TEST right now/);
 });

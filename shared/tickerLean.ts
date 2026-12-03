@@ -191,3 +191,41 @@ export function summarizeLeans(rows: ReadonlyArray<{ direction: "up" | "down" | 
   const wait = `${calls.length - lostN > graded.length ? ` ${calls.length - lostN - graded.length} more waiting.` : ""}${lost}`;
   return `${head}: right in ${right} and wrong in ${wrong} of ${right + wrong} decided${flat ? ` (${flat} more closed flat)` : ""}.${few}${wait}`;
 }
+
+// ── the plain version, for someone new to this ───────────────────────────────────────────────────────────
+export interface LeanPlain {
+  /** One sentence: which way and how firmly. */
+  sentence: string;
+  /** "slight" | "clear" | "strong" for a lean; null for none. From the score's distance from 50 (8, 16, 30). Hand-set. */
+  strength: "slight" | "clear" | "strong" | null;
+  /** Up to three inputs pulling the call's way, heaviest first, and the heaviest one pulling against. */
+  forIt: Vote[]; against: Vote | null;
+  /** What the score would be with the heaviest agreeing input turned the other way; null when there is no lean. */
+  change: string | null;
+}
+const pull = (x: Vote) => x.weight * Math.abs(x.vote as number);
+export function leanPlain(l: Lean, name: string): LeanPlain {
+  const got = l.votes.filter((x) => x.vote != null && Math.abs(x.vote) > 0.05);
+  if (l.grade == null && l.direction === "none" && l.read < 4) return { sentence: `No call on ${name} right now: too few inputs could be read.`, strength: null, forIt: [], against: null, change: null };
+  if (l.direction === "none") {
+    const up = got.filter((x) => (x.vote as number) > 0).sort((a, b) => pull(b) - pull(a)), dn = got.filter((x) => (x.vote as number) < 0).sort((a, b) => pull(b) - pull(a));
+    return { sentence: `No clear lean on ${name} right now: the inputs pull both ways and about cancel (${l.score} of 100, where 50 is the middle).`, strength: null, forIt: up.slice(0, 2), against: dn[0] ?? null, change: null };
+  }
+  const sign = l.direction === "up" ? 1 : -1;
+  const d = Math.abs(l.score - 50);
+  const strength = d >= 30 ? "strong" as const : d >= 16 ? "clear" as const : "slight" as const;
+  const forIt = got.filter((x) => (x.vote as number) * sign > 0).sort((a, b) => pull(b) - pull(a));
+  const against = got.filter((x) => (x.vote as number) * sign < 0).sort((a, b) => pull(b) - pull(a))[0] ?? null;
+  let change: string | null = null;
+  const top = forIt[0];
+  if (top) {
+    // The same weighted average with that one vote's sign turned.
+    const read = l.votes.filter((x) => x.vote != null);
+    const w = read.reduce((s, x) => s + x.weight, 0);
+    const avg = read.reduce((s, x) => s + x.weight * (x === top ? -(x.vote as number) : (x.vote as number)), 0) / w;
+    const sc = Math.round(50 + 50 * avg);
+    const then = sc >= 50 + LEAN_BAND ? "still a lean up" : sc <= 50 - LEAN_BAND ? "still a lean down" : "no lean";
+    change = `The heaviest input behind this is ${top.name.toLowerCase() === top.name ? top.name : top.name.charAt(0).toLowerCase() + top.name.slice(1)}. If it read the opposite way by the same amount, the score would be ${sc} of 100: ${then}.`;
+  }
+  return { sentence: `${name} leans ${l.direction} right now: a ${strength} lean (${l.score} of 100, where 50 is the middle).`, strength, forIt: forIt.slice(0, 3), against, change };
+}

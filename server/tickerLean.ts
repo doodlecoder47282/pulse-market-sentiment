@@ -189,7 +189,8 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     vixNow = typeof q("$VIX")?.last === "number" && q("$VIX").last > 0 ? q("$VIX").last : null;
     // The sector fund against SPY over 5 sessions, each measured from its close five sessions back to its price now.
     if (sec) {
-      const fundNow = typeof q(sec.fund)?.last === "number" && q(sec.fund).last > 0 ? q(sec.fund).last : null;
+      const fq = q(sec.fund), fp = fq ? (fq.regularMarketLast ?? fq.last) : null; // the regular-session price, as the ticker and SPY are read
+      const fundNow = typeof fp === "number" && fp > 0 ? fp : null;
       const s5m = ctx.strength.find((x) => x.label === "5 sessions")?.market ?? null;
       const fc: number[] = [];
       try {
