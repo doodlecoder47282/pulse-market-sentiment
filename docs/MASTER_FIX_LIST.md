@@ -33,6 +33,21 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## The ticker read: update, 2026-12-03, 12:10 PM ET
+
+Merged: #269 (settled daily history held an hour; the flow scan polled every five minutes), #270 (docs), #271 (the range card states the strikes the chain returned for the expiry and how the request was sized), #272 (a range that could not be placed is asked for again after about 75 seconds, at most twice per ticker).
+
+What #271 showed on the live site (11:22 AM ET), which replaces two earlier guesses recorded below:
+- SNDK's weekly range DOES place once the chain request is sized from the chain's own volatility (110%) and observed strike step: 40 strikes from 87.50 to 111.88, middle 80% 89.38 to 110.00, with the roughness line (8 points).
+- The unplaceable reads were the first request for the ticker after a server restart, sized from the default 25% volatility. Every deploy restarts the server, so every post-deploy check hit that cold request. The "strikes are not listed yet" explanation in the 10:15 AM entry was wrong.
+- Lesson: when a fix is aimed at a cause that cannot be seen from the page, the first change is to put the measurement on the page. Two fixes (#266, #267) and one wrong explanation came before the one line that showed it.
+
+Next, in order:
+1. The desk's own limit of 100 feed requests a minute still trips: on 2026-12-03 two page loads and two ticker picks inside a minute produced "self-throttle" on the range card. Measure what one page load asks the feed for (the feed layer keeps per-request diagnostics: put the per-minute count and the top request kinds on the Method or settings page), then cut the largest. Known large ones per open ticker, from review: the 90-day flow chain, the 45-day ladder of four segments, the 1D chart poll.
+2. Cold start: seed the first chain request for a never-seen ticker from something better than a 25% default (the quote, or a second request at once when the first answer's volatility implies a plan more than 1.5 times wider).
+3. Zero-vanna levels on the play card.
+4. Split the range record into clean and rough reads; a side-picking rule only from the trigger record; 4-hour levels (TR4).
+
 ## The ticker read: update, 2026-12-03, 10:15 AM ET
 
 Merged since the table below, each reviewed independently first:
