@@ -109,7 +109,7 @@ export function tickerLean(i: LeanInput): Lean {
   else add("flow", "Option flow", null, "not part of the call yet");
   // Relative strength: against SPY over 5 sessions; 6 points is a full vote.
   if (i.strength5 != null) add("strength", "Against the market", i.strength5 / 6, `${pc(i.strength5)} against SPY over 5 sessions`);
-  else add("strength", "Against the market", null, "comparison with SPY not read");
+  else add("strength", "Against the market", null, i.marketIsSelf ? "this is the market itself" : "comparison with SPY not read");
   // Market backdrop: SPY up and the fear gauge down votes up; 1% and 5% are full votes.
   if (i.marketIsSelf) add("market", "Market backdrop", null, "this is the market itself: its own move is already counted above");
   else if (i.marketPct != null) { const m = clamp(i.marketPct / 1), x = i.vixPct != null ? clamp(-i.vixPct / 5) : 0; add("market", "Market backdrop", i.vixPct != null ? (m + x) / 2 : m, `SPY ${pc(i.marketPct)} today${i.vixPct != null ? `, fear gauge ${pc(i.vixPct)}` : ""}`); }

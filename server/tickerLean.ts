@@ -14,7 +14,8 @@ import { etDate, isRegularSessionOpen, nextTradingDay, sessionCloseMs, sessionOp
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { barDay } from "../shared/outlookRecord";
 import { livePlayRead, playGradeDue } from "../shared/playRecord";
-import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, type Lean, type LeanOutcome } from "../shared/tickerLean";
+import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, type Lean, type LeanInput, type LeanOutcome } from "../shared/tickerLean";
+import { historyRead, pastCalls, type HistoryRead, type PastCall } from "../shared/leanHistory";
 import { getOptionChainLadder, getPriceHistory, getQuotes } from "./schwab";
 import { settledDailyHistory } from "./settledHistory";
 import { buildThermalHeatmap } from "./thermalHeatmap";
@@ -48,6 +49,30 @@ export interface TickerLeanResponse {
   lean: Lean | null;
   saved: { readMs: number; spot: number; score: number; direction: string; grade: string | null; outcome: LeanOutcome | null } | null;
   record: { ticker: string; all: string } | null;
+  /** What the price-based part of the call has done on this ticker's past sessions; null when the history could not be read. */
+  history: (HistoryRead & { priceScore: number; priceDirection: "up" | "down" | "none" }) | null;
+}
+
+// Past calls per ticker, held for the New York day: ten years of closes do not change during a session.
+const _past = new Map<string, { day: string; calls: PastCall[]; years: number }>();
+async function pastFor(key: string, today: string, nowMs: number): Promise<{ calls: PastCall[]; years: number } | null> {
+  const hit = _past.get(key);
+  if (hit && hit.day === today) return hit;
+  const series = async (sym: string) => {
+    const h: any = await settledDailyHistory(sym, "year", 10, nowMs);
+    const out: Array<{ day: string; close: number }> = [];
+    for (const c of h?.candles ?? []) { const cl = Number(c?.close), t = Number(c?.datetime); if (cl > 0 && Number.isFinite(t)) { const day = barDay(Math.floor(t / 1000)); if (day < today) out.push({ day, close: cl }); } }
+    return out;
+  };
+  const mine = await series(key);
+  if (mine.length < 300) return null;
+  const toMap = (xs: Array<{ day: string; close: number }>) => Object.fromEntries(xs.map((x) => [x.day, x.close]));
+  const spy = key === "SPY" ? toMap(mine) : toMap(await series("SPY"));
+  const vix = toMap(await series("$VIX"));
+  const v = { day: today, calls: pastCalls(mine, spy, vix, key === "SPY" || key === "QQQ" || key === "$SPX"), years: mine.length / 252 };
+  _past.set(key, v);
+  if (_past.size > 150) _past.delete(_past.keys().next().value as string);
+  return v;
 }
 
 type Row = { ticker: string; day: string; read_ms: number; spot: number; score: number; direction: "up" | "down" | "none"; grade: string | null; outcome: LeanOutcome | null };
@@ -90,7 +115,7 @@ async function sweepOthers(except: string, nowMs: number): Promise<void> {
 
 export async function buildTickerLean(raw: string, nowMs: number = Date.now()): Promise<TickerLeanResponse> {
   const key = tickerSpelling(raw);
-  const none = (state: TickerLeanResponse["state"], reason: string): TickerLeanResponse => ({ state, symbol: key, reason, spot: null, priceTimeMs: null, lean: null, saved: null, record: null });
+  const none = (state: TickerLeanResponse["state"], reason: string): TickerLeanResponse => ({ state, symbol: key, reason, spot: null, priceTimeMs: null, lean: null, saved: null, record: null, history: null });
   if (editionFromEnv() === "demo") return none("demo", "the demo edition's prices are made up");
   if (!KEY_OK.test(key)) return none("unavailable", "not a ticker this can read");
   const hit = _cache.get(key);
@@ -148,11 +173,19 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
 
   }
   const s5 = ctx.strength.find((x) => x.label === "5 sessions");
-  const lean = tickerLean({
+  const input: LeanInput = {
     spot, closes, todayPct, volumePace, ceiling, floor, gammaBelowOverAbove: ratio, pricedMiddle,
     volumeWhy, marketIsSelf: key === "SPY" || key === "QQQ" || key === "$SPX",
     flowUp: null, flowDown: null, strength5: s5 && s5.ticker != null && s5.market != null ? s5.ticker - s5.market : null, marketPct, vixPct,
-  });
+  };
+  const lean = tickerLean(input);
+  // The history counts the price-based inputs only, so today's figure for it is the call with the others left out.
+  let history: TickerLeanResponse["history"] = null;
+  try {
+    const priceOnly = tickerLean({ ...input, volumePace: null, ceiling: null, floor: null });
+    const past = await pastFor(key, etDate(nowMs), nowMs);
+    if (past) history = { ...historyRead(past.calls, priceOnly.score, priceOnly.direction, key.replace(/^\$/, ""), past.years), priceScore: priceOnly.score, priceDirection: priceOnly.direction };
+  } catch { /* the call stands without its history */ }
 
   let saved: TickerLeanResponse["saved"] = null, record: TickerLeanResponse["record"] = null;
   try {
@@ -169,7 +202,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     record = { ticker: summarizeLeans(mine, key.replace(/^\$/, "")), all: summarizeLeans(rows(null), "every ticker read") };
   } catch { /* the record never breaks the call */ }
 
-  const body: TickerLeanResponse = { state: "ok", symbol: key, reason: null, spot, priceTimeMs: ctx.priceTimeMs, lean, saved, record };
+  const body: TickerLeanResponse = { state: "ok", symbol: key, reason: null, spot, priceTimeMs: ctx.priceTimeMs, lean, saved, record, history };
   _cache.set(key, { ts: nowMs, body });
   if (_cache.size > 200) _cache.delete(_cache.keys().next().value as string);
   return body;
