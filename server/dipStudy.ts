@@ -9,7 +9,8 @@ import { etDate, isRegularSessionOpen, isTradingDay, sessionOpenMs } from "../sh
 import { tickerSpelling } from "../shared/tickerFlow";
 import { barDay } from "../shared/outlookRecord";
 import { dipStudy, type DayClose, type DipStudy } from "../shared/dipStudy";
-import { getPriceHistory, getQuotes } from "./schwab";
+import { getQuotes } from "./schwab";
+import { settledDailyHistory } from "./settledHistory";
 
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
 const TTL_MS = 5 * 60_000;
@@ -20,7 +21,7 @@ export interface DipStudyResponse extends DipStudy { symbol: string; asOf: numbe
 
 /** `failed`: the reason when the read itself failed (not connected, an error, the throttle); null when it answered. */
 async function closes(symbol: string): Promise<{ days: DayClose[]; failed: string | null }> {
-  const resp: any = await getPriceHistory(symbol, "year", YEARS, "daily", 1);
+  const resp: any = await settledDailyHistory(symbol, "year", YEARS);
   const out: DayClose[] = [];
   for (const c of resp?.candles ?? []) {
     const close = Number(c?.close), t = Number(c?.datetime);
