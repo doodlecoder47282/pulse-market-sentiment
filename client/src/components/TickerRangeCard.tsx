@@ -5,7 +5,7 @@
 // ticker to finish at the week's last expiry, the priced chance of finishing past each gamma-map level, and
 // how that pricing has done. It is the market's pricing with its record beside it, not a forecast of ours
 // and not a direction. Wording and rules: shared/impliedRange.ts.
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,10 +53,18 @@ function Strip({ q10, q25, q50, q75, q90, spot }: { q10: number; q25: number | n
 }
 
 export default function TickerRangeCard({ symbol }: { symbol: string }) {
+  // The first chain request for a ticker after the server restarts is sized from a default volatility and
+  // can stop short of a volatile name's range; the next request, a minute later, is sized from the chain's
+  // own figure (seen live 2026-12-03 on SNDK: unplaceable when cold, placed when warm). So a range that
+  // could not be placed is asked for again after a minute instead of after five.
+  // At most two quick retries per ticker: a chain that really does end inside the range must not be polled
+  // four times as often for as long as the card is open (each retry is up to four feed requests).
+  const [soon, setSoon] = useState(false);
+  const quick = useRef<{ symbol: string; left: number }>({ symbol, left: 2 });
   const q = useQuery<Resp>({
     queryKey: ["/api/ticker-range", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/ticker-range?symbol=${encodeURIComponent(symbol)}`)).json(),
-    refetchInterval: 5 * 60_000,
+    refetchInterval: soon ? 75_000 : 5 * 60_000,
     staleTime: 2 * 60_000,
     retry: false,
   });
@@ -77,6 +85,15 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
     ].filter((l) => Number.isFinite(l.price) && l.price > 0).sort((a, b) => b.price - a.price);
     return rangeRead({ symbol: d.symbol.replace(/^\$/, ""), spot: d.spot, expiryLabel: d.expiryLabel, sessionsLeft: d.sessionsLeft ?? 1, state: d.implied.state, reason: d.implied.reason, buckets: d.implied.buckets, straddle: d.straddle, levels });
   }, [d, heat.data]);
+  const unplaced = !!read && read.state === "ok" && !!read.range && (read.range.q10 == null || read.range.q90 == null);
+  useEffect(() => {
+    if (quick.current.symbol !== symbol) quick.current = { symbol, left: 2 };
+    if (!unplaced) { setSoon(false); return; }
+    if (quick.current.left <= 0) { setSoon(false); return; }
+    quick.current.left -= 1;
+    setSoon(true);
+    // Each new answer that is still unplaced spends one retry: keyed on the answer's own time.
+  }, [unplaced, symbol, q.dataUpdatedAt]);
   const name = symbol.replace(/^\$/, "");
   return (
     <Card data-testid="ticker-range-card">
