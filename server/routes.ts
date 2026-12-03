@@ -48,6 +48,7 @@ import { watchdogStatus } from "./cusumWatchdog";
 import { shieldStatus } from "./quoteShield";
 import { computeRND, type CallStrike } from "./breedenLitzenberger";
 import { sessionLengthAt } from "../shared/exchangeCalendar";
+import { cutoffLine, targetsBeyond } from "../shared/mocBrief";
 import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
 import { schwabNum } from "./schwabChainRows";
 import { buildOiBasis, chainReadMs, gammaWeighting, HYBRID_VOLUME_WEIGHT, killboxWeightMode } from "../shared/gammaBasis";
@@ -1827,7 +1828,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         direction: "short",
         structure: verticalSell(Math.round(callWall), Math.round(callWall + 15), "call"),
         trigger: `tag of call wall ${callWall.toFixed(0)} with fail to close above`,
-        target: `zero-\u03b3 ${zeroGamma.toFixed(0)} / HVL ${hvl.toFixed(0)}`,
+        target: targetsBeyond(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]),
         stop: `close above ${Math.round(callWall + 5)}`,
         size: opex ? "1% (OPEX)" : vix > 25 ? "1% (VIX>25)" : "2%",
         horizon: "enter on rejection wick, exit by 3:55",
@@ -1846,7 +1847,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         direction: "long",
         structure: verticalSell(Math.round(putWall), Math.round(putWall - 15), "put"),
         trigger: `tag of put wall ${putWall.toFixed(0)} with fail to close below`,
-        target: `zero-\u03b3 ${zeroGamma.toFixed(0)} / HVL ${hvl.toFixed(0)}`,
+        target: targetsBeyond(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]),
         stop: `close below ${Math.round(putWall - 5)}`,
         size: opex ? "1% (OPEX)" : vix > 25 ? "1% (VIX>25)" : "2%",
         horizon: "enter on rejection wick, exit by 3:55",
@@ -1954,6 +1955,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       ...levelRows,
       ``,
       `## PRIMARY SETUP`,
+      ...((cut) => (cut ? [cut] : []))(cutoffLine(Date.now())),
       `- Type: ${primary.type}`,
       `- Direction: ${primary.direction}`,
       `- Structure: ${primary.structure}`,
