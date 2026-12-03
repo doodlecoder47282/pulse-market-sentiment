@@ -6,6 +6,19 @@ Updated: 2026-10-14. This is a compact handoff, not a live-health certificate.
 
 
 
+
+## 2026-12-02 and 2026-12-03 (morning): the ticker read after first contact with live quotes
+
+Merged #261 to #268 (targets within reach, the flow line, one outlook per ticker and the ticker lookup, the play record, the S&P past-moves section on Signals, three rounds on the priced range); #269 (fewer feed requests) merging at the time of writing.
+
+Records running since 2026-12-02, 9:45 AM ET: priced ranges (`implied_ranges`, graded at the expiry day's close) and play plans (`play_plans`, graded each session). First play grades: 4 of 6 fired, none reached target or stop the same session.
+
+Lessons:
+- A calculation that passes on made-up chains met three different real causes on one ticker in two days (two strike series, a request sized from a guessed strike step, quotes rough by one point over a hand-set limit, then strikes that simply are not listed yet). Each needed the card to say its own reason before the next cause could be seen. Put the refusal reason on the page first.
+- The desk's own request limit was hit by reading three tickers in a minute. New cards are costed in feed requests before they ship, not after.
+- A reviewer's must-fix is checked against the code before it is acted on: two of this week's were mistaken (an attribute order, the order of two conditions), and were left alone with the reason recorded.
+- The browser bridge can drop mid-day. A live read that cannot be made is reported as not made, with what the owner would see either way.
+
 ## 2026-12-01 (evening): the ticker read, parts 1 and 2, and the play card
 
 Owner direction (3:35 to 6:01 PM ET): a friend asked of the SNDK gamma map "show me this information is useful and give me a prediction"; the owner wants every ticker on the Chart tab to carry its own outlook: levels from every source, the option-implied pricing ("the PDF calculation"), history after moves like today's, macro where it matters, and a "how to play it" plan in the style of a desk sheet. The master list is on hold for it.
