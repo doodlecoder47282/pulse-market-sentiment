@@ -15,7 +15,8 @@ import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { contractStyle, expiryOfKey } from "./chainClock";
 import { timeToExpiry } from "./timeToExpiry";
 import { pickExpiryKey } from "./odteForward";
-import { getOptionChainLadder, getPriceHistory } from "./schwab";
+import { getOptionChain, getOptionChainLadder, getPriceHistory } from "./schwab";
+import { chainLadderSegments } from "./schwabDataPolicy";
 import { schwabNum } from "./schwabChainRows";
 import type { StrikeQuote } from "../shared/impliedClose";
 import {
@@ -54,6 +55,8 @@ export interface TickerRangeResponse {
   expiryLabel: string | null;
   sessionsLeft: number | null;
   implied: { state: "ok" | "unavailable"; reason: string | null; step: number | null; strikes: number; buckets: RangeBucket[]; series?: string | null; rough?: number | null };
+  /** What the chain held for this expiry: every strike it returned, the ones with a two-sided quote, and how the request was sized. For seeing why a range stops short. */
+  strikesSeen: { all: number; lo: number | null; hi: number | null; quoted: number; quotedLo: number | null; quotedHi: number | null; plan: string | null; sent: number | null } | null;
   straddle: number | null;
   chain: { asOfMs: number | null; stale: boolean; staleReason: string | null; lastSession: boolean } | null;
   /** The range saved for this expiry at its first in-session read, when there is one. */
@@ -64,7 +67,7 @@ export interface TickerRangeResponse {
 
 const off = (symbol: string, state: TickerRangeResponse["state"], reason: string): TickerRangeResponse => ({
   state, symbol, reason, spot: null, expiry: null, expiryLabel: null, sessionsLeft: null,
-  implied: { state: "unavailable", reason, step: null, strikes: 0, buckets: [] }, straddle: null, chain: null, saved: null, record: null, basis: RANGE_BASIS,
+  implied: { state: "unavailable", reason, step: null, strikes: 0, buckets: [] }, strikesSeen: null, straddle: null, chain: null, saved: null, record: null, basis: RANGE_BASIS,
 });
 
 type DbRow = { ticker: string; expiry: string; taken_day: string; read_ms: number; spot: number; q10: number | null; q25: number | null; q75: number | null; q90: number | null; settle: number | null };
@@ -151,6 +154,21 @@ export async function buildTickerRange(raw: string, nowMs: number = Date.now()):
     }
   }
   const quotes = [...byStrike.values()];
+  const allK = Array.from(new Set([...Object.keys(chain.callExpDateMap?.[expKey] ?? {}), ...Object.keys(chain.putExpDateMap?.[expKey] ?? {})].map(parseFloat).filter(Number.isFinite))).sort((a, b) => a - b);
+  const qK = quotes.map((q) => q.strike).sort((a, b) => a - b);
+  // The merged ladder carries the sizing of whichever request was read last. This expiry's own request is
+  // the ladder segment its days-to-expiry falls in: asked for again by the same parameters, it is the cached
+  // answer, not a new request to the feed.
+  let plan: string | null = null, sent: number | null = null;
+  try {
+    const d = dteOf(expKey);
+    const seg = chainLadderSegments(CHAIN_DTE).find((s) => d >= s.fromDte && d <= s.toDte);
+    if (seg) {
+      const own = await getOptionChain(key, seg.toDte, { fromDte: seg.fromDte });
+      if (!("error" in own)) { plan = typeof own.strikePlan === "string" ? own.strikePlan : null; sent = Number.isFinite(own.strikeCount) ? own.strikeCount : null; }
+    }
+  } catch { /* the sizing note is left out */ }
+  const strikesSeen = { all: allK.length, lo: allK[0] ?? null, hi: allK[allK.length - 1] ?? null, quoted: qK.length, quotedLo: qK[0] ?? null, quotedHi: qK[qK.length - 1] ?? null, plan, sent };
   const read = impliedForChain(spot, quotes);
   // Options that settle at the open (VIX, the monthly index contracts) say nothing about a close.
   const implied = !quotes.length && openSettled > 0
@@ -177,6 +195,6 @@ export async function buildTickerRange(raw: string, nowMs: number = Date.now()):
   return {
     state: "ok", symbol: key, reason: null, spot, expiry, expiryLabel: expiryLabel(expiry), sessionsLeft: sessionsUntil(etDate(nowMs), expiry),
     implied: { state: implied.state, reason: implied.reason, step: implied.bucket, strikes: implied.diagnostics.strikes, buckets: implied.buckets, series: (implied as { series?: string | null }).series ?? null, rough: (implied as { rough?: number | null }).rough ?? null },
-    straddle: straddleOf(spot, quotes), chain: chainMeta, saved, record, basis: RANGE_BASIS,
+    strikesSeen, straddle: straddleOf(spot, quotes), chain: chainMeta, saved, record, basis: RANGE_BASIS,
   };
 }
