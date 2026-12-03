@@ -1955,7 +1955,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       ...levelRows,
       ``,
       `## PRIMARY SETUP`,
-      ...(cutoffLine(Date.now()) ? [cutoffLine(Date.now()) as string] : []),
+      ...((cut) => (cut ? [cut] : []))(cutoffLine(Date.now())),
       `- Type: ${primary.type}`,
       `- Direction: ${primary.direction}`,
       `- Structure: ${primary.structure}`,
