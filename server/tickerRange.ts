@@ -15,7 +15,8 @@ import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { contractStyle, expiryOfKey } from "./chainClock";
 import { timeToExpiry } from "./timeToExpiry";
 import { pickExpiryKey } from "./odteForward";
-import { getOptionChainLadder, getPriceHistory } from "./schwab";
+import { getOptionChain, getOptionChainLadder, getPriceHistory } from "./schwab";
+import { chainLadderSegments } from "./schwabDataPolicy";
 import { schwabNum } from "./schwabChainRows";
 import type { StrikeQuote } from "../shared/impliedClose";
 import {
@@ -155,7 +156,19 @@ export async function buildTickerRange(raw: string, nowMs: number = Date.now()):
   const quotes = [...byStrike.values()];
   const allK = Array.from(new Set([...Object.keys(chain.callExpDateMap?.[expKey] ?? {}), ...Object.keys(chain.putExpDateMap?.[expKey] ?? {})].map(parseFloat).filter(Number.isFinite))).sort((a, b) => a - b);
   const qK = quotes.map((q) => q.strike).sort((a, b) => a - b);
-  const strikesSeen = { all: allK.length, lo: allK[0] ?? null, hi: allK[allK.length - 1] ?? null, quoted: qK.length, quotedLo: qK[0] ?? null, quotedHi: qK[qK.length - 1] ?? null, plan: typeof chain.strikePlan === "string" ? chain.strikePlan : null, sent: Number.isFinite(chain.strikeCount) ? chain.strikeCount : null };
+  // The merged ladder carries the sizing of whichever request was read last. This expiry's own request is
+  // the ladder segment its days-to-expiry falls in: asked for again by the same parameters, it is the cached
+  // answer, not a new request to the feed.
+  let plan: string | null = null, sent: number | null = null;
+  try {
+    const d = dteOf(expKey);
+    const seg = chainLadderSegments(CHAIN_DTE).find((s) => d >= s.fromDte && d <= s.toDte);
+    if (seg) {
+      const own = await getOptionChain(key, seg.toDte, { fromDte: seg.fromDte });
+      if (!("error" in own)) { plan = typeof own.strikePlan === "string" ? own.strikePlan : null; sent = Number.isFinite(own.strikeCount) ? own.strikeCount : null; }
+    }
+  } catch { /* the sizing note is left out */ }
+  const strikesSeen = { all: allK.length, lo: allK[0] ?? null, hi: allK[allK.length - 1] ?? null, quoted: qK.length, quotedLo: qK[0] ?? null, quotedHi: qK[qK.length - 1] ?? null, plan, sent };
   const read = impliedForChain(spot, quotes);
   // Options that settle at the open (VIX, the monthly index contracts) say nothing about a close.
   const implied = !quotes.length && openSettled > 0
