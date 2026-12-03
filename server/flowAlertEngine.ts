@@ -182,6 +182,18 @@ export interface FlowSnapshot {
 // ─── State (in-memory only — no localStorage per project rules) ─────────────
 let intervalHandle: ReturnType<typeof setInterval> | null = null;
 let watchlistTick = 0;
+
+/**
+ * Which symbols a cycle scans. Odd ticks: the priority symbols plus one half of the rest (the halves
+ * alternate); even ticks: the priority symbols only. Pure, exported for the budget test.
+ */
+export function scanSetFor(tick: number, universe: readonly string[], priority: readonly string[]): string[] {
+  const prio = universe.filter((s) => priority.includes(s));
+  if (tick % 2 !== 1) return prio;
+  const rest = universe.filter((s) => !priority.includes(s));
+  const half = Math.floor(tick / 2) % 2;
+  return [...prio, ...rest.filter((_, i) => i % 2 === half)];
+}
 /** Tickers scanned in the last cycle (all of them every other cycle). */
 let lastCycleScanned = 0;
 let lastEvalAt = 0;
@@ -613,11 +625,13 @@ async function evalCycle(): Promise<void> {
   try {
     // Priority first, then watchlist — sequential is fine on Schwab (no 429 risk)
     const cfg = getFlowConfig();
-    // Priority every 30 s; watchlist every other cycle (60 s) so the scanner
-    // stays well inside the shared 100 requests/min Schwab budget.
+    // Priority every 30 s. The watchlist is read in two halves on alternate watchlist cycles, so each
+    // watchlist name is scanned every 2 minutes (was every minute). Measured on the live desk 2026-12-03:
+    // this scanner was 27 of the 67 feed requests in a minute, and the desk's own limit of 100 was being
+    // hit when a person loaded the page on top of it.
     watchlistTick++;
     const universe = Array.from(new Set([...cfg.priority, ...cfg.watchlist])); // deduped: priority/watchlist overlap scanned and counted once
-    const scanNow = watchlistTick % 2 === 1 ? universe : universe.filter((s) => cfg.priority.includes(s));
+    const scanNow = scanSetFor(watchlistTick, universe, cfg.priority);
     let cycleErrors = 0;
     lastCycleScanned = scanNow.length;
     asked = scanNow.length;
