@@ -1,0 +1,58 @@
+// The direction call: votes by stated rules, a 0-100 score that is said not to be a probability, a grade, and a record.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { tickerLean, rsi, gradeLean, summarizeLeans, LEAN_WEIGHTS, type LeanInput } from "../../shared/tickerLean";
+
+const rising = Array.from({ length: 40 }, (_, k) => 80 + k * 0.5 + (k % 3 === 0 ? -0.6 : 0.2));
+const base: LeanInput = { spot: 101, closes: rising, todayPct: 2.4, volumePace: 1.8, ceiling: 110, floor: 97, gammaBelowOverAbove: 2, pricedMiddle: 102, flowUp: 3e6, flowDown: 1e6, strength5: 4, marketPct: 0.6, vixPct: -3 };
+
+test("the weights sum to one; RSI needs fifteen closes and reads 100 on a straight rise", () => {
+  assert.ok(Math.abs(Object.values(LEAN_WEIGHTS).reduce((s, x) => s + x, 0) - 1) < 1e-9);
+  assert.equal(rsi([1, 2, 3]), null);
+  assert.equal(rsi(Array.from({ length: 20 }, (_, k) => 100 + k)), 100);
+  const flat = rsi(Array.from({ length: 30 }, (_, k) => 100 + (k % 2 ? 1 : -1)))!;
+  assert.ok(flat > 40 && flat < 60, String(flat));
+});
+
+test("inputs that agree give a graded call; the headline says score, grade and how much was read, and never a chance", () => {
+  const l = tickerLean(base);
+  assert.equal(l.direction, "up");
+  assert.ok(l.score > 60 && l.score <= 100, String(l.score));
+  assert.equal(l.grade, "A");
+  assert.equal(l.read, 10);
+  assert.match(l.headline, /^Leans up: \d+ of 100, grade A \(\d+% of the read weight agrees; 10 of 10 inputs read\)\.$/);
+  assert.match(l.note, /not a probability/);
+  assert.doesNotMatch(l.headline, /chance|probab|likely|buy|sell/i);
+  const votes = Object.fromEntries(l.votes.map((x) => [x.key, x.vote]));
+  assert.ok((votes.volume as number) > 0 && (votes.gammaRoom as number) > 0 && (votes.flow as number) === 0.5);
+  // The mirror image leans down.
+  const falling = rising.map((x) => 200 - x);
+  const d = tickerLean({ spot: 99, closes: falling, todayPct: -2.4, volumePace: 1.8, ceiling: 103, floor: 90, gammaBelowOverAbove: 0.5, pricedMiddle: 98, flowUp: 1e6, flowDown: 3e6, strength5: -4, marketPct: -0.6, vixPct: 3 });
+  assert.equal(d.direction, "down");
+  assert.ok(d.score < 40);
+});
+
+test("mixed inputs give no lean; a stretched RSI votes less; light volume votes nothing; too few inputs give no call", () => {
+  const mixed = tickerLean({ ...base, todayPct: -0.2, volumePace: 0.7, ceiling: 102, floor: 90, gammaBelowOverAbove: 0.4, pricedMiddle: 100, flowUp: 1e6, flowDown: 2.5e6, strength5: -3, marketPct: -0.8, vixPct: 4 });
+  assert.ok(Math.abs(mixed.score - 50) < 20, String(mixed.score));
+  assert.equal(tickerLean({ ...base, volumePace: 0.6 }).votes.find((x) => x.key === "volume")!.vote, 0);
+  const hot = Array.from({ length: 40 }, (_, k) => 80 + k * 1.5);
+  const stretched = tickerLean({ ...base, spot: 142, closes: hot }).votes.find((x) => x.key === "rsi")!;
+  assert.match(stretched.why, /stretched up/);
+  assert.equal(stretched.vote, 0, "RSI 100 has faded to no vote");
+  const thin = tickerLean({ spot: 50, closes: [49, 50], todayPct: null, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: null, flowUp: null, flowDown: null, strength5: 1, marketPct: 0.5, vixPct: null });
+  assert.deepEqual([thin.direction, thin.grade, thin.score], ["none", null, 50]);
+  assert.match(thin.headline, /^No call: only 2 of 10 inputs could be read \(4 needed\)\.$/);
+  assert.ok(thin.votes.every((x) => x.why.length > 0), "every input says why, read or not");
+});
+
+test("the record: right, wrong or flat against the next close, as counts", () => {
+  assert.equal(gradeLean("up", 100, 101), "right");
+  assert.equal(gradeLean("up", 100, 99), "wrong");
+  assert.equal(gradeLean("down", 100, 99), "right");
+  assert.equal(gradeLean("down", 100, 100.2), "flat");
+  assert.match(summarizeLeans([], "SNDK"), /^Record of these calls for SNDK: not measured yet\. A call is saved/);
+  assert.equal(summarizeLeans([{ direction: "up", outcome: null }, { direction: "none", outcome: null }], "SNDK"), "Record of these calls for SNDK: not measured yet. 1 saved, waiting for the next session's close.");
+  assert.equal(summarizeLeans([{ direction: "up", outcome: "right" }, { direction: "down", outcome: "wrong" }, { direction: "up", outcome: "flat" }, { direction: "up", outcome: null }], "every ticker read"),
+    "Record of these calls for every ticker read: right in 1 and wrong in 1 of 2 decided (1 more closed flat). Too few to read (under 20). 1 more waiting.");
+});
