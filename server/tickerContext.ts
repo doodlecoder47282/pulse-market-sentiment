@@ -12,7 +12,8 @@ import { barDay } from "../shared/outlookRecord";
 import { chartLevels, changeOver, macroTie, priceSession, type DayBar, type MacroFactor, type MacroTie, type SourcedLevel, type StrengthRow } from "../shared/tickerRead";
 import { isRegularSessionOpen } from "../shared/exchangeCalendar";
 import { averageRange } from "../shared/tickerPlay";
-import { getPriceHistory, getQuotes } from "./schwab";
+import { getQuotes } from "./schwab";
+import { settledDailyHistory } from "./settledHistory";
 
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
 const MARKET = "SPY";
@@ -60,7 +61,7 @@ async function macroFactors(nowMs: number): Promise<MacroFactor[]> {
 }
 
 async function dailyBars(symbol: string): Promise<{ bars: DayBar[]; failed: string | null }> {
-  const resp: any = await getPriceHistory(symbol, "month", 3, "daily", 1);
+  const resp: any = await settledDailyHistory(symbol, "month", 3);
   const out: DayBar[] = [];
   for (const c of resp?.candles ?? []) {
     const high = Number(c?.high), low = Number(c?.low), close = Number(c?.close), t = Number(c?.datetime);

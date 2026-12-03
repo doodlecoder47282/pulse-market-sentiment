@@ -15,8 +15,10 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
   const q = useQuery<Resp>({
     queryKey: ["/api/flow/unusual", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/flow/unusual?symbol=${encodeURIComponent(symbol)}`)).json(),
-    refetchInterval: 60_000,
-    staleTime: 30_000,
+    // Every five minutes (was every minute): this scan asks the feed for a whole 90-day chain, the largest
+    // single request a ticker view makes, and what it counts (a session's volume against open interest) moves slowly.
+    refetchInterval: 5 * 60_000,
+    staleTime: 2 * 60_000,
     retry: false,
   });
   const d = q.data;
