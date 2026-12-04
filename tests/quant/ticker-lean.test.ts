@@ -141,7 +141,7 @@ test("the gamma regime has no vote and moves the weight of trend, momentum and R
   assert.equal(by(none, "trend").weight, LEAN_WEIGHTS.trend);
   const long = tickerLean({ ...base, dealerGamma: 0.6 }), short = tickerLean({ ...base, dealerGamma: -0.6 });
   assert.equal(by(long, "gammaWeight").vote, null);
-  assert.match(by(long, "gammaWeight").why, /net long gamma in the model \(60% of the map's gamma, net\).*count less$/);
+  assert.match(by(long, "gammaWeight").why, /net long gamma in the model \(60% of the gamma across the whole map, net; not the reading at the price alone\).*count less$/);
   assert.match(by(short, "gammaWeight").why, /net short gamma.*count more$/);
   for (const k of ["trend", "momentum", "rsi"] as const) {
     assert.ok(Math.abs(by(long, k).weight - LEAN_WEIGHTS[k] * 0.7) < 1e-12);
