@@ -38,7 +38,7 @@ sqlite.exec(`
   );
 `);
 /** Bumped when the rules or weights change, so a record is never read across two rule sets. */
-export const LEAN_RULES_VERSION = 2;
+export const LEAN_RULES_VERSION = 3;
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
 const TTL_MS = 60_000;
 const _cache = new Map<string, { ts: number; body: TickerLeanResponse }>();
@@ -204,13 +204,20 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
   const vol = await volReadings(nowMs);
 
   let ceiling: number | null = null, floor: number | null = null, ratio: number | null = null, pricedMiddle: number | null = null;
+  let dealerGamma: number | null = null, dealerCharm: number | null = null, dealerVanna: number | null = null;
   if (hasListedOptions(key)) {
     try {
       const chain = await getOptionChainLadder(key, 45);
       if (!("error" in chain)) {
         const heat: any = buildThermalHeatmap(chain, key, spot, "gex");
         ceiling = heat?.levels?.callWall ?? null; floor = heat?.levels?.putWall ?? null;
-        void heat;
+        // Net over gross across the map's cells, per greek: a reading from -1 to 1 with no units to compare.
+        const net = (k: "gex" | "charm" | "vanna") => {
+          let n = 0, gross = 0;
+          for (const c of heat?.cells ?? []) { const x = Number(c?.[k]); if (Number.isFinite(x)) { n += x; gross += Math.abs(x); } }
+          return gross > 0 ? n / gross : null;
+        };
+        dealerGamma = net("gex"); dealerCharm = net("charm"); dealerVanna = net("vanna");
       }
     } catch { /* gamma votes not read */ }
 
@@ -221,6 +228,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     volumeWhy, marketIsSelf: self,
     sector5, sectorFund: sec?.fund ?? null, sectorName: sec?.name ?? null, sectorWhy,
     vix: vixNow, vix3m: vol.vix3m, vvix: vol.vvix,
+    dealerGamma, dealerCharm, dealerVanna,
     flowUp: null, flowDown: null, strength5: s5 && s5.ticker != null && s5.market != null ? s5.ticker - s5.market : null, marketPct, vixPct,
   };
   const lean = tickerLean(input);
@@ -229,7 +237,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
   try {
     const past = await pastFor(key, etDate(nowMs), nowMs);
     // Today's figure for the history uses exactly the inputs the history could count, no others.
-    const priceOnly = tickerLean({ ...input, volumePace: null, ceiling: null, floor: null, sector5: past?.hasSector ? input.sector5 : null, vix3m: past?.hasVix3m ? input.vix3m : null, vvix: null });
+    const priceOnly = tickerLean({ ...input, volumePace: null, ceiling: null, floor: null, sector5: past?.hasSector ? input.sector5 : null, vix3m: past?.hasVix3m ? input.vix3m : null, vvix: null, dealerGamma: null, dealerCharm: null, dealerVanna: null });
     if (past) history = { ...historyRead(past.calls, priceOnly.score, priceOnly.direction, key.replace(/^\$/, ""), past.years, { vixNow, inputs: past.inputs }), priceScore: priceOnly.score, priceDirection: priceOnly.direction };
   } catch { /* the call stands without its history */ }
 

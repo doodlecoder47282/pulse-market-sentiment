@@ -33,6 +33,22 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## The ticker read: update, 2026-12-04, 10:30 AM ET
+
+Merged since the last update: #278 (sector and volatility votes, the plain-first layout, the Schwab sign-in countdown fix), #279 ("What options cost here": the at-the-money call and put to this week's expiry against how often the ticker moved more than that in the past year).
+
+The disconnect of 12-03 has a likely cause in the code: every access-token refresh restarted the seven-day countdown, so the panel read 6 days 23 hours until the sign-in ran out. Fixed in #278; the countdown is accurate from the next sign-in.
+
+In this change (rules version 3; the saved record starts again):
+- Gamma regime, no vote of its own: the gamma map's net over gross. Net long takes weight off trend, momentum and RSI (up to half at a full reading); net short adds to it.
+- Charm vote: dealers' delta falling over the next day in the model has them buying (up); rising, selling.
+- Vanna vote: net vanna times the direction of the fear gauge today (falling volatility with positive vanna has dealers buying).
+- All three rest on the map's own model (dealers long every call, short every put). The card says "in the model" on each, and the two votes carry 4% and 3% of the weight. None can be counted in the ten-year history (no past option chains), so only the saved record will show whether they help.
+
+Not verified: nothing since #275 has been read on live data. Schwab was still disconnected at 7:51 PM ET on 12-03, and no browser was reachable from the build session on the morning of 12-04.
+
+Still not voting: option flow and option pricing.
+
 ## The ticker read: update, 2026-12-03, 5:15 PM ET
 
 Owner direction changed today (2:33 PM and 2:54 PM ET): the ticker read is to give a graded direction call, built the way an options specialist would weigh it (volume, RSI, the gamma map, charm, vanna, SPX flows, then VIX, VVIX and the sector), "it doesn't matter if you're right or wrong, it just matters that we're using a system". This reverses the earlier "no score, no direction" rule on the ticker read. Two things are kept: the score is labelled as not a probability, and every call is saved and graded. Also asked (2:57 PM): fewer Schwab requests and less Railway usage. The owner is away and left the choices to the build.

@@ -15,12 +15,12 @@
 // and the card shows the record beside the call. Charm and vanna do not vote yet: their sign conventions
 // are to be checked first. Pure, no I/O.
 
-export type VoteKey = "trend" | "momentum" | "rsi" | "volume" | "gammaRoom" | "gammaWeight" | "pricing" | "flow" | "strength" | "market" | "sector" | "volRegime";
+export type VoteKey = "trend" | "momentum" | "rsi" | "volume" | "gammaRoom" | "gammaWeight" | "pricing" | "flow" | "strength" | "market" | "sector" | "volRegime" | "charm" | "vanna";
 export interface Vote { key: VoteKey; name: string; weight: number; vote: number | null; why: string }
 
 /** Hand-set weights. They sum to 1 across all inputs; a missing input's weight is left out of the average. */
 export const LEAN_WEIGHTS: Record<VoteKey, number> = {
-  trend: 0.13, momentum: 0.11, rsi: 0.07, volume: 0.09, gammaRoom: 0.09, gammaWeight: 0.07, pricing: 0.09, flow: 0.09, strength: 0.07, market: 0.09, sector: 0.06, volRegime: 0.04,
+  trend: 0.13, momentum: 0.11, rsi: 0.07, volume: 0.09, gammaRoom: 0.09, gammaWeight: 0, pricing: 0.09, flow: 0.09, strength: 0.07, market: 0.09, sector: 0.06, volRegime: 0.04, charm: 0.04, vanna: 0.03,
 };
 /** From this far from 50 the card says "leans"; inside it, "no lean". Hand-set. */
 export const LEAN_BAND = 8;
@@ -66,7 +66,16 @@ export interface LeanInput {
   sectorWhy?: string | null;
   /** The fear gauge (30-day), its three-month reading and the gauge of its own swings (VVIX); null when not read. */
   vix?: number | null; vix3m?: number | null; vvix?: number | null;
+  /**
+   * The gamma map's net over its gross for gamma, charm and vanna, each from -1 to 1, in the map's own
+   * model (dealers taken as long every call and short every put; nobody outside the dealers knows their
+   * real book). Null when the map was not read.
+   */
+  dealerGamma?: number | null; dealerCharm?: number | null; dealerVanna?: number | null;
 }
+
+/** How far the gamma regime moves the weights of trend, momentum and RSI: at a full net reading, by this share. Hand-set. */
+export const GAMMA_REGIME_SHIFT = 0.5;
 
 /** The curve reading where the volatility vote is zero: the 30-day gauge at this share of the three-month one. Hand-set. */
 export const VOL_CURVE_NEUTRAL = 0.92;
@@ -97,7 +106,7 @@ export interface Lean {
 }
 
 export const LEAN_NOTE =
-  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. The sector vote reads the ticker's sector fund against SPY; a ticker with no sector on the desk's list has none. The volatility vote reads the 30-day fear gauge against its three-month reading: well below it votes up, above it votes down. While the volatility market is stressed (the 30-day gauge above the three-month one, or VVIX at 120 or more) the grade is held at B at most: a hand-set rule, not a measured one. Option flow, option pricing, the gamma map's weight, charm and vanna do not vote yet: each needs its direction settled first.";
+  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. The sector vote reads the ticker's sector fund against SPY; a ticker with no sector on the desk's list has none. The volatility vote reads the 30-day fear gauge against its three-month reading: well below it votes up, above it votes down. While the volatility market is stressed (the 30-day gauge above the three-month one, or VVIX at 120 or more) the grade is held at B at most: a hand-set rule, not a measured one. Charm and vanna vote from the gamma map's own model, which takes dealers as long every call and short every put; nobody outside the dealers knows their real book, so these two carry small weights. The gamma regime does not vote: a net long reading takes weight off trend, momentum and RSI (in the model, dealer hedging then leans against moves) and a net short one adds to it. Option flow and option pricing do not vote yet: each needs its direction settled first.";
 
 export function tickerLean(i: LeanInput): Lean {
   const c = i.closes.filter((v) => Number.isFinite(v) && v > 0);
@@ -122,7 +131,29 @@ export function tickerLean(i: LeanInput): Lean {
   else add("gammaRoom", "Gamma map: room", null, "no ceiling above and floor below the price");
   // Gamma weight does not vote: dollars mapped below the price are mostly puts, which in the model's own
   // convention is hedging that adds to moves, not support, so "heavier below" has no agreed direction yet.
-  add("gammaWeight", "Gamma map: weight", null, "not part of the call yet (its direction is not settled)");
+  // The gamma regime has no direction of its own, so it does not vote. In the model, dealers who are net
+  // long gamma hedge against moves and dealers who are net short hedge with them; so a long reading takes
+  // weight off the inputs that follow the move (trend, momentum, RSI) and a short one adds to it. Applied
+  // below, once all three are in.
+  const g = i.dealerGamma != null && Number.isFinite(i.dealerGamma) ? clamp(i.dealerGamma) : null;
+  if (g == null) add("gammaWeight", "Gamma regime", null, "gamma map not read");
+  else {
+    const share = `${Math.round(Math.abs(g) * 100)}% of the map's gamma, net`;
+    add("gammaWeight", "Gamma regime", null, Math.abs(g) < 0.1
+      ? `no vote of its own: dealers about flat gamma in the model (${share}), weights unchanged`
+      : g > 0
+        ? `no vote of its own: dealers net long gamma in the model (${share}), where their hedging leans against moves; trend, momentum and RSI count less`
+        : `no vote of its own: dealers net short gamma in the model (${share}), where their hedging adds to moves; trend, momentum and RSI count more`);
+  }
+  // Charm: how dealers' hedges drift over the next day with price and volatility unchanged. A net fall in
+  // their delta means they buy shares to stay hedged (votes up); a net rise means they sell.
+  if (i.dealerCharm != null && Number.isFinite(i.dealerCharm)) add("charm", "Charm (hedges over time)", -i.dealerCharm, `in the model, time passing alone has dealers ${i.dealerCharm < -0.05 ? "buying" : i.dealerCharm > 0.05 ? "selling" : "doing little"} over the next day (net ${Math.round(Math.abs(i.dealerCharm) * 100)}% of the map's charm)`);
+  else add("charm", "Charm (hedges over time)", null, "gamma map not read");
+  // Vanna: how dealers' hedges move when implied volatility moves. Net positive vanna with volatility
+  // falling has them buying; with volatility rising, selling. The fear gauge's change today stands in for
+  // the direction of volatility (a single stock's own implied volatility can differ).
+  if (i.dealerVanna != null && Number.isFinite(i.dealerVanna) && i.vixPct != null) { const dir = clamp(-i.vixPct / 5); add("vanna", "Vanna (hedges and volatility)", clamp(i.dealerVanna) * dir, `in the model, with the fear gauge ${pc(i.vixPct)} today dealers are ${clamp(i.dealerVanna) * dir > 0.05 ? "buying" : clamp(i.dealerVanna) * dir < -0.05 ? "selling" : "doing little"} as volatility moves (net ${Math.round(Math.abs(i.dealerVanna) * 100)}% of the map's vanna)`); }
+  else add("vanna", "Vanna (hedges and volatility)", null, i.dealerVanna == null ? "gamma map not read" : "the fear gauge's change today not read");
   // Option pricing does not vote: the middle of an option-implied distribution sits below the price by an
   // amount set by volatility alone (about 0.7% for a week at 100%), so it would lean down on every volatile name.
   add("pricing", "Option pricing", null, "not part of the call yet (its middle sits below the price for volatile names by construction)");
@@ -144,6 +175,8 @@ export function tickerLean(i: LeanInput): Lean {
   // ten points of the ratio either way is a full vote (below votes up, above votes down).
   if (i.vix != null && i.vix3m != null && i.vix > 0 && i.vix3m > 0) { const r = i.vix / i.vix3m; add("volRegime", "Market volatility", (VOL_CURVE_NEUTRAL - r) / 0.1, `30-day fear gauge ${i.vix.toFixed(1)} against ${i.vix3m.toFixed(1)} for three months (${Math.round(r * 100)}% of it)${i.vvix != null ? `; VVIX ${i.vvix.toFixed(0)}` : ""}`); }
   else add("volRegime", "Market volatility", null, "the three-month fear gauge was not read");
+
+  if (g != null) for (const x of v) if (x.key === "trend" || x.key === "momentum" || x.key === "rsi") x.weight = LEAN_WEIGHTS[x.key] * (1 - GAMMA_REGIME_SHIFT * g);
 
   const got = v.filter((x) => x.vote != null);
   const w = got.reduce((s, x) => s + x.weight, 0);
