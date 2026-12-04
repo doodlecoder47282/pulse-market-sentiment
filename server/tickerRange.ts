@@ -10,7 +10,10 @@
 
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
-import { etDate } from "../shared/exchangeCalendar";
+import { etDate, sessionCloseMs } from "../shared/exchangeCalendar";
+import { movePrice, type MovePrice } from "../shared/movePrice";
+import { settledDailyHistory } from "./settledHistory";
+import { barDay } from "../shared/outlookRecord";
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { contractStyle, expiryOfKey } from "./chainClock";
 import { timeToExpiry } from "./timeToExpiry";
@@ -58,6 +61,8 @@ export interface TickerRangeResponse {
   /** What the chain held for this expiry: every strike it returned, the ones with a two-sided quote, and how the request was sized. For seeing why a range stops short. */
   strikesSeen: { all: number; lo: number | null; hi: number | null; quoted: number; quotedLo: number | null; quotedHi: number | null; plan: string | null; sent: number | null } | null;
   straddle: number | null;
+  /** The priced move set beside the ticker's own past year of moves; null when the builder did not get that far. */
+  movePrice?: MovePrice | null;
   chain: { asOfMs: number | null; stale: boolean; staleReason: string | null; lastSession: boolean } | null;
   /** The range saved for this expiry at its first in-session read, when there is one. */
   saved: { takenDay: string; readMs: number; spot: number; q10: number | null; q25: number | null; q75: number | null; q90: number | null } | null;
@@ -212,9 +217,22 @@ async function buildTickerRangeNow(raw: string, nowMs: number): Promise<TickerRa
     record = { ticker: summarizeRangeRecord(mine, key.replace(/^\$/, "")), all: summarizeRangeRecord(rowsFor(null), "every ticker read") };
   } catch { /* the record never breaks the read */ }
 
+  // The priced move beside the ticker's own past year. The ten-year daily series is the one the direction
+  // call's history already holds for the hour, so this adds no request when both are read.
+  const today = etDate(nowMs), sessionsLeft = sessionsUntil(today, expiry), straddle = straddleOf(spot, quotes);
+  let priced: MovePrice | null = null;
+  try {
+    const closeMs = sessionCloseMs(today);
+    const span = sessionsLeft < 0 ? null : sessionsLeft + (closeMs != null && nowMs < closeMs ? 1 : 0); // today's close counts while it is still ahead
+    const h: any = await settledDailyHistory(key, "year", 10, nowMs);
+    const closes: number[] = [];
+    for (const c of h?.candles ?? []) { const cl = Number(c?.close), t = Number(c?.datetime); if (cl > 0 && Number.isFinite(t) && barDay(Math.floor(t / 1000)) < today) closes.push(cl); }
+    priced = movePrice({ name: key.replace(/^\$/, ""), spot, straddle, sessions: span, closes, expiryLabel: expiryLabel(expiry) });
+  } catch { priced = { state: "unavailable", reason: "the daily closes could not be read just now", pricedPct: null, sessions: null, windows: 0, beyond: 0, verdict: null, lines: [] }; }
+
   return {
-    state: "ok", symbol: key, reason: null, spot, expiry, expiryLabel: expiryLabel(expiry), sessionsLeft: sessionsUntil(etDate(nowMs), expiry),
+    state: "ok", symbol: key, reason: null, spot, expiry, expiryLabel: expiryLabel(expiry), sessionsLeft, movePrice: priced,
     implied: { state: implied.state, reason: implied.reason, step: implied.bucket, strikes: implied.diagnostics.strikes, buckets: implied.buckets, series: (implied as { series?: string | null }).series ?? null, rough: (implied as { rough?: number | null }).rough ?? null },
-    strikesSeen, straddle: straddleOf(spot, quotes), chain: chainMeta, saved, record, basis: RANGE_BASIS,
+    strikesSeen, straddle, chain: chainMeta, saved, record, basis: RANGE_BASIS,
   };
 }
