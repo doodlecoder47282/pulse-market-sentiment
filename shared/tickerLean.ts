@@ -138,7 +138,7 @@ export function tickerLean(i: LeanInput): Lean {
   const g = i.dealerGamma != null && Number.isFinite(i.dealerGamma) ? clamp(i.dealerGamma) : null;
   if (g == null) add("gammaWeight", "Gamma regime", null, "gamma map not read");
   else {
-    const share = `${Math.round(Math.abs(g) * 100)}% of the map's gamma, net`;
+    const share = `${Math.round(Math.abs(g) * 100)}% of the gamma across the whole map, net; not the reading at the price alone`;
     add("gammaWeight", "Gamma regime", null, Math.abs(g) < 0.1
       ? `no vote of its own: dealers about flat gamma in the model (${share}), weights unchanged`
       : g > 0
