@@ -16,7 +16,7 @@ import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/ticke
 import { leanPlain, LEAN_BAND, type Lean, type Vote } from "@shared/tickerLean";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 
-interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[]; rough?: number | null } }
+interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[]; rough?: number | null }; movePrice?: { state: string; reason: string | null; verdict: "rich" | "cheap" | "in line" | null; lines: string[] } | null }
 interface Heat extends Partial<HeatCells> { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
 interface OffEx { state: string; levels: Array<{ price: number }>; sample?: { offExchangePrints: number } }
 interface Ctx { state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; priceDay?: string | null; chartLevels: SourcedLevel[]; strength: StrengthRow[]; market: string; afterHours?: { price: number; timeMs: number | null } | null; averageRange?: number | null; macro?: MacroTie[] }
@@ -244,6 +244,19 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                     </div>
                   </div>
                 )}
+                {range.data?.movePrice && (range.data.movePrice.state === "ok" ? (
+                  <div className="mt-3 space-y-1.5 rounded-lg bg-background/40 p-3" data-testid="ticker-read-moveprice">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">What options cost here</span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] ${range.data.movePrice.verdict === "rich" ? "border-amber-400/40 text-amber-200" : range.data.movePrice.verdict === "cheap" ? "border-emerald-400/40 text-emerald-200" : "border-border/60 text-muted-foreground"}`}>
+                        {range.data.movePrice.verdict === "rich" ? "priced large" : range.data.movePrice.verdict === "cheap" ? "priced small" : "about in line"}
+                      </span>
+                    </div>
+                    <p className="text-sm leading-relaxed text-foreground">{range.data.movePrice.lines[0]}</p>
+                    <p className="text-[13px] leading-relaxed text-muted-foreground">{range.data.movePrice.lines[1]}</p>
+                    <details className="text-[12px] text-muted-foreground"><summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">How this was counted</summary><p className="mt-1">{range.data.movePrice.lines[2]}</p></details>
+                  </div>
+                ) : range.data.movePrice.reason ? <p className="mt-3 text-[12px] text-muted-foreground" data-testid="ticker-read-moveprice-off">What options cost here: not read ({range.data.movePrice.reason}).</p> : null)}
                 {flowLine && <p className="mt-3 text-[12px] leading-relaxed text-foreground" data-testid="ticker-read-flow">{flowLine}</p>}
                 {view.watch.length > 0 && <p className="mt-3 text-[12px] text-foreground" data-testid="ticker-read-watch"><span className="text-muted-foreground">What could change this: </span>{view.watch.join("; ")}.</p>}
                 {rec.data?.record && (
