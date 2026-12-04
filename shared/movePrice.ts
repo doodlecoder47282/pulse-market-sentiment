@@ -28,10 +28,29 @@ export interface MovePrice {
 const off = (reason: string): MovePrice => ({ state: "unavailable", reason, pricedPct: null, sessions: null, windows: 0, beyond: 0, verdict: null, lines: [] });
 
 /**
+ * How many whole sessions to compare against, and how today was counted.
+ * `sessionsAfter` is the closes after the current (or, on a closed day, the next) session's own close.
+ * Closed day or before the open: that session is whole and counted. In session: counted when half of it
+ * or more is left, dropped when less; on the expiry day itself there is nothing whole to compare, so no read.
+ * After the close: today is done.
+ */
+export function moveSpan(sessionsAfter: number, today: { trading: boolean; openMs: number | null; closeMs: number | null }, nowMs: number): { sessions: number | null; note: string | null } {
+  if (sessionsAfter < 0) return { sessions: null, note: null };
+  if (!today.trading || today.openMs == null || today.closeMs == null) return { sessions: sessionsAfter + 1, note: null };
+  if (nowMs <= today.openMs) return { sessions: sessionsAfter + 1, note: null };
+  if (nowMs >= today.closeMs) return { sessions: sessionsAfter > 0 ? sessionsAfter : null, note: null };
+  if (sessionsAfter === 0) return { sessions: null, note: null };
+  const left = (today.closeMs - nowMs) / (today.closeMs - today.openMs);
+  return left >= 0.5
+    ? { sessions: sessionsAfter + 1, note: "Today is counted as a whole session though part of it has passed, which makes the options look a little cheaper than they are." }
+    : { sessions: sessionsAfter, note: "The rest of today is not counted as a session, which makes the options look a little dearer than they are." };
+}
+
+/**
  * @param closes settled daily closes, oldest first, none from today
  * @param sessions session closes between now and the expiry's close, the expiry's included (today's too when it is still ahead)
  */
-export function movePrice(i: { name: string; spot: number | null; straddle: number | null; sessions: number | null; closes: readonly number[]; expiryLabel?: string | null }): MovePrice {
+export function movePrice(i: { name: string; spot: number | null; straddle: number | null; sessions: number | null; closes: readonly number[]; expiryLabel?: string | null; /** How today was counted, for the note. */ todayNote?: string | null }): MovePrice {
   if (!(i.spot != null && i.spot > 0) || !(i.straddle != null && i.straddle > 0)) return off("the at-the-money call and put were not both quoted");
   if (i.sessions == null || i.sessions < 1) return off("the expiry closes today, so there is no whole session left to compare");
   const c = i.closes.filter((x) => Number.isFinite(x) && x > 0).slice(-(MOVE_PRICE_SESSIONS + i.sessions));
@@ -45,12 +64,12 @@ export function movePrice(i: { name: string; spot: number | null; straddle: numb
   const pct = (priced * 100).toFixed(1);
   const head = `Options are pricing a move of about ${pct}% either way${i.expiryLabel ? ` by ${i.expiryLabel}` : ""} (the cost of the at-the-money call and put together). Over the last year, ${i.name} moved more than that across ${span} in ${beyond} of ${windows} stretches.`;
   const rule = verdict === "rich"
-    ? `By the desk's rule (under ${Math.round(MOVE_RICH_BELOW * 100)} in 100) that is priced large beside its own past year: a bought call or put needs a bigger move than this ticker has usually made to pay for itself. A spread gives up some of the gain to cut what is paid.`
+    ? `By the desk's rule (under ${Math.round(MOVE_RICH_BELOW * 100)} in 100) that is priced large beside its own past year: buying both the call and the put needs a bigger move, either way, than this ticker has usually made to pay for itself.`
     : verdict === "cheap"
-      ? `By the desk's rule (${Math.round(MOVE_CHEAP_FROM * 100)} in 100 or more) that is priced small beside its own past year: this ticker has usually moved more than a bought call or put costs here.`
+      ? `By the desk's rule (${Math.round(MOVE_CHEAP_FROM * 100)} in 100 or more) that is priced small beside its own past year: this ticker has usually moved more, one way or the other, than the call and the put together cost here.`
       : `By the desk's rule (${Math.round(MOVE_RICH_BELOW * 100)} to ${Math.round(MOVE_CHEAP_FROM * 100)} in 100) that is about in line with its own past year.`;
   return {
     state: "ok", reason: null, pricedPct: priced * 100, sessions: n, windows, beyond, verdict,
-    lines: [head, rule, "The stretches overlap, so they are not independent. For scale, a fairly priced move would be exceeded in about 42 of 100. The past year says nothing about an event still ahead, such as earnings."],
+    lines: [head, rule, `The stretches overlap, so they are not independent.${i.todayNote ? ` ${i.todayNote}` : ""} For scale: if moves followed a bell curve, a move priced at its average would be exceeded about 42 times in 100; real moves have fatter tails, so the fair figure is usually lower. The past year says nothing about an event still ahead, such as earnings.`],
   };
 }

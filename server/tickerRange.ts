@@ -10,8 +10,8 @@
 
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
-import { etDate, sessionCloseMs } from "../shared/exchangeCalendar";
-import { movePrice, type MovePrice } from "../shared/movePrice";
+import { etDate, isTradingDay, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
+import { movePrice, moveSpan, type MovePrice } from "../shared/movePrice";
 import { settledDailyHistory } from "./settledHistory";
 import { barDay } from "../shared/outlookRecord";
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
@@ -222,12 +222,11 @@ async function buildTickerRangeNow(raw: string, nowMs: number): Promise<TickerRa
   const today = etDate(nowMs), sessionsLeft = sessionsUntil(today, expiry), straddle = straddleOf(spot, quotes);
   let priced: MovePrice | null = null;
   try {
-    const closeMs = sessionCloseMs(today);
-    const span = sessionsLeft < 0 ? null : sessionsLeft + (closeMs != null && nowMs < closeMs ? 1 : 0); // today's close counts while it is still ahead
+    const span = moveSpan(sessionsLeft, { trading: isTradingDay(today), openMs: sessionOpenMs(today), closeMs: sessionCloseMs(today) }, nowMs);
     const h: any = await settledDailyHistory(key, "year", 10, nowMs);
     const closes: number[] = [];
     for (const c of h?.candles ?? []) { const cl = Number(c?.close), t = Number(c?.datetime); if (cl > 0 && Number.isFinite(t) && barDay(Math.floor(t / 1000)) < today) closes.push(cl); }
-    priced = movePrice({ name: key.replace(/^\$/, ""), spot, straddle, sessions: span, closes, expiryLabel: expiryLabel(expiry) });
+    priced = movePrice({ name: key.replace(/^\$/, ""), spot, straddle, sessions: span.sessions, closes, expiryLabel: expiryLabel(expiry), todayNote: span.note });
   } catch { priced = { state: "unavailable", reason: "the daily closes could not be read just now", pricedPct: null, sessions: null, windows: 0, beyond: 0, verdict: null, lines: [] }; }
 
   return {
