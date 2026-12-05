@@ -96,3 +96,15 @@ test("active flow: near-dated unusual dollars by where the last trade printed, t
   assert.equal(activeFlow([]).line, "Active flow: no unusual contracts expiring within 15 days in the latest session. Unusual means the contract traded at least twice its open interest in the latest session.");
   assert.doesNotMatch(f.line, /bullish|bearish|bought|sold|smart|institution|leaning|mostly/i);
 });
+
+test("the five full workups each sit inside their own closed row under the summary", () => {
+  const desk = readFileSync(new URL("../../client/src/components/TickerDesk.tsx", import.meta.url), "utf8");
+  const pairs: Array<[string, string]> = [["ticker-range", "<TickerRangeCard"], ["ticker-moves", "<TickerMovesCard"], ["ticker-map", "<TickerHeatmapCard"], ["ticker-flow", "<TickerFlowCard"], ["ticker-offexchange", "<OffExchangeCard"]];
+  assert.ok(desk.indexOf("<TickerReadCard symbol={symbol} />") < desk.indexOf('<QuickDetails id="ticker-range"'), "the summary comes first and is never collapsed");
+  for (const [id, card] of pairs) {
+    const open = desk.indexOf(`<QuickDetails id="${id}" startClosed`);
+    assert.ok(open > 0, id);
+    const close = desk.indexOf("</QuickDetails>", open), at = desk.indexOf(card, open);
+    assert.ok(at > open && at < close, `${card} sits inside ${id}`);
+  }
+});
