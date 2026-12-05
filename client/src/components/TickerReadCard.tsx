@@ -59,6 +59,19 @@ function Side({ s, fx, pending }: { s: PlaySide; fx: (n: number) => string; pend
   );
 }
 
+const signed = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
+
+/** One figure of the summary, with what it is above it and where it comes from under it. */
+function Tile({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "up" | "down" }) {
+  return (
+    <div className="rounded-xl border border-border/50 bg-background/40 p-3">
+      <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className={`mt-1 font-mono text-lg leading-tight ${tone === "up" ? "text-emerald-300" : tone === "down" ? "text-rose-300" : "text-foreground"}`}>{value}</div>
+      <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{sub}</div>
+    </div>
+  );
+}
+
 const voteWord = (v: Vote) => (v.vote == null ? "n/a" : v.vote > 0.05 ? "up" : v.vote < -0.05 ? "down" : "flat");
 const voteTone = (v: Vote) => (v.vote == null ? "text-muted-foreground" : v.vote > 0.05 ? "text-emerald-300" : v.vote < -0.05 ? "text-rose-300" : "text-muted-foreground");
 
@@ -190,7 +203,22 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     });
     const h = heat.data;
     const shape = h && h.strikes && h.expiries && h.cells ? mapShape({ spot, strikes: h.strikes, expiries: h.expiries, cells: h.cells }) : null;
-    return { ...read, macro, watch, shape, play: playCard({ spot, levels: read.levels, averageRange: ctx.data?.state === "ok" ? ctx.data.averageRange ?? null : null }) };
+    // The summary tiles: the same facts as the sentences below, as numbers a reader can take in at a glance.
+    const up = read.levels.filter((l) => l.side === "above").sort((a, b) => a.distance - b.distance)[0] ?? null;
+    const dn = read.levels.filter((l) => l.side === "below").sort((a, b) => a.distance - b.distance)[0] ?? null;
+    const s5 = ctx.data?.state === "ok" ? ctx.data.strength.find((x) => x.label === "5 sessions") ?? null : null;
+    const tiles = {
+      up, dn,
+      band: r && when && r.q10 != null && r.q90 != null ? { lo: r.q10, hi: r.q90, when } : null,
+      // Too rough to print bare: the tile says so, as the line beside the levels does; it is not "not read".
+      rough: tooRough,
+      s5: s5 && s5.ticker != null && s5.market != null ? { ticker: s5.ticker, market: s5.market } : null,
+      market: ctx.data?.market ?? "SPY",
+      // SPY and the S&P 500 index are what the others are compared with: no comparison applies, and none failed.
+      isMarket: name === (ctx.data?.market ?? "SPY") || name === "SPX",
+      flip: lv?.gammaFlip ?? null,
+    };
+    return { ...read, tiles, macro, watch, shape, play: playCard({ spot, levels: read.levels, averageRange: ctx.data?.state === "ok" ? ctx.data.averageRange ?? null : null }) };
   }, [ctx.data, range.data, heat.data, offx.data, cal.data, name]);
 
   const spot = ctx.data?.afterHours?.price ?? ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
@@ -229,11 +257,33 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
             {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
               <LeanBlock lean={lean.data.lean} name={name} history={lean.data.history ?? null} saved={lean.data.saved} record={lean.data.record} />
             ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
-            <ul className="space-y-1.5 text-sm" data-testid="ticker-read-lines">
-              {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}
-            </ul>
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-5" data-testid="ticker-read-tiles">
+              {(["up", "dn"] as const).map((side) => { const l = view.tiles[side]; return (
+                <Tile key={side} label={side === "up" ? "Next level up" : "Next level down"} value={l ? fx(l.price) : "none mapped"}
+                  sub={l ? `${l.parts[0]?.name ?? "level"} (${l.parts[0]?.source ?? "source not named"})${l.agrees ? " · two sources agree" : ""} · ${l.distancePct.toFixed(1)}% ${side === "up" ? "above" : "below"}` : `no labelled level ${side === "up" ? "above" : "below"} the price`} />
+              ); })}
+              <Tile label="Options see it finishing"
+                value={view.tiles.band && !view.tiles.rough ? `${fx(view.tiles.band.lo)} to ${fx(view.tiles.band.hi)}` : range.isLoading ? "reading…" : view.tiles.rough ? "too rough" : "not read"}
+                sub={view.tiles.band && !view.tiles.rough ? `${view.tiles.band.when} · the middle 80% of the pricing` : range.isLoading ? "waiting for this week's option prices" : view.tiles.rough ? "this week's option quotes are too rough to print a range bare; the full range below has it with that caveat" : range.data?.state === "ok" && range.data.implied.state === "ok" ? "the middle 80% could not be placed from this week's strikes" : "this week's option pricing did not come back"} />
+              {(() => {
+                const t = view.tiles, d = t.s5 ? Math.round((t.s5.ticker - t.s5.market) * 10) / 10 : null;
+                if (t.isMarket) return <Tile label="Against the market" value="the market" sub={`${name} is what the other tickers here are compared with`} />;
+                return <Tile label={`Against ${t.market}, 5 sessions`} value={d != null ? `${signed(d)} points` : ctx.isLoading ? "reading…" : "not read"}
+                  sub={t.s5 ? `percentage points: ${name} ${signed(t.s5.ticker)}% against ${signed(t.s5.market)}%` : ctx.isLoading ? "waiting for the daily bars" : ctx.data?.state === "ok" ? `the sessions of ${name} and ${t.market} could not be lined up` : "the comparison did not come back"} tone={d == null || d === 0 ? undefined : d > 0 ? "up" : "down"} />;
+              })()}
+              <Tile label="Gamma turning point" value={view.tiles.flip != null ? fx(view.tiles.flip) : heat.isLoading ? "reading…" : "not read"}
+                sub={view.tiles.flip != null && spot ? `where the model's dealer hedging switches sides · ${Math.abs((view.tiles.flip / spot - 1) * 100).toFixed(1)}% ${view.tiles.flip >= spot ? "above" : "below"} the price · a model, not a measurement` : heat.isLoading ? "waiting for the gamma map" : heat.isError ? "the gamma map did not come back" : "the gamma map gave no turning point"} />
+            </div>
+            {/* Anything scheduled (earnings before this week's options expire, above all) stays in view whether or not a plan is drawn. */}
+            {view.lines.filter((l) => l.key === "scheduled").map((l) => <p key={l.key} className="text-sm text-foreground" data-testid="ticker-read-scheduled-line">{l.text}</p>)}
+            <details className="text-sm" data-testid="ticker-read-sentences">
+              <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] text-muted-foreground lg:min-h-0">The same in full sentences, with the gamma map's turning point and macro ties</summary>
+              <ul className="mt-2 space-y-1.5" data-testid="ticker-read-lines">
+                {view.lines.filter((l) => l.key !== "ifthen" && l.key !== "scheduled").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className="text-foreground">{l.text}</li>)}
+              </ul>
+              {view.macro && <p className="mt-2 text-foreground" data-testid="ticker-read-macro">{view.macro}</p>}
+            </details>
             {roughNote && <p className="text-[12px] text-amber-200/90" data-testid="ticker-read-rough">{roughNote}</p>}
-            {view.macro && <p className="text-sm text-foreground" data-testid="ticker-read-macro">{view.macro}</p>}
             {(view.play.up || view.play.down) && (
               <section className="rounded-xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-4" data-testid="ticker-read-plan" aria-label={`How to play ${name}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -97,6 +97,22 @@ test("active flow: near-dated unusual dollars by where the last trade printed, t
   assert.doesNotMatch(f.line, /bullish|bearish|bought|sold|smart|institution|leaning|mostly/i);
 });
 
+test("the read shows four summary tiles and keeps the full sentences behind a tap", () => {
+  const card = readFileSync(new URL("../../client/src/components/TickerReadCard.tsx", import.meta.url), "utf8");
+  const tiles = card.indexOf('data-testid="ticker-read-tiles"'), sentences = card.indexOf('<details className="text-sm" data-testid="ticker-read-sentences">'), lines = card.indexOf('data-testid="ticker-read-lines"');
+  assert.ok(tiles > 0 && sentences > tiles && lines > sentences, "tiles first, then the sentences inside the details");
+  for (const label of ["Options see it finishing", "Gamma turning point"]) assert.ok(card.includes(`label="${label}"`), label);
+  // A tile with nothing to show says which of three things it is: still reading, too rough to print, or not read.
+  for (const word of ['"none mapped"', '"reading…"', '"too rough"', '"not read"']) assert.ok(card.includes(word), word);
+  // The market itself is not compared with itself, and that is not reported as a failed read.
+  assert.match(card, /if \(t\.isMarket\) return <Tile label="Against the market" value="the market"/);
+  // The strength colour follows the rounded figure and is neutral at zero; the level tiles carry no colour.
+  assert.match(card, /tone=\{d == null \|\| d === 0 \? undefined : d > 0 \? "up" : "down"\}/);
+  // The level tiles name their source, and anything scheduled stays in view outside the tap.
+  assert.match(card, /\$\{l\.parts\[0\]\?\.source \?\? "source not named"\}/);
+  assert.ok(card.indexOf('data-testid="ticker-read-scheduled-line"') < card.indexOf('data-testid="ticker-read-sentences"'));
+});
+
 test("the five full workups each sit inside their own closed row under the summary", () => {
   const desk = readFileSync(new URL("../../client/src/components/TickerDesk.tsx", import.meta.url), "utf8");
   const pairs: Array<[string, string]> = [["ticker-range", "<TickerRangeCard"], ["ticker-moves", "<TickerMovesCard"], ["ticker-map", "<TickerHeatmapCard"], ["ticker-flow", "<TickerFlowCard"], ["ticker-offexchange", "<OffExchangeCard"]];
