@@ -111,4 +111,15 @@ test("the read shows four summary tiles and keeps the full sentences behind a ta
   // The level tiles name their source, and anything scheduled stays in view outside the tap.
   assert.match(card, /\$\{l\.parts\[0\]\?\.source \?\? "source not named"\}/);
   assert.ok(card.indexOf('data-testid="ticker-read-scheduled-line"') < card.indexOf('data-testid="ticker-read-sentences"'));
+
+test("the five full workups each sit inside their own closed row under the summary", () => {
+  const desk = readFileSync(new URL("../../client/src/components/TickerDesk.tsx", import.meta.url), "utf8");
+  const pairs: Array<[string, string]> = [["ticker-range", "<TickerRangeCard"], ["ticker-moves", "<TickerMovesCard"], ["ticker-map", "<TickerHeatmapCard"], ["ticker-flow", "<TickerFlowCard"], ["ticker-offexchange", "<OffExchangeCard"]];
+  assert.ok(desk.indexOf("<TickerReadCard symbol={symbol} />") < desk.indexOf('<QuickDetails id="ticker-range"'), "the summary comes first and is never collapsed");
+  for (const [id, card] of pairs) {
+    const open = desk.indexOf(`<QuickDetails id="${id}" startClosed`);
+    assert.ok(open > 0, id);
+    const close = desk.indexOf("</QuickDetails>", open), at = desk.indexOf(card, open);
+    assert.ok(at > open && at < close, `${card} sits inside ${id}`);
+  }
 });
