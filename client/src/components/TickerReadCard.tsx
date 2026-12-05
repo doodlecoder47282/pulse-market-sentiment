@@ -264,22 +264,22 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
               ); })}
               <Tile label="Options see it finishing"
                 value={view.tiles.band && !view.tiles.rough ? `${fx(view.tiles.band.lo)} to ${fx(view.tiles.band.hi)}` : range.isLoading ? "reading…" : view.tiles.rough ? "too rough" : "not read"}
-                sub={view.tiles.band && !view.tiles.rough ? `${view.tiles.band.when} · the middle 80% of the pricing` : range.isLoading ? "waiting for this week's option prices" : view.tiles.rough ? "this week's option quotes are too rough to print a range bare; the full range below has it with that caveat" : (range.data?.reason ?? (range.data?.state === "ok" ? range.data.implied.reason : null) ?? "this week's option pricing did not come back")} />
+                sub={view.tiles.band && !view.tiles.rough ? `${view.tiles.band.when} · the middle 80% of the pricing` : range.isLoading ? "waiting for this week's option prices" : view.tiles.rough ? "this week's option quotes are too rough to print a range bare; the full range below has it with that caveat" : range.data?.state === "ok" && range.data.implied.state === "ok" ? "the middle 80% could not be placed from this week's strikes" : "this week's option pricing did not come back"} />
               {(() => {
                 const t = view.tiles, d = t.s5 ? Math.round((t.s5.ticker - t.s5.market) * 10) / 10 : null;
                 if (t.isMarket) return <Tile label="Against the market" value="the market" sub={`${name} is what the other tickers here are compared with`} />;
                 return <Tile label={`Against ${t.market}, 5 sessions`} value={d != null ? `${signed(d)} points` : ctx.isLoading ? "reading…" : "not read"}
-                  sub={t.s5 ? `percentage points: ${name} ${signed(t.s5.ticker)}% against ${signed(t.s5.market)}%` : ctx.isLoading ? "waiting for the daily bars" : "the comparison did not come back"} tone={d == null || d === 0 ? undefined : d > 0 ? "up" : "down"} />;
+                  sub={t.s5 ? `percentage points: ${name} ${signed(t.s5.ticker)}% against ${signed(t.s5.market)}%` : ctx.isLoading ? "waiting for the daily bars" : ctx.data?.state === "ok" ? `the sessions of ${name} and ${t.market} could not be lined up` : "the comparison did not come back"} tone={d == null || d === 0 ? undefined : d > 0 ? "up" : "down"} />;
               })()}
               <Tile label="Gamma turning point" value={view.tiles.flip != null ? fx(view.tiles.flip) : heat.isLoading ? "reading…" : "not read"}
-                sub={view.tiles.flip != null && spot ? `where the model's dealer hedging switches sides · ${Math.abs((view.tiles.flip / spot - 1) * 100).toFixed(1)}% ${view.tiles.flip >= spot ? "above" : "below"} the price · a model, not a measurement` : heat.isLoading ? "waiting for the gamma map" : "the gamma map gave no turning point"} />
+                sub={view.tiles.flip != null && spot ? `where the model's dealer hedging switches sides · ${Math.abs((view.tiles.flip / spot - 1) * 100).toFixed(1)}% ${view.tiles.flip >= spot ? "above" : "below"} the price · a model, not a measurement` : heat.isLoading ? "waiting for the gamma map" : heat.isError ? "the gamma map did not come back" : "the gamma map gave no turning point"} />
             </div>
             {/* Anything scheduled (earnings before this week's options expire, above all) stays in view whether or not a plan is drawn. */}
             {view.lines.filter((l) => l.key === "scheduled").map((l) => <p key={l.key} className="text-sm text-foreground" data-testid="ticker-read-scheduled-line">{l.text}</p>)}
             <details className="text-sm" data-testid="ticker-read-sentences">
               <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] text-muted-foreground lg:min-h-0">The same in full sentences, with the gamma map's turning point and macro ties</summary>
               <ul className="mt-2 space-y-1.5" data-testid="ticker-read-lines">
-                {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className="text-foreground">{l.text}</li>)}
+                {view.lines.filter((l) => l.key !== "ifthen" && l.key !== "scheduled").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className="text-foreground">{l.text}</li>)}
               </ul>
               {view.macro && <p className="mt-2 text-foreground" data-testid="ticker-read-macro">{view.macro}</p>}
             </details>
