@@ -3,6 +3,7 @@
 // What followed past moves like today's (owner, 2026-12-01: "when SPX drops a certain percent, the chances of
 // it going up are this much"). Counts over the ticker's own daily closes with the any-day comparison beside
 // them; a quiet day says so in one line. Not a forecast and not advice: shared/dipStudy.ts.
+import { nextAskMs } from "@shared/retrySoon";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +12,19 @@ import { etDayTimeLabel } from "@shared/etTime";
 
 interface Resp { symbol: string; asOf: number; priceTimeMs: number | null; lastIsRunning: boolean; state: "ok" | "quiet" | "unavailable"; reason: string | null; sessions: number; fromDay: string | null; toDay: string | null; lines: string[] }
 
+// Asks again soon while a read is empty for a passing reason (shared/retrySoon.ts).
+// A failed request's own message is the reason; an answer that is empty without saying why is not retried early.
+const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state: { data: unknown; error: unknown; status: string; dataUpdateCount: number; errorUpdateCount: number } }) => {
+  const failed = q.state.status === "error";
+  const reason = failed ? String((q.state.error as any)?.message ?? "") : (q.state.data as any)?.reason ?? (q.state.data as any)?.note ?? null;
+  return nextAskMs({ read: !failed && isRead(q.state.data), reason, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs, spread: Math.random() });
+};
+
 export default function TickerMovesCard({ symbol }: { symbol: string }) {
   const q = useQuery<Resp>({
     queryKey: ["/api/dip-study", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/dip-study?symbol=${encodeURIComponent(symbol)}`)).json(),
-    refetchInterval: 5 * 60_000,
+    refetchInterval: askAgain(5 * 60_000, (d) => d?.state === "ok" || d?.state === "quiet"),
     staleTime: 2 * 60_000,
     retry: false,
   });

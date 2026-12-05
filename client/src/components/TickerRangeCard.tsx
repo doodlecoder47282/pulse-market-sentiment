@@ -5,6 +5,7 @@
 // ticker to finish at the week's last expiry, the priced chance of finishing past each gamma-map level, and
 // how that pricing has done. It is the market's pricing with its record beside it, not a forecast of ours
 // and not a direction. Wording and rules: shared/impliedRange.ts.
+import { nextAskMs } from "@shared/retrySoon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -52,6 +53,14 @@ function Strip({ q10, q25, q50, q75, q90, spot }: { q10: number; q25: number | n
   );
 }
 
+// Asks again soon while a read is empty for a passing reason (shared/retrySoon.ts).
+// A failed request's own message is the reason; an answer that is empty without saying why is not retried early.
+const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state: { data: unknown; error: unknown; status: string; dataUpdateCount: number; errorUpdateCount: number } }) => {
+  const failed = q.state.status === "error";
+  const reason = failed ? String((q.state.error as any)?.message ?? "") : (q.state.data as any)?.reason ?? (q.state.data as any)?.note ?? null;
+  return nextAskMs({ read: !failed && isRead(q.state.data), reason, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs, spread: Math.random() });
+};
+
 export default function TickerRangeCard({ symbol }: { symbol: string }) {
   // The first chain request for a ticker after the server restarts is sized from a default volatility and
   // can stop short of a volatile name's range; the next request, a minute later, is sized from the chain's
@@ -64,7 +73,7 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
   const q = useQuery<Resp>({
     queryKey: ["/api/ticker-range", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/ticker-range?symbol=${encodeURIComponent(symbol)}`)).json(),
-    refetchInterval: soon ? 75_000 : 5 * 60_000,
+    refetchInterval: (query) => Math.min(soon ? 75_000 : 5 * 60_000, askAgain(5 * 60_000, (d) => d?.state === "ok")(query)),
     staleTime: 2 * 60_000,
     retry: false,
   });
