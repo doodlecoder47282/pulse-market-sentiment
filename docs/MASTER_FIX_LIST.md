@@ -33,6 +33,16 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## Master build resumed: 2026-12-05, 6:30 PM ET
+
+Seen live at the pulse address (6:15 to 6:27 PM ET): the Chart tab's summary tiles and closed workups (#285, #286) on SNDK and SPY at 1280 and 390 wide; the ticker section went from 5,638 to 3,671 px. The Trade Desk tab is 1,629 px and reads in order.
+
+X3 (one regime label), first step, #287: the top strip said "No clear setup" while the Trade Desk line said "Strong trend regime now". They are two measures (the strip: VIX curve and 30-day hedging by fixed rules; the tab lines: a scored trend-or-chop read of option positioning). Every tab line now names the second one "trend-or-chop model: ..." and the Trade Desk line says it is a separate model from the strip's (both look at the VIX curve, so not a different measure). Still open under X3: Regime and Edge Lab carry their own labels; not yet read live.
+
+Also in #287: the level board no longer says a number twice ("SPX 7,297 is at 7,297"); a tile figure that rounds to zero prints 0.0, not -0.0; the fifth tile spans the row on a phone.
+
+Not checked: the Trade Desk brief's RECORD section (needs a brief built in a regular session).
+
 ## Where the site runs: corrected 2026-12-04, 11:05 PM ET
 
 The owner uses `pleasant-reprieve-pulse.up.railway.app`. Until 8:12 PM ET on 12-04 that address was the Railway environment "Pulse", which had no branch connected and had sat on the build of 2026-11-23 (#153) for eleven days, while every merge went to a second environment, "production" (`pleasant-reprieve-production-0b71`), that the owner was not looking at. Every "I don't see it" from 11-23 to 12-04 has this cause. The build session had been verifying on the wrong address throughout.
@@ -529,7 +539,7 @@ negative-gamma zone", "intensity 63/100 · NEUTRAL · 0-2 sessions (imminent)".
 | T2 | No inputs needed for a read (X14): 36 boxes. Find which are needed at all. | OPEN |
 | T3 | Times the normal way (X6): 45. | DONE: seen live, 0 24-hour times |
 | T4 | "Levels crossed" log: about 35 lines a session, mostly VIX crossing its open. Keep what matters. | OPEN |
-| T5 | The level board repeats one three-line caveat under each of five symbols. Say it once. | OPEN |
+| T5 | The level board repeats one three-line caveat under each of five symbols. Say it once. | DONE: seen live 12-05 6:27 PM ET, the caveat is said once under the list ("1 note on these prices and levels") |
 | T6 | Shared names and source (X1, X5): "wall above", "magnet below", SPY 735.9 zero-gamma. | PART: board, log, record and option-map card print the shared names (#175); source still not shared (X1) |
 | T7 | Two places use the browser's clock for the date (expiry day and quick picks). | OPEN |
 | T8 | Lower half of the tab has never been read in full. | OPEN |

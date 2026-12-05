@@ -122,3 +122,12 @@ test("Crypto: the desk read and the lists are the main view; the brief's section
   assert.match(b, /const \[open, setOpen\] = useState\(false\);/);
   assert.ok(b.indexOf('data-testid="crypto-alpha-brief-headline"') < b.indexOf("{open && ("), "the headline shows while the sections are closed");
 });
+
+test("the tab lines name the trend-or-chop model as its own model, not as a second 'regime'", () => {
+  const h = readFileSync(new URL("../../server/headline.ts", import.meta.url), "utf8");
+  assert.match(h, /const hedgeRead = `trend-or-chop model: \$\{regimeWord\(currentRegime\)\}`;/);
+  // No tab line words it as "<word> regime" any more: that read beside the strip's market state looked like a contradiction.
+  assert.doesNotMatch(h, /\$\{(cap\()?regimeWord\(currentRegime\)\)?\} regime/);
+  assert.match(h, /a separate model from the market state in the top strip/);
+  assert.doesNotMatch(h, /HedgeRead\}: in the model/);
+});

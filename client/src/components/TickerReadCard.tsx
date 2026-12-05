@@ -59,12 +59,13 @@ function Side({ s, fx, pending }: { s: PlaySide; fx: (n: number) => string; pend
   );
 }
 
-const signed = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
+// A figure that rounds to zero prints as 0.0, never "-0.0" (seen live 2026-12-05).
+const signed = (x: number) => { const r = Math.round(x * 10) / 10; return r === 0 ? "0.0" : `${r > 0 ? "+" : ""}${r.toFixed(1)}`; };
 
 /** One figure of the summary, with what it is above it and where it comes from under it. */
-function Tile({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "up" | "down" }) {
+function Tile({ label, value, sub, tone, wide }: { label: string; value: string; sub: string; tone?: "up" | "down"; wide?: boolean }) {
   return (
-    <div className="rounded-xl border border-border/50 bg-background/40 p-3">
+    <div className={`rounded-xl border border-border/50 bg-background/40 p-3 ${wide ? "col-span-2 lg:col-span-1" : ""}`}>
       <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className={`mt-1 font-mono text-lg leading-tight ${tone === "up" ? "text-emerald-300" : tone === "down" ? "text-rose-300" : "text-foreground"}`}>{value}</div>
       <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{sub}</div>
@@ -271,7 +272,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
                 return <Tile label={`Against ${t.market}, 5 sessions`} value={d != null ? `${signed(d)} points` : ctx.isLoading ? "reading…" : "not read"}
                   sub={t.s5 ? `percentage points: ${name} ${signed(t.s5.ticker)}% against ${signed(t.s5.market)}%` : ctx.isLoading ? "waiting for the daily bars" : ctx.data?.state === "ok" ? `the sessions of ${name} and ${t.market} could not be lined up` : "the comparison did not come back"} tone={d == null || d === 0 ? undefined : d > 0 ? "up" : "down"} />;
               })()}
-              <Tile label="Gamma turning point" value={view.tiles.flip != null ? fx(view.tiles.flip) : heat.isLoading ? "reading…" : "not read"}
+              <Tile wide label="Gamma turning point" value={view.tiles.flip != null ? fx(view.tiles.flip) : heat.isLoading ? "reading…" : "not read"}
                 sub={view.tiles.flip != null && spot ? `where the model's dealer hedging switches sides · ${Math.abs((view.tiles.flip / spot - 1) * 100).toFixed(1)}% ${view.tiles.flip >= spot ? "above" : "below"} the price · a model, not a measurement` : heat.isLoading ? "waiting for the gamma map" : heat.isError ? "the gamma map did not come back" : "the gamma map gave no turning point"} />
             </div>
             {/* Anything scheduled (earnings before this week's options expire, above all) stays in view whether or not a plan is drawn. */}
