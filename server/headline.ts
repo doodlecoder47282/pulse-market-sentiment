@@ -100,11 +100,13 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
   // When the regime is unknown, tab copy describes the tab only; it never
   // builds a sentence around "unavailable regime" or implies a neutral read.
   const known = currentRegime !== "UNAVAILABLE" && currentRegime !== "GAMMA_UNKNOWN" && currentRegime !== "INPUTS_UNAVAILABLE";
-  // This read (trend or chop, from scored option-positioning drivers) is a different measure from the market
-  // state in the top strip (from the VIX curve and 30-day hedging). It is named as what it is on every tab,
-  // so "strong trend" here beside "No clear setup" there reads as two measures and not as a contradiction.
-  const hedgeRead = `dealer-hedging read: ${regimeWord(currentRegime)}`;
-  const HedgeRead = `Dealer-hedging read: ${regimeWord(currentRegime)}`;
+  // This read (trend or chop) comes from a scored model: the gamma regime, flip distance, vanna and charm,
+  // plus the IV and VIX term structure, the time left in the session and how often the read has flipped
+  // (server/regimePredictor.ts). The top strip's market state is a separate model with fixed rules. Both
+  // look at the VIX curve, so they are named apart rather than called different measures: "strong trend"
+  // here beside "No clear setup" there are two models' answers, not one label contradicting itself.
+  const hedgeRead = `trend-or-chop model: ${regimeWord(currentRegime)}`;
+  const HedgeRead = `Trend-or-chop model: ${regimeWord(currentRegime)}`;
   const withRegime = (base: string) => (known ? `${base} — ${hedgeRead}.` : `${base}.`);
   // Two different "unknown" causes, named apart: the predictor did not answer, or it answered without gamma data.
   const regimeMissing = models == null
@@ -172,11 +174,11 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         tone,
         topLine: levels ? `0DTE · ${levels}` : `0DTE · ${levelsMissing}`,
         subLine: isChop(currentRegime)
-          ? `${HedgeRead}: in the model, estimated dealer hedging leans against moves (descriptive, not a trade call; pinning is not measured here).`
+          ? `${HedgeRead}. In the model, estimated dealer hedging leans against moves (descriptive, not a trade call; pinning is not measured here).`
           : isTrend(currentRegime)
-          ? `${HedgeRead}: in the model, estimated dealer hedging tends to add to moves, in either direction (descriptive, no edge claimed).`
+          ? `${HedgeRead}. In the model, estimated dealer hedging tends to add to moves, in either direction (descriptive, no edge claimed).`
           : currentRegime === "NEUTRAL"
-          ? "Dealer-hedging read: neutral. No dominant estimated hedging pressure."
+          ? "Trend-or-chop model: neutral. No dominant estimated hedging pressure."
           : regimeMissing,
         bullets: [
           "Dealer exposure by strike for the selected expiry (GEX, DEX, vanna, charm), from the Schwab chain.",
@@ -191,7 +193,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: known ? `${HedgeRead} (heuristic, uncalibrated; a different measure from the market state in the top strip). Its drivers are on the desk.` : regimeMissing,
+        topLine: known ? `${HedgeRead} (heuristic, uncalibrated; a separate model from the market state in the top strip). Its drivers are on the desk.` : regimeMissing,
         subLine: "Trade Desk: the regime as read now, edge tracking and position tools. Heuristic weights, not calibrated probabilities; no forecast is made.",
         bullets: [
           "The regime read uses the gamma zone, gamma flip distance, vanna, charm, IV term, VIX term and large option prints.",

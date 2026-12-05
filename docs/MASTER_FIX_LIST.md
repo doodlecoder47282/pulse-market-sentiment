@@ -37,7 +37,7 @@ card's dropped positioning score.
 
 Seen live at the pulse address (6:15 to 6:27 PM ET): the Chart tab's summary tiles and closed workups (#285, #286) on SNDK and SPY at 1280 and 390 wide; the ticker section went from 5,638 to 3,671 px. The Trade Desk tab is 1,629 px and reads in order.
 
-X3 (one regime label), first step, #287: the top strip said "No clear setup" while the Trade Desk line said "Strong trend regime now". They are two measures (the strip: VIX curve and 30-day hedging by fixed rules; the tab lines: a scored trend-or-chop read of option positioning). Every tab line now names the second one "dealer-hedging read: ..." and the Trade Desk line says it is a different measure from the strip's. Still open under X3: Regime and Edge Lab carry their own labels; not yet read live.
+X3 (one regime label), first step, #287: the top strip said "No clear setup" while the Trade Desk line said "Strong trend regime now". They are two measures (the strip: VIX curve and 30-day hedging by fixed rules; the tab lines: a scored trend-or-chop read of option positioning). Every tab line now names the second one "trend-or-chop model: ..." and the Trade Desk line says it is a separate model from the strip's (both look at the VIX curve, so not a different measure). Still open under X3: Regime and Edge Lab carry their own labels; not yet read live.
 
 Also in #287: the level board no longer says a number twice ("SPX 7,297 is at 7,297"); a tile figure that rounds to zero prints 0.0, not -0.0; the fifth tile spans the row on a phone.
 
