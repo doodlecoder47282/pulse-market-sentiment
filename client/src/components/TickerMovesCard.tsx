@@ -13,8 +13,12 @@ import { etDayTimeLabel } from "@shared/etTime";
 interface Resp { symbol: string; asOf: number; priceTimeMs: number | null; lastIsRunning: boolean; state: "ok" | "quiet" | "unavailable"; reason: string | null; sessions: number; fromDay: string | null; toDay: string | null; lines: string[] }
 
 // Asks again soon while a read is empty for a passing reason (shared/retrySoon.ts).
-const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state: { data: unknown; dataUpdateCount: number; errorUpdateCount: number } }) =>
-  nextAskMs({ read: isRead(q.state.data), reason: (q.state.data as any)?.reason ?? (q.state.data as any)?.note ?? null, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs });
+// A failed request's own message is the reason; an answer that is empty without saying why is not retried early.
+const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state: { data: unknown; error: unknown; status: string; dataUpdateCount: number; errorUpdateCount: number } }) => {
+  const failed = q.state.status === "error";
+  const reason = failed ? String((q.state.error as any)?.message ?? "") : (q.state.data as any)?.reason ?? (q.state.data as any)?.note ?? null;
+  return nextAskMs({ read: !failed && isRead(q.state.data), reason, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs, spread: Math.random() });
+};
 
 export default function TickerMovesCard({ symbol }: { symbol: string }) {
   const q = useQuery<Resp>({

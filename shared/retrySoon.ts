@@ -9,15 +9,23 @@
 export const SOON_MS = 25_000;
 export const SOON_TRIES = 6;
 
-const PASSING = /self-throttle|no cached|just now|schwab_unavailable|rate limit|timed out|temporar/i;
+const PASSING = /self-throttle|no cached|just now|schwab_unavailable|rate limit|timed out|temporar|history error|no price for the ticker/i;
+/** Reasons that will not clear by asking again: the feed is not connected at all. These win over a passing word. */
+const LASTING = /not connected|schwab_required|re-?auth/i;
 
-/** True when the reason reads as passing. No reason at all (a failed request) counts as passing. */
+/**
+ * True when the reason reads as passing. No reason at all is treated as lasting: an empty answer that does
+ * not say why (a gamma map with no open interest, say) is not asked again early.
+ */
 export function passingReason(reason: string | null | undefined): boolean {
-  return reason == null || reason === "" || PASSING.test(reason);
+  if (reason == null || reason === "") return false;
+  return !LASTING.test(reason) && PASSING.test(reason);
 }
 
 /** How long to wait before the next ask: soon while the read is empty for a passing reason and tries remain. */
-export function nextAskMs(i: { read: boolean; reason?: string | null; asks: number; normalMs: number }): number {
+export const SOON_SPREAD_MS = 15_000;
+/** `spread` is 0 to 1 (a random draw at the call site): the cards' retries are spread so they do not all land at once when the allowance clears. */
+export function nextAskMs(i: { read: boolean; reason?: string | null; asks: number; normalMs: number; spread?: number }): number {
   if (i.read) return i.normalMs;
-  return passingReason(i.reason) && i.asks < SOON_TRIES ? SOON_MS : i.normalMs;
+  return passingReason(i.reason) && i.asks < SOON_TRIES ? SOON_MS + Math.round(Math.min(1, Math.max(0, i.spread ?? 0)) * SOON_SPREAD_MS) : i.normalMs;
 }

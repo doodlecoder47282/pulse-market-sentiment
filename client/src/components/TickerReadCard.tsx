@@ -24,8 +24,12 @@ interface Ctx { state: string; reason: string | null; spot: number | null; price
 interface Cal { nextEarnings: { date: string; timingLabel: string } | null; macro?: Array<{ date: string; label: string; importance: string; daysOut: number }> }
 
 // Asks again soon while a read is empty for a passing reason (shared/retrySoon.ts).
-const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state: { data: unknown; dataUpdateCount: number; errorUpdateCount: number } }) =>
-  nextAskMs({ read: isRead(q.state.data), reason: (q.state.data as any)?.reason ?? (q.state.data as any)?.note ?? null, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs });
+// A failed request's own message is the reason; an answer that is empty without saying why is not retried early.
+const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state: { data: unknown; error: unknown; status: string; dataUpdateCount: number; errorUpdateCount: number } }) => {
+  const failed = q.state.status === "error";
+  const reason = failed ? String((q.state.error as any)?.message ?? "") : (q.state.data as any)?.reason ?? (q.state.data as any)?.note ?? null;
+  return nextAskMs({ read: !failed && isRead(q.state.data), reason, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs, spread: Math.random() });
+};
 
 const get = (url: string) => async () => (await apiRequest("GET", url)).json();
 const shortDay = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }); };
