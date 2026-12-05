@@ -128,7 +128,8 @@ test("the board's one-line answer", () => {
   const up: BoardLevel = { key: "u", label: "wall above", price: 7400, group: "options" };
   const dn: BoardLevel = { key: "d", label: "gamma flip", price: 7300, group: "options" };
   assert.equal(boardAnswer("SPX", 7324, { at: [], above: up, below: dn }), "SPX 7,324 sits between 7,300 (gamma flip) below and 7,400 (wall above) above.");
-  assert.equal(boardAnswer("SPX", 7300, { at: [dn], above: up, below: null }), "SPX 7,300 is at 7,300 (gamma flip).");
+  assert.equal(boardAnswer("SPX", 7300, { at: [dn], above: up, below: null }), "SPX 7,300 is sitting on its gamma flip.");
+  assert.equal(boardAnswer("SPX", 7302, { at: [dn], above: up, below: null }), "SPX 7,302 is at 7,300 (gamma flip).");
   assert.equal(boardAnswer("SPX", null, { at: [], above: null, below: null }), "SPX: no price read, so no levels are placed.");
   assert.equal(boardAnswer("VIX", 23.9, { at: [], above: null, below: { key: "x", label: "prior-day low", price: 23.1, group: "prior day" } }), "VIX 23.90 is over every mapped level; the nearest is 23.10 (prior-day low).");
 });

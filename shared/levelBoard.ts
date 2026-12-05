@@ -258,7 +258,8 @@ export function vixRead(vixPct: number | null | undefined, basis: ChangeBasis = 
 /** One sentence for the top of the board: where the index sits between its nearest levels. */
 export function boardAnswer(label: string, price: number | null | undefined, n: { at: BoardLevel[]; above: BoardLevel | null; below: BoardLevel | null }): string {
   if (!ok(price)) return `${label}: no price read, so no levels are placed.`;
-  if (n.at.length) return `${label} ${fmt(price)} is at ${named(n.at[0])}.`;
+  // "SPX 7,297 is at 7,297 (...)" said the same number twice (seen live 2026-12-05): name the level instead.
+  if (n.at.length) return fmt(n.at[0].price) === fmt(price) ? `${label} ${fmt(price)} is sitting on its ${n.at[0].label}.` : `${label} ${fmt(price)} is at ${named(n.at[0])}.`;
   if (n.above && n.below) return `${label} ${fmt(price)} sits between ${named(n.below)} below and ${named(n.above)} above.`;
   if (n.above) return `${label} ${fmt(price)} is under every mapped level; the nearest is ${named(n.above)}.`;
   if (n.below) return `${label} ${fmt(price)} is over every mapped level; the nearest is ${named(n.below)}.`;

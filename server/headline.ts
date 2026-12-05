@@ -100,7 +100,12 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
   // When the regime is unknown, tab copy describes the tab only; it never
   // builds a sentence around "unavailable regime" or implies a neutral read.
   const known = currentRegime !== "UNAVAILABLE" && currentRegime !== "GAMMA_UNKNOWN" && currentRegime !== "INPUTS_UNAVAILABLE";
-  const withRegime = (base: string) => (known ? `${base} — ${regimeWord(currentRegime)} regime.` : `${base}.`);
+  // This read (trend or chop, from scored option-positioning drivers) is a different measure from the market
+  // state in the top strip (from the VIX curve and 30-day hedging). It is named as what it is on every tab,
+  // so "strong trend" here beside "No clear setup" there reads as two measures and not as a contradiction.
+  const hedgeRead = `dealer-hedging read: ${regimeWord(currentRegime)}`;
+  const HedgeRead = `Dealer-hedging read: ${regimeWord(currentRegime)}`;
+  const withRegime = (base: string) => (known ? `${base} — ${hedgeRead}.` : `${base}.`);
   // Two different "unknown" causes, named apart: the predictor did not answer, or it answered without gamma data.
   const regimeMissing = models == null
     ? `Regime reading unavailable: ${predictWhy ?? "the predictor did not answer"}.`
@@ -117,14 +122,14 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: `${whaleSummary}${known ? ` · ${regimeWord(currentRegime)} regime` : ""}.`,
+        topLine: `${whaleSummary}${known ? ` · ${hedgeRead}` : ""}.`,
         subLine: "Whale flow: fresh large option trades, tracked positions and recent closes.",
         bullets: [
           "Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.",
           known
-            ? (isTrend(currentRegime) ? "Trend regime: one-sided whale flow has tended to line up with the move (descriptive)." :
-               isChop(currentRegime) ? "Chop regime: whale flow is noisier; closing-line value is the better yardstick than P&L." :
-               "Neutral regime: no dominant dealer-hedging pressure.")
+            ? (isTrend(currentRegime) ? "Trend read: one-sided whale flow has tended to line up with the move (descriptive)." :
+               isChop(currentRegime) ? "Chop read: whale flow is noisier; closing-line value is the better yardstick than P&L." :
+               "Neutral read: no dominant dealer-hedging pressure.")
             : regimeMissing,
         ],
         asOf: Date.now(),
@@ -150,7 +155,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: known ? `${cap(regimeWord(currentRegime))} regime. Composite score and forward path follow.` : regimeMissing,
+        topLine: known ? `${HedgeRead}. Composite score and forward path follow.` : regimeMissing,
         subLine: "ML Lab (under More detail on phones) shows forward path scenarios (bull q90, base q50, bear q10).",
         bullets: [
           "Composite score blends gamma zone, IV term, vanna bias, charm pin, flow.",
@@ -167,11 +172,11 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
         tone,
         topLine: levels ? `0DTE · ${levels}` : `0DTE · ${levelsMissing}`,
         subLine: isChop(currentRegime)
-          ? `${cap(regimeWord(currentRegime))} regime: in the model, estimated dealer hedging leans against moves (descriptive, not a trade call; pinning is not measured here).`
+          ? `${HedgeRead}: in the model, estimated dealer hedging leans against moves (descriptive, not a trade call; pinning is not measured here).`
           : isTrend(currentRegime)
-          ? `${cap(regimeWord(currentRegime))} regime: in the model, estimated dealer hedging tends to add to moves, in either direction (descriptive, no edge claimed).`
+          ? `${HedgeRead}: in the model, estimated dealer hedging tends to add to moves, in either direction (descriptive, no edge claimed).`
           : currentRegime === "NEUTRAL"
-          ? "Neutral regime: no dominant estimated hedging pressure."
+          ? "Dealer-hedging read: neutral. No dominant estimated hedging pressure."
           : regimeMissing,
         bullets: [
           "Dealer exposure by strike for the selected expiry (GEX, DEX, vanna, charm), from the Schwab chain.",
@@ -186,7 +191,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: known ? `${cap(regimeWord(currentRegime))} regime now; the drivers behind the read (heuristic, uncalibrated) are on the desk.` : regimeMissing,
+        topLine: known ? `${HedgeRead} (heuristic, uncalibrated; a different measure from the market state in the top strip). Its drivers are on the desk.` : regimeMissing,
         subLine: "Trade Desk: the regime as read now, edge tracking and position tools. Heuristic weights, not calibrated probabilities; no forecast is made.",
         bullets: [
           "The regime read uses the gamma zone, gamma flip distance, vanna, charm, IV term, VIX term and large option prints.",
@@ -201,7 +206,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab,
         tone,
-        topLine: known ? `${cap(regimeWord(currentRegime))} regime · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.` : regimeMissing,
+        topLine: known ? `${HedgeRead} · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.` : regimeMissing,
         subLine: "Macro, sector rotation and cross-asset read: sector rotation map, cross-asset canaries and dealer gamma map.",
         bullets: [
           "Sector web shows leadership rotation — risk-on (tech/discretionary) vs risk-off (staples/utilities).",
@@ -276,7 +281,7 @@ export async function buildHeadline(args: BuildArgs): Promise<HeadlinePayload> {
       return {
         tab: "global",
         tone,
-        topLine: headlineRegime || (known ? `${cap(regimeWord(currentRegime))} regime · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.` : `Regime unknown · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.`),
+        topLine: headlineRegime || (known ? `${HedgeRead} · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.` : `Regime unknown · ${whaleSummary.charAt(0).toLowerCase() + whaleSummary.slice(1)}.`),
         subLine: "",
         bullets: [],
         asOf: Date.now(),
