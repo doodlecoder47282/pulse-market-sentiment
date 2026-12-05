@@ -31,3 +31,9 @@ export function cutoffLine(nowMs: number): string | null {
   if (left < 0 || left > NO_NEW_ENTRY_MINUTES) return null;
   return `- PAST THE CUTOFF: ${Math.max(0, Math.round(left))} minutes to the close. No new entry from this brief; the setup below is for managing a position already open.`;
 }
+
+/** The nearest level beyond the entry in the play's direction, as a number; null when none lies beyond. */
+export function firstTargetBeyond(entry: number, direction: "long" | "short", levels: ReadonlyArray<{ name: string; price: number }>): number | null {
+  const ok = levels.filter((l) => Number.isFinite(l.price) && (direction === "long" ? l.price >= entry + 1 : l.price <= entry - 1)).sort((a, b) => Math.abs(a.price - entry) - Math.abs(b.price - entry));
+  return ok.length ? ok[0].price : null;
+}

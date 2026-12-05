@@ -48,7 +48,9 @@ import { watchdogStatus } from "./cusumWatchdog";
 import { shieldStatus } from "./quoteShield";
 import { computeRND, type CallStrike } from "./breedenLitzenberger";
 import { sessionLengthAt } from "../shared/exchangeCalendar";
-import { cutoffLine, targetsBeyond } from "../shared/mocBrief";
+import { cutoffLine, firstTargetBeyond, targetsBeyond } from "../shared/mocBrief";
+import type { MocPlay } from "../shared/mocPlay";
+import { gradeMocPlays, mocRecord, saveMocPlay } from "./mocPlayRecord";
 import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
 import { schwabNum } from "./schwabChainRows";
 import { buildOiBasis, chainReadMs, gammaWeighting, HYBRID_VOLUME_WEIGHT, killboxWeightMode } from "../shared/gammaBasis";
@@ -1791,6 +1793,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
     let primary: Setup;
     const alternates: Setup[] = [];
+    // The same play as numbers, when its trigger is a price level (shared/mocPlay.ts); null otherwise.
+    let gradable: MocPlay | null = null;
 
     // Helper to format a vertical spread string
     const verticalBuy = (long: number, short: number, side: "call" | "put") =>
@@ -1833,6 +1837,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         size: opex ? "1% (OPEX)" : vix > 25 ? "1% (VIX>25)" : "2%",
         horizon: "enter on rejection wick, exit by 3:55",
       };
+      gradable = { type: "WALL REJECTION", direction: "short", kind: "touch", entry: callWall, stop: Math.round(callWall + 5), target: firstTargetBeyond(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]) };
       alternates.push({
         type: "FLIP BREAKOUT", direction: "long",
         structure: verticalBuy(Math.round(callWall), Math.round(callWall + 20), "call"),
@@ -1852,6 +1857,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         size: opex ? "1% (OPEX)" : vix > 25 ? "1% (VIX>25)" : "2%",
         horizon: "enter on rejection wick, exit by 3:55",
       };
+      gradable = { type: "WALL REJECTION", direction: "long", kind: "touch", entry: putWall, stop: Math.round(putWall - 5), target: firstTargetBeyond(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]) };
       alternates.push({
         type: "FLIP BREAKOUT", direction: "short",
         structure: verticalBuy(Math.round(putWall), Math.round(putWall - 20), "put"),
@@ -1875,6 +1881,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         size: opex ? "0.5% (fragile + OPEX)" : vix > 25 ? "1% (fragile + VIX>25)" : "1.5%",
         horizon: "enter 2:00-3:00, hard exit 3:55",
       };
+      // A 5-minute close beyond the flip enters; a close back through it stops. The wall is the target only when it lies beyond the flip.
+      { const t = aboveZg ? callWall : putWall; gradable = { type: "FLIP BREAKOUT", direction: aboveZg ? "long" : "short", kind: "close-through", entry: gammaFlip, stop: gammaFlip, target: (aboveZg ? t > gammaFlip : t < gammaFlip) ? t : null }; }
       alternates.push({
         type: "MEAN REVERSION", direction: aboveZg ? "short" : "long",
         structure: `fade any extension past 1D EM (${emLower.toFixed(0)} / ${emUpper.toFixed(0)})`,
@@ -1982,8 +1990,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       notes && notes.trim() ? `\n_Trader notes: ${notes.trim()}_` : "",
     ].join("\n").trim();
 
+    _lastMocPlay = { label: { type: primary.type, direction: primary.direction }, play: gradable, spot: spx };
     return brief;
   }
+  // Set by the builder above for the request that just ran it (the builder is synchronous).
+  let _lastMocPlay: { label: { type: string; direction: string }; play: MocPlay | null; spot: number } | null = null;
 
   const EOD_SYSTEM_PROMPT = `You are an institutional 0DTE SPX EOD trading assistant. You build end-of-day setups for SPX 0DTE options between 2:00 PM and 3:55 PM ET with a hard cutoff at 3:45 PM ET for new entries.
 
@@ -2213,7 +2224,7 @@ Build the EOD setup brief.`;
       // ---- DETERMINISTIC BRIEF (always runs, always returns) ----
       // This is the source of truth. Built from the exact same dealer-gamma
       // inputs the rest of the app uses. No external API, no key, no failure mode.
-      const deterministic = buildDeterministicEodBrief({
+      const deterministicBody = buildDeterministicEodBrief({
         spx: Number(spx) || 0,
         vix: Number(vix) || 0,
         iv: Number(iv) || 0,
@@ -2235,6 +2246,10 @@ Build the EOD setup brief.`;
         regime,
         notes,
       });
+      // The play is saved once a session (before the cutoff) and graded after the close; the record leads the reader to what these plays have done.
+      if (_lastMocPlay) saveMocPlay(_lastMocPlay.label, _lastMocPlay.play, _lastMocPlay.spot);
+      void gradeMocPlays();
+      const deterministic = `${deterministicBody}\n\n## RECORD\n${mocRecord().line}`;
 
       // ---- OPTIONAL LLM ENHANCERS ----
       // Only run when keys are present. Never throw — swallow errors into the
