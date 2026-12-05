@@ -59,7 +59,6 @@ function Side({ s, fx, pending }: { s: PlaySide; fx: (n: number) => string; pend
   );
 }
 
-const money = (x: number) => (x >= 1000 ? x.toLocaleString("en-US", { maximumFractionDigits: 0 }) : x.toFixed(2));
 const signed = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
 
 /** One figure of the summary, with what it is above it and where it comes from under it. */
@@ -210,8 +209,14 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     const s5 = ctx.data?.state === "ok" ? ctx.data.strength.find((x) => x.label === "5 sessions") ?? null : null;
     const tiles = {
       up, dn,
-      band: r && when && r.q10 != null && r.q90 != null && !tooRough ? { lo: r.q10, hi: r.q90, when } : null,
-      s5: s5 && s5.ticker != null && s5.market != null ? { ticker: s5.ticker, market: s5.market, name: ctx.data?.market ?? "SPY" } : null,
+      band: r && when && r.q10 != null && r.q90 != null ? { lo: r.q10, hi: r.q90, when } : null,
+      // Too rough to print bare: the tile says so, as the line beside the levels does; it is not "not read".
+      rough: tooRough,
+      s5: s5 && s5.ticker != null && s5.market != null ? { ticker: s5.ticker, market: s5.market } : null,
+      market: ctx.data?.market ?? "SPY",
+      // SPY and the S&P 500 index are what the others are compared with: no comparison applies, and none failed.
+      isMarket: name === (ctx.data?.market ?? "SPY") || name === "SPX",
+      flip: lv?.gammaFlip ?? null,
     };
     return { ...read, tiles, macro, watch, shape, play: playCard({ spot, levels: read.levels, averageRange: ctx.data?.state === "ok" ? ctx.data.averageRange ?? null : null }) };
   }, [ctx.data, range.data, heat.data, offx.data, cal.data, name]);
@@ -252,12 +257,25 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
             {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
               <LeanBlock lean={lean.data.lean} name={name} history={lean.data.history ?? null} saved={lean.data.saved} record={lean.data.record} />
             ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="ticker-read-tiles">
-              <Tile label="Next level up" value={view.tiles.up ? money(view.tiles.up.price) : "none mapped"} sub={view.tiles.up ? `${view.tiles.up.parts[0]?.name ?? "level"} · ${view.tiles.up.distancePct.toFixed(1)}% above` : "no labelled level above the price"} tone="up" />
-              <Tile label="Next level down" value={view.tiles.dn ? money(view.tiles.dn.price) : "none mapped"} sub={view.tiles.dn ? `${view.tiles.dn.parts[0]?.name ?? "level"} · ${view.tiles.dn.distancePct.toFixed(1)}% below` : "no labelled level below the price"} tone="down" />
-              <Tile label="Options see it finishing" value={view.tiles.band ? `${money(view.tiles.band.lo)} to ${money(view.tiles.band.hi)}` : "not read"} sub={view.tiles.band ? `${view.tiles.band.when} · the middle 80% of the pricing` : "this week's option pricing could not be placed"} />
-              <Tile label={`Against ${view.tiles.s5?.name ?? "SPY"}, 5 sessions`} value={view.tiles.s5 ? `${signed(view.tiles.s5.ticker - view.tiles.s5.market)} pts` : "not read"} sub={view.tiles.s5 ? `${name} ${signed(view.tiles.s5.ticker)}% against ${signed(view.tiles.s5.market)}%` : "the comparison was not read"} tone={view.tiles.s5 ? (view.tiles.s5.ticker - view.tiles.s5.market > 0 ? "up" : "down") : undefined} />
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-5" data-testid="ticker-read-tiles">
+              {(["up", "dn"] as const).map((side) => { const l = view.tiles[side]; return (
+                <Tile key={side} label={side === "up" ? "Next level up" : "Next level down"} value={l ? fx(l.price) : "none mapped"}
+                  sub={l ? `${l.parts[0]?.name ?? "level"} (${l.parts[0]?.source ?? "source not named"})${l.agrees ? " · two sources agree" : ""} · ${l.distancePct.toFixed(1)}% ${side === "up" ? "above" : "below"}` : `no labelled level ${side === "up" ? "above" : "below"} the price`} />
+              ); })}
+              <Tile label="Options see it finishing"
+                value={view.tiles.band && !view.tiles.rough ? `${fx(view.tiles.band.lo)} to ${fx(view.tiles.band.hi)}` : range.isLoading ? "reading…" : view.tiles.rough ? "too rough" : "not read"}
+                sub={view.tiles.band && !view.tiles.rough ? `${view.tiles.band.when} · the middle 80% of the pricing` : range.isLoading ? "waiting for this week's option prices" : view.tiles.rough ? "this week's option quotes are too rough to print a range bare; the full range below has it with that caveat" : (range.data?.reason ?? (range.data?.state === "ok" ? range.data.implied.reason : null) ?? "this week's option pricing did not come back")} />
+              {(() => {
+                const t = view.tiles, d = t.s5 ? Math.round((t.s5.ticker - t.s5.market) * 10) / 10 : null;
+                if (t.isMarket) return <Tile label="Against the market" value="the market" sub={`${name} is what the other tickers here are compared with`} />;
+                return <Tile label={`Against ${t.market}, 5 sessions`} value={d != null ? `${signed(d)} points` : ctx.isLoading ? "reading…" : "not read"}
+                  sub={t.s5 ? `percentage points: ${name} ${signed(t.s5.ticker)}% against ${signed(t.s5.market)}%` : ctx.isLoading ? "waiting for the daily bars" : "the comparison did not come back"} tone={d == null || d === 0 ? undefined : d > 0 ? "up" : "down"} />;
+              })()}
+              <Tile label="Gamma turning point" value={view.tiles.flip != null ? fx(view.tiles.flip) : heat.isLoading ? "reading…" : "not read"}
+                sub={view.tiles.flip != null && spot ? `where the model's dealer hedging switches sides · ${Math.abs((view.tiles.flip / spot - 1) * 100).toFixed(1)}% ${view.tiles.flip >= spot ? "above" : "below"} the price · a model, not a measurement` : heat.isLoading ? "waiting for the gamma map" : "the gamma map gave no turning point"} />
             </div>
+            {/* Anything scheduled (earnings before this week's options expire, above all) stays in view whether or not a plan is drawn. */}
+            {view.lines.filter((l) => l.key === "scheduled").map((l) => <p key={l.key} className="text-sm text-foreground" data-testid="ticker-read-scheduled-line">{l.text}</p>)}
             <details className="text-sm" data-testid="ticker-read-sentences">
               <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] text-muted-foreground lg:min-h-0">The same in full sentences, with the gamma map's turning point and macro ties</summary>
               <ul className="mt-2 space-y-1.5" data-testid="ticker-read-lines">
