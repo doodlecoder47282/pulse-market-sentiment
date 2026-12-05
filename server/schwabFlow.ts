@@ -212,3 +212,18 @@ export async function buildSchwabFlow(
     stale: chain.stale,
   };
 }
+
+// One held scan per symbol, shared by the flow card's route and the direction call. Each caller says how old
+// an answer it will take: the card a minute, the direction call five (its flow vote moves slowly, and a
+// 90-day chain is the largest single request a ticker view makes). Only good scans are held.
+const _heldFlow = new Map<string, { at: number; flow: Awaited<ReturnType<typeof buildSchwabFlow>> }>();
+export async function heldSchwabFlow(symbol: string, maxAgeMs: number, nowMs: number = Date.now()): Promise<Awaited<ReturnType<typeof buildSchwabFlow>>> {
+  const hit = _heldFlow.get(symbol);
+  if (hit && nowMs - hit.at < maxAgeMs) return hit.flow;
+  const flow = await buildSchwabFlow(symbol);
+  if (flow && !("error" in (flow as object))) {
+    _heldFlow.set(symbol, { at: nowMs, flow });
+    if (_heldFlow.size > 300) _heldFlow.delete(_heldFlow.keys().next().value as string);
+  }
+  return flow;
+}

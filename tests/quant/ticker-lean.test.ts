@@ -160,3 +160,22 @@ test("the gamma regime has no vote and moves the weight of trend, momentum and R
   assert.equal(by(tickerLean({ ...base, dealerVanna: 0.5, vixPct: null }), "vanna").vote, null);
   assert.ok(Math.abs(Object.values(LEAN_WEIGHTS).reduce((s2, x) => s2 + x, 0) - 1) < 1e-9);
 });
+
+test("option flow votes only above a floor of contracts and dollars, with a small weight; option pricing never votes", () => {
+  const closes = Array.from({ length: 30 }, (_, k) => 100 + k * 0.5);
+  const base: LeanInput = { spot: 116, closes, todayPct: 1, volumePace: null, ceiling: null, floor: null, gammaBelowOverAbove: null, pricedMiddle: 110, flowUp: null, flowDown: null, strength5: 2, marketPct: 0.5, vixPct: -2 };
+  const by = (l: ReturnType<typeof tickerLean>, k: string) => l.votes.find((x) => x.key === k)!;
+  assert.equal(by(tickerLean(base), "flow").vote, null);
+  assert.equal(by(tickerLean({ ...base, flowWhy: "unusual option activity not read just now" }), "flow").why, "unusual option activity not read just now");
+  const big = tickerLean({ ...base, flowUp: 11.4e6, flowDown: 59.1e6, flowContracts: 68 });
+  assert.ok(Math.abs((by(big, "flow").vote as number) - (11.4 - 59.1) / 70.5) < 1e-9);
+  assert.match(by(big, "flow").why, /^unusual contracts expiring within 15 days: \$11\.4M last traded as a call at the ask or a put at the bid, \$59\.1M as a put at the ask or a call at the bid \(one print per contract; it does not say who traded or why\)$/);
+  assert.equal(by(big, "flow").weight, 0.05);
+  // Too few contracts, or too few dollars: no vote, and it says so.
+  assert.equal(by(tickerLean({ ...base, flowUp: 3e6, flowDown: 1e6, flowContracts: 4 }), "flow").vote, null);
+  assert.match(by(tickerLean({ ...base, flowUp: 0.9e6, flowDown: 0.9e6, flowContracts: 20 }), "flow").why, /^too little to count \(under 5 unusual near-dated contracts or under \$2M placed at the bid or ask\)$/);
+  assert.equal(by(big, "pricing").vote, null);
+  assert.equal(by(big, "pricing").weight, 0);
+  assert.match(by(big, "pricing").why, /^does not vote: /);
+  assert.ok(Math.abs(Object.values(LEAN_WEIGHTS).reduce((s2, x) => s2 + x, 0) - 1) < 1e-9);
+});
