@@ -1118,9 +1118,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       return { ...cached.data, note: `Schwab unavailable; showing the scan from ${Math.round(ageMs / 1000)} s ago.` };
     };
     try {
-      const { buildSchwabFlow } = await import("./schwabFlow");
+      const { heldSchwabFlow } = await import("./schwabFlow");
       const schwabSym = CASH_INDEX_TO_SCHWAB[symbol] ?? symbol;
-      const sf = await buildSchwabFlow(schwabSym);
+      const sf = await heldSchwabFlow(schwabSym, UNUSUAL_FLOW_CACHE_MS);
       if ("error" in sf) {
         const st = staleCached();
         if (st) return res.json(st);

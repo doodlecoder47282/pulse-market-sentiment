@@ -203,12 +203,12 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     }
   } catch { /* those votes say they were not read */ }
   const vol = await volReadings(nowMs);
-  // Unusual option activity, grouped as the card's "Active flow" line groups it. The chain underneath is the
-  // one the flow card already asked for, held a minute by the feed layer.
+  // Unusual option activity, grouped as the card's "Active flow" line groups it. The scan is the one
+  // the flow card asks for, taken up to five minutes old so the call adds no chain request of its own.
   let flowUp: number | null = null, flowDown: number | null = null, flowContracts: number | null = null, flowWhy: string | null = null;
   try {
-    const { buildSchwabFlow } = await import("./schwabFlow");
-    const sf: any = await buildSchwabFlow(key);
+    const { heldSchwabFlow } = await import("./schwabFlow");
+    const sf: any = await heldSchwabFlow(key, 5 * 60_000, nowMs);
     if (sf && !("error" in sf)) { const a = activeFlow(sf.contracts ?? []); flowUp = a.up; flowDown = a.down; flowContracts = a.contracts; }
     else flowWhy = "unusual option activity not read just now";
   } catch { flowWhy = "unusual option activity not read just now"; }
