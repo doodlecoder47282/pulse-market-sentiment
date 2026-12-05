@@ -1,0 +1,37 @@
+PASS health edition demo
+PASS open without a key
+PASS status demo
+PASS sign-in link refused (403)
+PASS visitor write refused (403)
+PASS token paste refused (403)
+PASS config change refused (403)
+PASS oauth callback refused
+PASS crypto replay: 1 first signals, would enter 0
+PASS live verify blocked on sample data
+--- data endpoints on sample data (status, first 300 bytes) ---
+/api/schwab/selftest -> 200 {"version":1,"connected":false,"realDataChecked":false,"marketInputsValid":false,"checkedAt":1796463560610,"expiresAt":1796463590610,"cached":false,"scope":"Sampled Schwab input checks only. Not a calibration, execution, full-chain or prediction-accuracy certificate.","items":[{"name":"Real-data val
+/api/snapshot -> 200 {"capturedAt":1796463514,"spy":{"price":722.21,"prevClose":728.21,"changePct":-0.8239381497095617,"stale":false,"ageMs":45510667,"prevCloseSource":"schwab_quote_net_change"},"vol":{"vix":{"symbol":"^VIX","name":"VIX (30-day implied vol)","value":9.5,"prev":9.5,"changePct":0,"stale":false},"vvix":{"s
+/api/trade-environment -> 200 {"state":"STAND_DOWN","score":20,"headline":"few drivers active (heuristic composite).","instructions":["context only: hand-set points, not a forecast; no entry or size comes from this index"],"drivers":[{"key":"gamma","label":"dealer gamma","points":20,"max":28,"note":"dealers are SHORT gamma — t
+/api/regime -> 200 {"capturedAt":1796463562,"window":"w4","headline":"No dominant rotation","narrative":"All four axes are sitting close to their 2-year baselines. Leadership is balanced across risk, style, sector cohort, and size. Wait for a catalyst before assuming a new regime.","axes":[{"axis":"risk","label":"Risk
+/api/gamma-levels -> 200 {"symbol":"SPY","supported":true,"spot":722.21,"levels":{"callWall":740,"callWallGex":12043441569.610657,"putWall":720,"putWallGex":-11624498888.990343,"zeroGamma":726.8405237604604,"flip":726.8405237604604,"maxPain":729,"totalGex":-26467058956.474564,"regime":"negative","profile":[{"strike":663,"ge
+/api/models -> 200 {"asOf":1796463562,"session":"last-close","horizons":{"daily":{"horizon":"daily","levelSource":{"view":"today","expiry":"2026-12-07","shared":["ceiling","turning point"],"own":["floor"],"readAtMs":1796418000000},"own":{"levels":[{"label":"T2 UP 7,403","name":"T2 UP","price":7403.381250882708,"kind":
+/api/heatseeker -> 200 {"symbol":"$SPX","spot":7242.92,"expiry":"2026-12-07","dte":2,"asOf":1796463567504,"strikes":[{"strike":6740,"distancePct":-6.943608378941091,"netGex":191288.19635523803,"callGex":384783.0861747403,"putGex":193494.88981950225,"netDex":31503109.879968353,"dexMissingContracts":0,"netVanna":-25143.4646
+/api/iv-rv -> 200 {"symbol":"SPY","asOf":"2026-12-05","rv":{"rv5":0.16012576809277015,"rv10":0.1824555756381954,"rv20":0.13882893418598274,"rv30":0.14070924417821648,"rv60":0.13479086896123482},"iv":{"iv30":null,"iv60":null,"iv90":null},"ratio":{"iv30_rv20":null,"iv30_rv30":null,"iv60_rv60":null},"verdict":"insuffici
+/api/chain-audit -> 200 {"symbol":"$SPX","requestedSymbol":"$SPX","spot":7242.92,"asOf":1796418000000,"chainAsOfMs":1796418000000,"chainStale":false,"chainLastSession":true,"chainMaxAgeMs":1800000,"chainSource":"schwab","audit":{"dex":{"profile":[{"strike":6495,"callDex":3416696857.264,"putDex":-343433191.888,"netDex":3073
+/api/edgelab/briefing -> 200 {"asOf":1796463573748,"symbol":"SPY","spot":722.21,"verdict":"mixed / range","verdictColor":"amber","confidence":45,"oneLiner":"Rule tally: 1 of 5 inputs lean down, 1 lean up (3 of 5 inputs counted) · no dominant rotation · vix 9.5 · spy 5 sessions to Dec 4 +0.22%","regime":{"headline":"No domina
+/api/heatmap/thermal?symbol=%24SPX&greek=gex -> 200 {"symbol":"$SPX","asOf":1796418000000,"spot":7242.92,"greek":"gex","weightMode":"oi","strikes":[6495,6500,6505,6510,6515,6520,6525,6530,6535,6540,6545,6550,6555,6560,6565,6570,6575,6580,6585,6590,6595,6600,6605,6610,6615,6620,6625,6630,6635,6640,6645,6650,6655,6660,6665,6670,6675,6680,6685,6690,6695
+/api/heatmap/thermal?symbol=%24SPX&greek=charm -> 200 {"symbol":"$SPX","asOf":1796418000000,"spot":7242.92,"greek":"charm","weightMode":"oi","strikes":[6495,6500,6505,6510,6515,6520,6525,6530,6535,6540,6545,6550,6555,6560,6565,6570,6575,6580,6585,6590,6595,6600,6605,6610,6615,6620,6625,6630,6635,6640,6645,6650,6655,6660,6665,6670,6675,6680,6685,6690,66
+PASS thermal heatmap: state ok, 3600 cells, 18600 priced, 0 no IV, put wall 7150 < spot 7242.92 < call wall 7400, flip 7311.14577240994
+PASS community watch: 3 sample rows, reclaimed dips 1/1/0, $1k trips 2.69/3.12/5.21%, top-10 18.4/31.2/, mint active false/false/true
+PASS crypto expectancy: graded n=0 INSUFFICIENT DATA, hold n=0, peak n=0, desk risk off (BTC -5.41% vs its Kraken 24 h VWAP (Kraken mid)), 1 rows
+PASS 0DTE map: state stale_session, spot 7242.92, 27 strikes, labels shelf/pin/shelf/pocket above/pocket/pocket/pocket/pocket below/pocket, straddle 49.1, band [null,7317.71], zones null, ledger demo edition keeps no ledger
+PASS decision support: 200, 5 lines, spot 7242.92
+PASS whale flow preview: state ok, 15 tickers, 6 contracts, 1 whales, e.g. SPY SPY   261208P00727000 $23.70M premium (volume x mid, first scan) • vol/OI 27.0x • AT_ASK last print • 3DTE • Δ -0.74
+PASS ticker scan: SPY states unavailable/ok/ok/ok/ok last 722.21 rel 0.83 contracts 2; ZZZZQ states unavailable/ok/ok/ok/no_data last 471.99; bad symbol 400
+PASS research events rejects a bad symbol (400)
+PASS research: events state partial, 252 bars, 21/22 past sessions priced, NFP n=11 FOMC n=7 PCE n=2 CPI n=1; snapshots no_data
+PASS setup log: edition demo, state no_data, 28 rules v2026.10.21-1, calendar known, next FOMC 2026-12-09 14:00 ET
+PASS security headers
+PASS rate limit: 7 x 400 then 7 x 429 in a 14-call scan burst (Retry-After: 5)
+PASS community write refused (403)
+schwab network lines in log: 1

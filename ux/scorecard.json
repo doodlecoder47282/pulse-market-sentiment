@@ -1,0 +1,138 @@
+{
+ "scorecard": {
+  "phone-se": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 2,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 148,
+    "answerMs": 187
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 12
+  },
+  "phone-15": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 2,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 163,
+    "answerMs": 175
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 12
+  },
+  "tablet-portrait": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 2,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 206,
+    "answerMs": 229
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 12
+  },
+  "tablet-landscape": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 3,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 222,
+    "answerMs": 252
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 12
+  },
+  "tablet-13-landscape": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 3,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 245,
+    "answerMs": 262
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 12
+  },
+  "laptop": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 3,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 258,
+    "answerMs": 281
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 12
+  },
+  "wide": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 3,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 218,
+    "answerMs": 250
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 12
+  }
+ },
+ "failures": []
+}
