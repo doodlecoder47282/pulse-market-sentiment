@@ -39,13 +39,14 @@ test("the read: counts for calls at least as strong on the same side, beside eve
   const rows = pastCalls(legs, flatMap, flatMap);
   const h = historyRead(rows, 65, "up", "TEST", 1.6);
   assert.equal(h.n, h.right + h.wrong + h.flat);
-  assert.match(h.lines[0], /^History for TEST, price-based inputs only \(trend, momentum, RSI, strength against SPY, market backdrop\): on \d+ past sessions they scored 65 or higher\. The next session closed higher in \d+ and lower in \d+/);
+  assert.match(h.lines[0], /^On \d+ past sessions TEST looked at least this strong on the inputs history can count\. The next session closed higher in \d+ and lower in \d+/);
+  assert.match(h.lines[2], /^History can only count the inputs that come from daily closes \(trend, momentum, RSI, strength against SPY, market backdrop\)\. On those alone today scores 65 of 100, which is why that figure can differ from the call above; the past sessions counted are the ones that scored 65 or higher\./);
   assert.match(h.lines[1], /^Any day in the same 1\.6 years, counted the same way: the next session closed higher in \d+ and lower in \d+(, with \d+ about flat)?\.$/);
   assert.match(h.lines[2], /written in December 2026 and applied backwards.*sessions in a row count separately.*still trades today/);
   assert.match(h.lines[2], /leaves out everything the option market adds/);
   assert.doesNotMatch(h.lines.join(" "), /%|chance|probab|will\b/i);
   const dn = historyRead(rows, 35, "down", "TEST", 1.6);
-  assert.match(dn.lines[0], /scored 35 or lower\. The next session closed lower in \d+ and higher in \d+/);
+  assert.match(dn.lines[0], /looked at least this weak on the inputs history can count\. The next session closed lower in \d+ and higher in \d+/);
   const none = historyRead(rows, 52, "none", "TEST", 1.6);
   assert.equal(none.state, "none");
   assert.match(none.lines[0], /^The price-based inputs alone give no lean today \(52 of 100\)/);
@@ -66,7 +67,7 @@ test("the count is split by the fear gauge's band, and the sector fund joins the
   assert.match(r.lines[1], new RegExp(`^Of those, on the ${inBand.length} when the fear gauge closed under 16, as it reads now \\(14\\.2\\): higher in \\d+ and lower in \\d+`));
   // No reading now: no band line, and the lines are as before.
   assert.equal(historyRead(calls, 58, "up", "TEST", 1.6).lines.length, r.lines.length - 1);
-  assert.match(historyRead(calls, 58, "up", "TEST", 1.6, { inputs: "trend, momentum" }).lines[0], /price-based inputs only \(trend, momentum\)/);
+  assert.match(historyRead(calls, 58, "up", "TEST", 1.6, { inputs: "trend, momentum" }).lines.at(-1)!, /daily closes \(trend, momentum\)/);
   // A sector fund that keeps beating SPY lifts the past scores; one with no history leaves them alone.
   const fund = Object.fromEntries(days.map((x, k) => [x.day, 50 * Math.exp(0.004 * k)]));
   const withFund = pastCalls(days, flat, vix, false, { sectorByDay: fund, sectorFund: "SMH", sectorName: "semiconductors" });
