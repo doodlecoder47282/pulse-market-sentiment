@@ -11,6 +11,7 @@ import TickerMovesCard from "@/components/TickerMovesCard";
 import TickerHeatmapCard from "@/components/TickerHeatmapCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
+import QuickDetails from "@/components/QuickDetails";
 import { tickerSpelling, deskSymbol } from "@shared/tickerFlow";
 import { useTickers } from "@/components/TickerContext";
 
@@ -50,7 +51,7 @@ export default function TickerDesk() {
     <section className="space-y-4" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border/60 bg-card/40 px-3 py-2">
         <h2 className="text-sm font-semibold">One ticker <span className="font-mono text-base">{symbol}</span></h2>
-        <span className="text-[11px] text-muted-foreground">the read · priced range · past moves · gamma map · unusual option activity · off-exchange levels · always the chart's ticker</span>
+        <span className="text-[11px] text-muted-foreground">the summary first; each full workup opens below it · always the chart's ticker</span>
         {!follows && activeChart ? <span className="basis-full text-[11px] text-amber-200/90" data-testid="ticker-desk-fallback">The chart is on {activeChart}, which has no listed options: the cards below show {symbol}, the last ticker that has.</span> : null}
         <form className="ml-auto flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); pick(typed); }}>
           {PRESETS.map((s) => (
@@ -62,11 +63,25 @@ export default function TickerDesk() {
         </form>
       </div>
       <TickerReadCard symbol={symbol} />
-      <TickerRangeCard symbol={symbol} />
-      <TickerMovesCard symbol={symbol} />
-      <TickerHeatmapCard symbol={symbol} />
-      <TickerFlowCard symbol={symbol} />
-      <OffExchangeCard symbol={symbol} />
+      {/* The read above is the summary. Each full workup below starts closed and loads only when opened: seen
+          live 2026-12-05 the section ran 5,600 px of paragraphs under the summary. */}
+      <div className="space-y-2" data-testid="ticker-desk-detail">
+        <QuickDetails id="ticker-range" startClosed label={`where options price ${symbol} to finish this week, in full`}>
+          <TickerRangeCard symbol={symbol} />
+        </QuickDetails>
+        <QuickDetails id="ticker-moves" startClosed label={`what followed past moves like today's in ${symbol} (counts)`}>
+          <TickerMovesCard symbol={symbol} />
+        </QuickDetails>
+        <QuickDetails id="ticker-map" startClosed label={`the gamma map for ${symbol}, strike by strike`}>
+          <TickerHeatmapCard symbol={symbol} />
+        </QuickDetails>
+        <QuickDetails id="ticker-flow" startClosed label={`every unusual option contract in ${symbol}`}>
+          <TickerFlowCard symbol={symbol} />
+        </QuickDetails>
+        <QuickDetails id="ticker-offexchange" startClosed label={`off-exchange price levels for ${symbol}`}>
+          <OffExchangeCard symbol={symbol} />
+        </QuickDetails>
+      </div>
     </section>
   );
 }
