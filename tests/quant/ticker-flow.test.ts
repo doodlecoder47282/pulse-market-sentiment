@@ -96,3 +96,15 @@ test("active flow: near-dated unusual dollars by where the last trade printed, t
   assert.equal(activeFlow([]).line, "Active flow: no unusual contracts expiring within 15 days in the latest session. Unusual means the contract traded at least twice its open interest in the latest session.");
   assert.doesNotMatch(f.line, /bullish|bearish|bought|sold|smart|institution|leaning|mostly/i);
 });
+
+test("the read shows four summary tiles and keeps the full sentences behind a tap", () => {
+  const card = readFileSync(new URL("../../client/src/components/TickerReadCard.tsx", import.meta.url), "utf8");
+  const tiles = card.indexOf('data-testid="ticker-read-tiles"'), sentences = card.indexOf('<details className="text-sm" data-testid="ticker-read-sentences">'), lines = card.indexOf('data-testid="ticker-read-lines"');
+  assert.ok(tiles > 0 && sentences > tiles && lines > sentences, "tiles first, then the sentences inside the details");
+  for (const label of ["Next level up", "Next level down", "Options see it finishing"]) assert.ok(card.includes(`label="${label}"`), label);
+  // A tile with nothing to show says so; it never shows a blank or a zero.
+  assert.match(card, /"none mapped"/);
+  assert.match(card, /"not read"/);
+  // The priced band is left off the tile when the quotes are too rough, as beside the levels.
+  assert.match(card, /band: r && when && r\.q10 != null && r\.q90 != null && !tooRough \?/);
+});

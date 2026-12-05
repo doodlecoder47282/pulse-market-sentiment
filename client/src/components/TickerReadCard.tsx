@@ -59,6 +59,20 @@ function Side({ s, fx, pending }: { s: PlaySide; fx: (n: number) => string; pend
   );
 }
 
+const money = (x: number) => (x >= 1000 ? x.toLocaleString("en-US", { maximumFractionDigits: 0 }) : x.toFixed(2));
+const signed = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
+
+/** One figure of the summary, with what it is above it and where it comes from under it. */
+function Tile({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "up" | "down" }) {
+  return (
+    <div className="rounded-xl border border-border/50 bg-background/40 p-3">
+      <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className={`mt-1 font-mono text-lg leading-tight ${tone === "up" ? "text-emerald-300" : tone === "down" ? "text-rose-300" : "text-foreground"}`}>{value}</div>
+      <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{sub}</div>
+    </div>
+  );
+}
+
 const voteWord = (v: Vote) => (v.vote == null ? "n/a" : v.vote > 0.05 ? "up" : v.vote < -0.05 ? "down" : "flat");
 const voteTone = (v: Vote) => (v.vote == null ? "text-muted-foreground" : v.vote > 0.05 ? "text-emerald-300" : v.vote < -0.05 ? "text-rose-300" : "text-muted-foreground");
 
@@ -190,7 +204,16 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     });
     const h = heat.data;
     const shape = h && h.strikes && h.expiries && h.cells ? mapShape({ spot, strikes: h.strikes, expiries: h.expiries, cells: h.cells }) : null;
-    return { ...read, macro, watch, shape, play: playCard({ spot, levels: read.levels, averageRange: ctx.data?.state === "ok" ? ctx.data.averageRange ?? null : null }) };
+    // The summary tiles: the same facts as the sentences below, as numbers a reader can take in at a glance.
+    const up = read.levels.filter((l) => l.side === "above").sort((a, b) => a.distance - b.distance)[0] ?? null;
+    const dn = read.levels.filter((l) => l.side === "below").sort((a, b) => a.distance - b.distance)[0] ?? null;
+    const s5 = ctx.data?.state === "ok" ? ctx.data.strength.find((x) => x.label === "5 sessions") ?? null : null;
+    const tiles = {
+      up, dn,
+      band: r && when && r.q10 != null && r.q90 != null && !tooRough ? { lo: r.q10, hi: r.q90, when } : null,
+      s5: s5 && s5.ticker != null && s5.market != null ? { ticker: s5.ticker, market: s5.market, name: ctx.data?.market ?? "SPY" } : null,
+    };
+    return { ...read, tiles, macro, watch, shape, play: playCard({ spot, levels: read.levels, averageRange: ctx.data?.state === "ok" ? ctx.data.averageRange ?? null : null }) };
   }, [ctx.data, range.data, heat.data, offx.data, cal.data, name]);
 
   const spot = ctx.data?.afterHours?.price ?? ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
@@ -229,11 +252,20 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
             {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
               <LeanBlock lean={lean.data.lean} name={name} history={lean.data.history ?? null} saved={lean.data.saved} record={lean.data.record} />
             ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
-            <ul className="space-y-1.5 text-sm" data-testid="ticker-read-lines">
-              {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className={l.key === "ifthen" ? "border-t border-border/50 pt-1.5 text-foreground" : "text-foreground"}>{l.text}</li>)}
-            </ul>
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="ticker-read-tiles">
+              <Tile label="Next level up" value={view.tiles.up ? money(view.tiles.up.price) : "none mapped"} sub={view.tiles.up ? `${view.tiles.up.parts[0]?.name ?? "level"} · ${view.tiles.up.distancePct.toFixed(1)}% above` : "no labelled level above the price"} tone="up" />
+              <Tile label="Next level down" value={view.tiles.dn ? money(view.tiles.dn.price) : "none mapped"} sub={view.tiles.dn ? `${view.tiles.dn.parts[0]?.name ?? "level"} · ${view.tiles.dn.distancePct.toFixed(1)}% below` : "no labelled level below the price"} tone="down" />
+              <Tile label="Options see it finishing" value={view.tiles.band ? `${money(view.tiles.band.lo)} to ${money(view.tiles.band.hi)}` : "not read"} sub={view.tiles.band ? `${view.tiles.band.when} · the middle 80% of the pricing` : "this week's option pricing could not be placed"} />
+              <Tile label={`Against ${view.tiles.s5?.name ?? "SPY"}, 5 sessions`} value={view.tiles.s5 ? `${signed(view.tiles.s5.ticker - view.tiles.s5.market)} pts` : "not read"} sub={view.tiles.s5 ? `${name} ${signed(view.tiles.s5.ticker)}% against ${signed(view.tiles.s5.market)}%` : "the comparison was not read"} tone={view.tiles.s5 ? (view.tiles.s5.ticker - view.tiles.s5.market > 0 ? "up" : "down") : undefined} />
+            </div>
+            <details className="text-sm" data-testid="ticker-read-sentences">
+              <summary className="flex min-h-[44px] cursor-pointer items-center text-[12px] text-muted-foreground lg:min-h-0">The same in full sentences, with the gamma map's turning point and macro ties</summary>
+              <ul className="mt-2 space-y-1.5" data-testid="ticker-read-lines">
+                {view.lines.filter((l) => l.key !== "ifthen").map((l) => <li key={l.key} data-testid={`ticker-read-${l.key}`} className="text-foreground">{l.text}</li>)}
+              </ul>
+              {view.macro && <p className="mt-2 text-foreground" data-testid="ticker-read-macro">{view.macro}</p>}
+            </details>
             {roughNote && <p className="text-[12px] text-amber-200/90" data-testid="ticker-read-rough">{roughNote}</p>}
-            {view.macro && <p className="text-sm text-foreground" data-testid="ticker-read-macro">{view.macro}</p>}
             {(view.play.up || view.play.down) && (
               <section className="rounded-xl border border-border/50 bg-gradient-to-b from-background/70 to-background/30 p-4" data-testid="ticker-read-plan" aria-label={`How to play ${name}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
