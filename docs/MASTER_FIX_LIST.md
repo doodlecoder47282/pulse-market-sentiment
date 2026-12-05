@@ -33,6 +33,20 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## Where the site runs: corrected 2026-12-04, 11:05 PM ET
+
+The owner uses `pleasant-reprieve-pulse.up.railway.app`. Until 8:12 PM ET on 12-04 that address was the Railway environment "Pulse", which had no branch connected and had sat on the build of 2026-11-23 (#153) for eleven days, while every merge went to a second environment, "production" (`pleasant-reprieve-production-0b71`), that the owner was not looking at. Every "I don't see it" from 11-23 to 12-04 has this cause. The build session had been verifying on the wrong address throughout.
+
+Done on the owner's instruction: Pulse connected to `main` with automatic deploys (8:12 PM ET); "production" deleted (10:58 PM ET; about a week of saved ranges, plans and calls went with it). One environment remains. Live address for every check from here on: `pleasant-reprieve-pulse.up.railway.app`. Its health page gives the running commit; compare it with `main` before reporting anything as live.
+
+Seen on live data at the pulse address, 12-04: SNDK 8:20 PM ET "leans up: a slight lean (59 of 100)", grade B, 11 of 14 inputs read, $VIX3M and $VVIX both read, sector SMH, charm, vanna and the gamma regime rows filled; "What options cost here" 14.8% by Dec 11, exceeded in 94 of 252 five-session stretches. SPY 11:04 PM ET "No clear lean (49 of 100)"; options priced large (2.3%, exceeded in 46 of 252).
+
+Seen broken: just after a restart the feed allowance (100 a minute) was spent and every ticker card stayed empty for five minutes. #281 makes a card ask again in 25 to 40 s, six times at most; not yet watched working after a restart.
+
+Railway usage at 10:57 PM ET, with two environments running: $17.57 this period, $22.37 estimated; memory $11.82 of it. Not yet re-read with one environment.
+
+Not measured yet on this copy: the saved record of calls and triggers (first saves at the 12-07 open), the request breakdown, the sign-in countdown (accurate only after the next sign-in).
+
 ## The ticker read: update, 2026-12-04, 10:30 AM ET
 
 Merged since the last update: #278 (sector and volatility votes, the plain-first layout, the Schwab sign-in countdown fix), #279 ("What options cost here": the at-the-money call and put to this week's expiry against how often the ticker moved more than that in the past year).

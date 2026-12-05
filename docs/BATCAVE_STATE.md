@@ -7,6 +7,11 @@ Updated: 2026-10-14. This is a compact handoff, not a live-health certificate.
 
 
 
+## 2026-12-04: one environment, and it is the one the owner uses
+
+Live address: `pleasant-reprieve-pulse.up.railway.app` (Railway project "miraculous-inspiration", environment "Pulse", connected to `main` since 8:12 PM ET). The second environment "production" was deleted at 10:58 PM ET on the owner's instruction. From 11-23 to 12-04 the owner's address had been frozen on #153; detail in docs/MASTER_FIX_LIST.md ("Where the site runs").
+Merged 12-04: #278 to #281. First live read of the direction call, the sector, volatility, charm and vanna rows and "What options cost here": 12-04 evening, SNDK and SPY.
+
 ## 2026-12-03 (afternoon): the direction call, by owner instruction
 
 The owner asked for a graded direction on the ticker read (it replaces "no score, no direction" there). What exists: shared/tickerLean.ts (votes, weights, score, grade, the volatility cap), shared/leanHistory.ts (ten-year count of the close-based votes, split by the fear gauge's band), shared/sectorFund.ts (ticker to sector fund), server/tickerLean.ts (composition, the saved call, grading; rules version 2). Voting: trend, momentum, RSI, volume (after 10:30 AM ET), gamma room, strength against SPY, market backdrop, sector fund against SPY, the fear gauge against its three-month reading. Listed and not voting: gamma weight, option pricing, option flow (and charm, vanna): each waits on its direction being settled. The score is not a probability and the card says so; the saved record and the history count are the only frequencies shown.
