@@ -29,7 +29,20 @@ export type MocOutcome = "not triggered" | "target" | "stop" | "target and stop 
 
 export interface MocGrade { outcome: MocOutcome; fill: number | null; exit: number | null; /** Index points in the play's direction; null when it never triggered or was not decided. */ points: number | null; triggeredMs: number | null }
 
-export interface MocBar { t: number; high: number; low: number; close: number } // t: bar start, seconds
+export interface MocBar { t: number; open?: number; high: number; low: number; close: number } // t: bar start, seconds
+
+/** How far from the price a play's entry may sit and still be saved. Hand-set. */
+export const MOC_MAX_ENTRY_PCT = 3;
+/**
+ * The entry must still be ahead of the price when the play is saved: a wall to be tagged lies below the
+ * price for a long and above it for a short; a level to break lies above for a long and below for a short.
+ * A play built from stale or mistyped levels would otherwise "trigger" on its first bar.
+ */
+export function playAheadOfSpot(p: MocPlay, spot: number): boolean {
+  if (!(Number.isFinite(spot) && spot > 0) || Math.abs(p.entry - spot) / spot > MOC_MAX_ENTRY_PCT / 100) return false;
+  const below = p.kind === "touch" ? p.direction === "long" : p.direction === "short";
+  return below ? p.entry <= spot : p.entry >= spot;
+}
 
 /** A play is gradable only when its levels are on the right sides of each other. */
 export function validMocPlay(p: MocPlay): boolean {
@@ -52,7 +65,11 @@ export function gradeMocPlay(p: MocPlay, bars: readonly MocBar[], savedMs: numbe
   let k = -1, fill = NaN;
   for (let j = 0; j < use.length && use[j].t * 1000 < cutoffMs; j++) {
     const b = use[j];
-    if (p.kind === "touch" ? (long ? b.low <= p.entry : b.high >= p.entry) : (long ? b.close > p.entry : b.close < p.entry)) { k = j; fill = p.kind === "touch" ? p.entry : b.close; break; }
+    if (p.kind === "touch" ? (long ? b.low <= p.entry : b.high >= p.entry) : (long ? b.close > p.entry : b.close < p.entry)) {
+      // A bar that opens already beyond the level fills at its open, not at the level it gapped through.
+      const gapped = p.kind === "touch" && b.open != null && Number.isFinite(b.open) && (long ? b.open < p.entry : b.open > p.entry);
+      k = j; fill = p.kind === "touch" ? (gapped ? (b.open as number) : p.entry) : b.close; break;
+    }
   }
   if (k < 0) return { outcome: "not triggered", fill: null, exit: null, points: null, triggeredMs: null };
   const triggeredMs = use[k].t * 1000;
@@ -72,7 +89,7 @@ export interface MocRow { outcome: MocOutcome | "not gradable" | "not graded" | 
 
 /** The record line. Every figure is a count; points are index points, and the line says what they are not. */
 export function mocRecordLine(rows: readonly MocRow[]): string {
-  const how = " A play is saved when the brief is built in a regular session and graded after the close from the index's 5-minute bars.";
+  const how = " The first brief built in a regular session (from 9:45 AM ET, before the cutoff) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it.";
   const graded = rows.filter((r) => r.outcome != null && r.outcome !== "not gradable" && r.outcome !== "not graded");
   const skipped = rows.filter((r) => r.outcome === "not gradable").length;
   if (!graded.length) return `Record of the picker's plays: not measured yet${skipped ? ` (${skipped} saved with a trigger that is not a price level, which cannot be graded)` : ""}.${how}`;
@@ -82,5 +99,5 @@ export function mocRecordLine(rows: readonly MocRow[]): string {
   const sum = pts.reduce((s, r) => s + (r.points as number), 0);
   const parts = [`never triggered ${n("not triggered")}`, `reached the first target ${n("target")}`, `stopped ${n("stop")}`, `still open at the close ${n("open at the close")}`];
   if (n("target and stop in one bar")) parts.push(`target and stop in the same bar, not decided, ${n("target and stop in one bar")}`);
-  return `Record of the picker's plays: ${graded.length} graded. ${parts.join("; ")}.${pts.length ? ` Across the ${pts.length} that triggered and were decided, the index moved ${sum >= 0 ? "+" : ""}${sum.toFixed(1)} points in the play's direction in total.` : ""} These are index points against the play's own levels, not the result of the option spread the brief names.${skipped ? ` Saved with a trigger that is not a price level, so not graded: ${skipped}.` : ""}`;
+  return `Record of the picker's plays: ${graded.length} graded. ${parts.join("; ")}.${pts.length ? ` Across the ${pts.length} that triggered (stopped, reached the target, or marked at the close), the index moved ${sum >= 0 ? "+" : ""}${sum.toFixed(1)} points in the play's direction in total.` : ""} These are index points against the play's own levels, not the result of the option spread the brief names.${how}${skipped ? ` Saved with a trigger that is not a price level, so not graded: ${skipped}.` : ""}`;
 }

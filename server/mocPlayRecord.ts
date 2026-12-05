@@ -10,7 +10,7 @@ import { editionFromEnv } from "../shared/edition";
 import { etDate, isTradingDay, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { playGradeDue, playTooOld } from "../shared/playRecord";
 import { NO_NEW_ENTRY_MINUTES } from "../shared/mocBrief";
-import { gradeMocPlay, mocRecordLine, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../shared/mocPlay";
+import { gradeMocPlay, mocRecordLine, playAheadOfSpot, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../shared/mocPlay";
 import { getPriceHistory } from "./schwab";
 
 sqlite.exec(`
@@ -45,8 +45,9 @@ export function saveMocPlay(label: { type: string; direction: string }, play: Mo
     if (editionFromEnv() === "demo") return;
     const day = etDate(nowMs), open = sessionOpenMs(day), close = sessionCloseMs(day);
     if (!isTradingDay(day) || open == null || close == null) return;
-    if (nowMs < open || nowMs > close - NO_NEW_ENTRY_MINUTES * 60_000) return;
-    const ok = play != null && validMocPlay(play);
+    // From 9:45 AM ET, once the day's levels are built from the session's own quotes, to the cutoff.
+    if (nowMs < open + 15 * 60_000 || nowMs > close - NO_NEW_ENTRY_MINUTES * 60_000) return;
+    const ok = play != null && validMocPlay(play) && playAheadOfSpot(play, spot);
     sqlite.prepare("INSERT OR IGNORE INTO moc_plays (day, saved_ms, rules, type, direction, kind, entry, stop, target, spot, outcome) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run(day, nowMs, MOC_RULES_VERSION, label.type, label.direction, ok ? play!.kind : null, ok ? play!.entry : null, ok ? play!.stop : null, ok ? play!.target : null, Number.isFinite(spot) ? spot : null, ok ? null : "not gradable");
   } catch { /* the record never breaks the brief */ }
@@ -61,7 +62,7 @@ export async function gradeMocPlays(nowMs: number = Date.now()): Promise<void> {
     _lastGradeMs = nowMs;
     const resp: any = await getPriceHistory("$SPX", "day", 10, "minute", 5);
     const dataMs = typeof resp?.asOfMs === "number" ? resp.asOfMs : 0;
-    const bars: MocBar[] = (resp?.candles ?? []).map((c: any) => ({ t: Math.floor(Number(c.datetime) / 1000), high: Number(c.high), low: Number(c.low), close: Number(c.close) }));
+    const bars: MocBar[] = (resp?.candles ?? []).map((c: any) => ({ t: Math.floor(Number(c.datetime) / 1000), open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close) }));
     const set = sqlite.prepare("UPDATE moc_plays SET outcome = ?, fill = ?, exit_px = ?, points = ?, graded_ms = ? WHERE day = ? AND rules = ? AND outcome IS NULL");
     for (const r of due) {
       if (!playGradeDue(r.day, dataMs)) continue; // the bars must have been read after that session settled
