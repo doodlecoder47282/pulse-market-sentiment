@@ -457,8 +457,8 @@ sources, raw StockTwits posts.
 | C2 | Pivot magnet labels ("A+", "Q-S1", "VN2") in plain words (owner). | DONE: seen live 2026-11-29 ("Quarterly support 3", "Busy price 1", "45-day floor"), with a list of what each family is (#188) |
 | C3 | Levels from the shared source with the shared names (X1, X5). | OPEN |
 | C4 | Its data chip maps "last session" correctly (same fix as the Signals card). | Merged (#168); to be seen live after the close |
-| C5 | AI Outlook card: remove the hand-set playbook and score; stop counting one number as two sources; drop raw social posts. | OPEN |
-| C6 | "FEED OFFLINE": say what is missing and why, or fix it. | OPEN, check at open |
+| C5 | AI Outlook card: remove the hand-set playbook and score; stop counting one number as two sources; drop raw social posts. | DONE in effect: the ticker read replaced it (#257 to #280); the older card sits closed under "More detail" (#263). Seen live 12-04 |
+| C6 | "FEED OFFLINE": say what is missing and why, or fix it. | #282: seen live 12-04 8:14 PM ET saying "reconnect Schwab" while Schwab was linked (the cause was the request allowance). It now gives the feed's own reason, says to connect only when not connected, and asks again. To be seen live |
 | C7 | Each level type shows its own record (X7). | OPEN |
 | C8 | Full live read, plan and scope check. | OPEN |
 | C9 | The outlook card printed pivot codes raw ("callWall", "M-S2"). | #204 merged 2026-11-30: whole-word names with the wrong-side rule; the stack-break line counts kinds of level |

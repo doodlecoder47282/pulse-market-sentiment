@@ -4,6 +4,7 @@
 // Engines: "svg" (our custom), "lightweight" (TV open-source), "tv" (full TV widget).
 
 import { etTimeLabel } from "@shared/etTime";
+import { chartEmptyLines, nextAskMs } from "@shared/retrySoon";
 import { levelsMatchChart } from "@shared/chartLevels";
 import { chartPriceNote } from "@shared/chartPriceNote";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -129,7 +130,16 @@ export default function ChartPanel() {
       );
       return r.json();
     },
-    refetchInterval: livePoll(tf === "1D" || tf === "5D" ? 10_000 : 60_000),
+    // An empty answer for a passing reason is asked again soon, whatever the hour (shared/retrySoon.ts).
+    refetchInterval: (q) => {
+      const d = q.state.data as OHLCResponse | undefined;
+      const usual = livePoll(tf === "1D" || tf === "5D" ? 10_000 : 60_000)();
+      if (d && (d.candles?.length ?? 0) === 0 && d.dataState !== "empty") {
+        const soon = nextAskMs({ read: false, reason: d.dataReason ?? null, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs: 5 * 60_000, spread: Math.random() });
+        return Math.min(usual, soon);
+      }
+      return usual;
+    },
     staleTime: 8_000,
     refetchOnWindowFocus: true,
     enabled: engine !== "tv", // TV widget fetches its own data
@@ -458,8 +468,8 @@ export default function ChartPanel() {
             ) : (
               <div className="flex h-[440px] flex-col items-center justify-center gap-1 rounded-lg border border-border/40 bg-muted/10 text-center" data-testid="chart-feed-down">
                 <DataStateChip state="unavailable" reason={ohlc?.dataReason} source="Schwab" />
-                <span className="text-sm font-medium text-muted-foreground">tape offline — Schwab feed down</span>
-                <span className="text-xs text-muted-foreground">reconnect Schwab to see candles for {activeChart}</span>
+                <span className="text-sm font-medium text-muted-foreground">{chartEmptyLines(ohlc?.dataReason, activeChart).title}</span>
+                <span className="max-w-md text-xs text-muted-foreground">{chartEmptyLines(ohlc?.dataReason, activeChart).sub}</span>
               </div>
             )
           ) : engine === "lightweight" ? (

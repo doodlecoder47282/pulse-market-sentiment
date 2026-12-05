@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nextAskMs, passingReason, SOON_MS, SOON_TRIES } from "../../shared/retrySoon";
+import { chartEmptyLines, nextAskMs, passingReason, SOON_MS, SOON_TRIES } from "../../shared/retrySoon";
 
 test("an empty read with a passing reason is asked again soon, a capped number of times", () => {
   const normalMs = 300_000;
@@ -28,4 +28,18 @@ test("the ticker cards use the rule", () => {
     const src = readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8");
     assert.match(src, /nextAskMs\(/, f);
   }
+});
+
+test("an empty chart says to reconnect Schwab only when Schwab is not connected", () => {
+  const t = chartEmptyLines("self-throttle (100 requests/min); no cached Schwab response", "SNDK");
+  assert.equal(t.title, "Candles for SNDK did not come back just now");
+  assert.equal(t.sub, "self-throttle (100 requests/min); no cached Schwab response. Asking again in a moment.");
+  assert.equal(t.retrying, true);
+  const off = chartEmptyLines("Schwab not connected", "SNDK");
+  assert.equal(off.title, "Schwab is not connected");
+  assert.equal(off.retrying, false);
+  assert.equal(chartEmptyLines(null, "SNDK").sub, "The feed gave no reason.");
+  const src = readFileSync(new URL("../../client/src/components/ChartPanel.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /reconnect Schwab to see candles/);
+  assert.match(src, /chartEmptyLines\(ohlc\?\.dataReason, activeChart\)/);
 });

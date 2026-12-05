@@ -29,3 +29,14 @@ export function nextAskMs(i: { read: boolean; reason?: string | null; asks: numb
   if (i.read) return i.normalMs;
   return passingReason(i.reason) && i.asks < SOON_TRIES ? SOON_MS + Math.round(Math.min(1, Math.max(0, i.spread ?? 0)) * SOON_SPREAD_MS) : i.normalMs;
 }
+
+/**
+ * What an empty chart says. "Reconnect Schwab" is said only when the feed is in fact not connected: on
+ * 2026-12-04 the chart said it while Schwab was linked and the cause was the request allowance.
+ */
+export function chartEmptyLines(reason: string | null | undefined, symbol: string): { title: string; sub: string; retrying: boolean } {
+  const r = String(reason ?? "").trim();
+  if (/not connected|schwab_required|re-?auth/i.test(r)) return { title: "Schwab is not connected", sub: `Connect Schwab in Settings to see candles for ${symbol}.`, retrying: false };
+  if (passingReason(r)) return { title: `Candles for ${symbol} did not come back just now`, sub: `${r.replace(/\.$/, "")}. Asking again in a moment.`, retrying: true };
+  return { title: `No candles for ${symbol} right now`, sub: r ? `${r.replace(/\.$/, "")}.` : "The feed gave no reason.", retrying: false };
+}
