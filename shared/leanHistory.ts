@@ -75,7 +75,7 @@ export function historyRead(calls: readonly PastCall[], score: number, direction
   const right = same.filter((x) => x.outcome === "right").length, wrong = same.filter((x) => x.outcome === "wrong").length, flat = same.length - right - wrong;
   const n = same.length;
   const how = `${direction === "up" ? `${score} or higher` : `${score} or lower`}`;
-  const head = `On ${n} past sessions ${name} looked at least this ${direction === "up" ? "strong" : "weak"} on the inputs history can count.`;
+  const head = `On ${n} past sessions ${name} looked at least as ${direction === "up" ? "strong" : "weak"} as today on the inputs history can count (${score} of 100 on those alone).`;
   const counted = `History can only count the inputs that come from daily closes (${inputs}). On those alone today scores ${score} of 100, which is why that figure can differ from the call above; the past sessions counted are the ones that scored ${how}.`;
   if (!n) return { state: "thin", n, right, wrong, flat, baseUp, baseN, lines: [`${head} ${base}`, counted] };
   const few = n < HISTORY_MIN ? ` Too few to read much into (under ${HISTORY_MIN}).` : "";

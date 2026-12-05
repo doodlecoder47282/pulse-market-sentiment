@@ -39,14 +39,14 @@ test("the read: counts for calls at least as strong on the same side, beside eve
   const rows = pastCalls(legs, flatMap, flatMap);
   const h = historyRead(rows, 65, "up", "TEST", 1.6);
   assert.equal(h.n, h.right + h.wrong + h.flat);
-  assert.match(h.lines[0], /^On \d+ past sessions TEST looked at least this strong on the inputs history can count\. The next session closed higher in \d+ and lower in \d+/);
+  assert.match(h.lines[0], /^On \d+ past sessions TEST looked at least as strong as today on the inputs history can count \(65 of 100 on those alone\)\. The next session closed higher in \d+ and lower in \d+/);
   assert.match(h.lines[2], /^History can only count the inputs that come from daily closes \(trend, momentum, RSI, strength against SPY, market backdrop\)\. On those alone today scores 65 of 100, which is why that figure can differ from the call above; the past sessions counted are the ones that scored 65 or higher\./);
   assert.match(h.lines[1], /^Any day in the same 1\.6 years, counted the same way: the next session closed higher in \d+ and lower in \d+(, with \d+ about flat)?\.$/);
   assert.match(h.lines[2], /written in December 2026 and applied backwards.*sessions in a row count separately.*still trades today/);
   assert.match(h.lines[2], /leaves out everything the option market adds/);
   assert.doesNotMatch(h.lines.join(" "), /%|chance|probab|will\b/i);
   const dn = historyRead(rows, 35, "down", "TEST", 1.6);
-  assert.match(dn.lines[0], /looked at least this weak on the inputs history can count\. The next session closed lower in \d+ and higher in \d+/);
+  assert.match(dn.lines[0], /looked at least as weak as today on the inputs history can count \(35 of 100 on those alone\)\. The next session closed lower in \d+ and higher in \d+/);
   const none = historyRead(rows, 52, "none", "TEST", 1.6);
   assert.equal(none.state, "none");
   assert.match(none.lines[0], /^The price-based inputs alone give no lean today \(52 of 100\)/);
