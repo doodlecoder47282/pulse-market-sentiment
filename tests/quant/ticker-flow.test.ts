@@ -111,6 +111,7 @@ test("the read shows four summary tiles and keeps the full sentences behind a ta
   // The level tiles name their source, and anything scheduled stays in view outside the tap.
   assert.match(card, /\$\{l\.parts\[0\]\?\.source \?\? "source not named"\}/);
   assert.ok(card.indexOf('data-testid="ticker-read-scheduled-line"') < card.indexOf('data-testid="ticker-read-sentences"'));
+});
 
 test("the five full workups each sit inside their own closed row under the summary", () => {
   const desk = readFileSync(new URL("../../client/src/components/TickerDesk.tsx", import.meta.url), "utf8");
