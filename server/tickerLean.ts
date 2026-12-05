@@ -17,6 +17,7 @@ import { livePlayRead, playGradeDue } from "../shared/playRecord";
 import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, type Lean, type LeanInput, type LeanOutcome } from "../shared/tickerLean";
 import { historyRead, pastCalls, type HistoryRead, type PastCall } from "../shared/leanHistory";
 import { sectorFundOf } from "../shared/sectorFund";
+import { activeFlow } from "../shared/tickerFlow";
 import { getOptionChainLadder, getPriceHistory, getQuotes } from "./schwab";
 import { settledDailyHistory } from "./settledHistory";
 import { buildThermalHeatmap } from "./thermalHeatmap";
@@ -38,7 +39,7 @@ sqlite.exec(`
   );
 `);
 /** Bumped when the rules or weights change, so a record is never read across two rule sets. */
-export const LEAN_RULES_VERSION = 3;
+export const LEAN_RULES_VERSION = 4;
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
 const TTL_MS = 60_000;
 const _cache = new Map<string, { ts: number; body: TickerLeanResponse }>();
@@ -202,6 +203,15 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     }
   } catch { /* those votes say they were not read */ }
   const vol = await volReadings(nowMs);
+  // Unusual option activity, grouped as the card's "Active flow" line groups it. The chain underneath is the
+  // one the flow card already asked for, held a minute by the feed layer.
+  let flowUp: number | null = null, flowDown: number | null = null, flowContracts: number | null = null, flowWhy: string | null = null;
+  try {
+    const { buildSchwabFlow } = await import("./schwabFlow");
+    const sf: any = await buildSchwabFlow(key);
+    if (sf && !("error" in sf)) { const a = activeFlow(sf.contracts ?? []); flowUp = a.up; flowDown = a.down; flowContracts = a.contracts; }
+    else flowWhy = "unusual option activity not read just now";
+  } catch { flowWhy = "unusual option activity not read just now"; }
 
   let ceiling: number | null = null, floor: number | null = null, ratio: number | null = null, pricedMiddle: number | null = null;
   let dealerGamma: number | null = null, dealerCharm: number | null = null, dealerVanna: number | null = null;
@@ -229,7 +239,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
     sector5, sectorFund: sec?.fund ?? null, sectorName: sec?.name ?? null, sectorWhy,
     vix: vixNow, vix3m: vol.vix3m, vvix: vol.vvix,
     dealerGamma, dealerCharm, dealerVanna,
-    flowUp: null, flowDown: null, strength5: s5 && s5.ticker != null && s5.market != null ? s5.ticker - s5.market : null, marketPct, vixPct,
+    flowUp, flowDown, flowContracts, flowWhy, strength5: s5 && s5.ticker != null && s5.market != null ? s5.ticker - s5.market : null, marketPct, vixPct,
   };
   const lean = tickerLean(input);
   // The history counts the price-based inputs only, so today's figure for it is the call with the others left out.
@@ -237,7 +247,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
   try {
     const past = await pastFor(key, etDate(nowMs), nowMs);
     // Today's figure for the history uses exactly the inputs the history could count, no others.
-    const priceOnly = tickerLean({ ...input, volumePace: null, ceiling: null, floor: null, sector5: past?.hasSector ? input.sector5 : null, vix3m: past?.hasVix3m ? input.vix3m : null, vvix: null, dealerGamma: null, dealerCharm: null, dealerVanna: null });
+    const priceOnly = tickerLean({ ...input, volumePace: null, ceiling: null, floor: null, sector5: past?.hasSector ? input.sector5 : null, vix3m: past?.hasVix3m ? input.vix3m : null, vvix: null, dealerGamma: null, dealerCharm: null, dealerVanna: null, flowUp: null, flowDown: null });
     if (past) history = { ...historyRead(past.calls, priceOnly.score, priceOnly.direction, key.replace(/^\$/, ""), past.years, { vixNow, inputs: past.inputs }), priceScore: priceOnly.score, priceDirection: priceOnly.direction };
   } catch { /* the call stands without its history */ }
 

@@ -20,7 +20,7 @@ export interface Vote { key: VoteKey; name: string; weight: number; vote: number
 
 /** Hand-set weights. They sum to 1 across all inputs; a missing input's weight is left out of the average. */
 export const LEAN_WEIGHTS: Record<VoteKey, number> = {
-  trend: 0.13, momentum: 0.11, rsi: 0.07, volume: 0.09, gammaRoom: 0.09, gammaWeight: 0, pricing: 0.09, flow: 0.09, strength: 0.07, market: 0.09, sector: 0.06, volRegime: 0.04, charm: 0.04, vanna: 0.03,
+  trend: 0.15, momentum: 0.13, rsi: 0.08, volume: 0.1, gammaRoom: 0.1, gammaWeight: 0, pricing: 0, flow: 0.05, strength: 0.09, market: 0.1, sector: 0.07, volRegime: 0.05, charm: 0.04, vanna: 0.04,
 };
 /** From this far from 50 the card says "leans"; inside it, "no lean". Hand-set. */
 export const LEAN_BAND = 8;
@@ -72,7 +72,13 @@ export interface LeanInput {
    * real book). Null when the map was not read.
    */
   dealerGamma?: number | null; dealerCharm?: number | null; dealerVanna?: number | null;
+  /** Unusual near-dated contracts counted for the flow vote, and why there is no reading when there is none. */
+  flowContracts?: number | null; flowWhy?: string | null;
 }
+
+/** The flow vote needs at least this many unusual near-dated contracts and this many dollars placed at the bid or ask. Hand-set. */
+export const FLOW_MIN_CONTRACTS = 5;
+export const FLOW_MIN_DOLLARS = 2_000_000;
 
 /** How far the gamma regime moves the weights of trend, momentum and RSI: at a full net reading, by this share. Hand-set. */
 export const GAMMA_REGIME_SHIFT = 0.5;
@@ -106,7 +112,7 @@ export interface Lean {
 }
 
 export const LEAN_NOTE =
-  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. The sector vote reads the ticker's sector fund against SPY; a ticker with no sector on the desk's list has none. The volatility vote reads the 30-day fear gauge against its three-month reading: well below it votes up, above it votes down. While the volatility market is stressed (the 30-day gauge above the three-month one, or VVIX at 120 or more) the grade is held at B at most: a hand-set rule, not a measured one. Charm and vanna vote from the gamma map's own model, which takes dealers as long every call and short every put; nobody outside the dealers knows their real book, so these two carry small weights. The gamma regime does not vote: a net long reading takes weight off trend, momentum and RSI (in the model, dealer hedging then leans against moves) and a net short one adds to it. Option flow and option pricing do not vote yet: each needs its direction settled first.";
+  "A score from stated rules and hand-set weights, not a probability: 50 is no lean, and 68 does not mean a 68% chance. Each input votes up or down by its own rule and the score is their weighted average. Every call is saved at the first read of a regular session and graded against the next session's close, measured from the price when the call was saved; the record below is the only measure of how often a score like this has been right. The sector vote reads the ticker's sector fund against SPY; a ticker with no sector on the desk's list has none. The volatility vote reads the 30-day fear gauge against its three-month reading: well below it votes up, above it votes down. While the volatility market is stressed (the 30-day gauge above the three-month one, or VVIX at 120 or more) the grade is held at B at most: a hand-set rule, not a measured one. Charm and vanna vote from the gamma map's own model, which takes dealers as long every call and short every put; nobody outside the dealers knows their real book, so these two carry small weights. The gamma regime does not vote: a net long reading takes weight off trend, momentum and RSI (in the model, dealer hedging then leans against moves) and a net short one adds to it. Option flow votes with a small weight from unusual contracts expiring within 15 days, each filed by its last trade only, which is one print and does not say who traded or why. Option pricing does not vote: option prices sit lower than the stock price for almost every volatile stock, so alone they do not point a direction.";
 
 export function tickerLean(i: LeanInput): Lean {
   const c = i.closes.filter((v) => Number.isFinite(v) && v > 0);
@@ -156,10 +162,16 @@ export function tickerLean(i: LeanInput): Lean {
   else add("vanna", "Vanna (hedges and volatility)", null, i.dealerVanna == null ? "gamma map not read" : "the fear gauge's change today not read");
   // Option pricing does not vote: the middle of an option-implied distribution sits below the price by an
   // amount set by volatility alone (about 0.7% for a week at 100%), so it would lean down on every volatile name.
-  add("pricing", "Option pricing", null, "not part of the call yet (its middle sits below the price for volatile names by construction)");
-  // Flow: the up group's dollars against the down group's.
-  if (i.flowUp != null && i.flowDown != null && i.flowUp + i.flowDown > 0) { add("flow", "Option flow", (i.flowUp - i.flowDown) / (i.flowUp + i.flowDown), `${Math.round((i.flowUp / (i.flowUp + i.flowDown)) * 100)}% of the placed unusual near-dated dollars are in the up group`); }
-  else add("flow", "Option flow", null, "not part of the call yet");
+  add("pricing", "Option pricing", null, "does not vote: option prices sit lower than the stock price for almost every volatile stock, so on their own they do not point a direction");
+  // Flow: among unusual contracts expiring within 15 days, the dollars whose last trade was a call at the
+  // ask or a put at the bid against those whose last trade was a put at the ask or a call at the bid. Each
+  // contract's whole session is filed by one print, so the weight is small and it needs a floor of both
+  // contracts and dollars before it votes at all.
+  const fu = i.flowUp, fd = i.flowDown, fn = i.flowContracts ?? null;
+  if (fu != null && fd != null && fu + fd >= FLOW_MIN_DOLLARS && (fn == null || fn >= FLOW_MIN_CONTRACTS)) {
+    const m = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : `$${Math.round(x / 1e3)}K`);
+    add("flow", "Option flow", (fu - fd) / (fu + fd), `unusual contracts expiring within 15 days: ${m(fu)} last traded as a call at the ask or a put at the bid, ${m(fd)} as a put at the ask or a call at the bid (one print per contract; it does not say who traded or why)`);
+  } else add("flow", "Option flow", null, fu == null || fd == null ? (i.flowWhy ?? "unusual option activity not read") : `too little to count (under ${FLOW_MIN_CONTRACTS} unusual near-dated contracts or under $${FLOW_MIN_DOLLARS / 1e6}M placed at the bid or ask)`);
   // Relative strength: against SPY over 5 sessions; 6 points is a full vote.
   if (i.strength5 != null) add("strength", "Against the market", i.strength5 / 6, `${pc(i.strength5)} against SPY over 5 sessions`);
   else add("strength", "Against the market", null, i.marketIsSelf ? "this is the market itself" : "comparison with SPY not read");
