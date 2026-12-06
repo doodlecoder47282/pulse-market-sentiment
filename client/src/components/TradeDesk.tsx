@@ -1,5 +1,7 @@
 import { SlowNote } from "@/components/ui/panel-skeleton";
 import { etTimeLabel, etTime } from "@shared/etTime";
+import { isMonthlyExpirationDay } from "@shared/opexDay";
+import { etDate } from "@shared/exchangeCalendar";
 import EdgeInfo from "@/components/EdgeInfo";
 // Trade Desk — SPX/SPY/VIX intraday charts + pivots + gamma map + squeeze + playbook
 // Bloomberg dark aesthetic: near-black background, amber accents, monospace data,
@@ -1633,12 +1635,8 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 // leaves it unset. Old-week numbers must never stand in for live or saved ones.
 const LOCKED_LEVELS: Record<string, string> = {};
 
-function isOpexToday(): boolean {
-  const now = new Date();
-  if (now.getDay() !== 5) return false; // Friday only
-  const d = now.getDate();
-  return d >= 15 && d <= 21; // 3rd Friday window
-}
+// The exchange's day (Eastern), not the browser's: see shared/opexDay.ts.
+const isOpexToday = (): boolean => isMonthlyExpirationDay(etDate());
 
 // ─── Live-aware input: green pulse when streaming, amber LOCK when hardcoded, violet clear when edited ──
 function LiveField({

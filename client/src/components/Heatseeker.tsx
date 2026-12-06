@@ -1,4 +1,6 @@
 import { SlowNote } from "@/components/ui/panel-skeleton";
+import { expiryQuickPicks } from "@shared/opexDay";
+import { etDate } from "@shared/exchangeCalendar";
 import { etTimeLabel } from "@shared/etTime";
 import { labelLanes } from "@shared/chartLabels";
 import EdgeInfo from "@/components/EdgeInfo";
@@ -159,65 +161,6 @@ interface HeatseekerData {
   nearestLiveExpiry?: string | null;
 }
 
-// ─── Expiry picker helpers ─────────────────────────────────────────────────
-// All math in ET. We don't need second-level precision — these are calendar
-// dates used to filter the chain.
-function toYMD(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function nextWeekday(from: Date, targetDow: number): Date {
-  // targetDow: 0=Sun..6=Sat. Returns the next occurrence on/after `from`.
-  const d = new Date(from);
-  const cur = d.getDay();
-  let delta = (targetDow - cur + 7) % 7;
-  if (delta === 0) delta = 0; // include today if it matches
-  d.setDate(d.getDate() + delta);
-  return d;
-}
-
-function monthlyOpex(year: number, month: number): Date {
-  // 3rd Friday of (year, month) — month is 0-indexed.
-  const first = new Date(year, month, 1);
-  const firstFridayOffset = (5 - first.getDay() + 7) % 7;
-  return new Date(year, month, 1 + firstFridayOffset + 14);
-}
-
-function buildExpiryQuickPicks(today: Date): { label: string; date: string; tag?: string }[] {
-  const out: { label: string; date: string; tag?: string }[] = [];
-  const t = new Date(today);
-  t.setHours(0, 0, 0, 0);
-
-  // 0DTE if today is Mon-Fri
-  const dow = t.getDay();
-  if (dow >= 1 && dow <= 5) out.push({ label: "Today (0DTE)", date: toYMD(t), tag: "0DTE" });
-
-  // This Friday (skip if today is Friday — already covered as 0DTE)
-  const thisFri = nextWeekday(t, 5);
-  if (toYMD(thisFri) !== toYMD(t)) out.push({ label: "This Friday", date: toYMD(thisFri) });
-
-  // Next Friday
-  const nextFri = new Date(thisFri);
-  nextFri.setDate(nextFri.getDate() + 7);
-  out.push({ label: "Next Friday", date: toYMD(nextFri) });
-
-  // Monthly OPEX (3rd Fri of current or next month)
-  const opexThis = monthlyOpex(t.getFullYear(), t.getMonth());
-  if (opexThis.getTime() >= t.getTime()) {
-    out.push({ label: `Monthly OPEX · ${opexThis.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, date: toYMD(opexThis), tag: "OPEX" });
-  } else {
-    const opexNext = monthlyOpex(t.getFullYear(), t.getMonth() + 1);
-    out.push({ label: `Monthly OPEX · ${opexNext.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, date: toYMD(opexNext), tag: "OPEX" });
-  }
-
-  // Dedupe by date
-  const seen = new Set<string>();
-  return out.filter((e) => (seen.has(e.date) ? false : (seen.add(e.date), true)));
-}
-
 // ─── Formatters ────────────────────────────────────────────────────────────
 const fmtM = (n: number) => {
   const abs = Math.abs(n);
@@ -286,7 +229,8 @@ export default function Heatseeker() {
     setDraft("");
   };
 
-  const quickPicks = useMemo(() => buildExpiryQuickPicks(new Date()), []);
+  // The exchange's day (Eastern), not the browser's, and aware of days the exchange is closed (shared/opexDay.ts).
+  const quickPicks = useMemo(() => expiryQuickPicks(etDate()), []);
 
   const { data, isLoading, error } = useQuery<HeatseekerData>({
     queryKey: ["/api/heatseeker", symbol, pickedExpiry ?? "nearest"],
