@@ -15,6 +15,7 @@ import DataStateChip from "@/components/DataStateChip";
 import { etDayTimeLabel } from "@shared/etTime";
 import { tickerHeatView, heatMoney, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn } from "@shared/tickerHeatmap";
 import { gammaMapShareCard } from "@shared/shareCard";
+import { fullDate } from "@shared/fullDate";
 import ShareImageButtons from "@/components/ShareImageButtons";
 
 interface Resp extends HeatIn {
@@ -29,8 +30,8 @@ const MAP_DTE = 45;
 const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL"];
 const MARK_CLS: Record<string, string> = { ceiling: "border-emerald-400/70 text-emerald-300", floor: "border-rose-400/70 text-rose-300", "turning point": "border-amber-400/70 text-amber-300" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-/** "2026-12-04" -> "12/04": the year is in the read time under the grid. Anything else passes through. */
-export const shortExpiry = (label: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(label); return m ? `${m[1]}/${m[2]}` : label; };
+/** "2026-12-04" -> "Dec 4, 2026": the full date, year included (shared/fullDate.ts). Anything else passes through. */
+export const expiryLabel = (label: string) => fullDate(label);
 
 /** Blue where the cell's net is positive (calls outweigh puts in the model's convention), red where negative;
  *  depth by size within the column. Alpha stays at or under 0.5 and the blue is a dark one, so the light text
@@ -128,7 +129,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
                     {view.expiries.map((e) => (
                       <th key={e.label} className="px-1.5 py-1 text-center font-semibold text-foreground">
                         <div className={`text-[10px] font-normal ${e.net >= 0 ? "text-sky-300" : "text-rose-300"}`}>{heatMoney(e.net)}</div>
-                        {shortExpiry(e.label)}
+                        {expiryLabel(e.label)}
                       </th>
                     ))}
                     <th className="px-1.5 py-1 text-left font-normal text-muted-foreground">Level</th>

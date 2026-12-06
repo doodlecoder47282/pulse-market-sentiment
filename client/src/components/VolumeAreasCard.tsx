@@ -89,7 +89,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
               </div>
             )}
             <p className="text-xs text-muted-foreground" data-testid="volume-areas-basis">
-              {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Dates are the sessions that put unusual volume in the area (month/day, New York).
+              {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Dates are the sessions that put unusual volume in the area (New York dates).
             </p>
             <details className="text-xs text-muted-foreground" data-testid="volume-areas-method">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How an area is found, and what this cannot say</summary>

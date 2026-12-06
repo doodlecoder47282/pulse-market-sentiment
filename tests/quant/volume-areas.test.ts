@@ -51,9 +51,9 @@ test("unusual dollars pile up where they traded: areas by price, with the days a
   assert.ok(Math.abs(top.share + bottom.share - v.shownShare) < 1e-9);
   assert.ok(Math.abs(top.awayPct - (top.low / 100.05 - 1) * 100) < 1e-9);
   const line = areasLine(v, "NVDA");
-  assert.match(line, /nearest area above NVDA is 104\.00 to 104\.20 \(\$4M on 2 days: 12\/03, 12\/06\), [34]\.\d% away/);
+  assert.match(line, /nearest area above NVDA is 104\.00 to 104\.20 \(\$4M on 2 days: Dec 3, Dec 6, 2026\), [34]\.\d% away/);
   assert.deepEqual(top.dayList, ["2026-12-03", "2026-12-06"]);
-  assert.match(line, /nearest one below is 9[67]\.\d\d to 97\.10 \(\$\d+K on 1 day: 12\/07\), [23]\.\d% away/);
+  assert.match(line, /nearest one below is 9[67]\.\d\d to 97\.10 \(\$\d+K on 1 day: Dec 7, 2026\), [23]\.\d% away/);
   assert.equal(/will|should|expect|support|resistance|buy|sell/i.test(line), false, "the sentence describes; it does not predict or advise");
 });
 

@@ -32,7 +32,7 @@ const askAgain = (normalMs: number, isRead: (d: any) => boolean) => (q: { state:
 };
 
 const get = (url: string) => async () => (await apiRequest("GET", url)).json();
-const shortDay = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }); };
+const shortDay = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }); };
 
 const SIDE = {
   up: { title: "Upside", ring: "border-emerald-400/25 bg-emerald-400/[0.06]", dot: "bg-emerald-300", word: "above", back: "under" },
