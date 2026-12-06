@@ -96,3 +96,15 @@ export function tierReadout(rows: ReplayRow[]): { version: string; considered: n
     ],
   };
 }
+
+/**
+ * The record for coins like this one, for its card: the tier this coin falls in by the attention it has now,
+ * and that tier's own sentence from the graded log. A count of what happened to earlier coins, not odds for
+ * this one; and the record so far does not show that more attention marks went with more winners.
+ */
+export function tierOddsLine(tiers: ReadonlyArray<Pick<TierReadout, "id" | "line">> | null | undefined, f: Parameters<typeof attentionMarks>[0]): string | null {
+  if (!tiers || !tiers.length) return null;
+  const id = tierOf(f), t = tiers.find((x) => x.id === id);
+  if (!t) return null;
+  return `What earlier coins like this did. ${t.line} A count of what happened, not odds for this coin.`;
+}
