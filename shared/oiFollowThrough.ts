@@ -59,7 +59,7 @@ export function followLine(name: string, r: OiNextRow): FollowLine {
   const what = `${name} ${fullDate(r.expiry)} ${strikeText(r.strike)} ${r.side === "C" ? "call" : "put"}`;
   const traded = `${int(r.prevVol)} traded on ${fullDate(r.prevDay)}`;
   const text = change == null
-    ? `${what}: ${traded}; open interest is now ${int(r.oi)}, and the figure before is not known, so what the volume did cannot be read. It may be a strike with no open interest before that day, in which case all of it is new.`
+    ? `${what}: ${traded}; open interest is now ${int(r.oi)}, and the figure before is not known, so what the volume did cannot be read. It may be a strike with no open interest before that day, in which case all of the ${int(r.oi)} now open are new positions.`
     : kind === "opened" ? `${what}: ${traded}; open interest went from ${int(r.prevOi!)} to ${int(r.oi)} (+${int(change)}): at least ${int(Math.min(change, r.prevVol))} of those contracts were new positions.`
     : kind === "closed" ? `${what}: ${traded}; open interest went from ${int(r.prevOi!)} to ${int(r.oi)} (-${int(-change)}): at least ${int(Math.min(-change, r.prevVol))} were positions being closed.`
     : `${what}: ${traded}; open interest went from ${int(r.prevOi!)} to ${int(r.oi)} (${change >= 0 ? "+" : "-"}${int(Math.abs(change))}): it mostly turned over within the day, or opening and closing offset.`;
