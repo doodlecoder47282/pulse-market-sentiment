@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areasLine, barSlot, unusualBars, volumeAreas, MIN_OTHER_SESSIONS, UNUSUAL_MULTIPLE, MAX_AREA_PCT, type VolBar } from "../../shared/volumeAreas";
+import { areasLine, barSlot, unusualBars, volumeAreas, MIN_OTHER_SESSIONS, UNUSUAL_MULTIPLE, MAX_AREA_PCT, CLEAR_PCT, type VolBar } from "../../shared/volumeAreas";
 
 // Eight sessions, six slots each, 1,000 shares a bar at 100.00-100.10, except where a test says otherwise.
 function tape(edit: (b: VolBar, d: number, s: number) => void = () => {}, days = 8): VolBar[] {
@@ -88,12 +88,32 @@ test("the last half hour is compared with other closes, so an early close does n
   assert.notEqual(barSlot(full - 35 * m, open, full), barSlot(full - 30 * m, open, full));
 });
 
-test("a heavy step kept out by the width cap seeds its own area, and the share shown is stated", () => {
-  const v = volumeAreas(tape((b, d, s) => { if (d === 4 && s === 1) { b.volume = 30_000; b.low = 95; b.high = 105; b.close = 100; } }), 100);
-  assert.ok(v.areas.length >= 2, "an even ten-point bar is several capped areas, not one with the rest dropped");
+test("a run of unusual bars across a wide range is levels at its heaviest slices, not one zone", () => {
+  // One session trends from 100 down to 97.5 on six unusual bars in a row (the Nov 20 shape on real SPY bars).
+  const v = volumeAreas(tape((b, d, s) => {
+    if (d === 4) { const top = 100 - s * 0.42; b.volume = s === 2 ? 40_000 : 20_000; b.high = top; b.low = top - 0.42; b.close = top - 0.3; }
+  }), 100);
+  assert.ok(v.unusualBars >= 5);
+  const sorted = v.areas.slice().sort((a, b) => a.low - b.low);
+  for (const a of sorted) assert.ok((a.high - a.low) / 100 <= MAX_AREA_PCT + 1e-9, `area ${a.low}-${a.high} is at most ${MAX_AREA_PCT * 100}% wide`);
+  for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i].low - sorted[i - 1].high >= CLEAR_PCT * 100 - 0.11, "areas are kept apart, never back to back");
+  // The heaviest bar's prices are the first area found.
+  const heaviest = v.areas.slice().sort((a, b) => b.dollars - a.dollars)[0];
+  assert.ok(heaviest.low >= 98.6 && heaviest.high <= 99.31, `${heaviest.low}-${heaviest.high}`);
+  // What is not listed is said: the listed share is below 1 and equals the listed dollars over the total.
   const sum = v.areas.reduce((x, a) => x + a.dollars, 0);
   assert.ok(Math.abs(v.shownShare - sum / v.unusualDollars) < 1e-9);
-  assert.ok(v.shownShare > 0.5 && v.shownShare <= 1 + 1e-9);
+  assert.ok(v.shownShare < 1 && v.shownShare > 0.3);
+});
+
+test("with one-minute bars inside it, a five-minute bar's dollars sit where those minutes traded", () => {
+  // The five-minute bar spans 100.00 to 101.00, but four of its five minutes (and 90% of its volume) traded 100.80 to 101.00.
+  const parts = [{ high: 100.2, low: 100, close: 100.1, volume: 1_000 }, ...[0, 1, 2, 3].map(() => ({ high: 101, low: 100.8, close: 100.9, volume: 2_250 }))];
+  const mk = (withParts: boolean) => volumeAreas(tape((b, d, s) => { if (d === 4 && s === 2) { b.volume = 10_000; b.low = 100; b.high = 101; b.close = 100.9; if (withParts) b.parts = parts; } else { b.low = 90; b.high = 90.05; b.close = 90; } }), 100.5);
+  const fine = mk(true).areas.slice().sort((a, b) => b.dollars - a.dollars)[0], coarse = mk(false).areas.slice().sort((a, b) => b.dollars - a.dollars)[0];
+  assert.ok(fine.low >= 100.79 && fine.high <= 101.0001, `${fine.low}-${fine.high}`);
+  assert.ok(fine.share > 0.85, "the four heavy minutes hold nine tenths of the bar");
+  assert.ok(coarse.high - coarse.low > fine.high - fine.low, "without the minutes the same bar is spread over its whole range");
 });
 
 test("the sums hold on a random tape: nothing counted twice, nothing invented", () => {
@@ -142,4 +162,25 @@ test("a bar's dollars go to each price step in proportion to the part of its ran
   assert.ok(Math.abs(a.low - 100) < 1e-9 && Math.abs(a.high - 100.4) < 1e-9, `${a.low}-${a.high}`);
   assert.ok(Math.abs(a.dollars - v.unusualDollars) < 1e-6 * v.unusualDollars);
   assert.ok(Math.abs(v.shownShare - 1) < 1e-9);
+});
+
+test("one-minute candles become five-minute bars that keep their minutes; outside the session is dropped", async () => {
+  const { fiveMinuteBars } = await import("../../shared/volumeBars.ts");
+  const { sessionOpenMs, sessionCloseMs } = await import("../../shared/exchangeCalendar.ts");
+  const day = "2026-12-04", open = sessionOpenMs(day)!, close = sessionCloseMs(day)!, m = 60_000;
+  const c = (t: number, lo: number, hi: number, v: number) => ({ datetime: t, open: lo, high: hi, low: lo, close: hi, volume: v });
+  const bars = fiveMinuteBars([
+    c(open - m, 99, 99.5, 999),                 // pre-market: dropped
+    c(open, 100, 100.2, 10), c(open + m, 100.1, 100.4, 20), c(open + 4 * m, 100.3, 100.5, 30),
+    c(open + 5 * m, 100.5, 100.6, 40),
+    c(close - m, 101, 101.1, 50),
+    c(close, 101, 101.1, 999),                  // at the close: dropped
+  ], 1);
+  assert.equal(bars.length, 3);
+  assert.deepEqual([bars[0].t, bars[0].low, bars[0].high, bars[0].close, bars[0].volume, bars[0].parts!.length], [open, 100, 100.5, 100.5, 60, 3]);
+  assert.deepEqual([bars[1].t, bars[1].volume, bars[1].slot], [open + 5 * m, 40, 1]);
+  assert.equal(bars[2].slot, 10_000, "the last five minutes are counted back from the close");
+  // Five-minute candles pass through with no parts.
+  const five = fiveMinuteBars([c(open, 100, 100.2, 10), c(open + 5 * m, 100.1, 100.4, 20)], 5);
+  assert.deepEqual(five.map((b) => [b.volume, b.parts]), [[10, undefined], [20, undefined]]);
 });

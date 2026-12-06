@@ -7,7 +7,8 @@
 //      average would call every open unusual).
 //   2. A bar at UNUSUAL_MULTIPLE times its usual or more is unusual. Its dollars are spread evenly over the
 //      prices it traded through (low to high), in price steps of STEP_PCT.
-//   3. Neighbouring steps that hold unusual dollars are joined into an area. Areas are ranked by dollars.
+//   3. Neighbouring steps that hold unusual dollars are joined into an area, at most MAX_AREA_PCT wide, and
+//      the price just around it seeds no second area. Areas are ranked by dollars.
 //
 // What it is not: a bar's volume is every trade, on and off exchange together, so an area is where unusual
 // volume traded, not a list of dark-pool prints. It says nothing about who traded or which way, and it is
@@ -22,9 +23,16 @@ export const UNUSUAL_MULTIPLE = 3;
 /** The usual volume of a five-minute slot needs this many other sessions that have it. */
 export const MIN_OTHER_SESSIONS = 5;
 /** Price step, as a share of the last price. */
-export const STEP_PCT = 0.0015;
+export const STEP_PCT = 0.001;
 /** An area wider than this share of the price is not joined further: it would stop being a level. */
-export const MAX_AREA_PCT = 0.012;
+export const MAX_AREA_PCT = 0.006;
+/**
+ * Around a finished area, this much price on each side is its surroundings and seeds no area of its own.
+ * Seen on real SPY bars, 2026-12-06: a trending high-volume day (Nov 20) filled 2.5% of price with unusual
+ * dollars and came out as two maximum-width areas back to back, a zone and not a level. The heaviest slice
+ * of such a run is the area; the rest of the run is counted in "not listed".
+ */
+export const CLEAR_PCT = 0.006;
 export const MAX_AREAS = 6;
 /** A neighbouring price step joins an area while it holds at least this share of the area's heaviest step. */
 export const JOIN_SHARE = 0.25;
@@ -42,7 +50,12 @@ export function barSlot(tMs: number, openMs: number, closeMs: number): number {
   return Math.floor((tMs - openMs) / (BAR_MINUTES * 60_000));
 }
 
-export interface VolBar { t: number; high: number; low: number; close: number; volume: number; day: string; slot: number }
+export interface VolPart { high: number; low: number; close: number; volume: number }
+export interface VolBar {
+  t: number; high: number; low: number; close: number; volume: number; day: string; slot: number;
+  /** The one-minute bars inside this five-minute bar, when they were read: its dollars are placed by them, which is five times finer. */
+  parts?: VolPart[];
+}
 
 export interface VolumeArea {
   low: number; high: number;
@@ -117,18 +130,23 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
   const bins = new Map<number, { dollars: number; bars: Set<number>; days: Set<string>; lastMs: number; lo: number; hi: number }>();
   let unusualDollars = 0;
   for (const b of hot) {
-    const dollars = b.volume * typical(b);
-    unusualDollars += dollars;
-    const i0 = Math.floor(b.low / step), i1 = Math.floor(b.high / step), range = b.high - b.low;
-    for (let i = i0; i <= i1; i++) {
-      // Each price step gets the part of the bar's dollars that matches the part of its range inside the
-      // step, so a bar that only grazes a step gives it little. A bar with no range sits in one step.
-      const w = range > 0 ? (Math.min(b.high, (i + 1) * step) - Math.max(b.low, i * step)) / range : 1;
-      if (!(w > 0)) continue;
-      const bin = bins.get(i) ?? { dollars: 0, bars: new Set<number>(), days: new Set<string>(), lastMs: 0, lo: Infinity, hi: -Infinity };
-      bin.lo = Math.min(bin.lo, b.low); bin.hi = Math.max(bin.hi, b.high);
-      bin.dollars += dollars * w; bin.bars.add(b.t); bin.days.add(b.day); bin.lastMs = Math.max(bin.lastMs, b.t);
-      bins.set(i, bin);
+    // Placed by its one-minute bars when they were read, else by the five-minute bar itself.
+    const usable = (b.parts ?? []).filter((p) => ok(p.volume) && p.volume > 0 && ok(p.high) && ok(p.low) && p.low > 0 && p.high >= p.low && ok(p.close));
+    const pieces: VolPart[] = usable.length ? usable : [b];
+    for (const p of pieces) {
+      const dollars = p.volume * (p.high + p.low + p.close) / 3;
+      unusualDollars += dollars;
+      const i0 = Math.floor(p.low / step), i1 = Math.floor(p.high / step), range = p.high - p.low;
+      for (let i = i0; i <= i1; i++) {
+        // Each price step gets the part of the piece's dollars that matches the part of its range inside
+        // the step, so a bar that only grazes a step gives it little. No range: it sits in one step.
+        const w = range > 0 ? (Math.min(p.high, (i + 1) * step) - Math.max(p.low, i * step)) / range : 1;
+        if (!(w > 0)) continue;
+        const bin = bins.get(i) ?? { dollars: 0, bars: new Set<number>(), days: new Set<string>(), lastMs: 0, lo: Infinity, hi: -Infinity };
+        bin.lo = Math.min(bin.lo, p.low); bin.hi = Math.max(bin.hi, p.high);
+        bin.dollars += dollars * w; bin.bars.add(b.t); bin.days.add(b.day); bin.lastMs = Math.max(bin.lastMs, b.t);
+        bins.set(i, bin);
+      }
     }
   }
   if (!hot.length) return { ...base, state: "ok", reason: null, unusualBars: 0, unusualDollars: 0, areas: [], shownShare: 0, step };
@@ -136,7 +154,8 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
   // seed's dollars and the area stays under the width cap.
   const taken = new Set<number>();
   const seeds = [...bins.entries()].sort((a, b) => b[1].dollars - a[1].dollars);
-  const maxSteps = Math.max(1, Math.floor(MAX_AREA_PCT / STEP_PCT));
+  const maxSteps = Math.max(1, Math.round(MAX_AREA_PCT / STEP_PCT));
+  const clearSteps = Math.max(1, Math.round(CLEAR_PCT / STEP_PCT));
   const areas: VolumeArea[] = [];
   for (const [seed, sb] of seeds) {
     if (taken.has(seed)) continue;
@@ -155,9 +174,9 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
       traded = { lo: Math.min(traded.lo, b.lo), hi: Math.max(traded.hi, b.hi) };
       b.bars.forEach((x) => barSet.add(x)); b.days.forEach((x) => daySet.add(x));
     }
-    // A light step beside a finished area is its shoulder, not a seed of its own. A heavy one that was only
-    // kept out by the width cap stays free to seed the next area, so its dollars are not lost.
-    for (const i of [lo - 1, hi + 1]) if ((bins.get(i)?.dollars ?? 0) < sb.dollars * JOIN_SHARE) taken.add(i);
+    // The price around a finished area is its surroundings (CLEAR_PCT each side): it seeds no area of its
+    // own, so a run of unusual bars across a wide range is one level at its heaviest slice, not a zone.
+    for (let k = 1; k <= clearSteps; k++) { taken.add(lo - k); taken.add(hi + k); }
     // The area's edges are the price steps, pulled in to the prices the unusual bars actually traded.
     const low = Math.max(lo * step, traded.lo), high = Math.min((hi + 1) * step, traded.hi), p = base.last;
     const where = p > high ? "below" : p < low ? "above" : "at";
