@@ -74,3 +74,11 @@ test("which side is wider is measured from the middle of the curve, not the late
   assert.equal(r.state, "ok");
   assert.match(r.line, /about the same width/);
 });
+
+test("penny-wide noise on a wide-moving stock still gives a reading: pairs widen with the straddle", () => {
+  // 70% volatility, $1 strikes, each mid knocked 3 cents alternately up and down.
+  const rows = chain(135, () => 0.7, T).map((r, i) => { const e = i % 2 ? 0.03 : -0.03; return { ...r, callBid: Math.max(0, r.callBid + e), callAsk: r.callAsk + e, putBid: Math.max(0, r.putBid + e), putAsk: r.putAsk + e }; });
+  const r = impliedSides(rows, 135, "2026-12-11", "ABC");
+  assert.equal(r.state, "ok", r.line);
+  assert.match(r.line, /% down and \d+\.\d% up/);
+});

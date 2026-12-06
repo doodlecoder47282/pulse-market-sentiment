@@ -946,3 +946,14 @@ Seen live at 7:18 AM ET on commit c2251d54, 1232 x 755:
 Reviewer on #313: one must-fix (after hours the lean was measured from the latest price while the quotes were the close's; a symmetric chain read "up side 8 times as wide" with the price 5% lower). Fixed: widths compared from the middle of what is priced; no figure when the price is outside the curve's middle half; no line for index symbols; the line says which price each figure is measured from. Re-review: closed.
 
 Not verified: P5 on market-hours quotes; whether the 45-day ladder reaches the 1 in 10 marks on high-volatility names.
+
+## 2026-12-06, 7:25 to 8:05 AM ET
+
+Merged: #312 (sector link), #313 (P5 line). In CI: #314 (P7, gamma sized to the stock; reviewer caught netting inside cells, fixed to sum each side first).
+
+Seen live at 7:56 AM ET on commit 46f44a2e, 1232 x 755, weekend quotes:
+- Sector line: NVDA 1.03% per 1% in SMH, 70%; AAPL 0.17% per 1% in XLK, 11%; TSLA 1.53% per 1% in XLY, 46%; SPY shows none (it is the market).
+- P5 line: AAPL and SPY gave a reading (Dec 9, 2026; 21 and 160 strikes). NVDA (80 strikes) and TSLA (36) said "too uneven to give a clean reading".
+- Two faults seen in that read, fixed in the follow-up: (1) SPY's percentages were measured from the after-hours price ($723.29) while the quotes sit around the close (middle priced $730.17), so "-2.2% / +3.1%" sat next to "the down side is 1.5 times as wide". Both distances are now measured from the middle of what is priced, one frame. (2) Strike pairs were a fixed 0.4% of the price apart, one $1 strike on NVDA, so penny noise broke the curve. Pairs are now a quarter of the at-the-money straddle apart (never under 0.4%), so a wide-moving stock is read with wide pairs.
+
+Not verified: whether NVDA and TSLA read cleanly with the wider pairs (weekend quotes; first real read is Monday in the session); AAPL's 0.17 to XLK looks low for a stock that is a large part of that fund and was not checked.
