@@ -109,7 +109,11 @@ export default function LiveQuoteStrip() {
         )}
         <StaleChip q={data.spy} />
         {offHours && (
-          <span className="hidden whitespace-nowrap font-mono text-[11px] text-amber-300/90 lg:inline" title={offHours.title} data-testid="live-quote-offhours">{offHours.label}</span>
+          <>
+            {/* The full label needs about 160 px: on a laptop it squeezed the right side of the header onto two rows (88 px against 69, seen live 2026-12-06). Below 1536 px a short chip carries the same title. */}
+            <span className="hidden whitespace-nowrap font-mono text-[11px] text-amber-300/90 2xl:inline" title={offHours.title} data-testid="live-quote-offhours">{offHours.label}</span>
+            <span className="hidden whitespace-nowrap rounded border border-amber-400/40 px-1 font-mono text-[11px] text-amber-300/90 lg:inline 2xl:hidden" title={`${offHours.label}. ${offHours.title}`} data-testid="live-quote-offhours-short">off hrs</span>
+          </>
         )}
       </div>
 
