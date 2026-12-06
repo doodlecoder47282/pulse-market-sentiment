@@ -16,6 +16,8 @@ import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
 import { leanPlain, LEAN_BAND, type Lean, type Vote } from "@shared/tickerLean";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
+import ShareImageButtons from "@/components/ShareImageButtons";
+import { tickerReadShareCard } from "@shared/shareCard";
 
 interface RangeResp { state: string; spot: number | null; expiry: string | null; expiryLabel: string | null; sessionsLeft: number | null; implied: { state: "ok" | "unavailable"; step: number | null; buckets: RangeBucket[]; rough?: number | null }; movePrice?: { state: string; reason: string | null; verdict: "rich" | "cheap" | "in line" | null; lines: string[] } | null }
 interface Heat extends Partial<HeatCells> { levels?: { callWall: number | null; putWall: number | null; gammaFlip: number | null } }
@@ -224,6 +226,18 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
 
   const spot = ctx.data?.afterHours?.price ?? ctx.data?.spot ?? range.data?.spot ?? heat.data?.spot ?? null;
   const ah = ctx.data?.afterHours ?? null;
+  // The read as one picture, built at the click from what the card is showing (shared/shareCard.ts).
+  const readShare = () => {
+    const L = lean.data?.lean ?? null;
+    const pl = L ? leanPlain(L, name) : null;
+    return tickerReadShareCard(name, {
+      price: spot, readLabel: etDayTimeLabel(ah?.timeMs ?? ctx.data?.priceTimeMs ?? null),
+      priceNote: ah ? "The price is the latest trade outside regular hours" : null,
+      call: L && pl ? { sentence: pl.sentence, score: L.score, direction: L.direction, grade: L.grade, read: L.read, total: L.total, forIt: pl.forIt.map((v) => `${v.name}: ${v.why}`), against: pl.against ? `${pl.against.name}: ${pl.against.why}` : null, change: pl.change } : null,
+      lines: (view?.lines ?? []).filter((l) => l.key !== "ifthen").map((l) => l.text),
+      record: lean.data?.record?.ticker ?? null,
+    });
+  };
   const rough = range.data?.state === "ok" && range.data.implied.state === "ok" ? range.data.implied.rough ?? null : null;
   const roughNote = rough != null && rough >= ROUGH_HIDE_FROM
     ? `No priced chance is shown beside the levels: this week's option quotes are too rough (lining them up moved a chance by as much as ${Math.round(rough * 100)} points). The range card below has the figures with that caveat.`
@@ -246,6 +260,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
           <span>The read · {name}{spot ? <span className="ml-2 font-mono font-normal text-muted-foreground">price {spot >= 1000 ? spot.toLocaleString("en-US", { maximumFractionDigits: 0 }) : spot.toFixed(2)}</span> : null}</span>
           {ah && ctx.data?.spot ? <span className="text-[11px] font-normal text-amber-200/90" data-testid="ticker-read-afterhours">latest trade outside regular hours{ah.timeMs ? `, ${etDayTimeLabel(ah.timeMs)}` : ""}; the regular session closed at {ctx.data.spot >= 1000 ? ctx.data.spot.toLocaleString("en-US", { maximumFractionDigits: 0 }) : ctx.data.spot.toFixed(2)}. Levels below are placed against the latest price.</span> : null}
           {!ah && ctx.data?.priceTimeMs ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price read {etDayTimeLabel(ctx.data.priceTimeMs)}</span> : !ah && ctx.data?.priceDay ? <span className="text-[11px] font-normal text-muted-foreground" data-testid="ticker-read-asof">price from the {ctx.data.priceDay} session</span> : null}
+          <span className="ml-auto"><ShareImageButtons testId="ticker-read-share" card={readShare} /></span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
