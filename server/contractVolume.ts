@@ -185,7 +185,7 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
 
 /**
  * Today's open interest for the contracts that were busy last session, from Schwab's own figures only.
- * Called only for a chain the open-interest hold judged posted for today (oiHold.ts, source "live": enough
+ * Called only for a chain the open-interest hold judged posted for today (oiHold.ts `posted`: enough
  * of the chain carries Schwab's own figures). Before that the chain carries the prior session's numbers,
  * and they would be stored as today's. Carried-forward values are skipped contract by contract as well.
  * In a posted chain a contract at 0 is a real 0 (every position closed), which is the case this table

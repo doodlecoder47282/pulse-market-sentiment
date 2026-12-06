@@ -34,6 +34,8 @@ export type ChainOiState = {
   sessionDate: string | null;
   contractsWithOi: number;
   note: string | null;
+  /** True only when today's figures are judged posted: a trading day with enough of the chain carrying Schwab's own open interest. "live" alone can also mean nothing was held. */
+  posted?: boolean;
   heldFrom?: HoldSource;
 };
 
@@ -156,7 +158,7 @@ export function applyOiHold(symbol: string, calls: ExpMap, puts: ExpMap, nowMs: 
   }
 
   const posted = trading && withOi / total >= POSTED_MIN_SHARE;
-  if (posted) return { source: "live", sessionDate: null, contractsWithOi: withOi, note: null };
+  if (posted) return { source: "live", sessionDate: null, contractsWithOi: withOi, note: null, posted: true };
 
   // 2. Fill the contracts whose OI has not posted.
   const saved = load(symbol);

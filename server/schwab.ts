@@ -1194,7 +1194,7 @@ async function _spotHint(wireSymbol: string): Promise<{ spot: number | null; atm
   }
 }
 
-/** `oiPosted`: the open-interest hold judged this chain to carry today's posted figures (source "live"). */
+/** `oiPosted`: the open-interest hold judged this chain to carry today's posted figures (oiHold.ts `posted`). */
 type ChainObserver = (symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean) => void;
 let _chainObserver: ChainObserver | null = null;
 const _flowSizeLogged = new Set<string>();
@@ -1259,7 +1259,7 @@ export async function getOptionChain(
     // contract in five-minute steps (contractVolume.ts). It runs after the open-interest hold, so it sees
     // the last posted open interest where Schwab has not posted today's yet. It cannot affect the read.
     if (_chainObserver && !r.freshness.servedFromCache && !r.freshness.stale) {
-      try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now(), oiState.source === "live"); } catch { /* observers do not control the read */ }
+      try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now(), oiState.posted === true); } catch { /* observers do not control the read */ }
     }
     const u = data.underlying ?? {};
     const num = (x: any) => (typeof x === "number" && Number.isFinite(x) ? x : null);
