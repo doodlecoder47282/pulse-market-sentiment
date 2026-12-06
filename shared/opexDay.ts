@@ -34,7 +34,7 @@ const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString
 /**
  * The expirations offered as one-tap picks, from the exchange's day `today` (YYYY-MM-DD): today when it
  * is a trading day, this week's Friday, next week's Friday, and the next monthly expiration. A Friday
- * the exchange is closed is replaced by the trading day before it. Duplicates are dropped.
+ * the exchange is closed is replaced by the trading day before it. One pick per date; a pick that is also the monthly says so.
  */
 export function expiryQuickPicks(today: string, open: (d: string) => boolean = isTradingDay): ExpiryPick[] {
   const settle = (d: string) => { for (let i = 0; i < 5 && !open(d); i++) d = shift(d, -1); return d; };
@@ -47,7 +47,10 @@ export function expiryQuickPicks(today: string, open: (d: string) => boolean = i
   out.push({ label: `Next ${weekday(nextFri)} · ${shortDate(nextFri)}`, date: nextFri });
   let monthly = monthlyExpirationDay(today, open);
   if (monthly < today) monthly = monthlyExpirationDay(shift(`${today.slice(0, 8)}01`, 32), open);
-  out.push({ label: `Monthly OPEX · ${shortDate(monthly)}`, date: monthly, tag: "OPEX" });
+  // When the monthly falls on a day already offered, that pick is kept and says it is the monthly too.
+  const same = out.find((e) => e.date === monthly);
+  if (same) { same.label = `${same.label} · monthly`; same.tag = same.tag ?? "OPEX"; }
+  else out.push({ label: `Monthly OPEX · ${shortDate(monthly)}`, date: monthly, tag: "OPEX" });
   const seen = new Set<string>();
   return out.filter((e) => (seen.has(e.date) ? false : (seen.add(e.date), true)));
 }

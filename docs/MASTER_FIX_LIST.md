@@ -970,3 +970,11 @@ Seen live at 8:20 AM ET on commit 3bc867f3, 1232 x 755, weekend quotes:
 Not verified: any of these on market-hours quotes; NVDA's middle priced ($139.17) sits well above its last trade, which may be weekend quotes and is to be re-read Monday.
 
 T7 fixed in this change (see the Trade Desk table).
+
+## 2026-12-06, 8:35 to 8:55 AM ET
+
+Merged: #316 (T7). In CI: #317 (C10, Outlook level highlight: strong for magnet, faint for key).
+
+Seen live at 8:48 AM ET on commit b4ece62f, 1232 x 755: Heatseeker's picks read "This Friday · Dec 11, 2026" and "Next Friday · Dec 18, 2026"; no 0DTE pick (Sunday); no sideways scroll. Dec 18 is the monthly expiration and the pick did not say so (the monthly entry is dropped as a duplicate, as the old code did). Fixed in this change: the kept pick says "· monthly" and carries the tag.
+
+Not verified: Trade Desk's expiration-day flag on an expiration day (next one is Dec 18, 2026); #317 live.
