@@ -115,7 +115,8 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
       if (sf && sf.fund !== name && sf.fund !== MARKET) {
         try {
           const sb = betaToMarket(a, await closesByDay(sf.fund, nowMs), { stock: name, market: sf.fund });
-          if (sb) sector = { fund: sf.fund, name: sf.name, beta: sb.beta, r2: sb.r2, n: sb.n, line: sb.line.replace("and the market accounted for", `and ${sf.fund} (${sf.name}) accounted for`) };
+          if (sb) sector = { fund: sf.fund, name: sf.name, beta: sb.beta, r2: sb.r2, n: sb.n, // The fund moves with the market too, so its share overlaps the market's: the two are not added, and "the rest was its own" is left to the market line.
+            line: sb.line.replace("and the market accounted for", `and ${sf.fund} (${sf.name}), which moves with the market too, accounted for`).replace("; the rest was its own.", ". The two shares overlap and are not added together.") };
         } catch { /* the market link stands without the sector's */ }
       }
       if (!beta) betaWhy = "too few sessions shared with the market to measure the link";
