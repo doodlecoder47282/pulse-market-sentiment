@@ -41,6 +41,7 @@ import type { CandleFeatures } from "@shared/cryptoCandles";
 import type { CryptoReplay } from "@shared/cryptoReplay";
 import type { LinePosition, MemeClass, TradeCost } from "@shared/memeStructure";
 import { cryptoPlan, type PlanIn } from "@shared/cryptoPlan";
+import { tierOddsLine, type TierId } from "@shared/cryptoTiers";
 
 // ─── types (mirror server) ──────────────────────────────────────────────
 
@@ -1014,8 +1015,11 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
 
 /** One numbered block of an open card. The order is fixed: verdict, why, risk, exit plan, then the record. */
 /** The coin's plan with nothing typed in (shared/cryptoPlan.ts): size, loss limit, exit, and what has turned against it. Listed coins only. */
-function CoinPlan({ c, cleared, heldWhy, engineMaxUsd }: { c: PlanIn & { symbol: string }; cleared: boolean; heldWhy: string | null; engineMaxUsd: number | null }) {
+function CoinPlan({ c, cleared, heldWhy, engineMaxUsd }: { c: PlanIn & { symbol: string; boosted?: boolean | null; narrativeHits?: string[] | null; bskyMentions1h?: number | null }; cleared: boolean; heldWhy: string | null; engineMaxUsd: number | null }) {
   const p = cryptoPlan(c, c.symbol, { cleared, heldWhy, engineMaxUsd });
+  // The graded record for coins with this much attention (the same read the record section makes; held five minutes).
+  const rec = useQuery<CryptoReplay>({ queryKey: ["/api/crypto/replay"], staleTime: 5 * 60_000, retry: false });
+  const odds = tierOddsLine(((rec.data as any)?.tiers?.tiers ?? null) as Array<{ id: TierId; line: string }> | null, c);
   return (
     <div data-testid="crypto-card-plan" className="rounded-md border border-border/50 bg-muted/20 p-2">
       <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{cleared ? "The plan" : "If it were bought"} · nothing to type in</div>
@@ -1026,6 +1030,7 @@ function CoinPlan({ c, cleared, heldWhy, engineMaxUsd }: { c: PlanIn & { symbol:
           <p><span className="text-foreground">Risk.</span> {p.riskLine}</p>
           <p><span className="text-foreground">Exit.</span> {p.exitLine}</p>
           {p.warnings.map((w) => <p key={w} className="text-amber-300" data-testid="crypto-card-plan-warning">{w}</p>)}
+          {odds && <p data-testid="crypto-card-plan-odds"><span className="text-foreground">Record.</span> {odds}</p>}
           <p>Arithmetic on this coin's live numbers and the desk's rule book. Not a forecast; the desk places no orders.</p>
         </div>
       )}
