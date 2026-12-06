@@ -60,14 +60,14 @@ export function conditionalPaths(stockSpot: number, beta: number, marketSpot: nu
 }
 
 /** The three figures under the chart, at one horizon (a session count). Null when that session is not covered. */
-export function projectionFigures(i: { name: string; market: string; spot: number; bands: readonly Band[]; paths: readonly PathPoint[]; day: number }): { range: string; strong: string; weak: string } | null {
+export function projectionFigures(i: { name: string; market: string; spot: number; bands: readonly Band[]; paths: readonly PathPoint[]; day: number; /** False when the width is from past trading (no usable option chain). */ fromOptions?: boolean }): { range: string; strong: string; weak: string } | null {
   const b = i.bands.find((x) => x.day === i.day), p = i.paths.find((x) => x.day === i.day);
   if (!b) return null;
   const f = (x: number) => (i.spot >= 1000 ? x.toLocaleString("en-US", { maximumFractionDigits: 0 }) : x.toFixed(2));
   const pc = (x: number) => { const v = Math.round((x / i.spot - 1) * 1000) / 10; return v === 0 ? "0.0%" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`; };
   const span = i.day === 1 ? "next session" : `${i.day} sessions`;
   return {
-    range: `${f(b.q10)} to ${f(b.q90)} in ${span} (the middle 80% of what its own options price; middle half ${f(b.q25)} to ${f(b.q75)})`,
+    range: `${f(b.q10)} to ${f(b.q90)} in ${span} (the middle 80% of ${i.fromOptions === false ? "a range sized from its last 30 sessions of movement, since it has no usable option chain" : "what its own options price"}; middle half ${f(b.q25)} to ${f(b.q75)})`,
     strong: p ? `${f(p.strong)} (${pc(p.strong)}) if ${i.market} finishes at the top of its own middle half` : "not read: the market's projection did not cover that session",
     weak: p ? `${f(p.weak)} (${pc(p.weak)}) if ${i.market} finishes at the bottom of its own middle half` : "not read: the market's projection did not cover that session",
   };

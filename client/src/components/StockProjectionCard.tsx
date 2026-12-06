@@ -12,7 +12,7 @@ import { etTimeLabel } from "@shared/etTime";
 interface Band { day: number; date: string; q10: number; q25: number; q50: number; q75: number; q90: number }
 interface PathPoint { day: number; date: string; strong: number; middle: number; weak: number }
 interface Resp {
-  state: "ok" | "unavailable"; reason: string | null; symbol: string; market: string; spot: number | null; asOfMs: number;
+  state: "ok" | "unavailable"; reason: string | null; symbol: string; market: string; spot: number | null; asOfMs: number; priceAsOfMs: number | null; priceIsLastClose: boolean;
   widthFrom: string | null; bands: Band[]; beta: { beta: number; r2: number; n: number; line: string } | null; betaWhy: string | null;
   paths: PathPoint[]; levels: Array<{ name: string; price: number; from: string }>;
   figures: { range: string; strong: string; weak: string } | null; figuresDay: number; notes: string[];
@@ -34,16 +34,22 @@ function Chart({ d }: { d: Resp }) {
     `M ${x(0)} ${y(spot)} ` + d.bands.map((b) => `L ${x(b.day)} ${y(up(b))}`).join(" ") + " " + [...d.bands].reverse().map((b) => `L ${x(b.day)} ${y(dn(b))}`).join(" ") + " Z";
   const line = (get: (p: PathPoint) => number) => `M ${x(0)} ${y(spot)} ` + d.paths.map((p) => `L ${x(p.day)} ${y(get(p))}`).join(" ");
   const last = d.paths[d.paths.length - 1];
+  const tone = (end: number) => (end >= spot ? { fill: "fill-emerald-300", stroke: "stroke-emerald-300" } : { fill: "fill-rose-300", stroke: "stroke-rose-300" });
   const ticks = [lo, (lo + hi) / 2, hi];
   // Right-edge labels are kept from sitting on each other: sorted by height and pushed apart to 13px.
   const labels: Array<{ at: number; text: string; cls: string }> = [
+    // The number is this stock's price under that market outcome; the colour follows where the STOCK ends
+    // (above or below today's price), so a stock that moves against the market is not coloured backwards.
     ...(last ? [
-      { at: y(last.strong), text: `${d.market} strong ${fx(last.strong)}`, cls: "fill-emerald-300" },
-      { at: y(last.weak), text: `${d.market} weak ${fx(last.weak)}`, cls: "fill-rose-300" },
+      { at: y(last.strong), text: `if ${d.market} strong: ${fx(last.strong)}`, cls: tone(last.strong).fill },
+      { at: y(last.weak), text: `if ${d.market} weak: ${fx(last.weak)}`, cls: tone(last.weak).fill },
     ] : []),
     ...inView.map((l) => ({ at: y(l.price), text: `${l.name} ${fx(l.price)}`, cls: "fill-amber-200" })),
   ].sort((a, b) => a.at - b.at);
   for (let k = 1; k < labels.length; k++) if (labels[k].at - labels[k - 1].at < 13) labels[k].at = labels[k - 1].at + 13;
+  // Kept inside the plot: if the push ran past the bottom, the whole stack is lifted by the overshoot.
+  const over = labels.length ? labels[labels.length - 1].at - (H - B - 4) : 0;
+  if (over > 0) for (const l of labels) l.at = Math.max(T + 6, l.at - over);
   const day5 = d.bands.find((b) => b.day === d.figuresDay);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" data-testid="stock-projection-chart"
@@ -60,9 +66,9 @@ function Chart({ d }: { d: Resp }) {
       {inView.map((l) => <line key={l.name} x1={L} x2={W - R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/60" strokeWidth={1} strokeDasharray="6 4" />)}
       {d.paths.length > 0 && (
         <>
-          <path d={line((p) => p.strong)} className="stroke-emerald-300" strokeWidth={2} fill="none" />
+          <path d={line((p) => p.strong)} className={tone(last.strong).stroke} strokeWidth={2} fill="none" />
           <path d={line((p) => p.middle)} className="stroke-foreground/70" strokeWidth={1.5} fill="none" />
-          <path d={line((p) => p.weak)} className="stroke-rose-300" strokeWidth={2} fill="none" />
+          <path d={line((p) => p.weak)} className={tone(last.weak).stroke} strokeWidth={2} fill="none" strokeDasharray="7 4" />
         </>
       )}
       <circle cx={x(0)} cy={y(spot)} r={4} className="fill-foreground" />
@@ -115,16 +121,19 @@ export default function StockProjectionCard() {
         : (
           <div className="mt-3 space-y-3">
             <p className="text-sm leading-relaxed text-foreground" data-testid="stock-projection-sentence">
-              {d.figures ? <>Over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`} {d.symbol}'s own options price it between {d.figures.range.split(" in ")[0]}.</> : null}
+              {d.figures ? (d.priceIsLastClose
+                ? <>{d.symbol} has no usable option chain, so its range is sized from its last 30 sessions of movement: over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`}, {d.figures.range.split(" in ")[0]}, from its last close.</>
+                : <>Over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`} {d.symbol}'s own options price it between {d.figures.range.split(" in ")[0]}.</>) : null}
               {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
             </p>
             <Chart d={d} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="stock-projection-legend">
-              <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of the pricing</span>
+              <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of {d.priceIsLastClose ? "the range" : "the pricing"}</span>
               <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/10 align-middle ring-1 ring-sky-400/20" />middle 80%</span>
-              {d.paths.length > 0 && <><span><span className="mr-1 inline-block h-0.5 w-4 bg-emerald-300 align-middle" />if {d.market} finishes strong</span>
-                <span><span className="mr-1 inline-block h-0.5 w-4 bg-foreground/70 align-middle" />if {d.market} finishes in the middle</span>
-                <span><span className="mr-1 inline-block h-0.5 w-4 bg-rose-300 align-middle" />if {d.market} finishes weak</span></>}
+              {d.paths.length > 0 && <><span><span className="mr-1 inline-block h-0.5 w-4 bg-foreground align-middle" />solid: if {d.market} finishes strong</span>
+                <span><span className="mr-1 inline-block h-0.5 w-4 bg-foreground/60 align-middle" />thin: if {d.market} finishes in the middle</span>
+                <span><span className="mr-1 inline-block h-0 w-4 border-t-2 border-dashed border-foreground align-middle" />dashed: if {d.market} finishes weak</span>
+                <span>green ends above today's price, red below</span></>}
               {d.levels.length > 0 && <span><span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-amber-300 align-middle" />gamma map levels (a model)</span>}
             </div>
             {d.figures && (
@@ -138,7 +147,7 @@ export default function StockProjectionCard() {
               </div>
             )}
             <details className="text-[12px] text-muted-foreground" data-testid="stock-projection-notes">
-              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not · width from {d.widthFrom} · read {etTimeLabel(d.asOfMs)}</summary>
+              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not · width from {d.widthFrom} · price {d.priceIsLastClose ? "is the last daily close" : `read ${etTimeLabel(d.priceAsOfMs ?? d.asOfMs)}`}</summary>
               {d.notes.map((n, k) => <p key={k} className="mt-1">{n}</p>)}
             </details>
           </div>

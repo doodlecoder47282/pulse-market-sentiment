@@ -24,6 +24,8 @@ export interface StockProjection {
   symbol: string; market: string;
   spot: number | null;
   asOfMs: number;
+  /** When the price the projection starts from was read; `priceIsLastClose` when it is a daily bar's close, not a live quote. */
+  priceAsOfMs: number | null; priceIsLastClose: boolean;
   /** Where the width comes from: the stock's own option prices, or its last 30 sessions when it has no usable chain. */
   widthFrom: "its own option prices" | "its last 30 sessions of trading" | null;
   bands: TickerProjectionResp["bands"];
@@ -35,11 +37,13 @@ export interface StockProjection {
   notes: string[];
 }
 
-const NOTES = [
-  "The shaded bands are what the stock's own options price, with the middle of the band at today's price: a range, not a forecast of direction.",
+const notesFor = (fromOptions: boolean) => [
+  fromOptions
+    ? "The shaded bands are what the stock's own options price, with the middle of the band at today's price: a range, not a forecast of direction."
+    : "This ticker has no usable option chain, so the shaded bands are sized from how much it moved over its last 30 sessions, with the middle at its last close: a range, not a forecast of direction.",
   "Each line is conditional: where the stock's usual link to the market would put it IF the market finishes at that mark. It does not say that outcome is likely, and the stock's own news moves it off the line.",
   "The levels are from the gamma map, a model of option positioning; they have not been tested against history on this desk.",
-  "Coverage of these bands has not been graded yet. Until it is, read them as what options price, not as measured odds.",
+  `Coverage of these bands has not been graded yet. Until it is, read them as ${fromOptions ? "what options price" : "a size taken from recent movement"}, not as measured odds.`,
 ];
 
 const _held = new Map<string, { at: number; value: StockProjection }>();
@@ -55,7 +59,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   const key = tickerSpelling(raw), name = key.replace(/^\$/, "");
   const hit = _held.get(key);
   if (hit && nowMs - hit.at < 60_000) return hit.value;
-  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: NOTES });
+  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true) });
 
   let mine: TickerProjectionResp;
   try { mine = await buildTickerProjection(key, PROJECTION_SESSIONS); }
@@ -92,12 +96,14 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   }
 
   const figuresDay = mine.bands.some((b) => b.day === 5) ? 5 : mine.bands[mine.bands.length - 1].day;
+  const fromOptions = mine.sigmaSource === "atm_iv_term";
+  const priceAsOfMs = Number.isFinite(mine.asOfTs) ? (mine.asOfTs < 1e12 ? mine.asOfTs * 1000 : mine.asOfTs) : null;
   const value: StockProjection = {
-    state: "ok", reason: null, symbol: name, market: MARKET, spot: mine.spot, asOfMs: nowMs,
-    widthFrom: mine.sigmaSource === "atm_iv_term" ? "its own option prices" : "its last 30 sessions of trading",
+    state: "ok", reason: null, symbol: name, market: MARKET, spot: mine.spot, asOfMs: nowMs, priceAsOfMs, priceIsLastClose: !fromOptions,
+    widthFrom: fromOptions ? "its own option prices" : "its last 30 sessions of trading",
     bands: mine.bands, beta, betaWhy, paths, levels,
-    figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay }), figuresDay,
-    notes: NOTES,
+    figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay, fromOptions }), figuresDay,
+    notes: notesFor(fromOptions),
   };
   _held.set(key, { at: nowMs, value });
   if (_held.size > 200) _held.delete(_held.keys().next().value as string);

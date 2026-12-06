@@ -49,6 +49,10 @@ test("the figures under the chart say what each number is conditional on", () =>
   assert.match(f.weak, /^47\.53 \(-4\.9%\) if SPY finishes at the bottom of its own middle half$/);
   assert.equal(projectionFigures({ name: "TEST", market: "SPY", spot: 50, bands: sb, paths: [], day: 5 })!.strong, "not read: the market's projection did not cover that session");
   assert.equal(projectionFigures({ name: "TEST", market: "SPY", spot: 50, bands: sb, paths: [], day: 3 }), null);
+  // No usable option chain: the range never claims to be what options price.
+  const r = projectionFigures({ name: "TEST", market: "SPY", spot: 50, bands: sb, paths: [], day: 5, fromOptions: false })!.range;
+  assert.match(r, /a range sized from its last 30 sessions of movement, since it has no usable option chain/);
+  assert.doesNotMatch(r, /options price/);
 });
 
 test("the Models tab mounts the projection card, and the card never words a path as a forecast", async () => {
@@ -58,6 +62,7 @@ test("the Models tab mounts the projection card, and the card never words a path
   const card = read("client/src/components/StockProjectionCard.tsx");
   assert.doesNotMatch(card, /will (rise|fall|reach|hit)|forecast of|target price|expected to/i);
   assert.match(card, /if \{d\.market\} finishes strong/);
+  assert.match(card, /text: `if \$\{d\.market\} strong: \$\{fx\(last\.strong\)\}`/);
   const server = read("server/stockProjection.ts");
   // The market is never tied to itself, and a missing link says why instead of drawing a path.
   assert.match(server, /const isMarket = name === MARKET \|\| name === "SPX";/);
