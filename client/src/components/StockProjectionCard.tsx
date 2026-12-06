@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { nextAskMs } from "@shared/retrySoon";
 import { etTimeLabel } from "@shared/etTime";
+import { fullDate } from "@shared/fullDate";
 
 interface Band { day: number; date: string; q10: number; q25: number; q50: number; q75: number; q90: number }
 interface PathPoint { day: number; date: string; strong: number; middle: number; weak: number }
@@ -16,6 +17,7 @@ interface Resp {
   widthFrom: string | null; bands: Band[]; beta: { beta: number; r2: number; n: number; line: string } | null; betaWhy: string | null;
   paths: PathPoint[]; levels: Array<{ name: string; price: number; from: string }>;
   figures: { range: string; strong: string; weak: string } | null; figuresDay: number; notes: string[];
+  earnings?: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
   record?: { ticker: string; all: string } | null;
 }
 
@@ -77,9 +79,16 @@ function Chart({ d }: { d: Resp }) {
       {labels.map((l, k) => <text key={k} x={W - R + 8} y={l.at + 4} className={`${l.cls} text-[11px]`}>{l.text}</text>)}
       {day5 && <line x1={x(day5.day)} x2={x(day5.day)} y1={T} y2={H - B} className="stroke-border/60" strokeWidth={1} />}
       {d.bands.filter((b) => b.day === 1 || b.day === d.figuresDay || b.day === n).map((b) => (
-        <text key={b.day} x={x(b.day)} y={H - 12} textAnchor="middle" className="fill-muted-foreground text-[11px]">{b.date.slice(5).replace("-", "/")}</text>
+        <text key={b.day} x={x(b.day)} y={H - 12} textAnchor="middle" className="fill-muted-foreground text-[11px]">{fullDate(b.date)}</text>
       ))}
       <text x={x(0)} y={H - 12} textAnchor="middle" className="fill-muted-foreground text-[11px]">now</text>
+      {/* The session whose close first shows the earnings report (build list P4). */}
+      {d.earnings?.day != null && d.earnings.day >= 1 && d.earnings.day <= n && (
+        <g data-testid="stock-projection-earnings-mark">
+          <line x1={x(d.earnings.day)} x2={x(d.earnings.day)} y1={T} y2={H - B} className="stroke-amber-300/70" strokeDasharray="3 3" strokeWidth={1} />
+          <text x={x(d.earnings.day)} y={T + 9} textAnchor="middle" className="fill-amber-300 text-[10px]">earnings</text>
+        </g>
+      )}
     </svg>
   );
 }
@@ -147,6 +156,7 @@ export default function StockProjectionCard() {
                 ))}
               </div>
             )}
+            {d.earnings && <p className="text-[12px] text-amber-200/90" data-testid="stock-projection-earnings">{d.earnings.line}</p>}
             {d.record && (
               <div className="space-y-1 text-[12px] text-muted-foreground" data-testid="stock-projection-record">
                 <p>{d.record.ticker}</p>
