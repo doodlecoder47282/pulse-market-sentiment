@@ -851,7 +851,7 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
               {c.verdictCode && <span className="text-muted-foreground" data-testid={`crypto-verdict-code-${c.verdictCode}`}> · code {c.verdictCode}: {VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ?? "—"}</span>}
             </p>
           </CardBlock>
-          {(c.verdict === "ENTER" || c.verdict === "WATCH") && <CoinPlan c={c} cleared={c.verdict === "ENTER"} heldWhy={c.verdict === "ENTER" ? null : `the desk's verdict is ${c.verdict}${c.verdictCode && VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ? `: ${VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT]}` : ""}`} engineMaxUsd={c.risk?.maxPositionUsd ?? null} />}
+          {(c.verdict === "ENTER" || c.verdict === "WATCH") && <CoinPlan c={c} cleared={c.verdict === "ENTER"} heldWhy={c.verdict === "ENTER" ? null : `the desk's verdict is ${c.verdict}${c.verdictCode && VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ? `: ${VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT]}` : ""}`} engineMaxUsd={c.risk?.maxPositionUsd ?? null} engineLiquidityUsd={c.risk?.sizedOnLiquidityUsd ?? null} />}
           <CardBlock n={2} title="Why">
             <div className="text-[11px] leading-snug text-foreground/90">
               {c.verdictReasons.length === 0 ? <p className="text-muted-foreground">no reasons recorded for this read</p> : c.verdictReasons.map((r, i) => <p key={i}>· {r}</p>)}
@@ -1015,8 +1015,8 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
 
 /** One numbered block of an open card. The order is fixed: verdict, why, risk, exit plan, then the record. */
 /** The coin's plan with nothing typed in (shared/cryptoPlan.ts): size, loss limit, exit, and what has turned against it. Listed coins only. */
-function CoinPlan({ c, cleared, heldWhy, engineMaxUsd }: { c: PlanIn & { symbol: string; boosted?: boolean | null; narrativeHits?: string[] | null; bskyMentions1h?: number | null }; cleared: boolean; heldWhy: string | null; engineMaxUsd: number | null }) {
-  const p = cryptoPlan(c, c.symbol, { cleared, heldWhy, engineMaxUsd });
+function CoinPlan({ c, cleared, heldWhy, engineMaxUsd, engineLiquidityUsd }: { c: PlanIn & { symbol: string; boosted?: boolean | null; narrativeHits?: string[] | null; bskyMentions1h?: number | null }; cleared: boolean; heldWhy: string | null; engineMaxUsd: number | null; engineLiquidityUsd: number | null }) {
+  const p = cryptoPlan(c, c.symbol, { cleared, heldWhy, engineMaxUsd, engineLiquidityUsd });
   // The graded record for coins with this much attention (the same read the record section makes; held five minutes).
   const rec = useQuery<CryptoReplay>({ queryKey: ["/api/crypto/replay"], staleTime: 5 * 60_000, retry: false });
   const odds = tierOddsLine(((rec.data as any)?.tiers?.tiers ?? null) as Array<{ id: TierId; line: string }> | null, c);

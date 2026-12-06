@@ -18,6 +18,9 @@ test("the pool decides the size: a thousand dollars is cut to the rule book's sh
   assert.match(big.sizeLine, /^The desk's rule book caps any one position at \$400, so the plan uses \$400, not \$1,000\. This pool \(\$2,000,000\) is not what limits it\.$/);
   // The engine's own size, when the card has one, is the size: the two blocks never disagree.
   assert.equal(cryptoPlan(coin(), "WIF2", { cleared: true, engineMaxUsd: 287 }).sizeUsd, 287);
+  // The engine sized on a slightly earlier pool read: the line quotes that pool, so "$135" sits beside the pool it is 0.5% of.
+  const live = cryptoPlan(coin({ liquidityUsd: 26_656 }), "FEPE", { cleared: false, engineMaxUsd: 135, engineLiquidityUsd: 27_000 });
+  assert.match(live.sizeLine, /\(3\.7% of its \$27,000\): the desk's rule is 0\.5% of the pool, so the plan uses \$135\./);
 });
 
 test("the loss limit counts the cost of getting in and out, and the stop price follows from it", () => {
