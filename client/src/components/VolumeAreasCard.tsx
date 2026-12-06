@@ -51,8 +51,8 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
           <>
             <p className={`text-sm ${d.state === "ok" ? "text-foreground" : "text-amber-300"}`} data-testid="volume-areas-line">{d.line}</p>
             {areas.length > 0 && (
-              <div className="hscroll-contain rounded border border-border/40" data-testid="volume-areas-ladder">
-                <table className="w-full min-w-[520px] font-mono text-[11px]">
+              <div className="hscroll-contain w-fit max-w-full rounded border border-border/40" data-testid="volume-areas-ladder">
+                <table className="w-auto min-w-[520px] font-mono text-[11px]">
                   <thead>
                     <tr className="text-left text-muted-foreground">
                       <th className="px-2 py-1 font-semibold">Area</th>
