@@ -20,6 +20,7 @@ import { earningsJump, type EarningsTiming } from "../shared/earningsJump";
 import { fullDate } from "../shared/fullDate";
 import { sectorFundOf } from "../shared/sectorFund";
 import { sidesFromChain, type ImpliedSides } from "../shared/impliedSides";
+import { avgDollarVolume, gexScale, type DailyBar } from "../shared/gexScale";
 
 export const PROJECTION_SESSIONS = 10;
 const MARKET = "SPY";
@@ -47,6 +48,8 @@ export interface StockProjection {
   earnings: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
   /** The up and the down side that the nearest weekly expiration prices, each by itself (build list P5); null when no expiration is 3 to 21 days out or the ticker has no options. The bands are not reshaped by it. */
   sides: ImpliedSides | null;
+  /** The gamma map's total scaled to this stock: net against gross, and against its average day of trading (build list P7). Null without a map. */
+  gamma: { tiltPct: number; sharePct: number | null; line: string } | null;
   /** The saved-and-graded coverage of these bands (shared/projectionRecord.ts); null when there is no record to show. */
   record: { ticker: string; all: string } | null;
 }
@@ -67,6 +70,14 @@ async function closesByDay(symbol: string, nowMs: number): Promise<Record<string
   const today = etDate(nowMs), out: Record<string, number> = {};
   for (const c of h?.candles ?? []) { const cl = Number(c?.close), t = Number(c?.datetime); if (cl > 0 && Number.isFinite(t)) { const d = barDay(Math.floor(t / 1000)); if (d < today) out[d] = cl; } }
   return out;
+}
+
+/** Settled daily bars with volume, oldest first, today left out. */
+async function settledBars(symbol: string, nowMs: number): Promise<DailyBar[]> {
+  const h: any = await settledDailyHistory(symbol, "year", 10, nowMs);
+  const today = etDate(nowMs), out: Array<DailyBar & { t: number }> = [];
+  for (const c of h?.candles ?? []) { const cl = Number(c?.close), v = Number(c?.volume), t = Number(c?.datetime); if (cl > 0 && v > 0 && Number.isFinite(t) && barDay(Math.floor(t / 1000)) < today) out.push({ close: cl, volume: v, t }); }
+  return out.sort((a, b) => a.t - b.t);
 }
 
 /** The share of today's regular session still to trade: 1 before the open, 0 after the close or on a day with no session. */
@@ -98,7 +109,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   const key = tickerSpelling(raw), name = key.replace(/^\$/, "");
   const hit = _held.get(key);
   if (hit && nowMs - hit.at < 60_000) return hit.value;
-  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, sides: null, earnings: null, record: null });
+  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, sides: null, gamma: null, earnings: null, record: null });
 
   let mine: TickerProjectionResp;
   try { mine = await buildTickerProjection(key, PROJECTION_SESSIONS); }
@@ -133,11 +144,19 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
 
   const levels: StockProjection["levels"] = [];
   let sides: ImpliedSides | null = null;
+  let gamma: StockProjection["gamma"] = null;
   if (hasListedOptions(key)) {
     try {
       const chain = await getOptionChainLadder(key, 45);
       if (!("error" in chain)) {
-        const lv: any = (buildThermalHeatmap(chain, key, mine.spot, "gex") as any)?.levels;
+        const map: any = buildThermalHeatmap(chain, key, mine.spot, "gex");
+        const lv: any = map?.levels;
+        try {
+          // An index has no share volume of its own; its tilt is still read.
+          const vol = key.startsWith("$") ? null : avgDollarVolume(await settledBars(key, nowMs));
+          const g = gexScale(map?.strikeTotals ?? [], vol, name);
+          if (g) gamma = { tiltPct: g.tiltPct, sharePct: g.sharePct, line: g.line };
+        } catch { /* the projection stands without the scaled reading */ }
         if (lv?.callWall > 0) levels.push({ name: "ceiling", price: lv.callWall, from: "gamma map" });
         if (lv?.gammaFlip > 0) levels.push({ name: "turning point", price: lv.gammaFlip, from: "gamma map" });
         if (lv?.putWall > 0) levels.push({ name: "floor", price: lv.putWall, from: "gamma map" });
@@ -156,7 +175,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
     bands: mine.bands, beta, betaWhy, paths, levels,
     figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay, fromOptions }), figuresDay,
     notes: notesFor(fromOptions),
-    sector, sides,
+    sector, sides, gamma,
     earnings: await earningsFor(key, name, mine, fromOptions),
     record: null,
   };
