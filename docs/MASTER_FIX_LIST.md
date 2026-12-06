@@ -33,6 +33,35 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## 2026-12-06, 4:55 to 6:15 AM ET: the night continued unattended (owner: "fully automated")
+
+Owner direction: keep going through the list without waiting; merge on reviewer-clean and CI green; nothing
+on Railway, no Schwab sign-in, nothing irreversible without him.
+
+| PR | What | State at 6:15 AM ET |
+|---|---|---|
+| #298, #299 | Reading column and content-sized tables on the Chart tab; the night's docs | live |
+| #300 | Unusual-volume areas as levels: 0.1% steps, 0.6% wide at most, 0.6% clear on each side, dollars placed by one-minute bars, "+$X just around it" on each row | live; SPY read: four areas of about 4 points, 59% of the unusual dollars listed |
+| #301 | Header says when the SPY price is an outside-hours trade, with the regular close | live; the long label wrapped to three lines at 1232 px, shortened in the next PR |
+| #303 | Areas record: saved after the close, graded on the next visit, beside a control band; compared same side against same side | live; first grades after Monday's close |
+| #304 | Crypto plan with nothing typed in (size, 10% loss limit after costs, exit, warnings, summary) | live, not seen: no coin was listed at 6:05 AM ET (desk risk on) |
+| #305 | Ticker read: Copy image / Save image | live; buttons present, not clicked |
+| #302 | Models P9: every stock projection saved and graded (same-day close, 5th close, 10th close) | in CI after a merge with main |
+
+Reviewer findings worth keeping (all fixed before merge):
+- A control for a level must be compared on the same side of the price. An area against its own mirror
+  favours the area whenever price drifts, because areas form where price has been.
+- A grade must use closed sessions only, and only bars that start on the first session after the save.
+- Daily saves of 5- and 10-session bands overlap: judge the sizing on rows divided by the horizon.
+- The projection counts the session it is made in as the first, so "1 session out" is that day's close.
+- A plan on a coin the desk has not cleared must open by saying so.
+
+For the owner: the Crypto rule book caps a position at 0.5% of the pool, at most $400, so the "$1,000 in"
+example is always cut to the cap. Raising it is a rule change and was left alone.
+
+Next: read #302 and the Crypto plan live when a coin is listed; the narrower layout on the other tabs;
+Models P4 to P7; the odds line on each Crypto card.
+
 ## Night of 2026-12-05 to 12-06: what shipped, what was found, what is next
 
 Workspace note: the build container was replaced. The repository is at `/home/claude/pulse-market-sentiment`

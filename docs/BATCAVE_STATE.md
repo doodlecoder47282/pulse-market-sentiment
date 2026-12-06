@@ -7,6 +7,12 @@ Updated: 2026-10-14. This is a compact handoff, not a live-health certificate.
 
 
 
+## 2026-12-06 (4:55 to 6:15 AM ET): unattended by owner instruction
+
+#300, #301, #303, #304, #305 live; #302 in CI. Detail: docs/MASTER_FIX_LIST.md, the section of that name.
+Process that worked: one merge script that waits for each reviewer-cleared pull request's own CI run and
+squash-merges it at that commit; stacked branches merge main and keep both sides by hand.
+
 ## 2026-12-06 (overnight): collector, areas, copy image, flow audit
 
 Shipped #291 and #293 to #297; #298 in CI. Detail, findings with numbers and what is not verified:
