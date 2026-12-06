@@ -194,13 +194,12 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
 function recordOiNext(day: string, rows: ReadonlyArray<{ occ: string; openInterest: number | null; oiHeld: boolean }>, asOfMs: number): void {
   if (!oiWanted.size) return;
   try {
-    let stmt: ReturnType<typeof sqlite.prepare> | null = null;
+    const stmt = sqlite.prepare(
+      `INSERT INTO contract_oi_next (day, occ, symbol, expiry, strike, side, prev_day, prev_vol, prev_oi, oi, read_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(day, occ) DO UPDATE SET oi = excluded.oi, read_ms = excluded.read_ms`);
     for (const r of rows) {
       const w = oiWanted.get(r.occ);
       if (!w || r.oiHeld || r.openInterest == null || r.openInterest < 0 || oiToday.get(r.occ) === r.openInterest) continue;
-      stmt ??= sqlite.prepare(
-        `INSERT INTO contract_oi_next (day, occ, symbol, expiry, strike, side, prev_day, prev_vol, prev_oi, oi, read_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?)
-         ON CONFLICT(day, occ) DO UPDATE SET oi = excluded.oi, read_ms = excluded.read_ms`);
       stmt.run(day, r.occ, w.symbol, w.expiry, w.strike, w.side, w.prevDay, w.prevVol, w.prevOi, r.openInterest, asOfMs);
       oiToday.set(r.occ, r.openInterest);
     }
