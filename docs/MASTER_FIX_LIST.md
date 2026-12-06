@@ -1010,6 +1010,7 @@ Options activity, next piece on the collector (#291): what last session's busy c
 
 - `shared/oiFollowThrough.ts` (pure, 6 tests): open interest up by a quarter of the volume or more reads "at least X of those contracts were new positions" (a floor, never above the volume traded); down by as much reads "at least X were positions being closed"; in between reads "mostly turned over within the day, or opening and closing offset"; an unknown earlier figure says it cannot be read. The quarter cut-off is chosen, not measured.
 - `GET /api/flow/oi-follow`; Chart tab, under the contract-by-contract list: one sentence with the counts, the busiest 12 behind a tap.
-- Never said: who traded, whether the opener bought or sold, or why.
+- Never said: who traded, whether the opener bought or sold, or why. No green or red on the lines. Reviewer caught the summary saying "mostly opened" on a quarter rule; it now states the quarter.
+- Known limit: the recorder stores an open interest of 0 as unknown, so a brand-new strike reads "no earlier figure" (the line says it may be all new).
 
 Not verified: no rows exist until Monday's posted open interest is read, so the block has only been seen empty; whether "open interest during that session" (`prev_oi`) is always the prior close's figure is to be checked against a thinkorswim chain on Monday.

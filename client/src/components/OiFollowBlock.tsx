@@ -5,7 +5,8 @@ import { apiRequest } from "@/lib/queryClient";
 import QuickDetails from "@/components/QuickDetails";
 import type { FollowThrough } from "@shared/oiFollowThrough";
 
-const TONE: Record<string, string> = { opened: "text-emerald-300", closed: "text-rose-300", turned_over: "text-muted-foreground", unknown: "text-amber-300" };
+// No green or red: opening and closing say nothing about direction, and those colours would read as bullish and bearish.
+const TONE: Record<string, string> = { opened: "text-foreground", closed: "text-foreground", turned_over: "text-muted-foreground", unknown: "text-amber-300" };
 
 export default function OiFollowBlock({ symbol, enabled }: { symbol: string; enabled: boolean }) {
   const q = useQuery<FollowThrough>({

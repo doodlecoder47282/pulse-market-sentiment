@@ -40,7 +40,7 @@ test("the summary counts every contract and the list shows the busiest", () => {
   assert.equal(f.lines.length, FOLLOW_MAX_ROWS);
   assert.equal(f.lines[0].strike, 519);
   assert.deepEqual(f.counts, { opened: 5, closed: 5, turned_over: 5, unknown: 5 });
-  assert.equal(f.summary, "Of SPY's 20 busiest contracts on Dec 4, 2026, read again on Dec 7, 2026: 5 mostly opened new positions, 5 mostly closed positions, 5 mostly turned over, 5 could not be read.");
+  assert.equal(f.summary, "Of SPY's 20 busiest contracts on Dec 4, 2026, read again on Dec 7, 2026: 5 added to open interest by at least a quarter of their volume, 5 cut it by at least a quarter, 5 changed it by less, 5 had no earlier figure to compare.");
   assert.match(f.note, /does not say who traded/);
 });
 

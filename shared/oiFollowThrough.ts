@@ -59,7 +59,7 @@ export function followLine(name: string, r: OiNextRow): FollowLine {
   const what = `${name} ${fullDate(r.expiry)} ${strikeText(r.strike)} ${r.side === "C" ? "call" : "put"}`;
   const traded = `${int(r.prevVol)} traded on ${fullDate(r.prevDay)}`;
   const text = change == null
-    ? `${what}: ${traded}; open interest is now ${int(r.oi)}, and the figure before is not known, so what the volume did cannot be read.`
+    ? `${what}: ${traded}; open interest is now ${int(r.oi)}, and the figure before is not known, so what the volume did cannot be read. It may be a strike with no open interest before that day, in which case all of it is new.`
     : kind === "opened" ? `${what}: ${traded}; open interest went from ${int(r.prevOi!)} to ${int(r.oi)} (+${int(change)}): at least ${int(Math.min(change, r.prevVol))} of those contracts were new positions.`
     : kind === "closed" ? `${what}: ${traded}; open interest went from ${int(r.prevOi!)} to ${int(r.oi)} (-${int(-change)}): at least ${int(Math.min(-change, r.prevVol))} were positions being closed.`
     : `${what}: ${traded}; open interest went from ${int(r.prevOi!)} to ${int(r.oi)} (${change >= 0 ? "+" : "-"}${int(Math.abs(change))}): it mostly turned over within the day, or opening and closing offset.`;
@@ -68,7 +68,7 @@ export function followLine(name: string, r: OiNextRow): FollowLine {
 
 /** `rows`: one read session's rows for one symbol. `readDay`: that session (YYYY-MM-DD). */
 export function followThrough(name: string, rows: readonly OiNextRow[], readDay: string | null): FollowThrough {
-  const note = "Open interest is the exchange's count of contracts still open, posted the morning after. It says whether volume opened or closed positions. It does not say who traded, whether the opener bought or sold, or why.";
+  const note = "Open interest is the exchange's count of contracts still open, posted the morning after. It says whether volume opened or closed positions; contracts exercised or assigned count as closed. It does not say who traded, whether the opener bought or sold, or why, so a rise is not bullish or bearish by itself.";
   const counts: Record<FollowKind, number> = { opened: 0, closed: 0, turned_over: 0, unknown: 0 };
   if (!rows.length) return { busyDay: null, readDay, lines: [], counts, n: 0, note, summary: `No next-morning open interest has been read for ${name}'s busy contracts yet. It is read in the first session after a contract trades at least 1,000.` };
   // One busy session per read: the latest one, if the rows ever hold more than one.
@@ -79,6 +79,6 @@ export function followThrough(name: string, rows: readonly OiNextRow[], readDay:
   const known = all.length - counts.unknown;
   const summary = known === 0
     ? `Of ${name}'s ${all.length} busiest contracts on ${fullDate(busyDay)}, none had an earlier open interest figure to compare with.`
-    : `Of ${name}'s ${all.length} busiest contracts on ${fullDate(busyDay)}, read again on ${readDay ? fullDate(readDay) : "the next session"}: ${counts.opened} mostly opened new positions, ${counts.closed} mostly closed positions, ${counts.turned_over} mostly turned over${counts.unknown ? `, ${counts.unknown} could not be read` : ""}.`;
+    : `Of ${name}'s ${all.length} busiest contracts on ${fullDate(busyDay)}, read again on ${readDay ? fullDate(readDay) : "the next session"}: ${counts.opened} added to open interest by at least a quarter of their volume, ${counts.closed} cut it by at least a quarter, ${counts.turned_over} changed it by less${counts.unknown ? `, ${counts.unknown} had no earlier figure to compare` : ""}.`;
   return { busyDay, readDay, lines, counts, n: all.length, summary, note };
 }
