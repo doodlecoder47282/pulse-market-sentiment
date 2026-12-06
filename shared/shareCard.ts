@@ -28,6 +28,8 @@ export interface ShareCard {
   /** Set when the read is not current: shown in the header in the warning colour. */
   warning: string | null;
   facts: Array<{ label: string; value: string; tone: ShareTone }>;
+  /** One sentence drawn large under the facts, when the card has one. */
+  lead?: string;
   /** First column is the row label; `over` is a small figure above the column name. */
   head: Array<{ text: string; over?: string; overTone?: ShareTone }>;
   rows: ShareRow[];
@@ -216,6 +218,55 @@ export function volumeAreasShareCard(symbol: string, v: AreasShareIn): ShareCard
     legend: [{ swatch: "pos", text: "dollars traded in unusual bars" }, { swatch: "line", text: "the price" }],
     legendNote: "darker is more dollars",
     notes: [v.line, ...v.notes],
+    brand: "Batcave options desk",
+  };
+}
+
+/** What the ticker read hands over: the direction call in plain words and the read's own sentences. */
+export interface ReadShareIn {
+  price: number | null;
+  /** "Dec 4, 4:00 PM ET". */
+  readLabel: string;
+  /** Set when the price is from outside regular hours or the last close. */
+  priceNote?: string | null;
+  call: { sentence: string; score: number; direction: "up" | "down" | "none"; grade: string | null; /** Why the grade was held down, when it was. */ gradeCap?: string | null; read: number; total: number; forIt: string[]; against: string | null; change: string | null } | null;
+  /** The read's own lines (levels, what options price, against the market, the turning point, anything scheduled). */
+  lines: string[];
+  /** The saved-and-graded record of the direction call, when there is one. */
+  record?: string | null;
+}
+
+/** The ticker read as a picture: the call, what is behind it and against it, and the read's sentences. Null when there is nothing to show. */
+export function tickerReadShareCard(symbol: string, r: ReadShareIn): ShareCard | null {
+  if (!r.call && !r.lines.length) return null;
+  const p2 = (n: number) => (n >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2));
+  const c = r.call;
+  const notes: string[] = [];
+  if (c) {
+    if (c.gradeCap) notes.push(c.gradeCap);
+    // With no lean the two lists are the inputs pulling each way, as the card labels them.
+    if (c.forIt.length) notes.push(`${c.direction === "none" ? "Pulling up" : "Behind it"}: ${c.forIt.join("; ")}.`);
+    if (c.against) notes.push(`${c.direction === "none" ? "Pulling down" : "Against it"}: ${c.against}.`);
+    if (c.change) notes.push(c.change);
+  }
+  notes.push(...r.lines);
+  if (r.record) notes.push(r.record);
+  notes.push("The score comes from stated rules and hand-set weights. It is not a probability: 50 is no lean, and 68 does not mean a 68% chance. Every call is saved and graded.");
+  return {
+    file: `ticker-read-${symbol.replace(/[^A-Za-z0-9]/g, "")}`,
+    title: "The read", symbol,
+    headline: r.price != null && r.price > 0 ? p2(r.price) : "not read",
+    subtitle: `Read ${r.readLabel || "at a time the feed did not give"}`,
+    warning: r.priceNote ?? null,
+    facts: c ? [
+      { label: "Direction call", value: c.direction === "none" ? "no lean" : c.direction, tone: c.direction === "up" ? "up" : c.direction === "down" ? "down" : "plain" },
+      { label: "Score (50 is the middle)", value: `${c.score} of 100`, tone: "plain" },
+      { label: "Grade", value: c.grade ?? "none", tone: "warn" },
+      { label: "Inputs read", value: `${c.read} of ${c.total}`, tone: "plain" },
+    ] : [{ label: "Direction call", value: "not made", tone: "plain" }],
+    lead: c?.sentence,
+    head: [], rows: [], legend: [], legendNote: "",
+    notes,
     brand: "Batcave options desk",
   };
 }

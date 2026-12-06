@@ -108,3 +108,23 @@ test("the gamma picture marks unusual-volume areas on the strikes they cover, wi
   // No areas, no note.
   assert.equal(gammaMapShareCard("NVDA", base)!.notes.some((n) => /"vol" marks/.test(n)), false);
 });
+
+test("the ticker read picture: the call in plain words, what is behind and against it, the read's own lines", async () => {
+  const { tickerReadShareCard } = await import("../../shared/shareCard");
+  const c = tickerReadShareCard("NVDA", {
+    price: 131.42, readLabel: "Dec 4, 4:00 PM ET", priceNote: "From the last session: the market is closed",
+    call: { sentence: "NVDA leans up, clearly (68 of 100).", score: 68, direction: "up", grade: "B", read: 11, total: 14, forIt: ["above its 20-session average", "outrunning the market"], against: "options volume leans to puts", change: "Without the trend input the score would be 59." },
+    lines: ["Next level up: 135.00 (ceiling, gamma map), 2.7% above.", "Options price it between 126.10 and 137.20 by Friday."], record: "Record: 3 of 5 graded calls right.",
+  })!;
+  assert.equal(c.lead, "NVDA leans up, clearly (68 of 100).");
+  assert.deepEqual(c.facts.map((f) => f.value), ["up", "68 of 100", "B", "11 of 14"]);
+  assert.deepEqual(c.notes.slice(0, 6), ["Behind it: above its 20-session average; outrunning the market.", "Against it: options volume leans to puts.", "Without the trend input the score would be 59.", "Next level up: 135.00 (ceiling, gamma map), 2.7% above.", "Options price it between 126.10 and 137.20 by Friday.", "Record: 3 of 5 graded calls right."]);
+  assert.match(c.notes[c.notes.length - 1], /not a probability: 50 is no lean, and 68 does not mean a 68% chance/);
+  assert.deepEqual([c.head.length, c.rows.length, c.warning, c.headline], [0, 0, "From the last session: the market is closed", "131.42"]);
+  // No call but lines: still a picture, and it says the call was not made. Nothing at all: no picture.
+  assert.equal(tickerReadShareCard("NVDA", { price: null, readLabel: "", call: null, lines: ["x"] })!.facts[0].value, "not made");
+  assert.equal(tickerReadShareCard("NVDA", { price: 1, readLabel: "", call: null, lines: [] }), null);
+  // A grade held down by the volatility rule says why, as the card does.
+  const capped = tickerReadShareCard("NVDA", { price: 1, readLabel: "", call: { sentence: "s", score: 70, direction: "up", grade: "B", gradeCap: "Held at B: volatility is stressed.", read: 9, total: 14, forIt: [], against: null, change: null }, lines: [] })!;
+  assert.equal(capped.notes[0], "Held at B: volatility is stressed.");
+});
