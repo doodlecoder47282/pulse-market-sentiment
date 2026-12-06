@@ -69,6 +69,8 @@ export interface PlanOpts {
   heldWhy?: string | null;
   /** The size the engine already worked out for this coin (card block 4), so the two never disagree. */
   engineMaxUsd?: number | null;
+  /** The pool size the engine sized on, when it differs from the latest read: the size line quotes this one, so the two figures agree. */
+  engineLiquidityUsd?: number | null;
 }
 
 export function cryptoPlan(c: PlanIn, name: string, opts: PlanOpts = { cleared: true }): CryptoPlan {
@@ -80,18 +82,21 @@ export function cryptoPlan(c: PlanIn, name: string, opts: PlanOpts = { cleared: 
   if (!ok(c.liquidityUsd) || !(c.liquidityUsd > 0)) return off("its pool's size was not read, so neither the size nor the cost can be worked out");
   // The pool decides the size: the rule book's share of it, capped, and never more than the example stake.
   // The engine's own figure when the card has one, so this block and "max size" below it are one number.
-  const byPool = c.liquidityUsd * rules.poolShare;
+  // Seen live 2026-12-06: "$135" beside "0.5% of its $26,656" ($133): the size was the engine's, worked out on a
+  // slightly earlier pool read. The line quotes the pool the size was worked out on.
+  const sizedOn = ok(opts.engineMaxUsd) && opts.engineMaxUsd > 0 && ok(opts.engineLiquidityUsd) && opts.engineLiquidityUsd > 0 ? opts.engineLiquidityUsd : c.liquidityUsd;
+  const byPool = sizedOn * rules.poolShare;
   const poolCap = ok(opts.engineMaxUsd) && opts.engineMaxUsd > 0 ? opts.engineMaxUsd : Math.min(rules.maxPositionUsd, byPool);
   const sizeUsd = Math.max(0, Math.min(PLAN_STAKE_USD, poolCap));
   if (!(sizeUsd >= 1)) return off("its pool is too small to take even a dollar by the desk's sizing rule");
-  const share = (PLAN_STAKE_USD / c.liquidityUsd) * 100;
+  const share = (PLAN_STAKE_USD / sizedOn) * 100;
   const sizeLine = sizeUsd >= PLAN_STAKE_USD
-    ? `${usd(PLAN_STAKE_USD)} fits this pool (${share.toFixed(2)}% of its ${usd(c.liquidityUsd)}).`
+    ? `${usd(PLAN_STAKE_USD)} fits this pool (${share.toFixed(2)}% of its ${usd(sizedOn)}).`
     : byPool < rules.maxPositionUsd
       // The pool is what binds.
-      ? `${usd(PLAN_STAKE_USD)} is too much for this pool (${share >= 10 ? Math.round(share) : share.toFixed(1)}% of its ${usd(c.liquidityUsd)}): the desk's rule is ${(rules.poolShare * 100).toFixed(1)}% of the pool, so the plan uses ${usd(sizeUsd)}. The way out is what limits the size.`
+      ? `${usd(PLAN_STAKE_USD)} is too much for this pool (${share >= 10 ? Math.round(share) : share.toFixed(1)}% of its ${usd(sizedOn)}): the desk's rule is ${(rules.poolShare * 100).toFixed(1)}% of the pool, so the plan uses ${usd(sizeUsd)}. The way out is what limits the size.`
       // The pool could take more; the desk's own maximum binds.
-      : `The desk's rule book caps any one position at ${usd(rules.maxPositionUsd)}, so the plan uses ${usd(sizeUsd)}, not ${usd(PLAN_STAKE_USD)}. This pool (${usd(c.liquidityUsd)}) is not what limits it.`;
+      : `The desk's rule book caps any one position at ${usd(rules.maxPositionUsd)}, so the plan uses ${usd(sizeUsd)}, not ${usd(PLAN_STAKE_USD)}. This pool (${usd(sizedOn)}) is not what limits it.`;
   const cost = tradeCost({ liquidityUsd: c.liquidityUsd, sizeUsd }).roundTripPct;
   const riskUsd = (sizeUsd * PLAN_RISK_PCT) / 100;
   let stopPrice: number | null = null, stopDropPct: number | null = null, riskLine: string;

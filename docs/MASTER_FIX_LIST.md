@@ -33,6 +33,25 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## 2026-12-06, 6:15 to 7:05 AM ET: more of the list, and what was seen live
+
+| PR | What | State at 7:05 AM ET |
+|---|---|---|
+| #302 | Models P9: every stock projection saved and graded | live; record reads "nothing graded yet" (first saves Monday from 10:00 AM ET) |
+| #306, #309 | Header off-hours label, then a short "off hrs" chip under 1536 px | live; header back to 69 px at 1232 px (the full label had pushed it to 88) |
+| #307 | Other tabs: five stretched tables sized to content from 1024 px up; paragraphs stop at 110 characters | live; Heatseeker level map 540 px wide (was 1,148). CI's UX audit caught 25 elements off screen on the smallest phone in the first version: the change is laptop-and-up only |
+| #308 | Crypto plan: the graded record for coins like this one | live and seen on FEPE (WATCH): plan headed "If it were bought", size $135, loss limit at -5.2% after a 4.8% round trip, record 203 of 1,330 with a known outcome (15.3%), 5.2% worst case |
+| #310 | Models P4: earnings date on the projection and the move options price for it | in CI |
+
+Seen live and fixed in the next PR: the plan's size ($135, the engine's, on an earlier pool read) sat beside
+"0.5% of its $26,656" ($133). The size line now quotes the pool the size was worked out on.
+
+A 502 "Application failed to respond" was served for under a minute at 6:55 AM ET while Railway restarted
+on a deploy; health answered on the new commit on the next poll. Several merges in a row mean several such
+windows. Not fixed: batching merges would cut them.
+
+Next: #310 live on a ticker with a report inside ten sessions; Models P5 to P7; Monday-open checks (section 5).
+
 ## 2026-12-06, 4:55 to 6:15 AM ET: the night continued unattended (owner: "fully automated")
 
 Owner direction: keep going through the list without waiting; merge on reviewer-clean and CI green; nothing
