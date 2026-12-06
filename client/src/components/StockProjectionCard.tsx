@@ -129,7 +129,7 @@ export default function StockProjectionCard() {
       </div>
 
       {q.isLoading ? <p className="mt-4 text-sm text-muted-foreground" data-testid="stock-projection-loading">Building the projection for {symbol}…</p>
-        : !d || d.state !== "ok" || d.spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">No projection for {symbol} just now: {d?.reason ?? (q.error as any)?.message ?? "the request did not come back"}.</p>
+        : !d || d.state !== "ok" || d.spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">No projection for {symbol} just now: {d?.reason ?? (/^50[234]/.test(String((q.error as any)?.message ?? "")) ? "the server is restarting; it is usually back within a minute" : (q.error as any)?.message) ?? "the request did not come back"}.</p>
         : (
           <div className="mt-3 space-y-3">
             <p className="text-sm leading-relaxed text-foreground" data-testid="stock-projection-sentence">

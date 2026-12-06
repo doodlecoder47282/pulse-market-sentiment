@@ -914,3 +914,16 @@ Version 2 (2026-11-25, 8:10 PM ET). Shared fixes 16. Tab fixes: Signals 16, Outl
 Heatseeker 9, Trade Desk 10, Regime 9, News 5, Edge Lab 7, Crypto 8: 93 in all, 109 with the shared ones.
 Done: 20 (each row says whether it has been seen on the live site). Part done: 12. Not started or waiting on the owner: 77.
 Owner decisions: 11. Live checks waiting: 12.
+
+## 2026-12-06, 7:05 to 7:25 AM ET
+
+Merged: #310 (earnings move on Models), #311 (Crypto plan size line quotes the pool the engine sized on). In CI: #312 (sector link), #313 (P5, the up side and the down side options price).
+
+Seen live at 7:18 AM ET on commit c2251d54, 1232 x 755:
+- ORCL: "reports earnings on Dec 14, 2026 (after close), which shows in the close of session 7 here... a typical move of about 12.6%, up or down (one standard deviation is 15.8%)". AVGO: Dec 9, 2026 after close, session 4, typical move about 7.1%. The earnings mark is on both charts. NVDA has no report inside ten sessions and shows no line. The report dates are the calendar's and were not checked against another source.
+- Caught the server mid-restart: the card printed the raw 502 reply. Fixed in #313 (says the server is restarting).
+- Crypto: no ENTER or WATCH coin on screen, so the #311 size line was not seen live.
+
+Reviewer on #313: one must-fix (after hours the lean was measured from the latest price while the quotes were the close's; a symmetric chain read "up side 8 times as wide" with the price 5% lower). Fixed: widths compared from the middle of what is priced; no figure when the price is outside the curve's middle half; no line for index symbols; the line says which price each figure is measured from. Re-review: closed.
+
+Not verified: P5 on market-hours quotes; whether the 45-day ladder reaches the 1 in 10 marks on high-volatility names.
