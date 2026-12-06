@@ -10,7 +10,7 @@ import { buildTickerProjection, type TickerProjectionResp } from "./tickerProjec
 import { settledDailyHistory } from "./settledHistory";
 import { getOptionChainLadder } from "./schwab";
 import { buildThermalHeatmap } from "./thermalHeatmap";
-import { etDate } from "../shared/exchangeCalendar";
+import { etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { barDay } from "../shared/outlookRecord";
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { betaToMarket, conditionalPaths, projectionFigures, type Beta, type PathPoint } from "../shared/stockProjection";
@@ -63,6 +63,13 @@ async function closesByDay(symbol: string, nowMs: number): Promise<Record<string
   return out;
 }
 
+/** The share of today's regular session still to trade: 1 before the open, 0 after the close or on a day with no session. */
+function todayLeft(nowMs: number = Date.now()): number {
+  const day = etDate(nowMs), open = sessionOpenMs(day), close = sessionCloseMs(day);
+  if (open == null || close == null || nowMs >= close) return 0;
+  return nowMs <= open ? 1 : (close - nowMs) / (close - open);
+}
+
 /** P4: the next report, the session of the projection it lands on, and the move options price for it. Null when none is scheduled inside the window or the calendar cannot be read. */
 async function earningsFor(key: string, name: string, mine: TickerProjectionResp, fromOptions: boolean): Promise<StockProjection["earnings"]> {
   if (key.startsWith("$") || !mine.bands.length) return null;
@@ -75,7 +82,7 @@ async function earningsFor(key: string, name: string, mine: TickerProjectionResp
     const timing: EarningsTiming = e.timing === "BMO" || e.timing === "AMC" || e.timing === "DMH" ? e.timing : "UNK";
     // The session whose close first shows the report: the same day for a report before or during the session, the next one after the close (or when the timing is not known).
     const shows = mine.bands.find((b) => (timing === "BMO" || timing === "DMH" ? b.date >= e.date : b.date > e.date));
-    const jump = fromOptions && mine.ivTerm?.length ? earningsJump(mine.ivTerm, e.date, timing, name, etDate()) : null;
+    const jump = fromOptions && mine.ivTerm?.length ? earningsJump(mine.ivTerm, e.date, timing, name, etDate(), todayLeft()) : null;
     const when = `${name} reports earnings on ${fullDate(e.date)}${e.timingLabel ? ` (${e.timingLabel.toLowerCase()})` : ""}${shows ? `, which shows in the close of session ${shows.day} here` : ", after the last session shown"}.`;
     return { date: e.date, timingLabel: e.timingLabel, day: shows?.day ?? null, jumpPct: jump?.jumpPct ?? null, line: `${when} ${jump ? jump.line : "The bands here are not sized from its options, so no move priced for the report can be read."}` };
   } catch { return null; }

@@ -44,7 +44,7 @@ test("a neighbour quoted flat or falling gives no rate; the other side is used, 
 
 test("no extra move priced, no clean stretch, or options that stop short: said, not guessed", () => {
   assert.equal(earningsJump(term(false), "2026-12-15", "AMC", "X", TODAY).state, "none");
-  assert.match(earningsJump(term(false), "2026-12-15", "AMC", "X", TODAY).line, /not pricing an extra move/);
+  assert.match(earningsJump(term(false), "2026-12-15", "AMC", "X", TODAY).line, /No extra move for X's report can be separated out/);
   assert.equal(earningsJump(term(true), "2027-01-20", "AMC", "X", TODAY).state, "unknown");
   // One expiration only, holding the report: nothing to compare with.
   assert.equal(earningsJump([pt("2026-12-18", LUMP)], "2026-12-15", "AMC", "X", TODAY).state, "unknown");
@@ -52,4 +52,18 @@ test("no extra move priced, no clean stretch, or options that stop short: said, 
   const first = earningsJump([pt("2026-12-11", LUMP), pt("2026-12-18", LUMP)], "2026-12-08", "AMC", "X", TODAY);
   assert.ok(Math.abs(first.jumpPct! - 6) < 1e-6);
   assert.match(first.line, /between now and the Dec 11, 2026 expiration/);
+});
+
+test("uneven quotes are 'cannot read', not 'nothing priced'; today's remaining session is counted when the stretch starts now", () => {
+  // The expiration before the report is quoted with MORE total variance than the one holding it.
+  const uneven = [{ ...pt("2026-12-11"), w: 0.02 }, { ...pt("2026-12-18"), w: 0.015 }, pt("2026-12-23")];
+  const u = earningsJump(uneven, "2026-12-15", "AMC", "X", TODAY);
+  assert.equal(u.state, "unknown");
+  assert.match(u.line, /quoted too unevenly/);
+  // Monday before the open, report that evening, first expiry Friday: five sessions lie ahead, today's included.
+  const MON = "2026-12-07";
+  const w = (expiry: string, sessions: number, lump = 0) => ({ expiry, T: (Date.parse(expiry) - Date.parse(MON)) / (365 * 86_400_000), w: RATE * sessions + lump });
+  const t = [w("2026-12-11", 5, LUMP), w("2026-12-18", 10, LUMP)];
+  assert.ok(Math.abs(earningsJump(t, "2026-12-07", "AMC", "X", MON, 1).jumpPct! - 6) < 1e-6, "with today's session counted the lump is exact");
+  assert.ok(earningsJump(t, "2026-12-07", "AMC", "X", MON, 0).jumpPct! > 6, "left out, one session of ordinary variance is read as the report's");
 });
