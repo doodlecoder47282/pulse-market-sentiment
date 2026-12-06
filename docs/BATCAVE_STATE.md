@@ -7,6 +7,13 @@ Updated: 2026-10-14. This is a compact handoff, not a live-health certificate.
 
 
 
+## 2026-12-06 (overnight): collector, areas, copy image, flow audit
+
+Shipped #291 and #293 to #297; #298 in CI. Detail, findings with numbers and what is not verified:
+docs/MASTER_FIX_LIST.md, "Night of 2026-12-05 to 12-06". Rules learned: CI runs only on `feat/**` and
+`main`; there is no local type check in the replaced container; ask the owner one multiple-choice question
+when two guesses at a layout complaint have missed (it settled "too wide" in one answer).
+
 ## 2026-12-04: one environment, and it is the one the owner uses
 
 Live address: `pleasant-reprieve-pulse.up.railway.app` (Railway project "miraculous-inspiration", environment "Pulse", connected to `main` since 8:12 PM ET). The second environment "production" was deleted at 10:58 PM ET on the owner's instruction. From 11-23 to 12-04 the owner's address had been frozen on #153; detail in docs/MASTER_FIX_LIST.md ("Where the site runs").

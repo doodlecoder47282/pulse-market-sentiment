@@ -33,6 +33,60 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## Night of 2026-12-05 to 12-06: what shipped, what was found, what is next
+
+Workspace note: the build container was replaced. The repository is at `/home/claude/pulse-market-sentiment`
+with one worktree per branch; `npm ci` fails there and package installs are refused, so there is no local
+type check and CI is the only one. CI runs only on `main` and `feat/**` branches (a `fix/` branch gets no
+run), and its report is pushed to the `ci-reports-quant` branch.
+
+| PR | What | State |
+|---|---|---|
+| #288 to #290 | Crypto tiers and profile table; stock projection on Models (P1 to P3) | live |
+| #291 | Option-activity collector: full chain of SPY, $SPX, QQQ every 5 minutes, to 400 days, widest strike band; bid/ask kept per step; next-session open interest (`contract_oi_next`) | live, first collection Monday 12-07 |
+| #293 | Gamma map: Copy image / Save image (drawn on a canvas from the card's data); laptop scale 15px; the market strip pinned only at 900 px of height | live |
+| #294 | Crypto: listed coins get their top-10 holder read first, retried in 2 minutes; a late read is written to the signal row and counted only if read within 15 minutes and before the peak | live |
+| #295 | Unusual-volume areas on the Chart tab (`shared/volumeAreas.ts`), with dates, marked on the copied gamma map | live |
+| #296 | Flow audit fixes (below) | live |
+| #297 | Dates in full (`shared/fullDate.ts`) | merged |
+| #298 | Reading column of 1120 px on the Chart tab; gamma map and areas ladder sized to content; page capped at 1440 px | in CI |
+
+Found, with numbers:
+- Crypto profile (live, 12-06 1:50 AM ET): 4,519 graded first signals, 245 winners of 1,618 with a known
+  outcome. Attention marks do not separate winners. Two weak separators only: site score (17.8% against
+  13.1%) and a low upper-wick share on the early tape (22.8% against 13.4%, n=279). Top-10 holders and the
+  launch bundle were recorded on no coin with a known outcome, which is what #294 addresses for holders.
+  The launch bundle is still unrecorded.
+- Flow audit (owner: "make sure all calcs ... calculated correctly"). Right: off-exchange levels, the
+  per-contract unusual list. Wrong, all in the flow scan: a one-cent slack filed a trade at the bid of a
+  one-cent-wide market as "at the ask" (scan tag and the alert path's `sideOfPrint`); open interest 0
+  before posting read as a new strike; the 15-day sum taken after a 200-row cut; an unknown quote printed
+  as "the middle". The side rule is now `shared/flowTag.ts`: on the edge, or within a fifth of the spread
+  (at most a cent) and nearer to it. Expect fewer "at the ask" tags and fewer whale alerts; the graded
+  whale record mixes the old and new rule from 12-06.
+- The owner compared "590 call expires 01/08" with thinkorswim's December 8 chain. The contract was the
+  January 8, 2027 one. Expirations now print in full with days out, and each row shows the option price.
+- Unusual-volume areas on real SPY bars (12-06, 3:55 AM ET): 744 bars, 32 unusual, $31.4B of $288.1B.
+  The two heaviest areas hit the 1.2% width cap and touch, covering most of November 20's range: on a
+  trending high-volume day the area is the day's range, too wide to be a level. To tighten before use.
+- Measured at 1232x755: the header and strip held 161 px pinned (21%); now 69 px.
+
+Owner directions recorded this night:
+- "Unusual volume is how we calculate dark pool areas": price areas from unusual volume. The card says
+  what they are not (bar volume is on and off exchange together).
+- Not ready to sell under those names: the off-exchange levels are a sample (one trade per quote read);
+  the unusual-flow record starts Monday. Redistribution terms (Schwab, OPRA, FINRA) unread.
+- The order-flow rebuild framework (bursts, structure matching, confidence score, calendar context,
+  next-day open interest, Chart-tab block and Signals picker) stands; #291 is its collection layer.
+
+Not verified: the collector's strike reach on a far SPY expiration (read "Read so far today" Monday);
+whether the public Solana RPC answers holder reads; the clipboard path in Safari (the buttons were not
+clicked on the owner's machine); the SPY header price against the Chart tab (723.29 at -0.66% against
+728.11: most likely the after-hours last with its change from the close, unlabelled; raw fields unread).
+
+Next: merge #298 and read it live; tighten the areas; save and grade areas; Monday-open checks (section 5);
+then Models P4 to P9, the Crypto no-input output, and the tab-by-tab list.
+
 ## Stock projections on the Models tab: the build list (owner direction, 2026-12-05 evening)
 
 Asked for: a projection for any ticker on the Models tab, in the look of the SPX projection, calculated from the desk's own variables (the path model, VIX, SPX, regime, the stock's basket, notional GEX), with SPX the specialty. Then back to this list.
