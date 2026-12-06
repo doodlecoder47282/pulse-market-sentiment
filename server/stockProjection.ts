@@ -67,13 +67,15 @@ async function closesByDay(symbol: string, nowMs: number): Promise<Record<string
 async function earningsFor(key: string, name: string, mine: TickerProjectionResp, fromOptions: boolean): Promise<StockProjection["earnings"]> {
   if (key.startsWith("$") || !mine.bands.length) return null;
   try {
-    const e = (await buildTickerCalendar(key)).nextEarnings;
+    // The calendar read can hang for seconds; the projection does not wait for it past two.
+    const cal = await Promise.race([buildTickerCalendar(key), new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
+    const e = cal?.nextEarnings ?? null;
     const lastDate = mine.bands[mine.bands.length - 1].date;
     if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(e.date) || e.date > lastDate) return null;
     const timing: EarningsTiming = e.timing === "BMO" || e.timing === "AMC" || e.timing === "DMH" ? e.timing : "UNK";
     // The session whose close first shows the report: the same day for a report before or during the session, the next one after the close (or when the timing is not known).
     const shows = mine.bands.find((b) => (timing === "BMO" || timing === "DMH" ? b.date >= e.date : b.date > e.date));
-    const jump = fromOptions && mine.ivTerm?.length ? earningsJump(mine.ivTerm, e.date, timing, name) : null;
+    const jump = fromOptions && mine.ivTerm?.length ? earningsJump(mine.ivTerm, e.date, timing, name, etDate()) : null;
     const when = `${name} reports earnings on ${fullDate(e.date)}${e.timingLabel ? ` (${e.timingLabel.toLowerCase()})` : ""}${shows ? `, which shows in the close of session ${shows.day} here` : ", after the last session shown"}.`;
     return { date: e.date, timingLabel: e.timingLabel, day: shows?.day ?? null, jumpPct: jump?.jumpPct ?? null, line: `${when} ${jump ? jump.line : "The bands here are not sized from its options, so no move priced for the report can be read."}` };
   } catch { return null; }

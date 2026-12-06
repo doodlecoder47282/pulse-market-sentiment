@@ -1,42 +1,55 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { earningsJump, type TermPoint } from "../../shared/earningsJump";
+import { earningsJump, sessionsBetween, type TermPoint } from "../../shared/earningsJump";
 
-// Ordinary variance 0.09 a year (30% vol), plus a report worth (6%)^2 = 0.0036 that lands before the second expiry.
-const DAY = 1 / 365, RATE = 0.09, LUMP = 0.06 ** 2;
-const term = (withLump: boolean): TermPoint[] => [
-  { expiry: "2026-12-11", T: 5 * DAY, w: RATE * 5 * DAY },
-  { expiry: "2026-12-18", T: 12 * DAY, w: RATE * 12 * DAY + (withLump ? LUMP : 0) },
-  { expiry: "2026-12-24", T: 18 * DAY, w: RATE * 18 * DAY + (withLump ? LUMP : 0) },
-];
+// Friday expirations from Friday 2026-12-04 as "today". Ordinary variance 0.0003 a session; the report adds (6%)^2 = 0.0036.
+const TODAY = "2026-12-04", RATE = 0.0003, LUMP = 0.06 ** 2;
+const pt = (expiry: string, lump = 0): TermPoint => ({ expiry, T: (Date.parse(expiry) - Date.parse(TODAY)) / (365 * 86_400_000), w: RATE * sessionsBetween(TODAY, expiry) + lump });
+const term = (withLump: boolean): TermPoint[] => [pt("2026-12-11"), pt("2026-12-18", withLump ? LUMP : 0), pt("2026-12-23", withLump ? LUMP : 0)];
 
-test("the report's own move is the lump left after the ordinary rate is taken off", () => {
-  const j = earningsJump(term(true), "2026-12-15", "AMC", "NVDA");
+test("sessions are counted on the exchange calendar: a weekend is no session", () => {
+  assert.equal(sessionsBetween("2026-12-04", "2026-12-07"), 1);
+  assert.equal(sessionsBetween("2026-12-04", "2026-12-11"), 5);
+  assert.equal(sessionsBetween("2026-12-11", "2026-12-11"), 0);
+});
+
+test("the report's own move is the lump left after the ordinary rate per session is taken off", () => {
+  const j = earningsJump(term(true), "2026-12-15", "AMC", "NVDA", TODAY);
   assert.equal(j.state, "ok");
   assert.equal(j.expiry, "2026-12-18");
   assert.ok(Math.abs(j.jumpPct! - 6) < 1e-6, String(j.jumpPct));
-  assert.match(j.line, /^For the report by itself, options price a move of about 6\.0% either way \(one standard deviation\)/);
+  assert.ok(Math.abs(j.typicalPct! - 6 * Math.sqrt(2 / Math.PI)) < 1e-6);
+  assert.match(j.line, /^For the report by itself, options price a typical move of about 4\.8%, up or down \(one standard deviation is 6\.0%\)/);
+  assert.match(j.line, /The bands above include it, spread across the sessions between the 2026-12-11 and 2026-12-18 expirations; they hold all of it from 2026-12-18\./);
   assert.match(j.line, /not a forecast\.$/);
 });
 
 test("a report after the close belongs to the next expiration, one before the open to the same day's", () => {
-  // Report on the 18th, after the close: the 18th's options expire before the move, so the 24th's hold it.
-  const t: TermPoint[] = [term(false)[0], { ...term(false)[1] }, { expiry: "2026-12-24", T: 18 * DAY, w: RATE * 18 * DAY + LUMP }, { expiry: "2026-12-31", T: 25 * DAY, w: RATE * 25 * DAY + LUMP }];
-  assert.equal(earningsJump(t, "2026-12-18", "AMC", "X").expiry, "2026-12-24");
-  assert.equal(earningsJump(t, "2026-12-18", "UNK", "X").expiry, "2026-12-24");
-  assert.equal(earningsJump(term(true), "2026-12-18", "BMO", "X").expiry, "2026-12-18");
+  const t = [pt("2026-12-11"), pt("2026-12-18"), pt("2026-12-23", LUMP), pt("2026-12-31", LUMP)];
+  assert.equal(earningsJump(t, "2026-12-18", "AMC", "X", TODAY).expiry, "2026-12-23");
+  assert.equal(earningsJump(t, "2026-12-18", "UNK", "X", TODAY).expiry, "2026-12-23");
+  assert.equal(earningsJump(term(true), "2026-12-18", "BMO", "X", TODAY).expiry, "2026-12-18");
+});
+
+test("a neighbour quoted flat or falling gives no rate; the other side is used, and the higher rate wins", () => {
+  // After the report the next expiration is quoted BELOW the one holding it (the premium is gone): that stretch is unusable.
+  const crushed = [pt("2026-12-11"), pt("2026-12-18", LUMP), { ...pt("2026-12-23"), w: pt("2026-12-18", LUMP).w - 0.0002 }];
+  const j = earningsJump(crushed, "2026-12-15", "AMC", "X", TODAY);
+  assert.equal(j.state, "ok");
+  assert.ok(Math.abs(j.jumpPct! - 6) < 1e-6, "the rate came from the stretch before, not from zero");
+  // Both sides usable, one busier: the higher rate is taken off, so the lump is the smaller one.
+  const busy = [pt("2026-12-11"), pt("2026-12-18", LUMP), { ...pt("2026-12-23", LUMP), w: pt("2026-12-23", LUMP).w + 0.0009 }];
+  assert.ok(earningsJump(busy, "2026-12-15", "AMC", "X", TODAY).jumpPct! < 6);
 });
 
 test("no extra move priced, no clean stretch, or options that stop short: said, not guessed", () => {
-  assert.equal(earningsJump(term(false), "2026-12-15", "AMC", "X").state, "none");
-  assert.match(earningsJump(term(false), "2026-12-15", "AMC", "X").line, /not pricing an extra move/);
-  assert.equal(earningsJump(term(true), "2027-01-20", "AMC", "X").state, "unknown");
+  assert.equal(earningsJump(term(false), "2026-12-15", "AMC", "X", TODAY).state, "none");
+  assert.match(earningsJump(term(false), "2026-12-15", "AMC", "X", TODAY).line, /not pricing an extra move/);
+  assert.equal(earningsJump(term(true), "2027-01-20", "AMC", "X", TODAY).state, "unknown");
   // One expiration only, holding the report: nothing to compare with.
-  assert.equal(earningsJump([term(true)[1]], "2026-12-15", "AMC", "X").state, "unknown");
+  assert.equal(earningsJump([pt("2026-12-18", LUMP)], "2026-12-15", "AMC", "X", TODAY).state, "unknown");
   // The report is before the first expiration: the stretch after it gives the ordinary rate.
-  const first = earningsJump([{ expiry: "2026-12-11", T: 5 * DAY, w: RATE * 5 * DAY + LUMP }, { expiry: "2026-12-18", T: 12 * DAY, w: RATE * 12 * DAY + LUMP }], "2026-12-08", "AMC", "X");
+  const first = earningsJump([pt("2026-12-11", LUMP), pt("2026-12-18", LUMP)], "2026-12-08", "AMC", "X", TODAY);
   assert.ok(Math.abs(first.jumpPct! - 6) < 1e-6);
-  // A later expiration quoted with less total variance is flattened, never turned into a negative rate.
-  const noisy = earningsJump([term(true)[0], term(true)[1], { expiry: "2026-12-24", T: 18 * DAY, w: 0.001 }], "2026-12-15", "AMC", "X");
-  assert.ok(noisy.state === "ok" && noisy.jumpPct! > 0);
+  assert.match(first.line, /between now and the Dec 11, 2026 expiration/);
 });
