@@ -306,7 +306,7 @@ export function BacktestPanel({ defaultHorizon = "daily" as BacktestHorizon }: {
           {!empty && !isLoading && (
             <>
               <div className="hscroll-contain rounded border border-border/40">
-                <table className="w-full border-collapse font-mono text-[11px]">
+                <table className="w-full border-collapse font-mono text-[11px] lg:w-auto lg:[&_td]:pr-6 lg:[&_th]:pr-6">
                   <thead className="bg-black/50 text-muted-foreground">
                     <tr className="border-b border-border/40">
                       <th className="px-2 py-1.5 text-left text-[11px] uppercase tracking-wider">Level</th>

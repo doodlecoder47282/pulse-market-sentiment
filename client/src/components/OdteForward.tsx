@@ -499,7 +499,7 @@ export default function OdteForward() {
 
           {showLevels && (
             <div className="mt-2 overflow-x-auto" data-testid="odte-level-map">
-              <table className="w-full text-[11px] font-mono">
+              <table className="w-full text-[11px] font-mono lg:w-auto lg:[&_td]:pr-6 lg:[&_th]:pr-6">
                 <thead className="text-muted-foreground">
                   <tr className="text-left">
                     <th className="py-1 pr-2 font-normal">Level</th>
