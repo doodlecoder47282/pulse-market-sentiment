@@ -51,6 +51,7 @@ import { derivsRecord, type DerivsSnapshot } from "../shared/cryptoFunding";
 import { volumeAcceleration } from "../shared/cryptoFlow";
 import { candidatesReadout } from "../shared/cryptoCandidates";
 import { tierReadout } from "../shared/cryptoTiers";
+import { profileReadout } from "../shared/cryptoProfile";
 import { SECOND_LOOK_VERDICT, SECOND_LOOK_VERSION, secondLookDue, secondLookReadout, type LookRow, type SecondLookMeta } from "../shared/secondLook";
 import { parseJupiterPrices, jupiterCheck, narrativeCounts, JUP_MAX_IDS, type JupState } from "./sources/dexCross";
 import {
@@ -1881,6 +1882,8 @@ export function getCryptoReplay(now: number = Date.now()): CryptoReplay {
         fomo: f.fomo ?? null, meme: f.meme ?? null, narrativeHits: Array.isArray(f.narrativeHits) ? f.narrativeHits : null,
         boosted: f.boosted ?? null, pumpfunGraduate: f.pumpfunGraduate ?? null, bskyMentions1h: f.bskyMentions1h ?? null,
         gates: parseGateEvidence(f.gates),
+        // The first readable tape and the launch bundle, both read after the signal (shared/cryptoProfile.ts).
+        ...({ candles: f.candles ?? null, bundle: f.bundle ?? null } as object),
       },
       look: f.look && typeof f.look === "object" ? f.look : null,
     };
@@ -1891,7 +1894,7 @@ export function getCryptoReplay(now: number = Date.now()): CryptoReplay {
   const lookRows = like.filter((r) => r.verdict === SECOND_LOOK_VERDICT);
   // Candidate rule sets over the same rows (shared/cryptoCandidates.ts): a what-if readout, never a verdict.
   const data = {
-    ...buildReplay(firstRows, now), candidates: candidatesReadout(firstRows), tiers: tierReadout(firstRows),
+    ...buildReplay(firstRows, now), candidates: candidatesReadout(firstRows), tiers: tierReadout(firstRows), profile: profileReadout(firstRows),
     secondLook: { ...secondLookReadout(lookRows, firstPerCoin(firstRows)), noRow: secondLookNoRowCounts() },
   };
   replayCache = { at: now, data };

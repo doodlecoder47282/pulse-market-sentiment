@@ -1301,6 +1301,25 @@ function ReplayCard() {
             <div className="mt-0.5 text-muted-foreground">{r.reeval.gateEvidence ? `Decision-time gate evidence recorded on ${r.reeval.gateEvidence.recorded} of ${r.reeval.gateEvidence.of} first signals. ` : ""}{r.reeval.unchecked.length ? `Still unchecked on older rows: ${r.reeval.unchecked.join("; ")}. ` : r.reeval.gateEvidence.of > 0 ? "The four recorded gates (sustained flow, Jupiter, 1 h sells, desk risk) were re-checked on every first signal; other rule differences are not covered. " : "No first signals yet. "}{r.reeval.lookAhead}</div>
           </section>
 
+          {(r as any).profile && (
+            <section data-testid="crypto-replay-profile">
+              <div className="text-[11px] font-medium text-muted-foreground">What the coins that reached 2x or the target had that the rest did not ({(r as any).profile.version})</div>
+              <p className="mt-0.5 text-muted-foreground">{(r as any).profile.wins} of the {(r as any).profile.priced} coins with a known outcome touched 2x or the target. Each stored number is split at its middle value and the two halves compared.</p>
+              {((r as any).profile.separating as Array<{ key: string; line: string; when: string }>).length === 0
+                ? <p className="mt-1 text-foreground" data-testid="crypto-profile-none">No stored number separates them by the screen below.</p>
+                : <ul className="mt-1 space-y-1.5" data-testid="crypto-profile-separating">
+                    {((r as any).profile.separating as Array<{ key: string; line: string; when: string }>).map((x) => (
+                      <li key={x.key} className="rounded border border-border/40 p-2"><p className="text-foreground">{x.line}</p><p className="mt-0.5 text-muted-foreground">Known at: {x.when}.</p></li>
+                    ))}
+                  </ul>}
+              <details className="mt-1">
+                <summary className="flex min-h-[44px] cursor-pointer items-center text-muted-foreground lg:min-h-0">The numbers that did not separate them, or were recorded on too few coins ({((r as any).profile.rest as unknown[]).length})</summary>
+                <ul className="mt-1 space-y-1">{((r as any).profile.rest as Array<{ key: string; line: string }>).map((x) => <li key={x.key} className="text-muted-foreground">{x.line}</li>)}</ul>
+              </details>
+              {((r as any).profile.caveats as string[]).map((c, k) => <p key={k} className="mt-1 text-muted-foreground">{c}</p>)}
+            </section>
+          )}
+
           {(r as any).tiers && (
             <section data-testid="crypto-replay-tiers">
               <div className="text-[11px] font-medium text-muted-foreground">How coins have done by the attention they had at the first signal ({(r as any).tiers.version})</div>
