@@ -10,11 +10,14 @@ import { buildTickerProjection, type TickerProjectionResp } from "./tickerProjec
 import { settledDailyHistory } from "./settledHistory";
 import { getOptionChainLadder } from "./schwab";
 import { buildThermalHeatmap } from "./thermalHeatmap";
-import { etDate } from "../shared/exchangeCalendar";
+import { etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { barDay } from "../shared/outlookRecord";
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { betaToMarket, conditionalPaths, projectionFigures, type Beta, type PathPoint } from "../shared/stockProjection";
 import { gradeProjections, projectionRecord, saveProjection } from "./projectionRecordStore";
+import { buildTickerCalendar } from "./tickerCalendar";
+import { earningsJump, type EarningsTiming } from "../shared/earningsJump";
+import { fullDate } from "../shared/fullDate";
 
 export const PROJECTION_SESSIONS = 10;
 const MARKET = "SPY";
@@ -36,6 +39,8 @@ export interface StockProjection {
   figures: { range: string; strong: string; weak: string } | null;
   figuresDay: number;
   notes: string[];
+  /** The stock's next earnings report, when it falls inside the projection: the session it lands on and the move options price for it (build list P4). */
+  earnings: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
   /** The saved-and-graded coverage of these bands (shared/projectionRecord.ts); null when there is no record to show. */
   record: { ticker: string; all: string } | null;
 }
@@ -58,11 +63,36 @@ async function closesByDay(symbol: string, nowMs: number): Promise<Record<string
   return out;
 }
 
+/** The share of today's regular session still to trade: 1 before the open, 0 after the close or on a day with no session. */
+function todayLeft(nowMs: number = Date.now()): number {
+  const day = etDate(nowMs), open = sessionOpenMs(day), close = sessionCloseMs(day);
+  if (open == null || close == null || nowMs >= close) return 0;
+  return nowMs <= open ? 1 : (close - nowMs) / (close - open);
+}
+
+/** P4: the next report, the session of the projection it lands on, and the move options price for it. Null when none is scheduled inside the window or the calendar cannot be read. */
+async function earningsFor(key: string, name: string, mine: TickerProjectionResp, fromOptions: boolean): Promise<StockProjection["earnings"]> {
+  if (key.startsWith("$") || !mine.bands.length) return null;
+  try {
+    // The calendar read can hang for seconds; the projection does not wait for it past two.
+    const cal = await Promise.race([buildTickerCalendar(key), new Promise<null>((r) => setTimeout(() => r(null), 2000))]);
+    const e = cal?.nextEarnings ?? null;
+    const lastDate = mine.bands[mine.bands.length - 1].date;
+    if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(e.date) || e.date > lastDate) return null;
+    const timing: EarningsTiming = e.timing === "BMO" || e.timing === "AMC" || e.timing === "DMH" ? e.timing : "UNK";
+    // The session whose close first shows the report: the same day for a report before or during the session, the next one after the close (or when the timing is not known).
+    const shows = mine.bands.find((b) => (timing === "BMO" || timing === "DMH" ? b.date >= e.date : b.date > e.date));
+    const jump = fromOptions && mine.ivTerm?.length ? earningsJump(mine.ivTerm, e.date, timing, name, etDate(), todayLeft()) : null;
+    const when = `${name} reports earnings on ${fullDate(e.date)}${e.timingLabel ? ` (${e.timingLabel.toLowerCase()})` : ""}${shows ? `, which shows in the close of session ${shows.day} here` : ", after the last session shown"}.`;
+    return { date: e.date, timingLabel: e.timingLabel, day: shows?.day ?? null, jumpPct: jump?.jumpPct ?? null, line: `${when} ${jump ? jump.line : "The bands here are not sized from its options, so no move priced for the report can be read."}` };
+  } catch { return null; }
+}
+
 export async function buildStockProjection(raw: string, nowMs: number = Date.now()): Promise<StockProjection> {
   const key = tickerSpelling(raw), name = key.replace(/^\$/, "");
   const hit = _held.get(key);
   if (hit && nowMs - hit.at < 60_000) return hit.value;
-  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), record: null });
+  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), earnings: null, record: null });
 
   let mine: TickerProjectionResp;
   try { mine = await buildTickerProjection(key, PROJECTION_SESSIONS); }
@@ -107,6 +137,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
     bands: mine.bands, beta, betaWhy, paths, levels,
     figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay, fromOptions }), figuresDay,
     notes: notesFor(fromOptions),
+    earnings: await earningsFor(key, name, mine, fromOptions),
     record: null,
   };
   // P9: save this session's bands once, grade the rows whose target date has settled, and attach the record.
