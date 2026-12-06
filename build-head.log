@@ -1,0 +1,40 @@
+[2m../dist/public/[22m[2massets/[22m[36mOdteForward-2cYs6DNu.js          [39m[1m[2m 27.96 kB[22m[1m[22m[2m │ gzip:   9.43 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mThermalSurface3D-BVgH7Kx2.js     [39m[1m[2m 29.32 kB[22m[1m[22m[2m │ gzip:  10.84 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mThermalHeatmap-BLBn8oAC.js       [39m[1m[2m 29.51 kB[22m[1m[22m[2m │ gzip:  10.27 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mCosmosPanel-B18G0HCe.js          [39m[1m[2m 29.52 kB[22m[1m[22m[2m │ gzip:   7.78 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mLiveOdteTracker-BtHQKEaa.js      [39m[1m[2m 31.82 kB[22m[1m[22m[2m │ gzip:   8.52 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mMLProjectionPanel-M-V_9lyb.js    [39m[1m[2m 32.03 kB[22m[1m[22m[2m │ gzip:  10.37 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mWhaleFlowPanel-ZRFtLHJE.js       [39m[1m[2m 44.92 kB[22m[1m[22m[2m │ gzip:  10.66 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mHeatseeker-DZfWKIzb.js           [39m[1m[2m 48.96 kB[22m[1m[22m[2m │ gzip:  14.55 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mFlowPanel-xto3cw98.js            [39m[1m[2m 55.84 kB[22m[1m[22m[2m │ gzip:  14.92 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mTickerDesk-emEc-nTa.js           [39m[1m[2m 90.84 kB[22m[1m[22m[2m │ gzip:  27.38 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-radix-D-APmcLM.js         [39m[1m[2m 99.97 kB[22m[1m[22m[2m │ gzip:  29.40 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mChartPanel-pB0hjna5.js           [39m[1m[2m109.82 kB[22m[1m[22m[2m │ gzip:  29.05 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mRegimePanel-DiDdfRgZ.js          [39m[1m[2m126.39 kB[22m[1m[22m[2m │ gzip:  30.36 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mModelsPanel-B1bbFyBO.js          [39m[1m[2m139.05 kB[22m[1m[22m[2m │ gzip:  35.48 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mCryptoPanel-BNmCnXhB.js          [39m[1m[2m139.35 kB[22m[1m[22m[2m │ gzip:  39.96 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-markdown-BV_NEIX5.js      [39m[1m[2m141.60 kB[22m[1m[22m[2m │ gzip:  41.66 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mTradeDesk-JMSzhe84.js            [39m[1m[2m161.60 kB[22m[1m[22m[2m │ gzip:  40.49 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-charts-Cqv4MF3m.js        [39m[1m[2m272.93 kB[22m[1m[22m[2m │ gzip:  62.77 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mindex-CaqeTx29.js                [39m[1m[2m450.78 kB[22m[1m[22m[2m │ gzip: 127.08 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-three-D3dLVpBC.js         [39m[1m[2m493.34 kB[22m[1m[22m[2m │ gzip: 123.93 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-CE3twUbn.js               [39m[1m[2m598.35 kB[22m[1m[22m[2m │ gzip: 198.39 kB[22m
+[32m✓ built in 8.38s[39m
+building server...
+▲ [WARNING] Duplicate key "target" in object literal [duplicate-object-key]
+
+    tsconfig.json:11:4:
+      11 │     "target": "ES2022",
+         ╵     ~~~~~~~~
+
+  The original key "target" is here:
+
+    tsconfig.json:8:4:
+      8 │     "target": "ES2022",
+        ╵     ~~~~~~~~
+
+1 warning
+
+  dist/index.cjs  3.0mb ⚠️
+
+⚡ Done in 254ms

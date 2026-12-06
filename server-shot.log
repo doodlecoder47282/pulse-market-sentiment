@@ -1,0 +1,334 @@
+3:07:31 PM [security] BATCAVE_ACCESS_KEY not set: /api is open on loopback 127.0.0.1 only.
+3:07:31 PM [security] Schwab tokens: encrypted with the local key file /home/runner/.batcave/token.key.
+[odteTracker] started, polling every 60000ms in session (60000ms off-hours) for ATM ±20 0DTE $SPX contracts
+[pump] listener started (api.mainnet-beta.solana.com); restored 12 recent launches
+[crypto] engines started — scanner/momentum/narratives/security/social/grader + watchdog
+[mmScheduler] started — 10:00/13:00/15:30 ET snapshots, 16:30 ET grading (weekdays only, holidays skipped)
+[discordScheduler] started — daily 9:30 ET + 9:30 0DTE pre-open scan + 10:00 regime snapshot + 30-min cadence (10:00–16:00 ET) + 0DTE bangers (9:45–15:45 ET), alerts on level breaks + gamma flips + macro news
+[tradeEnv] watch started — 60s cadence, alerts on LOADED/STRIKE transitions, 30min refire cap
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[outcomeGrader] started — 30-min cadence, grades whale + regime predictions
+[schwab] not authenticated, returning empty candles
+[seedSpotHistory] no bars available from Schwab, spotHistory not seeded
+[dbBackup] started — daily snapshots, retention 7
+[scheduler] seedSpotHistory: seeded=0 oldestTs=null newestTs=null
+[playbookScheduler] started — 9:00 ET lock + 5min drift refresh
+[regimeHistoryTicker] started — 60s cadence during 9:00–16:00 ET
+[ml-service] starting on port 5001 (cwd=/home/runner/work/pulse-market-sentiment/pulse-market-sentiment/ml_service, py=python3)
+[stockBars] started: 15 min passes, 43 symbols
+[hazard] backfiller started — full sweep at boot, 6h freshness ticks
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[canary] watch started — 5min cadence RTH, divergence/alarm to Discord, 4h refire cap
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[exitBrain] started — 30s eval cadence, hard stop bid <= 0.80 x entry ask, exit≥75 trim≥55
+[flowAlerts] started — 30s eval, WHALE-ONLY (prem≥$2.5M, vol/OI≥15x OR new-strike, AT_ASK, dte 1-3), 60s coalesce
+[flowAlerts] dedup hydrated — 0 keys from whale_alerts (last 18h)
+[schwab] background token refresh cycle started (10min interval)
+[ml:datalog] started: features + forecasts every 5 min in RTH; minute bars, scoring and daily coverage after the close
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[stockBars] refresh, expected 2026-12-04: fetched=0 cached=0 failed=43 behind=0 (failed: TSLA,NVDA,AAPL,MSFT,META,GOOGL,AMZN,AMD,AVGO,PLTR,COIN,MSTR,NFLX,BAC,JPM,F,CPER,USO,FXA,FXY,UUP,TIP,LLY,XOM,UNH,WMT,JNJ,V,MA,PG,HD,CVX,KO,MRK,ORCL,CRM,COST,ABBV,PEP,MCD,CAT,GE,RSP) | TSLA: Schwab not connected | NVDA: Schwab not connected | AAPL: Schwab not connected | MSFT: Schwab not connected | META: Schwab not connected | GOOGL: Schwab not connected | AMZN: Schwab not connected | AMD: Schwab not connected
+3:07:31 PM [express] serving on 127.0.0.1:5070
+[ml:retrain] disabled: requires non-demo edition and PULSE_ML_RETRAIN_ENABLED=1
+[ml-service] /usr/bin/python3: No module named uvicorn
+[ml-service] exited code=1 signal=null
+[ml-service] restarting in 2000ms (attempt 1/3)
+[voices] warmed cache: 29 items, X disabled
+3:07:32 PM [express] GET /api/health 200 in 3ms
+[ml-service] starting on port 5001 (cwd=/home/runner/work/pulse-market-sentiment/pulse-market-sentiment/ml_service, py=python3)
+[ml-service] /usr/bin/python3: No module named uvicorn
+[ml-service] exited code=1 signal=null
+[ml-service] restarting in 4000ms (attempt 2/3)
+3:07:35 PM [express] GET /api/health 200 in 2ms
+3:07:36 PM [express] GET /api/health 200 in 2ms
+3:07:36 PM [express] GET /api/schwab/status 200 in 5ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:07:36 PM [express] GET /api/quotes 200 in 1ms
+[schwab] not authenticated, returning empty candles
+3:07:36 PM [express] GET /api/odte/map 503 in 2ms
+3:07:36 PM [express] GET /api/alerts 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:07:36 PM [express] GET /api/regime/headline 200 in 2ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty quotes
+3:07:36 PM [express] GET /api/trade-environment 200 in 4ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:07:36 PM [express] GET /api/scoreboard 200 in 6ms
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:07:36 PM [express] GET /api/regime 200 in 5ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:07:36 PM [express] GET /api/odte/level-record 200 in 1ms
+3:07:36 PM [express] GET /api/headline 200 in 3ms
+3:07:36 PM [express] GET /api/macro 200 in 90ms
+3:07:36 PM [express] GET /api/econ-week 200 in 237ms
+3:07:36 PM [express] GET /api/snapshot 200 in 346ms
+[ml-service] starting on port 5001 (cwd=/home/runner/work/pulse-market-sentiment/pulse-market-sentiment/ml_service, py=python3)
+[ml-service] /usr/bin/python3: No module named uvicorn
+[ml-service] exited code=1 signal=null
+[ml-service] restarting in 6000ms (attempt 3/3)
+[hazard] backfill — added=0 chunksOk=0 empty=19 coverage=0d
+[backtest] boot rebuild (empty)…
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[ml-service] starting on port 5001 (cwd=/home/runner/work/pulse-market-sentiment/pulse-market-sentiment/ml_service, py=python3)
+[ml-service] /usr/bin/python3: No module named uvicorn
+[ml-service] exited code=1 signal=null
+[ml-service] max restarts hit, giving up
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:08:07 PM [express] GET /api/headline 200 in 3ms
+[schwab] not authenticated, returning empty quotes
+3:08:07 PM [express] GET /api/ticker-context 200 in 2ms
+3:08:07 PM [express] GET /api/ticker-range 200 in 2ms
+3:08:07 PM [express] GET /api/heatmap/thermal 503 in 0ms
+[schwab] not authenticated, returning empty quotes
+3:08:07 PM [express] GET /api/offexchange/levels 200 in 1ms
+3:08:07 PM [express] GET /api/flow/unusual 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+3:08:07 PM [express] GET /api/ticker-play-record 200 in 2ms
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:08:07 PM [express] GET /api/volume-areas 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+3:08:07 PM [express] GET /api/ticker-lean 200 in 1ms
+[schwab] not authenticated, returning empty candles
+3:08:07 PM [express] GET /api/ohlc 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:08:07 PM [express] GET /api/ticker-calendar 200 in 253ms
+3:08:07 PM [express] GET /api/gamma-levels 503 in 206ms
+3:08:07 PM [express] GET /api/alpha-news 200 in 551ms
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:08:14 PM [express] GET /api/headline 200 in 3ms
+3:08:14 PM [express] GET /api/chain-audit 503 in 2ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:08:14 PM [express] GET /api/stock-projection 200 in 2ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:08:14 PM [express] GET /api/models 200 in 99ms
+3:08:15 PM [express] GET /api/chain-audit 503 in 1ms
+[schwab] not authenticated, returning empty candles
+3:08:21 PM [express] GET /api/headline 200 in 2ms
+3:08:21 PM [express] GET /api/heatseeker 503 in 1ms
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:08:28 PM [express] GET /api/headline 200 in 2ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:08:28 PM [express] GET /api/desk/board 200 in 4ms
+[schwab] not authenticated, returning empty candles
+3:08:36 PM [express] GET /api/headline 200 in 2ms
+3:08:36 PM [express] GET /api/layout/regime 200 in 1ms
+[schwab] not authenticated, returning empty candles
+3:08:36 PM [express] GET /api/ofi 200 in 2ms
+[schwab] not authenticated, returning empty quotes
+3:08:36 PM [express] GET /api/canary 200 in 1ms
+3:08:36 PM [express] GET /api/heatmap/thermal 503 in 0ms
+3:08:36 PM [express] GET /api/schwab/status 304 in 1ms
+3:08:36 PM [express] GET /api/alerts 200 in 2ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:08:36 PM [express] GET /api/regime/headline 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+3:08:36 PM [express] GET /api/trade-environment 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:08:36 PM [express] GET /api/snapshot 200 in 140ms
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[backtest] boot backfill failed (attempt 1): SPX history too short: 0 bars
+3:08:43 PM [express] GET /api/headline 200 in 2ms
+3:08:43 PM [express] GET /api/cosmos 200 in 253ms
+3:08:43 PM [express] GET /api/cosmos/outlook 200 in 77ms
+3:08:50 PM [express] GET /api/headline 200 in 2ms
+3:08:50 PM [express] GET /api/news 200 in 40ms
+3:08:58 PM [express] GET /api/headline 200 in 2ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:09:05 PM [express] GET /api/iv-rv 200 in 2ms
+3:09:05 PM [express] GET /api/edgelab/briefing 200 in 290ms
+3:09:13 PM [express] GET /api/crypto/feed 200 in 3ms
+3:09:13 PM [express] GET /api/crypto/health 200 in 1ms
+3:09:13 PM [express] GET /api/crypto/signals 200 in 3ms
+3:09:20 PM [express] GET /api/health 200 in 1ms
+3:09:20 PM [express] GET /api/health 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:09:20 PM [express] GET /api/quotes 200 in 1ms
+3:09:20 PM [express] GET /api/schwab/status 200 in 3ms
+[schwab] not authenticated, returning empty candles
+3:09:20 PM [express] GET /api/odte/map 503 in 0ms
+3:09:20 PM [express] GET /api/alerts 200 in 0ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:09:20 PM [express] GET /api/regime/headline 200 in 0ms
+3:09:20 PM [express] GET /api/trade-environment 200 in 0ms
+3:09:20 PM [express] GET /api/macro 200 in 1ms
+3:09:20 PM [express] GET /api/odte/level-record 200 in 0ms
+3:09:20 PM [express] GET /api/econ-week 200 in 0ms
+3:09:20 PM [express] GET /api/scoreboard 200 in 1ms
+3:09:20 PM [express] GET /api/regime 200 in 0ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:09:20 PM [express] GET /api/headline 200 in 2ms
+3:09:20 PM [express] GET /api/snapshot 200 in 142ms
+3:09:36 PM [express] GET /api/schwab/status 304 in 1ms
+3:09:36 PM [express] GET /api/alerts 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+3:09:36 PM [express] GET /api/regime/headline 200 in 1ms
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty quotes
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty candles
+[schwab] not authenticated, returning empty quotes
+3:09:36 PM [express] GET /api/trade-environment 200 in 2ms
+3:09:36 PM [express] GET /api/snapshot 200 in 1ms
+3:09:43 PM [express] GET /api/crypto/health 200 in 0ms
