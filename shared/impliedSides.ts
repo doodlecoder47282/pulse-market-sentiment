@@ -9,7 +9,9 @@
 // two are not the same distance from today's price, the market is pricing one side wider.
 //
 // Only out-of-the-money quotes are used (puts under the price, calls over it): they are the tighter
-// markets. Strikes are paired at least 0.4% of the price apart so one stale quote does not swing a point.
+// markets. Strikes are paired a set distance apart so one stale quote does not swing a point: a quarter
+// of the at-the-money straddle's price (the straddle is roughly the size of the move priced), and never
+// under 0.4% of the price. A wide-moving stock is read with wide pairs and a quiet one with narrow pairs.
 //
 // Limits, said in the line: these are prices, and buyers pay extra for protection, so the down side
 // usually reads wider than what then happens; it is not a forecast. When the quotes are too uneven to
@@ -24,7 +26,7 @@ export interface ImpliedSides {
   expiry: string | null;
   /** Prices with a 10%, 25%, 75% and 90% priced chance of finishing below them; null unless state is "ok". */
   q10: number | null; q25: number | null; q75: number | null; q90: number | null;
-  /** The 1 in 10 marks as percent from today's price (down is negative). */
+  /** The 1 in 10 marks as percent from the middle of what is priced, the 50% mark (down is negative). */
   downPct: number | null; upPct: number | null;
   /** Strikes whose quotes went into the curve. */
   n: number;
@@ -32,6 +34,7 @@ export interface ImpliedSides {
 }
 
 export const PAIR_STEP_PCT = 0.004;
+export const PAIR_STEP_OF_STRADDLE = 0.25;
 export const MAX_BACKSTEP = 0.04;
 export const MIN_POINTS = 6;
 /** The nearest expiration at least this many calendar days out is read: closer than that is one session's noise. */
@@ -52,7 +55,10 @@ const unknown = (expiry: string | null, n: number, why: string): ImpliedSides =>
 
 /** The priced chance of finishing below each point, from out-of-the-money spreads. Exported for the tests. */
 export function pricedCurve(rows: readonly StrikeQuote[], spot: number): { points: Array<{ k: number; below: number }>; n: number } {
-  const step = spot * PAIR_STEP_PCT;
+  // The straddle at the strike nearest the price, when both sides have a usable quote there.
+  const atm = [...rows].sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot))[0];
+  const c0 = atm ? usableMid(atm.callBid, atm.callAsk) : null, p0 = atm ? usableMid(atm.putBid, atm.putAsk) : null;
+  const step = Math.max(spot * PAIR_STEP_PCT, c0 != null && p0 != null ? (c0 + p0) * PAIR_STEP_OF_STRADDLE : 0);
   const side = (put: boolean) => rows
     .filter((r) => (put ? r.strike <= spot : r.strike >= spot))
     .map((r) => ({ k: r.strike, mid: put ? usableMid(r.putBid, r.putAsk) : usableMid(r.callBid, r.callAsk) }))
@@ -102,15 +108,16 @@ export function impliedSides(rows: readonly StrikeQuote[], spot: number, expiry:
   // price has left the middle half of the curve, the quotes were made around a different price and no figure is given.
   if (!(spot > q25 && spot < q75))
     return unknown(expiry, n, `No up and down sides are read for ${name}: its price has moved away from where the option quotes for ${fullDate(expiry)} were made, so they are out of date (${n} strikes).`);
-  const downPct = (q10 / spot - 1) * 100, upPct = (q90 / spot - 1) * 100;
-  // Which side is wider is measured from the curve's own middle, not from the latest price.
+  // Both distances and which side is wider are measured from the curve's own middle, not from the latest price:
+  // the quotes can be a little older than the price, and one frame keeps the figures and the sentence in step.
+  const downPct = (q10 / q50 - 1) * 100, upPct = (q90 / q50 - 1) * 100;
   const ratio = (q50 - q10) / (q90 - q50);
   const lean = ratio >= 1.1 ? `The down side is priced ${ratio.toFixed(1)} times as wide as the up side.`
     : ratio <= 1 / 1.1 ? `The up side is priced ${(1 / ratio).toFixed(1)} times as wide as the down side.`
     : "The two sides are priced about the same width.";
   return {
     state: "ok", expiry, q10, q25, q75, q90, downPct, upPct, n,
-    line: `By the close on ${fullDate(expiry)}, options price a 1 in 10 chance of ${name} below ${money(q10)} (${signed(downPct)}) and a 1 in 10 chance above ${money(q90)} (${signed(upPct)}); the middle half is ${money(q25)} to ${money(q75)}. The percentages are from today's price, ${money(spot)}. ${lean} That comparison is made from ${money(q50)}, the middle of what is priced, so it can differ from the percentages. Read from ${n} strikes. These are prices, and buyers pay extra for protection, so this is not a forecast.`,
+    line: `By the close on ${fullDate(expiry)}, options price a 1 in 10 chance of ${name} below ${money(q10)} and a 1 in 10 chance above ${money(q90)}; the middle half is ${money(q25)} to ${money(q75)}. From ${money(q50)}, the middle of what is priced, that is ${Math.abs(downPct).toFixed(1)}% down and ${upPct.toFixed(1)}% up. ${lean} Read from ${n} strikes. These are prices, and buyers pay extra for protection, so this is not a forecast.`,
   };
 }
 
