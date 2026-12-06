@@ -41,6 +41,8 @@ async function fetchText(url: string, headers: Record<string, string> = {}) {
 export async function getQuote(symbol: string): Promise<{
   last: number | null; prev: number | null; stale?: boolean | null; ageMs?: number | null;
   prevSource?: string;
+  /** The last regular-session trade (Schwab regular.regularMarketLastPrice); null when not sent. */
+  regularLast?: number | null;
 }> {
   try {
     const schwabSymbol = toSchwabSymbol(symbol);
@@ -62,7 +64,7 @@ export async function getQuote(symbol: string): Promise<{
       } catch { /* keep the netChange-based value */ }
     }
     // Freshness of the quote itself (server/quoteFreshness.ts).
-    return { last, prev, stale: q.stale ?? null, ageMs: q.ageMs ?? null, prevSource };
+    return { last, prev, stale: q.stale ?? null, ageMs: q.ageMs ?? null, prevSource, regularLast: q.regularMarketLast ?? null };
   } catch {
     return { last: null, prev: null, prevSource: "unavailable" };
   }

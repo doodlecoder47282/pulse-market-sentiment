@@ -123,7 +123,8 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
             </p>
             <div ref={boxRef} className="relative hscroll-contain max-h-[calc(100vh-7rem)] w-fit max-w-full overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
               <table className="w-auto min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
-                <thead className="sticky top-0 z-10 bg-card">
+                {/* Under the site header (z-10): at the same level the column heads drew over it when the grid scrolled beneath (seen live 2026-12-06). */}
+                <thead className="sticky top-0 z-[5] bg-card">
                   <tr>
                     <th className="px-1.5 py-1 text-left font-semibold text-muted-foreground">Strike</th>
                     {view.expiries.map((e) => (

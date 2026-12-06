@@ -14,7 +14,7 @@ import { etDayTimeLabel } from "@shared/etTime";
 import { areaDates, areaMoney, areaPx, type VolumeArea, type VolumeAreas } from "@shared/volumeAreas";
 import { volumeAreasShareCard } from "@shared/shareCard";
 
-interface Resp extends VolumeAreas { symbol: string; asOfMs: number | null; line: string; notes: string[] }
+interface Resp extends VolumeAreas { symbol: string; asOfMs: number | null; line: string; notes: string[]; record?: { ticker: string; all: string } | null }
 
 const TONE: Record<VolumeArea["where"], string> = { above: "text-emerald-300", below: "text-rose-300", at: "text-amber-300" };
 
@@ -75,6 +75,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
                               </div>
                               <span className="tabular-nums text-foreground">{areaMoney(a.dollars)}</span>
                               <span className="text-muted-foreground">{Math.round(a.share * 100)}%</span>
+                              {a.around > 0 && a.around >= a.dollars * 0.1 && <span className="text-muted-foreground" data-testid={`volume-areas-around-${i}`}>+{areaMoney(a.around)} just around it</span>}
                             </div>
                           </td>
                           <td className="px-2 py-0.5 tabular-nums text-foreground" data-testid={`volume-areas-dates-${i}`}>{areaDates(a.dayList)}</td>
@@ -91,6 +92,12 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
             <p className="text-xs text-muted-foreground" data-testid="volume-areas-basis">
               {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Dates are the sessions that put unusual volume in the area (New York dates).
             </p>
+            {d.record && (
+              <div className="space-y-1 text-xs text-muted-foreground" data-testid="volume-areas-record">
+                <p>{d.record.ticker}</p>
+                <p>{d.record.all}</p>
+              </div>
+            )}
             <details className="text-xs text-muted-foreground" data-testid="volume-areas-method">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How an area is found, and what this cannot say</summary>
               <div className="mt-1 space-y-1.5">{d.notes.map((n) => <p key={n}>{n}</p>)}</div>

@@ -40,6 +40,7 @@ import { capOf } from "@shared/cryptoCap";
 import type { CandleFeatures } from "@shared/cryptoCandles";
 import type { CryptoReplay } from "@shared/cryptoReplay";
 import type { LinePosition, MemeClass, TradeCost } from "@shared/memeStructure";
+import { cryptoPlan, type PlanIn } from "@shared/cryptoPlan";
 
 // ─── types (mirror server) ──────────────────────────────────────────────
 
@@ -849,6 +850,7 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
               {c.verdictCode && <span className="text-muted-foreground" data-testid={`crypto-verdict-code-${c.verdictCode}`}> · code {c.verdictCode}: {VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ?? "—"}</span>}
             </p>
           </CardBlock>
+          {(c.verdict === "ENTER" || c.verdict === "WATCH") && <CoinPlan c={c} cleared={c.verdict === "ENTER"} heldWhy={c.verdict === "ENTER" ? null : `the desk's verdict is ${c.verdict}${c.verdictCode && VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ? `: ${VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT]}` : ""}`} engineMaxUsd={c.risk?.maxPositionUsd ?? null} />}
           <CardBlock n={2} title="Why">
             <div className="text-[11px] leading-snug text-foreground/90">
               {c.verdictReasons.length === 0 ? <p className="text-muted-foreground">no reasons recorded for this read</p> : c.verdictReasons.map((r, i) => <p key={i}>· {r}</p>)}
@@ -1011,6 +1013,26 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
 }
 
 /** One numbered block of an open card. The order is fixed: verdict, why, risk, exit plan, then the record. */
+/** The coin's plan with nothing typed in (shared/cryptoPlan.ts): size, loss limit, exit, and what has turned against it. Listed coins only. */
+function CoinPlan({ c, cleared, heldWhy, engineMaxUsd }: { c: PlanIn & { symbol: string }; cleared: boolean; heldWhy: string | null; engineMaxUsd: number | null }) {
+  const p = cryptoPlan(c, c.symbol, { cleared, heldWhy, engineMaxUsd });
+  return (
+    <div data-testid="crypto-card-plan" className="rounded-md border border-border/50 bg-muted/20 p-2">
+      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{cleared ? "The plan" : "If it were bought"} · nothing to type in</div>
+      <p className="text-[12px] leading-snug text-foreground" data-testid="crypto-card-plan-summary">{p.summary}</p>
+      {p.state === "ok" && (
+        <div className="mt-1.5 space-y-1 text-[11px] leading-snug text-muted-foreground">
+          <p><span className="text-foreground">Size.</span> {p.sizeLine}</p>
+          <p><span className="text-foreground">Risk.</span> {p.riskLine}</p>
+          <p><span className="text-foreground">Exit.</span> {p.exitLine}</p>
+          {p.warnings.map((w) => <p key={w} className="text-amber-300" data-testid="crypto-card-plan-warning">{w}</p>)}
+          <p>Arithmetic on this coin's live numbers and the desk's rule book. Not a forecast; the desk places no orders.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CardBlock({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <div data-testid={`crypto-card-block-${n}`}>

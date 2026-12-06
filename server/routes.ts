@@ -1670,8 +1670,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const vixChangePct = vix.last && vix.prev ? ((vix.last - vix.prev) / vix.prev) * 100 : null;
       // stale: Schwab quote older than 2 min during the regular session (null = age unknown).
       const data = {
-        spy: { price: spy.last, changePct: spyChangePct, stale: spy.stale ?? null, ageSec: spy.ageMs != null ? Math.round(spy.ageMs / 1000) : null },
+        // regularLast and sessionOpen let the header say when the price is a trade from outside the regular session.
+        spy: { price: spy.last, changePct: spyChangePct, stale: spy.stale ?? null, ageSec: spy.ageMs != null ? Math.round(spy.ageMs / 1000) : null, regularLast: spy.regularLast ?? null },
         vix: { price: vix.last, changePct: vixChangePct, stale: vix.stale ?? null, ageSec: vix.ageMs != null ? Math.round(vix.ageMs / 1000) : null },
+        sessionOpen: isRegularSessionOpen(),
         timestamp: Date.now(),
       };
       quotesCache = { at: Date.now(), data };
@@ -5536,6 +5538,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   // The full chain of SPY, SPX and QQQ on a five-minute clock, so that record reaches every expiration.
   // The stock projections of a short list, built once each morning so their coverage record grows.
   void Promise.all([import("./projectionRecordStore"), import("./stockProjection")]).then(([r, p]) => r.startProjectionRecord((s) => p.buildStockProjection(s))).catch((e: any) => console.warn(`[projectionRecord] not started: ${e?.message ?? e}`));
+  // The unusual-volume areas of a short list, built once after each close so their record grows.
+  void Promise.all([import("./volumeAreaRecord"), import("./volumeAreas")]).then(([r, a]) => r.startAreaRecord((s) => a.buildVolumeAreas(s))).catch((e: any) => console.warn(`[volumeAreaRecord] not started: ${e?.message ?? e}`));
   void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
   try { startCommunityEngine(); } catch (e: any) { console.warn(`[community] failed to start: ${e?.message ?? e}`); }
   try { startSetupEngine(); } catch (e: any) { console.warn(`[setups] failed to start: ${e?.message ?? e}`); }

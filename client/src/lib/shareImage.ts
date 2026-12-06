@@ -59,9 +59,14 @@ export function drawShareCard(card: ShareCard, doc: Document = document): HTMLCa
   ctx.font = `12px ${SANS}`;
   const noteLines = card.notes.map((n) => wrap(ctx, n, inner - 14));
   const notesH = noteLines.reduce((h, l) => h + l.length * 17 + 7, 0);
-  const tableH = HEAD + card.rows.reduce((h, r) => h + (r.kind === "price" ? PRICE_ROW : ROW), 0);
+  // A card with no columns has no table: its content is the lead sentence and the notes.
+  const hasTable = card.head.length > 0;
+  const tableH = hasTable ? HEAD + card.rows.reduce((h, r) => h + (r.kind === "price" ? PRICE_ROW : ROW), 0) + 14 + 26 + 10 : 0;
+  ctx.font = `600 16px ${SANS}`;
+  const leadLines = card.lead ? wrap(ctx, card.lead, inner) : [];
+  const leadH = leadLines.length ? leadLines.length * 23 + 12 : 0;
   const headerH = 96 + (card.warning ? 26 : 0);
-  const H = PAD + headerH + FACT_H + 18 + tableH + 14 + 26 + 10 + notesH + 30 + PAD - 8;
+  const H = PAD + headerH + FACT_H + 18 + leadH + tableH + notesH + 30 + PAD - 8;
   // Twice the size, unless that would be a very large image.
   const scale = W * H * 4 > 24_000_000 ? 1.5 : 2;
   canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
@@ -116,6 +121,14 @@ export function drawShareCard(card: ShareCard, doc: Document = document): HTMLCa
   });
   y += FACT_H + 18;
 
+  // Lead sentence.
+  if (leadLines.length) {
+    ctx.textAlign = "left"; ctx.fillStyle = C.text; ctx.font = `600 16px ${SANS}`;
+    for (const l of leadLines) { ctx.fillText(l, PAD, y + 10); y += 23; }
+    y += 12;
+  }
+
+  if (hasTable) {
   // Table head.
   const colX = (i: number) => PAD + (i === 0 ? 0 : COL0 + (i - 1) * COL);
   const colW = (i: number) => (i === 0 ? COL0 : COL);
@@ -181,6 +194,8 @@ export function drawShareCard(card: ShareCard, doc: Document = document): HTMLCa
   }
   ctx.fillStyle = C.faint; ctx.textAlign = "right"; ctx.fillText(card.legendNote, W - PAD, ly);
   y += 26 + 10;
+
+  }
 
   // Notes.
   ctx.textAlign = "left"; ctx.font = `12px ${SANS}`;
