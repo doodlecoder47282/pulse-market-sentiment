@@ -15,9 +15,12 @@ interface Alert {
   sameDay?: boolean;
   burst?: { step: number; volume: number; usual: number; multiple: number } | null;
 }
-interface Resp { symbol: string; day: string; asOfMs: number | null; oiUnknown?: number; watchingSinceMs: number | null; rule: string; alerts: Alert[]; todayMostActive?: Alert[]; todayRule?: string; note: string }
+interface Resp { symbol: string; day: string; asOfMs: number | null; oiUnknown?: number; watchingSinceMs: number | null; watched?: { contracts: number; expiries: number; farthestExpiry: string | null; lowStrike: number | null; highStrike: number | null; sinceMs?: number } | null; rule: string; alerts: Alert[]; todayMostActive?: Alert[]; todayRule?: string; note: string }
 
 const num = (v: number) => Math.round(v).toLocaleString("en-US");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2027-06-18" as "Jun 18, 2027". */
+const expiryLong = (iso: string) => { const [y, m, dd] = iso.split("-").map(Number); return MONTHS[m - 1] ? `${MONTHS[m - 1]} ${dd}, ${y}` : iso; };
 const money = (v: number) => (v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(0)}K` : `$${Math.round(v)}`);
 const expLabel = (iso: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -95,6 +98,11 @@ export default function ContractBuildList({ symbol, enabled }: { symbol: string;
       <div className="text-xs text-muted-foreground">
         Listed when {d?.rule ?? "a contract has traded at least 3 times its own open interest and at least 500 contracts"}. Largest dollar amount first.
       </div>
+      {d?.watched && d.watched.farthestExpiry && d.watched.lowStrike != null && d.watched.highStrike != null && (
+        <div className="mt-1 text-xs text-muted-foreground" data-testid="contract-build-watched">
+          Read so far today{d.watched.sinceMs ? ` (counted since ${etTime(d.watched.sinceMs)} ET, when the server last started or first read this symbol)` : ""}: {num(d.watched.contracts)} contracts across {d.watched.expiries} expirations, the farthest {expiryLong(d.watched.farthestExpiry)}. Across all of them the lowest strike read was {num(d.watched.lowStrike)} and the highest {num(d.watched.highStrike)}; a single expiration may cover less. A contract that was not read cannot show up here.
+        </div>
+      )}
       {q.isLoading && <div className="mt-2 text-sm text-muted-foreground">Reading…</div>}
       {q.isError && <div className="mt-2 text-sm text-rose-400">Not read: the request failed.</div>}
       {d && d.alerts.length === 0 && (

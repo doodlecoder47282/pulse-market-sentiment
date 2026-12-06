@@ -1194,8 +1194,10 @@ async function _spotHint(wireSymbol: string): Promise<{ spot: number | null; atm
   }
 }
 
-type ChainObserver = (symbol: string, chain: unknown, asOfMs: number) => void;
+/** `oiPosted`: the open-interest hold judged this chain to carry today's posted figures (oiHold.ts `posted`). */
+type ChainObserver = (symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean) => void;
 let _chainObserver: ChainObserver | null = null;
+const _flowSizeLogged = new Set<string>();
 /** Register the one function that is shown every fresh option chain. */
 export function setChainObserver(fn: ChainObserver | null): void { _chainObserver = fn; }
 
@@ -1257,14 +1259,21 @@ export async function getOptionChain(
     // contract in five-minute steps (contractVolume.ts). It runs after the open-interest hold, so it sees
     // the last posted open interest where Schwab has not posted today's yet. It cannot affect the read.
     if (_chainObserver && !r.freshness.servedFromCache && !r.freshness.stale) {
-      try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now()); } catch { /* observers do not control the read */ }
+      try { _chainObserver(wireSymbol, data, r.freshness.asOfMs ?? Date.now(), oiState.posted === true); } catch { /* observers do not control the read */ }
     }
     const u = data.underlying ?? {};
     const num = (x: any) => (typeof x === "number" && Number.isFinite(x) ? x : null);
     const last = num(u.last);
     const spot = last != null && last > 0 ? last : num(data.underlyingPrice);
     const coverage = spot != null && spot > 0 ? strikeCoverage(data, spot, plan.halfWidthPct, plan.spacing) : null;
-    if (spot != null && spot > 0) {
+    // A "flow" read is a recording pass over far strikes and far expirations: it must not set the price and
+    // volatility hints, strike step or cost record that the panels' own plans are built from.
+    const recordingPass = opts?.coverage === "flow";
+    if (recordingPass && r.bytes != null && !r.freshness.servedFromCache) {
+      const k = `${wireSymbol}|${opts?.fromDte ?? 0}-${dte ?? ""}`;
+      if (!_flowSizeLogged.has(k)) { _flowSizeLogged.add(k); console.log(`[flow] ${wireSymbol} ${opts?.fromDte ?? 0}-${dte ?? "all"} days: ${Math.round(r.bytes / 1024)} KB, ${plan.strikeCount} strikes asked`); }
+    }
+    if (spot != null && spot > 0 && !recordingPass) {
       _chainHints.set(wireSymbol, { spot, atmIv: atmIvFromChain(data, spot), at: Date.now() });
       try { const sp = observedStrikeSpacing(data, spot); if (sp != null) _chainSpacing.set(wireSymbol, sp); } catch { /* the guess stands */ }
       if (coverage && !r.freshness.servedFromCache && _strikeCountSemantics === "unknown") {
@@ -1272,7 +1281,7 @@ export async function getOptionChain(
         if (inferred !== "unknown") _strikeCountSemantics = inferred;
       }
     }
-    if (r.bytes != null) {
+    if (r.bytes != null && !recordingPass) {
       let contracts = 0;
       for (const m of [data.callExpDateMap, data.putExpDateMap]) {
         for (const ek of Object.keys(m ?? {})) for (const sk of Object.keys(m[ek] ?? {})) contracts += (m[ek][sk] ?? []).length;
@@ -1326,9 +1335,9 @@ export async function getOptionChain(
  * expiries beyond it are dropped here. Any segment failing makes the whole
  * view unavailable (a GEX sum missing a segment would be silently wrong).
  */
-export async function getOptionChainLadder(symbol: string, dteMax: number): Promise<OptionChainResponse> {
+export async function getOptionChainLadder(symbol: string, dteMax: number, opts?: { coverage?: ChainCoverage }): Promise<OptionChainResponse> {
   const segs = chainLadderSegments(dteMax);
-  const parts = await Promise.all(segs.map((s) => getOptionChain(symbol, s.toDte, { fromDte: s.fromDte })));
+  const parts = await Promise.all(segs.map((s) => getOptionChain(symbol, s.toDte, { fromDte: s.fromDte, coverage: opts?.coverage })));
   const bad = parts.find((p) => "error" in p);
   if (bad) return bad;
   const ok = parts as OptionChainOk[];

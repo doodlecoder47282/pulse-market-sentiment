@@ -45,6 +45,8 @@ export interface FlatContract {
   /** Contracts traded today; null when Schwab omitted it. */
   volume: number | null;
   openInterest: number | null;
+  /** True when that open interest is the last posted figure carried forward (oiHold.ts), not Schwab's own in this response. */
+  oiHeld: boolean;
   /** Schwab volatility, decimal (Schwab reports percent); null when missing / -999. */
   iv: number | null;
   gamma: number | null;
@@ -92,6 +94,7 @@ export function flattenSchwabChain(chain: SchwabChainLike): FlatContract[] {
             last: schwabNum(c?.last),
             volume: schwabNum(c?.totalVolume),
             openInterest: schwabNum(c?.openInterest),
+            oiHeld: !!c?._oiHeldFrom,
             iv: ivPct != null && ivPct > 0 && ivPct < 500 ? ivPct / 100 : null,
             gamma: schwabNum(c?.gamma),
             delta: schwabNum(c?.delta),

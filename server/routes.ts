@@ -5519,6 +5519,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   void Promise.all([import("./schwab"), import("./contractVolume")])
     .then(([sch, cv]) => sch.setChainObserver(cv.recordChainVolumes))
     .catch((e: any) => console.warn(`[contractVolume] not started: ${e?.message ?? e}`));
+  // The full chain of SPY, SPX and QQQ on a five-minute clock, so that record reaches every expiration.
+  void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
   try { startCommunityEngine(); } catch (e: any) { console.warn(`[community] failed to start: ${e?.message ?? e}`); }
   try { startSetupEngine(); } catch (e: any) { console.warn(`[setups] failed to start: ${e?.message ?? e}`); }
   try { const { startProtocolEngine } = await import("./protocolEngine"); startProtocolEngine(); } catch (e: any) { console.warn(`[protocols] failed to start: ${e?.message ?? e}`); }
