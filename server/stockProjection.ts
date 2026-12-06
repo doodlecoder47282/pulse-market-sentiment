@@ -18,6 +18,7 @@ import { gradeProjections, projectionRecord, saveProjection } from "./projection
 import { buildTickerCalendar } from "./tickerCalendar";
 import { earningsJump, type EarningsTiming } from "../shared/earningsJump";
 import { fullDate } from "../shared/fullDate";
+import { sectorFundOf } from "../shared/sectorFund";
 
 export const PROJECTION_SESSIONS = 10;
 const MARKET = "SPY";
@@ -39,6 +40,8 @@ export interface StockProjection {
   figures: { range: string; strong: string; weak: string } | null;
   figuresDay: number;
   notes: string[];
+  /** The same link, measured against the stock's sector fund (build list P6); null when it has none, or the fund is the stock or the market itself. */
+  sector: { fund: string; name: string; beta: number; r2: number; n: number; line: string } | null;
   /** The stock's next earnings report, when it falls inside the projection: the session it lands on and the move options price for it (build list P4). */
   earnings: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
   /** The saved-and-graded coverage of these bands (shared/projectionRecord.ts); null when there is no record to show. */
@@ -92,7 +95,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   const key = tickerSpelling(raw), name = key.replace(/^\$/, "");
   const hit = _held.get(key);
   if (hit && nowMs - hit.at < 60_000) return hit.value;
-  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), earnings: null, record: null });
+  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, earnings: null, record: null });
 
   let mine: TickerProjectionResp;
   try { mine = await buildTickerProjection(key, PROJECTION_SESSIONS); }
@@ -101,11 +104,20 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
 
   // The market's own bands, and the beta. The market itself has no link to draw.
   const isMarket = name === MARKET || name === "SPX";
+  let sector: StockProjection["sector"] = null;
   let beta: Beta | null = null, betaWhy: string | null = isMarket ? `${name} is the market the others are tied to here` : null, paths: PathPoint[] = [];
   if (!isMarket) {
     try {
       const [a, b] = await Promise.all([closesByDay(key, nowMs), closesByDay(MARKET, nowMs)]);
       beta = betaToMarket(a, b, { stock: name, market: MARKET });
+      // P6: the same measurement against the stock's own sector fund, beside the market's.
+      const sf = sectorFundOf(name);
+      if (sf && sf.fund !== name && sf.fund !== MARKET) {
+        try {
+          const sb = betaToMarket(a, await closesByDay(sf.fund, nowMs), { stock: name, market: sf.fund });
+          if (sb) sector = { fund: sf.fund, name: sf.name, beta: sb.beta, r2: sb.r2, n: sb.n, line: sb.line.replace("and the market accounted for", `and ${sf.fund} (${sf.name}) accounted for`) };
+        } catch { /* the market link stands without the sector's */ }
+      }
       if (!beta) betaWhy = "too few sessions shared with the market to measure the link";
       else {
         const mkt = await buildTickerProjection(MARKET, PROJECTION_SESSIONS);
@@ -137,6 +149,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
     bands: mine.bands, beta, betaWhy, paths, levels,
     figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay, fromOptions }), figuresDay,
     notes: notesFor(fromOptions),
+    sector,
     earnings: await earningsFor(key, name, mine, fromOptions),
     record: null,
   };

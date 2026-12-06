@@ -17,6 +17,7 @@ interface Resp {
   widthFrom: string | null; bands: Band[]; beta: { beta: number; r2: number; n: number; line: string } | null; betaWhy: string | null;
   paths: PathPoint[]; levels: Array<{ name: string; price: number; from: string }>;
   figures: { range: string; strong: string; weak: string } | null; figuresDay: number; notes: string[];
+  sector?: { fund: string; name: string; beta: number; r2: number; n: number; line: string } | null;
   earnings?: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
   record?: { ticker: string; all: string } | null;
 }
@@ -135,6 +136,7 @@ export default function StockProjectionCard() {
                 ? <>{d.symbol} has no usable option chain, so its range is sized from its last 30 sessions of movement: over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`}, {d.figures.range.split(" in ")[0]}, from its last close.</>
                 : <>Over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`} {d.symbol}'s own options price it between {d.figures.range.split(" in ")[0].replace(" to ", " and ")}.</>) : null}
               {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
+              {d.sector ? <span data-testid="stock-projection-sector"> Against its sector fund: {d.sector.line}</span> : null}
             </p>
             <Chart d={d} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="stock-projection-legend">
