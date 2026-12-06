@@ -62,3 +62,12 @@ test("nothing to draw gives no picture, and a long ladder says what it left out"
   assert.ok(big.rows.filter((r) => r.kind === "row").length <= SHARE_MAX_ROWS);
   assert.ok(big.notes.some((n) => /^Not shown: \d+ strikes/.test(n)));
 });
+
+test("the card's own caveats travel onto the picture, and a bigger picture says it is bigger", () => {
+  const c = gammaMapShareCard("NVDA", { ...base, oiNote: "held from the Dec 3 session", dealerSignNote: "Signs are a convention.", screen: { rows: 3, cols: 1 } })!;
+  assert.ok(c.notes.includes("Open interest: held from the Dec 3 session"));
+  assert.ok(c.notes.includes("Signs are a convention."));
+  assert.ok(c.notes.some((n) => /more strikes and expirations than the grid on the site/.test(n)));
+  assert.equal(gammaMapShareCard("NVDA", { ...base, screen: { rows: 36, cols: 6 } })!.notes.some((n) => /more strikes/.test(n)), false);
+  assert.ok(c.notes.some((n) => /nearest the current one where the model's total changes sign/.test(n)));
+});

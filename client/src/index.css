@@ -792,12 +792,15 @@
 }
 /* Laptop screens (owner, 2026-12-06, MacBook 14 full screen: "can capture more per scroll"). Between 1024 and
    1535 px wide the rem scale drops to 15px, so paddings, gaps and control heights take about a ninth less
-   room; the text floors below keep every label at the size it had. Wider monitors keep the 17px scale. */
+   room. Small and body labels and the tabs are held at the pixel size they had under the 17px scale (13px
+   and 15px); only text set larger than that in rem (headings, big figures) follows the scale down. Wider
+   monitors keep the 17px scale. */
 @media (min-width: 1024px) and (max-width: 1535px) {
   html { font-size: 15px; }
   .batcave-shell [class~="text-[12px]"],
-  .batcave-shell .text-xs { font-size: 12.5px; line-height: 1.45; }
-  .batcave-shell .text-sm { font-size: 14px; line-height: 1.45; }
+  .batcave-shell .text-xs { font-size: 13px; line-height: 1.45; }
+  .batcave-shell .text-sm { font-size: 15px; line-height: 1.45; }
+  .batcave-primary-tabs [role="tab"] { font-size: 15px; }
   .batcave-main { line-height: 1.5; }
 }
 @media (prefers-reduced-transparency: reduce) {

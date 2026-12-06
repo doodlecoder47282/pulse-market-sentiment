@@ -49,6 +49,11 @@ export interface GammaShareIn extends HeatIn {
   /** Calendar days of expirations the map was asked for. */
   dteMax: number;
   contractsNoSigma?: number | null;
+  /** The card's own caveats, carried onto the picture word for word. */
+  oiNote?: string | null;
+  dealerSignNote?: string | null;
+  /** Rows and columns the on-screen grid holds, when the picture holds more. */
+  screen?: { rows: number; cols: number };
 }
 
 /** The gamma map of one ticker as a picture. Null when there is nothing to draw. */
@@ -82,10 +87,15 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
   const notes = [
     "Each figure is the net dollars dealers would have to hedge for a 1% move in the stock, at that strike and expiration. Total is the row across the expirations shown.",
     `Settings: open interest only (today's trading is not in it), expirations out to ${h.dteMax} days. The model assumes dealers are long the calls and short the puts; who holds each contract is not known, and where that is wrong the colours are wrong with it.`,
-    "Ceiling: the strike at or above the price with the largest positive total. Floor: the strike at or below it with the most negative total. Turning point: the price where the total changes sign. All three are counted over every expiration read, which can be more than the ones shown.",
+    "Ceiling: the strike at or above the price with the largest positive total. Floor: the strike at or below it with the most negative total. Turning point: the price nearest the current one where the model's total changes sign. All three are counted over every expiration read, which can be more than the ones shown.",
     "This is a map of positioning. It is not a forecast, and it has no record of its own yet.",
   ];
   if (out.strikes > 0 || out.expiries > 0) notes.push(`Not shown: ${out.strikes} strike${out.strikes === 1 ? "" : "s"} further from the price and ${out.expiries} later expiration${out.expiries === 1 ? "" : "s"}.`);
+  if (h.oiNote) notes.push(`Open interest: ${h.oiNote}`);
+  if (h.dealerSignNote) notes.push(h.dealerSignNote);
+  if (h.screen && (view.rows.length > h.screen.rows || view.expiries.length > h.screen.cols)) {
+    notes.push("This picture holds more strikes and expirations than the grid on the site. Total and Largest strike are counted over the expirations in this picture, so they can differ from the site's bold strike.");
+  }
   if (h.contractsNoSigma) notes.push(`${h.contractsNoSigma.toLocaleString("en-US")} contracts had no usable implied volatility and are not in the figures.`);
   return {
     file: `gamma-map-${symbol.replace(/[^A-Za-z0-9]/g, "")}`,

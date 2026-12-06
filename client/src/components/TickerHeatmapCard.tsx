@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import DataStateChip from "@/components/DataStateChip";
 import { etDayTimeLabel } from "@shared/etTime";
-import { tickerHeatView, heatMoney, type HeatIn } from "@shared/tickerHeatmap";
+import { tickerHeatView, heatMoney, HEAT_MAX_ROWS, HEAT_MAX_COLS, type HeatIn } from "@shared/tickerHeatmap";
 import { gammaMapShareCard } from "@shared/shareCard";
 import ShareImageButtons from "@/components/ShareImageButtons";
 
@@ -74,6 +74,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
         spot: d.spot, strikes: d.strikes, expiries: d.expiries, cells: d.cells, levels: d.levels,
         readLabel: etDayTimeLabel(d.chain?.asOfMs ?? d.asOf), stale: !!d.chain?.stale, lastSession: !!d.chain?.lastSession,
         dteMax: MAP_DTE, contractsNoSigma: d.method?.contractsNoSigma ?? null,
+        oiNote: d.oiState?.note ?? null, dealerSignNote: d.method?.dealerSignNote ?? null, screen: { rows: HEAT_MAX_ROWS, cols: HEAT_MAX_COLS },
       })
     : null);
   const pick = (s: string) => { const u = s.trim().toUpperCase(); if (u) { setTyped(u); setSymbol(u); } };

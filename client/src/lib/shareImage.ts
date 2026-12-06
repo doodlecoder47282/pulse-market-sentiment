@@ -14,7 +14,7 @@ const SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helv
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 const toneColor = (t: ShareTone | undefined) => (t === "up" ? C.up : t === "down" ? C.down : t === "warn" ? C.warn : C.text);
 
-const PAD = 28, COL0 = 86, COL = 104, TAGS = 132, ROW = 24, HEAD = 44, PRICE_ROW = 22, FACT_H = 60, MIN_W = 780;
+const PAD = 28, COL0 = 86, COL = 104, TAGS_MIN = 60, ROW = 24, HEAD = 44, PRICE_ROW = 22, FACT_H = 60, MIN_W = 780;
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const out: string[] = [];
@@ -43,10 +43,17 @@ function cellFill(c: ShareCell): string | null {
 /** The picture, at twice the layout size so it stays sharp when a chat app scales it. */
 export function drawShareCard(card: ShareCard, doc: Document = document): HTMLCanvasElement {
   const nData = Math.max(0, card.head.length - 1);
-  const W = Math.max(MIN_W, PAD * 2 + COL0 + nData * COL + TAGS);
-  const inner = W - PAD * 2;
   const canvas = doc.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
+  // The tags column is as wide as the longest set of tags on one row, so none runs off the edge.
+  ctx.font = `600 10px ${SANS}`;
+  let TAGS = TAGS_MIN;
+  for (const r of card.rows) {
+    if (r.kind !== "row" || !r.tags.length) continue;
+    TAGS = Math.max(TAGS, 8 + r.tags.reduce((w, t) => w + ctx.measureText(t.text).width + 12 + 5, 0) + 4);
+  }
+  const W = Math.max(MIN_W, Math.ceil(PAD * 2 + COL0 + nData * COL + TAGS));
+  const inner = W - PAD * 2;
   // Measure the wrapped notes before the height is known.
   ctx.font = `12px ${SANS}`;
   const noteLines = card.notes.map((n) => wrap(ctx, n, inner - 14));
