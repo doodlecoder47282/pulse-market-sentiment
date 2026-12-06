@@ -154,7 +154,10 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
         try {
           // An index has no share volume of its own; its tilt is still read.
           const vol = key.startsWith("$") ? null : avgDollarVolume(await settledBars(key, nowMs));
-          const g = gexScale(map?.strikeTotals ?? [], vol, name);
+          // Each side summed by itself over the map's cells, before any netting of calls against puts.
+          let callUsd = 0, putUsd = 0;
+          for (const c of map?.cells ?? []) { callUsd += Math.abs(Number(c?.callExposure) || 0); putUsd += Math.abs(Number(c?.putExposure) || 0); }
+          const g = gexScale({ callUsd, putUsd, strikes: map?.strikes?.length ?? 0 }, vol, name);
           if (g) gamma = { tiltPct: g.tiltPct, sharePct: g.sharePct, line: g.line };
         } catch { /* the projection stands without the scaled reading */ }
         if (lv?.callWall > 0) levels.push({ name: "ceiling", price: lv.callWall, from: "gamma map" });

@@ -3,8 +3,10 @@
 // The map's dollars cannot be compared across tickers: $2 billion per 1% is ordinary for SPX and
 // enormous for a small cap. Two ratios make one reading that means the same thing on any ticker:
 //
-//   tilt   net / gross, from -100% to +100%. Net is the signed sum over strikes; gross is the sum of
-//          sizes. Near 0 the calls and puts offset; near +100% almost all of it is on the call side.
+//   tilt   net / gross, from -100% to +100%. Net is the call dollars minus the put dollars; gross is
+//          the call dollars plus the put dollars, each side summed by itself BEFORE any netting, so
+//          calls and puts that cancel at one strike still count in the gross. Near 0 the two sides
+//          offset; near +100% almost all of it is on the call side.
 //   share  |net| per 1% move, as a percent of the stock's average day of trading in dollars
 //          (close x volume, last 20 settled sessions). It is how much of a normal day's trading the
 //          modelled hedging for a 1% move would be.
@@ -42,10 +44,11 @@ const usd = (v: number): string => {
   return a >= 1e9 ? `${s}$${(a / 1e9).toFixed(2)} billion` : a >= 1e6 ? `${s}$${(a / 1e6).toFixed(1)} million` : a >= 1e3 ? `${s}$${(a / 1e3).toFixed(0)} thousand` : `${s}$${a.toFixed(0)}`;
 };
 
-/** `totals`: the map's per-strike net and absolute dollars per 1% move. `strikes` is how many strikes it summed. */
-export function gexScale(totals: ReadonlyArray<{ total: number; totalAbs: number }>, volume: { usd: number; n: number } | null, name: string): GexScale | null {
-  let net = 0, gross = 0, strikes = 0;
-  for (const t of totals) if (Number.isFinite(t.total) && Number.isFinite(t.totalAbs) && t.totalAbs > 0) { net += t.total; gross += t.totalAbs; strikes++; }
+/** `callUsd`, `putUsd`: each side's dollars per 1% move summed by itself over the map (puts as a positive size). `strikes`: how many strikes the map holds. */
+export function gexScale(map: { callUsd: number; putUsd: number; strikes: number }, volume: { usd: number; n: number } | null, name: string): GexScale | null {
+  const call = Math.abs(map.callUsd), put = Math.abs(map.putUsd), strikes = map.strikes;
+  if (!Number.isFinite(call) || !Number.isFinite(put)) return null;
+  const net = call - put, gross = call + put;
   if (!(gross > 0) || strikes < 3) return null;
   const tiltPct = (net / gross) * 100;
   const side = Math.abs(tiltPct) < BALANCED_TILT_PCT ? "the call side and the put side nearly offset"
@@ -53,9 +56,9 @@ export function gexScale(totals: ReadonlyArray<{ total: number; totalAbs: number
     : "it leans to the put side, which in the model means dealer hedging adds to moves";
   const sharePct = volume && volume.usd > 0 ? (Math.abs(net) / volume.usd) * 100 : null;
   const size = sharePct == null ? `Its size against an average day of trading is not given: ${name}'s daily volume could not be read, or it is an index with no share volume of its own.`
-    : `For a 1% move that is ${usd(Math.abs(net))} of modelled hedging, ${sharePct < 0.1 ? "under 0.1" : sharePct.toFixed(1)}% of ${name}'s average day of trading (${usd(volume!.usd)}, last ${volume!.n} sessions): ${sharePct < SHARE_SMALL_PCT ? "small" : sharePct < SHARE_LARGE_PCT ? "noticeable" : "large"} against the tape.`;
+    : `For a 1% move the net is ${usd(Math.abs(net))} of modelled hedging, ${sharePct < 0.1 ? "under 0.1" : sharePct.toFixed(1)}% of ${name}'s average day of trading (${usd(volume!.usd)}, last ${volume!.n} sessions): ${sharePct < SHARE_SMALL_PCT ? "small" : sharePct < SHARE_LARGE_PCT ? "noticeable" : "large"} against the tape (fixed cut-offs at 1% and 5%, not measured effects).`;
   return {
     tiltPct, sharePct, netUsd: net, grossUsd: gross,
-    line: `${name}'s gamma map nets to ${usd(net)} per 1% move out of ${usd(gross)} in total size across ${strikes} strikes, ${tiltPct >= 0 ? "+" : "-"}${Math.abs(tiltPct).toFixed(0)}% of the total: ${side}. ${size} A model: it assumes dealers hold the other side of all open interest, and it has not been tested against history here.`,
+    line: `${name}'s gamma map, ${strikes} strikes within 15% of the price and expirations out to 45 days: calls ${usd(call)} against puts ${usd(put)} per 1% move, a net of ${usd(net)}, ${tiltPct >= 0 ? "+" : "-"}${Math.abs(tiltPct).toFixed(0)}% of the two added together: ${side}. ${size} A model: it assumes dealers hold the other side of all open interest, and it has not been tested against history here.`,
   };
 }

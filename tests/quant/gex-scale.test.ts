@@ -11,8 +11,8 @@ test("average dollar volume uses the last 20 usable sessions and needs 10", () =
 });
 
 test("the same reading on a large and a small ticker", () => {
-  const big = gexScale([{ total: 6e8, totalAbs: 8e8 }, { total: -2e8, totalAbs: 4e8 }, { total: 1e8, totalAbs: 1e8 }], { usd: 5e10, n: 20 }, "SPY")!;
-  const small = gexScale([{ total: 6e5, totalAbs: 8e5 }, { total: -2e5, totalAbs: 4e5 }, { total: 1e5, totalAbs: 1e5 }], { usd: 5e7, n: 20 }, "XYZ")!;
+  const big = gexScale({ callUsd: 9e8, putUsd: 4e8, strikes: 40 }, { usd: 5e10, n: 20 }, "SPY")!;
+  const small = gexScale({ callUsd: 9e5, putUsd: 4e5, strikes: 12 }, { usd: 5e7, n: 20 }, "XYZ")!;
   assert.ok(Math.abs(big.tiltPct - small.tiltPct) < 1e-9);
   assert.ok(Math.abs(big.sharePct! - small.sharePct!) < 1e-9);
   assert.ok(Math.abs(big.tiltPct - (5 / 13) * 100) < 1e-9);
@@ -20,20 +20,25 @@ test("the same reading on a large and a small ticker", () => {
   assert.match(big.line, /leans to the call side/);
   assert.match(big.line, /last 20 sessions/);
   assert.match(big.line, /noticeable against the tape/);
-  assert.match(big.line, /across 3 strikes/);
+  assert.match(big.line, /40 strikes within 15%/);
 });
 
-test("put-side lean, balance, and missing volume", () => {
-  const put = gexScale([{ total: -5, totalAbs: 5 }, { total: -3, totalAbs: 4 }, { total: 1, totalAbs: 1 }], { usd: 1e6, n: 15 }, "XYZ")!;
+test("calls and puts that nearly cancel read as offset, not as a call lean", () => {
+  const r = gexScale({ callUsd: 100e6, putUsd: 99e6, strikes: 5 }, null, "XYZ")!;
+  assert.ok(Math.abs(r.tiltPct - 100 / 199) < 1e-9);
+  assert.match(r.line, /nearly offset/);
+  assert.equal(r.sharePct, null);
+  assert.match(r.line, /not given/);
+});
+
+test("put-side lean and a tiny share", () => {
+  const put = gexScale({ callUsd: 1, putUsd: 8, strikes: 3 }, { usd: 1e6, n: 15 }, "XYZ")!;
   assert.match(put.line, /leans to the put side/);
   assert.match(put.line, /under 0\.1%/);
-  const flat = gexScale([{ total: 5, totalAbs: 5 }, { total: -5, totalAbs: 5 }, { total: 0.5, totalAbs: 1 }], null, "XYZ")!;
-  assert.match(flat.line, /nearly offset/);
-  assert.equal(flat.sharePct, null);
-  assert.match(flat.line, /not given/);
 });
 
 test("nothing to read gives null", () => {
-  assert.equal(gexScale([], { usd: 1, n: 20 }, "XYZ"), null);
-  assert.equal(gexScale([{ total: 1, totalAbs: 1 }, { total: NaN, totalAbs: 1 }], null, "XYZ"), null);
+  assert.equal(gexScale({ callUsd: 0, putUsd: 0, strikes: 10 }, { usd: 1, n: 20 }, "XYZ"), null);
+  assert.equal(gexScale({ callUsd: 5, putUsd: 1, strikes: 2 }, null, "XYZ"), null);
+  assert.equal(gexScale({ callUsd: NaN, putUsd: 1, strikes: 9 }, null, "XYZ"), null);
 });
