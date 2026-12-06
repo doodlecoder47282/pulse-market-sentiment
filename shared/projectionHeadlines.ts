@@ -28,7 +28,7 @@ export function projectionHeadlines(d: HeadlineIn): Headline[] {
     const lean = ratio >= 1.1 ? "the down side is priced wider" : ratio <= 1 / 1.1 ? "the up side is priced wider" : "the two sides are priced about even";
     out.push({ key: "sides", text: `By ${fullDate(s.expiry)}, options price a 1 in 10 move of ${down.toFixed(1)}% down against ${s.upPct.toFixed(1)}% up: ${lean}.` });
   }
-  else if (s && s.state === "unknown") out.push({ key: "sides", text: "Up side and down side: not read for this expiration (the reason is under the chart)." });
+  else if (s && s.state === "unknown") out.push({ key: "sides", text: "Up side and down side: not read for this expiration (the reason is in the details under the chart)." });
   const g = d.gamma;
   if (g && Number.isFinite(g.tiltPct)) {
     const side = Math.abs(g.tiltPct) < BALANCED_TILT_PCT ? "calls and puts nearly offset" : g.tiltPct > 0 ? "leans to the call side" : "leans to the put side";
