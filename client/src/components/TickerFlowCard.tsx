@@ -9,7 +9,7 @@ import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
 import { tickerFlowRows, flowMoney, ACTIVE_FLOW_DAYS, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
-interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null }
+interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number }
 
 export default function TickerFlowCard({ symbol }: { symbol: string }) {
   const q = useQuery<Resp>({
@@ -58,11 +58,16 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
               ))}
             </ul>
             <p className="text-xs text-muted-foreground" data-testid="ticker-flow-basis">
-              {v.calls + v.puts >= FLOW_SCAN_LIMIT ? `The ${FLOW_SCAN_LIMIT} largest flagged contracts, plus every flagged one expiring within ${ACTIVE_FLOW_DAYS} days: ` : ""}{v.calls} call{v.calls === 1 ? "" : "s"} and {v.puts} put{v.puts === 1 ? "" : "s"} flagged{v.leftOut > 0 ? `; ${v.leftOut} smaller not shown` : ""}. Read {etDayTimeLabel(d.asOf * 1000)}. Dollars are contracts traded × 100 shares × the option's mark. A contract far in the money costs a lot each, so it can rank first on dollars with few contracts traded.
+              {v.calls + v.puts >= FLOW_SCAN_LIMIT ? `The ${FLOW_SCAN_LIMIT} largest flagged contracts, plus flagged ones expiring within ${ACTIVE_FLOW_DAYS} days (up to 400 more): ` : ""}{v.calls} call{v.calls === 1 ? "" : "s"} and {v.puts} put{v.puts === 1 ? "" : "s"} flagged{v.leftOut > 0 ? `; ${v.leftOut} smaller not shown` : ""}. Read {etDayTimeLabel(d.asOf * 1000)}. Dollars are contracts traded × 100 shares × the option's mark. A contract far in the money costs a lot each, so it can rank first on dollars with few contracts traded.
             </p>
           </>
         )}
         {/* A scan re-served after a failed read says so, whether or not it has rows. */}
+        {d?.skippedOiNotPosted && !unavailable ? (
+          <p className="text-xs text-amber-300" data-testid="ticker-flow-oi-not-posted">
+            {d.skippedOiNotPosted.toLocaleString("en-US")} contract{d.skippedOiNotPosted === 1 ? "" : "s"} with no open interest posted yet {d.skippedOiNotPosted === 1 ? "was" : "were"} not scanned: until the day's figures are in, a zero cannot be told from a strike nobody held, so a truly new strike is missed until then.
+          </p>
+        ) : null}
         {d?.note && !unavailable && v && v.rows.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">{d.note}</p>}
         <details className="text-xs text-muted-foreground" data-testid="ticker-flow-method">
           <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What this can and cannot say</summary>

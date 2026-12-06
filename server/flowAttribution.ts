@@ -103,8 +103,8 @@ export const CONTRACT_MULTIPLIER = 100;
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : null);
 
 /**
- * Side of a print: last against the bid/ask of the same snapshot, compared exactly (shared/flowTag.ts).
- * The one-cent tolerance this used to allow made every trade at the bid of a one-cent-wide market an
+ * Side of a print: last against the bid/ask of the same snapshot (shared/flowTag.ts: on the edge, or within
+ * a fifth of the spread of it, at most a cent, and nearer to it). The flat one-cent tolerance this used to allow made every trade at the bid of a one-cent-wide market an
  * "ask" print (bid 1.00, ask 1.01, last 1.00: 1.00 >= 1.01 - 0.01), found in the 2026-12-06 audit.
  */
 export function sideOfPrint(last: number | null, bid: number | null, ask: number | null): FlowSide {

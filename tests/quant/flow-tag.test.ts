@@ -14,9 +14,18 @@ test("on a one-cent-wide market a trade at the bid is at the bid (the old rule f
 test("exact edges, inside, and outside", () => {
   assert.equal(tag(1.50, 1.40, 1.50), "AT_ASK");
   assert.equal(tag(1.40, 1.40, 1.50), "AT_BID");
-  assert.equal(tag(1.49, 1.40, 1.50), "MID");
-  assert.equal(tag(1.41, 1.40, 1.50), "MID");
+  // Ten cents wide: a cent of slack at each edge, nothing more.
+  assert.equal(tag(1.49, 1.40, 1.50), "AT_ASK");
+  assert.equal(tag(1.41, 1.40, 1.50), "AT_BID");
+  assert.equal(tag(1.48, 1.40, 1.50), "MID");
   assert.equal(tag(1.45, 1.40, 1.50), "MID");
+  // Five cents wide (the reviewer's case): 2.44 against 2.40/2.45 is the ask side.
+  assert.equal(tag(2.44, 2.40, 2.45), "AT_ASK");
+  assert.equal(tag(2.43, 2.40, 2.45), "MID");
+  // Two and three cents wide: no slack, so the cent in between is the middle.
+  assert.equal(tag(1.01, 1.00, 1.02), "MID");
+  assert.equal(tag(1.02, 1.00, 1.03), "MID");
+  assert.equal(tag(1.01, 1.00, 1.03), "MID");
   assert.equal(tag(1.51, 1.40, 1.50), "ABOVE_ASK");
   assert.equal(tag(1.39, 1.40, 1.50), "BELOW_BID");
   // Float noise does not move a price off its edge.
