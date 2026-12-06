@@ -63,17 +63,17 @@ export function holderPassPicks(due: readonly HolderQueueItem[], slots: number):
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
-/**
- * The recorded top-10 share, when it may be compared with the outcome: read with the signal (no read time on
- * the row), or read within HOLDER_MAX_MINUTES of it and before the coin's sampled peak. A share read after
- * the move already reflects who sold into it.
- */
 /** The share only when it was on the row as the signal was written: what a decision at the signal could have used. */
 export function holdersAtSignal(features: unknown): number | null {
   const f = (features ?? {}) as Record<string, unknown>;
   return num(f.top10ReadAt) == null ? num(f.top10Pct) : null;
 }
 
+/**
+ * The recorded top-10 share, when it may be compared with the outcome: read with the signal (no read time on
+ * the row), or read within HOLDER_MAX_MINUTES of it and before the coin's sampled peak. A share read after
+ * the move already reflects who sold into it.
+ */
 export function holdersUsable(features: unknown, detectedAt: number, peakAt: number | null | undefined): number | null {
   const f = (features ?? {}) as Record<string, unknown>;
   const pct = num(f.top10Pct);
