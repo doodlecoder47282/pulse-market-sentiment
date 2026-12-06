@@ -110,7 +110,7 @@ export function impliedSides(rows: readonly StrikeQuote[], spot: number, expiry:
     : "The two sides are priced about the same width.";
   return {
     state: "ok", expiry, q10, q25, q75, q90, downPct, upPct, n,
-    line: `By the close on ${fullDate(expiry)}, options price a 1 in 10 chance of ${name} below ${money(q10)} (${signed(downPct)}) and a 1 in 10 chance above ${money(q90)} (${signed(upPct)}); the middle half is ${money(q25)} to ${money(q75)}. ${lean} (Widths compared from ${money(q50)}, the middle of what is priced.) Read from ${n} strikes. These are prices, and buyers pay extra for protection, so this is not a forecast.`,
+    line: `By the close on ${fullDate(expiry)}, options price a 1 in 10 chance of ${name} below ${money(q10)} (${signed(downPct)}) and a 1 in 10 chance above ${money(q90)} (${signed(upPct)}); the middle half is ${money(q25)} to ${money(q75)}. The percentages are from today's price, ${money(spot)}. ${lean} That comparison is made from ${money(q50)}, the middle of what is priced, so it can differ from the percentages. Read from ${n} strikes. These are prices, and buyers pay extra for protection, so this is not a forecast.`,
   };
 }
 
