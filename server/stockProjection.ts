@@ -1,0 +1,105 @@
+// server/stockProjection.ts
+//
+// A ticker's projection for the Models tab (build list P1 to P3, docs/MASTER_FIX_LIST.md): the stock's own
+// priced bands, its link to the market with the three conditional paths, and its gamma map's levels.
+// Composes builders that already exist; the two projections and the daily bars are held by their own caches,
+// and the answer is held a minute, so opening a ticker costs what its Chart read already costs.
+// Read-only: nothing is saved here (the grade, P9, has its own module when it lands).
+
+import { buildTickerProjection, type TickerProjectionResp } from "./tickerProjection";
+import { settledDailyHistory } from "./settledHistory";
+import { getOptionChainLadder } from "./schwab";
+import { buildThermalHeatmap } from "./thermalHeatmap";
+import { etDate } from "../shared/exchangeCalendar";
+import { barDay } from "../shared/outlookRecord";
+import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
+import { betaToMarket, conditionalPaths, projectionFigures, type Beta, type PathPoint } from "../shared/stockProjection";
+
+export const PROJECTION_SESSIONS = 10;
+const MARKET = "SPY";
+
+export interface StockProjection {
+  state: "ok" | "unavailable";
+  reason: string | null;
+  symbol: string; market: string;
+  spot: number | null;
+  asOfMs: number;
+  /** Where the width comes from: the stock's own option prices, or its last 30 sessions when it has no usable chain. */
+  widthFrom: "its own option prices" | "its last 30 sessions of trading" | null;
+  bands: TickerProjectionResp["bands"];
+  beta: Beta | null; betaWhy: string | null;
+  paths: PathPoint[];
+  levels: Array<{ name: string; price: number; from: string }>;
+  figures: { range: string; strong: string; weak: string } | null;
+  figuresDay: number;
+  notes: string[];
+}
+
+const NOTES = [
+  "The shaded bands are what the stock's own options price, with the middle of the band at today's price: a range, not a forecast of direction.",
+  "Each line is conditional: where the stock's usual link to the market would put it IF the market finishes at that mark. It does not say that outcome is likely, and the stock's own news moves it off the line.",
+  "The levels are from the gamma map, a model of option positioning; they have not been tested against history on this desk.",
+  "Coverage of these bands has not been graded yet. Until it is, read them as what options price, not as measured odds.",
+];
+
+const _held = new Map<string, { at: number; value: StockProjection }>();
+
+async function closesByDay(symbol: string, nowMs: number): Promise<Record<string, number>> {
+  const h: any = await settledDailyHistory(symbol, "year", 10, nowMs);
+  const today = etDate(nowMs), out: Record<string, number> = {};
+  for (const c of h?.candles ?? []) { const cl = Number(c?.close), t = Number(c?.datetime); if (cl > 0 && Number.isFinite(t)) { const d = barDay(Math.floor(t / 1000)); if (d < today) out[d] = cl; } }
+  return out;
+}
+
+export async function buildStockProjection(raw: string, nowMs: number = Date.now()): Promise<StockProjection> {
+  const key = tickerSpelling(raw), name = key.replace(/^\$/, "");
+  const hit = _held.get(key);
+  if (hit && nowMs - hit.at < 60_000) return hit.value;
+  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: NOTES });
+
+  let mine: TickerProjectionResp;
+  try { mine = await buildTickerProjection(key, PROJECTION_SESSIONS); }
+  catch (e: any) { return off(String(e?.reason ?? e?.message ?? "the projection could not be built just now")); }
+  if (!(mine.spot > 0) || !mine.bands.length) return off("no price or no bands came back for this ticker just now");
+
+  // The market's own bands, and the beta. The market itself has no link to draw.
+  const isMarket = name === MARKET || name === "SPX";
+  let beta: Beta | null = null, betaWhy: string | null = isMarket ? `${name} is the market the others are tied to here` : null, paths: PathPoint[] = [];
+  if (!isMarket) {
+    try {
+      const [a, b] = await Promise.all([closesByDay(key, nowMs), closesByDay(MARKET, nowMs)]);
+      beta = betaToMarket(a, b, { stock: name, market: MARKET });
+      if (!beta) betaWhy = "too few sessions shared with the market to measure the link";
+      else {
+        const mkt = await buildTickerProjection(MARKET, PROJECTION_SESSIONS);
+        paths = conditionalPaths(mine.spot, beta.beta, mkt.spot, mkt.bands);
+        if (!paths.length) betaWhy = "the market's projection did not come back just now";
+      }
+    } catch { betaWhy = "the market link could not be read just now"; }
+  }
+
+  const levels: StockProjection["levels"] = [];
+  if (hasListedOptions(key)) {
+    try {
+      const chain = await getOptionChainLadder(key, 45);
+      if (!("error" in chain)) {
+        const lv: any = (buildThermalHeatmap(chain, key, mine.spot, "gex") as any)?.levels;
+        if (lv?.callWall > 0) levels.push({ name: "ceiling", price: lv.callWall, from: "gamma map" });
+        if (lv?.gammaFlip > 0) levels.push({ name: "turning point", price: lv.gammaFlip, from: "gamma map" });
+        if (lv?.putWall > 0) levels.push({ name: "floor", price: lv.putWall, from: "gamma map" });
+      }
+    } catch { /* the chart is drawn without levels */ }
+  }
+
+  const figuresDay = mine.bands.some((b) => b.day === 5) ? 5 : mine.bands[mine.bands.length - 1].day;
+  const value: StockProjection = {
+    state: "ok", reason: null, symbol: name, market: MARKET, spot: mine.spot, asOfMs: nowMs,
+    widthFrom: mine.sigmaSource === "atm_iv_term" ? "its own option prices" : "its last 30 sessions of trading",
+    bands: mine.bands, beta, betaWhy, paths, levels,
+    figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay }), figuresDay,
+    notes: NOTES,
+  };
+  _held.set(key, { at: nowMs, value });
+  if (_held.size > 200) _held.delete(_held.keys().next().value as string);
+  return value;
+}
