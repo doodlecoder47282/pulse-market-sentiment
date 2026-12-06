@@ -850,7 +850,7 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
               {c.verdictCode && <span className="text-muted-foreground" data-testid={`crypto-verdict-code-${c.verdictCode}`}> · code {c.verdictCode}: {VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ?? "—"}</span>}
             </p>
           </CardBlock>
-          {(c.verdict === "ENTER" || c.verdict === "WATCH") && <CoinPlan c={c} />}
+          {(c.verdict === "ENTER" || c.verdict === "WATCH") && <CoinPlan c={c} cleared={c.verdict === "ENTER"} heldWhy={c.verdict === "ENTER" ? null : `the desk's verdict is ${c.verdict}${c.verdictCode && VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT] ? `: ${VERDICT_CODE_TEXT[c.verdictCode as keyof typeof VERDICT_CODE_TEXT]}` : ""}`} engineMaxUsd={c.risk?.maxPositionUsd ?? null} />}
           <CardBlock n={2} title="Why">
             <div className="text-[11px] leading-snug text-foreground/90">
               {c.verdictReasons.length === 0 ? <p className="text-muted-foreground">no reasons recorded for this read</p> : c.verdictReasons.map((r, i) => <p key={i}>· {r}</p>)}
@@ -1014,11 +1014,11 @@ function TokenCard({ c, accent, isOpen, toggle }: { c: Candidate; accent: string
 
 /** One numbered block of an open card. The order is fixed: verdict, why, risk, exit plan, then the record. */
 /** The coin's plan with nothing typed in (shared/cryptoPlan.ts): size, loss limit, exit, and what has turned against it. Listed coins only. */
-function CoinPlan({ c }: { c: PlanIn & { symbol: string } }) {
-  const p = cryptoPlan(c, c.symbol);
+function CoinPlan({ c, cleared, heldWhy, engineMaxUsd }: { c: PlanIn & { symbol: string }; cleared: boolean; heldWhy: string | null; engineMaxUsd: number | null }) {
+  const p = cryptoPlan(c, c.symbol, { cleared, heldWhy, engineMaxUsd });
   return (
     <div data-testid="crypto-card-plan" className="rounded-md border border-border/50 bg-muted/20 p-2">
-      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">The plan · nothing to type in</div>
+      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{cleared ? "The plan" : "If it were bought"} · nothing to type in</div>
       <p className="text-[12px] leading-snug text-foreground" data-testid="crypto-card-plan-summary">{p.summary}</p>
       {p.state === "ok" && (
         <div className="mt-1.5 space-y-1 text-[11px] leading-snug text-muted-foreground">

@@ -62,7 +62,16 @@ export function planWarnings(c: PlanIn): string[] {
   return w;
 }
 
-export function cryptoPlan(c: PlanIn, name: string): CryptoPlan {
+export interface PlanOpts {
+  /** The desk's own verdict is ENTER. Anything else: the plan is hypothetical and says so first. */
+  cleared: boolean;
+  /** Why the desk has not cleared it, in words, when it has not. */
+  heldWhy?: string | null;
+  /** The size the engine already worked out for this coin (card block 4), so the two never disagree. */
+  engineMaxUsd?: number | null;
+}
+
+export function cryptoPlan(c: PlanIn, name: string, opts: PlanOpts = { cleared: true }): CryptoPlan {
   const rules = CRYPTO_RULES.sizing, trims = CRYPTO_RULES.exitPlan.trims;
   const exitLine = `Exit by the rule book: sell ${trims.map((t) => `${Math.round(t.sellShare * 100)}% at ${t.atMultiple}x`).join(" and ")}, move the stop to the entry after the first sale, and sell whatever is left after ${rules.holdHorizonHours} hours whatever the price.`;
   const warnings = planWarnings(c);
@@ -70,13 +79,19 @@ export function cryptoPlan(c: PlanIn, name: string): CryptoPlan {
   if (!ok(c.priceUsd) || !(c.priceUsd > 0)) return off("its price was not read");
   if (!ok(c.liquidityUsd) || !(c.liquidityUsd > 0)) return off("its pool's size was not read, so neither the size nor the cost can be worked out");
   // The pool decides the size: the rule book's share of it, capped, and never more than the example stake.
-  const poolCap = Math.min(rules.maxPositionUsd, c.liquidityUsd * rules.poolShare);
+  // The engine's own figure when the card has one, so this block and "max size" below it are one number.
+  const byPool = c.liquidityUsd * rules.poolShare;
+  const poolCap = ok(opts.engineMaxUsd) && opts.engineMaxUsd > 0 ? opts.engineMaxUsd : Math.min(rules.maxPositionUsd, byPool);
   const sizeUsd = Math.max(0, Math.min(PLAN_STAKE_USD, poolCap));
   if (!(sizeUsd >= 1)) return off("its pool is too small to take even a dollar by the desk's sizing rule");
   const share = (PLAN_STAKE_USD / c.liquidityUsd) * 100;
-  const sizeLine = sizeUsd < PLAN_STAKE_USD
-    ? `${usd(PLAN_STAKE_USD)} is too much for this pool (${share >= 10 ? Math.round(share) : share.toFixed(1)}% of its ${usd(c.liquidityUsd)}): the desk's rule is ${(rules.poolShare * 100).toFixed(1)}% of the pool, at most ${usd(rules.maxPositionUsd)}, so the plan uses ${usd(sizeUsd)}. The way out is what limits the size.`
-    : `${usd(PLAN_STAKE_USD)} fits this pool (${share.toFixed(2)}% of its ${usd(c.liquidityUsd)}).`;
+  const sizeLine = sizeUsd >= PLAN_STAKE_USD
+    ? `${usd(PLAN_STAKE_USD)} fits this pool (${share.toFixed(2)}% of its ${usd(c.liquidityUsd)}).`
+    : byPool < rules.maxPositionUsd
+      // The pool is what binds.
+      ? `${usd(PLAN_STAKE_USD)} is too much for this pool (${share >= 10 ? Math.round(share) : share.toFixed(1)}% of its ${usd(c.liquidityUsd)}): the desk's rule is ${(rules.poolShare * 100).toFixed(1)}% of the pool, so the plan uses ${usd(sizeUsd)}. The way out is what limits the size.`
+      // The pool could take more; the desk's own maximum binds.
+      : `The desk's rule book caps any one position at ${usd(rules.maxPositionUsd)}, so the plan uses ${usd(sizeUsd)}, not ${usd(PLAN_STAKE_USD)}. This pool (${usd(c.liquidityUsd)}) is not what limits it.`;
   const cost = tradeCost({ liquidityUsd: c.liquidityUsd, sizeUsd }).roundTripPct;
   const riskUsd = (sizeUsd * PLAN_RISK_PCT) / 100;
   let stopPrice: number | null = null, stopDropPct: number | null = null, riskLine: string;
@@ -85,10 +100,11 @@ export function cryptoPlan(c: PlanIn, name: string): CryptoPlan {
   else {
     stopDropPct = PLAN_RISK_PCT - cost;
     stopPrice = c.priceUsd * (1 - stopDropPct / 100);
-    riskLine = `To lose no more than ${PLAN_RISK_PCT}% of ${usd(sizeUsd)} (${usd(riskUsd)}), cost included: out if the price falls ${stopDropPct.toFixed(1)}% to ${coinPrice(stopPrice)}. The round trip costs about ${cost.toFixed(1)}% by itself. A coin this young can fall through a level before a sale fills.`;
+    riskLine = `To lose no more than ${PLAN_RISK_PCT}% of ${usd(sizeUsd)} (${usd(riskUsd)}), cost included: out if the price falls ${stopDropPct.toFixed(1)}% to ${coinPrice(stopPrice)}. The round trip costs about ${cost.toFixed(1)}% by itself. This is a ${PLAN_RISK_PCT}% loss limit on the example; the rule book's own stop, shown under \"Exit plan\", is ${rules.suggestedStopPct}%. A coin this young can fall through a level before a sale fills, and on a thin pool the sale itself can move the price further.`;
   }
+  const lead = opts.cleared ? "" : `The desk has not cleared ${name}${opts.heldWhy ? ` (${opts.heldWhy})` : ""}; this is only what the numbers would be if it were bought. `;
   const summary = [
-    `${name} at ${coinPrice(c.priceUsd)}: the plan uses ${usd(sizeUsd)}`,
+    `${lead}${name} at ${coinPrice(c.priceUsd)}: the plan uses ${usd(sizeUsd)}`,
     stopPrice != null ? `, out at ${coinPrice(stopPrice)} to keep the loss to ${usd(riskUsd)}` : `, with no workable ${PLAN_RISK_PCT}% loss limit`,
     `, ${Math.round(trims[0].sellShare * 100)}% off at ${trims[0].atMultiple}x, and a ${rules.holdHorizonHours}-hour time limit.`,
     warnings.length ? ` ${warnings.length === 1 ? "One thing has" : `${warnings.length} things have`} turned against it: ${warnings.map((x) => x.replace(/\.$/, "")).join("; ").toLowerCase()}.` : " Nothing on its own numbers has turned against it since the last read.",

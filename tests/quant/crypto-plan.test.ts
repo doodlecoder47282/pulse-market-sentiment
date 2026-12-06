@@ -11,9 +11,13 @@ test("the pool decides the size: a thousand dollars is cut to the rule book's sh
   const cap = Math.min(CRYPTO_RULES.sizing.maxPositionUsd, 60_000 * CRYPTO_RULES.sizing.poolShare);
   assert.equal(p.state, "ok");
   assert.equal(p.sizeUsd, cap);
-  assert.match(p.sizeLine, /^\$1,000 is too much for this pool \(1\.7% of its \$60,000\): the desk's rule is 0\.5% of the pool, at most \$400, so the plan uses \$300\./);
-  // A pool deep enough to take the whole example stake at the rule's share cannot exist under the $400 cap: the cap always binds.
-  assert.ok(cryptoPlan(coin({ liquidityUsd: 5_000_000 }), "BIG").sizeUsd! <= CRYPTO_RULES.sizing.maxPositionUsd);
+  assert.match(p.sizeLine, /^\$1,000 is too much for this pool \(1\.7% of its \$60,000\): the desk's rule is 0\.5% of the pool, so the plan uses \$300\./);
+  // A deep pool: the desk's own maximum is what limits the size, and the line says that, not "too much for this pool".
+  const big = cryptoPlan(coin({ liquidityUsd: 2_000_000 }), "BIG");
+  assert.equal(big.sizeUsd, CRYPTO_RULES.sizing.maxPositionUsd);
+  assert.match(big.sizeLine, /^The desk's rule book caps any one position at \$400, so the plan uses \$400, not \$1,000\. This pool \(\$2,000,000\) is not what limits it\.$/);
+  // The engine's own size, when the card has one, is the size: the two blocks never disagree.
+  assert.equal(cryptoPlan(coin(), "WIF2", { cleared: true, engineMaxUsd: 287 }).sizeUsd, 287);
 });
 
 test("the loss limit counts the cost of getting in and out, and the stop price follows from it", () => {
@@ -58,6 +62,11 @@ test("no price or no pool size: no plan, and the reason; the summary never predi
   const s = cryptoPlan(coin({ vol5m: 1_000 }), "WIF2").summary;
   assert.match(s, /^WIF2 at \$0\.0004213: the plan uses \$300, out at \$0\.000\d+ to keep the loss to \$30, 50% off at 2x, and a 24-hour time limit\. One thing has turned against it: trading is drying up/);
   assert.doesNotMatch(s, /will|should|expect|likely|guarantee/i);
+  // A coin the desk has not cleared: the plan says so before anything else, and names both stops.
+  const held = cryptoPlan(coin(), "WIF2", { cleared: false, heldWhy: "the desk's verdict is WATCH: top-10 holders not read" });
+  assert.match(held.summary, /^The desk has not cleared WIF2 \(the desk's verdict is WATCH: top-10 holders not read\); this is only what the numbers would be if it were bought\. WIF2 at /);
+  assert.match(held.riskLine, /This is a 10% loss limit on the example; the rule book's own stop, shown under "Exit plan", is -35%\./);
+  assert.match(held.riskLine, /on a thin pool the sale itself can move the price further\.$/);
   assert.equal(coinPrice(1.5), "$1.50");
   assert.equal(coinPrice(0.00001234567), "$0.00001235");
 });
