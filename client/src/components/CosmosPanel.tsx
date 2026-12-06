@@ -951,7 +951,7 @@ function LiveSkyTab({ data }: { data: CosmosResponse }) {
         <div>
           <div className="cm-section-label mb-3">Planet Positions</div>
           <div className="cm-card p-4">
-            <table className="w-full" style={{ fontSize: 12 }}>
+            <table className="w-auto [&_td]:pr-8 [&_th]:pr-8" style={{ fontSize: 12 }}>
               <thead>
                 <tr style={{ color: MUTED, fontFamily: "monospace", fontSize: 10, textAlign: "left" }}>
                   <th className="pb-2">Planet</th>

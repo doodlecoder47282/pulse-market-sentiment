@@ -790,7 +790,7 @@ export default function ChainAudit() {
               <Card className="bg-card/60 border-border/40">
                 <CardContent className="px-0 pb-2 pt-0">
                   <div className="hscroll-contain" data-testid="table-unusual-volume">
-                    <Table>
+                    <Table className="w-auto [&_td]:pr-6 [&_th]:pr-6">
                       <TableHeader>
                         <TableRow className="border-border/30">
                           <TableHead className="font-mono text-[11px] uppercase text-muted-foreground py-2 px-3">Strike</TableHead>
@@ -885,7 +885,7 @@ export default function ChainAudit() {
                   </div>
                 </div>
                 <div className="hscroll-contain" data-testid="table-vrp">
-                  <Table>
+                  <Table className="w-auto [&_td]:pr-6 [&_th]:pr-6">
                     <TableHeader>
                       <TableRow className="border-border/30">
                         <TableHead className="font-mono text-[11px] uppercase text-muted-foreground py-2 px-3">Expiry</TableHead>
