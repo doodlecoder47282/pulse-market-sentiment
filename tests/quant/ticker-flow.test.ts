@@ -9,7 +9,7 @@ const c = (type: "C" | "P", strike: number, notional: number, o: Partial<{ volum
 
 test("rows are the largest by dollars, with facts only", () => {
   const r = tickerFlowRows([c("P", 83, 397_000), c("C", 93, 1_230_000, { tag: "AT_ASK" }), c("P", 92, 242_000, { openInterest: 0, isNewStrike: true }), c("C", 95, 0)], 2);
-  assert.deepEqual(r.rows.map((x) => [x.type, x.strike, x.expiry, x.dollars]), [["C", 93, "12/04", 1_230_000], ["P", 83, "12/04", 397_000]]);
+  assert.deepEqual(r.rows.map((x) => [x.type, x.strike, x.expiry, x.dollars]), [["C", 93, "Dec 4, 2026", 1_230_000], ["P", 83, "Dec 4, 2026", 397_000]]);
   assert.equal(r.rows[0].against, "5.2x open interest");
   assert.equal(r.rows[0].lastTrade, "last trade at the ask");
   assert.equal(r.rows[1].lastTrade, null);
@@ -89,11 +89,16 @@ test("active flow: near-dated unusual dollars by where the last trade printed, t
   const c = (type: "C" | "P", notional: number, tag: string | null, dte = 5) => ({ type, strike: 100, expiration: "2026-12-11", dte, volume: 10, openInterest: 2, volOiRatio: 5, isNewStrike: false, notional, tag });
   const f = activeFlow([c("C", 2_000_000, "AT_ASK"), c("P", 1_000_000, "AT_BID"), c("P", 1_500_000, "ABOVE_ASK"), c("C", 700_000, "BELOW_BID"), c("C", 900_000, null), c("C", 5_000_000, "AT_ASK", 30)]);
   assert.deepEqual([f.up, f.down, f.middle, f.contracts, f.lean], [3_000_000, 2_200_000, 900_000, 5, "mixed"]);
-  assert.equal(f.line, "Active flow (5 unusual contracts expiring within 15 days): $3.00M in contracts whose last trade was a call at the ask or a put at the bid; $2.20M in ones whose last trade was a put at the ask or a call at the bid; $900K last traded at the middle. Each contract's whole session is filed by its last trade, which is one print and does not say who traded or why. Unusual means the contract traded at least twice its open interest in the latest session.");
+  // A contract whose quote could not place its last trade is counted apart and said so, never "the middle".
+  const u = activeFlow([c("C", 2_000_000, "AT_ASK"), { ...c("C", 800_000, "MID"), sideKnown: false }]);
+  assert.deepEqual([u.up, u.middle, u.unknown, u.contracts], [2_000_000, 0, 800_000, 2]);
+  assert.match(u.line, /\$800K with no quote to place the last trade/);
+  assert.doesNotMatch(u.line, /at the middle/);
+  assert.equal(f.line, "Active flow (5 unusual contracts expiring within 15 days): $3.00M in contracts whose last trade was a call at the ask or a put at the bid; $2.20M in ones whose last trade was a put at the ask or a call at the bid; $900K last traded at the middle. Each contract's whole session is filed by its last trade, which is one print and does not say who traded or why. Unusual means the contract traded at least 100 contracts and at least twice its open interest in the latest session, or had no open interest before it. Dollars are the session's volume valued at the current mid price, not what was paid.");
   assert.match(activeFlow([c("P", 4_000_000, "AT_ASK"), c("C", 1_000_000, "AT_ASK")]).line, /More of the dollars sit in the second group\./);
   assert.equal(activeFlow([c("P", 4_000_000, "AT_ASK"), c("C", 1_000_000, "AT_ASK")]).lean, "down");
   assert.match(activeFlow([c("C", 1_000_000, null)]).line, /\$0 in contracts whose last trade was a call at the ask or a put at the bid; \$0 in ones .*; \$1\.00M last traded at the middle\./);
-  assert.equal(activeFlow([]).line, "Active flow: no unusual contracts expiring within 15 days in the latest session. Unusual means the contract traded at least twice its open interest in the latest session.");
+  assert.equal(activeFlow([]).line, "Active flow: no unusual contracts expiring within 15 days in the latest session. Unusual means the contract traded at least 100 contracts and at least twice its open interest in the latest session, or had no open interest before it. Dollars are the session's volume valued at the current mid price, not what was paid.");
   assert.doesNotMatch(f.line, /bullish|bearish|bought|sold|smart|institution|leaning|mostly/i);
 });
 
@@ -123,4 +128,15 @@ test("the five full workups each sit inside their own closed row under the summa
     const close = desk.indexOf("</QuickDetails>", open), at = desk.indexOf(card, open);
     assert.ok(at > open && at < close, `${card} sits inside ${id}`);
   }
+});
+
+test("an expiration is printed with its month name and year, and a row carries the option price behind its dollars", async () => {
+  const { longExpiry, tickerFlowRows } = await import("../../shared/tickerFlow.ts");
+  assert.equal(longExpiry("2027-01-08"), "Jan 8, 2027");
+  assert.equal(longExpiry("2026-12-08"), "Dec 8, 2026");
+  assert.equal(longExpiry("not a date"), "not a date");
+  // The owner's case: 2,171 contracts of a deep in-the-money call are $30.29M because each costs about $139.52.
+  const r = tickerFlowRows([{ type: "C", strike: 590, expiration: "2027-01-08", dte: 33, volume: 2171, openInterest: 724, volOiRatio: 3, isNewStrike: false, notional: 30_290_000, tag: "ABOVE_ASK" }]).rows[0];
+  assert.equal(r.expiry, "Jan 8, 2027");
+  assert.ok(Math.abs(r.each! - 139.52) < 0.01);
 });

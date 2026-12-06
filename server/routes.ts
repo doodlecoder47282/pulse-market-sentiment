@@ -1086,6 +1086,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       dataState: schwab.stale ? "stale" : "ok",
       ...(schwab.stale ? { note: "Schwab chain re-served after a failed refresh (within its max age)." } : {}),
       ...(schwab.skippedMissingFields ? { skippedMissingFields: schwab.skippedMissingFields } : {}),
+      ...(schwab.skippedOiNotPosted ? { skippedOiNotPosted: schwab.skippedOiNotPosted } : {}),
     };
   }
 

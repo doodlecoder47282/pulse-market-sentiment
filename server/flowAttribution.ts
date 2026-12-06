@@ -1,3 +1,4 @@
+import { quoteTag } from "../shared/flowTag";
 // server/flowAttribution.ts
 //
 // What a Schwab option-chain snapshot can and cannot say about flow, and the
@@ -101,13 +102,16 @@ export const CONTRACT_MULTIPLIER = 100;
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : null);
 
-/** Side of a print: last against the bid/ask of the same snapshot. Tolerance one cent. */
+/**
+ * Side of a print: last against the bid/ask of the same snapshot (shared/flowTag.ts: on the edge, or within
+ * a fifth of the spread of it, at most a cent, and nearer to it). The flat one-cent tolerance this used to allow made every trade at the bid of a one-cent-wide market an
+ * "ask" print (bid 1.00, ask 1.01, last 1.00: 1.00 >= 1.01 - 0.01), found in the 2026-12-06 audit.
+ */
 export function sideOfPrint(last: number | null, bid: number | null, ask: number | null): FlowSide {
-  if (last == null || bid == null || ask == null || ask < bid) return "unknown";
-  const tol = 0.01;
-  if (last >= ask - tol) return "ask";
-  if (last <= bid + tol) return "bid";
-  return "mid";
+  if (last == null || bid == null || ask == null) return "unknown";
+  const r = quoteTag(last, bid, ask);
+  if (!r.known) return "unknown";
+  return r.tag === "AT_ASK" || r.tag === "ABOVE_ASK" ? "ask" : r.tag === "AT_BID" || r.tag === "BELOW_BID" ? "bid" : "mid";
 }
 
 /** Mid of a snapshot, the same order as schwabFlow.calcMid: Schwab mark when

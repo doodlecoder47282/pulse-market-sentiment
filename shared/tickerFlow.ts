@@ -13,14 +13,28 @@ export interface FlowContractIn {
   type: "C" | "P"; strike: number; expiration: string; dte: number;
   volume: number; openInterest: number; volOiRatio: number; isNewStrike: boolean;
   notional: number; tag?: string | null;
+  /** false: the quote could not place the last trade, so the tag is not a reading (shared/flowTag.ts). */
+  sideKnown?: boolean | null;
 }
 export interface FlowRow {
   key: string; type: "C" | "P"; strike: number; expiry: string; dte: number;
   dollars: number; volume: number; openInterest: number;
+  /** The option's price behind the dollars (dollars / contracts / 100); null when it cannot be worked out. */
+  each: number | null;
   /** "4.2x open interest", or "no open interest before today" for a strike with none. */
   against: string;
   /** Where the most recent trade printed against the quote; null when at the middle or not known. */
   lastTrade: string | null;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/**
+ * "2027-01-08" as "Jan 8, 2027". Month name and year, always: "01/08" was read as December 8 against a
+ * broker's chain (owner, 2026-12-06), and two expirations a year apart print the same in month/day.
+ */
+export function longExpiry(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m && MONTHS[Number(m[2]) - 1] ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : iso;
 }
 
 const LAST_TRADE: Record<string, string> = {
@@ -36,8 +50,9 @@ export function tickerFlowRows(contracts: FlowContractIn[] | null | undefined, m
   const rows = sorted.slice(0, Math.max(1, max)).map((c) => ({
     key: `${c.type}|${c.strike}|${c.expiration}`,
     type: c.type, strike: c.strike, dte: c.dte,
-    expiry: /^\d{4}-\d{2}-\d{2}$/.test(c.expiration) ? `${c.expiration.slice(5, 7)}/${c.expiration.slice(8, 10)}` : c.expiration,
+    expiry: longExpiry(c.expiration),
     dollars: c.notional, volume: c.volume, openInterest: c.openInterest,
+    each: c.volume > 0 ? c.notional / (c.volume * 100) : null,
     against: c.isNewStrike || !(c.openInterest > 0) ? "no open interest before this session" : `${(c.volume / c.openInterest).toFixed(1)}x open interest`,
     lastTrade: c.tag && LAST_TRADE[c.tag] ? LAST_TRADE[c.tag] : null,
   }));
@@ -97,7 +112,7 @@ export function flowMoney(n: number): string {
 /** The play card's flow line counts unusual contracts expiring within this many days. Hand-set. */
 export const ACTIVE_FLOW_DAYS = 15;
 
-export interface ActiveFlow { up: number; down: number; middle: number; contracts: number; lean: "up" | "down" | "mixed" | "none"; line: string }
+export interface ActiveFlow { up: number; down: number; middle: number; /** Dollars in contracts whose quote could not place the last trade. */ unknown: number; contracts: number; lean: "up" | "down" | "mixed" | "none"; line: string }
 
 /**
  * Dollars in unusual near-dated contracts, split by where each one's LAST trade printed against its quote:
@@ -107,10 +122,11 @@ export interface ActiveFlow { up: number; down: number; middle: number; contract
  * "Mostly" needs one side at least twice the other.
  */
 export function activeFlow(contracts: FlowContractIn[] | null | undefined, maxDte: number = ACTIVE_FLOW_DAYS): ActiveFlow {
-  let up = 0, down = 0, middle = 0, n = 0;
+  let up = 0, down = 0, middle = 0, unknown = 0, n = 0;
   for (const c of contracts ?? []) {
     if (!(c.type === "C" || c.type === "P") || !Number.isFinite(c.notional) || !(c.notional > 0) || !Number.isFinite(c.dte) || c.dte < 0 || c.dte > maxDte) continue;
     n++;
+    if (c.sideKnown === false) { unknown += c.notional; continue; }
     const atAsk = c.tag === "AT_ASK" || c.tag === "ABOVE_ASK", atBid = c.tag === "AT_BID" || c.tag === "BELOW_BID";
     if ((c.type === "C" && atAsk) || (c.type === "P" && atBid)) up += c.notional;
     else if ((c.type === "P" && atAsk) || (c.type === "C" && atBid)) down += c.notional;
@@ -119,13 +135,14 @@ export function activeFlow(contracts: FlowContractIn[] | null | undefined, maxDt
   // The summary word only says where more of the dollars sit; it is not a direction call.
   const lean: ActiveFlow["lean"] = !(up + down > 0) ? "none" : up >= 2 * down ? "up" : down >= 2 * up ? "down" : "mixed";
   const scope = `unusual contracts expiring within ${maxDte} days`;
-  const what = "Unusual means the contract traded at least twice its open interest in the latest session.";
-  if (!n) return { up, down, middle, contracts: n, lean, line: `Active flow: no ${scope} in the latest session. ${what}` };
+  const what = "Unusual means the contract traded at least 100 contracts and at least twice its open interest in the latest session, or had no open interest before it. Dollars are the session's volume valued at the current mid price, not what was paid.";
+  if (!n) return { up, down, middle, unknown, contracts: n, lean, line: `Active flow: no ${scope} in the latest session. ${what}` };
   const parts = [
     `${flowMoney(up)} in contracts whose last trade was a call at the ask or a put at the bid`,
     `${flowMoney(down)} in ones whose last trade was a put at the ask or a call at the bid`,
     ...(middle > 0 ? [`${flowMoney(middle)} last traded at the middle`] : []),
+    ...(unknown > 0 ? [`${flowMoney(unknown)} with no quote to place the last trade`] : []),
   ];
   const more = lean === "up" ? " More of the dollars sit in the first group." : lean === "down" ? " More of the dollars sit in the second group." : "";
-  return { up, down, middle, contracts: n, lean, line: `Active flow (${n} ${scope}): ${parts.join("; ")}.${more} Each contract's whole session is filed by its last trade, which is one print and does not say who traded or why. ${what}` };
+  return { up, down, middle, unknown, contracts: n, lean, line: `Active flow (${n} ${scope}): ${parts.join("; ")}.${more} Each contract's whole session is filed by its last trade, which is one print and does not say who traded or why. ${what}` };
 }
