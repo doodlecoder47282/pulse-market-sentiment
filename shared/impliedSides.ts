@@ -95,17 +95,22 @@ export function impliedSides(rows: readonly StrikeQuote[], spot: number, expiry:
     }
     return null;
   };
-  const q10 = at(0.10), q25 = at(0.25), q75 = at(0.75), q90 = at(0.90);
-  if (q10 == null || q25 == null || q75 == null || q90 == null || !(q10 < spot && q90 > spot))
+  const q10 = at(0.10), q25 = at(0.25), q50 = at(0.50), q75 = at(0.75), q90 = at(0.90);
+  if (q10 == null || q25 == null || q50 == null || q75 == null || q90 == null || !(q10 < q50 && q50 < q90))
     return unknown(expiry, n, `No up and down sides are read for ${name}: the quoted strikes for ${fullDate(expiry)} do not reach far enough to mark a 1 in 10 chance on both sides (${n} strikes).`);
+  // The quotes can be older than the price (after the close the options stop and the stock still trades). When the
+  // price has left the middle half of the curve, the quotes were made around a different price and no figure is given.
+  if (!(spot > q25 && spot < q75))
+    return unknown(expiry, n, `No up and down sides are read for ${name}: its price has moved away from where the option quotes for ${fullDate(expiry)} were made, so they are out of date (${n} strikes).`);
   const downPct = (q10 / spot - 1) * 100, upPct = (q90 / spot - 1) * 100;
-  const ratio = Math.abs(downPct) / upPct;
+  // Which side is wider is measured from the curve's own middle, not from the latest price.
+  const ratio = (q50 - q10) / (q90 - q50);
   const lean = ratio >= 1.1 ? `The down side is priced ${ratio.toFixed(1)} times as wide as the up side.`
     : ratio <= 1 / 1.1 ? `The up side is priced ${(1 / ratio).toFixed(1)} times as wide as the down side.`
     : "The two sides are priced about the same width.";
   return {
     state: "ok", expiry, q10, q25, q75, q90, downPct, upPct, n,
-    line: `By the close on ${fullDate(expiry)}, options price a 1 in 10 chance of ${name} below ${money(q10)} (${signed(downPct)}) and a 1 in 10 chance above ${money(q90)} (${signed(upPct)}); the middle half is ${money(q25)} to ${money(q75)}. ${lean} Read from ${n} strikes. These are prices, and buyers pay extra for protection, so this is not a forecast.`,
+    line: `By the close on ${fullDate(expiry)}, options price a 1 in 10 chance of ${name} below ${money(q10)} (${signed(downPct)}) and a 1 in 10 chance above ${money(q90)} (${signed(upPct)}); the middle half is ${money(q25)} to ${money(q75)}. ${lean} (Widths compared from ${money(q50)}, the middle of what is priced.) Read from ${n} strikes. These are prices, and buyers pay extra for protection, so this is not a forecast.`,
   };
 }
 

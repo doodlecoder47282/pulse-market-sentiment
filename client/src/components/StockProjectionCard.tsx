@@ -139,7 +139,7 @@ export default function StockProjectionCard() {
               {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
               {d.sector ? <span data-testid="stock-projection-sector"> Against its sector fund: {d.sector.line}</span> : null}
             </p>
-            {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is the lean." : ""}</p> : null}
+            {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is how the two sides differ." : ""}</p> : null}
             <Chart d={d} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="stock-projection-legend">
               <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of {d.priceIsLastClose ? "the range" : "the pricing"}</span>

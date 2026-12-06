@@ -62,3 +62,15 @@ test("the chain adapter reads the nearest expiration at least three days out", (
   assert.equal(r?.state, "ok");
   assert.equal(sidesFromChain({ callExpDateMap: { "2026-12-07:1": mk(a, true) }, putExpDateMap: { "2026-12-07:1": mk(a, false) } }, 200, "2026-12-06", "ABC"), null);
 });
+
+test("quotes made around a different price than the latest one give no figure", () => {
+  const r = impliedSides(chain(200, () => 0.4, T), 188, "2026-12-11", "ABC");
+  assert.equal(r.state, "unknown");
+  assert.match(r.line, /out of date/);
+});
+
+test("which side is wider is measured from the middle of the curve, not the latest price", () => {
+  const r = impliedSides(chain(200, () => 0.4, T), 197, "2026-12-11", "ABC");
+  assert.equal(r.state, "ok");
+  assert.match(r.line, /about the same width/);
+});

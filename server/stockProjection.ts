@@ -141,7 +141,8 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
         if (lv?.callWall > 0) levels.push({ name: "ceiling", price: lv.callWall, from: "gamma map" });
         if (lv?.gammaFlip > 0) levels.push({ name: "turning point", price: lv.gammaFlip, from: "gamma map" });
         if (lv?.putWall > 0) levels.push({ name: "floor", price: lv.putWall, from: "gamma map" });
-        try { sides = sidesFromChain(chain as any, mine.spot, etDate(nowMs), name); } catch { /* the projection stands without the two sides */ }
+        // Index chains can list a morning-settled and an afternoon-settled contract on one date and strike; the two sides could then come from different contracts, so no line is read for them.
+        if (!key.startsWith("$")) try { sides = sidesFromChain(chain as any, mine.spot, etDate(nowMs), name); } catch { /* the projection stands without the two sides */ }
       }
     } catch { /* the chart is drawn without levels */ }
   }
