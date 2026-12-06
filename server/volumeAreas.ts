@@ -8,7 +8,7 @@
 import { getPriceHistory } from "./schwab";
 import { etDate, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { tickerSpelling } from "../shared/tickerFlow";
-import { areasLine, volumeAreas, BAR_MINUTES, UNUSUAL_MULTIPLE, type VolBar, type VolumeAreas } from "../shared/volumeAreas";
+import { areasLine, barSlot, volumeAreas, BAR_MINUTES, UNUSUAL_MULTIPLE, type VolBar, type VolumeAreas } from "../shared/volumeAreas";
 
 export const AREA_SESSIONS = 10;
 const HOLD_MS = 5 * 60_000;
@@ -27,12 +27,14 @@ export async function buildVolumeAreas(raw: string, nowMs: number = Date.now()):
   const symbol = tickerSpelling(raw);
   const notes = [
     `An area is where five-minute bars traded at least ${UNUSUAL_MULTIPLE} times the usual volume of the same five minutes on the other sessions, added up by price. Regular session only, last ${AREA_SESSIONS} sessions.`,
+    "A bar's dollars are spread evenly over the prices between its low and its high; where inside the bar they traded is not known, so an area's dollars are an estimate.",
+    "The price here is the close of the last regular-session bar, so after hours it can differ from the latest trade shown above.",
     "A bar's volume is every trade, on and off exchange together. These are unusual-volume areas, not a list of dark-pool trades, and they do not say who traded or which way.",
     "Not a forecast. Whether price holds or breaks at an area has not been graded yet.",
   ];
   const fail = (reason: string): VolumeAreasResp => ({
-    symbol, asOfMs: null, state: "thin", reason, last: null, sessions: 0, barsRead: 0, unusualBars: 0, unusualDollars: 0, allDollars: 0, areas: [], step: null,
-    line: `Unusual-volume areas for ${symbol || "this ticker"} could not be worked out: ${reason}.`, notes,
+    symbol, asOfMs: null, state: "unavailable", reason, last: null, sessions: 0, barsRead: 0, unusualBars: 0, unusualDollars: 0, allDollars: 0, areas: [], shownShare: 0, step: null,
+    line: `Unusual-volume areas for ${symbol || "this ticker"} could not be read: ${reason}.`, notes,
   });
   if (!symbol) return fail("no ticker given");
   const hit = held.get(symbol);
@@ -47,16 +49,17 @@ export async function buildVolumeAreas(raw: string, nowMs: number = Date.now()):
     let e = edges.get(day);
     if (!e) { e = { open: sessionOpenMs(day), close: sessionCloseMs(day) }; edges.set(day, e); }
     if (e.open == null || e.close == null || c.datetime < e.open || c.datetime >= e.close) continue;
-    bars.push({ t: c.datetime, high: c.high, low: c.low, close: c.close, volume: c.volume, day, slot: Math.floor((c.datetime - e.open) / (BAR_MINUTES * 60_000)) });
+    bars.push({ t: c.datetime, high: c.high, low: c.low, close: c.close, volume: c.volume, day, slot: barSlot(c.datetime, e.open, e.close) });
   }
   if (!bars.length) return fail("no regular-session bars in the window");
   const lastBar = bars[bars.length - 1];
   const v = volumeAreas(bars, lastBar.close);
   // An index does not trade: its bars carry no volume, and there is nothing to find.
   const value: VolumeAreasResp = v.allDollars > 0
-    ? { ...v, symbol, asOfMs: lastBar.t + BAR_MINUTES * 60_000, line: areasLine(v, symbol), notes }
+    ? { ...v, symbol, asOfMs: Math.min(lastBar.t + BAR_MINUTES * 60_000, nowMs), line: areasLine(v, symbol), notes }
     : { ...fail("its bars carry no volume (an index does not trade; use the ETF or the future)"), sessions: v.sessions, barsRead: v.barsRead };
-  held.set(symbol, { at: nowMs, value });
+  // A failed read is not held: the next request tries again (the bar read has its own cache).
+  if (value.state !== "unavailable") held.set(symbol, { at: nowMs, value });
   if (held.size > 200) for (const [k, x] of held) if (nowMs - x.at > HOLD_MS) held.delete(k);
   return value;
 }

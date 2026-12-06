@@ -25,11 +25,24 @@ export const STEP_PCT = 0.0015;
 export const MAX_AREA_PCT = 0.012;
 export const MAX_AREAS = 6;
 
+/** The last this-many minutes of a session are compared with other sessions' closes, whatever time the close was. */
+export const CLOSE_WINDOW_MIN = 30;
+/**
+ * The slot a bar is compared in. Minutes since the open, except in the last half hour, which is counted back
+ * from the close: on an early-close day the closing bars are then compared with other closes, not with an
+ * ordinary 12:55 PM (seen in review: the Nov 27 half day would have made an area out of its own close).
+ */
+export function barSlot(tMs: number, openMs: number, closeMs: number): number {
+  const toClose = Math.floor((closeMs - tMs - 1) / (BAR_MINUTES * 60_000));
+  if (toClose < CLOSE_WINDOW_MIN / BAR_MINUTES) return 10_000 + toClose;
+  return Math.floor((tMs - openMs) / (BAR_MINUTES * 60_000));
+}
+
 export interface VolBar { t: number; high: number; low: number; close: number; volume: number; day: string; slot: number }
 
 export interface VolumeArea {
   low: number; high: number;
-  /** Dollars of unusual-bar volume that traded inside the area. */
+  /** Dollars of unusual-bar volume placed in the area. An estimate: each bar's dollars are spread evenly over its low-to-high range. */
   dollars: number;
   /** Unusual bars that touched it, and the distinct sessions they came from. */
   bars: number; days: number;
@@ -43,13 +56,16 @@ export interface VolumeArea {
 }
 
 export interface VolumeAreas {
-  state: "ok" | "thin";
+  /** "thin": too little history to know what is usual. "unavailable": the bars could not be read. */
+  state: "ok" | "thin" | "unavailable";
   reason: string | null;
   last: number | null;
   sessions: number; barsRead: number; unusualBars: number;
   /** Dollars in all unusual bars, and in all bars. */
   unusualDollars: number; allDollars: number;
   areas: VolumeArea[];
+  /** Share of the unusual dollars that the areas shown hold (the rest sits in lighter prices not listed). */
+  shownShare: number;
   step: number | null;
 }
 
@@ -86,7 +102,7 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
   const typical = (b: VolBar) => (b.high + b.low + b.close) / 3;
   const allDollars = good.reduce((s, b) => s + b.volume * typical(b), 0);
   const base = { last: ok(last) && last > 0 ? last : null, sessions, barsRead: good.length, allDollars };
-  const thin = (reason: string): VolumeAreas => ({ ...base, state: "thin", reason, unusualBars: 0, unusualDollars: 0, areas: [], step: null });
+  const thin = (reason: string): VolumeAreas => ({ ...base, state: "thin", reason, unusualBars: 0, unusualDollars: 0, areas: [], shownShare: 0, step: null });
   if (base.last == null) return thin("no last price");
   if (sessions < MIN_OTHER_SESSIONS + 1) return thin(`only ${sessions} session${sessions === 1 ? "" : "s"} of five-minute bars: ${MIN_OTHER_SESSIONS + 1} are needed to know what is usual`);
   const hot = unusualBars(good);
@@ -105,7 +121,7 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
       bins.set(i, bin);
     }
   }
-  if (!hot.length) return { ...base, state: "ok", reason: null, unusualBars: 0, unusualDollars: 0, areas: [], step };
+  if (!hot.length) return { ...base, state: "ok", reason: null, unusualBars: 0, unusualDollars: 0, areas: [], shownShare: 0, step };
   // Grow areas from the heaviest step outward: a neighbour joins while it holds at least a third of the
   // seed's dollars and the area stays under the width cap.
   const taken = new Set<number>();
@@ -129,8 +145,9 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
       traded = { lo: Math.min(traded.lo, b.lo), hi: Math.max(traded.hi, b.hi) };
       b.bars.forEach((x) => barSet.add(x)); b.days.forEach((x) => daySet.add(x));
     }
-    // Steps beside a finished area are not seeds of their own: they are its shoulders.
-    taken.add(lo - 1); taken.add(hi + 1);
+    // A light step beside a finished area is its shoulder, not a seed of its own. A heavy one that was only
+    // kept out by the width cap stays free to seed the next area, so its dollars are not lost.
+    for (const i of [lo - 1, hi + 1]) if ((bins.get(i)?.dollars ?? 0) < sb.dollars / 3) taken.add(i);
     // The area's edges are the price steps, pulled in to the prices the unusual bars actually traded.
     const low = Math.max(lo * step, traded.lo), high = Math.min((hi + 1) * step, traded.hi), p = base.last;
     const where = p > high ? "below" : p < low ? "above" : "at";
@@ -141,7 +158,8 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
     });
     if (areas.length >= MAX_AREAS) break;
   }
-  return { ...base, state: "ok", reason: null, unusualBars: hot.length, unusualDollars, areas: areas.sort((a, b) => b.high - a.high), step };
+  const shown = areas.reduce((s, a) => s + a.dollars, 0);
+  return { ...base, state: "ok", reason: null, unusualBars: hot.length, unusualDollars, areas: areas.sort((a, b) => b.high - a.high), shownShare: unusualDollars > 0 ? shown / unusualDollars : 0, step };
 }
 
 const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(0)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
@@ -151,6 +169,7 @@ export const areaPx = px;
 
 /** One plain sentence on where the price sits against the areas. Describes; never says what price will do. */
 export function areasLine(v: VolumeAreas, name: string): string {
+  if (v.state === "unavailable") return `Unusual-volume areas for ${name} could not be read: ${v.reason}.`;
   if (v.state !== "ok") return `Not enough history to find ${name}'s unusual-volume areas: ${v.reason}.`;
   if (!v.areas.length) return `No five-minute bar in ${name}'s last ${v.sessions} sessions traded ${UNUSUAL_MULTIPLE} times its usual volume, so there are no areas to mark.`;
   const at = v.areas.find((a) => a.where === "at");

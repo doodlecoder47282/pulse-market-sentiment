@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areasLine, unusualBars, volumeAreas, MIN_OTHER_SESSIONS, UNUSUAL_MULTIPLE, MAX_AREA_PCT, type VolBar } from "../../shared/volumeAreas";
+import { areasLine, barSlot, unusualBars, volumeAreas, MIN_OTHER_SESSIONS, UNUSUAL_MULTIPLE, MAX_AREA_PCT, type VolBar } from "../../shared/volumeAreas";
 
 // Eight sessions, six slots each, 1,000 shares a bar at 100.00-100.10, except where a test says otherwise.
 function tape(edit: (b: VolBar, d: number, s: number) => void = () => {}, days = 8): VolBar[] {
@@ -72,4 +72,24 @@ test("nothing unusual gives no areas and says so; bad bars are dropped, never co
   assert.match(areasLine(v, "SPY"), /^No five-minute bar in SPY's last 8 sessions traded 3 times its usual volume/);
   const bad = volumeAreas(tape((b, d, s) => { if (d === 1 && s === 1) { b.volume = NaN; } if (d === 2 && s === 2) { b.low = 0; } }), 100);
   assert.equal(bad.barsRead, 46);
+});
+
+test("the last half hour is compared with other closes, so an early close does not make an area of itself", () => {
+  const open = 0, m = 60_000, full = 390 * m, half = 210 * m;
+  // Mid-session: minutes since the open, the same slot on both kinds of day.
+  assert.equal(barSlot(open + 60 * m, open, full), barSlot(open + 60 * m, open, half));
+  // The final bar of each day shares a slot; so does the bar 25 minutes before the close.
+  assert.equal(barSlot(full - 5 * m, open, full), barSlot(half - 5 * m, open, half));
+  assert.equal(barSlot(full - 30 * m, open, full), barSlot(half - 30 * m, open, half));
+  // 12:55 PM on a full day is an ordinary slot, not the half day's close.
+  assert.notEqual(barSlot(open + 205 * m, open, full), barSlot(open + 205 * m, open, half));
+  assert.notEqual(barSlot(full - 35 * m, open, full), barSlot(full - 30 * m, open, full));
+});
+
+test("a heavy step kept out by the width cap seeds its own area, and the share shown is stated", () => {
+  const v = volumeAreas(tape((b, d, s) => { if (d === 4 && s === 1) { b.volume = 30_000; b.low = 95; b.high = 105; b.close = 100; } }), 100);
+  assert.ok(v.areas.length >= 2, "an even ten-point bar is several capped areas, not one with the rest dropped");
+  const sum = v.areas.reduce((x, a) => x + a.dollars, 0);
+  assert.ok(Math.abs(v.shownShare - sum / v.unusualDollars) < 1e-9);
+  assert.ok(v.shownShare > 0.5 && v.shownShare <= 1 + 1e-9);
 });

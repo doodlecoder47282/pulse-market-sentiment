@@ -39,7 +39,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
           <span>Unusual-volume areas · {symbol}</span>
-          {d?.last != null && <span className="font-mono font-normal text-muted-foreground">price {areaPx(d.last)}</span>}
+          {d?.last != null && <span className="font-mono font-normal text-muted-foreground">last regular-session price {areaPx(d.last)}</span>}
           {d?.asOfMs != null && <span className="text-xs font-normal text-muted-foreground" data-testid="volume-areas-asof">bars to {etDayTimeLabel(d.asOfMs)}</span>}
           {areas.length > 0 && <span className="ml-auto"><ShareImageButtons testId="volume-areas-share" card={shareCard} /></span>}
         </CardTitle>
@@ -93,7 +93,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
               </div>
             )}
             <p className="text-xs text-muted-foreground" data-testid="volume-areas-basis">
-              {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars. Days is how many separate sessions put unusual volume in the area.
+              {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Days is how many separate sessions put unusual volume in the area.
             </p>
             <details className="text-xs text-muted-foreground" data-testid="volume-areas-method">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How an area is found, and what this cannot say</summary>
