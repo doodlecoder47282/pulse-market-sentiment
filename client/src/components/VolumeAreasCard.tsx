@@ -11,13 +11,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import ShareImageButtons from "@/components/ShareImageButtons";
 import { etDayTimeLabel } from "@shared/etTime";
-import { areaMoney, areaPx, type VolumeArea, type VolumeAreas } from "@shared/volumeAreas";
+import { areaDates, areaMoney, areaPx, type VolumeArea, type VolumeAreas } from "@shared/volumeAreas";
 import { volumeAreasShareCard } from "@shared/shareCard";
 
 interface Resp extends VolumeAreas { symbol: string; asOfMs: number | null; line: string; notes: string[] }
 
-/** "12/04" in New York time. */
-const dayLabel = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 const TONE: Record<VolumeArea["where"], string> = { above: "text-emerald-300", below: "text-rose-300", at: "text-amber-300" };
 
 export default function VolumeAreasCard({ symbol }: { symbol: string }) {
@@ -33,7 +31,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
   const max = areas.reduce((m, a) => Math.max(m, a.dollars), 0);
   // The price row goes above the first area that sits below the price.
   const priceBefore = areas.findIndex((a) => a.where === "below");
-  const shareCard = () => (d && d.areas.length ? volumeAreasShareCard(symbol, { ...d, readLabel: etDayTimeLabel(d.asOfMs), dayLabel }) : null);
+  const shareCard = () => (d && d.areas.length ? volumeAreasShareCard(symbol, { ...d, readLabel: etDayTimeLabel(d.asOfMs) }) : null);
   return (
     <Card data-testid="volume-areas-card">
       <CardHeader className="pb-2">
@@ -59,9 +57,8 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
                     <tr className="text-left text-muted-foreground">
                       <th className="px-2 py-1 font-semibold">Area</th>
                       <th className="px-2 py-1 font-semibold">Unusual dollars</th>
-                      <th className="px-2 py-1 text-right font-semibold">Days</th>
+                      <th className="px-2 py-1 font-semibold">Dates it traded</th>
                       <th className="px-2 py-1 text-right font-semibold">Bars</th>
-                      <th className="px-2 py-1 text-right font-semibold">Last hit</th>
                       <th className="px-2 py-1 text-right font-semibold">From price</th>
                     </tr>
                   </thead>
@@ -80,9 +77,8 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
                               <span className="text-muted-foreground">{Math.round(a.share * 100)}%</span>
                             </div>
                           </td>
-                          <td className="px-2 py-0.5 text-right tabular-nums text-foreground">{a.days}</td>
+                          <td className="px-2 py-0.5 tabular-nums text-foreground" data-testid={`volume-areas-dates-${i}`}>{areaDates(a.dayList)}</td>
                           <td className="px-2 py-0.5 text-right tabular-nums text-muted-foreground">{a.bars}</td>
-                          <td className="px-2 py-0.5 text-right tabular-nums text-muted-foreground">{dayLabel(a.lastMs)}</td>
                           <td className={`px-2 py-0.5 text-right tabular-nums ${TONE[a.where]}`}>{a.where === "at" ? "price is inside" : `${a.awayPct.toFixed(1)}% ${a.where}`}</td>
                         </tr>
                       </Fragment>
@@ -93,7 +89,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
               </div>
             )}
             <p className="text-xs text-muted-foreground" data-testid="volume-areas-basis">
-              {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Days is how many separate sessions put unusual volume in the area.
+              {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Dates are the sessions that put unusual volume in the area (month/day, New York).
             </p>
             <details className="text-xs text-muted-foreground" data-testid="volume-areas-method">
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How an area is found, and what this cannot say</summary>
@@ -110,7 +106,7 @@ function PriceRow({ last }: { last: number | null }) {
   if (last == null) return null;
   return (
     <tr data-testid="volume-areas-price-row" aria-label={`price ${last}`}>
-      <td colSpan={6} className="p-0">
+      <td colSpan={5} className="p-0">
         <div className="flex items-center gap-2">
           <span className="rounded bg-foreground px-1 font-mono text-[10px] font-semibold text-background">price {areaPx(last)}</span>
           <span className="h-0 flex-1 border-t border-dashed border-foreground/60" />

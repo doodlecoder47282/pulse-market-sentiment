@@ -46,6 +46,8 @@ export interface VolumeArea {
   dollars: number;
   /** Unusual bars that touched it, and the distinct sessions they came from. */
   bars: number; days: number;
+  /** Those sessions, oldest first (YYYY-MM-DD, New York). */
+  dayList: string[];
   lastMs: number;
   /** Against the last price. */
   where: "above" | "below" | "at";
@@ -152,7 +154,7 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
     const low = Math.max(lo * step, traded.lo), high = Math.min((hi + 1) * step, traded.hi), p = base.last;
     const where = p > high ? "below" : p < low ? "above" : "at";
     areas.push({
-      low, high, dollars, bars: barSet.size, days: daySet.size, lastMs, where,
+      low, high, dollars, bars: barSet.size, days: daySet.size, dayList: [...daySet].sort(), lastMs, where,
       awayPct: where === "at" ? 0 : (where === "above" ? low / p - 1 : 1 - high / p) * 100,
       share: unusualDollars > 0 ? dollars / unusualDollars : 0,
     });
@@ -167,6 +169,10 @@ export const areaMoney = money;
 const px = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: n < 1000 ? 2 : 0, maximumFractionDigits: n < 1000 ? 2 : 0 });
 export const areaPx = px;
 
+/** "2026-11-23" as "11/23"; a list as "11/21, 11/23, 11/29". */
+export const shortDay = (iso: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso); return m ? `${m[1]}/${m[2]}` : iso; };
+export const areaDates = (days: readonly string[]) => days.map(shortDay).join(", ");
+
 /** One plain sentence on where the price sits against the areas. Describes; never says what price will do. */
 export function areasLine(v: VolumeAreas, name: string): string {
   if (v.state === "unavailable") return `Unusual-volume areas for ${name} could not be read: ${v.reason}.`;
@@ -175,7 +181,7 @@ export function areasLine(v: VolumeAreas, name: string): string {
   const at = v.areas.find((a) => a.where === "at");
   const above = v.areas.filter((a) => a.where === "above").sort((a, b) => a.awayPct - b.awayPct)[0];
   const below = v.areas.filter((a) => a.where === "below").sort((a, b) => a.awayPct - b.awayPct)[0];
-  const band = (a: VolumeArea) => `${px(a.low)} to ${px(a.high)} (${money(a.dollars)} on ${a.days} day${a.days === 1 ? "" : "s"})`;
+  const band = (a: VolumeArea) => `${px(a.low)} to ${px(a.high)} (${money(a.dollars)} on ${a.days} day${a.days === 1 ? "" : "s"}: ${areaDates(a.dayList)})`;
   const parts: string[] = [];
   if (at) parts.push(`${name} is trading inside an unusual-volume area, ${band(at)}`);
   if (above) parts.push(`${at ? "the nearest one above is" : `The nearest area above ${name} is`} ${band(above)}, ${above.awayPct.toFixed(1)}% away`);

@@ -50,8 +50,9 @@ test("unusual dollars pile up where they traded: areas by price, with the days a
   assert.ok(Math.abs(top.dollars + bottom.dollars - v.unusualDollars) < 1);
   assert.ok(Math.abs(top.awayPct - (104 / 100.05 - 1) * 100) < 1e-9);
   const line = areasLine(v, "NVDA");
-  assert.match(line, /nearest area above NVDA is 104\.00 to 104\.20 \(\$4M on 2 days\), 3\.9% away/);
-  assert.match(line, /nearest one below is 97\.00 to 97\.10 \(\$776K on 1 day\), 2\.9% away/);
+  assert.match(line, /nearest area above NVDA is 104\.00 to 104\.20 \(\$4M on 2 days: 12\/03, 12\/06\), 3\.9% away/);
+  assert.deepEqual(top.dayList, ["2026-12-03", "2026-12-06"]);
+  assert.match(line, /nearest one below is 97\.00 to 97\.10 \(\$776K on 1 day: 12\/07\), 2\.9% away/);
   assert.equal(/will|should|expect|support|resistance|buy|sell/i.test(line), false, "the sentence describes; it does not predict or advise");
 });
 
@@ -92,4 +93,39 @@ test("a heavy step kept out by the width cap seeds its own area, and the share s
   const sum = v.areas.reduce((x, a) => x + a.dollars, 0);
   assert.ok(Math.abs(v.shownShare - sum / v.unusualDollars) < 1e-9);
   assert.ok(v.shownShare > 0.5 && v.shownShare <= 1 + 1e-9);
+});
+
+test("the sums hold on a random tape: nothing counted twice, nothing invented", () => {
+  let seed = 42; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const bars: VolBar[] = []; let p = 250;
+  for (let d = 0; d < 10; d++) for (let s = 0; s < 78; s++) {
+    p += (rnd() - 0.5) * 0.8;
+    const spread = 0.1 + rnd() * 0.6, vol = Math.round((s < 2 || s > 75 ? 400_000 : 90_000) * (0.5 + rnd()) * (rnd() < 0.03 ? 3 + rnd() * 6 : 1));
+    bars.push({ t: d * 86_400_000 + s * 300_000, high: p + spread, low: p - spread, close: p, volume: vol, day: `2026-11-${String(10 + d)}`, slot: s });
+  }
+  const hot = unusualBars(bars);
+  // Checked the long way: each unusual bar really is 3x the median of its slot on the other nine sessions.
+  for (const h of hot) {
+    const others = bars.filter((b) => b.slot === h.slot && b.day !== h.day).map((b) => b.volume).sort((a, b) => a - b);
+    assert.equal(others.length, 9);
+    const median9 = others[4];
+    assert.equal(h.usual, median9);
+    assert.ok(h.volume >= 3 * median9);
+  }
+  assert.ok(hot.length > 5, "the tape has unusual bars to test with");
+  const v = volumeAreas(bars, p);
+  const dollarsLongWay = hot.reduce((s, b) => s + b.volume * (b.high + b.low + b.close) / 3, 0);
+  assert.ok(Math.abs(v.unusualDollars - dollarsLongWay) < 1e-6 * dollarsLongWay);
+  const sorted = v.areas.slice().sort((a, b) => a.low - b.low);
+  for (let i = 0; i < sorted.length; i++) {
+    const a = sorted[i];
+    assert.ok(a.low <= a.high && a.dollars > 0 && a.days >= 1 && a.days === a.dayList.length && a.bars >= a.days);
+    if (i > 0) assert.ok(sorted[i - 1].high <= a.low + 1e-9, "areas do not overlap");
+    assert.ok(a.where === "at" ? a.low <= p && p <= a.high : a.where === "above" ? a.low > p : a.high < p);
+    assert.ok(a.awayPct >= 0);
+  }
+  const listed = v.areas.reduce((s, a) => s + a.dollars, 0);
+  assert.ok(listed <= v.unusualDollars * (1 + 1e-9), "the areas never hold more than the unusual bars traded");
+  assert.ok(Math.abs(v.areas.reduce((s, a) => s + a.share, 0) - v.shownShare) < 1e-9);
+  assert.ok(v.unusualDollars < v.allDollars);
 });

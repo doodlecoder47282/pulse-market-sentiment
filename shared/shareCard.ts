@@ -8,6 +8,7 @@
 // Every picture carries its read time and its limits; a stale read says so in the header.
 
 import { tickerHeatView, heatMoney, type HeatIn } from "./tickerHeatmap";
+import { shortDay } from "./volumeAreas";
 
 export type ShareTone = "up" | "down" | "warn" | "plain";
 export interface ShareCell { text: string; fill?: "pos" | "neg"; depth?: number; outline?: boolean; bold?: boolean; muted?: boolean }
@@ -30,6 +31,8 @@ export interface ShareCard {
   head: Array<{ text: string; over?: string; overTone?: ShareTone }>;
   rows: ShareRow[];
   legend: Array<{ swatch: "pos" | "neg" | "outline" | "line"; text: string }>;
+  /** Heading over the tags at the right of each row, when the tags need one. */
+  tagsHead?: string;
   /** Right end of the legend line. */
   legendNote: string;
   notes: string[];
@@ -56,6 +59,22 @@ export interface GammaShareIn extends HeatIn {
   dealerSignNote?: string | null;
   /** Rows and columns the on-screen grid holds, when the picture holds more. */
   screen?: { rows: number; cols: number };
+  /** The ticker's unusual-volume areas (shared/volumeAreas.ts), marked on the strikes they cover. */
+  volumeAreas?: { sessions: number; areas: Array<{ low: number; high: number; dollars: number; dayList: string[] }> } | null;
+}
+
+const usdShort = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(0)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
+
+/**
+ * Which strike rows an unusual-volume area is marked on: every strike inside it, or, when it falls between
+ * two strikes, the one nearest its middle (only when the area lies within the ladder shown).
+ */
+export function areaStrikes(strikes: readonly number[], area: { low: number; high: number }): number[] {
+  const inside = strikes.filter((k) => k >= area.low && k <= area.high);
+  if (inside.length || !strikes.length) return inside;
+  const lo = Math.min(...strikes), hi = Math.max(...strikes), mid = (area.low + area.high) / 2;
+  if (mid < lo || mid > hi) return [];
+  return [strikes.slice().sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b)[0]];
 }
 
 /** The gamma map of one ticker as a picture. Null when there is nothing to draw. */
@@ -65,6 +84,15 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
   if (!view.rows.length || !view.expiries.length) return null;
   const rows: ShareRow[] = [];
   const price: ShareRow = { kind: "price", text: `price ${px(h.spot)}` };
+  // Unusual-volume areas, by the strike rows they are marked on.
+  const areaTags = new Map<number, Array<{ text: string; tone: ShareTone }>>();
+  const shownStrikes = view.rows.map((r) => r.strike);
+  let areasMarked = 0;
+  for (const a of h.volumeAreas?.areas ?? []) {
+    const on = areaStrikes(shownStrikes, a);
+    if (on.length) areasMarked++;
+    for (const k of on) (areaTags.get(k) ?? areaTags.set(k, []).get(k)!).push({ text: `vol ${usdShort(a.dollars)} · ${a.dayList.map(shortDay).join(" ")}`, tone: "plain" });
+  }
   if (view.priceAfterRow === -1) rows.push(price);
   view.rows.forEach((r, i) => {
     rows.push({
@@ -79,7 +107,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
         }),
         { text: heatMoney(r.total) || "0", bold: true, fill: r.total > 0 ? "pos" : r.total < 0 ? "neg" : undefined, depth: 0 },
       ],
-      tags: (view.marks[String(r.strike)] ?? []).map((m) => ({ text: m, tone: TAG_TONE[m] ?? "plain" })),
+      tags: [...(view.marks[String(r.strike)] ?? []).map((m) => ({ text: m, tone: TAG_TONE[m] ?? ("plain" as ShareTone) })), ...(areaTags.get(r.strike) ?? [])],
     });
     if (i === view.priceAfterRow) rows.push(price);
   });
@@ -98,6 +126,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
   if (h.screen && (view.rows.length > h.screen.rows || view.expiries.length > h.screen.cols)) {
     notes.push("This picture holds more strikes and expirations than the grid on the site. Total and Largest strike are counted over the expirations in this picture, so they can differ from the site's bold strike.");
   }
+  if (areasMarked > 0) notes.push(`"vol" marks an unusual-volume area on the strikes it covers: five-minute bars that traded at least 3 times their usual volume over the last ${h.volumeAreas!.sessions} sessions, with the dollars placed there and the dates (month/day) it traded. Bar volume is on and off exchange together; it does not say who traded or which way.`);
   if (h.contractsNoSigma) notes.push(`${h.contractsNoSigma.toLocaleString("en-US")} contracts had no usable implied volatility and are not in the figures.`);
   return {
     file: `gamma-map-${symbol.replace(/[^A-Za-z0-9]/g, "")}`,
@@ -132,11 +161,9 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
 /** What the unusual-volume areas card hands over (server/volumeAreas.ts response plus the read time as text). */
 export interface AreasShareIn {
   last: number | null; sessions: number; unusualBars: number; unusualDollars: number; allDollars: number;
-  areas: Array<{ low: number; high: number; dollars: number; bars: number; days: number; lastMs: number; where: "above" | "below" | "at"; awayPct: number; share: number }>;
+  areas: Array<{ low: number; high: number; dollars: number; bars: number; days: number; dayList: string[]; where: "above" | "below" | "at"; awayPct: number; share: number }>;
   line: string; notes: string[];
   readLabel: string;
-  /** "12/04" for an area's last unusual bar. */
-  dayLabel: (ms: number) => string;
 }
 
 /** The unusual-volume areas of one ticker as a picture. Null when there is nothing to draw. */
@@ -160,10 +187,12 @@ export function volumeAreasShareCard(symbol: string, v: AreasShareIn): ShareCard
         { text: `${Math.round(a.share * 100)}%` },
         { text: String(a.days) },
         { text: String(a.bars) },
-        { text: v.dayLabel(a.lastMs) },
         { text: a.where === "at" ? "0.0%" : `${a.awayPct.toFixed(1)}%`, muted: true },
       ],
-      tags: a.where === "at" ? [{ text: "price is inside", tone: "warn" }] : [{ text: a.where, tone: a.where === "above" ? "up" : "down" }],
+      tags: [
+        a.where === "at" ? { text: "price is inside", tone: "warn" as ShareTone } : { text: a.where, tone: (a.where === "above" ? "up" : "down") as ShareTone },
+        { text: a.dayList.map(shortDay).join("  "), tone: "plain" as ShareTone },
+      ],
     });
   }
   if (!placed) rows.push(price);
@@ -181,7 +210,8 @@ export function volumeAreasShareCard(symbol: string, v: AreasShareIn): ShareCard
       { label: "Heaviest", value: `${p2(biggest.low)} - ${p2(biggest.high)}`, tone: "warn" },
       { label: "Unusual volume", value: `${usd(v.unusualDollars)} in ${v.unusualBars} bars`, tone: "plain" },
     ],
-    head: [{ text: "Low" }, { text: "High" }, { text: "Dollars" }, { text: "Share" }, { text: "Days hit" }, { text: "Bars" }, { text: "Last hit" }, { text: "Away" }],
+    head: [{ text: "Low" }, { text: "High" }, { text: "Dollars" }, { text: "Share" }, { text: "Days" }, { text: "Bars" }, { text: "Away" }],
+    tagsHead: "Dates it traded",
     rows,
     legend: [{ swatch: "pos", text: "dollars traded in unusual bars" }, { swatch: "line", text: "the price" }],
     legendNote: "darker is more dollars",

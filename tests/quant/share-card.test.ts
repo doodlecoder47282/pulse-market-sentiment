@@ -74,18 +74,37 @@ test("the card's own caveats travel onto the picture, and a bigger picture says 
 
 test("the areas picture: highest area first, the price line between above and below, the card's own notes", async () => {
   const { volumeAreasShareCard } = await import("../../shared/shareCard");
-  const area = (low: number, high: number, dollars: number, where: "above" | "below" | "at", awayPct: number) => ({ low, high, dollars, bars: 2, days: 2, lastMs: 0, where, awayPct, share: dollars / 6e6 });
+  const area = (low: number, high: number, dollars: number, where: "above" | "below" | "at", awayPct: number) => ({ low, high, dollars, bars: 2, days: 2, dayList: ["2026-12-03", "2026-12-04"], where, awayPct, share: dollars / 6e6 });
   const c = volumeAreasShareCard("NVDA", {
     last: 100, sessions: 10, unusualBars: 7, unusualDollars: 6e6, allDollars: 9e7,
     areas: [area(96, 96.5, 1e6, "below", 3.5), area(104, 104.2, 4e6, "above", 4), area(101, 101.3, 1e6, "above", 1)],
-    line: "The nearest area above NVDA is 101.00 to 101.30.", notes: ["Not a forecast."], readLabel: "Dec 4, 4:00 PM ET", dayLabel: () => "12/04",
+    line: "The nearest area above NVDA is 101.00 to 101.30.", notes: ["Not a forecast."], readLabel: "Dec 4, 4:00 PM ET",
   })!;
   assert.deepEqual(c.rows.map((r) => (r.kind === "price" ? "PRICE" : r.cells[0].text)), ["104.00", "101.00", "PRICE", "96.00"]);
   assert.deepEqual(c.facts.map((f) => f.value), ["101.00 - 101.30", "96.00 - 96.50", "104.00 - 104.20", "$6M in 7 bars"]);
   assert.deepEqual(c.notes, ["The nearest area above NVDA is 101.00 to 101.30.", "Not a forecast."]);
   assert.equal(c.head.length, (c.rows[0] as any).cells.length);
-  assert.equal(volumeAreasShareCard("NVDA", { last: 100, sessions: 10, unusualBars: 0, unusualDollars: 0, allDollars: 1, areas: [], line: "", notes: [], readLabel: "", dayLabel: () => "" }), null);
+  assert.deepEqual((c.rows[0] as any).tags, [{ text: "above", tone: "up" }, { text: "12/03  12/04", tone: "plain" }]);
+  assert.equal(c.tagsHead, "Dates it traded");
+  assert.equal(volumeAreasShareCard("NVDA", { last: 100, sessions: 10, unusualBars: 0, unusualDollars: 0, allDollars: 1, areas: [], line: "", notes: [], readLabel: "" }), null);
   // All areas above the price: the price line goes last.
-  const top = volumeAreasShareCard("NVDA", { last: 90, sessions: 10, unusualBars: 1, unusualDollars: 1e6, allDollars: 1e7, areas: [area(96, 96.5, 1e6, "above", 6.7)], line: "x", notes: [], readLabel: "", dayLabel: () => "" })!;
+  const top = volumeAreasShareCard("NVDA", { last: 90, sessions: 10, unusualBars: 1, unusualDollars: 1e6, allDollars: 1e7, areas: [area(96, 96.5, 1e6, "above", 6.7)], line: "x", notes: [], readLabel: "" })!;
   assert.deepEqual(top.rows.map((r) => r.kind), ["row", "price"]);
+});
+
+test("the gamma picture marks unusual-volume areas on the strikes they cover, with dollars and dates", async () => {
+  const { areaStrikes } = await import("../../shared/shareCard");
+  assert.deepEqual(areaStrikes([90, 95, 100, 105, 110], { low: 94, high: 101 }), [95, 100]);
+  // Between two strikes: the nearest to its middle. Outside the ladder: nowhere.
+  assert.deepEqual(areaStrikes([90, 95, 100, 105, 110], { low: 101, high: 102 }), [100]);
+  assert.deepEqual(areaStrikes([90, 95, 100, 105, 110], { low: 120, high: 121 }), []);
+  assert.deepEqual(areaStrikes([], { low: 1, high: 2 }), []);
+  const c = gammaMapShareCard("NVDA", { ...base, volumeAreas: { sessions: 10, areas: [{ low: 104.5, high: 105.5, dollars: 4.2e6, dayList: ["2026-12-01", "2026-12-04"] }, { low: 300, high: 301, dollars: 1e6, dayList: ["2026-12-02"] }] } })!;
+  const row105 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "105") as any;
+  assert.deepEqual(row105.tags, [{ text: "vol $4M · 12/01 12/04", tone: "plain" }]);
+  const row110 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "110") as any;
+  assert.deepEqual(row110.tags, [{ text: "ceiling", tone: "up" }]);
+  assert.ok(c.notes.some((n) => /"vol" marks an unusual-volume area/.test(n) && /last 10 sessions/.test(n) && /does not say who traded/.test(n)));
+  // No areas, no note.
+  assert.equal(gammaMapShareCard("NVDA", base)!.notes.some((n) => /"vol" marks/.test(n)), false);
 });

@@ -52,6 +52,7 @@ export function drawShareCard(card: ShareCard, doc: Document = document): HTMLCa
     if (r.kind !== "row" || !r.tags.length) continue;
     TAGS = Math.max(TAGS, 8 + r.tags.reduce((w, t) => w + ctx.measureText(t.text).width + 12 + 5, 0) + 4);
   }
+  if (card.tagsHead) { ctx.font = `600 12px ${SANS}`; TAGS = Math.max(TAGS, 8 + ctx.measureText(card.tagsHead).width + 8); }
   const W = Math.max(MIN_W, Math.ceil(PAD * 2 + COL0 + nData * COL + TAGS));
   const inner = W - PAD * 2;
   // Measure the wrapped notes before the height is known.
@@ -126,6 +127,7 @@ export function drawShareCard(card: ShareCard, doc: Document = document): HTMLCa
     ctx.fillStyle = i === 0 ? C.muted : C.text; ctx.font = `600 13px ${i === 0 ? SANS : MONO}`;
     ctx.fillText(h.text, cx, y + (h.over ? 31 : HEAD / 2));
   });
+  if (card.tagsHead) { ctx.textAlign = "left"; ctx.fillStyle = C.muted; ctx.font = `600 12px ${SANS}`; ctx.fillText(card.tagsHead, PAD + COL0 + nData * COL + 8, y + HEAD / 2); }
   y += HEAD;
 
   // Rows.
