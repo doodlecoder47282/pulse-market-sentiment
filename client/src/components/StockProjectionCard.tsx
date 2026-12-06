@@ -16,6 +16,7 @@ interface Resp {
   widthFrom: string | null; bands: Band[]; beta: { beta: number; r2: number; n: number; line: string } | null; betaWhy: string | null;
   paths: PathPoint[]; levels: Array<{ name: string; price: number; from: string }>;
   figures: { range: string; strong: string; weak: string } | null; figuresDay: number; notes: string[];
+  record?: { ticker: string; all: string } | null;
 }
 
 const PRESETS = ["NVDA", "TSLA", "AAPL", "SNDK", "QQQ", "IWM"];
@@ -144,6 +145,12 @@ export default function StockProjectionCard() {
                     <div className="mt-1 text-sm leading-snug text-foreground">{text}</div>
                   </div>
                 ))}
+              </div>
+            )}
+            {d.record && (
+              <div className="space-y-1 text-[12px] text-muted-foreground" data-testid="stock-projection-record">
+                <p>{d.record.ticker}</p>
+                <p>{d.record.all}</p>
               </div>
             )}
             <details className="text-[12px] text-muted-foreground" data-testid="stock-projection-notes">

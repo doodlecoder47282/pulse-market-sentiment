@@ -5536,6 +5536,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
     .then(([sch, cv]) => sch.setChainObserver(cv.recordChainVolumes))
     .catch((e: any) => console.warn(`[contractVolume] not started: ${e?.message ?? e}`));
   // The full chain of SPY, SPX and QQQ on a five-minute clock, so that record reaches every expiration.
+  // The stock projections of a short list, built once each morning so their coverage record grows.
+  void Promise.all([import("./projectionRecordStore"), import("./stockProjection")]).then(([r, p]) => r.startProjectionRecord((s) => p.buildStockProjection(s))).catch((e: any) => console.warn(`[projectionRecord] not started: ${e?.message ?? e}`));
   // The unusual-volume areas of a short list, built once after each close so their record grows.
   void Promise.all([import("./volumeAreaRecord"), import("./volumeAreas")]).then(([r, a]) => r.startAreaRecord((s) => a.buildVolumeAreas(s))).catch((e: any) => console.warn(`[volumeAreaRecord] not started: ${e?.message ?? e}`));
   void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
