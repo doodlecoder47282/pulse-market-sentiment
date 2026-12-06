@@ -978,3 +978,11 @@ Merged: #316 (T7). In CI: #317 (C10, Outlook level highlight: strong for magnet,
 Seen live at 8:48 AM ET on commit b4ece62f, 1232 x 755: Heatseeker's picks read "This Friday · Dec 11, 2026" and "Next Friday · Dec 18, 2026"; no 0DTE pick (Sunday); no sideways scroll. Dec 18 is the monthly expiration and the pick did not say so (the monthly entry is dropped as a duplicate, as the old code did). Fixed in this change: the kept pick says "· monthly" and carries the tag.
 
 Not verified: Trade Desk's expiration-day flag on an expiration day (next one is Dec 18, 2026); #317 live.
+
+## 2026-12-06, 8:55 to 9:20 AM ET
+
+Merged: #317 (C10), #318 (a pick that is also the monthly says so).
+
+Seen live at 9:09 AM ET on commit b7506b0a: Heatseeker's picks read "This Friday · Dec 11, 2026" and "Next Friday · Dec 18, 2026 · monthly" with the OPEX badge. #317: no pivot rows were on screen on the Outlook tab when read, so the highlight is not seen live.
+
+Projection card, reader rule (one sentence, the rest behind a tap): the card had grown to four long sentences above the chart (sector, the two sides, option positioning, earnings). Now one short line each (`shared/projectionHeadlines.ts`: the same figures the full lines carry) and the full sentences, with how each is worked out and its limits, behind "how each of those lines is worked out, and its limits" under the chart, closed by default.
