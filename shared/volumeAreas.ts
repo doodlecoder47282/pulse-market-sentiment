@@ -72,6 +72,8 @@ export interface VolumeArea {
   awayPct: number;
   /** Share of all unusual dollars in the window. */
   share: number;
+  /** Unusual dollars in the price just around the area (CLEAR_PCT each side) that are in no listed area: shown, so a heavy neighbour is never silently dropped. */
+  around: number;
 }
 
 export interface VolumeAreas {
@@ -176,7 +178,8 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
     }
     // The price around a finished area is its surroundings (CLEAR_PCT each side): it seeds no area of its
     // own, so a run of unusual bars across a wide range is one level at its heaviest slice, not a zone.
-    for (let k = 1; k <= clearSteps; k++) { taken.add(lo - k); taken.add(hi + k); }
+    let around = 0;
+    for (let k = 1; k <= clearSteps; k++) for (const i of [lo - k, hi + k]) { if (!taken.has(i)) around += bins.get(i)?.dollars ?? 0; taken.add(i); }
     // The area's edges are the price steps, pulled in to the prices the unusual bars actually traded.
     const low = Math.max(lo * step, traded.lo), high = Math.min((hi + 1) * step, traded.hi), p = base.last;
     const where = p > high ? "below" : p < low ? "above" : "at";
@@ -184,6 +187,7 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
       low, high, dollars, bars: barSet.size, days: daySet.size, dayList: [...daySet].sort(), lastMs, where,
       awayPct: where === "at" ? 0 : (where === "above" ? low / p - 1 : 1 - high / p) * 100,
       share: unusualDollars > 0 ? dollars / unusualDollars : 0,
+      around,
     });
     if (areas.length >= MAX_AREAS) break;
   }

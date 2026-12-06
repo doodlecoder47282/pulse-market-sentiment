@@ -28,8 +28,8 @@ export async function buildVolumeAreas(raw: string, nowMs: number = Date.now()):
   const symbol = tickerSpelling(raw);
   const notes = [
     `An area is where five-minute bars traded at least ${UNUSUAL_MULTIPLE} times the usual volume of the same five minutes on the other sessions, added up by price. Regular session only, last ${AREA_SESSIONS} sessions.`,
-    "A bar's dollars are spread evenly over the prices between its low and its high; where inside the bar they traded is not known, so an area's dollars are an estimate.",
-    `An area is at most ${(MAX_AREA_PCT * 100).toFixed(1)}% of the price wide, and the price just around it is not listed as a second area. A day that traded heavily across a wide range shows as its heaviest slice; the rest is in the share not listed.`,
+    "Each bar's dollars are spread evenly over the prices between its own low and high; where inside the bar they traded is not known, so an area's dollars are an estimate.",
+    `An area is at most ${(MAX_AREA_PCT * 100).toFixed(1)}% of the price wide, and the price just around it is not listed as a second area. A day that traded heavily across a wide range shows as its heaviest slice; what traded just around each area is shown beside it, and the rest is in the share not listed.`,
     "The price here is the close of the last regular-session bar, so after hours it can differ from the latest trade shown above.",
     "A bar's volume is every trade, on and off exchange together. These are unusual-volume areas, not a list of dark-pool trades, and they do not say who traded or which way.",
     "Not a forecast. Whether price holds or breaks at an area has not been graded yet.",
@@ -49,8 +49,9 @@ export async function buildVolumeAreas(raw: string, nowMs: number = Date.now()):
   if (new Set(bars.map((b) => b.day)).size < MIN_OTHER_SESSIONS + 1) {
     const m5 = await getPriceHistory(symbol, "day", AREA_SESSIONS, "minute", BAR_MINUTES, false);
     if (!m5.candles.length && !m1.candles.length) return fail(m5.reason ?? m1.reason ?? "Schwab returned no intraday bars");
-    bars = fiveMinuteBars(m5.candles, BAR_MINUTES);
-    placedBy = "five-minute bars";
+    // The five-minute read failing leaves the minutes that did come back: the answer then says how many
+    // sessions there are, not that there were no bars.
+    if (m5.candles.length) { bars = fiveMinuteBars(m5.candles, BAR_MINUTES); placedBy = "five-minute bars"; }
   }
   notes.splice(1, 0, `Dollars are placed by ${placedBy}.`);
   if (!bars.length) return fail("no regular-session bars in the window");

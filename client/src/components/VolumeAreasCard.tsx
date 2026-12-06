@@ -75,6 +75,7 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
                               </div>
                               <span className="tabular-nums text-foreground">{areaMoney(a.dollars)}</span>
                               <span className="text-muted-foreground">{Math.round(a.share * 100)}%</span>
+                              {a.around > 0 && a.around >= a.dollars * 0.1 && <span className="text-muted-foreground" data-testid={`volume-areas-around-${i}`}>+{areaMoney(a.around)} just around it</span>}
                             </div>
                           </td>
                           <td className="px-2 py-0.5 tabular-nums text-foreground" data-testid={`volume-areas-dates-${i}`}>{areaDates(a.dayList)}</td>

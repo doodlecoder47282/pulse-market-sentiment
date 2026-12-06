@@ -104,6 +104,11 @@ test("a run of unusual bars across a wide range is levels at its heaviest slices
   const sum = v.areas.reduce((x, a) => x + a.dollars, 0);
   assert.ok(Math.abs(v.shownShare - sum / v.unusualDollars) < 1e-9);
   assert.ok(v.shownShare < 1 && v.shownShare > 0.3);
+  // What sits just around each area is counted beside it, so nothing heavy nearby is dropped without a trace:
+  // listed dollars plus the surroundings account for nearly all of the run.
+  const around = v.areas.reduce((x, a) => x + a.around, 0);
+  assert.ok(around > 0);
+  assert.ok((sum + around) / v.unusualDollars > 0.9 && (sum + around) / v.unusualDollars <= 1 + 1e-9);
 });
 
 test("with one-minute bars inside it, a five-minute bar's dollars sit where those minutes traded", () => {
