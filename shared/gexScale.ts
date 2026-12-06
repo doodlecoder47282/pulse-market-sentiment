@@ -59,6 +59,6 @@ export function gexScale(map: { callUsd: number; putUsd: number; strikes: number
     : `For a 1% move the net is ${usd(Math.abs(net))} of modelled hedging, ${sharePct < 0.1 ? "under 0.1" : sharePct.toFixed(1)}% of ${name}'s average day of trading (${usd(volume!.usd)}, last ${volume!.n} sessions): ${sharePct < SHARE_SMALL_PCT ? "small" : sharePct < SHARE_LARGE_PCT ? "noticeable" : "large"} against the tape (fixed cut-offs at 1% and 5%, not measured effects).`;
   return {
     tiltPct, sharePct, netUsd: net, grossUsd: gross,
-    line: `${name}'s gamma map, ${strikes} strikes within 15% of the price and expirations out to 45 days: calls ${usd(call)} against puts ${usd(put)} per 1% move, a net of ${usd(net)}, ${tiltPct >= 0 ? "+" : "-"}${Math.abs(tiltPct).toFixed(0)}% of the two added together: ${side}. ${size} A model: it assumes dealers hold the other side of all open interest, and it has not been tested against history here.`,
+    line: `${name}'s gamma map, ${strikes} strikes within 15% of the price and the 12 nearest expirations inside 45 days: calls ${usd(call)} against puts ${usd(put)} per 1% move, a net of ${usd(net)}, ${tiltPct >= 0 ? "+" : "-"}${Math.abs(tiltPct).toFixed(0)}% of the two added together: ${side}. ${size} A model: it assumes dealers hold the other side of all open interest, and it has not been tested against history here.`,
   };
 }
