@@ -667,7 +667,7 @@ negative-gamma zone", "intensity 63/100 · NEUTRAL · 0-2 sessions (imminent)".
 | T4 | "Levels crossed" log: about 35 lines a session, mostly VIX crossing its open. Keep what matters. | OPEN |
 | T5 | The level board repeats one three-line caveat under each of five symbols. Say it once. | DONE: seen live 12-05 6:27 PM ET, the caveat is said once under the list ("1 note on these prices and levels") |
 | T6 | Shared names and source (X1, X5): "wall above", "magnet below", SPY 735.9 zero-gamma. | PART: board, log, record and option-map card print the shared names (#175); source still not shared (X1) |
-| T7 | Two places use the browser's clock for the date (expiry day and quick picks). | OPEN |
+| T7 | Two places use the browser's clock for the date (expiry day and quick picks). | DONE 12-06: Trade Desk's expiration-day check and Heatseeker's expiry quick picks now take the exchange's day (`shared/opexDay.ts`); a Friday the exchange is closed becomes the trading day before it; no 0DTE pick on a closed day. Not seen live |
 | T8 | Lower half of the tab has never been read in full. | OPEN |
 | T9 | "Prev" label moved clear of "PP" on the price charts. | DONE |
 | T10 | Full live read, plan and scope check. | OPEN |
@@ -957,3 +957,16 @@ Seen live at 7:56 AM ET on commit 46f44a2e, 1232 x 755, weekend quotes:
 - Two faults seen in that read, fixed in the follow-up: (1) SPY's percentages were measured from the after-hours price ($723.29) while the quotes sit around the close (middle priced $730.17), so "-2.2% / +3.1%" sat next to "the down side is 1.5 times as wide". Both distances are now measured from the middle of what is priced, one frame. (2) Strike pairs were a fixed 0.4% of the price apart, one $1 strike on NVDA, so penny noise broke the curve. Pairs are now a quarter of the at-the-money straddle apart (never under 0.4%), so a wide-moving stock is read with wide pairs.
 
 Not verified: whether NVDA and TSLA read cleanly with the wider pairs (weekend quotes; first real read is Monday in the session); AAPL's 0.17 to XLK looks low for a stock that is a large part of that fund and was not checked.
+
+## 2026-12-06, 8:05 to 8:35 AM ET
+
+Merged: #314 (P7), #315 (sides follow-up). Models build list P1 to P7 and P9 are built; P8 waits for P9's record.
+
+Seen live at 8:20 AM ET on commit 3bc867f3, 1232 x 755, weekend quotes:
+- P5 after the follow-up: NVDA and TSLA now read (NVDA 11.9% down, 11.0% up from $139.17, 80 strikes; TSLA 7.7% down, 5.7% up, 36 strikes). SPY: 3.1% down, 2.1% up from $730.14, "down side 1.5 times as wide", one frame.
+- P7: NVDA calls $114.3 million against puts $411.1 million per 1% move, -56%, 0.5% of an average day ($60.62 billion). TSLA +20%, 1.5%. AAPL +18%, 2.7%. SPY -39%, 16.4% of an average day ($43.08 billion): SPY's options hedge far more than SPY shares, so its share reads large by construction; the line says it is a model.
+- AAPL's low link to XLK (0.17) is consistent with the rest: XLK moved 1.86% per 1% in SPY and AAPL 0.49%.
+
+Not verified: any of these on market-hours quotes; NVDA's middle priced ($139.17) sits well above its last trade, which may be weekend quotes and is to be re-read Monday.
+
+T7 fixed in this change (see the Trade Desk table).

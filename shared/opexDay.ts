@@ -1,0 +1,53 @@
+// Is a given exchange day the monthly options expiration? Pure.
+//
+// Monthly options expire on the third Friday of the month. When the exchange is closed that Friday,
+// they expire on the trading day before it. The day is the exchange's (Eastern), never the browser's:
+// a user west of New York late in the evening, or east of it early in the morning, is on a different
+// calendar day than the market.
+
+import { isTradingDay } from "./exchangeCalendar";
+
+const dayOfWeek = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The third Friday of `iso`'s month, as YYYY-MM-DD. */
+export function thirdFriday(iso: string): string {
+  const first = `${iso.slice(0, 8)}01`;
+  const toFriday = (5 - dayOfWeek(first) + 7) % 7;
+  return shift(first, toFriday + 14);
+}
+
+/** The month's expiration day: the third Friday, or the last trading day before it when that Friday is a holiday. */
+export function monthlyExpirationDay(iso: string, open: (d: string) => boolean = isTradingDay): string {
+  let d = thirdFriday(iso);
+  for (let i = 0; i < 5 && !open(d); i++) d = shift(d, -1);
+  return d;
+}
+
+export const isMonthlyExpirationDay = (iso: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(iso) && monthlyExpirationDay(iso) === iso;
+
+export interface ExpiryPick { label: string; date: string; tag?: string }
+
+const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+
+/**
+ * The expirations offered as one-tap picks, from the exchange's day `today` (YYYY-MM-DD): today when it
+ * is a trading day, this week's Friday, next week's Friday, and the next monthly expiration. A Friday
+ * the exchange is closed is replaced by the trading day before it. Duplicates are dropped.
+ */
+export function expiryQuickPicks(today: string, open: (d: string) => boolean = isTradingDay): ExpiryPick[] {
+  const settle = (d: string) => { for (let i = 0; i < 5 && !open(d); i++) d = shift(d, -1); return d; };
+  const out: ExpiryPick[] = [];
+  if (open(today)) out.push({ label: "Today (0DTE)", date: today, tag: "0DTE" });
+  const friday = shift(today, (5 - dayOfWeek(today) + 7) % 7);
+  const thisFri = settle(friday), nextFri = settle(shift(friday, 7));
+  // The label names the day the pick really falls on (a Thursday when the Friday is closed) and carries the full date.
+  if (thisFri >= today) out.push({ label: `This ${weekday(thisFri)} · ${shortDate(thisFri)}`, date: thisFri });
+  out.push({ label: `Next ${weekday(nextFri)} · ${shortDate(nextFri)}`, date: nextFri });
+  let monthly = monthlyExpirationDay(today, open);
+  if (monthly < today) monthly = monthlyExpirationDay(shift(`${today.slice(0, 8)}01`, 32), open);
+  out.push({ label: `Monthly OPEX · ${shortDate(monthly)}`, date: monthly, tag: "OPEX" });
+  const seen = new Set<string>();
+  return out.filter((e) => (seen.has(e.date) ? false : (seen.add(e.date), true)));
+}
