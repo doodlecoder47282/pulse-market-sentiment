@@ -38,6 +38,29 @@ try {
     );
     CREATE INDEX IF NOT EXISTS idx_contract_vol_day_symbol ON contract_vol_5m(day, symbol);
   `);
+  // The quote at the last read of each step (added 2026-12-06): where the last trade sat against it.
+  for (const col of ["bid REAL", "ask REAL"]) {
+    try { sqlite.exec(`ALTER TABLE contract_vol_5m ADD COLUMN ${col}`); } catch { /* already there */ }
+  }
+  // The next session's open interest for every contract that was busy the session before, whether or not it
+  // trades again. Volume that opened positions shows up as open interest the next morning; volume that
+  // closed them or traded intraday does not. Kept longer than the steps: it is small.
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS contract_oi_next (
+      day TEXT NOT NULL,          -- the session the open interest was read in
+      occ TEXT NOT NULL,
+      symbol TEXT NOT NULL,
+      expiry TEXT NOT NULL,
+      strike REAL NOT NULL,
+      side TEXT NOT NULL,
+      prev_day TEXT NOT NULL,     -- the busy session
+      prev_vol INTEGER NOT NULL,  -- contracts traded that session
+      prev_oi INTEGER,            -- open interest during that session (null: not known)
+      oi INTEGER NOT NULL,        -- open interest at the latest read of 'day'
+      read_ms INTEGER NOT NULL,
+      PRIMARY KEY (day, occ)
+    );
+  `);
   ready = true;
 } catch (e) {
   console.warn("[contractVolume] init failed:", (e as Error).message);
@@ -47,6 +70,47 @@ try {
 let seenDay = "";
 const seen = new Map<string, number>();
 let lastPruneDay = "";
+
+/** A contract's next-session open interest is kept when it traded at least this many the session before. */
+export const OI_NEXT_MIN_VOLUME = 1000;
+export const OI_NEXT_KEEP_DAYS = 120;
+type Wanted = { symbol: string; expiry: string; strike: number; side: string; prevDay: string; prevVol: number; prevOi: number | null };
+const oiWanted = new Map<string, Wanted>();
+const oiToday = new Map<string, number>();
+
+/** The busy contracts of the last recorded session before `day`, to have their open interest read today. */
+function loadOiWanted(day: string): void {
+  oiWanted.clear(); oiToday.clear();
+  try {
+    const prev = (sqlite.prepare(`SELECT MAX(day) AS d FROM contract_vol_5m WHERE day < ?`).get(day) as { d: string | null } | undefined)?.d;
+    if (!prev) return;
+    const rows = sqlite.prepare(
+      `SELECT occ, symbol, expiry, strike, side, MAX(cum) AS vol, MAX(oi) AS oi FROM contract_vol_5m WHERE day = ? AND expiry > ? GROUP BY occ HAVING MAX(cum) >= ?`,
+    ).all(prev, day, OI_NEXT_MIN_VOLUME) as Array<{ occ: string; symbol: string; expiry: string; strike: number; side: string; vol: number; oi: number | null }>;
+    for (const r of rows) oiWanted.set(r.occ, { symbol: r.symbol, expiry: r.expiry, strike: r.strike, side: r.side, prevDay: prev, prevVol: r.vol, prevOi: r.oi });
+    sqlite.prepare(`DELETE FROM contract_oi_next WHERE day < ?`).run(new Date(Date.parse(`${day}T12:00:00Z`) - OI_NEXT_KEEP_DAYS * 86_400_000).toISOString().slice(0, 10));
+  } catch { /* nothing wanted: the steps are unaffected */ }
+}
+
+/** What the terminal's chain reads have covered for a symbol today (this process): shown, so a gap is visible. */
+export interface Watched { contracts: number; expiries: number; farthestExpiry: string | null; lowStrike: number | null; highStrike: number | null }
+const watched = new Map<string, { day: string; occs: Set<string>; expiries: Set<string>; low: number; high: number }>();
+function noteWatched(symbol: string, day: string, rows: ReadonlyArray<{ occ: string; expiry: string; strike: number }>): void {
+  let w = watched.get(symbol);
+  if (!w || w.day !== day) { w = { day, occs: new Set(), expiries: new Set(), low: Infinity, high: -Infinity }; watched.set(symbol, w); }
+  for (const r of rows) {
+    w.occs.add(r.occ); w.expiries.add(r.expiry);
+    if (r.strike < w.low) w.low = r.strike;
+    if (r.strike > w.high) w.high = r.strike;
+  }
+}
+export function watchedToday(symbol: string, day: string): Watched | null {
+  const w = watched.get(symbol);
+  if (!w || w.day !== day || !w.occs.size) return null;
+  let far: string | null = null;
+  for (const e of w.expiries) if (far == null || e > far) far = e;
+  return { contracts: w.occs.size, expiries: w.expiries.size, farthestExpiry: far, lowStrike: Number.isFinite(w.low) ? w.low : null, highStrike: Number.isFinite(w.high) ? w.high : null };
+}
 
 /** Load the day's last running volumes after a restart, so a redeploy does not re-base every contract. */
 function restoreSeen(day: string): void {
@@ -70,12 +134,14 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   // an overnight session the chain's volume may already belong to the next trade date (not verified).
   if (open == null || close == null || asOfMs < open || asOfMs > close + AFTER_CLOSE_MS) return 0;
   lastReadMs.set(symbol, asOfMs);
-  if (day !== seenDay) { seenDay = day; restoreSeen(day); }
+  if (day !== seenDay) { seenDay = day; restoreSeen(day); loadOiWanted(day); }
   let steps;
   try {
     const rows = flattenSchwabChain(chain as any).map((c) => ({ occ: c.occ, side: c.side, expiry: c.expiry, strike: c.strike, volume: c.volume, 
       // Open interest of 0 is "not posted" or truly none: either way there is nothing to compare volume with.
-      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last }));
+      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask }));
+    noteWatched(symbol, day, rows);
+    recordOiNext(day, rows, asOfMs);
     steps = applyRead(seen, rows, asOfMs);
   } catch (e) {
     console.warn("[contractVolume] read failed:", (e as Error).message);
@@ -84,16 +150,17 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   if (!steps.length) return 0;
   try {
     const stmt = sqlite.prepare(
-      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem)
-       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem)
+      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask)
+       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask)
        ON CONFLICT(day, occ, step) DO UPDATE SET
          vol = vol + excluded.vol, cum = excluded.cum, oi = COALESCE(excluded.oi, oi),
-         last = COALESCE(excluded.last, last), prem = prem + excluded.prem`,
+         last = COALESCE(excluded.last, last), prem = prem + excluded.prem,
+         bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask)`,
     );
     const tx = sqlite.transaction(() => {
       for (const s of steps) {
         stmt.run({ day, occ: s.occ, step: s.step, symbol, expiry: s.expiry, strike: s.strike, side: s.side, vol: s.volume, cum: s.cum,
-          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0 });
+          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0, bid: s.bid, ask: s.ask });
       }
     });
     tx();
@@ -107,6 +174,29 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
     return 0;
   }
   return steps.length;
+}
+
+/**
+ * Today's open interest for the contracts that were busy last session. The latest read of the day wins:
+ * before Schwab posts the new figure a read can still carry the prior one, so an unchanged number early in
+ * the day is not yet evidence that nothing was opened.
+ */
+function recordOiNext(day: string, rows: ReadonlyArray<{ occ: string; openInterest: number | null }>, asOfMs: number): void {
+  if (!oiWanted.size) return;
+  try {
+    let stmt: ReturnType<typeof sqlite.prepare> | null = null;
+    for (const r of rows) {
+      const w = oiWanted.get(r.occ);
+      if (!w || r.openInterest == null || oiToday.get(r.occ) === r.openInterest) continue;
+      stmt ??= sqlite.prepare(
+        `INSERT INTO contract_oi_next (day, occ, symbol, expiry, strike, side, prev_day, prev_vol, prev_oi, oi, read_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(day, occ) DO UPDATE SET oi = excluded.oi, read_ms = excluded.read_ms`);
+      stmt.run(day, r.occ, w.symbol, w.expiry, w.strike, w.side, w.prevDay, w.prevVol, w.prevOi, r.openInterest, asOfMs);
+      oiToday.set(r.occ, r.openInterest);
+    }
+  } catch (e) {
+    console.warn("[contractVolume] open-interest follow-up failed:", (e as Error).message);
+  }
 }
 
 export interface ContractAlert {
@@ -130,6 +220,8 @@ export interface ContractAlertsResponse {
   oiUnknown: number;
   /** When the terminal first recorded this symbol's chain today: the build cannot start earlier. */
   watchingSinceMs: number | null;
+  /** What today's chain reads have covered for this symbol since the server last started; null: nothing yet. */
+  watched: Watched | null;
   rule: string;
   alerts: ContractAlert[];
   /** Contracts that expire today, busiest first by dollars: activity, not a claim that anything is unusual. */
@@ -144,7 +236,7 @@ export function contractAlerts(symbol: string, nowMs: number = Date.now(), limit
   const rule = "a contract that expires after today has traded at least 3 times its own open interest and at least 500 contracts; a contract that expires today is listed only for a burst: one five-minute step at least 5 times its usual step and at least 1,000 contracts";
   const todayRule = "expires today, busiest first by dollars since the first read. Heavy trading in a same-day contract is normal, so this is a list of where the activity is, not of anything unusual";
   const note = "Built from the terminal's own chain reads: a step is as fine as the gap between two reads, volume before the first read has no timing, and a chain total does not say which trades were buys.";
-  const empty: ContractAlertsResponse = { symbol, day, asOfMs: null, oiUnknown: 0, watchingSinceMs: null, rule, alerts: [], todayMostActive: [], todayRule, note };
+  const empty: ContractAlertsResponse = { symbol, day, asOfMs: null, oiUnknown: 0, watchingSinceMs: null, watched: watchedToday(symbol, day), rule, alerts: [], todayMostActive: [], todayRule, note };
   if (!ready) return empty;
   let rows: Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; cum: number; baseline: number; oi: number | null; last: number | null; prem: number }>;
   try {
@@ -188,5 +280,5 @@ export function contractAlerts(symbol: string, nowMs: number = Date.now(), limit
   alerts.sort((a, b) => b.premium - a.premium || b.volume - a.volume);
   today.sort((a, b) => b.premium - a.premium || b.volume - a.volume);
   const readMs = lastReadMs.get(symbol);
-  return { symbol, day, asOfMs: readMs != null && etDate(readMs) === day ? readMs : asOf || null, oiUnknown, watchingSinceMs: Number.isFinite(since) ? stepStart(since) : null, rule, alerts: alerts.slice(0, limit), todayMostActive: today.slice(0, 8), todayRule, note };
+  return { symbol, day, asOfMs: readMs != null && etDate(readMs) === day ? readMs : asOf || null, oiUnknown, watchingSinceMs: Number.isFinite(since) ? stepStart(since) : null, watched: watchedToday(symbol, day), rule, alerts: alerts.slice(0, limit), todayMostActive: today.slice(0, 8), todayRule, note };
 }
