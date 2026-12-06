@@ -11,8 +11,8 @@
 //
 // What a tier's figures are: a count of what happened to the coins the desk logged, by the newest rule that
 // produced a first signal. Two win shares are given, because 6 in 10 logged coins have no outcome on record:
-// one over the coins with a known outcome, and one counting every no-outcome coin as a loss (delisted pairs
-// are often rugs). The truth lies between; the second is the one to plan with. A win is a sampled touch of
+// one over the coins with a known outcome, and the worst case, with every no-outcome coin counted as a loss
+// (delisted pairs are often rugs). A win is a sampled touch of
 // 2x or of the target cap after the signal, so it says the coin got there, not that a buyer could have sold
 // there. Not a forecast, and under 50 priced coins a tier shows counts only. Pure, no I/O.
 
@@ -27,7 +27,7 @@ export type TierId = "two_plus" | "one" | "none" | "unread";
 export const TIER_NAMES: Record<TierId, string> = {
   two_plus: "two or more attention marks",
   one: "one attention mark",
-  none: "no attention mark",
+  none: "no attention mark recorded",
   unread: "attention not recorded",
 };
 
@@ -64,11 +64,11 @@ export interface TierReadout {
 const WIN = new Set(["HIT_5M", "DOUBLED"]);
 const pct1 = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
 
-export function tierLine(t: Pick<TierReadout, "name" | "coins" | "priced" | "noData" | "wins" | "winSharePriced" | "winShareAll" | "insufficient"> & { medianNet: number | null }): string {
+export function tierLine(t: Pick<TierReadout, "name" | "coins" | "priced" | "noData" | "wins" | "winSharePriced" | "winShareAll" | "insufficient"> & { medianNet: number | null; netN?: number }): string {
   if (!t.coins) return `Coins with ${t.name}: none in the record yet.`;
   const head = `Coins with ${t.name} at the first signal: ${t.coins} logged. ${t.wins} later touched 2x or the target cap`;
   if (t.insufficient) return `${head}; ${t.priced} have a known outcome, under the ${TIER_MIN_SAMPLE} needed to give a rate.`;
-  return `${head}: ${t.winSharePriced}% of the ${t.priced} with a known outcome, ${t.winShareAll}% if the ${t.noData} with no outcome on record are counted as losses.${t.medianNet != null ? ` The typical one, sold when it was graded, returned ${t.medianNet > 0 ? "+" : ""}${t.medianNet}% after costs.` : ""}`;
+  return `${head}: ${t.winSharePriced}% of the ${t.priced} with a known outcome, ${t.winShareAll}% in the worst case, with the ${t.noData} that have no outcome on record counted as losses.${t.medianNet != null ? ` Sold when it was graded, the middle one would have come to ${t.medianNet > 0 ? "+" : ""}${t.medianNet}% after costs (the median of those among the ${t.netN ?? t.priced} whose result could be worked out).` : ""}`;
 }
 
 /** The tiers over the record's first signals, best-marked first. */
@@ -83,14 +83,15 @@ export function tierReadout(rows: ReplayRow[]): { version: string; considered: n
     const cut = Math.floor(mine.length / 2);
     const all = splitReadout("all", mine, target);
     const base = { id, name: TIER_NAMES[id], coins: mine.length, priced: priced.length, noData: mine.length - priced.length, wins, winSharePriced: pct1(wins, priced.length), winShareAll: pct1(wins, mine.length), insufficient: priced.length < TIER_MIN_SAMPLE };
-    return { ...base, all, older: splitReadout("older half", mine.slice(0, cut), target), newer: splitReadout("newer half", mine.slice(cut), target), line: tierLine({ ...base, medianNet: all.medianNetGradedPct }) };
+    return { ...base, all, older: splitReadout("older half", mine.slice(0, cut), target), newer: splitReadout("newer half", mine.slice(cut), target), line: tierLine({ ...base, medianNet: all.medianNetGradedPct, netN: all.n }) };
   });
   return {
     version: TIERS_VERSION, considered: firsts.length, tiers,
     caveats: [
       "A count of what happened to coins this desk logged, not a forecast. The marks were chosen after looking at this same record, so the tiers flatter themselves; the older-half and newer-half figures show how steady each one is.",
       "A win is a sampled touch of 2x or of the target cap. It does not mean a buyer could have sold there: the typical result after costs is given beside it, and for most tiers it is a loss.",
-      "Coins with no outcome on record are most of the log. They are left out of the first rate and counted as losses in the second; delisted pairs are often rugs, so plan with the second.",
+      "Coins with no outcome on record are most of the log. They are left out of the first rate; the second is the worst case, with every one of them counted as a loss (delisted pairs are often rugs).",
+      "A failed boost read or an unloaded narrative list is stored as a negative, so \"no attention mark recorded\" includes coins whose marks could not be read.",
       "Only the first signal of each coin is kept, usually minutes after launch. The pump.fun graduate flag is not used: rows stored before 2026-11-17 carry an older meaning of it.",
     ],
   };

@@ -1309,7 +1309,7 @@ function ReplayCard() {
                 {((r as any).tiers.tiers as Array<{ id: string; line: string; insufficient: boolean; older: { n: number; wins: number; winShare: number | null }; newer: { n: number; wins: number; winShare: number | null } }>).map((t) => (
                   <li key={t.id} className="rounded border border-border/40 p-2" data-testid={`crypto-tier-${t.id}`}>
                     <p className="text-foreground">{t.line}</p>
-                    {!t.insufficient && <p className="mt-0.5 text-muted-foreground">Older half of these: {t.older.wins} of {t.older.n} with a known outcome{t.older.winShare != null ? ` (${t.older.winShare}%)` : ""}. Newer half: {t.newer.wins} of {t.newer.n}{t.newer.winShare != null ? ` (${t.newer.winShare}%)` : ""}.</p>}
+                    {!t.insufficient && <p className="mt-0.5 text-muted-foreground">Older half of these: {t.older.wins} of {t.older.n} with a known outcome{t.older.winShare != null && t.older.n >= 50 ? ` (${t.older.winShare}%)` : ""}. Newer half: {t.newer.wins} of {t.newer.n}{t.newer.winShare != null && t.newer.n >= 50 ? ` (${t.newer.winShare}%)` : ""}.</p>}
                   </li>
                 ))}
               </ul>

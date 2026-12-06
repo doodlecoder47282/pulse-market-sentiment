@@ -33,11 +33,12 @@ test("the readout counts wins two ways and never gives a rate from under the min
   assert.equal(r.considered, 90);
   const two = r.tiers.find((t) => t.id === "two_plus")!;
   assert.deepEqual([two.coins, two.priced, two.noData, two.wins, two.winSharePriced, two.winShareAll, two.insufficient], [80, 60, 20, 30, 50, 37.5, false]);
-  assert.match(two.line, /^Coins with two or more attention marks at the first signal: 80 logged\. 30 later touched 2x or the target cap: 50% of the 60 with a known outcome, 37\.5% if the 20 with no outcome on record are counted as losses\./);
+  assert.match(two.line, /^Coins with two or more attention marks at the first signal: 80 logged\. 30 later touched 2x or the target cap: 50% of the 60 with a known outcome, 37\.5% in the worst case, with the 20 that have no outcome on record counted as losses\./);
+  assert.doesNotMatch(r.caveats.join(" ") + two.line, /plan with|returned/);
   const one = r.tiers.find((t) => t.id === "one")!;
   assert.equal(one.insufficient, true);
   assert.equal(one.line, `Coins with one attention mark at the first signal: 10 logged. 3 later touched 2x or the target cap; 10 have a known outcome, under the ${TIER_MIN_SAMPLE} needed to give a rate.`);
-  assert.equal(r.tiers.find((t) => t.id === "none")!.line, "Coins with no attention mark: none in the record yet.");
+  assert.equal(r.tiers.find((t) => t.id === "none")!.line, "Coins with no attention mark recorded: none in the record yet.");
   assert.equal(two.older.n + two.newer.n, two.priced);
   assert.equal(tierLine({ name: "x", coins: 0, priced: 0, noData: 0, wins: 0, winSharePriced: null, winShareAll: null, insufficient: true, medianNet: null }), "Coins with x: none in the record yet.");
 });
