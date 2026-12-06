@@ -77,7 +77,7 @@ export default function RegimeHeadline() {
       className={`z-[9] border-b [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-[57px] ${style.bar} backdrop-blur supports-[backdrop-filter]:bg-background/40`}
       data-testid="regime-headline"
     >
-      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4 md:px-8 xl:px-10">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4 md:px-8 xl:px-10">
         <div className={`flex items-center gap-1.5 ${style.icon}`} title={read.rule}>
           <IconForTier tier={data.tier} regime={data.regime} />
           <span className={`text-sm font-semibold ${style.label}`} data-testid="regime-label">

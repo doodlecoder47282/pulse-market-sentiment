@@ -48,8 +48,9 @@ export default function TickerDesk() {
     const s = clean(raw);
     if (s) focusChart(s);
   };
+  // A reading column, not the full width of the screen (owner, 2026-12-06: "stretches edge to edge").
   return (
-    <section className="space-y-4" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>
+    <section className="mx-auto w-full max-w-[1120px] space-y-4" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border/60 bg-card/40 px-3 py-2">
         <h2 className="text-sm font-semibold">One ticker <span className="font-mono text-base">{symbol}</span></h2>
         <span className="text-[11px] text-muted-foreground">the summary first; each full workup opens below it · always the chart's ticker</span>

@@ -121,13 +121,13 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
               <span className="mx-1 inline-block h-2 w-3 rounded-sm bg-rose-700/60 align-middle" />red: puts outweigh calls · darker is larger within its expiry ·
               each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.
             </p>
-            <div ref={boxRef} className="relative hscroll-contain max-h-[calc(100vh-7rem)] overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
-              <table className="w-full min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
+            <div ref={boxRef} className="relative hscroll-contain max-h-[calc(100vh-7rem)] w-fit max-w-full overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
+              <table className="w-auto min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
                 <thead className="sticky top-0 z-10 bg-card">
                   <tr>
                     <th className="px-1.5 py-1 text-left font-semibold text-muted-foreground">Strike</th>
                     {view.expiries.map((e) => (
-                      <th key={e.label} className="px-1.5 py-1 text-center font-semibold text-foreground">
+                      <th key={e.label} className="px-3 py-1 text-center font-semibold text-foreground">
                         <div className={`text-[10px] font-normal ${e.net >= 0 ? "text-sky-300" : "text-rose-300"}`}>{heatMoney(e.net)}</div>
                         {expiryLabel(e.label)}
                       </th>
@@ -142,7 +142,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
                       <tr data-testid={`ticker-heatmap-row-${r.strike}`}>
                         <td className={`px-1.5 py-0 leading-tight tabular-nums ${view.largest?.strike === r.strike ? "font-bold text-foreground" : "text-muted-foreground"}`}>{px(r.strike)}</td>
                         {r.cells.map((v, ci) => (
-                          <td key={ci} className={`px-1.5 py-0 leading-tight text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{v === 0 ? "–" : heatMoney(v)}</td>
+                          <td key={ci} className={`px-3 py-0 leading-tight text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{v === 0 ? "–" : heatMoney(v)}</td>
                         ))}
                         <td className="px-1.5 py-0 leading-tight text-left">
                           {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 rounded border px-1 font-sans text-[10px] ${MARK_CLS[m] ?? "border-border text-muted-foreground"}`}>{m}</span>)}
