@@ -131,7 +131,7 @@ function restoreSeen(day: string): void {
  * Record one fresh chain. `asOfMs` is when Schwab produced it. Only during or after a regular session on a
  * trading day: before the open the chain's day volume still belongs to the prior session.
  */
-export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: number): number {
+export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: number, oiPosted: boolean = false): number {
   if (!ready || !Number.isFinite(asOfMs)) return 0;
   const day = etDate(asOfMs);
   if (!isTradingDay(day)) return 0;
@@ -148,7 +148,7 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
       // Open interest of 0 is "not posted" or truly none: either way there is nothing to compare volume with.
       openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask }));
     noteWatched(symbol, day, rows);
-    recordOiNext(day, flat, asOfMs);
+    if (oiPosted) recordOiNext(day, flat, asOfMs);
     steps = applyRead(seen, rows, asOfMs);
   } catch (e) {
     console.warn("[contractVolume] read failed:", (e as Error).message);
@@ -185,14 +185,14 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
 
 /**
  * Today's open interest for the contracts that were busy last session, from Schwab's own figures only.
- * Until Schwab posts the day's open interest the chain carries the prior session's (oiHold.ts): those are
- * skipped, or the old number would be stored as today's. Once this read has posted figures, a contract at 0
- * is a real 0 (every position closed), which is the case this table exists to catch. Latest read wins.
+ * Called only for a chain the open-interest hold judged posted for today (oiHold.ts, source "live": enough
+ * of the chain carries Schwab's own figures). Before that the chain carries the prior session's numbers,
+ * and they would be stored as today's. Carried-forward values are skipped contract by contract as well.
+ * In a posted chain a contract at 0 is a real 0 (every position closed), which is the case this table
+ * exists to catch. Latest read wins.
  */
 function recordOiNext(day: string, rows: ReadonlyArray<{ occ: string; openInterest: number | null; oiHeld: boolean }>, asOfMs: number): void {
   if (!oiWanted.size) return;
-  // Posted: this read has open interest from Schwab itself on at least one contract.
-  if (!rows.some((r) => !r.oiHeld && r.openInterest != null && r.openInterest > 0)) return;
   try {
     let stmt: ReturnType<typeof sqlite.prepare> | null = null;
     for (const r of rows) {
