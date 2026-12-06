@@ -2959,6 +2959,18 @@ Describe the above in the JSON schema specified in the system prompt: what the n
     }
   });
 
+  // What last session's busy contracts did to open interest by the next morning (Chart tab).
+  app.get("/api/flow/oi-follow", async (req, res) => {
+    try {
+      const raw = String(req.query.symbol ?? "SPY").toUpperCase();
+      const INDEX: Record<string, string> = { SPX: "$SPX", "^GSPC": "$SPX", "^SPX": "$SPX", NDX: "$NDX", RUT: "$RUT", VIX: "$VIX" };
+      const { oiFollowThrough } = await import("./contractVolume");
+      res.json(oiFollowThrough(INDEX[raw] ?? raw));
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message ?? "open interest follow-through failed" });
+    }
+  });
+
   app.get("/api/cross-asset", internalRoute("/api/cross-asset", async (_req, res) => {
     try {
       const { buildCrossAssetMatrix } = await import("./crossAsset");
