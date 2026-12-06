@@ -55,6 +55,25 @@ type Row = { day: string; symbol: string; low: number; high: number; side: "abov
 export function saveAndGradeAreas(symbol: string, areas: readonly VolumeArea[], price: number | null, bars: readonly GradeBar[], lastDay: string, nowMs: number): void {
   if (!ready || editionFromEnv() === "demo") return;
   try {
+    // Grade first: a row that closes in this call no longer blocks today's save of the same level.
+    const open = sqlite.prepare(`SELECT day, symbol, low, high, side, price, mirror_low, mirror_high, outcome, mirror_outcome, final FROM volume_area_log WHERE symbol = ? AND rules = ? AND final = 0`).all(symbol, AREA_RECORD_RULES) as Row[];
+    const set = sqlite.prepare(`UPDATE volume_area_log SET outcome = ?, touch_ms = ?, mirror_outcome = ?, mirror_touch_ms = ?, final = ? WHERE day = ? AND symbol = ? AND low = ? AND rules = ?`);
+    // Closed sessions only: a session still trading would let "not reached" be called before its close.
+    const closedDay = new Map<string, boolean>();
+    const isClosed = (day: string) => { let v = closedDay.get(day); if (v == null) { const c = sessionCloseMs(day); v = c != null && nowMs >= c; closedDay.set(day, v); } return v; };
+    for (const r of open) {
+      const after = bars.filter((b) => b.day > r.day && isClosed(b.day));
+      if (!after.length) continue;
+      // The bars must start on the first session after the save. When the window has rolled past it (a
+      // ticker not built for more than ten sessions), the row cannot be graded honestly: closed, not counted.
+      if (prevTradingDay(after[0].day) !== r.day) { set.run("not graded", null, r.mirror_low != null ? "not graded" : null, null, 1, r.day, r.symbol, r.low, AREA_RECORD_RULES); continue; }
+      // Three weeks on, the bars read no longer reach the sessions after the save: the row is closed as it stands.
+      const lost = nowMs - Date.parse(`${r.day}T21:00:00Z`) > 21 * 86_400_000;
+      const g = gradeBand(r, r.side, after);
+      const mirror = r.mirror_low != null && r.mirror_high != null ? gradeBand({ low: r.mirror_low, high: r.mirror_high }, r.side === "above" ? "below" : "above", after) : null;
+      const final = lost || (g.final && (mirror == null || mirror.final));
+      set.run(g.outcome, g.touchMs, mirror?.outcome ?? null, mirror?.touchMs ?? null, final ? 1 : 0, r.day, r.symbol, r.low, AREA_RECORD_RULES);
+    }
     const close = sessionCloseMs(lastDay);
     if (price != null && close != null && nowMs >= close) {
       const ins = sqlite.prepare(
@@ -73,25 +92,6 @@ export function saveAndGradeAreas(symbol: string, areas: readonly VolumeArea[], 
         }
       });
       tx();
-    }
-    const open = sqlite.prepare(`SELECT day, symbol, low, high, side, price, mirror_low, mirror_high, outcome, mirror_outcome, final FROM volume_area_log WHERE symbol = ? AND rules = ? AND final = 0`).all(symbol, AREA_RECORD_RULES) as Row[];
-    if (!open.length) return;
-    const set = sqlite.prepare(`UPDATE volume_area_log SET outcome = ?, touch_ms = ?, mirror_outcome = ?, mirror_touch_ms = ?, final = ? WHERE day = ? AND symbol = ? AND low = ? AND rules = ?`);
-    // Closed sessions only: a session still trading would let "not reached" be called before its close.
-    const closedDay = new Map<string, boolean>();
-    const isClosed = (day: string) => { let v = closedDay.get(day); if (v == null) { const c = sessionCloseMs(day); v = c != null && nowMs >= c; closedDay.set(day, v); } return v; };
-    for (const r of open) {
-      const after = bars.filter((b) => b.day > r.day && isClosed(b.day));
-      if (!after.length) continue;
-      // The bars must start on the first session after the save. When the window has rolled past it (a
-      // ticker not built for more than ten sessions), the row cannot be graded honestly: closed, not counted.
-      if (prevTradingDay(after[0].day) !== r.day) { set.run("not graded", null, r.mirror_low != null ? "not graded" : null, null, 1, r.day, r.symbol, r.low, AREA_RECORD_RULES); continue; }
-      // Three weeks on, the bars read no longer reach the sessions after the save: the row is closed as it stands.
-      const lost = nowMs - Date.parse(`${r.day}T21:00:00Z`) > 21 * 86_400_000;
-      const g = gradeBand(r, r.side, after);
-      const mirror = r.mirror_low != null && r.mirror_high != null ? gradeBand({ low: r.mirror_low, high: r.mirror_high }, r.side === "above" ? "below" : "above", after) : null;
-      const final = lost || (g.final && (mirror == null || mirror.final));
-      set.run(g.outcome, g.touchMs, mirror?.outcome ?? null, mirror?.touchMs ?? null, final ? 1 : 0, r.day, r.symbol, r.low, AREA_RECORD_RULES);
     }
     sqlite.prepare(`DELETE FROM volume_area_log WHERE day < ?`).run(new Date(nowMs - KEEP_DAYS * 86_400_000).toISOString().slice(0, 10));
   } catch (e) {
