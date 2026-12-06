@@ -71,3 +71,21 @@ test("the card's own caveats travel onto the picture, and a bigger picture says 
   assert.equal(gammaMapShareCard("NVDA", { ...base, screen: { rows: 36, cols: 6 } })!.notes.some((n) => /more strikes/.test(n)), false);
   assert.ok(c.notes.some((n) => /nearest the current one where the model's total changes sign/.test(n)));
 });
+
+test("the areas picture: highest area first, the price line between above and below, the card's own notes", async () => {
+  const { volumeAreasShareCard } = await import("../../shared/shareCard");
+  const area = (low: number, high: number, dollars: number, where: "above" | "below" | "at", awayPct: number) => ({ low, high, dollars, bars: 2, days: 2, lastMs: 0, where, awayPct, share: dollars / 6e6 });
+  const c = volumeAreasShareCard("NVDA", {
+    last: 100, sessions: 10, unusualBars: 7, unusualDollars: 6e6, allDollars: 9e7,
+    areas: [area(96, 96.5, 1e6, "below", 3.5), area(104, 104.2, 4e6, "above", 4), area(101, 101.3, 1e6, "above", 1)],
+    line: "The nearest area above NVDA is 101.00 to 101.30.", notes: ["Not a forecast."], readLabel: "Dec 4, 4:00 PM ET", dayLabel: () => "12/04",
+  })!;
+  assert.deepEqual(c.rows.map((r) => (r.kind === "price" ? "PRICE" : r.cells[0].text)), ["104.00", "101.00", "PRICE", "96.00"]);
+  assert.deepEqual(c.facts.map((f) => f.value), ["101.00 - 101.30", "96.00 - 96.50", "104.00 - 104.20", "$6M in 7 bars"]);
+  assert.deepEqual(c.notes, ["The nearest area above NVDA is 101.00 to 101.30.", "Not a forecast."]);
+  assert.equal(c.head.length, (c.rows[0] as any).cells.length);
+  assert.equal(volumeAreasShareCard("NVDA", { last: 100, sessions: 10, unusualBars: 0, unusualDollars: 0, allDollars: 1, areas: [], line: "", notes: [], readLabel: "", dayLabel: () => "" }), null);
+  // All areas above the price: the price line goes last.
+  const top = volumeAreasShareCard("NVDA", { last: 90, sessions: 10, unusualBars: 1, unusualDollars: 1e6, allDollars: 1e7, areas: [area(96, 96.5, 1e6, "above", 6.7)], line: "x", notes: [], readLabel: "", dayLabel: () => "" })!;
+  assert.deepEqual(top.rows.map((r) => r.kind), ["row", "price"]);
+});

@@ -177,7 +177,7 @@ export function drawShareCard(card: ShareCard, doc: Document = document): HTMLCa
     ctx.fillStyle = C.muted; ctx.fillText(l.text, lx + 22, ly);
     lx += 22 + ctx.measureText(l.text).width + 20;
   }
-  ctx.fillStyle = C.faint; ctx.textAlign = "right"; ctx.fillText("darker is larger within its expiration", W - PAD, ly);
+  ctx.fillStyle = C.faint; ctx.textAlign = "right"; ctx.fillText(card.legendNote, W - PAD, ly);
   y += 26 + 10;
 
   // Notes.

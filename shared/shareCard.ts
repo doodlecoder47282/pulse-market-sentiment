@@ -30,6 +30,8 @@ export interface ShareCard {
   head: Array<{ text: string; over?: string; overTone?: ShareTone }>;
   rows: ShareRow[];
   legend: Array<{ swatch: "pos" | "neg" | "outline" | "line"; text: string }>;
+  /** Right end of the legend line. */
+  legendNote: string;
   notes: string[];
   brand: string;
 }
@@ -121,7 +123,69 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
       { swatch: "outline", text: "largest in its expiration" },
       { swatch: "line", text: "the price" },
     ],
+    legendNote: "darker is larger within its expiration",
     notes,
+    brand: "Batcave options desk",
+  };
+}
+
+/** What the unusual-volume areas card hands over (server/volumeAreas.ts response plus the read time as text). */
+export interface AreasShareIn {
+  last: number | null; sessions: number; unusualBars: number; unusualDollars: number; allDollars: number;
+  areas: Array<{ low: number; high: number; dollars: number; bars: number; days: number; lastMs: number; where: "above" | "below" | "at"; awayPct: number; share: number }>;
+  line: string; notes: string[];
+  readLabel: string;
+  /** "12/04" for an area's last unusual bar. */
+  dayLabel: (ms: number) => string;
+}
+
+/** The unusual-volume areas of one ticker as a picture. Null when there is nothing to draw. */
+export function volumeAreasShareCard(symbol: string, v: AreasShareIn): ShareCard | null {
+  if (!(v.last != null && v.last > 0) || !v.areas.length) return null;
+  const p2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: n < 1000 ? 2 : 0, maximumFractionDigits: n < 1000 ? 2 : 0 });
+  const usd = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(0)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
+  const maxDollars = Math.max(...v.areas.map((a) => a.dollars));
+  const sorted = v.areas.slice().sort((a, b) => b.high - a.high);
+  const rows: ShareRow[] = [];
+  const price: ShareRow = { kind: "price", text: `price ${p2(v.last)}` };
+  let placed = false;
+  for (const a of sorted) {
+    if (!placed && a.where === "below") { rows.push(price); placed = true; }
+    rows.push({
+      kind: "row",
+      cells: [
+        { text: p2(a.low), bold: true },
+        { text: p2(a.high), bold: true },
+        { text: usd(a.dollars), fill: "pos", depth: maxDollars > 0 ? a.dollars / maxDollars : 0 },
+        { text: `${Math.round(a.share * 100)}%` },
+        { text: String(a.days) },
+        { text: String(a.bars) },
+        { text: v.dayLabel(a.lastMs) },
+        { text: a.where === "at" ? "0.0%" : `${a.awayPct.toFixed(1)}%`, muted: true },
+      ],
+      tags: a.where === "at" ? [{ text: "price is inside", tone: "warn" }] : [{ text: a.where, tone: a.where === "above" ? "up" : "down" }],
+    });
+  }
+  if (!placed) rows.push(price);
+  const nearest = (w: "above" | "below") => sorted.filter((a) => a.where === w).sort((a, b) => a.awayPct - b.awayPct)[0];
+  const up = nearest("above"), dn = nearest("below"), biggest = sorted.slice().sort((a, b) => b.dollars - a.dollars)[0];
+  return {
+    file: `volume-areas-${symbol.replace(/[^A-Za-z0-9]/g, "")}`,
+    title: "Unusual-volume areas", symbol,
+    headline: p2(v.last),
+    subtitle: `Five-minute bars read ${v.readLabel || "at a time the feed did not give"} · last ${v.sessions} sessions`,
+    warning: null,
+    facts: [
+      { label: "Nearest above", value: up ? `${p2(up.low)} - ${p2(up.high)}` : "none", tone: "up" },
+      { label: "Nearest below", value: dn ? `${p2(dn.low)} - ${p2(dn.high)}` : "none", tone: "down" },
+      { label: "Heaviest", value: `${p2(biggest.low)} - ${p2(biggest.high)}`, tone: "warn" },
+      { label: "Unusual volume", value: `${usd(v.unusualDollars)} in ${v.unusualBars} bars`, tone: "plain" },
+    ],
+    head: [{ text: "Low" }, { text: "High" }, { text: "Dollars" }, { text: "Share" }, { text: "Days hit" }, { text: "Bars" }, { text: "Last hit" }, { text: "Away" }],
+    rows,
+    legend: [{ swatch: "pos", text: "dollars traded in unusual bars" }, { swatch: "line", text: "the price" }],
+    legendNote: "darker is more dollars",
+    notes: [v.line, ...v.notes],
     brand: "Batcave options desk",
   };
 }
