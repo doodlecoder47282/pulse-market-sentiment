@@ -69,6 +69,7 @@ import { useEffect, useState, useRef, lazy, Suspense } from "react";
 // ── Lazy-loaded heavy components (code splitting) ──────────────────────────
 const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
 const TickerDesk = lazy(() => import("@/components/TickerDesk"));
+const StockProjectionCard = lazy(() => import("@/components/StockProjectionCard"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
@@ -649,6 +650,10 @@ export default function Dashboard() {
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
                 <ModelsPanel />
               </Suspense>
+            </ErrorBoundary>
+            {/* The same kind of projection for any ticker (docs/MASTER_FIX_LIST.md, "Stock projections on the Models tab"). */}
+            <ErrorBoundary label="Stock projection">
+              <Suspense fallback={null}><StockProjectionCard /></Suspense>
             </ErrorBoundary>
 
             <QuickDetails id="models-detail" startClosed label="ML lab and the daily playbook">

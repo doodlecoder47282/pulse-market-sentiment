@@ -33,6 +33,30 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## Stock projections on the Models tab: the build list (owner direction, 2026-12-05 evening)
+
+Asked for: a projection for any ticker on the Models tab, in the look of the SPX projection, calculated from the desk's own variables (the path model, VIX, SPX, regime, the stock's basket, notional GEX), with SPX the specialty. Then back to this list.
+
+What the desk's own scorecard said when read live at 8:09 PM ET on 12-05: the SPX direction calls have no demonstrated skill (19% hit over 16 calls, Brier skill -13% against the base rate, 4 sessions; the test it sets itself needs 100). The dealer levels have never been tested on history (no historical chains). The range rests on option prices and is the defensible part. So the stock projection is built on what is sound first, and the direction and path are carried as unproven until graded.
+
+How each stock's projection is calculated, in build order:
+
+| # | Part | Calculation | State |
+|---|---|---|---|
+| P1 | Width | The stock's own at-the-money implied volatility by expiry, joined in total variance, fat-tailed daily shocks; never VIX imposed on a stock (`server/tickerProjection.ts`, exists) | built, not graded |
+| P2 | Market link | Beta of the stock's daily moves to SPY over 60 sessions (with its fit and n). Three paths: the stock if the market finishes at the top, middle or bottom of its own middle half | this change |
+| P3 | Levels on the path | Ceiling, floor and turning point from the stock's own gamma map; next chart level up and down | this change (drawn), untested as levels |
+| P4 | Earnings and events | The date marked on the path; the priced jump read from the step in implied variance across that expiry | next |
+| P5 | Skew | This week's option-implied distribution gives the near end its own up and down sides, not a symmetric band | next |
+| P6 | Basket | The same link to the stock's sector fund, beside the market's | next |
+| P7 | GEX scaled to the stock | Net over gross and against average dollar volume, so one rule reads SPX and a small cap alike (the SPX model's own thresholds are in SPX-sized dollars) | next |
+| P8 | Direction | The direction call tilts which path is drawn as the lead; it does not move the bands | after P9 has a record |
+| P9 | Grade | Every projection saved at the first read of a session; after 1, 5 and 10 sessions: did the close land inside the middle half and the middle 80%, and which path was nearest. Coverage table per ticker and for all | with P2 |
+
+How it is shown: one chart per ticker in the SPX projection's look (the three paths, the bands shaded behind them, level lines labelled at the right edge, the earnings date marked); one sentence over it; three figures under it (the week's range, the path if the market is strong, the path if it is weak); the record line. Detail behind a tap.
+
+Not claimed anywhere on it: that a path is a forecast. Each path is conditional ("if the market finishes ..."), and the record says how often the bands held.
+
 ## Master build resumed: 2026-12-05, 6:30 PM ET
 
 Seen live at the pulse address (6:15 to 6:27 PM ET): the Chart tab's summary tiles and closed workups (#285, #286) on SNDK and SPY at 1280 and 390 wide; the ticker section went from 5,638 to 3,671 px. The Trade Desk tab is 1,629 px and reads in order.

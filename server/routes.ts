@@ -1362,6 +1362,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // A ticker's projection for the Models tab: its own priced bands, the market link, the gamma map's levels.
+  app.get("/api/stock-projection", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol || "").trim().toUpperCase();
+      if (!symbol) return res.status(400).json({ message: "symbol required" });
+      const { buildStockProjection } = await import("./stockProjection");
+      res.json(await buildStockProjection(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to build the projection" });
+    }
+  });
+
   // The play card's record: saves the first in-session plan of the day and grades it after the close.
   app.get("/api/ticker-play-record", async (req, res) => {
     try {
