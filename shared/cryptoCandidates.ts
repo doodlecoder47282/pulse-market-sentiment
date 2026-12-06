@@ -22,6 +22,7 @@
 import { signalReturn } from "./cryptoExpectancy";
 import { firstPerCoin, splitReadout, type ReplayRow, type SplitReadout } from "./cryptoReplay";
 import { CRYPTO_RULES } from "./cryptoRules";
+import { holdersUsable } from "./cryptoHolderQueue";
 
 export const CANDIDATES_VERSION = "candidates-2026.11.17-1";
 /** Under this many priced rows a set shows counts only (the desk's own minimum for a graded sample). */
@@ -72,7 +73,7 @@ export const RULES: Record<string, CandidateRule> = {
   top10WhenRead: {
     id: "top10WhenRead",
     text: `top-10 holders at most ${P.maxTop10Pct}% where read (unread passes)`,
-    test: (r) => { const t = num(r.features.top10Pct); return t == null ? "pass-unread" : t > P.maxTop10Pct ? "fail" : "pass"; },
+    test: (r) => { const t = holdersUsable(r.features, r.detectedAt, r.peakAt); return t == null ? "pass-unread" : t > P.maxTop10Pct ? "fail" : "pass"; },
   },
   jupiterNotAgainst: {
     id: "jupiterNotAgainst",

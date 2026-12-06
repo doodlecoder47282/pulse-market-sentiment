@@ -26,6 +26,7 @@
  */
 import { CRYPTO_RULES, CRYPTO_RULES_VERSION, type CryptoRules } from "./cryptoRules";
 import { signalReturn, wilson, type GradedSignalLike } from "./cryptoExpectancy";
+import { holdersAtSignal, holdersUsable } from "./cryptoHolderQueue";
 
 export interface ReplayRow extends GradedSignalLike {
   id: string;
@@ -44,6 +45,8 @@ export interface ReplayRow extends GradedSignalLike {
     netBuyRatio5m?: number | null;
     ageMinutes?: number | null;
     top10Pct?: number | null;
+    /** When the share was read, if that was after the signal was written (shared/cryptoHolderQueue.ts). */
+    top10ReadAt?: number | null;
     mintAuthorityActive?: boolean | null;
     freezeAuthorityActive?: boolean | null;
     securityCheckedAt?: number | null;
@@ -235,7 +238,8 @@ const FEATURES: Array<[string, (r: ReplayRow) => number | null]> = [
   ["mcapAtSignal", (r) => (fin(r.mcapAtSignal) ? r.mcapAtSignal : null)],
   ["liquidityAtSignal", (r) => (fin(r.liquidityAtSignal) ? r.liquidityAtSignal : null)],
   ["liqToMcap", (r) => (fin(r.mcapAtSignal) && fin(r.liquidityAtSignal) && r.mcapAtSignal > 0 ? r.liquidityAtSignal / r.mcapAtSignal : null)],
-  ["top10Pct", (r) => (fin(r.features.top10Pct) ? r.features.top10Pct : null)],
+  // A share read after the signal counts only by the late-read rule (shared/cryptoHolderQueue.ts).
+  ["top10Pct", (r) => holdersUsable(r.features, r.detectedAt, r.peakAt)],
   ["rcLpLockedPct", (r) => (fin(r.features.rcLpLockedPct) ? r.features.rcLpLockedPct : null)],
   ["socialScore", (r) => (fin(r.features.socialScore) ? r.features.socialScore : null)],
   ["bskyMentions1h", (r) => (fin(r.features.bskyMentions1h) ? r.features.bskyMentions1h : null)],
@@ -285,7 +289,8 @@ export function wouldEnterNow(r: ReplayRow, rules: CryptoRules = CRYPTO_RULES): 
   if (!fin(f.score) || f.score < rules.enter.minScore) b.push("score");
   if (!fin(f.volAccel) || f.volAccel < rules.enter.minVolAccel) b.push("vol accel");
   if (!fin(f.netBuyRatio5m) || f.netBuyRatio5m < rules.enter.minNetBuyRatio5m) b.push("net buy ratio");
-  if (rules.enter.requireTop10Read && !fin(f.top10Pct)) b.push("top-10 unread");
+  // Only a share that was on the row as the signal was written: a later read could not have been used then.
+  if (rules.enter.requireTop10Read && holdersAtSignal(f) == null) b.push("top-10 unread");
   // The four gates older rows never stored: checked from the evidence written
   // at decision time when the row has it, listed as unchecked when it does not.
   const g = f.gates;
