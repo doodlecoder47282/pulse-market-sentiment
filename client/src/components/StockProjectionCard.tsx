@@ -18,6 +18,7 @@ interface Resp {
   paths: PathPoint[]; levels: Array<{ name: string; price: number; from: string }>;
   figures: { range: string; strong: string; weak: string } | null; figuresDay: number; notes: string[];
   sector?: { fund: string; name: string; beta: number; r2: number; n: number; line: string } | null;
+  sides?: { state: "ok" | "unknown"; line: string } | null;
   earnings?: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
   record?: { ticker: string; all: string } | null;
 }
@@ -128,7 +129,7 @@ export default function StockProjectionCard() {
       </div>
 
       {q.isLoading ? <p className="mt-4 text-sm text-muted-foreground" data-testid="stock-projection-loading">Building the projection for {symbol}…</p>
-        : !d || d.state !== "ok" || d.spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">No projection for {symbol} just now: {d?.reason ?? (q.error as any)?.message ?? "the request did not come back"}.</p>
+        : !d || d.state !== "ok" || d.spot == null ? <p className="mt-4 text-sm text-amber-300" data-testid="stock-projection-reason">No projection for {symbol} just now: {d?.reason ?? (/^50[234]/.test(String((q.error as any)?.message ?? "")) ? "the server is restarting; it is usually back within a minute" : (q.error as any)?.message) ?? "the request did not come back"}.</p>
         : (
           <div className="mt-3 space-y-3">
             <p className="text-sm leading-relaxed text-foreground" data-testid="stock-projection-sentence">
@@ -138,6 +139,7 @@ export default function StockProjectionCard() {
               {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
               {d.sector ? <span data-testid="stock-projection-sector"> Against its sector fund: {d.sector.line}</span> : null}
             </p>
+            {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is how the two sides differ." : ""}</p> : null}
             <Chart d={d} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="stock-projection-legend">
               <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of {d.priceIsLastClose ? "the range" : "the pricing"}</span>

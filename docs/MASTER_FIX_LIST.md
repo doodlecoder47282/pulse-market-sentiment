@@ -149,7 +149,7 @@ How each stock's projection is calculated, in build order:
 | P2 | Market link | Beta of the stock's daily moves to SPY over 60 sessions (with its fit and n). Three paths: the stock if the market finishes at the top, middle or bottom of its own middle half | this change |
 | P3 | Levels on the path | Ceiling, floor and turning point from the stock's own gamma map; next chart level up and down | this change (drawn), untested as levels |
 | P4 | Earnings and events | The date marked on the path; the priced jump read from the step in implied variance across that expiry | next |
-| P5 | Skew | This week's option-implied distribution gives the near end its own up and down sides, not a symmetric band | next |
+| P5 | Skew | The nearest expiration 3 to 21 days out: the priced chance of finishing below each strike, read from out-of-the-money put and call spreads, gives the 1 in 10 mark on each side by itself (`shared/impliedSides.ts`). Shown as a line with its strike count; no figure when the quotes are uneven or do not reach the marks. The drawn bands are NOT reshaped by it, so the saved record keeps one definition | built as a line 12-06, not seen live on market-hours quotes, not graded |
 | P6 | Basket | The same link to the stock's sector fund, beside the market's | next |
 | P7 | GEX scaled to the stock | Net over gross and against average dollar volume, so one rule reads SPX and a small cap alike (the SPX model's own thresholds are in SPX-sized dollars) | next |
 | P8 | Direction | The direction call tilts which path is drawn as the lead; it does not move the bands | after P9 has a record |
@@ -933,3 +933,16 @@ Version 2 (2026-11-25, 8:10 PM ET). Shared fixes 16. Tab fixes: Signals 16, Outl
 Heatseeker 9, Trade Desk 10, Regime 9, News 5, Edge Lab 7, Crypto 8: 93 in all, 109 with the shared ones.
 Done: 20 (each row says whether it has been seen on the live site). Part done: 12. Not started or waiting on the owner: 77.
 Owner decisions: 11. Live checks waiting: 12.
+
+## 2026-12-06, 7:05 to 7:25 AM ET
+
+Merged: #310 (earnings move on Models), #311 (Crypto plan size line quotes the pool the engine sized on). In CI: #312 (sector link), #313 (P5, the up side and the down side options price).
+
+Seen live at 7:18 AM ET on commit c2251d54, 1232 x 755:
+- ORCL: "reports earnings on Dec 14, 2026 (after close), which shows in the close of session 7 here... a typical move of about 12.6%, up or down (one standard deviation is 15.8%)". AVGO: Dec 9, 2026 after close, session 4, typical move about 7.1%. The earnings mark is on both charts. NVDA has no report inside ten sessions and shows no line. The report dates are the calendar's and were not checked against another source.
+- Caught the server mid-restart: the card printed the raw 502 reply. Fixed in #313 (says the server is restarting).
+- Crypto: no ENTER or WATCH coin on screen, so the #311 size line was not seen live.
+
+Reviewer on #313: one must-fix (after hours the lean was measured from the latest price while the quotes were the close's; a symmetric chain read "up side 8 times as wide" with the price 5% lower). Fixed: widths compared from the middle of what is priced; no figure when the price is outside the curve's middle half; no line for index symbols; the line says which price each figure is measured from. Re-review: closed.
+
+Not verified: P5 on market-hours quotes; whether the 45-day ladder reaches the 1 in 10 marks on high-volatility names.
