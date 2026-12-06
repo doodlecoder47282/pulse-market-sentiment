@@ -104,7 +104,12 @@ export function tierReadout(rows: ReplayRow[]): { version: string; considered: n
  */
 export function tierOddsLine(tiers: ReadonlyArray<Pick<TierReadout, "id" | "line">> | null | undefined, f: Parameters<typeof attentionMarks>[0]): string | null {
   if (!tiers || !tiers.length) return null;
-  const id = tierOf(f), t = tiers.find((x) => x.id === id);
+  const a = attentionMarks(f), id = tierOf(f), t = tiers.find((x) => x.id === id);
   if (!t) return null;
-  return `What earlier coins like this did. ${t.line} A count of what happened, not odds for this coin.`;
+  // The tier's sentence can end with what the middle coin returned when graded. Under a plan that reads as
+  // the plan's own payoff, which it is not (the plan's exits are not what was graded): the card stops before it.
+  const cut = t.line.indexOf(" Sold when it was graded");
+  const line = cut > 0 ? t.line.slice(0, cut) : t.line;
+  const now = a.read === 0 ? "This coin's attention has not been read" : a.marks.length ? `This coin has ${a.marks.length} attention mark${a.marks.length === 1 ? "" : "s"} now (${a.marks.join(", ")})` : "This coin has no attention mark now";
+  return `${now}. Earlier coins the desk logged, whatever its verdict on them, by the marks they had at their first signal: ${line} The record so far does not show more marks going with more winners. A count of what happened, not odds for this coin.`;
 }
