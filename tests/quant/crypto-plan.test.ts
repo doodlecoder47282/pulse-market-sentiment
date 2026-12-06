@@ -70,3 +70,21 @@ test("no price or no pool size: no plan, and the reason; the summary never predi
   assert.equal(coinPrice(1.5), "$1.50");
   assert.equal(coinPrice(0.00001234567), "$0.00001235");
 });
+
+test("the card's record line is the coin's own tier from the graded log, worded as a count", async () => {
+  const { tierOddsLine } = await import("../../shared/cryptoTiers.ts");
+  const tiers = [
+    { id: "two_plus" as const, line: "Coins with two or more attention marks at the first signal: 310 logged. 40 later touched 2x or the target cap: 15.4% of the 260 with a known outcome, 12.9% in the worst case, with the 50 that have no outcome on record counted as losses." },
+    { id: "none" as const, line: "Coins with no attention mark at the first signal: 2,000 logged." },
+  ];
+  const two = tierOddsLine(tiers, { boosted: true, narrativeHits: ["ai"], bskyMentions1h: 0 })!;
+  assert.match(two, /^This coin has 2 attention marks now \(.+\)\. Earlier coins the desk logged, whatever its verdict on them, by the marks they had at their first signal: Coins with two or more attention marks at the first signal: 310 logged\./);
+  assert.match(two, /The record so far does not show more marks going with more winners\. A count of what happened, not odds for this coin\.$/);
+  assert.match(tierOddsLine(tiers, { boosted: false, narrativeHits: [], bskyMentions1h: 0 })!, /^This coin has no attention mark now\. .*no attention mark at the first signal/);
+  // What the middle coin returned when graded is not this plan's payoff: the card line stops before it.
+  const withNet = tierOddsLine([{ id: "two_plus" as const, line: "Coins with two or more attention marks at the first signal: 310 logged. 40 later touched 2x. Sold when it was graded, the middle one would have come to +12% after costs." }], { boosted: true, narrativeHits: ["ai"] })!;
+  assert.doesNotMatch(withNet, /Sold when it was graded|\+12%/);
+  // A tier the record does not have, or no record at all: nothing is said.
+  assert.equal(tierOddsLine(tiers, { boosted: true, narrativeHits: [], bskyMentions1h: 0 }), null);
+  assert.equal(tierOddsLine(null, { boosted: true }), null);
+});

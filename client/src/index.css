@@ -790,6 +790,14 @@
   .batcave-main { line-height: 1.55; }
   .batcave-primary-tabs [role="tab"] { font-size: 0.882353rem; }
 }
+/* A reading width for running text (owner, 2026-12-06: "stretches edge to edge"). A paragraph in the main
+   column stops at about 110 characters; grids, tables and charts are not touched. Measured live at 1232 px:
+   paragraphs of 160+ characters ran over 1,000 px wide on seven tabs. */
+@media (min-width: 1024px) {
+  .batcave-shell main p { max-width: 110ch; }
+  /* A centred paragraph stays centred in its container when the cap makes it narrower than the container. */
+  .batcave-shell main .text-center > p, .batcave-shell main p.text-center { margin-inline: auto; }
+}
 /* Laptop screens (owner, 2026-12-06, MacBook 14 full screen: "can capture more per scroll"). Between 1024 and
    1535 px wide the rem scale drops to 15px, so paddings, gaps and control heights take about a ninth less
    room. Small and body labels and the tabs are held at the pixel size they had under the 17px scale (13px
