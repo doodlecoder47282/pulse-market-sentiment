@@ -1,0 +1,66 @@
+// Which coin gets the next holder-concentration read, and when a late read may be counted. Pure.
+//
+// Found 2026-12-06 on the live record: of 1,618 first signals with a known outcome, none had the top-10
+// holder share recorded. Two causes in the reading order, both fixed here:
+//   1. One indexed read is allowed per pass, and a coin that missed it waited 30 minutes for the next try.
+//      A new coin's story is mostly over by then.
+//   2. A share read after the signal was written stayed on the card and never reached the signal's row.
+// So a coin the desk has listed and whose share is unread goes to the front, is retried within minutes for a
+// bounded number of tries, and a share read late is written to the row with the time it was read. Whether a
+// late read may be counted against the outcome is decided by holdersUsable, on the same rule as the tape.
+
+/** A listed coin with an unread share is retried this soon... */
+export const HOLDER_FAST_RETRY_MS = 2 * 60_000;
+/** ...up to this many reads, then at the normal pace. */
+export const HOLDER_FAST_TRIES = 6;
+/** A share read later than this after the signal, or at or after the coin's sampled peak, is not counted. */
+export const HOLDER_MAX_MINUTES = 15;
+
+export interface HolderQueueItem {
+  securityCheckedAt: number | null;
+  authorityActive: boolean;
+  top10Pct: number | null;
+  /** The desk has this coin on its list now (ENTER or WATCH). */
+  listed: boolean;
+  /** Holder reads tried for this coin so far (this process). */
+  tries: number;
+  score: number | null;
+}
+
+const waitingListed = (c: HolderQueueItem) => c.listed && c.top10Pct == null;
+
+/** True when the coin is due a security read now. `slowRetryMs` is the rule book's normal retry. */
+export function holderReadDue(c: HolderQueueItem, nowMs: number, slowRetryMs: number): boolean {
+  if (c.securityCheckedAt == null) return true;
+  const since = nowMs - c.securityCheckedAt;
+  if (c.authorityActive && since > slowRetryMs) return true;
+  if (c.top10Pct != null) return false;
+  if (waitingListed(c) && c.tries < HOLDER_FAST_TRIES) return since > HOLDER_FAST_RETRY_MS;
+  return since > slowRetryMs;
+}
+
+/** Order for the pass: listed coins with an unread share first (fewest tries first), then by score. */
+export function holderReadOrder(a: HolderQueueItem, b: HolderQueueItem): number {
+  const wa = waitingListed(a) ? 0 : 1, wb = waitingListed(b) ? 0 : 1;
+  if (wa !== wb) return wa - wb;
+  if (wa === 0 && a.tries !== b.tries) return a.tries - b.tries;
+  return (b.score ?? 0) - (a.score ?? 0);
+}
+
+const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
+
+/**
+ * The recorded top-10 share, when it may be compared with the outcome: read with the signal (no read time on
+ * the row), or read within HOLDER_MAX_MINUTES of it and before the coin's sampled peak. A share read after
+ * the move already reflects who sold into it.
+ */
+export function holdersUsable(features: unknown, detectedAt: number, peakAt: number | null | undefined): number | null {
+  const f = (features ?? {}) as Record<string, unknown>;
+  const pct = num(f.top10Pct);
+  if (pct == null) return null;
+  const readAt = num(f.top10ReadAt);
+  if (readAt == null) return pct;
+  if (readAt - detectedAt > HOLDER_MAX_MINUTES * 60_000) return null;
+  if (peakAt != null && Number.isFinite(peakAt) && readAt >= peakAt) return null;
+  return pct;
+}

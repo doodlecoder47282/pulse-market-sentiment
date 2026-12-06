@@ -44,6 +44,8 @@ export interface ReplayRow extends GradedSignalLike {
     netBuyRatio5m?: number | null;
     ageMinutes?: number | null;
     top10Pct?: number | null;
+    /** When the share was read, if that was after the signal was written (shared/cryptoHolderQueue.ts). */
+    top10ReadAt?: number | null;
     mintAuthorityActive?: boolean | null;
     freezeAuthorityActive?: boolean | null;
     securityCheckedAt?: number | null;
