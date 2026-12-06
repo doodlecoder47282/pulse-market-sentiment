@@ -9,6 +9,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { nextAskMs } from "@shared/retrySoon";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
+import { projectionHeadlines } from "@shared/projectionHeadlines";
+import QuickDetails from "@/components/QuickDetails";
 
 interface Band { day: number; date: string; q10: number; q25: number; q50: number; q75: number; q90: number }
 interface PathPoint { day: number; date: string; strong: number; middle: number; weak: number }
@@ -18,7 +20,7 @@ interface Resp {
   paths: PathPoint[]; levels: Array<{ name: string; price: number; from: string }>;
   figures: { range: string; strong: string; weak: string } | null; figuresDay: number; notes: string[];
   sector?: { fund: string; name: string; beta: number; r2: number; n: number; line: string } | null;
-  sides?: { state: "ok" | "unknown"; line: string } | null;
+  sides?: { state: "ok" | "unknown"; expiry: string | null; downPct: number | null; upPct: number | null; line: string } | null;
   gamma?: { tiltPct: number; sharePct: number | null; line: string } | null;
   earnings?: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
   record?: { ticker: string; all: string } | null;
@@ -110,6 +112,8 @@ export default function StockProjectionCard() {
     staleTime: 60_000, retry: false,
   });
   const d = q.data;
+  // One short line per extra reading; each full sentence, with how it is worked out, is behind the tap under the chart.
+  const heads = d && d.state === "ok" ? projectionHeadlines(d) : [];
   const go = (s: string) => { const c = s.trim().toUpperCase().replace(/[^A-Z0-9.$^/-]/g, ""); if (c) { setSymbol(c); setDraft(""); } };
   return (
     <section className="rounded-2xl border border-border/50 bg-card/60 p-4 sm:p-5" data-testid="stock-projection" aria-label="Projection for any ticker">
@@ -138,10 +142,12 @@ export default function StockProjectionCard() {
                 ? <>{d.symbol} has no usable option chain, so its range is sized from its last 30 sessions of movement: over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`}, {d.figures.range.split(" in ")[0]}, from its last close.</>
                 : <>Over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`} {d.symbol}'s own options price it between {d.figures.range.split(" in ")[0].replace(" to ", " and ")}.</>) : null}
               {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
-              {d.sector ? <span data-testid="stock-projection-sector"> Against its sector fund: {d.sector.line}</span> : null}
             </p>
-            {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is how the two sides differ." : ""}</p> : null}
-            {d.gamma ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-gamma"><span className="text-foreground">Option positioning, sized to this stock.</span> {d.gamma.line}</p> : null}
+            {heads.length ? (
+              <ul className="space-y-0.5 text-[13px] leading-snug text-muted-foreground" data-testid="stock-projection-headlines">
+                {heads.map((h) => <li key={h.key} data-testid={`stock-projection-headline-${h.key}`} className={h.key === "earnings" ? "text-amber-200/90" : undefined}>{h.text}</li>)}
+              </ul>
+            ) : null}
             <Chart d={d} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="stock-projection-legend">
               <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of {d.priceIsLastClose ? "the range" : "the pricing"}</span>
@@ -162,7 +168,16 @@ export default function StockProjectionCard() {
                 ))}
               </div>
             )}
-            {d.earnings && <p className="text-[12px] text-amber-200/90" data-testid="stock-projection-earnings">{d.earnings.line}</p>}
+            {(d.sector || d.sides || d.gamma || d.earnings) ? (
+              <QuickDetails id="stock-projection-detail" startClosed label="how each of those lines is worked out, and its limits">
+                <div className="space-y-2">
+                  {d.earnings && <p className="text-[12px] text-amber-200/90" data-testid="stock-projection-earnings">{d.earnings.line}</p>}
+                  {d.sector ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sector"><span className="text-foreground">Against its sector fund.</span> {d.sector.line}</p> : null}
+                  {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is how the two sides differ." : ""}</p> : null}
+                  {d.gamma ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-gamma"><span className="text-foreground">Option positioning, sized to this stock.</span> {d.gamma.line}</p> : null}
+                </div>
+              </QuickDetails>
+            ) : null}
             {d.record && (
               <div className="space-y-1 text-[12px] text-muted-foreground" data-testid="stock-projection-record">
                 <p>{d.record.ticker}</p>
