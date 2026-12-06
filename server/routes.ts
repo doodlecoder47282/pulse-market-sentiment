@@ -1350,6 +1350,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // Unusual-volume price areas for a ticker (shared/volumeAreas.ts): where volume far above its usual traded.
+  app.get("/api/volume-areas", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol || "").trim().toUpperCase();
+      if (!symbol) return res.status(400).json({ message: "symbol required" });
+      const { buildVolumeAreas } = await import("./volumeAreas");
+      res.json(await buildVolumeAreas(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to work out the unusual-volume areas" });
+    }
+  });
+
   // The direction call for a ticker: votes, score, grade, and its saved-and-graded record.
   app.get("/api/ticker-lean", async (req, res) => {
     try {

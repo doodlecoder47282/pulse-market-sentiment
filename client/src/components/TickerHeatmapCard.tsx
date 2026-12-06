@@ -55,6 +55,13 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
     retry: false,
   });
   const d = q.data;
+  // The ticker's unusual-volume areas (the same read the areas card makes), marked on the copied picture.
+  const areasQ = useQuery<{ state: string; sessions: number; areas: Array<{ low: number; high: number; dollars: number; dayList: string[] }> }>({
+    queryKey: ["/api/volume-areas", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/volume-areas?symbol=${encodeURIComponent(symbol)}`)).json(),
+    staleTime: 2 * 60_000,
+    retry: false,
+  });
   const view = useMemo(() => (d && Array.isArray(d.cells) ? tickerHeatView(d) : null), [d]);
   // Open the grid on the price row (seen live 2026-12-01: 36 rows are 961 px in a 564 px box, and it opened
   // at the highest strike with the price at the bottom edge). Once per ticker; never against the reader's scroll.
@@ -75,6 +82,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
         readLabel: etDayTimeLabel(d.chain?.asOfMs ?? d.asOf), stale: !!d.chain?.stale, lastSession: !!d.chain?.lastSession,
         dteMax: MAP_DTE, contractsNoSigma: d.method?.contractsNoSigma ?? null,
         oiNote: d.oiState?.note ?? null, dealerSignNote: d.method?.dealerSignNote ?? null, screen: { rows: HEAT_MAX_ROWS, cols: HEAT_MAX_COLS },
+        volumeAreas: areasQ.data?.state === "ok" ? { sessions: areasQ.data.sessions, areas: areasQ.data.areas } : null,
       })
     : null);
   const pick = (s: string) => { const u = s.trim().toUpperCase(); if (u) { setTyped(u); setSymbol(u); } };
@@ -105,7 +113,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
           <>
             <div className="flex flex-wrap items-center gap-2">
               <ShareImageButtons testId="ticker-heatmap-share" card={shareCard} />
-              <span className="text-xs text-muted-foreground">One picture of the whole ladder, with the read time and the settings on it.</span>
+              <span className="text-xs text-muted-foreground">One picture of the whole ladder, with the read time, the settings and {symbol}'s unusual-volume areas and their dates marked on it.</span>
             </div>
             <p className="text-[11px] leading-snug text-muted-foreground" data-testid="ticker-heatmap-legend">
               <span className="mr-1 inline-block h-2 w-3 rounded-sm bg-blue-600/60 align-middle" />blue: calls outweigh puts at that strike and expiry ·

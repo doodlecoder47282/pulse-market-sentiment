@@ -9,6 +9,7 @@ import TickerReadCard from "@/components/TickerReadCard";
 import TickerRangeCard from "@/components/TickerRangeCard";
 import TickerMovesCard from "@/components/TickerMovesCard";
 import TickerHeatmapCard from "@/components/TickerHeatmapCard";
+import VolumeAreasCard from "@/components/VolumeAreasCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
 import QuickDetails from "@/components/QuickDetails";
@@ -63,6 +64,8 @@ export default function TickerDesk() {
         </form>
       </div>
       <TickerReadCard symbol={symbol} />
+      {/* Where unusual volume traded, straight under the read (owner, 2026-12-06). Needs a stock or ETF: an index has no volume. */}
+      <VolumeAreasCard symbol={symbol} />
       {/* The read above is the summary. Each full workup below starts closed and loads only when opened: seen
           live 2026-12-05 the section ran 5,600 px of paragraphs under the summary. */}
       <div className="space-y-2" data-testid="ticker-desk-detail">
