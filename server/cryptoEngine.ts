@@ -66,7 +66,7 @@ import {
 import { classifyMeme, linePosition, tradeCost, type LinePosition, type MemeClass, type TradeCost } from "../shared/memeStructure";
 import { appendObservation, exitCostStress, liquidityVelocity, type ExitCostStress, type LiquidityVelocity, type Observation } from "../shared/cryptoHistory";
 import { readTokenFacts, indexedRpcAvailable, noteIndexedRateLimit, solRpc, RPC_INDEXED, RPC_ACCOUNT, keyedRpcConfigured, solanaRpcStatus } from "./solanaToken";
-import { holderReadDue, holderReadOrder, type HolderQueueItem } from "../shared/cryptoHolderQueue";
+import { holderPassPicks, holderReadDue, type HolderQueueItem } from "../shared/cryptoHolderQueue";
 import { bundleEvidence, BUNDLE_MAX_TX, BUNDLE_WINDOW_SLOTS, type BundleEvidence, type CardBundle } from "../shared/cryptoBundle";
 import { startPumpListener, pumpListenerCheck, pumpListenerStatus, launchBundle, launchContextFor } from "./pumpListener";
 import type { LaunchContext } from "../shared/launchContext";
@@ -914,11 +914,16 @@ async function securityTick(): Promise<void> {
     securityCheckedAt: c.securityCheckedAt, authorityActive: !!(c.mintAuthorityActive || c.freezeAuthorityActive), top10Pct: c.top10Pct,
     listed: c.verdict === "ENTER" || c.verdict === "WATCH", tries: holderTries.get(c.tokenAddress) ?? 0, score: c.score,
   });
-  const due = [...tracked.values()]
+  const dueAll = [...tracked.values()]
     .filter((c) => c.chain === "solana" && c.tokenAddress && (c.liquidityUsd ?? 0) >= LIQ_FLOOR_USD)
-    .filter((c) => holderReadDue(item(c), now, SECURITY_RETRY_MS))
-    .sort((a, b) => holderReadOrder(item(a), item(b)))
-    .slice(0, keyedRpcConfigured() ? 4 : 2); // gentle pace on the public RPC; the keyed plan allows more
+    .filter((c) => holderReadDue(item(c), now, SECURITY_RETRY_MS, indexedRpcAvailable(now)));
+  // Gentle pace on the public RPC; the keyed plan allows more. The picked order puts the waiting coin first,
+  // so the pass's one indexed read goes to it.
+  const due = holderPassPicks(dueAll.map(item), keyedRpcConfigured() ? 4 : 2).map((i) => dueAll[i]);
+  if (holderTries.size > 1000) {
+    const live = new Set([...tracked.values()].map((c) => c.tokenAddress));
+    for (const k of holderTries.keys()) if (!live.has(k)) holderTries.delete(k);
+  }
   if (due.length === 0) return;
 
   let okCount = 0;
@@ -937,7 +942,9 @@ async function securityTick(): Promise<void> {
       const facts = await readTokenFacts(c.tokenAddress, pools, { withConcentration: c.top10Pct == null && (!concentrationDone || keyedRpcConfigured()) && indexedRpcAvailable() });
       c.mintAuthorityActive = facts.mintAuthorityActive;
       c.freezeAuthorityActive = facts.freezeAuthorityActive;
-      if (facts.concentration !== "skipped") { concentrationDone = true; holderTries.set(c.tokenAddress, (holderTries.get(c.tokenAddress) ?? 0) + 1); }
+      if (facts.concentration !== "skipped") concentrationDone = true;
+      // Every pass a coin's share was wanted counts as a try, read or not, so the fast pace always runs out.
+      if (c.top10Pct == null) holderTries.set(c.tokenAddress, (holderTries.get(c.tokenAddress) ?? 0) + 1);
       if (facts.concentration === "ok") {
         c.top10Pct = facts.top10Pct;
         c.top10Method = facts.top10Method;

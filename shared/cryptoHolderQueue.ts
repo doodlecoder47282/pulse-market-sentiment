@@ -29,22 +29,36 @@ export interface HolderQueueItem {
 
 const waitingListed = (c: HolderQueueItem) => c.listed && c.top10Pct == null;
 
-/** True when the coin is due a security read now. `slowRetryMs` is the rule book's normal retry. */
-export function holderReadDue(c: HolderQueueItem, nowMs: number, slowRetryMs: number): boolean {
+/**
+ * True when the coin is due a security read now. `slowRetryMs` is the rule book's normal retry.
+ * The fast retry exists to get the holder share, so it applies only while the holder read can be made
+ * (`indexedAvailable`): during a rate-limit back-off a retry would spend a request and learn nothing.
+ */
+export function holderReadDue(c: HolderQueueItem, nowMs: number, slowRetryMs: number, indexedAvailable: boolean): boolean {
   if (c.securityCheckedAt == null) return true;
   const since = nowMs - c.securityCheckedAt;
   if (c.authorityActive && since > slowRetryMs) return true;
   if (c.top10Pct != null) return false;
-  if (waitingListed(c) && c.tries < HOLDER_FAST_TRIES) return since > HOLDER_FAST_RETRY_MS;
+  if (indexedAvailable && waitingListed(c) && c.tries < HOLDER_FAST_TRIES) return since > HOLDER_FAST_RETRY_MS;
   return since > slowRetryMs;
 }
 
-/** Order for the pass: listed coins with an unread share first (fewest tries first), then by score. */
-export function holderReadOrder(a: HolderQueueItem, b: HolderQueueItem): number {
-  const wa = waitingListed(a) ? 0 : 1, wb = waitingListed(b) ? 0 : 1;
-  if (wa !== wb) return wa - wb;
-  if (wa === 0 && a.tries !== b.tries) return a.tries - b.tries;
-  return (b.score ?? 0) - (a.score ?? 0);
+/**
+ * Which of the due coins a pass reads, as indexes into `due`. One slot goes to the listed coin that has
+ * waited on its share with the fewest tries; the rest go to coins never checked (a new coin's mint and
+ * freeze authority must not wait behind retries), best score first, then to whatever else is due.
+ */
+export function holderPassPicks(due: readonly HolderQueueItem[], slots: number): number[] {
+  const idx = due.map((_, i) => i);
+  const byScore = (a: number, b: number) => (due[b].score ?? 0) - (due[a].score ?? 0);
+  const waiting = idx.filter((i) => waitingListed(due[i]) && due[i].securityCheckedAt != null).sort((a, b) => due[a].tries - due[b].tries || byScore(a, b));
+  const picks: number[] = waiting.slice(0, 1);
+  const rest = idx.filter((i) => !picks.includes(i)).sort((a, b) => {
+    const na = due[a].securityCheckedAt == null ? 0 : 1, nb = due[b].securityCheckedAt == null ? 0 : 1;
+    return na - nb || byScore(a, b);
+  });
+  for (const i of rest) { if (picks.length >= slots) break; picks.push(i); }
+  return picks.slice(0, Math.max(0, slots));
 }
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
@@ -54,6 +68,12 @@ const num = (x: unknown): number | null => (typeof x === "number" && Number.isFi
  * the row), or read within HOLDER_MAX_MINUTES of it and before the coin's sampled peak. A share read after
  * the move already reflects who sold into it.
  */
+/** The share only when it was on the row as the signal was written: what a decision at the signal could have used. */
+export function holdersAtSignal(features: unknown): number | null {
+  const f = (features ?? {}) as Record<string, unknown>;
+  return num(f.top10ReadAt) == null ? num(f.top10Pct) : null;
+}
+
 export function holdersUsable(features: unknown, detectedAt: number, peakAt: number | null | undefined): number | null {
   const f = (features ?? {}) as Record<string, unknown>;
   const pct = num(f.top10Pct);
