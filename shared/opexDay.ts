@@ -28,7 +28,8 @@ export const isMonthlyExpirationDay = (iso: string): boolean => /^\d{4}-\d{2}-\d
 
 export interface ExpiryPick { label: string; date: string; tag?: string }
 
-const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 
 /**
  * The expirations offered as one-tap picks, from the exchange's day `today` (YYYY-MM-DD): today when it
@@ -41,8 +42,9 @@ export function expiryQuickPicks(today: string, open: (d: string) => boolean = i
   if (open(today)) out.push({ label: "Today (0DTE)", date: today, tag: "0DTE" });
   const friday = shift(today, (5 - dayOfWeek(today) + 7) % 7);
   const thisFri = settle(friday), nextFri = settle(shift(friday, 7));
-  if (thisFri >= today) out.push({ label: "This Friday", date: thisFri });
-  out.push({ label: "Next Friday", date: nextFri });
+  // The label names the day the pick really falls on (a Thursday when the Friday is closed) and carries the full date.
+  if (thisFri >= today) out.push({ label: `This ${weekday(thisFri)} · ${shortDate(thisFri)}`, date: thisFri });
+  out.push({ label: `Next ${weekday(nextFri)} · ${shortDate(nextFri)}`, date: nextFri });
   let monthly = monthlyExpirationDay(today, open);
   if (monthly < today) monthly = monthlyExpirationDay(shift(`${today.slice(0, 8)}01`, 32), open);
   out.push({ label: `Monthly OPEX · ${shortDate(monthly)}`, date: monthly, tag: "OPEX" });

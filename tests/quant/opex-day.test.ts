@@ -25,7 +25,7 @@ import { expiryQuickPicks } from "../../shared/opexDay";
 
 test("quick picks on a Sunday: no 0DTE, the week's Friday, the next, and the monthly", () => {
   assert.deepEqual(expiryQuickPicks("2026-12-06").map((p) => `${p.label}|${p.date}`), [
-    "This Friday|2026-12-11", "Next Friday|2026-12-18",
+    "This Friday · Dec 11, 2026|2026-12-11", "Next Friday · Dec 18, 2026|2026-12-18",
   ]);
 });
 
@@ -38,11 +38,11 @@ test("quick picks on a trading Friday: today covers this Friday", () => {
 test("quick picks after the month's expiration point at next month's", () => {
   const p = expiryQuickPicks("2026-12-21");
   assert.equal(p[p.length - 1].date, "2027-01-15");
-  assert.match(p[p.length - 1].label, /Monthly OPEX · Jan 15/);
+  assert.match(p[p.length - 1].label, /Monthly OPEX · Jan 15, 2027/);
 });
 
 test("a closed Friday becomes the trading day before it", () => {
   // Christmas, Friday 2026-12-25.
   const p = expiryQuickPicks("2026-12-21");
-  assert.equal(p.find((x) => x.label === "This Friday")?.date, "2026-12-24");
+  assert.equal(p.find((x) => x.label === "This Thursday · Dec 24, 2026")?.date, "2026-12-24");
 });
