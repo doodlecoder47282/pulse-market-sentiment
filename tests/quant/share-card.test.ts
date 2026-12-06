@@ -124,4 +124,7 @@ test("the ticker read picture: the call in plain words, what is behind and again
   // No call but lines: still a picture, and it says the call was not made. Nothing at all: no picture.
   assert.equal(tickerReadShareCard("NVDA", { price: null, readLabel: "", call: null, lines: ["x"] })!.facts[0].value, "not made");
   assert.equal(tickerReadShareCard("NVDA", { price: 1, readLabel: "", call: null, lines: [] }), null);
+  // A grade held down by the volatility rule says why, as the card does.
+  const capped = tickerReadShareCard("NVDA", { price: 1, readLabel: "", call: { sentence: "s", score: 70, direction: "up", grade: "B", gradeCap: "Held at B: volatility is stressed.", read: 9, total: 14, forIt: [], against: null, change: null }, lines: [] })!;
+  assert.equal(capped.notes[0], "Held at B: volatility is stressed.");
 });

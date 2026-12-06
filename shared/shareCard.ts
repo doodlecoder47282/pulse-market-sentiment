@@ -229,7 +229,7 @@ export interface ReadShareIn {
   readLabel: string;
   /** Set when the price is from outside regular hours or the last close. */
   priceNote?: string | null;
-  call: { sentence: string; score: number; direction: "up" | "down" | "none"; grade: string | null; read: number; total: number; forIt: string[]; against: string | null; change: string | null } | null;
+  call: { sentence: string; score: number; direction: "up" | "down" | "none"; grade: string | null; /** Why the grade was held down, when it was. */ gradeCap?: string | null; read: number; total: number; forIt: string[]; against: string | null; change: string | null } | null;
   /** The read's own lines (levels, what options price, against the market, the turning point, anything scheduled). */
   lines: string[];
   /** The saved-and-graded record of the direction call, when there is one. */
@@ -243,6 +243,7 @@ export function tickerReadShareCard(symbol: string, r: ReadShareIn): ShareCard |
   const c = r.call;
   const notes: string[] = [];
   if (c) {
+    if (c.gradeCap) notes.push(c.gradeCap);
     // With no lean the two lists are the inputs pulling each way, as the card labels them.
     if (c.forIt.length) notes.push(`${c.direction === "none" ? "Pulling up" : "Behind it"}: ${c.forIt.join("; ")}.`);
     if (c.against) notes.push(`${c.direction === "none" ? "Pulling down" : "Against it"}: ${c.against}.`);

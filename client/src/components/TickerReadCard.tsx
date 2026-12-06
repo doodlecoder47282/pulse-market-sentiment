@@ -233,7 +233,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     return tickerReadShareCard(name, {
       price: spot, readLabel: etDayTimeLabel(ah?.timeMs ?? ctx.data?.priceTimeMs ?? null),
       priceNote: ah ? "The price is the latest trade outside regular hours" : null,
-      call: L && pl ? { sentence: pl.sentence, score: L.score, direction: L.direction, grade: L.grade, read: L.read, total: L.total, forIt: pl.forIt.map((v) => `${v.name}: ${v.why}`), against: pl.against ? `${pl.against.name}: ${pl.against.why}` : null, change: pl.change } : null,
+      call: L && pl ? { sentence: pl.sentence, score: L.score, direction: L.direction, grade: L.grade, gradeCap: L.gradeCap ?? null, read: L.read, total: L.total, forIt: pl.forIt.map((v) => `${v.name}: ${v.why}`), against: pl.against ? `${pl.against.name}: ${pl.against.why}` : null, change: pl.change } : null,
       lines: (view?.lines ?? []).filter((l) => l.key !== "ifthen").map((l) => l.text),
       record: lean.data?.record?.ticker ?? null,
     });
