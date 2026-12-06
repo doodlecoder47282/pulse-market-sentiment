@@ -19,6 +19,7 @@ import { buildTickerCalendar } from "./tickerCalendar";
 import { earningsJump, type EarningsTiming } from "../shared/earningsJump";
 import { fullDate } from "../shared/fullDate";
 import { sectorFundOf } from "../shared/sectorFund";
+import { sidesFromChain, type ImpliedSides } from "../shared/impliedSides";
 
 export const PROJECTION_SESSIONS = 10;
 const MARKET = "SPY";
@@ -44,6 +45,8 @@ export interface StockProjection {
   sector: { fund: string; name: string; beta: number; r2: number; n: number; line: string } | null;
   /** The stock's next earnings report, when it falls inside the projection: the session it lands on and the move options price for it (build list P4). */
   earnings: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
+  /** The up and the down side that the nearest weekly expiration prices, each by itself (build list P5); null when no expiration is 3 to 21 days out or the ticker has no options. The bands are not reshaped by it. */
+  sides: ImpliedSides | null;
   /** The saved-and-graded coverage of these bands (shared/projectionRecord.ts); null when there is no record to show. */
   record: { ticker: string; all: string } | null;
 }
@@ -95,7 +98,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   const key = tickerSpelling(raw), name = key.replace(/^\$/, "");
   const hit = _held.get(key);
   if (hit && nowMs - hit.at < 60_000) return hit.value;
-  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, earnings: null, record: null });
+  const off = (reason: string): StockProjection => ({ state: "unavailable", reason, symbol: name, market: MARKET, spot: null, asOfMs: nowMs, priceAsOfMs: null, priceIsLastClose: false, widthFrom: null, bands: [], beta: null, betaWhy: null, paths: [], levels: [], figures: null, figuresDay: 5, notes: notesFor(true), sector: null, sides: null, earnings: null, record: null });
 
   let mine: TickerProjectionResp;
   try { mine = await buildTickerProjection(key, PROJECTION_SESSIONS); }
@@ -129,6 +132,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   }
 
   const levels: StockProjection["levels"] = [];
+  let sides: ImpliedSides | null = null;
   if (hasListedOptions(key)) {
     try {
       const chain = await getOptionChainLadder(key, 45);
@@ -137,6 +141,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
         if (lv?.callWall > 0) levels.push({ name: "ceiling", price: lv.callWall, from: "gamma map" });
         if (lv?.gammaFlip > 0) levels.push({ name: "turning point", price: lv.gammaFlip, from: "gamma map" });
         if (lv?.putWall > 0) levels.push({ name: "floor", price: lv.putWall, from: "gamma map" });
+        try { sides = sidesFromChain(chain as any, mine.spot, etDate(nowMs), name); } catch { /* the projection stands without the two sides */ }
       }
     } catch { /* the chart is drawn without levels */ }
   }
@@ -150,7 +155,7 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
     bands: mine.bands, beta, betaWhy, paths, levels,
     figures: projectionFigures({ name, market: MARKET, spot: mine.spot, bands: mine.bands, paths, day: figuresDay, fromOptions }), figuresDay,
     notes: notesFor(fromOptions),
-    sector,
+    sector, sides,
     earnings: await earningsFor(key, name, mine, fromOptions),
     record: null,
   };

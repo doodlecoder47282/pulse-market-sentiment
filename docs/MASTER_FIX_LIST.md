@@ -130,7 +130,7 @@ How each stock's projection is calculated, in build order:
 | P2 | Market link | Beta of the stock's daily moves to SPY over 60 sessions (with its fit and n). Three paths: the stock if the market finishes at the top, middle or bottom of its own middle half | this change |
 | P3 | Levels on the path | Ceiling, floor and turning point from the stock's own gamma map; next chart level up and down | this change (drawn), untested as levels |
 | P4 | Earnings and events | The date marked on the path; the priced jump read from the step in implied variance across that expiry | next |
-| P5 | Skew | This week's option-implied distribution gives the near end its own up and down sides, not a symmetric band | next |
+| P5 | Skew | The nearest expiration 3 to 21 days out: the priced chance of finishing below each strike, read from out-of-the-money put and call spreads, gives the 1 in 10 mark on each side by itself (`shared/impliedSides.ts`). Shown as a line with its strike count; no figure when the quotes are uneven or do not reach the marks. The drawn bands are NOT reshaped by it, so the saved record keeps one definition | built as a line 12-06, not seen live on market-hours quotes, not graded |
 | P6 | Basket | The same link to the stock's sector fund, beside the market's | next |
 | P7 | GEX scaled to the stock | Net over gross and against average dollar volume, so one rule reads SPX and a small cap alike (the SPX model's own thresholds are in SPX-sized dollars) | next |
 | P8 | Direction | The direction call tilts which path is drawn as the lead; it does not move the bands | after P9 has a record |
