@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addOutcome, areaRecordLine, emptyCounts, gradeBand, mirrorBand, GRADE_SESSIONS, REACT_BARS, RECORD_MIN_REACHED, type GradeBar } from "../../shared/areaRecord";
+import { addOutcome, addRow, areaRecordLine, emptyRecord, gradeBand, mirrorBand, GRADE_SESSIONS, REACT_BARS, RECORD_MIN_REACHED, type GradeBar } from "../../shared/areaRecord";
 
 const bar = (i: number, low: number, high: number, close: number, day = "d1"): GradeBar => ({ t: i * 300_000, day, low, high, close });
 const band = { low: 104, high: 104.4 };
@@ -40,19 +40,36 @@ test("only the sessions after the save day count, at most five of them", () => {
   assert.equal(gradeBand(band, "above", late).outcome, "not reached");
 });
 
-test("the record gives counts always and compares with the controls only on a real sample", () => {
-  const a = emptyCounts(), c = emptyCounts();
-  assert.match(areaRecordLine(a, c, "SPY"), /no saved area has been graded yet/);
-  for (const o of ["turned back", "turned back", "through", "stayed", "not reached"] as const) addOutcome(a, o);
-  for (const o of ["turned back", "through", "through", "not reached", "not reached"] as const) addOutcome(c, o);
-  assert.deepEqual(a, { reached: 4, turnedBack: 2, through: 1, stayed: 1, notReached: 1 });
-  const thin = areaRecordLine(a, c, "SPY");
-  assert.match(thin, /of 5 saved areas, price came to 4: it turned back at 2, went through 1 and stayed in 1; 1 not reached\./);
-  assert.match(thin, /Plain bands the same distance away with no unusual volume, same test: price came to 3: it turned back at 1, went through 2 and stayed in 0\./);
+test("the record holds the side fixed: areas above against controls above, never an area against its own mirror", () => {
+  const rec = emptyRecord();
+  assert.match(areaRecordLine(rec, "SPY"), /no saved area has been graded yet/);
+  // An area above that turned back, whose control (below) went through.
+  addRow(rec, "above", "turned back", "through");
+  // An area below that went through, whose control (above) was not reached.
+  addRow(rec, "below", "through", "not reached");
+  // No control: left out of both counts.
+  addRow(rec, "above", "turned back", null);
+  assert.deepEqual(rec.above.areas, { reached: 1, turnedBack: 1, through: 0, stayed: 0, notReached: 0 });
+  assert.deepEqual(rec.above.controls, { reached: 0, turnedBack: 0, through: 0, stayed: 0, notReached: 1 });
+  assert.deepEqual(rec.below.areas, { reached: 1, turnedBack: 0, through: 1, stayed: 0, notReached: 0 });
+  assert.deepEqual(rec.below.controls, { reached: 1, turnedBack: 0, through: 1, stayed: 0, notReached: 0 });
+  const thin = areaRecordLine(rec, "SPY");
+  assert.match(thin, /^Record for SPY, 2 saved areas graded, each beside a plain band of the same width the same distance from the price \(not on a listed area\)\./);
+  assert.match(thin, /Above the price: areas, price came to 1 \(turned back at 1, went through 0, stayed in 0\) and did not reach 0; plain bands, price came to 0 .* and did not reach 1\./);
   assert.match(thin, /Too few to say/);
   assert.doesNotMatch(thin, /%/);
-  for (let i = 0; i < RECORD_MIN_REACHED; i++) { addOutcome(a, i % 2 ? "turned back" : "through"); addOutcome(c, i % 4 ? "through" : "turned back"); }
-  const full = areaRecordLine(a, c, "all tickers");
-  assert.match(full, /Turned back: 50% at areas \(12 of 24\) against 26% at plain bands \(6 of 23\)\. Higher at areas so far; a count of what happened, not a forecast\./);
-  assert.doesNotMatch(full, /support|resistance|will|expect|edge/i);
+  assert.match(thin, /areas saved on nearby days can share one price move\.$/);
+});
+
+test("a rate is printed only on one side with 20 reached of each, and called a difference only beyond its noise", () => {
+  const rec = emptyRecord();
+  // Above: 24 areas reached (18 turned back), 24 controls reached (6 turned back): a clear gap.
+  for (let i = 0; i < 24; i++) { addOutcome(rec.above.areas, i < 18 ? "turned back" : "through"); addOutcome(rec.above.controls, i < 6 ? "turned back" : "through"); }
+  // Below: 20 of each, 10 against 9: no clear difference.
+  for (let i = 0; i < RECORD_MIN_REACHED; i++) { addOutcome(rec.below.areas, i < 10 ? "turned back" : "through"); addOutcome(rec.below.controls, i < 9 ? "turned back" : "through"); }
+  const line = areaRecordLine(rec, "every ticker saved");
+  assert.match(line, /Above the price: .* Turned back 75% at areas against 25% at plain bands: more often at areas, by more than the counts' own noise\./);
+  assert.match(line, /Below the price: .* Turned back 50% at areas against 45% at plain bands: no clear difference at these counts\./);
+  assert.doesNotMatch(line, /Too few to say/);
+  assert.doesNotMatch(line, /support|resistance|will |expect|edge/i);
 });

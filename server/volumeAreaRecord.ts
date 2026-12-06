@@ -8,8 +8,8 @@
 
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
-import { etDate, isTradingDay, sessionCloseMs } from "../shared/exchangeCalendar";
-import { addOutcome, areaRecordLine, emptyCounts, gradeBand, mirrorBand, AREA_RECORD_RULES, type AreaOutcome, type GradeBar } from "../shared/areaRecord";
+import { etDate, isTradingDay, prevTradingDay, sessionCloseMs } from "../shared/exchangeCalendar";
+import { addRow, areaRecordLine, emptyRecord, gradeBand, mirrorBand, AREA_RECORD_RULES, type AreaOutcome, type GradeBar } from "../shared/areaRecord";
 import type { VolumeArea } from "../shared/volumeAreas";
 
 /** Built once after each close whether or not anyone opens them. */
@@ -46,7 +46,7 @@ try {
   console.warn("[volumeAreaRecord] init failed:", (e as Error).message);
 }
 
-type Row = { day: string; symbol: string; low: number; high: number; side: "above" | "below"; price: number; mirror_low: number | null; mirror_high: number | null; outcome: AreaOutcome | null; mirror_outcome: AreaOutcome | null; final: number };
+type Row = { day: string; symbol: string; low: number; high: number; side: "above" | "below"; price: number; mirror_low: number | null; mirror_high: number | null; outcome: AreaOutcome | "not graded" | null; mirror_outcome: AreaOutcome | "not graded" | null; final: number };
 
 /**
  * Save the areas of a session that has closed (once per session and ticker) and grade the open rows of this
@@ -59,9 +59,13 @@ export function saveAndGradeAreas(symbol: string, areas: readonly VolumeArea[], 
     if (price != null && close != null && nowMs >= close) {
       const ins = sqlite.prepare(
         `INSERT OR IGNORE INTO volume_area_log (day, symbol, low, high, rules, side, price, dollars, days, mirror_low, mirror_high, saved_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+      // A level usually comes back the next day as a near-identical area. While an earlier row for the same
+      // prices is still being graded it is the same test, so it is not saved again.
+      const openBands = sqlite.prepare(`SELECT low, high FROM volume_area_log WHERE symbol = ? AND rules = ? AND final = 0 AND day < ?`).all(symbol, AREA_RECORD_RULES, lastDay) as Array<{ low: number; high: number }>;
       const tx = sqlite.transaction(() => {
         for (const a of areas) {
           if (a.where === "at") continue; // no side to come from: not gradable
+          if (openBands.some((o) => o.low <= a.high && o.high >= a.low)) continue;
           let m = mirrorBand(a, price);
           // A control that overlaps a real area is not a plain band.
           if (m && areas.some((o) => o.low <= m!.high && o.high >= m!.low)) m = null;
@@ -73,8 +77,15 @@ export function saveAndGradeAreas(symbol: string, areas: readonly VolumeArea[], 
     const open = sqlite.prepare(`SELECT day, symbol, low, high, side, price, mirror_low, mirror_high, outcome, mirror_outcome, final FROM volume_area_log WHERE symbol = ? AND rules = ? AND final = 0`).all(symbol, AREA_RECORD_RULES) as Row[];
     if (!open.length) return;
     const set = sqlite.prepare(`UPDATE volume_area_log SET outcome = ?, touch_ms = ?, mirror_outcome = ?, mirror_touch_ms = ?, final = ? WHERE day = ? AND symbol = ? AND low = ? AND rules = ?`);
+    // Closed sessions only: a session still trading would let "not reached" be called before its close.
+    const closedDay = new Map<string, boolean>();
+    const isClosed = (day: string) => { let v = closedDay.get(day); if (v == null) { const c = sessionCloseMs(day); v = c != null && nowMs >= c; closedDay.set(day, v); } return v; };
     for (const r of open) {
-      const after = bars.filter((b) => b.day > r.day);
+      const after = bars.filter((b) => b.day > r.day && isClosed(b.day));
+      if (!after.length) continue;
+      // The bars must start on the first session after the save. When the window has rolled past it (a
+      // ticker not built for more than ten sessions), the row cannot be graded honestly: closed, not counted.
+      if (prevTradingDay(after[0].day) !== r.day) { set.run("not graded", null, r.mirror_low != null ? "not graded" : null, null, 1, r.day, r.symbol, r.low, AREA_RECORD_RULES); continue; }
       // Three weeks on, the bars read no longer reach the sessions after the save: the row is closed as it stands.
       const lost = nowMs - Date.parse(`${r.day}T21:00:00Z`) > 21 * 86_400_000;
       const g = gradeBand(r, r.side, after);
@@ -88,31 +99,39 @@ export function saveAndGradeAreas(symbol: string, areas: readonly VolumeArea[], 
   }
 }
 
-/** The record for one ticker and for every ticker, graded rows only (final). */
-export function areaRecord(symbol: string): { ticker: string; all: string } {
-  const none = { ticker: areaRecordLine(emptyCounts(), emptyCounts(), symbol), all: areaRecordLine(emptyCounts(), emptyCounts(), "every ticker saved") };
+/** The record for one ticker and for every ticker: closed rows that have a control, by side. Null in the demo edition. */
+export function areaRecord(symbol: string): { ticker: string; all: string } | null {
+  if (editionFromEnv() === "demo") return null;
+  const none = { ticker: areaRecordLine(emptyRecord(), symbol), all: areaRecordLine(emptyRecord(), "every ticker saved") };
   if (!ready) return none;
   try {
-    const rows = sqlite.prepare(`SELECT symbol, outcome, mirror_outcome FROM volume_area_log WHERE rules = ? AND final = 1`).all(AREA_RECORD_RULES) as Array<{ symbol: string; outcome: AreaOutcome | null; mirror_outcome: AreaOutcome | null }>;
-    const t = { a: emptyCounts(), c: emptyCounts() }, all = { a: emptyCounts(), c: emptyCounts() };
+    const rows = sqlite.prepare(`SELECT symbol, side, outcome, mirror_outcome FROM volume_area_log WHERE rules = ? AND final = 1 AND outcome != 'not graded'`).all(AREA_RECORD_RULES) as Array<{ symbol: string; side: "above" | "below"; outcome: AreaOutcome | null; mirror_outcome: AreaOutcome | null }>;
+    const t = emptyRecord(), all = emptyRecord();
     for (const r of rows) {
-      addOutcome(all.a, r.outcome); addOutcome(all.c, r.mirror_outcome);
-      if (r.symbol === symbol) { addOutcome(t.a, r.outcome); addOutcome(t.c, r.mirror_outcome); }
+      addRow(all, r.side, r.outcome, r.mirror_outcome);
+      if (r.symbol === symbol) addRow(t, r.side, r.outcome, r.mirror_outcome);
     }
-    return { ticker: areaRecordLine(t.a, t.c, symbol), all: areaRecordLine(all.a, all.c, "every ticker saved") };
+    return { ticker: areaRecordLine(t, symbol), all: areaRecordLine(all, "every ticker saved") };
   } catch { return none; }
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let passDay = "";
 /** Once after each close, build the areas of the short list so they are saved and graded. */
-export function startAreaRecord(build: (symbol: string) => Promise<unknown>): void {
+export function startAreaRecord(build: (symbol: string) => Promise<{ state?: string } | null | undefined>): void {
   if (timer || editionFromEnv() === "demo") return;
+  let running = false;
   timer = setInterval(() => {
     const now = Date.now(), day = etDate(now), close = sessionCloseMs(day);
-    if (!isTradingDay(day) || close == null || passDay === day || now < close + 10 * 60_000 || now > close + 4 * 3_600_000) return;
-    passDay = day;
-    void (async () => { for (const s of AREA_RECORD_SYMBOLS) { try { await build(s); } catch { /* the next close tries again */ } } })();
+    if (running || !isTradingDay(day) || close == null || passDay === day || now < close + 10 * 60_000 || now > close + 4 * 3_600_000) return;
+    running = true;
+    void (async () => {
+      let allRead = true;
+      for (const s of AREA_RECORD_SYMBOLS) { try { const r = await build(s); if (!r || r.state === "unavailable") allRead = false; } catch { allRead = false; } }
+      // Done for the day only when every ticker was read; otherwise the next tick inside the window tries again.
+      if (allRead) passDay = day;
+      running = false;
+    })();
   }, 5 * 60_000);
   timer.unref?.();
 }

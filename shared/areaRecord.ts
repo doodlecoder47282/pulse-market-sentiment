@@ -5,6 +5,9 @@
 // of the price it was saved at, where no unusual volume traded. The record prints both. Until the areas
 // beat their controls on a sample worth the name, they are a map of where volume traded and nothing more.
 //
+// The comparison holds the side fixed (see SideRecord): areas above against controls above, below against
+// below. A row with no control (its mirror would sit on a listed area) is left out of both counts.
+//
 // The test, per band, on the five-minute bars of the sessions AFTER the save day (at most GRADE_SESSIONS):
 //   reached      the first bar whose low-to-high range overlaps the band;
 //   then, within the next REACT_BARS bars (the touching bar included), whichever comes first:
@@ -32,8 +35,8 @@ export function mirrorBand(band: Band, price: number): Band | null {
 
 /**
  * Grade one band. `side` is where the band sat against the price when it was saved. `bars` are the
- * regular-session five-minute bars AFTER the save day, oldest first; `sessionsSeen` is how many distinct
- * sessions they cover. `final` is false while the answer can still change (the window is still open).
+ * regular-session five-minute bars AFTER the save day, oldest first, from CLOSED sessions only (a session
+ * still trading would let "not reached" be called early). `final` is false while the answer can still change.
  */
 export function gradeBand(band: Band, side: "above" | "below", bars: readonly GradeBar[]): AreaGrade {
   const days: string[] = [];
@@ -64,16 +67,40 @@ export function addOutcome(c: RecordCounts, o: AreaOutcome | null | undefined): 
   else if (o === "stayed") { c.reached++; c.stayed++; }
 }
 
-/** The record in plain words: counts always, and a comparison with the controls only on a sample worth one. */
-export function areaRecordLine(areas: RecordCounts, controls: RecordCounts, who: string): string {
-  const graded = areas.reached + areas.notReached;
+/**
+ * Counts for one side of the price. Areas and controls are only ever compared on the SAME side: an area
+ * below the price turns back by closing up, its mirror above turns back by closing down, and in a market
+ * that drifts one way those are not the same bet. So areas above are set against controls above (the
+ * mirrors of areas below), and areas below against controls below.
+ */
+export interface SideRecord { areas: RecordCounts; controls: RecordCounts }
+export interface AreaRecordCounts { above: SideRecord; below: SideRecord }
+export const emptyRecord = (): AreaRecordCounts => ({ above: { areas: emptyCounts(), controls: emptyCounts() }, below: { areas: emptyCounts(), controls: emptyCounts() } });
+
+/** Add one graded row: the area on its own side, its control on the other. Rows without a control are left out of both. */
+export function addRow(rec: AreaRecordCounts, side: "above" | "below", area: AreaOutcome | null | undefined, control: AreaOutcome | null | undefined): void {
+  if (area == null || control == null) return;
+  addOutcome(rec[side].areas, area);
+  addOutcome(rec[side === "above" ? "below" : "above"].controls, control);
+}
+
+const counts = (c: RecordCounts) => `price came to ${c.reached} (turned back at ${c.turnedBack}, went through ${c.through}, stayed in ${c.stayed}) and did not reach ${c.notReached}`;
+
+function sideLine(name: "above" | "below", s: SideRecord): string {
+  const head = `${name === "above" ? "Above" : "Below"} the price: areas, ${counts(s.areas)}; plain bands, ${counts(s.controls)}.`;
+  if (s.areas.reached < RECORD_MIN_REACHED || s.controls.reached < RECORD_MIN_REACHED) return head;
+  const pa = s.areas.turnedBack / s.areas.reached, pc = s.controls.turnedBack / s.controls.reached;
+  const se = Math.sqrt((pa * (1 - pa)) / s.areas.reached + (pc * (1 - pc)) / s.controls.reached);
+  const clear = se > 0 && Math.abs(pa - pc) >= 2 * se;
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  return `${head} Turned back ${pct(pa)} at areas against ${pct(pc)} at plain bands: ${clear ? (pa > pc ? "more often at areas, by more than the counts' own noise" : "less often at areas, by more than the counts' own noise") : "no clear difference at these counts"}.`;
+}
+
+/** The record in plain words: counts always, a comparison only on the same side and only on a sample worth one. */
+export function areaRecordLine(rec: AreaRecordCounts, who: string): string {
+  const n = (c: RecordCounts) => c.reached + c.notReached;
+  const graded = n(rec.above.areas) + n(rec.below.areas);
   if (graded === 0) return `Record for ${who}: no saved area has been graded yet. Each one is saved after the close and graded on what price does the next time it comes to it, over the following ${GRADE_SESSIONS} sessions.`;
-  const part = (c: RecordCounts) => `price came to ${c.reached}: it turned back at ${c.turnedBack}, went through ${c.through} and stayed in ${c.stayed}`;
-  const head = `Record for ${who}: of ${graded} saved area${graded === 1 ? "" : "s"}, ${part(areas)}; ${areas.notReached} not reached.`;
-  const ctl = `Plain bands the same distance away with no unusual volume, same test: ${part(controls)}.`;
-  if (areas.reached < RECORD_MIN_REACHED || controls.reached < RECORD_MIN_REACHED) {
-    return `${head} ${ctl} Too few to say whether an area behaves differently from any other price (${RECORD_MIN_REACHED} reached of each are needed).`;
-  }
-  const a = Math.round((areas.turnedBack / areas.reached) * 100), k = Math.round((controls.turnedBack / controls.reached) * 100);
-  return `${head} ${ctl} Turned back: ${a}% at areas (${areas.turnedBack} of ${areas.reached}) against ${k}% at plain bands (${controls.turnedBack} of ${controls.reached}). ${a > k ? "Higher at areas so far" : a < k ? "Lower at areas so far" : "The same so far"}; a count of what happened, not a forecast.`;
+  const thin = [rec.above, rec.below].every((s) => s.areas.reached < RECORD_MIN_REACHED || s.controls.reached < RECORD_MIN_REACHED);
+  return `Record for ${who}, ${graded} saved area${graded === 1 ? "" : "s"} graded, each beside a plain band of the same width the same distance from the price (not on a listed area). ${sideLine("above", rec.above)} ${sideLine("below", rec.below)}${thin ? ` Too few to say whether an area behaves differently from any other price (${RECORD_MIN_REACHED} reached of each, on one side, are needed).` : ""} Counts of what happened, not a forecast; areas saved on nearby days can share one price move.`;
 }
