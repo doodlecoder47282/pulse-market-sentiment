@@ -22,7 +22,7 @@ interface Resp {
   sector?: { fund: string; name: string; beta: number; r2: number; n: number; line: string } | null;
   sides?: { state: "ok" | "unknown"; expiry: string | null; downPct: number | null; upPct: number | null; line: string } | null;
   gamma?: { tiltPct: number; sharePct: number | null; line: string } | null;
-  earnings?: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
+  earnings?: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; typicalPct?: number | null; line: string } | null;
   record?: { ticker: string; all: string } | null;
 }
 

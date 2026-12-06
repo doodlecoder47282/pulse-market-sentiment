@@ -45,7 +45,7 @@ export interface StockProjection {
   /** The same link, measured against the stock's sector fund (build list P6); null when it has none, or the fund is the stock or the market itself. */
   sector: { fund: string; name: string; beta: number; r2: number; n: number; line: string } | null;
   /** The stock's next earnings report, when it falls inside the projection: the session it lands on and the move options price for it (build list P4). */
-  earnings: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; line: string } | null;
+  earnings: { date: string; timingLabel: string; day: number | null; jumpPct: number | null; /** The average size of the report's move, percent, as the line quotes it. */ typicalPct: number | null; line: string } | null;
   /** The up and the down side that the nearest weekly expiration prices, each by itself (build list P5); null when no expiration is 3 to 21 days out or the ticker has no options. The bands are not reshaped by it. */
   sides: ImpliedSides | null;
   /** The gamma map's total scaled to this stock: net against gross, and against its average day of trading (build list P7). Null without a map. */
@@ -101,7 +101,7 @@ async function earningsFor(key: string, name: string, mine: TickerProjectionResp
     const shows = mine.bands.find((b) => (timing === "BMO" || timing === "DMH" ? b.date >= e.date : b.date > e.date));
     const jump = fromOptions && mine.ivTerm?.length ? earningsJump(mine.ivTerm, e.date, timing, name, etDate(), todayLeft()) : null;
     const when = `${name} reports earnings on ${fullDate(e.date)}${e.timingLabel ? ` (${e.timingLabel.toLowerCase()})` : ""}${shows ? `, which shows in the close of session ${shows.day} here` : ", after the last session shown"}.`;
-    return { date: e.date, timingLabel: e.timingLabel, day: shows?.day ?? null, jumpPct: jump?.jumpPct ?? null, line: `${when} ${jump ? jump.line : "The bands here are not sized from its options, so no move priced for the report can be read."}` };
+    return { date: e.date, timingLabel: e.timingLabel, day: shows?.day ?? null, jumpPct: jump?.jumpPct ?? null, typicalPct: jump?.typicalPct ?? null, line: `${when} ${jump ? jump.line : "The bands here are not sized from its options, so no move priced for the report can be read."}` };
   } catch { return null; }
 }
 
