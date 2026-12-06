@@ -1014,3 +1014,14 @@ Options activity, next piece on the collector (#291): what last session's busy c
 - Known limit: the recorder stores an open interest of 0 as unknown, so a brand-new strike reads "no earlier figure" (the line says it may be all new).
 
 Not verified: no rows exist until Monday's posted open interest is read, so the block has only been seen empty; whether "open interest during that session" (`prev_oi`) is always the prior close's figure is to be checked against a thinkorswim chain on Monday.
+
+## 2026-12-06, 6:25 to 7:00 PM ET: stocks go to 23 hours a day, 5 days a week
+
+Nasdaq and NYSE Arca start an overnight stock session tonight, Sunday 2026-12-06, 9:00 PM ET (overnight 9:00 PM to 4:00 AM; early 4:00 to 9:30 AM; regular 9:30 AM to 4:00 PM; late 4:00 to 8:00 PM; a one-hour pause 8:00 to 9:00 PM Monday to Thursday; the week ends Friday 8:00 PM; a 9:00 PM to midnight trade carries the next day's trade date). Listed options keep regular hours and the 4:00 PM close stays the official close.
+
+What this means for the desk, read from the code:
+- Unchanged, because they are keyed to the regular session and to options: the gamma map, flow and the collector, unusual-volume areas (their bars are requested without extended hours), the projections' width and their saved record, the session calendar.
+- Already handled: the header marks a price from outside the regular session and shows the close beside it (#301, #309); the up side and down side line gives no figure when the price has left the middle of where the option quotes were made (#313).
+- Fixed in this change: the header pill read CLOSED all night. It now reads OVERNIGHT (or PAUSE) with the session's hours, the trade date, and that options are closed, from `shared/stockSession.ts` (pure, 5 tests, including the holiday rule and Friday's end).
+
+Not verified, to check tonight after 9:00 PM ET and Monday: whether Schwab's quote feed carries overnight trades at all; whether its daily bars or volumes change (a daily bar that starts to include overnight volume would shift the average day of trading used by the positioning line and the unusual-volume baseline); the late session's end on a half day; whether the header's % change jumps at 9:00 PM (overnight trades carry the next trade date, so Schwab may roll the change's base then, and `sources.ts` picks the base by calendar day); whether any line dates an overnight trade by its calendar day where the trade date is meant (`priceSession` in `shared/tickerRead.ts` uses the calendar day; callers prefer the regular-session price, so not confirmed as a live problem). Open, not built: any reading that uses the overnight move itself (for example the overnight change against the range options priced at the close).
