@@ -66,7 +66,8 @@ test("the card says what the colours assume, marks the price, and claims no fore
   assert.match(c, /Who holds each contract is not known\./);
   assert.match(c, /not a forecast, and it has no record of its own yet/);
   assert.match(c, /data-testid="ticker-heatmap-price-row"/);
-  assert.match(c, /\/api\/heatmap\/thermal\?symbol=\$\{encodeURIComponent\(symbol\)\}&greek=gex&dte=45/);
+  assert.match(c, /\/api\/heatmap\/thermal\?symbol=\$\{encodeURIComponent\(symbol\)\}&greek=gex&dte=\$\{MAP_DTE\}/);
+  assert.match(c, /const MAP_DTE = 45;/, "the days asked for are one constant, so the shared picture states the same number");
   assert.match(c, /Open interest only; today's trading is not in these figures\./);
   assert.ok(!/accelerat|dampen|bullish|bearish|smart money|institution/i.test(c), "no claim about what the positioning will do or who holds it");
 });

@@ -1,0 +1,117 @@
+// A picture of one block of the desk, made to be pasted into a chat (owner direction, 2026-12-06: "a copy
+// area to copy it in full ... to send into Discord", "more appealing to the eye while having the correct and
+// up to date info ... and setting / thinking logic").
+//
+// This file is the content of the picture, as data: what it says, in what order. The drawing is
+// client/src/lib/shareImage.ts. Keeping the content pure means it is tested, and that the picture can only
+// say what the card it came from says: the same figures, the read time, and the settings behind them.
+// Every picture carries its read time and its limits; a stale read says so in the header.
+
+import { tickerHeatView, heatMoney, type HeatIn } from "./tickerHeatmap";
+
+export type ShareTone = "up" | "down" | "warn" | "plain";
+export interface ShareCell { text: string; fill?: "pos" | "neg"; depth?: number; outline?: boolean; bold?: boolean; muted?: boolean }
+export type ShareRow =
+  | { kind: "row"; cells: ShareCell[]; tags: Array<{ text: string; tone: ShareTone }> }
+  | { kind: "price"; text: string };
+export interface ShareCard {
+  /** File name stem, no extension. */
+  file: string;
+  title: string;
+  symbol: string;
+  /** Right side of the header: the price. */
+  headline: string;
+  /** Under the title: when it was read and from what. */
+  subtitle: string;
+  /** Set when the read is not current: shown in the header in the warning colour. */
+  warning: string | null;
+  facts: Array<{ label: string; value: string; tone: ShareTone }>;
+  /** First column is the row label; `over` is a small figure above the column name. */
+  head: Array<{ text: string; over?: string; overTone?: ShareTone }>;
+  rows: ShareRow[];
+  legend: Array<{ swatch: "pos" | "neg" | "outline" | "line"; text: string }>;
+  notes: string[];
+  brand: string;
+}
+
+/** The picture holds more of the ladder than the screen's box does. */
+export const SHARE_MAX_ROWS = 60;
+export const SHARE_MAX_COLS = 8;
+
+const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const shortExpiry = (label: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(label); return m ? `${m[1]}/${m[2]}` : label; };
+const TAG_TONE: Record<string, ShareTone> = { ceiling: "up", floor: "down", "turning point": "warn" };
+
+export interface GammaShareIn extends HeatIn {
+  /** "Dec 4, 4:00 PM ET": when the option chain was read. */
+  readLabel: string;
+  stale?: boolean; lastSession?: boolean;
+  /** Calendar days of expirations the map was asked for. */
+  dteMax: number;
+  contractsNoSigma?: number | null;
+}
+
+/** The gamma map of one ticker as a picture. Null when there is nothing to draw. */
+export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | null {
+  if (!Array.isArray(h.cells) || !(h.spot > 0)) return null;
+  const view = tickerHeatView(h, SHARE_MAX_ROWS, SHARE_MAX_COLS);
+  if (!view.rows.length || !view.expiries.length) return null;
+  const rows: ShareRow[] = [];
+  const price: ShareRow = { kind: "price", text: `price ${px(h.spot)}` };
+  if (view.priceAfterRow === -1) rows.push(price);
+  view.rows.forEach((r, i) => {
+    rows.push({
+      kind: "row",
+      cells: [
+        { text: px(r.strike), bold: view.largest?.strike === r.strike, muted: view.largest?.strike !== r.strike },
+        ...r.cells.map((v, ci): ShareCell => {
+          if (v == null) return { text: "" };
+          if (v === 0) return { text: "0", muted: true };
+          const max = view.expiries[ci].maxAbs;
+          return { text: heatMoney(v), fill: v > 0 ? "pos" : "neg", depth: max > 0 ? Math.min(1, Math.abs(v) / max) : 0, outline: view.expiries[ci].peakStrike === r.strike };
+        }),
+        { text: heatMoney(r.total) || "0", bold: true, fill: r.total > 0 ? "pos" : r.total < 0 ? "neg" : undefined, depth: 0 },
+      ],
+      tags: (view.marks[String(r.strike)] ?? []).map((m) => ({ text: m, tone: TAG_TONE[m] ?? "plain" })),
+    });
+    if (i === view.priceAfterRow) rows.push(price);
+  });
+  const lv = h.levels;
+  const level = (v: number | null) => (v != null && Number.isFinite(v) ? px(v) : "not found");
+  const out = view.leftOut;
+  const notes = [
+    "Each figure is the net dollars dealers would have to hedge for a 1% move in the stock, at that strike and expiration. Total is the row across the expirations shown.",
+    `Settings: open interest only (today's trading is not in it), expirations out to ${h.dteMax} days. The model assumes dealers are long the calls and short the puts; who holds each contract is not known, and where that is wrong the colours are wrong with it.`,
+    "Ceiling: the strike at or above the price with the largest positive total. Floor: the strike at or below it with the most negative total. Turning point: the price where the total changes sign. All three are counted over every expiration read, which can be more than the ones shown.",
+    "This is a map of positioning. It is not a forecast, and it has no record of its own yet.",
+  ];
+  if (out.strikes > 0 || out.expiries > 0) notes.push(`Not shown: ${out.strikes} strike${out.strikes === 1 ? "" : "s"} further from the price and ${out.expiries} later expiration${out.expiries === 1 ? "" : "s"}.`);
+  if (h.contractsNoSigma) notes.push(`${h.contractsNoSigma.toLocaleString("en-US")} contracts had no usable implied volatility and are not in the figures.`);
+  return {
+    file: `gamma-map-${symbol.replace(/[^A-Za-z0-9]/g, "")}`,
+    title: "Gamma map", symbol,
+    headline: px(h.spot),
+    subtitle: `Option chain read ${h.readLabel || "at a time the feed did not give"}`,
+    warning: h.lastSession ? "From the last session: the market is closed" : h.stale ? "This read is old: the chain has not refreshed" : null,
+    facts: [
+      { label: "Ceiling", value: level(lv.callWall), tone: "up" },
+      { label: "Floor", value: level(lv.putWall), tone: "down" },
+      { label: "Turning point", value: level(lv.gammaFlip), tone: "warn" },
+      { label: "Largest strike", value: view.largest ? `${px(view.largest.strike)}  ${heatMoney(view.largest.total)}` : "none", tone: "plain" },
+    ],
+    head: [
+      { text: "Strike" },
+      ...view.expiries.map((e) => ({ text: shortExpiry(e.label), over: heatMoney(e.net) || "0", overTone: (e.net >= 0 ? "up" : "down") as ShareTone })),
+      { text: "Total" },
+    ],
+    rows,
+    legend: [
+      { swatch: "pos", text: "calls outweigh puts" },
+      { swatch: "neg", text: "puts outweigh calls" },
+      { swatch: "outline", text: "largest in its expiration" },
+      { swatch: "line", text: "the price" },
+    ],
+    notes,
+    brand: "Batcave options desk",
+  };
+}

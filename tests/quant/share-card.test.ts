@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { gammaMapShareCard, SHARE_MAX_ROWS, type GammaShareIn } from "../../shared/shareCard";
+
+const strikes = [90, 95, 100, 105, 110];
+const base: GammaShareIn = {
+  spot: 101.5, strikes,
+  expiries: [{ label: "2026-12-11", dte: 5 }, { label: "2026-12-18", dte: 12 }],
+  cells: [
+    { strikeIdx: 0, expIdx: 0, exposure: -2_000_000 }, { strikeIdx: 1, expIdx: 0, exposure: -500_000 },
+    { strikeIdx: 2, expIdx: 0, exposure: 0 }, { strikeIdx: 3, expIdx: 0, exposure: 1_500_000 },
+    { strikeIdx: 4, expIdx: 0, exposure: 3_000_000 }, { strikeIdx: 4, expIdx: 1, exposure: 1_000_000 },
+    { strikeIdx: 0, expIdx: 1, exposure: -250_000 },
+    { strikeIdx: 2, expIdx: 1, exposure: 400_000 },
+  ],
+  levels: { callWall: 110, putWall: 90, gammaFlip: 99 },
+  readLabel: "Dec 4, 4:00 PM ET", dteMax: 45,
+};
+
+test("the picture carries every strike, the price line in its place, and the levels by name", () => {
+  const c = gammaMapShareCard("NVDA", base)!;
+  const ladder = c.rows.filter((r) => r.kind === "row");
+  assert.equal(ladder.length, 5);
+  // Highest strike first; the price (101.5) sits between 105 and 100.
+  assert.deepEqual(c.rows.map((r) => (r.kind === "price" ? "PRICE" : r.cells[0].text)), ["110", "105", "PRICE", "100", "95", "90"]);
+  const top = c.rows[0] as Extract<typeof c.rows[number], { kind: "row" }>;
+  assert.deepEqual(top.tags, [{ text: "ceiling", tone: "up" }]);
+  assert.deepEqual(top.cells.map((x) => x.text), ["110", "+$3.0M", "+$1.0M", "+$4.0M"]);
+  assert.equal(top.cells[1].fill, "pos"); assert.equal(top.cells[1].depth, 1); assert.equal(top.cells[1].outline, true);
+  assert.deepEqual(c.head.map((h) => h.text), ["Strike", "12/11", "12/18", "Total"]);
+  assert.deepEqual(c.facts.map((f) => f.value).slice(0, 3), ["110", "90", "99"]);
+  assert.equal(c.headline, "101.5");
+});
+
+test("a missing cell is blank and a zero is a zero: nothing is filled in", () => {
+  const c = gammaMapShareCard("NVDA", base)!;
+  const row100 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "100") as any;
+  assert.equal(row100.cells[1].text, "0");
+  assert.equal(row100.cells[1].fill, undefined);
+  const row95 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "95") as any;
+  assert.deepEqual([row95.cells[2].text, row95.cells[2].fill], ["", undefined]);
+});
+
+test("the read time, the settings and the limits travel with the picture; an old read says so", () => {
+  const c = gammaMapShareCard("NVDA", base)!;
+  assert.match(c.subtitle, /Dec 4, 4:00 PM ET/);
+  assert.equal(c.warning, null);
+  assert.ok(c.notes.some((n) => /open interest only/.test(n) && /45 days/.test(n) && /dealers are long the calls/.test(n)));
+  assert.ok(c.notes.some((n) => /not a forecast/.test(n)));
+  assert.match(gammaMapShareCard("NVDA", { ...base, lastSession: true })!.warning!, /last session/);
+  assert.match(gammaMapShareCard("NVDA", { ...base, stale: true })!.warning!, /old/);
+  assert.equal(gammaMapShareCard("NVDA", { ...base, levels: { callWall: null, putWall: 90, gammaFlip: null } })!.facts[0].value, "not found");
+  // No emoji anywhere in the text.
+  assert.equal(/\p{Extended_Pictographic}/u.test(JSON.stringify(c)), false);
+});
+
+test("nothing to draw gives no picture, and a long ladder says what it left out", () => {
+  assert.equal(gammaMapShareCard("NVDA", { ...base, cells: [] }), null);
+  assert.equal(gammaMapShareCard("NVDA", { ...base, spot: 0 }), null);
+  const many = Array.from({ length: 90 }, (_, i) => 50 + i);
+  const big = gammaMapShareCard("NVDA", { ...base, strikes: many, spot: 95, cells: many.map((_, i) => ({ strikeIdx: i, expIdx: 0, exposure: (i - 45) * 1000 || 1 })) })!;
+  assert.ok(big.rows.filter((r) => r.kind === "row").length <= SHARE_MAX_ROWS);
+  assert.ok(big.notes.some((n) => /^Not shown: \d+ strikes/.test(n)));
+});

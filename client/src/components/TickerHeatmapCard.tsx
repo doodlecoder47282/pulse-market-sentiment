@@ -14,6 +14,8 @@ import UnavailablePanel from "@/components/UnavailablePanel";
 import DataStateChip from "@/components/DataStateChip";
 import { etDayTimeLabel } from "@shared/etTime";
 import { tickerHeatView, heatMoney, type HeatIn } from "@shared/tickerHeatmap";
+import { gammaMapShareCard } from "@shared/shareCard";
+import ShareImageButtons from "@/components/ShareImageButtons";
 
 interface Resp extends HeatIn {
   symbol: string; asOf: number; dataState?: "ok" | "no_iv" | "empty"; reason?: string | null;
@@ -22,6 +24,8 @@ interface Resp extends HeatIn {
   oiState?: { note: string | null } | null;
 }
 
+/** Expirations asked for, in calendar days. Stated on the shared picture. */
+const MAP_DTE = 45;
 const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL"];
 const MARK_CLS: Record<string, string> = { ceiling: "border-emerald-400/70 text-emerald-300", floor: "border-rose-400/70 text-rose-300", "turning point": "border-amber-400/70 text-amber-300" };
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -44,8 +48,8 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
   const [own, setSymbol] = useState(defaultSymbol);
   const symbol = controlled ?? own;
   const q = useQuery<Resp>({
-    queryKey: ["/api/heatmap/thermal", symbol, "gex", 45],
-    queryFn: async () => (await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=45`)).json(),
+    queryKey: ["/api/heatmap/thermal", symbol, "gex", MAP_DTE],
+    queryFn: async () => (await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=gex&dte=${MAP_DTE}`)).json(),
     refetchInterval: 5 * 60_000,
     staleTime: 2 * 60_000,
     retry: false,
@@ -64,6 +68,14 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
     box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2);
     centred.current = symbol;
   }, [view, symbol]);
+  // The picture is built at the click, from the same response the grid is showing.
+  const shareCard = () => (d && Array.isArray(d.cells)
+    ? gammaMapShareCard(symbol, {
+        spot: d.spot, strikes: d.strikes, expiries: d.expiries, cells: d.cells, levels: d.levels,
+        readLabel: etDayTimeLabel(d.chain?.asOfMs ?? d.asOf), stale: !!d.chain?.stale, lastSession: !!d.chain?.lastSession,
+        dteMax: MAP_DTE, contractsNoSigma: d.method?.contractsNoSigma ?? null,
+      })
+    : null);
   const pick = (s: string) => { const u = s.trim().toUpperCase(); if (u) { setTyped(u); setSymbol(u); } };
   return (
     <Card data-testid="ticker-heatmap-card">
@@ -90,12 +102,16 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
           <p className="text-sm text-amber-300" data-testid="ticker-heatmap-empty">Nothing to draw for {symbol}: {d.reason ?? (d.dataState === "no_iv" ? "the chain has no usable implied volatility" : "no strike near the price carries open interest in these expiries")}.</p>
         ) : (
           <>
+            <div className="flex flex-wrap items-center gap-2">
+              <ShareImageButtons testId="ticker-heatmap-share" card={shareCard} />
+              <span className="text-xs text-muted-foreground">One picture of the whole ladder, with the read time and the settings on it.</span>
+            </div>
             <p className="text-[11px] leading-snug text-muted-foreground" data-testid="ticker-heatmap-legend">
               <span className="mr-1 inline-block h-2 w-3 rounded-sm bg-blue-600/60 align-middle" />blue: calls outweigh puts at that strike and expiry ·
               <span className="mx-1 inline-block h-2 w-3 rounded-sm bg-rose-700/60 align-middle" />red: puts outweigh calls · darker is larger within its expiry ·
               each figure is the net dollars of dealer hedging per 1% move, in the model's convention (dealers long calls, short puts). The dashed line is the price.
             </p>
-            <div ref={boxRef} className="relative hscroll-contain max-h-[70vh] overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
+            <div ref={boxRef} className="relative hscroll-contain max-h-[calc(100vh-7rem)] overflow-y-auto rounded border border-border/40" data-testid="ticker-heatmap-grid">
               <table className="w-full min-w-[560px] border-separate font-mono text-[11px]" style={{ borderSpacing: 1 }}>
                 <thead className="sticky top-0 z-10 bg-card">
                   <tr>
@@ -114,11 +130,11 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
                   {view.rows.map((r, i) => (
                     <Fragment key={r.strike}>
                       <tr data-testid={`ticker-heatmap-row-${r.strike}`}>
-                        <td className={`px-1.5 py-0.5 tabular-nums ${view.largest?.strike === r.strike ? "font-bold text-foreground" : "text-muted-foreground"}`}>{px(r.strike)}</td>
+                        <td className={`px-1.5 py-0 leading-tight tabular-nums ${view.largest?.strike === r.strike ? "font-bold text-foreground" : "text-muted-foreground"}`}>{px(r.strike)}</td>
                         {r.cells.map((v, ci) => (
-                          <td key={ci} className={`px-1.5 py-0.5 text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{v === 0 ? "–" : heatMoney(v)}</td>
+                          <td key={ci} className={`px-1.5 py-0 leading-tight text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{v === 0 ? "–" : heatMoney(v)}</td>
                         ))}
-                        <td className="px-1.5 py-0.5 text-left">
+                        <td className="px-1.5 py-0 leading-tight text-left">
                           {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 rounded border px-1 font-sans text-[10px] ${MARK_CLS[m] ?? "border-border text-muted-foreground"}`}>{m}</span>)}
                         </td>
                       </tr>
