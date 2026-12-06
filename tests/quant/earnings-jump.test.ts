@@ -20,7 +20,7 @@ test("the report's own move is the lump left after the ordinary rate per session
   assert.ok(Math.abs(j.jumpPct! - 6) < 1e-6, String(j.jumpPct));
   assert.ok(Math.abs(j.typicalPct! - 6 * Math.sqrt(2 / Math.PI)) < 1e-6);
   assert.match(j.line, /^For the report by itself, options price a typical move of about 4\.8%, up or down \(one standard deviation is 6\.0%\)/);
-  assert.match(j.line, /The bands above include it, spread across the sessions between the 2026-12-11 and 2026-12-18 expirations; they hold all of it from 2026-12-18\./);
+  assert.match(j.line, /The bands above include it, spread across the sessions between the Dec 11, 2026 and Dec 18, 2026 expirations; they hold all of it from Dec 18, 2026\./);
   assert.match(j.line, /not a forecast\.$/);
 });
 
