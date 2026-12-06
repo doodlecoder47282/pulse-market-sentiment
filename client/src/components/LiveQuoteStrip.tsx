@@ -109,7 +109,7 @@ export default function LiveQuoteStrip() {
         )}
         <StaleChip q={data.spy} />
         {offHours && (
-          <span className="hidden font-mono text-[11px] text-amber-300/90 lg:inline" title={offHours.title} data-testid="live-quote-offhours">{offHours.label}</span>
+          <span className="hidden whitespace-nowrap font-mono text-[11px] text-amber-300/90 lg:inline" title={offHours.title} data-testid="live-quote-offhours">{offHours.label}</span>
         )}
       </div>
 

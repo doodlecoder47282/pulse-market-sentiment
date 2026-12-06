@@ -15,7 +15,8 @@ export function offHoursNote(last: number | null | undefined, regularLast: numbe
   const close = regularLast.toFixed(2), since = (last / regularLast - 1) * 100;
   const move = `${since >= 0 ? "+" : ""}${since.toFixed(2)}%`;
   return {
-    label: `outside regular hours · closed ${close}, ${move} since`,
+    // Short, so the header stays on one line on a laptop (seen live 2026-12-06: the long form wrapped to three). The move since the close is in the title.
+    label: `off hours · closed ${close}`,
     title: `The price shown is the latest trade outside the regular session. The regular session closed at ${close}; the price is ${move} from that close.`,
   };
 }
