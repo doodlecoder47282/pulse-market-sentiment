@@ -27,7 +27,7 @@ test("the picture carries every strike, the price line in its place, and the lev
   assert.deepEqual(top.tags, [{ text: "ceiling", tone: "up" }]);
   assert.deepEqual(top.cells.map((x) => x.text), ["110", "+$3.0M", "+$1.0M", "+$4.0M"]);
   assert.equal(top.cells[1].fill, "pos"); assert.equal(top.cells[1].depth, 1); assert.equal(top.cells[1].outline, true);
-  assert.deepEqual(c.head.map((h) => h.text), ["Strike", "12/11", "12/18", "Total"]);
+  assert.deepEqual(c.head.map((h) => h.text), ["Strike", "Dec 11, 2026", "Dec 18, 2026", "Total"]);
   assert.deepEqual(c.facts.map((f) => f.value).slice(0, 3), ["110", "90", "99"]);
   assert.equal(c.headline, "101.5");
 });
@@ -84,7 +84,7 @@ test("the areas picture: highest area first, the price line between above and be
   assert.deepEqual(c.facts.map((f) => f.value), ["101.00 - 101.30", "96.00 - 96.50", "104.00 - 104.20", "$6M in 7 bars"]);
   assert.deepEqual(c.notes, ["The nearest area above NVDA is 101.00 to 101.30.", "Not a forecast."]);
   assert.equal(c.head.length, (c.rows[0] as any).cells.length);
-  assert.deepEqual((c.rows[0] as any).tags, [{ text: "above", tone: "up" }, { text: "12/03  12/04", tone: "plain" }]);
+  assert.deepEqual((c.rows[0] as any).tags, [{ text: "above", tone: "up" }, { text: "Dec 3, Dec 4, 2026", tone: "plain" }]);
   assert.equal(c.tagsHead, "Dates it traded");
   assert.equal(volumeAreasShareCard("NVDA", { last: 100, sessions: 10, unusualBars: 0, unusualDollars: 0, allDollars: 1, areas: [], line: "", notes: [], readLabel: "" }), null);
   // All areas above the price: the price line goes last.
@@ -101,7 +101,7 @@ test("the gamma picture marks unusual-volume areas on the strikes they cover, wi
   assert.deepEqual(areaStrikes([], { low: 1, high: 2 }), []);
   const c = gammaMapShareCard("NVDA", { ...base, volumeAreas: { sessions: 10, areas: [{ low: 104.5, high: 105.5, dollars: 4.2e6, dayList: ["2026-12-01", "2026-12-04"] }, { low: 300, high: 301, dollars: 1e6, dayList: ["2026-12-02"] }] } })!;
   const row105 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "105") as any;
-  assert.deepEqual(row105.tags, [{ text: "vol $4M · 12/01 12/04", tone: "plain" }]);
+  assert.deepEqual(row105.tags, [{ text: "vol $4M · Dec 1, Dec 4, 2026", tone: "plain" }]);
   const row110 = c.rows.find((r) => r.kind === "row" && r.cells[0].text === "110") as any;
   assert.deepEqual(row110.tags, [{ text: "ceiling", tone: "up" }]);
   assert.ok(c.notes.some((n) => /"vol" marks an unusual-volume area/.test(n) && /last 10 sessions/.test(n) && /does not say who traded/.test(n)));

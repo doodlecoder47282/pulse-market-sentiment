@@ -8,7 +8,8 @@
 // Every picture carries its read time and its limits; a stale read says so in the header.
 
 import { tickerHeatView, heatMoney, type HeatIn } from "./tickerHeatmap";
-import { shortDay, UNUSUAL_MULTIPLE } from "./volumeAreas";
+import { UNUSUAL_MULTIPLE } from "./volumeAreas";
+import { fullDate, fullDates } from "./fullDate";
 
 export type ShareTone = "up" | "down" | "warn" | "plain";
 export interface ShareCell { text: string; fill?: "pos" | "neg"; depth?: number; outline?: boolean; bold?: boolean; muted?: boolean }
@@ -44,7 +45,6 @@ export const SHARE_MAX_ROWS = 60;
 export const SHARE_MAX_COLS = 8;
 
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const shortExpiry = (label: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(label); return m ? `${m[1]}/${m[2]}` : label; };
 const TAG_TONE: Record<string, ShareTone> = { ceiling: "up", floor: "down", "turning point": "warn" };
 
 export interface GammaShareIn extends HeatIn {
@@ -91,7 +91,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
   for (const a of h.volumeAreas?.areas ?? []) {
     const on = areaStrikes(shownStrikes, a);
     if (on.length) areasMarked++;
-    for (const k of on) (areaTags.get(k) ?? areaTags.set(k, []).get(k)!).push({ text: `vol ${usdShort(a.dollars)} · ${a.dayList.map(shortDay).join(" ")}`, tone: "plain" });
+    for (const k of on) (areaTags.get(k) ?? areaTags.set(k, []).get(k)!).push({ text: `vol ${usdShort(a.dollars)} · ${fullDates(a.dayList)}`, tone: "plain" });
   }
   if (view.priceAfterRow === -1) rows.push(price);
   view.rows.forEach((r, i) => {
@@ -126,7 +126,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
   if (h.screen && (view.rows.length > h.screen.rows || view.expiries.length > h.screen.cols)) {
     notes.push("This picture holds more strikes and expirations than the grid on the site. Total and Largest strike are counted over the expirations in this picture, so they can differ from the site's bold strike.");
   }
-  if (areasMarked > 0) notes.push(`"vol" marks an unusual-volume area on the strikes it covers, or on the nearest strike when it falls between two: five-minute bars that traded at least ${UNUSUAL_MULTIPLE} times their usual volume over the last ${h.volumeAreas!.sessions} sessions, with the dollars placed there and the dates (month/day) it traded. Bar volume is on and off exchange together; it does not say who traded or which way.`);
+  if (areasMarked > 0) notes.push(`"vol" marks an unusual-volume area on the strikes it covers, or on the nearest strike when it falls between two: five-minute bars that traded at least ${UNUSUAL_MULTIPLE} times their usual volume over the last ${h.volumeAreas!.sessions} sessions, with the dollars placed there and the dates it traded. Bar volume is on and off exchange together; it does not say who traded or which way.`);
   if (h.contractsNoSigma) notes.push(`${h.contractsNoSigma.toLocaleString("en-US")} contracts had no usable implied volatility and are not in the figures.`);
   return {
     file: `gamma-map-${symbol.replace(/[^A-Za-z0-9]/g, "")}`,
@@ -142,7 +142,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
     ],
     head: [
       { text: "Strike" },
-      ...view.expiries.map((e) => ({ text: shortExpiry(e.label), over: heatMoney(e.net) || "0", overTone: (e.net >= 0 ? "up" : "down") as ShareTone })),
+      ...view.expiries.map((e) => ({ text: fullDate(e.label), over: heatMoney(e.net) || "0", overTone: (e.net >= 0 ? "up" : "down") as ShareTone })),
       { text: "Total" },
     ],
     rows,
@@ -191,7 +191,7 @@ export function volumeAreasShareCard(symbol: string, v: AreasShareIn): ShareCard
       ],
       tags: [
         a.where === "at" ? { text: "price is inside", tone: "warn" as ShareTone } : { text: a.where, tone: (a.where === "above" ? "up" : "down") as ShareTone },
-        { text: a.dayList.map(shortDay).join("  "), tone: "plain" as ShareTone },
+        { text: fullDates(a.dayList), tone: "plain" as ShareTone },
       ],
     });
   }

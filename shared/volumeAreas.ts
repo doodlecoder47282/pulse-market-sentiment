@@ -13,6 +13,8 @@
 // volume traded, not a list of dark-pool prints. It says nothing about who traded or which way, and it is
 // not a forecast: whether price respects an area is what the record is for. Pure, no I/O.
 
+import { fullDates } from "./fullDate";
+
 export const AREAS_RULES_VERSION = 1;
 export const BAR_MINUTES = 5;
 /** A bar is unusual at this many times the usual volume of its own five minutes. */
@@ -175,9 +177,8 @@ export const areaMoney = money;
 const px = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: n < 1000 ? 2 : 0, maximumFractionDigits: n < 1000 ? 2 : 0 });
 export const areaPx = px;
 
-/** "2026-11-23" as "11/23"; a list as "11/21, 11/23, 11/29". */
-export const shortDay = (iso: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso); return m ? `${m[1]}/${m[2]}` : iso; };
-export const areaDates = (days: readonly string[]) => days.map(shortDay).join(", ");
+/** The sessions behind an area, written in full: "Nov 21, Nov 23, 2026" (shared/fullDate.ts). */
+export const areaDates = (days: readonly string[]) => fullDates(days);
 
 /** One plain sentence on where the price sits against the areas. Describes; never says what price will do. */
 export function areasLine(v: VolumeAreas, name: string): string {

@@ -72,14 +72,16 @@ test("the card says what the colours assume, marks the price, and claims no fore
   assert.ok(!/accelerat|dampen|bullish|bearish|smart money|institution/i.test(c), "no claim about what the positioning will do or who holds it");
 });
 
-test("expiry headers are month/day, and the grid opens on the price row once per ticker", async () => {
+test("expiry headers are full dates, and the grid opens on the price row once per ticker", async () => {
   const { readFileSync } = await import("node:fs");
   const c = readFileSync(new URL("../../client/src/components/TickerHeatmapCard.tsx", import.meta.url), "utf8");
-  const fn = /export const shortExpiry = \(label: string\) => \{ const m = \/\^\\d\{4\}-\(\\d\{2\}\)-\(\\d\{2\}\)\$\/\.exec\(label\); return m \? `\$\{m\[1\]\}\/\$\{m\[2\]\}` : label; \};/;
-  assert.match(c, fn);
-  const short = (label: string) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(label); return m ? `${m[1]}/${m[2]}` : label; };
-  assert.deepEqual(["2026-12-04", "12/04", "Dec 4"].map(short), ["12/04", "12/04", "Dec 4"]);
-  assert.match(c, /\{shortExpiry\(e\.label\)\}/);
+  const { fullDate, fullDates } = await import("../../shared/fullDate.ts");
+  assert.match(c, /export const expiryLabel = \(label: string\) => fullDate\(label\);/);
+  assert.deepEqual(["2026-12-04", "2027-01-08", "12/04", "Dec 4"].map(fullDate), ["Dec 4, 2026", "Jan 8, 2027", "12/04", "Dec 4"]);
+  assert.equal(fullDates(["2026-11-23", "2026-11-24"]), "Nov 23, Nov 24, 2026");
+  assert.equal(fullDates(["2026-12-30", "2027-01-04"]), "Dec 30, 2026; Jan 4, 2027");
+  assert.equal(fullDates([]), "");
+  assert.match(c, /\{expiryLabel\(e\.label\)\}/);
   assert.match(c, /centred\.current === symbol\) return;/);
   assert.match(c, /box\.scrollTop = Math\.max\(0, row\.offsetTop - box\.clientHeight \/ 2\);/);
 });
