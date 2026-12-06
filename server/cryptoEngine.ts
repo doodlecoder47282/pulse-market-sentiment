@@ -66,6 +66,7 @@ import {
 import { classifyMeme, linePosition, tradeCost, type LinePosition, type MemeClass, type TradeCost } from "../shared/memeStructure";
 import { appendObservation, exitCostStress, liquidityVelocity, type ExitCostStress, type LiquidityVelocity, type Observation } from "../shared/cryptoHistory";
 import { readTokenFacts, indexedRpcAvailable, noteIndexedRateLimit, solRpc, RPC_INDEXED, RPC_ACCOUNT, keyedRpcConfigured, solanaRpcStatus } from "./solanaToken";
+import { holderPassPicks, holderReadDue, type HolderQueueItem } from "../shared/cryptoHolderQueue";
 import { bundleEvidence, BUNDLE_MAX_TX, BUNDLE_WINDOW_SLOTS, type BundleEvidence, type CardBundle } from "../shared/cryptoBundle";
 import { startPumpListener, pumpListenerCheck, pumpListenerStatus, launchBundle, launchContextFor } from "./pumpListener";
 import type { LaunchContext } from "../shared/launchContext";
@@ -885,24 +886,44 @@ function recordPeakSample(c: Candidate): void {
 // while an authority remains active (revocations happen post-launch).
 
 const SECURITY_MS = 45_000;
+// Holder reads tried per coin (this process), for the retry pace.
+const holderTries = new Map<string, number>();
+
+/**
+ * A top-10 share read after the coin's signal was written goes onto the open signal rows that have none,
+ * with the time it was read. The replay decides from that time whether it may be counted (holdersUsable).
+ */
+function recordLateHolders(c: Candidate): void {
+  if (c.top10Pct == null || !c.tokenAddress) return;
+  try {
+    sqlite.prepare(
+      `UPDATE crypto_signals SET features_json = json_set(features_json, '$.top10Pct', ?, '$.top10Method', ?, '$.top10ReadAt', ?)
+       WHERE token_address = ? AND outcome = 'OPEN' AND json_extract(features_json, '$.top10Pct') IS NULL`,
+    ).run(c.top10Pct, c.top10Method ?? null, Date.now(), c.tokenAddress);
+  } catch (e: any) { console.warn(`[crypto:security] holders record: ${e?.message ?? e}`); }
+}
 const SECURITY_RETRY_MS = CRYPTO_RULES.security.retryMinutes * 60_000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 async function securityTick(): Promise<void> {
   // oldest-unchecked first; re-check active-authority tokens every 30 min
   const now = Date.now();
-  const due = [...tracked.values()]
+  // Order and retry pace: shared/cryptoHolderQueue.ts. A listed coin whose top-10 share is unread goes first
+  // and is retried within minutes; it used to wait 30 minutes, and no graded signal ever recorded the share.
+  const item = (c: Candidate): HolderQueueItem => ({
+    securityCheckedAt: c.securityCheckedAt, authorityActive: !!(c.mintAuthorityActive || c.freezeAuthorityActive), top10Pct: c.top10Pct,
+    listed: c.verdict === "ENTER" || c.verdict === "WATCH", tries: holderTries.get(c.tokenAddress) ?? 0, score: c.score,
+  });
+  const dueAll = [...tracked.values()]
     .filter((c) => c.chain === "solana" && c.tokenAddress && (c.liquidityUsd ?? 0) >= LIQ_FLOOR_USD)
-    .filter((c) =>
-      c.securityCheckedAt == null ||
-      ((c.mintAuthorityActive || c.freezeAuthorityActive) && now - c.securityCheckedAt > SECURITY_RETRY_MS) ||
-      // Top-10 share still unread (the indexed call was skipped or unavailable
-      // on the last pass): retry every 30 min, as the community watch does.
-      // Without this the second candidate of every tick stayed "top10 unread"
-      // for good and could never ENTER.
-      (c.top10Pct == null && now - c.securityCheckedAt > SECURITY_RETRY_MS))
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0)) // best candidates first — they gate ENTER
-    .slice(0, keyedRpcConfigured() ? 4 : 2); // gentle pace on the public RPC; the keyed plan allows more
+    .filter((c) => holderReadDue(item(c), now, SECURITY_RETRY_MS, indexedRpcAvailable(now)));
+  // Gentle pace on the public RPC; the keyed plan allows more. The picked order puts the waiting coin first,
+  // so the pass's one indexed read goes to it.
+  const due = holderPassPicks(dueAll.map(item), keyedRpcConfigured() ? 4 : 2).map((i) => dueAll[i]);
+  if (holderTries.size > 1000) {
+    const live = new Set([...tracked.values()].map((c) => c.tokenAddress));
+    for (const k of holderTries.keys()) if (!live.has(k)) holderTries.delete(k);
+  }
   if (due.length === 0) return;
 
   let okCount = 0;
@@ -917,13 +938,17 @@ async function securityTick(): Promise<void> {
       const pools = known.some((p) => p.pairAddress === c.pairAddress)
         ? known
         : [...known, { pairAddress: c.pairAddress, baseAmount: null }];
-      const facts = await readTokenFacts(c.tokenAddress, pools, { withConcentration: (!concentrationDone || keyedRpcConfigured()) && indexedRpcAvailable() });
+      // The one indexed read of the pass goes to a coin whose share is unread, not to an authority re-check.
+      const facts = await readTokenFacts(c.tokenAddress, pools, { withConcentration: c.top10Pct == null && (!concentrationDone || keyedRpcConfigured()) && indexedRpcAvailable() });
       c.mintAuthorityActive = facts.mintAuthorityActive;
       c.freezeAuthorityActive = facts.freezeAuthorityActive;
       if (facts.concentration !== "skipped") concentrationDone = true;
+      // Every pass a coin's share was wanted counts as a try, read or not, so the fast pace always runs out.
+      if (c.top10Pct == null) holderTries.set(c.tokenAddress, (holderTries.get(c.tokenAddress) ?? 0) + 1);
       if (facts.concentration === "ok") {
         c.top10Pct = facts.top10Pct;
         c.top10Method = facts.top10Method;
+        recordLateHolders(c);
       } else if (c.top10Pct == null) {
         // Say why it is unread so the card and the verdict show it, instead of
         // showing mint and freeze ticks with no top-10 line at all.
@@ -1877,7 +1902,7 @@ export function getCryptoReplay(now: number = Date.now()): CryptoReplay {
       rulesVersion: f.rulesVersion ?? null, mcapBasis: f.mcapBasis ?? null,
       features: {
         score: f.score ?? s.score ?? null, volAccel: f.volAccel ?? null, netBuyRatio5m: f.netBuyRatio5m ?? null, ageMinutes: f.ageMinutes ?? null,
-        top10Pct: f.top10Pct ?? null, mintAuthorityActive: f.mintAuthorityActive ?? null, freezeAuthorityActive: f.freezeAuthorityActive ?? null,
+        top10Pct: f.top10Pct ?? null, top10ReadAt: f.top10ReadAt ?? null, mintAuthorityActive: f.mintAuthorityActive ?? null, freezeAuthorityActive: f.freezeAuthorityActive ?? null,
         securityCheckedAt: f.securityCheckedAt ?? null, rcLpLockedPct: f.rcLpLockedPct ?? null, socialScore: f.socialScore ?? null,
         fomo: f.fomo ?? null, meme: f.meme ?? null, narrativeHits: Array.isArray(f.narrativeHits) ? f.narrativeHits : null,
         boosted: f.boosted ?? null, pumpfunGraduate: f.pumpfunGraduate ?? null, bskyMentions1h: f.bskyMentions1h ?? null,

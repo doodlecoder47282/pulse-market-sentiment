@@ -383,7 +383,11 @@ export const MAX_CARRY_PER_YEAR = 0.05;
  *   inside z25 x sigma_wing x sqrt(T) of the forward on both sides while
  *   sigma sqrt(T) < 0.67; sigma_wing <= 1.5 x ATM covers index put skew.
  */
-export type ChainCoverage = "gamma" | "wing25" | "atm";
+/**
+ * "flow" is for recording option activity far from the price (the owner's example, 2026-12-05: SPY puts
+ * 30% below the price, three months out): the widest band the policy allows, whatever the tenor.
+ */
+export type ChainCoverage = "gamma" | "wing25" | "atm" | "flow";
 export const WING_IV_MULT = 1.5;
 export const MIN_HALF_WIDTH_PCT = 0.10;
 export const MAX_HALF_WIDTH_PCT = 0.35;
@@ -494,6 +498,9 @@ export function chainStrikePlan(args: {
     const s = args.spot != null && args.spot > 0 ? args.spot : null;
     halfWidthPct = s != null ? (ATM_STRIKES_PER_SIDE * spacing) / s : 0;
     basis = `ATM only: ${ATM_STRIKES_PER_SIDE} strikes per side`;
+  } else if (coverage === "flow") {
+    halfWidthPct = MAX_HALF_WIDTH_PCT;
+    basis = `+-${(halfWidthPct * 100).toFixed(0)}%: the widest band, for recording activity far from the price`;
   } else if (coverage === "wing25") {
     const wing = Z_25_DELTA * WING_IV_MULT * iv * Math.sqrt(T) + MAX_CARRY_PER_YEAR * T;
     halfWidthPct = Math.min(MAX_HALF_WIDTH_PCT, Math.max(MIN_WING_HALF_WIDTH_PCT, wing));

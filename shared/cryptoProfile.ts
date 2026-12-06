@@ -21,6 +21,7 @@
 // Pure, no I/O.
 
 import { firstPerCoin, type ReplayRow } from "./cryptoReplay";
+import { holdersUsable } from "./cryptoHolderQueue";
 
 export const PROFILE_VERSION = "profile-2026.12.06-1";
 export const PROFILE_MIN_HALF = 50;
@@ -45,7 +46,7 @@ export function tapeUsable(r: ReplayRow): boolean {
 const tape = (k: string): Get => (r) => (tapeUsable(r) ? num((r.features as any).candles[k]) : null);
 const bundle = (k: string): Get => (r) => { const b = (r.features as any)?.bundle; return b && b.state === "ok" ? num(b[k]) : null; };
 
-export const PROFILE_FIELDS: Array<{ key: string; name: string; when: "first signal" | "tape, read later" | "launch bundle, read later"; get: Get }> = [
+export const PROFILE_FIELDS: Array<{ key: string; name: string; when: "first signal" | "first signal, or read within 15 minutes of it" | "tape, read later" | "launch bundle, read later"; get: Get }> = [
   { key: "mcapAtSignal", name: "market cap at the signal ($)", when: "first signal", get: (r) => num(r.mcapAtSignal) },
   { key: "liquidityAtSignal", name: "pool liquidity at the signal ($)", when: "first signal", get: (r) => num(r.liquidityAtSignal) },
   { key: "liqToMcap", name: "liquidity as a share of market cap", when: "first signal", get: (r) => (num(r.mcapAtSignal) && num(r.liquidityAtSignal) != null ? (r.liquidityAtSignal as number) / (r.mcapAtSignal as number) : null) },
@@ -55,7 +56,7 @@ export const PROFILE_FIELDS: Array<{ key: string; name: string; when: "first sig
   { key: "netBuyRatio5m", name: "share of 5-minute trades that were buys", when: "first signal", get: f("netBuyRatio5m") },
   { key: "fomo", name: "the fomo score", when: "first signal", get: f("fomo") },
   { key: "rcLpLockedPct", name: "liquidity locked (%)", when: "first signal", get: f("rcLpLockedPct") },
-  { key: "top10Pct", name: "held by the top 10 wallets (%)", when: "first signal", get: f("top10Pct") },
+  { key: "top10Pct", name: "held by the top 10 wallets (%)", when: "first signal, or read within 15 minutes of it", get: (r) => holdersUsable(r.features, r.detectedAt, (r as any).peakAt) },
   { key: "tape.volumeTrend", name: "recent volume against the stretch before (1 = flat)", when: "tape, read later", get: tape("volumeTrend") },
   { key: "tape.upCloseShare", name: "share of recent minutes that closed up", when: "tape, read later", get: tape("upCloseShare") },
   { key: "tape.reclaimShare", name: "latest price as a share of the high so far", when: "tape, read later", get: tape("reclaimShare") },

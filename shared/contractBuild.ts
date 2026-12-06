@@ -26,6 +26,25 @@ export interface ContractRead {
   volume: number | null;
   openInterest: number | null;
   last: number | null;
+  /** The quote at this read, when the chain carried one. */
+  bid?: number | null;
+  ask?: number | null;
+}
+
+/**
+ * Where the latest trade sat in the quote at a read: at the ask, at the bid, or between. It is the last
+ * trade only, so for a step with many trades it is a hint about the step, never a count of buys and sells.
+ */
+export type QuoteSide = "ask" | "bid" | "mid" | "unknown";
+export function quoteSide(c: { bid?: number | null; ask?: number | null; last?: number | null }): QuoteSide {
+  const { bid, ask, last } = c;
+  if (bid == null || ask == null || last == null || !(ask > 0) || !(last > 0) || bid < 0 || ask < bid) return "unknown";
+  const width = ask - bid;
+  if (width <= 0) return "mid";
+  // Within a tenth of the quote's width of an edge counts as that edge.
+  if (last >= ask - width * 0.1) return "ask";
+  if (last <= bid + width * 0.1) return "bid";
+  return "mid";
 }
 
 export interface StepDelta {
@@ -40,6 +59,8 @@ export interface StepDelta {
   baseline: number;
   openInterest: number | null;
   last: number | null;
+  bid: number | null;
+  ask: number | null;
 }
 
 /** The start of the five-minute step an instant falls in. */
@@ -64,14 +85,14 @@ export function applyRead(seen: Map<string, number>, rows: readonly ContractRead
       // everything up to that read is baseline, because its timing was not recorded.
       if (r.volume < KEEP_MIN_VOLUME) continue;
       seen.set(r.occ, r.volume);
-      out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: 0, cum: r.volume, baseline: r.volume, openInterest: r.openInterest, last: r.last });
+      out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: 0, cum: r.volume, baseline: r.volume, openInterest: r.openInterest, last: r.last, bid: r.bid ?? null, ask: r.ask ?? null });
       continue;
     }
     // The running total only rises within a day. A lower read is another request's slightly older view of the
     // same contract (several modules read overlapping chains): it is ignored, so the dip is not counted twice.
     if (r.volume <= prev) continue;
     seen.set(r.occ, r.volume);
-    out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: r.volume - prev, cum: r.volume, baseline: 0, openInterest: r.openInterest, last: r.last });
+    out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: r.volume - prev, cum: r.volume, baseline: 0, openInterest: r.openInterest, last: r.last, bid: r.bid ?? null, ask: r.ask ?? null });
   }
   return out;
 }
