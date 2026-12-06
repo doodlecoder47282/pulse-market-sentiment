@@ -123,7 +123,7 @@ export default function StockProjectionCard() {
             <p className="text-sm leading-relaxed text-foreground" data-testid="stock-projection-sentence">
               {d.figures ? (d.priceIsLastClose
                 ? <>{d.symbol} has no usable option chain, so its range is sized from its last 30 sessions of movement: over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`}, {d.figures.range.split(" in ")[0]}, from its last close.</>
-                : <>Over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`} {d.symbol}'s own options price it between {d.figures.range.split(" in ")[0]}.</>) : null}
+                : <>Over {d.figuresDay === 1 ? "the next session" : `${d.figuresDay} sessions`} {d.symbol}'s own options price it between {d.figures.range.split(" in ")[0].replace(" to ", " and ")}.</>) : null}
               {d.beta ? <> {d.beta.line}</> : d.betaWhy ? <> No market link is drawn: {d.betaWhy}.</> : null}
             </p>
             <Chart d={d} />
