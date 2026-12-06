@@ -72,7 +72,9 @@ export default function RegimeHeadline() {
 
   return (
     <div
-      className={`sticky top-[57px] z-[9] border-b ${style.bar} backdrop-blur supports-[backdrop-filter]:bg-background/40`}
+      // Pinned under the header only on a tall screen. On a laptop or phone it took a tenth of the height for
+      // good (owner, 2026-12-06); there it scrolls away with the page.
+      className={`z-[9] border-b [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-[57px] ${style.bar} backdrop-blur supports-[backdrop-filter]:bg-background/40`}
       data-testid="regime-headline"
     >
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4 md:px-8 xl:px-10">
