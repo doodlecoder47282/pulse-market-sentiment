@@ -46,7 +46,7 @@ const notesFor = (fromOptions: boolean) => [
     : "This ticker has no usable option chain, so the shaded bands are sized from how much it moved over its last 30 sessions, with the middle at its last close: a range, not a forecast of direction.",
   "Each line is conditional: where the stock's usual link to the market would put it IF the market finishes at that mark. It does not say that outcome is likely, and the stock's own news moves it off the line.",
   "The levels are from the gamma map, a model of option positioning; they have not been tested against history on this desk.",
-  `Each session's bands are saved once and checked against the close 1, 5 and 10 sessions later; the coverage record is under the chart. Until it has enough graded rows, read the bands as ${fromOptions ? "what options price" : "a size taken from recent movement"}, not as measured odds.`,
+  `Each session's bands are saved once and checked against that day's close, the 5th close and the 10th; the coverage record is under the chart. Until it has enough graded rows, read the bands as ${fromOptions ? "what options price" : "a size taken from recent movement"}, not as measured odds.`,
 ];
 
 const _held = new Map<string, { at: number; value: StockProjection }>();
@@ -111,7 +111,8 @@ export async function buildStockProjection(raw: string, nowMs: number = Date.now
   };
   // P9: save this session's bands once, grade the rows whose target date has settled, and attach the record.
   try {
-    saveProjection(name, mine.spot, value.widthFrom, mine.bands, nowMs);
+    // Only a projection that starts from a live price: the past-movement fallback starts from the last close.
+    if (!value.priceIsLastClose) saveProjection(name, mine.spot, value.widthFrom, mine.bands, nowMs);
     gradeProjections(name, await closesByDay(key, nowMs), nowMs);
     value.record = projectionRecord(name);
   } catch { /* the projection stands without its record */ }

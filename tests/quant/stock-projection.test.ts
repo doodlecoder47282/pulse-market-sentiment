@@ -67,6 +67,6 @@ test("the Models tab mounts the projection card, and the card never words a path
   // The market is never tied to itself, and a missing link says why instead of drawing a path.
   assert.match(server, /const isMarket = name === MARKET \|\| name === "SPX";/);
   assert.match(server, /too few sessions shared with the market to measure the link/);
-  assert.match(server, /saved once and checked against the close 1, 5 and 10 sessions later; the coverage record is under the chart/);
-  assert.match(server, /saveProjection\(name, mine\.spot, value\.widthFrom, mine\.bands, nowMs\);/, "the bands are saved for grading (P9)");
+  assert.match(server, /saved once and checked against that day's close, the 5th close and the 10th; the coverage record is under the chart/);
+  assert.match(server, /if \(!value\.priceIsLastClose\) saveProjection\(name, mine\.spot, value\.widthFrom, mine\.bands, nowMs\);/, "the bands are saved for grading (P9), from a live starting price only");
 });
