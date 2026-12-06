@@ -15,7 +15,7 @@ interface Alert {
   sameDay?: boolean;
   burst?: { step: number; volume: number; usual: number; multiple: number } | null;
 }
-interface Resp { symbol: string; day: string; asOfMs: number | null; oiUnknown?: number; watchingSinceMs: number | null; watched?: { contracts: number; expiries: number; farthestExpiry: string | null; lowStrike: number | null; highStrike: number | null } | null; rule: string; alerts: Alert[]; todayMostActive?: Alert[]; todayRule?: string; note: string }
+interface Resp { symbol: string; day: string; asOfMs: number | null; oiUnknown?: number; watchingSinceMs: number | null; watched?: { contracts: number; expiries: number; farthestExpiry: string | null; lowStrike: number | null; highStrike: number | null; sinceMs?: number } | null; rule: string; alerts: Alert[]; todayMostActive?: Alert[]; todayRule?: string; note: string }
 
 const num = (v: number) => Math.round(v).toLocaleString("en-US");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -100,7 +100,7 @@ export default function ContractBuildList({ symbol, enabled }: { symbol: string;
       </div>
       {d?.watched && d.watched.farthestExpiry && d.watched.lowStrike != null && d.watched.highStrike != null && (
         <div className="mt-1 text-xs text-muted-foreground" data-testid="contract-build-watched">
-          Read today: {num(d.watched.contracts)} contracts across {d.watched.expiries} expirations, out to {expiryLong(d.watched.farthestExpiry)}, strikes {num(d.watched.lowStrike)} to {num(d.watched.highStrike)}. A contract outside that was not looked at.
+          Read so far today{d.watched.sinceMs ? ` (counted since ${etTime(d.watched.sinceMs)} ET, when the server last started or first read this symbol)` : ""}: {num(d.watched.contracts)} contracts across {d.watched.expiries} expirations, the farthest {expiryLong(d.watched.farthestExpiry)}. Across all of them the lowest strike read was {num(d.watched.lowStrike)} and the highest {num(d.watched.highStrike)}; a single expiration may cover less. A contract that was not read cannot show up here.
         </div>
       )}
       {q.isLoading && <div className="mt-2 text-sm text-muted-foreground">Reading…</div>}

@@ -5,8 +5,10 @@
 // and strikes far from the price. It keeps nothing itself and decides nothing: the chain observer does the
 // recording. Rules: shared/flowCollect.ts. Off in the demo edition. Read-only: no message, no order.
 //
-// Cost: the near ladder is mostly already cached by the panels; the far windows are two requests per symbol
-// per pass. Symbols are read one after another so a pass never bursts against the per-minute budget.
+// Every window is read with the widest strike band ("flow" coverage), the near ones too: the panels read the
+// same expirations only near the price, and a put 30% below the price three months out is inside 100 days.
+// Cost: seven requests per symbol per pass (the ladder's five in parallel, then the two far windows), symbols
+// one after another: 21 requests every five minutes against 100 a minute.
 
 import { etDate, isTradingDay, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { FLOW_FAR_WINDOWS, FLOW_NEAR_DTE, FLOW_SYMBOLS, flowPassDue } from "../shared/flowCollect";
@@ -20,7 +22,7 @@ const lastError = new Map<string, string>();
 async function pass(): Promise<void> {
   for (const symbol of FLOW_SYMBOLS) {
     try {
-      const near = await getOptionChainLadder(symbol, FLOW_NEAR_DTE);
+      const near = await getOptionChainLadder(symbol, FLOW_NEAR_DTE, { coverage: "flow" });
       if ("error" in near) { noteError(symbol, `near: ${near.reason ?? near.error}`); if (near.error === "schwab_required") return; continue; }
       let bad: string | null = null;
       for (const w of FLOW_FAR_WINDOWS) {

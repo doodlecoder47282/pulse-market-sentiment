@@ -5,7 +5,7 @@
 // Fail-soft: a storage error is logged and the chain read is unaffected.
 
 import { sqlite } from "./storage";
-import { etDate, isTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
+import { etDate, isTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { flattenSchwabChain } from "./schwabChainRows";
 import { applyRead, burstOf, describeBuild, isUnusual, stepStart, UNUSUAL_MIN_VOLUME, type BuildRead, type Burst, type BuildStep } from "../shared/contractBuild";
 import { etTime } from "../shared/etTime";
@@ -78,14 +78,20 @@ type Wanted = { symbol: string; expiry: string; strike: number; side: string; pr
 const oiWanted = new Map<string, Wanted>();
 const oiToday = new Map<string, number>();
 
-/** The busy contracts of the last recorded session before `day`, to have their open interest read today. */
+/**
+ * The busy contracts of the session just before `day`, to have their open interest read today. Only the
+ * session immediately before: after a day with no record, an older session's volume is not what today's
+ * open interest answers.
+ */
 function loadOiWanted(day: string): void {
   oiWanted.clear(); oiToday.clear();
   try {
-    const prev = (sqlite.prepare(`SELECT MAX(day) AS d FROM contract_vol_5m WHERE day < ?`).get(day) as { d: string | null } | undefined)?.d;
-    if (!prev) return;
+    const prev = prevTradingDay(day);
+    // The open interest at the busy session's last step that had one (as the chain carried it then).
     const rows = sqlite.prepare(
-      `SELECT occ, symbol, expiry, strike, side, MAX(cum) AS vol, MAX(oi) AS oi FROM contract_vol_5m WHERE day = ? AND expiry > ? GROUP BY occ HAVING MAX(cum) >= ?`,
+      `SELECT a.occ, a.symbol, a.expiry, a.strike, a.side, MAX(a.cum) AS vol,
+              (SELECT b.oi FROM contract_vol_5m b WHERE b.day = a.day AND b.occ = a.occ AND b.oi IS NOT NULL ORDER BY b.step DESC LIMIT 1) AS oi
+       FROM contract_vol_5m a WHERE a.day = ? AND a.expiry > ? GROUP BY a.occ HAVING MAX(a.cum) >= ?`,
     ).all(prev, day, OI_NEXT_MIN_VOLUME) as Array<{ occ: string; symbol: string; expiry: string; strike: number; side: string; vol: number; oi: number | null }>;
     for (const r of rows) oiWanted.set(r.occ, { symbol: r.symbol, expiry: r.expiry, strike: r.strike, side: r.side, prevDay: prev, prevVol: r.vol, prevOi: r.oi });
     sqlite.prepare(`DELETE FROM contract_oi_next WHERE day < ?`).run(new Date(Date.parse(`${day}T12:00:00Z`) - OI_NEXT_KEEP_DAYS * 86_400_000).toISOString().slice(0, 10));
@@ -93,11 +99,11 @@ function loadOiWanted(day: string): void {
 }
 
 /** What the terminal's chain reads have covered for a symbol today (this process): shown, so a gap is visible. */
-export interface Watched { contracts: number; expiries: number; farthestExpiry: string | null; lowStrike: number | null; highStrike: number | null }
-const watched = new Map<string, { day: string; occs: Set<string>; expiries: Set<string>; low: number; high: number }>();
+export interface Watched { contracts: number; expiries: number; farthestExpiry: string | null; lowStrike: number | null; highStrike: number | null; sinceMs: number }
+const watched = new Map<string, { day: string; occs: Set<string>; expiries: Set<string>; low: number; high: number; sinceMs: number }>();
 function noteWatched(symbol: string, day: string, rows: ReadonlyArray<{ occ: string; expiry: string; strike: number }>): void {
   let w = watched.get(symbol);
-  if (!w || w.day !== day) { w = { day, occs: new Set(), expiries: new Set(), low: Infinity, high: -Infinity }; watched.set(symbol, w); }
+  if (!w || w.day !== day) { w = { day, occs: new Set(), expiries: new Set(), low: Infinity, high: -Infinity, sinceMs: Date.now() }; watched.set(symbol, w); }
   for (const r of rows) {
     w.occs.add(r.occ); w.expiries.add(r.expiry);
     if (r.strike < w.low) w.low = r.strike;
@@ -109,7 +115,7 @@ export function watchedToday(symbol: string, day: string): Watched | null {
   if (!w || w.day !== day || !w.occs.size) return null;
   let far: string | null = null;
   for (const e of w.expiries) if (far == null || e > far) far = e;
-  return { contracts: w.occs.size, expiries: w.expiries.size, farthestExpiry: far, lowStrike: Number.isFinite(w.low) ? w.low : null, highStrike: Number.isFinite(w.high) ? w.high : null };
+  return { contracts: w.occs.size, expiries: w.expiries.size, farthestExpiry: far, lowStrike: Number.isFinite(w.low) ? w.low : null, highStrike: Number.isFinite(w.high) ? w.high : null, sinceMs: w.sinceMs };
 }
 
 /** Load the day's last running volumes after a restart, so a redeploy does not re-base every contract. */
@@ -137,11 +143,12 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   if (day !== seenDay) { seenDay = day; restoreSeen(day); loadOiWanted(day); }
   let steps;
   try {
-    const rows = flattenSchwabChain(chain as any).map((c) => ({ occ: c.occ, side: c.side, expiry: c.expiry, strike: c.strike, volume: c.volume, 
+    const flat = flattenSchwabChain(chain as any);
+    const rows = flat.map((c) => ({ occ: c.occ, side: c.side, expiry: c.expiry, strike: c.strike, volume: c.volume, 
       // Open interest of 0 is "not posted" or truly none: either way there is nothing to compare volume with.
       openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask }));
     noteWatched(symbol, day, rows);
-    recordOiNext(day, rows, asOfMs);
+    recordOiNext(day, flat, asOfMs);
     steps = applyRead(seen, rows, asOfMs);
   } catch (e) {
     console.warn("[contractVolume] read failed:", (e as Error).message);
@@ -177,17 +184,20 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
 }
 
 /**
- * Today's open interest for the contracts that were busy last session. The latest read of the day wins:
- * before Schwab posts the new figure a read can still carry the prior one, so an unchanged number early in
- * the day is not yet evidence that nothing was opened.
+ * Today's open interest for the contracts that were busy last session, from Schwab's own figures only.
+ * Until Schwab posts the day's open interest the chain carries the prior session's (oiHold.ts): those are
+ * skipped, or the old number would be stored as today's. Once this read has posted figures, a contract at 0
+ * is a real 0 (every position closed), which is the case this table exists to catch. Latest read wins.
  */
-function recordOiNext(day: string, rows: ReadonlyArray<{ occ: string; openInterest: number | null }>, asOfMs: number): void {
+function recordOiNext(day: string, rows: ReadonlyArray<{ occ: string; openInterest: number | null; oiHeld: boolean }>, asOfMs: number): void {
   if (!oiWanted.size) return;
+  // Posted: this read has open interest from Schwab itself on at least one contract.
+  if (!rows.some((r) => !r.oiHeld && r.openInterest != null && r.openInterest > 0)) return;
   try {
     let stmt: ReturnType<typeof sqlite.prepare> | null = null;
     for (const r of rows) {
       const w = oiWanted.get(r.occ);
-      if (!w || r.openInterest == null || oiToday.get(r.occ) === r.openInterest) continue;
+      if (!w || r.oiHeld || r.openInterest == null || r.openInterest < 0 || oiToday.get(r.occ) === r.openInterest) continue;
       stmt ??= sqlite.prepare(
         `INSERT INTO contract_oi_next (day, occ, symbol, expiry, strike, side, prev_day, prev_vol, prev_oi, oi, read_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(day, occ) DO UPDATE SET oi = excluded.oi, read_ms = excluded.read_ms`);
