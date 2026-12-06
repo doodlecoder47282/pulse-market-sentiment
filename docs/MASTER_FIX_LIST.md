@@ -986,3 +986,20 @@ Merged: #317 (C10), #318 (a pick that is also the monthly says so).
 Seen live at 9:09 AM ET on commit b7506b0a: Heatseeker's picks read "This Friday · Dec 11, 2026" and "Next Friday · Dec 18, 2026 · monthly" with the OPEX badge. #317: no pivot rows were on screen on the Outlook tab when read, so the highlight is not seen live.
 
 Projection card, reader rule (one sentence, the rest behind a tap): the card had grown to four long sentences above the chart (sector, the two sides, option positioning, earnings). Now one short line each (`shared/projectionHeadlines.ts`: the same figures the full lines carry) and the full sentences, with how each is worked out and its limits, behind "how each of those lines is worked out, and its limits" under the chart, closed by default.
+
+## 2026-12-06, 9:20 to 9:45 AM ET
+
+Merged: #319 (projection card: one short line per reading, full sentences behind a tap; reviewer caught the short earnings line rounding with 0.8 where the full line uses the server's figure: the server now sends that figure and both lines quote it).
+
+Seen live at 9:41 AM ET on commit 9f83d57e, 1232 x 755, weekend quotes:
+- NVDA: three short lines (sides about even, 11.9% down against 11.0% up by Dec 9, 2026; positioning leans to the put side, small; moved 1.03% per 1% in SMH over 60 sessions). The chart starts 245 px into the card; the full sentences are closed behind "how each of those lines is worked out, and its limits".
+- ORCL: four lines, earnings first ("Earnings Dec 14, 2026 (after close): options price a typical move of about 12.6% for it, up or down"), matching the full line's 12.6%.
+
+Monday 2026-12-07, to check in the session (none of this can be checked on a weekend):
+1. Models: the sides line and the positioning line on market-hours quotes (NVDA, TSLA, SPY, AAPL); NVDA's middle priced against its last trade.
+2. Chart: "Read so far today" on the flow collector (strike reach); the unusual-volume areas saved and graded after the close.
+3. Models: projections saved from 10:00 AM ET; Trade Desk and Outlook: first saved direction calls and plans.
+4. Outlook: pivot rows with the magnet and key marks (#317, not seen live).
+5. Crypto: the plan block's size line on an ENTER or WATCH coin (#311, not seen live).
+
+Still open and not started: the order-flow rebuild on the collector; launch-bundle recording on Crypto; Models P8 (waits for a graded record); the tab-by-tab items marked OPEN above. Owner decisions outstanding: the Crypto $400 position cap; the redistribution terms before charging.
