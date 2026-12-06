@@ -4,6 +4,7 @@
 // shared/contractBuild.ts; this file keeps the day's running volumes in memory and the steps in SQLite.
 // Fail-soft: a storage error is logged and the chain read is unaffected.
 
+import { followThrough, type FollowThrough, type OiNextRow } from "../shared/oiFollowThrough";
 import { sqlite } from "./storage";
 import { etDate, isTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { flattenSchwabChain } from "./schwabChainRows";
@@ -237,6 +238,20 @@ export interface ContractAlertsResponse {
   todayMostActive: ContractAlert[];
   todayRule: string;
   note: string;
+}
+
+/** What last session's busy contracts on `symbol` did to open interest, from the latest session it was read in (shared/oiFollowThrough.ts). */
+export function oiFollowThrough(symbol: string): FollowThrough {
+  const name = symbol.replace(/^\$/, "");
+  if (!ready) return followThrough(name, [], null);
+  try {
+    const day = (sqlite.prepare(`SELECT MAX(day) AS d FROM contract_oi_next WHERE symbol = ?`).get(symbol) as { d: string | null } | undefined)?.d ?? null;
+    if (!day) return followThrough(name, [], null);
+    const rows = sqlite.prepare(
+      `SELECT expiry, strike, side, prev_day AS prevDay, prev_vol AS prevVol, prev_oi AS prevOi, oi FROM contract_oi_next WHERE symbol = ? AND day = ?`,
+    ).all(symbol, day) as OiNextRow[];
+    return followThrough(name, rows, day);
+  } catch { return followThrough(name, [], null); }
 }
 
 /** Today's contracts on `symbol` that meet the unusual-volume rule on their own numbers, with their build. */

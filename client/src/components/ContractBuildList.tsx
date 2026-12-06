@@ -2,6 +2,7 @@
 // Replaces the per-strike rows that added every expiry together (so "48,000 vs 623 open interest" could
 // be several contracts). Data: /api/flow/contract-alerts (server/contractVolume.ts).
 import { useQuery } from "@tanstack/react-query";
+import OiFollowBlock from "@/components/OiFollowBlock";
 import { apiRequest } from "@/lib/queryClient";
 import { etTime } from "@shared/etTime";
 import { STEP_MS } from "@shared/contractBuild";
@@ -132,6 +133,7 @@ export default function ContractBuildList({ symbol, enabled }: { symbol: string;
         </div>
       )}
       {d && <div className="mt-2 text-xs text-muted-foreground">{d.note}</div>}
+      <OiFollowBlock symbol={symbol} enabled={enabled} />
     </div>
   );
 }

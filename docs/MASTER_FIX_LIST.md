@@ -1003,3 +1003,13 @@ Monday 2026-12-07, to check in the session (none of this can be checked on a wee
 5. Crypto: the plan block's size line on an ENTER or WATCH coin (#311, not seen live).
 
 Still open and not started: the order-flow rebuild on the collector; launch-bundle recording on Crypto; Models P8 (waits for a graded record); the tab-by-tab items marked OPEN above. Owner decisions outstanding: the Crypto $400 position cap; the redistribution terms before charging.
+
+## 2026-12-06, 1:20 to 1:50 PM ET
+
+Options activity, next piece on the collector (#291): what last session's busy contracts did to open interest by the next morning. The collector has been saving this (`contract_oi_next`: every contract that traded 1,000 or more, with its open interest the session it was busy and at the next session's posted read) and nothing read it.
+
+- `shared/oiFollowThrough.ts` (pure, 6 tests): open interest up by a quarter of the volume or more reads "at least X of those contracts were new positions" (a floor, never above the volume traded); down by as much reads "at least X were positions being closed"; in between reads "mostly turned over within the day, or opening and closing offset"; an unknown earlier figure says it cannot be read. The quarter cut-off is chosen, not measured.
+- `GET /api/flow/oi-follow`; Chart tab, under the contract-by-contract list: one sentence with the counts, the busiest 12 behind a tap.
+- Never said: who traded, whether the opener bought or sold, or why.
+
+Not verified: no rows exist until Monday's posted open interest is read, so the block has only been seen empty; whether "open interest during that session" (`prev_oi`) is always the prior close's figure is to be checked against a thinkorswim chain on Monday.
