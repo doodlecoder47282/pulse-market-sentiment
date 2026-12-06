@@ -50,6 +50,7 @@ import { readDerivs, lastDerivs } from "./sources/cryptoDerivs";
 import { derivsRecord, type DerivsSnapshot } from "../shared/cryptoFunding";
 import { volumeAcceleration } from "../shared/cryptoFlow";
 import { candidatesReadout } from "../shared/cryptoCandidates";
+import { tierReadout } from "../shared/cryptoTiers";
 import { SECOND_LOOK_VERDICT, SECOND_LOOK_VERSION, secondLookDue, secondLookReadout, type LookRow, type SecondLookMeta } from "../shared/secondLook";
 import { parseJupiterPrices, jupiterCheck, narrativeCounts, JUP_MAX_IDS, type JupState } from "./sources/dexCross";
 import {
@@ -1890,7 +1891,7 @@ export function getCryptoReplay(now: number = Date.now()): CryptoReplay {
   const lookRows = like.filter((r) => r.verdict === SECOND_LOOK_VERDICT);
   // Candidate rule sets over the same rows (shared/cryptoCandidates.ts): a what-if readout, never a verdict.
   const data = {
-    ...buildReplay(firstRows, now), candidates: candidatesReadout(firstRows),
+    ...buildReplay(firstRows, now), candidates: candidatesReadout(firstRows), tiers: tierReadout(firstRows),
     secondLook: { ...secondLookReadout(lookRows, firstPerCoin(firstRows)), noRow: secondLookNoRowCounts() },
   };
   replayCache = { at: now, data };

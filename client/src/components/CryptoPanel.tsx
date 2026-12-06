@@ -1301,6 +1301,22 @@ function ReplayCard() {
             <div className="mt-0.5 text-muted-foreground">{r.reeval.gateEvidence ? `Decision-time gate evidence recorded on ${r.reeval.gateEvidence.recorded} of ${r.reeval.gateEvidence.of} first signals. ` : ""}{r.reeval.unchecked.length ? `Still unchecked on older rows: ${r.reeval.unchecked.join("; ")}. ` : r.reeval.gateEvidence.of > 0 ? "The four recorded gates (sustained flow, Jupiter, 1 h sells, desk risk) were re-checked on every first signal; other rule differences are not covered. " : "No first signals yet. "}{r.reeval.lookAhead}</div>
           </section>
 
+          {(r as any).tiers && (
+            <section data-testid="crypto-replay-tiers">
+              <div className="text-[11px] font-medium text-muted-foreground">How coins have done by the attention they had at the first signal ({(r as any).tiers.version})</div>
+              <p className="mt-0.5 text-muted-foreground">An attention mark is one of: boosted on the listing site, a match to a running narrative, three or more Bluesky mentions in the hour. Counted over {(r as any).tiers.considered} graded first signals.</p>
+              <ul className="mt-1 space-y-1.5">
+                {((r as any).tiers.tiers as Array<{ id: string; line: string; insufficient: boolean; older: { n: number; wins: number; winShare: number | null }; newer: { n: number; wins: number; winShare: number | null } }>).map((t) => (
+                  <li key={t.id} className="rounded border border-border/40 p-2" data-testid={`crypto-tier-${t.id}`}>
+                    <p className="text-foreground">{t.line}</p>
+                    {!t.insufficient && <p className="mt-0.5 text-muted-foreground">Older half of these: {t.older.wins} of {t.older.n} with a known outcome{t.older.winShare != null && t.older.n >= 50 ? ` (${t.older.winShare}%)` : ""}. Newer half: {t.newer.wins} of {t.newer.n}{t.newer.winShare != null && t.newer.n >= 50 ? ` (${t.newer.winShare}%)` : ""}.</p>}
+                  </li>
+                ))}
+              </ul>
+              {((r as any).tiers.caveats as string[]).map((c, k) => <p key={k} className="mt-1 text-muted-foreground">{c}</p>)}
+            </section>
+          )}
+
           {r.candidates && (
             <section data-testid="crypto-replay-candidates">
               <div className="text-[11px] font-medium text-muted-foreground">5 · Candidate rule sets on the same record ({r.candidates.version})</div>
