@@ -34,6 +34,8 @@ export interface UnusualFlowContract {
   notional: number;        // $ value — volume * mid * 100
   iv: number;
   tag: FlowTag;
+  /** false: the quote could not place the last trade (shared/flowTag.ts); the tag is not a reading. Absent on older producers. */
+  sideKnown?: boolean;
   sentiment: FlowSentiment;
 }
 

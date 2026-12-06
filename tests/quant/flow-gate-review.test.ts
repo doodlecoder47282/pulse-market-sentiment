@@ -391,7 +391,11 @@ test("B. AT_ASK and ABOVE_ASK are both ask side in the fallback and in the ledge
   assert.equal(gate.gateInputs({ ...base, tag: "AT_BID", last: 1.40 }, null).askSide, false);
   assert.equal(sideOfPrint(1.50, 1.40, 1.50), "ask");
   assert.equal(sideOfPrint(1.60, 1.40, 1.50), "ask");
-  assert.equal(sideOfPrint(1.49, 1.40, 1.50), "ask");   // the 1-cent tolerance matches deriveTag's AT_ASK
+  assert.equal(sideOfPrint(1.49, 1.40, 1.50), "mid");   // a cent inside the ask is not the ask (the old one-cent slack said it was)
+  // One cent wide: a trade at the bid is the bid. The old slack called every one of these an ask print.
+  assert.equal(sideOfPrint(1.00, 1.00, 1.01), "bid");
+  assert.equal(sideOfPrint(0.05, 0.05, 0.06), "bid");
+  assert.equal(sideOfPrint(1.01, 1.00, 1.01), "ask");
   assert.equal(sideOfPrint(1.40, 1.40, 1.50), "bid");
   // Fallback (last-print-only) agrees with the tag on the same snapshot.
   const s = summarize(newLedger("X", "d", obsOf(base, T1)), T1);

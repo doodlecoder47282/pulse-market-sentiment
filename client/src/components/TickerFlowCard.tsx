@@ -7,7 +7,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
-import { tickerFlowRows, flowMoney, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
+import { tickerFlowRows, flowMoney, ACTIVE_FLOW_DAYS, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
 interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null }
 
@@ -48,17 +48,17 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                 <li key={r.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2">
                   <span className={`font-mono text-lg font-semibold tabular-nums ${r.type === "C" ? "text-sky-300" : "text-rose-300"}`}>
                     {r.strike.toLocaleString("en-US", { maximumFractionDigits: 2 })} {r.type === "C" ? "call" : "put"}
-                    <span className="ml-2 text-sm font-normal text-muted-foreground">expires {r.expiry}</span>
+                    <span className="ml-2 text-sm font-normal text-muted-foreground">expires {r.expiry}{Number.isFinite(r.dte) ? ` · ${r.dte} day${r.dte === 1 ? "" : "s"} out` : ""}</span>
                   </span>
                   <span className="min-w-0 text-[12px] text-muted-foreground">
-                    {r.volume.toLocaleString("en-US")} traded · {r.against}{r.lastTrade ? ` · ${r.lastTrade}` : ""}
+                    {r.volume.toLocaleString("en-US")} traded{r.each != null ? ` at about $${r.each.toFixed(2)} each` : ""} · {r.against}{r.lastTrade ? ` · ${r.lastTrade}` : ""}
                   </span>
                   <span className={`rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums ${r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
                 </li>
               ))}
             </ul>
             <p className="text-xs text-muted-foreground" data-testid="ticker-flow-basis">
-              {v.calls + v.puts >= FLOW_SCAN_LIMIT ? `The ${FLOW_SCAN_LIMIT} largest flagged contracts: ` : ""}{v.calls} call{v.calls === 1 ? "" : "s"} and {v.puts} put{v.puts === 1 ? "" : "s"} flagged{v.leftOut > 0 ? `; ${v.leftOut} smaller not shown` : ""}. Read {etDayTimeLabel(d.asOf * 1000)}. Dollars are contracts traded × 100 shares × the option's mark.
+              {v.calls + v.puts >= FLOW_SCAN_LIMIT ? `The ${FLOW_SCAN_LIMIT} largest flagged contracts, plus every flagged one expiring within ${ACTIVE_FLOW_DAYS} days: ` : ""}{v.calls} call{v.calls === 1 ? "" : "s"} and {v.puts} put{v.puts === 1 ? "" : "s"} flagged{v.leftOut > 0 ? `; ${v.leftOut} smaller not shown` : ""}. Read {etDayTimeLabel(d.asOf * 1000)}. Dollars are contracts traded × 100 shares × the option's mark. A contract far in the money costs a lot each, so it can rank first on dollars with few contracts traded.
             </p>
           </>
         )}

@@ -13,6 +13,11 @@
 
 import { getOptionChain, getOptionChainLadder } from "./schwab";
 import type { UnusualFlowContract, FlowTag, FlowSentiment } from "./unusualFlow";
+import { quoteTag } from "../shared/flowTag";
+import { ACTIVE_FLOW_DAYS } from "../shared/tickerFlow";
+
+/** At most this many near-dated contracts are kept beyond the size cut. */
+const NEAR_EXTRA_MAX = 400;
 import { schwabNum } from "./schwabChainRows";
 
 export interface SchwabFlowContract extends UnusualFlowContract {
@@ -34,6 +39,8 @@ export interface SchwabFlowResponse {
   contracts: SchwabFlowContract[];
   /** Contracts Schwab listed without volume or open interest (or with -999): not scanned, not "new strikes". */
   skippedMissingFields: number;
+  /** Contracts with open interest 0 in a chain whose figures for today are not posted yet: not scanned. */
+  skippedOiNotPosted: number;
   /** Epoch ms: when Schwab produced the chain (was the time of this call). */
   asOf: number;
   /** true = a refresh failed and an older chain (within its max age) was scanned. */
@@ -57,15 +64,6 @@ function calcMid(last: number, bid: number, ask: number, mark: number): number {
   return 0;
 }
 
-function deriveTag(last: number, bid: number, ask: number): FlowTag {
-  if (!last || !bid || !ask) return "MID";
-  const tol = 0.01;
-  if (last > ask + tol) return "ABOVE_ASK";
-  if (Math.abs(last - ask) <= tol) return "AT_ASK";
-  if (last < bid - tol) return "BELOW_BID";
-  if (Math.abs(last - bid) <= tol) return "AT_BID";
-  return "MID";
-}
 
 function deriveSentiment(type: "C" | "P", tag: FlowTag): FlowSentiment {
   // Calls bought aggressively = bullish; puts bought aggressively = bearish.
@@ -105,6 +103,9 @@ export async function buildSchwabFlow(
   const spot = chain.underlying?.last ?? null;
   const contracts: SchwabFlowContract[] = [];
   let skippedMissingFields = 0;
+  let skippedOiNotPosted = 0;
+  // A chain handed in by a test carries no open-interest state: its zeros are taken as given.
+  const oiPosted = chain.oiState ? chain.oiState.posted === true : true;
 
   function processSide(map: Record<string, Record<string, any[]>>, type: "C" | "P") {
     for (const expKey of Object.keys(map)) {
@@ -131,6 +132,10 @@ export async function buildSchwabFlow(
           if (volume < minVolume) continue;
 
           const openInterest = oiN;
+          // Open interest of 0 is a new strike only once today's figures are posted. Before that most
+          // contracts read 0 and are not new; they were being listed as infinitely unusual on a ticker with
+          // no saved figures to fall back on (2026-12-06 audit). Not posted: skipped and counted.
+          if (openInterest === 0 && !oiPosted) { skippedOiNotPosted++; continue; }
           const isNewStrike = openInterest === 0;
           const volOiRatio = isNewStrike ? Number.POSITIVE_INFINITY : volume / openInterest;
           if (!isNewStrike && volOiRatio < minVolOi) continue;
@@ -143,7 +148,8 @@ export async function buildSchwabFlow(
           if (mid <= 0) continue;
 
           const notional = volume * mid * 100;
-          const tag = deriveTag(last, bid, ask);
+          const side = quoteTag(last, bid, ask);
+          const tag: FlowTag = side.tag;
           const sentiment = deriveSentiment(type, tag);
 
           // Schwab returns -999 / -0 sometimes when greeks aren't computed; clamp
@@ -176,6 +182,7 @@ export async function buildSchwabFlow(
             notional,
             iv,
             tag,
+            sideKnown: side.known,
             sentiment,
             // Extended fields
             delta,
@@ -198,9 +205,11 @@ export async function buildSchwabFlow(
     return { error: `process_chain_failed: ${e?.message ?? e}`, symbol };
   }
 
-  // Sort by notional desc, take top `limit`
+  // The `limit` largest by dollars, plus every flagged contract inside the active-flow window: the flow
+  // sentence and the direction call's vote add those up, and a cut by size over 90 days was dropping some
+  // of them from the sum (2026-12-06 audit). The extra is bounded.
   contracts.sort((a, b) => b.notional - a.notional);
-  const trimmed = contracts.slice(0, limit);
+  const trimmed = contracts.filter((c, i) => i < limit || c.dte <= ACTIVE_FLOW_DAYS).slice(0, limit + NEAR_EXTRA_MAX);
 
   return {
     provider: "schwab",
@@ -208,6 +217,7 @@ export async function buildSchwabFlow(
     spot,
     contracts: trimmed,
     skippedMissingFields,
+    skippedOiNotPosted,
     asOf: chain.asOfMs,
     stale: chain.stale,
   };

@@ -14,9 +14,10 @@ const obs = (o: Partial<FlowObservation> & { atMs: number; volume: number }): Fl
   last: null, bid: null, ask: null, mark: null, tradeTimeMs: null, quoteTimeMs: null, ...o,
 });
 
-test("print side: last against the same snapshot's bid/ask, one-cent tolerance", () => {
+test("print side: last against the same snapshot's bid/ask, compared exactly", () => {
   assert.equal(sideOfPrint(1.50, 1.40, 1.50), "ask");
-  assert.equal(sideOfPrint(1.495, 1.40, 1.50), "ask");
+  assert.equal(sideOfPrint(1.495, 1.40, 1.50), "mid");      // half a cent inside the ask is inside
+  assert.equal(sideOfPrint(1.00, 1.00, 1.01), "bid");       // one cent wide: the bid is the bid
   assert.equal(sideOfPrint(1.60, 1.40, 1.50), "ask");       // above the ask is still the ask side
   assert.equal(sideOfPrint(1.40, 1.40, 1.50), "bid");
   assert.equal(sideOfPrint(1.30, 1.40, 1.50), "bid");

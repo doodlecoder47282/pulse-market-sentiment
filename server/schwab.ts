@@ -1350,7 +1350,7 @@ export async function getOptionChainLadder(symbol: string, dteMax: number, opts?
     const live = st.some((x) => x.source === "live");
     merged.oiState = held
       ? { ...held, contractsWithOi: st.reduce((a, x) => a + x.contractsWithOi, 0) }
-      : live ? { source: "live", sessionDate: null, contractsWithOi: st.reduce((a, x) => a + x.contractsWithOi, 0), note: null }
+      : live ? { source: "live", sessionDate: null, contractsWithOi: st.reduce((a, x) => a + x.contractsWithOi, 0), note: null, posted: st.length > 0 && st.every((x) => x.posted === true) }
       : st[0];
   }
   const keep = (m: Record<string, Record<string, any[]>>) => {
