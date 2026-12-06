@@ -7,16 +7,21 @@ import { FlashNumber } from "./FlashNumber";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { livePoll } from "@/lib/pollInterval";
+import { offHoursNote } from "@shared/offHoursQuote";
 type QuoteCell = {
   price: number | null;
   changePct: number | null;
   /** true = not refreshing during the session; null = age unknown (absent on old servers). */
   stale?: boolean | null;
   ageSec?: number | null;
+  /** The last regular-session trade, when the server sent it (SPY only). */
+  regularLast?: number | null;
 };
 type QuotesResponse = {
   spy: QuoteCell;
   vix: QuoteCell;
+  /** The regular session is trading now (absent on an older server or a fallback answer). */
+  sessionOpen?: boolean;
   timestamp: number;
 };
 
@@ -78,6 +83,7 @@ export default function LiveQuoteStrip() {
     ) : null;
   }
 
+  const offHours = data.sessionOpen === false ? offHoursNote(data.spy.price, data.spy.regularLast, false) : null;
   const spyUp = (data.spy.changePct ?? 0) >= 0;
   // No change received is not "VIX up": the level is neutral, never red.
   const vixKnown = data.vix.changePct != null;
@@ -102,6 +108,9 @@ export default function LiveQuoteStrip() {
           </span>
         )}
         <StaleChip q={data.spy} />
+        {offHours && (
+          <span className="hidden font-mono text-[11px] text-amber-300/90 lg:inline" title={offHours.title} data-testid="live-quote-offhours">{offHours.label}</span>
+        )}
       </div>
 
       <span className="text-border">|</span>

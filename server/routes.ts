@@ -1670,8 +1670,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const vixChangePct = vix.last && vix.prev ? ((vix.last - vix.prev) / vix.prev) * 100 : null;
       // stale: Schwab quote older than 2 min during the regular session (null = age unknown).
       const data = {
-        spy: { price: spy.last, changePct: spyChangePct, stale: spy.stale ?? null, ageSec: spy.ageMs != null ? Math.round(spy.ageMs / 1000) : null },
+        // regularLast and sessionOpen let the header say when the price is a trade from outside the regular session.
+        spy: { price: spy.last, changePct: spyChangePct, stale: spy.stale ?? null, ageSec: spy.ageMs != null ? Math.round(spy.ageMs / 1000) : null, regularLast: spy.regularLast ?? null },
         vix: { price: vix.last, changePct: vixChangePct, stale: vix.stale ?? null, ageSec: vix.ageMs != null ? Math.round(vix.ageMs / 1000) : null },
+        sessionOpen: isRegularSessionOpen(),
         timestamp: Date.now(),
       };
       quotesCache = { at: Date.now(), data };
