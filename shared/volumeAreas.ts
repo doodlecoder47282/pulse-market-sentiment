@@ -24,6 +24,8 @@ export const STEP_PCT = 0.0015;
 /** An area wider than this share of the price is not joined further: it would stop being a level. */
 export const MAX_AREA_PCT = 0.012;
 export const MAX_AREAS = 6;
+/** A neighbouring price step joins an area while it holds at least this share of the area's heaviest step. */
+export const JOIN_SHARE = 0.25;
 
 /** The last this-many minutes of a session are compared with other sessions' closes, whatever time the close was. */
 export const CLOSE_WINDOW_MIN = 30;
@@ -115,16 +117,20 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
   for (const b of hot) {
     const dollars = b.volume * typical(b);
     unusualDollars += dollars;
-    const i0 = Math.floor(b.low / step), i1 = Math.floor(b.high / step), n = i1 - i0 + 1;
+    const i0 = Math.floor(b.low / step), i1 = Math.floor(b.high / step), range = b.high - b.low;
     for (let i = i0; i <= i1; i++) {
+      // Each price step gets the part of the bar's dollars that matches the part of its range inside the
+      // step, so a bar that only grazes a step gives it little. A bar with no range sits in one step.
+      const w = range > 0 ? (Math.min(b.high, (i + 1) * step) - Math.max(b.low, i * step)) / range : 1;
+      if (!(w > 0)) continue;
       const bin = bins.get(i) ?? { dollars: 0, bars: new Set<number>(), days: new Set<string>(), lastMs: 0, lo: Infinity, hi: -Infinity };
       bin.lo = Math.min(bin.lo, b.low); bin.hi = Math.max(bin.hi, b.high);
-      bin.dollars += dollars / n; bin.bars.add(b.t); bin.days.add(b.day); bin.lastMs = Math.max(bin.lastMs, b.t);
+      bin.dollars += dollars * w; bin.bars.add(b.t); bin.days.add(b.day); bin.lastMs = Math.max(bin.lastMs, b.t);
       bins.set(i, bin);
     }
   }
   if (!hot.length) return { ...base, state: "ok", reason: null, unusualBars: 0, unusualDollars: 0, areas: [], shownShare: 0, step };
-  // Grow areas from the heaviest step outward: a neighbour joins while it holds at least a third of the
+  // Grow areas from the heaviest step outward: a neighbour joins while it holds at least JOIN_SHARE of the
   // seed's dollars and the area stays under the width cap.
   const taken = new Set<number>();
   const seeds = [...bins.entries()].sort((a, b) => b[1].dollars - a[1].dollars);
@@ -133,7 +139,7 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
   for (const [seed, sb] of seeds) {
     if (taken.has(seed)) continue;
     let lo = seed, hi = seed;
-    const joins = (i: number) => !taken.has(i) && (bins.get(i)?.dollars ?? 0) >= sb.dollars / 3;
+    const joins = (i: number) => !taken.has(i) && (bins.get(i)?.dollars ?? 0) >= sb.dollars * JOIN_SHARE;
     for (;;) {
       if (hi - lo + 1 >= maxSteps) break;
       const up = joins(hi + 1) ? bins.get(hi + 1)!.dollars : -1, dn = joins(lo - 1) ? bins.get(lo - 1)!.dollars : -1;
@@ -149,7 +155,7 @@ export function volumeAreas(bars: readonly VolBar[], last: number | null): Volum
     }
     // A light step beside a finished area is its shoulder, not a seed of its own. A heavy one that was only
     // kept out by the width cap stays free to seed the next area, so its dollars are not lost.
-    for (const i of [lo - 1, hi + 1]) if ((bins.get(i)?.dollars ?? 0) < sb.dollars / 3) taken.add(i);
+    for (const i of [lo - 1, hi + 1]) if ((bins.get(i)?.dollars ?? 0) < sb.dollars * JOIN_SHARE) taken.add(i);
     // The area's edges are the price steps, pulled in to the prices the unusual bars actually traded.
     const low = Math.max(lo * step, traded.lo), high = Math.min((hi + 1) * step, traded.hi), p = base.last;
     const where = p > high ? "below" : p < low ? "above" : "at";

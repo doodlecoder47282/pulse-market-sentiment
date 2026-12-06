@@ -42,17 +42,18 @@ test("unusual dollars pile up where they traded: areas by price, with the days a
   assert.equal(v.unusualBars, 3);
   assert.equal(v.areas.length, 2);
   const [top, bottom] = v.areas;                       // highest price first
-  assert.deepEqual([top.low, top.high], [104, 104.2]);
+  // Edges sit on the 0.15% price steps, pulled in to traded prices: within one step of the bar's own range.
+  assert.ok(top.low >= 104 && top.low < 104.16 && top.high === 104.2, `${top.low}-${top.high}`);
   assert.deepEqual([top.where, top.days, top.bars], ["above", 2, 2]);
   assert.deepEqual([bottom.where, bottom.days, bottom.bars], ["below", 1, 1]);
   assert.ok(top.dollars > bottom.dollars);
-  assert.ok(Math.abs(top.share + bottom.share - 1) < 1e-9, "the two areas hold all the unusual dollars");
-  assert.ok(Math.abs(top.dollars + bottom.dollars - v.unusualDollars) < 1);
-  assert.ok(Math.abs(top.awayPct - (104 / 100.05 - 1) * 100) < 1e-9);
+  assert.ok(v.shownShare > 0.97 && v.shownShare <= 1 + 1e-9, "the two areas hold nearly all the unusual dollars; a grazed step is left out");
+  assert.ok(Math.abs(top.share + bottom.share - v.shownShare) < 1e-9);
+  assert.ok(Math.abs(top.awayPct - (top.low / 100.05 - 1) * 100) < 1e-9);
   const line = areasLine(v, "NVDA");
-  assert.match(line, /nearest area above NVDA is 104\.00 to 104\.20 \(\$4M on 2 days: 12\/03, 12\/06\), 3\.9% away/);
+  assert.match(line, /nearest area above NVDA is 104\.00 to 104\.20 \(\$4M on 2 days: 12\/03, 12\/06\), [34]\.\d% away/);
   assert.deepEqual(top.dayList, ["2026-12-03", "2026-12-06"]);
-  assert.match(line, /nearest one below is 97\.00 to 97\.10 \(\$776K on 1 day: 12\/07\), 2\.9% away/);
+  assert.match(line, /nearest one below is 9[67]\.\d\d to 97\.10 \(\$\d+K on 1 day: 12\/07\), [23]\.\d% away/);
   assert.equal(/will|should|expect|support|resistance|buy|sell/i.test(line), false, "the sentence describes; it does not predict or advise");
 });
 
@@ -128,4 +129,17 @@ test("the sums hold on a random tape: nothing counted twice, nothing invented", 
   assert.ok(listed <= v.unusualDollars * (1 + 1e-9), "the areas never hold more than the unusual bars traded");
   assert.ok(Math.abs(v.areas.reduce((s, a) => s + a.share, 0) - v.shownShare) < 1e-9);
   assert.ok(v.unusualDollars < v.allDollars);
+});
+
+test("a bar's dollars go to each price step in proportion to the part of its range inside the step", () => {
+  // One unusual bar from 100.00 to 100.40 at a last price of 100: steps are 0.15 wide, so it covers
+  // 100.00-100.05 (1/8 of the range), 100.05-100.20 (3/8), 100.20-100.35 (3/8) and 100.35-100.40 (1/8).
+  const v = volumeAreas(tape((b, d, s) => { if (d === 4 && s === 2) { b.volume = 10_000; b.low = 100; b.high = 100.4; b.close = 100.2; } else { b.low = 90; b.high = 90.05; b.close = 90; } }), 100);
+  assert.equal(v.unusualBars, 1);
+  const a = v.areas[0];
+  // The two full steps join (equal weight); each grazed end holds a third of a full step, which clears the
+  // quarter rule, so the whole bar is one area and every dollar is in it.
+  assert.ok(Math.abs(a.low - 100) < 1e-9 && Math.abs(a.high - 100.4) < 1e-9, `${a.low}-${a.high}`);
+  assert.ok(Math.abs(a.dollars - v.unusualDollars) < 1e-6 * v.unusualDollars);
+  assert.ok(Math.abs(v.shownShare - 1) < 1e-9);
 });

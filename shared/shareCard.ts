@@ -8,7 +8,7 @@
 // Every picture carries its read time and its limits; a stale read says so in the header.
 
 import { tickerHeatView, heatMoney, type HeatIn } from "./tickerHeatmap";
-import { shortDay } from "./volumeAreas";
+import { shortDay, UNUSUAL_MULTIPLE } from "./volumeAreas";
 
 export type ShareTone = "up" | "down" | "warn" | "plain";
 export interface ShareCell { text: string; fill?: "pos" | "neg"; depth?: number; outline?: boolean; bold?: boolean; muted?: boolean }
@@ -126,7 +126,7 @@ export function gammaMapShareCard(symbol: string, h: GammaShareIn): ShareCard | 
   if (h.screen && (view.rows.length > h.screen.rows || view.expiries.length > h.screen.cols)) {
     notes.push("This picture holds more strikes and expirations than the grid on the site. Total and Largest strike are counted over the expirations in this picture, so they can differ from the site's bold strike.");
   }
-  if (areasMarked > 0) notes.push(`"vol" marks an unusual-volume area on the strikes it covers: five-minute bars that traded at least 3 times their usual volume over the last ${h.volumeAreas!.sessions} sessions, with the dollars placed there and the dates (month/day) it traded. Bar volume is on and off exchange together; it does not say who traded or which way.`);
+  if (areasMarked > 0) notes.push(`"vol" marks an unusual-volume area on the strikes it covers, or on the nearest strike when it falls between two: five-minute bars that traded at least ${UNUSUAL_MULTIPLE} times their usual volume over the last ${h.volumeAreas!.sessions} sessions, with the dollars placed there and the dates (month/day) it traded. Bar volume is on and off exchange together; it does not say who traded or which way.`);
   if (h.contractsNoSigma) notes.push(`${h.contractsNoSigma.toLocaleString("en-US")} contracts had no usable implied volatility and are not in the figures.`);
   return {
     file: `gamma-map-${symbol.replace(/[^A-Za-z0-9]/g, "")}`,
