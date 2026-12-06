@@ -74,7 +74,8 @@ interface PivotLevel {
   stackedWith: string[];
   distPct: number;
   side: "above" | "below";
-  tier: "major" | "minor";
+  /** As the server sends it (server/pivotProjection.ts): a magnet or key level is highlighted, a minor one is not. */
+  tier: "magnet" | "key" | "minor";
 }
 
 interface AlphaEvent {
@@ -831,7 +832,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                         <div className="flex items-center gap-2">
                           <span
                             className={`rounded border px-1 py-0 font-mono text-[11px] uppercase tracking-wider ${
-                              l.tier === "major"
+                              l.tier !== "minor"
                                 ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-300"
                                 : "border-border/60 bg-muted/30 text-muted-foreground"
                             }`}

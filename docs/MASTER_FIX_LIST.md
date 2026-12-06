@@ -598,7 +598,7 @@ sources, raw StockTwits posts.
 | C7 | Each level type shows its own record (X7). | OPEN |
 | C8 | Full live read, plan and scope check. | Started 12-05 3:45 AM ET on SNDK at 1280 wide: the summary (call, how to play, options cost) reads well; under it the section ran 5,600 px of paragraphs. #285 puts the five full workups behind closed rows that load when opened. Still to read: the block of read lines between the call and the play card, and phone width |
 | C9 | The outlook card printed pivot codes raw ("callWall", "M-S2"). | #204 merged 2026-11-30: whole-word names with the wrong-side rule; the stack-break line counts kinds of level |
-| C10 | Outlook card for SPX-family symbols: `SPX` asks Schwab for bars under a symbol it does not answer (no pivots); `^GSPC` is rewritten to `GSPC` before the check that handles it. The card's "major" highlight never applies (the server sends magnet / key / minor). Found by review 2026-11-30. | OPEN |
+| C10 | Outlook card for SPX-family symbols: `SPX` asks Schwab for bars under a symbol it does not answer (no pivots); `^GSPC` is rewritten to `GSPC` before the check that handles it. The card's "major" highlight never applies (the server sends magnet / key / minor). Found by review 2026-11-30. | DONE: the symbol half was already fixed in `server/tickerOutlook.ts` (one index name before anything is asked; bars under `$SPX`); the highlight fixed 12-06 (the card now highlights the magnet and key tiers the server sends). Not seen live |
 
 ### 2.4 Models
 
