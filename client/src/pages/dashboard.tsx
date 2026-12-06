@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { stockSessionAt } from "@shared/stockSession";
 import { vixLine } from "@shared/vixLine";
 import TodayCalendarLines from "@/components/TodayCalendarLines";
 import { etTime, etDayTimeLabel } from "@shared/etTime";
@@ -137,6 +138,18 @@ function getMarketStatus(): MarketStatus {
 }
 
 function MarketStatusPill({ status }: { status: MarketStatus }) {
+  // Stocks now trade overnight (9:00 PM to 4:00 AM ET) while options stay on regular hours: when the regular
+  // clock reads CLOSED, the pill says which stock session is running (shared/stockSession.ts).
+  const [stock, setStock] = useState(() => stockSessionAt());
+  useEffect(() => { const id = setInterval(() => setStock(stockSessionAt()), 30_000); return () => clearInterval(id); }, []);
+  if (status === "CLOSED" && (stock.state === "overnight" || stock.state === "pause")) {
+    return (
+      <div className="flex items-center gap-1.5 rounded-full border border-sky-500/50 bg-sky-500/10 px-2 py-0.5 text-sky-300" title={stock.line} data-testid="market-status-overnight">
+        <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+        <span className="font-mono text-[11px] font-semibold tracking-wider">{stock.chip}</span>
+      </div>
+    );
+  }
   const cfg = {
     OPEN: { label: "OPEN", cls: "border-emerald-500/50 bg-emerald-500/10 text-emerald-400", pulse: true },
     "PRE-MARKET": { label: "PRE-MKT", cls: "border-amber-500/50 bg-amber-500/10 text-amber-400", pulse: false },
