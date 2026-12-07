@@ -856,7 +856,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                             + {l.stackedWith.map((c) => pivotName(c, q.data?.pivots?.levels.find((x) => x.label === c)?.side)).join(", ")}
                           </span>
                         )}
-                        <div className="order-2 flex items-center gap-2 font-mono tabular-nums sm:order-3">
+                        <div className="order-2 ml-auto flex items-center gap-2 font-mono tabular-nums sm:order-3">
                           <span className="text-foreground">{fmtMoney(l.price)}</span>
                           <span
                             className={

@@ -359,7 +359,8 @@ function AxisCard({
   leadersLaggards?: LeadersLaggards;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const dirSign = axis.direction === 1 ? "+" : axis.direction === -1 ? "−" : "0";
+  // A balanced axis still has a signed reading: it printed "00.21σ" (a "0" where the sign goes; seen in CI's phone screenshot, 2026-12-07).
+  const dirSign = axis.direction === 1 ? "+" : axis.direction === -1 ? "−" : axis.compositeZ > 0 ? "+" : axis.compositeZ < 0 ? "−" : "";
   const dirColor =
     axis.direction === 1 ? "text-emerald-500"
     : axis.direction === -1 ? "text-red-500"

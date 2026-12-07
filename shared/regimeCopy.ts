@@ -12,6 +12,11 @@ export function regimeWindowWords(w: RegimeWindowKey): string {
   return w === "w13" ? "the last 13 weeks (65 trading days)" : w === "w52" ? "the last 52 weeks (252 trading days)" : "the last 4 weeks (20 trading days)";
 }
 
+/** The same window in short, for a line that sits under a description that already gave the trading days. */
+export function regimeWindowShort(w: RegimeWindowKey): string {
+  return w === "w13" ? "the last 13 weeks" : w === "w52" ? "the last 52 weeks" : "the last 4 weeks";
+}
+
 /** One sentence on RSI for a reader who has not met it. */
 export const RSI_CLAUSE = "RSI is a 0 to 100 gauge of how one-sided the last 14 trading days were: 35 or under means the fund has mostly fallen (stretched lower), 70 or over that it has mostly risen (stretched higher).";
 
@@ -51,7 +56,7 @@ export interface ConstituentNoteIn {
 
 /** The line under a fund's name. */
 export function constituentNote(r: ConstituentNoteIn, w: RegimeWindowKey): string {
-  const win = regimeWindowWords(w);
+  const win = regimeWindowShort(w);
   const rsi = rsiWords(r.rsi);
   if (r.role === "leader") return `Ranked ${r.rank} of ${r.of} in this group: ${signed(r.rocPct)} over ${win}.${rsi ? ` ${rsi}.` : ""}`;
   if (r.role === "mid") return `Middle of the group: ${signed(r.rocPct)} over ${win}.`;

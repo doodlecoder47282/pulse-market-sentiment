@@ -1299,3 +1299,49 @@ Open for the owner:
 - The base path ends on the strongest pin wherever that is within 15% of the price. Keep it (now drawn faint past the move and labelled), limit the search to the move band, or draw a base path only when its end is inside the bull and bear ends.
 - With hand-set odds the right rail still prints the base odds "near" the base path's end even when that end is outside the other two (`shared/scenarioRegions.ts`). Not changed here.
 - The scenario lines under the ladder still say each path "closes" in a 0.1% band around its end.
+
+## 2026-12-07: phone layout sweep (rows inside "More detail" sections), Regime card wording, 3-month chart
+
+Owner, with three iPhone screenshots (about 390 px wide): "some tabs and areas where drop down presents itself is just out of wack and words and not positioning correctly".
+
+Fixed (each is a layout change inside the one component named; no colours or surfaces changed):
+- Chart tab, "Unusual option activity" (`TickerFlowCard.tsx`): each row was three columns on a phone, the middle one a word wide with the dollar badge over it, about 800 px a row. Under 768 px a row is now three lines: strike and type with the dollars on the right; the expiry and days out; the detail as a full-width sentence. Measured in CI at 390 px on six sample contracts that include the owner's row: 87 to 105 px a row, no text element under 80 px wide with more than 3 words, no text over other text.
+- Chart tab, pivot magnets (`TickerOutlookCard.tsx`): "+ Quarterly resistance 3, 45-day ceiling" was a 71 px column four lines deep between the name and the price (measured in CI). The stacked-with line now sits under the name at full width.
+- Trade Desk, "Chart levels against the chain" (`ChartLevelsCard.tsx`, both lists) and the setup log's rows (`SetupLogCard.tsx`): the note sat between a fixed-width level and a tag (67 px by arithmetic, seen in CI's phone screenshot). Under 640 px the level and tag share a line and the note is under them.
+- Signals, "Dealer Gamma Structure" tiles (`dashboard.tsx` `KeyStat`): six tiles shared one row at 50 px each with their numbers printed over each other. Cause: a tile with a definition is a `role="button"`, and the touch rule in `index.css` sets every button's `min-width` to 44 px `!important`, which beat the tile's `min-w-[90px]`. The phone width is now a flex basis (two tiles a row).
+- Cosmos sub-tabs (`CosmosPanel.tsx`): five names printed over each other. Each tab keeps its width and the strip scrolls sideways in its box.
+- Models, chain audit tables (`ChainAudit.tsx`): "loaded 1:45:55 PM ET" was a 49 px cell three lines deep in two tables. One line now; the tables already scroll in their own box.
+- Regime "JPM collar history" (`JPMCollarPanel.tsx`) and Edge Lab "realized vol cones" (`edgelab/IvRvPanel.tsx`): the only two data tables with no scroll box; each now sits in one.
+- Regime axis header (`RegimePanel.tsx`): a balanced axis printed "00.21σ" (a "0" where the sign goes); it prints the reading's sign.
+
+Looked at and left alone:
+- Every other table (27 more files): each already sits in an `.hscroll-contain` box, the site's phone layout for tables (swipe sideways); the one inside the unusual-flow dialog sits in the dialog's own scroll area. The UX audit holds sideways page scroll at 0.
+- Rows that are a fixed label and flowing text (two columns), or whose middle column is a bar, not text: `TickerReadCard` rows, `DeskProtocols` conditions, `TradeDesk` gamma rows and field rows, `OdteMapCard` rows, `EdgeStatsPanel` rows, `CanaryStrip` rows.
+- Rows that already wrap or collapse on a phone: `DeskBoard`, `WhaleFlowPanel`, `Heatseeker` level bands, `ContractBuildList`, `OffExchangeCard`, `TodayPath`.
+- `Outlook.tsx` level list (price, name and source, distance): the middle is about 130 px for a name of two to six words; two lines at most. Not changed.
+- The heat headline's "7,241" over "11 points above the price": tight leading, no ink touching. The macro tape running under its "Sample" and "Details" chips: by design.
+- The 390 px sweep's remaining reports after the fixes: none starved on any of the 12 tabs; the only overlap left on the second run was the gamma tiles above (fixed in the next commit).
+
+Regime "Leaders · Laggards · Catch-up" (`shared/regimeCopy.ts`, new, tested; `server/regime.ts` builds its lines from it):
+- "1 buy" is "1 catch-up".
+- "Rank #1 — leadership name. +5.0% over window, RSI 57." is "Ranked 1 of 10 in this group: +5.0% over the last 4 weeks. RSI 57 (mid-range)."
+- "Catch-up candidate (62/100). RSI 31 (oversold) · -3.2% vs 20DMA · -12.4% from 52W high · gap to leader 6.6pp." is "Catch-up candidate, score 62 of 100. RSI 31 (stretched lower) · 3.2% under its 20-day average · 12.4% under its 52-week high · 6.6 points behind the leader over the last 4 weeks."
+- Each group's description names what it holds and the window with its trading days, says what catch-up means and that the score is hand-set and unchecked, and explains RSI in one sentence. "Where factor money is parked", "where the bid is", "the hot sector" and "catch-up buy candidates" are gone: none of them was measured.
+
+Buy / sell wording found elsewhere (not changed; none is a label):
+- `WhaleFlowPanel.tsx` "Largest single option buys today" and the Signals section label "the largest option buys": a description of trades. The whale rows also print the scanner's BULLISH / BEARISH word.
+- `server/odteAlertEngine.ts` alert text "sell N of M on first touch" and `shared/cryptoPlan.ts` "sell whatever is left after N hours": plan steps. The crypto exit plan is an owner decision (2026-11-03).
+- Counts of on-chain buys and sells on the Crypto tab, dealer-hedging explanations ("dealers buy as spot falls"), grading notes ("a limit sell at the target") and the disclaimer on the method page: descriptions, not instructions.
+
+Models tab, 3-month view:
+- (a) FAST-MOVE ZONE and FASTER ABOVE are two different measures (the heaviest strike of the kind that adds to moves; the first strike above the price where the running total tips to that kind). When they print the same price they now share one label, "FAST-MOVE ZONE / FASTER ABOVE 7,212", each name still its own tap target (`groupLevelsAtSamePrice`).
+- (b) Both dates were right, about different things. The chart's time axis ends on the view's own date: the third Friday three months out, Friday, March 19, 2027. The priced move comes from the listed expiry nearest that date inside the option prices the desk reads for this view, and that window is 100 days (`DTE_MAX.quarterly` in `server/models.ts`). On December 7 the third Friday is 102 days out, so the March 19 expiry is not in the window and the nearest one inside it, February 26, 2027, is priced: a move to a date 21 days before the chart ends. This happens on the first 5 to 12 days of every month (100 of the next 365 days, counted from the calendar). Nothing in the pricing was changed. The note under the odds and the legend under the chart now say it: "The chart runs to Friday, March 19, 2027. The move is priced to Friday, February 26, 2027, the listed expiry nearest that date in the option prices the desk reads: 21 days before the chart's last date. It is the move to that expiry, not to the end of the chart."
+- (c) On a 340 px card the label gutter was a fixed 140 px, which left the plot 158 px (46%). The plot now keeps at least 55% (`chartGutterPx`); names that no longer fit on one line wrap by words (`wrapWords`), and when wrapped names are too tall for the gutter the farthest levels go to the list under the chart. Measured in CI at 390 px on the 3-month view: plot 188 of 340 px, no name touching another or running off the chart, every name a 24 px tap target.
+
+CI: `tests/ux/phone-layout-scan.mjs` runs in the demo step. It gates the unusual-activity rows (390, 768 and 1232 px) and the 3-month chart at 390 px, and reports, for every tab at 390 px with every section, row expander and `<details>` opened, each text element under 80 px wide holding more than 3 words on 3 or more lines and each pair of texts drawn over each other (`rep/demo/phone-sweep.json`, with pictures). The rules are `shared/phoneLayout.ts` (tested). The sweep is a report, not a gate: the sample data does not fill every panel and changes run to run.
+
+Not verified: nothing here has been seen on the live site, with real prices, or on a real iPhone. The sweep saw only what the sample edition fills; panels that need a live Schwab chain or the record (level record, scoreboard, whale tracking, off-exchange levels, weekly range) were measured empty or with their "not shown" line.
+
+Open for the owner:
+- Raise the 3-month chain window from 100 to about 115 days so the third Friday three months out is always inside it. That changes which expiries the 3-month levels count as well as the priced move, so it was not done here.
+- The whale rows' BULLISH / BEARISH word and "largest option buys": keep, or reword as the flow card does ("last trade at the ask").

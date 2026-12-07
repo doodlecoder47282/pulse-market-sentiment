@@ -196,6 +196,9 @@ try {
           if (el.ownerSVGElement || el.tagName === "svg" || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "OPTION") continue;
           const nodes = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim());
           if (!nodes.length || !vis(el) || fixedOrAbs(el)) continue;
+          // The macro tape is a marquee that runs under its own pinned "Sample" and "Details" chips by design
+          // (it has its own check in the demo step): not a row to judge.
+          if (el.closest('[data-testid="macro-ticker-tape"]')) continue;
           const cl = clips(el);
           const boxes = [];
           for (const x of nodes) {
@@ -230,6 +233,8 @@ try {
           if (meet(sorted[i].it, sorted[j].it)) { entry.overlaps.push({ a: sorted[i].it.text.slice(0, 50), b: sorted[j].it.text.slice(0, 50), in: sorted[i].it.tid, ids: [sorted[i].it.id, sorted[j].it.id] }); if (entry.overlaps.length >= 30) break; }
         }
       }
+      if (t === "regime") await p.locator('[data-testid^="toggle-leaders-laggards-"]').first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]").screenshot({ path: `${OUT}/22-regime-leaders-phone.png`, timeout: 8000 }).catch(() => {});
+      if (t === "signals") await p.locator('[data-testid="stat-net-gex"]').first().locator("xpath=..").screenshot({ path: `${OUT}/23-signals-gamma-tiles-phone.png`, timeout: 8000 }).catch(() => {});
       // A picture of each finding with the screen around it (full width, 60 px above and below), at most ten a tab.
       const byId = new Map(found.items.map((it) => [it.id, it]));
       const shots = [...entry.starved.map((s) => [s.id]), ...entry.overlaps.map((o) => o.ids)].slice(0, 10);

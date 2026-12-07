@@ -94,3 +94,13 @@ test("cases the 390 px sweep measured on the sample edition (2026-12-07) are fix
   // Cosmos tab: five sub-tab names printed over each other; each tab now keeps its width and the strip scrolls.
   assert.match(read("CosmosPanel.tsx"), /\.cosmos-panel \.cm-sub-tab \{ flex: 0 0 auto; white-space: nowrap; \}/);
 });
+
+test("the dealer gamma tiles set their phone width as a flex basis, which the 44 px touch rule cannot override", () => {
+  const dash = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
+  const tile = /function KeyStat\([\s\S]*?className=\{`([^`]*)`\}/.exec(dash)?.[1] ?? "";
+  assert.match(tile, /flex-\[1_1_132px\]/);
+  assert.ok(!/\bflex-1\b/.test(tile), "flex-1 (a zero basis) let six tiles share one 310 px row");
+  // The rule that beat min-w-[90px]: still there, and still the reason.
+  const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8");
+  assert.match(css, /\[role="button"\]:not\(\[data-tap-exempt\]\) \{\s*min-width: 44px !important;/);
+});
