@@ -4,12 +4,16 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { defineLevel } from "@shared/levelGlossary";
 
-export default function DefineLevel({ label, value, sub, color, children }: {
+export default function DefineLevel({ label, value, sub, color, dense = false, wrap = false, children }: {
   /** The level's name as drawn. */
   label: string;
   /** Its price, already formatted, and the distance from the current price. */
   value?: string; sub?: string;
   color?: string;
+  /** For rows under 20 px tall (the gamma map): 3 px of padding and a 24 px minimum height, so the box reaches at most 3 px into the rows above and below. Default 6 px. */
+  dense?: boolean;
+  /** The button is a block that holds the whole chip (name and number), so its box is the chip: no padding trick, nothing to overlap. The caller underlines the name itself. */
+  wrap?: boolean;
   /** What to draw in place of the label text (defaults to the label). */
   children?: React.ReactNode;
 }) {
@@ -21,8 +25,12 @@ export default function DefineLevel({ label, value, sub, color, children }: {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        // The words can be 10 px tall; the invisible pad adds 6 px above and below (about 22 px in all) and stays inside its own row.
-        className="relative inline cursor-help after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] appearance-none border-0 bg-transparent p-0 text-left font-[inherit] uppercase tracking-[inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
+        // A word inside text is an inline target. Without this the site's touch rule (index.css) forces every button to
+        // 44 x 44 px on a phone, which blew a 10 px mark up to a 44 px row (seen live on the Signals tiles: 100 x 44).
+        data-tap-exempt
+        // The words can be 10 px tall. Padding makes the button itself at least 24 px tall and wide (the UX audit measures the
+        // real box), and an equal negative margin cancels it in the flow, so the layout does not move.
+        className={`${wrap ? "block w-full py-0" : `inline-block min-w-[24px] underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary ${dense ? "-my-[3px] min-h-[24px] py-[3px]" : "-my-[6px] py-[6px]"}`} cursor-help appearance-none border-0 bg-transparent px-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary`}
         aria-label={`What ${d.name.toLowerCase()} means`}
         data-testid={`define-level-${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
       >
@@ -31,8 +39,8 @@ export default function DefineLevel({ label, value, sub, color, children }: {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="mx-auto max-w-xl rounded-t-2xl border-x border-t border-primary/30 bg-background px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="define-level-sheet">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
-          {/* Right padding keeps the price clear of the sheet's close button (seen live: it sat on top of the last digits). */}
-          <div className="flex items-baseline justify-between gap-3 pr-9">
+          {/* Right padding keeps the price clear of the sheet's close button, which is 45 px wide on a phone (seen live twice: 36 px of padding still overlapped by 4 px). */}
+          <div className="flex items-baseline justify-between gap-3 pr-14">
             <SheetTitle className="font-mono text-[13px] font-semibold uppercase tracking-[0.18em] text-primary">{d.name}</SheetTitle>
             {value ? (
               <div className="text-right font-mono">

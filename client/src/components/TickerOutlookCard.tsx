@@ -22,6 +22,7 @@
 // Locked rules: no localStorage, no emojis, peer-to-peer voice, no "scrape".
 // TanStack v5 object form + array query keys + apiRequest.
 
+import DefineLevel from "@/components/DefineLevel";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -844,7 +845,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                           </span>
                           {l.confluence > 1 && (
                             <span className="font-mono text-[11px] text-amber-300">
-                              x{l.confluence}
+                              <DefineLevel label={l.tier === "magnet" ? "magnet" : "key level"}>x{l.confluence}</DefineLevel>
                             </span>
                           )}
                           {l.stackedWith.length > 0 && (
