@@ -699,14 +699,15 @@ jobs:
           //   layer of three pools that takes no taps, nothing widens the page;
           // - the colour is there to see: the gap beside the cards is warm (red minus blue) at every preset, and a
           //   card's own pixels are warmer at Clear than at Solid (bluer, with the read forced to the calm side);
-          // - no text sits straight on the backdrop: every tab at 390, 768 and 1232 px;
+          // - no text sits straight on the backdrop: every tab at 390, 768 and 1232 px (a failure names the text);
           // - the Settings control works. Screenshots of Signals, Models and Crypto at each preset.
           const GTABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-          async function glassOpen(vp, value, calm) {
+          async function glassOpen(vp, value, side) {
             const ctx = await b.newContext({ viewport: vp });
             await ctx.addInitScript((v) => { try { localStorage.setItem("batcave:glass", v); } catch {} }, value);
-            if (calm) await ctx.route("**/api/regime/headline", async (route) => {
-              try { const r = await route.fetch(); const j = await r.json(); if (j && j.inputs) j.inputs.gexRegime = "long_gamma"; await route.fulfill({ response: r, json: j }); }
+            // The sample read changes sides through the day; each check names the side it measures.
+            await ctx.route("**/api/regime/headline", async (route) => {
+              try { const r = await route.fetch(); const j = await r.json(); if (j && j.inputs) j.inputs.gexRegime = side; await route.fulfill({ response: r, json: j }); }
               catch { await route.continue().catch(() => {}); }
             });
             const p = await ctx.newPage();
@@ -749,7 +750,7 @@ jobs:
           const glassShots = {};
           for (const [name, value, alpha] of [["clear", "0", 0.55], ["frosted", "0.5", 0.775], ["solid", "1", 1]]) {
             try {
-              const { ctx: gctx, p: gl } = await glassOpen({ width: 390, height: 844 }, value, false);
+              const { ctx: gctx, p: gl } = await glassOpen({ width: 390, height: 844 }, value, "short_gamma");
               const g = await gl.evaluate(() => {
                 const alphaOf = (el) => { if (!el) return null; const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(",").map(Number); return p.length > 3 ? p[3] : 1; };
                 const blurOf = (el) => { if (!el) return null; const cs = getComputedStyle(el); return cs.backdropFilter || cs.webkitBackdropFilter || "none"; };
@@ -781,7 +782,7 @@ jobs:
               const near = (a, b) => a != null && Math.abs(a - b) < 0.01;
               const okG = Number(g.value) === Number(value) && near(g.card, alpha) && g.cardBlur === "none" && g.header != null && g.header >= 0.82 - 0.01
                 && (name === "solid" ? g.headerBlur === "none" && g.solidAttr === "solid" : /blur/.test(g.headerBlur))
-                && g.pools === 3 && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX && g.dimmed <= 12
+                && g.pools === 3 && g.mood === "warm" && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX && g.dimmed <= 12
                 && gutter[0] - gutter[2] >= 20;
               console.log((okG ? "PASS" : "FAIL") + ` liquid glass ${name} at 390px: ` + JSON.stringify({ ...g, gutter, cardPx }));
               for (const t of ["models", "crypto"]) {
@@ -822,7 +823,7 @@ jobs:
           } catch (e) { console.log("FAIL liquid glass tint through a card: " + String(e && e.message || e).split("\n")[0]); }
           // The calm side (dealer hedging leaning against moves), forced on the strip's own read: blue and teal.
           try {
-            const { ctx: cctx, p: cp } = await glassOpen({ width: 390, height: 844 }, "0", true);
+            const { ctx: cctx, p: cp } = await glassOpen({ width: 390, height: 844 }, "0", "long_gamma");
             const mood = await cp.locator('[data-testid="glass-backdrop"]').getAttribute("data-mood");
             await cp.screenshot({ path: "rep/demo/20-glass-calm-clear-390-signals.png", fullPage: false });
             const gutter = await glassMean(cp, { x: 2, y: 430, width: 6, height: 60 });
@@ -845,7 +846,7 @@ jobs:
           let glassBare = 0;
           for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1232, height: 800 }]) {
             try {
-              const { ctx: bctx, p: bp } = await glassOpen(vp, "0", false);
+              const { ctx: bctx, p: bp } = await glassOpen(vp, "0", "short_gamma");
               for (const t of GTABS) {
                 await glassTab(bp, t);
                 const r = await bp.evaluate(() => {
@@ -873,15 +874,15 @@ jobs:
                   return { n, bare: bare.length, samples: bare.slice(0, 8) };
                 });
                 glassBare += r.bare;
-                console.log(`NOTE bare text ${vp.width}px ${t}: ${r.bare} of ${r.n}` + (r.bare ? " " + JSON.stringify(r.samples) : ""));
+                console.log(`${r.bare ? "FAIL" : "PASS"} no text straight on the backdrop at ${vp.width}px ${t}: ${r.bare} of ${r.n}` + (r.bare ? " " + JSON.stringify(r.samples) : ""));
               }
               if (vp.width !== 390) { await glassTab(bp, "signals"); await bp.evaluate(() => window.scrollTo(0, 0)); await bp.waitForTimeout(500); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-signals.png`, fullPage: false }); await glassTab(bp, "crypto"); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-crypto.png`, fullPage: false }); }
               await bctx.close();
             } catch (e) { console.log(`FAIL liquid glass bare-text scan at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
           }
-          console.log("NOTE bare text total: " + glassBare);
+          console.log("bare text total: " + glassBare);
           try {
-            const { ctx: wctx, p: gw } = await glassOpen({ width: 1232, height: 800 }, "0.5", false);
+            const { ctx: wctx, p: gw } = await glassOpen({ width: 1232, height: 800 }, "0.5", "short_gamma");
             await gw.screenshot({ path: "rep/demo/20-glass-frosted-1232.png", fullPage: false });
             await wctx.close();
           } catch (e) { console.log("glass laptop screenshot not taken: " + String(e && e.message || e).split("\n")[0]); }

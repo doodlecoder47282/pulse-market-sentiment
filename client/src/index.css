@@ -1628,6 +1628,11 @@ body, #root, .batcave-shell { background-color: transparent; }
   background-color: hsl(var(--background) / var(--bc-a-surface));
   border-radius: 8px;
 }
+/* A tab with no card in it at all (Cosmos draws its own panels) is plated whole. */
+:where(.batcave-shell main [role="tabpanel"]:not(:has(.bc-glass-card, .bg-card, .bc-surface))) {
+  background-color: hsl(var(--background) / var(--bc-a-surface));
+  border-radius: 8px;
+}
 /* A plain plate gets 4 px of the same colour around it, so words do not touch its edge (no layout change). */
 :where(.batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
   box-shadow: 0 0 0 4px hsl(var(--background) / var(--bc-a-surface));
@@ -1649,10 +1654,6 @@ body, #root, .batcave-shell { background-color: transparent; }
 .dark[data-bg="graphite"] {
   --primary: 216 100% calc(72% + 4% * (1 - var(--bc-glass)));
 }
-
-/* The Signals heat headline is opaque and ends in near-black; the card under it is glass. The first block
-   after it starts at the same near-black and clears over 72 px, so there is no edge between the two. */
-.dark .bc-surface .bc-heat + * { background-image: linear-gradient(180deg, #070708 0%, rgba(7, 7, 8, 0) 72px); background-repeat: no-repeat; }
 
 /* Chart plates. Lines, gridlines, labels and numbers are drawn above the plate at full strength. */
 .batcave-shell main .recharts-wrapper,

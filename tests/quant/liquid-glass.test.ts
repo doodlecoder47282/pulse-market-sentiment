@@ -283,7 +283,7 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: brightness\(calc\(1 - var\(--bc-a-surface\)\)\);/gm)].length, 1);
   assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip border-y border-border\/50 py-1\.5"/, "the tape's loading and failed lines sit on a strip");
   assert.match(read("client/src/components/RegimeHeadline.tsx"), /className="bc-glass-strip border-b border-border px-4 py-2/, "the strip's loading and error lines too");
-  assert.match(glassCss, /\.dark \.bc-surface \.bc-heat \+ \* \{ background-image: linear-gradient\(180deg, #070708 0%, rgba\(7, 7, 8, 0\) 72px\);/, "no edge under the Signals heat headline");
+  assert.ok(glassCss.includes(`:where(.batcave-shell main [role="tabpanel"]:not(:has(${S}))) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a tab with no card is plated whole");
   const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
   for (const sel of ["\n  .bc-glass-card {", "\n  .bc-glass-strip {", "\n.batcave-shell main .recharts-wrapper,"]) {
     assert.ok(!/backdrop-filter/.test(block(sel, layer)), sel);
