@@ -1025,3 +1025,16 @@ What this means for the desk, read from the code:
 - Fixed in this change: the header pill read CLOSED all night. It now reads OVERNIGHT (or PAUSE) with the session's hours, the trade date, and that options are closed, from `shared/stockSession.ts` (pure, 5 tests, including the holiday rule and Friday's end).
 
 Not verified, to check tonight after 9:00 PM ET and Monday: whether Schwab's quote feed carries overnight trades at all; whether its daily bars or volumes change (a daily bar that starts to include overnight volume would shift the average day of trading used by the positioning line and the unusual-volume baseline); the late session's end on a half day; whether the header's % change jumps at 9:00 PM (overnight trades carry the next trade date, so Schwab may roll the change's base then, and `sources.ts` picks the base by calendar day); whether any line dates an overnight trade by its calendar day where the trade date is meant (`priceSession` in `shared/tickerRead.ts` uses the calendar day; callers prefer the regular-session price, so not confirmed as a live problem). Open, not built: any reading that uses the overnight move itself (for example the overnight change against the range options priced at the close).
+
+## 2026-12-06, 11:00 PM ET: owner direction, touch and look first
+
+Owner: hold the master list; make every tab click and swipe flawlessly on any screen; the Batcave's own look (chosen over a saved design system), with the feel of iOS and the best options sites; numbers and wording in one Batcave style; every level can be tapped for its definition. Phone navigation chosen by the owner: swipe the page, with the bottom strip following.
+
+Read on the live site at 390 x 844 before changing anything: 12 tabs in one bottom strip 895 px wide (five visible), each 44 px tall; the strip scrolls and centres the selected tab and respects the safe area; the page content itself did not respond to a sideways swipe at all.
+
+Step 1 (this change): swipe left or right anywhere on the page to change tab, under 1024 px wide.
+- Rules in `shared/swipeNav.ts` (pure, 6 tests): at least twice as far across as up or down; the larger of 56 px and 18% of the screen, or a flick of 32 px at 0.5 px per ms; within 0.7 s; one finger; no wrap-around at the ends.
+- Never taken from something that moves sideways by itself: a wide table, a canvas chart, a slider, the tab strip, a dialog, a text field, or anything marked `data-no-swipe`. A swipe that selected text is ignored.
+- The new tab slides in 28 px from the side the finger came from in 180 ms (off under reduced motion) and starts at its top; the strip follows.
+
+Next steps, not built: tap any level for its definition; one style for numbers and level names; a pass over each tab at phone, tablet and laptop sizes.

@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useSwipeTabs } from "@/hooks/useSwipeTabs";
 import { stockSessionAt } from "@shared/stockSession";
 import { vixLine } from "@shared/vixLine";
 import TodayCalendarLines from "@/components/TodayCalendarLines";
@@ -292,6 +293,16 @@ export default function Dashboard() {
     return () => clearInterval(id);
   }, []);
 
+  // Swipe left or right on the page to change tab on touch layouts (rules in shared/swipeNav.ts). The new
+  // tab slides in from the side the finger came from and starts at its top.
+  const mainRef = useRef<HTMLElement | null>(null);
+  const [swipeDir, setSwipeDir] = useState<-1 | 0 | 1>(0);
+  useSwipeTabs(mainRef, MOBILE_TAB_KEYS, activeTab, (next, dir) => {
+    setSwipeDir(dir);
+    setActiveTab(next);
+    window.scrollTo({ top: 0 });
+  });
+
   // Keep the active tab centered in both scrollable nav strips — the strip
   // follows the finger instead of leaving the selection off-screen.
   useEffect(() => {
@@ -527,7 +538,7 @@ export default function Dashboard() {
       {/* Ticker tape — flows across the top under the header on every tab */}
       <MacroTicker />
 
-      <main className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
+      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="w-full">
           {/* Desktop tab bar — single inline row. Hidden on mobile (replaced by bottom-nav). */}
@@ -1190,7 +1201,7 @@ export default function Dashboard() {
         data-testid="mobile-bottom-nav"
         aria-label="Mobile tab navigation"
       >
-        <MobileTabBar activeTab={activeTab} onSelect={setActiveTab} />
+        <MobileTabBar activeTab={activeTab} onSelect={(k) => { setSwipeDir(0); setActiveTab(k); }} />
       </nav>
     </div>
   );
@@ -1280,6 +1291,9 @@ const MOBILE_TABS: { key: TabKey; label: string }[] = [
   { key: "edgelab", label: "Edge Lab" },
   { key: "crypto", label: "Crypto" },
 ];
+
+/** The order a swipe walks: the same order as the strip. */
+const MOBILE_TAB_KEYS: readonly TabKey[] = MOBILE_TABS.map((t) => t.key);
 
 function MobileTabBar({ activeTab, onSelect }: { activeTab: TabKey; onSelect: (k: TabKey) => void }) {
   return (
