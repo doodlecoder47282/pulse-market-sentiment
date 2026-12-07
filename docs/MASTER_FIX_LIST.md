@@ -1299,3 +1299,34 @@ Open for the owner:
 - The base path ends on the strongest pin wherever that is within 15% of the price. Keep it (now drawn faint past the move and labelled), limit the search to the move band, or draw a base path only when its end is inside the bull and bear ends.
 - With hand-set odds the right rail still prints the base odds "near" the base path's end even when that end is outside the other two (`shared/scenarioRegions.ts`). Not changed here.
 - The scenario lines under the ladder still say each path "closes" in a 0.1% band around its end.
+
+## 2026-12-07: liquid glass shell (app-wide surfaces, backdrop, Settings control)
+
+Owner: "make it smooth ... the way ios feels its much more elegant ... we are not to copy here ... a liquid glass thing in settings where we can change the opacity of it". Answers: everything turns to glass, charts included; slow heat behind it that follows the read; a slider and three presets saved on each device; the shell first, each tab's wording and layout later. This is the shell only: no wording, data, logic or tab layout changed.
+
+What changed:
+- `shared/glass.ts` (new): one number, 0 (Clear) to 1 (Solid), and the only place that turns it into alphas. Floors (the alpha at Clear; everything is opaque at Solid): dark themes card 0.55, chart 0.68, sheet 0.72, header and tab bar 0.82; light theme card 0.55, chart 0.68, sheet 0.90, header 0.90. Frosted (0.5) is the default: card 0.775, chart 0.84, sheet 0.86, header 0.91. Also the backdrop colours and the contrast arithmetic.
+- `client/src/index.css`, block "Batcave liquid glass": `--bc-glass` on `<html>` drives `--bc-a-surface`, `--bc-a-chart`, `--bc-a-sheet`, `--bc-a-chrome`, `--bc-glass-bg`, `--bc-glass-blur` (26 px at Clear to 12 px at Solid) and `--bc-glass-border`. Classes: `.bc-glass` (blurred, with its `-webkit-` twin), `.bc-glass--sheet`, `.bc-glass-strip`, `.bc-glass-card`, `.bc-chart`.
+- Glass with blur (the page scrolls under them, or they float over it): the header, the regime strip, the phone tab bar, every dialog and bottom sheet (the level definition sheet included).
+- Glass without blur: the shared card (`ui/card.tsx`, about 130 cards on the 12 tabs) and every plain `bg-card` panel inside the page, the trade environment strip, the tape, the desktop tab row, chart plates (every Recharts chart, the candlestick charts, the Models path chart, the coin and stock projection charts, the 0DTE cone), and in the dark themes the Signals card and the phone pill bar. Only the backdrop is ever behind these, and it is already soft, so a blur would cost one layer per card and show nothing; it would also make every card a stacking context.
+- Not glass, on purpose: menus, tooltips and toasts (small text over whatever is under them); pinned table cells (rows scroll under them); the Signals heat headline (it has its own heat); the embedded TradingView chart (another site's frame); heatmap and 3D surface cells (the colour is the data); charts that already sat on their own dark plate (the multi-day cone, the pivot projection, the Outlook chart) keep that plate.
+- `client/src/components/GlassBackdrop.tsx` (new): one fixed layer behind the app, three soft pools, 34, 46 and 58 seconds per cycle, transform only, stopped while the tab is hidden, off under reduced motion. Colours follow the strip's own read (`/api/regime/headline`, `inputs.gexRegime`, no extra request): amber and ember when dealer hedging leans with moves, blue and teal when it leans against them, a dimmer amber when that side was not read. No red.
+- `client/src/components/GlassPicker.tsx` (new), in both Settings dialogs under Background style: Solid, Frosted, Clear, a slider, a preview with a number and a level name, Reset. Saved as `batcave:glass` in localStorage inside try/catch; `client/index.html` applies it before first paint.
+- Reduced transparency or increased contrast on the device forces Solid and hides the backdrop; Settings says so and disables the control.
+- Light theme: its own glass (white panels over pale pools). The Signals card and the pill bar are near-black in every theme, so there they stay solid.
+- Pressed buttons and tabs: the existing 0.97 scale, now with a slight brightening, 180 ms ease-out. Surface colour changes ease out in 200 ms.
+
+Contrast, computed (tests/quant/liquid-glass.test.ts, every slider position in steps of 0.01, every mood, all three pools stacked at full strength):
+- Dark themes (navy, graphite, black): body, grey label, accent, amber-500 and Signals amber text on the bare page, on a card, on a chart, on the header over the backdrop and over the Signals amber bar, and on a sheet over a dimmed white page. Worst case 4.63:1 (navy, warm, the blue accent text on the bare page). Grey label text is 5.21:1 or better, amber-500 text 5.56:1 or better, body text 10.88:1 or better.
+- Light theme: body and grey label text. Worst case 4.58:1 (grey label on a sheet over a dimmed black page at Clear).
+- The binding limit turned out to be the backdrop, not the cards: some text sits on the page with no card under it, so the pools are dim enough for that text. Every surface only adds the card colour on top.
+
+Not covered by the arithmetic: text that was already under 4.5:1 before this change (for example amber at 80% strength in the header, or amber text in the light theme); a large white block passing under the header in a dark theme (none exists today; at Clear, over pure white, the grey label text would be 4.48:1 and the navy theme's blue accent text 3.89:1); the `saturate(150%)` on the blur, which the header's floor leaves room for but the test does not model.
+
+Checked: CI's demo edition loads each preset at 390 px and measures the saved value, the card alpha (0.55, 0.775, 1), that cards do not blur and the header does (not at Solid), three pools, no taps on the backdrop and no sideways scroll; it drives the Settings control (Clear, then Reset) and saves screenshots (`rep/demo/20-glass-*.png`).
+
+Not verified: not seen on a real iPhone or in the iOS web view; frame rate while scrolling was not measured; the forced-Solid path was not run in a browser (the media queries are in the stylesheet and the tests read them); the light theme was not screenshotted.
+
+Open for the owner:
+- The heat is deliberately dim so that text with no card under it stays readable. A stronger glow needs every loose line of text on the 12 tabs to sit on a plate first; that belongs to the per-tab passes.
+- Panels take the colour of the chosen Background style (navy by default), so Solid is exactly the look before this change. The alternative is near-black panels on every background style, as on the Signals card.

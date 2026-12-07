@@ -28,6 +28,7 @@ import Gauge from "@/components/Gauge";
 import Logo from "@/components/Logo";
 import { BatmanLogoSmall } from "@/components/BatmanLogo";
 import RegimeHeadline from "@/components/RegimeHeadline";
+import GlassBackdrop from "@/components/GlassBackdrop";
 import TradeEnvironmentStrip from "@/components/TradeEnvironmentStrip";
 import ThermalHeatmap from "@/components/ThermalHeatmap";
 import OfiHistogram from "@/components/OfiHistogram";
@@ -393,11 +394,14 @@ export default function Dashboard() {
       <ShortcutsModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       {/* Schwab settings dialog */}
+      {/* Liquid glass: the slow colour pools behind every tab (index.css, "Batcave liquid glass") */}
+      <GlassBackdrop />
+
       <SchwabSettings open={settingsOpen} onOpenChange={setSettingsOpen} />
 
       {/* Header */}
       <header
-        className="sticky top-0 z-10 border-b border-border bg-background md:bg-background/80 md:backdrop-blur"
+        className="sticky top-0 z-10 border-b bc-glass"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <DemoStrip />
@@ -555,7 +559,7 @@ export default function Dashboard() {
               or overflow the page when the labels do not all fit. */}
           <div className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">
             <TabsList
-              className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-0.5 p-1 xl:h-12 xl:gap-1 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
+              className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-0.5 bg-[hsl(var(--muted)/var(--bc-a-surface))] p-1 transition-colors duration-200 xl:h-12 xl:gap-1 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
               data-testid="tabs-dashboard"
             >
               <TabsTrigger value="signals" data-testid="tab-signals" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Signals</TabsTrigger>
@@ -1200,7 +1204,7 @@ export default function Dashboard() {
 
       {/* Mobile bottom-nav — fixed, horizontally scrollable, every tab, swipe left and right */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass lg:hidden"
         style={{
           paddingBottom: "env(safe-area-inset-bottom)",
           paddingLeft: "env(safe-area-inset-left)",

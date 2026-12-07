@@ -693,6 +693,73 @@ jobs:
               await mp.close();
             } catch (e) { console.log(`FAIL models path chart at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
           }
+          // Liquid glass (owner, 2026-12-07): the three presets on a phone. The saved value is applied before first
+          // paint, the shared card takes the alpha shared/glass.ts gives for it (0.55 Clear, 0.775 Frosted, 1 Solid),
+          // only pinned surfaces blur, the backdrop is one layer of three pools that takes no taps, and nothing
+          // widens the page. One screenshot per preset, one of the Settings control, one at laptop width.
+          for (const [name, value, alpha] of [["clear", "0", 0.55], ["frosted", "0.5", 0.775], ["solid", "1", 1]]) {
+            try {
+              const gctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+              await gctx.addInitScript((v) => { try { localStorage.setItem("batcave:glass", v); } catch {} }, value);
+              const gl = await gctx.newPage();
+              await gl.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+              await gl.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+              await gl.locator('[data-testid="glass-backdrop"]').waitFor({ state: "attached", timeout: 30000 });
+              await gl.waitForTimeout(3000);
+              const g = await gl.evaluate(() => {
+                const alphaOf = (el) => { if (!el) return null; const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(",").map(Number); return p.length > 3 ? p[3] : 1; };
+                const blurOf = (el) => { if (!el) return null; const cs = getComputedStyle(el); return cs.backdropFilter || cs.webkitBackdropFilter || "none"; };
+                const back = document.querySelector('[data-testid="glass-backdrop"]');
+                // A probe with the shared card's class: a real card may carry its own tint.
+                const card = document.createElement("div"); card.className = "bc-glass-card"; document.querySelector("main").appendChild(card);
+                const cardAlpha = alphaOf(card), cardBlur = blurOf(card); card.remove();
+                return {
+                  cards: document.querySelectorAll("main .bc-glass-card").length,
+                  value: getComputedStyle(document.documentElement).getPropertyValue("--bc-glass").trim(),
+                  solidAttr: document.documentElement.getAttribute("data-glass"),
+                  card: cardAlpha, cardBlur,
+                  header: alphaOf(document.querySelector("header")), headerBlur: blurOf(document.querySelector("header")),
+                  nav: alphaOf(document.querySelector('[data-testid="mobile-bottom-nav"]')),
+                  pools: back ? back.children.length : 0, mood: back ? back.getAttribute("data-mood") : null,
+                  backTaps: back ? getComputedStyle(back).pointerEvents : null, backHidden: back ? back.getAttribute("aria-hidden") : null,
+                  body: getComputedStyle(document.body).backgroundColor,
+                  overflowX: document.documentElement.scrollWidth > innerWidth,
+                };
+              });
+              await gl.screenshot({ path: `rep/demo/20-glass-${name}-390.png`, fullPage: false });
+              const near = (a, b) => a != null && Math.abs(a - b) < 0.01;
+              const okG = Number(g.value) === Number(value) && near(g.card, alpha) && g.cardBlur === "none" && g.header != null && g.header >= 0.82 - 0.01
+                && (name === "solid" ? g.headerBlur === "none" && g.solidAttr === "solid" : /blur/.test(g.headerBlur))
+                && g.pools === 3 && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX;
+              console.log((okG ? "PASS" : "FAIL") + ` liquid glass ${name} at 390px: ` + JSON.stringify(g));
+              if (name === "frosted") {
+                // Settings: the control is in the dialog, the slider moves the value, and Reset returns to Frosted.
+                await gl.locator('[data-testid="button-settings"]').first().click({ timeout: 5000 });
+                await gl.locator('[data-testid="glass-picker"]').waitFor({ timeout: 10000 });
+                await gl.locator('[data-testid="glass-picker"]').scrollIntoViewIfNeeded();
+                await gl.locator('[data-testid="glass-preset-clear"]').click({ timeout: 5000 });
+                await gl.waitForTimeout(400);
+                const afterClear = await gl.evaluate(() => ({ v: getComputedStyle(document.documentElement).getPropertyValue("--bc-glass").trim(), saved: localStorage.getItem("batcave:glass"), num: document.querySelector('[data-testid="glass-preview-number"]')?.textContent, name: document.querySelector('[data-testid="glass-preview-name"]')?.textContent }));
+                await gl.screenshot({ path: "rep/demo/20-glass-settings-clear-390.png", fullPage: false });
+                await gl.locator('[data-testid="glass-reset"]').click({ timeout: 5000 });
+                await gl.waitForTimeout(400);
+                const afterReset = await gl.evaluate(() => ({ v: getComputedStyle(document.documentElement).getPropertyValue("--bc-glass").trim(), saved: localStorage.getItem("batcave:glass"), name: document.querySelector('[data-testid="glass-preview-name"]')?.textContent, sliderH: Math.round(document.querySelector('[data-testid="glass-slider"]').getBoundingClientRect().height), overflowX: document.documentElement.scrollWidth > innerWidth }));
+                await gl.screenshot({ path: "rep/demo/20-glass-settings-frosted-390.png", fullPage: false });
+                const okS = Number(afterClear.v) === 0 && afterClear.saved === "0" && afterClear.num === "100" && afterClear.name === "Clear"
+                  && Number(afterReset.v) === 0.5 && afterReset.saved === "0.5" && afterReset.name === "Frosted" && afterReset.sliderH >= 44 && !afterReset.overflowX;
+                console.log((okS ? "PASS" : "FAIL") + " liquid glass Settings control at 390px: " + JSON.stringify({ afterClear, afterReset }));
+              }
+              await gctx.close();
+            } catch (e) { console.log(`FAIL liquid glass ${name} at 390px: ` + String(e && e.message || e).split("\n")[0]); }
+          }
+          try {
+            const gw = await b.newPage({ viewport: { width: 1232, height: 800 } });
+            await gw.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+            await gw.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+            await gw.waitForTimeout(3000);
+            await gw.screenshot({ path: "rep/demo/20-glass-frosted-1232.png", fullPage: false });
+            await gw.close();
+          } catch (e) { console.log("glass laptop screenshot not taken: " + String(e && e.message || e).split("\n")[0]); }
           await b.close();
           JS
           DEMO_BASE="$B" node demo-shot.mjs 2>&1 | tee rep/demo/shot.log

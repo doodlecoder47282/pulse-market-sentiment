@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { GLASS_DEFAULT, GLASS_STORAGE_KEY, clampGlass } from "@shared/glass";
 
 type Theme = "light" | "dark";
 
@@ -26,6 +27,28 @@ function getInitialBackground(): BackgroundStyle {
   return "navy";
 }
 
+/** Liquid glass: the saved value (0 Clear to 1 Solid), or Frosted when nothing usable is saved or storage is blocked. */
+function getInitialGlass(): number {
+  try {
+    const v = window.localStorage.getItem(GLASS_STORAGE_KEY);
+    if (v != null) return clampGlass(v);
+  } catch { /* storage blocked: default */ }
+  return GLASS_DEFAULT;
+}
+
+/** Why the panels are held solid whatever is saved: the device asked for it. Null when they are not. */
+export type GlassForcedBy = "reduced-transparency" | "more-contrast" | null;
+const FORCED_QUERIES: { q: string; by: Exclude<GlassForcedBy, null> }[] = [
+  { q: "(prefers-reduced-transparency: reduce)", by: "reduced-transparency" },
+  { q: "(prefers-contrast: more)", by: "more-contrast" },
+];
+function readGlassForced(): GlassForcedBy {
+  try {
+    for (const f of FORCED_QUERIES) if (window.matchMedia(f.q).matches) return f.by;
+  } catch { /* no matchMedia: not forced */ }
+  return null;
+}
+
 interface ThemeContextValue {
   theme: Theme;
   toggleTheme: () => void;
@@ -34,6 +57,10 @@ interface ThemeContextValue {
   toggleCompact: () => void;
   background: BackgroundStyle;
   setBackground: (b: BackgroundStyle) => void;
+  /** Liquid glass: how solid the panels are, 0 (Clear) to 1 (Solid). Saved on this device. */
+  glass: number;
+  setGlass: (v: number) => void;
+  glassForcedBy: GlassForcedBy;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -58,6 +85,31 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setBackgroundState(b);
     try { window.localStorage.setItem(BG_KEY, b); } catch { /* per-device convenience only */ }
   };
+
+  const [glass, setGlassState] = useState<number>(getInitialGlass);
+  const [glassForcedBy, setGlassForcedBy] = useState<GlassForcedBy>(readGlassForced);
+  const setGlass = (v: number) => {
+    const c = clampGlass(v);
+    setGlassState(c);
+    try { window.localStorage.setItem(GLASS_STORAGE_KEY, String(c)); } catch { /* per-device convenience only */ }
+  };
+
+  // One custom property drives every surface (index.css, "Batcave liquid glass"). client/index.html sets the
+  // same two things before first paint, so there is no flash; this keeps them in step after a change.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--bc-glass", String(glass));
+    if (glass >= 0.995 || glassForcedBy) root.setAttribute("data-glass", "solid");
+    else root.removeAttribute("data-glass");
+  }, [glass, glassForcedBy]);
+
+  useEffect(() => {
+    let lists: MediaQueryList[] = [];
+    try { lists = FORCED_QUERIES.map((f) => window.matchMedia(f.q)); } catch { return; }
+    const onChange = () => setGlassForcedBy(readGlassForced());
+    for (const l of lists) l.addEventListener?.("change", onChange);
+    return () => { for (const l of lists) l.removeEventListener?.("change", onChange); };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-bg", background);
@@ -87,7 +139,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const toggleCompact = () => setCompact((c) => !c);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, compact, toggleCompact, background, setBackground }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, compact, toggleCompact, background, setBackground, glass, setGlass, glassForcedBy }}>
       {children}
     </ThemeContext.Provider>
   );

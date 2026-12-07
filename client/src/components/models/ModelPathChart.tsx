@@ -169,7 +169,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
           </div>
         ) : box.w > 0 && (
           <>
-            <svg width={box.w} height={box.h} className="absolute inset-0" role="img"
+            <svg width={box.w} height={box.h} className="bc-chart absolute inset-0" role="img"
               aria-label={`Three projection paths from ${chartPrice(spot)}: ${ends.map((e) => e.label.head.toLowerCase()).join(", ")}. Each ends on a level. Not a forecast.`}>
               {/* Which side of the turning point: a faint tint, named in the legend. */}
               {gammaZone === "y-" && zeroGamma != null && yOf(zeroGamma) < plotB && (

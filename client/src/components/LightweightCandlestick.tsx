@@ -348,7 +348,7 @@ export default function LightweightCandlestick({
       data-gamma-callwall={showGamma && gamma && gamma.callWall != null ? String(gamma.callWall) : ""}
       data-last-close={candles.length ? String(candles[candles.length - 1].c) : ""}
     >
-      <div ref={containerRef} style={{ height, width: "100%" }} />
+      <div ref={containerRef} className="bc-chart" style={{ height, width: "100%" }} />
       <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
         <span>Lightweight Charts · TradingView open-source</span>
         {candles.length > 0 && <span>{candles.length} candles</span>}

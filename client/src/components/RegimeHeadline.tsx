@@ -79,7 +79,9 @@ export default function RegimeHeadline() {
       // good (owner, 2026-12-06); there it scrolls away with the page.
       // Solid behind the tint (owner, 2026-12-07, on a tall iPhone where it does pin): it was a 15% tint over
       // a 40% backdrop, so the page's text read through it and was cut mid-line under it.
-      className="z-[9] bg-background [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-[57px]"
+      // Liquid glass (2026-12-07): the strip is glass like the header. It never drops under 82% of the page colour
+      // and what passes under it is blurred, so no line of the page can be read through it (shared/glass.ts).
+      className="z-[9] bc-glass [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-[57px]"
       data-testid="regime-headline"
     >
       <div className={`border-b ${style.bar}`}>

@@ -220,7 +220,7 @@ export function MacroTicker() {
   return (
     <div>
     <div
-      className="relative flex min-h-[44px] items-center overflow-hidden border-y border-border/50 bg-gradient-to-r from-black/40 via-black/20 to-black/40 py-2"
+      className="bc-glass-strip relative flex min-h-[44px] items-center overflow-hidden border-y border-border/50 bg-gradient-to-r from-black/40 via-black/20 to-black/40 py-2"
       data-testid="macro-ticker-tape"
     >
       {/* Tap-accessible row details (tooltips do not work on phones). */}

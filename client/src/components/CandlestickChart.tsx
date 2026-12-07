@@ -178,7 +178,7 @@ export function CandlestickChart({
     >
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full min-w-[640px] sm:min-w-0"
+        className="bc-chart w-full min-w-[640px] sm:min-w-0"
         style={{ height }}
         preserveAspectRatio="none"
         onMouseLeave={() => setHoverIdx(null)}
