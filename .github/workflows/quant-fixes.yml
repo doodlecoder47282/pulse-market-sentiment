@@ -659,6 +659,7 @@ jobs:
           // Models path chart (owner, 2026-12-07, iPhone): the names in the gutter never touch, each holds its text,
           // nothing runs off the screen, a phone names at most five levels, every name is a 24 px tap target, and
           // the time axis carries no price. Measured on the sample data at a phone, a tablet and a laptop width.
+          // Also the lead banner above it and the one NEAREST tag on the chart (same day).
           for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
             try {
               const mp = await b.newPage({ viewport: vp });
@@ -688,10 +689,35 @@ jobs:
                   touching, spill, offRight: boxes.filter((b) => b.right > Math.min(innerWidth, cr.right) + 1).length,
                   small: buttons.filter((r) => r.width < 24 || r.height < 24).length, buttons: buttons.length,
                   pricedTick: axis.filter((t) => /[A-Z]\s+\d{1,2},\d{3}$/.test(t)).length, overflowX: document.documentElement.scrollWidth > innerWidth,
-                  legend: !!document.querySelector('[data-testid="batcave-chart-legend"]') };
+                  legend: !!document.querySelector('[data-testid="batcave-chart-legend"]'),
+                  // The lead banner (owner, 2026-12-07): drawn above the chart, names a level and a read time, every tap
+                  // target in it at least 24 px, nothing under 10 px; and exactly one level on the chart carries the
+                  // NEAREST tag, the same level the banner names.
+                  ...(() => {
+                    const lead = document.querySelector('[data-testid="models-lead"]');
+                    const tags = Array.from(chart.querySelectorAll('[data-testid="batcave-chart-nearest-tag"]'));
+                    const tagged = tags.map((t) => (t.closest('[data-testid^="batcave-chart-level-"]')?.getAttribute("data-testid") || "").replace("batcave-chart-level-", ""));
+                    if (!lead) return { lead: false, nearestTags: tags.length, tagged };
+                    const lr = lead.getBoundingClientRect();
+                    const leadButtons = Array.from(lead.querySelectorAll("button")).map((b) => b.getBoundingClientRect());
+                    const leadText = Array.from(lead.querySelectorAll("*")).filter((el) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim()));
+                    return { lead: true, nearestTags: tags.length, tagged, leadNearest: lead.getAttribute("data-nearest") || "", leadState: lead.getAttribute("data-state") || "",
+                      leadHeadline: (lead.querySelector('[data-testid="models-lead-headline"]')?.textContent || "").trim(),
+                      leadRead: (lead.querySelector('[data-testid="models-lead-read"]')?.textContent || "").trim(),
+                      leadAboveChart: lr.bottom <= cr.top + 1, leadOffRight: lr.right > innerWidth + 1 || leadText.some((el) => el.getBoundingClientRect().right > lr.right + 1),
+                      leadSmall: leadButtons.filter((r) => r.width < 24 || r.height < 24).length, leadButtons: leadButtons.length,
+                      leadTiny: leadText.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 10).length,
+                      glow: chart.querySelectorAll('[data-testid="batcave-chart-nearest-glow"]').length,
+                      // The chart's price label is the banner's price: one price, so one nearest level.
+                      leadPrice: (lead.querySelector('[data-testid="models-lead-price"]')?.textContent || "").replace(/^[A-Z]+\s+/, "").trim(),
+                      chartPrice: (chart.querySelector('[data-testid="batcave-chart-price"] span:last-child')?.textContent || "").trim() };
+                  })() };
               });
               await mp.locator('[data-testid="batcave-chart-block"]').screenshot({ path: `rep/demo/19-models-chart-${name}.png` });
-              const okM = g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && (name !== "phone" || g.levels <= 5);
+              const okLead = g.lead && g.leadPrice.length > 0 && g.leadPrice === g.chartPrice && g.leadAboveChart && !g.leadOffRight && g.leadSmall === 0 && g.leadTiny === 0 && /\d/.test(g.leadRead) && g.leadHeadline.length > 0
+                && (g.levels === 0 ? g.nearestTags === 0 : g.nearestTags === 1 && g.glow === 1 && g.tagged[0] === g.leadNearest && g.leadButtons >= 1 && /\d/.test(g.leadHeadline));
+              await mp.locator('[data-testid="models-lead"]').screenshot({ path: `rep/demo/20-models-lead-${name}.png` }).catch(() => {});
+              const okM = okLead && g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && (name !== "phone" || g.levels <= 5);
               console.log((okM ? "PASS" : "FAIL") + ` models path chart at ${vp.width}px: ` + JSON.stringify(g));
               await mp.close();
             } catch (e) { console.log(`FAIL models path chart at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }

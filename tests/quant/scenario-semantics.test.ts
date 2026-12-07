@@ -54,16 +54,20 @@ test("magnet outside the bull/bear range: flagged, middle region centred on spot
   assert.equal(inside.baseOutsideRange, false);
 });
 
-test("models and card: regions sent and shown; the magnet path is named, not called BASE", () => {
+// 2026-12-07: this test pinned the halfway regions sent beside level-based path ends and a base path renamed
+// "MAGNET" when it ended outside the other two. The paths now end at the scenario targets, so each path's close
+// range is the graded event at its own end and no path is a magnet path.
+test("models and card: each path's close range is the graded event at its own end; no path is called MAGNET", () => {
   const m = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
-  assert.match(m, /bullP\.region = \{ lo: odds\.upper, hi: null \};/);
-  assert.match(m, /baseP\.region = \{ lo: odds\.lower, hi: odds\.upper \};/);
-  assert.match(m, /bearP\.region = \{ lo: null, hi: odds\.lower \};/);
-  assert.match(m, /if \(odds\.baseOutsideRange\) \{[\s\S]{0,300}baseP\.name = "MAGNET";/);
+  assert.match(m, /const paths = generatePaths\(displaySpot, pathTargets, audit\.scenarioProb, waypointLabels\);/);
+  assert.match(m, /const pathTargets = \{ bull: st\.bull, base: st\.base, bear: st\.bear \};/);
+  assert.match(m, /pathEnds: pathEndRule\(\),/);
+  assert.doesNotMatch(m, /"MAGNET"|baseOutsideRange|odds\.upper|odds\.lower/);
   const c = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(c, /const bullRange = `\$\{fmtK\(bullTgt \* 0\.998\)\}/, "no +-0.2% band presented as the region");
   assert.match(c, /touch not stated: \$\{p\.touchWithheld\}/);
-  // The middle range is named by position (shared/scenarioRegions.ts); the magnet path is still called out.
-  assert.match(c, /<RailRow label=\{ro\.base\.label\} value=\{ro\.base\.rangeText\}/);
-  assert.match(c, /magnet path to \$\{fmtK\(baseTgt\)\} sits outside the bull\/bear range/);
+  assert.match(c, /<RailRow label=\{ro\.base\.label\} value=\{ro\.base\.rangeText\} sub="the base path is drawn flat at the price now"/);
+  assert.match(c, /p\.pTouch != null \? touchOddsWords\(h\.audit\.scenarioProb\[kind\]\)/, "the rail's touch figure is labelled a rule of thumb and worked from the printed odds");
+  assert.doesNotMatch(c, /MAGNET|magnet path|Magnet/);
 });
+
