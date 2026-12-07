@@ -52,6 +52,7 @@ import OdteContractChart from "./OdteContractChart";
 import { friendlyError } from "@/lib/friendlyError";
 import PlainRead from "@/components/PlainRead";
 import QuickDetails from "@/components/QuickDetails";
+import DefineLevel from "@/components/DefineLevel";
 import { READ_HEATSEEKER } from "@shared/plainReads";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -663,7 +664,8 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-widest ${BAND_STYLE[r.band.role].chip}`}>
-                  {BAND_STYLE[r.band.role].label}
+                  {/* Tap the band's kind for what it is. The tap box reaches 3 px past the chip, inside the 4 px gap to the text under it. */}
+                  <DefineLevel label={`${BAND_STYLE[r.band.role].label} band`} value={r.band.center.toFixed(1)}>{BAND_STYLE[r.band.role].label}</DefineLevel>
                 </span>
                 <span className="font-mono text-sm font-bold">
                   {r.band.center.toFixed(1)}
@@ -863,13 +865,16 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
               {totals.callWall !== null && (
                 <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/5 text-emerald-400">
                   {/* Not the Signals "ceiling": this is the largest calming strike at or above the price on open interest, with no distance limit. */}
-                  Largest calming level above {totals.callWall.toFixed(0)}
+                  {/* The badge lays its children out in a row, so the number carries its own gap. The tap box reaches 3 px past the badge; badges are 8 px apart. */}
+                  <DefineLevel label="largest calming level above" value={totals.callWall.toFixed(0)}>Largest calming level above</DefineLevel>
+                  <span className="ml-1">{totals.callWall.toFixed(0)}</span>
                 </Badge>
               )}
               {totals.putWall !== null && (
                 <Badge variant="outline" className="border-rose-500/40 bg-rose-500/5 text-rose-400">
                   {/* Not the Signals "floor" (a calming level): this is the strike with the most move-adding positioning at or below the price. */}
-                  Largest bigger-swing level below {totals.putWall.toFixed(0)}
+                  <DefineLevel label="largest bigger-swing level below" value={totals.putWall.toFixed(0)}>Largest bigger-swing level below</DefineLevel>
+                  <span className="ml-1">{totals.putWall.toFixed(0)}</span>
                 </Badge>
               )}
               {data.sharedTurningPoint ? (
@@ -879,7 +884,8 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   title="The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number."
                   data-testid="heatseeker-shared-turning-point"
                 >
-                  Turning point {data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card ({data.sharedTurningPoint.view === "week" ? "This week" : "Today"})
+                  <DefineLevel label="turning point" value={data.sharedTurningPoint.value.toFixed(0)}>Turning point</DefineLevel>
+                  <span className="ml-1">{data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card ({data.sharedTurningPoint.view === "week" ? "This week" : "Today"})</span>
                 </Badge>
               ) : totals.zeroGamma !== null && (
                 <Badge
@@ -887,7 +893,8 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   className="border-amber-500/40 bg-amber-500/5 text-amber-400"
                   title="Gamma flip: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel)."
                 >
-                  Turning point on this map {totals.zeroGamma.toFixed(0)}{totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}
+                  <DefineLevel label="turning point" value={totals.zeroGamma.toFixed(0)}>Turning point</DefineLevel>
+                  <span className="ml-1">on this map {totals.zeroGamma.toFixed(0)}{totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}</span>
                 </Badge>
               )}
               {totals.zeroGammaCumulative != null && (

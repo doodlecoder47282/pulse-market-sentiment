@@ -1,6 +1,9 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { defineLevel, definedLevelNames } from "../../shared/levelGlossary";
+import { defineLevel, definedLevelNames, levelLabelParts } from "../../shared/levelGlossary";
+import { plainLevelName } from "../../shared/plainLevelName";
+import { heatMarkShort } from "../../shared/tickerHeatmap";
 import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
 
 test("every level tag on the Models chart has a definition, with the chart's own sentence", () => {
@@ -35,4 +38,57 @@ test("every definition says where the number comes from and what it is not; none
     for (const s of [d.means, d.from, d.not]) assert.ok(/[.]$/.test(s), `${n}: ${s}`);
     assert.doesNotMatch(`${d.means} ${d.from}`, /\b(will|guarantee|always)\b/i, n);
   }
+});
+
+test("Heatseeker's own levels are defined as that screen computes them, and are kept apart from the ceiling and floor", () => {
+  const above = defineLevel("Largest calming level above")!, below = defineLevel("Largest bigger-swing level below")!;
+  assert.equal(above.name, "LARGEST CALMING LEVEL ABOVE");
+  assert.match(above.from, /at or above the price where that figure is largest and above zero/);
+  assert.match(above.from, /within 5% of the price for an expiry today or tomorrow, 7% for one up to two weeks out and 10% beyond that/);
+  assert.match(above.not, /not the ceiling on the Signals card/);
+  assert.match(below.from, /at or below the price where that figure is furthest below zero/);
+  assert.match(below.not, /not the floor on the Signals card/);
+  // The four band kinds, by the chip's own word.
+  for (const chip of ["PIN", "EXHAUST", "ACCEL", "FLIP"]) {
+    const d = defineLevel(`${chip} band`);
+    assert.ok(d, chip);
+    assert.match(d!.from, /hedging size 45, today's volume 25, open contracts 15, time-decay pull 15/);
+    assert.match(d!.from, /at least 22/);
+    assert.match(d!.not, /volume alone/);
+  }
+  assert.match(defineLevel("pin band")!.means, /within 0\.05%/);
+  assert.match(defineLevel("flip band")!.from, /less than 0\.1% of the price apart/);
+  assert.match(defineLevel("accel band")!.means, /adds to moves/);
+  // The chip words alone are not level names: "PIN" by itself stays undefined.
+  assert.equal(defineLevel("PIN"), null);
+  assert.equal(defineLevel("EXHAUST"), null);
+});
+
+test("a level-board label is split into names, each defined or left plain, and reads as before", () => {
+  const one = levelLabelParts("wall above");
+  assert.deepEqual(one, [{ lead: "ceiling above", tail: "", name: "CEILING" }]);
+  assert.deepEqual(levelLabelParts("pin + magnet below").map((p) => [p.lead, p.name]), [["pin level", "STRONGEST PIN"], ["floor below", "FLOOR"]]);
+  const mixed = levelLabelParts("pivot S1 7,152 + pin 7,150 + gamma flip 7,150.5 + straddle high 7,201");
+  assert.deepEqual(mixed.map((p) => [p.lead, p.tail, p.name]), [
+    ["support from yesterday's pivot (S1)", " 7,152", null],
+    ["pin level", " 7,150", "STRONGEST PIN"],
+    ["turning point", " 7,150.5", "TURNING POINT"],
+    ["top of the priced move", " 7,201", "TOP OF THE PRICED MOVE"],
+  ]);
+  for (const label of ["wall above", "pin + magnet below", "pivot S1 7,152 + pin 7,150 + wall above 7,150", "prior-day high", "20-session high", "day high (quote) 512.30 + straddle low 512.10", "pivot R1"]) {
+    assert.equal(levelLabelParts(label).map((p) => p.lead + p.tail).join(" + "), plainLevelName(label), label);
+  }
+  assert.deepEqual(levelLabelParts("20-session high"), [{ lead: "20-session high", tail: "", name: null }]);
+  assert.deepEqual(levelLabelParts(""), []);
+  assert.deepEqual(levelLabelParts(null), []);
+});
+
+test("the gamma map's narrow-screen mark is short, and only the turning point is shortened", () => {
+  assert.equal(heatMarkShort("turning point"), "turn pt");
+  assert.ok(heatMarkShort("turning point").length <= "turning".length, "no longer than the word that set the column's narrowest width before");
+  // The chip must not wrap, since the short form has a space.
+  assert.match(readFileSync(new URL("../../client/src/components/TickerHeatmapCard.tsx", import.meta.url), "utf8"), /mr-1 whitespace-nowrap rounded border px-1 font-sans text-\[10px\]/);
+  assert.equal(heatMarkShort("ceiling"), "ceiling");
+  assert.equal(heatMarkShort("floor"), "floor");
+  assert.ok(defineLevel("turning point"), "the full name is what the definition is looked up by");
 });

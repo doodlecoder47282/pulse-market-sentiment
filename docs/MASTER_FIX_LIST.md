@@ -1092,3 +1092,29 @@ Choices made while building it that the owner has not seen:
 - When a level's price changes (the desk recomputes it), its tracking starts again (the next read only sets it up) but what was already sent this session still counts, so a level that drifts does not alert twice the same way in one session.
 
 Not done: storage for the state and the picked levels, the server loop that would feed it prices, any delivery, any screen to pick levels.
+
+## 2026-12-07: definitions on Heatseeker and the Trade Desk board; the gamma map's turning point mark
+
+Not seen live: none of this was opened in a browser, and CI's UX audit runs without market data, so it does not see these rows filled in. The overlap reasoning below is from reading the markup.
+
+The gamma map's "turning point" mark (Chart tab) wrapping onto two lines at 390 px:
+- Found by reading `git log -p`: the wrap is older than the definitions. Before #326 the mark was the bare words in a span with nothing to stop a line break at the space, and it still had nothing after. The table is at least 560 px wide and squeezes its columns once the expiry columns need more than that, so the Level column falls back to its narrowest form, one word per line. #326 did not cause the wrap. It did make a wrapped row taller: two lines plus the tap padding (31 px seen) where two lines of bare text would have been about 25 px.
+- Not proven: that it wrapped on a live phone before #326. Nobody recorded a row height then.
+- Fix: below 640 px the mark reads "turn pt" (`heatMarkShort` in `shared/tickerHeatmap.ts`, tested) and the chip is held on one line. "turn pt" was chosen over "flip" because it fits: it is no longer than "turning", the word that set the Level column's narrowest width before, so it does not widen the table at 320 px. That is by character count and glyph widths, not measured in a browser. The button's spoken label and the sheet's title still say "turning point". From 640 px up the full words are drawn and held on one line. Each mark chip is also held on one line. Two marks on the same strike can still sit on two lines if the column is squeezed; left alone.
+
+Definitions wired in:
+- Heatseeker header: "Turning point" (both forms of the badge), "Largest calming level above" and "Largest bigger-swing level below". The last two are new glossary entries, written after reading `server/heatseeker.ts`: the strike at or above the price with the largest net figure above zero, and the strike at or below it with the figure furthest below zero, among strikes within 5%, 7% or 10% of the price by how far out the expiry is. Each says it is not the Signals ceiling or floor. A comment in `Heatseeker.tsx` says the first has "no distance limit"; the code has one, and the definition follows the code.
+- Heatseeker level bands: the PIN, EXHAUST, ACCEL and FLIP chips. Four new entries (pin band, exhaust band, accel band, flip band) from the same file: the 45/25/15/15 score, the cut at 22, the peak rule, the weighted centre, and what each kind means.
+- Trade Desk level board (`DeskBoard.tsx`), in a ticker's opened detail: the at / up / down lines and the full level list. A label that joins several levels is split (`levelLabelParts` in `shared/levelGlossary.ts`, tested) so each name opens its own definition. Names the glossary knows there: ceiling above, floor below, pin level, turning point, top and bottom of the priced move. Calendar levels (prior-day high, pivots, session ranges) have no entry and stay plain text.
+
+Not wired, and why:
+- Heatseeker's strike ladder labels: the user types them, and each row is itself a button, so a definition button inside it would be a button in a button.
+- Level names on Heatseeker's exposure chart: drawn inside the chart, not as page text.
+- The closed row of the level board: the whole row is a button.
+- `TradeDesk.tsx`'s older cards (the SPY gamma ladder's CALL WALL, PUT WALL, RES, SUP, EXT; the Resistance and Support columns' Call Wall, Put Wall, Zero-gamma flip, Cam H3). They do not use the desk's plain names, so nothing resolves, and what they compute was not read against the glossary. Renaming them is a wording decision left to the owner.
+
+Could not verify:
+- Any of it on a real screen.
+- Overlap on Heatseeker: the tap box reaches 3 px past a badge or band chip, with at least 4 px to the nearest other text by the class names; not measured.
+- Overlap on the level board when two tappable names sit in rows one above the other: the rows in the opened detail now have 4 px between them (2 px before), so by the arithmetic the two 24 px tap boxes share 2 px, clear of the audit's 4 px limit. A label with two tappable names gets a 24 px line so wrapped lines cannot collide.
+- The existing "pin level" alias points at the strongest pin's definition ("largest calming total on the map"); the board's pin is the largest calming strike within 1.5% of the price. Left as it was; the owner may want a separate entry.
