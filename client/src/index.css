@@ -1529,6 +1529,10 @@ html:not(.dark) .bc-surface {
    patch behind its name, both pulsing slowly by opacity only; under prefers-reduced-motion they hold still. */
 .bc-lead { overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; }
 .bc-lead-heat { border-radius: 0; }
+/* The headline sits at the left, where the Signals card's amber pool is. Here that pool is quieter and lower, and the
+   capitals carry a dark shadow instead of an orange glow, so amber letters are not read against amber light. */
+.bc-lead-heat > .bc-heat-pool--b { top: 110px; opacity: 0.45; }
+.bc-lead-headline .bc-fire { filter: drop-shadow(0 2px 0 rgba(7, 7, 8, 0.85)) drop-shadow(0 3px 12px rgba(7, 7, 8, 0.7)); }
 .bc-lead-pre { padding: 4px 11px; font-size: 14px; font-weight: 700; line-height: 1.3; color: #FFF7EA; font-variant-numeric: tabular-nums; }
 .bc-lead-pct { font-weight: 500; color: #D8CFC0; }
 .bc-lead-warn { color: #FFB300; }
