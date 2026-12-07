@@ -17,6 +17,7 @@ const INSTRUCTION = /\b(buy (the )?(dip|dips|calls|puts)|sell (the )?(rip|rips|c
 // Files exempt from the check, with the reason.
 const EXEMPT: Record<string, string> = {
   "server/routes.ts": "personal-edition EOD trade setup prompt (403 in the investor edition); other routes.ts text is checked by its own tests",
+  "server/eodEnhancer.ts": "personal-edition EOD enhancer prompt and message (moved out of server/routes.ts; /api/eod-setup answers 403 in the investor edition)",
   "server/odteAlertEngine.ts": "personal-edition Discord alert text (Discord is off in the investor edition)",
   "server/discordBatcaveCard.ts": "personal-edition Discord card",
   "server/edgeBriefText.ts": "banned-phrase filter list",

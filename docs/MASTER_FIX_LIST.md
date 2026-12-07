@@ -1325,6 +1325,103 @@ Open for the owner:
 - The strip above the Signals card still has the old look.
 - The chain chip reads "2026-12-07 chain" instead of a full date.
 
+
+## 2026-12-07, into the close
+
+Monday, December 7, 2026. The owner, between 3:42 and 3:53 PM ET with the S&P 500 near 7,200 (down about 1.3% on the day): "Spx is not even near these levels and this is what [the end-of-day] picker picks for 10 mins into close are you serious?", "We need it to calculate nasdaq too since that one starts at 3:55", "We need to see the magnet and where MOC will close at so pin". Branch `feat/into-the-close`. Nothing here was seen in a browser or on a phone; CI's type check, build and UX audit are the only checks beyond the unit tests.
+
+### 1. The Trade Desk play picked levels far from the price (confirmed defect, fixed)
+
+Why it happened, read from the code (`server/routes.ts` `buildDeterministicEodBrief`, `client/src/components/TradeDesk.tsx` `EodPlayMaker`):
+
+- **The levels are not today's.** The form fills the call wall, put wall, zero gamma and HVL from the Models tab's weekly view (`/api/models` `horizons.weekly`, falling back to daily, then to the snapshot). Those count the expiries up to 7 days out, among strikes within 15% of the price; "HVL" is that view's strongest pin and "Gamma Flip" is its zero gamma again. They are re-read every 30 seconds, so they are current in time, but they are not the same-day map. For scale: the Models chart's magnet read 7,412 at 10:06 AM ET (live reads above), more than 200 points above the index at 3:45 PM.
+- **Two of the four branches test no distance at all.** When no wall is near, the picker falls through to the flip breakout (fragile or negative gamma) or to mean reversion. The first names the gamma flip as its trigger and a wall as its target wherever they are; the second names the HVL as its target wherever it is. On a day down 1.3% with no wall within 8 points, this is the path that names far levels.
+- **The one-day move was a sixteenth of its size (second confirmed defect, fixed).** The form sends a one-day IV ("1D IV %": the VIX as at-the-money vol, divided by the square root of 252) and the server divided by the square root of 252 again. The brief printed "1D EM" at about 5 points on the S&P 500, and the picker's "near" tests (a wall within the larger of 8 points and 0.6 of that move; the pin within the larger of 5 points and 0.4 of it) sat on their floors, so a wall 9 points away was not near and the picker fell through to the branches above. The move is now the price times the one-day IV. A wall can now count as near at up to 0.6 of a full day's move, at any hour; the gate below is what holds it to the time left.
+- **The one distance guard was 3% and guarded the wrong thing.** `MOC_MAX_ENTRY_PCT = 3` (3% of the index is over 200 points) was applied only when the play was saved to the record, never to what the brief printed.
+- **The last entry time was 3:45 PM ET, and the play was still printed after it.** From 3:45 PM the brief led with "PAST THE CUTOFF ... the setup below is for managing a position already open" and then printed the type, structure, entry trigger, target, stop and size as before. At 3:42 PM nothing was said.
+- **Fixed clock strings.** Every play ended with a line such as "enter 2:30-3:00 ET, close by 3:55 ET", printed at any hour.
+
+Which branch the owner's brief took cannot be said from here (the inputs of that request were not kept); every one of the paths above was open at that minute.
+
+The gate now (`shared/mocPlay.ts` `timeLeftGate`, rules 2):
+
+- The level a play is built on (zero gamma for the pin, the wall for a wall rejection, the gamma flip for a breakout, the HVL for mean reversion) must sit inside the move options still price for the time left: the at-the-money call and put for today, together. That is the `/api/odte/map` `range.straddle` figure the Signals card's SNIPR gate uses, read on the server from the same forward (`server/intoCloseRecord.ts` `pricedMoveNow`). Exactly at the edge counts as inside.
+- No level in reach: "No play for the time left: the nearest level, put wall 7,150, is 50 points away and options price about 12 points by the close (read at 3:42 PM Eastern)." When the play's own level is not the nearest one, both are named.
+- Past the last entry time: "No new play: the last entry time was 3:45 PM Eastern and this brief was read at 3:50 PM Eastern, 10 minutes before the close." The time comes from the session calendar (12:45 PM on an early close).
+- The priced move not read (option data unavailable, a held copy after a failed refresh, a pre-open read older than 30 minutes, an expiry that is not today's, or one leg unquoted): the play is withheld and the brief says which. With no session open (after the close, weekends, holidays) the play is withheld as well.
+- A withheld play prints the reason in place of the setup: no type, structure, trigger, target, stop, size, invalidation, confidence or alternates, and no derived-targets block. The Claude and GPT enhancers, which are prompted to produce a play, are not called. A printed play carries an "In reach" line with the distance, the priced move and its read time; its target and its spread's far strike are held inside the move (section 4), and its alternates are held to the same check.
+- The regime summary says what options price for the time left beside the full-day figure. The fixed "enter 2:30-3:00 ET" lines are replaced by the last entry time and the close read from the calendar.
+
+The record (`moc_plays`): `MOC_RULES_VERSION` is 2. A row is saved only for a play the brief printed, and its entry must be inside the priced move. Rows saved under rules 1 stay in the table and are still graded after their session (the grading rule did not change; the grader used to read the current version only, which would have left them ungraded after the bump). The record line counts rules 2 only and says how many rules 1 rows it leaves out. The two are never added together.
+
+Wording, checked today. Not changed here, and open for the owner because the brief is the personal edition's play sheet:
+
+- "Size: 2% max", "0.5-1% (OPEX haircut)", and in the summary "OPEX today, size down 30-50%" and "VIX>25, size down 50%": instructions on position size.
+- Invalidation: "VIX spike above 25 -> cut size 50%". Confidence: "scale position accordingly".
+- Targets with no level beyond the entry: "manage by the stop and the time limit" (`shared/mocBrief.ts`).
+- "Direction: short", "Structure: SPX 7200/7215 call credit spread", "Entry trigger", "Stop": a full trade ticket in all but the word buy or sell.
+- The enhancer prompt (`EOD_SYSTEM_PROMPT`, now in `server/eodEnhancer.ts`) tells the models to give entries, sizes and stops. Since section 4 it also tells them to describe and never to tell the reader to buy, sell or take a position, and "No hedging language" became "Hedge every claim; never say 'will'."
+- ~~The derived-targets block under the brief prints a touch rate ("62% adj touch") with no count beside it.~~ Fixed in section 4.
+
+Also open: whether the brief should take its levels from today's expiry (the map the Signals card reads) in place of the Models tab's weekly view. The gate makes the play honest either way; the source of the levels is the reason so few are in reach late in the day.
+
+### 2. "Into the close": the magnet and the priced band (built)
+
+`shared/intoClose.ts` (pure, tested), `client/src/components/IntoCloseCard.tsx` (one component, on the Signals tab and at the top of the Trade Desk), `server/intoCloseRecord.ts`, `GET /api/odte/into-close`.
+
+- **Magnet**: today's expiry's pin level (`landmarks.pin` of the map: the strike within 1.5% of the price with the largest calming total). Drawn as MAGNET in poster capitals with the number; the name opens its definition ("CLOSE MAGNET" in `shared/levelGlossary.ts`, which says it is not the closing price and not the Outlook pivots' MAGNET).
+- **Band**: "Options price A to B for the close" (was "Priced to end between A and B", section 4), the price plus and minus the at-the-money call and put for today together, with the SNIPR card's own limit under it ("Priced, not counted ...").
+- **The card never says where the close is.** It says: "Nobody knows the closing price. The magnet is a tendency in a model and the band is what option prices imply; neither is a forecast."
+
+States:
+
+| When | What is drawn |
+|---|---|
+| Before 3:00 PM ET on a full session (12:00 PM on an early close) | One quiet line under the Signals card: when the read appears, and the last session's result when one is saved |
+| 3:00 PM to the close, magnet inside the priced move | "MAGNET 7,200", "4 points under the price · inside the move still priced", the band, and "Magnet 7,200, 4 points under the price. Inside the move still priced. A magnet is the strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price. This desk is counting how often the close ends near it: 0 sessions so far." On the Signals tab the card sits above the Signals card for that hour |
+| Same, magnet outside the move | "NO MAGNET IN RANGE" with the nearest one and what is priced |
+| Same, no pin named | "No magnet inside the move still priced: today's expiry names no pin level within 1.5% of the price." |
+| Same, the priced move not read | The magnet and its distance; no band; says it cannot tell whether the magnet is in reach |
+| Option data not current (held copy, last session's, unpriced map, expiry not today's, map unreadable) | "DATA NOT CURRENT", the reason, the last good time; no magnet and no band |
+| After the close | "Closed 7,196. Magnet was 7,200, 4 points away.", from the row saved at 3:30 PM ET, never from the live map. Not graded yet, or no row saved: said as that |
+| Holiday or weekend | One quiet line naming the day and when the read next starts |
+
+Saved: one row a session in `into_close_log`, in the ten minutes from 30 minutes before the close (3:30 PM ET; 12:30 PM on an early close): the price, the pin level (or none), the priced move. Only on current option data for today's expiry. After the close the row gets the session's close from the index's 5-minute bars (the bar that starts in the last five minutes). The record line counts sessions that had a magnet inside the priced move when saved; it prints "Record: Y sessions so far. No rate until there are 30." and, from 30, "closed within 0.1% of the magnet in X of Y sessions, and nearer the magnet than the price was 30 minutes before the close in Z of Y". The demo edition keeps no rows.
+
+Known limits: the pin is one strike on a 5-point grid, and close to the expiry the model's gamma piles onto the strike nearest the price, so late in the hour the magnet tends to be the nearest strike. The priced move includes whatever the at-the-money option is already worth in the money (up to half a strike step), so in the last minutes it overstates the move still to come by a point or two. Neither is corrected.
+
+### 3. Closing-imbalance data for NYSE and Nasdaq (research only, no code)
+
+The desk has no imbalance feed. The only mention in the code is an optional typed-in figure for the prior close in `server/masterAlpha.ts` (`prevCloseImbalance_M`). Read on Monday, December 7, 2026.
+
+What the exchanges publish, and when (Eastern):
+
+- **NYSE** ([nyse.com/trade/auctions](https://www.nyse.com/trade/auctions)): at 3:50 PM the entry of market-on-close and limit-on-close orders ends (orders that offset a significant imbalance are still taken) and "Imbalance publication begins and disseminated every 1 second until auction is complete". Published: the total imbalance, the paired quantity and the reference price. 3:59:50 PM: closing D orders can no longer be entered or changed. 4:00 PM: the closing auction. NYSE Arca publishes its imbalance from 3:00 PM and freezes at 3:59 PM; NYSE American freezes at 3:50 PM.
+- **Nasdaq** ([Closing Cross FAQ](https://www.nasdaqtrader.com/content/productsservices/Trading/ClosingCrossfaq.pdf), [Opening and Closing Cross FAQ](https://nasdaqtrader.com/content/productsservices/trading/crosses/openclose_faqs.pdf), [Equity Trader Alert 2018-82](https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2018-82)): from 3:50 PM an early set every 10 seconds (paired shares, imbalance side, imbalance shares, current reference price). At 3:55 PM market-on-close entry ends and the full Net Order Imbalance Indicator goes out every second, adding the near and far indicative clearing prices. Limit-on-close orders are taken until 3:58 PM. The cross runs at 4:00 PM at one price, the Nasdaq Official Closing Price. So the owner's "starts at 3:55" is the full indicator and the market-on-close cutoff; a thinner set starts at 3:50.
+
+Schwab: none found. The streamer's documented services are level one quotes, charts, level two books, screeners, account activity and news; the level one equity fields run 0 to 51 and none is an imbalance, paired quantity or indicative closing price ([field list as documented by schwab-py](https://schwab-py.readthedocs.io/en/latest/streaming.html)). This repo requests 18 of those fields (`server/streamStore.ts`: `L1_EQUITY_FIELDS`, `L1_OPTION_FIELDS`, `CHART_EQUITY_FIELDS`), none of them imbalance fields, and no REST field it reads is one. Schwab's own developer portal is behind a login and was not read directly; this rests on the public field lists.
+
+Other lawful sources (each needs the owner's decision; none is added in code):
+
+- **NYSE Order Imbalances**, the exchange's own product ([NYSE market data pricing, dated October 9, 2026](https://www.nyse.com/publicdocs/nyse/data/NYSE_Market_Data_Pricing.pdf)): access $500 a month, redistribution $0, non-display $2,000 a month per category (cap $6,000). NYSE American and NYSE Arca Order Imbalances: $500 access each, non-display $500 per category.
+- **Nasdaq**, the indicator rides on TotalView ([Nasdaq price list 2025 to 2027](https://www.nasdaqtrader.com/content/ProductsServices/PriceList/Nasdaq_US_Equities_Price_List_2025_2026_2027.pdf)): 2026 per-user $84 professional or $15 non-professional a month; distributor fees $1,690 internal or $4,230 external a month; an imbalance-only product "FilterView/NOIView" at $803 a month per firm (direct access).
+- **Vendors**: Databento carries real-time NYSE, NYSE Arca and NYSE American imbalances "with the required licensing", and says the Order Imbalances feeds "start at $1,000/month" ([post of August 14, 2025](https://databento.com/blog/NYSE-imbalance-feeds); it has an [imbalance schema](https://databento.com/docs/schemas-and-data-formats/imbalance) that also covers Nasdaq TotalView, price not read). Massive (formerly Polygon) sells an "NYSE Order Imbalances" add-on and states it "has no Nasdaq imbalance data and no historical imbalance data" ([its page](https://massive.com/knowledge-base/article/does-massive-have-nasdaq-order-imbalance-data-or-only-nyse); price not on that page).
+- **Free or delayed publication**: none found on either exchange's site that a program may read. Not proven absent.
+- **Redistribution**: showing exchange imbalance data to anyone but the account holder (the investor edition) is external distribution, and feeding it to a calculation is non-display use; both carry the fees above and an agreement with the exchange. The terms were not read in full.
+
+What could be shown honestly with Schwab alone, each labelled "not an imbalance":
+
+- The last 10 minutes' share of the day's volume in SPY and QQQ, from the minute bars the desk already streams, against the same share on recent sessions. It says how busy the close is, not which side is heavier.
+- After the close, the size of the final minute's volume (the closing auction prints in it on the listing exchange; whether Schwab's bar includes that print was not checked).
+- How far the index moved between 3:50 PM and the close, beside the magnet card.
+
+Open for the owner (pick one):
+
+- **A.** Stay Schwab only. No imbalance on the desk; build the close-volume lines above, labelled as volume.
+- **B.** NYSE only, through a vendor (Databento or Massive): roughly $500 to $1,000 a month and up. No Nasdaq.
+- **C.** Both exchanges: NYSE Order Imbalances plus Nasdaq's indicator (TotalView or FilterView/NOIView). The most complete and the most costly: from about $1,300 a month in exchange fees before any vendor or display fees, more if anyone but the owner sees it.
+- **D.** Keep typing the figure in by hand from a broker screen, as `masterAlpha` allows today, and show it with the time it was typed.
+
 ## 2026-12-07: Models tab: paths end at the priced move, a lead banner, a glow on the nearest level
 
 Owner: "models tab I feel we could make it a bit more defined with better graphics to alert users". His three answers: (1) the first thing the tab alerts to is the nearest level and the distance to it, as a big banner that updates live ("2 points under FASTER ABOVE 7,212. Floor 7,161 is 48 below."); (2) a glow on the level the price is nearest, the rest dimmed; (3) the three path lines end at the priced move so the lines match the odds, and far levels stay as marked levels.
@@ -1375,3 +1472,25 @@ Review follow-up (same day, five points):
 - **The base path is "drawn flat at the price now"**, not "holds at the price", which read as a forecast that the price holds (path end label, legend, scenario line, right rail; the PATH ENDS chip reads "Base (flat)").
 - **Acceptance of the option-implied curve changed, and what that does to the record.** The curve is now accepted on its own quality (at least 10 quotes, 60% coverage). Before, it also had to pass a check on the old level-based path ends (the bull end above the bear end). On a build where that extra condition used to reject the curve, the graded odds now come from option prices where they used to be the hand-set split. Each record row already stores its targets and its `prob_source`, so rows of the two kinds are told apart as they always were and no record version is needed.
 - **Stored copies show no touch figure.** `upgradeLegacyPaths` does not carry `pTouch` or `pCloseBeyond` over: the stored ones were for the old level-based ends, and a stored copy holds no option curve to tell whether the rule of thumb applies at the new ends.
+
+### 4. Review fixes (same day, before merge)
+
+An independent review of the branch found seven things; all are fixed on `feat/into-the-close`. Unit tests in `tests/quant/moc-play.test.ts` and `tests/quant/into-close.test.ts`.
+
+1. **The enhancers could still name a far level.** Their message carried the levels and no priced move, and their system prompt still said "3:00-3:45: Last-entry window". Both now live in `server/eodEnhancer.ts` (`EOD_SYSTEM_PROMPT`, `enhancerBrief`; server-only, and exempt from the no-advice word check like `server/routes.ts`, where they were, because the prompt keeps the owner's size rules). The message carries the move still priced ("about ±12 points ... read at 3:43 PM Eastern"), its two edges, which levels sit inside it and how far past it the others lie, the last entry time and the close, and the rule: a setup only on a level inside the move, every target and spread strike inside it; otherwise "No play" and why only; describe, never tell the reader to buy, sell or take a position. The system prompt says the same and no longer has a fixed entry window. When the deterministic play is withheld the enhancers are still not called.
+2. **Targets and spread strikes were not checked.** With the S&P 500 at 7,200, the flip at 7,205 (in reach, 12 points priced) and the call wall at 7,412, a flip breakout printed "SPX 7200/7412 call debit spread" and "Target: call wall 7412". Now (`targetsInMove`, `spreadInMove`): "SPX 7200/7210 call debit spread (far strike held inside the move still priced; 7,412, the far strike the picker named, lies 200 points past the move still priced)" and "Target: the edge of the move still priced, 7,212 (call wall 7,412 lies 200 points past the move still priced)". The graded target is the held one. A target inside the move is named as before, with the next level past it said with its distance. The derived-targets block is dropped when the play is withheld; where it stays, each figure reads "about 45% to be touched within a full day, a rule of thumb (a walk-forward touch rate of 52% on 1,162 observations, adjusted for distance), not a count for the time left", and a level past the move adds "; 200 points past the move still priced". The Trade Desk's derived-target tiles show the same words (they showed "62% adj touch").
+3. **Record line date.** "Saved before 2026-12-07 under the earlier rule" was wrong (rules 1 rows were saved on December 7 too). Now "Saved under the earlier rule (an entry anywhere within 3% of the price), kept and not counted here: N."
+4. **Abandoned close rows.** A row given up on (graded with no close, `server/intoCloseRecord.ts` when the bars never held the close) was counted as "saved and not graded yet" forever, because `graded_ms` was dropped when reading the table. It is carried now, and such rows are counted apart: "1 session could not be graded: no close was found in the index's 5-minute bars."
+5. **Stale relative times.** "Last entry time 3:45 PM Eastern (15 minutes from now)" and the "In reach" line were fixed at build time. Now: "Last entry time 3:45 PM Eastern; the session closes at 4:00 PM Eastern. Read at 3:30 PM Eastern, 15 minutes before the last entry time."; the "In reach" line ends "(about 12 points by the close, read at 3:30 PM Eastern)"; past the last entry time, "this brief was read at 3:50 PM Eastern" in place of "it is now". A line above the brief on the Trade Desk gives the build time (once; the brief does not repeat it): "Read at 3:30 PM Eastern on Monday, December 7, 2026. This brief does not update on its own; every level and time in it is as of then."
+6. **Uncounted claims.** "Closes tend to drift toward a magnet this near" is replaced by what is true now: "A magnet is the strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price. This desk is counting how often the close ends near it: N sessions so far." From 30 sessions: "This desk's count: the close ended within 0.1% of the magnet in X of N sessions." The CLOSE MAGNET definition no longer says "often drawn toward it". The gate's last sentence starts with a capital ("Put wall 7,195 is 5 points away, but ...").
+7. **The amber bar** read "Priced to end between A and B" in poster type, stronger than the limit line under it. Now "Options price A to B for the close".
+
+### 5. Re-review fixes (same day, before merge)
+
+1. **No invented target.** `targetsInMove` used the edge of the move as a target even when no named level lay beyond the entry (`targetsInMove(7195, "long", [call wall 7180], 7200, 12)` gave 7,212; a short fade toward an HVL above the price gave "the edge of the move still priced, 7,192"). The edge is now the target only when a named level lies beyond the entry and past the edge; otherwise "no named level beyond the entry" and no graded target. The record line says: "The first target is the nearest named level beyond the entry, or the edge of the move still priced when that level lies past it."
+2. **Full-day expected-move triggers.** Three plays trigger at the 1D EM edge, a full-day figure: the pin branch's mean-reversion alternate ("1D EM extension hit"), the fragile branch's ("fade any extension past 1D EM"), and the mean-reversion primary ("SPX at >=1D EM extension from HVL"). At 3:40 PM with SPX 7,200, HVL 7,197, 1D IV 0.8% and about 8 points priced, those edges lie about 50 points past the move. The alternates are now dropped when the 1D EM lies past the move, and print the edge as a number otherwise. The primary is withheld (`shared/mocPlay.ts` `triggerGate`) when its trigger (HVL plus or minus the 1D EM) or its stop (the 1D EM edge) lies past the move: "No play for the time left: this play's trigger, HVL plus the 1D EM 7,255, lies 47 points past the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern)."
+3. **Enhancers.** The prompt's "No hedging language." is now "Hedge every claim; never say 'will'." Their text is checked before it is shown (`shared/mocBrief.ts` `flagPastMove`): any price in it within 20% of the index that lies past the move gets a note under the text, "7,412 mentioned above lies 200 points past the move still priced (about 12 points by the close)." The prompt module moved to `server/eodEnhancer.ts`. When the play is withheld, the enhancer panels show "Not asked: ..." in a plain grey box, not the red error box.
+4. **Stand-ins.** The walk-forward table measures its wall, magnet and flip rows on volatility-band stand-ins (`dealerLevelsTested: false`); each derived touch figure now says "measured on volatility-band stand-ins for this level, not on dealer levels" when that flag is false.
+5. **Stops past the move** say how far: "close above 7,260 (1D EM upper; 52 points past the move still priced)".
+6. **Read time.** When the chain carries no receive time, the brief says "read time not known" (it used the brief's own time).
+7. The Signals card's pin note and the Models tab's STRONGEST PIN definition no longer say "often drawn toward it and can stick there": "The price with the most calming positioning. Modelled dealer hedging damps moves most near it; how often the price stays there is not counted here." The duplicate read line is gone: the card shows it once above the brief.
