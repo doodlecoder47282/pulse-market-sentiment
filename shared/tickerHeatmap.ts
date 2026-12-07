@@ -88,6 +88,16 @@ export function tickerHeatView(h: HeatIn, maxRows: number = HEAT_MAX_ROWS, maxCo
 }
 
 /** "$1.2M", "-$309K", "$92": whole dollars, sign kept, never a bare 0 for a missing cell. */
+/**
+ * The mark as drawn on a narrow screen. "turning point" is two words and wrapped onto a second line in the
+ * Level column at phone width, which made that row taller than the rest; the short form is one word. The
+ * full name stays in the button's spoken label and at the top of its definition sheet.
+ */
+const MARK_SHORT: Record<string, string> = { "turning point": "turn" };
+export function heatMarkShort(mark: string): string {
+  return MARK_SHORT[mark] ?? mark;
+}
+
 export function heatMoney(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "";
   const a = Math.abs(v), s = v < 0 ? "-" : "+";

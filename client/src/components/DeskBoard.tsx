@@ -4,8 +4,10 @@
 // case for the index, then SPX, SPY, QQQ, VIX and the index futures with the nearest level on each side.
 // Every ticker shows its own state; a ticker Schwab did not answer for says so. Descriptive: no odds.
 import { plainLevelName } from "@shared/plainLevelName";
+import { levelLabelParts } from "@shared/levelGlossary";
+import DefineLevel from "@/components/DefineLevel";
 import { etTimeLabel } from "@shared/etTime";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +32,22 @@ const px = (n: number | null | undefined) => (n == null ? "n/a" : n >= 1000 ? Ma
 const pct = (n: number | null | undefined) => (n == null ? "" : `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`);
 const clock = (ms: number | null | undefined) => (ms == null ? null : etTimeLabel(ms));
 const dist = (lv: BoardLevel | null, price: number | null) => (lv && price ? `${lv.price > price ? "+" : "-"}${px(Math.abs(lv.price - price))}` : "");
+
+/** A board label with each level name the glossary knows made tappable (shared/levelGlossary.ts). The board joins
+ *  levels that sit together into one label; it is split so each name opens its own definition. A name with no
+ *  definition is plain text, as before. Used only in the opened detail, never inside the row's own button. */
+function LevelNames({ label, price, className = "" }: { label: string; price: number; className?: string }) {
+  const parts = levelLabelParts(label);
+  // Two tappable names in one label can land on consecutive wrapped lines; a 24 px line keeps their tap boxes apart.
+  const roomy = parts.filter((p) => p.name).length > 1;
+  return (
+    <span className={`text-muted-foreground ${roomy ? "leading-6" : ""} ${className}`}>
+      {parts.map((p, i) => (
+        <Fragment key={i}>{i > 0 ? " + " : ""}<DefineLevel dense label={p.lead} value={p.tail.trim() || px(price)} />{p.tail}</Fragment>
+      ))}
+    </span>
+  );
+}
 
 function CaseBox({ c, tone }: { c: DeskCase; tone: "bull" | "bear" }) {
   const cls = tone === "bull" ? "border-emerald-500/30 bg-emerald-500/5" : "border-rose-500/30 bg-rose-500/5";
@@ -123,9 +141,9 @@ export default function DeskBoard() {
                   <div className="space-y-1 border-t border-border/40 px-3 py-2 text-[12px]" data-testid={`desk-board-detail-${name}`}>
                     {!dead && (
                       <div className="space-y-0.5">
-                        {t.at.map((l) => <div key={l.key} className="text-amber-300">at {px(l.price)} <span className="text-muted-foreground">{plainLevelName(l.label)}</span></div>)}
-                        {t.above && <div><span className="text-muted-foreground">up</span> <span className="font-mono">{px(t.above.price)}</span> <span className="text-muted-foreground">{plainLevelName(t.above.label)}</span></div>}
-                        {t.below && <div><span className="text-muted-foreground">down</span> <span className="font-mono">{px(t.below.price)}</span> <span className="text-muted-foreground">{plainLevelName(t.below.label)}</span></div>}
+                        {t.at.map((l) => <div key={l.key} className="text-amber-300">at {px(l.price)} <LevelNames label={l.label} price={l.price} /></div>)}
+                        {t.above && <div><span className="text-muted-foreground">up</span> <span className="font-mono">{px(t.above.price)}</span> <LevelNames label={t.above.label} price={t.above.price} /></div>}
+                        {t.below && <div><span className="text-muted-foreground">down</span> <span className="font-mono">{px(t.below.price)}</span> <LevelNames label={t.below.label} price={t.below.price} /></div>}
                       </div>
                     )}
                     {!dead && t.quoteReason && <p className="break-words text-[11px] text-amber-400">{t.quoteReason}</p>}
@@ -135,7 +153,7 @@ export default function DeskBoard() {
                         {t.levels.map((l) => (
                           <li key={l.key} className="flex justify-between gap-2">
                             <span>{px(l.price)}</span>
-                            <span className="min-w-0 break-words text-right font-sans text-muted-foreground">{plainLevelName(l.label)}</span>
+                            <LevelNames label={l.label} price={l.price} className="min-w-0 break-words text-right font-sans" />
                           </li>
                         ))}
                       </ul>
