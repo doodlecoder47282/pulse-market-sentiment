@@ -1380,3 +1380,15 @@ Added the same day, after the owner looked at the SPY list at 3:40 PM ET ("Spx i
 - Tiers (`flowTier`), printed as a word with its reason, never colour alone. STANDS OUT (amber left bar): expires after today, open interest of at least 1,000, traded at least 5 times that open interest, at least $1.00M, and a last trade at or beyond the bid or the ask. ROUTINE (drawn grey): expires today within 1% of the price (or with no price to measure against), or open interest under 500. Every other row has no word. A line above the rows counts them: "Nothing stands out right now. 4 routine rows below."
 - Why those numbers: 1,000 is ten times the scan's own 100-contract minimum, so the multiple rests on a real base; 5x is 2.5 times the bar a contract clears to be listed at all; $1.00M is where the card's money format starts writing millions; 1% is about one ordinary day's move in a large index fund; under 500 a few hundred contracts already make a large multiple. All hand-set. None was fitted to data or tested against what followed, and the card says so ("What this can and cannot say").
 - Not done here: the lean read as a headline and a strong-lean badge on other cards (the owner's second point) is a separate PR off this branch.
+
+## 2026-12-07: the Chart tab's direction call as a headline when it is strong and well supported
+
+Owner: "confident leans need to be highlighted or look good". The call's rules, score, grade and sentences are unchanged; only how it is drawn follows two facts it already carries (`shared/tickerLean.ts` `leanDisplay`, tested; `TickerReadCard.tsx`):
+- Strong and grade A (the score 30 points or more from 50, as in the existing "strong" wording, and 75% or more of the read weight agreeing): poster capitals in the lean's colour ("NVDA LEANS DOWN"), the score beside it, a badge "Strong lean down · grade A", and a heavier 0-to-100 bar with a larger marker.
+- Any other lean: a smaller poster headline in the normal text colour; the bar as before.
+- No lean, or too few inputs: a small grey "No lean" / "No call: too few inputs", the sentence in grey, a thinner bar.
+- The counts are now visible on every call ("82% of the read weight agrees; 11 of 14 inputs read"); they were in a screen-reader-only line.
+- Still says "a score from stated rules, not a probability". A grade held at B by the volatility rule does not get the headline look.
+- The same lean read was looked for on watchlist rows, the desk board and the Signals ticker lookup: it is drawn only in this card (`shared/tickerLean.ts` has one client reader), so there was nowhere else to add a badge.
+
+Not verified: not seen in a browser at all. CI builds and type-checks it; the sample edition makes up its prices, so the card there says no direction call is made and the three looks were checked by unit test only.

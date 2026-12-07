@@ -14,7 +14,7 @@ import { rangeOf, roughLine, ROUGH_HIDE_FROM, type RangeBucket } from "@shared/i
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
 import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
-import { leanPlain, LEAN_BAND, type Lean, type Vote } from "@shared/tickerLean";
+import { leanDisplay, leanPlain, LEAN_BAND, type Lean, type Vote } from "@shared/tickerLean";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 import ShareImageButtons from "@/components/ShareImageButtons";
 import { tickerReadShareCard } from "@shared/shareCard";
@@ -89,6 +89,11 @@ function LeanBlock({ lean, name, history, saved, record }: {
   const tone = lean.direction === "up" ? "border-emerald-400/30 bg-emerald-400/[0.06]" : lean.direction === "down" ? "border-rose-400/30 bg-rose-400/[0.06]" : "border-border/50 bg-background/40";
   const dot = lean.direction === "up" ? "bg-emerald-300" : lean.direction === "down" ? "bg-rose-300" : "bg-foreground/70";
   const at = Math.max(1, Math.min(99, lean.score));
+  // Three looks (shared/tickerLean.ts leanDisplay): a strong grade A lean is a poster headline with a heavy bar; any
+  // other lean is a smaller headline; no lean or too few inputs is deliberately quiet. The words under it are unchanged.
+  const show = leanDisplay(lean, name);
+  const strong = show.tier === "strong", quiet = show.tier === "quiet";
+  const ink = lean.direction === "up" ? "text-emerald-300" : lean.direction === "down" ? "text-rose-300" : "text-muted-foreground";
   return (
     <section className={`rounded-2xl border p-4 sm:p-5 ${tone}`} data-testid="ticker-lean" aria-label={`Direction call for ${name}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -96,15 +101,23 @@ function LeanBlock({ lean, name, history, saved, record }: {
         {lean.grade && <span className="rounded-full border border-border/60 px-2 py-0.5 text-[11px] text-foreground" title="How much of the inputs agree with the call: A is 75% or more of their weight, B 55% or more, C less">Grade {lean.grade}</span>}
         <span className="text-[11px] text-muted-foreground">a score from stated rules, not a probability</span>
       </div>
-      <h3 className="mt-2 text-lg font-semibold leading-snug tracking-tight text-foreground" data-testid="ticker-lean-plain">{plain.sentence}</h3>
+      <div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-1" data-testid="ticker-lean-poster" data-tier={show.tier}>
+        {quiet
+          ? <span className="text-sm font-medium uppercase tracking-wider text-muted-foreground">{show.poster}</span>
+          : <span className={`bc-poster ${strong ? `text-[2.5rem] sm:text-5xl ${ink}` : "text-2xl text-foreground"}`}>{show.poster}</span>}
+        {!quiet && <span className={`font-mono tabular-nums ${strong ? `text-2xl font-semibold ${ink}` : "text-base text-foreground"}`}>{lean.score}<span className="text-[11px] font-normal text-muted-foreground"> of 100</span></span>}
+        {show.badge && <span className="rounded-full border border-amber-400/60 bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300" data-testid="ticker-lean-badge">{show.badge}</span>}
+      </div>
+      <h3 className={`mt-2 leading-snug tracking-tight ${quiet ? "text-sm text-muted-foreground" : "text-lg font-semibold text-foreground"}`} data-testid="ticker-lean-plain">{plain.sentence}</h3>
+      <p className="mt-1 text-[12px] text-muted-foreground" data-testid="ticker-lean-counts">{show.counts}</p>
       <p className="sr-only" data-testid="ticker-lean-headline">{lean.headline}</p>
       {lean.gradeCap && <p className="mt-1 text-[12px] text-amber-200/90" data-testid="ticker-lean-cap">{lean.gradeCap}</p>}
 
       {/* The dial: 0 to 100, the no-lean band shaded in the middle, a marker at the score. */}
       <div className="mt-4" role="img" aria-label={`Score ${lean.score} of 100; 50 is the middle, and ${50 - LEAN_BAND} to ${50 + LEAN_BAND} counts as no lean`} data-testid="ticker-lean-dial">
-        <div className="relative h-2 w-full rounded-full bg-gradient-to-r from-rose-400/35 via-background/60 to-emerald-400/35">
+        <div className={`relative w-full rounded-full bg-gradient-to-r from-rose-400/35 via-background/60 to-emerald-400/35 ${strong ? "h-3.5" : quiet ? "h-1.5" : "h-2"}`}>
           <div className="absolute inset-y-0 rounded-full bg-foreground/10" style={{ left: `${50 - LEAN_BAND}%`, width: `${LEAN_BAND * 2}%` }} />
-          <div className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background ${dot}`} style={{ left: `${at}%` }} />
+          <div className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background ${strong ? "h-6 w-6" : quiet ? "h-3 w-3" : "h-4 w-4"} ${dot}`} style={{ left: `${at}%` }} />
         </div>
         <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground"><span>0 · down</span><span>50 · no lean</span><span>up · 100</span></div>
       </div>

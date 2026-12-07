@@ -275,3 +275,26 @@ export function leanPlain(l: Lean, name: string): LeanPlain {
   }
   return { sentence: `${name} leans ${l.direction} right now: a ${strength} lean (${l.score} of 100, where 50 is the middle).`, strength, forIt: forIt.slice(0, 3), against, change };
 }
+
+// ── how the call is shown (owner, 2026-12-07: "confident leans need to be highlighted or look good") ──────
+// Three looks from two facts the call already carries: how far the score is from 50 (leanPlain's "strong" is
+// 30 points or more) and the grade (A is 75% or more of the read weight agreeing). No new number and no new
+// claim: the look only follows the score and the grade. It is still a score from stated rules, not a probability.
+export type LeanTier = "strong" | "moderate" | "quiet";
+export interface LeanDisplay {
+  tier: LeanTier;
+  /** The headline in a few words; drawn in poster capitals when there is a lean. */
+  poster: string;
+  /** A short badge for a strong, grade A lean; null otherwise. */
+  badge: string | null;
+  /** The counts behind the call, always shown: what share of the read weight agrees and how many inputs were read. */
+  counts: string;
+}
+export function leanDisplay(l: Lean, name: string): LeanDisplay {
+  const counts = l.agreement != null
+    ? `${Math.round(l.agreement * 100)}% of the read weight agrees; ${l.read} of ${l.total} inputs read`
+    : `${l.read} of ${l.total} inputs read`;
+  if (l.direction === "none") return { tier: "quiet", poster: l.grade == null && l.read < 4 ? "No call: too few inputs" : "No lean", badge: null, counts };
+  const strong = Math.abs(l.score - 50) >= 30 && l.grade === "A";
+  return { tier: strong ? "strong" : "moderate", poster: `${name} leans ${l.direction}`, badge: strong ? `Strong lean ${l.direction} · grade A` : null, counts };
+}
