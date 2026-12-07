@@ -75,12 +75,12 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                       </span>
                       <span data-testid="ticker-flow-row-dollars" className={`order-2 justify-self-end rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums ${routine ? "border border-border/60 text-muted-foreground" : r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
                       <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 min-w-0 text-sm text-muted-foreground">expires {r.expiry}{Number.isFinite(r.dte) ? ` · ${r.dte} day${r.dte === 1 ? "" : "s"} out` : ""}{dist ? ` · ${dist}` : ""}</span>
-                      <span data-testid="ticker-flow-row-detail" className="order-4 col-span-2 min-w-0 text-[12px] text-muted-foreground">
+                      <span data-testid="ticker-flow-row-detail" className="order-4 col-span-2 min-w-0 text-[12px] leading-4 text-muted-foreground">
                         {/* A stands-out row gives its multiple and last trade on its tier line: said once. */}
                         {r.volume.toLocaleString("en-US")} traded{r.each != null ? ` at about $${r.each.toFixed(2)} each` : ""}{out ? "" : ` · ${r.against}${r.lastTrade ? ` · ${r.lastTrade}` : ""}`}
                       </span>
                       {t.word && (
-                        <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] ${out ? "text-amber-300" : "text-muted-foreground"}`}>
+                        <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] leading-4 ${out ? "text-amber-300" : "text-muted-foreground"}`}>
                           <span className="font-mono text-[11px] font-semibold tracking-wider">{t.word}</span> · {t.reason}
                         </span>
                       )}

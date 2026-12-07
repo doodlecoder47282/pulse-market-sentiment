@@ -63,6 +63,9 @@ function injectQuarterly(h) {
     const expiry = d.toISOString().slice(0, 10);
     const em = h.audit.expectedMove || {};
     h.audit.expectedMove = { ...em, oneSigma: em.oneSigma ?? h.audit.scenarioTargets?.horizonEM, source: "implied-atm", expiry };
+    // A move priced from option prices comes with odds from the same prices (server/models.ts): set both, so the
+    // note does not say "not read from option prices" beside "comes from the same option prices".
+    h.audit.scenarioProbSource = "risk-neutral-implied";
     injected.expiry = expiry; injected.viewEnd = end;
   }
 }
