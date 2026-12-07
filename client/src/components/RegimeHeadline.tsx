@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp, TrendingDown, Activity, AlertTriangle } from "lucide-react";
+import { TrendingUp, TrendingDown, Activity, AlertTriangle, ChevronDown } from "lucide-react";
 
 import { stripRead } from "@shared/stripRead";
 import AsOfNote from "@/components/AsOfNote";
@@ -45,6 +46,8 @@ function IconForTier({ tier, regime }: { tier: Tier; regime: string }) {
 }
 
 export default function RegimeHeadline() {
+  // On a phone the strip is one line (label and read time); a tap opens the sentence and the two facts.
+  const [open, setOpen] = useState(false);
   const { data, isLoading, isError } = useQuery<HeadlineResponse>({
     queryKey: ["/api/regime/headline"],
     refetchInterval: 60_000, // refresh every minute
@@ -74,22 +77,44 @@ export default function RegimeHeadline() {
     <div
       // Pinned under the header only on a tall screen. On a laptop or phone it took a tenth of the height for
       // good (owner, 2026-12-06); there it scrolls away with the page.
-      className={`z-[9] border-b [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-[57px] ${style.bar} backdrop-blur supports-[backdrop-filter]:bg-background/40`}
+      // Solid behind the tint (owner, 2026-12-07, on a tall iPhone where it does pin): it was a 15% tint over
+      // a 40% backdrop, so the page's text read through it and was cut mid-line under it.
+      className="z-[9] bg-background [@media(min-height:900px)]:sticky [@media(min-height:900px)]:top-[57px]"
       data-testid="regime-headline"
     >
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4 md:px-8 xl:px-10">
-        <div className={`flex items-center gap-1.5 ${style.icon}`} title={read.rule}>
-          <IconForTier tier={data.tier} regime={data.regime} />
-          <span className={`text-sm font-semibold ${style.label}`} data-testid="regime-label">
-            {read.label}
-          </span>
-        </div>
-        <div className={`min-w-0 flex-1 basis-full whitespace-normal break-words text-sm md:basis-0 ${style.text}`} data-testid="regime-headline-text" title={read.rule}>
-          {read.sentence}
-        </div>
-        <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-muted-foreground" data-testid="regime-headline-meta">
-          {read.facts.map((f) => <span key={f}>{f}</span>)}
-          <AsOfNote asOf={data.asOf} />
+      <div className={`border-b ${style.bar}`}>
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 sm:px-4 sm:py-2 md:px-8 xl:px-10">
+          <div className={`flex min-w-0 items-center gap-1.5 ${style.icon}`} title={read.rule}>
+            <IconForTier tier={data.tier} regime={data.regime} />
+            <span className={`text-sm font-semibold ${style.label}`} data-testid="regime-label">
+              {read.label}
+            </span>
+          </div>
+          {/* Phone only: the read time stays on the one line, beside the tap that opens the rest. */}
+          <div className="ml-auto flex items-center gap-2 sm:hidden">
+            <AsOfNote asOf={data.asOf} />
+            <button
+              type="button"
+              data-tap-exempt
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls="regime-headline-more"
+              className="inline-flex min-h-[36px] min-w-[44px] items-center justify-center gap-0.5 rounded border border-border/60 px-1.5 text-[11px] text-muted-foreground"
+              data-testid="regime-headline-toggle"
+            >
+              {open ? "Less" : "More"}
+              <ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          </div>
+          <div id="regime-headline-more" className={`${open ? "flex" : "hidden"} min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-1 sm:contents`}>
+            <div className={`min-w-0 flex-1 basis-full whitespace-normal break-words text-sm md:basis-0 ${style.text}`} data-testid="regime-headline-text" title={read.rule}>
+              {read.sentence}
+            </div>
+            <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-muted-foreground" data-testid="regime-headline-meta">
+              {read.facts.map((f) => <span key={f}>{f}</span>)}
+              <AsOfNote asOf={data.asOf} className="hidden sm:inline" testId="as-of-note-wide" />
+            </div>
+          </div>
         </div>
       </div>
     </div>

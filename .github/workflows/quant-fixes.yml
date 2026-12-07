@@ -653,6 +653,46 @@ jobs:
             console.log((okT ? "PASS" : "FAIL") + " macro tape Details at 402px: hit area " + Math.round(geo.w) + "x" + Math.round(geo.h) + ", on top " + geo.onTop + ", inside tape " + geo.inTape + ", overflowX " + geo.overflowX + ", panel " + opened + " (" + rows + " rows)");
             await tp.close();
           } catch (e) { console.log("FAIL macro tape Details at 402px: " + String(e && e.message || e).split("\n")[0]); }
+          // Models path chart (owner, 2026-12-07, iPhone): the names in the gutter never touch, each holds its text,
+          // nothing runs off the screen, a phone names at most five levels, every name is a 24 px tap target, and
+          // the time axis carries no price. Measured on the sample data at a phone, a tablet and a laptop width.
+          for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
+            try {
+              const mp = await b.newPage({ viewport: vp });
+              await mp.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+              await mp.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+              const topTab = mp.locator('[data-testid="tab-models"]');
+              if (await topTab.first().isVisible().catch(() => false)) await topTab.first().click({ timeout: 5000 });
+              else if (await mp.locator('[data-testid="bottomnav-models"]').first().isVisible().catch(() => false)) await mp.locator('[data-testid="bottomnav-models"]').first().click({ timeout: 5000 });
+              else { await mp.locator('[data-testid="bottomnav-more"]').click({ timeout: 5000 }); await mp.locator('[data-testid="moresheet-models"]').click({ timeout: 5000 }); }
+              await mp.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
+              await mp.locator('[data-testid="batcave-chart"]').scrollIntoViewIfNeeded();
+              await mp.waitForTimeout(1200);
+              const g = await mp.evaluate(() => {
+                const chart = document.querySelector('[data-testid="batcave-chart"]');
+                const boxes = Array.from(chart.querySelectorAll('[data-testid^="batcave-chart-level-"], [data-testid^="batcave-chart-end-"], [data-testid="batcave-chart-price"]'))
+                  .map((el) => { const r = el.getBoundingClientRect(); const kids = Array.from(el.querySelectorAll("span")).map((k) => k.getBoundingClientRect()); return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), textTop: Math.min(...kids.map((k) => k.top)) }; })
+                  .sort((a, b) => a.top - b.top);
+                let touching = 0, spill = 0;
+                for (let i = 0; i < boxes.length; i++) {
+                  if (boxes[i].textBottom > boxes[i].bottom + 1 || boxes[i].textTop < boxes[i].top - 1) spill++;
+                  if (i && boxes[i].top < boxes[i - 1].bottom + 1) touching++;
+                }
+                const cr = chart.getBoundingClientRect();
+                const buttons = Array.from(chart.querySelectorAll("button")).map((b) => b.getBoundingClientRect());
+                const axis = Array.from(chart.querySelectorAll("svg text")).map((t) => t.textContent || "");
+                return { n: boxes.length, levels: boxes.filter((b) => b.id.startsWith("batcave-chart-level-")).length, ends: boxes.filter((b) => b.id.startsWith("batcave-chart-end-")).length,
+                  touching, spill, offRight: boxes.filter((b) => b.right > Math.min(innerWidth, cr.right) + 1).length,
+                  small: buttons.filter((r) => r.width < 24 || r.height < 24).length, buttons: buttons.length,
+                  pricedTick: axis.filter((t) => /[A-Z]\s+\d{1,2},\d{3}$/.test(t)).length, overflowX: document.documentElement.scrollWidth > innerWidth,
+                  legend: !!document.querySelector('[data-testid="batcave-chart-legend"]') };
+              });
+              await mp.locator('[data-testid="batcave-chart-block"]').screenshot({ path: `rep/demo/19-models-chart-${name}.png` });
+              const okM = g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && (name !== "phone" || g.levels <= 5);
+              console.log((okM ? "PASS" : "FAIL") + ` models path chart at ${vp.width}px: ` + JSON.stringify(g));
+              await mp.close();
+            } catch (e) { console.log(`FAIL models path chart at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
+          }
           await b.close();
           JS
           DEMO_BASE="$B" node demo-shot.mjs 2>&1 | tee rep/demo/shot.log

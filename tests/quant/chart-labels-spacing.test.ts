@@ -31,7 +31,8 @@ test("the four charts use them", () => {
   const read = (p: string) => readFileSync(p, "utf8");
   assert.match(read("client/src/components/Heatseeker.tsx"), /offset: 4 \+ \(topLanes\.levels\[li\] \?\? 0\) \* 13/);
   assert.match(read("client/src/components/TradeDesk.tsx"), /position: prevNearLabel \? "insideTopRight" : "insideTopLeft"/);
-  assert.match(read("client/src/components/ModelsPanel.tsx"), /levelLabelVertical\(lv\.price, yMin, yMax\) === "above"/);
+  // The Models path chart was rebuilt 2026-12-07: its names sit in a gutter spaced by layoutLabels (tests/quant/model-chart-layout.test.ts).
+  assert.match(read("client/src/components/models/ModelPathChart.tsx"), /layoutLabels\(labelIn, plotT - 4, plotB \+ 4, LABEL_GAP\)/);
   for (const f of ["client/src/components/SeasonalityPanel.tsx", "client/src/components/SeasonalityResearch.tsx"]) {
     assert.doesNotMatch(read(f), />Day \{label\}</, f);
     assert.match(read(f), /\{seasonDayLabel\(label\)\}/, f);
@@ -51,7 +52,8 @@ test("the sweep's four fixes are in place", () => {
   const models = read("client/src/components/ModelsPanel.tsx");
   assert.match(models, /dy=\{tapeNudge\.prevClose \* 11\}/);
   assert.match(models, /dy=\{tapeNudge\.cw \* 11\}/);
-  assert.match(models, /tickMargin=\{12\}/);
+  // The path chart's time ticks sit clear of the axis line (was tickMargin 12 on the chart replaced 2026-12-07).
+  assert.match(read("client/src/components/models/ModelPathChart.tsx"), /y=\{plotB \+ 18\}/);
   assert.doesNotMatch(read("client/src/components/models/PivotProjection.tsx"), /y=\{PAD_T \+ PLOT_H - 4\}/, "the caption no longer sits on the lowest level's label");
   assert.match(read("client/src/components/SectorWeb.tsx"), /fill="rgba\(10, 15, 25, 0\.96\)"/);
 });
