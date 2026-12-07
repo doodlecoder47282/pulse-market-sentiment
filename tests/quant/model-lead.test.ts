@@ -1,0 +1,138 @@
+// The lead banner on the Models tab and the level that glows on its chart (shared/modelLead.ts; owner, 2026-12-07:
+// "the nearest level and the distance to it", e.g. "2 points under FASTER ABOVE 7,212. Floor 7,161 is 48 below.").
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  LEAD_SKIP_KINDS, ON_LEVEL_FRACTION, contrastRatio, dimLabelColor, leadPoints, leadStatus, leadWords, modelLead, sentenceName,
+} from "../../shared/modelLead";
+import { defineLevel } from "../../shared/levelGlossary";
+import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
+
+const LEVELS = [
+  { kind: "negGammaEntry", price: 7212 }, { kind: "putWall", price: 7161 }, { kind: "callWall", price: 7330 },
+  { kind: "zeroGamma", price: 7298 }, { kind: "dominantMag", price: 7412 }, { kind: "t1Up", price: 7211 },
+];
+const clean = (s: string) => {
+  assert.doesNotMatch(s, /\b(buy|sell|long|short|will|should|must)\b/i, s);
+  assert.doesNotMatch(s, /!|gamma|delta|vega|charm|vanna/i, s);
+};
+
+test("the owner's example: the nearest level, the side, the distance, then the next level on the other side", () => {
+  const l = modelLead(7210, LEVELS);
+  assert.equal(l.state, "ok");
+  assert.deepEqual([l.nearest?.kind, l.nearest?.name, l.nearest?.side, l.nearest?.distance, l.onIt], ["negGammaEntry", "FASTER ABOVE", "above", 2, false]);
+  assert.ok(Math.abs((l.nearest?.pct ?? 0) - (2 / 7210) * 100) < 1e-12);
+  assert.deepEqual([l.other?.kind, l.other?.side, l.other?.distance], ["putWall", "below", 49]);
+  const w = leadWords(l);
+  assert.equal(w.text, "2 points under Faster above 7,212. Floor 7,161 sits 49 below.");
+  assert.equal(w.lead, "2 points under");
+  assert.deepEqual(w.nearest, { kind: "negGammaEntry", name: "FASTER ABOVE", price: "7,212" });
+  assert.deepEqual(w.others, [{ kind: "putWall", name: "FLOOR", price: "7,161", tail: "sits 49 below" }]);
+  assert.equal(w.means, MODEL_LEVEL_WORDS.negGammaEntry.means, "the hedged line is the level table's own");
+  clean(w.text);
+  // Over a level, with the next one above.
+  assert.equal(leadWords(modelLead(7164, LEVELS)).text, "3 points over Floor 7,161. Faster above 7,212 sits 48 above.");
+  assert.equal(leadWords(modelLead(7213, LEVELS)).text, "1 point over Faster above 7,212. Turning point 7,298 sits 85 above.");
+});
+
+test("a stretch level is arithmetic, not a level: it is never the nearest", () => {
+  assert.deepEqual([...LEAD_SKIP_KINDS], ["t1Up", "t2Up", "t1Down", "t2Down"]);
+  assert.equal(modelLead(7211, LEVELS).nearest?.kind, "negGammaEntry", "7,211 is STRETCH 1 UP: skipped");
+  assert.equal(modelLead(7211, [{ kind: "t1Up", price: 7211 }]).state, "none");
+});
+
+test("on it: within one hundredth of a percent the banner says On, and names the next level on each side", () => {
+  assert.equal(ON_LEVEL_FRACTION, 0.0001);
+  const on = modelLead(7212.3, LEVELS);
+  assert.deepEqual([on.onIt, on.nearest?.side, on.other, on.above?.kind, on.below?.kind], [true, "on", null, "zeroGamma", "putWall"]);
+  assert.equal(leadWords(on).text, "On Faster above 7,212. Turning point 7,298 sits 86 above. Floor 7,161 sits 51 below.");
+  assert.equal(modelLead(7213, LEVELS).onIt, false, "one point away on SPX is not on it");
+  assert.equal(modelLead(721.25, [{ kind: "negGammaEntry", price: 721.2 }]).onIt, true, "SPY: inside 7 cents");
+  assert.equal(modelLead(721.4, [{ kind: "negGammaEntry", price: 721.2 }]).onIt, false);
+  assert.equal(leadWords(modelLead(7212, [{ kind: "negGammaEntry", price: 7212 }])).text, "On Faster above 7,212. No other level read on either side.");
+});
+
+test("ties, twins and gaps: key levels win a tie, a second name at the same price is not the other side, an empty side is said", () => {
+  // Same distance either way: the key level (floor) is named first.
+  const tie = modelLead(7200, [{ kind: "upperVomma", price: 7210 }, { kind: "putWall", price: 7190 }]);
+  assert.deepEqual([tie.nearest?.kind, tie.other?.kind], ["putWall", "upperVomma"]);
+  // Two names on one price: one line on the chart.
+  const twin = modelLead(7325, [{ kind: "charmTarget", price: 7330 }, { kind: "callWall", price: 7330 }, { kind: "putWall", price: 7161 }]);
+  assert.deepEqual([twin.nearest?.kind, twin.other?.kind], ["callWall", "putWall"]);
+  assert.equal(leadWords(modelLead(7400, LEVELS.filter((x) => x.kind !== "dominantMag"))).text, "70 points over Ceiling 7,330. No level read above the price.");
+  assert.equal(leadWords(modelLead(7100, LEVELS)).text, "61 points under Floor 7,161. No level read below the price.");
+  // SPY keeps its decimals; a whole number drops the ".0".
+  assert.equal(leadWords(modelLead(720.96, [{ kind: "negGammaEntry", price: 721.2 }, { kind: "putWall", price: 716.1 }])).text, "0.2 points under Faster above 721.20. Floor 716.10 sits 4.9 below.");
+  assert.equal(leadPoints(2), "2");
+  assert.equal(leadPoints(2.44), "2.4");
+  assert.equal(leadPoints(48.6), "49");
+  assert.equal(sentenceName("TURNING POINT"), "Turning point");
+});
+
+test("honest states: no levels, no price, market closed, not current; the read time is always said", () => {
+  for (const l of [modelLead(7210, []), modelLead(7210, null), modelLead(null, LEVELS), modelLead(NaN, LEVELS), modelLead(0, LEVELS)]) {
+    assert.equal(l.state, "none");
+    assert.equal(leadWords(l).text, "No levels read for this view.");
+    assert.equal(leadWords(l).nearest, null);
+  }
+  const at = (h: number, m: number, d = 7) => Date.UTC(2026, 11, d, h + 5, m); // Eastern standard time
+  const live = leadStatus({ session: "live", levelsAtMs: at(14, 15), priceAtMs: at(14, 41), priceFrom: "tape", hasLevels: true });
+  assert.deepEqual(live, { state: "live", pill: "LIVE", line: "Price 2:41 PM ET. Levels read 2:15 PM ET, Monday, December 7, 2026." });
+  const closed = leadStatus({ session: "last-close", levelsAtMs: at(16, 0, 4), priceAtMs: at(16, 0, 4), priceFrom: "model", hasLevels: true });
+  assert.deepEqual(closed, { state: "closed", pill: "MARKET CLOSED", line: "Market closed: levels from the last session. Price from the same read. Levels read 4:00 PM ET, Friday, December 4, 2026." });
+  const stored = leadStatus({ session: "last-close", stale: true, levelsAtMs: at(11, 2), priceAtMs: at(11, 2), priceFrom: "model", hasLevels: true });
+  assert.equal(stored.state, "not-current");
+  assert.equal(stored.pill, "NOT CURRENT");
+  assert.match(stored.line, /^Not current: this is a stored build, shown because the live one did not come through\. Price from the same read\. Levels read 11:02 AM ET, Monday, December 7, 2026\.$/);
+  const oldChain = leadStatus({ session: "live", chainStale: true, levelsAtMs: at(11, 2), priceAtMs: at(11, 30), priceFrom: "tape", hasLevels: true });
+  assert.match(oldChain.line, /^Not current: the option prices behind these levels are past their age limit\. Price 11:30 AM ET\. Levels read 11:02 AM ET, Monday, December 7, 2026\.$/);
+  const none = leadStatus({ session: "live", levelsAtMs: at(11, 2), priceAtMs: at(11, 2), priceFrom: "model", hasLevels: false });
+  assert.deepEqual([none.state, none.pill], ["no-levels", "NO LEVELS"]);
+  assert.match(none.line, /^No levels read for this view\. /);
+  // A price from a later day than the levels says its own date.
+  const monday = leadStatus({ session: "last-close", levelsAtMs: at(16, 0, 4), priceAtMs: at(9, 35, 7), priceFrom: "tape", hasLevels: true });
+  assert.match(monday.line, /Price 9:35 AM ET, Monday, December 7, 2026\. Levels read 4:00 PM ET, Friday, December 4, 2026\./);
+  assert.match(leadStatus({ session: "live", levelsAtMs: null, priceAtMs: null, priceFrom: "model", hasLevels: true }).line, /The time the levels were read did not come through\./);
+  for (const s of [live, closed, stored, oldChain, none, monday]) clean(s.line);
+});
+
+test("every level the banner can name has a definition to tap and a hedged line", () => {
+  for (const [kind, w] of Object.entries(MODEL_LEVEL_WORDS)) {
+    if (LEAD_SKIP_KINDS.includes(kind)) continue;
+    assert.ok(defineLevel(w.tag), `${w.tag} has a definition`);
+    assert.doesNotMatch(w.means, /\bwill\b|\bbuy\b|\bsell\b/i, w.tag);
+  }
+});
+
+test("dimmed level names stay readable: about 60% of the colour, never under 4.7 to 1 on the chart (4.5 is the floor for small text)", () => {
+  const bg = "#030712";
+  for (const c of ["#22c55e", "#ef4444", "#f59e0b", "#14b8a6", "#0ea5e9", "#a855f7", "#06b6d4", "#fde047", "#c084fc", "#fb7185", "#84cc16", "#f97316", "#64748b", "#f1f5f9", "#94a3b8", "#fcd34d", "#065f46", "#7f1d1d"]) {
+    const d = dimLabelColor(c, bg);
+    assert.match(d, /^#[0-9a-f]{6}$/);
+    assert.ok(contrastRatio(d, bg) >= 4.7, `${c} dims to ${d}: ${contrastRatio(d, bg).toFixed(2)}`);
+    assert.ok(contrastRatio(d, bg) <= contrastRatio(c, bg) + 0.01 || contrastRatio(c, bg) < 4.7, `${c}: dimmed is not brighter than the full colour unless the full colour was too dark to read`);
+  }
+  assert.equal(dimLabelColor("#fff", "#000", 0.6), "#999999");
+  assert.equal(dimLabelColor("hsl(1 2% 3%)"), "hsl(1 2% 3%)", "a colour it cannot read is left alone");
+  assert.ok(Math.abs(contrastRatio("#ffffff", "#000000") - 21) < 1e-9);
+});
+
+test("wiring: one banner above the model, fed by the page's own tape; the same answer picks the level that glows", () => {
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.ok(panel.indexOf("<ModelLeadBanner") > panel.indexOf('data-testid={`btn-horizon-${h}`}'), "below the view selector");
+  assert.ok(panel.indexOf("<ModelLeadBanner") < panel.indexOf("<ModelView horizon={active}"), "above the model view and its chart");
+  assert.match(panel, /const lead = useMemo\(\(\) => modelLead\(livePrice\?\.price \?\? null, active\?\.levels \?\? \[\]\)/);
+  assert.match(panel, /nearestKind=\{lead\.nearest\?\.kind \?\? null\}/, "the chart glows the banner's level");
+  // One query key for the tape chart and the banner: react-query shares the request and the poll.
+  assert.equal(panel.split('queryKey: ["/api/ohlc", symbol, "1D", "5m"]').length - 1, 1);
+  assert.match(panel, /const tape = useIntradayTape\(symbol, !!active && tapeShown\(horizon, symbol\)\);/, "no tape on this view: no request");
+  assert.equal(panel.split("refetchInterval: livePoll(15_000)").length - 1, 1, "no second polling loop");
+  const banner = readFileSync(new URL("../../client/src/components/models/ModelLeadBanner.tsx", import.meta.url), "utf8");
+  assert.match(banner, /data-testid="models-lead"/);
+  assert.match(banner, /<h2 className="bc-poster bc-lead-headline" data-testid="models-lead-headline">/);
+  assert.match(banner, /<DefineLevel label=\{w\.nearest\.name\}/);
+  assert.match(banner, /<DefineLevel label=\{o\.name\}/);
+  assert.match(banner, /data-testid="models-lead-read">\{st\.line\}</, "the read time is always drawn");
+  assert.doesNotMatch(banner, /useQuery|setInterval|fetch\(/, "the banner draws; it reads nothing itself");
+});

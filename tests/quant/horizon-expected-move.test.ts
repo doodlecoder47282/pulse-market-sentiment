@@ -72,7 +72,8 @@ test("wiring: buildAudit caps the targets to the horizon EM and reads the odds t
   assert.doesNotMatch(m, /l\.side === "resistance" && l\.price > spot/, "the structural filter that never matched is gone; the targets are what they always were");
   assert.match(m, /gradedScenarioOdds\(extras\.impliedCdf, \{ bull: scenarioTargets\.bull, bear: scenarioTargets\.bear \}\)/);
   assert.match(m, /horizonEM: parseFloat\(horizonEM\.toFixed\(2\)\),\s*horizonDays: expectedMove\.days,/);
-  assert.match(m, /impliedAtmTotalVol: dist && scenarioProbSource === "risk-neutral-implied" \? dist\.atmTotalVol : null,/);
+  // 2026-12-07: the distribution is accepted on its own quality, before the paths exist (they are now drawn to these targets).
+  assert.match(m, /impliedAtmTotalVol: dist && distAccepted \? dist\.atmTotalVol : null,/);
   assert.match(m, /scenarioProbEvent: `bull: close >= \$\{scenarioTargets\.bull\}; bear: close <= \$\{scenarioTargets\.bear\}; base: neither \(\$\{extras\.horizon\} horizon/);
   const r = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
   assert.doesNotMatch(r, /applyTermStructureRescale/);

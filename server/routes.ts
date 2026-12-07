@@ -100,6 +100,7 @@ import { buildEconWeek, type EconWeek } from "./econWeek";
 import { buildModelsSnapshot, type ModelsResponse, type Horizon } from "./models";
 import type { Snapshot_Public } from "@shared/schema";
 import { readCacheEntry, writeCache, rthSessionKey } from "./sessionCache";
+import { upgradeLegacyPaths } from "../shared/modelPathEnds";
 import { lastSettledCloseMs, maxServeAgeMs, modelsFallbackDecision, oldestChainAsOf } from "./schwabDataPolicy";
 import { buildSeasonalitySnapshot, fetchBars, computeSeasonality, generateAnalysisText } from "./seasonality";
 import Anthropic from "@anthropic-ai/sdk";
@@ -884,6 +885,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const experimental = String(req.query.experimental ?? "1") !== "0";
         const entry = await readCacheEntry<ModelsResponse>(`models-${symbol}${experimental ? "-exp" : ""}-${rthSessionKey()}`);
         if (entry) {
+          // A copy stored before 2026-12-07 has paths that end on levels. Redraw them on the current rule from
+          // the targets and odds the copy already holds, so its lines and its odds are about the same prices.
+          for (const k of Object.keys(entry.data.horizons ?? {}) as Horizon[]) {
+            const h = entry.data.horizons[k];
+            if (h) entry.data.horizons[k] = upgradeLegacyPaths(h as any) as any;
+          }
           // "last-close" only for a copy built at or after its session close,
           // served outside the session; otherwise only within the chain max
           // age, flagged stale with its real chain time; else 503.

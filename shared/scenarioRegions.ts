@@ -1,77 +1,47 @@
 // shared/scenarioRegions.ts
 //
-// Two sets of odds sit on the Models tab and they answer different questions. Pure helpers to name each one
-// for what it is, so the same three words never carry two different numbers.
+// One set of odds on the Models tab (2026-12-07). Pure helpers that name each of the three for the close it
+// is the odds of, at the price its path ends on.
 //
-//   headline odds  (audit.scenarioProb)   P(close at least one expected move above the current price) /
-//                                         P(in between) / P(at least one below). Symmetric about the price.
-//                                         These are the events the calibration grades.
-//   range odds     (paths[].probability)  P(close inside each of three price ranges). The splits sit halfway
-//                                         between the base path target and the bull and bear targets; when
-//                                         the base target is outside those two, the current price is used. The ranges are wherever the path targets put
-//                                         them: when the base path's target is far from the price, the
-//                                         lowest (or highest) range CONTAINS the current price, and calling
-//                                         it "bear" (or "bull") would describe an unchanged close as a move.
+// Until 2026-12-07 the tab carried two sets: the headline odds (a close one expected move above the price,
+// in between, one below) and "range odds" beside the paths (three price ranges split halfway between the
+// level-based path ends). The paths now end at the headline's own prices (shared/modelPathEnds.ts), so the
+// second set is gone and the three words carry one number each:
 //
-// So a range is named by where it is (upper / middle / lower) and flagged when the price is inside it. The
-// path keeps its own name (BULL / BASE / BEAR): that is a drawn trajectory, not a probability.
+//   BULL  a close at or above the bull path's end  (the price plus one expected move of the view)
+//   BASE  a close between the two ends             (the base path holds at the price)
+//   BEAR  a close at or below the bear path's end  (the price minus one expected move)
+//
+// These are the events the calibration record grades (server/calibration.ts): nothing about it changed.
 
 export type PathKind = "bull" | "base" | "bear";
-export interface RegionLike { lo: number | null; hi: number | null }
-export interface PathLike { kind: PathKind; probability: number; probabilitySource?: string; region?: RegionLike | null; target: number }
+export interface OddsTargets { bull: number; base: number; bear: number }
 
-export interface RangeOdds {
+export interface CloseOdds {
   kind: PathKind;
-  /** "upper" | "middle" | "lower" when the odds are for a price range; null when they are the heuristic split. */
-  position: "upper" | "middle" | "lower" | null;
   pct: number;
-  lo: number | null; hi: number | null;
-  /** The current price is inside this range. */
-  holdsPrice: boolean;
-  /** "UPPER range 0%" / "LOWER range 73%", or the path name with the heuristic split when no range exists. */
+  /** "BULL 16%" */
   label: string;
-  /** "above 7,577" / "7,384-7,577" / "below 7,384", or "near 7,582" for a heuristic split. */
+  /** "7,300 or higher" / "7,198 to 7,300" / "7,198 or lower"; empty when the targets are not known. */
   rangeText: string;
+  /** "16% at or above" / "68% in between" / "16% at or below": for a chip beside a path end. */
+  chip: string;
 }
 
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
-const k = (n: number) => Math.round(n).toLocaleString("en-US");
+const k = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
 
-/**
- * The range a price falls in, on the server's convention (server/impliedScenario.ts): upper is strictly
- * above its split, lower strictly below, and the middle range is closed at both ends.
- */
-function holds(r: RegionLike, spot: number): boolean {
-  if (r.hi == null) return r.lo == null || spot > r.lo;
-  if (r.lo == null) return spot < r.hi;
-  return spot >= r.lo && spot <= r.hi;
+/** The odds beside one path: its percent and the close it is the odds of. */
+export function closeOdds(kind: PathKind, probs: { bull: number; base: number; bear: number }, targets: Partial<OddsTargets> | null | undefined): CloseOdds {
+  const pct = probs[kind];
+  const name = kind === "bull" ? "BULL" : kind === "base" ? "BASE" : "BEAR";
+  const bull = targets?.bull, bear = targets?.bear;
+  const rangeText = kind === "bull" ? (fin(bull) ? `${k(bull)} or higher` : "")
+    : kind === "bear" ? (fin(bear) ? `${k(bear)} or lower` : "")
+    : fin(bull) && fin(bear) ? `${k(bear)} to ${k(bull)}` : "";
+  return { kind, pct, label: `${name} ${pct}%`, rangeText, chip: `${pct}% ${kind === "bull" ? "at or above" : kind === "bear" ? "at or below" : "in between"}` };
 }
 
-/**
- * Odds beside one path. With options-implied odds and a region, they are range odds and are named by
- * position. Otherwise they are the hand-set split (the same numbers as the headline) and keep the path name.
- */
-export function rangeOdds(paths: PathLike[], kind: PathKind, spot: number | null | undefined, fallbackPct: number): RangeOdds {
-  const p = paths.find((x) => x.kind === kind);
-  const implied = !!p && p.probabilitySource === "risk-neutral-implied";
-  const r = implied ? p!.region ?? null : null;
-  const pct = implied ? Math.round(p!.probability * 100) : fallbackPct;
-  if (!r) {
-    const name = kind === "bull" ? "BULL" : kind === "base" ? "BASE" : "BEAR";
-    return { kind, position: null, pct, lo: null, hi: null, holdsPrice: false, label: `${name} ${pct}%`, rangeText: p ? `near ${k(p.target)}` : "" };
-  }
-  const position = r.hi == null ? "upper" : r.lo == null ? "lower" : "middle";
-  const holdsPrice = fin(spot) ? holds(r, spot) : false;
-  return {
-    kind, position, pct, lo: r.lo, hi: r.hi, holdsPrice,
-    label: `${position.toUpperCase()} range ${pct}%`,
-    rangeText: r.lo == null ? `below ${k(r.hi!)}` : r.hi == null ? `above ${k(r.lo)}` : `${k(r.lo)}-${k(r.hi)}`,
-  };
-}
-
-/** One line that tells the two sets apart; shown wherever both appear. */
-export const TWO_ODDS_NOTE =
-  "Two different questions. BULL / BASE / BEAR odds: a close at least one expected move above the current price, in between, or at least one below. Range odds: where the close lands among three price ranges. The splits sit halfway between the base path target and the bull and bear path targets; when the base target is outside those two, the current price is used in its place. The range that holds the current price is marked. An unchanged close counts toward whichever range holds the price.";
-
-/** Short tag for the range that holds the price. */
-export const HOLDS_PRICE_TAG = "price is in this range";
+/** One line that says what the three odds are; shown wherever they appear. */
+export const ONE_ODDS_NOTE =
+  "One set of odds, each for the price its path ends at. BULL: a close at or above the bull path's end, one expected move above the current price. BEAR: a close at or below the bear path's end, one expected move below. BASE: a close between the two, which is where an unchanged close lands. The levels on the chart are marked lines, not path ends.";
