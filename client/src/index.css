@@ -1459,7 +1459,8 @@ main[data-swipe-dir] { overflow-x: clip; }
 .bc-role-turning-point { color: #FFB300; }
 .bc-role-floor { color: #6BF08A; }
 .bc-row-note { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; line-height: 1.35; color: #D8CFC0; }
-.bc-row-price { flex: none; font-size: clamp(24px, 7.6vw, 30px); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #FFF7EA; }
+/* No forced capitals on the number: a level that was not found reads "n/a", and the demo check in CI reads that text as drawn. */
+.bc-row-price { flex: none; text-transform: none; font-size: clamp(24px, 7.6vw, 30px); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #FFF7EA; }
 
 /* The levels SNIPR left out, and the way to the full ladder: quieter than the SNIPR rows on purpose. */
 .bc-rest { display: flex; flex-direction: column; border-radius: 18px; padding: 2px 16px; }

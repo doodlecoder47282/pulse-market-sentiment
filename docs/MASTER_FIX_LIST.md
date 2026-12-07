@@ -1095,10 +1095,13 @@ Left out on purpose: the turning point row no longer repeats "price is on the ca
 
 Checked by running: the full quant suite (the new tests included), and the new CSS drawn in headless Chrome from a static page with sample numbers at 320, 390 and 1440 px wide (headline wraps inside the card at 320, no sideways overflow, pill bar and SNIPR rows as on the board).
 
+Seen in CI's own screenshots of the built app (run 47772440793, commit a6253b4e): the demo edition at 1440 px with sample data drew the heat zone, "At the ceiling", the amber bar "7,250 ceiling, 7 points above the price", SNIPR with "2 levels inside today's priced move (±25)" (ceiling 7,250 and turning point 7,237), the floor as "none within 2%", and "Out of range · 6 more levels"; the phone shots (393 px) drew the pill bar and the card's unavailable state on near-black. Type check: no errors. UX budget: all checks pass.
+
+CI caught one fault on that run: the poster capitals turned a missing level's "n/a" into "N/A", and the demo check reads that text as drawn. The level numbers no longer force capitals.
+
 Not verified:
-- Not seen in a browser as the real app: the static page used the new CSS with hand-written markup, not the built React card, and no live data.
+- Not seen by the author in a live browser, and not with live Schwab data: only CI screenshots of sample data, and a static page.
 - Not seen on a real iPhone.
-- Type check and the UX audit run only in CI; neither could run here.
-- The UX audit runs without market data, so in CI it sees the card's "unavailable" state and the pill bar, not the heat zone or SNIPR rows.
+- The heat zone and SNIPR rows at phone width in the real app: the phone runs in CI have no market data (the UX audit sees the card's "unavailable" state and the pill bar), and the demo's phone shot is scrolled past the card. Phone width was seen only on the static page.
 - How readable the headline is over the amber pool on a real screen, and whether the drifting blur is smooth on an older phone.
 - The gauge and the "Out of range" count against a live map.
