@@ -6,6 +6,7 @@
  *
  * Hits /api/edgelab/briefing?symbol=SPY (server-side aggregator).
  */
+import DefineLevel from "@/components/DefineLevel";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -114,7 +115,7 @@ function LevelChip({ label, value, hint }: { label: string; value: number | null
   if (value == null) return null;
   return (
     <div className="rounded-md border border-border/40 bg-card/40 px-2 py-1.5 min-w-[90px]" title={hint}>
-      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground"><DefineLevel label={label} value={value.toFixed(2)} /></div>
       <div className="font-mono text-sm font-semibold">{value != null ? value.toFixed(2) : "—"}</div>
     </div>
   );

@@ -1058,3 +1058,9 @@ Seen live at 390 x 844 with synthetic touches (not a real thumb), commits 12612f
 First overnight session, seen at 11:37 PM ET Sunday: the header pill read OVERNIGHT with its sentence. SPY still read $723.29, Friday's last after-hours trade, which suggests Schwab's feed is not sending overnight trades here (or nothing printed): not proven. The ticker strip still said "Stocks closed"; fixed in this change (it names the session).
 
 Open from this pass: the status pill is not shown in the phone header; "bundle error" text on the Crypto tab; the Outlook tab read "No SPX price in either read" at 11:36 PM ET.
+
+## 2026-12-07, 12:15 to 12:45 AM ET
+
+Merged: #325. Seen live at 12:30 AM ET on commit fd3d0a15, 390 x 844: the ticker strip reads "OVERNIGHT SESSION". The sheet's price still overlapped the close button by 4 px (the button is 45 px wide on a phone, not 16): the padding is now 56 px, in this change.
+
+Definitions wired into three more places: the ceiling, floor and turning point marks on the Chart tab's gamma map (with the strike), the level chips on Edge Lab, and the "x3" agreement count on the Outlook pivot rows (magnet or key level). The button no longer forces capitals; it follows the text around it. Still not wired: Heatseeker's level sentences, the Trade Desk ladder. Not seen live.

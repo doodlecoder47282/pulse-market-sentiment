@@ -22,7 +22,7 @@ export default function DefineLevel({ label, value, sub, color, children }: {
         type="button"
         onClick={() => setOpen(true)}
         // The words can be 10 px tall; the invisible pad adds 6 px above and below (about 22 px in all) and stays inside its own row.
-        className="relative inline cursor-help after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] appearance-none border-0 bg-transparent p-0 text-left font-[inherit] uppercase tracking-[inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
+        className="relative inline cursor-help after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] appearance-none border-0 bg-transparent p-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
         aria-label={`What ${d.name.toLowerCase()} means`}
         data-testid={`define-level-${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
       >
@@ -31,8 +31,8 @@ export default function DefineLevel({ label, value, sub, color, children }: {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="mx-auto max-w-xl rounded-t-2xl border-x border-t border-primary/30 bg-background px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="define-level-sheet">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
-          {/* Right padding keeps the price clear of the sheet's close button (seen live: it sat on top of the last digits). */}
-          <div className="flex items-baseline justify-between gap-3 pr-9">
+          {/* Right padding keeps the price clear of the sheet's close button, which is 45 px wide on a phone (seen live twice: 36 px of padding still overlapped by 4 px). */}
+          <div className="flex items-baseline justify-between gap-3 pr-14">
             <SheetTitle className="font-mono text-[13px] font-semibold uppercase tracking-[0.18em] text-primary">{d.name}</SheetTitle>
             {value ? (
               <div className="text-right font-mono">
