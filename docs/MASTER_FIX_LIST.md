@@ -1157,3 +1157,47 @@ Not verified:
 - The macro readings are context, not inputs, pending the owner's decision on whether and how they should enter the model.
 - The BTC to QQQ link with real Schwab data.
 - No saved-and-graded record yet. The ranges are not saved and checked against what happened, as the stock projections are; until they are, "middle 80%" is a size taken from recent movement, not a measured rate. That is the next step.
+
+## 2026-12-07: Majors model audit, and the coin chart redrawn in the style of the Models projection
+
+Owner, 4 AM ET on his phone, looking at the Majors card: "I want this crypto model to be like the models tab projection and verify integrity of calcs on how we weigh price and what output is shown." Two jobs, in that order. Branch `feat/coin-map-audit`.
+
+### Job 1: what was checked, and the result
+
+Every figure was worked out a second time by a separate calculation that shares no code with `shared/coinProjection.ts` (`tests/quant/coin-audit.test.ts`), from one fixed set of 150 daily bars plus an unfinished bar.
+
+| Check | Result |
+| --- | --- |
+| One-day size: root mean square of the 59 log changes between the last 60 completed closes | Pass. Matches the separate calculation to 12 digits. |
+| The unfinished bar is in none of the sums (size, highs and lows, link) | Pass in the normal case. One defect fixed, next row. |
+| A bar read just before midnight UTC and served just after it | Defect, fixed. The split between completed and unfinished bars used the clock at serving time, so for up to 5 minutes after midnight UTC (30 minutes if the exchange was failing) a bar read a few minutes short of complete was counted as a completed close, and the header said today's bar "did not come back". The split now uses the time the bars were read. |
+| Quantiles: "middle 80%" and "middle half" | Pass. 1.2816 and 0.674 are the normal curve's 90% and 75% points (checked by integrating the curve, no table); 0.674 against 0.67449 moves a price by under 0.05%. They are normal-curve quantiles of a size taken from recent swings, not counted from past outcomes, and the card and its details say so. |
+| Horizons scale with time | Pass. Width in log terms grows with the square root of 1, 7, 30 and 90, exactly. |
+| Calendar days for a market open seven days a week | Pass. 60 closes span 59 calendar days; nothing is scaled by trading days. |
+| Dates ("to Jan 6, 2027", "to Mar 7, 2027") | Pass. New York date plus 1, 7, 30, 90 days; also right in the evening when New York and UTC disagree on the date. |
+| No drift | Pass. The middle is today's price at every horizon and the two edges are the same percentage move either way. The card now says so in its second line and on the chart ("Middle"), not only in the details. |
+| The figures on the owner's screen at 4:04 AM ET | Pass. One price ($48,673) and one one-day size (3.52%) reproduce the month and 3-month ranges, both middle halves and both pairs of QQQ figures to within rounding. |
+| Highs and lows | Pass. The extremes of the last 7, 30 and 90 completed bars. Today's unfinished day is not counted; the details now say so. |
+| (a) "If QQQ strong / weak" | It is a slope (least squares of BTC's daily log changes on QQQ's, last 60 shared closes, 59 changes) times the top or bottom of QQQ's own middle half, sized per calendar day. The range itself does not use QQQ: with no QQQ data the four ranges are the same to the cent. Three defects fixed: (1) the phone tiles showed the two figures with no count beside them; the count is now in the legend, the one-line link and each sentence. (2) Nothing checked whether the link was weak or held steady; it is now measured again on each half of the window and the line is drawn only when QQQ explains at least 10% of the coin's daily movement and the two half slopes share a sign with the smaller at least half the larger. Otherwise no line is drawn and the card says why, with the numbers. (3) "Strong / weak" did not say what it meant; the lines are now "if QQQ ends high / low", defined one tap away. The same rules apply to ETH, SOL and LTC against Bitcoin. |
+| (a) wording of "context only, not inputs" | Reworded. The macro readings feed neither the ranges nor the what-if lines; the details now say the range uses the coin's own closes and nothing else. |
+| (c) stale or failed reads | The price carries its read time (pass). Added: a read older than 15 minutes, or a refresh that failed while an older answer is on screen, is said in amber with the time of the read. Added: the link is refused when the other series' newest shared close is more than 5 days behind the coin's (a stale QQQ history could otherwise be used with only the dates in the details to show it). Missing history, too few bars and an old newest bar were already refused with the reason. |
+
+### Job 2: the chart
+
+`shared/coinChartLayout.ts` (pure, `tests/quant/coin-chart-layout.test.ts`) places everything; `CoinProjectionCard.tsx` measures its own width and draws at one unit per pixel, so 10 px text is 10 px on the screen.
+
+- Three paths from now through day, week, month and 3 months: High of range, Middle, Low of range (the owner's names), a dot at each step and the price at each dot. No targets and none of the words for them.
+- Recent highs and lows as labelled lines; every name sits in a column on the right, one 24 px row each, pushed apart when they would collide and joined to its line by a leader. Each name opens its definition (`DefineLevel`, six new glossary entries). A phone names at most the five levels nearest today's price; the rest are listed under the chart with a count. A level type `area` is reserved for volume areas.
+- The what-if lines, when drawn, are thin grey dots with their own rows.
+- The step axis says it is steps: "steps, not time: 1, 7, 30, 90 days".
+- One line per horizon above the chart: the range, then the nearest mark above and below today's price and whether each sits inside the range.
+- Wording on the card follows the owner's "sharper edge" voice for headlines, labels and one-line reads; definitions and the longer notes stay in full sentences. Before and after of each string is in the pull request.
+
+Tests: 3 files, 32 tests (17 updated, 15 new). Full quant suite: fail 4, the same four as on main.
+
+Not verified:
+- Not seen in a browser on the real site. The chart was drawn in Chrome from the layout function's output on a stand-in page at 326 px and 760 px wide; the React component itself was type-checked only against stand-ins for the libraries, which are not installed locally. CI is the real type check and UX audit.
+- The BTC to QQQ link with real Schwab data, so it is not known whether the live link passes the new rules or the line now reads "not drawn".
+- The thresholds (10% explained, half slopes within a factor of two, 5 days) are operating choices, not estimated; the owner may want them looser or the line kept with a warning instead of dropped.
+- No independent review was run on this change (the brief said not to start other agents); `docs/REVIEWER_BRIEF.md` asks for one on crypto changes.
+- Still not graded: the ranges are not saved and checked against what happened.

@@ -57,6 +57,19 @@ const EXTRA: LevelDefinition[] = [
   { name: "BOTTOM OF THE PRICED MOVE", means: "The lower edge of the move options were pricing for the session.", from: "The price minus the cost of the at-the-money call and put together.", not: "About two sessions in five end outside a move priced this way (the two options together cost about the size of one typical move); it is a yardstick, not a limit." },
 ];
 
+// The Majors coin chart (shared/coinProjection.ts): a range from the coin's own swings and its recent highs and lows.
+const COIN_RANGE_FROM = "The coin's last 60 completed daily closes give the size of a usual day. That size is scaled up by the square root of the number of days ahead, and the edge sits 1.2816 of it from today's price, in percentage terms.";
+const COIN_RANGE_NOT = "Not a forecast and not a target. It assumes the days ahead swing like the last 60 did; crypto has more large days than that allows, so the price ends outside this range more often than one time in five.";
+const COIN_LEVEL_NOT = "A reference mark only. The desk has not tested whether the price turns there, and today's unfinished day is not counted.";
+const COIN: LevelDefinition[] = [
+  { name: "HIGH OF RANGE", means: "The top edge of the coin's usual range at each step: day, week, month and 3 months. About one outcome in ten lands above it if the coin keeps swinging the way it has.", from: COIN_RANGE_FROM, not: COIN_RANGE_NOT },
+  { name: "LOW OF RANGE", means: "The bottom edge of the coin's usual range at each step: day, week, month and 3 months. About one outcome in ten lands below it if the coin keeps swinging the way it has.", from: COIN_RANGE_FROM, not: COIN_RANGE_NOT },
+  { name: "MIDDLE OF RANGE", means: "The middle of the range. It is today's price at every step, because this model assumes no direction.", from: "The latest trade in today's unfinished daily bar on the exchange named on the card, or the last completed daily close when that bar did not come back.", not: "Not a forecast that the price stays here. It is the starting point the range is measured from." },
+  { name: "RECENT HIGH", means: "The highest price the coin traded at over the last 7, 30 or 90 completed days; the label says which.", from: "The highest daily high among those completed daily bars on the exchange named on the card. Levels that share one price share one label.", not: COIN_LEVEL_NOT },
+  { name: "RECENT LOW", means: "The lowest price the coin traded at over the last 7, 30 or 90 completed days; the label says which.", from: "The lowest daily low among those completed daily bars on the exchange named on the card. Levels that share one price share one label.", not: COIN_LEVEL_NOT },
+  { name: "WHAT-IF LINE", means: "Where the coin's usual link to another market would put it IF that market ends at the top or the bottom of the middle half of its own range.", from: "The coin's daily changes are compared with the other market's over their last 60 shared closes; the card gives the number of changes used. The line is drawn only when the other market explains at least 10% of the coin's daily movement and the link reads the same way on each half of that window.", not: "A what-if, not a forecast. It does not say the other market ends there, and the coin's own news moves it off the line." },
+];
+
 const ALIASES: Record<string, string> = {
   "CEILING ABOVE": "CEILING", "FLOOR BELOW": "FLOOR", "PIN LEVEL": "STRONGEST PIN", "KEY": "KEY LEVEL",
   "TURNING POINT TO TIME-DECAY FLIP": "FLIP ZONE", "TURNING POINT (NO TIME-DECAY FLIP FOUND)": "TURNING POINT",
@@ -66,6 +79,7 @@ const TABLE: Map<string, LevelDefinition> = (() => {
   const m = new Map<string, LevelDefinition>();
   for (const [kind, w] of Object.entries(MODEL_LEVEL_WORDS)) m.set(w.tag, { name: w.tag, means: w.means, from: FROM[kind] ?? POSITIONING, not: MODEL });
   for (const e of EXTRA) m.set(e.name, e);
+  for (const e of COIN) m.set(e.name, e);
   return m;
 })();
 
