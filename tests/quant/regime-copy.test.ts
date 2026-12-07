@@ -33,6 +33,14 @@ test("a leader's line: its rank out of how many, its return over a named window,
   assert.equal(constituentNote({ role: "mid", rank: 4, of: 10, rocPct: 1.5, rsi: 50, pctFrom20DMA: 0, pctFrom52WHigh: 0 }, "w4"), "Middle of the group: +1.5% over the last 4 weeks.");
 });
 
+test("the RSI word follows the number as printed", () => {
+  const at = (rsi: number) => constituentNote({ role: "leader", rank: 1, of: 7, rocPct: 1, rsi, pctFrom20DMA: null, pctFrom52WHigh: null }, "w4");
+  assert.match(at(69.6), /RSI 70 \(stretched higher\)\.$/);
+  assert.match(at(69.4), /RSI 69 \(mid-range\)\.$/);
+  assert.match(at(35.4), /RSI 35 \(stretched lower\)\.$/);
+  assert.match(at(35.6), /RSI 36 \(mid-range\)\.$/);
+});
+
 test("a laggard's line spells out every measure", () => {
   const s = constituentNote({ role: "laggard", rank: 10, of: 10, rocPct: -1.6, rsi: 31.4, pctFrom20DMA: -3.21, pctFrom52WHigh: -12.44, gapToLeader: 6.63, catchupScore: 62, catchupCandidate: true }, "w4");
   assert.equal(s, "Catch-up candidate, score 62 of 100. RSI 31 (stretched lower) · 3.2% under its 20-day average · 12.4% under its 52-week high · 6.6 points behind the leader over the last 4 weeks.");

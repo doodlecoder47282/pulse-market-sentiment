@@ -36,7 +36,9 @@ export function cohortDescription(what: string, w: RegimeWindowKey): string {
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
 function rsiWords(rsi: number | null | undefined): string | null {
   if (rsi == null || !Number.isFinite(rsi)) return null;
-  return `RSI ${rsi.toFixed(0)} (${rsi <= 35 ? "stretched lower" : rsi >= 70 ? "stretched higher" : "mid-range"})`;
+  // The word goes by the number as printed: 69.6 prints "70", and "RSI 70 (mid-range)" beside "70 or over" read as a mistake (CI's phone screenshot, 2026-12-07).
+  const shown = Math.round(rsi);
+  return `RSI ${shown} (${shown <= 35 ? "stretched lower" : shown >= 70 ? "stretched higher" : "mid-range"})`;
 }
 
 export interface ConstituentNoteIn {
