@@ -1066,3 +1066,28 @@ Merged: #325. Seen live at 12:30 AM ET on commit fd3d0a15, 390 x 844: the ticker
 Definitions wired into three more places: the ceiling, floor and turning point marks on the Chart tab's gamma map (with the strike), the level chips on Edge Lab, and the "x3" agreement count on the Outlook pivot rows (magnet or key level). The button no longer forces capitals; it follows the text around it. Reviewer caught that the site's touch rule forces every button to 44 x 44 px on a phone, which would have made each marked gamma map row 44 px tall (and had already made the Signals labels 100 x 44): the define button is now exempt, and its own box is padded to at least 24 px (12 px above and below on the tiles, 6 px in dense rows) with an equal negative margin so the layout does not move. The padding is on the real box because the phone UX audit allows no tap target under 24 px and does not see pseudo-elements. Still not wired: Heatseeker's level sentences, the Trade Desk ladder. Not seen live.
 
 CI caught one more on #326 (UX audit, overlapping text 2 > 0 on every device): on the Edge Lab chips the padded name overlapped the number directly under it. The whole chip is now the tap target there (the button holds the name and the number), so there is no padding to overlap. The reviewer then found the same overlap waiting on the Signals tiles (the note under the name on a phone) and a near miss on adjacent gamma map marks, neither visible to CI because it runs without market data: the tiles now use one tap target for name and note, and the map marks a 3 px pad.
+
+## 2026-12-07: level alert rules (pure logic only)
+
+`shared/levelAlerts.ts` (17 tests in `tests/quant/level-alerts.test.ts`) is the decision core for alerts when the price reaches or crosses a level the user picked. Stated plainly: it is pure logic only. It is not wired to the server, nothing calls it yet, and there is no push delivery. Every default below was chosen, not measured.
+
+One function, `evaluateLevelAlerts`, takes the previous state, the levels, one price sample `{price, atMs}` and the time now, and returns the next state, the alert to send and everything held back with its reason. No timers, no I/O, and the state handed in is not changed.
+
+The rules:
+- REACHED: the price comes within 0.1% of a level's price. It fires when the price first gets that close, not on every sample while it sits there.
+- CROSSED: the price moves to the other side of a level and stays there for the hold time (5 minutes, met exactly at 5 minutes). The hold counts from the first sample on the far side. A poke through and back inside the hold sends nothing and is recorded as held back.
+- ENTERED: the price moves into a price band (an unusual-volume area). The band's edges count as inside.
+- Once per level, per direction, per session. After an alert, the same level and direction can alert again only when the session has changed and the price has since moved at least 0.3% of the level's price away (the hysteresis). The opposite direction is a separate alert. The session is the trade date from `shared/stockSession.ts`, so the overnight session after 9:00 PM ET belongs to the next day.
+- A daily limit of 6 alerts per Eastern calendar day. Events that fire in the same evaluation go out as one alert listing each, and that counts once.
+- Quiet hours, 8:00 PM up to but not including 8:00 AM, on the exchange clock (`etClock`), never the device's or server's local time.
+- Stale guard: when the latest price is more than 90 seconds older than "now", nothing is sent, the state is left alone and the reason reads "the price feed is behind". A price that cannot be read, or one older than the last one read, is refused the same way.
+- Only levels the user picked can send. A hit on any other level is held back with the reason and uses none of the day's count.
+- Each event carries its kind, the level's name and price, the price, the time ("10:06 AM ET"), a title, and the level's own sentence from `shared/levelGlossary.ts`. A name with no definition says so. A test scans every sentence the module can produce for buy, sell, should, will and guarantee.
+
+Choices made while building it that the owner has not seen:
+- The hold is judged on the samples given. When two samples are more than 90 seconds apart the hold starts again from the later one, because nothing vouches for the gap. So a caller must sample at least every 90 seconds or no cross can ever count.
+- An alert held back for quiet hours or the daily limit is not sent later. It is recorded and dropped.
+- When a level's price changes (the desk recomputes it), its tracking starts again but what was already sent this session still counts, so a level that drifts does not alert twice the same way in one session.
+- REACHED on a first sample that sits exactly on the level has no known direction and is kept as its own case ("at").
+
+Not done: storage for the state and the picked levels, the server loop that would feed it prices, any delivery, any screen to pick levels.
