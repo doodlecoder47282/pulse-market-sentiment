@@ -31,11 +31,13 @@ test("a reason on levels marked ok is not a caveat; a dead ticker keeps its reas
 test("the row is one line: no level name and no caveat sentence until it is opened; nothing is dropped", () => {
   const p = readFileSync(new URL("../../client/src/components/DeskBoard.tsx", import.meta.url), "utf8");
   const row = p.slice(p.indexOf('data-testid="desk-board-rows"'), p.indexOf("{isOpen && ("));
-  assert.ok(!/plainLevelName\(t\.(above|below)\.label\)|plainLevelName\(l\.label\)/.test(row), "level names are not in the closed row");
+  // Level names are drawn by LevelNames (plain words, with a tap for the definition where the glossary has one).
+  assert.ok(!/plainLevelName\(t\.(above|below)\.label\)|plainLevelName\(l\.label\)|<LevelNames\b/.test(row), "level names are not in the closed row");
+  assert.ok(!/<DefineLevel\b/.test(row), "no definition button inside the row's own button");
   assert.ok(!/\{t\.quoteReason\}<\/p>|\{t\.levelsReason\}<\/p>/.test(row), "the caveat sentence is not in the closed row");
   assert.match(row, /dead \? \(/, "a ticker with no price or no levels still says why on its row");
   const detail = p.slice(p.indexOf("{isOpen && ("), p.indexOf('data-testid="desk-board-notes"'));
-  for (const kept of ["plainLevelName(t.above.label)", "plainLevelName(t.below.label)", "{t.quoteReason}</p>", "{t.levelsReason}</p>", "t.levels.map((l) =>"]) assert.ok(detail.includes(kept), `${kept} is in the opened row`);
+  for (const kept of ["<LevelNames label={t.above.label}", "<LevelNames label={t.below.label}", "<LevelNames label={l.label}", "{t.quoteReason}</p>", "{t.levelsReason}</p>", "t.levels.map((l) =>"]) assert.ok(detail.includes(kept), `${kept} is in the opened row`);
   assert.match(p, /const notes = boardNotes\(b\.tickers\);/);
   assert.match(p, /data-testid="desk-board-notes"/);
 });

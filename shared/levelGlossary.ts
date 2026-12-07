@@ -4,6 +4,7 @@
 // the chart legend can never disagree.
 
 import { MODEL_LEVEL_WORDS } from "./modelLevelWords";
+import { plainLevelName } from "./plainLevelName";
 
 export interface LevelDefinition {
   /** The name as the desk writes it. */
@@ -32,7 +33,19 @@ const FROM: Record<string, string> = {
   t2Down: "Arithmetic on the floor and ceiling (2% of the price stands in when either is missing), not a separate reading of positioning.",
 };
 
+// Heatseeker (server/heatseeker.ts): one expiry, its own strike window and its own band finder.
+const HS_STRIKES = "among strikes within 5% of the price for an expiry today or tomorrow, 7% for one up to two weeks out and 10% beyond that";
+const HS_NET = "On the Heatseeker map, for the one expiry shown, each strike has a net hedging figure from its open contracts: the call figure minus the put figure.";
+const HS_BAND_FROM = "Heatseeker scores each strike of the expiry shown out of 100 (hedging size 45, today's volume 25, open contracts 15, time-decay pull 15) and keeps a strike that scores at least 22 and no lower than the strike on either side. The band's centre is an average of that strike and its two neighbours, weighted by the score and by today's volume.";
+const HS_BAND_NOT = "A model, and a tendency rather than a wall. When the option readings are offline the bands are found from volume alone, and the page says so.";
+
 const EXTRA: LevelDefinition[] = [
+  { name: "LARGEST CALMING LEVEL ABOVE", means: "The strike at or above the price where the positioning in this expiry calms moves the most; a rally can slow there.", from: `${HS_NET} This is the strike at or above the price where that figure is largest and above zero, ${HS_STRIKES}.`, not: `${MODEL} It is not the ceiling on the Signals card, which is read from a different map.` },
+  { name: "LARGEST BIGGER-SWING LEVEL BELOW", means: "The strike at or below the price where the positioning in this expiry adds to moves the most; a drop into it can speed up.", from: `${HS_NET} This is the strike at or below the price where that figure is furthest below zero, ${HS_STRIKES}.`, not: `${MODEL} It is not the floor on the Signals card: the floor is a calming level, and this is the opposite kind.` },
+  { name: "PIN BAND", means: "A narrow band right at the price (its centre is within 0.05% of it) where the positioning does not add to moves; the price can stick here.", from: HS_BAND_FROM, not: HS_BAND_NOT },
+  { name: "EXHAUST BAND", means: "A narrow band above or below the price where the positioning does not add to moves; a move toward it tends to slow there.", from: HS_BAND_FROM, not: HS_BAND_NOT },
+  { name: "ACCEL BAND", means: "A narrow band where the positioning adds to moves; the price tends to travel through it quickly.", from: HS_BAND_FROM, not: HS_BAND_NOT },
+  { name: "FLIP BAND", means: "A narrow band at this expiry's turning point: on one side of it hedging calms moves, on the other it adds to them.", from: `${HS_BAND_FROM} It is named a flip band when that strike and the turning point are less than 0.1% of the price apart.`, not: HS_BAND_NOT },
   { name: "TIME-DECAY FLIP", means: "Where the pull that comes from options losing value as the day passes switches direction.", from: POSITIONING, not: MODEL },
   { name: "DECAY PULL ZONE", means: "The band of prices where that time-decay pull is strongest; price can drift toward it late in the day.", from: POSITIONING, not: MODEL },
   { name: "FLIP ZONE", means: "The band between the turning point and the time-decay flip: inside it the two effects on hedging point different ways.", from: "The two prices are found separately from the open option contracts; the band is the stretch between them.", not: MODEL },
@@ -66,3 +79,26 @@ export function defineLevel(label: string | null | undefined): LevelDefinition |
 }
 
 export const definedLevelNames = (): string[] => [...TABLE.keys()];
+
+export interface LevelLabelPart {
+  /** The level's name in the desk's plain words. */
+  lead: string;
+  /** A price that followed the name in the label (with its leading space), or "". */
+  tail: string;
+  /** The glossary name when the desk has a definition for this part, else null. */
+  name: string | null;
+}
+
+/**
+ * A level-board label as its parts. The board joins levels that sit together ("pin + wall above", or
+ * "pin 7,150 + wall above 7,152"); each part is named on its own so each name can be tapped for its
+ * definition. The leads and tails joined with " + " read exactly as plainLevelName(label) does.
+ */
+export function levelLabelParts(label: string | null | undefined): LevelLabelPart[] {
+  if (label == null || !String(label).trim()) return [];
+  return String(label).split(" + ").map((raw) => {
+    const m = /^(.*\S)(\s+[\d,]+(?:\.\d+)?)$/.exec(raw);
+    const lead = plainLevelName(m ? m[1] : raw), tail = m ? m[2] : "";
+    return { lead, tail, name: defineLevel(lead)?.name ?? null };
+  });
+}
