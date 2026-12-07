@@ -147,7 +147,7 @@ export default function TickerHeatmapCard({ defaultSymbol = "SPY", symbol: contr
                           <td key={ci} className={`px-3 py-0 leading-tight text-center tabular-nums text-foreground ${view.expiries[ci].peakStrike === r.strike ? "outline outline-1 outline-foreground/50" : ""}`} style={cellStyle(v, view.expiries[ci].maxAbs)}>{v === 0 ? "–" : heatMoney(v)}</td>
                         ))}
                         <td className="px-1.5 py-0 leading-tight text-left">
-                          {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 rounded border px-1 font-sans text-[10px] ${MARK_CLS[m] ?? "border-border text-muted-foreground"}`}><DefineLevel label={m} value={String(r.strike)} /></span>)}
+                          {(view.marks[String(r.strike)] ?? []).map((m) => <span key={m} className={`mr-1 rounded border px-1 font-sans text-[10px] ${MARK_CLS[m] ?? "border-border text-muted-foreground"}`}><DefineLevel dense label={m} value={String(r.strike)} /></span>)}
                         </td>
                       </tr>
                       {i === view.priceAfterRow && <PriceRow cols={view.expiries.length} spot={d.spot} />}

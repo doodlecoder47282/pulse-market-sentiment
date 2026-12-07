@@ -167,24 +167,33 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="today-levels">
               <div className={LEVEL_TILE + " border-border/60"}>
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><DefineLevel roomy label={plan.labels.above} value={lvl(above)} /></div>
-                  <div className="truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.above}{above != null && share(aboveOi) ? ` · ${share(aboveOi)}` : ""}</div>
+                  {/* One tap target holds the name and, on a phone, the note under it: a padded name alone overlapped the note. */}
+                  <DefineLevel wrap label={plan.labels.above} value={lvl(above)}>
+                    <span className="block font-mono text-[10px] uppercase tracking-widest text-muted-foreground underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px]">{plan.labels.above}</span>
+                    <span className="block truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.above}{above != null && share(aboveOi) ? ` · ${share(aboveOi)}` : ""}</span>
+                  </DefineLevel>
                 </div>
                 <div className="font-mono text-xl font-semibold tabular-nums text-rose-300 sm:text-2xl" data-testid="today-wall-above">{lvl(above)}</div>
                 <div className="hidden font-mono text-[10px] text-muted-foreground sm:block">{plan.notes.above}{above != null && share(aboveOi) ? ` · ${share(aboveOi)}` : ""}</div>
               </div>
               <div className={LEVEL_TILE + " border-amber-500/50"}>
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] uppercase tracking-widest text-amber-300"><DefineLevel roomy label={plan.labels.flip} value={lvl(flip)} /></div>
-                  <div className="truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.flip}</div>
+                  {/* One tap target holds the name and, on a phone, the note under it: a padded name alone overlapped the note. */}
+                  <DefineLevel wrap label={plan.labels.flip} value={lvl(flip)}>
+                    <span className="block font-mono text-[10px] uppercase tracking-widest text-amber-300 underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px]">{plan.labels.flip}</span>
+                    <span className="block truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.flip}</span>
+                  </DefineLevel>
                 </div>
                 <div className="font-mono text-xl font-semibold tabular-nums text-amber-200 sm:text-2xl" data-testid="today-flip">{lvl(flip)}</div>
                 <div className="hidden font-mono text-[10px] text-muted-foreground sm:block">{plan.notes.flip}</div>
               </div>
               <div className={LEVEL_TILE + " border-border/60"}>
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><DefineLevel roomy label={plan.labels.below} value={lvl(below)} /></div>
-                  <div className="truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.below}{below != null && share(belowOi) ? ` · ${share(belowOi)}` : ""}</div>
+                  {/* One tap target holds the name and, on a phone, the note under it: a padded name alone overlapped the note. */}
+                  <DefineLevel wrap label={plan.labels.below} value={lvl(below)}>
+                    <span className="block font-mono text-[10px] uppercase tracking-widest text-muted-foreground underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px]">{plan.labels.below}</span>
+                    <span className="block truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.below}{below != null && share(belowOi) ? ` · ${share(belowOi)}` : ""}</span>
+                  </DefineLevel>
                 </div>
                 <div className="font-mono text-xl font-semibold tabular-nums text-emerald-300 sm:text-2xl" data-testid="today-magnet-below">{lvl(below)}</div>
                 <div className="hidden font-mono text-[10px] text-muted-foreground sm:block">{plan.notes.below}{below != null && share(belowOi) ? ` · ${share(belowOi)}` : ""}</div>

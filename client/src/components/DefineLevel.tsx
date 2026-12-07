@@ -4,14 +4,14 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { defineLevel } from "@shared/levelGlossary";
 
-export default function DefineLevel({ label, value, sub, color, roomy = false, wrap = false, children }: {
+export default function DefineLevel({ label, value, sub, color, dense = false, wrap = false, children }: {
   /** The level's name as drawn. */
   label: string;
   /** Its price, already formatted, and the distance from the current price. */
   value?: string; sub?: string;
   color?: string;
-  /** The name stands alone in a tall box (a tile), so the invisible tap pad can be 12 px above and below. Default 6 px, which stays inside a dense row. */
-  roomy?: boolean;
+  /** For rows under 20 px tall (the gamma map): 3 px of padding and a 24 px minimum height, so the box reaches at most 3 px into the rows above and below. Default 6 px. */
+  dense?: boolean;
   /** The button is a block that holds the whole chip (name and number), so its box is the chip: no padding trick, nothing to overlap. The caller underlines the name itself. */
   wrap?: boolean;
   /** What to draw in place of the label text (defaults to the label). */
@@ -30,7 +30,7 @@ export default function DefineLevel({ label, value, sub, color, roomy = false, w
         data-tap-exempt
         // The words can be 10 px tall. Padding makes the button itself at least 24 px tall and wide (the UX audit measures the
         // real box), and an equal negative margin cancels it in the flow, so the layout does not move.
-        className={`${wrap ? "block w-full py-0" : `inline-block min-w-[24px] underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary ${roomy ? "-my-3 py-3" : "-my-[6px] py-[6px]"}`} cursor-help appearance-none border-0 bg-transparent px-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary`}
+        className={`${wrap ? "block w-full py-0" : `inline-block min-w-[24px] underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary ${dense ? "-my-[3px] min-h-[24px] py-[3px]" : "-my-[6px] py-[6px]"}`} cursor-help appearance-none border-0 bg-transparent px-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary`}
         aria-label={`What ${d.name.toLowerCase()} means`}
         data-testid={`define-level-${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
       >
