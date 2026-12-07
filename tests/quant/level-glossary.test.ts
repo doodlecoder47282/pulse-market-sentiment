@@ -19,6 +19,8 @@ test("names are found however they are cased or spaced, and through their aliase
   assert.equal(defineLevel("floor below")?.name, "FLOOR");
   assert.equal(defineLevel("TURNING POINT (no time-decay flip found)")?.name, "TURNING POINT");
   assert.equal(defineLevel("magnet")?.name, "MAGNET");
+  assert.equal(defineLevel("TURNING POINT TO TIME-DECAY FLIP")?.name, "FLIP ZONE");   // a band, not the turning point itself
+  assert.match(defineLevel("top of the priced move")!.not, /two sessions in five/);
 });
 
 test("an unknown name has no definition rather than a made-up one", () => {
