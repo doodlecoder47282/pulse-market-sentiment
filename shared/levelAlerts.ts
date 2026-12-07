@@ -5,14 +5,19 @@
 // gets back the next state, what would be sent and what was held back, each with its reason.
 //
 // The rules (agreed with the owner, 2026-12-07). The defaults are chosen, not measured.
-//   REACHED   the price comes within a small distance of a level.
-//   CROSSED   the price moves to the other side of a level and stays there for the hold time. A poke
-//             through and back inside the hold sends nothing and is recorded as held back.
-//   ENTERED   the price moves into a price band (an unusual-volume area).
+//   REACHED   the price comes within a small distance of a level, having been further away first.
+//   CROSSED   the price moves to the other side of a level and is there on every price read for the hold
+//             time. A poke through and back inside the hold sends nothing and is recorded as held back.
+//             A price exactly on the level is neither side: it changes nothing.
+//   ENTERED   the price moves into a price band (an unusual-volume area), having been outside it first.
+//   The first price read for a level only sets it up: picking a level the price is already at sends nothing.
 //   Once per level, per direction, per session. After an alert, that level and direction can alert again
 //   only when the session has changed AND the price has since moved away by the hysteresis distance.
-//   A daily limit, quiet hours on the exchange clock, a stale-price guard, and only levels the user picked.
+//   A limit per session (the same session the once-per-session rule uses), quiet hours on the exchange
+//   clock, a stale-price guard, and only levels the user picked.
 //   Everything that fires in one evaluation goes out as one alert that lists each event.
+//   Tracking for a level that is no longer listed is dropped once it has no alert from this session or
+//   the one before, so the state does not grow.
 //
 // What it cannot know: the price between two samples. The hold is judged on the samples it is given; when
 // two samples are further apart than the freshness limit, the hold starts again from the later one.
@@ -36,7 +41,8 @@ export const LEVEL_ALERT_HOLD_MS = 5 * 60_000;
 export const LEVEL_ALERT_REACH_PCT = 0.001;
 /** Hysteresis: the price must move this fraction of the level's price away before the level can alert again. */
 export const LEVEL_ALERT_HYSTERESIS_PCT = 0.003;
-export const LEVEL_ALERT_DAILY_LIMIT = 6;
+/** Alerts per session (the trade date, see alertSessionKey). */
+export const LEVEL_ALERT_SESSION_LIMIT = 6;
 /** Quiet hours, minutes after midnight Eastern: from 8:00 PM up to, not including, 8:00 AM. */
 export const LEVEL_ALERT_QUIET_START_MIN = 20 * 60;
 export const LEVEL_ALERT_QUIET_END_MIN = 8 * 60;
@@ -47,7 +53,7 @@ export interface LevelAlertConfig {
   holdMs: number;
   reachPct: number;
   hysteresisPct: number;
-  dailyLimit: number;
+  sessionLimit: number;
   quietStartMin: number;
   quietEndMin: number;
   freshMs: number;
@@ -57,7 +63,7 @@ export const LEVEL_ALERT_DEFAULTS: Readonly<LevelAlertConfig> = Object.freeze({
   holdMs: LEVEL_ALERT_HOLD_MS,
   reachPct: LEVEL_ALERT_REACH_PCT,
   hysteresisPct: LEVEL_ALERT_HYSTERESIS_PCT,
-  dailyLimit: LEVEL_ALERT_DAILY_LIMIT,
+  sessionLimit: LEVEL_ALERT_SESSION_LIMIT,
   quietStartMin: LEVEL_ALERT_QUIET_START_MIN,
   quietEndMin: LEVEL_ALERT_QUIET_END_MIN,
   freshMs: LEVEL_ALERT_FRESH_MS,
@@ -99,14 +105,15 @@ export interface LevelTrack {
 }
 
 export interface LevelAlertState {
-  /** Eastern calendar date the count belongs to. */
-  day: string | null;
-  sentToday: number;
+  /** The session the count belongs to (alertSessionKey), and the session seen before it. */
+  session: string | null;
+  prevSession: string | null;
+  sentThisSession: number;
   lastSampleAtMs: number | null;
   levels: Record<string, LevelTrack>;
 }
 
-export const emptyLevelAlertState = (): LevelAlertState => ({ day: null, sentToday: 0, lastSampleAtMs: null, levels: {} });
+export const emptyLevelAlertState = (): LevelAlertState => ({ session: null, prevSession: null, sentThisSession: 0, lastSampleAtMs: null, levels: {} });
 
 export interface LevelAlertEvent {
   kind: LevelAlertKind;
@@ -122,7 +129,7 @@ export interface LevelAlertEvent {
   title: string;
   /** The price, the time and the full date, as one sentence. */
   detail: string;
-  /** What the level is and what tends to follow there, from the desk's glossary. */
+  /** What the level is and what tends to follow there, with the glossary's own limit on it (for a positioning level, that it is a model). */
   follows: string;
 }
 
@@ -138,7 +145,7 @@ export interface LevelAlert {
 export type HeldBackReason =
   | "price_feed_behind" | "price_unreadable" | "sample_out_of_order"
   | "not_picked" | "returned_inside_hold" | "already_sent_this_session" | "not_moved_away"
-  | "daily_limit" | "quiet_hours";
+  | "session_limit" | "quiet_hours";
 
 export interface HeldBack {
   reason: HeldBackReason;
@@ -181,9 +188,10 @@ export function holdWords(ms: number): string {
 
 const NO_DEFINITION = "The desk has no definition for this level, so it says nothing about what tends to follow.";
 
-/** What the level is and what tends to follow there: the glossary's own sentence, or an honest blank. */
+/** What the level is and what tends to follow there, then the glossary's limit on it (a model, a tendency): the glossary's own sentences, or an honest blank. */
 export function levelFollows(name: string): string {
-  return defineLevel(name)?.means ?? NO_DEFINITION;
+  const d = defineLevel(name);
+  return d ? `${d.means} ${d.not}` : NO_DEFINITION;
 }
 
 /** The title of one event. Says what the price did; never what to do. */
@@ -191,7 +199,7 @@ export function levelAlertTitle(e: { kind: LevelAlertKind; direction: LevelAlert
   const who = symbol && symbol.trim() ? symbol.trim() : "Price";
   const name = e.levelName.trim();
   if (e.kind === "ENTERED" && e.band) return `${who} entered ${name} ${num(e.band.low)} to ${num(e.band.high)}`;
-  if (e.kind === "CROSSED") return `${who} crossed ${e.direction === "down" ? "below" : "above"} ${name} ${num(e.levelPrice)} and stayed there for at least ${holdWords(cfg.holdMs)}`;
+  if (e.kind === "CROSSED") return `${who} crossed ${e.direction === "down" ? "below" : "above"} ${name} ${num(e.levelPrice)} and held on every price read for ${holdWords(cfg.holdMs)}`;
   return `${who} reached ${name} ${num(e.levelPrice)}`;
 }
 
@@ -204,7 +212,7 @@ export function heldBackLine(reason: HeldBackReason, cfg: LevelAlertConfig = LEV
     case "returned_inside_hold": return `Held back: the price went through the level and came back within ${holdWords(cfg.holdMs)}.`;
     case "already_sent_this_session": return "Held back: an alert for this level in this direction already went out this session.";
     case "not_moved_away": return "Held back: the price has not moved away from this level since its last alert.";
-    case "daily_limit": return `Held back: the daily limit of ${cfg.dailyLimit} alert${cfg.dailyLimit === 1 ? "" : "s"} is used up.`;
+    case "session_limit": return `Held back: the limit of ${cfg.sessionLimit} alert${cfg.sessionLimit === 1 ? "" : "s"} for this session is used up.`;
     case "quiet_hours": return `Held back: quiet hours, ${clockOfMinutes(cfg.quietStartMin)} to ${clockOfMinutes(cfg.quietEndMin)} ET.`;
   }
 }
@@ -236,7 +244,7 @@ function copyState(s: LevelAlertState): LevelAlertState {
     for (const [k, r] of Object.entries(t.fired)) fired[k] = { ...r };
     levels[id] = { at: t.at, side: t.side, pending: t.pending ? { ...t.pending } : null, latched: t.latched, fired };
   }
-  return { day: s.day, sentToday: s.sentToday, lastSampleAtMs: s.lastSampleAtMs, levels };
+  return { session: s.session, prevSession: s.prevSession, sentThisSession: s.sentThisSession, lastSampleAtMs: s.lastSampleAtMs, levels };
 }
 
 interface Candidate { level: WatchedLevel; kind: LevelAlertKind; direction: LevelAlertDirection }
@@ -260,9 +268,8 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
   if (input.state.lastSampleAtMs != null && sample.atMs < input.state.lastSampleAtMs) return general("sample_out_of_order");
 
   const state = copyState(input.state);
-  const day = etDate(nowMs);
-  if (state.day !== day) { state.day = day; state.sentToday = 0; }
   const session = alertSessionKey(nowMs);
+  if (state.session !== session) { state.prevSession = state.session; state.session = session; state.sentThisSession = 0; }
   // The hold has to be watched: after a gap in the samples it starts again.
   const gap = state.lastSampleAtMs != null && sample.atMs - state.lastSampleAtMs > cfg.freshMs;
   state.lastSampleAtMs = sample.atMs;
@@ -278,8 +285,9 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
     if (!okLine || !okBand) continue; // a level with no readable price cannot be judged
     const at = stamp(level);
     let t = state.levels[level.id];
-    if (!t) t = state.levels[level.id] = fresh(at);
-    else if (t.at !== at) { t.at = at; t.side = null; t.pending = null; t.latched = false; } // the level moved: watch it afresh, keep what was sent
+    let first = false;
+    if (!t) { t = state.levels[level.id] = fresh(at); first = true; }
+    else if (t.at !== at) { t.at = at; t.side = null; t.pending = null; t.latched = false; first = true; } // the level moved: watch it afresh, keep what was sent
 
     if (level.band) {
       const { low, high } = level.band;
@@ -288,7 +296,8 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
       const cameFrom = t.side;
       if (p < low) t.side = "below"; else if (p > high) t.side = "above";
       if (p <= low - h || p >= high + h) { t.latched = false; for (const r of Object.values(t.fired)) r.movedAway = true; }
-      if (inside && !t.latched) { t.latched = true; candidates.push({ level, kind: "ENTERED", direction: dirOf(cameFrom) }); }
+      // The first read only sets the level up: a band the price is already inside has not been entered.
+      if (inside && !t.latched) { t.latched = true; if (!first) candidates.push({ level, kind: "ENTERED", direction: dirOf(cameFrom) }); }
       continue;
     }
 
@@ -308,7 +317,8 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
         t.side = cur; t.pending = null; crossed = true;
         candidates.push({ level, kind: "CROSSED", direction });
       }
-    } else if (t.pending) {
+    } else if (t.pending && cur) {
+      // Back on the side it came from. A price exactly on the level (cur is null) is neither side and changes nothing.
       const c: Candidate = { level, kind: "CROSSED", direction: t.pending.to === "above" ? "up" : "down" };
       t.pending = null;
       hold(c, "returned_inside_hold");
@@ -317,8 +327,16 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
     if (dist <= reach && !t.latched) {
       t.latched = true;
       // A cross confirmed on this sample already says where the price is; it is not also "reached".
-      if (!crossed) candidates.push({ level, kind: "REACHED", direction: dirOf(t.side) });
+      // The first read only sets the level up: a level the price is already at has not been reached.
+      if (!crossed && !first) candidates.push({ level, kind: "REACHED", direction: dirOf(t.side) });
     }
+  }
+
+  // Drop tracking for levels no longer listed, unless they alerted this session or the one before.
+  const listed = new Set(input.levels.map((l) => l.id));
+  for (const [id, t] of Object.entries(state.levels)) {
+    if (listed.has(id)) continue;
+    if (!Object.values(t.fired).some((r) => r.session === session || r.session === state.prevSession)) delete state.levels[id];
   }
 
   // Which of the events may go out.
@@ -334,7 +352,7 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
   const sent: LevelAlert[] = [];
   if (passing.length) {
     if (inQuietHours(nowMs, cfg)) for (const c of passing) hold(c, "quiet_hours");
-    else if (state.sentToday >= cfg.dailyLimit) for (const c of passing) hold(c, "daily_limit");
+    else if (state.sentThisSession >= cfg.sessionLimit) for (const c of passing) hold(c, "session_limit");
     else {
       const time = etTimeLabel(sample.atMs), dateWords = fullDate(etDate(sample.atMs));
       const events: LevelAlertEvent[] = passing.map((c) => {
@@ -348,7 +366,7 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
         };
       });
       for (const c of passing) state.levels[c.level.id].fired[`${c.kind}:${c.direction}`] = { session, movedAway: false };
-      state.sentToday += 1;
+      state.sentThisSession += 1;
       sent.push({
         atMs: sample.atMs, time, price: p, events,
         title: events.length === 1 ? events[0].title : `${events.length} level alerts: ${events.map((e) => e.title).join("; ")}`,

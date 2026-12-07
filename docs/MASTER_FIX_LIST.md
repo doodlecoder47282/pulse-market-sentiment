@@ -1069,25 +1069,26 @@ CI caught one more on #326 (UX audit, overlapping text 2 > 0 on every device): o
 
 ## 2026-12-07: level alert rules (pure logic only)
 
-`shared/levelAlerts.ts` (17 tests in `tests/quant/level-alerts.test.ts`) is the decision core for alerts when the price reaches or crosses a level the user picked. Stated plainly: it is pure logic only. It is not wired to the server, nothing calls it yet, and there is no push delivery. Every default below was chosen, not measured.
+`shared/levelAlerts.ts` (21 tests in `tests/quant/level-alerts.test.ts`) is the decision core for alerts when the price reaches or crosses a level the user picked. Stated plainly: it is pure logic only. It is not wired to the server, nothing calls it yet, and there is no push delivery. Every default below was chosen, not measured.
 
 One function, `evaluateLevelAlerts`, takes the previous state, the levels, one price sample `{price, atMs}` and the time now, and returns the next state, the alert to send and everything held back with its reason. No timers, no I/O, and the state handed in is not changed.
 
 The rules:
-- REACHED: the price comes within 0.1% of a level's price. It fires when the price first gets that close, not on every sample while it sits there.
-- CROSSED: the price moves to the other side of a level and stays there for the hold time (5 minutes, met exactly at 5 minutes). The hold counts from the first sample on the far side. A poke through and back inside the hold sends nothing and is recorded as held back.
-- ENTERED: the price moves into a price band (an unusual-volume area). The band's edges count as inside.
+- REACHED: the price comes within 0.1% of a level's price, having been further away first. It fires when the price first gets that close, not on every sample while it sits there.
+- CROSSED: the price moves to the other side of a level and is there on every price read for the hold time (5 minutes, met exactly at 5 minutes). The hold counts from the first sample on the far side. A poke through and back inside the hold sends nothing and is recorded as held back. A price exactly on the level is neither side: it does not cancel a cross that is waiting out its hold and is not recorded as a return.
+- ENTERED: the price moves into a price band (an unusual-volume area), having been outside it first. The band's edges count as inside.
+- The first price read for a level only sets it up. Picking a level the price is already at, or a band it is already inside, sends nothing.
 - Once per level, per direction, per session. After an alert, the same level and direction can alert again only when the session has changed and the price has since moved at least 0.3% of the level's price away (the hysteresis). The opposite direction is a separate alert. The session is the trade date from `shared/stockSession.ts`, so the overnight session after 9:00 PM ET belongs to the next day.
-- A daily limit of 6 alerts per Eastern calendar day. Events that fire in the same evaluation go out as one alert listing each, and that counts once.
+- A limit of 6 alerts per session, counted on that same session, so the count and the once-per-session rule cannot disagree: an alert between 9:00 PM and midnight counts toward the next trade date. Events that fire in the same evaluation go out as one alert listing each, and that counts once.
 - Quiet hours, 8:00 PM up to but not including 8:00 AM, on the exchange clock (`etClock`), never the device's or server's local time.
 - Stale guard: when the latest price is more than 90 seconds older than "now", nothing is sent, the state is left alone and the reason reads "the price feed is behind". A price that cannot be read, or one older than the last one read, is refused the same way.
-- Only levels the user picked can send. A hit on any other level is held back with the reason and uses none of the day's count.
-- Each event carries its kind, the level's name and price, the price, the time ("10:06 AM ET"), a title, and the level's own sentence from `shared/levelGlossary.ts`. A name with no definition says so. A test scans every sentence the module can produce for buy, sell, should, will and guarantee.
+- Only levels the user picked can send. A hit on any other level is held back with the reason and uses none of the session's count.
+- Each event carries its kind, the level's name and price, the price, the time ("10:06 AM ET"), a title, and the level's own sentences from `shared/levelGlossary.ts`: what it means, then the glossary's limit on it (for a positioning level, that it is a model and a tendency). A cross is titled "held on every price read for 5 minutes", which is what was seen. A name with no definition says so. A test scans every sentence the module can produce for buy, sell, should, will and guarantee.
+- Tracking for a level that is no longer listed is dropped once it has no alert from this session or the one before, so the state does not grow when level ids change every day.
 
 Choices made while building it that the owner has not seen:
 - The hold is judged on the samples given. When two samples are more than 90 seconds apart the hold starts again from the later one, because nothing vouches for the gap. So a caller must sample at least every 90 seconds or no cross can ever count.
-- An alert held back for quiet hours or the daily limit is not sent later. It is recorded and dropped.
-- When a level's price changes (the desk recomputes it), its tracking starts again but what was already sent this session still counts, so a level that drifts does not alert twice the same way in one session.
-- REACHED on a first sample that sits exactly on the level has no known direction and is kept as its own case ("at").
+- An alert held back for quiet hours or the session limit is not sent later. It is recorded and dropped.
+- When a level's price changes (the desk recomputes it), its tracking starts again (the next read only sets it up) but what was already sent this session still counts, so a level that drifts does not alert twice the same way in one session.
 
 Not done: storage for the state and the picked levels, the server loop that would feed it prices, any delivery, any screen to pick levels.
