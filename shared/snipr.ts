@@ -89,7 +89,7 @@ export const SNIPR_WORDS: Record<SniprKind | "pin", string> = {
   ceiling: clause(MODEL_LEVEL_WORDS.callWall.means, 1) || "rallies tend to stall here",
   floor: clause(MODEL_LEVEL_WORDS.putWall.means, 1) || "drops tend to slow here",
   "turning point": "swings tend to change size across it",
-  pin: clause(MODEL_LEVEL_WORDS.dominantMag.means, 1) || "price is often drawn toward it",
+  pin: clause(MODEL_LEVEL_WORDS.dominantMag.means, 1) || "modelled dealer hedging damps moves most near it",
 };
 
 export const SNIPR_OUTSIDE_NOTE = "outside the priced move";

@@ -119,7 +119,7 @@ test("a pin standing in for a ceiling or floor is named as the pin, with the pin
   const r = snipr({ price: 7297, levels: [{ kind: "ceiling", price: 7300, isPin: true }], move: 68, current: true });
   assert.equal(r.shown[0].kind, "ceiling");
   assert.equal(r.shown[0].name, "pin level");
-  assert.equal(r.shown[0].note, "3 points above the price · price is often drawn toward it and can stick there");
+  assert.equal(r.shown[0].note, "3 points above the price · modelled dealer hedging damps moves most near it");
 });
 
 test("a level at the price reads as at the price", () => {
