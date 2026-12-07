@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import {
   BACKDROP_POOLS, GLASS_BLUR_PX, GLASS_DEFAULT, GLASS_FLOORS, GLASS_PRESETS, GLASS_STORAGE_KEY,
   backdropPeak, chartPlateAlpha, clampGlass, contrastRatio, glassAlphas, glassLevelName, glassMood, glassSeeThroughPct,
-  hslTokenToRgb, over, relLuminance, type GlassMood, type Rgb,
+  hslTokenToRgb, over, relLuminance, GRAPHITE_ACCENT_LIFT_PCT, NAVY_ACCENT_LIFT_PCT, type GlassMood, type Rgb,
 } from "../../shared/glass";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -97,33 +97,53 @@ test("the stylesheet carries the same floors, default and formulas as shared/gla
   assert.match(glassCss, /--bc-glass-border: hsl\(var\(--foreground\) \/ 0\.1\);/);
 });
 
-test("dark themes: body, muted and amber text hold 4.5:1 at every slider position, over the strongest backdrop, in every mood", () => {
+// The navy-glow background style paints two soft blue lights on <body>, above the backdrop.
+const NAVY_GLOW: [Rgb, number][] = [[hslTokenToRgb("217 70% 22%"), 0.55], [hslTokenToRgb("205 70% 20%"), 0.3]];
+const withGlow = (c: Rgb) => NAVY_GLOW.reduce<Rgb>((u, [g, a]) => over(g, a, u), c);
+
+test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider position, over the strongest backdrop, in every mood", () => {
   let worst = { ratio: Infinity, where: "" };
   const check = (ratio: number, where: string) => {
     if (ratio < worst.ratio) worst = { ratio, where };
     assert.ok(ratio >= AA, `${where}: ${ratio.toFixed(2)}`);
   };
+  assert.match(glassCss, new RegExp(`--primary: 217 100% calc\\(68% \\+ ${NAVY_ACCENT_LIFT_PCT}% \\* \\(1 - var\\(--bc-glass\\)\\)\\);`), "the navy accent lift");
   for (const [name, t] of Object.entries(DARK)) {
-    const texts: [string, Rgb][] = [["body", t.body], ["muted", t.muted], ["amber-500", AMBER_500], ["signals amber", SIGNALS_AMBER], ["primary", t.primary]];
+    const mutedBg = hslTokenToRgb((name === "black" ? darkBase : tokens(block(name === "navy" ? '\n.dark[data-bg="navy"], .dark[data-bg="navy-glow"] {' : '\n.dark[data-bg="graphite"] {'))).get("--muted")!);
     for (const mood of MOODS) {
-      const peak = backdropPeak(t.page, "dark", mood);
-      for (const [tn, text] of texts) {
-        // Text straight on the page, no card under it: the backdrop alone has to hold.
-        check(contrastRatio(text, peak), `${name} ${mood} ${tn} on the bare page`);
-        for (const v of STEPS) {
-          const a = glassAlphas(v, "dark");
-          check(contrastRatio(text, over(t.card, a.surface, peak)), `${name} ${mood} ${tn} on a card at ${v}`);
-          check(contrastRatio(text, over(t.card, a.chart, peak)), `${name} ${mood} ${tn} on a chart at ${v}`);
-          check(contrastRatio(text, over(t.page, a.chrome, peak)), `${name} ${mood} ${tn} on the header over the backdrop at ${v}`);
-          check(contrastRatio(text, over(t.page, a.chrome, AMBER_BAR)), `${name} ${mood} ${tn} on the header over the amber bar at ${v}`);
-          check(contrastRatio(text, over(t.page, a.sheet, scrimmed([255, 255, 255]))), `${name} ${mood} ${tn} on a sheet over a dimmed white page at ${v}`);
+      const peaks: [string, Rgb][] = [["", backdropPeak(t.page, "dark", mood)]];
+      if (name === "navy") peaks.push([" (navy glow)", withGlow(peaks[0][1])], [" (navy glow, no pool)", withGlow(t.page)]);
+      for (const [pn, peak] of peaks) for (const v of STEPS) {
+        const a = glassAlphas(v, "dark");
+        const primary = name === "navy" ? hslTokenToRgb(`217 100% ${68 + NAVY_ACCENT_LIFT_PCT * (1 - v)}%`) : name === "graphite" ? hslTokenToRgb(`216 100% ${72 + GRAPHITE_ACCENT_LIFT_PCT * (1 - v)}%`) : t.primary;
+        const texts: [string, Rgb][] = [["body", t.body], ["muted", t.muted], ["amber-500", AMBER_500], ["signals amber", SIGNALS_AMBER], ["accent", primary]];
+        for (const [tn, text] of texts) {
+          const w = `${name} ${mood}${pn} ${tn}`;
+          check(contrastRatio(text, over(t.card, a.surface, peak)), `${w} on a card at ${v}`);
+          // A card inside a card: 30% of the page colour over the outer card.
+          check(contrastRatio(text, over(t.page, 0.3, over(t.card, a.surface, peak))), `${w} on a card inside a card at ${v}`);
+          // Loose text: a plate of the page colour at the card alpha (index.css, "Loose text").
+          check(contrastRatio(text, over(t.page, a.surface, peak)), `${w} on a plate at ${v}`);
+          // A tinted box straight on the page: the backdrop behind it is dimmed to (1 - alpha) of itself.
+          check(contrastRatio(text, [peak[0] * (1 - a.surface), peak[1] * (1 - a.surface), peak[2] * (1 - a.surface)]), `${w} on a tinted box at ${v}`);
+          check(contrastRatio(text, over(t.card, a.chart, peak)), `${w} on a chart at ${v}`);
+          check(contrastRatio(text, over(mutedBg, a.chrome, peak)), `${w} on the desktop tab row at ${v}`);
+          check(contrastRatio(text, over(t.page, a.chrome, peak)), `${w} on the header over the backdrop at ${v}`);
+          check(contrastRatio(text, over(t.page, a.chrome, AMBER_BAR)), `${w} on the header over the amber bar at ${v}`);
+          check(contrastRatio(text, over(t.page, a.sheet, scrimmed([255, 255, 255]))), `${w} on a sheet over a dimmed white page at ${v}`);
         }
       }
     }
   }
   // The figure quoted in docs/MASTER_FIX_LIST.md and the PR. Update both if the palette or a floor changes.
-  assert.equal(worst.ratio.toFixed(2), "4.63", worst.where);
-  assert.equal(worst.where, "navy warm primary on the bare page");
+  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.91 black warm muted on the desktop tab row at 0");
+  // The pools are strong: where all three meet, a card at Clear is visibly the mood's colour, not the card's.
+  for (const [name, t] of Object.entries(DARK)) {
+    const warm = over(t.card, GLASS_FLOORS.dark.surface, backdropPeak(t.page, "dark", "warm"));
+    const calm = over(t.card, GLASS_FLOORS.dark.surface, backdropPeak(t.page, "dark", "calm"));
+    assert.ok((warm[0] - warm[2]) - (t.card[0] - t.card[2]) >= 60, `${name}: a card at Clear is at least 60 warmer (red minus blue) than at Solid`);
+    assert.ok((calm[2] - calm[0]) - (t.card[2] - t.card[0]) >= 35, `${name}: a card at Clear is at least 35 bluer than at Solid`);
+  }
 });
 
 test("light theme: body and muted text hold 4.5:1 at every slider position (white glass over pale pools)", () => {
@@ -135,18 +155,18 @@ test("light theme: body and muted text hold 4.5:1 at every slider position (whit
   for (const mood of MOODS) {
     const peak = backdropPeak(LIGHT.page, "light", mood);
     for (const [tn, text] of [["body", LIGHT.body], ["muted", LIGHT.muted]] as [string, Rgb][]) {
-      check(contrastRatio(text, peak), `${mood} ${tn} on the bare page`);
       for (const v of STEPS) {
         const a = glassAlphas(v, "light");
         check(contrastRatio(text, over(LIGHT.card, a.surface, peak)), `${mood} ${tn} on a card at ${v}`);
+        check(contrastRatio(text, over(LIGHT.page, a.surface, peak)), `${mood} ${tn} on a plate at ${v}`);
         check(contrastRatio(text, over(LIGHT.card, a.chart, peak)), `${mood} ${tn} on a chart at ${v}`);
+        check(contrastRatio(text, over(LIGHT.page, a.chrome, peak)), `${mood} ${tn} on the header over the backdrop at ${v}`);
         check(contrastRatio(text, over(LIGHT.page, a.chrome, SIGNALS_CARD)), `${mood} ${tn} on the header over the near-black Signals card at ${v}`);
         check(contrastRatio(text, over(LIGHT.page, a.sheet, scrimmed([0, 0, 0]))), `${mood} ${tn} on a sheet over a dimmed black page at ${v}`);
       }
     }
   }
-  assert.equal(worst.ratio.toFixed(2), "4.58", worst.where);
-  assert.equal(worst.where, "warm muted on a sheet over a dimmed black page at 0");
+  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.58 warm muted on a sheet over a dimmed black page at 0");
 });
 
 test("the backdrop follows the read: warm is amber and ember, calm is blue and teal, and red is never used", () => {
@@ -169,7 +189,7 @@ test("the backdrop follows the read: warm is amber and ember, calm is blue and t
       assert.ok(p.opacity < BACKDROP_POOLS[theme].warm[i].opacity);
     });
   }
-  assert.ok(relLuminance(backdropPeak(DARK.navy.page, "dark", "warm")) > relLuminance(DARK.navy.page), "the pools are visible");
+  assert.ok(relLuminance(backdropPeak(DARK.navy.page, "dark", "warm")) > 10 * relLuminance(DARK.navy.page), "the pools are visible");
 });
 
 test("the backdrop is one fixed layer that takes no taps, drifts slowly on transform only, and stops when asked", () => {
@@ -246,7 +266,7 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   const d = read("client/src/pages/dashboard.tsx");
   assert.match(d, /<header\n\s+className="sticky top-0 z-10 border-b bc-glass"/);
   assert.match(d, /className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass lg:hidden"/);
-  assert.match(d, /bg-\[hsl\(var\(--muted\)\/var\(--bc-a-surface\)\)\]/, "the desktop tab row");
+  assert.match(d, /bg-\[hsl\(var\(--muted\)\/var\(--bc-a-chrome\)\)\]/, "the desktop tab row");
   assert.match(read("client/src/components/RegimeHeadline.tsx"), /className="z-\[9\] bc-glass /);
   assert.match(read("client/src/components/TradeEnvironmentStrip.tsx"), /bc-glass-strip/);
   assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip relative flex min-h-\[44px\]/);
@@ -257,12 +277,20 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   // One blurred class. Cards, strips and chart plates are fills: no backdrop-filter of their own.
   const blurs = [...glassCss.matchAll(/^\s*backdrop-filter: blur\(/gm)];
   assert.equal(blurs.length, 1);
+  // Loose text gets a plate by one structural rule at zero specificity; tinted boxes dim the backdrop instead.
+  const S = ".bc-glass-card, .bg-card, .bc-surface";
+  assert.ok(glassCss.includes(`:where(.batcave-shell :is(main, main > *, main :has(${S})) > :not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style):not(:has(${S})):not(:is(${S}) *)) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate rule");
+  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: brightness\(calc\(1 - var\(--bc-a-surface\)\)\);/gm)].length, 1);
+  assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip border-y border-border\/50 py-1\.5"/, "the tape's loading and failed lines sit on a strip");
+  assert.match(read("client/src/components/RegimeHeadline.tsx"), /className="bc-glass-strip border-b border-border px-4 py-2/, "the strip's loading and error lines too");
+  assert.match(glassCss, /\.dark \.bc-surface \.bc-heat \+ \* \{ background-image: linear-gradient\(180deg, #070708 0%, rgba\(7, 7, 8, 0\) 72px\);/, "no edge under the Signals heat headline");
   const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
   for (const sel of ["\n  .bc-glass-card {", "\n  .bc-glass-strip {", "\n.batcave-shell main .recharts-wrapper,"]) {
     assert.ok(!/backdrop-filter/.test(block(sel, layer)), sel);
   }
   // A card inside a card is a plain tint.
-  assert.match(glassCss, /\.bc-glass-card \.bc-glass-card \{\s*background-color: hsl\(var\(--foreground\) \/ 0\.035\);/);
+  assert.match(glassCss, /\.bc-glass-card \.bc-glass-card \{\s*background-color: hsl\(var\(--background\) \/ 0\.3\);/);
+  assert.ok(glassCss.includes(`--primary: 216 100% calc(72% + ${GRAPHITE_ACCENT_LIFT_PCT}% * (1 - var(--bc-glass)));`), "the graphite accent lift");
   // Pinned cells keep the solid card colour, so table rows never read through them.
   assert.match(glassCss, /\.batcave-shell main \.bg-card:not\(\.sticky\):not\(\.absolute\):not\(\.fixed\) \{ --tw-bg-opacity: var\(--bc-a-surface\); \}/);
   // Surface changes ease out in 160 to 240 ms.

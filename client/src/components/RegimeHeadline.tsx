@@ -56,14 +56,14 @@ export default function RegimeHeadline() {
 
   if (isLoading) {
     return (
-      <div className="border-b border-border bg-background/60 px-4 py-2 text-xs font-mono text-muted-foreground" data-testid="regime-headline-loading">
+      <div className="bc-glass-strip border-b border-border px-4 py-2 text-xs font-mono text-muted-foreground" data-testid="regime-headline-loading">
         loading regime read…
       </div>
     );
   }
   if (isError || !data) {
     return (
-      <div className="border-b border-border bg-background/60 px-4 py-2 text-xs font-mono text-muted-foreground" data-testid="regime-headline-error">
+      <div className="bc-glass-strip border-b border-border px-4 py-2 text-xs font-mono text-muted-foreground" data-testid="regime-headline-error">
         regime read unavailable
       </div>
     );

@@ -197,14 +197,14 @@ export function MacroTicker() {
   // A failed first request is a failure, never an endless "Loading".
   if (isError && !data) {
     return (
-      <div className="border-y border-border/50 bg-black/20 py-1.5" data-testid="macro-tape-failed">
+      <div className="bc-glass-strip border-y border-border/50 py-1.5" data-testid="macro-tape-failed">
         <div className="px-4 text-xs text-amber-400">Tape request failed; no prices to show</div>
       </div>
     );
   }
   if (isLoading || !data) {
     return (
-      <div className="border-y border-border/50 bg-black/20 py-1.5">
+      <div className="bc-glass-strip border-y border-border/50 py-1.5">
         <div className="px-4 text-xs text-muted-foreground">Loading tape…</div>
       </div>
     );

@@ -94,24 +94,34 @@ export type Rgb = readonly [number, number, number];
 export interface BackdropPool { color: Rgb; opacity: number }
 
 /**
- * Three pools per mood. The opacities are low on purpose: some text sits straight on the page with no card
- * under it, so the backdrop itself has to hold 4.5:1 for the grey label text even where all three pools
- * meet (the test stacks all three at full strength, which the blurred edges never reach). The tightest case
- * is the navy theme's blue accent text, which is dimmer than its grey label text.
- * Neutral (side not read) is the same amber and ember, dimmer.
+ * Three pools per mood, strong enough to see: this is the colour in the gaps between cards and behind the
+ * header and tab bar, and the tint that shows through the glass.
+ * No text may sit straight on it. Every block of text in the page is on a card, a strip or a plate
+ * (index.css, "loose text"), and CI lists any that is not. What limits the strength is therefore text on a
+ * card at its Clear alpha: the test stacks all three pools at full strength (which the soft edges never
+ * reach) and requires 4.5:1 there. The hues are picked to be vivid for little luminance: ember rather than
+ * yellow, deep blue rather than cyan. Neutral (side not read) is the warm palette at about half strength.
  */
 export const BACKDROP_POOLS: Record<GlassTheme, Record<GlassMood, readonly [BackdropPool, BackdropPool, BackdropPool]>> = {
   dark: {
-    warm: [{ color: [255, 162, 0], opacity: 0.09 }, { color: [214, 84, 10], opacity: 0.16 }, { color: [255, 196, 60], opacity: 0.03 }],
-    calm: [{ color: [47, 123, 255], opacity: 0.13 }, { color: [18, 181, 165], opacity: 0.09 }, { color: [110, 168, 255], opacity: 0.04 }],
-    neutral: [{ color: [255, 162, 0], opacity: 0.06 }, { color: [214, 84, 10], opacity: 0.1 }, { color: [255, 196, 60], opacity: 0.02 }],
+    warm: [{ color: [216, 78, 0], opacity: 0.5 }, { color: [240, 120, 0], opacity: 0.15 }, { color: [228, 84, 0], opacity: 0.2 }],
+    calm: [{ color: [20, 80, 235], opacity: 0.55 }, { color: [0, 150, 150], opacity: 0.18 }, { color: [40, 110, 255], opacity: 0.2 }],
+    neutral: [{ color: [216, 78, 0], opacity: 0.26 }, { color: [240, 120, 0], opacity: 0.08 }, { color: [228, 84, 0], opacity: 0.1 }],
   },
   light: {
-    warm: [{ color: [255, 162, 0], opacity: 0.14 }, { color: [214, 84, 10], opacity: 0.06 }, { color: [255, 196, 60], opacity: 0.08 }],
-    calm: [{ color: [47, 123, 255], opacity: 0.08 }, { color: [18, 181, 165], opacity: 0.07 }, { color: [110, 168, 255], opacity: 0.07 }],
-    neutral: [{ color: [255, 162, 0], opacity: 0.09 }, { color: [214, 84, 10], opacity: 0.04 }, { color: [255, 196, 60], opacity: 0.05 }],
+    warm: [{ color: [255, 150, 40], opacity: 0.32 }, { color: [255, 120, 50], opacity: 0.12 }, { color: [255, 190, 90], opacity: 0.16 }],
+    calm: [{ color: [70, 140, 255], opacity: 0.24 }, { color: [40, 190, 180], opacity: 0.14 }, { color: [120, 175, 255], opacity: 0.14 }],
+    neutral: [{ color: [255, 150, 40], opacity: 0.18 }, { color: [255, 120, 50], opacity: 0.08 }, { color: [255, 190, 90], opacity: 0.1 }],
   },
 };
+
+/**
+ * The blue accent text of the navy and graphite themes (--primary, 68% and 72% lightness) is dimmer than
+ * their grey label text, so on glass it is lifted by up to this many points of lightness: none at Solid,
+ * all of it at Clear.
+ */
+export const NAVY_ACCENT_LIFT_PCT = 6;
+export const GRAPHITE_ACCENT_LIFT_PCT = 4;
 
 // ── Contrast, computed ──────────────────────────────────────────────────────────────────────────────────
 // WCAG 2.x relative luminance and contrast ratio; "over" is ordinary source-over blending in sRGB, which is

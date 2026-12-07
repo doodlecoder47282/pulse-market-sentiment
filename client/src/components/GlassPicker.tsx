@@ -29,8 +29,8 @@ export default function GlassPicker() {
         <div className="text-[11px] text-muted-foreground" id="glass-picker-help">How see-through the panels are. Saved on this device only.</div>
       </div>
       <div className="bc-glass-preview" aria-hidden="true" data-testid="glass-preview">
-        <span className="bc-glass-preview-pool bc-glass-preview-pool--a" style={{ backgroundColor: rgbCss(warm.color), opacity: Math.min(1, warm.opacity * 3) }} />
-        <span className="bc-glass-preview-pool bc-glass-preview-pool--b" style={{ backgroundColor: rgbCss(calm.color), opacity: Math.min(1, calm.opacity * 3) }} />
+        <span className="bc-glass-preview-pool bc-glass-preview-pool--a" style={{ backgroundColor: rgbCss(warm.color), opacity: warm.opacity }} />
+        <span className="bc-glass-preview-pool bc-glass-preview-pool--b" style={{ backgroundColor: rgbCss(calm.color), opacity: calm.opacity }} />
         <span className="bc-glass-preview-pane">
           <span className="bc-poster bc-glass-preview-num" data-testid="glass-preview-number">{pct}</span>
           <span className="bc-poster bc-glass-preview-name" data-testid="glass-preview-name">{name}</span>

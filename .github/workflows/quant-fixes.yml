@@ -693,19 +693,63 @@ jobs:
               await mp.close();
             } catch (e) { console.log(`FAIL models path chart at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
           }
-          // Liquid glass (owner, 2026-12-07): the three presets on a phone. The saved value is applied before first
-          // paint, the shared card takes the alpha shared/glass.ts gives for it (0.55 Clear, 0.775 Frosted, 1 Solid),
-          // only pinned surfaces blur, the backdrop is one layer of three pools that takes no taps, and nothing
-          // widens the page. One screenshot per preset, one of the Settings control, one at laptop width.
+          // Liquid glass (owner, 2026-12-07). Measured on the sample data:
+          // - each preset on a phone: the saved value is applied before first paint, the shared card takes the alpha
+          //   shared/glass.ts gives (0.55 Clear, 0.775 Frosted, 1 Solid), only pinned surfaces blur, the backdrop is one
+          //   layer of three pools that takes no taps, nothing widens the page;
+          // - the colour is there to see: the gap beside the cards is warm (red minus blue) at every preset, and a
+          //   card's own pixels are warmer at Clear than at Solid (bluer, with the read forced to the calm side);
+          // - no text sits straight on the backdrop: every tab at 390, 768 and 1232 px;
+          // - the Settings control works. Screenshots of Signals, Models and Crypto at each preset.
+          const GTABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+          async function glassOpen(vp, value, calm) {
+            const ctx = await b.newContext({ viewport: vp });
+            await ctx.addInitScript((v) => { try { localStorage.setItem("batcave:glass", v); } catch {} }, value);
+            if (calm) await ctx.route("**/api/regime/headline", async (route) => {
+              try { const r = await route.fetch(); const j = await r.json(); if (j && j.inputs) j.inputs.gexRegime = "long_gamma"; await route.fulfill({ response: r, json: j }); }
+              catch { await route.continue().catch(() => {}); }
+            });
+            const p = await ctx.newPage();
+            await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+            await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+            await p.locator('[data-testid="glass-backdrop"]').waitFor({ state: "attached", timeout: 30000 });
+            await p.waitForTimeout(3500);
+            return { ctx, p };
+          }
+          async function glassTab(p, t) {
+            const top = p.locator(`[data-testid="tab-${t}"]`), bottom = p.locator(`[data-testid="bottomnav-${t}"]`);
+            if (await top.first().isVisible().catch(() => false)) await top.first().click({ timeout: 5000 });
+            else await bottom.first().click({ timeout: 5000 });
+            await p.waitForTimeout(2500);
+          }
+          // Mean colour of a rectangle of the page as drawn (a screenshot of it, read back through a canvas).
+          async function glassMean(p, clip) {
+            const b64 = (await p.screenshot({ clip })).toString("base64");
+            return await p.evaluate(async (s) => {
+              const img = new Image(); img.src = "data:image/png;base64," + s; await img.decode();
+              const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+              const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+              const d = x.getImageData(0, 0, c.width, c.height).data; let r = 0, g = 0, bl = 0; const n = d.length / 4;
+              for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; bl += d[i + 2]; }
+              return [Math.round(r / n), Math.round(g / n), Math.round(bl / n)];
+            }, b64);
+          }
+          // A strip of a plain shared card's left padding (no text there), brought to the middle of the screen.
+          async function glassCardStrip(p) {
+            return await p.evaluate(() => {
+              const cards = Array.from(document.querySelectorAll("main .bc-glass-card")).filter((el) => !el.classList.contains("bc-surface") && !/(^| )bg-/.test(el.className) && !el.parentElement.closest(".bc-glass-card, .bg-card, .bc-surface") && el.getBoundingClientRect().height >= 80 && el.getBoundingClientRect().width >= 200);
+              const el = cards[0]; if (!el) return null;
+              el.scrollIntoView({ block: "center" });
+              const r = el.getBoundingClientRect();
+              const top = Math.max(r.top + 12, 120), bottom = Math.min(r.bottom - 12, innerHeight - 120);
+              if (bottom - top < 12) return null;
+              return { x: Math.round(r.left + 3), y: Math.round(top), width: 6, height: Math.round(Math.min(60, bottom - top)), id: el.getAttribute("data-testid") || el.getAttribute("data-card-id") || "" };
+            });
+          }
+          const glassShots = {};
           for (const [name, value, alpha] of [["clear", "0", 0.55], ["frosted", "0.5", 0.775], ["solid", "1", 1]]) {
             try {
-              const gctx = await b.newContext({ viewport: { width: 390, height: 844 } });
-              await gctx.addInitScript((v) => { try { localStorage.setItem("batcave:glass", v); } catch {} }, value);
-              const gl = await gctx.newPage();
-              await gl.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
-              await gl.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
-              await gl.locator('[data-testid="glass-backdrop"]').waitFor({ state: "attached", timeout: 30000 });
-              await gl.waitForTimeout(3000);
+              const { ctx: gctx, p: gl } = await glassOpen({ width: 390, height: 844 }, value, false);
               const g = await gl.evaluate(() => {
                 const alphaOf = (el) => { if (!el) return null; const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(",").map(Number); return p.length > 3 ? p[3] : 1; };
                 const blurOf = (el) => { if (!el) return null; const cs = getComputedStyle(el); return cs.backdropFilter || cs.webkitBackdropFilter || "none"; };
@@ -722,18 +766,36 @@ jobs:
                   nav: alphaOf(document.querySelector('[data-testid="mobile-bottom-nav"]')),
                   pools: back ? back.children.length : 0, mood: back ? back.getAttribute("data-mood") : null,
                   backTaps: back ? getComputedStyle(back).pointerEvents : null, backHidden: back ? back.getAttribute("aria-hidden") : null,
-                  body: getComputedStyle(document.body).backgroundColor,
+                  dimmed: Array.from(document.querySelectorAll("main *")).filter((el) => /brightness/.test(getComputedStyle(el).backdropFilter || "")).length,
                   overflowX: document.documentElement.scrollWidth > innerWidth,
                 };
               });
-              await gl.screenshot({ path: `rep/demo/20-glass-${name}-390.png`, fullPage: false });
+              await gl.screenshot({ path: `rep/demo/20-glass-${name}-390-signals.png`, fullPage: false });
+              if (name === "clear") await gl.locator('[data-testid="today-card"]').screenshot({ path: "rep/demo/20-glass-clear-390-signals-card.png" }).catch(() => {});
+              const gutter = await glassMean(gl, { x: 2, y: 430, width: 6, height: 60 });
+              const strip = await glassCardStrip(gl);
+              await gl.waitForTimeout(400);
+              const cardPx = strip ? await glassMean(gl, { x: strip.x, y: strip.y, width: strip.width, height: strip.height }) : null;
+              if (strip) await gl.screenshot({ path: `rep/demo/20-glass-${name}-390-card.png`, fullPage: false });
+              glassShots[name] = { gutter, cardPx, card: strip && strip.id };
               const near = (a, b) => a != null && Math.abs(a - b) < 0.01;
               const okG = Number(g.value) === Number(value) && near(g.card, alpha) && g.cardBlur === "none" && g.header != null && g.header >= 0.82 - 0.01
                 && (name === "solid" ? g.headerBlur === "none" && g.solidAttr === "solid" : /blur/.test(g.headerBlur))
-                && g.pools === 3 && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX;
-              console.log((okG ? "PASS" : "FAIL") + ` liquid glass ${name} at 390px: ` + JSON.stringify(g));
+                && g.pools === 3 && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX && g.dimmed <= 12
+                && gutter[0] - gutter[2] >= 20;
+              console.log((okG ? "PASS" : "FAIL") + ` liquid glass ${name} at 390px: ` + JSON.stringify({ ...g, gutter, cardPx }));
+              for (const t of ["models", "crypto"]) {
+                await glassTab(gl, t);
+                await gl.evaluate(() => window.scrollTo(0, 0));
+                await gl.waitForTimeout(600);
+                await gl.screenshot({ path: `rep/demo/20-glass-${name}-390-${t}.png`, fullPage: false });
+                await gl.evaluate(() => window.scrollTo(0, 700));
+                await gl.waitForTimeout(600);
+                await gl.screenshot({ path: `rep/demo/20-glass-${name}-390-${t}-scrolled.png`, fullPage: false });
+              }
               if (name === "frosted") {
-                // Settings: the control is in the dialog, the slider moves the value, and Reset returns to Frosted.
+                // Settings: the control is in the dialog, a preset moves the value, and Reset returns to Frosted.
+                await gl.evaluate(() => window.scrollTo(0, 0));
                 await gl.locator('[data-testid="button-settings"]').first().click({ timeout: 5000 });
                 await gl.locator('[data-testid="glass-picker"]').waitFor({ timeout: 10000 });
                 await gl.locator('[data-testid="glass-picker"]').scrollIntoViewIfNeeded();
@@ -744,7 +806,6 @@ jobs:
                 await gl.locator('[data-testid="glass-reset"]').click({ timeout: 5000 });
                 await gl.waitForTimeout(400);
                 const afterReset = await gl.evaluate(() => ({ v: getComputedStyle(document.documentElement).getPropertyValue("--bc-glass").trim(), saved: localStorage.getItem("batcave:glass"), name: document.querySelector('[data-testid="glass-preview-name"]')?.textContent, sliderH: Math.round(document.querySelector('[data-testid="glass-slider"]').getBoundingClientRect().height), overflowX: document.documentElement.scrollWidth > innerWidth }));
-                await gl.screenshot({ path: "rep/demo/20-glass-settings-frosted-390.png", fullPage: false });
                 const okS = Number(afterClear.v) === 0 && afterClear.saved === "0" && afterClear.num === "100" && afterClear.name === "Clear"
                   && Number(afterReset.v) === 0.5 && afterReset.saved === "0.5" && afterReset.name === "Frosted" && afterReset.sliderH >= 44 && !afterReset.overflowX;
                 console.log((okS ? "PASS" : "FAIL") + " liquid glass Settings control at 390px: " + JSON.stringify({ afterClear, afterReset }));
@@ -752,13 +813,77 @@ jobs:
               await gctx.close();
             } catch (e) { console.log(`FAIL liquid glass ${name} at 390px: ` + String(e && e.message || e).split("\n")[0]); }
           }
+          // The tint through a card: the same strip of the same card, Clear against Solid. Warm is red over blue.
           try {
-            const gw = await b.newPage({ viewport: { width: 1232, height: 800 } });
-            await gw.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
-            await gw.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
-            await gw.waitForTimeout(3000);
+            const c = glassShots.clear, s = glassShots.solid;
+            const warmth = (px) => px[0] - px[2];
+            const delta = c && s && c.cardPx && s.cardPx ? warmth(c.cardPx) - warmth(s.cardPx) : null;
+            console.log((delta != null && delta >= 12 ? "PASS" : "FAIL") + " liquid glass tint through a card (red minus blue, Clear against Solid): " + JSON.stringify({ card: c && c.card, clear: c && c.cardPx, frosted: glassShots.frosted && glassShots.frosted.cardPx, solid: s && s.cardPx, delta }));
+          } catch (e) { console.log("FAIL liquid glass tint through a card: " + String(e && e.message || e).split("\n")[0]); }
+          // The calm side (dealer hedging leaning against moves), forced on the strip's own read: blue and teal.
+          try {
+            const { ctx: cctx, p: cp } = await glassOpen({ width: 390, height: 844 }, "0", true);
+            const mood = await cp.locator('[data-testid="glass-backdrop"]').getAttribute("data-mood");
+            await cp.screenshot({ path: "rep/demo/20-glass-calm-clear-390-signals.png", fullPage: false });
+            const gutter = await glassMean(cp, { x: 2, y: 430, width: 6, height: 60 });
+            const strip = await glassCardStrip(cp);
+            await cp.waitForTimeout(400);
+            const cardPx = strip ? await glassMean(cp, { x: strip.x, y: strip.y, width: strip.width, height: strip.height }) : null;
+            await cp.screenshot({ path: "rep/demo/20-glass-calm-clear-390-card.png", fullPage: false });
+            await glassTab(cp, "models");
+            await cp.evaluate(() => window.scrollTo(0, 700));
+            await cp.waitForTimeout(600);
+            await cp.screenshot({ path: "rep/demo/20-glass-calm-clear-390-models-scrolled.png", fullPage: false });
+            const s = glassShots.solid;
+            const cool = cardPx && s && s.cardPx ? (cardPx[2] - cardPx[0]) - (s.cardPx[2] - s.cardPx[0]) : null;
+            const okC = mood === "calm" && gutter[2] - gutter[0] >= 40 && cool != null && cool >= 8;
+            console.log((okC ? "PASS" : "FAIL") + " liquid glass calm side at 390px: " + JSON.stringify({ mood, gutter, cardPx, solid: s && s.cardPx, bluerThanSolid: cool }));
+            await cctx.close();
+          } catch (e) { console.log("FAIL liquid glass calm side at 390px: " + String(e && e.message || e).split("\n")[0]); }
+          // No text straight on the backdrop. For every element that owns text, the backgrounds between it and the
+          // page must cover at least 0.54 of what is behind (a card, a strip, a plate), or be a dimmed tinted box.
+          let glassBare = 0;
+          for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1232, height: 800 }]) {
+            try {
+              const { ctx: bctx, p: bp } = await glassOpen(vp, "0", false);
+              for (const t of GTABS) {
+                await glassTab(bp, t);
+                const r = await bp.evaluate(() => {
+                  const shell = document.querySelector(".batcave-shell");
+                  const alphaOf = (el) => { const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(",").map(Number); return p.length > 3 ? p[3] : 1; };
+                  const bare = [];
+                  let n = 0;
+                  for (const el of shell.querySelectorAll("*")) {
+                    if (!Array.from(el.childNodes).some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+                    const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+                    if (r.width < 1 || r.height < 1 || cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
+                    if (el.closest(".sr-only")) continue;
+                    n++;
+                    let cover = 0, dimmed = false;
+                    for (let p = el; p && p !== shell; p = p.parentElement) {
+                      cover = 1 - (1 - cover) * (1 - alphaOf(p));
+                      if (/brightness/.test(getComputedStyle(p).backdropFilter || "")) dimmed = true;
+                      if (cover >= 0.54) break;
+                    }
+                    if (cover < 0.54 && !dimmed) {
+                      const tid = el.closest("[data-testid]");
+                      bare.push(`${el.tagName.toLowerCase()}${el.ownerSVGElement ? "(svg)" : ""} "${(el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 36)}" in ${tid ? tid.getAttribute("data-testid") : "?"} cover ${cover.toFixed(2)}`);
+                    }
+                  }
+                  return { n, bare: bare.length, samples: bare.slice(0, 8) };
+                });
+                glassBare += r.bare;
+                console.log(`NOTE bare text ${vp.width}px ${t}: ${r.bare} of ${r.n}` + (r.bare ? " " + JSON.stringify(r.samples) : ""));
+              }
+              if (vp.width !== 390) { await glassTab(bp, "signals"); await bp.evaluate(() => window.scrollTo(0, 0)); await bp.waitForTimeout(500); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-signals.png`, fullPage: false }); await glassTab(bp, "crypto"); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-crypto.png`, fullPage: false }); }
+              await bctx.close();
+            } catch (e) { console.log(`FAIL liquid glass bare-text scan at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
+          }
+          console.log("NOTE bare text total: " + glassBare);
+          try {
+            const { ctx: wctx, p: gw } = await glassOpen({ width: 1232, height: 800 }, "0.5", false);
             await gw.screenshot({ path: "rep/demo/20-glass-frosted-1232.png", fullPage: false });
-            await gw.close();
+            await wctx.close();
           } catch (e) { console.log("glass laptop screenshot not taken: " + String(e && e.message || e).split("\n")[0]); }
           await b.close();
           JS

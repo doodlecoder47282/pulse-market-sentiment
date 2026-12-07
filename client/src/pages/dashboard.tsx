@@ -559,7 +559,7 @@ export default function Dashboard() {
               or overflow the page when the labels do not all fit. */}
           <div className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">
             <TabsList
-              className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-0.5 bg-[hsl(var(--muted)/var(--bc-a-surface))] p-1 transition-colors duration-200 xl:h-12 xl:gap-1 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
+              className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-0.5 bg-[hsl(var(--muted)/var(--bc-a-chrome))] p-1 transition-colors duration-200 xl:h-12 xl:gap-1 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
               data-testid="tabs-dashboard"
             >
               <TabsTrigger value="signals" data-testid="tab-signals" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Signals</TabsTrigger>
