@@ -45,15 +45,18 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
           <>
             <ul className="divide-y divide-border/40 rounded-md border border-border/60" data-testid="ticker-flow-rows">
               {v.rows.map((r) => (
-                <li key={r.key} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2">
-                  <span className={`font-mono text-lg font-semibold tabular-nums ${r.type === "C" ? "text-sky-300" : "text-rose-300"}`}>
+                // Phone (owner's iPhone, 2026-12-07: the detail was squeezed into a one-word-wide middle column under the
+                // dollar badge, 800 px a row): three stacked lines. Strike and type with the dollars on the right, then the
+                // expiry, then the detail as a full-width sentence. From 768 px the four parts sit on one line again.
+                <li key={r.key} data-testid="ticker-flow-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 px-3 py-2 md:grid-cols-[auto_auto_minmax(0,1fr)_auto] md:items-center">
+                  <span data-testid="ticker-flow-row-head" className={`order-1 min-w-0 font-mono text-lg font-semibold tabular-nums ${r.type === "C" ? "text-sky-300" : "text-rose-300"}`}>
                     {r.strike.toLocaleString("en-US", { maximumFractionDigits: 2 })} {r.type === "C" ? "call" : "put"}
-                    <span className="ml-2 text-sm font-normal text-muted-foreground">expires {r.expiry}{Number.isFinite(r.dte) ? ` · ${r.dte} day${r.dte === 1 ? "" : "s"} out` : ""}</span>
                   </span>
-                  <span className="min-w-0 text-[12px] text-muted-foreground">
+                  <span data-testid="ticker-flow-row-dollars" className={`order-2 justify-self-end rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums md:order-4 ${r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
+                  <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 min-w-0 text-sm text-muted-foreground md:order-2 md:col-span-1">expires {r.expiry}{Number.isFinite(r.dte) ? ` · ${r.dte} day${r.dte === 1 ? "" : "s"} out` : ""}</span>
+                  <span data-testid="ticker-flow-row-detail" className="order-4 col-span-2 min-w-0 text-[12px] text-muted-foreground md:order-3 md:col-span-1">
                     {r.volume.toLocaleString("en-US")} traded{r.each != null ? ` at about $${r.each.toFixed(2)} each` : ""} · {r.against}{r.lastTrade ? ` · ${r.lastTrade}` : ""}
                   </span>
-                  <span className={`rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums ${r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
                 </li>
               ))}
             </ul>

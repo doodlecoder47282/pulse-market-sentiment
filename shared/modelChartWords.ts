@@ -108,12 +108,50 @@ export function fullDate(iso: string | null | undefined): string {
   return `${DAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
+/** Calendar days from ISO date `a` to ISO date `b` (negative when b is earlier); null when either is not a date. */
+export function daysBetweenIso(a: string | null | undefined, b: string | null | undefined): number | null {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!a || !b || !re.test(a) || !re.test(b)) return null;
+  const d = Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+  return Number.isFinite(d) ? d : null;
+}
+
+const gapWords = (expiry: string | null | undefined, viewEnd: string | null | undefined): { days: number; side: "before" | "after" } | null => {
+  const d = daysBetweenIso(expiry, viewEnd);
+  return d == null || d === 0 ? null : { days: Math.abs(d), side: d > 0 ? "before" : "after" };
+};
+const dayWord = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
+/**
+ * When the expiry the move is priced to is not the last date on the chart, say which is which (seen
+ * 2026-12-07 on the 3-month view: the note named the expiry on February 26, 2027 while the time axis ended
+ * FRI 3/19). The chart runs to the view's own date, the third Friday three months out; the move comes from
+ * the listed expiry nearest that date in the option prices the desk reads, which reach 100 days ahead on the
+ * 3-month view. Null when the two dates are the same or either is unknown.
+ */
+export function expiryGapNote(expiry: string | null | undefined, viewEnd: string | null | undefined): string | null {
+  const g = gapWords(expiry, viewEnd);
+  if (!g) return null;
+  return `The chart runs to ${fullDate(viewEnd)}. The move is priced to ${fullDate(expiry)}, the listed expiry nearest that date in the option prices the desk reads: ${dayWord(g.days)} ${g.side} the chart's last date. It is the move to that expiry, not to the end of the chart.`;
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortDate = (iso: string): string => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? `${SHORT_MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : iso; };
+/** The same fact in one short line for the chart's legend. */
+export function expiryGapShort(expiry: string | null | undefined, viewEnd: string | null | undefined): string | null {
+  const g = gapWords(expiry, viewEnd);
+  if (!g) return null;
+  return `It is priced to the ${shortDate(expiry as string)} expiry, ${dayWord(g.days)} ${g.side} the chart's last date (${shortDate(viewEnd as string)}).`;
+}
+
 export interface OddsNoteIn {
   source?: "risk-neutral-implied" | "hand-set-heuristic" | null;
   targets?: { bull: number; bear: number } | null;
   move?: { oneSigma: number; source: MoveSource; horizon?: MoveHorizon | null; expiry?: string | null; note?: string | null } | null;
   /** The server's own technical notes, kept word for word behind the tap. */
   technical?: Array<string | null | undefined>;
+  /** The last date on this view's chart (ISO). When the move's expiry is a different date, the note says so. */
+  viewEnd?: string | null;
 }
 
 /**
@@ -142,6 +180,8 @@ export function oddsPlainNote(i: OddsNoteIn): { lines: string[]; technical: stri
       lines.push(`The two targets sit one priced move from the price: ${size}. That size is what the at-the-money call and put for this session cost together.`);
     } else if (m.source === "implied-atm") {
       lines.push(`The two targets sit one priced move from the price: ${size}. That size comes from the same option prices${m.expiry ? `, for the expiry on ${fullDate(m.expiry)}` : ""}.`);
+      const gap = expiryGapNote(m.expiry, i.viewEnd);
+      if (gap) lines.push(gap);
     } else if (m.source === "vix-scaled") {
       lines.push(daily
         ? `The two targets sit one estimated move from the price: ${size}. Same-day option prices are not available right now, so that size is a fallback: the VIX (the fear gauge) scaled to one day, times 0.55.`

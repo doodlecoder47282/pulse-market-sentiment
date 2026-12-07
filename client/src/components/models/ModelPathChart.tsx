@@ -16,11 +16,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import DefineLevel from "@/components/DefineLevel";
 import { modelLevelTag } from "@shared/modelLevelWords";
 import {
-  axisTickLabel, baseOutsideEnds, layoutLabels, levelLabelCapacity, niceScale, pathAim, pickChartLevels,
-  pointsOutsideMove, splitPathAtBand, xTickIndexes, type LabelIn,
+  axisTickLabel, baseOutsideEnds, chartGutterPx, groupLevelsAtSamePrice, layoutLabels, levelLabelCapacity, niceScale, pathAim,
+  pickChartLevels, pointsOutsideMove, splitPathAtBand, wrapWords, xTickIndexes, type LabelIn,
 } from "@shared/modelChartLayout";
 import {
-  PATH_STYLE_WORDS, chartPoints, chartPrice, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
+  PATH_STYLE_WORDS, chartPoints, chartPrice, expiryGapShort, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
   pathLegendLine, pathsCaption, type MoveHorizon, type MoveSource, type PathKind,
 } from "@shared/modelChartWords";
 
@@ -36,6 +36,9 @@ export interface ModelPathChartProps {
   /** One move to the end of this view, in points, and where that size comes from. */
   move?: number | null;
   moveSource?: MoveSource | null;
+  /** The expiry the move is priced to and the last date on the time axis (ISO). Said under the chart when they differ. */
+  moveExpiry?: string | null;
+  viewEnd?: string | null;
   levelColor: (kind: string) => string;
 }
 
@@ -53,6 +56,24 @@ const TYPE_PHONE = { name: 11, nameLine: 13, price: 12, priceLine: 14 };
 const TYPE_WIDE = { name: 12, nameLine: 15, price: 13, priceLine: 16 };
 const LABEL_GAP = 3;
 const PHONE_LEVELS = 5; // owner, 2026-12-07
+/** A name that is its own tap target (the first name of two levels at one price) is at least this tall. */
+const TAP_MIN = 24;
+
+// Width of a label's text, so a name too long for a phone's gutter is broken into lines here and the layout
+// knows each label's real height. A canvas measures with the chart's own font; without one (no DOM) a wide
+// estimate stands in, which can only make a label taller than it needs to be.
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+function textWidth(text: string, px: number, weight: number, family: string, trackingEm = 0): number {
+  if (measureCtx === undefined) {
+    try { measureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null; } catch { measureCtx = null; }
+  }
+  const spacing = trackingEm * px * text.length;
+  if (!measureCtx) return text.length * px * 0.72 + spacing;
+  measureCtx.font = `${weight} ${px}px ${family}`;
+  // 4% over the measured width: the labels use tabular figures, which a canvas does not, and a line that is
+  // broken one word early costs nothing while one that is too long would run off the screen.
+  return measureCtx.measureText(text).width * 1.04 + spacing;
+}
 
 function useBox() {
   const ref = useRef<HTMLDivElement>(null);
@@ -92,7 +113,7 @@ function Swatch({ kind }: { kind: PathKind }) {
   );
 }
 
-export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, levelColor }: ModelPathChartProps) {
+export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, viewEnd, levelColor }: ModelPathChartProps) {
   const [ref, box] = useBox();
   const usablePaths = useMemo(() => paths.filter((p) => p.waypoints.length >= 2 && Number.isFinite(p.target)), [paths]);
   const hasMove = typeof move === "number" && Number.isFinite(move) && move > 0;
@@ -114,21 +135,45 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const empty = !Number.isFinite(spot) || usablePaths.length === 0;
   const phone = box.w > 0 && box.w < 560;
   const axisW = 42, top = 12, bottom = 30;
-  const gutter = phone ? 140 : 204;
+  // Phone: the plot keeps at least 55% of the width; the gutter takes the rest and long names wrap to a second line.
+  const gutter = chartGutterPx(box.w, phone, axisW);
   const plotL = axisW, plotR = Math.max(axisW + 40, box.w - gutter), plotT = top, plotB = Math.max(top + 40, box.h - bottom);
   const plotW = plotR - plotL, plotH = plotB - plotT;
+  const labelX = plotR + (phone ? 12 : 16);
+  const labelW = Math.max(40, box.w - labelX - 2);
 
   // Levels named on the chart. A level a path ends on is named in that path's label, not twice.
   const aimed = new Set(ends.map((e) => e.info.aimKind).filter((k): k is string => !!k));
   const candidates = levels.filter((l) => !LIST_ONLY.has(l.kind) && !aimed.has(l.kind) && Number.isFinite(l.price));
   const type = phone ? TYPE_PHONE : TYPE_WIDE;
   const LEVEL_ROW = type.nameLine + type.priceLine + 1;
-  const endLabelH = (e: (typeof ends)[number]) => type.nameLine * (e.label.outside ? 3 : 2) + 2;
   const nameStyle = { fontSize: type.name, lineHeight: `${type.nameLine}px` };
   const priceStyle = { fontSize: type.price, lineHeight: `${type.priceLine}px` };
-  const fixedH = ends.reduce((s, e) => s + endLabelH(e) + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP;
+  const family = (typeof window !== "undefined" && ref.current ? getComputedStyle(ref.current).fontFamily : "") || "sans-serif";
+  // On a phone a name wider than the gutter is broken into lines; on wider screens every name is one line, as before.
+  const fit = (text: string, weight: number, trackingEm = 0): string[] => (phone ? wrapWords(text, labelW - 4, (t) => textWidth(t, type.name, weight, family, trackingEm)) : [text]);
+  const endLabels = ends.map((e) => {
+    const head = fit(e.label.head, 600), aim = fit(e.label.aim, 400), outside = e.label.outside ? fit(e.label.outside, 400) : [];
+    return { e, head, aim, outside, h: type.nameLine * (head.length + aim.length + outside.length) + 2 };
+  });
+  const fixedH = endLabels.reduce((s, l) => s + l.h + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP;
   const capacity = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW, LABEL_GAP, 12);
-  const { shown, hidden } = pickChartLevels(candidates, spot, capacity);
+  // Levels that print the same price share one label; then as many labels as fit the gutter's height (wrapped
+  // names are taller, so on a phone that can be fewer than five). What does not fit is in the list under the chart.
+  const pickFor = (cap: number) => {
+    const picked = pickChartLevels(candidates, spot, cap);
+    const groups = groupLevelsAtSamePrice(picked.shown, (x, y) => chartPrice(x) === chartPrice(y)).map((g) => {
+      const names = g.levels.map((l, i) => fit(`${modelLevelTag(l.kind)}${i < g.levels.length - 1 ? " /" : ""}`, 600, 0.025));
+      // Every name but the last is its own tap target (at least 24 px tall); the last one's target also holds the price.
+      const heights = names.map((n, i) => (i < names.length - 1 ? Math.max(TAP_MIN, n.length * type.nameLine) : n.length * type.nameLine + type.priceLine + 1));
+      return { ...g, id: g.levels.map((l) => l.kind).join("+"), names, heights, h: heights.reduce((s, x) => s + x, 0) };
+    });
+    const total = fixedH + groups.reduce((s, g) => s + g.h + LABEL_GAP, 0) - LABEL_GAP;
+    return { ...picked, groups, total };
+  };
+  let pick = pickFor(capacity);
+  for (let cap = capacity - 1; cap >= 0 && pick.total > plotH + 8; cap--) pick = pickFor(cap);
+  const { shown, hidden, groups } = pick;
   const hiddenCount = hidden.length + levels.filter((l) => LIST_ONLY.has(l.kind)).length;
 
   // The price axis covers the paths, the named levels and the move band, on even round numbers.
@@ -147,17 +192,16 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   // Gutter labels: path ends, the price, and the named levels, spaced so none touches another.
   const labelIn: LabelIn[] = [
-    ...ends.map((e) => ({ id: `path:${e.path.kind}`, y: yOf(e.path.target), h: endLabelH(e) })),
+    ...endLabels.map((l) => ({ id: `path:${l.e.path.kind}`, y: yOf(l.e.path.target), h: l.h })),
     { id: "price", y: yOf(spot), h: LEVEL_ROW },
-    ...shown.map((l) => ({ id: `level:${l.kind}`, y: yOf(l.price), h: LEVEL_ROW })),
+    ...groups.map((g) => ({ id: `level:${g.id}`, y: yOf(g.price), h: g.h })),
   ];
   const placed = new Map(layoutLabels(labelIn, plotT - 4, plotB + 4, LABEL_GAP).map((p) => [p.id, p]));
-  const labelX = plotR + 16;
-  const labelW = Math.max(40, box.w - labelX - 2);
   const xEnd = xOf(1);
 
   const zeroGamma = levels.find((l) => l.kind === "zeroGamma")?.price;
-  const bandText = moveBandCaption(hasMove ? move : null, moveSource, horizon);
+  const bandGap = hasMove && moveSource === "implied-atm" ? expiryGapShort(moveExpiry, viewEnd) : null;
+  const bandText = [moveBandCaption(hasMove ? move : null, moveSource, horizon), bandGap].filter(Boolean).join(" ") || null;
   const more = moreLevelsNote(hiddenCount);
 
   return (
@@ -186,6 +230,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                   <text x={plotL - 6} y={yOf(t) + 4} textAnchor="end" fontSize={11} fill="#94a3b8" style={{ fontVariantNumeric: "tabular-nums" }}>{chartPrice(t)}</text>
                 </g>
               ))}
+              {/* The plot's own box, drawn empty: CI measures it against the chart's width (at least 55% on a phone). */}
+              <rect data-testid="batcave-chart-plot" x={plotL} y={plotT} width={plotW} height={plotH} fill="none" pointerEvents="none" />
               <line x1={plotL} x2={plotL} y1={plotT} y2={plotB} stroke="#334155" />
               <line x1={plotL} x2={plotR} y1={plotB} y2={plotB} stroke="#334155" />
 
@@ -201,11 +247,12 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               )}
 
               {/* Level lines, each joined to its name in the gutter. */}
-              {shown.map((l) => {
-                const p = placed.get(`level:${l.kind}`);
-                const c = levelColor(l.kind), y = yOf(l.price), key = KEY_KINDS.has(l.kind);
+              {groups.map((g) => {
+                const p = placed.get(`level:${g.id}`);
+                const lead = g.levels.find((l) => KEY_KINDS.has(l.kind)) ?? g.levels[0];
+                const c = levelColor(lead.kind), y = yOf(g.price), key = KEY_KINDS.has(lead.kind);
                 return (
-                  <g key={`lv-${l.kind}`}>
+                  <g key={`lv-${g.id}`}>
                     <line x1={plotL} x2={plotR} y1={y} y2={y} stroke={c} strokeOpacity={key ? 0.95 : 0.7} strokeWidth={key ? 1.6 : 1.1} strokeDasharray={key ? "7 4" : "3 4"} />
                     {p && <line x1={plotR} y1={y} x2={labelX - 3} y2={p.labelY} stroke={c} strokeOpacity={0.8} strokeWidth={1} />}
                   </g>
@@ -243,14 +290,15 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
             </svg>
 
             {/* Names in the gutter. Level names are buttons: tap for what the level is. */}
-            {ends.map((e) => {
+            {endLabels.map((l) => {
+              const e = l.e;
               const p = placed.get(`path:${e.path.kind}`);
               if (!p) return null;
               const body = (
                 <>
-                  <span className="block whitespace-nowrap font-semibold" style={{ ...nameStyle, color: PATH_COLOR[e.path.kind] }}>{e.label.head}</span>
-                  <span className={`block whitespace-nowrap text-slate-300 ${e.info.aimKind ? "underline decoration-dotted decoration-slate-500 underline-offset-2" : ""}`} style={nameStyle}>{e.label.aim}</span>
-                  {e.label.outside && <span className="block whitespace-nowrap text-amber-300" style={nameStyle}>{e.label.outside}</span>}
+                  {l.head.map((t, i) => <span key={`h${i}`} className="block whitespace-nowrap font-semibold" style={{ ...nameStyle, color: PATH_COLOR[e.path.kind] }}>{t}</span>)}
+                  {l.aim.map((t, i) => <span key={`a${i}`} className={`block whitespace-nowrap text-slate-300 ${e.info.aimKind ? "underline decoration-dotted decoration-slate-500 underline-offset-2" : ""}`} style={nameStyle}>{t}</span>)}
+                  {l.outside.map((t, i) => <span key={`o${i}`} className="block whitespace-nowrap text-amber-300" style={nameStyle}>{t}</span>)}
                 </>
               );
               return (
@@ -270,16 +318,24 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                 </div>
               ) : null;
             })()}
-            {shown.map((l) => {
-              const p = placed.get(`level:${l.kind}`);
+            {groups.map((g) => {
+              const p = placed.get(`level:${g.id}`);
               if (!p) return null;
-              const c = levelColor(l.kind), tag = modelLevelTag(l.kind), d = l.price - spot;
+              const d = g.price - spot;
               return (
-                <div key={`ll-${l.kind}`} className="absolute tabular-nums" style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid={`batcave-chart-level-${l.kind}`}>
-                  <DefineLevel label={tag} value={chartPrice(l.price)} sub={`${d >= 0 ? "+" : "-"}${chartPoints(d)} points`} color={c} wrap>
-                    <span className="block whitespace-nowrap font-semibold tracking-wide underline decoration-dotted decoration-slate-500 underline-offset-2" style={{ ...nameStyle, color: c }}>{tag}</span>
-                    <span className="block whitespace-nowrap font-semibold text-slate-100" style={priceStyle}>{chartPrice(l.price)} <span className="font-normal text-slate-400" style={{ fontSize: type.name }}>{d >= 0 ? "+" : "-"}{chartPoints(d)}</span></span>
-                  </DefineLevel>
+                <div key={`ll-${g.id}`} className="absolute tabular-nums" style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid={`batcave-chart-level-${g.id}`}>
+                  {g.levels.map((l, i) => {
+                    const c = levelColor(l.kind), tag = modelLevelTag(l.kind), last = i === g.levels.length - 1;
+                    return (
+                      <DefineLevel label={tag} key={l.kind} value={chartPrice(l.price)} sub={`${d >= 0 ? "+" : "-"}${chartPoints(d)} points`} color={c} wrap>
+                        {/* Two levels at one price: one label, both names, each still its own tap target, one price under the last. */}
+                        <span className="flex flex-col justify-center" style={{ height: g.heights[i] }}>
+                          {g.names[i].map((t, k) => <span key={k} className="block whitespace-nowrap font-semibold tracking-wide underline decoration-dotted decoration-slate-500 underline-offset-2" style={{ ...nameStyle, color: c }}>{t}</span>)}
+                          {last && <span className="block whitespace-nowrap font-semibold text-slate-100" style={priceStyle}>{chartPrice(g.price)} <span className="font-normal text-slate-400" style={{ fontSize: type.name }}>{d >= 0 ? "+" : "-"}{chartPoints(d)}</span></span>}
+                        </span>
+                      </DefineLevel>
+                    );
+                  })}
                 </div>
               );
             })}

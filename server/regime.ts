@@ -19,6 +19,7 @@
 import { storage } from "./storage";
 import { refreshSettledDailyBars, settledEndDateMs, type FetchedBars, type RefreshResult, settledThrough } from "./dailyBarsSettled";
 import { regimeZTest, seedFromString, regimeFdrFlags } from "./macroStats";
+import { cohortDescription, constituentNote } from "../shared/regimeCopy";
 
 // Null-test thresholds (finding 5.4): two-sided 5% under the bootstrap null.
 const REGIME_ALPHA = 0.05;
@@ -80,7 +81,7 @@ export type AxisCohort = {
   label: string;
   /** All ETFs that belong to this cohort */
   symbols: string[];
-  /** Display hint — what the cohort represents */
+  /** What the cohort holds, as a plain list; shared/regimeCopy.ts cohortDescription adds how the card reads it. */
   description: string;
 };
 
@@ -89,25 +90,25 @@ export const AXIS_COHORTS: AxisCohort[] = [
     axis: "risk",
     label: "Risk proxies",
     symbols: ["SPY", "QQQ", "IWM", "HYG", "LQD", "TLT", "GLD"],
-    description: "Equities, credit, and safe-havens ranked by window return — leader is where the bid is, laggards with oversold RSI are rotation candidates",
+    description: "Stock, credit, long-bond and gold funds",
   },
   {
     axis: "growth",
     label: "Style / factor ETFs",
     symbols: ["IWF", "IWD", "QQQ", "DIA", "XLK", "XLC", "SMH", "XLF", "XLI", "XLE"],
-    description: "Growth vs value style buckets and tech-heavy sectors — leader shows where factor money is parked, laggards are reversion candidates",
+    description: "Growth, value and sector funds",
   },
   {
     axis: "cyclical",
     label: "Sector cohort",
     symbols: ["XLY", "XLF", "XLI", "XLE", "XLB", "XLRE", "XLP", "XLU", "XLV", "XLC", "XLK"],
-    description: "All 11 SPDR sectors — leader is the hot sector, laggards with low RSI and big negative gap are catch-up buy candidates",
+    description: "The 11 SPDR sector funds",
   },
   {
     axis: "size",
     label: "Size / sub-industry",
     symbols: ["IWM", "SPY", "DIA", "QQQ", "XRT", "KRE", "ITB", "XBI", "SMH"],
-    description: "Size cohorts + breadth-sensitive sub-industries — small-cap-heavy names (KRE, ITB, XRT, XBI) often lead/lag together on breadth swings",
+    description: "Large-company and small-company funds, with regional banks, home builders, retailers, biotech and chip makers",
   },
 ];
 
@@ -544,10 +545,10 @@ export type ConstituentRow = {
   role: "leader" | "mid" | "laggard";
   /** Cohort rank (1 = best RoC) */
   rank: number;
-  /** Catch-up score 0-100 — higher = better buy-the-dip candidate for laggards.
+  /** Catch-up score 0-100 for laggards (hand-set, not checked against outcomes).
    * Score combines: oversold RSI, below 20DMA, deep drawdown, large RoC gap to leader. */
   catchupScore: number;
-  /** Whether this is flagged as a catch-up BUY candidate. */
+  /** Whether the laggard meets the catch-up rules (score 55 or more). */
   catchupCandidate: boolean;
   /** Evidence sentence describing why */
   note: string;
@@ -620,9 +621,7 @@ function buildConstituents(
   const leaderRoC = out.length > 0 ? out[0].rocPct : 0;
   for (const r of out) {
     if (r.role !== "laggard") {
-      r.note = r.role === "leader"
-        ? `Rank #${r.rank} — leadership name. ${r.rocPct >= 0 ? "+" : ""}${r.rocPct.toFixed(1)}% over window, RSI ${r.rsi?.toFixed(0) ?? "—"}.`
-        : `Mid-pack. ${r.rocPct >= 0 ? "+" : ""}${r.rocPct.toFixed(1)}% over window.`;
+      r.note = constituentNote({ ...r, of: n }, window);
       continue;
     }
     // Oversold (RSI below 35 gets full 30pt; 40-35 partial)
@@ -651,14 +650,7 @@ function buildConstituents(
     const score = Math.round(rsiPts + dmaPts + ddPts + gapPts);
     r.catchupScore = score;
     r.catchupCandidate = score >= 55;
-    const bits: string[] = [];
-    if (r.rsi != null) bits.push(`RSI ${r.rsi.toFixed(0)}${r.rsi <= 35 ? " (oversold)" : ""}`);
-    if (r.pctFrom20DMA != null) bits.push(`${r.pctFrom20DMA >= 0 ? "+" : ""}${r.pctFrom20DMA.toFixed(1)}% vs 20DMA`);
-    if (r.pctFrom52WHigh != null) bits.push(`${r.pctFrom52WHigh.toFixed(1)}% from 52W high`);
-    bits.push(`gap to leader ${gap.toFixed(1)}pp`);
-    r.note = r.catchupCandidate
-      ? `Catch-up candidate (${score}/100). ${bits.join(" · ")}.`
-      : `Laggard (${score}/100). ${bits.join(" · ")}.`;
+    r.note = constituentNote({ ...r, of: n, gapToLeader: gap }, window);
   }
   return out;
 }
@@ -676,7 +668,7 @@ function buildLeadersLaggards(
     out[cohort.axis] = {
       axis: cohort.axis,
       cohortLabel: cohort.label,
-      cohortDescription: cohort.description,
+      cohortDescription: cohortDescription(cohort.description, window),
       leaders,
       laggards,
       all: rows,

@@ -697,6 +697,11 @@ jobs:
           JS
           DEMO_BASE="$B" node demo-shot.mjs 2>&1 | tee rep/demo/shot.log
           grep -q '^FAIL' rep/demo/shot.log && fail=1
+          # Phone layout (owner's iPhone, 2026-12-07): the Chart tab's unusual-option-activity rows measured at 390 px
+          # (gate), and every tab at 390 px with every section opened (report: rep/demo/phone-sweep.json and crops).
+          DEMO_BASE="$B" SCAN_OUT=rep/demo timeout 1500 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
+          grep -q '^FAIL' rep/demo/phone-scan.log && fail=1
+          grep -q 'unusual option activity rows at 390px' rep/demo/phone-scan.log || { echo "FAIL phone layout scan did not run"; fail=1; }
           pkill -f "dist/index.cjs" || true
           exit $fail
       - name: UX audit (every tab at six screen sizes)

@@ -247,6 +247,8 @@ interface ModelHorizon {
   spotAnchorDate: string;
   targetDate: string;
   targetDateLong?: string;
+  /** The last date on the view's time axis, YYYY-MM-DD. */
+  targetIso?: string;
   priceRange: [number, number];
   levels: ModelLevel[];
   paths: ModelPath[];
@@ -744,6 +746,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
           targets: a.scenarioTargets ? { bull: a.scenarioTargets.bull, bear: a.scenarioTargets.bear } : null,
           move: a.expectedMove ?? null,
           technical: [a.scenarioProbNote, a.expectedMove?.note],
+          viewEnd: horizon.targetIso ?? null,
         });
         return (
           <div className="mt-1 font-sans text-[12px] leading-snug text-muted-foreground" data-testid="models-scenario-footnote">
@@ -1061,6 +1064,8 @@ function ModelChart({ horizon }: { horizon: ModelHorizon }) {
         gammaZone={a.gammaZone}
         move={move}
         moveSource={a.expectedMove?.source ?? null}
+        moveExpiry={a.expectedMove?.expiry ?? null}
+        viewEnd={horizon.targetIso ?? null}
         levelColor={levelColor}
       />
     </div>

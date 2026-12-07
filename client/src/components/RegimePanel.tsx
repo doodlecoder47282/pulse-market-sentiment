@@ -21,6 +21,7 @@ import SeasonalityPanel from "./SeasonalityPanel";
 import SeasonalityResearch from "./SeasonalityResearch";
 import JPMCollarPanel from "./JPMCollarPanel";
 import { friendlyError } from "@/lib/friendlyError";
+import { RSI_CLAUSE, catchUpBadge } from "@shared/regimeCopy";
 
 type WindowKey = "w4" | "w13" | "w52";
 
@@ -454,7 +455,8 @@ function AxisCard({
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="group flex w-full items-center justify-between rounded-md border border-border/60 bg-card/30 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-card/60"
+              className="group flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-border/60 bg-card/30 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-card/60"
+              aria-expanded={expanded}
               data-testid={`toggle-leaders-laggards-${axis.axis}`}
             >
               <div className="flex items-center gap-2">
@@ -465,11 +467,11 @@ function AxisCard({
                   Leaders · Laggards · Catch-up
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {catchupCount > 0 && (
                   <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-[11px] font-mono text-amber-400">
                     <Zap className="mr-0.5 h-2.5 w-2.5" />
-                    {catchupCount} buy
+                    {catchUpBadge(catchupCount)}
                   </Badge>
                 )}
                 <span className="text-[11px] text-muted-foreground">
@@ -550,7 +552,7 @@ function ConstituentRowCard({
       }`}
       data-testid={`constituent-${c.symbol}`}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex items-center gap-2">
           <span className="font-mono text-[11px] font-semibold text-foreground">{c.symbol}</span>
           <span className="text-[11px] text-muted-foreground">#{c.rank}</span>
@@ -608,8 +610,8 @@ function CatchupStrip({
               Largest relative drawdowns
             </CardTitle>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Laggard ETFs with oversold RSI, below 20DMA, and a wide return gap vs their cohort leader.
-              Higher score = wider gap and deeper oversold read (hand-set score, not fit to outcomes).
+              Lagging funds with a low RSI, a price under the 20-day average and a wide return gap to their group's leader.
+              A higher score means a wider gap and a lower RSI. The score is hand-set and has not been checked against what followed. {RSI_CLAUSE}
             </p>
           </div>
           <Badge variant="outline" className="font-mono text-[11px] text-amber-400">

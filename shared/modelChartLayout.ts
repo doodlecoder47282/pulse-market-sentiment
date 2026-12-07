@@ -11,6 +11,9 @@
 //   pathAim          which level a path's end point is (or that it is not a level at all)
 //   axisTickLabel    a time-axis tick without a price baked into it
 //   xTickIndexes     which time-axis ticks are printed when they do not all fit
+//   chartGutterPx    how wide the label gutter is: on a phone the plot keeps at least 55% of the width
+//   groupLevelsAtSamePrice  levels that print the same price share one label ("A / B 7,212")
+//   wrapWords        a label broken into lines that fit the gutter
 
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 const r6 = (n: number) => parseFloat(n.toFixed(6));
@@ -187,4 +190,56 @@ export function xTickIndexes(n: number, widthPx: number, labelPx: number): numbe
     if ((widthPx / span) * s >= labelPx) return Array.from({ length: span / s + 1 }, (_, i) => i * s);
   }
   return [0, span];
+}
+
+/** On a phone the plot (between the price axis and the label gutter) keeps at least this share of the chart's width. */
+export const PHONE_PLOT_SHARE = 0.55;
+export const WIDE_GUTTER_PX = 204;
+export const PHONE_GUTTER_MAX_PX = 140;
+
+/**
+ * Width of the right-hand label gutter. Wide screens: a fixed 204 px. Phones (owner's iPhone, 2026-12-07: the
+ * plot filled the left half of the card and the names took the rest): whatever is left once the plot has its
+ * 55%, at most 140 px. Names that no longer fit on one line wrap (wrapWords).
+ */
+export function chartGutterPx(boxW: number, phone: boolean, axisW: number): number {
+  if (!phone) return WIDE_GUTTER_PX;
+  if (!fin(boxW) || boxW <= 0) return PHONE_GUTTER_MAX_PX;
+  return Math.max(0, Math.min(PHONE_GUTTER_MAX_PX, Math.floor(boxW - axisW - Math.ceil(boxW * PHONE_PLOT_SHARE))));
+}
+
+export interface LevelGroup<T extends LevelLike> { price: number; levels: T[] }
+
+/**
+ * Levels that print the same price share one label. Two different measures can land on one strike (seen
+ * 2026-12-07 on the 3-month view: FAST-MOVE ZONE 7,212 and FASTER ABOVE 7,212, two labels for one line);
+ * the group keeps both names, in the order given, and one price. `same` decides what "the same price" is:
+ * the caller passes the chart's own price format, so levels merge exactly when their printed numbers match.
+ */
+export function groupLevelsAtSamePrice<T extends LevelLike>(levels: readonly T[], same: (a: number, b: number) => boolean = (a, b) => Math.abs(a - b) < 0.005): LevelGroup<T>[] {
+  const out: LevelGroup<T>[] = [];
+  for (const l of levels) {
+    if (!fin(l.price)) continue;
+    const g = out.find((x) => same(x.price, l.price));
+    if (g) g.levels.push(l); else out.push({ price: l.price, levels: [l] });
+  }
+  return out;
+}
+
+/**
+ * `text` broken into lines no wider than `maxWidth`, by words, the way a browser wraps: as many words on a
+ * line as fit. A single word wider than the line keeps a line to itself. `measure` gives a string's width.
+ */
+export function wrapWords(text: string, maxWidth: number, measure: (s: string) => number): string[] {
+  const words = String(text ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  if (!(maxWidth > 0)) return [words.join(" ")];
+  const lines: string[] = [];
+  let cur = words[0];
+  for (const w of words.slice(1)) {
+    if (measure(`${cur} ${w}`) <= maxWidth) cur = `${cur} ${w}`;
+    else { lines.push(cur); cur = w; }
+  }
+  lines.push(cur);
+  return lines;
 }
