@@ -1,0 +1,58 @@
+// Tap a level's name to read what it is (owner, 2026-12-06). The words come from shared/levelGlossary.ts.
+// A name the glossary does not know is drawn as plain text: no dead taps.
+import { useState } from "react";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { defineLevel } from "@shared/levelGlossary";
+
+export default function DefineLevel({ label, value, sub, color, children }: {
+  /** The level's name as drawn. */
+  label: string;
+  /** Its price, already formatted, and the distance from the current price. */
+  value?: string; sub?: string;
+  color?: string;
+  /** What to draw in place of the label text (defaults to the label). */
+  children?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const d = defineLevel(label);
+  if (!d) return <>{children ?? label}</>;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        // The words can be 10 px tall; the invisible pad above and below makes the tap area at least 34 px.
+        className="relative inline cursor-help after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] appearance-none border-0 bg-transparent p-0 text-left font-[inherit] uppercase tracking-[inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
+        aria-label={`What ${d.name.toLowerCase()} means`}
+        data-testid={`define-level-${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+      >
+        {children ?? label}
+      </button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="mx-auto max-w-xl rounded-t-2xl border-x border-t border-primary/30 bg-background px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="define-level-sheet">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
+          <div className="flex items-baseline justify-between gap-3">
+            <SheetTitle className="font-mono text-[13px] font-semibold uppercase tracking-[0.18em] text-primary">{d.name}</SheetTitle>
+            {value ? (
+              <div className="text-right font-mono">
+                <span className="text-xl font-semibold tabular-nums" style={color ? { color } : undefined}>{value}</span>
+                {sub ? <span className="ml-2 text-xs text-muted-foreground">{sub} from the price</span> : null}
+              </div>
+            ) : null}
+          </div>
+          <SheetDescription className="mt-3 text-[15px] leading-relaxed text-foreground">{d.means}</SheetDescription>
+          <dl className="mt-4 space-y-3 text-[13px] leading-relaxed">
+            <div>
+              <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Where the number comes from</dt>
+              <dd className="mt-0.5 text-foreground/90">{d.from}</dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">What it is not</dt>
+              <dd className="mt-0.5 text-foreground/90">{d.not}</dd>
+            </div>
+          </dl>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}

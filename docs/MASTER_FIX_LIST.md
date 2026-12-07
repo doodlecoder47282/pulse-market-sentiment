@@ -1038,3 +1038,8 @@ Step 1 (this change): swipe left or right anywhere on the page to change tab, un
 - The new tab slides in 28 px from the side the finger came from in 180 ms (off under reduced motion) and starts at its top; the strip follows.
 
 Next steps, not built: tap any level for its definition; one style for numbers and level names; a pass over each tab at phone, tablet and laptop sizes.
+
+Step 2 (2026-12-06, 11:40 PM ET): tap a level's name to read what it is.
+- `shared/levelGlossary.ts` (pure, 4 tests): for every level name the desk draws, one sentence each on what it means, where the number comes from, and what it is not. The meaning sentences are the Models chart's own (`shared/modelLevelWords.ts`), so the sheet and the legend cannot disagree. A name with no definition stays plain text: no dead taps.
+- `client/src/components/DefineLevel.tsx`: the name gets a dotted underline; a tap opens a sheet from the bottom with the name, its price, and the three sentences. The tap area is padded to at least 34 px.
+- Wired in first: the three level tiles on the Signals card, and every row of the Models level list. Not yet: the gamma map, Heatseeker, Outlook pivots, Trade Desk ladder, Edge Lab chips.

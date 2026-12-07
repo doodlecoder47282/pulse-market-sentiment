@@ -19,6 +19,7 @@
 //
 // Data source: GET /api/models?symbol=^GSPC|SPY
 
+import DefineLevel from "@/components/DefineLevel";
 import { etDate } from "@shared/exchangeCalendar";
 import { MODEL_LEVEL_WORDS, modelLevelTag } from "@shared/modelLevelWords";
 import { shortDate } from "@shared/barDates";
@@ -430,7 +431,7 @@ function RailRow({
       }`}
     >
       <span className="uppercase tracking-wider text-muted-foreground">
-        {label}
+        <DefineLevel label={label} value={value} sub={sub} color={color} />
         {backtestKind && backtestHorizon && <BacktestBadge horizon={backtestHorizon} kind={backtestKind} />}
       </span>
       <div className="text-right">
