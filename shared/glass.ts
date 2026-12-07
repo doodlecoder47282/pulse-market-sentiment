@@ -35,12 +35,19 @@ export const GLASS_FLOORS: Record<GlassTheme, { surface: number; chart: number; 
 };
 
 /**
- * Tinted boxes (bg-amber-500/20 and the like) add light under their text, so under each one sits a layer of
- * the page colour (index.css, "Tinted boxes"). This is that layer's alpha at Clear; it is opaque at Solid.
- * TINT_MAX is the strongest tint the app uses on a box that holds text.
+ * Tinted boxes (bg-amber-500/20 and the like, Badges and Buttons with a tint included) add light under their text,
+ * so under each one sits exactly what was under it before the glass: the card colour inside a card, the page colour
+ * elsewhere (index.css, "Tinted boxes"). This is that layer's alpha at Clear: opaque, so a tinted box reads exactly
+ * as it did at Solid. TINT_MAX is the strongest tint the app uses on a box that holds text.
  */
-export const TINT_UNDERLAY_FLOOR: Record<GlassTheme, number> = { dark: 0.9, light: 0.9 };
+export const TINT_UNDERLAY_FLOOR: Record<GlassTheme, number> = { dark: 1, light: 1 };
 export const TINT_MAX = 0.2;
+/**
+ * A box in a dark surface colour (bg-muted/20, bg-card/40, bg-black/30) that holds no card gets a plate under it
+ * (index.css, "--bc-a-well"): at the card alpha in the dark themes, opaque in the light theme, where the pools are
+ * darker than the page and those colours were made for the dark themes.
+ */
+export const WELL_UNDERLAY_FLOOR: Record<GlassTheme, number> = { dark: 0.55, light: 1 };
 export function tintUnderlayAlpha(value: number, theme: GlassTheme = "dark"): number {
   const f = TINT_UNDERLAY_FLOOR[theme];
   return f + (1 - f) * clampGlass(value);

@@ -269,9 +269,20 @@
   [role="button"]:active,
   [role="tab"]:active {
     transform: scale(0.97);
-    filter: brightness(1.1);
   }
   button, [role="button"], [role="tab"] {
+    transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* Liquid glass only (Solid is the press above, as before): a touch of light and a softer ease. :where() keeps each
+     selector at the specificity of the rule above, so a button's own transition utility still wins. */
+  :where(html:not([data-glass="solid"])) button:active:not(:disabled),
+  :where(html:not([data-glass="solid"])) [role="button"]:active,
+  :where(html:not([data-glass="solid"])) [role="tab"]:active {
+    filter: brightness(1.1);
+  }
+  :where(html:not([data-glass="solid"])) button,
+  :where(html:not([data-glass="solid"])) [role="button"],
+  :where(html:not([data-glass="solid"])) [role="tab"] {
     transition: transform 180ms ease-out, filter 180ms ease-out;
   }
 
@@ -817,7 +828,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .batcave-primary-tabs [role="tab"] { transition: none; }
-  .batcave-shell button:active { transform: none; filter: none; }
+  .batcave-shell button:active { transform: none; }
+  :where(html:not([data-glass="solid"])) .batcave-shell button:active { filter: none; }
 }
 
 .crypto-desk { display: grid; gap: 20px; min-width: 0; font-size: 14px; line-height: 1.5; }
@@ -1554,6 +1566,7 @@ html:not(.dark) .bc-surface {
   --bc-a-sheet: calc(var(--bc-f-sheet) + (1 - var(--bc-f-sheet)) * var(--bc-glass));
   --bc-a-chrome: calc(var(--bc-f-chrome) + (1 - var(--bc-f-chrome)) * var(--bc-glass));
   --bc-a-tint: calc(var(--bc-f-tint) + (1 - var(--bc-f-tint)) * var(--bc-glass));
+  --bc-a-well: calc(var(--bc-f-well) + (1 - var(--bc-f-well)) * var(--bc-glass));
   /* A chart plate is drawn over its card's fill; this alpha makes the two together equal --bc-a-chart
      at every slider position (shared/glass.ts, chartPlateAlpha). */
   --bc-chart-plate: calc(1 - (1 - var(--bc-f-chart)) / (1 - var(--bc-f-surface)));
@@ -1567,12 +1580,14 @@ html:not(.dark) .bc-surface {
   --bc-f-chart: 0.68;
   --bc-f-sheet: 0.9;
   --bc-f-chrome: 0.9;
-  --bc-f-tint: 0.9;
+  --bc-f-tint: 1;
+  --bc-f-well: 1;
 }
 .dark {
   --bc-f-sheet: 0.72;
   --bc-f-chrome: 0.82;
-  --bc-f-tint: 0.9;
+  --bc-f-tint: 1;
+  --bc-f-well: 0.55;
 }
 /* The device asked for less transparency or more contrast: Solid, whatever is saved. !important because
    the saved value is an inline style on <html>. client/index.html and ThemeContext also set
@@ -1599,9 +1614,9 @@ body, #root, .batcave-shell { background-color: transparent; }
      border-* utility on the element wins. */
   .bc-glass {
     background-color: hsl(var(--background) / var(--bc-a-chrome));
-    transition: background-color 200ms ease-out, border-color 200ms ease-out;
   }
   :where(html:not([data-glass="solid"])) .bc-glass {
+    transition: background-color 200ms ease-out, border-color 200ms ease-out;
     border-color: var(--bc-glass-border);
     -webkit-backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);
     backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);
@@ -1612,11 +1627,15 @@ body, #root, .batcave-shell { background-color: transparent; }
   /* A strip in the page flow (the trade environment line, the tape): fill only. */
   .bc-glass-strip {
     background-color: hsl(var(--background) / var(--bc-a-surface));
+  }
+  :where(html:not([data-glass="solid"])) .bc-glass-strip {
     transition: background-color 200ms ease-out;
   }
   /* The shared card (components/ui/card.tsx): fill only. */
   .bc-glass-card {
     background-color: hsl(var(--card) / var(--bc-a-surface));
+  }
+  :where(html:not([data-glass="solid"])) .bc-glass-card {
     transition: background-color 200ms ease-out, border-color 200ms ease-out;
   }
   /* A card inside a card is a quiet fill of the page colour, not a second pane: it never adds light under text. */
@@ -1667,27 +1686,88 @@ html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-
   pointer-events: none;
 }
 
-/* Tinted boxes. A box with a translucent colour fill of its own (bg-amber-500/20, bg-emerald-500/15, bg-primary/10 ...) adds light
-   under its text, on a card or loose on the page. Under each one goes a layer of the page colour at
-   --bc-a-tint (0.9 at Clear in the dark themes), so what the tint is added to is close to the page colour it
-   was designed on. It is a ::before at z-index -1 on a box that is NOT a stacking context, so it is painted
-   under the box's own tint and under the card's fill, straight over the backdrop (in the header and the strips, which are layers of their own, it sits just under the tint instead). No backdrop-filter, no
-   compositing layer, no containing block for fixed children. Boxes that are stacking contexts themselves
-   (an opacity, a transform, a z-index, hover-elevate) are left out: there the layer would cover the tint.
-   The selector names the colour families as whole class names (" bg-amber-"), so a hover:bg-* variant on a
-   plain button does not put a dark box under it. The two short tests in front ("bg-" and "/") reject almost
-   every element before the long list is tried: this selector is matched against every element in the shell. */
-:where(html:not([data-glass="solid"]) .batcave-shell [class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"]):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"])) {
+/* Boxes with a translucent background of their own. Each adds or takes light under its text, so each gets an underlay:
+   a ::before at z-index -1 on a box that is NOT a stacking context, painted under the box's own fill and under the
+   card's fill, straight over the backdrop (in the header, the strips and a dialog, which are layers of their own, it sits
+   just under the box's fill instead; dialogs are portalled out of the shell, so the rules name them too). No backdrop-filter, no compositing layer, no containing block for fixed children.
+   tests/quant/liquid-glass-pairs.test.ts reads these selectors, finds every such box in client/src, and checks each text
+   colour on it in every place it can sit, at every slider step, against the same box at Solid: never below 4.5:1 where it
+   was 4.5 or more, never worse than it was where it was less.
+   - A box that is a stacking context of its own (an opacity, a transform, a z-index, a blur, an animation, sticky or
+     fixed) is left out: there the layer would cover its fill. Badge and Button carry hover-elevate, which sets z-index 0
+     for its hover layer; on these boxes that is undone (last two rules) and the hover layer stays on top by tree order,
+     so tinted Badges and Buttons get the underlay too.
+   - A button sinks while pressed (a transform): for that moment it is a stacking context, so the underlay is hidden while
+     it is pressed and comes back 200 ms after release, when the button has sprung back. A disabled button
+     (disabled:opacity-50) gets none.
+   - Classes are matched whole (" bg-amber-"), so a hover:bg-* variant on a plain button does not put a box under it. The
+     two short tests in front ("bg-" and "/") reject almost every element before the long lists are tried: these
+     selectors are matched against every element in the shell. */
+
+/* The shared card carrying a background class of its own (bg-card/40, bg-muted/10, a gradient): that class replaces the
+   glass card fill, and is too thin over the pools on its own. Under it goes the plate (page colour, card alpha). */
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) .bc-glass-card:is([class*=" bg-"], [class^="bg-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"])) {
   position: relative;
 }
-:where(html:not([data-glass="solid"]) .batcave-shell [class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"]):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]))::before {
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) .bc-glass-card:is([class*=" bg-"], [class^="bg-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"]))::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background-color: hsl(var(--background) / var(--bc-a-tint));
   pointer-events: none;
+  transition: visibility 0s linear 200ms;
+  background-color: hsl(var(--background) / var(--bc-a-surface));
+}
+/* Tinted boxes (bg-amber-500/20, bg-emerald-500/15, bg-primary/10, a tinted Badge or Button): exactly what was under
+   them before the glass, opaque (--bc-a-tint is 1 at every position): the card colour inside a card, the page colour
+   elsewhere. So a tint is added to the same colour as at Solid and its text reads exactly as it did. */
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) [class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"], [class*=" bg-[#"], [class^="bg-[#"], [class*=" bg-gradient-"], [class^="bg-gradient-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"])) {
+  position: relative;
+}
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) [class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"], [class*=" bg-[#"], [class^="bg-[#"], [class*=" bg-gradient-"], [class^="bg-gradient-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"]))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: visibility 0s linear 200ms;
+  background-color: hsl(var(--background) / var(--bc-a-tint));
+}
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) :is(.bc-glass-card, .bg-card) [class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"], [class*=" bg-[#"], [class^="bg-[#"], [class*=" bg-gradient-"], [class^="bg-gradient-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"]))::before {
+  background-color: hsl(var(--card) / var(--bc-a-tint));
+}
+/* A box in a dark surface colour (bg-muted/20, bg-card/40, bg-black/30, a gradient of them) that holds no card: a plate
+   goes under it (the card colour inside a card, the page colour elsewhere), at the card alpha in the dark themes and
+   opaque in the light theme (--bc-a-well), where the pools are darker than the page and these colours were made for
+   the dark themes. (One that holds cards is a wrapper: its own
+   lines are plated by the loose-text rule above.) */
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) [class*="bg-"][class*="/"]:is([class*=" bg-card/"], [class^="bg-card/"], [class*=" bg-muted/"], [class^="bg-muted/"], [class*=" bg-muted-foreground/"], [class^="bg-muted-foreground/"], [class*=" bg-black/"], [class^="bg-black/"], [class*=" bg-background/"], [class^="bg-background/"], [class*=" bg-border/"], [class^="bg-border/"], [class*=" bg-popover/"], [class^="bg-popover/"], [class*=" bg-secondary/"], [class^="bg-secondary/"], [class*=" bg-accent/"], [class^="bg-accent/"], [class*=" from-card/"], [class*=" from-muted/"], [class*=" from-black/"], [class*=" from-background/"], [class*=" via-card/"], [class*=" via-muted/"], [class*=" via-black/"], [class*=" via-background/"], [class*=" to-card/"], [class*=" to-muted/"], [class*=" to-black/"], [class*=" to-background/"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"], .bc-glass-card, :has(.bc-glass-card, .bg-card, .bc-surface))) {
+  position: relative;
+}
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) [class*="bg-"][class*="/"]:is([class*=" bg-card/"], [class^="bg-card/"], [class*=" bg-muted/"], [class^="bg-muted/"], [class*=" bg-muted-foreground/"], [class^="bg-muted-foreground/"], [class*=" bg-black/"], [class^="bg-black/"], [class*=" bg-background/"], [class^="bg-background/"], [class*=" bg-border/"], [class^="bg-border/"], [class*=" bg-popover/"], [class^="bg-popover/"], [class*=" bg-secondary/"], [class^="bg-secondary/"], [class*=" bg-accent/"], [class^="bg-accent/"], [class*=" from-card/"], [class*=" from-muted/"], [class*=" from-black/"], [class*=" from-background/"], [class*=" via-card/"], [class*=" via-muted/"], [class*=" via-black/"], [class*=" via-background/"], [class*=" to-card/"], [class*=" to-muted/"], [class*=" to-black/"], [class*=" to-background/"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"], .bc-glass-card, :has(.bc-glass-card, .bg-card, .bc-surface)))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: visibility 0s linear 200ms;
+  background-color: hsl(var(--background) / var(--bc-a-well));
+}
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) :is(.bc-glass-card, .bg-card) [class*="bg-"][class*="/"]:is([class*=" bg-card/"], [class^="bg-card/"], [class*=" bg-muted/"], [class^="bg-muted/"], [class*=" bg-muted-foreground/"], [class^="bg-muted-foreground/"], [class*=" bg-black/"], [class^="bg-black/"], [class*=" bg-background/"], [class^="bg-background/"], [class*=" bg-border/"], [class^="bg-border/"], [class*=" bg-popover/"], [class^="bg-popover/"], [class*=" bg-secondary/"], [class^="bg-secondary/"], [class*=" bg-accent/"], [class^="bg-accent/"], [class*=" from-card/"], [class*=" from-muted/"], [class*=" from-black/"], [class*=" from-background/"], [class*=" via-card/"], [class*=" via-muted/"], [class*=" via-black/"], [class*=" via-background/"], [class*=" to-card/"], [class*=" to-muted/"], [class*=" to-black/"], [class*=" to-background/"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"], .bc-glass-card, :has(.bc-glass-card, .bg-card, .bc-surface)))::before {
+  background-color: hsl(var(--card) / var(--bc-a-well));
+}
+:where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) :is([class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"], [class*=" bg-[#"], [class^="bg-[#"], [class*=" bg-gradient-"], [class^="bg-gradient-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"]), [class*="bg-"][class*="/"]:is([class*=" bg-card/"], [class^="bg-card/"], [class*=" bg-muted/"], [class^="bg-muted/"], [class*=" bg-muted-foreground/"], [class^="bg-muted-foreground/"], [class*=" bg-black/"], [class^="bg-black/"], [class*=" bg-background/"], [class^="bg-background/"], [class*=" bg-border/"], [class^="bg-border/"], [class*=" bg-popover/"], [class^="bg-popover/"], [class*=" bg-secondary/"], [class^="bg-secondary/"], [class*=" bg-accent/"], [class^="bg-accent/"], [class*=" from-card/"], [class*=" from-muted/"], [class*=" from-black/"], [class*=" from-background/"], [class*=" via-card/"], [class*=" via-muted/"], [class*=" via-black/"], [class*=" via-background/"], [class*=" to-card/"], [class*=" to-muted/"], [class*=" to-black/"], [class*=" to-background/"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"], .bc-glass-card, :has(.bc-glass-card, .bg-card, .bc-surface))):is(button:not(:disabled), [role="button"], [role="tab"]):active)::before {
+  visibility: hidden;
+  transition: none;
+}
+html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) :is(.hover-elevate, .hover-elevate-2, .active-elevate, .active-elevate-2):is([class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"], [class*=" bg-[#"], [class^="bg-[#"], [class*=" bg-gradient-"], [class^="bg-gradient-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"]), [class*="bg-"][class*="/"]:is([class*=" bg-card/"], [class^="bg-card/"], [class*=" bg-muted/"], [class^="bg-muted/"], [class*=" bg-muted-foreground/"], [class^="bg-muted-foreground/"], [class*=" bg-black/"], [class^="bg-black/"], [class*=" bg-background/"], [class^="bg-background/"], [class*=" bg-border/"], [class^="bg-border/"], [class*=" bg-popover/"], [class^="bg-popover/"], [class*=" bg-secondary/"], [class^="bg-secondary/"], [class*=" bg-accent/"], [class^="bg-accent/"], [class*=" from-card/"], [class*=" from-muted/"], [class*=" from-black/"], [class*=" from-background/"], [class*=" via-card/"], [class*=" via-muted/"], [class*=" via-black/"], [class*=" via-background/"], [class*=" to-card/"], [class*=" to-muted/"], [class*=" to-black/"], [class*=" to-background/"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"], .bc-glass-card, :has(.bc-glass-card, .bg-card, .bc-surface))) {
+  z-index: auto;
+}
+html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) :is(.hover-elevate, .hover-elevate-2, .active-elevate, .active-elevate-2):is([class*="bg-"][class*="/"]:is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"], [class*=" bg-[#"], [class^="bg-[#"], [class*=" bg-gradient-"], [class^="bg-gradient-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"]), [class*="bg-"][class*="/"]:is([class*=" bg-card/"], [class^="bg-card/"], [class*=" bg-muted/"], [class^="bg-muted/"], [class*=" bg-muted-foreground/"], [class^="bg-muted-foreground/"], [class*=" bg-black/"], [class^="bg-black/"], [class*=" bg-background/"], [class^="bg-background/"], [class*=" bg-border/"], [class^="bg-border/"], [class*=" bg-popover/"], [class^="bg-popover/"], [class*=" bg-secondary/"], [class^="bg-secondary/"], [class*=" bg-accent/"], [class^="bg-accent/"], [class*=" from-card/"], [class*=" from-muted/"], [class*=" from-black/"], [class*=" from-background/"], [class*=" via-card/"], [class*=" via-muted/"], [class*=" via-black/"], [class*=" via-background/"], [class*=" to-card/"], [class*=" to-muted/"], [class*=" to-black/"], [class*=" to-background/"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"], .bc-glass-card, :has(.bc-glass-card, .bg-card, .bc-surface)))::after {
+  z-index: auto;
 }
 
 /* The blue accent text of the navy and graphite themes is dimmer than their grey label text; on glass it is
@@ -1698,15 +1778,27 @@ html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-
 .dark[data-bg="graphite"] {
   --primary: 216 100% calc(72% + 4% * (1 - var(--bc-glass)));
 }
+/* The navy-glow style's two soft lights. At Solid they are on <body>, as before. On glass they move to the backdrop
+   layer, under the pools and every underlay: on <body> they would be painted over the underlays (a body background is
+   painted after the negative z-index layers), so a tinted box's text would no longer read as it did at Solid. */
+html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image: none; }
+.dark[data-bg="navy-glow"] .bc-backdrop {
+  background-image:
+    radial-gradient(1100px 520px at 15% -12%, hsl(217 70% 22% / 0.55), transparent 62%),
+    radial-gradient(900px 480px at 105% 0%, hsl(205 70% 20% / 0.30), transparent 60%);
+  background-repeat: no-repeat;
+}
 /* The light theme's amber accent is darkened on glass by the same idea (8 points at Clear), so it is never
    harder to read than it was on an opaque white card. */
 html:not(.dark) {
   --primary: 38 92% calc(50% - 8% * (1 - var(--bc-glass)));
 }
 
-/* Chart plates. Lines, gridlines, labels and numbers are drawn above the plate at full strength. */
-.batcave-shell main .recharts-wrapper,
-.bc-chart {
+/* Chart plates. Lines, gridlines, labels and numbers are drawn above the plate at full strength. Glass only: at Solid a
+   chart has no plate and its corners stay as they were (an inline svg.bc-chart is square). :where() keeps the
+   specificity each selector had. */
+:where(html:not([data-glass="solid"])) .batcave-shell main .recharts-wrapper,
+:where(html:not([data-glass="solid"])) .bc-chart {
   background-color: hsl(var(--card) / var(--bc-chart-plate));
   border-radius: 10px;
   transition: background-color 200ms ease-out;
@@ -1719,10 +1811,31 @@ html:not([data-glass="solid"]) .batcave-shell main [data-testid="batcave-chart"]
 }
 
 /* The Signals card and the phone pill bar (near-black in every theme): glass in the dark themes only. */
-.dark .bc-surface { background-color: rgba(7, 7, 8, var(--bc-a-surface)); transition: background-color 200ms ease-out; }
+.dark .bc-surface { background-color: rgba(7, 7, 8, var(--bc-a-surface)); }
+:where(html:not([data-glass="solid"])).dark .bc-surface { transition: background-color 200ms ease-out; }
 html:not([data-glass="solid"]).dark .bc-surface .bc-card { background-color: rgba(255, 255, 255, 0.04); }
 html:not([data-glass="solid"]).dark .bc-tabbar { background-color: rgba(16, 16, 19, 0.6); }
-.bc-tab { transition: background-color 180ms ease-out, color 180ms ease-out, transform 180ms ease-out, filter 180ms ease-out; }
+/* The phone pill bar's tabs ease like every other press on glass; at Solid they keep their own 150 ms colour change. */
+:where(html:not([data-glass="solid"])) .bc-tab { transition: background-color 180ms ease-out, color 180ms ease-out, transform 180ms ease-out, filter 180ms ease-out; }
+
+/* Solid is the look before the glass for the two pinned bars as well (dashboard.tsx on main): the header was
+   bg-background, and from 768 px bg-background/80 with backdrop-blur; the phone bottom bar was bg-background/95 with
+   backdrop-blur, 80% where backdrop-filter is supported. */
+@media (min-width: 768px) {
+  html[data-glass="solid"] .bc-glass--header {
+    background-color: hsl(var(--background) / 0.8);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+html[data-glass="solid"] .bc-glass--bar {
+  background-color: hsl(var(--background) / 0.95);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+@supports (backdrop-filter: blur(0)) {
+  html[data-glass="solid"] .bc-glass--bar { background-color: hsl(var(--background) / 0.8); }
+}
 
 /* The backdrop: three soft pools. Each is a 128 x 128 px canvas (drawn once per mood by GlassBackdrop.tsx
    from the colours in shared/glass.ts) stretched over the screen by its CSS size, so the texture is 64 KB

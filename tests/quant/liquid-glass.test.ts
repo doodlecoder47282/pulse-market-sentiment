@@ -280,6 +280,12 @@ test("the backdrop is one fixed layer that takes no taps, drifts slowly on trans
   assert.match(comp, /<canvas\n\s+key=\{POOL_CLASS\[i\]\}/);
   assert.match(comp, /width=\{BACKDROP_POOL_PX\}\n\s+height=\{BACKDROP_POOL_PX\}/);
   assert.match(comp, /document\.addEventListener\("visibilitychange", onVis\)/);
+  // It also stops while anything scrolls (a capture listener sees inner scrollers too) and resumes 400 ms after the last
+  // scroll event, set on the element directly so a scroll never re-renders React.
+  assert.match(comp, /document\.addEventListener\("scroll", onScroll, \{ capture: true, passive: true \}\)/);
+  assert.match(comp, /export const SCROLL_RESUME_MS = 400;/);
+  assert.match(comp, /root\.current\?\.setAttribute\("data-paused", hidden \|\| scrolling \? "true" : "false"\)/);
+  assert.ok(!/useState/.test(comp), "no React state changes on scroll");
   assert.match(comp, /BACKDROP_POOLS\[theme\]\[mood\]/, "colours and strengths come from shared/glass.ts");
   assert.match(comp, /queryKey: \["\/api\/regime\/headline"\]/, "the strip's own cached read");
   assert.ok(!/refetchInterval/.test(comp), "the strip does the polling; the backdrop adds no request");
@@ -296,8 +302,21 @@ test("Solid is the look before the glass: no backdrop, no plates, no underlays, 
   // Every rule that draws something new is scoped to "not solid".
   const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
   const inner = (sel: string) => { const i = layer.indexOf(sel); assert.ok(i >= 0, sel); return layer.slice(i, layer.indexOf("\n  }", i)); };
-  assert.ok(layer.includes(`  :where(${NS}) .bc-glass {\n    border-color: var(--bc-glass-border);\n    -webkit-backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);\n    backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);`), "blur and the glass border");
-  assert.ok(!/\n\s+border-color:|backdrop-filter|box-shadow/.test(inner("\n  .bc-glass {")), "the unscoped .bc-glass rule sets only the fill");
+  assert.ok(layer.includes(`  :where(${NS}) .bc-glass {\n    transition: background-color 200ms ease-out, border-color 200ms ease-out;\n    border-color: var(--bc-glass-border);\n    -webkit-backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);\n    backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);`), "blur, the glass border and the ease");
+  assert.ok(!/\n\s+border-color:|backdrop-filter|box-shadow|transition/.test(inner("\n  .bc-glass {")), "the unscoped .bc-glass rule sets only the fill");
+  for (const sel of ["\n  .bc-glass-card {", "\n  .bc-glass-strip {"]) assert.ok(!/transition|box-shadow/.test(inner(sel)), `${sel.trim()} sets only the fill at Solid`);
+  // At Solid the press is main's (scale, 120 ms); the brightness and the 180 ms ease-out are glass only. The chart
+  // plate's radius too. The pinned bars at Solid are main's (header 80% and blurred from 768 px, the phone bar 95%/80%).
+  assert.match(css, /\[role="tab"\]:active \{\n    transform: scale\(0\.97\);\n  \}\n  button, \[role="button"\], \[role="tab"\] \{\n    transition: transform 120ms cubic-bezier\(0\.2, 0, 0, 1\);\n  \}/);
+  assert.match(css, /:where\(html:not\(\[data-glass="solid"\]\)\) \[role="tab"\]:active \{\n    filter: brightness\(1\.1\);/);
+  assert.ok(!/^\s+filter: brightness/m.test(css.replace(/:where\(html:not\(\[data-glass="solid"\]\)\) \[role="tab"\]:active \{\n    filter: brightness\(1\.1\);/, "")), "no other brightness filter");
+  assert.match(glassCss, /\n:where\(html:not\(\[data-glass="solid"\]\)\) \.batcave-shell main \.recharts-wrapper,\n:where\(html:not\(\[data-glass="solid"\]\)\) \.bc-chart \{\n  background-color: hsl\(var\(--card\) \/ var\(--bc-chart-plate\)\);\n  border-radius: 10px;/);
+  assert.match(glassCss, /\n:where\(html:not\(\[data-glass="solid"\]\)\) \.bc-tab \{ transition: /);
+  assert.match(glassCss, /@media \(min-width: 768px\) \{\n  html\[data-glass="solid"\] \.bc-glass--header \{\n    background-color: hsl\(var\(--background\) \/ 0\.8\);\n    -webkit-backdrop-filter: blur\(8px\);\n    backdrop-filter: blur\(8px\);/);
+  assert.match(glassCss, /\nhtml\[data-glass="solid"\] \.bc-glass--bar \{\n  background-color: hsl\(var\(--background\) \/ 0\.95\);\n  -webkit-backdrop-filter: blur\(8px\);\n  backdrop-filter: blur\(8px\);\n\}\n@supports \(backdrop-filter: blur\(0\)\) \{\n  html\[data-glass="solid"\] \.bc-glass--bar \{ background-color: hsl\(var\(--background\) \/ 0\.8\); \}/);
+  const main = read("client/src/pages/dashboard.tsx");
+  assert.match(main, /className="sticky top-0 z-10 border-b bc-glass bc-glass--header"/);
+  assert.match(main, /className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass bc-glass--bar lg:hidden"/);
   assert.ok(layer.includes(`  :where(${NS}) .bc-glass-card .bc-glass-card {\n    background-color: hsl(var(--background) / 0.3);`), "the nested-card fill");
   assert.ok(!/box-shadow/.test(inner("\n  .bc-glass-card {")));
   for (const m of glassCss.matchAll(/^(:where\()?([^\n{]*) \{\n  (background-color: hsl\(var\(--background\) \/ var\(--bc-a-(?:surface|tint)\)\)|box-shadow: 0 0 0 4px|position: relative|content: "")/gm)) {
@@ -370,8 +389,8 @@ test("Settings: three presets, a slider, a live preview, a reset and the plain h
 test("where the glass is: the shell, the shared card, sheets and dialogs; blur only on pinned and floating surfaces", () => {
   const NS = 'html:not([data-glass="solid"])';
   const d = read("client/src/pages/dashboard.tsx");
-  assert.match(d, /<header\n\s+className="sticky top-0 z-10 border-b bc-glass"/);
-  assert.match(d, /className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass lg:hidden"/);
+  assert.match(d, /<header\n\s+className="sticky top-0 z-10 border-b bc-glass bc-glass--header"/);
+  assert.match(d, /className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass bc-glass--bar lg:hidden"/);
   assert.match(d, /bg-\[hsl\(var\(--muted\)\/var\(--bc-a-chrome\)\)\]/, "the desktop tab row");
   assert.match(read("client/src/components/RegimeHeadline.tsx"), /className="z-\[9\] bc-glass /);
   assert.match(read("client/src/components/TradeEnvironmentStrip.tsx"), /bc-glass-strip/);
@@ -380,10 +399,12 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   assert.match(read("client/src/components/ui/dialog.tsx"), /border bc-glass bc-glass--sheet /);
   assert.match(read("client/src/components/ui/sheet.tsx"), /gap-4 bc-glass bc-glass--sheet /);
   assert.ok(!/SheetContent[^>]*bg-background/.test(read("client/src/components/DefineLevel.tsx")), "the level sheet takes the glass");
-  // One backdrop-filter in the whole block: the blur on pinned and floating surfaces. Cards, strips, chart
-  // plates, plates and tinted boxes have none (each would be a compositing layer and a containing block).
-  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter:/gm)].length, 1);
-  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: blur\(/gm)].length, 1);
+  // One backdrop-filter on glass: the blur on pinned and floating surfaces. Cards, strips, chart plates, plates and
+  // underlays have none (each would be a compositing layer and a containing block). The other two are main's own
+  // blur on the header and the phone bar, restored at Solid.
+  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter:/gm)].length, 3);
+  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: blur\(var\(--bc-glass-blur\)\)/gm)].length, 1);
+  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: blur\(8px\);/gm)].length, 2);
   // Loose text gets a plate by one structural rule at zero specificity.
   const S = ".bc-glass-card, .bg-card, .bc-surface";
   const loose = `${NS} .batcave-shell :is(main, main > *, main :has(${S})) > `;
@@ -392,27 +413,41 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   assert.ok(glassCss.includes(`${loose}.hscroll-contain:not(${S}, [class*=" bg-"], [class^="bg-"]):not(:has(${S})):not(:is(${S}) *) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a loose sideways scroller keeps its plate");
   // A loose block with its own background keeps it and gets the plate underneath.
   assert.ok(glassCss.includes(`:where(${loose}:is([class*=" bg-"], [class^="bg-"]):not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, .hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]):not(:has(${S})):not(:is(${S}) *))::before {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate under a loose block that has its own background");
-  // Tinted boxes get an underlay of the page colour: a ::before at z-index -1 on a box that is not a stacking context.
-  // The colour families are matched as whole class names, so "hover:bg-amber-500/10" on a plain button is not a tinted box.
+  // Boxes with a translucent fill of their own get an underlay: a ::before at z-index -1 on a box that is not a
+  // stacking context (tests/quant/liquid-glass-pairs.test.ts parses these selectors and checks every such box in the
+  // app). The colour families are matched as whole class names, so "hover:bg-amber-500/10" on a plain button is not one.
   const families = ["amber", "emerald", "rose", "red", "orange", "yellow", "lime", "green", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "slate", "zinc"];
-  const named = ["primary/", "foreground/", "white/", "current/", "destructive/"];
+  const named = ["primary/", "foreground/", "white/", "current/", "destructive/", "[#"];
+  const surfaces = ["card/", "muted/", "muted-foreground/", "black/", "background/", "border/", "popover/", "secondary/", "accent/"];
   const tintSel = [...families.map((f) => `bg-${f}-`), ...named.map((n) => `bg-${n}`)].flatMap((c) => [`[class*=" ${c}"]`, `[class^="${c}"]`]).join(", ");
-  // Every tint family the components use as a class on a box is in the list.
+  const surfSel = surfaces.map((n) => `bg-${n}`).flatMap((c) => [`[class*=" ${c}"]`, `[class^="${c}"]`]).join(", ");
+  assert.ok(glassCss.includes(`[class*="bg-"][class*="/"]:is(${tintSel}, [class*=" bg-gradient-"], [class^="bg-gradient-"]):not(`), "the tint list");
+  assert.ok(glassCss.includes(`[class*="bg-"][class*="/"]:is(${surfSel}, `), "the surface list");
+  // Every colour the components use as a translucent background is in one of the lists.
   const used = new Set<string>();
-  const walk = (dir: string) => { for (const e of readdirSync(new URL(`../../${dir}`, import.meta.url), { withFileTypes: true })) { if (e.isDirectory()) walk(`${dir}/${e.name}`); else if (e.name.endsWith(".tsx")) for (const m of read(`${dir}/${e.name}`).matchAll(/(?:^|["'` ])bg-([a-z]+)(?:-\d+)?\/\d+/gm)) used.add(m[1]); } };
+  const walk = (dir: string) => { for (const e of readdirSync(new URL(`../../${dir}`, import.meta.url), { withFileTypes: true })) { if (e.isDirectory()) walk(`${dir}/${e.name}`); else if (e.name.endsWith(".tsx")) for (const m of read(`${dir}/${e.name}`).matchAll(/(?:^|["'` ])bg-([a-z]+(?:-foreground)?)(?:-\d+)?\/(?:\d|\[)/gm)) used.add(m[1]); } };
   walk("client/src");
-  for (const f of used) assert.ok([...families, "primary", "foreground", "white", "current", "destructive", "card", "muted", "background", "black", "border", "popover"].includes(f), `bg-${f}/N is used and is neither in the tint list nor a dark surface colour`);
-  const tint = `${NS} .batcave-shell [class*="bg-"][class*="/"]:is(${tintSel}):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"])`;
-  assert.ok(glassCss.includes(`:where(${tint}) {\n  position: relative;\n}`), "the tinted box is positioned, with no z-index of its own");
-  assert.ok(glassCss.includes(`:where(${tint})::before {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background-color: hsl(var(--background) / var(--bc-a-tint));\n  pointer-events: none;\n}`), "the underlay");
+  for (const f of used) assert.ok([...families, ...named.map((n) => n.replace("/", "")), ...surfaces.map((n) => n.replace("/", ""))].includes(f), `bg-${f}/N is used and is in neither list`);
+  const U = 'html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) ';
+  // The tint underlay is opaque (--bc-a-tint is 1): the card colour inside a card, the page colour elsewhere.
+  assert.match(glassCss, /\n  --bc-f-tint: 1;\n/);
+  assert.ok(glassCss.includes(`  pointer-events: none;\n  transition: visibility 0s linear 200ms;\n  background-color: hsl(var(--background) / var(--bc-a-tint));\n}`), "the tint underlay");
+  assert.ok(glassCss.includes(`:where(${U}:is(.bc-glass-card, .bg-card) [class*="bg-"][class*="/"]:is(${tintSel}`) && glassCss.includes(")::before {\n  background-color: hsl(var(--card) / var(--bc-a-tint));\n}"), "the card colour under a tinted box in a card");
+  assert.ok(glassCss.includes(`:where(${U}.bc-glass-card:is([class*=" bg-"], [class^="bg-"]):not(`), "the plate under a card with its own background");
+  assert.ok(glassCss.includes("  background-color: hsl(var(--background) / var(--bc-a-well));\n}"), "the plate under a box in a surface colour");
+  // Badge and Button (hover-elevate) with such a fill are no stacking context, and the underlay hides while a button is pressed.
+  assert.ok(glassCss.includes(`\n${U}:is(.hover-elevate, .hover-elevate-2, .active-elevate, .active-elevate-2):is(`) && /\) \{\n  z-index: auto;\n\}\n/.test(glassCss) && /\)::after \{\n  z-index: auto;\n\}\n/.test(glassCss));
+  assert.ok(glassCss.includes(':is(button:not(:disabled), [role="button"], [role="tab"]):active)::before {\n  visibility: hidden;\n  transition: none;\n}'));
+  // The navy glow moves to the backdrop on glass, so it is under the underlays.
+  assert.match(glassCss, /\nhtml:not\(\[data-glass="solid"\]\)\.dark\[data-bg="navy-glow"\] body \{ background-image: none; \}\n\.dark\[data-bg="navy-glow"\] \.bc-backdrop \{/);
   assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip border-y border-border\/50 bg-gradient-to-r from-black\/20 to-black\/20 py-1\.5"/, "the tape's loading and failed lines sit on a strip");
   assert.match(read("client/src/components/RegimeHeadline.tsx"), /className="bc-glass-strip border-b border-border px-4 py-2/, "the strip's loading and error lines too");
   const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
   // Pinned cells keep the solid card colour, so table rows never read through them.
   assert.match(glassCss, /\.batcave-shell main \.bg-card:not\(\.sticky\):not\(\.absolute\):not\(\.fixed\) \{ --tw-bg-opacity: var\(--bc-a-surface\); \}/);
   assert.ok(glassCss.includes(`--primary: 216 100% calc(72% + ${GRAPHITE_ACCENT_LIFT_PCT}% * (1 - var(--bc-glass)));`), "the graphite accent lift");
-  // Surface changes ease out in 160 to 240 ms.
-  for (const sel of ["\n  .bc-glass {", "\n  .bc-glass-card {", "\n  .bc-glass-strip {"]) {
+  // Surface changes ease out in 160 to 240 ms, on glass.
+  for (const sel of ['\n  :where(html:not([data-glass="solid"])) .bc-glass {', '\n  :where(html:not([data-glass="solid"])) .bc-glass-card {', '\n  :where(html:not([data-glass="solid"])) .bc-glass-strip {']) {
     const ms = Number(layer.slice(layer.indexOf(sel), layer.indexOf("\n  }", layer.indexOf(sel))).match(/transition: background-color (\d+)ms ease-out/)?.[1]);
     assert.ok(ms >= 160 && ms <= 240, `${sel.trim()} ${ms}ms`);
   }

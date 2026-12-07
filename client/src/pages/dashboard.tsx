@@ -401,7 +401,7 @@ export default function Dashboard() {
 
       {/* Header */}
       <header
-        className="sticky top-0 z-10 border-b bc-glass"
+        className="sticky top-0 z-10 border-b bc-glass bc-glass--header"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <DemoStrip />
@@ -1204,7 +1204,7 @@ export default function Dashboard() {
 
       {/* Mobile bottom-nav — fixed, horizontally scrollable, every tab, swipe left and right */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass bc-glass--bar lg:hidden"
         style={{
           paddingBottom: "env(safe-area-inset-bottom)",
           paddingLeft: "env(safe-area-inset-left)",

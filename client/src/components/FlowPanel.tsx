@@ -1178,7 +1178,7 @@ export function FlowStrip() {
 
   if (!data) {
     return (
-      <div className="flex items-center gap-3 rounded-md border border-border/40 bg-card/40 px-3 py-2 backdrop-blur">
+      <div className="flex items-center gap-3 rounded-md border border-border/40 bg-card/40 px-3 py-2">
         <Skeleton className="h-6 w-full" />
       </div>
     );
@@ -1192,7 +1192,7 @@ export function FlowStrip() {
   const feedDead = agg.indexPcr == null && agg.mag7Pcr == null;
   if (feedDead) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-md border border-border/40 bg-card/40 px-3 py-2 backdrop-blur" data-testid="flow-strip">
+      <div className="flex flex-wrap items-center gap-3 rounded-md border border-border/40 bg-card/40 px-3 py-2" data-testid="flow-strip">
         <div className="flex items-center gap-2">
           <Activity className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">P/C Flow</span>

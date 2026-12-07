@@ -332,7 +332,7 @@ export function MacroCarousel() {
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-border/60 bg-card/50 p-4 backdrop-blur">
+      <div className="rounded-xl border border-border/60 bg-card/50 p-4">
         <div className="h-20 animate-pulse rounded bg-muted/30" />
       </div>
     );
@@ -348,7 +348,7 @@ export function MacroCarousel() {
 
   return (
     <div
-      className="rounded-xl border border-border/60 bg-card/60 p-4 backdrop-blur-md"
+      className="rounded-xl border border-border/60 bg-card/60 p-4"
       data-testid="macro-carousel"
     >
       {/* Category selector — horizontally-scrollable on mobile, wraps on desktop */}
