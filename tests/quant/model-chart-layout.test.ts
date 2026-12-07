@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   axisTickLabel, baseOutsideEnds, layoutLabels, levelLabelCapacity, niceScale, pathAim, pickChartLevels,
-  pointsOutsideMove, splitPathAtBand, xTickIndexes,
+  pointsOutsideMove, showFlipRow, splitPathAtBand, xTickIndexes,
 } from "../../shared/modelChartLayout";
 
 // The owner's screenshot, 2026-12-07 4:05 AM ET: S&P 500 about 7,297, priced move about 68 points.
@@ -144,4 +144,17 @@ test("the chart is drawn from these rules, and the tab still names levels from t
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /<ModelPathChart/);
   assert.match(panel, /How this is worked out/);
+});
+
+test("one time-decay flip is enough to print the flip row: the chart no longer draws it", () => {
+  assert.equal(showFlipRow([7167], false), true);
+  assert.equal(showFlipRow([7167, 7326], false), true);
+  assert.equal(showFlipRow([], false), false);
+  assert.equal(showFlipRow(undefined, false), false);
+  assert.equal(showFlipRow([], true), true);
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /\{showFlipRow\(a\.charmZeros, !!a\.charmTightening\) && \(/);
+  const strip = readFileSync(new URL("../../client/src/components/RegimeHeadline.tsx", import.meta.url), "utf8");
+  assert.match(strip, /testId="as-of-note-wide"/, "the phone and wide read times have different test ids");
+  assert.match(strip, /min-h-\[36px\] min-w-\[44px\]/);
 });

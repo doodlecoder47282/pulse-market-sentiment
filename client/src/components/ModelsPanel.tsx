@@ -59,6 +59,7 @@ import { BacktestBadge, BacktestPanel, type BacktestHorizon } from "@/components
 import PivotProjection from "@/components/models/PivotProjection";
 import ModelPathChart from "@/components/models/ModelPathChart";
 import { oddsPlainNote } from "@shared/modelChartWords";
+import { showFlipRow } from "@shared/modelChartLayout";
 import MLAccuracyCard from "@/components/models/MLAccuracyCard";
 import MultiDayCone from "@/components/models/MultiDayCone";
 
@@ -684,7 +685,7 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
       )}
 
       {/* Charm-zero CLUSTER (Batcave #1) + tightening (Batcave #2) */}
-      {((a.charmZeros && a.charmZeros.length > 1) || a.charmTightening) && (
+      {showFlipRow(a.charmZeros, !!a.charmTightening) && (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/20 pt-0.5">
           {a.charmZeros && a.charmZeros.length > 0 && (
             <span>

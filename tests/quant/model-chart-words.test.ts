@@ -40,8 +40,9 @@ test("the band is called what it is: priced, estimated or assumed", () => {
   assert.equal(moveBandCaption(68.2, "vix-scaled", "daily"), "Shaded band: the session's estimated move, 68 points either way. Option prices for it are not in, so it is a fallback from the VIX (the fear gauge).");
   assert.match(moveBandCaption(6.8, "fixed-fallback", "weekly") ?? "", /this week's assumed move, 6\.8 points either way\. The VIX and option prices are both missing/);
   assert.equal(moveBandCaption(null, "vix-scaled", "daily"), null);
-  assert.equal(pathsCaption(true, "vix-scaled"), "Each path is drawn from level to level. A level is a target, not a forecast. Solid holds inside the estimated move. Faint runs past it.");
-  assert.equal(pathsCaption(false, null), "Each path is drawn from level to level. A level is a target, not a forecast.");
+  assert.equal(pathsCaption(true, "vix-scaled"), "Each path is drawn from level to level. A level is a marker in the model, not a forecast. Between now and its end, a path's shape is drawn, not estimated. Solid holds inside the estimated move. Faint runs past it.");
+  assert.equal(pathsCaption(false, null), "Each path is drawn from level to level. A level is a marker in the model, not a forecast. Between now and its end, a path's shape is drawn, not estimated.");
+  assert.doesNotMatch(pathsCaption(true, null), /a target/, "a level is not called something to aim at");
   assert.equal(moreLevelsNote(5), "5 more levels in the list below.");
   assert.equal(moreLevelsNote(1), "1 more level in the list below.");
   assert.equal(moreLevelsNote(0), null);

@@ -99,7 +99,7 @@ export default function RegimeHeadline() {
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-controls="regime-headline-more"
-              className="inline-flex min-h-[28px] min-w-[44px] items-center justify-center gap-0.5 rounded border border-border/60 px-1.5 text-[11px] text-muted-foreground"
+              className="inline-flex min-h-[36px] min-w-[44px] items-center justify-center gap-0.5 rounded border border-border/60 px-1.5 text-[11px] text-muted-foreground"
               data-testid="regime-headline-toggle"
             >
               {open ? "Less" : "More"}
@@ -112,7 +112,7 @@ export default function RegimeHeadline() {
             </div>
             <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-muted-foreground" data-testid="regime-headline-meta">
               {read.facts.map((f) => <span key={f}>{f}</span>)}
-              <AsOfNote asOf={data.asOf} className="hidden sm:inline" />
+              <AsOfNote asOf={data.asOf} className="hidden sm:inline" testId="as-of-note-wide" />
             </div>
           </div>
         </div>

@@ -168,6 +168,15 @@ export function axisTickLabel(label: string | null | undefined): string {
   return m ? m[1] : s;
 }
 
+/**
+ * Whether the audit box prints its time-decay flip row. One flip is enough: the path chart no longer draws
+ * the flips as lines, so with a single flip, no turning point and no tightening read, the row is the only
+ * place that price shows (review, 2026-12-07; the row used to need two flips or a tightening read).
+ */
+export function showFlipRow(flips: readonly number[] | null | undefined, hasTightening: boolean): boolean {
+  return hasTightening || (Array.isArray(flips) && flips.some((x) => fin(x)));
+}
+
 /** Which of `n` evenly spaced ticks to print so labels `labelPx` wide do not touch across `widthPx`. First and last always print. */
 export function xTickIndexes(n: number, widthPx: number, labelPx: number): number[] {
   if (!(n > 0)) return [];

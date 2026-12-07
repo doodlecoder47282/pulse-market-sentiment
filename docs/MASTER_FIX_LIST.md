@@ -1183,6 +1183,8 @@ Checked: CI's demo edition (sample data) draws the real chart; the first run's s
 
 Not verified: the new chart has not been seen on the live site, with real prices, or on a real iPhone. CI's UX audit runs without market data, so it sees the Models tab without a chart; the demo check above is what covers the chart.
 
+Review follow-up (same day): the caption calls a level "a marker in the model, not a forecast" (it said "a target", which reads as a price to aim at) and says the shape between a path's start and end is drawn, not estimated. The audit box prints its time-decay flip row with one flip or more (`showFlipRow`; it needed two, so a single flip with no turning point had shown only as a purple line on the old chart). The strip's two read-time notes have different test ids and its phone More button is 36 px tall.
+
 Open for the owner:
 - The base path ends on the strongest pin wherever that is within 15% of the price. Keep it (now drawn faint past the move and labelled), limit the search to the move band, or draw a base path only when its end is inside the bull and bear ends.
 - With hand-set odds the right rail still prints the base odds "near" the base path's end even when that end is outside the other two (`shared/scenarioRegions.ts`). Not changed here.

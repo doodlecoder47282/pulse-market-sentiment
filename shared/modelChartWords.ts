@@ -78,7 +78,9 @@ export function pathLegendLine(i: PathEndIn): string {
 
 /** The line under the three: what a path is, and what the faint part means. */
 export function pathsCaption(anyOutside: boolean, source: MoveSource | null | undefined): string {
-  const base = "Each path is drawn from level to level. A level is a target, not a forecast.";
+  // "A marker in the model", not "a target": a target reads as a price to aim a trade at (review, 2026-12-07).
+  // The points between the start and the end are straight steps the chart draws; nothing estimates them.
+  const base = "Each path is drawn from level to level. A level is a marker in the model, not a forecast. Between now and its end, a path's shape is drawn, not estimated.";
   return anyOutside ? `${base} Solid holds inside the ${moveName(source)}. Faint runs past it.` : base;
 }
 
