@@ -22,6 +22,7 @@ import BundleRow from "./BundleRow";
 import CoinDesk from "./CoinDesk";
 import CryptoAlphaBrief from "./CryptoAlphaBrief";
 import CoinProjectionCard from "./CoinProjectionCard";
+import { MAJORS_SUBTITLE } from "@shared/coinProjection";
 import type { CardBundle } from "@shared/cryptoBundle";
 import type { DerivsSnapshot, DerivsRow } from "@shared/cryptoFunding";
 import type { Gate, GateSummary, HolderStress } from "@shared/cryptoAutopsy";
@@ -567,7 +568,7 @@ export default function CryptoPanel() {
       <section className="space-y-2" data-testid="crypto-majors" aria-labelledby="crypto-majors-heading">
         <div>
           <h2 id="crypto-majors-heading" className="text-lg font-semibold tracking-tight text-foreground">Majors</h2>
-          <p className="break-words text-[12px] text-muted-foreground">Bitcoin, Ether, Solana and Litecoin: where each could be in a day, a week, a month and 3 months.</p>
+          <p className="break-words text-[12px] text-muted-foreground" data-testid="crypto-majors-subtitle">Bitcoin, Ether, Solana and Litecoin. {MAJORS_SUBTITLE}</p>
         </div>
         <CoinProjectionCard />
       </section>

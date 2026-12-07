@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  usd, pctFrom, addDays, cleanCandles, realizedVol, linkTo, recentLevels, mapLevels, macroLines, buildCoinModel, isCoin,
+  usd, pctFrom, addDays, linkSummary, MAJORS_SUBTITLE, cleanCandles, realizedVol, linkTo, recentLevels, mapLevels, macroLines, buildCoinModel, isCoin,
   COINS, VOL_CLOSES, VOL_MIN_CLOSES, LINK_MIN_CHANGES, Z_HALF, Z_80, MACRO_NOTE, MACRO_UNAVAILABLE,
   type DailyCandle, type MacroSeriesIn,
 } from "../../shared/coinProjection";
@@ -334,7 +334,29 @@ test("wiring: the route refuses an unknown coin, the server module only reads, a
   const card = readFileSync(new URL("../../client/src/components/CoinProjectionCard.tsx", import.meta.url), "utf8");
   for (const id of ['data-testid="coin-projection"', "data-testid={`coin-projection-coin-${c}`}", "data-testid={`coin-projection-horizon-${h.days}`}", 'data-testid="coin-projection-map"', 'data-testid="coin-projection-link"', 'data-testid="coin-projection-macro"']) assert.ok(card.includes(id), `missing ${id}`);
   assert.match(card, /<QuickDetails id="coin-projection-detail" startClosed /);
+  // The phone view keeps the header, the tiles two per row, the map and the one-line link; the lists are behind the tap.
+  const detail = card.lastIndexOf('<QuickDetails id="coin-projection-detail"');
+  assert.ok(card.indexOf('data-testid="coin-projection-map"') < detail && card.indexOf('data-testid="coin-projection-link"') < detail);
+  for (const inside of ['data-testid="coin-projection-levels"', 'data-testid="coin-projection-link-full"', "<MacroList d={d} />\n                <div"]) assert.ok(card.indexOf(inside) > detail, `${inside} is inside the closed details`);
+  assert.match(card, /<div className="grid grid-cols-2 gap-2" data-testid="coin-projection-horizons">/);
+  assert.match(card, /data-testid="coin-projection-link">\{d\.linkShort\}<\/p>/);
+  assert.match(panel, /\{MAJORS_SUBTITLE\}/);
+  assert.doesNotMatch(panel, /where each could be/);
   assert.match(card, /role="img"/);
   assert.match(card, /aria-label=\{/);
   assert.doesNotMatch(card, /\b(buy|sell)\b/i);
+});
+
+test("the one-line link and the section's subtitle", () => {
+  assert.equal(linkSummary({ slope: 1.41, r2: 0.617, n: 59 }, "Bitcoin"), "Moves about 1.4x Bitcoin; Bitcoin explains 62% of its day-to-day movement, over the last 59 daily changes.");
+  assert.equal(linkSummary({ slope: 0.5, r2: 0.12, n: 41 }, "QQQ"), "Moves about 0.5x QQQ; QQQ explains 12% of its day-to-day movement, over the last 41 daily changes.");
+  assert.equal(linkSummary(null, "QQQ", "QQQ's daily closes could not be read just now"), "Link to QQQ: not shown (QQQ's daily closes could not be read just now).");
+  assert.equal(linkSummary(null, "Bitcoin"), "Link to Bitcoin: not shown (it could not be measured).");
+  const btc = series(100000, flip);
+  const m = buildCoinModel({ coin: "ETH", venue: "Coinbase Exchange", candles: series(4000, (k) => 1.5 * flip(k)), btc, nowMs: NOW, readAtMs: NOW });
+  assert.equal(m.linkShort, "Moves about 1.5x Bitcoin; Bitcoin explains 100% of its day-to-day movement, over the last 59 daily changes.");
+  const b = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btc, market: null, marketWhy: "this demo runs on simulated stock prices, so no link to the real stock market is measured", nowMs: NOW, readAtMs: NOW });
+  assert.equal(b.linkShort, "Link to the stock market: not shown (this demo runs on simulated stock prices, so no link to the real stock market is measured).");
+  assert.equal(MAJORS_SUBTITLE, "The range each coin's own recent swings give over a day, a week, a month and 3 months.");
+  assert.doesNotMatch(MAJORS_SUBTITLE, /could be|will|forecast/i);
 });

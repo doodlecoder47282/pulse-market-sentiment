@@ -1122,8 +1122,12 @@ Formulas, in words:
 
 Checked while building: the full quant suite; the three new source files under TypeScript 6 strict with stand-ins for the libraries that are not installed locally; the card rendered in Chrome from made-up price series at 375, 393, 820, 1180, 1440 and 1920 px wide with the UX audit's own measuring function (no sideways overflow, no clipped, off-screen or overlapping text, no tap target under 24 px, no text under 10 px) in the read, loading and unread states.
 
+Review follow-up (same day): on a phone the card ran to about 2,300 px before the scanner. The four horizon tiles now sit two per row at every width (figures only on a phone, the full sentence from 640 px up), the link is one line (`linkSummary`), and the dated highs and lows, the full link sentence, the macro list and the full horizon sentences are behind the closed "More detail". Measured on the stand-in page: about 1,400 px at 375 and 393 px wide, with the audit's measure function clean, open and closed. The section's subtitle no longer reads as a forecast (`MAJORS_SUBTITLE`).
+
 Not verified:
 - Not seen in a browser on the real site, with real prices, the site's own fonts or the real page around it; the Chrome check above used a stand-in page.
 - Whether the Coinbase endpoint answers from Railway. It could not be reached from the build sandbox, so the row layout is taken from Coinbase's published documentation, not from a live answer.
+- Coinbase reachability from Railway is unconfirmed until the card is seen live with real prices.
+- The macro readings are context, not inputs, pending the owner's decision on whether and how they should enter the model.
 - The BTC to QQQ link with real Schwab data.
 - No saved-and-graded record yet. The ranges are not saved and checked against what happened, as the stock projections are; until they are, "middle 80%" is a size taken from recent movement, not a measured rate. That is the next step.

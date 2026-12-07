@@ -261,7 +261,15 @@ export function macroLines(series: readonly MacroSeriesIn[] | null | undefined, 
   });
 }
 
-export const MACRO_NOTE = "Context only: these readings are not inputs to the ranges above, and no weight is given to them.";
+export const MACRO_NOTE = "Context only: these readings are not inputs to the ranges, and no weight is given to them.";
+/** The line under the "Majors" heading: what the section shows, without reading as a forecast. */
+export const MAJORS_SUBTITLE = "The range each coin's own recent swings give over a day, a week, a month and 3 months.";
+
+/** The link in one line for the card; the full sentence, with its dates, sits behind the tap. Says why when no link is drawn. */
+export function linkSummary(link: Pick<Link, "slope" | "r2" | "n"> | null, other: string, why?: string | null): string {
+  if (!link) return `Link to ${other}: not shown (${why ?? "it could not be measured"}).`;
+  return `Moves about ${link.slope.toFixed(1)}x ${other}; ${other} explains ${Math.round(link.r2 * 100)}% of its day-to-day movement, over the last ${link.n} daily changes.`;
+}
 export const MACRO_UNAVAILABLE = "The macro readings could not be read just now; none is shown.";
 
 export interface CoinModelInput {
@@ -301,6 +309,8 @@ export interface CoinModel {
   link: Link | null;
   /** Why no link is drawn, when none is. */
   linkWhy: string | null;
+  /** The link in one line (or the reason it is not shown), for the card. */
+  linkShort: string | null;
   /** What the paths are tied to, in words: "Bitcoin" or the market fund's symbol. */
   linkName: string;
   levels: Level[];
@@ -338,7 +348,7 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
     state: "unavailable", reason: null, coin, name, asOfMs: i.nowMs, readAtMs: i.readAtMs,
     source: `${i.venue} daily bars, ${coin}-USD`,
     spot: null, spotIsLive: false, header: null, caveat: CAVEAT(coin), vol: null, horizons: [],
-    link: null, linkWhy: null, linkName, levels: [], levelsFrom: null, levelsNote: null, volumeLine: null,
+    link: null, linkWhy: null, linkShort: null, linkName, levels: [], levelsFrom: null, levelsNote: null, volumeLine: null,
     macro, macroNote: macro.length ? MACRO_NOTE : MACRO_UNAVAILABLE, notes: [],
   };
   const off = (reason: string): CoinModel => ({ ...base, reason });
@@ -415,6 +425,6 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
 
   return {
     ...base, state: "ok", reason: null, spot, spotIsLive: live != null, header, vol, horizons,
-    link, linkWhy, levels: lv.levels, levelsFrom: lv.from, levelsNote, volumeLine: volumeLine(coin, i.venue, settled), notes,
+    link, linkWhy, linkShort: linkSummary(link, other, linkWhy), levels: lv.levels, levelsFrom: lv.from, levelsNote, volumeLine: volumeLine(coin, i.venue, settled), notes,
   };
 }

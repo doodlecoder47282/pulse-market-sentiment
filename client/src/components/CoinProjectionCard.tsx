@@ -15,7 +15,8 @@ import { fullDate } from "@shared/fullDate";
 import QuickDetails from "@/components/QuickDetails";
 
 const HORIZON_TITLE: Record<number, string> = { 1: "Day", 7: "Week", 30: "Month", 90: "3 months" };
-const BOX = "min-h-[10rem] rounded-xl border p-3 sm:min-h-[7.5rem]";
+// Two tiles per row at every width. On a phone a tile holds the figures only; the full sentence shows from 640 px up and is always in the details.
+const BOX = "min-h-[9.5rem] min-w-0 rounded-xl border p-2.5 sm:min-h-[7.5rem] sm:p-3";
 
 interface Geometry { W: number; H: number; L: number; R: number; T: number; B: number; font: string; gap: number; ticks: number }
 const WIDE: Geometry = { W: 760, H: 340, L: 64, R: 172, T: 16, B: 44, font: "text-[11px]", gap: 13, ticks: 5 };
@@ -92,7 +93,7 @@ function LevelMap({ d, compact }: { d: CoinModel; compact: boolean }) {
 function EmptyFrame({ boxText, mapText }: { boxText: string; mapText: string }) {
   return (
     <>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         {HORIZON_DAYS.map((days) => (
           <div key={days} className={`${BOX} border-dashed border-border/40 bg-background/20`} data-testid={`coin-projection-horizon-empty-${days}`}>
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{HORIZON_TITLE[days]}</div>
@@ -159,13 +160,17 @@ export default function CoinProjectionCard() {
             <p className="min-h-[5rem] text-sm text-muted-foreground sm:min-h-[3rem]" data-testid="coin-projection-loading">Reading {coin}'s daily history…</p>
             <EmptyFrame boxText="reading…" mapText={`The map for ${coin} is drawn once its daily history is read.`} />
             {/* Holds the room the levels, the link and the macro list take, so the scanner below moves little when they arrive. */}
-            <div className="min-h-[26rem] rounded-xl border border-dashed border-border/40 bg-background/20 p-3 text-[12px] text-muted-foreground sm:min-h-[24rem]" data-testid="coin-projection-rest-empty">The recent highs and lows, the link to {tie} and the macro readings follow here.</div>
+            <div className="min-h-[13rem] rounded-xl border border-dashed border-border/40 bg-background/20 p-3 text-[12px] text-muted-foreground sm:min-h-[8rem]" data-testid="coin-projection-rest-empty">The link to {tie} follows here.</div>
           </>
         ) : !ok || !d ? (
           <>
             <p className="min-h-[5rem] break-words text-sm text-amber-300 sm:min-h-[3rem]" data-testid="coin-projection-reason">No model for {coin} just now: {d?.reason ?? failure}. Nothing is estimated in its place.</p>
             <EmptyFrame boxText="not read" mapText={`No map for ${coin}: its daily history was not read.`} />
-            {d ? <MacroList d={d} /> : null}
+            {d ? (
+              <QuickDetails id="coin-projection-detail" startClosed label="macro conditions (context, not inputs)">
+                <MacroList d={d} />
+              </QuickDetails>
+            ) : null}
           </>
         ) : (
           <>
@@ -173,14 +178,23 @@ export default function CoinProjectionCard() {
               <p className="break-words text-sm leading-relaxed text-foreground" data-testid="coin-projection-sentence">{d.header}</p>
               <p className="break-words text-[12px] leading-snug text-muted-foreground" data-testid="coin-projection-caveat">{d.caveat}</p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2" data-testid="coin-projection-horizons">
+            <div className="grid grid-cols-2 gap-2" data-testid="coin-projection-horizons">
               {d.horizons.map((h) => (
                 <div key={h.days} className={`${BOX} border-border/50 bg-background/40`} data-testid={`coin-projection-horizon-${h.days}`}>
                   <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{h.title}</div>
-                  <p className="mt-1 break-words text-sm leading-snug text-foreground">{h.summary}</p>
-                  {h.strong != null && h.weak != null ? (
-                    <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground">If {d.linkName} is strong: {usd(h.strong)} ({pctFrom(h.strong, d.spot as number)}) · if weak: {usd(h.weak)} ({pctFrom(h.weak, d.spot as number)})</p>
-                  ) : null}
+                  {/* Phone: the figures only. */}
+                  <div className="sm:hidden">
+                    <div className="break-words text-[11px] text-muted-foreground">to {fullDate(h.date)}</div>
+                    <div className="mt-1 break-words text-[13px] font-medium leading-snug text-foreground">{usd(h.q10)} to {usd(h.q90)}</div>
+                    <div className="break-words text-[11px] leading-snug text-muted-foreground">middle 80%; middle half {usd(h.q25)} to {usd(h.q75)}</div>
+                    {h.strong != null && h.weak != null ? <div className="mt-1 break-words text-[11px] leading-snug text-muted-foreground">if {d.linkName} strong {usd(h.strong)}, weak {usd(h.weak)}</div> : null}
+                  </div>
+                  <div className="hidden sm:block">
+                    <p className="mt-1 break-words text-sm leading-snug text-foreground">{h.summary}</p>
+                    {h.strong != null && h.weak != null ? (
+                      <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground">If {d.linkName} is strong: {usd(h.strong)} ({pctFrom(h.strong, d.spot as number)}) · if weak: {usd(h.weak)} ({pctFrom(h.weak, d.spot as number)})</p>
+                    ) : null}
+                  </div>
                 </div>
               ))}
             </div>
@@ -197,26 +211,27 @@ export default function CoinProjectionCard() {
               {d.levels.length > 0 && <span><span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-amber-300 align-middle" />recent highs and lows</span>}
               <span>equal distances are equal percentage moves</span>
             </div>
-            {d.levels.length > 0 && (
-              <ul className="grid gap-x-4 gap-y-0.5 text-[12px] leading-snug text-muted-foreground sm:grid-cols-2" data-testid="coin-projection-levels">
-                {d.levels.map((l) => <li key={l.key} className="break-words">{l.line}</li>)}
-                {outside.length > 0 && <li className="break-words sm:col-span-2">Too far from today's price to fit on the map: {outside.map((l) => l.name).join(", ")}.</li>}
-              </ul>
-            )}
-            <p className="break-words text-sm leading-relaxed text-foreground" data-testid="coin-projection-link">
-              {d.link ? d.link.line : `No link to ${d.linkName} is drawn: ${d.linkWhy ?? "it could not be measured"}.`}
-            </p>
-            <MacroList d={d} />
-            <QuickDetails id="coin-projection-detail" startClosed label="how the range is worked out, and its limits">
-              <div className="space-y-2 text-[12px] leading-relaxed text-muted-foreground" data-testid="coin-projection-notes">
-                {d.notes.map((n, k) => <p key={k} className="break-words">{n}</p>)}
-                {d.horizons.some((h) => h.pathLine) && (
-                  <ul className="space-y-1">
-                    {d.horizons.map((h) => (h.pathLine ? <li key={h.days} className="break-words"><span className="text-foreground">{h.title}.</span> {h.pathLine}</li> : null))}
+            <p className="break-words text-sm leading-relaxed text-foreground" data-testid="coin-projection-link">{d.linkShort}</p>
+            <QuickDetails id="coin-projection-detail" startClosed label="the highs and lows with their dates, the link in full, macro conditions, and how the range is worked out">
+              <div className="space-y-3">
+                <div className="space-y-1 text-[12px] leading-snug text-muted-foreground" data-testid="coin-projection-summaries">
+                  {d.horizons.map((h) => <p key={h.days} className="break-words"><span className="text-foreground">{h.title}.</span> {h.summary}{h.pathLine ? ` ${h.pathLine}` : ""}</p>)}
+                </div>
+                {d.levels.length > 0 && (
+                  <ul className="grid gap-x-4 gap-y-0.5 text-[12px] leading-snug text-muted-foreground sm:grid-cols-2" data-testid="coin-projection-levels">
+                    {d.levels.map((l) => <li key={l.key} className="break-words">{l.line}</li>)}
+                    {outside.length > 0 && <li className="break-words sm:col-span-2">Too far from today's price to fit on the map: {outside.map((l) => l.name).join(", ")}.</li>}
                   </ul>
                 )}
-                {d.volumeLine ? <p className="break-words">{d.volumeLine}</p> : null}
-                <p className="break-words">Source: {d.source}.</p>
+                <p className="break-words text-[13px] leading-relaxed text-foreground" data-testid="coin-projection-link-full">
+                  {d.link ? d.link.line : `No link to ${d.linkName} is drawn: ${d.linkWhy ?? "it could not be measured"}.`}
+                </p>
+                <MacroList d={d} />
+                <div className="space-y-2 text-[12px] leading-relaxed text-muted-foreground" data-testid="coin-projection-notes">
+                  {d.notes.map((n, k) => <p key={k} className="break-words">{n}</p>)}
+                  {d.volumeLine ? <p className="break-words">{d.volumeLine}</p> : null}
+                  <p className="break-words">Source: {d.source}.</p>
+                </div>
               </div>
             </QuickDetails>
           </>
