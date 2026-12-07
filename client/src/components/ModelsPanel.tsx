@@ -28,7 +28,7 @@ import PlainRead from "@/components/PlainRead";
 import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_MM_MATRIX, readModel, readVixTerm } from "@shared/plainReads";
 import { HOLDS_PRICE_TAG, TWO_ODDS_NOTE, rangeOdds } from "@shared/scenarioRegions";
-import { labelNudges, levelLabelSide, levelLabelVertical } from "@shared/chartLabels";
+import { labelNudges } from "@shared/chartLabels";
 import { refetchUntilReady } from "@/lib/retryUntilReady";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -57,6 +57,8 @@ import DataAgeChip from "@/components/DataAgeChip";
 import GammaBasisStamp from "@/components/GammaBasisStamp";
 import { BacktestBadge, BacktestPanel, type BacktestHorizon } from "@/components/BacktestOverlay";
 import PivotProjection from "@/components/models/PivotProjection";
+import ModelPathChart from "@/components/models/ModelPathChart";
+import { oddsPlainNote } from "@shared/modelChartWords";
 import MLAccuracyCard from "@/components/models/MLAccuracyCard";
 import MultiDayCone from "@/components/models/MultiDayCone";
 
@@ -734,11 +736,26 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
         <span>|</span>
         <span>γ {a.gammaZone} {a.gammaZoneLabel}</span>
       </div>
-      {(a.scenarioProbNote || a.expectedMove?.note) && (
-        <div className="mt-0.5 text-[10px] leading-snug text-muted-foreground/80" data-testid="models-scenario-footnote">
-          {a.scenarioProbNote}{a.scenarioProbNote && a.expectedMove?.note ? " · " : ""}{a.expectedMove?.note}
-        </div>
-      )}
+      {/* What the odds are, in plain words; the technical note is one tap away (owner, 2026-12-07). */}
+      {(() => {
+        const note = oddsPlainNote({
+          source: a.scenarioProbSource ?? null,
+          targets: a.scenarioTargets ? { bull: a.scenarioTargets.bull, bear: a.scenarioTargets.bear } : null,
+          move: a.expectedMove ?? null,
+          technical: [a.scenarioProbNote, a.expectedMove?.note],
+        });
+        return (
+          <div className="mt-1 font-sans text-[12px] leading-snug text-muted-foreground" data-testid="models-scenario-footnote">
+            {note.lines.map((line) => <p key={line}>{line}</p>)}
+            {note.technical && (
+              <details className="mt-0.5">
+                <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How this is worked out</summary>
+                <p className="break-words font-mono text-[11px]" data-testid="models-scenario-technical">{note.technical}</p>
+              </details>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -1030,268 +1047,21 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
 
 function ModelChart({ horizon }: { horizon: ModelHorizon }) {
   const a = horizon.audit;
-
-  const chartData = useMemo(() => {
-    const longest = horizon.paths.reduce((a, b) =>
-      a.waypoints.length >= b.waypoints.length ? a : b,
-    );
-    return longest.waypoints.map((wp, i) => {
-      const row: any = { t: wp.t, label: wp.label };
-      for (const p of horizon.paths) {
-        const point = p.waypoints[i];
-        if (point) row[p.kind] = point.price;
-      }
-      return row;
-    });
-  }, [horizon]);
-
-  const [yMin, yMax] = horizon.priceRange;
-  const yPad = (yMax - yMin) * 0.06;
-
-  // Build a filtered + deduplicated level set for the chart
-  const displayLevels = useMemo(() => {
-    // Increased from 0.018 → 0.030 so left-edge level labels (PUT WALL / DN VOMMA / 0Γ
-    // / ZOMMA) stop colliding when the price band is dense.
-    const gap = (yMax - yMin) * 0.030;
-    const priority = (k: string) =>
-      ["callWall", "putWall", "zeroGamma", "dominantMag", "mopexMaxPain"].includes(k) ? 3
-      : ["vannaFlip", "charmTarget", "zommaBridge", "negGammaEntry", "upperVomma", "lowerVomma"].includes(k) ? 2
-      : ["strongMag", "upsidePivot", "downsidePivot"].includes(k) ? 1
-      : 0;
-    const sorted = [...horizon.levels].sort((a, b) => {
-      const pd = priority(b.kind) - priority(a.kind);
-      return pd !== 0 ? pd : b.price - a.price;
-    });
-    const shown: { kind: string; price: number; showLabel: boolean; origIdx: number }[] = [];
-    for (const lv of sorted) {
-      const clash = shown.some(s => s.showLabel && Math.abs(s.price - lv.price) < gap);
-      shown.push({ kind: lv.kind, price: lv.price, showLabel: !clash, origIdx: horizon.levels.indexOf(lv) });
-    }
-    return horizon.levels.map((lv, i) => {
-      const s = shown.find(x => x.origIdx === i);
-      return { ...lv, showLabel: s?.showLabel ?? true };
-    });
-  }, [horizon, yMin, yMax]);
-
-  const probs = a.scenarioProb;
-  // Where each path (and each close-target dot) ends on the right edge: a label there would be covered.
-  const pathEnds = [
-    ...horizon.paths.map((p) => p.waypoints[p.waypoints.length - 1]?.price),
-    a.closeTargets?.bull?.price, a.closeTargets?.base?.price, a.closeTargets?.bear?.price,
-  ];
-
+  // The move band is one expected move of THIS view either side of the price: the same figure the
+  // BULL / BASE / BEAR targets are built from (server/models.ts scenarioTargets).
+  const move = a.scenarioTargets?.horizonEM ?? a.expectedMove?.oneSigma ?? null;
   return (
-    <div className="flex-1 min-w-0">
-      <div className="h-[460px] w-full sm:h-[620px] xl:h-[700px]" data-testid="batcave-chart">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData} margin={{ top: 28, right: 24, left: 4, bottom: 20 }}>
-            <XAxis
-              dataKey="label"
-              stroke="#64748b"
-              tick={{ fontSize: 12, fill: "#94a3b8", fontWeight: 500 }}
-              tickLine={false}
-              tickMargin={12}
-              height={38}
-              axisLine={{ stroke: "#334155" }}
-            />
-            <YAxis
-              domain={[yMin - yPad, yMax + yPad]}
-              stroke="#64748b"
-              tick={{ fontSize: 12, fill: "#94a3b8", fontWeight: 500 }}
-              tickFormatter={(v) => fmtK(v)}
-              width={64}
-              tickLine={false}
-              axisLine={{ stroke: "#334155" }}
-            />
-            <Tooltip
-              contentStyle={{
-                background: "rgba(2,6,23,0.97)",
-                border: "1px solid #334155",
-                borderRadius: 4,
-                fontSize: 12,
-                color: "#f1f5f9",
-                fontFamily: "var(--font-mono)",
-              }}
-              formatter={(value: number, name: string) => [fmtK(value), name.toUpperCase()]}
-              labelStyle={{ color: "#94a3b8", fontWeight: 600 }}
-            />
-
-            {/* Gamma regime background */}
-            {a.gammaZone === "y-" && (
-              <ReferenceArea
-                y1={yMin - yPad}
-                y2={horizon.levels.find(l => l.kind === "zeroGamma")?.price ?? horizon.spot}
-                fill="#ef4444"
-                fillOpacity={0.04}
-                strokeOpacity={0}
-              />
-            )}
-            {a.gammaZone === "y+" && (
-              <ReferenceArea
-                y1={horizon.levels.find(l => l.kind === "zeroGamma")?.price ?? horizon.spot}
-                y2={yMax + yPad}
-                fill="#22c55e"
-                fillOpacity={0.03}
-                strokeOpacity={0}
-              />
-            )}
-
-            {/* Double zero zone band */}
-            {a.doubleZeroLow != null && a.doubleZeroHigh != null && (
-              <ReferenceArea
-                y1={a.doubleZeroLow}
-                y2={a.doubleZeroHigh}
-                fill="#fde047"
-                fillOpacity={0.08}
-                stroke="#fde047"
-                strokeOpacity={0.3}
-                strokeDasharray="3 3"
-              />
-            )}
-
-            {/* Batcave #1 — charm-zero CLUSTER band (min→max of all flips) */}
-            {a.charmZeros && a.charmZeros.length >= 2 && (
-              <ReferenceArea
-                y1={Math.min(...a.charmZeros)}
-                y2={Math.max(...a.charmZeros)}
-                fill="#c084fc"
-                fillOpacity={0.06}
-                stroke="#c084fc"
-                strokeOpacity={0.35}
-                strokeDasharray="4 4"
-              />
-            )}
-            {a.charmZeros && a.charmZeros.length > 0 && a.charmZeros.map((cz, i) => (
-              <ReferenceLine
-                key={`czc-${i}-${cz}`}
-                y={cz}
-                stroke="#c084fc"
-                strokeDasharray="2 4"
-                strokeOpacity={0.6}
-                strokeWidth={1}
-                ifOverflow="extendDomain"
-              />
-            ))}
-
-            {/* Primary pivots — thicker line + inline LEFT-edge label with price.
-                Labels are deduplicated (collision-aware via displayLevels.showLabel). */}
-            {displayLevels.map((lv) => {
-              if (["t1Up","t2Up","t1Down","t2Down"].includes(lv.kind)) return null;
-              const color = levelColor(lv.kind);
-              const primary = [
-                "callWall","putWall","zeroGamma","dominantMag","mopexMaxPain",
-                "vannaFlip","charmTarget","zommaBridge","upperVomma","lowerVomma","negGammaEntry",
-              ].includes(lv.kind);
-              const showLabel = primary && (lv as any).showLabel !== false;
-              const shortName = levelShortName(lv.kind);
-              return (
-                <ReferenceLine
-                  key={`${lv.kind}-${lv.price}`}
-                  y={lv.price}
-                  stroke={color}
-                  strokeDasharray={primary ? "5 3" : "2 4"}
-                  strokeOpacity={primary ? 0.8 : 0.4}
-                  strokeWidth={primary ? 1.4 : 1}
-                  ifOverflow="extendDomain"
-                  label={showLabel ? {
-                    value: `${shortName} ${fmtK(lv.price)}`,
-                    position: (() => {
-                      const side = levelLabelSide(lv.price, horizon.spot, yMin, yMax, pathEnds) === "right" ? "Right" : "Left";
-                      // Near the bottom edge the label goes above its line, clear of the time axis.
-                      return (levelLabelVertical(lv.price, yMin, yMax) === "above" ? `insideBottom${side}` : `insideTop${side}`) as "insideTopLeft";
-                    })(),
-                    fill: color,
-                    fontSize: 10,
-                    fontWeight: 600,
-                    fontFamily: "var(--font-mono)",
-                    offset: 4,
-                  } : undefined}
-                />
-              );
-            })}
-
-            {/* Path lines — thicker + bigger dots for readability.
-                Weekly view: per-day price prints at each waypoint via <LabelList>.
-                Bull labels go above the line, bear below, base above-but-offset so they
-                don't collide. The last point is skipped because the right-edge close-target
-                dots already render the final price. */}
-            {horizon.paths.map(p => {
-              const stroke = p.kind === "bull" ? COLORS.bull : p.kind === "base" ? COLORS.base : COLORS.bear;
-              const prob = pathPct(horizon, p.kind, p.kind === "bull" ? probs.bull : p.kind === "base" ? probs.base : probs.bear);
-              const showPrints = horizon.horizon === "weekly";
-              const labelPos: "top" | "bottom" = p.kind === "bear" ? "bottom" : "top";
-              const labelDy = p.kind === "base" ? -14 : (p.kind === "bull" ? -4 : 4);
-              return (
-                <Line
-                  key={p.kind}
-                  type="monotone"
-                  dataKey={p.kind}
-                  stroke={stroke}
-                  strokeWidth={p.kind === "base" ? 3 : 2.6}
-                  strokeDasharray={p.kind === "bear" ? "6 3" : p.kind === "bull" ? undefined : "8 3"}
-                  dot={{ r: 4, fill: stroke, strokeWidth: 0 }}
-                  activeDot={{ r: 6, fill: stroke, strokeWidth: 2, stroke: "#fff" }}
-                  isAnimationActive={false}
-                  name={p.name === "MAGNET" ? "MAGNET path (no probability of its own)" : `${p.name} path · ${rangeOdds(horizon.paths, p.kind, horizon.spot, prob).label}`}
-                >
-                  {showPrints && (
-                    <LabelList
-                      dataKey={p.kind}
-                      position={labelPos}
-                      offset={8}
-                      content={(props: any) => {
-                        const { x, y, value, index } = props;
-                        if (value == null || x == null || y == null) return null;
-                        // Skip the last waypoint — the close-target dot covers it.
-                        if (index === chartData.length - 1) return null;
-                        return (
-                          <text
-                            x={x}
-                            y={y + labelDy}
-                            fill={stroke}
-                            fontSize={10}
-                            fontWeight={600}
-                            fontFamily="var(--font-mono)"
-                            textAnchor="middle"
-                            opacity={0.95}
-                          >
-                            {fmtK(value)}
-                          </text>
-                        );
-                      }}
-                    />
-                  )}
-                </Line>
-              );
-            })}
-
-            {/* Spot marker — bigger, glowing */}
-            <ReferenceDot
-              x={chartData[0]?.label}
-              y={horizon.spot}
-              r={7}
-              fill={COLORS.amber}
-              stroke="#000"
-              strokeWidth={2}
-            />
-
-            {/* Batcave #5 — close targets render as colored marker dots at right edge only.
-                Full text moved to the ScenarioLegend strip below to prevent overlap. */}
-            {a.closeTargets?.bull && (
-              <ReferenceDot x={chartData[chartData.length - 1]?.label} y={a.closeTargets.bull.price}
-                r={5} fill={COLORS.bull} stroke="#000" strokeWidth={1.5} ifOverflow="extendDomain" />
-            )}
-            {a.closeTargets?.base && (
-              <ReferenceDot x={chartData[chartData.length - 1]?.label} y={a.closeTargets.base.price}
-                r={5} fill={COLORS.base} stroke="#000" strokeWidth={1.5} ifOverflow="extendDomain" />
-            )}
-            {a.closeTargets?.bear && (
-              <ReferenceDot x={chartData[chartData.length - 1]?.label} y={a.closeTargets.bear.price}
-                r={5} fill={COLORS.bear} stroke="#000" strokeWidth={1.5} ifOverflow="extendDomain" />
-            )}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+    <div className="min-w-0 flex-1">
+      <ModelPathChart
+        horizon={horizon.horizon}
+        spot={horizon.spot}
+        levels={horizon.levels}
+        paths={horizon.paths}
+        gammaZone={a.gammaZone}
+        move={move}
+        moveSource={a.expectedMove?.source ?? null}
+        levelColor={levelColor}
+      />
     </div>
   );
 }
@@ -1487,7 +1257,7 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
   const Chip = ({ r }: { r: Row }) => (
     <div className="inline-flex items-center gap-1.5 rounded border border-border/40 bg-black/30 px-1.5 py-0.5 font-mono text-[11px]">
       <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: r.color }} />
-      <span className="text-muted-foreground/80 uppercase tracking-wide">{r.name}</span>
+      <span className="text-muted-foreground/80 uppercase tracking-wide"><DefineLevel label={r.name} value={fmtK(r.price)} sub={distPct(r.price)} color={r.color} dense>{r.name}</DefineLevel></span>
       <span className="font-semibold text-foreground">{fmtK(r.price)}</span>
       <span className="text-muted-foreground">{distPct(r.price)}</span>
       {r.sub && <span className="text-muted-foreground">· {r.sub}</span>}
@@ -1507,9 +1277,10 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
 
   return (
     <div className="mt-2 space-y-1 border-t border-border/40 pt-2">
-      <div className="flex items-baseline justify-between">
+      {/* Stacked on a phone: side by side the heading ran into the note on the right (owner, 2026-12-07). */}
+      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <div className="text-[11px] uppercase tracking-widest text-muted-foreground font-mono">
-          Level ladder: every line on the chart, nearest first
+          Level ladder: every level, top to bottom. Tap a name for what it is.
         </div>
         <div className="flex items-center gap-1.5 font-mono text-[11px]">
           <span className={`h-1.5 w-1.5 rounded-full ${regimeLabel.dot}`} />
@@ -1586,7 +1357,8 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
 
       {a.closeTargets && (
         <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border/20 pt-1" title={chipRanges ? TWO_ODDS_NOTE : undefined}>
-          <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground w-16">Close</span>
+          {/* Was "Close": these are where the three paths end (each a level), not a forecast of the close. */}
+          <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground w-20">Path ends</span>
           {a.closeTargets.bull && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bull}55`, background: `${COLORS.bull}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bull }} />

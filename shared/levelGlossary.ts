@@ -26,6 +26,7 @@ const FROM: Record<string, string> = {
   putWall: "The heaviest strike below the price on the option map being read.",
   dominantMag: "The strike with the largest calming total on the map.",
   strongMag: "The strike with the second largest calming total on the map.",
+  negGammaEntry: "Start at the current price and add up each strike's net hedging figure going up; this is the first strike where the running total drops below zero. It is a separate count from the turning point, which is read from the whole map, so it can sit under the turning point.",
   mopexMaxPain: "For each possible closing price, add up what every open option would pay out; this is the price where that sum is smallest.",
   t1Up: "Arithmetic on the floor and ceiling (2% of the price stands in when either is missing), not a separate reading of positioning.",
   t2Up: "Arithmetic on the floor and ceiling (2% of the price stands in when either is missing), not a separate reading of positioning.",

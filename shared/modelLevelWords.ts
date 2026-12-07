@@ -14,7 +14,10 @@ export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
   downsidePivot: { tag: "DOWNSIDE TARGET", means: "Where the bear path aims once the floor gives way." },
   extremeVac: { tag: "FAST-MOVE ZONE", means: "The heaviest positioning of the kind that adds to moves; price tends to move through here quickly." },
   zommaBridge: { tag: "SHELF BELOW", means: "The point below the price where calming positioning builds fastest; a place a dip may pause." },
-  negGammaEntry: { tag: "FASTER ABOVE",    means: "Above this price the positioning stops calming moves, so a rally through it can speed up." },
+  // 2026-12-07: it said "above this price the positioning stops calming moves", which is untrue when the price is
+  // already under the turning point (seen live: FASTER ABOVE 7,306 under TURNING POINT 7,330). "Above" is right:
+  // the level is only ever searched for upward from the price (server/models.ts). What it counts is said plainly.
+  negGammaEntry: { tag: "FASTER ABOVE",    means: "Counting up from the current price, the first strike where the positioning tips to the kind that adds to moves. A rally through it can speed up." },
   vannaFlip:     { tag: "VOLATILITY FLIP", means: "Where the effect of rising or falling volatility on hedging switches direction. Matters most when the VIX is moving." },
   charmTarget:   { tag: "TOP LEVEL ABOVE", means: "The largest level just over the current price." },
   upperVomma:    { tag: "FAR LEVEL ABOVE", means: "The largest level well above the price: a marker for an outsized up day, not a normal target." },

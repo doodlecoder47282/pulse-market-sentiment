@@ -91,6 +91,9 @@ test("Models chart: a level close to the price is labelled on the right, clear o
   assert.equal(levelLabelSide(7332, 7324, 7124, 7773, [7582, 7340, 7196]), "left", "a path ending beside the level keeps the label off the right edge");
   assert.equal(levelLabelSide(7332, 7324, 7124, 7773, [7582, 7572, 7196, null]), "right");
   assert.equal(levelLabelSide(7332, 7324, 7500, 7500), "left");
-  const m = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.match(m, /levelLabelSide\(lv\.price, horizon\.spot, yMin, yMax, pathEnds\) === "right" \? "Right" : "Left"/);
+  // The path chart was rebuilt 2026-12-07: no name is drawn inside the plot at all. Every name sits in the right-hand
+  // gutter, clear of the path start and the path ends (shared/modelChartLayout.ts, tests/quant/model-chart-layout.test.ts).
+  const m = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(m, /const labelX = plotR \+ 16;/);
+  assert.match(m, /style=\{\{ left: labelX, top: p\.labelY - p\.h \/ 2, width: labelW, height: p\.h \}\}/);
 });
