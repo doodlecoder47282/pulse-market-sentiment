@@ -7,7 +7,7 @@ import {
   LEAD_SKIP_KINDS, ON_LEVEL_FRACTION, contrastRatio, dimLabelColor, leadPoints, leadStatus, leadWords, modelLead, sentenceName,
 } from "../../shared/modelLead";
 import { defineLevel } from "../../shared/levelGlossary";
-import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
+import { MODEL_LEVEL_WORDS, modelLevelTagFor } from "../../shared/modelLevelWords";
 
 const LEVELS = [
   { kind: "negGammaEntry", price: 7212 }, { kind: "putWall", price: 7161 }, { kind: "callWall", price: 7330 },
@@ -135,8 +135,12 @@ test("wiring: one banner above the model, fed by the page's own tape; the same a
   const banner = readFileSync(new URL("../../client/src/components/models/ModelLeadBanner.tsx", import.meta.url), "utf8");
   assert.match(banner, /data-testid="models-lead"/);
   assert.match(banner, /<h2 className="bc-poster bc-lead-headline" data-testid="models-lead-headline">/);
-  assert.match(banner, /<DefineLevel label=\{w\.nearest\.name\}/);
-  assert.match(banner, /<DefineLevel label=\{o\.name\}/);
+  // A ceiling or floor that is the model's own fallback opens that count's definition and says so (PR #335's tag).
+  assert.match(banner, /<DefineLevel label=\{modelLevelTagFor\(n\.kind, levelSource\)\}/);
+  assert.match(banner, /<DefineLevel label=\{modelLevelTagFor\(o\.kind, levelSource\)\}/);
+  assert.match(banner, /\{nOwn && <span className="bc-plate bc-plate--text bc-lead-own" data-testid="models-lead-own">\{MODEL_OWN_TAG\}, not the Signals level<\/span>\}/);
+  assert.ok(defineLevel(modelLevelTagFor("callWall", { own: ["ceiling"] })), "the own-count ceiling has its own definition");
+  assert.equal(modelLevelTagFor("callWall", { own: [] }), "CEILING");
   assert.match(banner, /data-testid="models-lead-read">\{st\.line\}</, "the read time is always drawn");
   assert.doesNotMatch(banner, /useQuery|setInterval|fetch\(/, "the banner draws; it reads nothing itself");
 });

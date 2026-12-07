@@ -10,6 +10,8 @@
 import DefineLevel from "@/components/DefineLevel";
 import { chartPrice } from "@shared/modelChartWords";
 import { leadPoints, leadStatus, leadWords, type LeadStatusIn, type ModelLead } from "@shared/modelLead";
+import { MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelTagFor, type LevelSourceLike } from "@shared/modelLevelWords";
+import { defineLevel } from "@shared/levelGlossary";
 
 export interface ModelLeadBannerProps {
   /** "SPX" or "SPY". */
@@ -18,15 +20,22 @@ export interface ModelLeadBannerProps {
   viewLabel: string;
   lead: ModelLead;
   status: Omit<LeadStatusIn, "hasLevels">;
+  /**
+   * Where this view's ceiling and floor come from. A ceiling or floor that is the model's own fallback (the
+   * Signals card named none) is a different count: the banner says so and opens that count's own definition.
+   */
+  levelSource?: LevelSourceLike | null;
 }
 
 const pctText = (pct: number): string => `${pct < 0.1 ? pct.toFixed(2) : pct.toFixed(1)}% away`;
 
-export default function ModelLeadBanner({ symbolLabel, viewLabel, lead, status }: ModelLeadBannerProps) {
+export default function ModelLeadBanner({ symbolLabel, viewLabel, lead, status, levelSource }: ModelLeadBannerProps) {
   const w = leadWords(lead);
   const st = leadStatus({ ...status, hasLevels: lead.state === "ok" });
   const n = lead.nearest;
   const otherLevels = lead.onIt ? [lead.above, lead.below] : [lead.other];
+  const nOwn = !!n && modelLevelIsOwn(n.kind, levelSource);
+  const means = n && nOwn ? defineLevel(modelLevelTagFor(n.kind, levelSource))?.means ?? w.means : w.means;
   return (
     <section className="bc-surface bc-lead" data-testid="models-lead" data-state={st.state} data-nearest={n?.kind ?? ""} aria-label={`Nearest level. ${w.text}`}>
       <div className="bc-heat bc-lead-heat">
@@ -42,14 +51,15 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, lead, status }
         </div>
         {n && w.nearest ? (
           <>
-            <div>
+            <div className="bc-lead-row">
               <span className="bc-plate bc-lead-pre" data-testid="models-lead-distance">
                 {lead.onIt ? "On it" : `${w.lead}`}{!lead.onIt ? <span className="bc-lead-pct"> · {pctText(n.pct)}</span> : null}
               </span>
+              {nOwn && <span className="bc-plate bc-plate--text bc-lead-own" data-testid="models-lead-own">{MODEL_OWN_TAG}, not the Signals level</span>}
             </div>
             {/* The gradient sits on each piece of text itself, not on the heading: the name is inside a button. */}
             <h2 className="bc-poster bc-lead-headline" data-testid="models-lead-headline">
-              <DefineLevel label={w.nearest.name} value={w.nearest.price} sub={lead.onIt ? undefined : `${leadPoints(n.distance)} points`}><span className="bc-fire">{w.nearest.name}</span></DefineLevel>{" "}
+              <DefineLevel label={modelLevelTagFor(n.kind, levelSource)} value={w.nearest.price} sub={lead.onIt ? undefined : `${leadPoints(n.distance)} points`}><span className="bc-fire">{w.nearest.name}</span></DefineLevel>{" "}
               <span className="bc-fire bc-lead-number">{w.nearest.price}</span>
             </h2>
             {w.others.map((o, i) => {
@@ -58,7 +68,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, lead, status }
                 <div className="bc-bar" key={o.kind} data-testid={`models-lead-other-${lv?.side ?? i}`}>
                   <span className="bc-bar-level">
                     <span className="bc-poster bc-bar-price">{o.price}</span>
-                    <span className="bc-poster bc-bar-name"><DefineLevel label={o.name} value={o.price} sub={lv ? `${leadPoints(lv.distance)} points` : undefined}>{o.name}</DefineLevel></span>
+                    <span className="bc-poster bc-bar-name"><DefineLevel label={modelLevelTagFor(o.kind, levelSource)} value={o.price} sub={lv ? `${leadPoints(lv.distance)} points` : undefined}>{o.name}{modelLevelIsOwn(o.kind, levelSource) ? ` · ${MODEL_OWN_MARK}` : ""}</DefineLevel></span>
                   </span>
                   <span className="bc-bar-phrase">{o.tail}</span>
                 </div>
@@ -71,7 +81,7 @@ export default function ModelLeadBanner({ symbolLabel, viewLabel, lead, status }
         )}
       </div>
       <div className="bc-lead-foot">
-        {w.means && <p className="bc-lead-means" data-testid="models-lead-means">{w.means}</p>}
+        {means && <p className="bc-lead-means" data-testid="models-lead-means">{means}</p>}
         <p className="bc-lead-read" data-testid="models-lead-read">{st.line}</p>
       </div>
     </section>

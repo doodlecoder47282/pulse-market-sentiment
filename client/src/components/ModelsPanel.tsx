@@ -21,7 +21,7 @@
 
 import DefineLevel from "@/components/DefineLevel";
 import { etDate } from "@shared/exchangeCalendar";
-import { MODEL_LEVEL_WORDS, modelLevelTag } from "@shared/modelLevelWords";
+import { MODEL_LEVEL_WORDS, MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelTag, modelLevelTagFor, modelOwnWindowWords } from "@shared/modelLevelWords";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
@@ -512,7 +512,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
 
       {/* Upside */}
       <RailDivider label="resistance" />
-      <RailRow label="CEILING" value={pFmt(callWall?.price)} sub={distPct(callWall?.price)} color={COLORS.bear} backtestKind="callWall" backtestHorizon={horizon.horizon as BacktestHorizon} />
+      <RailRow label={modelLevelTagFor("callWall", horizon.levelSource)} value={pFmt(callWall?.price)} sub={distPct(callWall?.price)} color={COLORS.bear} backtestKind="callWall" backtestHorizon={horizon.horizon as BacktestHorizon} />
       {upVomma && <RailRow label="FAR LEVEL ABOVE" value={pFmt(upVomma?.price)} sub={distPct(upVomma?.price)} color={COLORS.bear} />}
       {/* The ceiling row above is this level; a second "CALL WALL" row at the same price was a duplicate. */}
       {upPivot  && <RailRow label="UPSIDE TARGET" value={pFmt(upPivot.price)} sub={distPct(upPivot.price)} color={COLORS.bull} backtestKind="upsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
@@ -539,7 +539,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       {/* Downside */}
       <RailDivider label="support" />
       {dnPivot  && <RailRow label="DOWNSIDE TARGET" value={pFmt(dnPivot.price)} sub={distPct(dnPivot.price)} color={COLORS.pivot} backtestKind="downsidePivot" backtestHorizon={horizon.horizon as BacktestHorizon} />}
-      {putWall  && <RailRow label="FLOOR" value={pFmt(putWall.price)} sub={putWall.gex != null ? `${(Math.abs(putWall.gex)/1e6).toFixed(1)}M GEX` : undefined} color={COLORS.callWall} backtestKind="putWall" backtestHorizon={horizon.horizon as BacktestHorizon} />}
+      {putWall  && <RailRow label={modelLevelTagFor("putWall", horizon.levelSource)} value={pFmt(putWall.price)} sub={putWall.gex != null ? `${(Math.abs(putWall.gex)/1e6).toFixed(1)}M GEX` : undefined} color={COLORS.callWall} backtestKind="putWall" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {loVomma  && <RailRow label="FAR LEVEL BELOW" value={pFmt(loVomma.price)} sub={distPct(loVomma.price)} color={COLORS.negGamma} />}
       {extVac   && <RailRow label="FAST-MOVE ZONE" value={pFmt(extVac.price)} sub={distPct(extVac.price)} color={COLORS.bear} backtestKind="extremeVac" backtestHorizon={horizon.horizon as BacktestHorizon} />}
       {zomma    && <RailRow label="SHELF BELOW" value={pFmt(zomma.price)} sub={distPct(zomma.price)} color={COLORS.dz} />}
@@ -1207,7 +1207,7 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
   // having to cross-reference the chart.
   push("t2Up", modelLevelTag("t2Up"), "#ef4444");
   push("t1Up", modelLevelTag("t1Up"), "#f87171");
-  push("callWall", modelLevelTag("callWall"), "#dc2626", "gex");
+  push("callWall", modelLevelTagFor("callWall", horizon.levelSource), "#dc2626", "gex");
   push("upsidePivot", modelLevelTag("upsidePivot"), "#a855f7");
   push("strongMag", modelLevelTag("strongMag"), "#0ea5e9");
   push("vannaFlip", modelLevelTag("vannaFlip"), "#06b6d4");
@@ -1218,7 +1218,7 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
   push("dominantMag", modelLevelTag("dominantMag"), "#eab308");
   push("lowerVomma", modelLevelTag("lowerVomma"), "#f97316");
   push("negGammaEntry", modelLevelTag("negGammaEntry"), "#fb7185");
-  push("putWall", modelLevelTag("putWall"), "#16a34a", "gex");
+  push("putWall", modelLevelTagFor("putWall", horizon.levelSource), "#16a34a", "gex");
   push("downsidePivot", modelLevelTag("downsidePivot"), "#a855f7");
   push("t1Down", modelLevelTag("t1Down"), "#4ade80");
   push("t2Down", modelLevelTag("t2Down"), "#22c55e");
@@ -1426,6 +1426,8 @@ function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelH
   const cw = horizon.levels.find(l => l.kind === "callWall")?.price;
   const pw = horizon.levels.find(l => l.kind === "putWall")?.price;
   const zg = horizon.levels.find(l => l.kind === "zeroGamma")?.price;
+  // A ceiling or floor that is the model's own fallback, not the Signals level, is marked on its label.
+  const cwOwn = modelLevelIsOwn("callWall", horizon.levelSource), pwOwn = modelLevelIsOwn("putWall", horizon.levelSource);
   const dm = horizon.levels.find(l => l.kind === "dominantMag")?.price;
 
   const sessionHigh = candles.length ? Math.max(...candles.map(c => c.h)) : spot;
@@ -1477,6 +1479,7 @@ function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelH
           <span data-testid="tape-change">· change unavailable</span>
         )}
         <span className="text-muted-foreground">· dashed lines = dealer levels from model</span>
+        {(cwOwn || pwOwn) && <span className="text-muted-foreground" data-testid="tape-own-note">· {MODEL_OWN_MARK} = {MODEL_OWN_TAG}, not the Signals level</span>}
       </div>
       <div className="h-[180px] w-full">
         {/* The right margin holds the whole-word tags ("TURNING POINT 7,201"), clear of the newest prices. */}
@@ -1518,7 +1521,7 @@ function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelH
             )}
             {cw != null && (
               <ReferenceLine y={cw} stroke={COLORS.callWall} strokeDasharray="4 3" strokeOpacity={0.55} strokeWidth={1}>
-                <Label value={`CEILING ${fmtK(cw)}`} position="right" offset={4} dy={tapeNudge.cw * 11} fill={COLORS.callWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
+                <Label value={`CEILING ${fmtK(cw)}${cwOwn ? ` · ${MODEL_OWN_MARK}` : ""}`} position="right" offset={4} dy={tapeNudge.cw * 11} fill={COLORS.callWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
               </ReferenceLine>
             )}
             {zg != null && (
@@ -1533,7 +1536,7 @@ function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelH
             )}
             {pw != null && (
               <ReferenceLine y={pw} stroke={COLORS.putWall} strokeDasharray="4 3" strokeOpacity={0.55} strokeWidth={1}>
-                <Label value={`FLOOR ${fmtK(pw)}`} position="right" offset={4} dy={tapeNudge.pw * 11} fill={COLORS.putWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
+                <Label value={`FLOOR ${fmtK(pw)}${pwOwn ? ` · ${MODEL_OWN_MARK}` : ""}`} position="right" offset={4} dy={tapeNudge.pw * 11} fill={COLORS.putWall} fontSize={10} fontWeight={600} style={{ fontFamily: "var(--font-mono)" }} />
               </ReferenceLine>
             )}
             <Line
@@ -1922,8 +1925,11 @@ export function levelSourceLine(ls: LevelSourceView): string {
   const view = ls.view === "today" ? (forToday ? "Today" : "next-session") : "This week";
   const exp = ls.expiry ? ` (options expiring ${shortDate(ls.expiry)})` : "";
   const read = ls.readAtMs != null ? ` Read ${etDayTimeLabel(ls.readAtMs)}; the Signals card re-reads every minute while the market is open and this tab every half hour, so the two can differ by the latest move.` : "";
-  if (!ls.shared.length) return `The Signals card reads no ceiling, floor or turning point for ${ls.view === "today" ? (forToday ? "today" : "the next session") : "this week"}${exp} right now, so the ones here are this model's own, from all expiries in its window.`;
-  const own = ls.own.length ? ` The Signals card reads no ${listWords(ls.own).replace(" and ", " or ")} right now; ${ls.own.length > 1 ? "those" : "the one"} shown here ${ls.own.length > 1 ? "are" : "is"} this model's own, from all expiries in its window.` : "";
+  // Only a ceiling or a floor carries the tag on its row (shared/modelLevelWords.ts); the turning point does not.
+  const tags = ls.own.filter((x) => x === "ceiling" || x === "floor");
+  const tagged = tags.length ? ` The ${listWords(tags)} ${tags.length > 1 ? "are" : "is"} tagged "${MODEL_OWN_TAG}" where ${tags.length > 1 ? "they are" : "it is"} listed.` : "";
+  if (!ls.shared.length) return `The Signals card reads no ceiling, floor or turning point for ${ls.view === "today" ? (forToday ? "today" : "the next session") : "this week"}${exp} right now, so the ones here are this model's own, from ${modelOwnWindowWords(ls.view)}.${tagged}`;
+  const own = ls.own.length ? ` The Signals card reads no ${listWords(ls.own).replace(" and ", " or ")} right now; ${ls.own.length > 1 ? "those" : "the one"} shown here ${ls.own.length > 1 ? "are" : "is"} this model's own, from ${modelOwnWindowWords(ls.view)}.${tagged}` : "";
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
 }
 
@@ -2279,6 +2285,7 @@ export default function ModelsPanel() {
             symbolLabel={symbol === "^GSPC" ? "SPX" : "SPY"}
             viewLabel={horizon === "daily" ? "day" : horizon === "weekly" ? "week" : horizon === "monthly" ? "month" : "3 months"}
             lead={lead}
+            levelSource={active.levelSource ?? null}
             status={{
               session: data!.session, stale: (data as any).stale === true, chainStale: (active as any).chainStale ?? null,
               levelsAtMs: (active as any).chainAsOfMs ?? active.audit.asOf * 1000, priceAtMs: livePrice.atMs, priceFrom: livePrice.from,

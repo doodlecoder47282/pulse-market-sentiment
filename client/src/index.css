@@ -1535,6 +1535,7 @@ html:not(.dark) .bc-surface {
 .bc-lead-headline .bc-fire { filter: drop-shadow(0 2px 0 rgba(7, 7, 8, 0.85)) drop-shadow(0 3px 12px rgba(7, 7, 8, 0.7)); }
 .bc-lead-pre { padding: 4px 11px; font-size: 14px; font-weight: 700; line-height: 1.3; color: #FFF7EA; font-variant-numeric: tabular-nums; }
 .bc-lead-pct { font-weight: 500; color: #D8CFC0; }
+.bc-lead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .bc-lead-warn { color: #FFB300; }
 .bc-lead-headline {
   margin: 0;
