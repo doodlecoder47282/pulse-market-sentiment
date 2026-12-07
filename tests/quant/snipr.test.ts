@@ -1,7 +1,8 @@
 // SNIPR (shared/snipr.ts): a strict filter on the three levels, never a relabel.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snipr, sniprMoreTitle, sniprGauge, moveText, SNIPR_WORDS, SNIPR_OUTSIDE_NOTE, SNIPR_MOVE_NOTE, lastGoodText } from "../../shared/snipr";
+import { snipr, sniprMoreTitle, sniprGauge, moveText, SNIPR_WORDS, SNIPR_OUTSIDE_NOTE, SNIPR_MOVE_NOTE, SNIPR_LIMIT, lastGoodText } from "../../shared/snipr";
+import { defineLevel, PRICED_MOVE_LIMIT } from "../../shared/levelGlossary";
 import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
 
 // The approved example: price 7,297, priced move 68, ceiling 7,375 (78 away), turning point 7,298, floor 7,290.
@@ -89,8 +90,14 @@ test("the priced move is said as the rest of today's, with how often a session g
   const r = snipr({ price: 7297, levels, move: 68, current: true });
   assert.match(r.line, /inside the move options price for the rest of today \(±68\)$/);
   assert.equal(r.detail, SNIPR_MOVE_NOTE);
-  assert.match(SNIPR_MOVE_NOTE, /Price ends the session outside that move about 2 times in 5\.$/);
-  assert.equal(r.limit, "Priced, not a forecast: price ends the session outside that move about 2 times in 5.");
+  const limit = "Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.";
+  assert.equal(r.limit, limit);
+  assert.equal(SNIPR_LIMIT, limit);
+  assert.equal(PRICED_MOVE_LIMIT, limit);
+  assert.ok(SNIPR_MOVE_NOTE.endsWith(` ${limit}`));
+  // The tap-to-define rows say the same sentence, and nowhere is it worded as a counted record.
+  for (const name of ["top of the priced move", "bottom of the priced move"]) assert.ok(defineLevel(name)!.not.startsWith(`${limit} `), name);
+  for (const text of [SNIPR_MOVE_NOTE, defineLevel("top of the priced move")!.not]) assert.doesNotMatch(text, /sessions in (5|five)|times in (5|five)/);
   assert.equal(snipr({ price: 7297, levels, move: 3, current: true }).limit, r.limit, "said with the count of none, too");
   assert.match(SNIPR_MOVE_NOTE, /measured from the current price/);
   assert.equal(snipr({ price: 7297, levels, move: null, current: true }).detail, SNIPR_MOVE_NOTE);

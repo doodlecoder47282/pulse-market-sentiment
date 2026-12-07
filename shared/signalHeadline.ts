@@ -110,21 +110,29 @@ export interface SignalReadInput {
   turningPoint: number | null | undefined;
   /** The side the price is on, from the map's read at the price; null when the map does not say. */
   side: "calmer" | "bigger" | null | undefined;
+  /** Set when the option data is not current: the line then says whose map it is reading. */
+  stale?: "last_session" | "held" | null;
 }
 
 /**
  * The one-line read under the headline: the turning point first, what swings tend to do on the price's side
- * of it, and what changes across it. Descriptive: it names a condition, never an action. The hedge
- * ("tend to") is said once. Empty when there is no price.
+ * of it, and what changes across it. Descriptive: it names a condition, never an action. Each
+ * sentence carries its own hedge ("tend to", "tends to"). On data that is not current the line opens with
+ * whose map it is ("On the last session's map: ..."), so it never reads as a live read. Empty when there is no price.
  */
 export function signalRead(m: SignalReadInput): string {
   if (!fin(m.price) || m.price <= 0) return "";
-  if (!fin(m.turningPoint)) return "No turning point was read on today's option map.";
+  const whose = m.stale === "held" ? "On the last good read of the map: " : m.stale === "last_session" ? "On the last session's map: " : "";
+  if (!fin(m.turningPoint)) {
+    return m.stale === "held" ? "No turning point was read on the last good read of the option map."
+      : m.stale === "last_session" ? "No turning point was read on the last session's option map."
+      : "No turning point was read on today's option map.";
+  }
   const tp = levelText(m.turningPoint, m.price);
-  if (m.side !== "calmer" && m.side !== "bigger") return `${tp} is the turning point. The map does not say which side of it is the calm one.`;
+  if (m.side !== "calmer" && m.side !== "bigger") return `${whose}${tp} ${whose ? "was" : "is"} the turning point. The map does not say which side of it is the calm one.`;
   // Same convention as the plan (shared/todayPlan.ts): a turning point at the price counts as under it.
   const under = m.turningPoint > m.price;
   const here = m.side === "calmer" ? "swings tend to stay small" : "swings tend to run bigger";
-  const across = m.side === "calmer" ? "the tape speeds up" : "the tape calms down";
-  return `${under ? "Below" : "Above"} ${tp}, ${here}. ${under ? "Clear" : "Lose"} it and ${across}.`;
+  const across = m.side === "calmer" ? "the tape tends to speed up" : "the tape tends to calm down";
+  return `${whose}${whose ? (under ? "below" : "above") : under ? "Below" : "Above"} ${tp}, ${here}. ${under ? "Clear" : "Lose"} it and ${across}.`;
 }

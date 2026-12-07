@@ -45,7 +45,8 @@ test("the record summary names both measures with their counts, never adds them,
 
 test("the one-line read shows whenever the plan has a path, with or without a turning point; the longer steps are one tap away", () => {
   assert.match(tc, /\{plan\.path\.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">\{read\}<\/p>\}/);
-  assert.match(tc, /const read = signalRead\(\{ price: spot, turningPoint: flip, side: m\.band\.atSpot === "long" \? "calmer" : m\.band\.atSpot === "short" \? "bigger" : null \}\);/);
+  assert.match(tc, /const read = signalRead\(\{\s*price: spot, turningPoint: flip, side: m\.band\.atSpot === "long" \? "calmer" : m\.band\.atSpot === "short" \? "bigger" : null,\s*stale: state === "ok" \? null : state === "stale" \? "held" : "last_session",\s*\}\);/);
+  assert.match(tc, /current: state === "ok",\s*staleKind: state === "stale" \? "held" : "last_session",/, "SNIPR and the read line judge 'not current' the same way");
   assert.match(tc, /\{plan\.path\.map\(\(line, i\) => <li key=\{i\}>\{line\}<\/li>\)\}/, "every step of the plan is still on the card");
   assert.doesNotMatch(tc, /flip != null && plan\.path\.length > 0 && <p/);
 });

@@ -6,6 +6,13 @@
 import { MODEL_LEVEL_WORDS } from "./modelLevelWords";
 import { plainLevelName } from "./plainLevelName";
 
+/**
+ * The limit of the priced move, said the same way everywhere it appears (these rows, and the SNIPR card through
+ * shared/snipr.ts). It is implied by option prices at the current price, not a count of past sessions, so it
+ * carries no n: the at-the-money call and put together are about 0.8 of one typical move.
+ */
+export const PRICED_MOVE_LIMIT = "Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.";
+
 export interface LevelDefinition {
   /** The name as the desk writes it. */
   name: string;
@@ -53,8 +60,8 @@ const EXTRA: LevelDefinition[] = [
   { name: "MAGNET", means: "A price where three or more separate readings land together.", from: "Counted from monthly pivots, quarterly retracement levels, option walls, moving averages, heavy-volume prices and momentum extremes that fall within half a percent of each other.", not: "Agreement between readings is not a forecast; it marks where to watch." },
   { name: "KEY LEVEL", means: "A price where two separate readings land together.", from: "Counted the same way as a magnet (readings within half a percent of each other), with two in place of three.", not: "Agreement between readings is not a forecast; it marks where to watch." },
   { name: "UNUSUAL-VOLUME AREA", means: "A price band where far more shares than usual changed hands.", from: "Five-minute stretches that traded at least three times what the same five minutes of the day usually trade on the other recent sessions, placed by price.", not: "Heavy volume says the price mattered to someone; it does not say who traded or which way they lean." },
-  { name: "TOP OF THE PRICED MOVE", means: "The upper edge of the move options were pricing for the session.", from: "The price plus the cost of the at-the-money call and put together.", not: "About two sessions in five end outside a move priced this way (the two options together cost about the size of one typical move); it is a yardstick, not a limit." },
-  { name: "BOTTOM OF THE PRICED MOVE", means: "The lower edge of the move options were pricing for the session.", from: "The price minus the cost of the at-the-money call and put together.", not: "About two sessions in five end outside a move priced this way (the two options together cost about the size of one typical move); it is a yardstick, not a limit." },
+  { name: "TOP OF THE PRICED MOVE", means: "The upper edge of the move options were pricing for the session.", from: "The price plus the cost of the at-the-money call and put together.", not: `${PRICED_MOVE_LIMIT} The two options together cost about the size of one typical move; it is a yardstick, not a limit.` },
+  { name: "BOTTOM OF THE PRICED MOVE", means: "The lower edge of the move options were pricing for the session.", from: "The price minus the cost of the at-the-money call and put together.", not: `${PRICED_MOVE_LIMIT} The two options together cost about the size of one typical move; it is a yardstick, not a limit.` },
 ];
 
 const ALIASES: Record<string, string> = {

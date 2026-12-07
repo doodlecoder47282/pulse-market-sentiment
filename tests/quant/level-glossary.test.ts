@@ -23,7 +23,7 @@ test("names are found however they are cased or spaced, and through their aliase
   assert.equal(defineLevel("TURNING POINT (no time-decay flip found)")?.name, "TURNING POINT");
   assert.equal(defineLevel("magnet")?.name, "MAGNET");
   assert.equal(defineLevel("TURNING POINT TO TIME-DECAY FLIP")?.name, "FLIP ZONE");   // a band, not the turning point itself
-  assert.match(defineLevel("top of the priced move")!.not, /two sessions in five/);
+  assert.match(defineLevel("top of the priced move")!.not, /^Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move\. .*yardstick, not a limit\.$/);
 });
 
 test("an unknown name has no definition rather than a made-up one", () => {

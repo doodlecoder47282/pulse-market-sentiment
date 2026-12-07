@@ -116,15 +116,15 @@ test("level numbers: whole for an index, cents under 1,000, so the number agrees
 
 test("the one-line read: the turning point first, the hedge once, and what changes across it", () => {
   // The owner's example: 1 point under the turning point, on the bigger-swing side.
-  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: "bigger" }), "Below 7,298, swings tend to run bigger. Clear it and the tape calms down.");
-  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "calmer" }), "Above 7,298, swings tend to stay small. Lose it and the tape speeds up.");
+  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: "bigger" }), "Below 7,298, swings tend to run bigger. Clear it and the tape tends to calm down.");
+  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "calmer" }), "Above 7,298, swings tend to stay small. Lose it and the tape tends to speed up.");
   // The side comes from the map's read at the price, not from which side of the level the price is on.
-  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: "calmer" }), "Below 7,298, swings tend to stay small. Clear it and the tape speeds up.");
-  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "bigger" }), "Above 7,298, swings tend to run bigger. Lose it and the tape calms down.");
+  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: "calmer" }), "Below 7,298, swings tend to stay small. Clear it and the tape tends to speed up.");
+  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "bigger" }), "Above 7,298, swings tend to run bigger. Lose it and the tape tends to calm down.");
   // At the price exactly: counted as above it, as the plan does.
   assert.match(signalRead({ price: 7298, turningPoint: 7298, side: "calmer" }), /^Above 7,298, /);
   // A stock: cents.
-  assert.equal(signalRead({ price: 150.25, turningPoint: 151.5, side: "bigger" }), "Below 151.50, swings tend to run bigger. Clear it and the tape calms down.");
+  assert.equal(signalRead({ price: 150.25, turningPoint: 151.5, side: "bigger" }), "Below 151.50, swings tend to run bigger. Clear it and the tape tends to calm down.");
 });
 
 test("the one-line read says what is not known, and is empty without a price", () => {
@@ -134,11 +134,32 @@ test("the one-line read says what is not known, and is empty without a price", (
   assert.equal(signalRead({ price: 0, turningPoint: 7298, side: "calmer" }), "");
 });
 
-test("the voice: no instruction to trade, no hype, one hedge a line", () => {
+test("the voice: no instruction to trade, no hype, and both sentences carry their hedge", () => {
   const sides = ["calmer", "bigger", null] as const;
-  for (const side of sides) for (const tp of [7298, 7200, null]) {
-    const line = signalRead({ price: 7250, turningPoint: tp, side });
+  for (const stale of [null, "last_session", "held"] as const) for (const side of sides) for (const tp of [7298, 7200, null]) {
+    const line = signalRead({ price: 7250, turningPoint: tp, side, stale });
     assert.doesNotMatch(line, /\b(buy|sell|long|short|enter|exit|target|stop)\b|!/i, line);
-    assert.ok((line.match(/tend to/g) ?? []).length <= 1, line);
+    if (tp != null && side != null) {
+      const [first, second] = line.split(". ");
+      assert.match(first, /\btend to\b/, line);
+      assert.match(second, /\btends to\b/, line);
+      assert.equal((line.match(/\btends? to\b/g) ?? []).length, 2, line);
+    }
   }
+});
+
+test("on option data that is not current the read says whose map it is, and never reads as a live read", () => {
+  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: "bigger", stale: "last_session" }),
+    "On the last session's map: below 7,298, swings tend to run bigger. Clear it and the tape tends to calm down.");
+  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "calmer", stale: "held" }),
+    "On the last good read of the map: above 7,298, swings tend to stay small. Lose it and the tape tends to speed up.");
+  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: null, stale: "last_session" }),
+    "On the last session's map: 7,298 was the turning point. The map does not say which side of it is the calm one.");
+  assert.equal(signalRead({ price: 7297, turningPoint: null, side: "calmer", stale: "last_session" }), "No turning point was read on the last session's option map.");
+  assert.equal(signalRead({ price: 7297, turningPoint: null, side: "calmer", stale: "held" }), "No turning point was read on the last good read of the option map.");
+  for (const stale of ["last_session", "held"] as const) for (const side of ["calmer", "bigger", null] as const) for (const tp of [7298, null]) {
+    assert.doesNotMatch(signalRead({ price: 7297, turningPoint: tp, side, stale }), /today|^Above|^Below|^\d/, "no line on old data opens as a present-tense read");
+  }
+  // Current data: unchanged, with or without the field.
+  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "calmer", stale: null }), signalRead({ price: 7310, turningPoint: 7298, side: "calmer" }));
 });

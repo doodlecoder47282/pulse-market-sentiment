@@ -153,8 +153,12 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   });
 
   // The one-line read under the headline (shared/signalHeadline.ts): the turning point, what swings tend to do
-  // on the price's side of it, and what changes across it. The side is the map's read at the price.
-  const read = signalRead({ price: spot, turningPoint: flip, side: m.band.atSpot === "long" ? "calmer" : m.band.atSpot === "short" ? "bigger" : null });
+  // on the price's side of it, and what changes across it. The side is the map's read at the price. On option
+  // data that is not current (the same test SNIPR uses) the line opens with whose map it is.
+  const read = signalRead({
+    price: spot, turningPoint: flip, side: m.band.atSpot === "long" ? "calmer" : m.band.atSpot === "short" ? "bigger" : null,
+    stale: state === "ok" ? null : state === "stale" ? "held" : "last_session",
+  });
 
   // SNIPR (shared/snipr.ts): a level is listed only when it is inside the move options price for the rest of
   // today AND the option data is current. That move is the map's range.straddle (the at-the-money call and put

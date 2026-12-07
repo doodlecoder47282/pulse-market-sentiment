@@ -6,7 +6,7 @@
 //     where the move is the price of the at-the-money call and put together (the map's range.straddle).
 //     Exactly at the edge counts as inside.
 //     That price is taken from where the index is now, so it is the move priced for the REST of today, and
-//     it is about 0.8 of one typical move: about 2 sessions in 5 move further (SNIPR_MOVE_NOTE).
+//     it is about 0.8 of one typical move: options imply about a 2 in 5 chance of ending outside it (SNIPR_LIMIT).
 //   - AND the option data must be current. When it is the last session's copy, or a held copy after a failed
 //     refresh, NOTHING is SNIPR (state "not_current"): the levels are still listed, unranked, and the line
 //     says so plainly, with the time of the last good option data (New York time, full date).
@@ -17,6 +17,7 @@
 import { MODEL_LEVEL_WORDS } from "./modelLevelWords";
 import { distancePhrase, pointsText, INDEX_SIZED_PRICE } from "./signalHeadline";
 import { etTime } from "./etTime";
+import { PRICED_MOVE_LIMIT } from "./levelGlossary";
 
 export type SniprKind = "ceiling" | "turning point" | "floor";
 
@@ -93,9 +94,9 @@ export const SNIPR_WORDS: Record<SniprKind | "pin", string> = {
 
 export const SNIPR_OUTSIDE_NOTE = "outside the priced move";
 /** What the priced move is, and its limit. The count matches the tap-to-define sheet (shared/levelGlossary.ts). */
-export const SNIPR_MOVE_NOTE = "The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Price ends the session outside that move about 2 times in 5.";
-/** The limit of the priced move, in view on the card. A property of the pricing, not a count of past sessions. */
-export const SNIPR_LIMIT = "Priced, not a forecast: price ends the session outside that move about 2 times in 5.";
+export const SNIPR_MOVE_NOTE = `The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. ${PRICED_MOVE_LIMIT}`;
+/** The limit of the priced move, in view on the card: the glossary's own sentence (implied by prices, not counted). */
+export const SNIPR_LIMIT = PRICED_MOVE_LIMIT;
 
 const FULL_DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", year: "numeric" });
 /** "4:54 PM ET on Friday, December 4, 2026"; empty for a missing or bad time. */
