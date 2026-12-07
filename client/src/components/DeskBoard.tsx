@@ -140,7 +140,8 @@ export default function DeskBoard() {
                 {isOpen && (
                   <div className="space-y-1 border-t border-border/40 px-3 py-2 text-[12px]" data-testid={`desk-board-detail-${name}`}>
                     {!dead && (
-                      <div className="space-y-0.5">
+                      <div className="space-y-1">
+                        {/* 4 px between rows: two tappable names one above the other have 24 px tap boxes on 22 px rows, 2 px shared. */}
                         {t.at.map((l) => <div key={l.key} className="text-amber-300">at {px(l.price)} <LevelNames label={l.label} price={l.price} /></div>)}
                         {t.above && <div><span className="text-muted-foreground">up</span> <span className="font-mono">{px(t.above.price)}</span> <LevelNames label={t.above.label} price={t.above.price} /></div>}
                         {t.below && <div><span className="text-muted-foreground">down</span> <span className="font-mono">{px(t.below.price)}</span> <LevelNames label={t.below.label} price={t.below.price} /></div>}
@@ -149,7 +150,7 @@ export default function DeskBoard() {
                     {!dead && t.quoteReason && <p className="break-words text-[11px] text-amber-400">{t.quoteReason}</p>}
                     {!dead && t.levelsState === "partial" && <p className="break-words text-[11px] text-amber-400">{t.levelsReason}</p>}
                     {t.levels.length > 0 && (
-                      <ul className="space-y-0.5 border-t border-border/40 pt-2 font-mono" data-testid={`desk-board-levels-${name}`}>
+                      <ul className="space-y-1 border-t border-border/40 pt-2 font-mono" data-testid={`desk-board-levels-${name}`}>
                         {t.levels.map((l) => (
                           <li key={l.key} className="flex justify-between gap-2">
                             <span>{px(l.price)}</span>

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { defineLevel, definedLevelNames, levelLabelParts } from "../../shared/levelGlossary";
 import { plainLevelName } from "../../shared/plainLevelName";
@@ -82,10 +83,12 @@ test("a level-board label is split into names, each defined or left plain, and r
   assert.deepEqual(levelLabelParts(null), []);
 });
 
-test("the gamma map's narrow-screen mark is one word, and only the turning point is shortened", () => {
-  assert.equal(heatMarkShort("turning point"), "turn");
+test("the gamma map's narrow-screen mark is short, and only the turning point is shortened", () => {
+  assert.equal(heatMarkShort("turning point"), "turn pt");
+  assert.ok(heatMarkShort("turning point").length <= "turning".length, "no longer than the word that set the column's narrowest width before");
+  // The chip must not wrap, since the short form has a space.
+  assert.match(readFileSync(new URL("../../client/src/components/TickerHeatmapCard.tsx", import.meta.url), "utf8"), /mr-1 whitespace-nowrap rounded border px-1 font-sans text-\[10px\]/);
   assert.equal(heatMarkShort("ceiling"), "ceiling");
   assert.equal(heatMarkShort("floor"), "floor");
-  assert.doesNotMatch(heatMarkShort("turning point"), /\s/);
   assert.ok(defineLevel("turning point"), "the full name is what the definition is looked up by");
 });
