@@ -7,8 +7,7 @@
 //   niceScale        even, round axis numbers that cover the data
 //   pickChartLevels  which levels are named on the chart when not all of them fit (the rest go to the list)
 //   layoutLabels     label positions in the right-hand gutter: never closer than a minimum gap
-//   splitPathAtBand  the part of a path inside the priced move, and the part past it
-//   pathAim          which level a path's end point is (or that it is not a level at all)
+//   pointsOutsideMove how far past the priced move a level sits (the paths end at the move: shared/modelPathEnds.ts)
 //   axisTickLabel    a time-axis tick without a price baked into it
 //   xTickIndexes     which time-axis ticks are printed when they do not all fit
 //   chartGutterPx    how wide the label gutter is: on a phone the plot keeps at least 55% of the width
@@ -107,57 +106,10 @@ export function layoutLabels(items: readonly LabelIn[], top: number, bottom: num
   return out;
 }
 
-export interface PathPoint { x: number; price: number }
-
-/**
- * A path cut where it first leaves lo..hi (the priced move around the current price). `inside` is drawn
- * solid; `outside` starts at the crossing and is drawn faint. A path that never leaves has no outside part.
- */
-export function splitPathAtBand(points: readonly PathPoint[], lo: number | null | undefined, hi: number | null | undefined): { inside: PathPoint[]; outside: PathPoint[] } {
-  const pts = points.filter((p) => fin(p.x) && fin(p.price));
-  if (!fin(lo) || !fin(hi) || !(hi > lo) || pts.length < 2) return { inside: pts, outside: [] };
-  const within = (p: number) => p >= lo - 1e-9 && p <= hi + 1e-9;
-  if (!within(pts[0].price)) return { inside: [], outside: pts };
-  for (let i = 1; i < pts.length; i++) {
-    if (within(pts[i].price)) continue;
-    const a = pts[i - 1], b = pts[i];
-    const edge = b.price > hi ? hi : lo;
-    const f = (edge - a.price) / (b.price - a.price);
-    const cross: PathPoint = { x: a.x + (b.x - a.x) * f, price: edge };
-    return { inside: [...pts.slice(0, i), cross], outside: [cross, ...pts.slice(i)] };
-  }
-  return { inside: pts, outside: [] };
-}
-
 /** Points past the edge of the priced move (0 when inside it, null when the move is not known). */
 export function pointsOutsideMove(target: number, spot: number, move: number | null | undefined): number | null {
   if (!fin(target) || !fin(spot) || !fin(move) || !(move > 0)) return null;
   return Math.max(0, Math.abs(target - spot) - move);
-}
-
-/**
- * Which level a path's end point is. The server (server/models.ts generatePaths) sets the bull end to the
- * upside target, else the ceiling; the base end to the strongest pin, else the turning point; the bear end
- * to the downside target, else the floor. When none of those is where the path ends, the end is not a level
- * (a set distance from the price, or the bear path's cap) and `kind` is null.
- */
-export const PATH_AIM_KINDS: Record<"bull" | "base" | "bear", readonly string[]> = {
-  bull: ["upsidePivot", "callWall"],
-  base: ["dominantMag", "zeroGamma"],
-  bear: ["downsidePivot", "putWall"],
-};
-export function pathAim(pathKind: "bull" | "base" | "bear", target: number, levels: readonly LevelLike[]): { kind: string | null } {
-  for (const k of PATH_AIM_KINDS[pathKind]) {
-    const lv = levels.find((l) => l.kind === k);
-    if (lv && fin(lv.price) && Math.abs(lv.price - target) < 0.011) return { kind: k };
-  }
-  return { kind: null };
-}
-
-/** True when the base path ends at or beyond the bull or bear end: it is then a path to a level, not a middle case. */
-export function baseOutsideEnds(base: number | null | undefined, bull: number | null | undefined, bear: number | null | undefined): boolean {
-  if (!fin(base) || !fin(bull) || !fin(bear)) return false;
-  return !(base > bear && base < bull);
 }
 
 /**

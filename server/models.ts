@@ -16,11 +16,13 @@
 //        mopexMaxPain → classic max-pain (min total $ value of OI)
 //        upsidePivot / downsidePivot → call wall + vanna flip / put wall + charm flip
 //        vommaPockets → zones where ∂Vega/∂σ spikes (tail IV churn)
-//   3. Produce three price paths to end of horizon:
-//        BASE path → spot → zeroGamma → dominantMag (gravity)
-//        BULL path → spot → dominantMag → callWall → upsidePivot
-//        BEAR path → spot → zeroGamma → putWall → downsidePivot
-//      Each path is a small number of ordered waypoints with % probability.
+//   3. Produce three price paths to end of horizon (shared/modelPathEnds.ts, 2026-12-07):
+//        BULL path → spot → spot + one expected move of this horizon
+//        BASE path → holds at spot
+//        BEAR path → spot → spot - one expected move
+//      Each ends at the price its odds are for (audit.scenarioTargets). The levels above are marked
+//      lines, never path ends. (Until 2026-12-07 the paths ended on levels: upsidePivot or callWall,
+//      dominantMag or zeroGamma, downsidePivot or putWall.)
 //   4. Compute the AUDIT block: near/above/below exposures, slope, OPEX gravity,
 //      total GEX, DEX, charm. This matches the screenshot's top-left audit panel.
 //
@@ -55,6 +57,7 @@ import {
   toPercentTriple,
   type StraddleExpectedMove,
 } from "./impliedScenario";
+import { pathEndRule, pathEventText, pathsAtPricedMove, type PathEndRule } from "../shared/modelPathEnds";
 import { fetchOHLC } from "./ohlc";
 import { buildMMMatrix } from "./mmMatrix";
 
@@ -144,14 +147,15 @@ export interface ModelPath {
   // not a real-world forecast). "hand-set-heuristic" = fixed regime splits,
   // used only when no usable chain is available.
   probabilitySource?: ScenarioProbSource;
-  // The event `probability` refers to. Path odds (implied) split terminal
-  // prices halfway between the three PATH targets; they are not the event
-  // calibration.ts grades (that is audit.scenarioProb, see scenarioProbEvent).
+  // The event `probability` refers to: the graded event at this path's end
+  // (bull: close >= target, bear: close <= target, base: neither), the same
+  // numbers as audit.scenarioProb. (Until 2026-12-07 implied path odds split
+  // terminal prices halfway between three level-based path targets.)
   probabilityEvent?: string;
   pCloseBeyond?: number | null;            // Q: P(S_T beyond target) (bull/bear only)
   pTouch?: number | null;                  // ~ 2 x pCloseBeyond (reflection), null when that does not apply
   touchWithheld?: string | null;           // why pTouch is null (implied odds only)
-  /** Price region the path's probability refers to (null bound = open-ended); set with implied odds. */
+  /** Close range the path's probability refers to (null bound = open-ended): at or above the bull end, at or below the bear end, between the two. */
   region?: { lo: number | null; hi: number | null } | null;
   target: number;                          // end-of-horizon price
   waypoints: ModelPathWaypoint[];
@@ -287,6 +291,8 @@ export interface ModelHorizon {
   } | null;
   levels: ModelLevel[];
   paths: ModelPath[];
+  /** Which rule set the path ends (shared/modelPathEnds.ts). Absent on builds stored before 2026-12-07, whose paths ended on levels. */
+  pathEnds?: PathEndRule;
   audit: ModelAudit;
   vol: {
     vix: number | null;
@@ -710,131 +716,16 @@ function profileGexRegime(profile: ExposureProfile): "positive" | "negative" | "
 }
 
 function generatePaths(
-  levels: ModelLevel[],
   spot: number,
-  profile: ExposureProfile,
-  horizon: Horizon,
+  targets: { bull: number; base: number; bear: number },
+  probs: { bull: number; base: number; bear: number },
   waypointDates: string[],
 ): ModelPath[] {
-  const byKind = (k: string) => levels.find((l) => l.kind === k);
-  const callWall = byKind("callWall");
-  const putWall = byKind("putWall");
-  const dominantMag = byKind("dominantMag");
-  const strongMag = byKind("strongMag");
-  const zeroGamma = byKind("zeroGamma");
-  const upsidePivot = byKind("upsidePivot");
-  const downsidePivot = byKind("downsidePivot");
-  const t1Up = byKind("t1Up")!;
-  const t1Down = byKind("t1Down")!;
-
-  const regime = profileGexRegime(profile);
-
-  // Probability split reflects regime:
-  //   positive GEX → dampening → BASE gets highest weight (range-bound drift to magnet)
-  //   negative GEX → amplifying → BULL / BEAR more likely (trends extend)
-  //   unknown (no usable contracts, GEX exactly 0 or below the materiality
-  //   floor) → NO regime split: equal weights, labelled (round 3, N3-3; it
-  //   used to fall into the negative branch). These placeholders are replaced
-  //   by the risk-neutral odds or the audit's split in buildHorizon.
-  const probs = regime === "positive"
-    ? { base: 0.45, bull: 0.30, bear: 0.25 }
-    : regime === "negative"
-      ? { base: 0.30, bull: 0.30, bear: 0.40 }
-      : { base: 1 / 3, bull: 1 / 3, bear: 1 / 3 };
-
-  const nWay = waypointDates.length;
-
-  function path(
-    kind: "base" | "bull" | "bear",
-    endPrice: number,
-    waypoints: number[],          // price at each intermediate date
-  ): ModelPath {
-    const wps: ModelPathWaypoint[] = waypointDates.map((d, i) => ({
-      label: i === nWay - 1 ? `${d} ${fmtK(endPrice)}` : d,
-      t: i / Math.max(1, nWay - 1),
-      price: waypoints[i] ?? endPrice,
-    }));
-    // Force first waypoint to spot, last to endPrice
-    wps[0].price = spot;
-    wps[nWay - 1].price = endPrice;
-    return {
-      kind,
-      name: kind === "base" ? "BASE" : kind === "bull" ? "BULL" : "BEAR",
-      probability: probs[kind],
-      target: endPrice,
-      waypoints: wps,
-      color: kind,
-    };
-  }
-
-  // BASE = gravitate toward dominant magnet (or zero-γ if no magnet)
-  const baseTarget = dominantMag?.price ?? zeroGamma?.price ?? spot;
-  const basePath = path(
-    "base",
-    baseTarget,
-    lerpPath(spot, baseTarget, nWay, 0.6),
-  );
-
-  // BULL = push through zero-γ → strong mag → call wall (capped at upside pivot).
-  // Via waypoint must sit ABOVE spot AND BELOW the bull target — otherwise
-  // midPath would send the bull path through a pivot on the wrong side
-  // (e.g. a magnet that sits under spot) before arcing up to the target,
-  // which produces a non-monotonic curve that dips below spot first.
-  const bullTarget = upsidePivot?.price ?? callWall?.price ?? spot * 1.01;
-  const bullViaRaw = strongMag?.price ?? zeroGamma?.price ?? spot * 1.003;
-  const bullVia = bullViaRaw > spot && bullViaRaw < bullTarget ? bullViaRaw : null;
-  const bullPath = path(
-    "bull",
-    bullTarget,
-    bullVia ? [spot, ...midPath(spot, bullVia, bullTarget, nWay - 1)] : lerpPath(spot, bullTarget, nWay, 1.0),
-  );
-
-  // BEAR = break below put wall → downside pivot. Cap distance to avoid nonsense
-  // multi-percent drops on weekly/monthly when the put wall sits right under spot.
-  let bearTarget = downsidePivot?.price ?? putWall?.price ?? spot * 0.99;
-  // Sanity clamp: bear target shouldn't exceed ~3% below spot for daily, ~5%
-  // for weekly, ~7% for monthly — otherwise the curve dominates the chart.
-  const maxDropPct =
-    horizon === "daily" ? 0.03
-      : horizon === "weekly" ? 0.05
-      : horizon === "monthly" ? 0.07
-      : 0.12;  // quarterly allows wider drawdown range
-  if (bearTarget < spot * (1 - maxDropPct)) bearTarget = spot * (1 - maxDropPct);
-  // Via waypoint must sit BELOW spot AND ABOVE the bear target. Without this
-  // check, if zero-gamma is above spot (common in positive gamma regimes),
-  // the bear curve is forced UP through it before collapsing — so the 12:00
-  // bear waypoint ends up higher than the bull waypoint. Hard fallback to
-  // a monotone linear path when no valid downside pivot is available.
-  const bearViaRaw = zeroGamma?.price ?? t1Down.price;
-  const bearVia = bearViaRaw && bearViaRaw < spot && bearViaRaw > bearTarget ? bearViaRaw : null;
-  const bearPath = path(
-    "bear",
-    bearTarget,
-    bearVia ? [spot, ...midPath(spot, bearVia, bearTarget, nWay - 1)] : lerpPath(spot, bearTarget, nWay, 1.0),
-  );
-
-  return [basePath, bullPath, bearPath];
-}
-
-function lerpPath(from: number, to: number, n: number, curve: number): number[] {
-  // curve 0→1 controls how fast the move happens. curve=1 → linear, curve<1 →
-  // front-loaded (fast move then drift), curve>1 → back-loaded.
-  const xs: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const t = i / Math.max(1, n - 1);
-    const eased = Math.pow(t, curve);
-    xs.push(from + (to - from) * eased);
-  }
-  return xs;
-}
-
-// 3-leg path: spot → via at midpoint → end
-function midPath(spot: number, via: number, end: number, nAfter: number): number[] {
-  if (nAfter < 2) return [end];
-  const half = Math.max(1, Math.floor(nAfter / 2));
-  const leg1 = lerpPath(spot, via, half + 1, 1.0).slice(1);
-  const leg2 = lerpPath(via, end, nAfter - half + 1, 1.0).slice(1);
-  return [...leg1, ...leg2];
+  // Each path ends at the price its odds are for: the bull path one expected move of this horizon above
+  // the price, the bear path one below, the base path at the price (shared/modelPathEnds.ts). No level is
+  // a path end: a level is a marked line. (Until 2026-12-07 the ends were levels, as far as 112 points
+  // past a 51-point priced move, while the odds beside them were for the prices used here.)
+  return pathsAtPricedMove({ spot, targets, labels: waypointDates, probs }).map((p) => ({ ...p }));
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -939,7 +830,6 @@ function buildAudit(
   spot: number,
   intradayDelta: { change: number | null; windowMin: number | null },
   extras: {
-    paths: ModelPath[];
     scenarioProbIn?: { bull: number; base: number; bear: number };
     // Implied CDF P(S_T <= K) of this horizon's expiry; when present the
     // audit scenarioProb is the risk-neutral probability of the graded events.
@@ -1105,10 +995,6 @@ function buildAudit(
       scenarioProbSource = "risk-neutral-implied";
     }
   }
-  // Paths carry their own (halfway-partition) odds when implied; otherwise
-  // they show the same heuristic split as the audit.
-  const pathPct = (p: ModelPath | undefined, k: "bull" | "base" | "bear") =>
-    p && p.probabilitySource === "risk-neutral-implied" ? Math.round(p.probability * 100) : scenarioProb[k];
 
   // Selz #1 — charm-zero CLUSTER filtered to ±3% of spot
   const charmZeros = profile.zeroCharmSpots.filter((x) => Math.abs(x - spot) / spot <= 0.03);
@@ -1140,14 +1026,12 @@ function buildAudit(
         : "Charm slope steady — range-bound drift",
   };
 
-  // Selz #5 — discrete BULL / BASE / BEAR close targets pulled straight from paths
-  const bullPath = extras.paths.find((p) => p.kind === "bull");
-  const basePath = extras.paths.find((p) => p.kind === "base");
-  const bearPath = extras.paths.find((p) => p.kind === "bear");
+  // Where the three paths end and the odds of each: the scenario targets and their odds, one set of numbers
+  // (the paths are drawn to these in buildHorizon). Until 2026-12-07 these were level-based path ends.
   const closeTargets = {
-    bull: bullPath ? { price: bullPath.target, prob: pathPct(bullPath, "bull") } : null,
-    base: basePath ? { price: basePath.target, prob: pathPct(basePath, "base") } : null,
-    bear: bearPath ? { price: bearPath.target, prob: pathPct(bearPath, "bear") } : null,
+    bull: { price: scenarioTargets.bull, prob: scenarioProb.bull },
+    base: { price: scenarioTargets.base, prob: scenarioProb.base },
+    bear: { price: scenarioTargets.bear, prob: scenarioProb.bear },
   };
 
   // Selz #4 — term structure DoD
@@ -1316,49 +1200,14 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     shared,
   );
   const { spotAnchorDate, targetDate, targetDateLong, targetIso, waypointLabels } = buildHorizonDates(horizon);
-  const paths = generatePaths(levels, displaySpot, scaledProfile, horizon, waypointLabels);
-
   // ---- Options-implied scenario odds + 0DTE straddle expected move ----
+  // The implied distribution is accepted on its own quality (enough quotes, enough of the mass inside the
+  // quoted strikes). The audit reads the graded odds from it at the scenario targets, and the paths are then
+  // drawn to those same targets, so a line's end and its odds are one price.
   const implied = await impliedContextFor(symbol, horizon, displaySpot);
-  let scenarioProbSource: ScenarioProbSource = "hand-set-heuristic";
-  let impliedCdf: ((K: number) => number) | null = null;
   const dist = implied.dist;
-  const bullP = paths.find((p) => p.kind === "bull");
-  const baseP = paths.find((p) => p.kind === "base");
-  const bearP = paths.find((p) => p.kind === "bear");
-  if (dist && implied.expiry && dist.quotesUsed >= 10 && dist.coverage >= 0.6 && bullP && baseP && bearP) {
-    const odds = scenarioOddsFromCdf((K) => cdfAt(dist, K), displaySpot, {
-      bull: bullP.target, base: baseP.target, bear: bearP.target,
-    });
-    if (odds) {
-      bullP.probability = odds.bull;
-      baseP.probability = odds.base;
-      bearP.probability = odds.bear;
-      bullP.pCloseBeyond = odds.pCloseBeyondBull;
-      bullP.pTouch = odds.pTouchBull;
-      bullP.touchWithheld = odds.pTouchBull == null ? odds.touchWithheld : null;
-      bearP.pCloseBeyond = odds.pCloseBeyondBear;
-      bearP.pTouch = odds.pTouchBear;
-      bearP.touchWithheld = odds.pTouchBear == null ? odds.touchWithheld : null;
-      // The regions the odds refer to, sent so the card shows these and not a band around each target.
-      bullP.region = { lo: odds.upper, hi: null };
-      baseP.region = { lo: odds.lower, hi: odds.upper };
-      bearP.region = { lo: null, hi: odds.lower };
-      for (const p of [bullP, baseP, bearP]) {
-        p.probabilityEvent = `risk-neutral P(close in region), regions split halfway between path targets (upper ${odds.upper.toFixed(2)}, lower ${odds.lower.toFixed(2)})`;
-      }
-      if (odds.baseOutsideRange) {
-        // The base path heads to the dominant magnet, which sits outside the bull/bear range: it is a
-        // magnet reference; the middle region is centred on spot when spot is inside (bear, bull),
-        // else on the bull/bear midpoint (impliedScenario.ts).
-        baseP.name = "MAGNET";
-        baseP.probabilityEvent = `risk-neutral P(close in the middle region ${odds.lower.toFixed(2)}-${odds.upper.toFixed(2)}, centred on ${displaySpot > bearP.target && displaySpot < bullP.target ? "spot" : "the bull/bear midpoint"}); the MAGNET path heads to ${baseP.target.toFixed(2)}, outside the bull/bear range, and has no probability of its own`;
-      }
-      impliedCdf = (K) => cdfAt(dist, K);
-      scenarioProbSource = "risk-neutral-implied";
-    }
-  }
-  for (const p of paths) p.probabilitySource = scenarioProbSource;
+  const distAccepted = !!(dist && implied.expiry && dist.quotesUsed >= 10 && dist.coverage >= 0.6);
+  const impliedCdf: ((K: number) => number) | null = distAccepted && dist ? (K) => cdfAt(dist, K) : null;
 
   // ---- Selz #3/#4: intraday recal + DoD lookups ----
   const tradeDate = etTradeDate(new Date());
@@ -1402,7 +1251,6 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   const vixTermRatioForAudit = vix && vix3m ? vix3m / vix : null;
 
   const auditOf = (prof: ExposureProfile, lv: ModelLevel[], gammaAtSpot: "long" | "short" | "indeterminate" | null) => buildAudit(prof, lv, displaySpot, intradayChange ?? { change: null, windowMin: null }, {
-    paths,
     gammaAtSpot,
     iv1d: iv1dNow,
     iv1dPrev: prevDay?.iv1d ?? null,
@@ -1413,9 +1261,9 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     vix9d: vix9d ?? null,
     horizon,
     impliedCdf,
-    impliedAtmTotalVol: dist && scenarioProbSource === "risk-neutral-implied" ? dist.atmTotalVol : null,
+    impliedAtmTotalVol: dist && distAccepted ? dist.atmTotalVol : null,
     straddleEM: implied.straddle,
-    impliedDistribution: dist && implied.expiry && scenarioProbSource === "risk-neutral-implied"
+    impliedDistribution: dist && implied.expiry && distAccepted
       ? {
           expiry: implied.expiry,
           measure: "risk-neutral",
@@ -1431,13 +1279,22 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
   // Which side of the turning point the price is on comes from the same map as the turning point itself.
   const audit = auditOf(scaledProfile, levels, shared?.turningPoint != null ? shared.atSpot : null);
   const own = ownLevels ? { levels: ownLevels, audit: auditOf(ownProfile, ownLevels, null) } : null;
-  // One probability set per scenario: in the heuristic fallback the paths
-  // carry the same numbers the audit shows (they used to differ).
-  if (scenarioProbSource === "hand-set-heuristic") {
-    for (const p of paths) p.probabilityEvent = "heuristic split, same numbers as audit.scenarioProb";
-    if (bullP) bullP.probability = audit.scenarioProb.bull / 100;
-    if (baseP) baseP.probability = audit.scenarioProb.base / 100;
-    if (bearP) bearP.probability = audit.scenarioProb.bear / 100;
+  // The three paths, drawn to the audit's scenario targets with the audit's odds: one set of numbers.
+  const st = audit.scenarioTargets;
+  const pathTargets = { bull: st.bull, base: st.base, bear: st.bear };
+  const paths = generatePaths(displaySpot, pathTargets, audit.scenarioProb, waypointLabels);
+  const scenarioProbSource: ScenarioProbSource = audit.scenarioProbSource ?? "hand-set-heuristic";
+  const touch = scenarioProbSource === "risk-neutral-implied" && impliedCdf ? scenarioOddsFromCdf(impliedCdf, displaySpot, pathTargets) : null;
+  for (const p of paths) {
+    p.probabilitySource = scenarioProbSource;
+    p.probabilityEvent = scenarioProbSource === "risk-neutral-implied"
+      ? `risk-neutral P(${pathEventText(p.kind, pathTargets)}); same numbers as audit.scenarioProb`
+      : `heuristic split, same numbers as audit.scenarioProb, shown against: ${pathEventText(p.kind, pathTargets)}`;
+    if (p.kind === "base" || scenarioProbSource !== "risk-neutral-implied") continue;
+    // P(close at or beyond the end) is this path's own odds. Touch odds only where the reflection rule applies.
+    p.pCloseBeyond = p.probability;
+    p.pTouch = touch ? (p.kind === "bull" ? touch.pTouchBull : touch.pTouchBear) : null;
+    p.touchWithheld = touch && p.pTouch == null ? touch.touchWithheld : null;
   }
 
   // Price range: widest of call wall → put wall vs. ±2% of spot, padded
@@ -1539,6 +1396,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     rangeBox,
     levels: enrichedLevels,
     paths,
+    pathEnds: pathEndRule(),
     audit,
     vol: {
       vix, vixChangePct,

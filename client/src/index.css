@@ -1521,3 +1521,51 @@ html:not(.dark) .bc-surface {
 .bc-tab { display: flex; flex: none; align-items: center; justify-content: center; min-width: 76px; min-height: 46px; border: 0; border-radius: 999px; padding: 0 16px; background-color: transparent; color: #FFF7EA; font-size: 15px; letter-spacing: 0.08em; white-space: nowrap; transition: background-color 150ms, color 150ms; }
 .bc-tab[aria-selected="true"] { background-color: #FFB300; color: #070708; }
 .bc-tab:focus-visible { outline: 2px solid #FFF7EA; outline-offset: -2px; }
+
+/* ── Models lead banner and the nearest-level glow (owner, 2026-12-07) ─────────────────────────────────
+   The banner at the top of the Models tab (client/src/components/models/ModelLeadBanner.tsx) borrows the
+   heat, the poster capitals, the plates and the amber bar from the block above. Only what differs is here.
+   The glow on the Models chart (ModelPathChart.tsx) is a soft band along the nearest level's line and a soft
+   patch behind its name, both pulsing slowly by opacity only; under prefers-reduced-motion they hold still. */
+.bc-lead { overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; }
+.bc-lead-heat { border-radius: 0; }
+/* The headline sits at the left, where the Signals card's amber pool is. Here that pool is quieter and lower, and the
+   capitals carry a dark shadow instead of an orange glow, so amber letters are not read against amber light. */
+.bc-lead-heat > .bc-heat-pool--b { top: 110px; opacity: 0.45; }
+.bc-lead-headline .bc-fire { filter: drop-shadow(0 2px 0 rgba(7, 7, 8, 0.85)) drop-shadow(0 3px 12px rgba(7, 7, 8, 0.7)); }
+.bc-lead-pre { padding: 4px 11px; font-size: 14px; font-weight: 700; line-height: 1.3; color: #FFF7EA; font-variant-numeric: tabular-nums; }
+.bc-lead-pct { font-weight: 500; color: #D8CFC0; }
+.bc-lead-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.bc-lead-warn { color: #FFB300; }
+.bc-lead-headline {
+  margin: 0;
+  padding-block: 0.04em;
+  /* 39 px at 320, 44 px at 390, 54 px from 480 up: "TURNING POINT" and "DOWNSIDE TARGET" hold one line each on a phone. */
+  font-size: clamp(34px, 11.4vw, 54px);
+  line-height: 1.02;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* Each piece is its own box (the UX audit measures an inline span by its font's full height, which runs into the
+   line under it), and carries the gradient itself because the name sits inside a button. */
+.bc-lead-headline .bc-fire { display: inline-block; vertical-align: top; }
+.bc-lead-number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* On a phone the number always takes its own line, so the banner is the same height whichever level is nearest. */
+@media (max-width: 639px) {
+  .bc-lead-headline .bc-lead-number { display: block; }
+}
+.bc-lead .bc-bar-price, .bc-lead .bc-spot { font-variant-numeric: tabular-nums; }
+.bc-lead-foot { display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 12px; }
+.bc-lead-means { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: #FFF7EA; }
+.bc-lead-read { margin: 0; font-size: 12px; font-weight: 500; line-height: 1.4; color: #D8CFC0; font-variant-numeric: tabular-nums; }
+
+.bc-near-glow { opacity: 0.5; animation: bc-near-pulse 3.2s ease-in-out infinite; }
+.bc-near-label { isolation: isolate; }
+.bc-near-halo { position: absolute; inset: -2px -4px; z-index: -1; border-radius: 8px; opacity: 0.22; filter: blur(9px); pointer-events: none; animation: bc-near-halo-pulse 3.2s ease-in-out infinite; }
+.bc-near-tag { display: inline-block; border-radius: 3px; padding: 0 4px; background-color: #FFB300; color: #070708; font-size: 10px; font-weight: 800; line-height: 12px; letter-spacing: 0.08em; vertical-align: top; }
+@keyframes bc-near-pulse { 0%, 100% { opacity: 0.28; } 50% { opacity: 0.62; } }
+@keyframes bc-near-halo-pulse { 0%, 100% { opacity: 0.14; } 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .bc-near-glow, .bc-near-halo { animation: none; }
+}
