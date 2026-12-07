@@ -27,7 +27,7 @@ import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etT
 import PlainRead from "@/components/PlainRead";
 import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_MM_MATRIX, readModel, readVixTerm } from "@shared/plainReads";
-import { HOLDS_PRICE_TAG, TWO_ODDS_NOTE, rangeOdds } from "@shared/scenarioRegions";
+import { ONE_ODDS_NOTE, closeOdds } from "@shared/scenarioRegions";
 import { labelNudges } from "@shared/chartLabels";
 import { refetchUntilReady } from "@/lib/retryUntilReady";
 import { useState, useMemo, useEffect } from "react";
@@ -58,8 +58,10 @@ import GammaBasisStamp from "@/components/GammaBasisStamp";
 import { BacktestBadge, BacktestPanel, type BacktestHorizon } from "@/components/BacktestOverlay";
 import PivotProjection from "@/components/models/PivotProjection";
 import ModelPathChart from "@/components/models/ModelPathChart";
-import { oddsPlainNote } from "@shared/modelChartWords";
+import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartWords";
 import { showFlipRow } from "@shared/modelChartLayout";
+import { LEAD_SKIP_KINDS, modelLead } from "@shared/modelLead";
+import ModelLeadBanner from "@/components/models/ModelLeadBanner";
 import MLAccuracyCard from "@/components/models/MLAccuracyCard";
 import MultiDayCone from "@/components/models/MultiDayCone";
 
@@ -490,14 +492,12 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
     ? `${fmtK(dzLow)}-${fmtK(dzHigh)}`
     : zeroGamma?.price != null ? fmtK(zeroGamma.price) : "—";
 
-  // Bull / bear scenario close range (±0.5% around bull / bear targets)
-  const baseTgt  = horizon.paths.find(p => p.kind === "base")?.target ?? spot;
+  // The three odds, each named for the close it is the odds of: the price its path ends at (shared/scenarioRegions.ts).
   const ro = {
-    bull: rangeOdds(horizon.paths, "bull", spot, probs.bull),
-    base: rangeOdds(horizon.paths, "base", spot, probs.base),
-    bear: rangeOdds(horizon.paths, "bear", spot, probs.bear),
+    bull: closeOdds("bull", probs, a.scenarioTargets),
+    base: closeOdds("base", probs, a.scenarioTargets),
+    bear: closeOdds("bear", probs, a.scenarioTargets),
   };
-  const magnetOutside = horizon.paths.find((p) => p.kind === "base")?.name === "MAGNET";
 
   // Charm pocket (between zero-charm and charm target)
   const charmPocketLow  = a.charmZero != null ? Math.min(a.charmZero, charmTgt?.price ?? a.charmZero) : null;
@@ -529,13 +529,12 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       {a.mainPivot && <RailRow label="MAIN PIVOT" value={fmtK(a.mainPivot)} sub={distPct(a.mainPivot)} color={COLORS.amber} />}
 
       {/* Scenario projections */}
-      <RailDivider label={a.scenarioProbSource === "risk-neutral-implied" ? "close ranges (odds priced by options)" : "close ranges (hand-set, not odds)"} />
-      {/* Region odds (close inside the region around each path target), plus
-          the target-specific odds: P(close at or beyond) and P(touch). */}
-      {/* Range odds are named by where the range is, not by a direction: the lowest or highest range can hold the current price (shared/scenarioRegions.ts). */}
-      <RailRow label={ro.bull.label} value={ro.bull.rangeText} sub={[ro.bull.holdsPrice ? HOLDS_PRICE_TAG : null, targetOddsText(horizon, "bull")].filter(Boolean).join(" · ") || undefined} color={COLORS.bull} />
-      <RailRow label={ro.base.label} value={ro.base.rangeText} sub={[ro.base.holdsPrice ? HOLDS_PRICE_TAG : null, magnetOutside ? `magnet path to ${fmtK(baseTgt)} sits outside the bull/bear range` : null].filter(Boolean).join(" · ") || undefined} color={COLORS.base} />
-      <RailRow label={ro.bear.label} value={ro.bear.rangeText} sub={[ro.bear.holdsPrice ? HOLDS_PRICE_TAG : null, targetOddsText(horizon, "bear")].filter(Boolean).join(" · ") || undefined} color={COLORS.bear} />
+      <RailDivider label={a.scenarioProbSource === "risk-neutral-implied" ? "odds of the close (priced by options)" : "odds of the close (hand-set, not priced)"} />
+      {/* One set of odds: each is for the price its path ends at (bull: that price or higher; bear: that price or
+          lower; base: between the two). Under bull and bear, the odds of touching that price before the view ends. */}
+      <RailRow label={ro.bull.label} value={ro.bull.rangeText} sub={touchOddsText(horizon, "bull")} color={COLORS.bull} />
+      <RailRow label={ro.base.label} value={ro.base.rangeText} sub="the base path is drawn flat at the price now" color={COLORS.base} />
+      <RailRow label={ro.bear.label} value={ro.bear.rangeText} sub={touchOddsText(horizon, "bear")} color={COLORS.bear} />
 
       {/* Downside */}
       <RailDivider label="support" />
@@ -763,23 +762,14 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
 
 // ─── Scenario legend bottom strip ─────────────────────────────────────────────
 
-// Probability shown next to a PATH target: the path's own odds when they are
-// options-implied (halfway partition of path targets), else the audit split.
-function pathPct(h: ModelHorizon, kind: "bull" | "base" | "bear", fallback: number): number {
+// Beside the odds of a close at or beyond a path's end: the odds of touching that price at some point before
+// the view ends. Risk-neutral, and only where the server states them (it withholds them with the reason when
+// its rule of thumb does not apply).
+function touchOddsText(h: ModelHorizon, kind: "bull" | "bear"): string | undefined {
   const p = h.paths.find((x) => x.kind === kind);
-  return p && p.probabilitySource === "risk-neutral-implied" ? Math.round(p.probability * 100) : fallback;
-}
-
-// Target-specific odds next to the region odds: P(close at or beyond the
-// path target) and P(touch it before the horizon), both risk-neutral and
-// only when the implied distribution was usable. Region odds answer "where
-// does it close", these answer "does it get there".
-function targetOddsText(h: ModelHorizon, kind: "bull" | "bear"): string | undefined {
-  const p = h.paths.find((x) => x.kind === kind);
-  if (!p || p.probabilitySource !== "risk-neutral-implied" || p.pCloseBeyond == null) return undefined;
-  // Touch odds only where the reflection rule applies (close-beyond under 50%); otherwise say so.
-  const touch = p.pTouch != null ? ` · touches it at some point ${Math.round(p.pTouch * 100)}%` : p.touchWithheld ? ` · touch not stated: ${p.touchWithheld}` : "";
-  return `closes at or ${kind === "bull" ? "above" : "below"} the target ${Math.round(p.pCloseBeyond * 100)}%${touch}`;
+  if (!p || p.probabilitySource !== "risk-neutral-implied") return undefined;
+  // The figure is twice the printed close odds, with "about" and the rule named (shared/modelChartWords.ts touchOddsWords).
+  return p.pTouch != null ? touchOddsWords(h.audit.scenarioProb[kind]) ?? undefined : p.touchWithheld ? `touch not stated: ${p.touchWithheld}` : undefined;
 }
 
 function scenarioSourceLabel(src: ModelAudit["scenarioProbSource"]): string {
@@ -795,58 +785,37 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
   const a = horizon.audit;
   const probs = a.scenarioProb;
   const spot = horizon.spot;
-
-  const bullPath = horizon.paths.find(p => p.kind === "bull");
-  const basePath = horizon.paths.find(p => p.kind === "base");
-  const bearPath = horizon.paths.find(p => p.kind === "bear");
-
-  const zg = horizon.levels.find(l => l.kind === "zeroGamma")?.price;
-  const cw = horizon.levels.find(l => l.kind === "callWall")?.price;
-  const pw = horizon.levels.find(l => l.kind === "putWall")?.price;
-  const charmZ = a.charmZero;
-  const lg = {
-    bull: rangeOdds(horizon.paths, "bull", spot, probs.bull),
-    base: rangeOdds(horizon.paths, "base", spot, probs.base),
-    bear: rangeOdds(horizon.paths, "bear", spot, probs.bear),
+  const t = a.scenarioTargets;
+  const move = t?.horizonEM ?? a.expectedMove?.oneSigma ?? null;
+  // The marked levels past a path's end, nearest first: where the bull and bear paths used to end before 2026-12-07.
+  const pastOf = (kind: "bull" | "bear", end: number) => horizon.levels
+    .filter((l) => !LEAD_SKIP_KINDS.includes(l.kind) && (kind === "bull" ? l.price > end + 0.5 : l.price < end - 0.5))
+    .sort((x, y) => Math.abs(x.price - end) - Math.abs(y.price - end))
+    .map((l) => ({ name: modelLevelTag(l.kind), price: l.price }));
+  const line = (kind: "bull" | "base" | "bear") => {
+    const p = horizon.paths.find((x) => x.kind === kind);
+    if (!p) return null;
+    return scenarioLine({
+      kind, spot, target: p.target, bullEnd: t?.bull ?? null, bearEnd: t?.bear ?? null, move, moveSource: a.expectedMove?.source ?? null,
+      horizon: horizon.horizon, pct: probs[kind], oddsSource: a.scenarioProbSource ?? "hand-set-heuristic",
+      pTouch: p.pTouch ?? null, touchWithheld: p.touchWithheld ?? null, past: kind === "base" ? [] : pastOf(kind, p.target),
+    });
   };
+  const bull = line("bull"), base = line("base"), bear = line("bear");
 
   return (
     <div className="space-y-0.5 border-t border-border/40 pt-2 font-mono text-[11px]">
       <div className="text-[11px] uppercase tracking-widest text-muted-foreground" title={a.scenarioProbNote}>
         Scenario projections · {scenarioSourceLabel(a.scenarioProbSource)}
       </div>
-      {bullPath && (
-        <div className="text-green-400">
-          BULL path · {lg.bull.label}{lg.bull.holdsPrice ? ` (${HOLDS_PRICE_TAG})` : ""}{targetOddsText(horizon, "bull") ? ` (${targetOddsText(horizon, "bull")})` : ""} → clears {zg ? `the turning point ${fmtK(zg)}` : "resistance"}
-          {charmZ ? ` and the time-decay flip ${fmtK(charmZ)}` : ""}
-          {cw ? ` → the ceiling ${fmtK(cw)}` : ""}
-          {" → closes "}
-          <span className="text-green-300">{fmtK(bullPath.target * 0.999)}-{fmtK(bullPath.target * 1.001)}</span>
-        </div>
-      )}
-      {basePath && (
-        <div className="text-cyan-400">
-          {basePath.name === "MAGNET"
-            ? <>{lg.base.label}{lg.base.holdsPrice ? ` (${HOLDS_PRICE_TAG})` : ""} (close {basePath.region ? `${fmtK(basePath.region.lo ?? spot)}-${fmtK(basePath.region.hi ?? spot)}` : "around spot"}) · MAGNET path to <span className="text-cyan-300">{fmtK(basePath.target)}</span>, outside the bull/bear range (no probability of its own)</>
-            : <>BASE path · {lg.base.label}{lg.base.holdsPrice ? ` (${HOLDS_PRICE_TAG})` : ""} → chops {fmtK(spot * 0.997)}-{fmtK(spot * 1.003)}{zg == null ? "" : spot * 1.003 <= zg ? ` under the turning point ${fmtK(zg)}` : spot * 0.997 >= zg ? ` above the turning point ${fmtK(zg)}` : ` around the turning point ${fmtK(zg)}`}
-              {" → closes "}
-              <span className="text-cyan-300">{fmtK(basePath.target * 0.999)}-{fmtK(basePath.target * 1.001)}</span></>}
-        </div>
-      )}
-      {bearPath && (
-        <div className="text-red-400">
-          BEAR path · {lg.bear.label}{lg.bear.holdsPrice ? ` (${HOLDS_PRICE_TAG})` : ""}{targetOddsText(horizon, "bear") ? ` (${targetOddsText(horizon, "bear")})` : ""} → breaks {pw ? `the floor ${fmtK(pw)}` : "support"} → swings widen
-          {" → closes "}
-          <span className="text-red-300">{fmtK(bearPath.target * 0.999)}-{fmtK(bearPath.target * 1.001)}</span>
-        </div>
-      )}
-      {/* the same three words would otherwise carry two different sets of numbers on this tab */}
-      {lg.bull.position && (
-        <details className="pt-1 font-sans text-[11px] normal-case leading-snug tracking-normal text-muted-foreground">
-          <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">Why this tab shows two sets of odds</summary>
-          <div data-testid="models-two-odds-note">{TWO_ODDS_NOTE}</div>
-        </details>
-      )}
+      {/* Each line: where the path ends, the odds of that same price, and the marked levels past it (shared/modelChartWords.ts scenarioLine). */}
+      {bull && <div className="text-green-400" data-testid="models-scenario-bull">{bull}</div>}
+      {base && <div className="text-cyan-400" data-testid="models-scenario-base">{base}</div>}
+      {bear && <div className="text-red-400" data-testid="models-scenario-bear">{bear}</div>}
+      <details className="pt-1 font-sans text-[11px] normal-case leading-snug tracking-normal text-muted-foreground">
+        <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What each of the three odds is for</summary>
+        <div data-testid="models-one-odds-note">{ONE_ODDS_NOTE}</div>
+      </details>
     </div>
   );
 }
@@ -1046,7 +1015,10 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
 
 // ─── Main chart with projection paths ────────────────────────────────────────
 
-function ModelChart({ horizon }: { horizon: ModelHorizon }) {
+/** The lead banner's answer, handed down so the chart draws the same price and glows the same level. */
+interface LeadForChart { nearestKind: string | null; price: number; atMs: number }
+
+function ModelChart({ horizon, lead }: { horizon: ModelHorizon; lead?: LeadForChart | null }) {
   const a = horizon.audit;
   // The move band is one expected move of THIS view either side of the price: the same figure the
   // BULL / BASE / BEAR targets are built from (server/models.ts scenarioTargets).
@@ -1061,6 +1033,12 @@ function ModelChart({ horizon }: { horizon: ModelHorizon }) {
         gammaZone={a.gammaZone}
         move={move}
         moveSource={a.expectedMove?.source ?? null}
+        odds={a.scenarioProb}
+        oddsSource={a.scenarioProbSource ?? "hand-set-heuristic"}
+        nearestKind={lead ? lead.nearestKind : undefined}
+        livePrice={lead?.price ?? null}
+        livePriceAtMs={lead?.atMs ?? null}
+        modelAtMs={a.asOf * 1000}
         levelColor={levelColor}
       />
     </div>
@@ -1202,14 +1180,8 @@ function EventBand({ horizon }: { horizon: ModelHorizon }) {
 
 function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
   const spot = horizon.spot;
-  // The percentage beside a close target is the odds of its price RANGE, named by position (shared/scenarioRegions.ts).
-  const chipOdds = (kind: "bull" | "base" | "bear", fallback: number) => {
-    const r = rangeOdds(horizon.paths, kind, spot, fallback);
-    return r.position ? `${r.position} range ${r.pct}%${r.holdsPrice ? " · price is here" : ""}` : `${r.pct}%`;
-  };
-  const chipRanges = rangeOdds(horizon.paths, "bull", spot, 0).position != null;
-  // A MAGNET base path targets a price outside the middle range, so the chip names it and carries no odds.
-  const baseIsMagnet = horizon.paths.find((p) => p.kind === "base")?.name === "MAGNET";
+  // The percentage beside a path end is the odds of a close at or beyond that same price (in between, for the base path).
+  const chipOdds = (kind: "bull" | "base" | "bear") => closeOdds(kind, horizon.audit.scenarioProb, horizon.audit.scenarioTargets).chip;
   const a = horizon.audit;
   const levels = horizon.levels;
 
@@ -1357,31 +1329,31 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
       )}
 
       {a.closeTargets && (
-        <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border/20 pt-1" title={chipRanges ? TWO_ODDS_NOTE : undefined}>
-          {/* Was "Close": these are where the three paths end (each a level), not a forecast of the close. */}
+        <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border/20 pt-1" title={ONE_ODDS_NOTE}>
+          {/* Where the three paths end: one expected move above the price, the price, one below. Not a forecast of the close. */}
           <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground w-24 whitespace-nowrap">Path ends</span>
           {a.closeTargets.bull && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bull}55`, background: `${COLORS.bull}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bull }} />
               <span className="uppercase tracking-wide" style={{ color: COLORS.bull }}>Bull</span>
-              <span className="font-semibold text-foreground">~{fmtK(a.closeTargets.bull.price)}</span>
-              <span className="text-muted-foreground" data-testid="close-chip-odds-bull">{chipOdds("bull", a.closeTargets.bull.prob)}</span>
+              <span className="font-semibold text-foreground">{fmtK(a.closeTargets.bull.price)}</span>
+              <span className="text-muted-foreground" data-testid="close-chip-odds-bull">{chipOdds("bull")}</span>
             </div>
           )}
           {a.closeTargets.base && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.base}55`, background: `${COLORS.base}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.base }} />
-              <span className="uppercase tracking-wide" style={{ color: COLORS.base }}>{baseIsMagnet ? "Magnet" : "Base"}</span>
-              <span className="font-semibold text-foreground">~{fmtK(a.closeTargets.base.price)}</span>
-              <span className="text-muted-foreground" data-testid="close-chip-odds-base">{baseIsMagnet ? "path target, no odds of its own" : chipOdds("base", a.closeTargets.base.prob)}</span>
+              <span className="uppercase tracking-wide" style={{ color: COLORS.base }} title="The base path is drawn flat at the price now">Base (flat)</span>
+              <span className="font-semibold text-foreground">{fmtK(a.closeTargets.base.price)}</span>
+              <span className="text-muted-foreground" data-testid="close-chip-odds-base">{chipOdds("base")}</span>
             </div>
           )}
           {a.closeTargets.bear && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bear}55`, background: `${COLORS.bear}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bear }} />
               <span className="uppercase tracking-wide" style={{ color: COLORS.bear }}>Bear</span>
-              <span className="font-semibold text-foreground">~{fmtK(a.closeTargets.bear.price)}</span>
-              <span className="text-muted-foreground" data-testid="close-chip-odds-bear">{chipOdds("bear", a.closeTargets.bear.prob)}</span>
+              <span className="font-semibold text-foreground">{fmtK(a.closeTargets.bear.price)}</span>
+              <span className="text-muted-foreground" data-testid="close-chip-odds-bear">{chipOdds("bear")}</span>
             </div>
           )}
         </div>
@@ -1392,11 +1364,19 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
 
 // ─── Schwab intraday SPX chart ───────────────────────────────────────────────
 
-function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelHorizon }) {
-  const { data, isLoading } = useQuery<{
-    symbol: string; candles: Array<{ t: number; o: number; h: number; l: number; c: number; v: number }>;
-    price?: number; prevClose?: number; change?: number; changePct?: number;
-  }>({
+interface IntradayTape {
+  symbol: string; candles: Array<{ t: number; o: number; h: number; l: number; c: number; v: number }>;
+  price?: number | null; prevClose?: number; change?: number; changePct?: number;
+  /** When the source produced the bars (epoch ms), and whether they are a stored or last-session copy. */
+  dataAsOfMs?: number | null; stale?: boolean; lastSession?: boolean;
+}
+
+/**
+ * The intraday tape under the header (5-minute bars, re-read every 15 seconds in the session). One query key,
+ * so the tape chart and the lead banner share one request and one poll: the banner adds no loop of its own.
+ */
+function useIntradayTape(symbol: string, enabled = true) {
+  return useQuery<IntradayTape>({
     queryKey: ["/api/ohlc", symbol, "1D", "5m"],
     queryFn: async () => {
       const r = await apiRequest(
@@ -1407,7 +1387,32 @@ function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelH
     },
     refetchInterval: livePoll(15_000),
     staleTime: 10_000,
+    enabled,
   });
+}
+
+/** The views that draw the intraday tape: the banner reads its price there and nowhere else. */
+function tapeShown(horizon: Horizon, symbol: string): boolean {
+  return (horizon === "daily" || horizon === "weekly") && symbol === "^GSPC";
+}
+
+/**
+ * The freshest price already on the page for the lead banner: the tape's last price when the tape is on this
+ * view and its read is newer than the model's, else the model's own price at the model's read time. It keeps
+ * the last tape read if the tape stops answering; the banner judges the price's age itself (leadStatus, nowMs)
+ * and stops saying LIVE once it is more than two minutes old.
+ */
+export function freshestPrice(modelSpot: number, modelAtMs: number, tape: IntradayTape | null | undefined): { price: number; atMs: number; from: "tape" | "model" } {
+  const last = tape?.candles?.length ? tape.candles[tape.candles.length - 1] : null;
+  const tapePrice = tape?.price, tapeAt = tape?.dataAsOfMs;
+  const price = typeof tapePrice === "number" && Number.isFinite(tapePrice) ? tapePrice : last?.c;
+  const atMs = typeof tapeAt === "number" && Number.isFinite(tapeAt) ? tapeAt : last ? last.t * 1000 : null;
+  if (typeof price === "number" && Number.isFinite(price) && price > 0 && atMs != null && atMs > modelAtMs) return { price, atMs, from: "tape" };
+  return { price: modelSpot, atMs: modelAtMs, from: "model" };
+}
+
+function SpxIntradayChart({ symbol, horizon }: { symbol: string; horizon: ModelHorizon }) {
+  const { data, isLoading } = useIntradayTape(symbol);
 
   const candles = data?.candles ?? [];
   const spot = horizon.spot;
@@ -1931,7 +1936,7 @@ export function levelSourceLine(ls: LevelSourceView): string {
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
 }
 
-function ModelView({ horizon, session, stale = false, symbol }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string }) {
+function ModelView({ horizon, session, stale = false, symbol, lead }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; lead?: LeadForChart | null }) {
   const a = horizon.audit;
   const timeStr = etTime(a.asOf);
   const probs = a.scenarioProb;
@@ -2006,7 +2011,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
           horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
         }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
         <span>·</span>
-        <span title={horizon.paths.some((p) => p.probabilitySource === "risk-neutral-implied" && p.region) ? TWO_ODDS_NOTE : undefined} data-testid="models-headline-odds">BEAR {probs.bear}% / BASE {probs.base}% / BULL {probs.bull}% {probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
+        <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">BEAR {probs.bear}% / BASE {probs.base}% / BULL {probs.bull}% {probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
       </div>
 
       {/* Batcave #3 + #4 — recal tracking + DoD term structure strip */}
@@ -2065,7 +2070,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
       )}
 
       {/* ── Schwab intraday tape (SPX only, daily/weekly views) ── */}
-      {(horizon.horizon === "daily" || horizon.horizon === "weekly") && symbol === "^GSPC" && (
+      {tapeShown(horizon.horizon, symbol) && (
         <SpxIntradayChart symbol={symbol} horizon={horizon} />
       )}
 
@@ -2082,7 +2087,7 @@ function ModelView({ horizon, session, stale = false, symbol }: { horizon: Model
           <div className="flex gap-0 overflow-hidden">
             <div className="flex-1 min-w-0 p-3">
               {horizon.horizon === "weekly" && <EventBand horizon={horizon} />}
-              <ModelChart horizon={horizon} />
+              <ModelChart horizon={horizon} lead={lead} />
               <LevelsStrip horizon={horizon} />
               <ScenarioLegend horizon={horizon} />
               <MMMatrixHeatmap horizon={horizon} />
@@ -2152,6 +2157,12 @@ export default function ModelsPanel() {
   }, [data?.asOf, now]);
 
   const active = data?.horizons[horizon];
+
+  // The lead banner: the level nearest the freshest price on the page, and the next one on the other side.
+  // The same answer picks the level that glows on the chart.
+  const tape = useIntradayTape(symbol, !!active && tapeShown(horizon, symbol));
+  const livePrice = active ? freshestPrice(active.spot, active.audit.asOf * 1000, tapeShown(horizon, symbol) ? tape.data : null) : null;
+  const lead = useMemo(() => modelLead(livePrice?.price ?? null, active?.levels ?? []), [livePrice?.price, active?.levels]);
 
   return (
     <div className="space-y-3" data-testid="models-panel">
@@ -2271,9 +2282,25 @@ export default function ModelsPanel() {
           <div className="mt-1">{summarizeModelWarnings(data.warnings, symbol === "^GSPC" ? "SPX" : symbol)}</div>
         </div>
       )}
+      {active && livePrice && (
+        <ErrorBoundary label="Models lead">
+          <ModelLeadBanner
+            symbolLabel={symbol === "^GSPC" ? "SPX" : "SPY"}
+            viewLabel={horizon === "daily" ? "day" : horizon === "weekly" ? "week" : horizon === "monthly" ? "month" : "3 months"}
+            lead={lead}
+            levelSource={active.levelSource ?? null}
+            status={{
+              session: data!.session, stale: (data as any).stale === true, chainStale: (active as any).chainStale ?? null,
+              levelsAtMs: (active as any).chainAsOfMs ?? active.audit.asOf * 1000, priceAtMs: livePrice.atMs, priceFrom: livePrice.from,
+              // The 30-second clock that already drives "UPDATED Xm ago": the pill stops saying LIVE when the price goes old.
+              nowMs: now,
+            }}
+          />
+        </ErrorBoundary>
+      )}
       {active && (
         <ErrorBoundary label="BATCAVE Model View">
-          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} />
+          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} />
         </ErrorBoundary>
       )}
 

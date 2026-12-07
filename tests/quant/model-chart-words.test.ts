@@ -2,8 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  chartPoints, chartPrice, fullDate, moreLevelsNote, moveBandCaption, moveName, movePeriod, oddsPlainNote,
-  pathEndLabel, pathLegendLine, pathName, pathsCaption,
+  chartPoints, chartPrice, fullDate, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, movePeriod, oddsPlainNote,
+  pathEndIs, pathEndLabel, pathLegendLine, pathName, pathsCaption, scenarioLine, touchOddsWords,
 } from "../../shared/modelChartWords";
 import { defineLevel } from "../../shared/levelGlossary";
 import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
@@ -14,19 +14,63 @@ const clean = (s: string) => {
   assert.doesNotMatch(s, /!|sigma|SVI|risk-neutral|ATM|straddle|sqrt|0DTE/, s);
 };
 
-test("a path's end says its value, the level it is, and how far past the move it runs", () => {
-  const magnet = { kind: "base" as const, target: 7486, aimKind: "dominantMag", baseOutside: true, outsideBy: 121, move: 68, moveSource: "vix-scaled" as const, horizon: "daily" as const };
-  assert.deepEqual(pathEndLabel(magnet), { head: "MAGNET PATH 7,486", aim: "to strongest pin", outside: "121 pts past the move" });
-  assert.equal(pathLegendLine(magnet), "Magnet path runs to the strongest pin, 7,486. That is 121 points past the session's estimated move of 68 either way. It ends outside the bull and bear ends, so the middle odds are not about this line.");
-  const bear = { kind: "bear" as const, target: 7250, aimKind: "downsidePivot", outsideBy: 0, move: 68, moveSource: "0dte-straddle" as const, horizon: "daily" as const };
-  assert.deepEqual(pathEndLabel(bear), { head: "BEAR PATH 7,250", aim: "to downside target", outside: null });
-  assert.equal(pathLegendLine(bear), "Bear path runs to the downside target, 7,250. Inside the session's priced move of 68 either way.");
-  const capped = { kind: "bear" as const, target: 7078.09, aimKind: null, outsideBy: 150.9, move: 68, moveSource: "implied-atm" as const, horizon: "weekly" as const };
-  assert.equal(pathEndLabel(capped).aim, "no level behind it");
-  assert.equal(pathLegendLine(capped), "Bear path runs to 7,078. No level sits behind that number: it is a set distance from the price. That is 151 points past this week's priced move of 68 either way.");
-  assert.equal(pathLegendLine({ kind: "bull", target: 7434, aimKind: "upsidePivot", outsideBy: null }), "Bull path runs to the upside target, 7,434.", "no move known: nothing is claimed about it");
+// 2026-12-07: this test used to pin "MAGNET PATH 7,486 / to strongest pin / 121 pts past the move" and "Bear path runs
+// to the downside target". The paths now end at the move, so a path's words are about that price and its odds.
+test("a path's end says its value, that it is the edge of the move, and the odds of that same price", () => {
+  // Read live 2026-12-07: price 7,249, priced move 51 points; odds 16 / 68 / 16.
+  const live = { move: 51, moveSource: "0dte-straddle" as const, horizon: "daily" as const, bullEnd: 7300, bearEnd: 7198, oddsSource: "risk-neutral-implied" as const };
+  const bull = { ...live, kind: "bull" as const, target: 7300, pct: 16 };
+  const base = { ...live, kind: "base" as const, target: 7249, pct: 68 };
+  const bear = { ...live, kind: "bear" as const, target: 7198, pct: 16 };
+  assert.deepEqual(pathEndLabel(bull), { head: "BULL PATH 7,300", aim: "top of the move", aim2: null });
+  // Review, 2026-12-07: "holds at the price" read as a forecast that the price holds. The line is drawn flat.
+  assert.deepEqual(pathEndLabel(base), { head: "BASE PATH 7,249", aim: "drawn flat", aim2: "at the price now" });
+  assert.equal(pathEndIs("base", "0dte-straddle"), "drawn flat at the price now");
+  assert.deepEqual(pathEndLabel(bear), { head: "BEAR PATH 7,198", aim: "bottom of the move", aim2: null });
+  assert.equal(pathLegendLine(bull), "Bull path ends at 7,300: the price plus the session's priced move of 51 points. Option prices imply 16% odds of a close at or above it. Not a forecast.");
+  assert.equal(pathLegendLine(base), "Base path is drawn flat at the price now, 7,249. Option prices imply 68% odds of a close between 7,198 and 7,300. Not a forecast.");
+  assert.equal(pathLegendLine(bear), "Bear path ends at 7,198: the price minus the session's priced move of 51 points. Option prices imply 16% odds of a close at or below it. Not a forecast.");
+  // A move that is an estimate from the fear gauge says so, on the label and in the sentence; hand-set odds say they are hand-set.
+  const est = { kind: "bull" as const, target: 7317, move: 68, moveSource: "vix-scaled" as const, horizon: "weekly" as const, pct: 30, oddsSource: "hand-set-heuristic" as const };
+  assert.equal(pathEndIs("bull", "vix-scaled"), "estimated top");
+  assert.equal(pathEndIs("bear", "fixed-fallback"), "assumed bottom");
+  assert.equal(pathLegendLine(est), "Bull path ends at 7,317: the price plus this week's estimated move of 68 points (a fallback from the VIX, the fear gauge, not option prices). Hand-set odds of a close at or above it: 30%. Not read from option prices.");
+  assert.match(pathLegendLine({ ...est, moveSource: "fixed-fallback" }), /assumed move of 68 points \(a fixed 1% stand-in: the VIX and option prices are both missing\)/);
+  assert.equal(pathLegendLine({ kind: "bull", target: 7434 }), "Bull path ends at 7,434.", "no move and no odds known: nothing is claimed about either");
   assert.equal(pathName("base"), "BASE PATH");
-  for (const s of [pathLegendLine(magnet), pathLegendLine(bear), pathLegendLine(capped)]) clean(s);
+  assert.equal(levelPastMove(48.6), "49 pts past the move");
+  assert.equal(levelPastMove(0.4), null);
+  assert.equal(levelPastMove(null), null);
+  for (const s of [pathLegendLine(bull), pathLegendLine(base), pathLegendLine(bear), pathLegendLine(est)]) { clean(s); assert.doesNotMatch(s, /\bwill\b|magnet/i, s); }
+});
+
+test("a scenario line names the path's end, the odds of that price, and the marked levels past it", () => {
+  const live = { spot: 7249, move: 51, moveSource: "0dte-straddle" as const, horizon: "daily" as const, bullEnd: 7300, bearEnd: 7198, oddsSource: "risk-neutral-implied" as const };
+  assert.equal(
+    scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: 0.32, past: [{ name: "CEILING", price: 7330 }, { name: "UPSIDE TARGET", price: 7348 }] }),
+    "BULL path · ends at 7,300, the top of the session's priced move (51 points above the price) · a close at or above it: 16% (what option prices imply, not a forecast) · touches it at some point: about 32% (roughly twice the close odds; a rule of thumb that holds only when option prices are centred on the price) · marked levels past it: ceiling 7,330 (30 pts past the move), upside target 7,348 (48 pts past the move)");
+  assert.equal(scenarioLine({ ...live, kind: "base", target: 7249, pct: 68 }), "BASE path · drawn flat at the price now, 7,249 · a close between 7,198 and 7,300: 68% (what option prices imply, not a forecast)");
+  assert.equal(
+    scenarioLine({ ...live, kind: "bear", target: 7198, pct: 16, touchWithheld: "option prices lean to one side of the current price", past: [{ name: "FLOOR", price: 7161 }] }),
+    "BEAR path · ends at 7,198, the bottom of the session's priced move (51 points below the price) · a close at or below it: 16% (what option prices imply, not a forecast) · touch odds not stated: option prices lean to one side of the current price · marked levels past it: floor 7,161 (37 pts past the move)");
+  const hand = scenarioLine({ ...live, kind: "bull", target: 7300, pct: 30, oddsSource: "hand-set-heuristic", moveSource: "vix-scaled", pTouch: 0.5 });
+  assert.equal(hand, "BULL path · ends at 7,300, the top of the session's estimated move (51 points above the price) · a close at or above it: 30% (hand-set, not read from option prices)");
+  for (const s of [hand]) { clean(s); assert.doesNotMatch(s, /\bwill\b|→|clears|breaks|holds at/); }
+  // The touch figure is twice the percent printed beside it, never the server's unrounded figure: 16% never sits beside 31% or 33%.
+  assert.match(scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: 0.3349 }), /a close at or above it: 16% \(what option prices imply, not a forecast\) · touches it at some point: about 32% \(roughly twice the close odds;/);
+  assert.equal(touchOddsWords(16), "touches it at some point: about 32% (roughly twice the close odds; a rule of thumb that holds only when option prices are centred on the price)");
+  assert.match(touchOddsWords(60) ?? "", /about 100%/);
+  assert.equal(touchOddsWords(null), null);
+  assert.doesNotMatch(scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: null }), /touches/, "the server did not state it: no figure");
+});
+
+test("when the price line is a newer read than the model's price, the chart says which is which and when", () => {
+  const at = (h: number, m: number) => Date.UTC(2026, 11, 7, h + 5, m);
+  assert.equal(livePriceNote(7246.2, 7240.1, at(13, 56), at(13, 54)),
+    "The price line is 7,246, read at 1:56 PM ET. The paths and the shaded band start from 7,240, the price when the model was last built at 1:54 PM ET. Distances beside the levels are from the price line.");
+  assert.equal(livePriceNote(7240.3, 7240.1, at(13, 56), at(13, 54)), null, "the same printed price: nothing to explain");
+  assert.equal(livePriceNote(null, 7240.1), null);
+  assert.match(livePriceNote(7246.2, 7240.1) ?? "", /^The price line is 7,246, read after the model was built\. The paths and the shaded band start from 7,240, the price when the model was last built\. /);
 });
 
 test("the band is called what it is: priced, estimated or assumed", () => {
@@ -40,9 +84,10 @@ test("the band is called what it is: priced, estimated or assumed", () => {
   assert.equal(moveBandCaption(68.2, "vix-scaled", "daily"), "Shaded band: the session's estimated move, 68 points either way. Option prices for it are not in, so it is a fallback from the VIX (the fear gauge).");
   assert.match(moveBandCaption(6.8, "fixed-fallback", "weekly") ?? "", /this week's assumed move, 6\.8 points either way\. The VIX and option prices are both missing/);
   assert.equal(moveBandCaption(null, "vix-scaled", "daily"), null);
-  assert.equal(pathsCaption(true, "vix-scaled"), "Each path is drawn from level to level. A level is a marker in the model, not a forecast. Between now and its end, a path's shape is drawn, not estimated. Solid holds inside the estimated move. Faint runs past it.");
-  assert.equal(pathsCaption(false, null), "Each path is drawn from level to level. A level is a marker in the model, not a forecast. Between now and its end, a path's shape is drawn, not estimated.");
-  assert.doesNotMatch(pathsCaption(true, null), /a target/, "a level is not called something to aim at");
+  // 2026-12-07: no path is drawn from level to level and none runs faint past the move.
+  assert.equal(pathsCaption("vix-scaled"), "Each path ends at the price its odds are for: one estimated move above the price, the price itself, one estimated move below. Between now and its end, a path is a straight line: drawn, not estimated. A level is a marker in the model, not a forecast and not a path end.");
+  assert.match(pathsCaption(null), /one priced move above the price/);
+  assert.doesNotMatch(pathsCaption(null), /a target|Faint|level to level/, "a level is not called something to aim at");
   assert.equal(moreLevelsNote(5), "5 more levels in the list below.");
   assert.equal(moreLevelsNote(1), "1 more level in the list below.");
   assert.equal(moreLevelsNote(0), null);
@@ -61,6 +106,7 @@ test("the odds note keeps every fact of the technical one, in plain words", () =
   const t = all(n.lines);
   assert.match(t, /what option prices imply\. They are not a forecast\./);
   assert.match(t, /Bull is a close at or above 7,365\. Bear is a close at or below 7,229\. Base is anything in between\./);
+  assert.match(t, /Each path on the chart ends at the price its odds are for: the bull and bear lines at those two prices, the base line at the current price\./);
   assert.match(t, /smooth curve fitted to the option prices for this view's expiry/);
   assert.match(t, /Same-day option prices are not available right now, so that size is a fallback: the VIX \(the fear gauge\) scaled to one day, times 0\.55\./);
   assert.match(t, /The 0\.55 is a hand-set figure/);

@@ -5,7 +5,8 @@
 // hedge that keeps a line true said once ("priced", "not a forecast", "tends to"). Labels and one-line
 // reads are sharp; explanations are plain full sentences. Never an instruction to trade.
 
-import { modelLevelTag } from "./modelLevelWords";
+
+import { etTime } from "./etTime";
 
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 /** A price the way the chart prints it: whole points with a comma at 1,000 and over, two decimals under. */
@@ -17,9 +18,9 @@ export type PathKind = "bull" | "base" | "bear";
 export type MoveSource = "0dte-straddle" | "implied-atm" | "vix-scaled" | "fixed-fallback";
 export type MoveHorizon = "daily" | "weekly" | "monthly" | "quarterly";
 
-/** The name drawn at a path's end. A base path that ends outside the bull and bear ends is a path to a level: the magnet path. */
-export function pathName(kind: PathKind, baseOutside = false): string {
-  return kind === "bull" ? "BULL PATH" : kind === "bear" ? "BEAR PATH" : baseOutside ? "MAGNET PATH" : "BASE PATH";
+/** The name drawn at a path's end. (Until 2026-12-07 a base path that ended on a far level was called the magnet path; no path ends on a level now.) */
+export function pathName(kind: PathKind): string {
+  return kind === "bull" ? "BULL PATH" : kind === "bear" ? "BEAR PATH" : "BASE PATH";
 }
 
 /** How each path is drawn, in words, so the three can be told apart without colour. */
@@ -39,49 +40,139 @@ export function movePeriod(h: MoveHorizon | null | undefined): string {
   return h === "weekly" ? "this week's" : h === "monthly" ? "this month's" : h === "quarterly" ? "this quarter's" : "the session's";
 }
 
+export type OddsSource = "risk-neutral-implied" | "hand-set-heuristic";
+
 export interface PathEndIn {
   kind: PathKind;
+  /** Where the path ends: the price plus one move (bull), the price (base), the price minus one move (bear). */
   target: number;
-  /** The level the end point is (shared/modelChartLayout.ts pathAim), or null when it is not a level. */
-  aimKind: string | null;
-  baseOutside?: boolean;
-  /** Points past the edge of the move band; null when the band is not known. */
-  outsideBy: number | null;
+  /** The other two ends, for the base line's range. */
+  bullEnd?: number | null;
+  bearEnd?: number | null;
+  /** One move of this view, in points; null when it is not known. */
   move?: number | null;
   moveSource?: MoveSource | null;
   horizon?: MoveHorizon | null;
+  /** The odds printed for this path, in whole percent, and where they come from. */
+  pct?: number | null;
+  oddsSource?: OddsSource | null;
 }
 
-/** The label at a path's end: its name and end value, the level it ends on, and how far past the move it is. */
-export function pathEndLabel(i: PathEndIn): { head: string; aim: string; outside: string | null } {
-  return {
-    head: `${pathName(i.kind, i.baseOutside)} ${chartPrice(i.target)}`,
-    aim: i.aimKind ? `to ${modelLevelTag(i.aimKind).toLowerCase()}` : "no level behind it",
-    outside: i.outsideBy != null && i.outsideBy > 0.5 ? `${chartPoints(i.outsideBy)} pts past the move` : null,
-  };
+/**
+ * What a path's end is, short enough for the phone's gutter: "top of the move" / "bottom of the move" when
+ * the move is priced from options, "estimated top" / "assumed bottom" when it is a stand-in, and "drawn flat
+ * at the price now" for the base path (two short lines on the chart: pathEndLabel).
+ */
+export function pathEndIs(kind: PathKind, source: MoveSource | null | undefined): string {
+  // "Drawn flat", not "holds": the line is a drawing at today's price, not a claim that the price stays there.
+  if (kind === "base") return "drawn flat at the price now";
+  const edge = kind === "bull" ? "top" : "bottom";
+  return source === "vix-scaled" ? `estimated ${edge}` : source === "fixed-fallback" ? `assumed ${edge}` : `${edge} of the move`;
 }
 
-/** One legend line per path: where it runs, that the end is a level and not a forecast, and how it sits against the move. */
+/** The label at a path's end: its name and end value, and what that end is. */
+export function pathEndLabel(i: PathEndIn): { head: string; aim: string; aim2: string | null } {
+  // The base path's words are too long for one line of the phone's gutter, so they are always two.
+  return i.kind === "base"
+    ? { head: `${pathName(i.kind)} ${chartPrice(i.target)}`, aim: "drawn flat", aim2: "at the price now" }
+    : { head: `${pathName(i.kind)} ${chartPrice(i.target)}`, aim: pathEndIs(i.kind, i.moveSource), aim2: null };
+}
+
+/**
+ * The odds of touching a path's end at some point before the view ends. Not read from option prices: it is
+ * twice the close odds (the reflection rule for a walk with no drift), a rule of thumb the server states only
+ * when option prices are centred on the price. Worked from the percent printed beside it, with "about", so
+ * 16% never sits beside 31% or 33%. Null when there are no close odds to double.
+ */
+export function touchOddsWords(closePct: number | null | undefined): string | null {
+  if (!fin(closePct)) return null;
+  return `touches it at some point: about ${Math.min(100, 2 * Math.round(closePct))}% (roughly twice the close odds; a rule of thumb that holds only when option prices are centred on the price)`;
+}
+
+/** What the odds beside a path are the odds of, said about the same price the path ends at. */
+export function pathOddsSentence(i: PathEndIn): string {
+  if (!fin(i.pct)) return "";
+  const what = i.kind === "bull" ? "a close at or above it"
+    : i.kind === "bear" ? "a close at or below it"
+    : fin(i.bearEnd) && fin(i.bullEnd) ? `a close between ${chartPrice(i.bearEnd)} and ${chartPrice(i.bullEnd)}` : "a close between the other two ends";
+  return i.oddsSource === "risk-neutral-implied"
+    ? ` Option prices imply ${Math.round(i.pct)}% odds of ${what}. Not a forecast.`
+    : ` Hand-set odds of ${what}: ${Math.round(i.pct)}%. Not read from option prices.`;
+}
+
+/** Why the move is not a priced one, in a few words; empty when it is priced. */
+function moveCaveat(source: MoveSource | null | undefined): string {
+  return source === "vix-scaled" ? " (a fallback from the VIX, the fear gauge, not option prices)"
+    : source === "fixed-fallback" ? " (a fixed 1% stand-in: the VIX and option prices are both missing)" : "";
+}
+
+/** One legend line per path: where it ends, why there, and the odds of that same price. */
 export function pathLegendLine(i: PathEndIn): string {
-  const name = pathName(i.kind, i.baseOutside);
+  const name = pathName(i.kind);
   const sentence = name.charAt(0) + name.slice(1).toLowerCase();
-  const where = i.aimKind
-    ? `${sentence} runs to the ${modelLevelTag(i.aimKind).toLowerCase()}, ${chartPrice(i.target)}.`
-    : `${sentence} runs to ${chartPrice(i.target)}. No level sits behind that number: it is a set distance from the price.`;
   const mv = moveName(i.moveSource), per = movePeriod(i.horizon);
-  const against = i.outsideBy == null || !fin(i.move) ? ""
-    : i.outsideBy > 0.5 ? ` That is ${chartPoints(i.outsideBy)} points past ${per} ${mv} of ${chartPoints(i.move)} either way.`
-    : ` Inside ${per} ${mv} of ${chartPoints(i.move)} either way.`;
-  const magnet = i.kind === "base" && i.baseOutside ? " It ends outside the bull and bear ends, so the middle odds are not about this line." : "";
-  return `${where}${against}${magnet}`;
+  const where = i.kind === "base"
+    ? `${sentence} is drawn flat at the price now, ${chartPrice(i.target)}.`
+    : fin(i.move) && i.move > 0
+      ? `${sentence} ends at ${chartPrice(i.target)}: the price ${i.kind === "bull" ? "plus" : "minus"} ${per} ${mv} of ${chartPoints(i.move)} points${moveCaveat(i.moveSource)}.`
+      : `${sentence} ends at ${chartPrice(i.target)}.`;
+  return `${where}${pathOddsSentence(i)}`;
 }
 
-/** The line under the three: what a path is, and what the faint part means. */
-export function pathsCaption(anyOutside: boolean, source: MoveSource | null | undefined): string {
+/** The line under the three: what a path is, and that levels are not path ends. */
+export function pathsCaption(source: MoveSource | null | undefined): string {
   // "A marker in the model", not "a target": a target reads as a price to aim a trade at (review, 2026-12-07).
-  // The points between the start and the end are straight steps the chart draws; nothing estimates them.
-  const base = "Each path is drawn from level to level. A level is a marker in the model, not a forecast. Between now and its end, a path's shape is drawn, not estimated.";
-  return anyOutside ? `${base} Solid holds inside the ${moveName(source)}. Faint runs past it.` : base;
+  // The points between the start and the end are a straight line the chart draws; nothing estimates them.
+  return `Each path ends at the price its odds are for: one ${moveName(source)} above the price, the price itself, one ${moveName(source)} below. Between now and its end, a path is a straight line: drawn, not estimated. A level is a marker in the model, not a forecast and not a path end.`;
+}
+
+/**
+ * Said under the chart when the price line is a newer read than the price the model was built at: which is
+ * which, and when each was read. Null when the two print the same.
+ */
+export function livePriceNote(price: number | null | undefined, modelPrice: number | null | undefined, priceAtMs?: number | null, modelAtMs?: number | null): string | null {
+  if (!fin(price) || !fin(modelPrice) || chartPrice(price) === chartPrice(modelPrice)) return null;
+  const at = (ms: number | null | undefined) => (fin(ms) && etTime(ms) ? ` at ${etTime(ms)} ET` : "");
+  return `The price line is ${chartPrice(price)}, read${at(priceAtMs) || " after the model was built"}. The paths and the shaded band start from ${chartPrice(modelPrice)}, the price when the model was last built${at(modelAtMs)}. Distances beside the levels are from the price line.`;
+}
+
+/** "49 pts past the move": the note on a level that sits outside the move band; null inside it or when the move is not known. */
+export function levelPastMove(outsideBy: number | null | undefined): string | null {
+  return fin(outsideBy) && outsideBy > 0.5 ? `${chartPoints(outsideBy)} pts past the move` : null;
+}
+
+export interface ScenarioLineIn extends PathEndIn {
+  spot: number;
+  /** The server's touch odds for the path's end (0..1): only whether it states them is used (touchOddsWords), or the reason it does not. */
+  pTouch?: number | null;
+  touchWithheld?: string | null;
+  /** The marked levels past this path's end, nearest first: name as drawn and price. */
+  past?: Array<{ name: string; price: number }>;
+}
+
+/**
+ * One scenario line under the chart: the path, where it ends, the odds of that same price and where they
+ * come from, and the marked levels that sit past it. Nothing here says the price goes there.
+ */
+export function scenarioLine(i: ScenarioLineIn): string {
+  const tag = i.oddsSource === "risk-neutral-implied" ? "what option prices imply, not a forecast" : "hand-set, not read from option prices";
+  const pct = fin(i.pct) ? `${Math.round(i.pct)}%` : "odds not available";
+  if (i.kind === "base") {
+    const range = fin(i.bearEnd) && fin(i.bullEnd) ? `between ${chartPrice(i.bearEnd)} and ${chartPrice(i.bullEnd)}` : "between the other two ends";
+    return `BASE path · drawn flat at the price now, ${chartPrice(i.target)} · a close ${range}: ${pct} (${tag})`;
+  }
+  const up = i.kind === "bull";
+  const mv = moveName(i.moveSource), per = movePeriod(i.horizon);
+  const end = fin(i.move) && i.move > 0
+    ? `ends at ${chartPrice(i.target)}, the ${up ? "top" : "bottom"} of ${per} ${mv} (${chartPoints(i.move)} points ${up ? "above" : "below"} the price)`
+    : `ends at ${chartPrice(i.target)}`;
+  const touch = i.oddsSource !== "risk-neutral-implied" ? ""
+    : fin(i.pTouch) && touchOddsWords(i.pct) ? ` · ${touchOddsWords(i.pct)}`
+    : i.touchWithheld ? ` · touch odds not stated: ${i.touchWithheld}` : "";
+  const past = (i.past ?? []).filter((l) => fin(l.price)).slice(0, 3)
+    .map((l) => `${l.name.toLowerCase()} ${chartPrice(l.price)} (${chartPoints(Math.abs(l.price - i.target))} pts past the move)`);
+  const pastText = past.length ? ` · marked levels past it: ${past.join(", ")}` : "";
+  return `${up ? "BULL" : "BEAR"} path · ${end} · a close at or ${up ? "above" : "below"} it: ${pct} (${tag})${touch}${pastText}`;
 }
 
 /** The band caption: its size and, when it is not read from same-day option prices, that it is a stand-in. */
@@ -131,6 +222,7 @@ export function oddsPlainNote(i: OddsNoteIn): { lines: string[]; technical: stri
   }
   if (i.targets && fin(i.targets.bull) && fin(i.targets.bear)) {
     lines.push(`Bull is a close at or above ${chartPrice(i.targets.bull)}. Bear is a close at or below ${chartPrice(i.targets.bear)}. Base is anything in between.`);
+    lines.push("Each path on the chart ends at the price its odds are for: the bull and bear lines at those two prices, the base line at the current price.");
   }
   if (i.source === "risk-neutral-implied") lines.push("They are read from a smooth curve fitted to the option prices for this view's expiry.");
   const m = i.move;
