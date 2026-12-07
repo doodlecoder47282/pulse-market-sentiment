@@ -26,8 +26,9 @@ export default function DefineLevel({ label, value, sub, color, roomy = false, c
         // A word inside text is an inline target. Without this the site's touch rule (index.css) forces every button to
         // 44 x 44 px on a phone, which blew a 10 px mark up to a 44 px row (seen live on the Signals tiles: 100 x 44).
         data-tap-exempt
-        // The words can be 10 px tall; an invisible pad above and below enlarges the tap area without changing the layout.
-        className={`relative inline cursor-help after:absolute after:inset-x-0 ${roomy ? "after:-inset-y-3" : "after:-inset-y-1.5"} after:content-[''] appearance-none border-0 bg-transparent p-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary`}
+        // The words can be 10 px tall. Padding makes the button itself at least 24 px tall and wide (the UX audit measures the
+        // real box), and an equal negative margin cancels it in the flow, so the layout does not move.
+        className={`inline-block min-w-[24px] cursor-help ${roomy ? "-my-3 py-3" : "-my-[6px] py-[6px]"} appearance-none border-0 bg-transparent px-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary`}
         aria-label={`What ${d.name.toLowerCase()} means`}
         data-testid={`define-level-${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
       >
