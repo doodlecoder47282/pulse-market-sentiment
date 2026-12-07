@@ -43,7 +43,7 @@ type DbRow = { day: string; saved_ms: number; price: number; pin: number | null;
 // graded_ms is carried: a row with graded_ms set and no close was given up on (no close in the bars), not waiting.
 const rowOf = (r: DbRow): IntoCloseRow => ({ day: r.day, savedMs: r.saved_ms, price: r.price, pin: r.pin, move: r.move, close: r.close, gradedMs: r.graded_ms ?? null });
 
-export interface PricedMoveNow { move: number | null; why: string | null; price: number | null; pin: number | null; expiry: string | null; current: boolean; /** When the option data behind the move was read (epoch ms); null when not known. */ readMs: number | null }
+export interface PricedMoveNow { move: number | null; why: string | null; price: number | null; pin: number | null; expiry: string | null; current: boolean; /** When the option data behind the move was read (epoch ms); null when the chain carried no receive time ("read time not known"). */ readMs: number | null }
 
 /**
  * The move options price for the time left, from today's expiry, and the pin level beside it. `move` is null
@@ -60,7 +60,7 @@ export async function pricedMoveNow(nowMs: number = Date.now()): Promise<PricedM
     // The pin is read from the composed map, so the saved row and the card can never name different strikes.
     const map = composeOdteMap(b, { edition: editionFromEnv() });
     const pin = map.dataState === "no_gex" ? null : map.landmarks.pin;
-    const base = { price: Number.isFinite(b.spot) && b.spot > 0 ? b.spot : null, pin: typeof pin === "number" && Number.isFinite(pin) ? pin : null, expiry: b.expiry ?? null, readMs: Number.isFinite(b.chainReceivedAtMs) ? Number(b.chainReceivedAtMs) : nowMs };
+    const base = { price: Number.isFinite(b.spot) && b.spot > 0 ? b.spot : null, pin: typeof pin === "number" && Number.isFinite(pin) ? pin : null, expiry: b.expiry ?? null, readMs: Number.isFinite(b.chainReceivedAtMs) ? Number(b.chainReceivedAtMs) : null }; // null: the brief says "read time not known"
     const off = (why: string): PricedMoveNow => ({ ...base, move: null, why, current: false });
     if (b.chainStale === true) return off("the option data is a held copy after a failed refresh");
     if (b.session?.state === "closed") return off("the session has closed");

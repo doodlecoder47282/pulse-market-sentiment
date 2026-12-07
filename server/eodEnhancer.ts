@@ -1,9 +1,10 @@
 // The Trade Desk brief's Claude and GPT enhancers: their system prompt and the message they are sent.
 // Personal edition only (/api/eod-setup answers 403 in the investor edition); moved here from server/routes.ts
-// so the message can be tested. Pure, no I/O.
-import { etDate, sessionCloseMs } from "./exchangeCalendar";
-import { etTime } from "./etTime";
-import { LONG_DAY, NO_NEW_ENTRY_MINUTES, okNum, pastMovePhrase, pointsPastMove, pts, whole, type NamedLevel } from "./mocBrief";
+// so the message can be tested. Server-only. Pure, no I/O.
+import { etDate, sessionCloseMs } from "../shared/exchangeCalendar";
+import { etTime } from "../shared/etTime";
+import { LONG_DAY, NO_NEW_ENTRY_MINUTES, okNum, pastMovePhrase, pointsPastMove, pts, whole, type NamedLevel } from "../shared/mocBrief";
+import { moveReadAt } from "../shared/mocPlay";
 
 // ---- The enhancers (Claude and GPT) ----
 // Review of 2026-12-07: the enhancers were sent the levels and no priced move or gate rule, and their system
@@ -71,7 +72,7 @@ HIGH / MEDIUM / LOW with one-sentence reason.
 ## ALTERNATE SETUPS
 Briefly note 1-2 backup ideas if primary invalidates, held to the same move.
 
-Be precise. No hedging language. If inputs are insufficient, say so and stop — do not invent data.`;
+Hedge every claim; never say 'will'. If inputs are insufficient, say so and stop — do not invent data.`;
 
 export interface EnhancerBriefInput {
   nowMs: number;
@@ -90,7 +91,8 @@ export function enhancerBrief(i: EnhancerBriefInput): string {
   const spot = Number(i.spx), move = i.pricedMove.move;
   const day = etDate(i.nowMs), close = sessionCloseMs(day);
   const at = `${etTime(i.nowMs)} Eastern on ${LONG_DAY.format(new Date(i.nowMs))}`;
-  const readMs = typeof i.pricedMove.readMs === "number" && Number.isFinite(i.pricedMove.readMs) ? i.pricedMove.readMs : i.nowMs;
+  // When the option data behind the move was read; "read time not known" when it carried none.
+  const readAt = moveReadAt(i.pricedMove.readMs, i.nowMs);
   const timeLine = close == null
     ? "No regular session today."
     : `Last entry time ${etTime(close - NO_NEW_ENTRY_MINUTES * 60_000)} Eastern; the session closes at ${etTime(close)} Eastern. This brief was read at ${etTime(i.nowMs)} Eastern${i.nowMs >= close - NO_NEW_ENTRY_MINUTES * 60_000 ? ", after the last entry time: write \"No play\"" : ""}.`;
@@ -103,7 +105,7 @@ export function enhancerBrief(i: EnhancerBriefInput): string {
     const inside = named.filter((l) => Math.abs(l.price - spot) <= move);
     const outside = named.filter((l) => Math.abs(l.price - spot) > move);
     priced = [
-      `Move options still price for the time left: about \u00b1${whole(move)} points (the at-the-money call and put for today, together), read at ${etTime(readMs)} Eastern.`,
+      `Move options still price for the time left: about \u00b1${whole(move)} points (the at-the-money call and put for today, together), ${readAt}.`,
       `Edges of that move: ${whole(spot - move)} to ${whole(spot + move)}.`,
       `Levels inside that move: ${inside.length ? inside.map((l) => `${l.name} ${whole(l.price)} (${pts(Math.abs(l.price - spot))} away)`).join(", ") : "none"}.`,
       `Levels past that move: ${outside.length ? outside.map((l) => `${l.name} ${whole(l.price)} (${pastMovePhrase(pointsPastMove(l.price, spot, move) ?? 0)})`).join(", ") : "none"}.`,

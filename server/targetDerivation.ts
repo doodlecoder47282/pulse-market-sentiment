@@ -231,12 +231,19 @@ export function deriveTargets(args: {
   };
 }
 
-/** Convenience: derive both directions at once for briefs/cards. */
+/**
+ * Convenience: derive both directions at once for briefs/cards. `dealerLevelsTested` is the walk-forward table's
+ * own flag: false when its "wall", "magnet" and "flip" rows were measured on volatility-band stand-ins, not on
+ * dealer levels from historical chains; null when the table could not be read.
+ */
 export function deriveBothSides(spot: number, levels: CandidateLevel[]): {
-  up: DerivedTargets; down: DerivedTargets;
+  up: DerivedTargets; down: DerivedTargets; dealerLevelsTested: boolean | null;
 } {
+  let dealerLevelsTested: boolean | null = null;
+  try { dealerLevelsTested = getWalkForwardSummary().dealerLevelsTested; } catch { /* said as not known */ }
   return {
     up: deriveTargets({ spot, side: "call", levels }),
     down: deriveTargets({ spot, side: "put", levels }),
+    dealerLevelsTested,
   };
 }

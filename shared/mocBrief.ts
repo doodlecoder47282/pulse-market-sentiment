@@ -97,8 +97,10 @@ export function pastMoveText(name: string, price: number, spot: number, move: nu
 /**
  * The play's targets held to the move still priced: the named levels beyond `entry` in the play's direction (by
  * at least a point), nearest first, at most two, inside the edge of the move. When a named level lies past the
- * edge it is said with how far past. When none lies inside, the target is the edge itself. `first` is the number
- * graded. With no move given, the rules 1 behaviour (targetsBeyond, firstTargetBeyond).
+ * edge it is said with how far past. When none lies inside but one lies past the edge, the target is the edge
+ * itself (the target held to the move). When no named level lies beyond the entry at all, there is no target:
+ * the edge is never invented on its own (re-review of 2026-12-07). `first` is the number graded. With no move
+ * given, the rules 1 behaviour (targetsBeyond, firstTargetBeyond).
  */
 export function targetsInMove(entry: number, direction: "long" | "short", levels: readonly NamedLevel[], spot: number, move: number | null | undefined): { text: string; first: number | null } {
   const edge = moveEdge(spot, direction === "long", move);
@@ -115,12 +117,47 @@ export function targetsInMove(entry: number, direction: "long" | "short", levels
     const named = inside.slice(0, 2).map((l) => `${l.name} ${whole(l.price)}`).join(" / ");
     return { text: `${named}${inside.length < 2 && pastNote ? `; ${pastNote}` : ""}`, first: inside[0].price };
   }
-  // The edge, rounded toward the price so it stays inside the move.
+  if (!past) return { text: NO_LEVEL_BEYOND, first: null };
+  // A named level lies past the edge: the target is held at the edge, rounded toward the price so it stays inside the move.
   const e = direction === "long" ? Math.floor(edge) : Math.ceil(edge);
   if (direction === "long" ? e >= entry + 1 : e <= entry - 1) {
-    return { text: `the edge of the move still priced, ${whole(e)}${pastNote ? ` (${pastNote})` : ""}`, first: e };
+    return { text: `the edge of the move still priced, ${whole(e)} (${pastNote})`, first: e };
   }
-  return { text: `no target inside the move still priced${pastNote ? ` (${pastNote})` : ""}`, first: null };
+  return { text: `no target inside the move still priced (${pastNote})`, first: null };
+}
+
+/** Said when no named level lies beyond the entry in the play's direction. */
+export const NO_LEVEL_BEYOND = "no named level beyond the entry";
+
+/**
+ * A stop as words, with how far past the move still priced it lies when it does: "close above 7,260 (1D EM upper;
+ * 52 points past the move still priced)". `what` names the level the stop is at, or null.
+ */
+export function stopText(side: "above" | "below", price: number, what: string | null, spot: number, move: number | null | undefined): string {
+  const over = pointsPastMove(price, spot, move);
+  const notes = [what, over != null ? pastMovePhrase(over) : null].filter(Boolean);
+  return `close ${side} ${whole(price)}${notes.length ? ` (${notes.join("; ")})` : ""}`;
+}
+
+/**
+ * A light check on the enhancers' text before it is shown: every price in it (a four-digit number within 20% of
+ * the index, so dates and times are left alone) that lies past the move still priced gets a note after the text:
+ * "7,412 mentioned above lies 200 points past the move still priced." The text itself is not changed. Unchanged
+ * when the move was not read.
+ */
+export function flagPastMove(text: string, spot: number, move: number | null | undefined): string {
+  if (!text || !okNum(spot) || !okNum(move)) return text;
+  const seen = new Map<number, number>();
+  for (const m of text.matchAll(/(?<![\d.])(?<!\d,)(\d{1,2},\d{3}|\d{4})(\.\d+)?(?!\d)(?!,\d)/g)) {
+    const p = Number(m[1].replace(/,/g, "") + (m[2] ?? ""));
+    if (!(Math.abs(p - spot) / spot <= 0.2)) continue;
+    const over = pointsPastMove(p, spot, move);
+    const k = Math.round(p);
+    if (over != null && !seen.has(k)) seen.set(k, over);
+  }
+  if (!seen.size) return text;
+  const notes = Array.from(seen.entries()).sort((a, b) => a[0] - b[0]).map(([p, over]) => `- ${whole(p)} mentioned above lies ${pastMovePhrase(over)} (about ${pts(move as number)} by the close).`);
+  return `${text.trimEnd()}\n\n**Checked against the move still priced:**\n${notes.join("\n")}`;
 }
 
 /**
@@ -152,8 +189,8 @@ export function spreadInMove(kind: "debit" | "credit", near: number, far: number
  * (a historical daily touch rate on `wfN` observations, adjusted for today's distance), not a count of the time left and
  * not a count on this desk. A level past the move still priced is marked with how far past.
  */
-export function derivedTouchNote(t: { name: string; price: number; adjProb: number; wfTouchRate: number; wfN?: number | null }, spot: number, move: number | null | undefined): string {
+export function derivedTouchNote(t: { name: string; price: number; adjProb: number; wfTouchRate: number; wfN?: number | null }, spot: number, move: number | null | undefined, dealerLevelsTested: boolean | null = null): string {
   const n = typeof t.wfN === "number" && t.wfN > 0 ? `on ${t.wfN.toLocaleString("en-US")} observations` : "on a count the table did not give";
   const over = pointsPastMove(t.price, spot, move);
-  return `about ${Math.round(t.adjProb * 100)}% to be touched within a full day, a rule of thumb (a walk-forward touch rate of ${(t.wfTouchRate * 100).toFixed(0)}% ${n}, adjusted for distance), not a count for the time left${over != null ? `; ${pastMovePhrase(over)}` : ""}`;
+  return `about ${Math.round(t.adjProb * 100)}% to be touched within a full day, a rule of thumb (a walk-forward touch rate of ${(t.wfTouchRate * 100).toFixed(0)}% ${n}, adjusted for distance)${dealerLevelsTested === false ? ", measured on volatility-band stand-ins for this level, not on dealer levels" : ""}, not a count for the time left${over != null ? `; ${pastMovePhrase(over)}` : ""}`;
 }

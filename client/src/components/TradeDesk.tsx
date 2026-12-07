@@ -1541,13 +1541,15 @@ function CopyButton({ text }: { text: string }) {
 
 // ─── Model output panel ────────────────────────────────────────────────────
 function ModelOutputPanel({
-  label, modelSlug, content, error, isLoading,
+  label, modelSlug, content, error, isLoading, note = null,
 }: {
   label: string;
   modelSlug: string;
   content: string | null;
   error: string | null;
   isLoading: boolean;
+  /** A plain, neutral line in place of the output (not an error): e.g. the enhancer was not asked because the brief has no play. */
+  note?: string | null;
 }) {
   return (
     <div className="flex-1 min-w-0">
@@ -1568,7 +1570,12 @@ function ModelOutputPanel({
           <Skeleton className="h-4 w-full" />
         </div>
       )}
-      {error && (
+      {note && !isLoading && (
+        <div className="rounded border border-border/40 bg-muted/10 p-3 text-[11px] text-muted-foreground" data-testid="text-enhancer-not-asked">
+          {note}
+        </div>
+      )}
+      {error && !note && (
         <div className="rounded border border-rose-500/30 bg-rose-500/5 p-3 text-[11px] text-rose-400">
           {error}
         </div>
@@ -1578,7 +1585,7 @@ function ModelOutputPanel({
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
         </div>
       )}
-      {!content && !error && !isLoading && (
+      {!content && !error && !note && !isLoading && (
         <div className="rounded border border-dashed border-border/40 bg-card/20 p-4 text-center text-[11px] text-muted-foreground">
           Output appears here after generation.
         </div>
@@ -1825,6 +1832,8 @@ function EodPlayMaker() {
   });
 
   const inputCls = "h-7 font-mono text-xs bg-card/40 border-border/60";
+  // When the brief withholds its play the enhancers are not asked; said plainly, not as an error.
+  const enhancerNote = result?.meta?.withheld ? `Not asked: ${result.meta.withheld}` : null;
 
   return (
     <div className="rounded-lg border border-amber-500/20 bg-gradient-to-br from-amber-500/5 via-transparent to-transparent" data-testid="eod-play-maker">
@@ -2031,6 +2040,7 @@ function EodPlayMaker() {
                       modelSlug="claude_sonnet_4_6"
                       content={result?.claude ?? null}
                       error={result?.errors?.claude ?? null}
+                      note={enhancerNote}
                       isLoading={mutation.isPending}
                     />
                   )}
@@ -2040,6 +2050,7 @@ function EodPlayMaker() {
                       modelSlug="gpt_5_1"
                       content={result?.gpt ?? null}
                       error={result?.errors?.gpt ?? null}
+                      note={enhancerNote}
                       isLoading={mutation.isPending}
                     />
                   )}

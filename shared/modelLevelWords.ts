@@ -8,7 +8,7 @@ export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
   zeroGamma:     { tag: "TURNING POINT",   means: "Above this price swings tend to be smaller; below it they tend to be bigger." },
   callWall:      { tag: "CEILING",         means: "The heaviest level above the price. Rallies tend to stall here; a break above it opens the upside target." },
   putWall:       { tag: "FLOOR",           means: "The heaviest level below the price. Drops tend to slow here; a break below it opens the downside target." },
-  dominantMag:   { tag: "STRONGEST PIN",   means: "The price with the most calming positioning. Price is often drawn toward it and can stick there." },
+  dominantMag:   { tag: "STRONGEST PIN",   means: "The price with the most calming positioning. Modelled dealer hedging damps moves most near it; how often the price stays there is not counted here." },
   strongMag:     { tag: "SECOND PIN",      means: "The next strongest such price; a common resting point on the way to the strongest pin." },
   upsidePivot:   { tag: "UPSIDE TARGET",   means: "Where the bull path aims once the ceiling gives way." },
   downsidePivot: { tag: "DOWNSIDE TARGET", means: "Where the bear path aims once the floor gives way." },

@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { gradeMocPlay, mocRecordLine, playAheadOfSpot, timeLeftGate, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../../shared/mocPlay";
-import { briefReadLine, derivedTouchNote, farStrikeInMove, playWindowLine, spreadInMove, targetsInMove } from "../../shared/mocBrief";
-import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../../shared/eodEnhancer";
+import { gradeMocPlay, mocRecordLine, playAheadOfSpot, timeLeftGate, triggerGate, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../../shared/mocPlay";
+import { briefReadLine, derivedTouchNote, farStrikeInMove, flagPastMove, playWindowLine, spreadInMove, stopText, targetsInMove, NO_LEVEL_BEYOND } from "../../shared/mocBrief";
+import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../../server/eodEnhancer";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { firstTargetBeyond } from "../../shared/mocBrief";
 
@@ -66,7 +66,7 @@ test("the record counts every outcome, gives index points, and says they are not
     { outcome: "not triggered", points: null }, { outcome: "target", points: 70 }, { outcome: "stop", points: -6 },
     { outcome: "open at the close", points: 7 }, { outcome: "target and stop in one bar", points: null }, { outcome: "not gradable", points: null }, { outcome: "not graded", points: null },
   ]);
-  assert.equal(line, "Record of the picker's plays: 5 graded. never triggered 1; reached the first target 1; stopped 1; still open at the close 1; target and stop in the same bar, not decided, 1. Across the 3 that triggered (stopped, reached the target, or marked at the close), the index moved +71.0 points in the play's direction in total. These are index points against the play's own levels, not the result of the option spread the brief names. The first brief in a regular session that prints a play (from 9:45 AM ET, before the last entry time, its level inside the move options price for the time left) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it. Saved with a trigger that is not a price level, so not graded: 1.");
+  assert.equal(line, "Record of the picker's plays: 5 graded. never triggered 1; reached the first target 1; stopped 1; still open at the close 1; target and stop in the same bar, not decided, 1. Across the 3 that triggered (stopped, reached the target, or marked at the close), the index moved +71.0 points in the play's direction in total. These are index points against the play's own levels, not the result of the option spread the brief names. The first brief in a regular session that prints a play (from 9:45 AM ET, before the last entry time, its level inside the move options price for the time left) is the one saved; it is graded after the close from the index's 5-minute bars. The first target is the nearest named level beyond the entry, or the edge of the move still priced when that level lies past it. A target counts when the index trades there; a stop counts on a 5-minute close beyond it. Saved with a trigger that is not a price level, so not graded: 1.");
 });
 
 test("the brief saves the play, grades due ones and carries the record", () => {
@@ -242,7 +242,7 @@ test("the derived targets: dropped when the play is withheld; otherwise each tou
   assert.doesNotMatch(derivedTouchNote({ name: "Put Wall", price: 7195, adjProb: 0.6, wfTouchRate: 0.5, wfN: 1162 }, 7200, 12), /past the move/);
   assert.match(derivedTouchNote({ name: "HVL", price: 7195, adjProb: 0.6, wfTouchRate: 0.5 }, 7200, 12), /on a count the table did not give/);
   const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(src, /const shownTargets = withheld \|\| !derivedTargets \? null :/);
+  assert.match(src, /const shownTargets = withheld \|\| !dt \? null :/);
   assert.match(src, /derivedTargets: shownTargets,/);
   assert.doesNotMatch(src, /adj touch/);
   const td = readFileSync(new URL("../../server/targetDerivation.ts", import.meta.url), "utf8");
@@ -263,8 +263,77 @@ test("the printed brief names the time it was read, never a relative time; the c
     assert.doesNotMatch(l, /\bnow\b|from now|\bago\b/, l);
   }
   const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(src, /`_\$\{briefReadLine\(input\.nowMs\)\}_`,/);
+  // One read line, on the card above the brief; the brief itself does not repeat it.
+  assert.doesNotMatch(src, /`_\$\{briefReadLine\(input\.nowMs\)\}_`,/);
   assert.match(src, /readLine: briefReadLine\(eodNowMs\),/);
   const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
   assert.match(desk, /data-testid="text-eod-read-at">\{result\.meta\.readLine\}/);
+});
+
+// Re-review of 2026-12-07 (PR #339).
+test("the edge of the move is a target only when a named level lies beyond the entry and past the edge", () => {
+  // Probe 1: the only level is on the wrong side of the entry. No target is invented at the edge.
+  assert.deepEqual(targetsInMove(7195, "long", [{ name: "call wall", price: 7180 }], 7200, 12), { text: NO_LEVEL_BEYOND, first: null });
+  assert.equal(NO_LEVEL_BEYOND, "no named level beyond the entry");
+  // Probe 2: a short fade toward an HVL that lies above the price: no target.
+  assert.deepEqual(targetsInMove(7200, "short", [{ name: "HVL", price: 7205 }], 7200, 8), { text: NO_LEVEL_BEYOND, first: null });
+  // A level beyond the entry and past the edge: the edge is the target, and the level is named with its distance.
+  assert.deepEqual(targetsInMove(7205, "long", [{ name: "call wall", price: 7412 }], 7200, 12).first, 7212);
+  // The record line says what a first target can be.
+  assert.match(mocRecordLine([]), /The first target is the nearest named level beyond the entry, or the edge of the move still priced when that level lies past it\./);
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /when no wall lies beyond the flip, there is none/);
+});
+
+test("plays triggered at the full-day 1D EM edge are not printed when that edge lies past the move still priced", () => {
+  // 3:40 PM: SPX 7,200, HVL 7,197 (3 points, in reach), 1D IV 0.8% (1D EM about 58 points), about 8 points priced.
+  const nowMs = at(MON, 15 * 60 + 40);
+  const g = timeLeftGate({ spot: 7200, level: { name: "HVL", price: 7197 }, move: 8, nowMs });
+  assert.equal(g.state, "play");
+  const held = triggerGate(g, { name: "HVL plus the 1D EM", price: 7197 + 57.6 }, 7200, nowMs, null, "trigger");
+  assert.equal(held.state, "no_level");
+  assert.equal(held.line, "No play for the time left: this play's trigger, HVL plus the 1D EM 7,255, lies 47 points past the move options price for the time left (about 8 points by the close, read time not known).");
+  assert.equal(triggerGate(g, { name: "1D EM upper", price: 7257.6 }, 7200, nowMs, undefined, "stop").line, "No play for the time left: this play's stop, 1D EM upper 7,258, lies 50 points past the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern).");
+  // Inside the move: unchanged.
+  assert.equal(triggerGate(g, { name: "1D EM upper", price: 7206 }, 7200, nowMs).state, "play");
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /const emOut = mv != null && oneDayEm > mv;/);
+  assert.equal((src.match(/if \(!emOut\) alternates\.push\(\{\s+type: "MEAN REVERSION"/g) ?? []).length, 2, "both 1D EM mean-reversion alternates are dropped when the edge lies past the move");
+  assert.match(src, /if \(mrTrigger\) gate = triggerGate\(gate, mrTrigger,/);
+  assert.match(src, /if \(mrStop\) gate = triggerGate\(gate, mrStop,/);
+  assert.doesNotMatch(src, /"1D EM extension hit"|SPX at \\u22651D EM extension/);
+});
+
+test("a stop past the move says how far past; the read time is said as not known when the chain carried none", () => {
+  assert.equal(stopText("above", 7260, "1D EM upper", 7208, 8), "close above 7,260 (1D EM upper; 44 points past the move still priced)");
+  assert.equal(stopText("below", 7195, null, 7200, 12), "close below 7,195");
+  assert.equal(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: 12, nowMs: at(MON, 14 * 60), moveReadMs: null }).line, "put wall 7,195 is 5 points from the price, inside the move options price for the time left (about 12 points by the close, read time not known).");
+  const b = enhancerBrief({ nowMs: at(MON, 15 * 60), qBucket: "MIXED", pricedMove: { move: 12, readMs: null }, spx: 7200, vix: 18, iv: 1, qscore: 40, gex: 1, callWall: 7250, putWall: 7150, zeroGamma: 7190, hvl: 7200, gammaFlip: 7190, pcRatio: 1, opex: false });
+  assert.match(b, /\(the at-the-money call and put for today, together\), read time not known\./);
+  const rec = readFileSync(new URL("../../server/intoCloseRecord.ts", import.meta.url), "utf8");
+  assert.match(rec, /readMs: Number\.isFinite\(b\.chainReceivedAtMs\) \? Number\(b\.chainReceivedAtMs\) : null/);
+});
+
+test("the enhancers' text is checked against the move before it is shown, and their prompt hedges", () => {
+  const out = flagPastMove("Primary: SPX 7200/7210 call debit spread. Target 7,412, then 7395.5. Built 2026-12-07 at 3:44 PM.", 7200, 12);
+  assert.equal(out, "Primary: SPX 7200/7210 call debit spread. Target 7,412, then 7395.5. Built 2026-12-07 at 3:44 PM.\n\n**Checked against the move still priced:**\n- 7,396 mentioned above lies 184 points past the move still priced (about 12 points by the close).\n- 7,412 mentioned above lies 200 points past the move still priced (about 12 points by the close).");
+  assert.equal(flagPastMove("Target 7,205.", 7200, 12), "Target 7,205.");
+  assert.equal(flagPastMove("Target 7,412.", 7200, null), "Target 7,412.");
+  assert.match(EOD_SYSTEM_PROMPT, /Hedge every claim; never say 'will'\./);
+  assert.doesNotMatch(EOD_SYSTEM_PROMPT, /No hedging language/);
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /claude: claudeResult\.status === "fulfilled" \? flagPastMove\(claudeResult\.value, spotN, pm\.move\) : null,/);
+  assert.match(src, /gpt: gptResult\.status === "fulfilled" \? flagPastMove\(gptResult\.value, spotN, pm\.move\) : null,/);
+  assert.match(src, /from "\.\/eodEnhancer";/, "the enhancer prompt is server-only");
+  const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
+  assert.match(desk, /const enhancerNote = result\?\.meta\?\.withheld \? `Not asked: \$\{result\.meta\.withheld\}` : null;/);
+  assert.match(desk, /\{error && !note && \(/, "a withheld play's 'not asked' is not drawn as an error");
+});
+
+test("derived touch figures measured on stand-ins say so", () => {
+  const t = { name: "Call Wall", price: 7205, adjProb: 0.45, wfTouchRate: 0.52, wfN: 1162 };
+  assert.equal(derivedTouchNote(t, 7200, 12, false), "about 45% to be touched within a full day, a rule of thumb (a walk-forward touch rate of 52% on 1,162 observations, adjusted for distance), measured on volatility-band stand-ins for this level, not on dealer levels, not a count for the time left");
+  assert.doesNotMatch(derivedTouchNote(t, 7200, 12, true), /stand-ins/);
+  const td = readFileSync(new URL("../../server/targetDerivation.ts", import.meta.url), "utf8");
+  assert.match(td, /dealerLevelsTested = getWalkForwardSummary\(\)\.dealerLevelsTested;/);
 });
