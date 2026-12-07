@@ -24,7 +24,7 @@ import {
   pointsOutsideMove, xTickIndexes, type LabelIn,
 } from "@shared/modelChartLayout";
 import {
-  PATH_STYLE_WORDS, chartPoints, chartPrice, levelPastMove, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
+  PATH_STYLE_WORDS, chartPoints, chartPrice, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
   pathLegendLine, pathsCaption, type MoveHorizon, type MoveSource, type OddsSource, type PathKind,
 } from "@shared/modelChartWords";
 import { dimLabelColor, modelLead } from "@shared/modelLead";
@@ -44,8 +44,17 @@ export interface ModelPathChartProps {
   /** The odds printed for each path, in whole percent, and where they come from: said in the legend against each path's own end. */
   odds?: { bull: number; base: number; bear: number } | null;
   oddsSource?: OddsSource | null;
-  /** The level nearest the price, as the lead banner names it. Left out, the chart works it out from `spot`. */
+  /** The level nearest the price, as the lead banner names it. Left out, the chart works it out from the price it draws. */
   nearestKind?: string | null;
+  /**
+   * The freshest price on the page (the lead banner's) and when it and the model were read. The price line, the
+   * PRICE label and each level's distance use it, so the chart and the banner say the same thing. The paths and
+   * the move band still start from `spot`, the price the model and its odds were built at; when the two differ
+   * the legend says so. Left out, the price line is `spot`.
+   */
+  livePrice?: number | null;
+  livePriceAtMs?: number | null;
+  modelAtMs?: number | null;
   levelColor: (kind: string) => string;
 }
 
@@ -105,7 +114,10 @@ function Swatch({ kind }: { kind: PathKind }) {
   );
 }
 
-export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, odds, oddsSource, nearestKind, levelColor }: ModelPathChartProps) {
+export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, odds, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor }: ModelPathChartProps) {
+  // The price as drawn: the page's freshest when the tab passes one, else the model's own.
+  const px = typeof livePrice === "number" && Number.isFinite(livePrice) && livePrice > 0 ? livePrice : spot;
+  const priceNote = livePriceNote(px, spot, livePriceAtMs, modelAtMs);
   const [ref, box] = useBox();
   const glowId = `bc-near-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const usablePaths = useMemo(() => paths.filter((p) => p.waypoints.length >= 2 && Number.isFinite(p.target)), [paths]);
@@ -131,7 +143,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   // Levels named on the chart. No path ends on a level, so every level is a line of its own.
   const candidates = levels.filter((l) => !LIST_ONLY.has(l.kind) && Number.isFinite(l.price));
   // The one level that glows: the banner's answer when the tab passes it, else the nearest to the model's price.
-  const nearest = nearestKind !== undefined ? nearestKind : modelLead(spot, candidates).nearest?.kind ?? null;
+  const nearest = nearestKind !== undefined ? nearestKind : modelLead(px, candidates).nearest?.kind ?? null;
   const type = phone ? TYPE_PHONE : TYPE_WIDE;
   const LEVEL_ROW = type.nameLine + type.priceLine + 1;
   const endLabelH = type.nameLine * 2 + 2;
@@ -144,11 +156,11 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   // A wide chart names as many as fit, counting each as if it carried the "past the move" line.
   const capacity = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW + type.nameLine, LABEL_GAP, 12);
   // The nearest level is always among the named ones, so exactly one name carries the tag.
-  const { shown, hidden } = pickChartLevels(candidates, spot, capacity, nearest ? [...KEY_LEVEL_KINDS, nearest] : KEY_LEVEL_KINDS);
+  const { shown, hidden } = pickChartLevels(candidates, px, capacity, nearest ? [...KEY_LEVEL_KINDS, nearest] : KEY_LEVEL_KINDS);
   const hiddenCount = hidden.length + levels.filter((l) => LIST_ONLY.has(l.kind)).length;
 
   // The price axis covers the paths, the named levels and the move band, on even round numbers.
-  const values = [spot, ...usablePaths.flatMap((p) => p.waypoints.map((w) => w.price)), ...shown.map((l) => l.price), ...(hasMove ? [bandLo as number, bandHi as number] : [])].filter((v) => Number.isFinite(v));
+  const values = [spot, px, ...usablePaths.flatMap((p) => p.waypoints.map((w) => w.price)), ...shown.map((l) => l.price), ...(hasMove ? [bandLo as number, bandHi as number] : [])].filter((v) => Number.isFinite(v));
   const lo = Math.min(...values), hi = Math.max(...values);
   const pad = (hi - lo || Math.abs(spot) * 0.01 || 1) * 0.05;
   const scale = niceScale(lo - pad, hi + pad, plotH >= 480 ? 8 : 6);
@@ -164,7 +176,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   // Gutter labels: path ends, the price, and the named levels, spaced so none touches another.
   const labelIn: LabelIn[] = [
     ...ends.map((e) => ({ id: `path:${e.path.kind}`, y: yOf(e.path.target), h: endLabelH })),
-    { id: "price", y: yOf(spot), h: LEVEL_ROW },
+    { id: "price", y: yOf(px), h: LEVEL_ROW },
     ...shown.map((l) => ({ id: `level:${l.kind}`, y: yOf(l.price), h: levelH(l) })),
   ];
   const placed = new Map(layoutLabels(labelIn, plotT - 4, plotB + 4, LABEL_GAP).map((p) => [p.id, p]));
@@ -244,9 +256,9 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                 );
               })}
 
-              {/* The current price. */}
-              <line x1={plotL} x2={plotR} y1={yOf(spot)} y2={yOf(spot)} stroke={PRICE_COLOR} strokeOpacity={0.75} strokeWidth={1} />
-              {placed.get("price") && <line x1={plotR} y1={yOf(spot)} x2={labelX - 3} y2={(placed.get("price") as { labelY: number }).labelY} stroke={PRICE_COLOR} strokeOpacity={0.8} strokeWidth={1} />}
+              {/* The current price: the page's freshest. The dot where the paths start is the model's own read. */}
+              <line x1={plotL} x2={plotR} y1={yOf(px)} y2={yOf(px)} stroke={PRICE_COLOR} strokeOpacity={0.75} strokeWidth={1} />
+              {placed.get("price") && <line x1={plotR} y1={yOf(px)} x2={labelX - 3} y2={(placed.get("price") as { labelY: number }).labelY} stroke={PRICE_COLOR} strokeOpacity={0.8} strokeWidth={1} />}
 
               {/* Paths: each one whole, from the price to its end at the edge of the move (the base path holds at the price). */}
               {ends.map((e) => {
@@ -297,14 +309,14 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               return p ? (
                 <div className="absolute tabular-nums" style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid="batcave-chart-price">
                   <span className="block whitespace-nowrap font-bold tracking-wide text-amber-400" style={nameStyle}>PRICE</span>
-                  <span className="block whitespace-nowrap font-semibold text-amber-300" style={priceStyle}>{chartPrice(spot)}</span>
+                  <span className="block whitespace-nowrap font-semibold text-amber-300" style={priceStyle}>{chartPrice(px)}</span>
                 </div>
               ) : null;
             })()}
             {shown.map((l) => {
               const p = placed.get(`level:${l.kind}`);
               if (!p) return null;
-              const tag = modelLevelTag(l.kind), d = l.price - spot, past = pastOf(l);
+              const tag = modelLevelTag(l.kind), d = l.price - px, past = pastOf(l);
               const near = l.kind === nearest, dimmed = nearest != null && !near;
               // Dimmed names are solid colours mixed toward the background, never under 4.5 to 1 against it (shared/modelLead.ts).
               const c = dimmed ? dimLabelColor(levelColor(l.kind), CHART_BG) : levelColor(l.kind);
@@ -336,6 +348,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
             </div>
           ))}
           <p>{pathsCaption(moveSource)}{bandText ? ` ${bandText}` : ""}</p>
+          {priceNote && <p data-testid="batcave-chart-price-note">{priceNote}</p>}
           <p>
             {gammaZone === "y-" ? "Red tint: under the turning point, where swings tend to be bigger. " : gammaZone === "y+" ? "Green tint: over the turning point, where swings tend to be smaller. " : ""}
             {nearest && shown.some((l) => l.kind === nearest) ? "The level nearest the price glows and is tagged NEAREST; the others are dimmed. " : ""}

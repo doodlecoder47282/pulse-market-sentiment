@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  chartPoints, chartPrice, fullDate, levelPastMove, moreLevelsNote, moveBandCaption, moveName, movePeriod, oddsPlainNote,
+  chartPoints, chartPrice, fullDate, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, movePeriod, oddsPlainNote,
   pathEndIs, pathEndLabel, pathLegendLine, pathName, pathsCaption, scenarioLine,
 } from "../../shared/modelChartWords";
 import { defineLevel } from "../../shared/levelGlossary";
@@ -54,6 +54,15 @@ test("a scenario line names the path's end, the odds of that price, and the mark
   const hand = scenarioLine({ ...live, kind: "bull", target: 7300, pct: 30, oddsSource: "hand-set-heuristic", moveSource: "vix-scaled", pTouch: 0.5 });
   assert.equal(hand, "BULL path · ends at 7,300, the top of the session's estimated move (51 points above the price) · a close at or above it: 30% (hand-set, not read from option prices)");
   for (const s of [hand]) { clean(s); assert.doesNotMatch(s, /\bwill\b|→|clears|breaks/); }
+});
+
+test("when the price line is a newer read than the model's price, the chart says which is which and when", () => {
+  const at = (h: number, m: number) => Date.UTC(2026, 11, 7, h + 5, m);
+  assert.equal(livePriceNote(7246.2, 7240.1, at(13, 56), at(13, 54)),
+    "The price line is 7,246, read at 1:56 PM ET. The paths and the shaded band start from 7,240, the price when the model was last built at 1:54 PM ET. Distances beside the levels are from the price line.");
+  assert.equal(livePriceNote(7240.3, 7240.1, at(13, 56), at(13, 54)), null, "the same printed price: nothing to explain");
+  assert.equal(livePriceNote(null, 7240.1), null);
+  assert.match(livePriceNote(7246.2, 7240.1) ?? "", /^The price line is 7,246, read after the model was built\. The paths and the shaded band start from 7,240, the price when the model was last built\. /);
 });
 
 test("the band is called what it is: priced, estimated or assumed", () => {

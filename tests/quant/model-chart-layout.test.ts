@@ -130,7 +130,7 @@ test("the chart is drawn from these rules, and the tab still names levels from t
   assert.match(chart, /const PHONE_LEVELS = 5;/);
   // 2026-12-07: no path is cut or drawn faint, and none is named after a level; the nearest level glows and is tagged.
   assert.doesNotMatch(chart, /splitPathAtBand|pathAim|baseOutsideEnds|MAGNET/);
-  assert.match(chart, /pickChartLevels\(candidates, spot, capacity, nearest \? \[\.\.\.KEY_LEVEL_KINDS, nearest\] : KEY_LEVEL_KINDS\)/, "the nearest level is always named");
+  assert.match(chart, /pickChartLevels\(candidates, px, capacity, nearest \? \[\.\.\.KEY_LEVEL_KINDS, nearest\] : KEY_LEVEL_KINDS\)/, "the nearest level is always named");
   assert.match(chart, /data-testid="batcave-chart-nearest-tag">NEAREST</);
   assert.match(chart, /className="bc-near-glow"/);
   assert.match(chart, /dimLabelColor\(levelColor\(l\.kind\), CHART_BG\)/, "dimmed names are solid colours checked for contrast");

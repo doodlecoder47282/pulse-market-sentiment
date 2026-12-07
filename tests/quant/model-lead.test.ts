@@ -123,7 +123,11 @@ test("wiring: one banner above the model, fed by the page's own tape; the same a
   assert.ok(panel.indexOf("<ModelLeadBanner") > panel.indexOf('data-testid={`btn-horizon-${h}`}'), "below the view selector");
   assert.ok(panel.indexOf("<ModelLeadBanner") < panel.indexOf("<ModelView horizon={active}"), "above the model view and its chart");
   assert.match(panel, /const lead = useMemo\(\(\) => modelLead\(livePrice\?\.price \?\? null, active\?\.levels \?\? \[\]\)/);
-  assert.match(panel, /nearestKind=\{lead\.nearest\?\.kind \?\? null\}/, "the chart glows the banner's level");
+  assert.match(panel, /lead=\{livePrice \? \{ nearestKind: lead\.nearest\?\.kind \?\? null, price: livePrice\.price, atMs: livePrice\.atMs \} : null\}/, "the chart glows the banner's level and draws the banner's price");
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /const px = typeof livePrice === "number" && Number\.isFinite\(livePrice\) && livePrice > 0 \? livePrice : spot;/);
+  assert.match(chart, /d = l\.price - px,/, "a level's distance is from the price line, as in the banner");
+  assert.match(chart, /const bandLo = hasMove \? spot - \(move as number\) : null;/, "the band and the paths stay on the price the odds were built at");
   // One query key for the tape chart and the banner: react-query shares the request and the poll.
   assert.equal(panel.split('queryKey: ["/api/ohlc", symbol, "1D", "5m"]').length - 1, 1);
   assert.match(panel, /const tape = useIntradayTape\(symbol, !!active && tapeShown\(horizon, symbol\)\);/, "no tape on this view: no request");

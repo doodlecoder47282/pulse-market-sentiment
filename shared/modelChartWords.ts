@@ -6,6 +6,8 @@
 // reads are sharp; explanations are plain full sentences. Never an instruction to trade.
 
 
+import { etTime } from "./etTime";
+
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 /** A price the way the chart prints it: whole points with a comma at 1,000 and over, two decimals under. */
 export const chartPrice = (n: number): string => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
@@ -107,6 +109,16 @@ export function pathsCaption(source: MoveSource | null | undefined): string {
   // "A marker in the model", not "a target": a target reads as a price to aim a trade at (review, 2026-12-07).
   // The points between the start and the end are a straight line the chart draws; nothing estimates them.
   return `Each path ends at the price its odds are for: one ${moveName(source)} above the price, the price itself, one ${moveName(source)} below. Between now and its end, a path is a straight line: drawn, not estimated. A level is a marker in the model, not a forecast and not a path end.`;
+}
+
+/**
+ * Said under the chart when the price line is a newer read than the price the model was built at: which is
+ * which, and when each was read. Null when the two print the same.
+ */
+export function livePriceNote(price: number | null | undefined, modelPrice: number | null | undefined, priceAtMs?: number | null, modelAtMs?: number | null): string | null {
+  if (!fin(price) || !fin(modelPrice) || chartPrice(price) === chartPrice(modelPrice)) return null;
+  const at = (ms: number | null | undefined) => (fin(ms) && etTime(ms) ? ` at ${etTime(ms)} ET` : "");
+  return `The price line is ${chartPrice(price)}, read${at(priceAtMs) || " after the model was built"}. The paths and the shaded band start from ${chartPrice(modelPrice)}, the price when the model was last built${at(modelAtMs)}. Distances beside the levels are from the price line.`;
 }
 
 /** "49 pts past the move": the note on a level that sits outside the move band; null inside it or when the move is not known. */

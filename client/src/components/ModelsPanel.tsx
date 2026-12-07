@@ -1014,7 +1014,10 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
 
 // ─── Main chart with projection paths ────────────────────────────────────────
 
-function ModelChart({ horizon, nearestKind }: { horizon: ModelHorizon; nearestKind?: string | null }) {
+/** The lead banner's answer, handed down so the chart draws the same price and glows the same level. */
+interface LeadForChart { nearestKind: string | null; price: number; atMs: number }
+
+function ModelChart({ horizon, lead }: { horizon: ModelHorizon; lead?: LeadForChart | null }) {
   const a = horizon.audit;
   // The move band is one expected move of THIS view either side of the price: the same figure the
   // BULL / BASE / BEAR targets are built from (server/models.ts scenarioTargets).
@@ -1031,7 +1034,10 @@ function ModelChart({ horizon, nearestKind }: { horizon: ModelHorizon; nearestKi
         moveSource={a.expectedMove?.source ?? null}
         odds={a.scenarioProb}
         oddsSource={a.scenarioProbSource ?? "hand-set-heuristic"}
-        nearestKind={nearestKind}
+        nearestKind={lead ? lead.nearestKind : undefined}
+        livePrice={lead?.price ?? null}
+        livePriceAtMs={lead?.atMs ?? null}
+        modelAtMs={a.asOf * 1000}
         levelColor={levelColor}
       />
     </div>
@@ -1921,7 +1927,7 @@ export function levelSourceLine(ls: LevelSourceView): string {
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
 }
 
-function ModelView({ horizon, session, stale = false, symbol, nearestKind }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; nearestKind?: string | null }) {
+function ModelView({ horizon, session, stale = false, symbol, lead }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; lead?: LeadForChart | null }) {
   const a = horizon.audit;
   const timeStr = etTime(a.asOf);
   const probs = a.scenarioProb;
@@ -2072,7 +2078,7 @@ function ModelView({ horizon, session, stale = false, symbol, nearestKind }: { h
           <div className="flex gap-0 overflow-hidden">
             <div className="flex-1 min-w-0 p-3">
               {horizon.horizon === "weekly" && <EventBand horizon={horizon} />}
-              <ModelChart horizon={horizon} nearestKind={nearestKind} />
+              <ModelChart horizon={horizon} lead={lead} />
               <LevelsStrip horizon={horizon} />
               <ScenarioLegend horizon={horizon} />
               <MMMatrixHeatmap horizon={horizon} />
@@ -2282,7 +2288,7 @@ export default function ModelsPanel() {
       )}
       {active && (
         <ErrorBoundary label="BATCAVE Model View">
-          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} nearestKind={lead.nearest?.kind ?? null} />
+          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} />
         </ErrorBoundary>
       )}
 
