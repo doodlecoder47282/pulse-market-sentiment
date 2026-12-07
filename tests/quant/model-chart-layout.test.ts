@@ -1,11 +1,13 @@
 // The Models path chart's geometry (shared/modelChartLayout.ts): even axis numbers, which levels are named,
-// labels that never touch, the cut at the edge of the priced move, and a time axis with no price in it.
+// labels that never touch, how far past the priced move a level sits, and a time axis with no price in it.
+// (Until 2026-12-07 this file also pinned the cut of a path at the edge of the move and which level a path
+// ended on. The paths now end at the move itself: tests/quant/model-path-ends.test.ts.)
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  axisTickLabel, baseOutsideEnds, layoutLabels, levelLabelCapacity, niceScale, pathAim, pickChartLevels,
-  pointsOutsideMove, showFlipRow, splitPathAtBand, xTickIndexes,
+  axisTickLabel, layoutLabels, levelLabelCapacity, niceScale, pickChartLevels,
+  pointsOutsideMove, showFlipRow, xTickIndexes,
 } from "../../shared/modelChartLayout";
 
 // The owner's screenshot, 2026-12-07 4:05 AM ET: S&P 500 about 7,297, priced move about 68 points.
@@ -90,34 +92,20 @@ test("a label alone stays on its line; a crowded run is centred on its lines; th
   }
 });
 
-test("a path is cut where it leaves the priced move", () => {
-  const pts = [0, 1, 2, 3, 4].map((i) => ({ x: i * 10, price: SPOT + (189 * i) / 4 }));
-  const { inside, outside } = splitPathAtBand(pts, SPOT - 68, SPOT + 68);
-  assert.equal(inside[inside.length - 1].price, SPOT + 68);
-  assert.deepEqual(outside[0], inside[inside.length - 1], "the faint part starts where the solid part stops");
-  assert.ok(Math.abs(inside[inside.length - 1].x - (68 / 189) * 40) < 1e-9);
-  assert.equal(outside[outside.length - 1].price, SPOT + 189);
-  const down = splitPathAtBand([{ x: 0, price: SPOT }, { x: 10, price: SPOT - 136 }], SPOT - 68, SPOT + 68);
-  assert.deepEqual(down.inside[1], { x: 5, price: SPOT - 68 });
-  const stays = splitPathAtBand(pts.map((p) => ({ ...p, price: SPOT + (p.price - SPOT) / 4 })), SPOT - 68, SPOT + 68);
-  assert.equal(stays.outside.length, 0);
-  assert.equal(stays.inside.length, 5);
-  assert.equal(splitPathAtBand(pts, null, null).outside.length, 0, "no band known: nothing is drawn faint");
+test("a level past the priced move says by how many points; one inside it says nothing", () => {
   assert.equal(pointsOutsideMove(7486, SPOT, 68), 121);
   assert.equal(pointsOutsideMove(7250, SPOT, 68), 0);
   assert.equal(pointsOutsideMove(7486, SPOT, null), null);
+  assert.equal(pointsOutsideMove(7486, SPOT, 0), null, "a move of zero is not a move");
 });
 
-test("a path's end is named as the level it is, or as no level at all", () => {
-  assert.deepEqual(pathAim("base", 7486, LEVELS), { kind: "dominantMag" });
-  assert.deepEqual(pathAim("bull", 7434, LEVELS), { kind: "upsidePivot" });
-  assert.deepEqual(pathAim("bear", 7250, LEVELS), { kind: "downsidePivot" });
-  assert.deepEqual(pathAim("bull", 7375, LEVELS.filter((l) => l.kind !== "upsidePivot")), { kind: "callWall" });
-  assert.deepEqual(pathAim("bear", SPOT * 0.97, LEVELS), { kind: null }, "the bear cap is not a level");
-  assert.deepEqual(pathAim("bull", SPOT * 1.01, []), { kind: null });
-  assert.equal(baseOutsideEnds(7486, 7434, 7250), true);
-  assert.equal(baseOutsideEnds(7300, 7434, 7250), false);
-  assert.equal(baseOutsideEnds(null, 7434, 7250), false);
+test("the nearest level is always among the named ones, even past the phone's five", () => {
+  // A phone names five: the three key levels and the two nearest. Passing the nearest as a must-have never drops it.
+  const far = pickChartLevels(LEVELS, SPOT, 5, ["zeroGamma", "putWall", "callWall", "lowerVomma"]);
+  assert.ok(far.shown.some((l) => l.kind === "lowerVomma"));
+  assert.equal(far.shown.length, 5);
+  const near = pickChartLevels(LEVELS, SPOT, 5, ["zeroGamma", "putWall", "callWall", "putWall"]);
+  assert.equal(near.shown.length, 5);
 });
 
 test("the time axis carries no price: CLOSE 7,486 reads CLOSE", () => {
@@ -137,9 +125,19 @@ test("the time axis carries no price: CLOSE 7,486 reads CLOSE", () => {
 
 test("the chart is drawn from these rules, and the tab still names levels from the one table", () => {
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
-  for (const fn of ["niceScale", "pickChartLevels", "layoutLabels", "splitPathAtBand", "pathAim", "axisTickLabel", "xTickIndexes"]) assert.match(chart, new RegExp(`${fn}\\(`), fn);
+  for (const fn of ["niceScale", "pickChartLevels", "layoutLabels", "pointsOutsideMove", "axisTickLabel", "xTickIndexes"]) assert.match(chart, new RegExp(`${fn}\\(`), fn);
   assert.match(chart, /<DefineLevel label=\{tag\}/, "a level's name on the chart is a tap target");
   assert.match(chart, /const PHONE_LEVELS = 5;/);
+  // 2026-12-07: no path is cut or drawn faint, and none is named after a level; the nearest level glows and is tagged.
+  assert.doesNotMatch(chart, /splitPathAtBand|pathAim|baseOutsideEnds|MAGNET/);
+  assert.match(chart, /pickChartLevels\(candidates, px, capacity, nearest \? \[\.\.\.KEY_LEVEL_KINDS, nearest\] : KEY_LEVEL_KINDS\)/, "the nearest level is always named");
+  assert.match(chart, /data-testid="batcave-chart-nearest-tag">NEAREST</);
+  assert.match(chart, /className="bc-near-glow"/);
+  assert.match(chart, /dimLabelColor\(levelColor\(l\.kind\), CHART_BG\)/, "dimmed names are solid colours checked for contrast");
+  const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8");
+  assert.match(css, /\.bc-near-glow \{[^}]*animation: bc-near-pulse 3\.2s ease-in-out infinite;/, "a slow pulse: 2.5 s or longer");
+  assert.match(css, /@keyframes bc-near-pulse \{ 0%, 100% \{ opacity: [0-9.]+; \} 50% \{ opacity: [0-9.]+; \} \}/, "opacity only");
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.bc-near-glow, \.bc-near-halo \{ animation: none; \}/);
   assert.doesNotMatch(chart, /fontSize=\{[0-9]\}|text-\[[0-9]px\]/, "no text under 10 px");
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /<ModelPathChart/);
