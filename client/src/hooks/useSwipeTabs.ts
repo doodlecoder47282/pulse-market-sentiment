@@ -1,6 +1,6 @@
 // Swipe left or right on the page to change tab, on touch layouts. The rules live in shared/swipeNav.ts.
 import { useEffect, useRef, type RefObject } from "react";
-import { CHART_MIN_PX, swipeAllowedFrom, swipeDecision, swipeTarget, type SwipeBlocker } from "@shared/swipeNav";
+import { CHART_MIN_PX, ownsTouchAction, swipeAllowedFrom, swipeDecision, swipeTarget, type SwipeBlocker } from "@shared/swipeNav";
 
 function chainFrom(target: EventTarget | null, stop: HTMLElement): SwipeBlocker[] {
   const out: SwipeBlocker[] = [];
@@ -11,10 +11,7 @@ function chainFrom(target: EventTarget | null, stop: HTMLElement): SwipeBlocker[
     if (el !== stop) {
       const cs = getComputedStyle(h);
       scrollsSideways = h.scrollWidth > h.clientWidth + 4 && (cs.overflowX === "auto" || cs.overflowX === "scroll");
-      const ta = cs.touchAction;
-      // "none" or "pan-y" says the page handles sideways drags there itself. A value that still allows pan-x (the
-      // wide-table scroller's "pan-x pan-y pinch-zoom") is ordinary scrolling, covered by scrollsSideways when it overflows.
-      ownsTouch = ta !== "" && ta !== "auto" && ta !== "manipulation" && !/pan-x/.test(ta);
+      ownsTouch = ownsTouchAction(cs.touchAction);
     }
     const isSvg = el.tagName.toLowerCase() === "svg";
     const chart = el.classList?.contains("recharts-wrapper") === true || (isSvg && el.getBoundingClientRect().width >= CHART_MIN_PX);

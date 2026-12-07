@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { swipeAllowedFrom, swipeDecision, swipeTarget } from "../../shared/swipeNav";
+import { ownsTouchAction, swipeAllowedFrom, swipeDecision, swipeTarget } from "../../shared/swipeNav";
 
 const W = 390;
 
@@ -54,4 +54,15 @@ test("a touch that starts on something with its own sideways motion is left alon
   assert.equal(swipeAllowedFrom([{ tag: "DIV" }, { tag: "DIV", chart: true }]), false);             // a Recharts wrapper
   assert.equal(swipeAllowedFrom([{ tag: "DIV", ownsTouch: true }]), false);                          // touch-pan-y or touch-none
   assert.equal(swipeAllowedFrom([{ tag: "svg" }, { tag: "BUTTON" }]), true);                        // an icon inside a button
+});
+
+test("only a touch-action that takes sideways drags away from the browser blocks a swipe", () => {
+  assert.equal(ownsTouchAction("none"), true);
+  assert.equal(ownsTouchAction("pan-y"), true);
+  assert.equal(ownsTouchAction("pan-y pinch-zoom"), true);
+  assert.equal(ownsTouchAction("pan-x pan-y pinch-zoom"), false);   // the wide-table scroller: also wraps the news brief's text
+  assert.equal(ownsTouchAction("auto"), false);
+  assert.equal(ownsTouchAction("manipulation"), false);
+  assert.equal(ownsTouchAction(""), false);
+  assert.equal(ownsTouchAction(undefined), false);
 });

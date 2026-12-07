@@ -53,6 +53,16 @@ export interface SwipeBlocker {
   chart?: boolean;
 }
 
+/**
+ * Does a computed touch-action say the page handles sideways drags there itself? "none" and "pan-y" do.
+ * "auto", "manipulation" and anything that still allows pan-x (the wide-table scroller's
+ * "pan-x pan-y pinch-zoom") are ordinary scrolling and do not.
+ */
+export function ownsTouchAction(touchAction: string | null | undefined): boolean {
+  const ta = (touchAction ?? "").trim();
+  return ta !== "" && !/\b(auto|manipulation|pan-x)\b/.test(ta);
+}
+
 /** An SVG this wide or wider is treated as a chart, not an icon. */
 export const CHART_MIN_PX = 120;
 
