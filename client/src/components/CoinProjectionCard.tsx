@@ -1,109 +1,139 @@
 // The Majors model on the Crypto tab: BTC, ETH, SOL or LTC over the next day, week, month and 3 months.
-// A range sized from the coin's own daily swings, the path its link to Bitcoin (for Bitcoin: to the stock
-// market fund) would give, and the recent highs and lows, in one map. Every number and sentence is made on
-// the server (server/coinProjection.ts, shared/coinProjection.ts); this file only draws it.
+// A range sized from the coin's own daily swings, drawn the way the Models tab draws its projection: three
+// paths (High of range, Middle, Low of range) stepping out from now, with the recent highs and lows as
+// labelled lines. Every number and sentence is made in shared/coinProjection.ts and every position in
+// shared/coinChartLayout.ts (both pure, both tested); this file only draws.
 //
-// Heights: the four range boxes and the map keep the same boxes while loading, unread and read, so the
-// scanner below does not jump when the answer arrives.
+// Heights: the four lines and the chart keep the same boxes while loading, unread and read, so the scanner
+// below does not jump when the answer arrives.
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { nextAskMs } from "@shared/retrySoon";
-import { COINS, COIN_NAME, HORIZON_DAYS, mapLevels, pctFrom, usd, type CoinModel, type CoinSymbol, type HorizonBand } from "@shared/coinProjection";
+import { COINS, COIN_NAME, HORIZON_DAYS, mapLevels, pctFrom, readNote, usd, type CoinModel, type CoinSymbol } from "@shared/coinProjection";
+import { CHART_H, ROW_H, coinChartLayout, coinChartLevels, type CoinChartLayout, type GutterLabel, type PathKey } from "@shared/coinChartLayout";
 import { fullDate } from "@shared/fullDate";
 import QuickDetails from "@/components/QuickDetails";
+import DefineLevel from "@/components/DefineLevel";
 
 const HORIZON_TITLE: Record<number, string> = { 1: "Day", 7: "Week", 30: "Month", 90: "3 months" };
-// Two tiles per row at every width. On a phone a tile holds the figures only; the full sentence shows from 640 px up and is always in the details.
-const BOX = "min-h-[9.5rem] min-w-0 rounded-xl border p-2.5 sm:min-h-[7.5rem] sm:p-3";
+const ROW = "min-h-[3.75rem] break-words rounded-lg border px-2.5 py-1.5 text-[12px] leading-snug sm:min-h-[2.5rem]";
 
-interface Geometry { W: number; H: number; L: number; R: number; T: number; B: number; font: string; gap: number; ticks: number }
-const WIDE: Geometry = { W: 760, H: 340, L: 64, R: 172, T: 16, B: 44, font: "text-[11px]", gap: 13, ticks: 5 };
-const PHONE: Geometry = { W: 312, H: 380, L: 58, R: 132, T: 14, B: 28, font: "text-[10px]", gap: 12, ticks: 4 };
+// The Models tab's path colours: green above, cyan in the middle, red below. Here they name position only.
+const STROKE: Record<PathKey, string> = { high: "#22c55e", mid: "#06b6d4", low: "#ef4444", ifHigh: "#94a3b8", ifLow: "#94a3b8" };
+const TEXT: Record<PathKey, string> = { high: "text-emerald-300", mid: "text-cyan-300", low: "text-rose-300", ifHigh: "text-slate-300", ifLow: "text-slate-300" };
+const PATH_NAME: Record<"high" | "mid" | "low", { label: string; define: string }> = {
+  high: { label: "High of range", define: "high of range" },
+  mid: { label: "Middle", define: "middle of range" },
+  low: { label: "Low of range", define: "low of range" },
+};
 
-/** The price ladder: the bands widening over the four horizons, the two linked paths, and the named highs and lows. */
-function LevelMap({ d, compact }: { d: CoinModel; compact: boolean }) {
-  const g = compact ? PHONE : WIDE;
+/** The width of an element, re-read when it changes; 0 until it has been measured. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setWidth(Math.floor(el.getBoundingClientRect().width));
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+/** The chart: three stepped paths with a price at each dot, the levels as labelled lines, every name in the right-hand column. */
+function CoinChart({ d, onLayout }: { d: CoinModel; onLayout?: (lay: CoinChartLayout | null) => void }) {
+  const [ref, width] = useWidth();
   const spot = d.spot as number;
-  const hs = d.horizons;
-  const last = hs[hs.length - 1];
-  const hasPaths = hs.every((h) => h.strong != null && h.weak != null);
-  // A high or low far outside the widest range would flatten the bands; it stays in the list under the map.
-  const reach = 1.6 * Math.log(last.q90 / spot);
-  const marks = mapLevels(d.levels);
-  const inView = marks.filter((l) => Math.abs(Math.log(l.price / spot)) <= reach);
-  const vals = [spot, ...hs.flatMap((h) => [h.q10, h.q90]), ...(hasPaths ? hs.flatMap((h) => [h.strong as number, h.weak as number]) : []), ...inView.map((l) => l.price)];
-  const lo = Math.log(Math.min(...vals)), hi = Math.log(Math.max(...vals)), pad = (hi - lo) * 0.06 || 0.01;
-  // A log scale: equal distances on the map are equal percentage moves.
-  const y = (v: number) => g.T + (g.H - g.T - g.B) * (1 - (Math.log(v) - (lo - pad)) / (hi - lo + 2 * pad));
-  const x = (stop: number) => g.L + ((g.W - g.L - g.R) * stop) / hs.length;
-  const area = (up: (h: HorizonBand) => number, dn: (h: HorizonBand) => number) =>
-    `M ${x(0)} ${y(spot)} ` + hs.map((h, k) => `L ${x(k + 1)} ${y(up(h))}`).join(" ") + " " + [...hs].reverse().map((h, k) => `L ${x(hs.length - k)} ${y(dn(h))}`).join(" ") + " Z";
-  const line = (get: (h: HorizonBand) => number) => `M ${x(0)} ${y(spot)} ` + hs.map((h, k) => `L ${x(k + 1)} ${y(get(h))}`).join(" ");
-  const tone = (end: number) => (end >= spot ? { fill: "fill-emerald-300", stroke: "stroke-emerald-300" } : { fill: "fill-rose-300", stroke: "stroke-rose-300" });
-  const ticks = Array.from({ length: g.ticks }, (_, k) => Math.exp(lo + ((hi - lo) * k) / (g.ticks - 1)));
+  const levels = useMemo(() => coinChartLevels(mapLevels(d.levels)), [d.levels]);
+  const lay = useMemo(() => (width > 0 ? coinChartLayout({ width, spot, horizons: d.horizons, levels, money: usd }) : null), [width, spot, d.horizons, levels]);
+  // The card lists what the chart leaves off, from this same layout.
+  useEffect(() => { onLayout?.(lay); }, [lay, onLayout]);
+  const last = d.horizons[d.horizons.length - 1];
   const tie = d.link ? d.link.to : d.linkName;
-  // Levels at one price share a label; it is shortened to fit the edge: "7/30/90-day high" ("7/30/90d high" on a phone).
-  const shortName = (name: string) => { const joined = name.replace(/-, /g, "/").replace(/- and /g, "/"); return compact ? joined.replace(/-day/, "d") : joined; };
-  // Right-edge labels, sorted by height and pushed apart so none sits on another.
-  const labels: Array<{ at: number; text: string; cls: string }> = [
-    ...(hasPaths ? [
-      { at: y(last.strong as number), text: `${compact ? "" : "if "}${tie} strong ${usd(last.strong as number)}`, cls: tone(last.strong as number).fill },
-      { at: y(last.weak as number), text: `${compact ? "" : "if "}${tie} weak ${usd(last.weak as number)}`, cls: tone(last.weak as number).fill },
-    ] : []),
-    ...inView.map((l) => ({ at: y(l.price), text: `${shortName(l.name)} ${usd(l.price)}`, cls: "fill-amber-200" })),
-  ].sort((a, b) => a.at - b.at);
-  for (let k = 1; k < labels.length; k++) if (labels[k].at - labels[k - 1].at < g.gap) labels[k].at = labels[k - 1].at + g.gap;
-  const over = labels.length ? labels[labels.length - 1].at - (g.H - g.B - 4) : 0;
-  if (over > 0) for (const l of labels) l.at = Math.max(g.T + 6, l.at - over);
-  const stops = compact ? ["now", "day", "week", "month", "3 mo"] : ["now", "1 day", "1 week", "1 month", "3 months"];
-  const label = `${d.name} (${d.coin}) from ${usd(spot)} today over the next day, week, month and 3 months, on a price scale. `
-    + `The middle 80% of the range widens from ${usd(hs[0].q10)} to ${usd(hs[0].q90)} after a day to ${usd(last.q10)} to ${usd(last.q90)} after 3 months.`
-    + (hasPaths ? ` If ${tie} is strong the linked path ends near ${usd(last.strong as number)}; if weak, near ${usd(last.weak as number)}.` : "")
-    + (marks.length ? ` Marked: ${marks.map((l) => `${l.name} ${usd(l.price)}`).join(", ")}.` : "");
+  // The what-if lines are named by what the other market does, so a coin that moves against it is still read right.
+  const whatIfName = (key: PathKey) => ((key === "ifHigh") === ((last.strong ?? 0) >= (last.weak ?? 0)) ? `if ${tie} ends high` : `if ${tie} ends low`);
+  const nameOf = (l: GutterLabel): { text: string; define: string; cls: string } =>
+    l.kind === "level" && l.level ? { text: lay?.compact ? l.level.short.replace(/-day/, "d") : l.level.short, define: l.level.define, cls: "text-amber-200" }
+      : l.kind === "whatIf" ? { text: whatIfName(l.path as PathKey), define: "what-if line", cls: TEXT[l.path as PathKey] }
+        : { text: PATH_NAME[l.path as "high" | "mid" | "low"].label, define: PATH_NAME[l.path as "high" | "mid" | "low"].define, cls: TEXT[l.path as PathKey] };
+  const label = `${d.name} (${d.coin}) from ${usd(spot)} today, stepped out a day, a week, a month and 3 months on a price scale. `
+    + `High of range runs from ${usd(d.horizons[0].q90)} after a day to ${usd(last.q90)} after 3 months; Low of range from ${usd(d.horizons[0].q10)} to ${usd(last.q10)}. Middle stays at today's price.`
+    + (last.strong != null && last.weak != null ? ` What-if: ${usd(last.strong)} if ${tie} ends high, ${usd(last.weak)} if it ends low.` : "")
+    + (levels.length ? ` Marked: ${levels.map((l) => `${l.name} ${usd(l.price)}`).join(", ")}.` : "");
   return (
-    <svg viewBox={`0 0 ${g.W} ${g.H}`} className="block w-full" role="img" aria-label={label}>
-      {ticks.map((t, k) => (
-        <g key={k}>
-          <line x1={g.L} x2={g.W - g.R} y1={y(t)} y2={y(t)} className="stroke-border/40" strokeWidth={1} />
-          <text x={g.L - 6} y={y(t) + 4} textAnchor="end" className={`fill-muted-foreground font-mono ${g.font}`}>{usd(t)}</text>
-        </g>
-      ))}
-      {hs.map((h, k) => <line key={h.days} x1={x(k + 1)} x2={x(k + 1)} y1={g.T} y2={g.H - g.B} className="stroke-border/30" strokeWidth={1} />)}
-      <path d={area((h) => h.q90, (h) => h.q10)} className="fill-sky-400/10" />
-      <path d={area((h) => h.q75, (h) => h.q25)} className="fill-sky-400/20" />
-      <line x1={x(0)} x2={x(hs.length)} y1={y(spot)} y2={y(spot)} className="stroke-foreground/40" strokeWidth={1} strokeDasharray="2 4" />
-      {inView.map((l) => <line key={l.name} x1={g.L} x2={g.W - g.R} y1={y(l.price)} y2={y(l.price)} className="stroke-amber-300/60" strokeWidth={1} strokeDasharray="6 4" />)}
-      {hasPaths && (
+    <div ref={ref} className="relative w-full" style={{ height: CHART_H }} data-no-swipe data-testid="coin-projection-map">
+      {lay ? (
         <>
-          <path d={line((h) => h.strong as number)} className={tone(last.strong as number).stroke} strokeWidth={2} fill="none" />
-          <path d={line((h) => h.weak as number)} className={tone(last.weak as number).stroke} strokeWidth={2} fill="none" strokeDasharray="7 4" />
+          <svg width={lay.W} height={lay.H} viewBox={`0 0 ${lay.W} ${lay.H}`} className="block" role="img" aria-label={label}>
+            {lay.ticks.map((t, k) => (
+              <g key={k}>
+                <line x1={lay.plot.left} x2={lay.plot.right} y1={t.y} y2={t.y} className="stroke-border/40" strokeWidth={1} />
+                <text x={lay.plot.left - 6} y={t.y + 4} textAnchor="end" fontSize={lay.font} className="fill-muted-foreground font-mono tabular-nums">{t.text}</text>
+              </g>
+            ))}
+            {lay.steps.map((s, k) => (
+              <g key={s.label}>
+                {k > 0 && <line x1={s.x} x2={s.x} y1={lay.plot.top} y2={lay.plot.bottom} className="stroke-border/30" strokeWidth={1} />}
+                <text x={s.x} y={lay.plot.bottom + 15} textAnchor={s.anchor} fontSize={lay.font} className="fill-muted-foreground">{s.label}</text>
+              </g>
+            ))}
+            <text x={lay.stepNote.x} y={lay.stepNote.y} fontSize={lay.font} className="fill-muted-foreground">{lay.stepNote.text}</text>
+            {lay.levelLines.map((l) => <line key={l.key} x1={lay.plot.left} x2={lay.plot.right} y1={l.y} y2={l.y} stroke="#f59e0b" strokeOpacity={0.7} strokeWidth={1} strokeDasharray="6 4" />)}
+            {lay.gutterLabels.filter((l) => Math.abs(l.y - l.lineY) > 1).map((l) => (
+              <line key={`lead-${l.key}`} x1={lay.plot.right} x2={lay.gutter.x - 2} y1={l.lineY} y2={l.y} stroke={l.kind === "level" ? "#f59e0b" : STROKE[l.path as PathKey]} strokeOpacity={0.6} strokeWidth={1} />
+            ))}
+            {lay.paths.map((p) => {
+              const quiet = p.key === "ifHigh" || p.key === "ifLow";
+              return (
+                <g key={p.key}>
+                  <path d={p.points.map((pt, k) => `${k ? "L" : "M"} ${pt.x} ${pt.y}`).join(" ")} fill="none" stroke={STROKE[p.key]}
+                    strokeWidth={quiet ? 1 : p.key === "mid" ? 3 : 2.6} strokeOpacity={quiet ? 0.7 : 1}
+                    strokeDasharray={quiet ? "2 4" : p.key === "low" ? "6 3" : p.key === "mid" ? "8 3" : undefined} />
+                  {!quiet && p.points.map((pt, k) => (k > 0 || p.key === "mid" ? <circle key={k} cx={pt.x} cy={pt.y} r={4} fill={STROKE[p.key]} /> : null))}
+                </g>
+              );
+            })}
+            {lay.dotLabels.map((t) => (
+              <text key={`${t.path}-${t.step}`} x={t.x} y={t.y + lay.font * 0.36} fontSize={lay.font} paintOrder="stroke" strokeWidth={3} strokeLinejoin="round"
+                className={`stroke-background font-mono tabular-nums ${t.path === "high" ? "fill-emerald-300" : "fill-rose-300"}`}>{t.text}</text>
+            ))}
+          </svg>
+          {lay.gutterLabels.map((l) => {
+            const n = nameOf(l);
+            return (
+              <div key={l.key} className={`absolute overflow-visible whitespace-nowrap ${n.cls} ${lay.compact ? "text-[10px] leading-[12px]" : "text-[11px] leading-[24px]"}`}
+                style={{ left: lay.gutter.x, top: l.y - ROW_H / 2, width: lay.gutter.width, height: ROW_H }} data-testid={`coin-chart-label-${l.key}`}>
+                <DefineLevel wrap label={n.define} value={usd(l.price)} sub={l.path === "mid" ? undefined : pctFrom(l.price, spot)}>
+                  <span className={`${lay.compact ? "block" : "mr-1.5"} underline decoration-dotted decoration-muted-foreground/60 underline-offset-[2px] ${l.kind === "whatIf" ? "opacity-80" : "font-medium"}`}>{n.text}</span>
+                  <span className={`${lay.compact ? "block" : ""} font-mono tabular-nums ${l.kind === "whatIf" ? "opacity-80" : ""}`}>{usd(l.price)}</span>
+                </DefineLevel>
+              </div>
+            );
+          })}
         </>
-      )}
-      <circle cx={x(0)} cy={y(spot)} r={4} className="fill-foreground" />
-      {labels.map((l, k) => <text key={k} x={g.W - g.R + 6} y={l.at + 4} className={`${l.cls} ${g.font}`}>{l.text}</text>)}
-      {stops.map((s, k) => <text key={s} x={x(k)} y={g.H - g.B + 14} textAnchor="middle" className={`fill-muted-foreground ${g.font}`}>{s}</text>)}
-      {!compact && hs.map((h, k) => <text key={h.days} x={x(k + 1)} y={g.H - g.B + 30} textAnchor="middle" className={`fill-muted-foreground ${g.font}`}>{fullDate(h.date)}</text>)}
-    </svg>
+      ) : null}
+    </div>
   );
 }
 
 /** The same boxes the read model fills, while it is loading or could not be read. */
-function EmptyFrame({ boxText, mapText }: { boxText: string; mapText: string }) {
+function EmptyFrame({ rowText, mapText }: { rowText: string; mapText: string }) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-1.5">
         {HORIZON_DAYS.map((days) => (
-          <div key={days} className={`${BOX} border-dashed border-border/40 bg-background/20`} data-testid={`coin-projection-horizon-empty-${days}`}>
-            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{HORIZON_TITLE[days]}</div>
-            <div className="mt-1 text-[12px] text-muted-foreground">{boxText}</div>
+          <div key={days} className={`${ROW} border-dashed border-border/40 bg-background/20 text-muted-foreground`} data-testid={`coin-projection-horizon-empty-${days}`}>
+            <span className="font-medium uppercase tracking-wider">{HORIZON_TITLE[days]}</span> {rowText}
           </div>
         ))}
       </div>
-      <div className="w-full max-w-4xl">
-        <div className="flex aspect-[312/380] w-full items-center justify-center rounded-xl border border-dashed border-border/40 bg-background/20 p-4 text-center text-[12px] text-muted-foreground sm:aspect-[760/340]" data-testid="coin-projection-map-empty">{mapText}</div>
-      </div>
+      <div className="flex w-full items-center justify-center rounded-xl border border-dashed border-border/40 bg-background/20 p-4 text-center text-[12px] text-muted-foreground" style={{ height: CHART_H }} data-testid="coin-projection-map-empty">{mapText}</div>
     </>
   );
 }
@@ -124,6 +154,7 @@ function MacroList({ d }: { d: CoinModel }) {
 
 export default function CoinProjectionCard() {
   const [coin, setCoin] = useState<CoinSymbol>("BTC");
+  const [lay, setLay] = useState<CoinChartLayout | null>(null);
   const q = useQuery<CoinModel>({
     queryKey: ["/api/crypto/majors-model", coin],
     queryFn: async () => (await apiRequest("GET", `/api/crypto/majors-model?coin=${coin}`)).json(),
@@ -138,13 +169,18 @@ export default function CoinProjectionCard() {
   const ok = !!d && d.state === "ok" && d.spot != null && d.horizons.length > 0;
   const tie = coin === "BTC" ? "the stock market" : "Bitcoin";
   const failure = /^50[234]/.test(String((q.error as any)?.message ?? "")) ? "the server is restarting; it is usually back within a minute" : "the request did not come back";
-  const outside = ok && d ? mapLevels(d.levels).filter((l) => Math.abs(Math.log(l.price / (d.spot as number))) > 1.6 * Math.log(d.horizons[d.horizons.length - 1].q90 / (d.spot as number))) : [];
+  // What the chart leaves off (levels past the phone's five names, or too far to fit, and dot prices with no room).
+  const listed = lay ? lay.listed : [];
+  const leftOut = lay ? lay.dotLabelsLeftOut : 0;
+  // An old or failed read is said, with the time of the read on screen.
+  const age = ok && d ? readNote(d.readAtMs, Date.now(), q.isError) : null;
+  const last = ok && d ? d.horizons[d.horizons.length - 1] : null;
   return (
     <section className="rounded-2xl border border-border/50 bg-card/60 p-4 sm:p-5" data-testid="coin-projection" aria-label="Majors model: ranges for Bitcoin, Ether, Solana and Litecoin">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold tracking-tight text-foreground">Majors model · {COIN_NAME[coin]} ({coin})</h3>
-          <p className="break-words text-[12px] text-muted-foreground">the next day, week, month and 3 months: a range sized from the coin's own daily swings, and where its link to {tie} would take it</p>
+          <p className="break-words text-[12px] text-muted-foreground">Day, week, month, 3 months. A range from the coin's own swings. Not a forecast.</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Coin to show">
           {COINS.map((c) => (
@@ -158,14 +194,14 @@ export default function CoinProjectionCard() {
         {q.isLoading ? (
           <>
             <p className="min-h-[5rem] text-sm text-muted-foreground sm:min-h-[3rem]" data-testid="coin-projection-loading">Reading {coin}'s daily history…</p>
-            <EmptyFrame boxText="reading…" mapText={`The map for ${coin} is drawn once its daily history is read.`} />
-            {/* Holds the room the levels, the link and the macro list take, so the scanner below moves little when they arrive. */}
+            <EmptyFrame rowText="reading…" mapText={`The chart for ${coin} is drawn once its daily history is read.`} />
+            {/* Holds the room the legend and the link take, so the scanner below moves little when they arrive. */}
             <div className="min-h-[13rem] rounded-xl border border-dashed border-border/40 bg-background/20 p-3 text-[12px] text-muted-foreground sm:min-h-[8rem]" data-testid="coin-projection-rest-empty">The link to {tie} follows here.</div>
           </>
         ) : !ok || !d ? (
           <>
             <p className="min-h-[5rem] break-words text-sm text-amber-300 sm:min-h-[3rem]" data-testid="coin-projection-reason">No model for {coin} just now: {d?.reason ?? failure}. Nothing is estimated in its place.</p>
-            <EmptyFrame boxText="not read" mapText={`No map for ${coin}: its daily history was not read.`} />
+            <EmptyFrame rowText="not read" mapText={`No chart for ${coin}: its daily history was not read.`} />
             {d ? (
               <QuickDetails id="coin-projection-macro-detail" startClosed label="macro conditions (context, not inputs)">
                 <MacroList d={d} />
@@ -177,43 +213,39 @@ export default function CoinProjectionCard() {
             <div className="min-h-[5rem] space-y-1 sm:min-h-[3rem]">
               <p className="break-words text-sm leading-relaxed text-foreground" data-testid="coin-projection-sentence">{d.header}</p>
               <p className="break-words text-[12px] leading-snug text-muted-foreground" data-testid="coin-projection-caveat">{d.caveat}</p>
+              {age ? <p className="break-words text-[12px] leading-snug text-amber-300" data-testid="coin-projection-age">{age}</p> : null}
             </div>
-            <div className="grid grid-cols-2 gap-2" data-testid="coin-projection-horizons">
+            <div className="space-y-1.5" data-testid="coin-projection-horizons">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Usual range (middle 80%) and the nearest marks</div>
               {d.horizons.map((h) => (
-                <div key={h.days} className={`${BOX} border-border/50 bg-background/40`} data-testid={`coin-projection-horizon-${h.days}`}>
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{h.title}</div>
-                  {/* Phone: the figures only. */}
-                  <div className="sm:hidden">
-                    <div className="break-words text-[11px] text-muted-foreground">to {fullDate(h.date)}</div>
-                    <div className="mt-1 break-words text-[13px] font-medium leading-snug text-foreground">{usd(h.q10)} to {usd(h.q90)}</div>
-                    <div className="break-words text-[11px] leading-snug text-muted-foreground">middle 80%; middle half {usd(h.q25)} to {usd(h.q75)}</div>
-                    {/* "if Bitcoin is strong (what-if)" was measured at 375 px: 141 px against 133 px of room, so the short label stays; the legend and the details say it is a what-if. */}
-                    {h.strong != null && h.weak != null ? <div className="mt-1 break-words text-[11px] leading-snug text-muted-foreground">if {d.linkName} strong {usd(h.strong)}, weak {usd(h.weak)}</div> : null}
-                  </div>
-                  <div className="hidden sm:block">
-                    <p className="mt-1 break-words text-sm leading-snug text-foreground">{h.summary}</p>
-                    {h.strong != null && h.weak != null ? (
-                      <p className="mt-1 break-words text-[12px] leading-snug text-muted-foreground">If {d.linkName} is strong: {usd(h.strong)} ({pctFrom(h.strong, d.spot as number)}) · if weak: {usd(h.weak)} ({pctFrom(h.weak, d.spot as number)})</p>
-                    ) : null}
-                  </div>
-                </div>
+                <p key={h.days} className={`${ROW} border-border/50 bg-background/40 text-muted-foreground`} data-testid={`coin-projection-horizon-${h.days}`}>
+                  <span className="font-medium uppercase tracking-wider text-foreground">{h.title}</span>{" "}
+                  <span className="tabular-nums">{h.brief ?? h.summary}</span>
+                </p>
               ))}
             </div>
-            <div className="w-full max-w-4xl" data-testid="coin-projection-map">
-              <div className="sm:hidden"><LevelMap d={d} compact /></div>
-              <div className="hidden sm:block"><LevelMap d={d} compact={false} /></div>
+            <div className="w-full max-w-4xl">
+              <CoinChart d={d} onLayout={setLay} />
             </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="coin-projection-legend">
-              <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of the range</span>
-              <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/10 align-middle ring-1 ring-sky-400/20" />middle 80%</span>
-              {d.link ? <><span><span className="mr-1 inline-block h-0.5 w-4 bg-foreground align-middle" />solid: if {d.linkName} is strong</span>
-                <span><span className="mr-1 inline-block h-0 w-4 border-t-2 border-dashed border-foreground align-middle" />dashed: if {d.linkName} is weak</span>
-                <span>green ends above today's price, red below</span></> : null}
-              {d.levels.length > 0 && <span><span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-amber-300 align-middle" />recent highs and lows</span>}
-              <span>equal distances are equal percentage moves</span>
+            {listed.length > 0 && (
+              <p className="break-words text-[12px] leading-snug text-muted-foreground" data-testid="coin-projection-off-chart">
+                <span className="text-foreground">Not on the chart ({listed.length}):</span>{" "}
+                <span className="tabular-nums">{listed.map((l) => `${l.level.name} ${usd(l.level.price)}${l.why === "far" ? " (too far from today's price to fit)" : ""}`).join("; ")}.</span>
+              </p>
+            )}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] leading-snug text-muted-foreground" data-testid="coin-projection-legend">
+              <span><span className="mr-1 inline-block h-0.5 w-4 align-middle" style={{ background: STROKE.high }} />High of range and <span className="mx-1 inline-block h-0 w-4 border-t-2 border-dashed align-middle" style={{ borderColor: STROKE.low }} />Low of range: the edges of the middle 80%.</span>
+              <span><span className="mr-1 inline-block h-0 w-4 border-t-2 border-dashed align-middle" style={{ borderColor: STROKE.mid }} />Middle: today's price. No direction assumed.</span>
+              {d.levels.length > 0 && <span><span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-amber-400 align-middle" />Recent highs and lows. Tap a name for what it is.</span>}
+              {last && last.strong != null && last.weak != null && d.link ? (
+                <span><span className="mr-1 inline-block h-0 w-4 border-t border-dotted border-slate-400 align-middle" />What-if: {coin} if {d.linkName} ends at the top or bottom of its own middle half. From n = {d.link.n} daily changes. Not a forecast.</span>
+              ) : null}
+              <span>Steps are even. Time is not: 1, 7, 30 and 90 days.</span>
+              <span>Equal distances are equal percentage moves.</span>
+              {leftOut > 0 ? <span>{leftOut} {leftOut === 1 ? "dot price" : "dot prices"} did not fit on the chart; every one is in the lines above.</span> : null}
             </div>
             <p className="break-words text-sm leading-relaxed text-foreground" data-testid="coin-projection-link">{d.linkShort}</p>
-            <QuickDetails id="coin-projection-detail" startClosed label="the highs and lows with their dates, the link in full, macro conditions, and how the range is worked out">
+            <QuickDetails id="coin-projection-detail" startClosed label="the middle half, the highs and lows with their dates, the link in full, macro conditions, and how the range is worked out">
               <div className="space-y-3">
                 <div className="space-y-1 text-[12px] leading-snug text-muted-foreground" data-testid="coin-projection-summaries">
                   {d.horizons.map((h) => <p key={h.days} className="break-words"><span className="text-foreground">{h.title}.</span> {h.summary}{h.pathLine ? ` ${h.pathLine}` : ""}</p>)}
@@ -221,7 +253,6 @@ export default function CoinProjectionCard() {
                 {d.levels.length > 0 && (
                   <ul className="grid gap-x-4 gap-y-0.5 text-[12px] leading-snug text-muted-foreground sm:grid-cols-2" data-testid="coin-projection-levels">
                     {d.levels.map((l) => <li key={l.key} className="break-words">{l.line}</li>)}
-                    {outside.length > 0 && <li className="break-words sm:col-span-2">Too far from today's price to fit on the map: {outside.map((l) => l.name).join(", ")}.</li>}
                   </ul>
                 )}
                 <p className="break-words text-[13px] leading-relaxed text-foreground" data-testid="coin-projection-link-full">
@@ -231,7 +262,7 @@ export default function CoinProjectionCard() {
                 <div className="space-y-2 text-[12px] leading-relaxed text-muted-foreground" data-testid="coin-projection-notes">
                   {d.notes.map((n, k) => <p key={k} className="break-words">{n}</p>)}
                   {d.volumeLine ? <p className="break-words">{d.volumeLine}</p> : null}
-                  <p className="break-words">Source: {d.source}.</p>
+                  <p className="break-words">Source: {d.source}. Horizon dates: {d.horizons.map((h) => `${h.title.toLowerCase()} to ${fullDate(h.date)}`).join(", ")}.</p>
                 </div>
               </div>
             </QuickDetails>

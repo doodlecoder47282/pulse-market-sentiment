@@ -92,13 +92,13 @@ test("the four horizons scale by the square root of calendar days, on a log scal
   assert.match(m.horizons[0].summary, /^Over the next day, to Dec 8, 2026, /);
   assert.match(m.horizons[2].summary, /^Over the next month \(30 days\), to Jan 6, 2027, /);
   assert.match(m.horizons[3].summary, /^Over the next 3 months \(90 days\), to Mar 7, 2027, /);
-  assert.equal(m.header, "BTC last traded at $120.00 on Coinbase Exchange (read 9:59 AM ET on Dec 7, 2026); its typical one-day change was 2.0% over the last 60 completed daily closes (59 changes, Oct 8, 2026 to Dec 6, 2026).");
-  assert.equal(m.caveat, "These ranges come from BTC's recent swings, not from option prices, and large one-day moves happen more often in crypto than these ranges suggest.");
+  assert.equal(m.header, "BTC $120.00 on Coinbase Exchange, read 9:59 AM ET, Dec 7, 2026. A usual day moved it 2.0% over the last 60 completed daily closes (59 changes, Oct 8, 2026 to Dec 6, 2026).");
+  assert.equal(m.caveat, "Middle is today's price: no direction assumed. Ranges come from BTC's recent swings, not option prices, and are not a forecast. Large days come more often than this range allows, so it can break more often than the 1 in 5 it assumes. This desk has not yet counted how often.");
   // The market link was not read: no path is drawn and the reason is given, never a guess.
   assert.equal(m.link, null);
   assert.equal(m.linkWhy, "QQQ's daily closes could not be read just now");
   assert.ok(m.horizons.every((h) => h.strong == null && h.weak == null && h.pathLine == null));
-  assert.ok(m.notes.some((n) => n.includes("No \"if the stock market is strong / weak\" figure is shown: QQQ's daily closes could not be read just now.")));
+  assert.ok(m.notes.some((n) => n.includes("No \"if the stock market ends high / low\" figure is shown: QQQ's daily closes could not be read just now.")));
   assert.ok(m.notes.some((n) => /^Not graded yet/.test(n)));
 });
 
@@ -106,7 +106,7 @@ test("without today's unfinished bar the price is the last completed close, and 
   const m = buildCoinModel({ coin: "LTC", venue: "Coinbase Exchange", candles: series(80, flip), btc: series(100, flip), nowMs: NOW, readAtMs: NOW });
   assert.equal(m.spotIsLive, false);
   near(m.spot!, series(80, flip)[LAST].close);
-  assert.match(m.header!, /^LTC's last completed daily close was \$\d+\.\d\d on Dec 6, 2026 \(Coinbase Exchange; today's unfinished bar did not come back\); /);
+  assert.match(m.header!, /^LTC closed at \$\d+\.\d\d on Dec 6, 2026 \(Coinbase Exchange\)\. Today's unfinished bar did not come back\. A usual day moved it 2\.0% /);
 });
 
 test("a perfectly linked coin: slope, share explained and count are exact, and the paths follow Bitcoin's own middle half", () => {
@@ -116,7 +116,7 @@ test("a perfectly linked coin: slope, share explained and count are exact, and t
   near(link!.slope, 1.5); near(link!.r2, 1);
   assert.equal(link!.n, 59);
   near(link!.otherDaily, A);
-  assert.equal(link!.line, "Over the last 59 daily changes (Oct 8, 2026 to Dec 6, 2026) ETH moved about 1.50% for each 1% in Bitcoin, and Bitcoin accounted for about 100% of ETH's day-to-day movement; the rest was its own.");
+  assert.equal(link!.line, "Over the last 59 daily changes (Oct 8, 2026 to Dec 6, 2026) ETH moved about 1.50% for each 1% in Bitcoin, and Bitcoin accounted for about 100% of ETH's day-to-day movement; the rest was its own. Measured on each half of that window: 1.5x in the first 29 changes, 1.5x in the last 30.");
   const m = buildCoinModel({ coin: "ETH", venue: "Coinbase Exchange", candles: eth, btc, nowMs: NOW, readAtMs: NOW });
   assert.equal(m.linkName, "Bitcoin");
   const spot = m.spot!;
@@ -126,7 +126,7 @@ test("a perfectly linked coin: slope, share explained and count are exact, and t
     // A slope of 1.5 on a coin whose own swings are 1.5 times Bitcoin's: the paths land on its own middle half.
     near(h.strong!, h.q75, 1e-6); near(h.weak!, h.q25, 1e-6);
   }
-  assert.match(m.horizons[1].pathLine!, /^If Bitcoin ends the week at the top of its own middle half, ETH's usual link puts it near \$[\d,]+ \(\+5\.5%\); at the bottom, near \$[\d,]+ \(-5\.2%\)\.$/);
+  assert.match(m.horizons[1].pathLine!, /^If Bitcoin ends the week at the top of its own middle half, ETH's usual link puts it near \$[\d,]+ \(\+5\.5%\); at the bottom, near \$[\d,]+ \(-5\.2%\)\. A what-if from 59 daily changes, not a forecast\.$/);
   // A coin that moves against Bitcoin: Bitcoin's strong finish is the coin's low one. The names follow Bitcoin.
   const inv = buildCoinModel({ coin: "SOL", venue: "Coinbase Exchange", candles: series(200, (k) => -flip(k)), btc, nowMs: NOW, readAtMs: NOW });
   near(inv.link!.slope, -1);
@@ -142,9 +142,13 @@ test("an unlinked coin: the share explained is about zero and is still stated wi
   assert.ok(Math.abs(link!.slope) < 0.1);
   assert.match(link!.line, /Bitcoin accounted for about 0% of SOL's day-to-day movement/);
   const m = buildCoinModel({ coin: "SOL", venue: "Coinbase Exchange", candles: sol, btc, nowMs: NOW, readAtMs: NOW });
-  // The paths barely leave today's price, while the coin's own range is wide.
+  // A link this loose draws no what-if line: the reason is said with its count, and the coin's own range still stands.
+  assert.equal(link!.drawn, false);
+  assert.match(link!.drawnWhy!, /^Bitcoin's moves lined up with only 0% of SOL's daily movement \(n = 59 daily changes\), too little to draw a line from$/);
   const h = m.horizons[2];
-  assert.ok(Math.abs(h.strong! / m.spot! - 1) < 0.01 && h.q75 / m.spot! - 1 > 0.1);
+  assert.ok(h.strong == null && h.weak == null && h.pathLine == null && h.q75 / m.spot! - 1 > 0.1);
+  assert.equal(m.linkShort, `Bitcoin what-if not drawn: ${link!.drawnWhy}.`);
+  assert.ok(m.notes.some((n) => n.startsWith('No "if Bitcoin ends high / low" figure is shown: Bitcoin\'s moves lined up with only 0%')));
 });
 
 test("misaligned dates: only dates both series have are used, and too few of them is said, not guessed", () => {
@@ -193,7 +197,7 @@ test("market tie: weekends are skipped by date, the count is the shared sessions
   const span = (Date.parse(`${link!.toDate}T00:00:00Z`) - Date.parse(`${link!.from}T00:00:00Z`)) / 86_400_000;
   assert.ok(span > 59, "the window spans more calendar days than sessions");
   near(link!.otherDaily, Math.sqrt((59 * 0.01 * 0.01) / span));
-  assert.match(link!.line, /^Over the last 59 changes between days on which both have a daily close \(.+, 2026 to Dec 4, 2026; stocks do not trade on weekends\) BTC moved about 0\.50% for each 1% in QQQ \(the fund that tracks the Nasdaq 100 index of large US stocks\), and QQQ accounted for about 100% of BTC's day-to-day movement; the rest was its own\.$/);
+  assert.match(link!.line, /^Over the last 59 changes between days on which both have a daily close \(.+, 2026 to Dec 4, 2026; stocks do not trade on weekends\) BTC moved about 0\.50% for each 1% in QQQ \(the fund that tracks the Nasdaq 100 index of large US stocks\), and QQQ accounted for about 100% of BTC's day-to-day movement; the rest was its own\. Measured on each half of that window: 0\.5x in the first 29 changes, 0\.5x in the last 30\. QQQ closes at 4:00 PM Eastern and BTC's day ends later \(midnight UTC\), so the measured link may be a little understated\.$/);
   const m = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btc, market: { symbol: "QQQ", description: "the fund that tracks the Nasdaq 100 index of large US stocks", closes: fund }, nowMs: NOW, readAtMs: NOW });
   assert.equal(m.linkName, "QQQ");
   const h = m.horizons[2];
@@ -270,7 +274,7 @@ test("macro context: each reading with its date in full and its direction, said 
   const m = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: bars, market: null, macro, nowMs: NOW, readAtMs: NOW });
   assert.equal(m.macro.length, 5);
   assert.equal(m.macroNote, MACRO_NOTE);
-  assert.match(MACRO_NOTE, /not inputs/);
+  assert.match(MACRO_NOTE, /feed neither the ranges nor the what-if lines/);
   // The bands are the same with or without the macro readings: they are context only.
   const bare = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: bars, market: null, macro: null, nowMs: NOW, readAtMs: NOW });
   assert.deepEqual(bare.horizons, m.horizons);
@@ -295,7 +299,7 @@ test("the wording never tells the reader what to do, and every sentence with a r
   assert.doesNotMatch(text, /\b(buy|sell|long|short|should|enter|exit)\b/i);
   assert.match(m.header!, /60 completed daily closes \(59 changes,/);
   assert.match(m.link!.line, /^Over the last 59 daily changes /);
-  assert.ok(m.notes.some((n) => n.includes("not from option prices")) && m.notes.some((n) => n.includes("more often than a bell curve allows")));
+  assert.ok(m.notes.some((n) => n.includes("not option prices")) && m.notes.some((n) => n.includes("more often than a bell curve allows")));
 });
 
 test("Coinbase daily candle rows: [time, low, high, open, close, volume], newest first, to dated bars oldest first", () => {
@@ -334,11 +338,15 @@ test("wiring: the route refuses an unknown coin, the server module only reads, a
   const card = readFileSync(new URL("../../client/src/components/CoinProjectionCard.tsx", import.meta.url), "utf8");
   for (const id of ['data-testid="coin-projection"', "data-testid={`coin-projection-coin-${c}`}", "data-testid={`coin-projection-horizon-${h.days}`}", 'data-testid="coin-projection-map"', 'data-testid="coin-projection-link"', 'data-testid="coin-projection-macro"']) assert.ok(card.includes(id), `missing ${id}`);
   assert.match(card, /<QuickDetails id="coin-projection-detail" startClosed /);
-  // The phone view keeps the header, the tiles two per row, the map and the one-line link; the lists are behind the tap.
+  // The phone view keeps the header, one line per horizon, the chart and the one-line link; the lists are behind the tap.
   const detail = card.lastIndexOf('<QuickDetails id="coin-projection-detail"');
   assert.ok(card.indexOf('data-testid="coin-projection-map"') < detail && card.indexOf('data-testid="coin-projection-link"') < detail);
   for (const inside of ['data-testid="coin-projection-levels"', 'data-testid="coin-projection-link-full"', "<MacroList d={d} />\n                <div"]) assert.ok(card.indexOf(inside) > detail, `${inside} is inside the closed details`);
-  assert.match(card, /<div className="grid grid-cols-2 gap-2" data-testid="coin-projection-horizons">/);
+  assert.match(card, /<div className="space-y-1\.5" data-testid="coin-projection-horizons">/);
+  assert.ok(card.indexOf('data-testid="coin-projection-horizons"') < card.indexOf("<CoinChart d={d}"), "the one-line reads sit above the chart");
+  assert.match(card, /data-no-swipe data-testid="coin-projection-map"/);
+  assert.match(card, /<DefineLevel wrap label=\{n\.define\}/);
+  assert.doesNotMatch(card, /bull|bear|target/i, "this model has no targets and does not borrow the words");
   assert.match(card, /data-testid="coin-projection-link">\{d\.linkShort\}<\/p>/);
   assert.match(panel, /\{MAJORS_SUBTITLE\}/);
   assert.doesNotMatch(panel, /where each could be/);
@@ -350,20 +358,20 @@ test("wiring: the route refuses an unknown coin, the server module only reads, a
 test("the one-line link and the section's subtitle", () => {
   const btcBars = series(100000, flip);
   const card = readFileSync(new URL("../../client/src/components/CoinProjectionCard.tsx", import.meta.url), "utf8");
-  assert.equal(linkSummary({ slope: 1.41, r2: 0.617, n: 59 }, "Bitcoin"), "Moves about 1.4x Bitcoin; Bitcoin explains 62% of its day-to-day movement, over the last 59 daily changes.");
-  assert.equal(linkSummary({ slope: 0.5, r2: 0.12, n: 41 }, "QQQ", null, "sessions"), "Moves about 0.5x QQQ; QQQ explains 12% of its day-to-day movement, over the last 41 changes on days both trade.");
+  assert.equal(linkSummary({ slope: 1.41, r2: 0.617, n: 59 }, "Bitcoin"), "Moved about 1.4x Bitcoin over these days. Bitcoin's moves line up with about 62% of its daily movement (n = 59 daily changes).");
+  assert.equal(linkSummary({ slope: 0.5, r2: 0.12, n: 41 }, "QQQ", null, "sessions"), "Moved about 0.5x QQQ over these days. QQQ's moves line up with about 12% of its daily movement (n = 41 changes on days both trade).");
   // In the model, Bitcoin's link to the market fund is counted on days both trade.
   const fund: Record<string, number> = {}; let f = 500;
   btcBars.forEach((c, k) => { const w = new Date(`${c.date}T00:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) { f *= Math.exp(k % 3 ? 0.01 : -0.012); fund[c.date] = f; } });
   const mk = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btcBars, market: { symbol: "QQQ", description: "x", closes: fund }, nowMs: NOW, readAtMs: NOW });
-  assert.match(mk.linkShort!, /^Moves about -?\d+\.\dx QQQ; QQQ explains \d+% of its day-to-day movement, over the last 59 changes on days both trade\.$/);
+  assert.match(mk.linkShort!, /^(Moved about -?\d+\.\dx QQQ over these days\. QQQ's moves line up with about \d+% of its daily movement \(n = 59 changes on days both trade; -?\d+\.\dx in the first 29, -?\d+\.\dx in the last 30\)\.|QQQ what-if not drawn: .+\(n = 59[ )].*)$/);
   assert.match(card, /<QuickDetails id="coin-projection-macro-detail" startClosed /);
   assert.equal((card.match(/id="coin-projection-detail"/g) ?? []).length, 1, "the two details do not share one saved state");
   assert.equal(linkSummary(null, "QQQ", "QQQ's daily closes could not be read just now"), "Link to QQQ: not shown (QQQ's daily closes could not be read just now).");
   assert.equal(linkSummary(null, "Bitcoin"), "Link to Bitcoin: not shown (it could not be measured).");
   const btc = series(100000, flip);
   const m = buildCoinModel({ coin: "ETH", venue: "Coinbase Exchange", candles: series(4000, (k) => 1.5 * flip(k)), btc, nowMs: NOW, readAtMs: NOW });
-  assert.equal(m.linkShort, "Moves about 1.5x Bitcoin; Bitcoin explains 100% of its day-to-day movement, over the last 59 daily changes.");
+  assert.equal(m.linkShort, "Moved about 1.5x Bitcoin over these days. Bitcoin's moves line up with about 100% of its daily movement (n = 59 daily changes; 1.5x in the first 29, 1.5x in the last 30).");
   const b = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btc, market: null, marketWhy: "this demo runs on simulated stock prices, so no link to the real stock market is measured", nowMs: NOW, readAtMs: NOW });
   assert.equal(b.linkShort, "Link to the stock market: not shown (this demo runs on simulated stock prices, so no link to the real stock market is measured).");
   assert.equal(MAJORS_SUBTITLE, "The range each coin's own recent swings give over a day, a week, a month and 3 months.");

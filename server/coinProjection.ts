@@ -67,7 +67,7 @@ async function build(coin: CoinSymbol, nowMs: number): Promise<CoinModel> {
   return buildCoinModel({
     coin, venue: DAILY_VENUE,
     candles: bars, candlesWhy: bars ? null : mine.error,
-    btc: btc ? btc.value : null, btcWhy: btc && !btc.value ? btc.error : null,
+    btc: btc ? btc.value : null, btcWhy: btc && !btc.value ? btc.error : null, btcReadAtMs: btc ? btc.fetchedAtMs : null,
     market: market && market.closes ? { symbol: MARKET_FUND, description: MARKET_FUND_IS, closes: market.closes } : null,
     marketWhy: market ? market.why : null,
     macro: macroReadings(),
