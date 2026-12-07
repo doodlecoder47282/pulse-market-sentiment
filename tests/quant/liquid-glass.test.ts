@@ -284,6 +284,7 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip border-y border-border\/50 py-1\.5"/, "the tape's loading and failed lines sit on a strip");
   assert.match(read("client/src/components/RegimeHeadline.tsx"), /className="bc-glass-strip border-b border-border px-4 py-2/, "the strip's loading and error lines too");
   assert.ok(glassCss.includes(`:where(.batcave-shell main [role="tabpanel"]:not(:has(${S}))) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a tab with no card is plated whole");
+  assert.ok(glassCss.includes(`> .hscroll-contain:not(${S}, [class*=" bg-"], [class^="bg-"]):not(:has(${S})):not(:is(${S}) *) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a loose sideways scroller keeps its plate");
   const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
   for (const sel of ["\n  .bc-glass-card {", "\n  .bc-glass-strip {", "\n.batcave-shell main .recharts-wrapper,"]) {
     assert.ok(!/backdrop-filter/.test(block(sel, layer)), sel);

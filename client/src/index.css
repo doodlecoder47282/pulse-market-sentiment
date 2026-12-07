@@ -1633,6 +1633,11 @@ body, #root, .batcave-shell { background-color: transparent; }
   background-color: hsl(var(--background) / var(--bc-a-surface));
   border-radius: 8px;
 }
+/* A sideways scroller sets its whole background (the scroll shadows), which clears the plate above; it takes
+   the plate here, at ordinary specificity. Found by CI on the Cosmos sub-tab row. */
+.batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > .hscroll-contain:not(.bc-glass-card, .bg-card, .bc-surface, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *) {
+  background-color: hsl(var(--background) / var(--bc-a-surface));
+}
 /* A plain plate gets 4 px of the same colour around it, so words do not touch its edge (no layout change). */
 :where(.batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
   box-shadow: 0 0 0 4px hsl(var(--background) / var(--bc-a-surface));
