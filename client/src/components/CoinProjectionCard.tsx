@@ -167,7 +167,7 @@ export default function CoinProjectionCard() {
             <p className="min-h-[5rem] break-words text-sm text-amber-300 sm:min-h-[3rem]" data-testid="coin-projection-reason">No model for {coin} just now: {d?.reason ?? failure}. Nothing is estimated in its place.</p>
             <EmptyFrame boxText="not read" mapText={`No map for ${coin}: its daily history was not read.`} />
             {d ? (
-              <QuickDetails id="coin-projection-detail" startClosed label="macro conditions (context, not inputs)">
+              <QuickDetails id="coin-projection-macro-detail" startClosed label="macro conditions (context, not inputs)">
                 <MacroList d={d} />
               </QuickDetails>
             ) : null}
@@ -187,6 +187,7 @@ export default function CoinProjectionCard() {
                     <div className="break-words text-[11px] text-muted-foreground">to {fullDate(h.date)}</div>
                     <div className="mt-1 break-words text-[13px] font-medium leading-snug text-foreground">{usd(h.q10)} to {usd(h.q90)}</div>
                     <div className="break-words text-[11px] leading-snug text-muted-foreground">middle 80%; middle half {usd(h.q25)} to {usd(h.q75)}</div>
+                    {/* "if Bitcoin is strong (what-if)" was measured at 375 px: 141 px against 133 px of room, so the short label stays; the legend and the details say it is a what-if. */}
                     {h.strong != null && h.weak != null ? <div className="mt-1 break-words text-[11px] leading-snug text-muted-foreground">if {d.linkName} strong {usd(h.strong)}, weak {usd(h.weak)}</div> : null}
                   </div>
                   <div className="hidden sm:block">

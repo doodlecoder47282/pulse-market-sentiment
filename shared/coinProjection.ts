@@ -266,9 +266,9 @@ export const MACRO_NOTE = "Context only: these readings are not inputs to the ra
 export const MAJORS_SUBTITLE = "The range each coin's own recent swings give over a day, a week, a month and 3 months.";
 
 /** The link in one line for the card; the full sentence, with its dates, sits behind the tap. Says why when no link is drawn. */
-export function linkSummary(link: Pick<Link, "slope" | "r2" | "n"> | null, other: string, why?: string | null): string {
+export function linkSummary(link: Pick<Link, "slope" | "r2" | "n"> | null, other: string, why?: string | null, unit: "days" | "sessions" = "days"): string {
   if (!link) return `Link to ${other}: not shown (${why ?? "it could not be measured"}).`;
-  return `Moves about ${link.slope.toFixed(1)}x ${other}; ${other} explains ${Math.round(link.r2 * 100)}% of its day-to-day movement, over the last ${link.n} daily changes.`;
+  return `Moves about ${link.slope.toFixed(1)}x ${other}; ${other} explains ${Math.round(link.r2 * 100)}% of its day-to-day movement, over the last ${link.n} ${unit === "sessions" ? "changes on days both trade" : "daily changes"}.`;
 }
 export const MACRO_UNAVAILABLE = "The macro readings could not be read just now; none is shown.";
 
@@ -425,6 +425,6 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
 
   return {
     ...base, state: "ok", reason: null, spot, spotIsLive: live != null, header, vol, horizons,
-    link, linkWhy, linkShort: linkSummary(link, other, linkWhy), levels: lv.levels, levelsFrom: lv.from, levelsNote, volumeLine: volumeLine(coin, i.venue, settled), notes,
+    link, linkWhy, linkShort: linkSummary(link, other, linkWhy, coin === "BTC" ? "sessions" : "days"), levels: lv.levels, levelsFrom: lv.from, levelsNote, volumeLine: volumeLine(coin, i.venue, settled), notes,
   };
 }

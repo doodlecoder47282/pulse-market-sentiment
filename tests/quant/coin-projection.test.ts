@@ -348,8 +348,17 @@ test("wiring: the route refuses an unknown coin, the server module only reads, a
 });
 
 test("the one-line link and the section's subtitle", () => {
+  const btcBars = series(100000, flip);
+  const card = readFileSync(new URL("../../client/src/components/CoinProjectionCard.tsx", import.meta.url), "utf8");
   assert.equal(linkSummary({ slope: 1.41, r2: 0.617, n: 59 }, "Bitcoin"), "Moves about 1.4x Bitcoin; Bitcoin explains 62% of its day-to-day movement, over the last 59 daily changes.");
-  assert.equal(linkSummary({ slope: 0.5, r2: 0.12, n: 41 }, "QQQ"), "Moves about 0.5x QQQ; QQQ explains 12% of its day-to-day movement, over the last 41 daily changes.");
+  assert.equal(linkSummary({ slope: 0.5, r2: 0.12, n: 41 }, "QQQ", null, "sessions"), "Moves about 0.5x QQQ; QQQ explains 12% of its day-to-day movement, over the last 41 changes on days both trade.");
+  // In the model, Bitcoin's link to the market fund is counted on days both trade.
+  const fund: Record<string, number> = {}; let f = 500;
+  btcBars.forEach((c, k) => { const w = new Date(`${c.date}T00:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) { f *= Math.exp(k % 3 ? 0.01 : -0.012); fund[c.date] = f; } });
+  const mk = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btcBars, market: { symbol: "QQQ", description: "x", closes: fund }, nowMs: NOW, readAtMs: NOW });
+  assert.match(mk.linkShort!, /^Moves about -?\d+\.\dx QQQ; QQQ explains \d+% of its day-to-day movement, over the last 59 changes on days both trade\.$/);
+  assert.match(card, /<QuickDetails id="coin-projection-macro-detail" startClosed /);
+  assert.equal((card.match(/id="coin-projection-detail"/g) ?? []).length, 1, "the two details do not share one saved state");
   assert.equal(linkSummary(null, "QQQ", "QQQ's daily closes could not be read just now"), "Link to QQQ: not shown (QQQ's daily closes could not be read just now).");
   assert.equal(linkSummary(null, "Bitcoin"), "Link to Bitcoin: not shown (it could not be measured).");
   const btc = series(100000, flip);
