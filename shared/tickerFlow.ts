@@ -23,6 +23,8 @@ export interface FlowRow {
   each: number | null;
   /** "4.2x its open interest of 1,000" (the multiple always with its base), or "no open interest before this session" for a strike with none. */
   against: string;
+  /** The scan marked the strike as new (no open interest at the close before this session). */
+  newStrike: boolean;
   /** Where the most recent trade printed against the quote; null when at the middle or not known. */
   lastTrade: string | null;
   /** The last trade printed at or beyond the ask or the bid, when the quote could place it; else null. */
@@ -56,6 +58,7 @@ export function tickerFlowRows(contracts: FlowContractIn[] | null | undefined, m
     dollars: c.notional, volume: c.volume, openInterest: c.openInterest,
     each: c.volume > 0 ? c.notional / (c.volume * 100) : null,
     against: c.isNewStrike || !(c.openInterest > 0) ? "no open interest before this session" : `${(c.volume / c.openInterest).toFixed(1)}x its open interest of ${c.openInterest.toLocaleString("en-US")}`,
+    newStrike: c.isNewStrike === true,
     lastTrade: c.tag && LAST_TRADE[c.tag] ? LAST_TRADE[c.tag] : null,
     crossed: c.sideKnown === false ? null : c.tag === "AT_ASK" || c.tag === "ABOVE_ASK" ? "ask" as const : c.tag === "AT_BID" || c.tag === "BELOW_BID" ? "bid" as const : null,
   }));
@@ -76,42 +79,92 @@ export function strikeDistance(symbol: string, strike: number, spot: number | nu
 }
 
 /** One plain line under the card's title (owner, 2026-12-07: the list was read as the desk's picks). */
-export const FLOW_NOT_A_PICK = "A list of what traded, not a pick. Same-day contracts near the price trade many times their open interest every afternoon; that alone is routine.";
+export const FLOW_NOT_A_PICK = "A list of what traded, not a pick. Same-day contracts near the price often trade many times their open interest late in a session; that alone is routine.";
 
 // ── Tiers (owner, 2026-12-07: "no highlight and clear definition on what to take vs what may not be best") ──
 // A filter from stated rules over the fields the scan already returns. Not a pick, not a score of quality and
 // not a probability. Every threshold is hand-set and none has been tested against what followed:
-//   open interest floor 1,000  ten times the scan's own 100-contract minimum, so a multiple rests on a real base
 //   multiple 5x                2.5 times the bar a contract clears to be listed at all (2x)
 //   dollars $1,000,000         the size the card's own money format starts writing in millions
 //   near the price 1%          about one ordinary day's move in a large index fund
-//   small open interest 500    under it, a few hundred contracts already make a large multiple
-export const TIER_RULES = { minOpenInterest: 1000, minMultiple: 5, minDollars: 1_000_000, nearPricePct: 1, smallOpenInterest: 500 } as const;
+//   small open interest 500    under it, a few hundred contracts already make a large multiple; applied only to
+//                              rows under the $1,000,000 floor (review, 2026-12-07: a $1.23B trade on a new strike
+//                              and a $40M trade on 450 open interest were marked routine). A large trade on a
+//                              small or new base can stand out, and its row names the base.
+//   late in the session        a read from 2:00 PM to 4:00 PM Eastern; "read after the close" from 4:00 PM. By the
+//                              clock only: an early-close day is not told apart. Without a read time, neither.
+export const TIER_RULES = { minMultiple: 5, minDollars: 1_000_000, nearPricePct: 1, smallOpenInterest: 500, lateFromMin: 14 * 60, closeMin: 16 * 60 } as const;
 export type FlowTierId = "stands-out" | "routine" | "plain";
 export interface FlowTier { tier: FlowTierId; /** The word printed on the row; null for a plain row. */ word: string | null; /** Why, in the row's own facts. */ reason: string | null }
 
-export function flowTier(r: FlowRow, spot: number | null | undefined, rules: typeof TIER_RULES = TIER_RULES): FlowTier {
+const ET_HM = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", hourCycle: "h23" });
+const ET_CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", hour12: true });
+/** Minutes after midnight in New York for an epoch-ms time; null when it is not a time. */
+export function etMinuteOfDay(ms: number | null | undefined): number | null {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return null;
+  const parts = ET_HM.formatToParts(new Date(ms));
+  const h = Number(parts.find((p) => p.type === "hour")?.value), m = Number(parts.find((p) => p.type === "minute")?.value);
+  return Number.isFinite(h) && Number.isFinite(m) ? (h % 24) * 60 + m : null;
+}
+
+/** When the read was taken, in words, for a same-day row: "read late in the session (3:40 PM)", "read after the close (5:29 PM)", or null before 2:00 PM or with no time. */
+export function sessionReadWords(readAtMs: number | null | undefined, rules: typeof TIER_RULES = TIER_RULES): string | null {
+  const min = etMinuteOfDay(readAtMs);
+  if (min == null || min < rules.lateFromMin) return null;
+  const clock = ET_CLOCK.format(new Date(readAtMs as number)).replace(/[\u202f\u00a0]/g, " ");
+  return min < rules.closeMin ? `read late in the session (${clock})` : `read after the close (${clock})`;
+}
+
+/**
+ * The row's tier. `readAtMs` is when the chain was read (epoch ms): it decides only the words on a same-day
+ * row ("late in the session"), never the tier.
+ */
+export function flowTier(r: FlowRow, spot: number | null | undefined, readAtMs?: number | null, rules: typeof TIER_RULES = TIER_RULES): FlowTier {
   const today = Number.isFinite(r.dte) && r.dte <= 0;
   const hasSpot = typeof spot === "number" && Number.isFinite(spot) && spot > 0;
-  // Same-day: routine when near the price, and also when the price is unknown (it cannot be shown to be far).
-  if (today && (!hasSpot || (Math.abs(r.strike - (spot as number)) / (spot as number)) * 100 <= rules.nearPricePct)) {
-    return { tier: "routine", word: "ROUTINE", reason: "routine near the close" };
+  if (today) {
+    // Same-day: routine when within 1% of the price, and also when the price is unknown (it cannot be shown to
+    // be far). The reason says which was checked; with no price it does not say "near".
+    const pct = hasSpot ? (Math.abs(r.strike - (spot as number)) / (spot as number)) * 100 : null;
+    if (pct == null || pct <= rules.nearPricePct) {
+      const what = pct == null ? "expires today; no price to measure against" : `expires today, within ${rules.nearPricePct}% of the price`;
+      const when = sessionReadWords(readAtMs, rules);
+      return { tier: "routine", word: "ROUTINE", reason: when ? `${what} · ${when}` : what };
+    }
+    // Same-day and further from the price: no word, and never stands out.
+    return { tier: "plain", word: null, reason: null };
   }
-  if (!(r.openInterest >= rules.smallOpenInterest)) {
-    return { tier: "routine", word: "ROUTINE", reason: r.openInterest > 0 ? `small open interest (${r.openInterest.toLocaleString("en-US")})` : "no open interest before this session" };
+  const noBase = r.newStrike || !(r.openInterest > 0);
+  const big = r.dollars >= rules.minDollars;
+  // A small base only makes a small trade routine; a large trade on it is judged on the rules below.
+  if (!big && (noBase || r.openInterest < rules.smallOpenInterest)) {
+    const base = noBase ? (r.newStrike ? "new strike, no open interest before this session" : "no open interest before this session") : `small open interest (${r.openInterest.toLocaleString("en-US")})`;
+    return { tier: "routine", word: "ROUTINE", reason: `under ${flowMoney(rules.minDollars)} · ${base}` };
   }
-  const multiple = r.volume / r.openInterest;
-  if (!today && r.openInterest >= rules.minOpenInterest && multiple >= rules.minMultiple && r.dollars >= rules.minDollars && r.crossed) {
-    return { tier: "stands-out", word: "STANDS OUT", reason: `later expiry · ${r.against} · last trade at or beyond the ${r.crossed}` };
+  const multipleOk = noBase || r.volume / r.openInterest >= rules.minMultiple;
+  if (big && multipleOk && r.crossed) {
+    const base = noBase ? (r.newStrike ? "new strike: no open interest before this session" : "no open interest before this session") : r.against;
+    return { tier: "stands-out", word: "STANDS OUT", reason: `later expiry · ${base} · last trade at or beyond the ${r.crossed}` };
   }
   return { tier: "plain", word: null, reason: null };
 }
 
-/** The rules as the card states them. */
+/** The rules as the card states them, in full (behind "How rows are marked"). */
 export function tierRulesText(rules: typeof TIER_RULES = TIER_RULES): string {
-  return `Stands out = expires after today, open interest of at least ${rules.minOpenInterest.toLocaleString("en-US")}, traded at least ${rules.minMultiple} times that open interest, at least ${flowMoney(rules.minDollars)} in dollars, and a last trade at or beyond the bid or the ask. `
-    + `Routine = expires today within ${rules.nearPricePct}% of the price, or open interest under ${rules.smallOpenInterest}. Every other row has no word. These are hand-set rules and have not been tested against what followed.`;
+  const m = flowMoney(rules.minDollars);
+  return `Stands out = expires after today, at least ${m} in dollars, traded at least ${rules.minMultiple} times its open interest (or a strike with no open interest before this session), and a last trade at or beyond the bid or the ask. A small or new base is named on the row. `
+    + `Routine = expires today within ${rules.nearPricePct}% of the price (or with no price to measure against), or under ${m} with open interest under ${rules.smallOpenInterest}. `
+    + `A same-day row read from ${clockOf(rules.lateFromMin)} to ${clockOf(rules.closeMin)} Eastern says "late in the session", and from ${clockOf(rules.closeMin)} "after the close": by the clock only, so an early-close day is not told apart. `
+    + `Every other row has no word. These are hand-set rules and have not been tested against what followed.`;
 }
+
+/** The rules in one line, printed on the card above the rows. */
+export function tierRulesShort(rules: typeof TIER_RULES = TIER_RULES): string {
+  const m = flowMoney(rules.minDollars);
+  return `Stands out: expires later, ${m} or more, at least ${rules.minMultiple}x its open interest (or none before this session), last trade at or beyond the bid or ask. Routine: expires today within ${rules.nearPricePct}% of the price, or under ${m} on open interest under ${rules.smallOpenInterest}.`;
+}
+
+const clockOf = (min: number) => `${Math.floor(min / 60) % 12 === 0 ? 12 : Math.floor(min / 60) % 12}:${String(min % 60).padStart(2, "0")} ${min < 720 ? "AM" : "PM"}`;
 
 export const TIER_NOT_A_PICK = "Stands out is a filter from stated rules. It is not a pick and not a forecast.";
 

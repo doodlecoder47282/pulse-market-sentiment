@@ -7,7 +7,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
-import { flowGroups, flowMoney, flowTier, strikeDistance, tierRulesText, tierSummary, TIER_NOT_A_PICK, ACTIVE_FLOW_DAYS, FLOW_MAX_ROWS, FLOW_NOT_A_PICK, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
+import { flowGroups, flowMoney, flowTier, strikeDistance, tierRulesShort, tierRulesText, tierSummary, TIER_NOT_A_PICK, ACTIVE_FLOW_DAYS, FLOW_MAX_ROWS, FLOW_NOT_A_PICK, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
 interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number }
 
@@ -52,7 +52,9 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                 ? <>{symbol} {(d.spot as number).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="font-sans text-muted-foreground">· read {etDayTimeLabel(d.asOf * 1000)}{d.dataState === "stale" ? " (an earlier read, re-served: the price may have moved)" : ""} · strikes below are {symbol} strikes</span></>
                 : <span className="font-sans text-amber-300">{symbol} price not in this read ({etDayTimeLabel(d.asOf * 1000)}): strike distances are not shown. Strikes below are {symbol} strikes.</span>}
             </p>
-            <p className="text-sm text-foreground" data-testid="ticker-flow-tier-summary">{tierSummary(v.groups.flatMap((g) => g.rows.map((r) => flowTier(r, d.spot).tier)))}</p>
+            <p className="text-sm text-foreground" data-testid="ticker-flow-tier-summary">{tierSummary(v.groups.flatMap((g) => g.rows.map((r) => flowTier(r, d.spot, d.asOf * 1000).tier)))}</p>
+            {/* The rules in one line where the rows are read; the full wording is behind "How rows are marked". */}
+            <p className="text-xs text-muted-foreground" data-testid="ticker-flow-tier-rules">{tierRulesShort()}</p>
             {v.groups.map((g) => (
               <section key={g.id} data-testid={`ticker-flow-group-${g.id}`} aria-label={g.title}>
                 <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.title} <span className="font-normal normal-case tracking-normal">· {g.rows.length} shown{g.leftOut > 0 ? `, ${g.leftOut} smaller not shown` : ""}, largest dollars first</span></h4>
@@ -60,7 +62,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                   {g.rows.map((r) => {
                     const dist = hasSpot ? strikeDistance(symbol, r.strike, d.spot) : null;
                     // The tier is a filter from stated rules (shared/tickerFlow.ts flowTier), printed as a word, never colour alone.
-                    const t = flowTier(r, d.spot);
+                    const t = flowTier(r, d.spot, d.asOf * 1000);
                     const routine = t.tier === "routine", out = t.tier === "stands-out";
                     return (
                     // Phone (owner's iPhone, 2026-12-07: the detail was squeezed into a one-word-wide middle column under the
@@ -101,7 +103,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
         ) : null}
         {d?.note && !unavailable && v && v.groups.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">{d.note}</p>}
         <details className="text-xs text-muted-foreground" data-testid="ticker-flow-method">
-          <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What this can and cannot say</summary>
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How rows are marked</summary>
           <p className="mt-1">{tierRulesText()}</p>
           <p className="mt-1">Blue is a call, red is a put; a routine row is drawn grey. A row is here because more contracts changed hands in the latest session than existed at the close before it. It does not say whether the contracts were bought or sold, whether it was one large order or many small ones, or who traded. "Last trade at the ask" compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade. A count of activity, not a forecast.</p>
         </details>

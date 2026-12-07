@@ -623,7 +623,7 @@ function CatchupStrip({
       <CardContent>
         {top.length === 0 ? (
           <div className="rounded-md border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
-            No laggard currently meets the gap and oversold rules.
+            No lagging fund is far enough behind the leader and stretched far enough down to flag right now.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">

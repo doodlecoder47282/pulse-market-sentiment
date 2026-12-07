@@ -76,5 +76,8 @@ test("the server builds these lines from the shared words and keeps none of the 
   for (const old of ["leadership name", "factor money is parked", "catch-up buy candidates", "vs 20DMA`", "from 52W high`", "gap to leader ${", "where the bid is"]) assert.ok(!src.includes(old), old);
   const panel = readFileSync(new URL("../../client/src/components/RegimePanel.tsx", import.meta.url), "utf8");
   assert.ok(!/below 20DMA/.test(panel));
+  // The empty catch-up list in plain words (review, 2026-12-07).
+  assert.ok(panel.includes("No lagging fund is far enough behind the leader and stretched far enough down to flag right now."));
+  assert.ok(!panel.includes("meets the gap and oversold rules"));
   assert.ok(!/: "0";/.test(panel.split("const dirSign")[1].split("\n")[0]), "a balanced axis prints its sign, not a 0 in the sign's place");
 });
