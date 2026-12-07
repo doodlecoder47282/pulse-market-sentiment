@@ -7,10 +7,15 @@
  * comes from the map the Trade Desk already fetches (same react-query key,
  * no second request). States are kept apart: loading keeps the height,
  * unavailable says why, a map without gamma says so instead of showing
- * walls that do not exist. Descriptive only. It opens with one plain
- * sentence (shared/plainReads.ts readToday) and closes with the projected
- * levels, so the top of the app answers "what is
- * today" before anything else.
+ * walls that do not exist. Descriptive only.
+ *
+ * The top follows board E, "Professional heat, with SNIPR" (owner approved
+ * 2026-12-07; the CSS is the "Batcave pro heat" block in index.css): a heat
+ * zone with the price line, a headline of a few words (shared/signalHeadline.ts)
+ * and the level it is about on an amber bar; one plain sentence; then SNIPR
+ * (shared/snipr.ts), which lists a level only when it is inside the move
+ * options are priced for. The levels SNIPR leaves out stay on the card, in a
+ * quieter list that leads to the full ladder. Everything below that is as it was.
  */
 import DefineLevel from "@/components/DefineLevel";
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
@@ -19,26 +24,28 @@ import OptionLevelRecordLine from "@/components/OptionLevelRecordLine";
 import { levelSheet } from "@shared/levelSheet";
 import { etDate, sessionOpenMs } from "@shared/exchangeCalendar";
 import { morningSheet, recordByKind, recordSummaryLine, type MorningLevels, type TodaySoFar } from "@shared/morningSheet";
-import QuickDetails from "@/components/QuickDetails";
+import QuickDetails, { openQuickDetails } from "@/components/QuickDetails";
 import { levelCheckLine } from "@shared/odteLevelCheck";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import DataStateChip from "@/components/DataStateChip";
 import UnavailablePanel from "@/components/UnavailablePanel";
-import { Map as MapIcon } from "lucide-react";
+import { ArrowRight, Map as MapIcon } from "lucide-react";
 import type { OdteMap } from "@shared/odteMap";
 import PlainRead from "@/components/PlainRead";
 import LevelScopeNote from "@/components/LevelScopeNote";
 import TodayWeek from "@/components/TodayWeek";
 import { readToday } from "@shared/plainReads";
 import { todayPlan, preopenIsLastSession } from "@shared/todayPlan";
+import { signalHeadline } from "@shared/signalHeadline";
+import { snipr, sniprGauge, sniprMoreTitle, type SniprKind, type SniprLevel } from "@shared/snipr";
 
 type MapResp = OdteMap & { forwardAsOf: string; source: string };
 
-// One level tile. Phone: a row (label + note left, number right) so the three
-// tiles stack in price order. From 640 px: a column of label / number / note.
-const LEVEL_TILE = "flex items-center justify-between gap-3 rounded-md border bg-muted/10 px-3 py-2 sm:block sm:p-2.5";
+const SNIPR_KINDS: readonly SniprKind[] = ["ceiling", "turning point", "floor"];
+/** "turning point" to "turning-point", for class names and test ids. */
+const dashed = (k: string) => k.replace(/ /g, "-");
 
 const lvl = (n: number | null | undefined) => (n == null ? "n/a" : Math.round(n).toLocaleString("en-US"));
 
@@ -68,14 +75,14 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
 
   if (q.isLoading) {
     return (
-      <Card data-testid="today-card-loading">
+      <Card data-testid="today-card-loading" className="bc-surface">
         <CardContent className="min-h-[224px] p-3 text-[11px] text-muted-foreground sm:p-4">composing today's levels from the chain…</CardContent>
       </Card>
     );
   }
   if (q.isError || !m) {
     return (
-      <Card data-testid="today-card-unavailable">
+      <Card data-testid="today-card-unavailable" className="bc-surface">
         <CardContent className="min-h-[224px] p-3 sm:p-4">
           <div className="mb-2 flex items-center gap-2">
             <MapIcon className="h-4 w-4 text-amber-400" />
@@ -138,16 +145,98 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   // What is above and below the price, in order (shared/levelSheet.ts), from the same levels the tiles show.
   const sheet = levelSheet({ spot, above, below, aboveIsPin, belowIsPin, high: m.range.high, low: m.range.low, ladders: m.ladders });
 
+  // The headline and the level on the bar under it (shared/signalHeadline.ts). Nothing is read from a map
+  // without priced gamma. A pin standing in for a missing ceiling or floor is not one, so it is left out here.
+  const head = signalHeadline({
+    price: priced ? spot : null,
+    ceiling: aboveIsPin ? null : above, turningPoint: flip, floor: belowIsPin ? null : below,
+  });
+
+  // SNIPR (shared/snipr.ts): a level is listed only when it is inside the move options are priced for. That
+  // move is the map's range.straddle (the at-the-money call and put together), the same number the plain read
+  // gives as "a move of about N points either way". With no such number, nothing is listed as SNIPR.
+  const sn = snipr({
+    price: spot,
+    levels: [
+      { kind: "ceiling", price: above, isPin: aboveIsPin },
+      { kind: "turning point", price: flip },
+      { kind: "floor", price: below, isPin: belowIsPin },
+    ],
+    move: m.range.straddle,
+    current: state === "ok",
+    staleKind: state === "stale" ? "held" : "last_session",
+  });
+  const gauge = sniprGauge(spot, belowIsPin ? null : below, aboveIsPin ? null : above);
+  // What SNIPR left out: read but outside the priced move (or not ranked, when no priced move was read), then
+  // the levels the map did not find at all, which keep the note they always had ("none within 2%").
+  const rest: SniprLevel[] = [...sn.outOfRange, ...sn.unranked];
+  const readKinds: SniprKind[] = [...sn.shown, ...rest].map((l) => l.kind);
+  const missing: SniprKind[] = SNIPR_KINDS.filter((k) => !readKinds.includes(k));
+  const ladderTitle = sniprMoreTitle(sn, [...m.ladders.above, ...m.ladders.below].map((r) => r.level));
+  const slot = (k: SniprKind): "above" | "flip" | "below" => (k === "ceiling" ? "above" : k === "turning point" ? "flip" : "below");
+  const shareOf = (k: SniprKind): string => (k === "ceiling" ? share(aboveOi) : k === "floor" ? share(belowOi) : "");
+  // The three level numbers keep the test ids they have always had, wherever their row is drawn.
+  const priceEl = (k: SniprKind) => (k === "ceiling"
+    ? <span className="bc-poster bc-row-price" data-testid="today-wall-above">{lvl(above)}</span>
+    : k === "turning point"
+      ? <span className="bc-poster bc-row-price" data-testid="today-flip">{lvl(flip)}</span>
+      : <span className="bc-poster bc-row-price" data-testid="today-magnet-below">{lvl(below)}</span>);
+  // One row: the name and its note are one tap target (the definition sheet), the number sits beside it.
+  const levelRow = (l: SniprLevel, testId: string, inSnipr: boolean) => (
+    <div className="bc-row" key={l.kind} data-testid={testId}>
+      <div className="bc-row-text">
+        <DefineLevel wrap label={l.name} value={lvl(l.price)}>
+          <span className={`bc-poster bc-row-name${inSnipr ? ` bc-role-${dashed(l.kind)}` : ""}`}>{l.name}</span>
+          <span className="bc-row-note">{l.note}{shareOf(l.kind) ? ` · ${shareOf(l.kind)}` : ""}</span>
+        </DefineLevel>
+      </div>
+      {priceEl(l.kind)}
+    </div>
+  );
+  // The full ladder is a closed section further down this card: open it and bring it into view.
+  const openLadder = () => {
+    openQuickDetails("today-now-ladder");
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>('[data-testid="quick-details-today-now-ladder"]');
+      if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  };
+
   return (
-    <Card data-testid="today-card">
+    <Card data-testid="today-card" className="bc-surface">
       <CardContent className="min-h-[224px] space-y-3 p-3 sm:p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <span className="text-3xl leading-none tracking-wide tabular-nums sm:text-4xl" style={{ fontFamily: "'Bebas Neue', sans-serif" }} data-testid="today-spot">{sym} {lvl(spot)}</span>
-            {m.gap.pct != null && <span className={`font-mono text-xs ${m.gap.pct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>gap {m.gap.pct >= 0 ? "+" : ""}{m.gap.pct.toFixed(2)}%</span>}
-            <span className="font-mono text-[11px] text-muted-foreground">{m.session.state} · {m.expiry} chain</span>
+        {/* Heat only here: the price line, the headline and the level it is about. The pools and the fade are
+            decoration (index.css, "Batcave pro heat"); small text gets a solid pill or plate, never the pools. */}
+        <div className="bc-heat -mx-3 -mt-3 sm:-mx-4 sm:-mt-4" data-testid="today-heat">
+          <div className="bc-heat-pool bc-heat-pool--a" aria-hidden="true" />
+          <div className="bc-heat-pool bc-heat-pool--b" aria-hidden="true" />
+          <div className="bc-heat-pool bc-heat-pool--c" aria-hidden="true" />
+          <div className="bc-heat-fade" aria-hidden="true" />
+          <div className="bc-head">
+            <div className="bc-head-main">
+              <span className="bc-poster bc-spot" data-testid="today-spot">{sym} {lvl(spot)}</span>
+              {m.gap.pct != null && <span className={`bc-pill ${m.gap.pct >= 0 ? "bc-pill--up" : "bc-pill--down"}`}>gap {m.gap.pct >= 0 ? "+" : ""}{m.gap.pct.toFixed(2)}%</span>}
+              <span className="bc-plate bc-plate--text">{m.session.state} · {m.expiry} chain</span>
+            </div>
+            <span className="bc-plate">
+              <DataStateChip state={state} reason={m.reason} asOf={m.chainAsOfMs ?? m.asOf} stale={m.chainStale} lastSession={(m as any).chainLastSession ?? null} source="Schwab" testId="today-state" />
+            </span>
           </div>
-          <DataStateChip state={state} reason={m.reason} asOf={m.chainAsOfMs ?? m.asOf} stale={m.chainStale} lastSession={(m as any).chainLastSession ?? null} source="Schwab" testId="today-state" />
+          <h2 className="bc-poster bc-fire bc-headline" data-testid="signal-headline" data-state={head.state}>{head.headline}</h2>
+          {head.barLevel && (
+            <div className="bc-bar" data-testid="signal-bar">
+              <span className="bc-bar-level">
+                <span className="bc-poster bc-bar-price">{lvl(head.barLevel.price)}</span>
+                <span className="bc-poster bc-bar-name">{head.barLevel.name}</span>
+              </span>
+              <span className="bc-bar-phrase">{head.barPhrase}</span>
+            </div>
+          )}
+        </div>
+
+        {/* The one plain sentence: the if-then at the turning point, from the plan (shared/todayPlan.ts). */}
+        <div className="bc-sentence" hidden={plan.path.length === 0}>
+          {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
         </div>
 
         {/* the answer first, in ordinary words (shared/plainReads.ts) */}
@@ -164,39 +253,49 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="today-levels">
-              <div className={LEVEL_TILE + " border-border/60"}>
-                <div className="min-w-0">
-                  {/* One tap target holds the name and, on a phone, the note under it: a padded name alone overlapped the note. */}
-                  <DefineLevel wrap label={plan.labels.above} value={lvl(above)}>
-                    <span className="block font-mono text-[10px] uppercase tracking-widest text-muted-foreground underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px]">{plan.labels.above}</span>
-                    <span className="block truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.above}{above != null && share(aboveOi) ? ` · ${share(aboveOi)}` : ""}</span>
-                  </DefineLevel>
+            <div className="space-y-3" data-testid="today-levels">
+              {/* SNIPR: only what passes the gate. No level inside the priced move, or no priced move read, and
+                  the card holds the line alone: the tag is never put on a level that did not pass. */}
+              <section className="bc-card bc-snipr" data-testid="snipr-card" data-state={sn.state} aria-label="SNIPR">
+                <div className="bc-snipr-head">
+                  <span className="bc-poster bc-snipr-tag">SNIPR</span>
+                  <p className="bc-snipr-line" data-testid="snipr-line">{sn.line}</p>
                 </div>
-                <div className="font-mono text-xl font-semibold tabular-nums text-rose-300 sm:text-2xl" data-testid="today-wall-above">{lvl(above)}</div>
-                <div className="hidden font-mono text-[10px] text-muted-foreground sm:block">{plan.notes.above}{above != null && share(aboveOi) ? ` · ${share(aboveOi)}` : ""}</div>
-              </div>
-              <div className={LEVEL_TILE + " border-amber-500/50"}>
-                <div className="min-w-0">
-                  {/* One tap target holds the name and, on a phone, the note under it: a padded name alone overlapped the note. */}
-                  <DefineLevel wrap label={plan.labels.flip} value={lvl(flip)}>
-                    <span className="block font-mono text-[10px] uppercase tracking-widest text-amber-300 underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px]">{plan.labels.flip}</span>
-                    <span className="block truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.flip}</span>
-                  </DefineLevel>
-                </div>
-                <div className="font-mono text-xl font-semibold tabular-nums text-amber-200 sm:text-2xl" data-testid="today-flip">{lvl(flip)}</div>
-                <div className="hidden font-mono text-[10px] text-muted-foreground sm:block">{plan.notes.flip}</div>
-              </div>
-              <div className={LEVEL_TILE + " border-border/60"}>
-                <div className="min-w-0">
-                  {/* One tap target holds the name and, on a phone, the note under it: a padded name alone overlapped the note. */}
-                  <DefineLevel wrap label={plan.labels.below} value={lvl(below)}>
-                    <span className="block font-mono text-[10px] uppercase tracking-widest text-muted-foreground underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px]">{plan.labels.below}</span>
-                    <span className="block truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.below}{below != null && share(belowOi) ? ` · ${share(belowOi)}` : ""}</span>
-                  </DefineLevel>
-                </div>
-                <div className="font-mono text-xl font-semibold tabular-nums text-emerald-300 sm:text-2xl" data-testid="today-magnet-below">{lvl(below)}</div>
-                <div className="hidden font-mono text-[10px] text-muted-foreground sm:block">{plan.notes.below}{below != null && share(belowOi) ? ` · ${share(belowOi)}` : ""}</div>
+                {sn.shown.length > 0 && (
+                  <div className="bc-snipr-body">
+                    {gauge && (
+                      <div className="bc-gauge" role="img" aria-label={gauge.label} data-testid="snipr-gauge">
+                        <div className="bc-gauge-mark" style={{ bottom: `clamp(0px, calc(${gauge.pct}% - 2.5px), calc(100% - 5px))` }} />
+                      </div>
+                    )}
+                    <div className="bc-rows">
+                      {sn.shown.map((l) => levelRow(l, `snipr-row-${dashed(l.kind)}`, true))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* What SNIPR left out stays on the card, quieter, and leads to the full ladder further down. */}
+              <div className="bc-card bc-rest" data-testid="snipr-rest">
+                {rest.map((l) => levelRow(l, `snipr-rest-${dashed(l.kind)}`, false))}
+                {missing.map((k) => (
+                  <div className="bc-row" key={k} data-testid={`snipr-rest-${dashed(k)}`}>
+                    <div className="bc-row-text">
+                      <DefineLevel wrap label={plan.labels[slot(k)]} value={lvl(null)}>
+                        <span className="bc-poster bc-row-name">{plan.labels[slot(k)]}</span>
+                        <span className="bc-row-note">{plan.notes[slot(k)]}</span>
+                      </DefineLevel>
+                    </div>
+                    {priceEl(k)}
+                  </div>
+                ))}
+                <button type="button" className="bc-open" onClick={openLadder} data-testid="snipr-out-of-range">
+                  <span className="bc-open-text">
+                    <span className="bc-poster bc-open-title">{ladderTitle}</span>
+                    <span className="bc-open-sub">What sits above and below the price, in order</span>
+                  </span>
+                  <ArrowRight className="bc-open-arrow h-5 w-5" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
@@ -244,9 +343,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 below it, in order. Descriptive: the order is distance, not a forecast. The four-step list it
                 replaces is one tap away, in the notes under the record. */}
             <div className="space-y-1.5" data-testid="today-level-sheet">
-              {/* The turning-point sentence stays in view (the if-then); the two columns are one tap away: the tiles
-                  and the morning sheet already give the levels, the columns add what lies beyond them (V26). */}
-              {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
+              {/* The turning-point sentence (the if-then) is in view at the top of the card, under the headline; the
+                  two columns are one tap away: the rows above and the morning sheet already give the levels, the
+                  columns add what lies beyond them (V26). */}
               <QuickDetails id="today-now-ladder" label="What sits above and below the price now, in order" startClosed>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {([["above", "Above the price", sheet.above, "border-rose-500/40"], ["below", "Below the price", sheet.below, "border-emerald-500/40"]] as const).map(([key, title, side, tone]) => (

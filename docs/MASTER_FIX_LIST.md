@@ -1066,3 +1066,39 @@ Merged: #325. Seen live at 12:30 AM ET on commit fd3d0a15, 390 x 844: the ticker
 Definitions wired into three more places: the ceiling, floor and turning point marks on the Chart tab's gamma map (with the strike), the level chips on Edge Lab, and the "x3" agreement count on the Outlook pivot rows (magnet or key level). The button no longer forces capitals; it follows the text around it. Reviewer caught that the site's touch rule forces every button to 44 x 44 px on a phone, which would have made each marked gamma map row 44 px tall (and had already made the Signals labels 100 x 44): the define button is now exempt, and its own box is padded to at least 24 px (12 px above and below on the tiles, 6 px in dense rows) with an equal negative margin so the layout does not move. The padding is on the real box because the phone UX audit allows no tap target under 24 px and does not see pseudo-elements. Still not wired: Heatseeker's level sentences, the Trade Desk ladder. Not seen live.
 
 CI caught one more on #326 (UX audit, overlapping text 2 > 0 on every device): on the Edge Lab chips the padded name overlapped the number directly under it. The whole chip is now the tap target there (the button holds the name and the number), so there is no padding to overlap. The reviewer then found the same overlap waiting on the Signals tiles (the note under the name on a phone) and a near miss on adjacent gamma map marks, neither visible to CI because it runs without market data: the tiles now use one tap target for name and note, and the map marks a 3 px pad.
+
+## 2026-12-07: Signals in the approved look (board E, "Professional heat, with SNIPR")
+
+The owner approved board E and said to start with Signals. Applied to the top card of the Signals tab (`client/src/components/TodayCard.tsx`) and the phone tab strip (`MobileTabBar` in `client/src/pages/dashboard.tsx`). No other tab and not the page header.
+
+What was applied:
+- Heat only at the top of the card: a zone with three blurred colour pools (red, amber, pink) that drift slowly (13 and 17 second loops, still under reduced motion) and fade into near-black. In it: the price line, a headline of a few words in poster capitals with a light-to-amber-to-red fill, and an amber bar with the level the headline is about and how far it is from the price. Small text in the zone sits on a solid pill or plate, never straight on the colour.
+- The headline is positional only (`shared/signalHeadline.ts`, 9 tests): within 0.05% of the turning point "Sitting on the turning point"; within 0.10% of the ceiling or floor "At the ceiling" / "At the floor"; otherwise "Above the turning point" / "Below the turning point"; with no turning point "Between floor and ceiling", "Above the ceiling", "Below the floor", or, when only one of the two was read, "Below the ceiling" / "Above the floor"; with nothing read "Levels not read" and no bar. It never says which side is the calm one: that still comes from the map's read at the price, in the sentence under it.
+- Under the heat: the if-then sentence the card already had (`plan.path[0]`, moved up from the level sheet, same source), then the "In plain words" read, unchanged.
+- SNIPR card, then a quieter list of the levels SNIPR left out with a row that opens the full ladder further down the card (the existing "What sits above and below the price now, in order" section). These replace the three level tiles. The three level numbers keep their test ids, and tapping a name still opens its definition.
+- Phone tab strip: a pill bar, the active tab amber with dark capitals. Still all 12 tabs, sideways scroll with snap, 46 px tall, same test ids, same swipe.
+- The card's own background is near-black on every background style (navy, graphite, black), so the heat fades into it. The rest of the page keeps the chosen style.
+- Font: Anton, added to the existing Google Fonts link in `client/index.html` (no font allow-list exists on the page or the server). If it does not load, the capitals fall back to Bebas Neue, which the site already loads.
+- CSS: one plain block at the end of `client/src/index.css` headed "Batcave pro heat" (`.bc-poster`, `.bc-fire`, `.bc-heat`, `.bc-heat-pool`, `.bc-card` and the rest).
+
+The SNIPR gate (`shared/snipr.ts`, 12 tests). A strict filter, never a relabel:
+- A level (ceiling, turning point, floor) is listed as SNIPR only when it is inside the move options are priced for: the distance from the price is at most the priced move. Exactly at the edge counts as inside.
+- When the priced move was not read, nothing is listed as SNIPR. The line reads "Today's priced move could not be read, so SNIPR is not shown. The full ladder is below." and the levels are listed below it, unranked.
+- When no level passes, the card holds its line alone ("No level is inside today's priced move (±68)").
+- When the option data is not from the current session, the line says so: "These levels are from the last session's option positions.", or, for a copy held after a failed refresh, "These levels are from a held copy of the option data, not a fresh read."
+- A pin standing in for a missing ceiling or floor is named "pin level", with the pin's own words, and is not used for the headline or the gauge.
+- The row under it counts the mapped levels outside the priced move, one per price: "Out of range · 13 more levels". With no priced move it does not call anything out of range.
+
+Where the priced move comes from: the `/api/odte/map` response the card already fetches, field `range.straddle` (`shared/odteMap.ts`, `OdteMap.range.straddle`: the at-the-money call and put together). It is the same number the plain read gives as "a move of about N points either way". No new request and no new number.
+
+Left out on purpose: the turning point row no longer repeats "price is on the calmer / bigger-swing side" under its name (the sentence and the plain read above it say it); the distance under each name is now in points, not percent.
+
+Checked by running: the full quant suite (the new tests included), and the new CSS drawn in headless Chrome from a static page with sample numbers at 320, 390 and 1440 px wide (headline wraps inside the card at 320, no sideways overflow, pill bar and SNIPR rows as on the board).
+
+Not verified:
+- Not seen in a browser as the real app: the static page used the new CSS with hand-written markup, not the built React card, and no live data.
+- Not seen on a real iPhone.
+- Type check and the UX audit run only in CI; neither could run here.
+- The UX audit runs without market data, so in CI it sees the card's "unavailable" state and the pill bar, not the heat zone or SNIPR rows.
+- How readable the headline is over the amber pool on a real screen, and whether the drifting blur is smooth on an older phone.
+- The gauge and the "Out of range" count against a live map.
