@@ -39,7 +39,7 @@ import TodayWeek from "@/components/TodayWeek";
 import { readToday } from "@shared/plainReads";
 import { todayPlan, preopenIsLastSession } from "@shared/todayPlan";
 import { signalHeadline, signalRead, levelText } from "@shared/signalHeadline";
-import { snipr, sniprGauge, sniprMoreTitle, type SniprKind, type SniprLevel } from "@shared/snipr";
+import { snipr, sniprGauge, sniprMeasureNote, sniprMissingNote, sniprMoreTitle, type SniprKind, type SniprLevel } from "@shared/snipr";
 
 type MapResp = OdteMap & { forwardAsOf: string; source: string };
 
@@ -186,6 +186,12 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const rest: SniprLevel[] = [...sn.outOfRange, ...sn.unranked];
   const readKinds: SniprKind[] = [...sn.shown, ...rest].map((l) => l.kind);
   const missing: SniprKind[] = SNIPR_KINDS.filter((k) => !readKinds.includes(k));
+  // A ceiling or floor the map does not name: the row says which count found none and what became of this
+  // morning's level of that kind (the frozen morning sheet below); the line under the rows names the measure
+  // and why the Models tab can show its own at the same minute (shared/snipr.ts).
+  const missingNote = (k: SniprKind): string => (k === "turning point" ? plan.notes.flip
+    : sniprMissingNote(k, spot, morning.rows.find((r) => r.key === k) ?? null, state === "ok"));
+  const measureNote = priced ? sniprMeasureNote(missing, m.band.atSpot === "long" ? "calmer" : m.band.atSpot === "short" ? "bigger" : null) : "";
   const ladderTitle = sniprMoreTitle(sn, [...m.ladders.above, ...m.ladders.below].map((r) => r.level));
   const slot = (k: SniprKind): "above" | "flip" | "below" => (k === "ceiling" ? "above" : k === "turning point" ? "flip" : "below");
   const shareOf = (k: SniprKind): string => (k === "ceiling" ? share(aboveOi) : k === "floor" ? share(belowOi) : "");
@@ -300,12 +306,13 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                     <div className="bc-row-text">
                       <DefineLevel wrap label={plan.labels[slot(k)]} value={num(null)}>
                         <span className="bc-poster bc-row-name">{plan.labels[slot(k)]}</span>
-                        <span className="bc-row-note">{plan.notes[slot(k)]}</span>
+                        <span className="bc-row-note">{missingNote(k)}</span>
                       </DefineLevel>
                     </div>
                     {priceEl(k)}
                   </div>
                 ))}
+                {measureNote && <p className="bc-row-note pb-2" data-testid="snipr-measure-note">{measureNote}</p>}
                 <button type="button" className="bc-open" onClick={openLadder} data-testid="snipr-out-of-range">
                   <span className="bc-open-text">
                     <span className="bc-poster bc-open-title">{ladderTitle}</span>

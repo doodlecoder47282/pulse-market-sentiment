@@ -1300,6 +1300,32 @@ Open for the owner:
 - With hand-set odds the right rail still prints the base odds "near" the base path's end even when that end is outside the other two (`shared/scenarioRegions.ts`). Not changed here.
 - The scenario lines under the ladder still say each path "closes" in a 0.1% band around its end.
 
+
+## 2026-12-07, live reads
+
+Monday, December 7, 2026. Read by the lead session in a browser on the live site at the sizes stated. Recorded as observed; nothing here was checked on a real iPhone.
+
+- **4:54 AM ET, phone width, commit 44831a12.** Signals showed "AT THE FLOOR", floor 7,290. SNIPR had two levels inside ±56: turning point 7,343 and floor 7,290. Ceiling 7,375 was in the out-of-range card. Pill tab bar with 12 tabs. No sideways overflow. Not checked on a real iPhone.
+- **5:16 AM ET, phone width, commit 8409ecbb.** Crypto Majors, BTC $47,993. Ranges: day $45,876 to $50,207, week $42,594 to $54,076, month $37,487 to $61,443, 3 months $31,285 to $73,624. The QQQ what-if was drawn (0.8x, 22%, n = 59; 1.2x in the first half, 0.7x in the second). Rough: crowded right-hand labels near the top, a level line through the week-low price, and "if QQQ ends low" sitting on a line.
+- **5:58 AM ET, phone width, commit 18c68aee.** Models chart clean. With the fallback move ±49: magnet path 7,491 (145 past), bull path 7,434 (88 past), bear 7,254 inside.
+- **10:06 AM ET, 1232 px.** Priced move ±51. Magnet 7,412 (112 past), bull 7,348 (49 past), bear 7,175 (23 past). The odds events were a close at or above 7,300 and at or below 7,198, so the path ends and the odds describe different prices. Scorecard on the tab: 19% directional hit rate over 16 calls; "no demonstrated skill", n = 4 sessions. Not found in that pass (not called broken): the flow collector's "Read so far today" line; the options-sides lines for NVDA, TSLA, SPY and AAPL; the magnet and key marks on Outlook pivots; the Crypto plan size line.
+- **12:51 PM ET, phone width.** S&P 500 7,204 (-1.25% on the day, high 7,266, low 7,204). Signals: "BELOW THE TURNING POINT" 7,289, priced move ±25, SNIPR "No level is inside", "CEILING ABOVE none within 2%", "FLOOR BELOW none within 2%". At the same time the Models tab's intraday chart labelled CEILING 7,211, TURNING POINT 7,290, FLOOR 7,161. The two tabs disagree on whether a ceiling and floor exist near the price. Cause found (#335, open, not merged): two measures, not a defect. Signals (`shared/odteMap.ts`): one expiry, open interest alone, calls set against puts, a strike named only where the result leans against moves, within 2% of the price and at least 1% of the map. Models (`server/models.ts`, `extractLevels`): the Signals levels when they exist, otherwise the largest call strike at or above the price and the largest put strike at or below it, across the expiries up to 2 days out. Each is picked again from the current price, so 7,211 was the Models floor at 10:06 AM and its ceiling at 12:51 PM. #335: Signals rows say "none within 2% on this expiry" and where the morning's level is now, with one line naming both measures; Models rail, ladder chips and intraday chart tag a fallback level "model's own count" (definition behind the tap); the source line says "the expiries up to 2 days out". Not done: the tag on the Models path chart's gutter label (`client/src/components/models/ModelPathChart.tsx`, being edited on two other branches). Also in #335: the CI page check for the setup log and event replay cards waits for their data before counting (it read 0 at random). Crypto: BTC $47,496, 4 new coins on Watch, none on Enter, all agents running.
+
+Also recorded:
+
+- Vercel's commit status shows "Deployment rate limited, retry in 24 hours" on recent commits. Vercel is not the deploy target; Railway serves the site.
+- #331 (`docs/PHYSICS_ENGINE_SPEC.md`) is open, reviewed and revised, not merged.
+- iOS: the owner runs an older Capacitor project ("Batcave-iOS 4") pointed at https://pleasant-reprieve-pulse.up.railway.app. It loads the live site, so site changes reach it without a rebuild.
+
+Open for the owner:
+
+- Whether Models paths should end at the priced-move edges.
+- Coin chart line colours.
+- Short prices such as "$62.3k".
+- An older SPY scenario chart on the Models tab still uses desk jargon ("Put Wall", "Gamma Flip", "FLUSH LOWER").
+- The strip above the Signals card still has the old look.
+- The chain chip reads "2026-12-07 chain" instead of a full date.
+
 ## 2026-12-07: phone layout sweep (rows inside "More detail" sections), Regime card wording, 3-month chart
 
 Owner, with three iPhone screenshots (about 390 px wide): "some tabs and areas where drop down presents itself is just out of wack and words and not positioning correctly".

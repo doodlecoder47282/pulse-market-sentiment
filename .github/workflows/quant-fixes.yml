@@ -481,10 +481,13 @@ jobs:
             await openDesk("desk-rules");
             await openDesk("desk-research");
             await p.locator('[data-testid="setup-log-card"]').waitFor({ timeout: 30000 });
+            // count() does not wait: the card shell can be up a moment before its data. Wait for the data, then count.
+            await p.locator('[data-testid="setup-log-counts"]').first().waitFor({ timeout: 30000 }).catch(() => {});
             const setupCounts = await p.locator('[data-testid="setup-log-counts"]').count();
             const setupMethod = await p.locator('[data-testid="setup-log-method"]').count();
             const setupRanked = await p.locator('[data-testid="setup-log-ranked"]').count();
             await p.locator('[data-testid="event-replay-card"]').waitFor({ timeout: 30000 });
+            await p.locator('[data-testid="event-replay-rows"] tbody tr').first().waitFor({ timeout: 30000 }).catch(() => {});
             const replayRows = await p.locator('[data-testid="event-replay-rows"] tbody tr').count();
             console.log((replayRows >= 1 ? "PASS" : "FAIL") + " event replay card: " + replayRows + " past sessions shown");
             console.log(((setupCounts === 1 && setupMethod === 1 && setupRanked === 1) ? "PASS" : "FAIL") + " setup log card: counts " + setupCounts + ", method panel " + setupMethod + ", ranked list " + setupRanked);
