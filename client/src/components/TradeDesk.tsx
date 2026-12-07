@@ -59,6 +59,7 @@ import { useEdition } from "@/lib/useEdition";
 import { featureAllowed } from "@shared/edition";
 
 import { livePoll } from "@/lib/pollInterval";
+import IntoCloseCard from "@/components/IntoCloseCard";
 // --- Types matching /api/trade-desk payload ----------------------------------
 
 type Bar = { t: number; o: number | null; h: number | null; l: number | null; c: number | null; v: number | null };
@@ -176,6 +177,9 @@ export default function TradeDesk() {
       <div className="flex items-center gap-2">
         <RegimeChip origin="tradedesk" />
       </div>
+
+      {/* Into the close (shared/intoClose.ts): the magnet and the priced band from 60 minutes before the close; one quiet line before that. */}
+      <IntoCloseCard testId="desk-into-close" />
 
       {/* Level board: the bull and bear case for the index and the nearest levels across tickers (server/deskBoard.ts) */}
       <DeskBoard />

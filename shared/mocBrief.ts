@@ -7,6 +7,7 @@
 //    3:48 brief still printed an entry trigger. From the cutoff to the close the brief says so first.
 // Pure, no I/O.
 import { etDate, sessionCloseMs } from "./exchangeCalendar";
+import { etTime } from "./etTime";
 
 export interface NamedLevel { name: string; price: number }
 
@@ -36,4 +37,18 @@ export function cutoffLine(nowMs: number): string | null {
 export function firstTargetBeyond(entry: number, direction: "long" | "short", levels: ReadonlyArray<{ name: string; price: number }>): number | null {
   const ok = levels.filter((l) => Number.isFinite(l.price) && (direction === "long" ? l.price >= entry + 1 : l.price <= entry - 1)).sort((a, b) => Math.abs(a.price - entry) - Math.abs(b.price - entry));
   return ok.length ? ok[0].price : null;
+}
+
+/**
+ * The last entry time and the close for the session `nowMs` is in, as words: "Last entry time 3:45 PM Eastern
+ * (12 minutes from now); the session closes at 4:00 PM Eastern." Read from the session calendar, so an early
+ * close says 12:45 PM and 1:00 PM. Null on a day with no session and after the close. Replaces the fixed
+ * "enter 2:30-3:00 ET" lines, which were printed at any hour and read as an instruction.
+ */
+export function playWindowLine(nowMs: number): string | null {
+  const close = sessionCloseMs(etDate(nowMs));
+  if (close == null || nowMs >= close) return null;
+  const last = close - NO_NEW_ENTRY_MINUTES * 60_000, left = Math.round((last - nowMs) / 60_000);
+  const when = left > 0 ? `${left} ${left === 1 ? "minute" : "minutes"} from now` : "now passed";
+  return `Last entry time ${etTime(last)} Eastern (${when}); the session closes at ${etTime(close)} Eastern.`;
 }

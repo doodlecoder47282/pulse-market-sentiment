@@ -10,8 +10,19 @@
 // the result of the option spread the brief names: no option price is saved, and a spread can lose while
 // the index reaches its target, or the reverse. Plays whose trigger is not a price level (the pin and
 // mean-reversion setups) are not graded and the record says so. Pure, no I/O.
+//
+// Rules 2 (2026-12-07). Seen live that day between 3:42 and 3:53 PM ET, with the index near 7,200: the brief
+// printed a play built on levels the index was nowhere near. The only distance guard was MOC_MAX_ENTRY_PCT
+// (3% of the index is over 200 points), and it guarded the saved row, not the brief. From rules 2 the level a
+// play is built on must sit inside the move options still price for the time left (timeLeftGate below); a
+// play that fails is not printed and not saved. Rows saved under rules 1 stay in the table, are graded by
+// the same grading rule, and are counted apart from rules 2 in the record line.
 
-export const MOC_RULES_VERSION = 1;
+import { etDate, isTradingDay, sessionCloseMs } from "./exchangeCalendar";
+import { etTime } from "./etTime";
+import { NO_NEW_ENTRY_MINUTES } from "./mocBrief";
+
+export const MOC_RULES_VERSION = 2;
 
 export interface MocPlay {
   type: string;
@@ -31,17 +42,82 @@ export interface MocGrade { outcome: MocOutcome; fill: number | null; exit: numb
 
 export interface MocBar { t: number; open?: number; high: number; low: number; close: number } // t: bar start, seconds
 
-/** How far from the price a play's entry may sit and still be saved. Hand-set. */
+/** The outer limit on a saved entry's distance from the price. Hand-set. Rules 1 had only this; rules 2 add the priced move. */
 export const MOC_MAX_ENTRY_PCT = 3;
 /**
  * The entry must still be ahead of the price when the play is saved: a wall to be tagged lies below the
  * price for a long and above it for a short; a level to break lies above for a long and below for a short.
  * A play built from stale or mistyped levels would otherwise "trigger" on its first bar.
  */
-export function playAheadOfSpot(p: MocPlay, spot: number): boolean {
+export function playAheadOfSpot(p: MocPlay, spot: number, move?: number | null): boolean {
   if (!(Number.isFinite(spot) && spot > 0) || Math.abs(p.entry - spot) / spot > MOC_MAX_ENTRY_PCT / 100) return false;
+  // Rules 2: when the move options price for the time left is given, the entry must be inside it.
+  if (move != null && !(Number.isFinite(move) && move > 0 && Math.abs(p.entry - spot) <= move)) return false;
   const below = p.kind === "touch" ? p.direction === "long" : p.direction === "short";
   return below ? p.entry <= spot : p.entry >= spot;
+}
+
+export interface MocLevel { name: string; price: number }
+
+export type TimeLeftState = "play" | "no_level" | "past_last_entry" | "no_priced_move" | "no_session";
+
+export interface TimeLeftGate {
+  state: TimeLeftState;
+  /** The sentence the brief prints. For "play" it says the level is in reach; otherwise why no play is printed. */
+  line: string;
+  /** The play's level: its distance from the price in points, unsigned; null when not measured. */
+  distance: number | null;
+  move: number | null;
+  /** The last moment a new entry is allowed today (epoch ms); null on a day with no session. */
+  lastEntryMs: number | null;
+}
+
+const whole = (n: number) => Math.round(n).toLocaleString("en-US");
+const pts = (n: number) => { const r = Math.round(n); return `${r.toLocaleString("en-US")} ${r === 1 ? "point" : "points"}`; };
+
+/**
+ * May a play built on `level` be printed now? The level must sit inside the move options still price for the
+ * time left: |level - price| <= move, where the move is the at-the-money call and put for today, together
+ * (the map's range.straddle, the number the Signals card's SNIPR gate uses). Exactly at the edge counts as
+ * inside. Checked in this order: is there a session, is it past the last entry time, was the move read, is
+ * the level inside it. `others` are the levels the picker could have used, to name the nearest one.
+ * Before the open on a session day the move is the one priced for the whole session.
+ */
+export function timeLeftGate(i: { spot: number; level: MocLevel; others?: readonly MocLevel[]; move: number | null | undefined; moveWhy?: string | null; nowMs: number }): TimeLeftGate {
+  const day = etDate(i.nowMs), close = isTradingDay(day) ? sessionCloseMs(day) : null;
+  const lastEntryMs = close == null ? null : close - NO_NEW_ENTRY_MINUTES * 60_000;
+  const move = typeof i.move === "number" && Number.isFinite(i.move) && i.move > 0 ? i.move : null;
+  const okLevel = Number.isFinite(i.level.price) && i.level.price > 0 && Number.isFinite(i.spot) && i.spot > 0;
+  const distance = okLevel ? Math.abs(i.level.price - i.spot) : null;
+  const base = { distance, move, lastEntryMs };
+  if (close == null || lastEntryMs == null || i.nowMs >= close) {
+    return { ...base, state: "no_session", line: "No play: the regular session is not open, so there is no time left for options to price a move against. The levels above are the last read." };
+  }
+  if (i.nowMs >= lastEntryMs) {
+    const left = Math.max(0, Math.round((close - i.nowMs) / 60_000));
+    return { ...base, state: "past_last_entry", line: `No new play: the last entry time was ${etTime(lastEntryMs)} Eastern and it is now ${etTime(i.nowMs)} Eastern, ${left} ${left === 1 ? "minute" : "minutes"} before the close.` };
+  }
+  if (move == null) {
+    return { ...base, state: "no_priced_move", line: `No play: the move options price for the time left was not read${i.moveWhy ? ` (${i.moveWhy})` : ""}, so no level can be checked against it.` };
+  }
+  if (distance == null) {
+    return { ...base, state: "no_level", line: `No play for the time left: the play's level, ${i.level.name}, was not read.` };
+  }
+  if (distance <= move) {
+    return { ...base, state: "play", line: `${i.level.name} ${whole(i.level.price)} is ${pts(distance)} from the price, inside the move options price for the time left (about ${pts(move)} by the close).` };
+  }
+  // Outside. Name the nearest level the picker could have used, so the reader sees how far everything is.
+  const all = [i.level, ...(i.others ?? [])].filter((l) => Number.isFinite(l.price) && l.price > 0);
+  const nearest = all.reduce((a, b) => (Math.abs(b.price - i.spot) < Math.abs(a.price - i.spot) ? b : a), i.level);
+  const nd = Math.abs(nearest.price - i.spot);
+  const priced = `options price about ${pts(move)} by the close`;
+  if (nd >= distance || Math.round(nearest.price) === Math.round(i.level.price)) {
+    return { ...base, state: "no_level", line: `No play for the time left: the nearest level, ${i.level.name} ${whole(i.level.price)}, is ${pts(distance)} away and ${priced}.` };
+  }
+  if (nd > move) {
+    return { ...base, state: "no_level", line: `No play for the time left: the nearest level, ${nearest.name} ${whole(nearest.price)}, is ${pts(nd)} away and ${priced}. The level this play is built on, ${i.level.name} ${whole(i.level.price)}, is ${pts(distance)} away.` };
+  }
+  return { ...base, state: "no_level", line: `No play for the time left: the level this play is built on, ${i.level.name} ${whole(i.level.price)}, is ${pts(distance)} away and ${priced}. ${nearest.name} ${whole(nearest.price)} is ${pts(nd)} away, but the picker's rules build no play on it in this regime.` };
 }
 
 /** A play is gradable only when its levels are on the right sides of each other. */
@@ -88,8 +164,8 @@ export function gradeMocPlay(p: MocPlay, bars: readonly MocBar[], savedMs: numbe
 export interface MocRow { outcome: MocOutcome | "not gradable" | "not graded" | null; points: number | null }
 
 /** The record line. Every figure is a count; points are index points, and the line says what they are not. */
-export function mocRecordLine(rows: readonly MocRow[]): string {
-  const how = " The first brief built in a regular session (from 9:45 AM ET, before the cutoff) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it.";
+export function mocRecordLine(rows: readonly MocRow[], earlierRules = 0): string {
+  const how = ` The first brief in a regular session that prints a play (from 9:45 AM ET, before the last entry time, its level inside the move options price for the time left) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it.${earlierRules > 0 ? ` Saved before 2026-12-07 under the earlier rule (an entry anywhere within ${MOC_MAX_ENTRY_PCT}% of the price), kept and not counted here: ${earlierRules}.` : ""}`;
   const graded = rows.filter((r) => r.outcome != null && r.outcome !== "not gradable" && r.outcome !== "not graded");
   const skipped = rows.filter((r) => r.outcome === "not gradable").length;
   if (!graded.length) return `Record of the picker's plays: not measured yet${skipped ? ` (${skipped} saved with a trigger that is not a price level, which cannot be graded)` : ""}.${how}`;

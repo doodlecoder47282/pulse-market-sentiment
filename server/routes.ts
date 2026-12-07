@@ -49,8 +49,8 @@ import { watchdogStatus } from "./cusumWatchdog";
 import { shieldStatus } from "./quoteShield";
 import { computeRND, type CallStrike } from "./breedenLitzenberger";
 import { sessionLengthAt } from "../shared/exchangeCalendar";
-import { cutoffLine, firstTargetBeyond, targetsBeyond } from "../shared/mocBrief";
-import type { MocPlay } from "../shared/mocPlay";
+import { firstTargetBeyond, playWindowLine, targetsBeyond } from "../shared/mocBrief";
+import { timeLeftGate, type MocPlay, type TimeLeftGate } from "../shared/mocPlay";
 import { gradeMocPlays, mocRecord, saveMocPlay } from "./mocPlayRecord";
 import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
 import { schwabNum } from "./schwabChainRows";
@@ -1786,16 +1786,23 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     negGamma: number; upperVomma: number; lowerVomma: number;
     pcRatio: number; opex: boolean;
     regime?: string; notes?: string;
+    /** The move options price for the time left (the at-the-money call and put for today, together); null with the reason when not read. */
+    pricedMove: { move: number | null; why: string | null };
+    nowMs: number;
   }): string {
     const {
       spx, vix, iv, qscore, gex, callWall, putWall, zeroGamma, hvl, gammaFlip,
       upside, downside, t2up, t2down, mopex, vanna, zomma, charm,
       negGamma, upperVomma, lowerVomma, pcRatio, opex, notes,
     } = input;
+    const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 
     const qBucket = qscore < 30 ? "PINNED" : qscore < 60 ? "MIXED" : "FRAGILE";
-    // 1-day expected move: SPX * IV / sqrt(252). IV is in percent.
-    const oneDayEm = spx > 0 && iv > 0 ? (spx * (iv / 100)) / Math.sqrt(252) : 0;
+    // 1-day expected move: SPX x the ONE-DAY IV, in percent. The form sends a one-day figure (its field is
+    // "1D IV %": the VIX as at-the-money vol, already divided by sqrt(252)), and this line divided by sqrt(252)
+    // a second time, so the brief printed "1D EM" at about a sixteenth of its size (about 5 points on the S&P
+    // 500) and every "near" test below fell to its floor (8 points for a wall, 5 for the pin). Fixed 2026-12-07.
+    const oneDayEm = spx > 0 && iv > 0 ? spx * (iv / 100) : 0;
     const emUpper = spx + oneDayEm;
     const emLower = spx - oneDayEm;
 
@@ -1819,6 +1826,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     type Setup = {
       type: string; direction: string; structure: string;
       trigger: string; target: string; stop: string; size: string; horizon: string;
+      /** The level an alternate is built on, so it can be checked against the time left like the primary. */
+      level?: number;
     };
 
     let primary: Setup;
@@ -1853,7 +1862,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         direction: aboveZg ? "short" : "long",
         structure: `fade to ${hvl.toFixed(0)} via same-side credit spread`,
         trigger: "1D EM extension hit", target: `HVL ${hvl.toFixed(0)}`,
-        stop: "break of 1D EM band", size: "1%", horizon: "intraday",
+        stop: "break of 1D EM band", size: "1%", horizon: "intraday", level: hvl,
       });
     } else if (distToCallWall > 0 && distToCallWall < Math.max(8, oneDayEm * 0.6) && qBucket !== "FRAGILE") {
       // WALL REJECTION @ call wall — approaching from below
@@ -1873,7 +1882,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         structure: verticalBuy(Math.round(callWall), Math.round(callWall + 20), "call"),
         trigger: `break + hold above ${callWall.toFixed(0)}`,
         target: Number.isFinite(t2up) ? `T2 UP ${t2up.toFixed(0)}` : "T2 UP (unset)", stop: `close back below ${Math.round(callWall - 3)}`,
-        size: "1%", horizon: "intraday runner",
+        size: "1%", horizon: "intraday runner", level: callWall,
       });
     } else if (distToPutWall > 0 && distToPutWall < Math.max(8, oneDayEm * 0.6) && qBucket !== "FRAGILE") {
       // WALL REJECTION @ put wall — approaching from above
@@ -1893,7 +1902,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         structure: verticalBuy(Math.round(putWall), Math.round(putWall - 20), "put"),
         trigger: `break + hold below ${putWall.toFixed(0)}`,
         target: Number.isFinite(t2down) ? `T2 DOWN ${t2down.toFixed(0)}` : "T2 DOWN (unset)", stop: `close back above ${Math.round(putWall + 3)}`,
-        size: "1%", horizon: "intraday runner",
+        size: "1%", horizon: "intraday runner", level: putWall,
       });
     } else if (qBucket === "FRAGILE" || gex < 0) {
       // FLIP BREAKOUT — negative or fragile gamma = momentum regime
@@ -1917,7 +1926,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         type: "MEAN REVERSION", direction: aboveZg ? "short" : "long",
         structure: `fade any extension past 1D EM (${emLower.toFixed(0)} / ${emUpper.toFixed(0)})`,
         trigger: "EM-band tag + stall", target: `HVL ${hvl.toFixed(0)}`,
-        stop: "continuation through EM", size: "0.5%", horizon: "quick scalp",
+        stop: "continuation through EM", size: "0.5%", horizon: "quick scalp", level: hvl,
       });
     } else {
       // MIXED regime default — mean reversion back to HVL
@@ -1941,9 +1950,30 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           : verticalSell(Math.round(putWall), Math.round(putWall - 15), "put"),
         trigger: "nearest wall tag",
         target: `HVL ${hvl.toFixed(0)}`, stop: "close through the wall",
-        size: "1%", horizon: "intraday",
+        size: "1%", horizon: "intraday", level: distToCallWall < distToPutWall ? callWall : putWall,
       });
     }
+
+    // The time-left gate (shared/mocPlay.ts, rules 2). Seen live 2026-12-07 between 3:42 and 3:53 PM ET: a play
+    // built on levels the index was nowhere near. The picker's last two branches (flip breakout, mean
+    // reversion) test no distance at all, so when no wall was near it named a flip or an HVL however far away;
+    // and its wall and pin tests measure "near" against the full-day move at every hour. The level each
+    // play is built on must now sit inside the move options still price for the time left; otherwise the play
+    // is not printed and not saved.
+    const playLevel = primary.type === "GAMMA PIN" ? { name: "zero-\u03b3", price: zeroGamma }
+      : primary.type === "WALL REJECTION" ? (primary.direction === "short" ? { name: "call wall", price: callWall } : { name: "put wall", price: putWall })
+      : primary.type === "FLIP BREAKOUT" ? { name: "gamma flip", price: gammaFlip }
+      : { name: "HVL", price: hvl };
+    const gate = timeLeftGate({
+      spot: spx, level: playLevel, nowMs: input.nowMs, move: input.pricedMove.move, moveWhy: input.pricedMove.why,
+      others: [{ name: "call wall", price: callWall }, { name: "put wall", price: putWall }, { name: "zero-\u03b3", price: zeroGamma }, { name: "gamma flip", price: gammaFlip }, { name: "HVL", price: hvl }],
+    });
+    _lastMocGate = gate;
+    // An alternate is held to the same check as the primary.
+    const altsInReach = alternates.filter((a) => a.level == null || gate.move == null || Math.abs(a.level - spx) <= gate.move);
+    const pricedLine = gate.move != null
+      ? ` Options price about \u00b1${whole(gate.move)} points for the time left (the at-the-money call and put for today, together); the 1D EM is a full-day figure.`
+      : "";
 
     // Confidence: tighter when regime is clear, looser when mixed or late
     const confidence =
@@ -1985,7 +2015,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     // Compose the markdown brief matching the LLM OUTPUT FORMAT contract.
     const brief = [
       `## REGIME SUMMARY`,
-      `SPX ${spx.toFixed(2)} \u00b7 VIX ${vix.toFixed(2)} \u00b7 1D IV ${iv.toFixed(2)}% \u00b7 1D EM \u00b1${oneDayEm.toFixed(1)} (${emLower.toFixed(0)}\u2013${emUpper.toFixed(0)}). Dealer GEX ${gex > 0 ? "+" : ""}${gex.toFixed(2)}B \u2014 ${gexRegime}. Q-Score ${qscore} (${qBucket}). Spot is ${aboveZg ? "above" : "below"} zero-\u03b3 by ${Math.abs(zgDist).toFixed(1)} pts. Bias: ${bias}. Intraday P/C ${pcRatio.toFixed(2)}${opex ? " \u2014 OPEX today, size down 30-50%" : ""}${vix > 25 ? " \u2014 VIX>25, size down 50%" : ""}.`,
+      `SPX ${spx.toFixed(2)} \u00b7 VIX ${vix.toFixed(2)} \u00b7 1D IV ${iv.toFixed(2)}% \u00b7 1D EM \u00b1${oneDayEm.toFixed(1)} (${emLower.toFixed(0)}\u2013${emUpper.toFixed(0)}). Dealer GEX ${gex > 0 ? "+" : ""}${gex.toFixed(2)}B \u2014 ${gexRegime}. Q-Score ${qscore} (${qBucket}). Spot is ${aboveZg ? "above" : "below"} zero-\u03b3 by ${Math.abs(zgDist).toFixed(1)} pts. Bias: ${bias}. Intraday P/C ${pcRatio.toFixed(2)}${opex ? " \u2014 OPEX today, size down 30-50%" : ""}${vix > 25 ? " \u2014 VIX>25, size down 50%" : ""}.${pricedLine}`,
       ``,
       `## KEY LEVELS`,
       `| Level | Strike | Role | Distance |`,
@@ -1993,7 +2023,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       ...levelRows,
       ``,
       `## PRIMARY SETUP`,
-      ...((cut) => (cut ? [cut] : []))(cutoffLine(Date.now())),
+      ...(gate.state !== "play" ? [
+        `- ${gate.line}`,
+        `- No type, structure, trigger, target, stop or size is printed for a play that does not pass this check, and none is saved to the record.`,
+      ] : [
+      `- In reach: ${gate.line}`,
       `- Type: ${primary.type}`,
       `- Direction: ${primary.direction}`,
       `- Structure: ${primary.structure}`,
@@ -2001,11 +2035,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       `- Target: ${primary.target}`,
       `- Stop: ${primary.stop}`,
       `- Size: ${primary.size}`,
-      `- Time horizon: ${primary.horizon}`,
+      `- Time window: ${playWindowLine(input.nowMs) ?? "the regular session has not opened yet"}`,
       ``,
       `## INVALIDATION`,
       `- Close beyond the stop level above.`,
-      `- Hard cutoff 3:45 PM ET \u2014 no new entries, manage only.`,
+      `- Past the last entry time this brief prints no new play.`,
       `- Regime flip (Q-Score crosses ${qBucket === "PINNED" ? "above 30 into MIXED" : qBucket === "MIXED" ? "below 30 (PINNED) or above 60 (FRAGILE)" : "below 60 into MIXED"}).`,
       gex > 0
         ? `- Total GEX flips negative intraday (positive \u2192 fragile regime).`
@@ -2016,15 +2050,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       `${confidence} \u2014 ${confidenceReason}.`,
       ``,
       `## ALTERNATE SETUPS`,
-      ...alternates.map((a, i) => `${i + 1}. ${a.type} (${a.direction}): ${a.structure}. Trigger: ${a.trigger}. Target: ${a.target}. Stop: ${a.stop}. Size: ${a.size}.`),
+      ...(altsInReach.length
+        ? altsInReach.map((a, i) => `${i + 1}. ${a.type} (${a.direction}): ${a.structure}. Trigger: ${a.trigger}. Target: ${a.target}. Stop: ${a.stop}. Size: ${a.size}.`)
+        : [`None: no alternate is built on a level inside the move options price for the time left.`]),
+      ]),
       notes && notes.trim() ? `\n_Trader notes: ${notes.trim()}_` : "",
     ].join("\n").trim();
 
-    _lastMocPlay = { label: { type: primary.type, direction: primary.direction }, play: gradable, spot: spx };
+    // A play that is not printed is not saved either.
+    _lastMocPlay = gate.state === "play" ? { label: { type: primary.type, direction: primary.direction }, play: gradable, spot: spx, move: gate.move } : null;
     return brief;
   }
+  let _lastMocGate: TimeLeftGate | null = null;
   // Set by the builder above for the request that just ran it (the builder is synchronous).
-  let _lastMocPlay: { label: { type: string; direction: string }; play: MocPlay | null; spot: number } | null = null;
+  let _lastMocPlay: { label: { type: string; direction: string }; play: MocPlay | null; spot: number; move: number | null } | null = null;
 
   const EOD_SYSTEM_PROMPT = `You are an institutional 0DTE SPX EOD trading assistant. You build end-of-day setups for SPX 0DTE options between 2:00 PM and 3:55 PM ET with a hard cutoff at 3:45 PM ET for new entries.
 
@@ -2032,7 +2071,7 @@ CORE FRAMEWORK
 - Dealer gamma positioning drives intraday mean-reversion vs trend. Positive GEX = pinned/mean-reverting; Negative GEX = fragile/trending.
 - Key levels (in order): Call Wall, Put Wall, Zero Gamma (flip), HVL, Gamma Flip. Levels hold until they don't — watch for rejection or acceptance above/below.
 - Q-Score (0-100): 0-30 pinned regime, 30-60 mixed, 60-100 fragile. Use this to bias aggressiveness.
-- 1D Expected Move: SPX × IV / sqrt(252). Stay inside 1D EM unless fragile regime with catalyst.
+- 1D Expected Move: SPX × 1D IV (the 1D IV given is already a one-day figure). Stay inside 1D EM unless fragile regime with catalyst.
 
 SESSION TIME MODEL (ET)
 - 2:00-2:30: Positioning window — read tape, identify dominant level.
@@ -2254,7 +2293,13 @@ Build the EOD setup brief.`;
       // ---- DETERMINISTIC BRIEF (always runs, always returns) ----
       // This is the source of truth. Built from the exact same dealer-gamma
       // inputs the rest of the app uses. No external API, no key, no failure mode.
+      // The move options price for the time left, from today's expiry (server/intoCloseRecord.ts): the number the
+      // Signals card's SNIPR gate uses. Null with the reason when it cannot be trusted; the play is then withheld.
+      const eodNowMs = Date.now();
+      const { pricedMoveNow } = await import("./intoCloseRecord");
+      const pm = await pricedMoveNow(eodNowMs);
       const deterministicBody = buildDeterministicEodBrief({
+        pricedMove: { move: pm.move, why: pm.why }, nowMs: eodNowMs,
         spx: Number(spx) || 0,
         vix: Number(vix) || 0,
         iv: Number(iv) || 0,
@@ -2277,7 +2322,9 @@ Build the EOD setup brief.`;
         notes,
       });
       // The play is saved once a session (before the cutoff) and graded after the close; the record leads the reader to what these plays have done.
-      if (_lastMocPlay) saveMocPlay(_lastMocPlay.label, _lastMocPlay.play, _lastMocPlay.spot);
+      if (_lastMocPlay) saveMocPlay(_lastMocPlay.label, _lastMocPlay.play, _lastMocPlay.spot, eodNowMs, _lastMocPlay.move);
+      // The enhancers are asked for a play too, so they are not called when the gate withholds one.
+      const withheld = _lastMocGate && _lastMocGate.state !== "play" ? _lastMocGate.line : null;
       void gradeMocPlays();
       const deterministic = `${deterministicBody}\n\n## RECORD\n${mocRecord().line}`;
 
@@ -2290,7 +2337,7 @@ Build the EOD setup brief.`;
       const hasAnthropicKey = !!process.env.ANTHROPIC_API_KEY;
       const hasOpenAiKey = !!process.env.OPENAI_API_KEY;
 
-      const claudePromise = hasAnthropicKey
+      const claudePromise = withheld ? Promise.reject(new Error(`not asked: ${withheld}`)) : hasAnthropicKey
         ? (async () => {
             try {
               const anthropic = new Anthropic();
@@ -2308,7 +2355,7 @@ Build the EOD setup brief.`;
           })()
         : Promise.reject(new Error("ANTHROPIC_API_KEY not configured"));
 
-      const gptPromise = hasOpenAiKey
+      const gptPromise = withheld ? Promise.reject(new Error(`not asked: ${withheld}`)) : hasOpenAiKey
         ? (async () => {
             try {
               const openai = new OpenAI();
@@ -4042,6 +4089,18 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       res.status(500).json({ error: "verify_failed", message: e?.message ?? String(e) });
     }
   });
+  // INTO THE CLOSE (server/intoCloseRecord.ts): today's saved row (magnet, price, priced move), the last graded
+  // session and the record. The card's live numbers come from /api/odte/map; this is the stored side only.
+  app.get("/api/odte/into-close", async (_req, res) => {
+    try {
+      const { intoCloseView, gradeIntoClose } = await import("./intoCloseRecord");
+      void gradeIntoClose();
+      res.json(intoCloseView());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ error: "into_close_failed", message: e?.message ?? String(e) });
+    }
+  });
   app.get("/api/odte/map/ledger", async (req, res) => {
     try {
       const symbol = String(req.query.symbol || "$SPX").trim().toUpperCase() || "$SPX";
@@ -5570,6 +5629,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   try { startSetupEngine(); } catch (e: any) { console.warn(`[setups] failed to start: ${e?.message ?? e}`); }
   try { const { startProtocolEngine } = await import("./protocolEngine"); startProtocolEngine(); } catch (e: any) { console.warn(`[protocols] failed to start: ${e?.message ?? e}`); }
   try { startResearchStore(); } catch (e: any) { console.warn(`[research] failed to start: ${e?.message ?? e}`); }
+  // Into the close (server/intoCloseRecord.ts): one row a session, 30 minutes before the close, graded after it.
+  void import("./intoCloseRecord").then((m) => m.startIntoCloseRecord()).catch((e: any) => console.warn(`[intoClose] not started: ${e?.message ?? e}`));
   try { import("./odteMapLedger").then((m) => m.startOdteMapLedger()).catch((e: any) => console.warn(`[odte-map] failed to start: ${e?.message ?? e}`)); } catch (e: any) { console.warn(`[odte-map] failed to start: ${e?.message ?? e}`); }
 
   // Kick off MM-matrix scheduler (10/13/15:30 ET snapshots, 16:30 grading)

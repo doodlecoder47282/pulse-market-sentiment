@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { gradeMocPlay, mocRecordLine, playAheadOfSpot, validMocPlay, type MocBar, type MocPlay } from "../../shared/mocPlay";
+import { gradeMocPlay, mocRecordLine, playAheadOfSpot, timeLeftGate, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../../shared/mocPlay";
+import { playWindowLine } from "../../shared/mocBrief";
+import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { firstTargetBeyond } from "../../shared/mocBrief";
 
 const T0 = 1_800_000_000; // seconds
@@ -57,18 +59,18 @@ test("the first target is the nearest named level at least a point beyond the en
 });
 
 test("the record counts every outcome, gives index points, and says they are not the spread's result", () => {
-  assert.match(mocRecordLine([]), /^Record of the picker's plays: not measured yet\. The first brief built in a regular session/);
+  assert.match(mocRecordLine([]), /^Record of the picker's plays: not measured yet\. The first brief in a regular session that prints a play/);
   assert.match(mocRecordLine([{ outcome: "not gradable", points: null }, { outcome: null, points: null }]), /not measured yet \(1 saved with a trigger that is not a price level/);
   const line = mocRecordLine([
     { outcome: "not triggered", points: null }, { outcome: "target", points: 70 }, { outcome: "stop", points: -6 },
     { outcome: "open at the close", points: 7 }, { outcome: "target and stop in one bar", points: null }, { outcome: "not gradable", points: null }, { outcome: "not graded", points: null },
   ]);
-  assert.equal(line, "Record of the picker's plays: 5 graded. never triggered 1; reached the first target 1; stopped 1; still open at the close 1; target and stop in the same bar, not decided, 1. Across the 3 that triggered (stopped, reached the target, or marked at the close), the index moved +71.0 points in the play's direction in total. These are index points against the play's own levels, not the result of the option spread the brief names. The first brief built in a regular session (from 9:45 AM ET, before the cutoff) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it. Saved with a trigger that is not a price level, so not graded: 1.");
+  assert.equal(line, "Record of the picker's plays: 5 graded. never triggered 1; reached the first target 1; stopped 1; still open at the close 1; target and stop in the same bar, not decided, 1. Across the 3 that triggered (stopped, reached the target, or marked at the close), the index moved +71.0 points in the play's direction in total. These are index points against the play's own levels, not the result of the option spread the brief names. The first brief in a regular session that prints a play (from 9:45 AM ET, before the last entry time, its level inside the move options price for the time left) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it. Saved with a trigger that is not a price level, so not graded: 1.");
 });
 
 test("the brief saves the play, grades due ones and carries the record", () => {
   const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(src, /saveMocPlay\(_lastMocPlay\.label, _lastMocPlay\.play, _lastMocPlay\.spot\)/);
+  assert.match(src, /saveMocPlay\(_lastMocPlay\.label, _lastMocPlay\.play, _lastMocPlay\.spot, eodNowMs, _lastMocPlay\.move\)/);
   assert.match(src, /## RECORD\\n\$\{mocRecord\(\)\.line\}/);
   const rec = readFileSync(new URL("../../server/mocPlayRecord.ts", import.meta.url), "utf8");
   assert.match(rec, /nowMs > close - NO_NEW_ENTRY_MINUTES \* 60_000\) return/);
@@ -89,6 +91,85 @@ test("a play is saved only while its entry is still ahead of the price, and a ga
   const g = gradeMocPlay(long, [{ t: T0, open: 7391, high: 7396, low: 7390, close: 7395 }, bar(1, 7402, 7394, 7401)], saved, cutoff, close)!;
   assert.deepEqual([g.fill, g.outcome, g.points], [7391, "open at the close", 10]);
   const rec = readFileSync(new URL("../../server/mocPlayRecord.ts", import.meta.url), "utf8");
-  assert.match(rec, /validMocPlay\(play\) && playAheadOfSpot\(play, spot\)/);
+  assert.match(rec, /validMocPlay\(play\) && playAheadOfSpot\(play, spot, move\)/);
   assert.match(rec, /nowMs < open \+ 15 \* 60_000/);
+});
+
+// Rules 2 (2026-12-07): the level a play is built on must sit inside the move options still price for the time left.
+const at = (d: string, m: number) => etWallToEpochMs(d, m);
+const LEVELS = [{ name: "call wall", price: 7300 }, { name: "put wall", price: 7150 }, { name: "zero-γ", price: 7290 }, { name: "gamma flip", price: 7290 }, { name: "HVL", price: 7412 }];
+
+test("the 2026-12-07 case: near 7,200 with minutes left, a play on a flip 90 points away is withheld, in plain words", () => {
+  const g = timeLeftGate({ spot: 7200, level: { name: "gamma flip", price: 7290 }, others: LEVELS, move: 12, nowMs: at("2026-12-07", 15 * 60 + 42) });
+  assert.equal(g.state, "no_level");
+  assert.equal(g.line, "No play for the time left: the nearest level, put wall 7,150, is 50 points away and options price about 12 points by the close. The level this play is built on, gamma flip 7,290, is 90 points away.");
+  // The play's own level is the nearest one: the sentence the owner was promised, word for word.
+  const own = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7150 }, others: LEVELS, move: 12, nowMs: at("2026-12-07", 15 * 60 + 42) });
+  assert.equal(own.line, "No play for the time left: the nearest level, put wall 7,150, is 50 points away and options price about 12 points by the close.");
+  // A nearer level exists and is in reach, but the picker did not build on it: said, not hidden.
+  const other = timeLeftGate({ spot: 7200, level: { name: "HVL", price: 7412 }, others: [{ name: "put wall", price: 7195 }], move: 12, nowMs: at("2026-12-07", 14 * 60) });
+  assert.match(other.line, /^No play for the time left: the level this play is built on, HVL 7,412, is 212 points away and options price about 12 points by the close\. put wall 7,195 is 5 points away, but the picker's rules build no play on it in this regime\.$/);
+});
+
+test("a level inside the priced move passes, the edge counts as inside, and the line says how far and how much is priced", () => {
+  const g = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, others: LEVELS, move: 12, nowMs: at("2026-12-07", 14 * 60 + 30) });
+  assert.equal(g.state, "play");
+  assert.equal(g.line, "put wall 7,195 is 5 points from the price, inside the move options price for the time left (about 12 points by the close).");
+  assert.equal(timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7212 }, move: 12, nowMs: at("2026-12-07", 14 * 60 + 30) }).state, "play");
+  assert.equal(timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7212.5 }, move: 12, nowMs: at("2026-12-07", 14 * 60 + 30) }).state, "no_level");
+});
+
+test("past the last entry time the brief says so with both times; with no priced move the play is withheld with the reason", () => {
+  const late = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: at("2026-12-07", 15 * 60 + 50) });
+  assert.equal(late.state, "past_last_entry");
+  assert.equal(late.line, "No new play: the last entry time was 3:45 PM Eastern and it is now 3:50 PM Eastern, 10 minutes before the close.");
+  assert.equal(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: at("2026-12-07", 15 * 60 + 44) }).state, "play");
+  // An early close (the day after Thanksgiving): the last entry time is 12:45 PM.
+  assert.match(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: at("2026-11-27", 12 * 60 + 50) }).line, /last entry time was 12:45 PM Eastern and it is now 12:50 PM Eastern, 10 minutes before the close/);
+  const noMove = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: null, moveWhy: "the option data is a held copy after a failed refresh", nowMs: at("2026-12-07", 14 * 60) });
+  assert.equal(noMove.state, "no_priced_move");
+  assert.equal(noMove.line, "No play: the move options price for the time left was not read (the option data is a held copy after a failed refresh), so no level can be checked against it.");
+  for (const t of [at("2026-12-07", 16 * 60 + 1), at("2026-12-05", 11 * 60), at("2026-12-25", 11 * 60)]) {
+    assert.equal(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: t }).state, "no_session");
+  }
+});
+
+test("no gate sentence reads as an instruction", () => {
+  const lines = [
+    timeLeftGate({ spot: 7200, level: { name: "gamma flip", price: 7290 }, others: LEVELS, move: 12, nowMs: at("2026-12-07", 15 * 60 + 42) }).line,
+    timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: 12, nowMs: at("2026-12-07", 14 * 60) }).line,
+    timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: 12, nowMs: at("2026-12-07", 15 * 60 + 50) }).line,
+    timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: null, nowMs: at("2026-12-07", 14 * 60) }).line,
+    timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: 12, nowMs: at("2026-12-05", 14 * 60) }).line,
+    playWindowLine(at("2026-12-07", 15 * 60 + 33)) ?? "",
+  ];
+  for (const l of lines) assert.doesNotMatch(l, /\b(buy|sell|take|enter|exit|will|should)\b/i, l);
+  assert.equal(playWindowLine(at("2026-12-07", 15 * 60 + 33)), "Last entry time 3:45 PM Eastern (12 minutes from now); the session closes at 4:00 PM Eastern.");
+  assert.equal(playWindowLine(at("2026-12-07", 16 * 60 + 5)), null);
+});
+
+test("rules 2: a saved entry must be inside the priced move, old rows are graded but counted apart, and the brief withholds a failed play", () => {
+  assert.equal(MOC_RULES_VERSION, 2);
+  assert.equal(playAheadOfSpot(long, 7400, 10), true);    // 6 points below, 10 priced
+  assert.equal(playAheadOfSpot(long, 7420, 10), false);   // 26 points below, 10 priced: rules 1 saved this
+  assert.equal(playAheadOfSpot(long, 7420), true);        // the rules 1 behaviour, kept for rows already saved
+  assert.match(mocRecordLine([], 3), /Saved before 2026-12-07 under the earlier rule \(an entry anywhere within 3% of the price\), kept and not counted here: 3\./);
+  assert.doesNotMatch(mocRecordLine([]), /earlier rule/);
+  const rec = readFileSync(new URL("../../server/mocPlayRecord.ts", import.meta.url), "utf8");
+  assert.match(rec, /SELECT \* FROM moc_plays WHERE outcome IS NULL ORDER BY day/, "rows of every rules version are still graded");
+  assert.match(rec, /set\.run\(g\.outcome, g\.fill, g\.exit, g\.points, nowMs, r\.day, r\.rules\)/);
+  assert.match(rec, /SELECT \* FROM moc_plays WHERE rules = \? ORDER BY day/, "the record line counts the current rules only");
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /_lastMocPlay = gate\.state === "play" \? \{/, "a withheld play is not saved");
+  assert.match(src, /\.\.\.\(gate\.state !== "play" \? \[\s+`- \$\{gate\.line\}`,/, "a withheld play prints the reason in place of the setup");
+  assert.match(src, /const withheld = _lastMocGate && _lastMocGate\.state !== "play"/);
+  assert.doesNotMatch(src, /enter 2:30-3:00 ET, close by 3:55 ET`,\s+\};\s+[^]*- Time horizon:/, "the fixed entry-window line is no longer printed");
+  assert.doesNotMatch(src, /`- Time horizon: /);
+});
+
+test("the brief's one-day move is the price times the one-day IV the form sends, not divided by sqrt(252) a second time", () => {
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /const oneDayEm = spx > 0 && iv > 0 \? spx \* \(iv \/ 100\) : 0;/);
+  const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
+  assert.match(desk, /const iv1d = vixVal != null \? \(vixToAtmPct\(vixVal\) \/ Math\.sqrt\(252\)\)\.toFixed\(2\) : null;/, "the form's IV is already a one-day figure");
 });

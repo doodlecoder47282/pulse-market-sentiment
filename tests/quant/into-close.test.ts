@@ -1,0 +1,175 @@
+// "Into the close": the magnet, the priced band, every state, and the record (shared/intoClose.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { defineLevel, PRICED_MOVE_LIMIT } from "../../shared/levelGlossary";
+import {
+  closeClock, closeFromBars, intoClose, intoCloseRecord, intoCloseRowFrom, intoCloseSaveDue, longDate,
+  CLOSE_MAGNET_NAME, INTO_CLOSE_CAVEAT, INTO_CLOSE_MIN_SESSIONS, type IntoCloseRow,
+} from "../../shared/intoClose";
+
+const at = (d: string, m: number) => etWallToEpochMs(d, m);
+const MON = "2026-12-07";
+const live = { nowMs: at(MON, 15 * 60 + 42), price: 7204, pin: 7200, move: 12, current: true };
+
+test("the clock: hidden before 3:00 PM, a card from 3:00 PM to the end of the day, an hour earlier on an early close, nothing on a holiday or weekend", () => {
+  assert.equal(closeClock(at(MON, 14 * 60 + 59)).phase, "before");
+  assert.equal(closeClock(at(MON, 15 * 60)).phase, "live");
+  assert.equal(closeClock(at(MON, 15 * 60 + 42)).minutesLeft, 18);
+  assert.equal(closeClock(at(MON, 16 * 60)).phase, "closed");
+  assert.equal(closeClock(at(MON, 23 * 60)).phase, "closed");
+  assert.equal(closeClock(at("2026-11-27", 11 * 60 + 59)).phase, "before");   // closes 1:00 PM
+  assert.equal(closeClock(at("2026-11-27", 12 * 60)).phase, "live");
+  assert.equal(closeClock(at("2026-11-27", 13 * 60 + 1)).phase, "closed");
+  assert.equal(closeClock(at("2026-12-25", 15 * 60 + 30)).phase, "no_session");
+  assert.equal(closeClock(at("2026-12-05", 15 * 60 + 30)).phase, "no_session");
+});
+
+test("the owner's case: a magnet 4 points under the price, inside the move still priced, with the band and no rate", () => {
+  const r = intoClose(live);
+  assert.deepEqual([r.state, r.show, r.headline, r.number, r.numberIsMagnet, r.inside], ["live", "card", "Magnet", "7,200", true, true]);
+  assert.equal(r.clock, "18 minutes to the close · 3:42 PM ET");
+  assert.equal(r.sub, "4 points under the price · inside the move still priced");
+  assert.equal(r.read, "Magnet 7,200, 4 points under the price. Inside the move still priced. Closes tend to drift toward a magnet this near; no record of how often yet.");
+  assert.equal(r.band, "Priced to end between 7,192 and 7,216");
+  assert.deepEqual([r.bandLow, r.bandHigh], ["7,192", "7,216"]);
+  assert.equal(r.limit, PRICED_MOVE_LIMIT);
+  assert.equal(r.caveat, INTO_CLOSE_CAVEAT);
+  assert.match(r.caveat, /^Nobody knows the closing price\./);
+  assert.equal(r.record, `Record: 0 sessions so far. No rate until there are ${INTO_CLOSE_MIN_SESSIONS}.`);
+  // The edge counts as inside; one point past it does not.
+  assert.equal(intoClose({ ...live, pin: 7216 }).inside, true);
+  assert.equal(intoClose({ ...live, pin: 7217 }).inside, false);
+  assert.equal(intoClose({ ...live, pin: 7204 }).read.startsWith("Magnet 7,204, at the price."), true);
+});
+
+test("no magnet inside the move: said plainly, with the nearest one and what is priced; no pin at all says that", () => {
+  const out = intoClose({ ...live, pin: 7250 });
+  assert.deepEqual([out.headline, out.number, out.inside], ["No magnet in range", "7,250", false]);
+  assert.equal(out.read, "No magnet inside the move still priced. The nearest, 7,250, is 46 points over the price; options price about 12 points by the close.");
+  const none = intoClose({ ...live, pin: null });
+  assert.deepEqual([none.headline, none.number, none.numberIsMagnet], ["No magnet in range", "", false]);
+  assert.equal(none.read, "No magnet inside the move still priced: today's expiry names no pin level within 1.5% of the price.");
+  assert.equal(none.band, "Priced to end between 7,192 and 7,216");
+  // The move was not read: the magnet is shown, in reach is not claimed either way, and no band is drawn.
+  const noMove = intoClose({ ...live, move: null });
+  assert.deepEqual([noMove.inside, noMove.band, noMove.limit], [null, "", ""]);
+  assert.match(noMove.read, /^Magnet 7,200, 4 points under the price\. The move options price for the time left was not read/);
+});
+
+test("data not current: no magnet and no band are named, and the last good time is given", () => {
+  const r = intoClose({ ...live, current: false, staleWhy: "the last refresh failed", lastGood: "3:12 PM ET on Monday, December 7, 2026" });
+  assert.deepEqual([r.state, r.headline, r.number, r.band, r.limit], ["live_not_current", "Data not current", "", "", ""]);
+  assert.equal(r.read, "Option data is not current: the last refresh failed. No magnet and no band are named on it. Last good data: 3:12 PM ET on Monday, December 7, 2026.");
+  assert.equal(intoClose({ ...live, price: null }).state, "live_not_current");
+});
+
+test("before the card's hour and on a day with no session: one quiet line, with the last session's result when there is one", () => {
+  const b = intoClose({ ...live, nowMs: at(MON, 10 * 60) });
+  assert.deepEqual([b.state, b.show], ["before", "line"]);
+  assert.equal(b.read, "Into the close: the magnet and the priced band appear at 3:00 PM Eastern, 60 minutes before today's 4:00 PM close.");
+  const prev: IntoCloseRow = { day: "2026-12-04", savedMs: at("2026-12-04", 15 * 60 + 30), price: 7300, pin: 7300, move: 15, close: 7296 };
+  assert.match(intoClose({ ...live, nowMs: at(MON, 10 * 60), previous: prev }).read, / Last session \(Friday, December 4, 2026\): closed 7,296; the magnet at 3:30 PM ET was 7,300, 4 points away\.$/);
+  const h = intoClose({ ...live, nowMs: at("2026-12-25", 15 * 60 + 30) });
+  assert.deepEqual([h.state, h.show], ["no_session", "line"]);
+  assert.equal(h.read, "Into the close: no session today, Friday, December 25, 2026 is a market holiday (Christmas Day). The read starts at 3:00 PM Eastern on Monday, December 28, 2026.");
+  assert.match(intoClose({ ...live, nowMs: at("2026-12-05", 12 * 60) }).read, /Saturday, December 5, 2026 is a weekend\. The read starts at 3:00 PM Eastern on Monday, December 7, 2026\./);
+  assert.match(intoClose({ ...live, nowMs: at("2026-11-27", 9 * 60 + 45) }).read, /appear at 12:00 PM Eastern, 60 minutes before today's 1:00 PM close/);
+});
+
+test("after the close: the close against the magnet saved 30 minutes before it, never the live map's", () => {
+  const row: IntoCloseRow = { day: MON, savedMs: at(MON, 15 * 60 + 30), price: 7204, pin: 7200, move: 14, close: 7196 };
+  const r = intoClose({ ...live, nowMs: at(MON, 16 * 60 + 30), pin: 7150, today: row });
+  assert.deepEqual([r.state, r.show, r.headline, r.number, r.numberIsMagnet], ["closed", "card", "Closed", "7,196", false]);
+  assert.equal(r.read, "Closed 7,196. Magnet was 7,200, 4 points away.");
+  assert.equal(r.bandNote, "The magnet is the one saved at 3:30 PM ET, when the price was 7,204. It was inside the move then priced (about 14 points).");
+  assert.equal(r.clock, "closed at 4:00 PM ET · Monday, December 7, 2026");
+  assert.equal(r.band, "");
+  // Saved, not graded yet; and nothing saved.
+  assert.equal(intoClose({ ...live, nowMs: at(MON, 16 * 60 + 5), today: { ...row, close: null } }).read, "The session has closed. The close is not saved yet; the magnet at 3:30 PM ET was 7,200.");
+  assert.match(intoClose({ ...live, nowMs: at(MON, 16 * 60 + 5) }).read, /^The session has closed\. No row was saved 30 minutes before the close today, so this session is not in the record\. The last option map names 7,200 as the pin level, with the last price at 7,204\.$/);
+  assert.equal(intoClose({ ...live, nowMs: at(MON, 16 * 60 + 30), today: { ...row, pin: null } }).read, "Closed 7,196. No magnet was named at 3:30 PM ET, when the price was 7,204.");
+});
+
+test("the row: saved only in the ten minutes from 3:30 PM, only on current data for today's expiry, with or without a magnet", () => {
+  assert.equal(intoCloseSaveDue(at(MON, 15 * 60 + 29)), false);
+  assert.equal(intoCloseSaveDue(at(MON, 15 * 60 + 30)), true);
+  assert.equal(intoCloseSaveDue(at(MON, 15 * 60 + 39)), true);
+  assert.equal(intoCloseSaveDue(at(MON, 15 * 60 + 40)), false);
+  assert.equal(intoCloseSaveDue(at("2026-11-27", 12 * 60 + 30)), true);
+  assert.equal(intoCloseSaveDue(at("2026-12-05", 15 * 60 + 30)), false);
+  const t = at(MON, 15 * 60 + 31);
+  assert.deepEqual(intoCloseRowFrom({ price: 7204, pin: 7200, move: 14, current: true, expiry: MON }, t).row, { day: MON, savedMs: t, price: 7204, pin: 7200, move: 14, close: null });
+  assert.deepEqual(intoCloseRowFrom({ price: 7204, pin: null, move: null, current: true, expiry: MON }, t).row, { day: MON, savedMs: t, price: 7204, pin: null, move: null, close: null });
+  assert.equal(intoCloseRowFrom({ price: 7204, pin: 7200, move: 14, current: false, expiry: MON }, t).row, null);
+  assert.equal(intoCloseRowFrom({ price: 7204, pin: 7200, move: 14, current: true, expiry: "2026-12-08" }, t).why, "the nearest expiry is not today's");
+  assert.equal(intoCloseRowFrom({ price: 7204, pin: 7200, move: 14, current: true, expiry: MON }, at(MON, 14 * 60)).row, null);
+});
+
+test("the close is the last 5-minute bar of the session; bars that stop short give none", () => {
+  const sec = (m: number) => at(MON, m) / 1000;
+  assert.equal(closeFromBars([{ t: sec(15 * 60 + 50), close: 7199 }, { t: sec(15 * 60 + 55), close: 7196.4 }, { t: sec(16 * 60), close: 7197 }], MON), 7196.4);
+  assert.equal(closeFromBars([{ t: sec(15 * 60 + 45), close: 7199 }, { t: sec(15 * 60 + 50), close: 7198 }], MON), null);
+  assert.equal(closeFromBars([{ t: at("2026-11-27", 12 * 60 + 55) / 1000, close: 7100 }], "2026-11-27"), 7100);
+  assert.equal(closeFromBars([], "2026-12-05"), null);
+});
+
+test("the record: counts only, and no rate until 30 sessions had a magnet inside the priced move", () => {
+  const row = (i: number, pin: number | null, close: number | null, move: number | null = 15): IntoCloseRow => {
+    const day = `2026-${String(1 + Math.floor(i / 28)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`;
+    return { day, savedMs: at(day, 15 * 60 + 30), price: 7200, pin, move, close };
+  };
+  assert.equal(intoCloseRecord([]).line, "Record: 0 sessions so far. No rate until there are 30.");
+  const few = intoCloseRecord([row(0, 7205, 7204), row(1, 7205, 7190), row(2, 7260, 7204), row(3, null, 7204), row(4, 7205, null)]);
+  assert.deepEqual([few.sessions, few.noMagnet, few.waiting], [2, 2, 1]);
+  assert.equal(few.line, "Record: 2 sessions so far. No rate until there are 30. 2 more sessions had no magnet inside the priced move. 1 session is saved and not graded yet.");
+  assert.doesNotMatch(few.line, /\d+ of \d+|%/);
+  // 30 sessions: 20 close within 0.1% (7.2 points) of the magnet; 24 close nearer it than the price was.
+  const many = intoCloseRecord([
+    ...Array.from({ length: 20 }, (_, i) => row(i, 7210, 7208)),          // 2 away: near, and nearer than 10
+    ...Array.from({ length: 4 }, (_, i) => row(20 + i, 7210, 7202)),      // 8 away: not near, nearer than 10
+    ...Array.from({ length: 6 }, (_, i) => row(24 + i, 7210, 7190)),      // 20 away: neither
+  ]);
+  assert.deepEqual([many.sessions, many.near, many.nearer], [30, 20, 24]);
+  assert.equal(many.line, "Record: closed within 0.1% of the magnet in 20 of 30 sessions, and nearer the magnet than the price was 30 minutes before the close in 24 of 30. Counted on sessions with a magnet inside the priced move when the row was saved, 30 minutes before the close, Thursday, January 1, 2026 to Monday, February 2, 2026.");
+  assert.match(intoClose({ ...live, record: many }).read, /Closes tend to drift toward a magnet this near; the count is in the record below\.$/);
+  assert.equal(longDate("2026-12-07"), "Monday, December 7, 2026");
+});
+
+test("house rules: no sentence says buy, sell, take, will or should, and none claims the closing price", () => {
+  const row: IntoCloseRow = { day: MON, savedMs: at(MON, 15 * 60 + 30), price: 7204, pin: 7200, move: 14, close: 7196 };
+  const reads = [
+    intoClose(live), intoClose({ ...live, pin: 7250 }), intoClose({ ...live, pin: null }), intoClose({ ...live, move: null }),
+    intoClose({ ...live, current: false }), intoClose({ ...live, nowMs: at(MON, 10 * 60), previous: row }),
+    intoClose({ ...live, nowMs: at("2026-12-25", 12 * 60) }), intoClose({ ...live, nowMs: at(MON, 16 * 60 + 30), today: row }),
+    intoClose({ ...live, nowMs: at(MON, 16 * 60 + 30) }),
+  ];
+  for (const r of reads) for (const s of [r.read, r.sub, r.band, r.bandNote, r.limit, r.caveat, r.record, r.headline, r.clock]) {
+    assert.doesNotMatch(s, /\b(buy|sell|take|will|should|guarantee)\b/i, s);
+    assert.doesNotMatch(s, /closes at \d|to close at|close at \d/i, s);
+  }
+});
+
+test("the magnet's name opens a definition that says what it is not; the card and the server use the shared words", () => {
+  const d = defineLevel(CLOSE_MAGNET_NAME)!;
+  assert.equal(d.name, "CLOSE MAGNET");
+  assert.match(d.from, /For today's expiry alone/);
+  assert.match(d.not, /not the closing price and not a forecast of it/);
+  assert.match(d.not, /not the MAGNET on the Outlook pivots/);
+  const card = readFileSync(new URL("../../client/src/components/IntoCloseCard.tsx", import.meta.url), "utf8");
+  assert.match(card, /queryKey: \["\/api\/odte\/map", symbol\]/, "the live numbers come from the map the Signals card already fetches");
+  assert.match(card, /<DefineLevel wrap label=\{CLOSE_MAGNET_NAME\}/);
+  assert.match(card, /move: m\?\.range\?\.straddle \?\? null/, "the priced move is the SNIPR card's number");
+  assert.doesNotMatch(card, /\* ?10\b|\/ ?10\b/, "no fixed SPX/SPY conversion");
+  const dash = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
+  assert.match(dash, /<IntoCloseCard active=\{activeTab === "signals"\} only="card" \/>/);
+  const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
+  assert.match(desk, /<IntoCloseCard testId="desk-into-close" \/>/);
+  const rec = readFileSync(new URL("../../server/intoCloseRecord.ts", import.meta.url), "utf8");
+  assert.match(rec, /INSERT OR IGNORE INTO into_close_log/);
+  assert.match(rec, /editionFromEnv\(\) === "demo"/);
+  assert.doesNotMatch(rec, /fetch\(|https?:\/\//, "Schwab only: no other data source");
+  const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8");
+  assert.match(css, /\.bc-close-number \{[^}]*font-size: clamp\(40px, 13vw, 54px\)/);
+});

@@ -1,8 +1,10 @@
 // server/mocPlayRecord.ts
 //
-// The Trade Desk picker's plays, saved and graded (rules: shared/mocPlay.ts). The brief's primary setup is
-// saved the first time it is built in a regular session, before the no-new-entry cutoff; after the close it
-// is graded from the S&P 500 index's 5-minute bars. A setup whose trigger is not a price level is saved as
+// The Trade Desk picker's plays, saved and graded (rules: shared/mocPlay.ts). The first brief in a regular
+// session that prints a play (before the last entry time, its level inside the move options price for the
+// time left) is saved; after the close it is graded from the S&P 500 index's 5-minute bars. Rows saved under
+// an earlier rules version stay in the table and are still graded (the grading rule did not change), but the
+// record line counts only the current version and says how many earlier rows it leaves out. A setup whose trigger is not a price level is saved as
 // "not gradable" so the record can count it. Off in the demo edition. Read-only: no message, no order.
 
 import { sqlite } from "./storage";
@@ -34,20 +36,20 @@ sqlite.exec(`
   );
 `);
 
-type Row = { day: string; saved_ms: number; type: string; direction: string; kind: string | null; entry: number | null; stop: number | null; target: number | null; spot: number | null; outcome: string | null; points: number | null };
+type Row = { day: string; saved_ms: number; rules: number; type: string; direction: string; kind: string | null; entry: number | null; stop: number | null; target: number | null; spot: number | null; outcome: string | null; points: number | null };
 
 /**
  * Saves the day's play: the first brief built in a regular session before the cutoff, one a day.
  * `play` is null for a setup whose trigger is not a price level; `label` names it either way.
  */
-export function saveMocPlay(label: { type: string; direction: string }, play: MocPlay | null, spot: number, nowMs: number = Date.now()): void {
+export function saveMocPlay(label: { type: string; direction: string }, play: MocPlay | null, spot: number, nowMs: number = Date.now(), move: number | null = null): void {
   try {
     if (editionFromEnv() === "demo") return;
     const day = etDate(nowMs), open = sessionOpenMs(day), close = sessionCloseMs(day);
     if (!isTradingDay(day) || open == null || close == null) return;
     // From 9:45 AM ET, once the day's levels are built from the session's own quotes, to the cutoff.
     if (nowMs < open + 15 * 60_000 || nowMs > close - NO_NEW_ENTRY_MINUTES * 60_000) return;
-    const ok = play != null && validMocPlay(play) && playAheadOfSpot(play, spot);
+    const ok = play != null && validMocPlay(play) && playAheadOfSpot(play, spot, move);
     sqlite.prepare("INSERT OR IGNORE INTO moc_plays (day, saved_ms, rules, type, direction, kind, entry, stop, target, spot, outcome) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run(day, nowMs, MOC_RULES_VERSION, label.type, label.direction, ok ? play!.kind : null, ok ? play!.entry : null, ok ? play!.stop : null, ok ? play!.target : null, Number.isFinite(spot) ? spot : null, ok ? null : "not gradable");
   } catch { /* the record never breaks the brief */ }
@@ -57,7 +59,7 @@ let _lastGradeMs = 0;
 /** Grades any saved play whose session has closed. At most one bar request every ten minutes. */
 export async function gradeMocPlays(nowMs: number = Date.now()): Promise<void> {
   try {
-    const due = (sqlite.prepare("SELECT * FROM moc_plays WHERE rules = ? AND outcome IS NULL ORDER BY day").all(MOC_RULES_VERSION) as Row[]).filter((r) => playGradeDue(r.day, nowMs));
+    const due = (sqlite.prepare("SELECT * FROM moc_plays WHERE outcome IS NULL ORDER BY day").all() as Row[]).filter((r) => playGradeDue(r.day, nowMs));
     if (!due.length || nowMs - _lastGradeMs < 10 * 60_000) return;
     _lastGradeMs = nowMs;
     const resp: any = await getPriceHistory("$SPX", "day", 10, "minute", 5);
@@ -69,8 +71,8 @@ export async function gradeMocPlays(nowMs: number = Date.now()): Promise<void> {
       const close = sessionCloseMs(r.day);
       const play: MocPlay = { type: r.type, direction: r.direction as "long" | "short", kind: r.kind as "touch" | "close-through", entry: r.entry as number, stop: r.stop as number, target: r.target };
       const g = close == null ? null : gradeMocPlay(play, bars, r.saved_ms, close - NO_NEW_ENTRY_MINUTES * 60_000, close);
-      if (g) set.run(g.outcome, g.fill, g.exit, g.points, nowMs, r.day, MOC_RULES_VERSION);
-      else if (playTooOld(r.day, nowMs)) set.run("not graded", null, null, null, nowMs, r.day, MOC_RULES_VERSION);
+      if (g) set.run(g.outcome, g.fill, g.exit, g.points, nowMs, r.day, r.rules);
+      else if (playTooOld(r.day, nowMs)) set.run("not graded", null, null, null, nowMs, r.day, r.rules);
     }
   } catch { /* next time */ }
 }
@@ -79,6 +81,7 @@ export async function gradeMocPlays(nowMs: number = Date.now()): Promise<void> {
 export function mocRecord(nowMs: number = Date.now()): { line: string; today: Row | null } {
   try {
     const all = sqlite.prepare("SELECT * FROM moc_plays WHERE rules = ? ORDER BY day").all(MOC_RULES_VERSION) as Row[];
-    return { line: mocRecordLine(all as any), today: all.find((r) => r.day === etDate(nowMs)) ?? null };
+    const earlier = (sqlite.prepare("SELECT COUNT(*) AS n FROM moc_plays WHERE rules < ?").get(MOC_RULES_VERSION) as { n: number } | undefined)?.n ?? 0;
+    return { line: mocRecordLine(all as any, earlier), today: all.find((r) => r.day === etDate(nowMs)) ?? null };
   } catch { return { line: mocRecordLine([]), today: null }; }
 }
