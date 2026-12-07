@@ -5,6 +5,10 @@
 //    beyond the entry in the trade's direction, nearest first.
 // 2. The brief's own invalidation list says "Hard cutoff 3:45 PM ET: no new entries, manage only", and the
 //    3:48 brief still printed an entry trigger. From the cutoff to the close the brief says so first.
+// 3. (2026-12-07) Targets and spread strikes are held to the move options still price for the time left, and
+//    the brief names the time it was read in place of relative phrases.
+// 4. (2026-12-07) The enhancers' system prompt and message carry the move still priced and the rule
+//    (shared/eodEnhancer.ts).
 // Pure, no I/O.
 import { etDate, sessionCloseMs } from "./exchangeCalendar";
 import { etTime } from "./etTime";
@@ -40,15 +44,116 @@ export function firstTargetBeyond(entry: number, direction: "long" | "short", le
 }
 
 /**
- * The last entry time and the close for the session `nowMs` is in, as words: "Last entry time 3:45 PM Eastern
- * (12 minutes from now); the session closes at 4:00 PM Eastern." Read from the session calendar, so an early
- * close says 12:45 PM and 1:00 PM. Null on a day with no session and after the close. Replaces the fixed
- * "enter 2:30-3:00 ET" lines, which were printed at any hour and read as an instruction.
+ * The last entry time and the close for the session `nowMs` is in, with the time the brief was read: "Last entry
+ * time 3:45 PM Eastern; the session closes at 4:00 PM Eastern. Read at 3:33 PM Eastern, 12 minutes before the
+ * last entry time." Read from the session calendar, so an early close says 12:45 PM and 1:00 PM. Null on a day
+ * with no session and after the close. Replaces the fixed "enter 2:30-3:00 ET" lines, which were printed at any
+ * hour and read as an instruction. No relative phrase ("from now"): the brief stays on the screen after it is built.
  */
 export function playWindowLine(nowMs: number): string | null {
   const close = sessionCloseMs(etDate(nowMs));
   if (close == null || nowMs >= close) return null;
   const last = close - NO_NEW_ENTRY_MINUTES * 60_000, left = Math.round((last - nowMs) / 60_000);
-  const when = left > 0 ? `${left} ${left === 1 ? "minute" : "minutes"} from now` : "now passed";
-  return `Last entry time ${etTime(last)} Eastern (${when}); the session closes at ${etTime(close)} Eastern.`;
+  const when = left > 0 ? `${left} ${left === 1 ? "minute" : "minutes"} before the last entry time` : left === 0 ? "at the last entry time" : "after the last entry time";
+  return `Last entry time ${etTime(last)} Eastern; the session closes at ${etTime(close)} Eastern. Read at ${etTime(nowMs)} Eastern, ${when}.`;
+}
+
+export const LONG_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", year: "numeric" });
+/** "Read at 3:30 PM Eastern on Monday, December 7, 2026." The brief's first line and the card's build time. */
+export function briefReadLine(nowMs: number): string {
+  return `Read at ${etTime(nowMs)} Eastern on ${LONG_DAY.format(new Date(nowMs))}. This brief does not update on its own; every level and time in it is as of then.`;
+}
+
+// ---- The move still priced: targets and spread strikes (rules 2, review of 2026-12-07) ----
+// The time-left gate (shared/mocPlay.ts) checks the level a play is built on. Its target and the far strike of
+// its spread were not checked: a FLIP BREAKOUT with the S&P 500 at 7,200, the flip at 7,205 (in reach, 12
+// points priced) and the call wall at 7,412 printed "SPX 7200/7412 call debit spread" and "Target: call wall
+// 7412". Targets and far strikes are now held to the edge of the move still priced, and a named level past it
+// is said with how far past it lies.
+
+export const whole = (n: number) => Math.round(n).toLocaleString("en-US");
+export const pts = (n: number) => { const r = Math.round(n); return `${r.toLocaleString("en-US")} ${r === 1 ? "point" : "points"}`; };
+export const okNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x > 0;
+
+/** The edge of the move still priced on one side: price + move upward, price - move downward. Null when either is missing. */
+export function moveEdge(spot: number, up: boolean, move: number | null | undefined): number | null {
+  return okNum(spot) && okNum(move) ? (up ? spot + move : spot - move) : null;
+}
+
+/** How far a level lies past the edge of the move still priced, in points; null when inside it or not measured. */
+export function pointsPastMove(price: number, spot: number, move: number | null | undefined): number | null {
+  if (!okNum(price) || !okNum(spot) || !okNum(move)) return null;
+  const over = Math.abs(price - spot) - move;
+  return over > 0 ? over : null;
+}
+/** "200 points past the move still priced". */
+export const pastMovePhrase = (over: number) => `${pts(over)} past the move still priced`;
+/** "call wall 7,412 lies 200 points past the move still priced"; null when the level is inside the move. */
+export function pastMoveText(name: string, price: number, spot: number, move: number | null | undefined): string | null {
+  const over = pointsPastMove(price, spot, move);
+  return over == null ? null : `${name} ${whole(price)} lies ${pastMovePhrase(over)}`;
+}
+
+/**
+ * The play's targets held to the move still priced: the named levels beyond `entry` in the play's direction (by
+ * at least a point), nearest first, at most two, inside the edge of the move. When a named level lies past the
+ * edge it is said with how far past. When none lies inside, the target is the edge itself. `first` is the number
+ * graded. With no move given, the rules 1 behaviour (targetsBeyond, firstTargetBeyond).
+ */
+export function targetsInMove(entry: number, direction: "long" | "short", levels: readonly NamedLevel[], spot: number, move: number | null | undefined): { text: string; first: number | null } {
+  const edge = moveEdge(spot, direction === "long", move);
+  if (edge == null) return { text: targetsBeyond(entry, direction, levels), first: firstTargetBeyond(entry, direction, levels) };
+  const beyond = levels
+    .filter((l) => l && Number.isFinite(l.price) && l.price > 0 && (direction === "long" ? l.price >= entry + 1 : l.price <= entry - 1))
+    .sort((a, b) => Math.abs(a.price - entry) - Math.abs(b.price - entry));
+  const seen = new Set<number>(), uniq: NamedLevel[] = [];
+  for (const l of beyond) { const k = Math.round(l.price); if (!seen.has(k)) { seen.add(k); uniq.push(l); } }
+  const inside = uniq.filter((l) => (direction === "long" ? l.price <= edge : l.price >= edge));
+  const past = uniq.find((l) => (direction === "long" ? l.price > edge : l.price < edge));
+  const pastNote = past ? pastMoveText(past.name, past.price, spot, move) : null;
+  if (inside.length) {
+    const named = inside.slice(0, 2).map((l) => `${l.name} ${whole(l.price)}`).join(" / ");
+    return { text: `${named}${inside.length < 2 && pastNote ? `; ${pastNote}` : ""}`, first: inside[0].price };
+  }
+  // The edge, rounded toward the price so it stays inside the move.
+  const e = direction === "long" ? Math.floor(edge) : Math.ceil(edge);
+  if (direction === "long" ? e >= entry + 1 : e <= entry - 1) {
+    return { text: `the edge of the move still priced, ${whole(e)}${pastNote ? ` (${pastNote})` : ""}`, first: e };
+  }
+  return { text: `no target inside the move still priced${pastNote ? ` (${pastNote})` : ""}`, first: null };
+}
+
+/**
+ * The far strike of a spread held to the move still priced. `near` is the strike at the level, `far` the one
+ * beyond it. Kept when it is inside the move; otherwise moved in to the last `step` strike inside the edge.
+ * Null when no strike beyond `near` fits inside the move (or `near` itself is past it).
+ */
+export function farStrikeInMove(near: number, far: number, spot: number, move: number | null | undefined, step = 5): number | null {
+  const up = far > near, edge = moveEdge(spot, up, move);
+  if (edge == null) return far;
+  if (up ? near > edge : near < edge) return null;
+  if (up ? far <= edge : far >= edge) return far;
+  const capped = up ? Math.floor(edge / step) * step : Math.ceil(edge / step) * step;
+  return (up ? capped > near : capped < near) ? capped : null;
+}
+
+/** "SPX 7200/7210 call debit spread (7,412, the far strike the picker named, lies 200 points past the move still priced)". */
+export function spreadInMove(kind: "debit" | "credit", near: number, far: number, side: "call" | "put", spot: number, move: number | null | undefined): string {
+  const f = farStrikeInMove(near, far, spot, move);
+  if (f == null) return `no ${side} spread with both strikes inside the move still priced (about ${pts(move as number)})`;
+  const base = `SPX ${near.toFixed(0)}/${f.toFixed(0)} ${side} ${kind} spread`;
+  if (f === far) return base;
+  const over = pointsPastMove(far, spot, move);
+  return `${base} (far strike held inside the move still priced; ${over != null ? `${whole(far)}, the far strike the picker named, lies ${pastMovePhrase(over)}` : `the picker named ${whole(far)}`})`;
+}
+
+/**
+ * One derived target's touch figure, said as what it is: a full-day rule of thumb from the walk-forward table
+ * (a historical daily touch rate on `wfN` observations, adjusted for today's distance), not a count of the time left and
+ * not a count on this desk. A level past the move still priced is marked with how far past.
+ */
+export function derivedTouchNote(t: { name: string; price: number; adjProb: number; wfTouchRate: number; wfN?: number | null }, spot: number, move: number | null | undefined): string {
+  const n = typeof t.wfN === "number" && t.wfN > 0 ? `on ${t.wfN.toLocaleString("en-US")} observations` : "on a count the table did not give";
+  const over = pointsPastMove(t.price, spot, move);
+  return `about ${Math.round(t.adjProb * 100)}% to be touched within a full day, a rule of thumb (a walk-forward touch rate of ${(t.wfTouchRate * 100).toFixed(0)}% ${n}, adjusted for distance), not a count for the time left${over != null ? `; ${pastMovePhrase(over)}` : ""}`;
 }

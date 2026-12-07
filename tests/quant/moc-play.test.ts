@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gradeMocPlay, mocRecordLine, playAheadOfSpot, timeLeftGate, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../../shared/mocPlay";
-import { playWindowLine } from "../../shared/mocBrief";
+import { briefReadLine, derivedTouchNote, farStrikeInMove, playWindowLine, spreadInMove, targetsInMove } from "../../shared/mocBrief";
+import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../../shared/eodEnhancer";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { firstTargetBeyond } from "../../shared/mocBrief";
 
@@ -102,19 +103,21 @@ const LEVELS = [{ name: "call wall", price: 7300 }, { name: "put wall", price: 7
 test("the 2026-12-07 case: near 7,200 with minutes left, a play on a flip 90 points away is withheld, in plain words", () => {
   const g = timeLeftGate({ spot: 7200, level: { name: "gamma flip", price: 7290 }, others: LEVELS, move: 12, nowMs: at("2026-12-07", 15 * 60 + 42) });
   assert.equal(g.state, "no_level");
-  assert.equal(g.line, "No play for the time left: the nearest level, put wall 7,150, is 50 points away and options price about 12 points by the close. The level this play is built on, gamma flip 7,290, is 90 points away.");
+  assert.equal(g.line, "No play for the time left: the nearest level, put wall 7,150, is 50 points away and options price about 12 points by the close (read at 3:42 PM Eastern). The level this play is built on, gamma flip 7,290, is 90 points away.");
   // The play's own level is the nearest one: the sentence the owner was promised, word for word.
   const own = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7150 }, others: LEVELS, move: 12, nowMs: at("2026-12-07", 15 * 60 + 42) });
-  assert.equal(own.line, "No play for the time left: the nearest level, put wall 7,150, is 50 points away and options price about 12 points by the close.");
+  assert.equal(own.line, "No play for the time left: the nearest level, put wall 7,150, is 50 points away and options price about 12 points by the close (read at 3:42 PM Eastern).");
   // A nearer level exists and is in reach, but the picker did not build on it: said, not hidden.
   const other = timeLeftGate({ spot: 7200, level: { name: "HVL", price: 7412 }, others: [{ name: "put wall", price: 7195 }], move: 12, nowMs: at("2026-12-07", 14 * 60) });
-  assert.match(other.line, /^No play for the time left: the level this play is built on, HVL 7,412, is 212 points away and options price about 12 points by the close\. put wall 7,195 is 5 points away, but the picker's rules build no play on it in this regime\.$/);
+  assert.match(other.line, /^No play for the time left: the level this play is built on, HVL 7,412, is 212 points away and options price about 12 points by the close \(read at 2:00 PM Eastern\)\. Put wall 7,195 is 5 points away, but the picker's rules build no play on it in this regime\.$/);
 });
 
 test("a level inside the priced move passes, the edge counts as inside, and the line says how far and how much is priced", () => {
   const g = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, others: LEVELS, move: 12, nowMs: at("2026-12-07", 14 * 60 + 30) });
   assert.equal(g.state, "play");
-  assert.equal(g.line, "put wall 7,195 is 5 points from the price, inside the move options price for the time left (about 12 points by the close).");
+  assert.equal(g.line, "put wall 7,195 is 5 points from the price, inside the move options price for the time left (about 12 points by the close, read at 2:30 PM Eastern).");
+  // The read time is the option data's when it is given.
+  assert.match(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: 12, nowMs: at("2026-12-07", 14 * 60 + 30), moveReadMs: at("2026-12-07", 14 * 60 + 29) }).line, /read at 2:29 PM Eastern\)\.$/);
   assert.equal(timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7212 }, move: 12, nowMs: at("2026-12-07", 14 * 60 + 30) }).state, "play");
   assert.equal(timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7212.5 }, move: 12, nowMs: at("2026-12-07", 14 * 60 + 30) }).state, "no_level");
 });
@@ -122,10 +125,10 @@ test("a level inside the priced move passes, the edge counts as inside, and the 
 test("past the last entry time the brief says so with both times; with no priced move the play is withheld with the reason", () => {
   const late = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: at("2026-12-07", 15 * 60 + 50) });
   assert.equal(late.state, "past_last_entry");
-  assert.equal(late.line, "No new play: the last entry time was 3:45 PM Eastern and it is now 3:50 PM Eastern, 10 minutes before the close.");
+  assert.equal(late.line, "No new play: the last entry time was 3:45 PM Eastern and this brief was read at 3:50 PM Eastern, 10 minutes before the close.");
   assert.equal(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: at("2026-12-07", 15 * 60 + 44) }).state, "play");
   // An early close (the day after Thanksgiving): the last entry time is 12:45 PM.
-  assert.match(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: at("2026-11-27", 12 * 60 + 50) }).line, /last entry time was 12:45 PM Eastern and it is now 12:50 PM Eastern, 10 minutes before the close/);
+  assert.match(timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: 12, nowMs: at("2026-11-27", 12 * 60 + 50) }).line, /last entry time was 12:45 PM Eastern and this brief was read at 12:50 PM Eastern, 10 minutes before the close/);
   const noMove = timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7198 }, move: null, moveWhy: "the option data is a held copy after a failed refresh", nowMs: at("2026-12-07", 14 * 60) });
   assert.equal(noMove.state, "no_priced_move");
   assert.equal(noMove.line, "No play: the move options price for the time left was not read (the option data is a held copy after a failed refresh), so no level can be checked against it.");
@@ -144,7 +147,7 @@ test("no gate sentence reads as an instruction", () => {
     playWindowLine(at("2026-12-07", 15 * 60 + 33)) ?? "",
   ];
   for (const l of lines) assert.doesNotMatch(l, /\b(buy|sell|take|enter|exit|will|should)\b/i, l);
-  assert.equal(playWindowLine(at("2026-12-07", 15 * 60 + 33)), "Last entry time 3:45 PM Eastern (12 minutes from now); the session closes at 4:00 PM Eastern.");
+  assert.equal(playWindowLine(at("2026-12-07", 15 * 60 + 33)), "Last entry time 3:45 PM Eastern; the session closes at 4:00 PM Eastern. Read at 3:33 PM Eastern, 12 minutes before the last entry time.");
   assert.equal(playWindowLine(at("2026-12-07", 16 * 60 + 5)), null);
 });
 
@@ -153,7 +156,9 @@ test("rules 2: a saved entry must be inside the priced move, old rows are graded
   assert.equal(playAheadOfSpot(long, 7400, 10), true);    // 6 points below, 10 priced
   assert.equal(playAheadOfSpot(long, 7420, 10), false);   // 26 points below, 10 priced: rules 1 saved this
   assert.equal(playAheadOfSpot(long, 7420), true);        // the rules 1 behaviour, kept for rows already saved
-  assert.match(mocRecordLine([], 3), /Saved before 2026-12-07 under the earlier rule \(an entry anywhere within 3% of the price\), kept and not counted here: 3\./);
+  // No date: rules 1 rows were also saved on 2026-12-07 itself, before rules 2 shipped.
+  assert.match(mocRecordLine([], 3), / Saved under the earlier rule \(an entry anywhere within 3% of the price\), kept and not counted here: 3\.$/);
+  assert.doesNotMatch(mocRecordLine([], 3), /before 2026|Saved before/);
   assert.doesNotMatch(mocRecordLine([]), /earlier rule/);
   const rec = readFileSync(new URL("../../server/mocPlayRecord.ts", import.meta.url), "utf8");
   assert.match(rec, /SELECT \* FROM moc_plays WHERE outcome IS NULL ORDER BY day/, "rows of every rules version are still graded");
@@ -172,4 +177,94 @@ test("the brief's one-day move is the price times the one-day IV the form sends,
   assert.match(src, /const oneDayEm = spx > 0 && iv > 0 \? spx \* \(iv \/ 100\) : 0;/);
   const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
   assert.match(desk, /const iv1d = vixVal != null \? \(vixToAtmPct\(vixVal\) \/ Math\.sqrt\(252\)\)\.toFixed\(2\) : null;/, "the form's IV is already a one-day figure");
+});
+
+// Review of 2026-12-07 (PR #339).
+const MON = "2026-12-07";
+
+test("the enhancers are sent the move still priced, its read time and the rule; the system prompt says the same and no fixed window", () => {
+  const b = enhancerBrief({
+    nowMs: at(MON, 15 * 60 + 44), qBucket: "FRAGILE", pricedMove: { move: 12, readMs: at(MON, 15 * 60 + 43), why: null },
+    spx: 7200, vix: 18, iv: 1.1, qscore: 70, gex: -1.2, callWall: 7412, putWall: 7195, zeroGamma: 7290, hvl: 7300, gammaFlip: 7205,
+    pcRatio: 1.1, opex: false, notes: "",
+  });
+  assert.match(b, /CURRENT MARKET STATE \(read at 3:44 PM Eastern on Monday, December 7, 2026\)/);
+  assert.match(b, /Move options still price for the time left: about \u00b112 points \(the at-the-money call and put for today, together\), read at 3:43 PM Eastern\./);
+  assert.match(b, /Edges of that move: 7,188 to 7,212\./);
+  assert.match(b, /Levels inside that move: Put Wall 7,195 \(5 points away\), Gamma Flip 7,205 \(5 points away\)\./);
+  assert.match(b, /Call Wall 7,412 \(200 points past the move still priced\)/);
+  assert.match(b, /Last entry time 3:45 PM Eastern; the session closes at 4:00 PM Eastern\. This brief was read at 3:44 PM Eastern\./);
+  assert.match(b, /- A setup only on a level inside the move still priced; every target and spread strike inside it\./);
+  assert.match(b, /write "No play" and explain why only/);
+  assert.match(b, /never tell the reader to buy, sell or take a position/);
+  // Not read: the brief says so and says "No play".
+  const none = enhancerBrief({ nowMs: at(MON, 15 * 60), qBucket: "MIXED", pricedMove: { move: null, why: "the option data is a held copy after a failed refresh" }, spx: 7200, vix: 18, iv: 1.1, qscore: 40, gex: 1, callWall: 7250, putWall: 7150, zeroGamma: 7190, hvl: 7200, gammaFlip: 7190, pcRatio: 1, opex: false });
+  assert.match(none, /not read \(the option data is a held copy after a failed refresh\)\. No level can be checked against it: write "No play"/);
+  // Past the last entry time.
+  assert.match(enhancerBrief({ nowMs: at(MON, 15 * 60 + 50), qBucket: "MIXED", pricedMove: { move: 8 }, spx: 7200, vix: 18, iv: 1.1, qscore: 40, gex: 1, callWall: 7250, putWall: 7150, zeroGamma: 7190, hvl: 7200, gammaFlip: 7190, pcRatio: 1, opex: false }), /after the last entry time: write "No play"/);
+  assert.doesNotMatch(EOD_SYSTEM_PROMPT, /3:00-3:45|Last-entry window|2:30-3:00|best time to enter|Hard 3:45/);
+  assert.match(EOD_SYSTEM_PROMPT, /A setup may be built only on a level inside that move\. Every target and every spread strike stays inside it\./);
+  assert.match(EOD_SYSTEM_PROMPT, /write "No play" under PRIMARY SETUP/);
+  assert.match(EOD_SYSTEM_PROMPT, /never tell the reader to buy, sell or take a position/);
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /const userBrief = enhancerBrief\(\{/);
+  assert.doesNotMatch(src, /const EOD_SYSTEM_PROMPT = /, "one system prompt, the shared one");
+  assert.match(src, /const claudePromise = withheld \? Promise\.reject/);
+  assert.match(src, /const gptPromise = withheld \? Promise\.reject/);
+});
+
+test("a play's target and spread are held to the move still priced, and a level past it says how far past", () => {
+  // The review's case: SPX 7,200, flip 7,205 (in reach, 12 points priced), call wall 7,412.
+  assert.equal(spreadInMove("debit", 7200, 7412, "call", 7200, 12), "SPX 7200/7210 call debit spread (far strike held inside the move still priced; 7,412, the far strike the picker named, lies 200 points past the move still priced)");
+  const t = targetsInMove(7205, "long", [{ name: "call wall", price: 7412 }], 7200, 12);
+  assert.deepEqual(t, { text: "the edge of the move still priced, 7,212 (call wall 7,412 lies 200 points past the move still priced)", first: 7212 });
+  // Inside the move: kept as named; the next one past it is said with its distance.
+  assert.deepEqual(targetsInMove(7195, "long", [{ name: "zero-γ", price: 7206 }, { name: "HVL", price: 7300 }], 7200, 12), { text: "zero-γ 7,206; HVL 7,300 lies 88 points past the move still priced", first: 7206 });
+  assert.deepEqual(targetsInMove(7211, "long", [{ name: "call wall", price: 7412 }], 7200, 12).first, 7212);
+  assert.deepEqual(targetsInMove(7212, "long", [{ name: "call wall", price: 7412 }], 7200, 12), { text: "no target inside the move still priced (call wall 7,412 lies 200 points past the move still priced)", first: null });
+  // Short side, and a credit spread whose wing is past the move.
+  assert.equal(spreadInMove("credit", 7205, 7220, "call", 7200, 12), "SPX 7205/7210 call credit spread (far strike held inside the move still priced; 7,220, the far strike the picker named, lies 8 points past the move still priced)");
+  assert.equal(spreadInMove("debit", 7200, 7180, "put", 7200, 12), "SPX 7200/7190 put debit spread (far strike held inside the move still priced; 7,180, the far strike the picker named, lies 8 points past the move still priced)");
+  assert.equal(spreadInMove("credit", 7205, 7215, "call", 7200, 3), "no call spread with both strikes inside the move still priced (about 3 points)");
+  assert.equal(spreadInMove("credit", 7205, 7210, "call", 7200, 12), "SPX 7205/7210 call credit spread");
+  assert.equal(farStrikeInMove(7200, 7412, 7200, null), 7412, "no move given: unchanged (the play is withheld then anyway)");
+  // The brief uses them for every structure and target, and grades the held target.
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /const verticalBuy = \(long: number, short: number, side: "call" \| "put"\) => spreadInMove\("debit"/);
+  assert.match(src, /const verticalSell = \(short: number, long: number, side: "call" \| "put"\) => spreadInMove\("credit"/);
+  assert.doesNotMatch(src, /target: `HVL \$\{hvl|target: aboveZg \? `call wall|target: `back to HVL|targetsBeyond\(|firstTargetBeyond\(/);
+  assert.match(src, /entry: gammaFlip, stop: gammaFlip, target: tgt\(gammaFlip/);
+});
+
+test("the derived targets: dropped when the play is withheld; otherwise each touch figure is a full-day rule of thumb with its n, and a far level says how far past", () => {
+  const n = derivedTouchNote({ name: "Call Wall", price: 7412, adjProb: 0.04, wfTouchRate: 0.52, wfN: 1162 }, 7200, 12);
+  assert.equal(n, "about 4% to be touched within a full day, a rule of thumb (a walk-forward touch rate of 52% on 1,162 observations, adjusted for distance), not a count for the time left; 200 points past the move still priced");
+  assert.doesNotMatch(derivedTouchNote({ name: "Put Wall", price: 7195, adjProb: 0.6, wfTouchRate: 0.5, wfN: 1162 }, 7200, 12), /past the move/);
+  assert.match(derivedTouchNote({ name: "HVL", price: 7195, adjProb: 0.6, wfTouchRate: 0.5 }, 7200, 12), /on a count the table did not give/);
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /const shownTargets = withheld \|\| !derivedTargets \? null :/);
+  assert.match(src, /derivedTargets: shownTargets,/);
+  assert.doesNotMatch(src, /adj touch/);
+  const td = readFileSync(new URL("../../server/targetDerivation.ts", import.meta.url), "utf8");
+  assert.match(td, /wfN: stats\.n,/);
+  const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(desk, /adj touch/);
+});
+
+test("the printed brief names the time it was read, never a relative time; the card shows the build time", () => {
+  assert.equal(briefReadLine(at(MON, 15 * 60 + 30)), "Read at 3:30 PM Eastern on Monday, December 7, 2026. This brief does not update on its own; every level and time in it is as of then.");
+  const lines = [
+    playWindowLine(at(MON, 15 * 60 + 30)) ?? "",
+    timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: 12, nowMs: at(MON, 15 * 60 + 30) }).line,
+    timeLeftGate({ spot: 7200, level: { name: "put wall", price: 7195 }, move: 12, nowMs: at(MON, 15 * 60 + 50) }).line,
+  ];
+  for (const l of lines) {
+    assert.match(l, /read at \d{1,2}:\d{2} PM Eastern/i, l);
+    assert.doesNotMatch(l, /\bnow\b|from now|\bago\b/, l);
+  }
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /`_\$\{briefReadLine\(input\.nowMs\)\}_`,/);
+  assert.match(src, /readLine: briefReadLine\(eodNowMs\),/);
+  const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
+  assert.match(desk, /data-testid="text-eod-read-at">\{result\.meta\.readLine\}/);
 });

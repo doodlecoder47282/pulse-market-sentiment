@@ -55,6 +55,7 @@ export interface DerivedTarget {
   distPts: number;
   distBps: number;
   wfTouchRate: number;      // unconditional daily walk-forward touch rate
+  wfN: number;              // the observations that rate is counted on (a rate is never shown without its n)
   wfMedianDistBps: number;  // historical median tag distance for this kind
   adjProb: number;          // distance-adjusted touch probability (0-0.95)
   basis: string;            // human-readable provenance
@@ -178,6 +179,7 @@ export function deriveTargets(args: {
       distPts: Number(distPts.toFixed(1)),
       distBps: Number(distBps.toFixed(1)),
       wfTouchRate: Number(stats.touchRate.toFixed(3)),
+      wfN: stats.n,
       wfMedianDistBps: Number(stats.medDistBps.toFixed(1)),
       adjProb: Number(adjProb.toFixed(3)),
       basis: `${wfKind} wf touch ${(stats.touchRate * 100).toFixed(1)}% @ median ${stats.medDistBps.toFixed(0)}bps, today ${distBps.toFixed(0)}bps → barrier-adjusted ${(adjProb * 100).toFixed(0)}%`,

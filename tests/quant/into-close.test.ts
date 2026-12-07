@@ -31,8 +31,9 @@ test("the owner's case: a magnet 4 points under the price, inside the move still
   assert.deepEqual([r.state, r.show, r.headline, r.number, r.numberIsMagnet, r.inside], ["live", "card", "Magnet", "7,200", true, true]);
   assert.equal(r.clock, "18 minutes to the close · 3:42 PM ET");
   assert.equal(r.sub, "4 points under the price · inside the move still priced");
-  assert.equal(r.read, "Magnet 7,200, 4 points under the price. Inside the move still priced. Closes tend to drift toward a magnet this near; no record of how often yet.");
-  assert.equal(r.band, "Priced to end between 7,192 and 7,216");
+  assert.equal(r.read, "Magnet 7,200, 4 points under the price. Inside the move still priced. A magnet is the strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price. This desk is counting how often the close ends near it: 0 sessions so far.");
+  assert.doesNotMatch(r.read, /tend to|drift|often drawn|drawn toward/, "no uncounted claim about closes");
+  assert.equal(r.band, "Options price 7,192 to 7,216 for the close");
   assert.deepEqual([r.bandLow, r.bandHigh], ["7,192", "7,216"]);
   assert.equal(r.limit, PRICED_MOVE_LIMIT);
   assert.equal(r.caveat, INTO_CLOSE_CAVEAT);
@@ -51,7 +52,7 @@ test("no magnet inside the move: said plainly, with the nearest one and what is 
   const none = intoClose({ ...live, pin: null });
   assert.deepEqual([none.headline, none.number, none.numberIsMagnet], ["No magnet in range", "", false]);
   assert.equal(none.read, "No magnet inside the move still priced: today's expiry names no pin level within 1.5% of the price.");
-  assert.equal(none.band, "Priced to end between 7,192 and 7,216");
+  assert.equal(none.band, "Options price 7,192 to 7,216 for the close");
   // The move was not read: the magnet is shown, in reach is not claimed either way, and no band is drawn.
   const noMove = intoClose({ ...live, move: null });
   assert.deepEqual([noMove.inside, noMove.band, noMove.limit], [null, "", ""]);
@@ -133,7 +134,9 @@ test("the record: counts only, and no rate until 30 sessions had a magnet inside
   ]);
   assert.deepEqual([many.sessions, many.near, many.nearer], [30, 20, 24]);
   assert.equal(many.line, "Record: closed within 0.1% of the magnet in 20 of 30 sessions, and nearer the magnet than the price was 30 minutes before the close in 24 of 30. Counted on sessions with a magnet inside the priced move when the row was saved, 30 minutes before the close, Thursday, January 1, 2026 to Monday, February 2, 2026.");
-  assert.match(intoClose({ ...live, record: many }).read, /Closes tend to drift toward a magnet this near; the count is in the record below\.$/);
+  // From 30 sessions the counted rate, with its n, takes the place of the running count.
+  assert.match(intoClose({ ...live, record: many }).read, / This desk's count: the close ended within 0\.1% of the magnet in 20 of 30 sessions\.$/);
+  assert.match(intoClose({ ...live, record: few }).read, / This desk is counting how often the close ends near it: 2 sessions so far\.$/);
   assert.equal(longDate("2026-12-07"), "Monday, December 7, 2026");
 });
 
@@ -157,6 +160,8 @@ test("the magnet's name opens a definition that says what it is not; the card an
   assert.match(d.from, /For today's expiry alone/);
   assert.match(d.not, /not the closing price and not a forecast of it/);
   assert.match(d.not, /not the MAGNET on the Outlook pivots/);
+  assert.doesNotMatch(d.means, /often drawn|tend to/, "no uncounted claim in the definition");
+  assert.match(d.means, /This desk is counting how often the close ends near it; no rate is given until 30 sessions are counted\./);
   const card = readFileSync(new URL("../../client/src/components/IntoCloseCard.tsx", import.meta.url), "utf8");
   assert.match(card, /queryKey: \["\/api\/odte\/map", symbol\]/, "the live numbers come from the map the Signals card already fetches");
   assert.match(card, /<DefineLevel wrap label=\{CLOSE_MAGNET_NAME\}/);
@@ -172,4 +177,23 @@ test("the magnet's name opens a definition that says what it is not; the card an
   assert.doesNotMatch(rec, /fetch\(|https?:\/\//, "Schwab only: no other data source");
   const css = readFileSync(new URL("../../client/src/index.css", import.meta.url), "utf8");
   assert.match(css, /\.bc-close-number \{[^}]*font-size: clamp\(40px, 13vw, 54px\)/);
+  // The amber bar: "Options price A to B for the close", not "Priced to end between".
+  assert.match(card, /<span className="bc-poster bc-bar-name">Options price<\/span>/);
+  assert.match(card, /\{r\.bandLow\} to \{r\.bandHigh\}/);
+  assert.match(card, /<span className="bc-poster bc-bar-name">for the close<\/span>/);
+  assert.doesNotMatch(card, /Priced to end between/);
+});
+
+test("a row given up on (graded with no close) is counted as could not be graded, never as waiting", () => {
+  const base: IntoCloseRow = { day: "2026-11-02", savedMs: at("2026-11-02", 15 * 60 + 30), price: 7200, pin: 7205, move: 15, close: null };
+  const r = intoCloseRecord([
+    { ...base, gradedMs: at("2026-11-12", 16 * 60 + 30) },                 // abandoned: graded_ms set, close NULL
+    { ...base, day: "2026-12-07", savedMs: at(MON, 15 * 60 + 30) },          // today's, waiting
+    { ...base, day: "2026-11-03", close: 7204, gradedMs: at("2026-11-03", 16 * 60 + 30) },
+  ]);
+  assert.deepEqual([r.sessions, r.waiting, r.ungraded, r.noMagnet], [1, 1, 1, 0]);
+  assert.equal(r.line, "Record: 1 session so far. No rate until there are 30. 1 session is saved and not graded yet. 1 session could not be graded: no close was found in the index's 5-minute bars.");
+  const rec = readFileSync(new URL("../../server/intoCloseRecord.ts", import.meta.url), "utf8");
+  assert.match(rec, /close: r\.close, gradedMs: r\.graded_ms \?\? null \}\);/, "graded_ms is carried from the table");
+  assert.match(rec, /readMs: Number\.isFinite\(b\.chainReceivedAtMs\)/, "the priced move carries its read time");
 });

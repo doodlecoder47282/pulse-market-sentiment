@@ -32,6 +32,8 @@ export const INTO_CLOSE_MIN_SESSIONS = 30;
 export const INTO_CLOSE_NEAR_FRACTION = AT_LEVEL_FRACTION;
 /** The glossary name behind the tap (shared/levelGlossary.ts). Drawn as "Magnet". */
 export const CLOSE_MAGNET_NAME = "CLOSE MAGNET";
+/** What a magnet is, said where the card has no count to give yet (the glossary's CLOSE MAGNET, in short). */
+export const MAGNET_IS = "A magnet is the strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price.";
 /** Said on the card wherever a magnet or a band is shown. */
 export const INTO_CLOSE_CAVEAT = "Nobody knows the closing price. The magnet is a tendency in a model and the band is what option prices imply; neither is a forecast.";
 
@@ -81,8 +83,10 @@ export interface IntoCloseRow {
   pin: number | null;
   /** The move options priced for the time left then; null when it was not read. */
   move: number | null;
-  /** The session's close; null until graded. */
+  /** The session's close; null until graded, or when it could not be graded. */
   close: number | null;
+  /** When grading was settled (epoch ms). Set with no close: the session's close was never found in the bars, so the row is given up on, not waiting. */
+  gradedMs?: number | null;
 }
 
 /** The row to save from a map read now, or why none is saved. A row is saved even with no magnet, so the record can count those sessions. */
@@ -114,6 +118,8 @@ export interface IntoCloseRecord {
   noMagnet: number;
   /** Saved, not graded yet. */
   waiting: number;
+  /** Saved, then given up on: no close was found in the index's bars before the row grew too old. Never counted. */
+  ungraded: number;
   first: IsoDate | null;
   last: IsoDate | null;
   line: string;
@@ -128,15 +134,16 @@ export function intoCloseRecord(rows: readonly IntoCloseRow[]): IntoCloseRecord 
   const counted = graded.filter(inMove).sort((a, b) => a.day.localeCompare(b.day));
   const near = counted.filter((r) => Math.abs((r.close as number) - (r.pin as number)) <= r.price * INTO_CLOSE_NEAR_FRACTION).length;
   const nearer = counted.filter((r) => Math.abs((r.close as number) - (r.pin as number)) < Math.abs(r.price - (r.pin as number))).length;
-  const noMagnet = graded.length - counted.length, waiting = rows.length - graded.length;
+  const ungraded = rows.filter((r) => !(fin(r.close) && r.close > 0) && fin(r.gradedMs)).length;
+  const noMagnet = graded.length - counted.length, waiting = rows.length - graded.length - ungraded;
   const n = counted.length, first = n ? counted[0].day : null, last = n ? counted[n - 1].day : null;
   const scope = `sessions with a magnet inside the priced move when the row was saved, ${INTO_CLOSE_SAVE_MINUTES} minutes before the close`;
-  const others = `${noMagnet ? ` ${plural(noMagnet, "more session", "more sessions")} had no magnet inside the priced move.` : ""}${waiting ? ` ${plural(waiting, "session is", "sessions are")} saved and not graded yet.` : ""}`;
+  const others = `${noMagnet ? ` ${plural(noMagnet, "more session", "more sessions")} had no magnet inside the priced move.` : ""}${waiting ? ` ${plural(waiting, "session is", "sessions are")} saved and not graded yet.` : ""}${ungraded ? ` ${plural(ungraded, "session", "sessions")} could not be graded: no close was found in the index's 5-minute bars.` : ""}`;
   let line: string;
   if (n === 0) line = `Record: 0 sessions so far. No rate until there are ${INTO_CLOSE_MIN_SESSIONS}.${others}`;
   else if (n < INTO_CLOSE_MIN_SESSIONS) line = `Record: ${plural(n, "session", "sessions")} so far. No rate until there are ${INTO_CLOSE_MIN_SESSIONS}.${others}`;
   else line = `Record: closed within ${(INTO_CLOSE_NEAR_FRACTION * 100).toFixed(1)}% of the magnet in ${near} of ${n} sessions, and nearer the magnet than the price was ${INTO_CLOSE_SAVE_MINUTES} minutes before the close in ${nearer} of ${n}. Counted on ${scope}, ${longDate(first as string)} to ${longDate(last as string)}.${others}`;
-  return { sessions: n, near, nearer, noMagnet, waiting, first, last, line };
+  return { sessions: n, near, nearer, noMagnet, waiting, ungraded, first, last, line };
 }
 
 export type IntoCloseState = "no_session" | "before" | "live" | "live_not_current" | "closed";
@@ -174,7 +181,7 @@ export interface IntoCloseRead {
   numberIsMagnet: boolean;
   /** Under the headline: "4 points under the price · inside the move still priced". */
   sub: string;
-  /** "Priced to end between 7,188 and 7,212"; "" when the move was not read. */
+  /** "Options price 7,188 to 7,212 for the close"; "" when the move was not read. */
   band: string;
   /** The two ends of the band as drawn ("7,188", "7,212"); "" when there is no band. */
   bandLow: string;
@@ -252,15 +259,18 @@ export function intoClose(i: IntoCloseInput): IntoCloseRead {
   }
 
   const bandLow = move == null ? "" : levelText(price - move, price), bandHigh = move == null ? "" : levelText(price + move, price);
-  const band = move == null ? "" : `Priced to end between ${bandLow} and ${bandHigh}`;
+  const band = move == null ? "" : `Options price ${bandLow} to ${bandHigh} for the close`;
   const moveText = move == null ? "" : pointsText(move, price) ?? "under a point";
   const bandNote = move == null
     ? "The move options price for the time left was not read, so no band is drawn."
     : `About ${moveText} either way from ${levelText(price, price)}: what the at-the-money call and put for today cost together, so it covers only the time left.`;
   const limit = move == null ? "" : PRICED_MOVE_LIMIT;
-  const tendency = (i.record?.sessions ?? 0) >= INTO_CLOSE_MIN_SESSIONS
-    ? "Closes tend to drift toward a magnet this near; the count is in the record below."
-    : "Closes tend to drift toward a magnet this near; no record of how often yet.";
+  // What is true now, and nothing uncounted: what a magnet is, and how far the desk's own count has got. From
+  // INTO_CLOSE_MIN_SESSIONS sessions the counted rate, with its n, takes the place of the count.
+  const rec = i.record ?? null, counted = rec?.sessions ?? 0;
+  const tendency = `${MAGNET_IS} ${counted >= INTO_CLOSE_MIN_SESSIONS && rec
+    ? `This desk's count: the close ended within ${(INTO_CLOSE_NEAR_FRACTION * 100).toFixed(1)}% of the magnet in ${rec.near} of ${counted} sessions.`
+    : `This desk is counting how often the close ends near it: ${plural(counted, "session", "sessions")} so far.`}`;
 
   if (pin == null) {
     return { ...none, state: "live", show: "card", clock, headline: "No magnet in range", band, bandLow, bandHigh, bandNote, limit, caveat: INTO_CLOSE_CAVEAT, inside: false, read: `No magnet inside the move still priced: today's expiry names no pin level within 1.5% of the price.` };

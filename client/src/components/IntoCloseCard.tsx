@@ -115,8 +115,12 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
           </div>
           {r.band && (
             <div className="bc-bar" data-testid={`${testId}-band`} aria-label={r.band}>
-              <span className="bc-poster bc-bar-name">Priced to end between</span>
-              <span className="bc-poster bc-bar-price">{r.bandLow} and {r.bandHigh}</span>
+              {/* "Options price A to B for the close": what option prices imply, not where the close is. */}
+              <span className="bc-poster bc-bar-name">Options price</span>
+              <span className="bc-bar-level">
+                <span className="bc-poster bc-bar-price">{r.bandLow} to {r.bandHigh}</span>
+                <span className="bc-poster bc-bar-name">for the close</span>
+              </span>
             </div>
           )}
           <p className="bc-close-read" data-testid={`${testId}-read`}>{read}</p>

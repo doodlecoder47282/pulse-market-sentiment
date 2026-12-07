@@ -1790,6 +1790,8 @@ function EodPlayMaker() {
   type DerivedTgt = {
     name: string; price: number; adjProb: number; distPts: number;
     wfTouchRate: number; basis: string;
+    /** The touch figure said as a full-day rule of thumb with its n, and how far past the move still priced (shared/mocBrief.ts derivedTouchNote). */
+    note?: string;
   } | null;
   const [result, setResult] = useState<{
     deterministic?: string | null;
@@ -1800,7 +1802,7 @@ function EodPlayMaker() {
     claude: string | null;
     gpt: string | null;
     errors: { claude: string | null; gpt: string | null };
-    meta?: { llmEnhancersEnabled?: { claude?: boolean; gpt?: boolean }; generatedAt?: string };
+    meta?: { llmEnhancersEnabled?: { claude?: boolean; gpt?: boolean }; generatedAt?: string; readLine?: string; withheld?: string | null };
   } | null>(null);
 
   const mutation = useMutation({
@@ -1988,15 +1990,16 @@ function EodPlayMaker() {
                   {([["UP", result.derivedTargets.up], ["DOWN", result.derivedTargets.down]] as const).map(([dir, side]) => (
                     <div key={dir} className={`rounded-md border p-2.5 ${dir === "UP" ? "border-emerald-500/25 bg-emerald-500/5" : "border-rose-500/25 bg-rose-500/5"}`}>
                       <div className={`text-[11px] font-semibold uppercase tracking-[0.15em] ${dir === "UP" ? "text-emerald-400" : "text-rose-400"}`}>
-                        {dir} targets · walk-forward derived
+                        {dir} targets · walk-forward, a rule of thumb
                       </div>
                       {[["T1", side.t1], ["T2", side.t2]].map(([lbl, t]: any) => (
                         <div key={lbl} className="mt-1.5 flex items-baseline justify-between gap-2">
                           <span className="text-[11px] text-muted-foreground">{lbl}</span>
                           {t ? (
-                            <span className="font-mono text-xs tabular-nums" data-testid={`text-derived-${dir.toLowerCase()}-${String(lbl).toLowerCase()}`}>
-                              {t.name} <span className="font-semibold">{t.price.toFixed(0)}</span>
-                              <span className="ml-1.5 text-muted-foreground">{Math.round(t.adjProb * 100)}% adj touch</span>
+                            <span className="text-right text-xs" data-testid={`text-derived-${dir.toLowerCase()}-${String(lbl).toLowerCase()}`}>
+                              <span className="font-mono tabular-nums">{t.name} <span className="font-semibold">{t.price.toFixed(0)}</span></span>
+                              {/* A full-day rule of thumb with its n, never a bare percentage. */}
+                              {t.note && <span className="block text-[11px] text-muted-foreground">{t.note}</span>}
                             </span>
                           ) : (
                             <span className="text-[11px] text-muted-foreground">none viable</span>
@@ -2006,6 +2009,10 @@ function EodPlayMaker() {
                     </div>
                   ))}
                 </div>
+              )}
+              {/* When the brief was built: it does not update on its own, so its times are this one. */}
+              {result?.meta?.readLine && (
+                <p className="text-[11px] text-muted-foreground" data-testid="text-eod-read-at">{result.meta.readLine}</p>
               )}
               {/* Primary: deterministic brief from dealer-gamma inputs */}
               <ModelOutputPanel

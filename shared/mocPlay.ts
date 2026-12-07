@@ -73,6 +73,8 @@ export interface TimeLeftGate {
 }
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
+/** "call wall" as "Call wall" at the start of a sentence. */
+const capFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const pts = (n: number) => { const r = Math.round(n); return `${r.toLocaleString("en-US")} ${r === 1 ? "point" : "points"}`; };
 
 /**
@@ -82,8 +84,12 @@ const pts = (n: number) => { const r = Math.round(n); return `${r.toLocaleString
  * inside. Checked in this order: is there a session, is it past the last entry time, was the move read, is
  * the level inside it. `others` are the levels the picker could have used, to name the nearest one.
  * Before the open on a session day the move is the one priced for the whole session.
+ *
+ * Every sentence names the time it was read ("read at 3:30 PM Eastern") and no relative time ("now", "from
+ * now"): the brief is printed once and read later, so a relative phrase goes stale on the screen.
+ * `moveReadMs` is when the option data behind the move was read; left out, the brief's own time.
  */
-export function timeLeftGate(i: { spot: number; level: MocLevel; others?: readonly MocLevel[]; move: number | null | undefined; moveWhy?: string | null; nowMs: number }): TimeLeftGate {
+export function timeLeftGate(i: { spot: number; level: MocLevel; others?: readonly MocLevel[]; move: number | null | undefined; moveWhy?: string | null; nowMs: number; moveReadMs?: number | null }): TimeLeftGate {
   const day = etDate(i.nowMs), close = isTradingDay(day) ? sessionCloseMs(day) : null;
   const lastEntryMs = close == null ? null : close - NO_NEW_ENTRY_MINUTES * 60_000;
   const move = typeof i.move === "number" && Number.isFinite(i.move) && i.move > 0 ? i.move : null;
@@ -95,7 +101,7 @@ export function timeLeftGate(i: { spot: number; level: MocLevel; others?: readon
   }
   if (i.nowMs >= lastEntryMs) {
     const left = Math.max(0, Math.round((close - i.nowMs) / 60_000));
-    return { ...base, state: "past_last_entry", line: `No new play: the last entry time was ${etTime(lastEntryMs)} Eastern and it is now ${etTime(i.nowMs)} Eastern, ${left} ${left === 1 ? "minute" : "minutes"} before the close.` };
+    return { ...base, state: "past_last_entry", line: `No new play: the last entry time was ${etTime(lastEntryMs)} Eastern and this brief was read at ${etTime(i.nowMs)} Eastern, ${left} ${left === 1 ? "minute" : "minutes"} before the close.` };
   }
   if (move == null) {
     return { ...base, state: "no_priced_move", line: `No play: the move options price for the time left was not read${i.moveWhy ? ` (${i.moveWhy})` : ""}, so no level can be checked against it.` };
@@ -103,21 +109,22 @@ export function timeLeftGate(i: { spot: number; level: MocLevel; others?: readon
   if (distance == null) {
     return { ...base, state: "no_level", line: `No play for the time left: the play's level, ${i.level.name}, was not read.` };
   }
+  const readAt = `read at ${etTime(typeof i.moveReadMs === "number" && Number.isFinite(i.moveReadMs) ? i.moveReadMs : i.nowMs)} Eastern`;
   if (distance <= move) {
-    return { ...base, state: "play", line: `${i.level.name} ${whole(i.level.price)} is ${pts(distance)} from the price, inside the move options price for the time left (about ${pts(move)} by the close).` };
+    return { ...base, state: "play", line: `${i.level.name} ${whole(i.level.price)} is ${pts(distance)} from the price, inside the move options price for the time left (about ${pts(move)} by the close, ${readAt}).` };
   }
   // Outside. Name the nearest level the picker could have used, so the reader sees how far everything is.
   const all = [i.level, ...(i.others ?? [])].filter((l) => Number.isFinite(l.price) && l.price > 0);
   const nearest = all.reduce((a, b) => (Math.abs(b.price - i.spot) < Math.abs(a.price - i.spot) ? b : a), i.level);
   const nd = Math.abs(nearest.price - i.spot);
-  const priced = `options price about ${pts(move)} by the close`;
+  const priced = `options price about ${pts(move)} by the close (${readAt})`;
   if (nd >= distance || Math.round(nearest.price) === Math.round(i.level.price)) {
     return { ...base, state: "no_level", line: `No play for the time left: the nearest level, ${i.level.name} ${whole(i.level.price)}, is ${pts(distance)} away and ${priced}.` };
   }
   if (nd > move) {
     return { ...base, state: "no_level", line: `No play for the time left: the nearest level, ${nearest.name} ${whole(nearest.price)}, is ${pts(nd)} away and ${priced}. The level this play is built on, ${i.level.name} ${whole(i.level.price)}, is ${pts(distance)} away.` };
   }
-  return { ...base, state: "no_level", line: `No play for the time left: the level this play is built on, ${i.level.name} ${whole(i.level.price)}, is ${pts(distance)} away and ${priced}. ${nearest.name} ${whole(nearest.price)} is ${pts(nd)} away, but the picker's rules build no play on it in this regime.` };
+  return { ...base, state: "no_level", line: `No play for the time left: the level this play is built on, ${i.level.name} ${whole(i.level.price)}, is ${pts(distance)} away and ${priced}. ${capFirst(nearest.name)} ${whole(nearest.price)} is ${pts(nd)} away, but the picker's rules build no play on it in this regime.` };
 }
 
 /** A play is gradable only when its levels are on the right sides of each other. */
@@ -165,7 +172,7 @@ export interface MocRow { outcome: MocOutcome | "not gradable" | "not graded" | 
 
 /** The record line. Every figure is a count; points are index points, and the line says what they are not. */
 export function mocRecordLine(rows: readonly MocRow[], earlierRules = 0): string {
-  const how = ` The first brief in a regular session that prints a play (from 9:45 AM ET, before the last entry time, its level inside the move options price for the time left) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it.${earlierRules > 0 ? ` Saved before 2026-12-07 under the earlier rule (an entry anywhere within ${MOC_MAX_ENTRY_PCT}% of the price), kept and not counted here: ${earlierRules}.` : ""}`;
+  const how = ` The first brief in a regular session that prints a play (from 9:45 AM ET, before the last entry time, its level inside the move options price for the time left) is the one saved; it is graded after the close from the index's 5-minute bars. A target counts when the index trades there; a stop counts on a 5-minute close beyond it.${earlierRules > 0 ? ` Saved under the earlier rule (an entry anywhere within ${MOC_MAX_ENTRY_PCT}% of the price), kept and not counted here: ${earlierRules}.` : ""}`;
   const graded = rows.filter((r) => r.outcome != null && r.outcome !== "not gradable" && r.outcome !== "not graded");
   const skipped = rows.filter((r) => r.outcome === "not gradable").length;
   if (!graded.length) return `Record of the picker's plays: not measured yet${skipped ? ` (${skipped} saved with a trigger that is not a price level, which cannot be graded)` : ""}.${how}`;

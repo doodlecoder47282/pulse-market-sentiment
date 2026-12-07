@@ -49,7 +49,8 @@ import { watchdogStatus } from "./cusumWatchdog";
 import { shieldStatus } from "./quoteShield";
 import { computeRND, type CallStrike } from "./breedenLitzenberger";
 import { sessionLengthAt } from "../shared/exchangeCalendar";
-import { firstTargetBeyond, playWindowLine, targetsBeyond } from "../shared/mocBrief";
+import { briefReadLine, derivedTouchNote, playWindowLine, spreadInMove, targetsInMove } from "../shared/mocBrief";
+import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../shared/eodEnhancer";
 import { timeLeftGate, type MocPlay, type TimeLeftGate } from "../shared/mocPlay";
 import { gradeMocPlays, mocRecord, saveMocPlay } from "./mocPlayRecord";
 import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
@@ -1794,7 +1795,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     pcRatio: number; opex: boolean;
     regime?: string; notes?: string;
     /** The move options price for the time left (the at-the-money call and put for today, together); null with the reason when not read. */
-    pricedMove: { move: number | null; why: string | null };
+    pricedMove: { move: number | null; why: string | null; readMs?: number | null };
     nowMs: number;
   }): string {
     const {
@@ -1803,6 +1804,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       negGamma, upperVomma, lowerVomma, pcRatio, opex, notes,
     } = input;
     const whole = (n: number) => Math.round(n).toLocaleString("en-US");
+    // The move options still price for the time left. Targets and spread strikes are held inside it
+    // (shared/mocBrief.ts targetsInMove, spreadInMove); null when not read, and the play is then withheld anyway.
+    const mv = input.pricedMove.move;
 
     const qBucket = qscore < 30 ? "PINNED" : qscore < 60 ? "MIXED" : "FRAGILE";
     // 1-day expected move: SPX x the ONE-DAY IV, in percent. The form sends a one-day figure (its field is
@@ -1843,10 +1847,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     let gradable: MocPlay | null = null;
 
     // Helper to format a vertical spread string
-    const verticalBuy = (long: number, short: number, side: "call" | "put") =>
-      `SPX ${long.toFixed(0)}/${short.toFixed(0)} ${side} debit spread`;
-    const verticalSell = (short: number, long: number, side: "call" | "put") =>
-      `SPX ${short.toFixed(0)}/${long.toFixed(0)} ${side} credit spread`;
+    // The far strike is held inside the move still priced, and the brief says so when it moved it.
+    const verticalBuy = (long: number, short: number, side: "call" | "put") => spreadInMove("debit", long, short, side, spx, mv);
+    const verticalSell = (short: number, long: number, side: "call" | "put") => spreadInMove("credit", short, long, side, spx, mv);
+    const tgt = (entry: number, dir: "long" | "short", levels: Array<{ name: string; price: number }>) => targetsInMove(entry, dir, levels, spx, mv);
 
     if (qBucket === "PINNED" && distToZg <= Math.max(5, oneDayEm * 0.4)) {
       // GAMMA PIN — price is inside the dealer-pin zone
@@ -1857,7 +1861,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           ? verticalSell(Math.round(spx + 5), Math.round(spx + 15), "call")
           : verticalSell(Math.round(spx - 5), Math.round(spx - 15), "put"),
         trigger: `price rotates away from zero-\u03b3 ${zeroGamma.toFixed(0)} by \u2265 3 pts then stalls`,
-        target: `back to HVL ${hvl.toFixed(0)} / zero-\u03b3 ${zeroGamma.toFixed(0)}`,
+        target: tgt(spx, aboveZg ? "short" : "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "HVL", price: hvl }]).text,
         stop: aboveZg
           ? `close above ${Math.round(spx + 20)} (invalidates pin)`
           : `close below ${Math.round(spx - 20)} (invalidates pin)`,
@@ -1868,7 +1872,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         type: "MEAN REVERSION",
         direction: aboveZg ? "short" : "long",
         structure: `fade to ${hvl.toFixed(0)} via same-side credit spread`,
-        trigger: "1D EM extension hit", target: `HVL ${hvl.toFixed(0)}`,
+        trigger: "1D EM extension hit", target: tgt(spx, aboveZg ? "short" : "long", [{ name: "HVL", price: hvl }]).text,
         stop: "break of 1D EM band", size: "1%", horizon: "intraday", level: hvl,
       });
     } else if (distToCallWall > 0 && distToCallWall < Math.max(8, oneDayEm * 0.6) && qBucket !== "FRAGILE") {
@@ -1878,17 +1882,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         direction: "short",
         structure: verticalSell(Math.round(callWall), Math.round(callWall + 15), "call"),
         trigger: `tag of call wall ${callWall.toFixed(0)} with fail to close above`,
-        target: targetsBeyond(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]),
+        target: tgt(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]).text,
         stop: `close above ${Math.round(callWall + 5)}`,
         size: opex ? "1% (OPEX)" : vix > 25 ? "1% (VIX>25)" : "2%",
         horizon: "enter on rejection wick, exit by 3:55",
       };
-      gradable = { type: "WALL REJECTION", direction: "short", kind: "touch", entry: callWall, stop: Math.round(callWall + 5), target: firstTargetBeyond(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]) };
+      gradable = { type: "WALL REJECTION", direction: "short", kind: "touch", entry: callWall, stop: Math.round(callWall + 5), target: tgt(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]).first };
       alternates.push({
         type: "FLIP BREAKOUT", direction: "long",
         structure: verticalBuy(Math.round(callWall), Math.round(callWall + 20), "call"),
         trigger: `break + hold above ${callWall.toFixed(0)}`,
-        target: Number.isFinite(t2up) ? `T2 UP ${t2up.toFixed(0)}` : "T2 UP (unset)", stop: `close back below ${Math.round(callWall - 3)}`,
+        target: Number.isFinite(t2up) ? tgt(callWall, "long", [{ name: "T2 UP", price: t2up }]).text : "T2 UP (unset)", stop: `close back below ${Math.round(callWall - 3)}`,
         size: "1%", horizon: "intraday runner", level: callWall,
       });
     } else if (distToPutWall > 0 && distToPutWall < Math.max(8, oneDayEm * 0.6) && qBucket !== "FRAGILE") {
@@ -1898,17 +1902,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         direction: "long",
         structure: verticalSell(Math.round(putWall), Math.round(putWall - 15), "put"),
         trigger: `tag of put wall ${putWall.toFixed(0)} with fail to close below`,
-        target: targetsBeyond(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]),
+        target: tgt(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]).text,
         stop: `close below ${Math.round(putWall - 5)}`,
         size: opex ? "1% (OPEX)" : vix > 25 ? "1% (VIX>25)" : "2%",
         horizon: "enter on rejection wick, exit by 3:55",
       };
-      gradable = { type: "WALL REJECTION", direction: "long", kind: "touch", entry: putWall, stop: Math.round(putWall - 5), target: firstTargetBeyond(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]) };
+      gradable = { type: "WALL REJECTION", direction: "long", kind: "touch", entry: putWall, stop: Math.round(putWall - 5), target: tgt(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]).first };
       alternates.push({
         type: "FLIP BREAKOUT", direction: "short",
         structure: verticalBuy(Math.round(putWall), Math.round(putWall - 20), "put"),
         trigger: `break + hold below ${putWall.toFixed(0)}`,
-        target: Number.isFinite(t2down) ? `T2 DOWN ${t2down.toFixed(0)}` : "T2 DOWN (unset)", stop: `close back above ${Math.round(putWall + 3)}`,
+        target: Number.isFinite(t2down) ? tgt(putWall, "short", [{ name: "T2 DOWN", price: t2down }]).text : "T2 DOWN (unset)", stop: `close back above ${Math.round(putWall + 3)}`,
         size: "1%", horizon: "intraday runner", level: putWall,
       });
     } else if (qBucket === "FRAGILE" || gex < 0) {
@@ -1922,17 +1926,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         trigger: aboveZg
           ? `break + hold above gamma-flip ${gammaFlip.toFixed(0)}`
           : `break + hold below gamma-flip ${gammaFlip.toFixed(0)}`,
-        target: aboveZg ? `call wall ${callWall.toFixed(0)}` : `put wall ${putWall.toFixed(0)}`,
+        target: tgt(gammaFlip, aboveZg ? "long" : "short", [aboveZg ? { name: "call wall", price: callWall } : { name: "put wall", price: putWall }]).text,
         stop: `close back through gamma-flip ${gammaFlip.toFixed(0)}`,
         size: opex ? "0.5% (fragile + OPEX)" : vix > 25 ? "1% (fragile + VIX>25)" : "1.5%",
         horizon: "enter 2:00-3:00, hard exit 3:55",
       };
-      // A 5-minute close beyond the flip enters; a close back through it stops. The wall is the target only when it lies beyond the flip.
-      { const t = aboveZg ? callWall : putWall; gradable = { type: "FLIP BREAKOUT", direction: aboveZg ? "long" : "short", kind: "close-through", entry: gammaFlip, stop: gammaFlip, target: (aboveZg ? t > gammaFlip : t < gammaFlip) ? t : null }; }
+      // A 5-minute close beyond the flip enters; a close back through it stops. The wall is the target only when it lies beyond
+      // the flip and inside the move still priced; past the move, the edge of the move is the target.
+      gradable = { type: "FLIP BREAKOUT", direction: aboveZg ? "long" : "short", kind: "close-through", entry: gammaFlip, stop: gammaFlip, target: tgt(gammaFlip, aboveZg ? "long" : "short", [aboveZg ? { name: "call wall", price: callWall } : { name: "put wall", price: putWall }]).first };
       alternates.push({
         type: "MEAN REVERSION", direction: aboveZg ? "short" : "long",
         structure: `fade any extension past 1D EM (${emLower.toFixed(0)} / ${emUpper.toFixed(0)})`,
-        trigger: "EM-band tag + stall", target: `HVL ${hvl.toFixed(0)}`,
+        trigger: "EM-band tag + stall", target: tgt(spx, aboveZg ? "short" : "long", [{ name: "HVL", price: hvl }]).text,
         stop: "continuation through EM", size: "0.5%", horizon: "quick scalp", level: hvl,
       });
     } else {
@@ -1944,7 +1949,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           ? verticalSell(Math.round(spx + 5), Math.round(spx + 20), "call")
           : verticalSell(Math.round(spx - 5), Math.round(spx - 20), "put"),
         trigger: `SPX at \u22651D EM extension from HVL ${hvl.toFixed(0)}`,
-        target: `HVL ${hvl.toFixed(0)} / zero-\u03b3 ${zeroGamma.toFixed(0)}`,
+        target: tgt(spx, spx > hvl ? "short" : "long", [{ name: "HVL", price: hvl }, { name: "zero-\u03b3", price: zeroGamma }]).text,
         stop: spx > hvl ? `close above ${emUpper.toFixed(0)} (1D EM upper)` : `close below ${emLower.toFixed(0)} (1D EM lower)`,
         size: opex ? "1% (OPEX)" : vix > 25 ? "1% (VIX>25)" : "2%",
         horizon: "enter 2:30-3:00 ET, manage into close",
@@ -1956,7 +1961,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           ? verticalSell(Math.round(callWall), Math.round(callWall + 15), "call")
           : verticalSell(Math.round(putWall), Math.round(putWall - 15), "put"),
         trigger: "nearest wall tag",
-        target: `HVL ${hvl.toFixed(0)}`, stop: "close through the wall",
+        target: distToCallWall < distToPutWall ? tgt(callWall, "short", [{ name: "HVL", price: hvl }]).text : tgt(putWall, "long", [{ name: "HVL", price: hvl }]).text, stop: "close through the wall",
         size: "1%", horizon: "intraday", level: distToCallWall < distToPutWall ? callWall : putWall,
       });
     }
@@ -1972,7 +1977,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       : primary.type === "FLIP BREAKOUT" ? { name: "gamma flip", price: gammaFlip }
       : { name: "HVL", price: hvl };
     const gate = timeLeftGate({
-      spot: spx, level: playLevel, nowMs: input.nowMs, move: input.pricedMove.move, moveWhy: input.pricedMove.why,
+      spot: spx, level: playLevel, nowMs: input.nowMs, move: input.pricedMove.move, moveWhy: input.pricedMove.why, moveReadMs: input.pricedMove.readMs ?? null,
       others: [{ name: "call wall", price: callWall }, { name: "put wall", price: putWall }, { name: "zero-\u03b3", price: zeroGamma }, { name: "gamma flip", price: gammaFlip }, { name: "HVL", price: hvl }],
     });
     _lastMocGate = gate;
@@ -2021,6 +2026,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
     // Compose the markdown brief matching the LLM OUTPUT FORMAT contract.
     const brief = [
+      // The brief is printed once and read later: its first line says when it was read, and no line says "now".
+      `_${briefReadLine(input.nowMs)}_`,
+      ``,
       `## REGIME SUMMARY`,
       `SPX ${spx.toFixed(2)} \u00b7 VIX ${vix.toFixed(2)} \u00b7 1D IV ${iv.toFixed(2)}% \u00b7 1D EM \u00b1${oneDayEm.toFixed(1)} (${emLower.toFixed(0)}\u2013${emUpper.toFixed(0)}). Dealer GEX ${gex > 0 ? "+" : ""}${gex.toFixed(2)}B \u2014 ${gexRegime}. Q-Score ${qscore} (${qBucket}). Spot is ${aboveZg ? "above" : "below"} zero-\u03b3 by ${Math.abs(zgDist).toFixed(1)} pts. Bias: ${bias}. Intraday P/C ${pcRatio.toFixed(2)}${opex ? " \u2014 OPEX today, size down 30-50%" : ""}${vix > 25 ? " \u2014 VIX>25, size down 50%" : ""}.${pricedLine}`,
       ``,
@@ -2072,64 +2080,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Set by the builder above for the request that just ran it (the builder is synchronous).
   let _lastMocPlay: { label: { type: string; direction: string }; play: MocPlay | null; spot: number; move: number | null } | null = null;
 
-  const EOD_SYSTEM_PROMPT = `You are an institutional 0DTE SPX EOD trading assistant. You build end-of-day setups for SPX 0DTE options between 2:00 PM and 3:55 PM ET with a hard cutoff at 3:45 PM ET for new entries.
-
-CORE FRAMEWORK
-- Dealer gamma positioning drives intraday mean-reversion vs trend. Positive GEX = pinned/mean-reverting; Negative GEX = fragile/trending.
-- Key levels (in order): Call Wall, Put Wall, Zero Gamma (flip), HVL, Gamma Flip. Levels hold until they don't — watch for rejection or acceptance above/below.
-- Q-Score (0-100): 0-30 pinned regime, 30-60 mixed, 60-100 fragile. Use this to bias aggressiveness.
-- 1D Expected Move: SPX × 1D IV (the 1D IV given is already a one-day figure). Stay inside 1D EM unless fragile regime with catalyst.
-
-SESSION TIME MODEL (ET)
-- 2:00-2:30: Positioning window — read tape, identify dominant level.
-- 2:30-3:00: Setup window — best time to enter.
-- 3:00-3:45: Last-entry window — only high-conviction setups.
-- 3:45 HARD CUTOFF: No new entries. Manage only.
-- 3:55-4:00: Exit / let runner go.
-- Optional DTT prime roots: 2:09, 3:07, 3:53 PM (you may reference as confluence but not required).
-
-SETUP TYPES (pick ONE primary, note alternates)
-1. GAMMA PIN — Price stuck near high-gamma strike, positive GEX. Fade moves back to pin. Lower risk, lower reward.
-2. WALL REJECTION — Price tests Call Wall or Put Wall and fails. Fade back toward HVL or Zero Gamma.
-3. FLIP BREAKOUT — Price crosses Zero Gamma / Gamma Flip with momentum. Trade in direction of flip, targets next wall.
-4. MEAN REVERSION — Price extended from HVL in pinned regime. Fade to HVL.
-
-RISK RULES (non-negotiable)
-- Max loss per trade: 2% of account.
-- Hard 3:45 PM ET cutoff for new positions.
-- If VIX > 25: size down 50%.
-- If OPEX today: size down 30-50%.
-- No naked short options. Defined-risk only (verticals, condors, flies).
-
-OUTPUT FORMAT (use exactly these sections, markdown headers)
-
-## REGIME SUMMARY
-One paragraph: dealer positioning, Q-Score bucket, 1D EM, bias.
-
-## KEY LEVELS
-Markdown table with columns: Level | Strike | Role | Distance from spot.
-Include Call Wall, Put Wall, Zero Gamma, HVL, Gamma Flip, and user's weekly targets that are in-range.
-
-## PRIMARY SETUP
-- Type: [one of the 4 setups]
-- Direction: [long/short/neutral]
-- Structure: [specific spread, e.g. "SPX 7100/7110 call debit spread"]
-- Entry trigger: [price/time condition]
-- Target: [level and price]
-- Stop: [invalidation price]
-- Size: [% of account, respecting risk rules]
-- Time horizon: [enter window, exit plan]
-
-## INVALIDATION
-Bullet list of conditions that kill the setup.
-
-## CONFIDENCE
-HIGH / MEDIUM / LOW with one-sentence reason.
-
-## ALTERNATE SETUPS
-Briefly note 1-2 backup ideas if primary invalidates.
-
-Be precise. No hedging language. If inputs are insufficient, say so and stop — do not invent data.`;
+  // EOD_SYSTEM_PROMPT and the enhancers' message (enhancerBrief) live in shared/eodEnhancer.ts, with the move still priced and the rule.
 
   /**
    * Third-order greek strikes computed LIVE from the Schwab chain.
@@ -2249,40 +2200,7 @@ Be precise. No hedging language. If inputs are insufficient, say so and stop —
         notes = "",
       } = req.body;
 
-      const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
       const qBucket = Number(qscore) < 30 ? "PINNED" : Number(qscore) < 60 ? "MIXED" : "FRAGILE";
-
-      const userBrief = `CURRENT MARKET STATE (${now})
-
-SPX: ${spx}
-VIX: ${vix}
-1D IV: ${iv}%
-Q-Score: ${qscore} (${qBucket})
-
-DEALER POSITIONING
-Total GEX: $${gex}B
-Call Wall: ${callWall}
-Put Wall: ${putWall}
-Zero Gamma: ${zeroGamma}
-HVL: ${hvl}
-Gamma Flip: ${gammaFlip}
-
-USER WEEKLY TARGETS (locked)
-UPSIDE ${upside ?? "unset"} / DOWNSIDE ${downside ?? "unset"}
-T2 UP ${t2up ?? "unset"} / T2 DOWN ${t2down ?? "unset"}
-MOPEX ${mopex ?? "unset"}
-VANNA ${vanna ?? "unset"} / ZOMMA ${zomma ?? "unset"} / CHARM ${charm ?? "unset"}
-NEG \u03b3 ${negGamma ?? "unset"}
-UPPER VOMMA ${upperVomma ?? "unset"} / LOWER VOMMA ${lowerVomma ?? "unset"}
-
-SESSION
-Intraday P/C: ${pcRatio}
-OPEX today: ${opex ? "YES \u2014 size down 30-50%" : "no"}
-
-TRADER NOTES
-${notes || "(none)"}
-
-Build the EOD setup brief.`;
 
       // Missing live inputs must not become 0 (a 0 flip or wall turns into a
       // "spot is 6,600 points above zero gamma" brief). Refuse and say which.
@@ -2306,7 +2224,7 @@ Build the EOD setup brief.`;
       const { pricedMoveNow } = await import("./intoCloseRecord");
       const pm = await pricedMoveNow(eodNowMs);
       const deterministicBody = buildDeterministicEodBrief({
-        pricedMove: { move: pm.move, why: pm.why }, nowMs: eodNowMs,
+        pricedMove: { move: pm.move, why: pm.why, readMs: pm.readMs }, nowMs: eodNowMs,
         spx: Number(spx) || 0,
         vix: Number(vix) || 0,
         iv: Number(iv) || 0,
@@ -2332,6 +2250,13 @@ Build the EOD setup brief.`;
       if (_lastMocPlay) saveMocPlay(_lastMocPlay.label, _lastMocPlay.play, _lastMocPlay.spot, eodNowMs, _lastMocPlay.move);
       // The enhancers are asked for a play too, so they are not called when the gate withholds one.
       const withheld = _lastMocGate && _lastMocGate.state !== "play" ? _lastMocGate.line : null;
+      // When they are called, they are sent the move still priced, its read time and the rule (shared/eodEnhancer.ts).
+      const userBrief = enhancerBrief({
+        nowMs: eodNowMs, qBucket, pricedMove: { move: pm.move, readMs: pm.readMs, why: pm.why },
+        spx, vix, iv, qscore, gex, callWall, putWall, zeroGamma, hvl, gammaFlip,
+        upside, downside, t2up, t2down, mopex, vanna, zomma, charm, negGamma, upperVomma, lowerVomma,
+        pcRatio, opex: Boolean(opex), notes,
+      });
       void gradeMocPlays();
       const deterministic = `${deterministicBody}\n\n## RECORD\n${mocRecord().line}`;
 
@@ -2409,15 +2334,23 @@ Build the EOD setup brief.`;
         console.warn(`[eod-setup] target derivation failed: ${e?.message ?? e}`);
       }
 
-      const fmtTgt = (t: any) =>
-        t ? `${t.name} ${t.price.toFixed(0)} (${(t.adjProb * 100).toFixed(0)}% adj touch — ${t.basis})` : "none viable";
-      const derivedBlock = derivedTargets
-        ? `\n\nDERIVED TARGETS — walk-forward basis (1d horizon)\nUP   T1: ${fmtTgt(derivedTargets.up.t1)}\nUP   T2: ${fmtTgt(derivedTargets.up.t2)}\nDOWN T1: ${fmtTgt(derivedTargets.down.t1)}\nDOWN T2: ${fmtTgt(derivedTargets.down.t2)}\nmethod: ${derivedTargets.up.method}`
+      // The derived targets carry a full-day touch figure from the walk-forward table, a rule of thumb, and can name
+      // levels far past the move still priced. When the play is withheld they are not shown at all; otherwise each
+      // figure is said as a rule of thumb with its n, and a level past the move says how far past (shared/mocBrief.ts).
+      const spotN = Number(spx) || 0;
+      const shownTargets = withheld || !derivedTargets ? null : (() => {
+        const note = (t: any) => (t ? { ...t, note: derivedTouchNote(t, spotN, pm.move) } : null);
+        const side = (d: any) => ({ ...d, t1: note(d.t1), t2: note(d.t2) });
+        return { up: side(derivedTargets.up), down: side(derivedTargets.down) };
+      })();
+      const fmtTgt = (t: any) => (t ? `${t.name} ${t.price.toFixed(0)}: ${t.note}` : "none viable");
+      const derivedBlock = shownTargets
+        ? `\n\nDERIVED TARGETS (each touch figure is a full-day rule of thumb, not a count for the time left)\nUP   T1: ${fmtTgt(shownTargets.up.t1)}\nUP   T2: ${fmtTgt(shownTargets.up.t2)}\nDOWN T1: ${fmtTgt(shownTargets.down.t1)}\nDOWN T2: ${fmtTgt(shownTargets.down.t2)}\nmethod: ${shownTargets.up.method}`
         : "";
 
       res.json({
         deterministic: deterministic + derivedBlock,
-        derivedTargets,
+        derivedTargets: shownTargets,
         claude: claudeResult.status === "fulfilled" ? claudeResult.value : null,
         gpt: gptResult.status === "fulfilled" ? gptResult.value : null,
         errors: {
@@ -2426,7 +2359,10 @@ Build the EOD setup brief.`;
         },
         meta: {
           llmEnhancersEnabled: { claude: hasAnthropicKey, gpt: hasOpenAiKey },
-          generatedAt: new Date().toISOString(),
+          generatedAt: new Date(eodNowMs).toISOString(),
+          /** The brief's build time in words, for the card ("Read at 3:30 PM Eastern on Monday, December 7, 2026. ..."). */
+          readLine: briefReadLine(eodNowMs),
+          withheld,
         },
       });
     } catch (e: any) {
