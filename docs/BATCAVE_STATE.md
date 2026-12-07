@@ -1,6 +1,6 @@
 # Batcave checkpoint
 
-Updated: 2026-10-14. This is a compact handoff, not a live-health certificate.
+Updated: 2026-12-07 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
 
 
 
@@ -3805,3 +3805,44 @@ Next: TR1.
 ## 2026-12-06 morning (unattended run, 7:05 to 9:45 AM ET)
 
 Merged and live on 9f83d57e: #310 earnings move, #311 crypto plan size line, #312 sector link, #313 and #315 the up side and the down side options price, #314 gamma sized to the stock, #316 and #318 exchange-day expiry picks, #317 Outlook level marks, #319 compact projection card. Each was reviewed independently and merged on a green CI run; the reviewer's must-fixes (three across these: #313, #314, #319) were fixed before merge. Models build list P1 to P7 and P9 are built; P8 waits for a graded record. Every option-price reading was seen on weekend quotes only; the Monday checks are listed at the end of docs/MASTER_FIX_LIST.md.
+
+
+## 2026-12-07: merges #321 to #333, live reads, open decisions
+
+Main is at 18c68aee (#332). Detail for each change is in docs/MASTER_FIX_LIST.md under its own dated section; the live reads are in the last section there, "2026-12-07, live reads".
+
+Merged since #320 (2026-12-06 and 2026-12-07):
+
+- #321 (a2bcc55d) Chart tab, under the contract list: "Did last session's heavy volume open positions or close them?" One sentence with counts and the busiest 12 contracts behind a tap, from the `contract_oi_next` table the collector already fills. Says "at least X were new positions" or "being closed" when open interest moved by a quarter of the volume or more (a chosen cut-off). At merge it had only been exercised in tests.
+- #322 (ac719694) Header pill reads OVERNIGHT or PAUSE where it read CLOSED during the overnight stock session (23 hours a day, 5 days a week from Sunday, December 6, 2026, 9:00 PM ET). `shared/stockSession.ts` names the session and the trade date. Options and everything keyed to the regular session are unchanged by design.
+- #323 (12612f74) On a phone or tablet (under 1024 px), a one-finger swipe left or right on the page changes tab; the tab strip follows. Not taken from sideways tables, canvas charts, sliders, the tab strip, dialogs or text fields. Rules in `shared/swipeNav.ts`.
+- #324 (cdc217a9), #326 (042ca624), #328 (42d53298) Tap a level's name to read what it is: a sheet from the bottom with the name, price, what it means, where the number comes from and what it is not (`shared/levelGlossary.ts`, `DefineLevel.tsx`). #324 wired the Signals card and the Models level list; #326 the gamma map marks, Edge Lab chips and the Outlook agreement count; #328 Heatseeker badges and band chips and the Trade Desk level board, with six new glossary entries. #328 also shortens the gamma map's turning point mark to "turn pt" below 640 px so it stays on one line. Not wired: Heatseeker's strike ladder labels and names inside its exposure chart; the older Trade Desk cards (CALL WALL, PUT WALL and similar).
+- #325 (fd3d0a15) The ticker tape names the stock session (overnight, early, late, paused, closed) where it said "Stocks closed"; the definition sheet's price no longer sits under the close button (finished in #326 with 56 px of padding).
+- #327 (5b175792) Level alert rules as one pure reducer, `shared/levelAlerts.ts`, with tests. Reached (within 0.1%), crossed (held 5 minutes), entered (a band); once per level, direction and session; 6 per session; quiet hours 8:00 PM to 8:00 AM Eastern; a price more than 90 seconds old sends nothing. It is not wired: nothing calls it and there is no push delivery. Every default was chosen, not measured.
+- #329 (44831a12) Signals top card in the approved look (board E, "Professional heat, with SNIPR"): a heat zone at the top with the price, a headline of a few words about where the price sits ("At the floor", "Below the turning point" and so on, `shared/signalHeadline.ts`) and an amber bar with the level and its distance. The SNIPR card (`shared/snipr.ts`) lists a level only when it is inside the move options price for the rest of today and the option data is current; otherwise it says why and shows nothing. Levels left out sit in a quieter list ending in "Out of range · N more levels". The one-line read is in the owner's "sharper edge" voice (short lines, the number early, the hedge once, no instruction). The phone tab strip is a pill bar, same 12 tabs. Only the Signals top card and the tab strip changed.
+- #330 (0960872b) Crypto tab: a "Majors" section above the new-coin scanner for BTC, ETH, SOL and LTC. Ranges for a day, week, month and 3 months from the coin's own last 60 daily closes (Coinbase Exchange, no key); the link to Bitcoin (or, for BTC, to QQQ) with slope, share explained and count; recent highs and lows; macro readings as context only. `shared/coinProjection.ts`, `GET /api/crypto/majors-model?coin=`. The ranges are not saved and graded yet.
+- #333 (8409ecbb) Majors audit and redrawn coin chart. Every figure recomputed by a separate calculation (`tests/quant/coin-audit.test.ts`). Fixed: a bar read just before midnight UTC and served just after was counted as a completed close. The QQQ what-if line is now drawn only when the link is strong enough (at least 10% explained) and steady across both halves of its window, else the card says why; "strong / weak" became "ends high / ends low". The chart is three stepped paths (High of range, Middle, Low of range) with level names in a right-hand column that open definitions; a phone names at most five levels. Old or failed reads are said with the time.
+- #332 (18c68aee) Models path chart rebuilt for phones (`ModelPathChart.tsx`, `shared/modelChartLayout.ts`, `shared/modelChartWords.ts`): level names in a right-hand gutter with leaders, even round axis numbers, no price on the time axis (it had printed the base path's end as "CLOSE 7,486"), each path named at its end with the level it ends on and how many points past the move it is, solid inside the move band and faint past it. The base path is called the magnet path when it ends outside the bull and bear ends. The "FASTER ABOVE" sentence was corrected. The strip under the header has a solid background and is one line on a phone. No arithmetic defect was found; path ends are levels, not forecasts, and were labelled, not changed.
+
+Open, not merged: #331, `docs/PHYSICS_ENGINE_SPEC.md`, a calculation specification (no code) for a price-path engine for the crypto Majors model. It has been reviewed and revised (second commit 8e201e7c) and is still open.
+
+Live reads on Monday, December 7, 2026 (by the lead session in a browser; full figures in docs/MASTER_FIX_LIST.md):
+
+- 4:54 AM ET, phone width, 44831a12: the new Signals card and pill tab bar drew as built, no sideways overflow. Not checked on a real iPhone.
+- 5:16 AM ET, phone width, 8409ecbb: Crypto Majors drew with the QQQ what-if line. Rough spots: crowded right-hand labels near the top, a level line through the week-low price, "if QQQ ends low" sitting on a line.
+- 5:58 AM ET, phone width, 18c68aee: Models chart clean; magnet and bull path ends past the move, bear inside.
+- 10:06 AM ET, 1232 px: all three Models path ends were past the priced move, and the odds were for different prices than the path ends. Scorecard on the tab: 19% directional hit rate over 16 calls; "no demonstrated skill", n = 4 sessions. Four things were not found in that pass (not called broken).
+- 12:51 PM ET, phone width: Signals said no ceiling and no floor within 2% while the Models intraday chart labelled CEILING 7,211 and FLOOR 7,161 with the S&P 500 at 7,204. The two tabs disagree on whether a ceiling and floor exist near the price. Cause not yet known; under investigation.
+
+Deploy: Vercel's commit status shows "Deployment rate limited, retry in 24 hours" on recent commits. Vercel is not the deploy target; Railway serves the site.
+
+iOS: the owner runs an older Capacitor project ("Batcave-iOS 4") pointed at https://pleasant-reprieve-pulse.up.railway.app. It loads the live site, so site changes reach it without a rebuild.
+
+Open owner decisions:
+
+- Whether Models paths should end at the priced-move edges.
+- Coin chart line colours.
+- Short prices such as "$62.3k".
+- An older SPY scenario chart on the Models tab still uses desk jargon ("Put Wall", "Gamma Flip", "FLUSH LOWER").
+- The strip above the Signals card still has the old look.
+- The chain chip reads "2026-12-07 chain" instead of a full date.
