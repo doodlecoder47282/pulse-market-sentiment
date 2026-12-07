@@ -1034,7 +1034,7 @@ Read on the live site at 390 x 844 before changing anything: 12 tabs in one bott
 
 Step 1 (this change): swipe left or right anywhere on the page to change tab, under 1024 px wide.
 - Rules in `shared/swipeNav.ts` (pure, 6 tests): at least twice as far across as up or down; the larger of 56 px and 18% of the screen, or a flick of 32 px at 0.5 px per ms; within 0.7 s; one finger; no wrap-around at the ends.
-- Never taken from something that moves sideways by itself: a wide table, a canvas chart, a slider, the tab strip, a dialog, a text field, or anything marked `data-no-swipe`. A swipe that selected text is ignored.
+- Never taken from something a sideways drag already belongs to: a wide table, any chart (canvas, a Recharts chart, or a drawing 120 px or wider: a finger moved across a chart reads its values), a slider, the tab strip, a dialog, a text field, an area with its own touch-action, or anything marked `data-no-swipe`. A swipe that selected text is ignored. Reviewer caught two misfires before merge: the 0DTE contract chart has its own pane swipe (now marked), and a quick scrub across a chart changed tab (charts now blocked).
 - The new tab slides in 28 px from the side the finger came from in 180 ms (off under reduced motion) and starts at its top; the strip follows.
 
 Next steps, not built: tap any level for its definition; one style for numbers and level names; a pass over each tab at phone, tablet and laptop sizes.

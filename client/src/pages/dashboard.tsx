@@ -303,6 +303,14 @@ export default function Dashboard() {
     window.scrollTo({ top: 0 });
   });
 
+  // The slide belongs to the swipe that caused it: clear the mark once it has run, so a later tab change from
+  // any other control (the desktop bar, a "open the desk" button) never replays it.
+  useEffect(() => {
+    if (swipeDir === 0) return;
+    const id = setTimeout(() => setSwipeDir(0), 240);
+    return () => clearTimeout(id);
+  }, [swipeDir, activeTab]);
+
   // Keep the active tab centered in both scrollable nav strips — the strip
   // follows the finger instead of leaving the selection off-screen.
   useEffect(() => {

@@ -1,22 +1,26 @@
 // Swipe left or right on the page to change tab, on touch layouts. The rules live in shared/swipeNav.ts.
-import { useEffect, useRef } from "react";
-import { swipeAllowedFrom, swipeDecision, swipeTarget, type SwipeBlocker } from "@shared/swipeNav";
+import { useEffect, useRef, type RefObject } from "react";
+import { CHART_MIN_PX, swipeAllowedFrom, swipeDecision, swipeTarget, type SwipeBlocker } from "@shared/swipeNav";
 
 function chainFrom(target: EventTarget | null, stop: HTMLElement): SwipeBlocker[] {
   const out: SwipeBlocker[] = [];
   let el = target instanceof Element ? target : null;
   while (el && el !== stop.parentElement) {
     const h = el as HTMLElement;
-    let scrollsSideways = false;
-    if (h.scrollWidth > h.clientWidth + 4 && el !== stop) {
-      const ox = getComputedStyle(h).overflowX;
-      scrollsSideways = ox === "auto" || ox === "scroll";
+    let scrollsSideways = false, ownsTouch = false;
+    if (el !== stop) {
+      const cs = getComputedStyle(h);
+      scrollsSideways = h.scrollWidth > h.clientWidth + 4 && (cs.overflowX === "auto" || cs.overflowX === "scroll");
+      const ta = cs.touchAction;
+      ownsTouch = ta !== "" && ta !== "auto" && ta !== "manipulation";
     }
+    const isSvg = el.tagName.toLowerCase() === "svg";
+    const chart = el.classList?.contains("recharts-wrapper") === true || (isSvg && el.getBoundingClientRect().width >= CHART_MIN_PX);
     out.push({
       tag: el.tagName, role: el.getAttribute("role"),
       noSwipe: h.dataset?.noSwipe != null,
       editable: h.isContentEditable === true,
-      scrollsSideways,
+      scrollsSideways, ownsTouch, chart,
     });
     if (el === stop) break;
     el = el.parentElement;
@@ -28,7 +32,7 @@ function chainFrom(target: EventTarget | null, stop: HTMLElement): SwipeBlocker[
  * `ref`: the element swipes are read on (the page's main column). `onSwipe(next, dir)` is called with the
  * tab to show: dir 1 when the finger moved left (next tab), -1 when it moved right.
  */
-export function useSwipeTabs<K extends string>(ref: React.RefObject<HTMLElement | null>, keys: readonly K[], active: K, onSwipe: (next: K, dir: -1 | 1) => void) {
+export function useSwipeTabs<K extends string>(ref: RefObject<HTMLElement | null>, keys: readonly K[], active: K, onSwipe: (next: K, dir: -1 | 1) => void) {
   const live = useRef({ keys, active, onSwipe });
   live.current = { keys, active, onSwipe };
   useEffect(() => {

@@ -6,8 +6,9 @@
 //   - deliberate: far enough (the larger of 56 px and 18% of the screen), or a quick flick (32 px or
 //     more at half a pixel per millisecond or faster);
 //   - finished within 0.7 seconds, with one finger;
-//   - not started on something that moves sideways by itself (a wide table, a chart, a slider, the tab
-//     strip) or that takes typing.
+//   - not started on something a sideways drag already belongs to: a wide table, any chart (a finger
+//     moved across a chart reads its values), a slider, the tab strip, an area that handles its own
+//     touches, or a text field.
 // There is no wrap-around: swiping past the first or last tab does nothing.
 
 export const SWIPE_MIN_PX = 56;
@@ -44,12 +45,21 @@ export function swipeTarget<K extends string>(keys: readonly K[], active: K, dir
 }
 
 /** What is known about one element between the touched element and the page. */
-export interface SwipeBlocker { tag: string; role?: string | null; noSwipe?: boolean; editable?: boolean; scrollsSideways?: boolean }
+export interface SwipeBlocker {
+  tag: string; role?: string | null; noSwipe?: boolean; editable?: boolean; scrollsSideways?: boolean;
+  /** The element's touch-action is not the default: the page has said it handles drags there itself (a scrub area, a pan-y chart). */
+  ownsTouch?: boolean;
+  /** A chart: a Recharts wrapper, or a drawing at least CHART_MIN_PX wide. A finger moved across a chart reads its values. */
+  chart?: boolean;
+}
+
+/** An SVG this wide or wider is treated as a chart, not an icon. */
+export const CHART_MIN_PX = 120;
 
 const BLOCKING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "CANVAS", "VIDEO", "IFRAME"]);
 const BLOCKING_ROLES = new Set(["slider", "scrollbar", "tablist", "dialog", "menu", "listbox"]);
 
 /** False when the touch started on, or inside, something a sideways drag already belongs to. */
 export function swipeAllowedFrom(chain: readonly SwipeBlocker[]): boolean {
-  return !chain.some((e) => e.noSwipe || e.editable || e.scrollsSideways || BLOCKING_TAGS.has(e.tag.toUpperCase()) || (e.role != null && BLOCKING_ROLES.has(e.role)));
+  return !chain.some((e) => e.noSwipe || e.editable || e.scrollsSideways || e.ownsTouch || e.chart || BLOCKING_TAGS.has(e.tag.toUpperCase()) || (e.role != null && BLOCKING_ROLES.has(e.role)));
 }

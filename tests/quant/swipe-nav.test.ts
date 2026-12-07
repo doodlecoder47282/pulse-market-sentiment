@@ -50,4 +50,8 @@ test("a touch that starts on something with its own sideways motion is left alon
   assert.equal(swipeAllowedFrom([{ tag: "DIV", noSwipe: true }]), false);
   assert.equal(swipeAllowedFrom([{ tag: "DIV", editable: true }]), false);
   assert.equal(swipeAllowedFrom([{ tag: "DIV" }, { tag: "DIV", role: "dialog" }]), false);
+  assert.equal(swipeAllowedFrom([{ tag: "path" }, { tag: "svg", chart: true }]), false);            // scrubbing an SVG chart
+  assert.equal(swipeAllowedFrom([{ tag: "DIV" }, { tag: "DIV", chart: true }]), false);             // a Recharts wrapper
+  assert.equal(swipeAllowedFrom([{ tag: "DIV", ownsTouch: true }]), false);                          // touch-pan-y or touch-none
+  assert.equal(swipeAllowedFrom([{ tag: "svg" }, { tag: "BUTTON" }]), true);                        // an icon inside a button
 });
