@@ -1043,6 +1043,7 @@
   background: rgba(6, 28, 16, 0.75);
   border: 1px solid rgba(57, 255, 20, 0.4);
   color: #d4ff66;
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
@@ -1057,6 +1058,7 @@
     inset 0 1px 0 rgba(173, 255, 47, 0.12),
     inset 0 -20px 30px -20px rgba(0, 255, 136, 0.08),
     0 2px 14px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   transition: border-color 180ms ease, box-shadow 220ms ease, transform 180ms ease;
   text-decoration: none;
@@ -1129,6 +1131,7 @@
 .take5-panel {
   background: linear-gradient(180deg, rgba(8, 8, 24, 0.55), rgba(8, 8, 24, 0.3));
   border: 1px solid rgba(255, 208, 0, 0.18);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 
@@ -1351,3 +1354,170 @@ main[data-swipe-dir="prev"] [role="tabpanel"][data-state="active"] { animation: 
 }
 /* The slide must never open a sideways scroll of the page while it runs. */
 main[data-swipe-dir] { overflow-x: clip; }
+
+
+/* ── Batcave pro heat ───────────────────────────────────────────────────────────────────────────────
+   Board E, "Professional heat, with SNIPR" (owner approved 2026-12-07). Applied to the Signals card
+   (client/src/components/TodayCard.tsx) and the phone tab strip (MobileTabBar in pages/dashboard.tsx).
+   Plain CSS on purpose (no Tailwind utilities), so the look is in one place.
+   - Heat only at the top: three blurred colour pools behind the headline, drifting slowly, fading into
+     near-black. Everything that holds a number below it sits on a flat near-black card.
+   - Poster capitals (Anton) for names and numbers; sentences stay in the site's sans.
+   - Nothing slanted or rotated.
+   What tests/ux/ux-audit.mjs measures, and how this block stays inside it:
+   - contrast is read from the computed `color` against the nearest solid background, so the gradient
+     headline keeps a real amber `color` and hides it with -webkit-text-fill-color (never color: transparent);
+   - small text never sits straight on the pools: it gets a solid pill or plate;
+   - the pools and the fade are position: absolute inside an overflow: hidden zone, so they cannot widen the page. */
+.bc-poster {
+  font-family: 'Anton', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+/* Readable without background-clip: plain amber. With it: light to amber to red, top to bottom. */
+.bc-fire { color: #FFB02E; }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .bc-fire {
+    background-image: linear-gradient(180deg, #FFF1B0 0%, #FFB02E 45%, #FF5A2B 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 0 rgba(7, 7, 8, 0.55)) drop-shadow(0 6px 20px rgba(255, 90, 30, 0.5));
+  }
+}
+
+.bc-surface { background-color: #070708; border-color: rgba(255, 255, 255, 0.1); }
+/* The card is near-black in every theme, so in the light theme its text must not take the light theme's dark
+   colours. Inside the card the theme tokens are set to the dark theme's own values (a copy of the `.dark` block
+   above; tests/quant/signals-pro-heat.test.ts fails if the two drift apart), and the card's own text colour is
+   set from them. The dark themes are untouched. */
+html:not(.dark) .bc-surface {
+  --button-outline: rgba(255, 255, 255, 0.1);
+  --badge-outline: rgba(255, 255, 255, 0.05);
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.09);
+  --background: 0 0% 7%;
+  --foreground: 0 0% 98%;
+  --border: 0 0% 16%;
+  --card: 0 0% 9%;
+  --card-foreground: 0 0% 98%;
+  --card-border: 0 0% 13%;
+  --popover: 0 0% 13%;
+  --popover-foreground: 0 0% 98%;
+  --popover-border: 0 0% 17%;
+  --primary: 38 92% 55%;
+  --primary-foreground: 0 0% 9%;
+  --secondary: 0 0% 18%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 0 0% 19%;
+  --muted-foreground: 0 0% 65%;
+  --accent: 220 9% 17%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 84% 42%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 0 0% 30%;
+  --ring: 38 92% 55%;
+  color: hsl(var(--card-foreground));
+}
+
+.bc-heat {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 18px;
+  border-radius: 11px 11px 0 0;
+  background-color: #0A0607;
+  color: #FFF7EA;
+}
+.bc-heat > * { position: relative; }
+.bc-heat > .bc-heat-pool, .bc-heat > .bc-heat-fade { position: absolute; pointer-events: none; }
+.bc-heat-pool { border-radius: 50%; filter: blur(44px); will-change: transform; }
+/* Phone sizes are the board's. On a wide card the pools grow with it (percent widths) so they still meet in the middle. */
+.bc-heat-pool--a { width: max(340px, 62%); height: 300px; right: -120px; top: -110px; background: #FF2A0F; opacity: 0.95; animation: bc-drift 13s ease-in-out infinite; }
+.bc-heat-pool--b { width: max(320px, 60%); height: 300px; left: -140px; top: 40px; background: #FFA200; opacity: 0.9; animation: bc-drift-2 17s ease-in-out infinite; }
+.bc-heat-pool--c { width: max(220px, 30%); height: 200px; right: -40px; top: 170px; background: #FF2D6B; opacity: 0.6; animation: bc-drift 13s ease-in-out infinite; }
+.bc-heat-fade { left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(180deg, rgba(7, 7, 8, 0), #070708); }
+@keyframes bc-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-30px, 22px) scale(1.16); } 100% { transform: translate(0, 0) scale(1); } }
+@keyframes bc-drift-2 { 0% { transform: translate(0, 0) scale(1.1); } 50% { transform: translate(38px, -18px) scale(0.94); } 100% { transform: translate(0, 0) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .bc-heat-pool { animation: none; will-change: auto; }
+}
+
+.bc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; }
+.bc-head-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.bc-spot { font-size: 26px; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; color: #FFF7EA; text-shadow: 0 1px 0 rgba(7, 7, 8, 0.6); }
+.bc-pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 9px; font-size: 13px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.bc-pill--up { background-color: #6BF08A; color: #04130A; }
+.bc-pill--down { background-color: #FF7A5C; color: #1A0703; }
+.bc-plate { display: inline-flex; align-items: center; border-radius: 999px; background-color: rgba(7, 7, 8, 0.86); }
+.bc-plate--text { padding: 3px 9px; font-size: 12px; font-weight: 600; line-height: 1.3; color: #D8CFC0; }
+
+.bc-headline {
+  margin: 0;
+  padding-block: 0.04em;
+  /* 47 px at 320, 58 px from 392 up: the longest word ("TURNING", "BETWEEN", "CEILING") stays well inside a 270 px card. */
+  font-size: clamp(40px, 14.8vw, 58px);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.bc-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; border-radius: 12px; padding: 9px 14px; background-color: #FFB300; color: #070708; }
+.bc-bar-level { display: flex; align-items: baseline; gap: 8px; }
+.bc-bar-price { font-size: 26px; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.bc-bar-name { font-size: 13px; letter-spacing: 0.1em; }
+.bc-bar-phrase { font-size: 14px; font-weight: 700; line-height: 1.3; }
+
+/* The one plain sentence. The paragraph keeps its own classes (a test reads them); this sets its size. */
+.bc-sentence > p { font-size: 16px; font-weight: 600; line-height: 1.4; color: #FFF7EA; }
+
+.bc-card { background-color: #101013; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 22px; color: #FFF7EA; }
+.bc-snipr { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 12px 14px; }
+.bc-snipr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.bc-snipr-tag { border: 1px solid rgba(255, 179, 0, 0.55); border-radius: 6px; padding: 4px 5px 3px 8px; font-size: 13px; letter-spacing: 0.22em; color: #FFB300; }
+.bc-snipr-line { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.35; color: #D8CFC0; }
+.bc-snipr-limit { margin: 0; font-size: 12px; font-weight: 500; line-height: 1.35; color: #D8CFC0; }
+.bc-snipr-body { display: flex; gap: 14px; }
+.bc-gauge { position: relative; flex: none; width: 22px; min-height: 54px; overflow: hidden; border-radius: 11px; background: linear-gradient(180deg, #FF3B1F 0%, #FF8A1F 45%, #FFD23A 78%, #6BF08A 100%); }
+.bc-gauge-mark { position: absolute; left: 0; right: 0; height: 5px; background-color: #FFF7EA; box-shadow: 0 0 0 3px #101013; }
+.bc-rows { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.bc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 6px 0; }
+.bc-row + .bc-row { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.bc-row-text { flex: 1; min-width: 0; }
+.bc-row-name { display: block; font-size: clamp(17px, 5.2vw, 20px); letter-spacing: 0.06em; line-height: 1.2; text-decoration: underline dotted rgba(255, 255, 255, 0.4); text-underline-offset: 4px; }
+.bc-role-ceiling { color: #FF7A5C; }
+.bc-role-turning-point { color: #FFB300; }
+.bc-role-floor { color: #6BF08A; }
+.bc-row-note { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; line-height: 1.35; color: #D8CFC0; }
+/* No forced capitals on the number: a level that was not found reads "n/a", and the demo check in CI reads that text as drawn. */
+.bc-row-price { flex: none; text-transform: none; font-size: clamp(24px, 7.6vw, 30px); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #FFF7EA; }
+
+/* The levels SNIPR left out, and the way to the full ladder: quieter than the SNIPR rows on purpose. */
+.bc-rest { display: flex; flex-direction: column; border-radius: 18px; padding: 2px 16px; }
+.bc-rest .bc-row { min-height: 48px; }
+.bc-rest .bc-row-name { font-size: 15px; letter-spacing: 0.08em; color: #D8CFC0; }
+.bc-rest .bc-row-price { font-size: 22px; color: #D8CFC0; }
+.bc-open { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 8px 0; border: 0; background: none; color: #FFF7EA; text-align: left; cursor: pointer; }
+.bc-row + .bc-open { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.bc-open:focus-visible { outline: 2px solid #FFB300; outline-offset: 2px; }
+.bc-open-text { min-width: 0; }
+.bc-open-title { display: block; font-size: 14px; letter-spacing: 0.1em; line-height: 1.25; color: #FFB300; }
+.bc-open-sub { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.bc-open-arrow { flex: none; }
+
+/* The phone tab strip as a pill bar: the active tab amber with dark capitals. */
+.bc-tabbar { position: relative; overflow: hidden; margin: 6px 8px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 5px; background-color: #101013; }
+.bc-tabbar-fade { position: absolute; top: 0; bottom: 0; z-index: 1; width: 16px; pointer-events: none; }
+.bc-tabbar-fade--left { left: 0; background: linear-gradient(90deg, #101013, rgba(16, 16, 19, 0)); }
+.bc-tabbar-fade--right { right: 0; background: linear-gradient(270deg, #101013, rgba(16, 16, 19, 0)); }
+/* 10 px of room at each end, so the first and last tab rest clear of the edge fades. */
+.bc-tabbar-strip { gap: 2px; border-radius: 999px; padding: 0 10px; }
+.bc-tab { display: flex; flex: none; align-items: center; justify-content: center; min-width: 76px; min-height: 46px; border: 0; border-radius: 999px; padding: 0 16px; background-color: transparent; color: #FFF7EA; font-size: 15px; letter-spacing: 0.08em; white-space: nowrap; transition: background-color 150ms, color 150ms; }
+.bc-tab[aria-selected="true"] { background-color: #FFB300; color: #070708; }
+.bc-tab:focus-visible { outline: 2px solid #FFF7EA; outline-offset: -2px; }
