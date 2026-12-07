@@ -178,7 +178,9 @@ function QuotePill({ q, compact = false }: { q: MacroQuote; compact?: boolean })
 
 // What the tape says when the regular session is not open. The regular session never reaches this label.
 const NOT_LIVE_LABEL: Record<StockSessionState, string> = {
-  overnight: "Overnight session", early: "Early session", late: "Late session", pause: "Stocks paused", closed: "Stocks closed", regular: "Stocks closed",
+  overnight: "Overnight session", early: "Early session", late: "Late session", pause: "Stocks paused", closed: "Stocks closed",
+  // The regular session has opened but the tape's last answer is from before it (it refreshes within five minutes).
+  regular: "Last session's prices",
 };
 
 // -------- Ticker tape (marquee) --------
@@ -187,6 +189,10 @@ export function MacroTicker() {
   const { data, isLoading, isError } = useMacroQuery();
   const isDemo = useIsDemo();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // The stock session by the clock, re-read every 30 seconds so the label changes at 8:00 PM, 9:00 PM and 4:00 AM
+  // without waiting for the next data refresh.
+  const [session, setSession] = useState(() => stockSessionAt().state);
+  useEffect(() => { const id = setInterval(() => setSession(stockSessionAt().state), 30_000); return () => clearInterval(id); }, []);
 
   // A failed first request is a failure, never an endless "Loading".
   if (isError && !data) {
@@ -247,7 +253,7 @@ export function MacroTicker() {
         <div className="pointer-events-none absolute left-3 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-full border border-border/60 bg-background/80 px-2 py-0.5 backdrop-blur" data-testid="macro-tape-label" title="Regular stock session closed: stock and ETF rows show their regular-session close; crypto and FX keep updating">
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-muted-foreground" />
           {/* Stocks trade overnight now: say which session it is, not "closed" (shared/stockSession.ts). */}
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground" data-testid="macro-tape-session">{NOT_LIVE_LABEL[stockSessionAt().state]}</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground" data-testid="macro-tape-session">{NOT_LIVE_LABEL[session]}</span>
         </div>
       ) : (
         <div className="pointer-events-none absolute left-3 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-full border border-emerald-500/40 bg-background/80 px-2 py-0.5 backdrop-blur" data-testid="macro-tape-label">
