@@ -21,10 +21,12 @@ export interface FlowRow {
   dollars: number; volume: number; openInterest: number;
   /** The option's price behind the dollars (dollars / contracts / 100); null when it cannot be worked out. */
   each: number | null;
-  /** "4.2x open interest", or "no open interest before today" for a strike with none. */
+  /** "4.2x its open interest of 1,000" (the multiple always with its base), or "no open interest before this session" for a strike with none. */
   against: string;
   /** Where the most recent trade printed against the quote; null when at the middle or not known. */
   lastTrade: string | null;
+  /** The last trade printed at or beyond the ask or the bid, when the quote could place it; else null. */
+  crossed: "ask" | "bid" | null;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -53,10 +55,90 @@ export function tickerFlowRows(contracts: FlowContractIn[] | null | undefined, m
     expiry: longExpiry(c.expiration),
     dollars: c.notional, volume: c.volume, openInterest: c.openInterest,
     each: c.volume > 0 ? c.notional / (c.volume * 100) : null,
-    against: c.isNewStrike || !(c.openInterest > 0) ? "no open interest before this session" : `${(c.volume / c.openInterest).toFixed(1)}x open interest`,
+    against: c.isNewStrike || !(c.openInterest > 0) ? "no open interest before this session" : `${(c.volume / c.openInterest).toFixed(1)}x its open interest of ${c.openInterest.toLocaleString("en-US")}`,
     lastTrade: c.tag && LAST_TRADE[c.tag] ? LAST_TRADE[c.tag] : null,
+    crossed: c.sideKnown === false ? null : c.tag === "AT_ASK" || c.tag === "ABOVE_ASK" ? "ask" as const : c.tag === "AT_BID" || c.tag === "BELOW_BID" ? "bid" as const : null,
   }));
   return { rows, leftOut: sorted.length - rows.length, calls: ok.filter((c) => c.type === "C").length, puts: ok.filter((c) => c.type === "P").length };
+}
+
+/**
+ * Where a strike sits against the underlying's price: "strike 4.20 above SPY 719.80 (0.6%)". The strikes
+ * are the ticker's own (owner, 2026-12-07, read SPY's 724 as an S&P 500 index level): every row names the
+ * ticker and its price. Null when the price is not known; the card then says so once.
+ */
+export function strikeDistance(symbol: string, strike: number, spot: number | null | undefined): string | null {
+  if (typeof spot !== "number" || !Number.isFinite(spot) || !(spot > 0) || !Number.isFinite(strike)) return null;
+  const px = spot.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const d = strike - spot;
+  if (Math.abs(d) < 0.005) return `strike at ${symbol} ${px}`;
+  return `strike ${Math.abs(d).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${d > 0 ? "above" : "below"} ${symbol} ${px} (${((Math.abs(d) / spot) * 100).toFixed(1)}%)`;
+}
+
+/** One plain line under the card's title (owner, 2026-12-07: the list was read as the desk's picks). */
+export const FLOW_NOT_A_PICK = "A list of what traded, not a pick. Same-day contracts near the price trade many times their open interest every afternoon; that alone is routine.";
+
+// ── Tiers (owner, 2026-12-07: "no highlight and clear definition on what to take vs what may not be best") ──
+// A filter from stated rules over the fields the scan already returns. Not a pick, not a score of quality and
+// not a probability. Every threshold is hand-set and none has been tested against what followed:
+//   open interest floor 1,000  ten times the scan's own 100-contract minimum, so a multiple rests on a real base
+//   multiple 5x                2.5 times the bar a contract clears to be listed at all (2x)
+//   dollars $1,000,000         the size the card's own money format starts writing in millions
+//   near the price 1%          about one ordinary day's move in a large index fund
+//   small open interest 500    under it, a few hundred contracts already make a large multiple
+export const TIER_RULES = { minOpenInterest: 1000, minMultiple: 5, minDollars: 1_000_000, nearPricePct: 1, smallOpenInterest: 500 } as const;
+export type FlowTierId = "stands-out" | "routine" | "plain";
+export interface FlowTier { tier: FlowTierId; /** The word printed on the row; null for a plain row. */ word: string | null; /** Why, in the row's own facts. */ reason: string | null }
+
+export function flowTier(r: FlowRow, spot: number | null | undefined, rules: typeof TIER_RULES = TIER_RULES): FlowTier {
+  const today = Number.isFinite(r.dte) && r.dte <= 0;
+  const hasSpot = typeof spot === "number" && Number.isFinite(spot) && spot > 0;
+  // Same-day: routine when near the price, and also when the price is unknown (it cannot be shown to be far).
+  if (today && (!hasSpot || (Math.abs(r.strike - (spot as number)) / (spot as number)) * 100 <= rules.nearPricePct)) {
+    return { tier: "routine", word: "ROUTINE", reason: "routine near the close" };
+  }
+  if (!(r.openInterest >= rules.smallOpenInterest)) {
+    return { tier: "routine", word: "ROUTINE", reason: r.openInterest > 0 ? `small open interest (${r.openInterest.toLocaleString("en-US")}): the multiple says little` : "no prior open interest: no multiple to read" };
+  }
+  const multiple = r.volume / r.openInterest;
+  if (!today && r.openInterest >= rules.minOpenInterest && multiple >= rules.minMultiple && r.dollars >= rules.minDollars && r.crossed) {
+    return { tier: "stands-out", word: "STANDS OUT", reason: `later expiry · ${r.against} · last trade at or beyond the ${r.crossed}` };
+  }
+  return { tier: "plain", word: null, reason: null };
+}
+
+/** The rules as the card states them. */
+export function tierRulesText(rules: typeof TIER_RULES = TIER_RULES): string {
+  return `Stands out = expires after today, open interest of at least ${rules.minOpenInterest.toLocaleString("en-US")}, traded at least ${rules.minMultiple} times that open interest, at least ${flowMoney(rules.minDollars)} in dollars, and a last trade at or beyond the bid or the ask. `
+    + `Routine = expires today within ${rules.nearPricePct}% of the price, or open interest under ${rules.smallOpenInterest}. Every other row has no word. These are hand-set rules and have not been tested against what followed.`;
+}
+
+export const TIER_NOT_A_PICK = "Stands out is a filter from stated rules. It is not a pick and not a forecast.";
+
+/** "Nothing stands out right now. 4 routine rows below." / "1 row stands out. 4 routine rows below." */
+export function tierSummary(tiers: readonly FlowTierId[]): string {
+  const out = tiers.filter((t) => t === "stands-out").length, routine = tiers.filter((t) => t === "routine").length;
+  const head = out === 0 ? "Nothing stands out right now." : `${out} ${out === 1 ? "row stands" : "rows stand"} out.`;
+  return routine > 0 ? `${head} ${routine} routine ${routine === 1 ? "row" : "rows"} below.` : head;
+}
+
+export interface FlowGroup { id: "later" | "today"; title: string; rows: FlowRow[]; leftOut: number }
+
+/**
+ * The same rows in two groups, later expirations first: late in a session the rule (volume at least twice
+ * open interest) is always topped by same-day contracts near the price, whose open interest is small by
+ * then. The rule is unchanged; the grouping only keeps those from crowding out the rest. Largest dollars
+ * first inside each group, at most `max` rows a group. A contract with no days-to-expiry figure counts as later.
+ */
+export function flowGroups(contracts: FlowContractIn[] | null | undefined, max: number = FLOW_MAX_ROWS): { groups: FlowGroup[]; calls: number; puts: number; leftOut: number } {
+  const all = contracts ?? [];
+  const isToday = (c: FlowContractIn) => Number.isFinite(c.dte) && c.dte <= 0;
+  const later = tickerFlowRows(all.filter((c) => !isToday(c)), max), today = tickerFlowRows(all.filter(isToday), max);
+  const groups: FlowGroup[] = [
+    { id: "later" as const, title: "Later expirations", rows: later.rows, leftOut: later.leftOut },
+    { id: "today" as const, title: "Expiring today", rows: today.rows, leftOut: today.leftOut },
+  ].filter((g) => g.rows.length > 0);
+  return { groups, calls: later.calls + today.calls, puts: later.puts + today.puts, leftOut: later.leftOut + today.leftOut };
 }
 
 /** The scan keeps at most this many contracts, largest dollars first (server/schwabFlow.ts `limit`). */

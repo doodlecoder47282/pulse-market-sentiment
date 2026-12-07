@@ -52,7 +52,8 @@ test("the row seen on the owner's phone fails all three rules; the stacked row p
 test("the flow card stacks its row on a phone and returns to one line from 768 px", () => {
   const card = readFileSync(new URL("../../client/src/components/TickerFlowCard.tsx", import.meta.url), "utf8");
   // Phone: two columns (name | dollars); the expiry and the detail each span both, so they get the full width.
-  assert.match(card, /data-testid="ticker-flow-row" className="grid grid-cols-\[minmax\(0,1fr\)_auto\][^"]* md:grid-cols-\[auto_auto_minmax\(0,1fr\)_auto\]/);
+  assert.match(card, /data-testid="ticker-flow-row" data-tier=\{t\.tier\} className=\{`grid grid-cols-\[minmax\(0,1fr\)_auto\][^`]* md:grid-cols-\[auto_auto_minmax\(0,1fr\)_auto\]/);
+  assert.match(card, /data-testid="ticker-flow-row-tier" className=\{`order-5 col-span-2 min-w-0 [^`]*md:col-span-4/, "the tier line has the full width too");
   assert.match(card, /data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 [^"]*md:col-span-1/);
   assert.match(card, /data-testid="ticker-flow-row-detail" className="order-4 col-span-2 [^"]*md:col-span-1/);
   assert.match(card, /data-testid="ticker-flow-row-dollars" className=\{`order-2 justify-self-end/);

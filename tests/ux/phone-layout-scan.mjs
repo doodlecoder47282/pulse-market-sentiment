@@ -28,7 +28,7 @@ const FLOW_SAMPLE = {
     { type: "P", strike: 723, expiration: day, dte: 0, volume: 236135, openInterest: 4107, volOiRatio: 57.5, isNewStrike: false, notional: 76743875, tag: "BELOW_BID", sideKnown: true },
     { type: "C", strike: 6825.5, expiration: "2027-01-15", dte: 39, volume: 1204550, openInterest: 0, volOiRatio: 0, isNewStrike: true, notional: 1234567890, tag: "ABOVE_ASK", sideKnown: true },
     { type: "C", strike: 725, expiration: day, dte: 0, volume: 188020, openInterest: 9120, volOiRatio: 20.6, isNewStrike: false, notional: 41364400, tag: "AT_ASK", sideKnown: true },
-    { type: "P", strike: 720, expiration: "2026-12-18", dte: 11, volume: 52210, openInterest: 12040, volOiRatio: 4.3, isNewStrike: false, notional: 22450300, tag: null, sideKnown: true },
+    { type: "P", strike: 720, expiration: "2026-12-18", dte: 11, volume: 72240, openInterest: 12040, volOiRatio: 6.0, isNewStrike: false, notional: 31063200, tag: "AT_BID", sideKnown: true },
     { type: "C", strike: 730, expiration: "2026-12-31", dte: 24, volume: 31877, openInterest: 15020, volOiRatio: 2.1, isNewStrike: false, notional: 9881870, tag: "AT_BID", sideKnown: true },
     { type: "P", strike: 700, expiration: "2027-02-19", dte: 74, volume: 1200, openInterest: 410, volOiRatio: 2.9, isNewStrike: false, notional: 912000, tag: "BELOW_BID", sideKnown: false },
   ],
@@ -94,11 +94,24 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { w
     const verdicts = m.rows.map((r) => judgeRow(r));
     const bad = verdicts.filter((v) => !v.ok);
     const offRight = m.rows.filter((r) => r.right > m.vw + 1).length;
+    // Later expirations come first, every row names the ticker, and the ticker's price is printed above the rows.
+    const rowCtx = await p.evaluate(() => ({
+      groups: Array.from(document.querySelectorAll('[data-testid^="ticker-flow-group-"]')).map((g) => g.getAttribute("data-testid").replace("ticker-flow-group-", "")),
+      heads: Array.from(document.querySelectorAll('[data-testid="ticker-flow-row-head"]')).map((h) => h.textContent.trim()),
+      price: (document.querySelector('[data-testid="ticker-flow-price"]') || {}).textContent || "",
+      expiry: (document.querySelector('[data-testid="ticker-flow-row-expiry"]') || {}).textContent || "",
+      notPick: !!document.querySelector('[data-testid="ticker-flow-not-a-pick"]'),
+      tiers: Array.from(document.querySelectorAll('[data-testid="ticker-flow-row"]')).map((r) => r.getAttribute("data-tier")),
+      standsOut: (document.querySelector('[data-tier="stands-out"] [data-testid="ticker-flow-row-tier"]') || {}).textContent || "",
+      summary: (document.querySelector('[data-testid="ticker-flow-tier-summary"]') || {}).textContent || "",
+    }));
+    const ctxOk = rowCtx.groups.join(",") === "later,today" && rowCtx.heads.every((h) => /^SPY [\d,.]+ (call|put)$/.test(h)) && /SPY 724\.10/.test(rowCtx.price) && /(above|below) SPY 724\.10 \(\d+\.\d%\)/.test(rowCtx.expiry) && rowCtx.notPick
+      && rowCtx.tiers.filter((t) => t === "stands-out").length === 1 && rowCtx.tiers.filter((t) => t === "routine").length === 4 && /^STANDS OUT/.test(rowCtx.standsOut) && /1 row stands out/.test(rowCtx.summary);
     // The stacking is a phone rule; wider screens are held to no overlap, no sideways scroll and the same height limit.
-    const ok = m.rows.length === FLOW_SAMPLE.contracts.length && !m.overflowX && offRight === 0
+    const ok = ctxOk && m.rows.length === FLOW_SAMPLE.contracts.length && !m.overflowX && offRight === 0
       && (name === "phone" ? bad.length === 0 : verdicts.every((v) => v.overlaps.length === 0 && !v.tooTall));
     await p.locator('[data-testid="ticker-flow-card"]').screenshot({ path: `${OUT}/20-flow-rows-${name}.png` });
-    console.log(`${ok ? "PASS" : "FAIL"} unusual option activity rows at ${vp.width}px: ${m.rows.length} rows, heights ${m.rows.map((r) => Math.round(r.height)).join("/")}px, starved ${verdicts.reduce((s, v) => s + v.starved.length, 0)}, overlaps ${verdicts.reduce((s, v) => s + v.overlaps.length, 0)}, too tall ${verdicts.filter((v) => v.tooTall).length}, off right ${offRight}, overflowX ${m.overflowX}${bad.length ? " " + JSON.stringify(bad.slice(0, 3)) : ""}`);
+    console.log(`${ok ? "PASS" : "FAIL"} unusual option activity rows at ${vp.width}px: ${m.rows.length} rows, heights ${m.rows.map((r) => Math.round(r.height)).join("/")}px, starved ${verdicts.reduce((s, v) => s + v.starved.length, 0)}, overlaps ${verdicts.reduce((s, v) => s + v.overlaps.length, 0)}, too tall ${verdicts.filter((v) => v.tooTall).length}, off right ${offRight}, overflowX ${m.overflowX}, groups ${rowCtx.groups.join(">")}, ticker and price on rows ${ctxOk}${bad.length ? " " + JSON.stringify(bad.slice(0, 3)) : ""}`);
     if (!ok) failed = true;
     await ctx.close();
   } catch (e) { failed = true; console.log(`FAIL unusual option activity rows at ${vp.width}px: ` + String((e && e.message) || e).split("\n")[0]); }
