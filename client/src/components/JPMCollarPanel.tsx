@@ -239,6 +239,8 @@ export default function JPMCollarPanel() {
           </CardTitle>
         </CardHeader>
         <CardContent className="px-4 pb-3">
+          {/* Five columns: on a phone the table scrolls inside its own box rather than squeezing or widening the page. */}
+          <div className="hscroll-contain">
           <table className="w-full text-xs" data-testid="jpm-collar-history">
             <thead>
               <tr className="border-b border-border/40">
@@ -268,6 +270,7 @@ export default function JPMCollarPanel() {
               ))}
             </tbody>
           </table>
+          </div>
           <p className="mt-3 text-[11px] text-muted-foreground italic">
             * Hand-entered strikes; hover "source" for provenance. Only "verified" rows are confirmed by reputable reporting; the fund discloses exact positions in Form N-PORT (60-day lag). Dealer hedging of these positions is often cited as price gravity near the strikes; that effect is not measured here.
           </p>

@@ -6,7 +6,7 @@
 //                   include the owner's row (723 put, 236,135 traded, $76.74M). Every row: under 160 px tall,
 //                   no text element narrower than 80 px holding more than 3 words, no text over other text.
 //                   Also measured at 768 and 1232 px (no sideways scroll, no overlap).
-//   Part B (report) Every tab at 390 px with every "More detail" section and every <details> opened: each
+//   Part B (report) Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words on 3 or more lines, and each
 //                   pair of texts drawn over each other, is listed with a cropped screenshot. Written to
 //                   SCAN_OUT/phone-sweep.json. Reported, not gated: the sample data does not fill every panel.
@@ -172,27 +172,42 @@ try {
         await p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
         await p.waitForTimeout(2000);
       }
+      // Other collapsibles in the page body (row expanders, "more" lines, the regime headline): one pass, bounded.
+      const others = p.locator('main button[aria-expanded="false"]:not([aria-haspopup]):not([data-testid^="quick-details-toggle-"]):visible');
+      const nOthers = Math.min(40, await others.count().catch(() => 0));
+      for (let k = 0; k < nOthers; k++) {
+        const el = others.nth(0);
+        if (!(await el.count().catch(() => 0))) break;
+        await el.evaluate((x) => x.setAttribute("aria-haspopup", "scan-tried")).catch(() => {});
+        await el.click({ timeout: 3000 }).catch(() => {});
+        entry.expanders = (entry.expanders ?? 0) + 1;
+      }
+      if (nOthers) await p.waitForTimeout(1500);
       entry.details = await p.evaluate(() => { const d = Array.from(document.querySelectorAll("main details:not([open]), details:not([open])")); d.forEach((x) => { x.open = true; }); return d.length; });
       await p.waitForTimeout(1500);
       const found = await p.evaluate(() => {
         const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
-        const fixedOrAbs = (el) => { for (let q = el; q && q !== document.body; q = q.parentElement) { const pos = getComputedStyle(q).position; if (pos === "fixed" || pos === "absolute" || pos === "sticky") return true; } return false; };
-        const clip = (el) => { for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) { const cs = getComputedStyle(q); if (cs.overflowX !== "visible" || cs.overflowY !== "visible") return q.getBoundingClientRect(); } return null; };
+        const fixedOrAbs = (el) => { for (let q = el; q && q !== document.body; q = q.parentElement) { const pos = getComputedStyle(q).position; if (pos === "fixed" || pos === "sticky") return true; /* page chrome and pinned headers; a badge positioned over text is kept */ } return false; };
+        // Every box that cuts this element's drawing: its own (line clamp, truncate) and each ancestor's (scrollers, clipped cards).
+        const clips = (el) => { const out = []; for (let q = el; q && q !== document.body; q = q.parentElement) { const cs = getComputedStyle(q); if (cs.overflowX !== "visible" || cs.overflowY !== "visible") out.push(q.getBoundingClientRect()); } return out; };
         const items = [];
         let n = 0;
         for (const el of Array.from(document.querySelectorAll("body *"))) {
           if (el.ownerSVGElement || el.tagName === "svg" || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "OPTION") continue;
           const nodes = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim());
           if (!nodes.length || !vis(el) || fixedOrAbs(el)) continue;
-          const c = clip(el);
+          const cl = clips(el);
           const boxes = [];
           for (const x of nodes) {
             const range = document.createRange();
             range.selectNodeContents(x);
             for (const r of Array.from(range.getClientRects())) {
-              if (r.width <= 1 || r.height <= 1) continue;
-              if (c && (r.right <= c.left || r.left >= c.right || r.bottom <= c.top || r.top >= c.bottom)) continue; // scrolled out of its own box
-              boxes.push({ left: r.left, top: r.top + scrollY, right: r.right, bottom: r.bottom + scrollY });
+              let b = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+              for (const c of cl) b = { left: Math.max(b.left, c.left), top: Math.max(b.top, c.top), right: Math.min(b.right, c.right), bottom: Math.min(b.bottom, c.bottom) };
+              if (b.right - b.left <= 2 || b.bottom - b.top <= 2) continue; // not drawn: scrolled or clamped out of its box
+              // A line of text is drawn inside its font's box; tight leading lets two such boxes share a few px with no ink touching.
+              const trim = (b.bottom - b.top) * 0.18;
+              boxes.push({ left: b.left, top: b.top + trim + scrollY, right: b.right, bottom: b.bottom - trim + scrollY });
             }
           }
           if (!boxes.length) continue;
@@ -215,17 +230,20 @@ try {
           if (meet(sorted[i].it, sorted[j].it)) { entry.overlaps.push({ a: sorted[i].it.text.slice(0, 50), b: sorted[j].it.text.slice(0, 50), in: sorted[i].it.tid, ids: [sorted[i].it.id, sorted[j].it.id] }); if (entry.overlaps.length >= 30) break; }
         }
       }
-      // A cropped picture of each finding (the nearest row, cell or card around it), at most eight a tab.
-      const shots = [...entry.starved.map((s) => s.id), ...entry.overlaps.map((o) => o.ids[0])].slice(0, 8);
-      for (const [k, id] of shots.entries()) {
-        const box = p.locator(`[data-scan-id="${id}"]`).locator("xpath=ancestor-or-self::*[self::li or self::tr or self::table or contains(@class,'rounded') or contains(@class,'grid') or contains(@class,'flex')][1]");
-        await box.first().screenshot({ path: `${SWEEP}/${t}-${k + 1}.png`, timeout: 8000 }).catch(() => {});
-      }
+      // A picture of each finding with the screen around it (full width, 60 px above and below), at most ten a tab.
+      const byId = new Map(found.items.map((it) => [it.id, it]));
+      const shots = [...entry.starved.map((s) => [s.id]), ...entry.overlaps.map((o) => o.ids)].slice(0, 10);
       await p.evaluate(() => window.scrollTo(0, 0));
+      for (const [k, ids] of shots.entries()) {
+        const bx = ids.flatMap((id) => byId.get(id)?.boxes ?? []);
+        if (!bx.length) continue;
+        const y0 = Math.max(0, Math.min(...bx.map((x) => x.top)) - 60), y1 = Math.min(found.height, Math.max(...bx.map((x) => x.bottom)) + 60);
+        await p.screenshot({ path: `${SWEEP}/${t}-${k + 1}.png`, fullPage: true, clip: { x: 0, y: y0, width: 390, height: Math.max(40, y1 - y0) } }).catch(() => {});
+      }
       await p.screenshot({ path: `${SWEEP}/${t}-open-390.png`, fullPage: true }).catch(() => {});
     } catch (e) { entry.error = String((e && e.message) || e).split("\n")[0]; }
     sweep.push(entry);
-    console.log(`phone sweep ${t}: opened ${entry.opened} sections and ${entry.details} details, ${entry.textElements ?? 0} texts, starved ${entry.starved.length}, overlaps ${entry.overlaps.length}, overflowX ${entry.docOverflowX ?? "?"}${entry.error ? ", error " + entry.error : ""}`);
+    console.log(`phone sweep ${t}: opened ${entry.opened} sections, ${entry.expanders ?? 0} expanders and ${entry.details} details, ${entry.textElements ?? 0} texts, starved ${entry.starved.length}, overlaps ${entry.overlaps.length}, overflowX ${entry.docOverflowX ?? "?"}${entry.error ? ", error " + entry.error : ""}`);
     for (const s of entry.starved.slice(0, 12)) console.log(`  starved ${s.width}px x ${s.lines} lines in [${s.in}] <${s.tag}> "${s.text.slice(0, 70)}"`);
     for (const o of entry.overlaps.slice(0, 12)) console.log(`  overlap in [${o.in}] "${o.a}" x "${o.b}"`);
   }

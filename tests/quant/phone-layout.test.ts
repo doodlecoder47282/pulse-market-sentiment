@@ -59,3 +59,38 @@ test("the flow card stacks its row on a phone and returns to one line from 768 p
   assert.ok(!/grid-cols-\[auto_1fr_auto\]/.test(card), "the three-column row that starved the middle is gone");
   assert.ok(!/absolute/.test(card), "nothing in the row is positioned over anything else");
 });
+
+test("rows with a level or ticker on the left and a tag on the right give the sentence its own line on a phone", () => {
+  const levels = readFileSync(new URL("../../client/src/components/ChartLevelsCard.tsx", import.meta.url), "utf8");
+  // The reader's own levels: level | tag | remove on line one; the note spans all three columns under them.
+  assert.match(levels, /className="grid grid-cols-\[minmax\(0,1fr\)_auto_44px\][^"]* sm:grid-cols-\[64px_minmax\(0,1fr\)_auto_28px\]" data-testid=\{`chart-level-\$\{c\.level\}`\}/);
+  assert.match(levels, /className="order-4 col-span-3 min-w-0 [^"]*sm:order-2 sm:col-span-1" data-testid=\{`chart-level-note-/);
+  // The board's levels: level | tag on line one; the note spans both under them.
+  assert.match(levels, /className="grid grid-cols-\[minmax\(0,1fr\)_auto\][^"]* sm:grid-cols-\[64px_minmax\(0,1fr\)_auto\]" data-testid=\{`chart-level-auto-/);
+  assert.ok(!/"grid grid-cols-\[64px_minmax\(0,1fr\)_auto(_44px)?\] items-center/.test(levels), "no phone row keeps the note between the level and the tag");
+  const log = readFileSync(new URL("../../client/src/components/SetupLogCard.tsx", import.meta.url), "utf8");
+  assert.match(log, /className="grid grid-cols-\[minmax\(0,1fr\)_auto\][^"]* sm:grid-cols-\[auto_minmax\(0,1fr\)_auto\]"/);
+  assert.match(log, /className="order-3 col-span-2 min-w-0 [^"]*sm:order-2 sm:col-span-1"/);
+});
+
+test("every data table on the Regime and Edge Lab tabs that had no scroll box now sits in one", () => {
+  for (const f of ["JPMCollarPanel.tsx", "edgelab/IvRvPanel.tsx"]) {
+    const src = readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
+    const tables = (src.match(/<table/g) ?? []).length;
+    assert.ok(tables >= 1 && (src.match(/hscroll-contain/g) ?? []).length >= tables, f);
+  }
+});
+
+test("cases the 390 px sweep measured on the sample edition (2026-12-07) are fixed where they were drawn", () => {
+  const read = (f: string) => readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
+  // Chart tab, pivot magnets: "+ Quarterly resistance 3, 45-day ceiling" was a 71 px column four lines deep.
+  const outlook = read("TickerOutlookCard.tsx");
+  assert.match(outlook, /className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0\.5 text-xs"\s+data-testid=\{`pivot-\$\{l\.label\}`\}/);
+  assert.match(outlook, /className="order-3 min-w-0 basis-full [^"]*sm:order-2 sm:flex-1 sm:basis-0" data-testid=\{`pivot-stacked-/);
+  // Models tab, chain audit tables: "loaded 1:45:55 PM ET" was a 49 px cell three lines deep; the table scrolls in its own box.
+  const audit = read("ChainAudit.tsx");
+  assert.equal((audit.match(/<span className="whitespace-nowrap text-\[11px\] text-muted-foreground">loaded \{fmtClockET\(data\.asOf\)\} ET<\/span>/g) ?? []).length, 2);
+  assert.ok(!/<span className="text-\[11px\] text-muted-foreground">loaded /.test(audit));
+  // Cosmos tab: five sub-tab names printed over each other; each tab now keeps its width and the strip scrolls.
+  assert.match(read("CosmosPanel.tsx"), /\.cosmos-panel \.cm-sub-tab \{ flex: 0 0 auto; white-space: nowrap; \}/);
+});

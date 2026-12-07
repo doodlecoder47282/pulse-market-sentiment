@@ -133,10 +133,11 @@ export default function SetupLogCard() {
               <div className="space-y-1" data-testid="setup-log-recent">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">recent</div>
                 {d.recent.map((r) => (
-                  <div key={r.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded bg-muted/10 px-2 py-1 text-[11px]">
-                    <span className="font-mono font-semibold">{r.symbol}</span>
-                    <span className="whitespace-normal break-words text-muted-foreground">{KIND_TEXT[r.kind] ?? r.kind} at {fmtPx(r.spot)} · target {fmtPx(r.target)} · invalidation {fmtPx(r.invalidation)} · {fmtTime(r.detectedAt)}</span>
-                    <span className={`font-mono tabular-nums ${STATUS_CLS[r.status] ?? ""}`}>{r.status}{r.netPct != null ? ` ${fmtPct(r.netPct)}` : ""}</span>
+                  // Phone: the ticker and the outcome on one line, the sentence under them at full width. From 640 px, one line.
+                  <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded bg-muted/10 px-2 py-1 text-[11px] sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+                    <span className="order-1 font-mono font-semibold">{r.symbol}</span>
+                    <span className="order-3 col-span-2 min-w-0 whitespace-normal break-words text-muted-foreground sm:order-2 sm:col-span-1">{KIND_TEXT[r.kind] ?? r.kind} at {fmtPx(r.spot)} · target {fmtPx(r.target)} · invalidation {fmtPx(r.invalidation)} · {fmtTime(r.detectedAt)}</span>
+                    <span className={`order-2 font-mono tabular-nums sm:order-3 ${STATUS_CLS[r.status] ?? ""}`}>{r.status}{r.netPct != null ? ` ${fmtPct(r.netPct)}` : ""}</span>
                   </div>
                 ))}
               </div>

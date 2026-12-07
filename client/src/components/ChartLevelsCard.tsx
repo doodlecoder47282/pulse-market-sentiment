@@ -132,14 +132,15 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
               {autoChecks.map((c) => {
                 const t = TAG[c.tag];
                 return (
-                  <li key={c.level} className="grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 rounded-md bg-muted/10 px-2 py-1.5" data-testid={`chart-level-auto-${c.level}`}>
-                    <span className="font-mono text-sm font-semibold tabular-nums">{fmt(c.level)}</span>
-                    <span className="whitespace-normal break-words text-[11px] text-muted-foreground">
+                  // Phone: the level and its tag on one line, the note under them at full width (it was a 67 px column between the two). From 640 px, one line.
+                  <li key={c.level} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-md bg-muted/10 px-2 py-1.5 sm:grid-cols-[64px_minmax(0,1fr)_auto]" data-testid={`chart-level-auto-${c.level}`}>
+                    <span className="order-1 font-mono text-sm font-semibold tabular-nums">{fmt(c.level)}</span>
+                    <span className="order-3 col-span-2 min-w-0 whitespace-normal break-words text-[11px] text-muted-foreground sm:order-2 sm:col-span-1">
                       <span className="mr-1 text-foreground">{autoLabel(c.level)}</span>
                       {c.side !== "unknown" && <span className="mr-1 font-mono uppercase">{c.side === "at" ? "ATM" : c.side}</span>}
                       {c.note}{c.insideStraddle === false ? " · outside the straddle range" : ""}
                     </span>
-                    <span className={`whitespace-nowrap rounded border px-1.5 py-px font-mono text-[11px] ${t.cls}`} title={t.title}>{t.text}</span>
+                    <span className={`order-2 whitespace-nowrap rounded border px-1.5 py-px font-mono text-[11px] sm:order-3 ${t.cls}`} title={t.title}>{t.text}</span>
                   </li>
                 );
               })}
@@ -156,14 +157,15 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
             {checks.map((c) => {
               const t = TAG[c.tag];
               return (
-                <li key={c.level} className="grid grid-cols-[64px_minmax(0,1fr)_auto_44px] items-center sm:grid-cols-[64px_minmax(0,1fr)_auto_28px] gap-2 rounded-md bg-muted/10 px-2 py-1.5" data-testid={`chart-level-${c.level}`}>
-                  <span className="font-mono text-sm font-semibold tabular-nums">{fmt(c.level)}</span>
-                  <span className="whitespace-normal break-words text-[11px] text-muted-foreground">
+                // Phone: level, tag and the remove button on one line, the note under them at full width. From 640 px, one line.
+                <li key={c.level} className="grid grid-cols-[minmax(0,1fr)_auto_44px] items-center gap-x-2 gap-y-1 rounded-md bg-muted/10 px-2 py-1.5 sm:grid-cols-[64px_minmax(0,1fr)_auto_28px]" data-testid={`chart-level-${c.level}`}>
+                  <span className="order-1 font-mono text-sm font-semibold tabular-nums">{fmt(c.level)}</span>
+                  <span className="order-4 col-span-3 min-w-0 whitespace-normal break-words text-[11px] text-muted-foreground sm:order-2 sm:col-span-1" data-testid={`chart-level-note-${c.level}`}>
                     {c.side !== "unknown" && <span className="mr-1 font-mono uppercase">{c.side === "at" ? "ATM" : c.side}</span>}
                     {c.note}{c.insideStraddle === false ? " · outside the straddle range" : ""}
                   </span>
-                  <span className={`whitespace-nowrap rounded border px-1.5 py-px font-mono text-[10px] ${t.cls}`} title={t.title} data-testid={`chart-level-tag-${c.level}`}>{t.text}</span>
-                  <button type="button" onClick={() => remove(c.level)} aria-label={`remove ${fmt(c.level)}`} className="flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-rose-300 sm:h-7 sm:w-7">
+                  <span className={`order-2 whitespace-nowrap rounded border px-1.5 py-px font-mono text-[10px] sm:order-3 ${t.cls}`} title={t.title} data-testid={`chart-level-tag-${c.level}`}>{t.text}</span>
+                  <button type="button" onClick={() => remove(c.level)} aria-label={`remove ${fmt(c.level)}`} className="order-3 flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:text-rose-300 sm:order-4 sm:h-7 sm:w-7">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </li>
