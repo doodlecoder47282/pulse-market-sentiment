@@ -16,7 +16,7 @@
 // in, an estimate from the VIX (the fear gauge) when they are not, a fixed stand-in when both are missing.
 // The odds beside each line are the odds of the graded event at that same price (server/calibration.ts):
 // bull = a close at or above the bull end, bear = a close at or below the bear end, base = neither, which is
-// a close between the two ends. The base line holds at the price because that is the centre of that range
+// a close between the two ends. The base line is drawn flat at the price because that is the centre of that range
 // and the base target the record has always stored. No level is a path end any more: levels are marked
 // lines, and one that sits past the move says by how much.
 //
@@ -123,6 +123,9 @@ export function upgradeLegacyPaths<T extends LegacyHorizonLike>(h: T): T {
     probabilityEvent: pathEventText(p.kind, targets),
   }));
   const pr = h.audit.scenarioProb;
+  // pTouch and pCloseBeyond are not carried over: the stored ones were for the old level-based ends, and a
+  // stored copy has no option curve to tell whether the touch rule of thumb applies at the new ends. So a
+  // redrawn copy shows no touch figure, which is the honest state.
   return {
     ...h,
     pathEnds: pathEndRule(),
@@ -135,5 +138,5 @@ export function upgradeLegacyPaths<T extends LegacyHorizonLike>(h: T): T {
 export function pathEventText(kind: PathKind, t: PathTargets): string {
   return kind === "bull" ? `close >= ${t.bull} (the bull path's end: the price plus one expected move)`
     : kind === "bear" ? `close <= ${t.bear} (the bear path's end: the price minus one expected move)`
-    : `close between ${t.bear} and ${t.bull} (neither; the base path holds at the price, ${t.base})`;
+    : `close between ${t.bear} and ${t.bull} (neither; the base path is drawn flat at the price, ${t.base})`;
 }

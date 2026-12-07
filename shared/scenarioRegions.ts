@@ -9,7 +9,7 @@
 // second set is gone and the three words carry one number each:
 //
 //   BULL  a close at or above the bull path's end  (the price plus one expected move of the view)
-//   BASE  a close between the two ends             (the base path holds at the price)
+//   BASE  a close between the two ends             (the base path is drawn flat at the price)
 //   BEAR  a close at or below the bear path's end  (the price minus one expected move)
 //
 // These are the events the calibration record grades (server/calibration.ts): nothing about it changed.

@@ -58,7 +58,7 @@ import GammaBasisStamp from "@/components/GammaBasisStamp";
 import { BacktestBadge, BacktestPanel, type BacktestHorizon } from "@/components/BacktestOverlay";
 import PivotProjection from "@/components/models/PivotProjection";
 import ModelPathChart from "@/components/models/ModelPathChart";
-import { oddsPlainNote, scenarioLine } from "@shared/modelChartWords";
+import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartWords";
 import { showFlipRow } from "@shared/modelChartLayout";
 import { LEAD_SKIP_KINDS, modelLead } from "@shared/modelLead";
 import ModelLeadBanner from "@/components/models/ModelLeadBanner";
@@ -533,7 +533,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
       {/* One set of odds: each is for the price its path ends at (bull: that price or higher; bear: that price or
           lower; base: between the two). Under bull and bear, the odds of touching that price before the view ends. */}
       <RailRow label={ro.bull.label} value={ro.bull.rangeText} sub={touchOddsText(horizon, "bull")} color={COLORS.bull} />
-      <RailRow label={ro.base.label} value={ro.base.rangeText} sub="the base path holds at the price" color={COLORS.base} />
+      <RailRow label={ro.base.label} value={ro.base.rangeText} sub="the base path is drawn flat at the price now" color={COLORS.base} />
       <RailRow label={ro.bear.label} value={ro.bear.rangeText} sub={touchOddsText(horizon, "bear")} color={COLORS.bear} />
 
       {/* Downside */}
@@ -768,7 +768,8 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
 function touchOddsText(h: ModelHorizon, kind: "bull" | "bear"): string | undefined {
   const p = h.paths.find((x) => x.kind === kind);
   if (!p || p.probabilitySource !== "risk-neutral-implied") return undefined;
-  return p.pTouch != null ? `touches it at some point ${Math.round(p.pTouch * 100)}%` : p.touchWithheld ? `touch not stated: ${p.touchWithheld}` : undefined;
+  // The figure is twice the printed close odds, with "about" and the rule named (shared/modelChartWords.ts touchOddsWords).
+  return p.pTouch != null ? touchOddsWords(h.audit.scenarioProb[kind]) ?? undefined : p.touchWithheld ? `touch not stated: ${p.touchWithheld}` : undefined;
 }
 
 function scenarioSourceLabel(src: ModelAudit["scenarioProbSource"]): string {
@@ -1342,7 +1343,7 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
           {a.closeTargets.base && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.base}55`, background: `${COLORS.base}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.base }} />
-              <span className="uppercase tracking-wide" style={{ color: COLORS.base }}>Base</span>
+              <span className="uppercase tracking-wide" style={{ color: COLORS.base }} title="The base path is drawn flat at the price now">Base (flat)</span>
               <span className="font-semibold text-foreground">{fmtK(a.closeTargets.base.price)}</span>
               <span className="text-muted-foreground" data-testid="close-chip-odds-base">{chipOdds("base")}</span>
             </div>
@@ -1397,7 +1398,9 @@ function tapeShown(horizon: Horizon, symbol: string): boolean {
 
 /**
  * The freshest price already on the page for the lead banner: the tape's last price when the tape is on this
- * view and its read is newer than the model's, else the model's own price at the model's read time.
+ * view and its read is newer than the model's, else the model's own price at the model's read time. It keeps
+ * the last tape read if the tape stops answering; the banner judges the price's age itself (leadStatus, nowMs)
+ * and stops saying LIVE once it is more than two minutes old.
  */
 export function freshestPrice(modelSpot: number, modelAtMs: number, tape: IntradayTape | null | undefined): { price: number; atMs: number; from: "tape" | "model" } {
   const last = tape?.candles?.length ? tape.candles[tape.candles.length - 1] : null;
@@ -2289,6 +2292,8 @@ export default function ModelsPanel() {
             status={{
               session: data!.session, stale: (data as any).stale === true, chainStale: (active as any).chainStale ?? null,
               levelsAtMs: (active as any).chainAsOfMs ?? active.audit.asOf * 1000, priceAtMs: livePrice.atMs, priceFrom: livePrice.from,
+              // The 30-second clock that already drives "UPDATED Xm ago": the pill stops saying LIVE when the price goes old.
+              nowMs: now,
             }}
           />
         </ErrorBoundary>

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  LEAD_SKIP_KINDS, ON_LEVEL_FRACTION, contrastRatio, dimLabelColor, leadPoints, leadStatus, leadWords, modelLead, sentenceName,
+  LEAD_SKIP_KINDS, ON_LEVEL_FRACTION, PRICE_OLD_MS, contrastRatio, dimLabelColor, leadPoints, leadStatus, leadWords, modelLead, sentenceName,
 } from "../../shared/modelLead";
 import { defineLevel } from "../../shared/levelGlossary";
 import { MODEL_LEVEL_WORDS, modelLevelTagFor } from "../../shared/modelLevelWords";
@@ -95,6 +95,32 @@ test("honest states: no levels, no price, market closed, not current; the read t
   assert.match(monday.line, /Price 9:35 AM ET, Monday, December 7, 2026\. Levels read 4:00 PM ET, Friday, December 4, 2026\./);
   assert.match(leadStatus({ session: "live", levelsAtMs: null, priceAtMs: null, priceFrom: "model", hasLevels: true }).line, /The time the levels were read did not come through\./);
   for (const s of [live, closed, stored, oldChain, none, monday]) clean(s.line);
+});
+
+test("a price more than two minutes old in the session is not called LIVE", () => {
+  const at = (h: number, m: number, s = 0) => Date.UTC(2026, 11, 7, h + 5, m, s);
+  assert.equal(PRICE_OLD_MS, 120_000);
+  const base = { session: "live" as const, levelsAtMs: at(14, 15), priceAtMs: at(14, 41), priceFrom: "tape" as const, hasLevels: true };
+  assert.equal(leadStatus({ ...base, nowMs: at(14, 42, 59) }).pill, "LIVE", "under two minutes: live");
+  assert.equal(leadStatus({ ...base, nowMs: at(14, 43, 0) }).pill, "LIVE", "exactly two minutes: still live");
+  // The tape stopped answering: the last price is kept, and the pill says how old it is.
+  const old = leadStatus({ ...base, nowMs: at(14, 48, 30) });
+  assert.deepEqual([old.state, old.pill], ["price-old", "PRICE 7 MIN OLD"]);
+  assert.equal(old.line, "The price is 7 minutes old: the price feed on this page has not answered since then. Price 2:41 PM ET. Levels read 2:15 PM ET, Monday, December 7, 2026.");
+  // A view with no tape takes the model's price, which is as old as the last build.
+  const model = leadStatus({ ...base, priceFrom: "model", priceAtMs: at(14, 15), nowMs: at(14, 33) });
+  assert.equal(model.pill, "PRICE 18 MIN OLD");
+  assert.match(model.line, /^The price is 18 minutes old: this view takes its price from the model's last build\. Price from the same read\. Levels read 2:15 PM ET/);
+  // The other states outrank it, and without a clock the age is not judged.
+  assert.equal(leadStatus({ ...base, session: "last-close", nowMs: at(20, 0) }).pill, "MARKET CLOSED");
+  assert.equal(leadStatus({ ...base, stale: true, nowMs: at(14, 48) }).pill, "NOT CURRENT");
+  assert.equal(leadStatus({ ...base }).pill, "LIVE");
+  assert.equal(leadStatus({ ...base, priceAtMs: null, nowMs: at(14, 48) }).pill, "LIVE", "no price time: said in the line, not guessed in the pill");
+  clean(old.line); clean(model.line);
+  // Wiring: the clock is the tab's existing 30-second tick, not a new loop.
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /nowMs: now,/);
+  assert.equal(panel.split("setInterval(").length - 1, 1, "one clock on the tab, as before");
 });
 
 test("every level the banner can name has a definition to tap and a hedged line", () => {

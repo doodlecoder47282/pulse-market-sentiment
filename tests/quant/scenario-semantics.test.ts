@@ -66,7 +66,8 @@ test("models and card: each path's close range is the graded event at its own en
   const c = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(c, /const bullRange = `\$\{fmtK\(bullTgt \* 0\.998\)\}/, "no +-0.2% band presented as the region");
   assert.match(c, /touch not stated: \$\{p\.touchWithheld\}/);
-  assert.match(c, /<RailRow label=\{ro\.base\.label\} value=\{ro\.base\.rangeText\} sub="the base path holds at the price"/);
+  assert.match(c, /<RailRow label=\{ro\.base\.label\} value=\{ro\.base\.rangeText\} sub="the base path is drawn flat at the price now"/);
+  assert.match(c, /p\.pTouch != null \? touchOddsWords\(h\.audit\.scenarioProb\[kind\]\)/, "the rail's touch figure is labelled a rule of thumb and worked from the printed odds");
   assert.doesNotMatch(c, /MAGNET|magnet path|Magnet/);
 });
 

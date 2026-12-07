@@ -76,6 +76,9 @@ test("a build stored before the rule is redrawn on it from figures it already ho
   assert.equal(up.paths[0].probabilitySource, "risk-neutral-implied");
   assert.deepEqual(up.audit.closeTargets, { bull: { price: TARGETS.bull, prob: 16 }, base: { price: SPOT, prob: 68 }, bear: { price: TARGETS.bear, prob: 16 } });
   assert.deepEqual(up.levels, legacy.levels, "the far level is still a level");
+  // A stored copy's touch figures were for the old ends and it holds no curve to redo them: none is shown.
+  const withTouch = upgradeLegacyPaths({ ...legacy, paths: legacy.paths.map((p) => ({ ...p, pTouch: 0.4, pCloseBeyond: 0.2 })) });
+  for (const p of withTouch.paths) assert.ok(!("pTouch" in p) && !("pCloseBeyond" in p), `${p.kind}: no stale touch figure`);
   assert.deepEqual(up.audit.scenarioTargets, legacy.audit.scenarioTargets, "what the record grades is untouched");
   assert.equal(legacy.paths[0].target, 7412, "the stored copy is not changed in place");
   assert.equal(upgradeLegacyPaths(up), up, "already on the rule: returned as it came");
@@ -84,7 +87,7 @@ test("a build stored before the rule is redrawn on it from figures it already ho
   assert.equal(usableTargets({ bull: 7300, base: 7300, bear: 7198 }), false);
   assert.deepEqual(pathEndRule(), { rule: PATH_END_RULE, version: PATH_END_RULE_VERSION });
   assert.equal(pathEventText("bull", TARGETS), "close >= 7300.12 (the bull path's end: the price plus one expected move)");
-  assert.match(pathEventText("base", TARGETS), /^close between 7198\.12 and 7300\.12 \(neither; the base path holds at the price, 7249\.12\)$/);
+  assert.match(pathEventText("base", TARGETS), /^close between 7198\.12 and 7300\.12 \(neither; the base path is drawn flat at the price, 7249\.12\)$/);
 });
 
 test("the server draws the paths to the audit's targets with the audit's odds, marks the build, and the record is untouched", () => {

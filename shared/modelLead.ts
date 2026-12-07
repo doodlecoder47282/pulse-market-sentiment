@@ -148,11 +148,20 @@ export interface LeadStatusIn {
   priceAtMs: number | null | undefined;
   priceFrom: "tape" | "model";
   hasLevels: boolean;
+  /**
+   * The time now (epoch ms). With it, a price more than PRICE_OLD_MS old in the session is not called LIVE:
+   * the tape can stop answering and the last price would otherwise sit under a LIVE pill for as long as the
+   * page stays open. Left out, the price's age is not judged.
+   */
+  nowMs?: number | null;
 }
+
+/** A price older than this in the session is not LIVE (two minutes: eight missed 15-second tape reads). Hand-set. */
+export const PRICE_OLD_MS = 2 * 60_000;
 export interface LeadStatus {
-  /** "live" | "closed" | "not-current" | "no-levels" */
-  state: "live" | "closed" | "not-current" | "no-levels";
-  /** Short capitals for the pill: "LIVE", "MARKET CLOSED", "NOT CURRENT", "NO LEVELS". */
+  /** "live" | "price-old" | "closed" | "not-current" | "no-levels" */
+  state: "live" | "price-old" | "closed" | "not-current" | "no-levels";
+  /** Short capitals for the pill: "LIVE", "PRICE 7 MIN OLD", "MARKET CLOSED", "NOT CURRENT", "NO LEVELS". */
   pill: string;
   /** One plain line under the banner; always carries the read time when there is one. */
   line: string;
@@ -173,6 +182,14 @@ export function leadStatus(i: LeadStatusIn): LeadStatus {
     return { state: "not-current", pill: "NOT CURRENT", line: `Not current: ${i.stale ? "this is a stored build, shown because the live one did not come through" : "the option prices behind these levels are past their age limit"}. ${times}` };
   }
   if (i.session !== "live") return { state: "closed", pill: "MARKET CLOSED", line: `Market closed: levels from the last session. ${times}` };
+  // In the session a price is only LIVE while it is fresh. The tape re-reads every 15 seconds; the model's own
+  // price is as old as its last build (up to 30 minutes). Either way the pill says how old, in whole minutes.
+  const age = pr != null && fin(i.nowMs) ? i.nowMs - pr : null;
+  if (age != null && age > PRICE_OLD_MS) {
+    const min = Math.floor(age / 60_000);
+    const why = i.priceFrom === "tape" ? "the price feed on this page has not answered since then" : "this view takes its price from the model's last build";
+    return { state: "price-old", pill: `PRICE ${min} MIN OLD`, line: `The price is ${min} minutes old: ${why}. ${times}` };
+  }
   return { state: "live", pill: "LIVE", line: times };
 }
 

@@ -146,13 +146,13 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const nearest = nearestKind !== undefined ? nearestKind : modelLead(px, candidates).nearest?.kind ?? null;
   const type = phone ? TYPE_PHONE : TYPE_WIDE;
   const LEVEL_ROW = type.nameLine + type.priceLine + 1;
-  const endLabelH = type.nameLine * 2 + 2;
+  const endLabelH = (e: (typeof ends)[number]) => type.nameLine * (e.label.aim2 ? 3 : 2) + 2;
   const pastOf = (l: ChartLevel) => levelPastMove(pointsOutsideMove(l.price, spot, hasMove ? move : null));
   /** A level's label: name and price, one more line when it sits past the move, and the NEAREST tag's row. */
   const levelH = (l: ChartLevel) => LEVEL_ROW + (pastOf(l) ? type.nameLine : 0) + (l.kind === nearest ? NEAR_TAG_H : 0);
   const nameStyle = { fontSize: type.name, lineHeight: `${type.nameLine}px` };
   const priceStyle = { fontSize: type.price, lineHeight: `${type.priceLine}px` };
-  const fixedH = ends.length * (endLabelH + LABEL_GAP) + LEVEL_ROW + LABEL_GAP + NEAR_TAG_H;
+  const fixedH = ends.reduce((sum, e) => sum + endLabelH(e) + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP + NEAR_TAG_H;
   // A wide chart names as many as fit, counting each as if it carried the "past the move" line.
   const capacity = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW + type.nameLine, LABEL_GAP, 12);
   // The nearest level is always among the named ones, so exactly one name carries the tag.
@@ -175,7 +175,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   // Gutter labels: path ends, the price, and the named levels, spaced so none touches another.
   const labelIn: LabelIn[] = [
-    ...ends.map((e) => ({ id: `path:${e.path.kind}`, y: yOf(e.path.target), h: endLabelH })),
+    ...ends.map((e) => ({ id: `path:${e.path.kind}`, y: yOf(e.path.target), h: endLabelH(e) })),
     { id: "price", y: yOf(px), h: LEVEL_ROW },
     ...shown.map((l) => ({ id: `level:${l.kind}`, y: yOf(l.price), h: levelH(l) })),
   ];
@@ -260,7 +260,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               <line x1={plotL} x2={plotR} y1={yOf(px)} y2={yOf(px)} stroke={PRICE_COLOR} strokeOpacity={0.75} strokeWidth={1} />
               {placed.get("price") && <line x1={plotR} y1={yOf(px)} x2={labelX - 3} y2={(placed.get("price") as { labelY: number }).labelY} stroke={PRICE_COLOR} strokeOpacity={0.8} strokeWidth={1} />}
 
-              {/* Paths: each one whole, from the price to its end at the edge of the move (the base path holds at the price). */}
+              {/* Paths: each one whole, from the price to its end at the edge of the move (the base path is drawn flat at the price). */}
               {ends.map((e) => {
                 const k = e.path.kind, c = PATH_COLOR[k];
                 const d = e.path.waypoints.map((w, i) => `${i ? "L" : "M"} ${xOf(w.t).toFixed(1)} ${yOf(w.price).toFixed(1)}`).join(" ");
@@ -294,6 +294,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                 <>
                   <span className="block whitespace-nowrap font-semibold" style={{ ...nameStyle, color: PATH_COLOR[e.path.kind] }}>{e.label.head}</span>
                   <span className={`block whitespace-nowrap text-slate-300 ${defined ? "underline decoration-dotted decoration-slate-500 underline-offset-2" : ""}`} style={nameStyle}>{e.label.aim}</span>
+                  {e.label.aim2 && <span className="block whitespace-nowrap text-slate-300" style={nameStyle}>{e.label.aim2}</span>}
                 </>
               );
               return (

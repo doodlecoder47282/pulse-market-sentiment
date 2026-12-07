@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   chartPoints, chartPrice, fullDate, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, movePeriod, oddsPlainNote,
-  pathEndIs, pathEndLabel, pathLegendLine, pathName, pathsCaption, scenarioLine,
+  pathEndIs, pathEndLabel, pathLegendLine, pathName, pathsCaption, scenarioLine, touchOddsWords,
 } from "../../shared/modelChartWords";
 import { defineLevel } from "../../shared/levelGlossary";
 import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
@@ -22,11 +22,13 @@ test("a path's end says its value, that it is the edge of the move, and the odds
   const bull = { ...live, kind: "bull" as const, target: 7300, pct: 16 };
   const base = { ...live, kind: "base" as const, target: 7249, pct: 68 };
   const bear = { ...live, kind: "bear" as const, target: 7198, pct: 16 };
-  assert.deepEqual(pathEndLabel(bull), { head: "BULL PATH 7,300", aim: "top of the move" });
-  assert.deepEqual(pathEndLabel(base), { head: "BASE PATH 7,249", aim: "holds at the price" });
-  assert.deepEqual(pathEndLabel(bear), { head: "BEAR PATH 7,198", aim: "bottom of the move" });
+  assert.deepEqual(pathEndLabel(bull), { head: "BULL PATH 7,300", aim: "top of the move", aim2: null });
+  // Review, 2026-12-07: "holds at the price" read as a forecast that the price holds. The line is drawn flat.
+  assert.deepEqual(pathEndLabel(base), { head: "BASE PATH 7,249", aim: "drawn flat", aim2: "at the price now" });
+  assert.equal(pathEndIs("base", "0dte-straddle"), "drawn flat at the price now");
+  assert.deepEqual(pathEndLabel(bear), { head: "BEAR PATH 7,198", aim: "bottom of the move", aim2: null });
   assert.equal(pathLegendLine(bull), "Bull path ends at 7,300: the price plus the session's priced move of 51 points. Option prices imply 16% odds of a close at or above it. Not a forecast.");
-  assert.equal(pathLegendLine(base), "Base path holds at the price, 7,249. Option prices imply 68% odds of a close between 7,198 and 7,300. Not a forecast.");
+  assert.equal(pathLegendLine(base), "Base path is drawn flat at the price now, 7,249. Option prices imply 68% odds of a close between 7,198 and 7,300. Not a forecast.");
   assert.equal(pathLegendLine(bear), "Bear path ends at 7,198: the price minus the session's priced move of 51 points. Option prices imply 16% odds of a close at or below it. Not a forecast.");
   // A move that is an estimate from the fear gauge says so, on the label and in the sentence; hand-set odds say they are hand-set.
   const est = { kind: "bull" as const, target: 7317, move: 68, moveSource: "vix-scaled" as const, horizon: "weekly" as const, pct: 30, oddsSource: "hand-set-heuristic" as const };
@@ -46,14 +48,20 @@ test("a scenario line names the path's end, the odds of that price, and the mark
   const live = { spot: 7249, move: 51, moveSource: "0dte-straddle" as const, horizon: "daily" as const, bullEnd: 7300, bearEnd: 7198, oddsSource: "risk-neutral-implied" as const };
   assert.equal(
     scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: 0.32, past: [{ name: "CEILING", price: 7330 }, { name: "UPSIDE TARGET", price: 7348 }] }),
-    "BULL path · ends at 7,300, the top of the session's priced move (51 points above the price) · a close at or above it: 16% (what option prices imply, not a forecast) · touches it at some point: 32% · marked levels past it: ceiling 7,330 (30 pts past the move), upside target 7,348 (48 pts past the move)");
-  assert.equal(scenarioLine({ ...live, kind: "base", target: 7249, pct: 68 }), "BASE path · holds at the price, 7,249 · a close between 7,198 and 7,300: 68% (what option prices imply, not a forecast)");
+    "BULL path · ends at 7,300, the top of the session's priced move (51 points above the price) · a close at or above it: 16% (what option prices imply, not a forecast) · touches it at some point: about 32% (roughly twice the close odds; a rule of thumb that holds only when option prices are centred on the price) · marked levels past it: ceiling 7,330 (30 pts past the move), upside target 7,348 (48 pts past the move)");
+  assert.equal(scenarioLine({ ...live, kind: "base", target: 7249, pct: 68 }), "BASE path · drawn flat at the price now, 7,249 · a close between 7,198 and 7,300: 68% (what option prices imply, not a forecast)");
   assert.equal(
     scenarioLine({ ...live, kind: "bear", target: 7198, pct: 16, touchWithheld: "option prices lean to one side of the current price", past: [{ name: "FLOOR", price: 7161 }] }),
     "BEAR path · ends at 7,198, the bottom of the session's priced move (51 points below the price) · a close at or below it: 16% (what option prices imply, not a forecast) · touch odds not stated: option prices lean to one side of the current price · marked levels past it: floor 7,161 (37 pts past the move)");
   const hand = scenarioLine({ ...live, kind: "bull", target: 7300, pct: 30, oddsSource: "hand-set-heuristic", moveSource: "vix-scaled", pTouch: 0.5 });
   assert.equal(hand, "BULL path · ends at 7,300, the top of the session's estimated move (51 points above the price) · a close at or above it: 30% (hand-set, not read from option prices)");
-  for (const s of [hand]) { clean(s); assert.doesNotMatch(s, /\bwill\b|→|clears|breaks/); }
+  for (const s of [hand]) { clean(s); assert.doesNotMatch(s, /\bwill\b|→|clears|breaks|holds at/); }
+  // The touch figure is twice the percent printed beside it, never the server's unrounded figure: 16% never sits beside 31% or 33%.
+  assert.match(scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: 0.3349 }), /a close at or above it: 16% \(what option prices imply, not a forecast\) · touches it at some point: about 32% \(roughly twice the close odds;/);
+  assert.equal(touchOddsWords(16), "touches it at some point: about 32% (roughly twice the close odds; a rule of thumb that holds only when option prices are centred on the price)");
+  assert.match(touchOddsWords(60) ?? "", /about 100%/);
+  assert.equal(touchOddsWords(null), null);
+  assert.doesNotMatch(scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: null }), /touches/, "the server did not state it: no figure");
 });
 
 test("when the price line is a newer read than the model's price, the chart says which is which and when", () => {
