@@ -8,7 +8,9 @@
 // 3. (2026-12-07) Targets and spread strikes are held to the move options still price for the time left, and
 //    the brief names the time it was read in place of relative phrases.
 // 4. (2026-12-07) The enhancers' system prompt and message carry the move still priced and the rule
-//    (shared/eodEnhancer.ts).
+//    (server/eodEnhancer.ts).
+// 5. (2026-12-07, follow-up) A play whose spread cannot fit inside the move still priced is not printed and not saved
+//    (spreadGate); the enhancers' text check skips counts ("6,000 contracts") and reads "7.4k" prices.
 // Pure, no I/O.
 import { etDate, sessionCloseMs } from "./exchangeCalendar";
 import { etTime } from "./etTime";
@@ -141,15 +143,16 @@ export function stopText(side: "above" | "below", price: number, what: string | 
 
 /**
  * A light check on the enhancers' text before it is shown: every price in it (a four-digit number within 20% of
- * the index, so dates and times are left alone) that lies past the move still priced gets a note after the text:
- * "7,412 mentioned above lies 200 points past the move still priced." The text itself is not changed. Unchanged
- * when the move was not read.
+ * the index, so dates and times are left alone, or a "7.4k" / "7.41K" figure) that lies past the move still priced
+ * gets a note after the text: "7,412 mentioned above lies 200 points past the move still priced." The text itself
+ * is not changed. Unchanged when the move was not read. A number followed by contracts, shares, lots, trades or the
+ * word "traded" is a count, not a price, and is skipped: "6,000 contracts at the 7200 strike" checks 7200 only.
  */
 export function flagPastMove(text: string, spot: number, move: number | null | undefined): string {
   if (!text || !okNum(spot) || !okNum(move)) return text;
   const seen = new Map<number, number>();
-  for (const m of text.matchAll(/(?<![\d.])(?<!\d,)(\d{1,2},\d{3}|\d{4})(\.\d+)?(?!\d)(?!,\d)/g)) {
-    const p = Number(m[1].replace(/,/g, "") + (m[2] ?? ""));
+  for (const m of text.matchAll(PRICE_IN_TEXT)) {
+    const p = m[1] != null ? Number(m[1].replace(/,/g, "") + (m[2] ?? "")) : Number(m[3]) * 1000;
     if (!(Math.abs(p - spot) / spot <= 0.2)) continue;
     const over = pointsPastMove(p, spot, move);
     const k = Math.round(p);
@@ -159,6 +162,11 @@ export function flagPastMove(text: string, spot: number, move: number | null | u
   const notes = Array.from(seen.entries()).sort((a, b) => a[0] - b[0]).map(([p, over]) => `- ${whole(p)} mentioned above lies ${pastMovePhrase(over)} (about ${pts(move as number)} by the close).`);
   return `${text.trimEnd()}\n\n**Checked against the move still priced:**\n${notes.join("\n")}`;
 }
+/**
+ * A price in free text: "7,412", "7412", "7395.5" (groups 1 and 2) or "7.4k", "7.41K" (group 3, in thousands).
+ * Not part of a longer number on either side, and not followed by a word that makes it a count.
+ */
+const PRICE_IN_TEXT = /(?<![\d.])(?<!\d,)(?:(\d{1,2},\d{3}|\d{4})(\.\d+)?(?!\d)(?!,\d)(?!\.\d)|(\d{1,2}(?:\.\d{1,3})?)[kK](?![A-Za-z\d]))(?!\s*(?:contracts?|shares?|lots?|trades?|traded)\b)/gi;
 
 /**
  * The far strike of a spread held to the move still priced. `near` is the strike at the level, `far` the one
@@ -182,6 +190,28 @@ export function spreadInMove(kind: "debit" | "credit", near: number, far: number
   if (f === far) return base;
   const over = pointsPastMove(far, spot, move);
   return `${base} (far strike held inside the move still priced; ${over != null ? `${whole(far)}, the far strike the picker named, lies ${pastMovePhrase(over)}` : `the picker named ${whole(far)}`})`;
+}
+
+/** Whether a vertical spread from `near` toward `far` has both strikes inside the move still priced (spreadInMove prints one). True when the move was not read: the play is withheld then anyway. */
+export function spreadFitsMove(near: number, far: number, spot: number, move: number | null | undefined): boolean {
+  return farStrikeInMove(near, far, spot, move) != null;
+}
+
+/** "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern)." `readAt` as shared/mocPlay.ts moveReadAt says it. */
+export function noSpreadLine(move: number, readAt: string): string {
+  return `No play for the time left: no spread fits inside the move options price for the time left (about ${pts(move)} by the close, ${readAt}).`;
+}
+
+/**
+ * A play that passed the time-left gate, held also to its structure (review of 2026-12-07, follow-up). Seen at
+ * 3:40 PM with the call wall at 7,205 and 8 points priced: WALL REJECTION and its FLIP BREAKOUT alternate both read
+ * "Structure: no call spread with both strikes inside the move still priced" and still printed a trigger, target,
+ * stop and size, and the primary was saved. When the spread does not fit, the play is withheld like any other:
+ * not printed, not saved, the enhancers not asked. Unchanged when the gate already withholds or the spread fits.
+ */
+export function spreadGate<G extends { state: string; line: string; move: number | null }>(gate: G, fits: boolean, readAt: string): G {
+  if (gate.state !== "play" || gate.move == null || fits) return gate;
+  return { ...gate, state: "no_level", line: noSpreadLine(gate.move, readAt) } as G;
 }
 
 /**

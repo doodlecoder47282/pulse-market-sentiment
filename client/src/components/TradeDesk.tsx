@@ -1541,7 +1541,7 @@ function CopyButton({ text }: { text: string }) {
 
 // ─── Model output panel ────────────────────────────────────────────────────
 function ModelOutputPanel({
-  label, modelSlug, content, error, isLoading, note = null,
+  label, modelSlug, content, error, isLoading, note = null, copyLead = null,
 }: {
   label: string;
   modelSlug: string;
@@ -1550,6 +1550,8 @@ function ModelOutputPanel({
   isLoading: boolean;
   /** A plain, neutral line in place of the output (not an error): e.g. the enhancer was not asked because the brief has no play. */
   note?: string | null;
+  /** A line put ahead of the copied text only (not the shown text): the brief's read line, so a pasted copy carries its date and time. */
+  copyLead?: string | null;
 }) {
   return (
     <div className="flex-1 min-w-0">
@@ -1558,7 +1560,7 @@ function ModelOutputPanel({
           <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">{label}</span>
           <Badge variant="outline" className="font-mono text-[11px] text-muted-foreground">{modelSlug}</Badge>
         </div>
-        {content && <CopyButton text={content} />}
+        {content && <CopyButton text={copyLead ? `${copyLead}\n\n${content}` : content} />}
       </div>
       {isLoading && (
         <div className="space-y-2">
@@ -2028,6 +2030,7 @@ function EodPlayMaker() {
                 label="DETERMINISTIC BRIEF"
                 modelSlug="pulse-calc"
                 content={result?.deterministic ?? null}
+                copyLead={result?.meta?.readLine ?? null}
                 error={null}
                 isLoading={mutation.isPending}
               />
@@ -2039,6 +2042,7 @@ function EodPlayMaker() {
                       label="CLAUDE (enhancer)"
                       modelSlug="claude_sonnet_4_6"
                       content={result?.claude ?? null}
+                      copyLead={result?.meta?.readLine ?? null}
                       error={result?.errors?.claude ?? null}
                       note={enhancerNote}
                       isLoading={mutation.isPending}
@@ -2049,6 +2053,7 @@ function EodPlayMaker() {
                       label="GPT (enhancer)"
                       modelSlug="gpt_5_1"
                       content={result?.gpt ?? null}
+                      copyLead={result?.meta?.readLine ?? null}
                       error={result?.errors?.gpt ?? null}
                       note={enhancerNote}
                       isLoading={mutation.isPending}

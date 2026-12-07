@@ -1494,3 +1494,12 @@ An independent review of the branch found seven things; all are fixed on `feat/i
 5. **Stops past the move** say how far: "close above 7,260 (1D EM upper; 52 points past the move still priced)".
 6. **Read time.** When the chain carries no receive time, the brief says "read time not known" (it used the brief's own time).
 7. The Signals card's pin note and the Models tab's STRONGEST PIN definition no longer say "often drawn toward it and can stick there": "The price with the most calming positioning. Modelled dealer hedging damps moves most near it; how often the price stays there is not counted here." The duplicate read line is gone: the card shows it once above the brief.
+
+### 6. Follow-ups after merge (2026-12-07, `feat/into-the-close-followups`)
+
+After PR #339 merged (fb66aa43). Unit tests in `tests/quant/moc-play.test.ts`.
+
+1. **A play whose spread cannot fit is withheld.** At 3:40 PM with the call wall at 7,205 and about 8 points priced, WALL REJECTION and its FLIP BREAKOUT alternate both read "Structure: no call spread with both strikes inside the move still priced" and still printed a trigger, target, stop and size, and the primary was saved to the record. Now (`shared/mocBrief.ts` `spreadFitsMove`, `spreadGate`, `noSpreadLine`) such a primary is withheld like any other play: not printed, not saved, the enhancers not asked, and the brief says "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern)." An alternate whose spread does not fit prints its type and that sentence only.
+2. **Counts are not prices.** `flagPastMove` noted "6,000 contracts at the 7200 strike" as a price 6,000 past the move. A number followed by contracts, shares, lots, trades or "traded" is now skipped; the strike in the same sentence is still checked. "7.4k" and "7.41K" are read as 7,400 and 7,410.
+3. **KEY LEVELS rows** in the deterministic brief now end with the same clause the enhancers are asked to give when a level lies past the move: "212.0; Call Wall 7,412 lies 200 points past the move still priced". Both briefs agree.
+4. The Copy button on each brief puts the read line ("Read at 3:30 PM Eastern on Monday, December 7, 2026. ...") ahead of the copied text, so a pasted copy carries its date and time; the shown brief is unchanged. Comments that pointed to `shared/eodEnhancer.ts` now point to `server/eodEnhancer.ts`.

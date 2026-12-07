@@ -49,9 +49,9 @@ import { watchdogStatus } from "./cusumWatchdog";
 import { shieldStatus } from "./quoteShield";
 import { computeRND, type CallStrike } from "./breedenLitzenberger";
 import { sessionLengthAt } from "../shared/exchangeCalendar";
-import { briefReadLine, derivedTouchNote, flagPastMove, playWindowLine, spreadInMove, stopText, targetsInMove } from "../shared/mocBrief";
+import { briefReadLine, derivedTouchNote, flagPastMove, noSpreadLine, pastMoveText, playWindowLine, spreadFitsMove, spreadGate, spreadInMove, stopText, targetsInMove } from "../shared/mocBrief";
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "./eodEnhancer";
-import { timeLeftGate, triggerGate, type MocPlay, type TimeLeftGate } from "../shared/mocPlay";
+import { moveReadAt, timeLeftGate, triggerGate, type MocPlay, type TimeLeftGate } from "../shared/mocPlay";
 import { gradeMocPlays, mocRecord, saveMocPlay } from "./mocPlayRecord";
 import { dollarGexPerPct, flipInputs, FLIP_DIV_YIELD, FLIP_RATE, repricedFlipFromChain, type FlipWeight } from "./gammaProfile";
 import { schwabNum } from "./schwabChainRows";
@@ -1847,9 +1847,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     let gradable: MocPlay | null = null;
 
     // Helper to format a vertical spread string
-    // The far strike is held inside the move still priced, and the brief says so when it moved it.
-    const verticalBuy = (long: number, short: number, side: "call" | "put") => spreadInMove("debit", long, short, side, spx, mv);
-    const verticalSell = (short: number, long: number, side: "call" | "put") => spreadInMove("credit", short, long, side, spx, mv);
+    // The far strike is held inside the move still priced, and the brief says so when it moved it. A spread with no
+    // strike pair inside the move is remembered, and a play built on it is withheld (shared/mocBrief.ts spreadGate).
+    const noFit = new Set<string>();
+    const vertical = (kind: "debit" | "credit", near: number, far: number, side: "call" | "put") => {
+      const text = spreadInMove(kind, near, far, side, spx, mv);
+      if (!spreadFitsMove(near, far, spx, mv)) noFit.add(text);
+      return text;
+    };
+    const verticalBuy = (long: number, short: number, side: "call" | "put") => vertical("debit", long, short, side);
+    const verticalSell = (short: number, long: number, side: "call" | "put") => vertical("credit", short, long, side);
+    const fits = (p: { structure: string }) => !noFit.has(p.structure);
     const tgt = (entry: number, dir: "long" | "short", levels: Array<{ name: string; price: number }>) => targetsInMove(entry, dir, levels, spx, mv);
     // A stop says how far past the move still priced it lies when it does (shared/mocBrief.ts stopText).
     const stopAt = (side: "above" | "below", price: number, what: string | null = null) => stopText(side, price, what, spx, mv);
@@ -1993,8 +2001,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     // The mean-reversion primary is also held to its trigger and its stop, both set by the full-day 1D EM.
     if (mrTrigger) gate = triggerGate(gate, mrTrigger, spx, input.nowMs, input.pricedMove.readMs, "trigger");
     if (mrStop) gate = triggerGate(gate, mrStop, spx, input.nowMs, input.pricedMove.readMs, "stop");
+    // And to its structure: a play whose spread has no strike pair inside the move is not printed and not saved.
+    const readAt = moveReadAt(input.pricedMove.readMs, input.nowMs);
+    gate = spreadGate(gate, fits(primary), readAt);
     _lastMocGate = gate;
-    // An alternate is held to the same check as the primary.
+    const pricedMove = gate.move;
+    // An alternate is held to the same checks as the primary: its level, then its structure.
     const altsInReach = alternates.filter((a) => a.level == null || gate.move == null || Math.abs(a.level - spx) <= gate.move);
     const pricedLine = gate.move != null
       ? ` Options price about \u00b1${whole(gate.move)} points for the time left (the at-the-money call and put for today, together); the 1D EM is a full-day figure.`
@@ -2028,13 +2040,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     ].filter((t) => Math.abs(t.strike - spx) <= bandRange)
       .sort((a, b) => Math.abs(a.strike - spx) - Math.abs(b.strike - spx));
 
+    // A level past the move still priced is marked with how far past, as the enhancers are asked to (shared/mocBrief.ts pastMoveText).
+    const levelRow = (name: string, price: number, shown: string, role: string) => {
+      const past = pastMoveText(name, price, spx, mv);
+      return `| ${name} | ${shown} | ${role} | ${(price - spx).toFixed(1)}${past ? `; ${past}` : ""} |`;
+    };
     const levelRows: string[] = [
-      `| Call Wall | ${callWall.toFixed(0)} | dealer call-side wall | ${(callWall - spx).toFixed(1)} |`,
-      `| Put Wall | ${putWall.toFixed(0)} | dealer put-side wall | ${(putWall - spx).toFixed(1)} |`,
-      `| Zero Gamma | ${zeroGamma.toFixed(1)} | dealer gamma flip | ${(zeroGamma - spx).toFixed(1)} |`,
-      `| HVL | ${hvl.toFixed(0)} | highest gamma-vol strike | ${(hvl - spx).toFixed(1)} |`,
-      `| Gamma Flip | ${gammaFlip.toFixed(1)} | sign-change threshold | ${(gammaFlip - spx).toFixed(1)} |`,
-      ...weeklyTargets.map((t) => `| ${t.name} | ${t.strike.toFixed(0)} | ${t.role} | ${(t.strike - spx).toFixed(1)} |`),
+      levelRow("Call Wall", callWall, callWall.toFixed(0), "dealer call-side wall"),
+      levelRow("Put Wall", putWall, putWall.toFixed(0), "dealer put-side wall"),
+      levelRow("Zero Gamma", zeroGamma, zeroGamma.toFixed(1), "dealer gamma flip"),
+      levelRow("HVL", hvl, hvl.toFixed(0), "highest gamma-vol strike"),
+      levelRow("Gamma Flip", gammaFlip, gammaFlip.toFixed(1), "sign-change threshold"),
+      ...weeklyTargets.map((t) => levelRow(t.name, t.strike, t.strike.toFixed(0), t.role)),
     ];
 
     // Compose the markdown brief matching the LLM OUTPUT FORMAT contract.
@@ -2076,7 +2093,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       ``,
       `## ALTERNATE SETUPS`,
       ...(altsInReach.length
-        ? altsInReach.map((a, i) => `${i + 1}. ${a.type} (${a.direction}): ${a.structure}. Trigger: ${a.trigger}. Target: ${a.target}. Stop: ${a.stop}. Size: ${a.size}.`)
+        // An alternate whose spread does not fit inside the move prints the reason only: no trigger, target, stop or size.
+        ? altsInReach.map((a, i) => fits(a) || pricedMove == null
+          ? `${i + 1}. ${a.type} (${a.direction}): ${a.structure}. Trigger: ${a.trigger}. Target: ${a.target}. Stop: ${a.stop}. Size: ${a.size}.`
+          : `${i + 1}. ${a.type} (${a.direction}): ${noSpreadLine(pricedMove, readAt)}`)
         : [`None: no alternate is built on a level inside the move options price for the time left.`]),
       ]),
       notes && notes.trim() ? `\n_Trader notes: ${notes.trim()}_` : "",
@@ -2090,7 +2110,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Set by the builder above for the request that just ran it (the builder is synchronous).
   let _lastMocPlay: { label: { type: string; direction: string }; play: MocPlay | null; spot: number; move: number | null } | null = null;
 
-  // EOD_SYSTEM_PROMPT and the enhancers' message (enhancerBrief) live in shared/eodEnhancer.ts, with the move still priced and the rule.
+  // EOD_SYSTEM_PROMPT and the enhancers' message (enhancerBrief) live in server/eodEnhancer.ts, with the move still priced and the rule.
 
   /**
    * Third-order greek strikes computed LIVE from the Schwab chain.
@@ -2260,7 +2280,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (_lastMocPlay) saveMocPlay(_lastMocPlay.label, _lastMocPlay.play, _lastMocPlay.spot, eodNowMs, _lastMocPlay.move);
       // The enhancers are asked for a play too, so they are not called when the gate withholds one.
       const withheld = _lastMocGate && _lastMocGate.state !== "play" ? _lastMocGate.line : null;
-      // When they are called, they are sent the move still priced, its read time and the rule (shared/eodEnhancer.ts).
+      // When they are called, they are sent the move still priced, its read time and the rule (server/eodEnhancer.ts).
       const userBrief = enhancerBrief({
         nowMs: eodNowMs, qBucket, pricedMove: { move: pm.move, readMs: pm.readMs, why: pm.why },
         spx, vix, iv, qscore, gex, callWall, putWall, zeroGamma, hvl, gammaFlip,

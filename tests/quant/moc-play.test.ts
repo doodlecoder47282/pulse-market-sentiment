@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { gradeMocPlay, mocRecordLine, playAheadOfSpot, timeLeftGate, triggerGate, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../../shared/mocPlay";
-import { briefReadLine, derivedTouchNote, farStrikeInMove, flagPastMove, playWindowLine, spreadInMove, stopText, targetsInMove, NO_LEVEL_BEYOND } from "../../shared/mocBrief";
+import { gradeMocPlay, mocRecordLine, moveReadAt, playAheadOfSpot, timeLeftGate, triggerGate, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../../shared/mocPlay";
+import { briefReadLine, derivedTouchNote, farStrikeInMove, flagPastMove, noSpreadLine, pastMoveText, playWindowLine, spreadFitsMove, spreadGate, spreadInMove, stopText, targetsInMove, NO_LEVEL_BEYOND } from "../../shared/mocBrief";
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../../server/eodEnhancer";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { firstTargetBeyond } from "../../shared/mocBrief";
@@ -230,8 +230,9 @@ test("a play's target and spread are held to the move still priced, and a level 
   assert.equal(farStrikeInMove(7200, 7412, 7200, null), 7412, "no move given: unchanged (the play is withheld then anyway)");
   // The brief uses them for every structure and target, and grades the held target.
   const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(src, /const verticalBuy = \(long: number, short: number, side: "call" \| "put"\) => spreadInMove\("debit"/);
-  assert.match(src, /const verticalSell = \(short: number, long: number, side: "call" \| "put"\) => spreadInMove\("credit"/);
+  assert.match(src, /const text = spreadInMove\(kind, near, far, side, spx, mv\);/);
+  assert.match(src, /const verticalBuy = \(long: number, short: number, side: "call" \| "put"\) => vertical\("debit"/);
+  assert.match(src, /const verticalSell = \(short: number, long: number, side: "call" \| "put"\) => vertical\("credit"/);
   assert.doesNotMatch(src, /target: `HVL \$\{hvl|target: aboveZg \? `call wall|target: `back to HVL|targetsBeyond\(|firstTargetBeyond\(/);
   assert.match(src, /entry: gammaFlip, stop: gammaFlip, target: tgt\(gammaFlip/);
 });
@@ -336,4 +337,74 @@ test("derived touch figures measured on stand-ins say so", () => {
   assert.doesNotMatch(derivedTouchNote(t, 7200, 12, true), /stand-ins/);
   const td = readFileSync(new URL("../../server/targetDerivation.ts", import.meta.url), "utf8");
   assert.match(td, /dealerLevelsTested = getWalkForwardSummary\(\)\.dealerLevelsTested;/);
+});
+
+// Follow-ups to PR #339 (review of 2026-12-07).
+test("a play whose spread cannot fit inside the move is withheld, primary and alternate, and the primary is not saved", () => {
+  // The review's case: 3:40 PM, the S&P 500 at 7,200, the call wall at 7,205, about 8 points priced.
+  const nowMs = at(MON, 15 * 60 + 40);
+  const g = timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7205 }, move: 8, nowMs, moveReadMs: nowMs });
+  assert.equal(g.state, "play", "the wall itself is in reach");
+  // WALL REJECTION 7205/7220 call credit spread and FLIP BREAKOUT 7205/7225 call debit spread: no strike pair fits.
+  assert.equal(spreadFitsMove(7205, 7220, 7200, 8), false);
+  assert.equal(spreadFitsMove(7205, 7225, 7200, 8), false);
+  assert.match(spreadInMove("credit", 7205, 7220, "call", 7200, 8), /^no call spread with both strikes inside the move still priced/);
+  const held = spreadGate(g, spreadFitsMove(7205, 7220, 7200, 8), moveReadAt(nowMs, nowMs));
+  assert.equal(held.state, "no_level");
+  assert.equal(held.line, "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern).");
+  assert.equal(noSpreadLine(8, moveReadAt(null, nowMs)), "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read time not known).");
+  assert.doesNotMatch(held.line, /\b(buy|sell|take|will|should)\b/i);
+  // A spread that fits (moved in or as named) leaves the gate alone; an already withheld gate keeps its own reason.
+  assert.equal(spreadFitsMove(7200, 7412, 7200, 12), true);
+  assert.equal(spreadGate(g, true, "read at 3:40 PM Eastern"), g);
+  const late = timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7205 }, move: 8, nowMs: at(MON, 15 * 60 + 50) });
+  assert.equal(spreadGate(late, false, "read at 3:50 PM Eastern"), late);
+  assert.equal(spreadFitsMove(7205, 7220, 7200, null), true, "no move read: the time-left gate withholds the play already");
+  // The brief: the primary is gated on its structure before the gate is kept, so it is neither printed nor saved and
+  // the enhancers are not asked; an alternate that does not fit prints the reason only.
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /if \(!spreadFitsMove\(near, far, spx, mv\)\) noFit\.add\(text\);/);
+  assert.match(src, /const verticalBuy = \(long: number, short: number, side: "call" \| "put"\) => vertical\("debit", long, short, side\);/);
+  assert.match(src, /const verticalSell = \(short: number, long: number, side: "call" \| "put"\) => vertical\("credit", short, long, side\);/);
+  assert.match(src, /gate = spreadGate\(gate, fits\(primary\), readAt\);\s+_lastMocGate = gate;/);
+  assert.match(src, /_lastMocPlay = gate\.state === "play" \? \{/);
+  assert.match(src, /fits\(a\) \|\| pricedMove == null\s+\? `\$\{i \+ 1\}\. \$\{a\.type\} \(\$\{a\.direction\}\): \$\{a\.structure\}\. Trigger:/);
+  assert.match(src, /: `\$\{i \+ 1\}\. \$\{a\.type\} \(\$\{a\.direction\}\): \$\{noSpreadLine\(pricedMove, readAt\)\}`\)/);
+});
+
+test("the text check skips counts and still catches strikes and \"7.4k\" prices", () => {
+  const head = "\n\n**Checked against the move still priced:**\n";
+  // The review's case: 6,000 is a count, 7200 the strike.
+  assert.equal(flagPastMove("6,000 contracts at the 7200 strike.", 7100, 12), `6,000 contracts at the 7200 strike.${head}- 7,200 mentioned above lies 88 points past the move still priced (about 12 points by the close).`);
+  for (const t of ["6,000 contracts", "6000 shares", "6,500 lots", "6,800 trades", "6,900 traded", "7,400 contracts", "7.4k contracts", "7400.5 contracts", "7,300 Contracts"]) {
+    assert.equal(flagPastMove(`${t} today.`, 7100, 12), `${t} today.`, t);
+  }
+  // A price is still caught when a count word appears elsewhere.
+  assert.match(flagPastMove("Calls traded at 7,300 with 6,000 contracts.", 7100, 12), /- 7,300 mentioned above lies 188 points past/);
+  assert.doesNotMatch(flagPastMove("Calls traded at 7,300 with 6,000 contracts.", 7100, 12), /- 6,000/);
+  // "7.4k" and "7.41K" are prices.
+  assert.equal(flagPastMove("Upside toward 7.4k, then 7.41K.", 7200, 12), `Upside toward 7.4k, then 7.41K.${head}- 7,400 mentioned above lies 188 points past the move still priced (about 12 points by the close).\n- 7,410 mentioned above lies 198 points past the move still priced (about 12 points by the close).`);
+  assert.equal(flagPastMove("Pin near 7.2k.", 7200, 12), "Pin near 7.2k.");
+  assert.equal(flagPastMove("A 7.4kg weight, 17.4k views.", 7200, 12), "A 7.4kg weight, 17.4k views.");
+  // Unchanged from before: decimals, dates and times.
+  assert.match(flagPastMove("Target 7395.5.", 7200, 12), /- 7,396 mentioned above lies 184 points/);
+  assert.equal(flagPastMove("Built 2026-12-07 at 3:44 PM.", 7200, 12), "Built 2026-12-07 at 3:44 PM.");
+});
+
+test("KEY LEVELS rows past the move say how far past, as the enhancers are asked to; the copied brief carries its read line", () => {
+  assert.equal(pastMoveText("Call Wall", 7412, 7200, 12), "Call Wall 7,412 lies 200 points past the move still priced");
+  assert.equal(pastMoveText("Put Wall", 7195, 7200, 12), null);
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /const past = pastMoveText\(name, price, spx, mv\);\s+return `\| \$\{name\} \| \$\{shown\} \| \$\{role\} \| \$\{\(price - spx\)\.toFixed\(1\)\}\$\{past \? `; \$\{past\}` : ""\} \|`;/);
+  for (const name of ["Call Wall", "Put Wall", "Zero Gamma", "HVL", "Gamma Flip"]) assert.match(src, new RegExp(`levelRow\\("${name}", `), name);
+  assert.match(src, /\.\.\.weeklyTargets\.map\(\(t\) => levelRow\(t\.name, t\.strike,/);
+  assert.doesNotMatch(src, /`\| Call Wall \| \$\{callWall/);
+  assert.match(src, /live in server\/eodEnhancer\.ts/);
+  const brief = readFileSync(new URL("../../shared/mocBrief.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(brief, /shared\/eodEnhancer\.ts/);
+  assert.doesNotMatch(src, /shared\/eodEnhancer\.ts/);
+  const desk = readFileSync(new URL("../../client/src/components/TradeDesk.tsx", import.meta.url), "utf8");
+  assert.match(desk, /\{content && <CopyButton text=\{copyLead \? `\$\{copyLead\}\\n\\n\$\{content\}` : content\} \/>\}/);
+  assert.equal((desk.match(/copyLead=\{result\?\.meta\?\.readLine \?\? null\}/g) ?? []).length, 3, "all three briefs");
+  assert.match(desk, /<ReactMarkdown remarkPlugins=\{\[remarkGfm\]\}>\{content\}<\/ReactMarkdown>/, "the shown text is unchanged");
 });
