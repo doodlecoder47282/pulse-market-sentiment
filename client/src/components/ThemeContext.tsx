@@ -37,7 +37,7 @@ function getInitialGlass(): number {
 }
 
 /** Why the panels are held solid whatever is saved: the device asked for it. Null when they are not. */
-export type GlassForcedBy = "reduced-transparency" | "more-contrast" | null;
+export type GlassForcedBy = "reduced-transparency" | "more-contrast" | "unsupported" | null;
 const FORCED_QUERIES: { q: string; by: Exclude<GlassForcedBy, null> }[] = [
   { q: "(prefers-reduced-transparency: reduce)", by: "reduced-transparency" },
   { q: "(prefers-contrast: more)", by: "more-contrast" },
@@ -46,6 +46,10 @@ function readGlassForced(): GlassForcedBy {
   try {
     for (const f of FORCED_QUERIES) if (window.matchMedia(f.q).matches) return f.by;
   } catch { /* no matchMedia: not forced */ }
+  // The plates that keep loose text off the backdrop need :has(); without it the glass stays off (index.css).
+  try {
+    if (!window.CSS?.supports?.("selector(:has(*))")) return "unsupported";
+  } catch { return "unsupported"; }
   return null;
 }
 
@@ -98,7 +102,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // same two things before first paint, so there is no flash; this keeps them in step after a change.
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty("--bc-glass", String(glass));
+    root.style.setProperty("--bc-glass", glassForcedBy ? "1" : String(glass));
     if (glass >= 0.995 || glassForcedBy) root.setAttribute("data-glass", "solid");
     else root.removeAttribute("data-glass");
   }, [glass, glassForcedBy]);

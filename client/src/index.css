@@ -1531,6 +1531,10 @@ html:not(.dark) .bc-surface {
    The floors below are how clear each kind of surface may get; they are the same numbers as
    GLASS_FLOORS in shared/glass.ts (tests/quant/liquid-glass.test.ts fails if they drift, and computes
    the worst-case text contrast from them).
+   Solid is the look before this block existed: <html data-glass="solid"> (the Solid preset, a device that
+   asks for less transparency or more contrast, a browser without :has()) turns off the backdrop, the
+   plates, the underlays, the blur and the glass border. Every rule that draws something new is scoped
+   to "not solid"; what is left at Solid are the same opaque colours as before.
    Where the blur is, and where it is not:
    - .bc-glass (blur) only on surfaces the page scrolls under or that float over it: the header, the
      regime strip, the phone tab bar, dialogs and bottom sheets. A handful of elements, never nested.
@@ -1540,6 +1544,8 @@ html:not(.dark) .bc-surface {
    - Menus, tooltips and toasts stay opaque: small text over whatever happens to be under it.
    - Text never sits straight on the backdrop: loose blocks in the page get a plate (see "Loose text").
      That is what lets the pools be strong; the limit is text on a card at its Clear alpha.
+   - A box with its own tint (an amber warning, a green chip) adds light under its text, so it gets a
+     nearly opaque underlay of the page colour beneath it (see "Tinted boxes"). No backdrop-filter.
    The light theme has its own glass (white panels over pale pools). The Signals card and the phone
    pill bar are near-black in every theme, so in the light theme they stay solid. */
 :root {
@@ -1547,6 +1553,7 @@ html:not(.dark) .bc-surface {
   --bc-a-chart: calc(var(--bc-f-chart) + (1 - var(--bc-f-chart)) * var(--bc-glass));
   --bc-a-sheet: calc(var(--bc-f-sheet) + (1 - var(--bc-f-sheet)) * var(--bc-glass));
   --bc-a-chrome: calc(var(--bc-f-chrome) + (1 - var(--bc-f-chrome)) * var(--bc-glass));
+  --bc-a-tint: calc(var(--bc-f-tint) + (1 - var(--bc-f-tint)) * var(--bc-glass));
   /* A chart plate is drawn over its card's fill; this alpha makes the two together equal --bc-a-chart
      at every slider position (shared/glass.ts, chartPlateAlpha). */
   --bc-chart-plate: calc(1 - (1 - var(--bc-f-chart)) / (1 - var(--bc-f-surface)));
@@ -1560,59 +1567,61 @@ html:not(.dark) .bc-surface {
   --bc-f-chart: 0.68;
   --bc-f-sheet: 0.9;
   --bc-f-chrome: 0.9;
+  --bc-f-tint: 0.9;
 }
 .dark {
   --bc-f-sheet: 0.72;
   --bc-f-chrome: 0.82;
+  --bc-f-tint: 0.9;
 }
-/* The device asked for less transparency or more contrast: Solid, whatever is saved, and no backdrop.
-   !important because the saved value is an inline style on <html>. Settings says why the slider is off. */
+/* The device asked for less transparency or more contrast: Solid, whatever is saved. !important because
+   the saved value is an inline style on <html>. client/index.html and ThemeContext also set
+   data-glass="solid" for these, which is what turns the rest off; Settings says why the slider is off. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root { --bc-glass: 1 !important; --bc-chart-plate: 0; }
+  :root { --bc-glass: 1 !important; }
   .bc-backdrop { display: none; }
-  .bc-glass, .batcave-shell main * {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
+}
+/* A browser without :has() drops the plate rules below, which would leave loose text on the backdrop.
+   There the glass is off (client/index.html sets data-glass="solid" for it as well). */
+@supports not selector(:has(*)) {
+  :root { --bc-glass: 1 !important; }
+  .bc-backdrop { display: none; }
 }
 html[data-glass="solid"] { --bc-chart-plate: 0; }
-html[data-glass="solid"] .bc-glass {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
+html[data-glass="solid"] .bc-backdrop { display: none; }
 
 /* The page colour is painted once, on <html>. Everything between it and the cards is see-through, so the
    backdrop (fixed, behind the content) shows in the gaps and through the glass. */
 body, #root, .batcave-shell { background-color: transparent; }
 
 @layer components {
-  /* Pinned and floating surfaces: translucent page colour, blurred. A bg-* utility on the element wins. */
+  /* Pinned and floating surfaces: the page colour, translucent and blurred unless Solid. A bg-* or
+     border-* utility on the element wins. */
   .bc-glass {
     background-color: hsl(var(--background) / var(--bc-a-chrome));
+    transition: background-color 200ms ease-out, border-color 200ms ease-out;
+  }
+  :where(html:not([data-glass="solid"])) .bc-glass {
     border-color: var(--bc-glass-border);
     -webkit-backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);
     backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);
-    transition: background-color 200ms ease-out, border-color 200ms ease-out;
   }
   .bc-glass--sheet {
     background-color: hsl(var(--background) / var(--bc-a-sheet));
-    box-shadow: inset 0 1px 0 hsl(var(--foreground) / 0.06), 0 18px 48px rgba(0, 0, 0, 0.45);
   }
   /* A strip in the page flow (the trade environment line, the tape): fill only. */
   .bc-glass-strip {
     background-color: hsl(var(--background) / var(--bc-a-surface));
     transition: background-color 200ms ease-out;
   }
-  /* The shared card (components/ui/card.tsx): fill only, with a faint top edge so it reads as a pane. */
+  /* The shared card (components/ui/card.tsx): fill only. */
   .bc-glass-card {
     background-color: hsl(var(--card) / var(--bc-a-surface));
-    box-shadow: inset 0 1px 0 hsl(var(--foreground) / 0.05);
     transition: background-color 200ms ease-out, border-color 200ms ease-out;
   }
   /* A card inside a card is a quiet fill of the page colour, not a second pane: it never adds light under text. */
-  .bc-glass-card .bc-glass-card {
+  :where(html:not([data-glass="solid"])) .bc-glass-card .bc-glass-card {
     background-color: hsl(var(--background) / 0.3);
-    box-shadow: none;
   }
 }
 
@@ -1623,32 +1632,61 @@ body, #root, .batcave-shell { background-color: transparent; }
 /* Loose text. No text sits straight on the backdrop: a block in the page that is not a card, holds no card
    and is not inside one gets a plate of the page colour at the card alpha. One structural rule instead of a
    class on every note; :where() keeps it at zero specificity, so a block's own background, radius or shadow
-   wins. CI lists any text left without a plate (demo step, "bare text"). */
-:where(.batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
+   wins. CI lists any text left without a plate (demo step, "no text straight on the backdrop"). */
+:where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
   background-color: hsl(var(--background) / var(--bc-a-surface));
   border-radius: 8px;
 }
-/* A tab with no card in it at all (Cosmos draws its own panels) is plated whole. */
-:where(.batcave-shell main [role="tabpanel"]:not(:has(.bc-glass-card, .bg-card, .bc-surface))) {
+/* A tab with no card in it at all is plated whole. */
+:where(html:not([data-glass="solid"]) .batcave-shell main [role="tabpanel"]:not(:has(.bc-glass-card, .bg-card, .bc-surface))) {
   background-color: hsl(var(--background) / var(--bc-a-surface));
   border-radius: 8px;
 }
 /* A sideways scroller sets its whole background (the scroll shadows), which clears the plate above; it takes
    the plate here, at ordinary specificity. Found by CI on the Cosmos sub-tab row. */
-.batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > .hscroll-contain:not(.bc-glass-card, .bg-card, .bc-surface, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *) {
+html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > .hscroll-contain:not(.bc-glass-card, .bg-card, .bc-surface, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *) {
   background-color: hsl(var(--background) / var(--bc-a-surface));
 }
 /* A plain plate gets 4 px of the same colour around it, so words do not touch its edge (no layout change). */
-:where(.batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
+:where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
   box-shadow: 0 0 0 4px hsl(var(--background) / var(--bc-a-surface));
 }
-/* A loose block or a card that carries its own tint (an amber warning box, a 50% panel) keeps the tint: a
-   plate under it is not possible in CSS, so the backdrop behind it is dimmed by the same share a plate
-   would cover. No blur. These are the few tinted boxes that sit straight on the page, not the cards. */
-:where(.batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :is([class*=" bg-"], [class^="bg-"]):not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)),
-:where(.batcave-shell main .bc-glass-card[class*=" bg-"]:not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
-  -webkit-backdrop-filter: brightness(calc(1 - var(--bc-a-surface)));
-  backdrop-filter: brightness(calc(1 - var(--bc-a-surface)));
+
+/* A loose block with a background of its own (a 50% card colour, a 20% black) keeps it, so the plate above
+   does not apply; the plate goes under it instead, the same way as under a tinted box (next rule). */
+:where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :is([class*=" bg-"], [class^="bg-"]):not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, .hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
+  position: relative;
+}
+:where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :is([class*=" bg-"], [class^="bg-"]):not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, .hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: hsl(var(--background) / var(--bc-a-surface));
+  pointer-events: none;
+}
+
+/* Tinted boxes. A box with a translucent colour fill of its own (bg-amber-500/20, bg-emerald-500/15, bg-primary/10 ...) adds light
+   under its text, on a card or loose on the page. Under each one goes a layer of the page colour at
+   --bc-a-tint (0.9 at Clear in the dark themes), so what the tint is added to is close to the page colour it
+   was designed on. It is a ::before at z-index -1 on a box that is NOT a stacking context, so it is painted
+   under the box's own tint and under the card's fill, straight over the backdrop (in the header and the strips, which are layers of their own, it sits just under the tint instead). No backdrop-filter, no
+   compositing layer, no containing block for fixed children. Boxes that are stacking contexts themselves
+   (an opacity, a transform, a z-index, hover-elevate) are left out: there the layer would cover the tint.
+   The selector names the colour families as whole class names (" bg-amber-"), so a hover:bg-* variant on a
+   plain button does not put a dark box under it. */
+:where(html:not([data-glass="solid"]) .batcave-shell :is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"]):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"])) {
+  position: relative;
+}
+:where(html:not([data-glass="solid"]) .batcave-shell :is([class*=" bg-amber-"], [class^="bg-amber-"], [class*=" bg-emerald-"], [class^="bg-emerald-"], [class*=" bg-rose-"], [class^="bg-rose-"], [class*=" bg-red-"], [class^="bg-red-"], [class*=" bg-orange-"], [class^="bg-orange-"], [class*=" bg-yellow-"], [class^="bg-yellow-"], [class*=" bg-lime-"], [class^="bg-lime-"], [class*=" bg-green-"], [class^="bg-green-"], [class*=" bg-teal-"], [class^="bg-teal-"], [class*=" bg-cyan-"], [class^="bg-cyan-"], [class*=" bg-sky-"], [class^="bg-sky-"], [class*=" bg-blue-"], [class^="bg-blue-"], [class*=" bg-indigo-"], [class^="bg-indigo-"], [class*=" bg-violet-"], [class^="bg-violet-"], [class*=" bg-purple-"], [class^="bg-purple-"], [class*=" bg-fuchsia-"], [class^="bg-fuchsia-"], [class*=" bg-pink-"], [class^="bg-pink-"], [class*=" bg-slate-"], [class^="bg-slate-"], [class*=" bg-zinc-"], [class^="bg-zinc-"], [class*=" bg-primary/"], [class^="bg-primary/"], [class*=" bg-foreground/"], [class^="bg-foreground/"], [class*=" bg-white/"], [class^="bg-white/"], [class*=" bg-current/"], [class^="bg-current/"], [class*=" bg-destructive/"], [class^="bg-destructive/"]):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: hsl(var(--background) / var(--bc-a-tint));
+  pointer-events: none;
 }
 
 /* The blue accent text of the navy and graphite themes is dimmer than their grey label text; on glass it is
@@ -1659,6 +1697,11 @@ body, #root, .batcave-shell { background-color: transparent; }
 .dark[data-bg="graphite"] {
   --primary: 216 100% calc(72% + 4% * (1 - var(--bc-glass)));
 }
+/* The light theme's amber accent is darkened on glass by the same idea (8 points at Clear), so it is never
+   harder to read than it was on an opaque white card. */
+html:not(.dark) {
+  --primary: 38 92% calc(50% - 8% * (1 - var(--bc-glass)));
+}
 
 /* Chart plates. Lines, gridlines, labels and numbers are drawn above the plate at full strength. */
 .batcave-shell main .recharts-wrapper,
@@ -1667,15 +1710,22 @@ body, #root, .batcave-shell { background-color: transparent; }
   border-radius: 10px;
   transition: background-color 200ms ease-out;
 }
+/* The Models path chart dims the names of far levels to a colour checked against one ground, #030712
+   (shared/modelLead.ts, dimLabelColor). Under glass that ground is kept: the chart sits on it at 0.92 or more. */
+html:not([data-glass="solid"]) .batcave-shell main [data-testid="batcave-chart"] {
+  background-color: rgb(3 7 18 / calc(0.92 + 0.08 * var(--bc-glass)));
+  border-radius: 10px;
+}
 
 /* The Signals card and the phone pill bar (near-black in every theme): glass in the dark themes only. */
 .dark .bc-surface { background-color: rgba(7, 7, 8, var(--bc-a-surface)); transition: background-color 200ms ease-out; }
-.dark .bc-surface .bc-card { background-color: rgba(255, 255, 255, 0.04); }
-.dark .bc-tabbar { background-color: rgba(16, 16, 19, 0.6); }
+html:not([data-glass="solid"]).dark .bc-surface .bc-card { background-color: rgba(255, 255, 255, 0.04); }
+html:not([data-glass="solid"]).dark .bc-tabbar { background-color: rgba(16, 16, 19, 0.6); }
 .bc-tab { transition: background-color 180ms ease-out, color 180ms ease-out, transform 180ms ease-out, filter 180ms ease-out; }
 
-/* The backdrop: three soft pools, colours and strengths from shared/glass.ts (inline, so there is one
-   source). Only transform is animated; the colour change when the read changes sides is a slow fade. */
+/* The backdrop: three soft pools. Each is a 128 x 128 px canvas (drawn once per mood by GlassBackdrop.tsx
+   from the colours in shared/glass.ts) stretched over the screen by its CSS size, so the texture is 64 KB
+   whatever the screen or its pixel ratio; the compositor does the stretching. Only transform is animated. */
 .bc-backdrop {
   position: fixed;
   inset: 0;
@@ -1685,11 +1735,7 @@ body, #root, .batcave-shell { background-color: transparent; }
 }
 .bc-backdrop-pool {
   position: absolute;
-  border-radius: 50%;
-  -webkit-mask-image: radial-gradient(closest-side, #000 0%, #000 30%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 0%, #000 30%, transparent 100%);
-  will-change: transform;
-  transition: background-color 2400ms ease, opacity 2400ms ease;
+  display: block;
 }
 /* Placed by their centres so the colour is where it shows: the strong pool over the middle of the screen
    (the gaps between cards and the tint through them), the other two toward the bottom corners (behind the
@@ -1702,7 +1748,7 @@ body, #root, .batcave-shell { background-color: transparent; }
 @keyframes bc-pool-c { 0%, 100% { transform: translate3d(0, 0, 0) scale(0.96); } 50% { transform: translate3d(-7vmax, -9vmax, 0) scale(1.1); } }
 .bc-backdrop[data-paused="true"] .bc-backdrop-pool { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .bc-backdrop-pool { animation: none; will-change: auto; transition: none; }
+  .bc-backdrop-pool { animation: none; }
 }
 
 /* Settings > Liquid glass: the preview. A slice of the backdrop with one pane over it. */

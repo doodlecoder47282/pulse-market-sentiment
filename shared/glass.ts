@@ -34,6 +34,21 @@ export const GLASS_FLOORS: Record<GlassTheme, { surface: number; chart: number; 
   light: { surface: 0.55, chart: 0.68, sheet: 0.9, chrome: 0.9 },
 };
 
+/**
+ * Tinted boxes (bg-amber-500/20 and the like) add light under their text, so under each one sits a layer of
+ * the page colour (index.css, "Tinted boxes"). This is that layer's alpha at Clear; it is opaque at Solid.
+ * TINT_MAX is the strongest tint the app uses on a box that holds text.
+ */
+export const TINT_UNDERLAY_FLOOR: Record<GlassTheme, number> = { dark: 0.9, light: 0.9 };
+export const TINT_MAX = 0.2;
+export function tintUnderlayAlpha(value: number, theme: GlassTheme = "dark"): number {
+  const f = TINT_UNDERLAY_FLOOR[theme];
+  return f + (1 - f) * clampGlass(value);
+}
+
+/** The Models path chart keeps the ground its dimmed label colours were checked against (#030712). */
+export const MODEL_CHART_GROUND: { color: Rgb; floor: number } = { color: [3, 7, 18], floor: 0.92 };
+
 /** Blur behind pinned surfaces, in px: wider the clearer the glass. */
 export const GLASS_BLUR_PX = { solid: 12, clear: 26 } as const;
 
@@ -93,6 +108,9 @@ export function glassMood(gexRegime: string | null | undefined): GlassMood {
 export type Rgb = readonly [number, number, number];
 export interface BackdropPool { color: Rgb; opacity: number }
 
+/** Each pool is drawn once on a canvas this many pixels square and stretched by CSS (128 x 128 x 4 bytes = 64 KB). */
+export const BACKDROP_POOL_PX = 128;
+
 /**
  * Three pools per mood, strong enough to see: this is the colour in the gaps between cards and behind the
  * header and tab bar, and the tint that shows through the glass.
@@ -122,6 +140,8 @@ export const BACKDROP_POOLS: Record<GlassTheme, Record<GlassMood, readonly [Back
  */
 export const NAVY_ACCENT_LIFT_PCT = 6;
 export const GRAPHITE_ACCENT_LIFT_PCT = 4;
+/** The light theme's amber accent goes the other way: darker on glass, by up to this many points at Clear. */
+export const LIGHT_ACCENT_DROP_PCT = 8;
 
 // ── Contrast, computed ──────────────────────────────────────────────────────────────────────────────────
 // WCAG 2.x relative luminance and contrast ratio; "over" is ordinary source-over blending in sRGB, which is

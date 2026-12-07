@@ -703,6 +703,8 @@ jobs:
           // - the colour is there to see: the gap beside the cards is warm (red minus blue) at every preset, and a
           //   card's own pixels are warmer at Clear than at Solid (bluer, with the read forced to the calm side);
           // - no text sits straight on the backdrop: every tab at 390, 768 and 1232 px (a failure names the text);
+          // - Solid is the look before the glass: computed styles equal to main's own classes, no backdrop, no
+          //   plates, no underlays; a tinted box has its underlay otherwise; no backdrop-filter in the page content;
           // - the Settings control works. Screenshots of Signals, Models and Crypto at each preset.
           const GTABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
           async function glassOpen(vp, value, side) {
@@ -755,7 +757,7 @@ jobs:
             try {
               const { ctx: gctx, p: gl } = await glassOpen({ width: 390, height: 844 }, value, "short_gamma");
               const g = await gl.evaluate(() => {
-                const alphaOf = (el) => { if (!el) return null; const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(",").map(Number); return p.length > 3 ? p[3] : 1; };
+                const alphaOf = (el) => { if (!el || !el.nodeType) return null; const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(",").map(Number); return p.length > 3 ? p[3] : 1; };
                 const blurOf = (el) => { if (!el) return null; const cs = getComputedStyle(el); return cs.backdropFilter || cs.webkitBackdropFilter || "none"; };
                 const back = document.querySelector('[data-testid="glass-backdrop"]');
                 // A probe with the shared card's class: a real card may carry its own tint.
@@ -770,7 +772,11 @@ jobs:
                   nav: alphaOf(document.querySelector('[data-testid="mobile-bottom-nav"]')),
                   pools: back ? back.children.length : 0, mood: back ? back.getAttribute("data-mood") : null,
                   backTaps: back ? getComputedStyle(back).pointerEvents : null, backHidden: back ? back.getAttribute("aria-hidden") : null,
-                  dimmed: Array.from(document.querySelectorAll("main *")).filter((el) => /brightness/.test(getComputedStyle(el).backdropFilter || "")).length,
+                  // No backdrop-filter anywhere in the page content, and a tinted box has its underlay.
+                  filters: Array.from(document.querySelectorAll("main *")).filter((el) => (getComputedStyle(el).backdropFilter || "none") !== "none").length,
+                  tint: (() => { const t = document.createElement("div"); t.className = "bg-amber-500/20"; t.textContent = "x"; document.querySelector("main").appendChild(t); const b = getComputedStyle(t, "::before"); const out = { content: b.content, z: b.zIndex, alpha: alphaOf({}) }; const m = b.backgroundColor.match(/rgba?\(([^)]+)\)/); const q = m ? m[1].split(",").map(Number) : []; out.alpha = b.content === "none" ? 0 : q.length > 3 ? q[3] : 1; out.pos = getComputedStyle(t).position; out.selfZ = getComputedStyle(t).zIndex; t.remove(); return out; })(),
+                  poolPx: back ? Array.from(back.children).map((c) => `${c.tagName.toLowerCase()} ${c.width}x${c.height}`) : [],
+                  backDisplay: back ? getComputedStyle(back).display : null,
                   overflowX: document.documentElement.scrollWidth > innerWidth,
                 };
               });
@@ -785,9 +791,50 @@ jobs:
               const near = (a, b) => a != null && Math.abs(a - b) < 0.01;
               const okG = Number(g.value) === Number(value) && near(g.card, alpha) && g.cardBlur === "none" && g.header != null && g.header >= 0.82 - 0.01
                 && (name === "solid" ? g.headerBlur === "none" && g.solidAttr === "solid" : /blur/.test(g.headerBlur))
-                && g.pools === 3 && g.mood === "warm" && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX && g.dimmed <= 12
-                && gutter[0] - gutter[2] >= 20;
+                && g.pools === 3 && g.poolPx.every((x) => x === "canvas 128x128") && g.mood === "warm" && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX && g.filters === 0
+                && (name === "solid"
+                  ? g.backDisplay === "none" && g.tint.content === "none" && Math.abs(gutter[0] - 10) <= 3 && Math.abs(gutter[1] - 19) <= 3 && Math.abs(gutter[2] - 36) <= 3
+                  : g.backDisplay !== "none" && g.tint.z === "-1" && g.tint.pos === "relative" && g.tint.selfZ === "auto" && near(g.tint.alpha, name === "clear" ? 0.9 : 0.95) && gutter[0] - gutter[2] >= 20);
               console.log((okG ? "PASS" : "FAIL") + ` liquid glass ${name} at 390px: ` + JSON.stringify({ ...g, gutter, cardPx }));
+              if (name === "solid") {
+                // Solid is the look before the glass. Each element is compared with a probe that carries the
+                // classes the same element has on main (bg-background, bg-card, border-border ...), so the
+                // check is computed-style equality with main's own rules. The page pixels beside the cards
+                // and inside a card are compared with the same colours above.
+                const eq = await gl.evaluate(() => {
+                  const main = document.querySelector("main");
+                  const probe = (cls, parent = main) => { const e = document.createElement("div"); e.className = cls; parent.appendChild(e); return e; };
+                  const cs = (el, k) => getComputedStyle(el)[k];
+                  const header = document.querySelector("header");
+                  const pBg = probe("bg-background border border-border"), pCard = probe("bg-card border border-card-border"), pMuted = probe("bg-muted");
+                  pCard.classList.add("absolute"); // "absolute" keeps the glass alpha rule for plain bg-card boxes off the probe
+                  const outer = probe("bc-glass-card"), nested = probe("bc-glass-card border border-card-border", outer);
+                  const loose = document.createElement("p"); loose.textContent = "x"; main.firstElementChild.appendChild(loose);
+                  const card = Array.from(document.querySelectorAll("main .bc-glass-card")).find((el) => el !== outer && el !== nested && !el.classList.contains("bc-surface") && !/(^| )bg-/.test(el.className) && !/ border-[a-z]+-\d/.test(el.className) && !el.parentElement.closest(".bc-glass-card, .bg-card, .bc-surface"));
+                  const strip = document.querySelector('[data-testid="regime-headline"]');
+                  const tabs = document.querySelector('[data-testid="tabs-dashboard"]');
+                  const back = document.querySelector('[data-testid="glass-backdrop"]');
+                  const out = {
+                    headerBg: [cs(header, "backgroundColor"), cs(pBg, "backgroundColor")],
+                    headerBorder: [cs(header, "borderBottomColor"), cs(pBg, "borderBottomColor")],
+                    headerBlur: [cs(header, "backdropFilter") || "none", "none"],
+                    cardBg: card ? [cs(card, "backgroundColor"), cs(pCard, "backgroundColor")] : ["no card", ""],
+                    cardBorder: card ? [cs(card, "borderTopColor"), cs(pCard, "borderTopColor")] : ["no card", ""],
+                    nestedCardBg: [cs(nested, "backgroundColor"), cs(pCard, "backgroundColor")],
+                    stripBg: strip ? [cs(strip, "backgroundColor"), cs(pBg, "backgroundColor")] : ["no strip", "no strip"],
+                    tabRowBg: tabs ? [cs(tabs, "backgroundColor"), cs(pMuted, "backgroundColor")] : ["no row", "no row"],
+                    pageBg: [cs(document.documentElement, "backgroundColor"), cs(pBg, "backgroundColor")],
+                    backdrop: [back ? cs(back, "display") : "missing", "none"],
+                    loosePlate: [cs(loose, "backgroundColor") + " " + cs(loose, "boxShadow"), "rgba(0, 0, 0, 0) none"],
+                    navBgNote: cs(document.querySelector('[data-testid="mobile-bottom-nav"]'), "backgroundColor"),
+                  };
+                  for (const e of [pBg, pCard, pMuted, outer, loose]) e.remove();
+                  return out;
+                });
+                const diffs = Object.entries(eq).filter(([k, v]) => Array.isArray(v) && v[0] !== v[1]).map(([k, v]) => `${k}: ${v[0]} is not ${v[1]}`);
+                const pxOk = cardPx && Math.abs(cardPx[0] - 15) <= 3 && Math.abs(cardPx[1] - 27) <= 3 && Math.abs(cardPx[2] - 51) <= 3;
+                console.log((diffs.length === 0 && pxOk ? "PASS" : "FAIL") + " liquid glass Solid is the look before the glass (computed styles against main's classes; page and card pixels): " + JSON.stringify({ diffs, gutter, cardPx, nav: eq.navBgNote }));
+              }
               for (const t of ["models", "crypto"]) {
                 await glassTab(gl, t);
                 await gl.evaluate(() => window.scrollTo(0, 0));
@@ -845,7 +892,7 @@ jobs:
             await cctx.close();
           } catch (e) { console.log("FAIL liquid glass calm side at 390px: " + String(e && e.message || e).split("\n")[0]); }
           // No text straight on the backdrop. For every element that owns text, the backgrounds between it and the
-          // page must cover at least 0.54 of what is behind (a card, a strip, a plate), or be a dimmed tinted box.
+          // page must cover at least 0.54 of what is behind (a card, a strip, a plate, a tinted box's underlay).
           let glassBare = 0;
           for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1232, height: 800 }]) {
             try {
@@ -863,13 +910,13 @@ jobs:
                     if (r.width < 1 || r.height < 1 || cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
                     if (el.closest(".sr-only")) continue;
                     n++;
-                    let cover = 0, dimmed = false;
+                    let cover = 0;
                     for (let p = el; p && p !== shell; p = p.parentElement) {
                       cover = 1 - (1 - cover) * (1 - alphaOf(p));
-                      if (/brightness/.test(getComputedStyle(p).backdropFilter || "")) dimmed = true;
+                      const u = getComputedStyle(p, "::before"); if (u.content !== "none" && u.zIndex === "-1") { const m = u.backgroundColor.match(/rgba?\(([^)]+)\)/); const q = m ? m[1].split(",").map(Number) : []; cover = 1 - (1 - cover) * (1 - (q.length > 3 ? q[3] : q.length === 3 ? 1 : 0)); }
                       if (cover >= 0.54) break;
                     }
-                    if (cover < 0.54 && !dimmed) {
+                    if (cover < 0.54) {
                       const tid = el.closest("[data-testid]");
                       bare.push(`${el.tagName.toLowerCase()}${el.ownerSVGElement ? "(svg)" : ""} "${(el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 36)}" in ${tid ? tid.getAttribute("data-testid") : "?"} cover ${cover.toFixed(2)}`);
                     }

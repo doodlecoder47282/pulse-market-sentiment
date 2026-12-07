@@ -2,11 +2,12 @@
 // The contrast figures are computed from the theme tokens in index.css and the numbers in shared/glass.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import {
   BACKDROP_POOLS, GLASS_BLUR_PX, GLASS_DEFAULT, GLASS_FLOORS, GLASS_PRESETS, GLASS_STORAGE_KEY,
   backdropPeak, chartPlateAlpha, clampGlass, contrastRatio, glassAlphas, glassLevelName, glassMood, glassSeeThroughPct,
-  hslTokenToRgb, over, relLuminance, GRAPHITE_ACCENT_LIFT_PCT, NAVY_ACCENT_LIFT_PCT, type GlassMood, type Rgb,
+  hslTokenToRgb, over, relLuminance, tintUnderlayAlpha, BACKDROP_POOL_PX, GRAPHITE_ACCENT_LIFT_PCT, MODEL_CHART_GROUND, NAVY_ACCENT_LIFT_PCT, LIGHT_ACCENT_DROP_PCT, TINT_MAX, TINT_UNDERLAY_FLOOR,
+  type GlassMood, type Rgb,
 } from "../../shared/glass";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -92,6 +93,9 @@ test("the stylesheet carries the same floors, default and formulas as shared/gla
     assert.ok(glassCss.includes(`--bc-a-${k}: calc(var(--bc-f-${k}) + (1 - var(--bc-f-${k})) * var(--bc-glass));`), `formula ${k}`);
   }
   assert.ok(glassCss.includes("--bc-chart-plate: calc(1 - (1 - var(--bc-f-chart)) / (1 - var(--bc-f-surface)));"));
+  assert.equal(Number(light.get("--bc-f-tint")), TINT_UNDERLAY_FLOOR.light);
+  assert.equal(Number(dark.get("--bc-f-tint")), TINT_UNDERLAY_FLOOR.dark);
+  assert.ok(glassCss.includes("--bc-a-tint: calc(var(--bc-f-tint) + (1 - var(--bc-f-tint)) * var(--bc-glass));"));
   assert.ok(glassCss.includes(`--bc-glass-blur: calc(${GLASS_BLUR_PX.clear}px - ${GLASS_BLUR_PX.clear - GLASS_BLUR_PX.solid}px * var(--bc-glass));`));
   assert.ok(glassCss.includes("--bc-glass-bg: hsl(var(--card) / var(--bc-a-surface));"));
   assert.match(glassCss, /--bc-glass-border: hsl\(var\(--foreground\) \/ 0\.1\);/);
@@ -101,15 +105,34 @@ test("the stylesheet carries the same floors, default and formulas as shared/gla
 const NAVY_GLOW: [Rgb, number][] = [[hslTokenToRgb("217 70% 22%"), 0.55], [hslTokenToRgb("205 70% 20%"), 0.3]];
 const withGlow = (c: Rgb) => NAVY_GLOW.reduce<Rgb>((u, [g, a]) => over(g, a, u), c);
 
-test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider position, over the strongest backdrop, in every mood", () => {
+// Tinted boxes: the strongest tint in use on a box that holds text is /20 (bg-amber-500/20, bg-rose-500/20;
+// bg-emerald-500/15 is the commonest). Each tint with the text colours the app puts on it. Every pair below
+// holds 4.5:1 on a plain opaque card (checked in the test), so a failure here is the glass, not the pairing.
+const TINTS: { name: string; tint: Rgb; text: [string, Rgb][] }[] = [
+  { name: "amber", tint: [245, 158, 11], text: [["amber-400", [251, 191, 36]], ["amber-500", [245, 158, 11]]] },
+  { name: "emerald", tint: [16, 185, 129], text: [["emerald-400", [52, 211, 153]]] },
+  { name: "rose", tint: [244, 63, 94], text: [["rose-400", [251, 113, 133]]] },
+];
+// A dimmed level name on the Models path chart (shared/modelLead.ts, dimLabelColor): the dimmest it can be is
+// 4.7:1 against #030712. This is a grey of exactly that luminance.
+const dimLabelLum = 4.7 * (relLuminance(MODEL_CHART_GROUND.color) + 0.05) - 0.05;
+const ratioForLum = (textLum: number, bg: Rgb) => { const b = relLuminance(bg); return (Math.max(textLum, b) + 0.05) / (Math.min(textLum, b) + 0.05); };
+
+test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider position, over the strongest backdrop, in every mood, tinted boxes included", () => {
   let worst = { ratio: Infinity, where: "" };
-  const check = (ratio: number, where: string) => {
+  let worstTint = { ratio: Infinity, where: "" };
+  const check = (ratio: number, where: string, tinted = false) => {
     if (ratio < worst.ratio) worst = { ratio, where };
+    if (tinted && ratio < worstTint.ratio) worstTint = { ratio, where };
     assert.ok(ratio >= AA, `${where}: ${ratio.toFixed(2)}`);
   };
-  assert.match(glassCss, new RegExp(`--primary: 217 100% calc\\(68% \\+ ${NAVY_ACCENT_LIFT_PCT}% \\* \\(1 - var\\(--bc-glass\\)\\)\\);`), "the navy accent lift");
+  assert.ok(glassCss.includes(`--primary: 217 100% calc(68% + ${NAVY_ACCENT_LIFT_PCT}% * (1 - var(--bc-glass)));`), "the navy accent lift");
+  assert.equal(TINT_MAX, 0.2);
   for (const [name, t] of Object.entries(DARK)) {
     const mutedBg = hslTokenToRgb((name === "black" ? darkBase : tokens(block(name === "navy" ? '\n.dark[data-bg="navy"], .dark[data-bg="navy-glow"] {' : '\n.dark[data-bg="graphite"] {'))).get("--muted")!);
+    for (const tb of TINTS) for (const [tn, text] of [["muted", t.muted], ["body", t.body], ...tb.text] as [string, Rgb][]) {
+      assert.ok(contrastRatio(text, over(tb.tint, TINT_MAX, t.card)) >= AA, `${name}: ${tn} on ${tb.name}/20 on an opaque card (the look before glass)`);
+    }
     for (const mood of MOODS) {
       const peaks: [string, Rgb][] = [["", backdropPeak(t.page, "dark", mood)]];
       if (name === "navy") peaks.push([" (navy glow)", withGlow(peaks[0][1])], [" (navy glow, no pool)", withGlow(t.page)]);
@@ -124,19 +147,29 @@ test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider
           check(contrastRatio(text, over(t.page, 0.3, over(t.card, a.surface, peak))), `${w} on a card inside a card at ${v}`);
           // Loose text: a plate of the page colour at the card alpha (index.css, "Loose text").
           check(contrastRatio(text, over(t.page, a.surface, peak)), `${w} on a plate at ${v}`);
-          // A tinted box straight on the page: the backdrop behind it is dimmed to (1 - alpha) of itself.
-          check(contrastRatio(text, [peak[0] * (1 - a.surface), peak[1] * (1 - a.surface), peak[2] * (1 - a.surface)]), `${w} on a tinted box at ${v}`);
           check(contrastRatio(text, over(t.card, a.chart, peak)), `${w} on a chart at ${v}`);
           check(contrastRatio(text, over(mutedBg, a.chrome, peak)), `${w} on the desktop tab row at ${v}`);
           check(contrastRatio(text, over(t.page, a.chrome, peak)), `${w} on the header over the backdrop at ${v}`);
           check(contrastRatio(text, over(t.page, a.chrome, AMBER_BAR)), `${w} on the header over the amber bar at ${v}`);
           check(contrastRatio(text, over(t.page, a.sheet, scrimmed([255, 255, 255]))), `${w} on a sheet over a dimmed white page at ${v}`);
         }
+        // Tinted boxes: the tint, over the card's fill (when in a card), over the underlay of the page colour, over the backdrop.
+        const under = over(t.page, tintUnderlayAlpha(v, "dark"), peak);
+        for (const tb of TINTS) for (const [tn, text] of [["muted", t.muted], ["body", t.body], ...tb.text] as [string, Rgb][]) {
+          const w = `${name} ${mood}${pn} ${tn} on a ${tb.name}/20 box`;
+          check(contrastRatio(text, over(tb.tint, TINT_MAX, over(t.card, a.surface, under))), `${w} inside a card at ${v}`, true);
+          check(contrastRatio(text, over(tb.tint, TINT_MAX, under)), `${w} loose on the page at ${v}`, true);
+          check(contrastRatio(text, over(tb.tint, TINT_MAX, over(t.page, a.sheet, scrimmed([255, 255, 255])))), `${w} in a dialog at ${v}`, true);
+        }
+        // The Models path chart keeps its own ground under the dimmed level names.
+        const ground = over(MODEL_CHART_GROUND.color, MODEL_CHART_GROUND.floor + (1 - MODEL_CHART_GROUND.floor) * v, over(t.card, a.surface, peak));
+        check(ratioForLum(dimLabelLum, ground), `${name} ${mood}${pn} a dimmed level name on the Models path chart at ${v}`);
       }
     }
   }
-  // The figure quoted in docs/MASTER_FIX_LIST.md and the PR. Update both if the palette or a floor changes.
-  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.91 black warm muted on the desktop tab row at 0");
+  // The figures quoted in docs/MASTER_FIX_LIST.md and the PR. Update both if the palette or a floor changes.
+  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.60 graphite calm a dimmed level name on the Models path chart at 0");
+  assert.equal(`${worstTint.ratio.toFixed(2)} ${worstTint.where}`, "4.80 black warm muted on a amber/20 box in a dialog at 0");
   // The pools are strong: where all three meet, a card at Clear is visibly the mood's colour, not the card's.
   for (const [name, t] of Object.entries(DARK)) {
     const warm = over(t.card, GLASS_FLOORS.dark.surface, backdropPeak(t.page, "dark", "warm"));
@@ -146,27 +179,57 @@ test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider
   }
 });
 
-test("light theme: body and muted text hold 4.5:1 at every slider position (white glass over pale pools)", () => {
+test("light theme: the same cases; grey, body and dark amber text hold 4.5:1, and the amber accent is never worse than it was on a solid white card", () => {
   let worst = { ratio: Infinity, where: "" };
   const check = (ratio: number, where: string) => {
     if (ratio < worst.ratio) worst = { ratio, where };
     assert.ok(ratio >= AA, `${where}: ${ratio.toFixed(2)}`);
   };
+  // Light-theme amber text is amber-800 (index.css sets it on the strip; #92400e). The theme's own accent,
+  // hsl(38 92% 50%), is about 2:1 on white before any glass: it cannot be held to 4.5, so it is held to what
+  // it was on an opaque card (no step may lose more than 5% of that).
+  const AMBER_800: Rgb = [146, 64, 14];
+  const accent = hslTokenToRgb(lightTok.get("--primary")!);
+  const accentSolid = contrastRatio(accent, LIGHT.card);
+  assert.ok(accentSolid < AA, "the light accent is under 4.5:1 on an opaque card today");
+  let accentWorst = Infinity;
+  const lightTints: { name: string; tint: Rgb }[] = TINTS.map((t) => ({ name: t.name, tint: t.tint }));
   for (const mood of MOODS) {
     const peak = backdropPeak(LIGHT.page, "light", mood);
-    for (const [tn, text] of [["body", LIGHT.body], ["muted", LIGHT.muted]] as [string, Rgb][]) {
-      for (const v of STEPS) {
-        const a = glassAlphas(v, "light");
-        check(contrastRatio(text, over(LIGHT.card, a.surface, peak)), `${mood} ${tn} on a card at ${v}`);
-        check(contrastRatio(text, over(LIGHT.page, a.surface, peak)), `${mood} ${tn} on a plate at ${v}`);
-        check(contrastRatio(text, over(LIGHT.card, a.chart, peak)), `${mood} ${tn} on a chart at ${v}`);
-        check(contrastRatio(text, over(LIGHT.page, a.chrome, peak)), `${mood} ${tn} on the header over the backdrop at ${v}`);
-        check(contrastRatio(text, over(LIGHT.page, a.chrome, SIGNALS_CARD)), `${mood} ${tn} on the header over the near-black Signals card at ${v}`);
-        check(contrastRatio(text, over(LIGHT.page, a.sheet, scrimmed([0, 0, 0]))), `${mood} ${tn} on a sheet over a dimmed black page at ${v}`);
+    for (const v of STEPS) {
+      const a = glassAlphas(v, "light");
+      const under = over(LIGHT.page, tintUnderlayAlpha(v, "light"), peak);
+      const grounds: [string, Rgb][] = [
+        ["on a card", over(LIGHT.card, a.surface, peak)],
+        ["on a card inside a card", over(LIGHT.page, 0.3, over(LIGHT.card, a.surface, peak))],
+        ["on a plate", over(LIGHT.page, a.surface, peak)],
+        ["on a chart", over(LIGHT.card, a.chart, peak)],
+        ["on the header over the backdrop", over(LIGHT.page, a.chrome, peak)],
+        ["on the header over the near-black Signals card", over(LIGHT.page, a.chrome, SIGNALS_CARD)],
+        ["on a sheet over a dimmed black page", over(LIGHT.page, a.sheet, scrimmed([0, 0, 0]))],
+        ...lightTints.flatMap((tb): [string, Rgb][] => [
+          [`on a ${tb.name}/20 box inside a card`, over(tb.tint, TINT_MAX, over(LIGHT.card, a.surface, under))],
+          [`on a ${tb.name}/20 box loose on the page`, over(tb.tint, TINT_MAX, under)],
+        ]),
+      ];
+      for (const [gn, bg] of grounds) {
+        for (const [tn, text] of [["body", LIGHT.body], ["muted", LIGHT.muted], ["amber-800", AMBER_800]] as [string, Rgb][]) {
+          // Grey text on a /20 tint is under 4.5:1 on an opaque white card already (the tint, not the glass);
+          // there it is held to what it was.
+          const solidRef = gn.includes("/20") ? contrastRatio(text, over(lightTints.find((x) => gn.includes(x.name))!.tint, TINT_MAX, LIGHT.card)) : Infinity;
+          if (solidRef < AA) assert.ok(contrastRatio(text, bg) >= solidRef * 0.95, `${mood} ${tn} ${gn} at ${v}: ${contrastRatio(text, bg).toFixed(2)} against ${solidRef.toFixed(2)} on an opaque card`);
+          else check(contrastRatio(text, bg), `${mood} ${tn} ${gn} at ${v}`);
+        }
+        // The accent is darkened on glass (LIGHT_ACCENT_DROP_PCT at Clear, nothing at Solid).
+        const accentAt = hslTokenToRgb(`38 92% ${50 - LIGHT_ACCENT_DROP_PCT * (1 - v)}%`);
+        if (!gn.includes("/20") && !gn.includes("Signals card") && !gn.includes("dimmed")) accentWorst = Math.min(accentWorst, contrastRatio(accentAt, bg));
       }
     }
   }
-  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.58 warm muted on a sheet over a dimmed black page at 0");
+  assert.equal(lightTok.get("--primary"), "38 92% 50%");
+  assert.ok(glassCss.includes(`html:not(.dark) {\n  --primary: 38 92% calc(50% - ${LIGHT_ACCENT_DROP_PCT}% * (1 - var(--bc-glass)));`), "the light accent drop");
+  assert.ok(accentWorst >= accentSolid * 0.95, `the amber accent: ${accentWorst.toFixed(2)} at worst against ${accentSolid.toFixed(2)} on an opaque card`);
+  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.58 warm muted on a emerald/20 box inside a card at 1");
 });
 
 test("the backdrop follows the read: warm is amber and ember, calm is blue and teal, and red is never used", () => {
@@ -192,7 +255,7 @@ test("the backdrop follows the read: warm is amber and ember, calm is blue and t
   assert.ok(relLuminance(backdropPeak(DARK.navy.page, "dark", "warm")) > 10 * relLuminance(DARK.navy.page), "the pools are visible");
 });
 
-test("the backdrop is one fixed layer that takes no taps, drifts slowly on transform only, and stops when asked", () => {
+test("the backdrop is one fixed layer that takes no taps, drifts slowly on transform only, costs kilobytes, and stops when asked", () => {
   const b = block("\n.bc-backdrop {", glassCss);
   for (const d of ["position: fixed;", "inset: 0;", "z-index: -1;", "overflow: hidden;", "pointer-events: none;"]) assert.ok(b.includes(d), d);
   const drifts = [...glassCss.matchAll(/\.bc-backdrop-pool--[abc] \{[^}]*animation: bc-pool-[abc] (\d+)s ease-in-out infinite;/g)].map((m) => Number(m[1]));
@@ -205,33 +268,75 @@ test("the backdrop is one fixed layer that takes no taps, drifts slowly on trans
     assert.ok(props.length > 0 && props.every((p) => p === "transform"), `only transform is animated: ${props.join(",")}`);
   }
   assert.match(glassCss, /\.bc-backdrop\[data-paused="true"\] \.bc-backdrop-pool \{ animation-play-state: paused; \}/);
-  assert.match(glassCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.bc-backdrop-pool \{ animation: none;/);
+  assert.match(glassCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.bc-backdrop-pool \{ animation: none; \}/);
+  // Each pool is a small canvas stretched by CSS: 128 x 128 x 4 bytes, whatever the screen. No mask, no
+  // filter and no permanent will-change on a screen-sized element.
+  assert.equal(BACKDROP_POOL_PX, 128);
+  assert.ok(3 * BACKDROP_POOL_PX * BACKDROP_POOL_PX * 4 <= 200 * 1024, "all three pools in under 200 KB of texture");
+  const poolCss = glassCss.slice(glassCss.indexOf("\n.bc-backdrop {"), glassCss.indexOf("/* Settings > Liquid glass"));
+  for (const costly of ["will-change", "mask-image", "filter:", "blur("]) assert.ok(!poolCss.includes(costly), `the backdrop uses no ${costly}`);
   const comp = read("client/src/components/GlassBackdrop.tsx");
   assert.match(comp, /className="bc-backdrop" aria-hidden="true"/);
+  assert.match(comp, /<canvas\n\s+key=\{POOL_CLASS\[i\]\}/);
+  assert.match(comp, /width=\{BACKDROP_POOL_PX\}\n\s+height=\{BACKDROP_POOL_PX\}/);
   assert.match(comp, /document\.addEventListener\("visibilitychange", onVis\)/);
   assert.match(comp, /BACKDROP_POOLS\[theme\]\[mood\]/, "colours and strengths come from shared/glass.ts");
   assert.match(comp, /queryKey: \["\/api\/regime\/headline"\]/, "the strip's own cached read");
   assert.ok(!/refetchInterval/.test(comp), "the strip does the polling; the backdrop adds no request");
-  assert.ok(!/#[0-9A-Fa-f]{6}/.test(block("\n.bc-backdrop-pool {", glassCss)), "no colour is hard-coded in the stylesheet");
+  assert.ok(!/#[0-9A-Fa-f]{6}/.test(poolCss), "no colour is hard-coded in the stylesheet");
   assert.match(read("client/src/pages/dashboard.tsx"), /<GlassBackdrop \/>/);
   // The page colour is painted on <html>; what sits between it and the cards is see-through.
   assert.match(glassCss, /\nbody, #root, \.batcave-shell \{ background-color: transparent; \}/);
 });
 
-test("the device's own settings win: reduced transparency or more contrast forces Solid and hides the backdrop", () => {
+test("Solid is the look before the glass: no backdrop, no plates, no underlays, no blur, the old border", () => {
+  const NS = 'html:not([data-glass="solid"])';
+  assert.match(glassCss, /\nhtml\[data-glass="solid"\] \.bc-backdrop \{ display: none; \}/);
+  assert.match(glassCss, /\nhtml\[data-glass="solid"\] \{ --bc-chart-plate: 0; \}/);
+  // Every rule that draws something new is scoped to "not solid".
+  const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
+  const inner = (sel: string) => { const i = layer.indexOf(sel); assert.ok(i >= 0, sel); return layer.slice(i, layer.indexOf("\n  }", i)); };
+  assert.ok(layer.includes(`  :where(${NS}) .bc-glass {\n    border-color: var(--bc-glass-border);\n    -webkit-backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);\n    backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);`), "blur and the glass border");
+  assert.ok(!/\n\s+border-color:|backdrop-filter|box-shadow/.test(inner("\n  .bc-glass {")), "the unscoped .bc-glass rule sets only the fill");
+  assert.ok(layer.includes(`  :where(${NS}) .bc-glass-card .bc-glass-card {\n    background-color: hsl(var(--background) / 0.3);`), "the nested-card fill");
+  assert.ok(!/box-shadow/.test(inner("\n  .bc-glass-card {")));
+  for (const m of glassCss.matchAll(/^(:where\()?([^\n{]*) \{\n  (background-color: hsl\(var\(--background\) \/ var\(--bc-a-(?:surface|tint)\)\)|box-shadow: 0 0 0 4px|position: relative|content: "")/gm)) {
+    if (!m[2].includes(".batcave-shell")) continue; // the Settings preview and the backdrop are not page content
+    assert.ok(m[2].startsWith(NS), `a plate or underlay rule not scoped to "not solid": ${m[2].slice(0, 60)}`);
+  }
+  assert.ok(glassCss.includes(`\n${NS}.dark .bc-surface .bc-card {`) && glassCss.includes(`\n${NS}.dark .bc-tabbar {`) && glassCss.includes(`\n${NS} .batcave-shell main [data-testid="batcave-chart"] {`));
+  // At Solid every alpha is 1, so the fills are the opaque colours the same elements had before.
+  assert.deepEqual(glassAlphas(1, "dark"), { surface: 1, chart: 1, sheet: 1, chrome: 1, blurPx: GLASS_BLUR_PX.solid });
+  assert.equal(tintUnderlayAlpha(1, "dark"), 1);
+  // The attribute is set for the Solid preset, a device that asks for it, and a browser without :has().
+  const ctx = read("client/src/components/ThemeContext.tsx");
+  assert.match(ctx, /if \(glass >= 0\.995 \|\| glassForcedBy\) root\.setAttribute\("data-glass", "solid"\);/);
+  assert.match(ctx, /root\.style\.setProperty\("--bc-glass", glassForcedBy \? "1" : String\(glass\)\)/);
+  const html = read("client/index.html");
+  assert.match(html, /function solid\(\)\{d\.style\.setProperty\("--bc-glass","1"\);d\.setAttribute\("data-glass","solid"\);\}/);
+  assert.match(html, /if\(v>=0\.995\)d\.setAttribute\("data-glass","solid"\)/);
+});
+
+test("the device's own settings win, and so does an old browser: Solid, with the reason in Settings", () => {
   const m = glassCss.slice(glassCss.indexOf("@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {"));
   assert.ok(m.length > 0);
   const body = m.slice(0, m.indexOf("\n}\n"));
-  assert.match(body, /:root \{ --bc-glass: 1 !important;/);
+  assert.match(body, /:root \{ --bc-glass: 1 !important; \}/);
   assert.match(body, /\.bc-backdrop \{ display: none; \}/);
-  assert.match(body, /backdrop-filter: none !important;/);
+  // Without :has() the plate rules are dropped, so the glass is off.
+  assert.match(glassCss, /@supports not selector\(:has\(\*\)\) \{\n  :root \{ --bc-glass: 1 !important; \}\n  \.bc-backdrop \{ display: none; \}\n\}/);
+  const html = read("client/index.html");
+  assert.match(html, /var ok=window\.CSS&&CSS\.supports&&CSS\.supports\("selector\(:has\(\*\)\)"\);/);
+  assert.match(html, /mm\("\(prefers-reduced-transparency: reduce\)"\)\.matches\|\|mm\("\(prefers-contrast: more\)"\)\.matches/);
+  assert.match(html, /\}catch\(e\)\{solid\(\);return;\}/, "if the check itself fails, Solid");
   const ctx = read("client/src/components/ThemeContext.tsx");
   assert.match(ctx, /\{ q: "\(prefers-reduced-transparency: reduce\)", by: "reduced-transparency" \}/);
   assert.match(ctx, /\{ q: "\(prefers-contrast: more\)", by: "more-contrast" \}/);
+  assert.match(ctx, /if \(!window\.CSS\?\.supports\?\.\("selector\(:has\(\*\)\)"\)\) return "unsupported";/);
   const p = read("client/src/components/GlassPicker.tsx");
   assert.match(p, /data-testid="glass-forced-note"/);
   assert.match(p, /disabled=\{forced\}/);
-  assert.match(p, /so the panels stay solid/);
+  assert.equal((p.match(/so the panels stay solid/g) ?? []).length, 3);
 });
 
 test("saved per device with storage guarded, painted before the app loads, Frosted when nothing is saved", () => {
@@ -244,8 +349,8 @@ test("saved per device with storage guarded, painted before the app loads, Frost
   assert.match(ctx, /try \{ window\.localStorage\.setItem\(GLASS_STORAGE_KEY, String\(c\)\); \} catch/);
   assert.match(ctx, /try \{\n\s+const v = window\.localStorage\.getItem\(GLASS_STORAGE_KEY\);/);
   assert.match(ctx, /return GLASS_DEFAULT;/);
-  assert.match(ctx, /root\.style\.setProperty\("--bc-glass", String\(glass\)\)/);
 });
+
 
 test("Settings: three presets, a slider, a live preview, a reset and the plain helper line, in both dialogs", () => {
   const s = read("client/src/components/SchwabSettings.tsx");
@@ -263,6 +368,7 @@ test("Settings: three presets, a slider, a live preview, a reset and the plain h
 });
 
 test("where the glass is: the shell, the shared card, sheets and dialogs; blur only on pinned and floating surfaces", () => {
+  const NS = 'html:not([data-glass="solid"])';
   const d = read("client/src/pages/dashboard.tsx");
   assert.match(d, /<header\n\s+className="sticky top-0 z-10 border-b bc-glass"/);
   assert.match(d, /className="fixed bottom-0 left-0 right-0 z-50 border-t bc-glass lg:hidden"/);
@@ -274,32 +380,45 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   assert.match(read("client/src/components/ui/dialog.tsx"), /border bc-glass bc-glass--sheet /);
   assert.match(read("client/src/components/ui/sheet.tsx"), /gap-4 bc-glass bc-glass--sheet /);
   assert.ok(!/SheetContent[^>]*bg-background/.test(read("client/src/components/DefineLevel.tsx")), "the level sheet takes the glass");
-  // One blurred class. Cards, strips and chart plates are fills: no backdrop-filter of their own.
-  const blurs = [...glassCss.matchAll(/^\s*backdrop-filter: blur\(/gm)];
-  assert.equal(blurs.length, 1);
-  // Loose text gets a plate by one structural rule at zero specificity; tinted boxes dim the backdrop instead.
+  // One backdrop-filter in the whole block: the blur on pinned and floating surfaces. Cards, strips, chart
+  // plates, plates and tinted boxes have none (each would be a compositing layer and a containing block).
+  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter:/gm)].length, 1);
+  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: blur\(/gm)].length, 1);
+  // Loose text gets a plate by one structural rule at zero specificity.
   const S = ".bc-glass-card, .bg-card, .bc-surface";
-  assert.ok(glassCss.includes(`:where(.batcave-shell :is(main, main > *, main :has(${S})) > :not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style):not(:has(${S})):not(:is(${S}) *)) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate rule");
-  assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: brightness\(calc\(1 - var\(--bc-a-surface\)\)\);/gm)].length, 1);
-  assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip border-y border-border\/50 py-1\.5"/, "the tape's loading and failed lines sit on a strip");
+  const loose = `${NS} .batcave-shell :is(main, main > *, main :has(${S})) > `;
+  assert.ok(glassCss.includes(`:where(${loose}:not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style):not(:has(${S})):not(:is(${S}) *)) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate rule");
+  assert.ok(glassCss.includes(`:where(${NS} .batcave-shell main [role="tabpanel"]:not(:has(${S}))) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a tab with no card is plated whole");
+  assert.ok(glassCss.includes(`${loose}.hscroll-contain:not(${S}, [class*=" bg-"], [class^="bg-"]):not(:has(${S})):not(:is(${S}) *) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a loose sideways scroller keeps its plate");
+  // A loose block with its own background keeps it and gets the plate underneath.
+  assert.ok(glassCss.includes(`:where(${loose}:is([class*=" bg-"], [class^="bg-"]):not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, .hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]):not(:has(${S})):not(:is(${S}) *))::before {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate under a loose block that has its own background");
+  // Tinted boxes get an underlay of the page colour: a ::before at z-index -1 on a box that is not a stacking context.
+  // The colour families are matched as whole class names, so "hover:bg-amber-500/10" on a plain button is not a tinted box.
+  const families = ["amber", "emerald", "rose", "red", "orange", "yellow", "lime", "green", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "slate", "zinc"];
+  const named = ["primary/", "foreground/", "white/", "current/", "destructive/"];
+  const tintSel = [...families.map((f) => `bg-${f}-`), ...named.map((n) => `bg-${n}`)].flatMap((c) => [`[class*=" ${c}"]`, `[class^="${c}"]`]).join(", ");
+  // Every tint family the components use as a class on a box is in the list.
+  const used = new Set<string>();
+  const walk = (dir: string) => { for (const e of readdirSync(new URL(`../../${dir}`, import.meta.url), { withFileTypes: true })) { if (e.isDirectory()) walk(`${dir}/${e.name}`); else if (e.name.endsWith(".tsx")) for (const m of read(`${dir}/${e.name}`).matchAll(/(?:^|["'` ])bg-([a-z]+)(?:-\d+)?\/\d+/gm)) used.add(m[1]); } };
+  walk("client/src");
+  for (const f of used) assert.ok([...families, "primary", "foreground", "white", "current", "destructive", "card", "muted", "background", "black", "border", "popover"].includes(f), `bg-${f}/N is used and is neither in the tint list nor a dark surface colour`);
+  const tint = `${NS} .batcave-shell :is(${tintSel}):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"])`;
+  assert.ok(glassCss.includes(`:where(${tint}) {\n  position: relative;\n}`), "the tinted box is positioned, with no z-index of its own");
+  assert.ok(glassCss.includes(`:where(${tint})::before {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background-color: hsl(var(--background) / var(--bc-a-tint));\n  pointer-events: none;\n}`), "the underlay");
+  assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip border-y border-border\/50 bg-gradient-to-r from-black\/20 to-black\/20 py-1\.5"/, "the tape's loading and failed lines sit on a strip");
   assert.match(read("client/src/components/RegimeHeadline.tsx"), /className="bc-glass-strip border-b border-border px-4 py-2/, "the strip's loading and error lines too");
-  assert.ok(glassCss.includes(`:where(.batcave-shell main [role="tabpanel"]:not(:has(${S}))) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a tab with no card is plated whole");
-  assert.ok(glassCss.includes(`> .hscroll-contain:not(${S}, [class*=" bg-"], [class^="bg-"]):not(:has(${S})):not(:is(${S}) *) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a loose sideways scroller keeps its plate");
   const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
-  for (const sel of ["\n  .bc-glass-card {", "\n  .bc-glass-strip {", "\n.batcave-shell main .recharts-wrapper,"]) {
-    assert.ok(!/backdrop-filter/.test(block(sel, layer)), sel);
-  }
-  // A card inside a card is a plain tint.
-  assert.match(glassCss, /\.bc-glass-card \.bc-glass-card \{\s*background-color: hsl\(var\(--background\) \/ 0\.3\);/);
-  assert.ok(glassCss.includes(`--primary: 216 100% calc(72% + ${GRAPHITE_ACCENT_LIFT_PCT}% * (1 - var(--bc-glass)));`), "the graphite accent lift");
   // Pinned cells keep the solid card colour, so table rows never read through them.
   assert.match(glassCss, /\.batcave-shell main \.bg-card:not\(\.sticky\):not\(\.absolute\):not\(\.fixed\) \{ --tw-bg-opacity: var\(--bc-a-surface\); \}/);
+  assert.ok(glassCss.includes(`--primary: 216 100% calc(72% + ${GRAPHITE_ACCENT_LIFT_PCT}% * (1 - var(--bc-glass)));`), "the graphite accent lift");
   // Surface changes ease out in 160 to 240 ms.
   for (const sel of ["\n  .bc-glass {", "\n  .bc-glass-card {", "\n  .bc-glass-strip {"]) {
-    const ms = Number(block(sel, layer).match(/transition: background-color (\d+)ms ease-out/)?.[1]);
+    const ms = Number(layer.slice(layer.indexOf(sel), layer.indexOf("\n  }", layer.indexOf(sel))).match(/transition: background-color (\d+)ms ease-out/)?.[1]);
     assert.ok(ms >= 160 && ms <= 240, `${sel.trim()} ${ms}ms`);
   }
   // The near-black Signals card and pill bar are glass in the dark themes only: solid in the light theme.
   assert.match(glassCss, /\n\.dark \.bc-surface \{ background-color: rgba\(7, 7, 8, var\(--bc-a-surface\)\);/);
   assert.ok(!glassCss.includes("html:not(.dark) .bc-surface"), "the light theme keeps the solid near-black card");
+  // The Models path chart keeps the ground its dimmed names were checked against.
+  assert.ok(glassCss.includes(`background-color: rgb(${MODEL_CHART_GROUND.color.join(" ")} / calc(${MODEL_CHART_GROUND.floor} + ${(1 - MODEL_CHART_GROUND.floor).toFixed(2)} * var(--bc-glass)));`));
 });
