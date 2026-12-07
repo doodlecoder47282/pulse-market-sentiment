@@ -32,3 +32,41 @@ export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
 export function modelLevelTag(kind: string): string {
   return MODEL_LEVEL_WORDS[kind]?.tag ?? kind.toUpperCase();
 }
+
+// ── A ceiling or floor that is the model's own pick, not the Signals level ───────────────────────────────
+// The SPX Today and This-week views take ceiling, floor and turning point from the Signals card's map
+// (server/sharedLevels.ts). When that map names no ceiling or no floor, the model falls back to its own pick,
+// a different count. Seen live at 12:51 PM ET on Monday, December 7, 2026: Signals had neither, Models drew
+// CEILING 7,211 and FLOOR 7,161 under the same plain names. The fallback now carries a tag on the level
+// itself, and the tap-to-define sheet (shared/levelGlossary.ts) says how the two counts differ.
+
+/** The short tag on a fallback ceiling or floor. */
+export const MODEL_OWN_TAG = "model's own count";
+/** The short mark where there is no room for the tag (a chart's right-edge label). */
+export const MODEL_OWN_MARK = "OWN";
+
+const OWN_NAME: Record<string, "ceiling" | "floor"> = { callWall: "ceiling", putWall: "floor" };
+
+/** Where a view's ceiling, floor and turning point come from: the names it kept as its own (server LevelSource). */
+export interface LevelSourceLike { own: readonly string[] }
+
+/**
+ * True when this view takes its levels from the Signals card and this ceiling or floor is the fallback, the
+ * model's own pick. False for every other level, and for a view with no level source (it never takes the
+ * Signals levels, and its header already says every level is its own).
+ */
+export function modelLevelIsOwn(kind: string, source: LevelSourceLike | null | undefined): boolean {
+  const name = OWN_NAME[kind];
+  return !!name && !!source && Array.isArray(source.own) && source.own.includes(name);
+}
+
+/** The tag for a level row: "CEILING", or "CEILING · model's own count" on the fallback. */
+export function modelLevelTagFor(kind: string, source: LevelSourceLike | null | undefined): string {
+  const tag = modelLevelTag(kind);
+  return modelLevelIsOwn(kind, source) ? `${tag} · ${MODEL_OWN_TAG}` : tag;
+}
+
+/** Which expiries the model's own ceiling and floor count, by the Signals view it stands in for (server/models.ts DTE_MAX: daily 2, weekly 7). */
+export function modelOwnWindowWords(view: "today" | "week"): string {
+  return view === "today" ? "the expiries up to 2 days out" : "the expiries up to 7 days out";
+}

@@ -92,3 +92,39 @@ test("the gamma map's narrow-screen mark is short, and only the turning point is
   assert.equal(heatMarkShort("floor"), "floor");
   assert.ok(defineLevel("turning point"), "the full name is what the definition is looked up by");
 });
+
+// The Models fallback ceiling and floor (seen live at 12:51 PM ET on Monday, December 7, 2026: Signals named
+// neither, Models drew its own under the plain names). The fallback carries a tag and its own definition.
+import { modelLevelIsOwn, modelLevelTagFor, modelOwnWindowWords, MODEL_OWN_TAG } from "../../shared/modelLevelWords";
+
+test("a fallback ceiling or floor is tagged as the model's own count; a Signals level is not", () => {
+  const src = { own: ["floor"] };
+  assert.equal(modelLevelTagFor("callWall", src), "CEILING");
+  assert.equal(modelLevelTagFor("putWall", src), "FLOOR · model's own count");
+  assert.equal(modelLevelTagFor("callWall", { own: ["ceiling", "floor"] }), `CEILING · ${MODEL_OWN_TAG}`);
+  // Only a ceiling or a floor is ever tagged, and only on a view that takes the Signals levels.
+  assert.equal(modelLevelTagFor("zeroGamma", { own: ["turning point", "ceiling"] }), "TURNING POINT");
+  assert.equal(modelLevelTagFor("putWall", null), "FLOOR");
+  assert.equal(modelLevelTagFor("putWall", undefined), "FLOOR");
+  assert.equal(modelLevelIsOwn("putWall", { own: [] }), false);
+  assert.equal(modelLevelIsOwn("dominantMag", { own: ["floor"] }), false);
+});
+
+test("the tagged names have their own definition, which says how the count differs from the Signals card's", () => {
+  for (const [kind, word] of [["callWall", "ceiling"], ["putWall", "floor"]] as const) {
+    const d = defineLevel(modelLevelTagFor(kind, { own: [word] }));
+    assert.ok(d, kind);
+    assert.equal(d!.name, `${word.toUpperCase()} · MODEL'S OWN COUNT`);
+    assert.match(d!.from, /up to 2 days out on the daily view, up to 7 on the weekly/);
+    assert.match(d!.not, new RegExp(`It is not the Signals ${word}\\.`));
+    assert.match(d!.not, /single expiry/);
+    assert.doesNotMatch(`${d!.means} ${d!.from} ${d!.not}`, /\b(buy|sell)\b/i);
+  }
+  // The plain names keep the plain definition.
+  assert.equal(defineLevel("CEILING")?.name, "CEILING");
+});
+
+test("the model's own window is named by the view it stands in for", () => {
+  assert.equal(modelOwnWindowWords("today"), "the expiries up to 2 days out");
+  assert.equal(modelOwnWindowWords("week"), "the expiries up to 7 days out");
+});
