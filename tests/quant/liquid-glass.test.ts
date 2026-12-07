@@ -402,7 +402,7 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   const walk = (dir: string) => { for (const e of readdirSync(new URL(`../../${dir}`, import.meta.url), { withFileTypes: true })) { if (e.isDirectory()) walk(`${dir}/${e.name}`); else if (e.name.endsWith(".tsx")) for (const m of read(`${dir}/${e.name}`).matchAll(/(?:^|["'` ])bg-([a-z]+)(?:-\d+)?\/\d+/gm)) used.add(m[1]); } };
   walk("client/src");
   for (const f of used) assert.ok([...families, "primary", "foreground", "white", "current", "destructive", "card", "muted", "background", "black", "border", "popover"].includes(f), `bg-${f}/N is used and is neither in the tint list nor a dark surface colour`);
-  const tint = `${NS} .batcave-shell :is(${tintSel}):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"])`;
+  const tint = `${NS} .batcave-shell [class*="bg-"][class*="/"]:is(${tintSel}):not(.hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"])`;
   assert.ok(glassCss.includes(`:where(${tint}) {\n  position: relative;\n}`), "the tinted box is positioned, with no z-index of its own");
   assert.ok(glassCss.includes(`:where(${tint})::before {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background-color: hsl(var(--background) / var(--bc-a-tint));\n  pointer-events: none;\n}`), "the underlay");
   assert.match(read("client/src/components/MacroCarousel.tsx"), /className="bc-glass-strip border-y border-border\/50 bg-gradient-to-r from-black\/20 to-black\/20 py-1\.5"/, "the tape's loading and failed lines sit on a strip");

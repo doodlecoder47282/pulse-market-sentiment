@@ -724,8 +724,15 @@ jobs:
           }
           async function glassTab(p, t) {
             const top = p.locator(`[data-testid="tab-${t}"]`), bottom = p.locator(`[data-testid="bottomnav-${t}"]`);
-            if (await top.first().isVisible().catch(() => false)) await top.first().click({ timeout: 5000 });
-            else await bottom.first().click({ timeout: 5000 });
+            const btn = (await top.first().isVisible().catch(() => false)) ? top.first() : bottom.first();
+            const t0 = Date.now();
+            try { await btn.click({ timeout: 8000 }); }
+            catch (e) {
+              // Say what is in the way (an element over the tab, or a busy page), then go on so the scan finishes.
+              const why = await btn.evaluate((el) => { const r = el.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], scrollY: Math.round(scrollY), at: at ? `${at.tagName.toLowerCase()}.${String(at.className).slice(0, 80)} [${at.getAttribute("data-testid") || (at.closest("[data-testid]") || { getAttribute: () => "" }).getAttribute("data-testid")}]` : "nothing", onTop: !!at && (at === el || el.contains(at)) }; }).catch((x) => String(x).slice(0, 120));
+              console.log(`FAIL liquid glass tab ${t} could not be clicked in 8 s at ${p.viewportSize().width}px (waited ${Date.now() - t0} ms): ` + JSON.stringify(why));
+              await btn.evaluate((el) => el.click()).catch(() => {});
+            }
             await p.waitForTimeout(2500);
           }
           // Mean colour of a rectangle of the page as drawn (a screenshot of it, read back through a canvas).
@@ -809,8 +816,9 @@ jobs:
                   const pBg = probe("bg-background border border-border"), pCard = probe("bg-card border border-card-border"), pMuted = probe("bg-muted");
                   pCard.classList.add("absolute"); // "absolute" keeps the glass alpha rule for plain bg-card boxes off the probe
                   const outer = probe("bc-glass-card"), nested = probe("bc-glass-card border border-card-border", outer);
+                  const shared = probe("shadcn-card bc-glass-card rounded-xl border border-card-border"); // the shared card's own classes (ui/card.tsx)
                   const loose = document.createElement("p"); loose.textContent = "x"; main.firstElementChild.appendChild(loose);
-                  const card = Array.from(document.querySelectorAll("main .bc-glass-card")).find((el) => el !== outer && el !== nested && !el.classList.contains("bc-surface") && !/(^| )bg-/.test(el.className) && !/ border-[a-z]+-\d/.test(el.className) && !el.parentElement.closest(".bc-glass-card, .bg-card, .bc-surface"));
+                  const card = Array.from(document.querySelectorAll("main .bc-glass-card")).find((el) => el !== outer && el !== nested && !el.classList.contains("bc-surface") && !/(^| )bg-/.test(el.className) && !el.parentElement.closest(".bc-glass-card, .bg-card, .bc-surface"));
                   const strip = document.querySelector('[data-testid="regime-headline"]');
                   const tabs = document.querySelector('[data-testid="tabs-dashboard"]');
                   const back = document.querySelector('[data-testid="glass-backdrop"]');
@@ -819,7 +827,8 @@ jobs:
                     headerBorder: [cs(header, "borderBottomColor"), cs(pBg, "borderBottomColor")],
                     headerBlur: [cs(header, "backdropFilter") || "none", "none"],
                     cardBg: card ? [cs(card, "backgroundColor"), cs(pCard, "backgroundColor")] : ["no card", ""],
-                    cardBorder: card ? [cs(card, "borderTopColor"), cs(pCard, "borderTopColor")] : ["no card", ""],
+                    sharedCardBg: [cs(shared, "backgroundColor"), cs(pCard, "backgroundColor")],
+                    sharedCardBorder: [cs(shared, "borderTopColor"), cs(pCard, "borderTopColor")],
                     nestedCardBg: [cs(nested, "backgroundColor"), cs(pCard, "backgroundColor")],
                     stripBg: strip ? [cs(strip, "backgroundColor"), cs(pBg, "backgroundColor")] : ["no strip", "no strip"],
                     tabRowBg: tabs ? [cs(tabs, "backgroundColor"), cs(pMuted, "backgroundColor")] : ["no row", "no row"],
@@ -828,7 +837,7 @@ jobs:
                     loosePlate: [cs(loose, "backgroundColor") + " " + cs(loose, "boxShadow"), "rgba(0, 0, 0, 0) none"],
                     navBgNote: cs(document.querySelector('[data-testid="mobile-bottom-nav"]'), "backgroundColor"),
                   };
-                  for (const e of [pBg, pCard, pMuted, outer, loose]) e.remove();
+                  for (const e of [pBg, pCard, pMuted, outer, shared, loose]) e.remove();
                   return out;
                 });
                 const diffs = Object.entries(eq).filter(([k, v]) => Array.isArray(v) && v[0] !== v[1]).map(([k, v]) => `${k}: ${v[0]} is not ${v[1]}`);
@@ -897,8 +906,12 @@ jobs:
           for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1232, height: 800 }]) {
             try {
               const { ctx: bctx, p: bp } = await glassOpen(vp, "0", "short_gamma");
+              await bp.evaluate(() => { window.__lt = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt += e.duration; }).observe({ type: "longtask" }); } catch {} });
+              const busy = {};
               for (const t of GTABS) {
+                await bp.evaluate(() => { window.__lt = 0; });
                 await glassTab(bp, t);
+                busy[t] = await bp.evaluate(() => Math.round(window.__lt));
                 const r = await bp.evaluate(() => {
                   const shell = document.querySelector(".batcave-shell");
                   const alphaOf = (el) => { const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const p = m[1].split(",").map(Number); return p.length > 3 ? p[3] : 1; };
@@ -926,6 +939,8 @@ jobs:
                 glassBare += r.bare;
                 console.log(`${r.bare ? "FAIL" : "PASS"} no text straight on the backdrop at ${vp.width}px ${t}: ${r.bare} of ${r.n}` + (r.bare ? " " + JSON.stringify(r.samples) : ""));
               }
+              // Main-thread time in tasks over 50 ms while each tab opened and settled (2.5 s), at Clear. Reported, not asserted.
+              console.log(`liquid glass long-task ms per tab at ${vp.width}px: ` + JSON.stringify(busy));
               if (vp.width !== 390) { await glassTab(bp, "signals"); await bp.evaluate(() => window.scrollTo(0, 0)); await bp.waitForTimeout(500); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-signals.png`, fullPage: false }); await glassTab(bp, "crypto"); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-crypto.png`, fullPage: false }); }
               await bctx.close();
             } catch (e) { console.log(`FAIL liquid glass bare-text scan at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
