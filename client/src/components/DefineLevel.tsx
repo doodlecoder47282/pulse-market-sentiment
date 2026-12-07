@@ -4,12 +4,14 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { defineLevel } from "@shared/levelGlossary";
 
-export default function DefineLevel({ label, value, sub, color, children }: {
+export default function DefineLevel({ label, value, sub, color, roomy = false, children }: {
   /** The level's name as drawn. */
   label: string;
   /** Its price, already formatted, and the distance from the current price. */
   value?: string; sub?: string;
   color?: string;
+  /** The name stands alone in a tall box (a tile), so the invisible tap pad can be 12 px above and below. Default 6 px, which stays inside a dense row. */
+  roomy?: boolean;
   /** What to draw in place of the label text (defaults to the label). */
   children?: React.ReactNode;
 }) {
@@ -21,8 +23,11 @@ export default function DefineLevel({ label, value, sub, color, children }: {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        // The words can be 10 px tall; the invisible pad adds 6 px above and below (about 22 px in all) and stays inside its own row.
-        className="relative inline cursor-help after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] appearance-none border-0 bg-transparent p-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary"
+        // A word inside text is an inline target. Without this the site's touch rule (index.css) forces every button to
+        // 44 x 44 px on a phone, which blew a 10 px mark up to a 44 px row (seen live on the Signals tiles: 100 x 44).
+        data-tap-exempt
+        // The words can be 10 px tall; an invisible pad above and below enlarges the tap area without changing the layout.
+        className={`relative inline cursor-help after:absolute after:inset-x-0 ${roomy ? "after:-inset-y-3" : "after:-inset-y-1.5"} after:content-[''] appearance-none border-0 bg-transparent p-0 text-left font-[inherit] tracking-[inherit] [text-transform:inherit] text-inherit underline decoration-dotted decoration-muted-foreground/60 underline-offset-[3px] hover:decoration-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary`}
         aria-label={`What ${d.name.toLowerCase()} means`}
         data-testid={`define-level-${d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
       >

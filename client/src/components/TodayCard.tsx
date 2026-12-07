@@ -167,7 +167,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid="today-levels">
               <div className={LEVEL_TILE + " border-border/60"}>
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><DefineLevel label={plan.labels.above} value={lvl(above)} /></div>
+                  <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><DefineLevel roomy label={plan.labels.above} value={lvl(above)} /></div>
                   <div className="truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.above}{above != null && share(aboveOi) ? ` · ${share(aboveOi)}` : ""}</div>
                 </div>
                 <div className="font-mono text-xl font-semibold tabular-nums text-rose-300 sm:text-2xl" data-testid="today-wall-above">{lvl(above)}</div>
@@ -175,7 +175,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               </div>
               <div className={LEVEL_TILE + " border-amber-500/50"}>
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] uppercase tracking-widest text-amber-300"><DefineLevel label={plan.labels.flip} value={lvl(flip)} /></div>
+                  <div className="font-mono text-[10px] uppercase tracking-widest text-amber-300"><DefineLevel roomy label={plan.labels.flip} value={lvl(flip)} /></div>
                   <div className="truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.flip}</div>
                 </div>
                 <div className="font-mono text-xl font-semibold tabular-nums text-amber-200 sm:text-2xl" data-testid="today-flip">{lvl(flip)}</div>
@@ -183,7 +183,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               </div>
               <div className={LEVEL_TILE + " border-border/60"}>
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><DefineLevel label={plan.labels.below} value={lvl(below)} /></div>
+                  <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground"><DefineLevel roomy label={plan.labels.below} value={lvl(below)} /></div>
                   <div className="truncate font-mono text-[10px] text-muted-foreground sm:hidden">{plan.notes.below}{below != null && share(belowOi) ? ` · ${share(belowOi)}` : ""}</div>
                 </div>
                 <div className="font-mono text-xl font-semibold tabular-nums text-emerald-300 sm:text-2xl" data-testid="today-magnet-below">{lvl(below)}</div>
