@@ -1339,3 +1339,15 @@
   }
 }
 
+
+/* A tab reached by a swipe slides in from the side the finger came from (client/src/hooks/useSwipeTabs.ts).
+   Short, and off entirely for anyone who asked for reduced motion. */
+@keyframes batcave-tab-in-next { from { opacity: 0.4; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes batcave-tab-in-prev { from { opacity: 0.4; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+main[data-swipe-dir="next"] [role="tabpanel"][data-state="active"] { animation: batcave-tab-in-next 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+main[data-swipe-dir="prev"] [role="tabpanel"][data-state="active"] { animation: batcave-tab-in-prev 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) {
+  main[data-swipe-dir] [role="tabpanel"][data-state="active"] { animation: none; }
+}
+/* The slide must never open a sideways scroll of the page while it runs. */
+main[data-swipe-dir] { overflow-x: clip; }

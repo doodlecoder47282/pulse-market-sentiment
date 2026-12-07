@@ -258,6 +258,7 @@ export default function OdteContractChart({
         {/* Swipeable viewport: chart pane | details pane */}
         <div
           className="relative overflow-hidden"
+          data-no-swipe
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
