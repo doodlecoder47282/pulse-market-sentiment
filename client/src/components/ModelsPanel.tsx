@@ -1358,7 +1358,7 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
       {a.closeTargets && (
         <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border/20 pt-1" title={chipRanges ? TWO_ODDS_NOTE : undefined}>
           {/* Was "Close": these are where the three paths end (each a level), not a forecast of the close. */}
-          <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground w-20">Path ends</span>
+          <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground w-24 whitespace-nowrap">Path ends</span>
           {a.closeTargets.bull && (
             <div className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px]" style={{ borderColor: `${COLORS.bull}55`, background: `${COLORS.bull}10` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: COLORS.bull }} />

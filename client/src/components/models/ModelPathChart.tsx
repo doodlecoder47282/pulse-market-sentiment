@@ -46,7 +46,11 @@ const PRICE_COLOR = "#f59e0b";
 const LIST_ONLY = new Set(["t1Up", "t2Up", "t1Down", "t2Down"]);
 const KEY_KINDS = new Set(["zeroGamma", "putWall", "callWall"]);
 
-const LEVEL_ROW = 28;   // name (12 px line) over price (14 px line), plus 2 px
+// Sizes are set in pixels on the labels themselves, not with text-[10px] classes: the site's legibility floor
+// (index.css) lifts those classes to 11 or 13 px with a taller line, and the rows here must be exactly as tall as
+// the layout assumed (seen in CI's demo screenshot, 2026-12-07: 28 px rows holding 39 px of text, names overlapping).
+const TYPE_PHONE = { name: 11, nameLine: 13, price: 12, priceLine: 14 };
+const TYPE_WIDE = { name: 12, nameLine: 15, price: 13, priceLine: 16 };
 const LABEL_GAP = 3;
 const PHONE_LEVELS = 5; // owner, 2026-12-07
 
@@ -110,14 +114,18 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const empty = !Number.isFinite(spot) || usablePaths.length === 0;
   const phone = box.w > 0 && box.w < 560;
   const axisW = 42, top = 12, bottom = 30;
-  const gutter = phone ? 134 : 200;
+  const gutter = phone ? 140 : 204;
   const plotL = axisW, plotR = Math.max(axisW + 40, box.w - gutter), plotT = top, plotB = Math.max(top + 40, box.h - bottom);
   const plotW = plotR - plotL, plotH = plotB - plotT;
 
   // Levels named on the chart. A level a path ends on is named in that path's label, not twice.
   const aimed = new Set(ends.map((e) => e.info.aimKind).filter((k): k is string => !!k));
   const candidates = levels.filter((l) => !LIST_ONLY.has(l.kind) && !aimed.has(l.kind) && Number.isFinite(l.price));
-  const endLabelH = (e: (typeof ends)[number]) => (e.label.outside ? 40 : 28);
+  const type = phone ? TYPE_PHONE : TYPE_WIDE;
+  const LEVEL_ROW = type.nameLine + type.priceLine + 1;
+  const endLabelH = (e: (typeof ends)[number]) => type.nameLine * (e.label.outside ? 3 : 2) + 2;
+  const nameStyle = { fontSize: type.name, lineHeight: `${type.nameLine}px` };
+  const priceStyle = { fontSize: type.price, lineHeight: `${type.priceLine}px` };
   const fixedH = ends.reduce((s, e) => s + endLabelH(e) + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP;
   const capacity = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW, LABEL_GAP, 12);
   const { shown, hidden } = pickChartLevels(candidates, spot, capacity);
@@ -240,9 +248,9 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               if (!p) return null;
               const body = (
                 <>
-                  <span className="block whitespace-nowrap text-[10px] font-semibold leading-[12px]" style={{ color: PATH_COLOR[e.path.kind] }}>{e.label.head}</span>
-                  <span className={`block whitespace-nowrap text-[10px] leading-[12px] text-slate-300 ${e.info.aimKind ? "underline decoration-dotted decoration-slate-500 underline-offset-2" : ""}`}>{e.label.aim}</span>
-                  {e.label.outside && <span className="block whitespace-nowrap text-[10px] leading-[12px] text-amber-300">{e.label.outside}</span>}
+                  <span className="block whitespace-nowrap font-semibold" style={{ ...nameStyle, color: PATH_COLOR[e.path.kind] }}>{e.label.head}</span>
+                  <span className={`block whitespace-nowrap text-slate-300 ${e.info.aimKind ? "underline decoration-dotted decoration-slate-500 underline-offset-2" : ""}`} style={nameStyle}>{e.label.aim}</span>
+                  {e.label.outside && <span className="block whitespace-nowrap text-amber-300" style={nameStyle}>{e.label.outside}</span>}
                 </>
               );
               return (
@@ -257,8 +265,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               const p = placed.get("price");
               return p ? (
                 <div className="absolute tabular-nums" style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid="batcave-chart-price">
-                  <span className="block whitespace-nowrap text-[10px] font-bold leading-[12px] tracking-wide text-amber-400">PRICE</span>
-                  <span className="block whitespace-nowrap text-[12px] font-semibold leading-[14px] text-amber-300">{chartPrice(spot)}</span>
+                  <span className="block whitespace-nowrap font-bold tracking-wide text-amber-400" style={nameStyle}>PRICE</span>
+                  <span className="block whitespace-nowrap font-semibold text-amber-300" style={priceStyle}>{chartPrice(spot)}</span>
                 </div>
               ) : null;
             })()}
@@ -269,8 +277,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               return (
                 <div key={`ll-${l.kind}`} className="absolute tabular-nums" style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid={`batcave-chart-level-${l.kind}`}>
                   <DefineLevel label={tag} value={chartPrice(l.price)} sub={`${d >= 0 ? "+" : "-"}${chartPoints(d)} points`} color={c} wrap>
-                    <span className="block whitespace-nowrap text-[10px] font-semibold leading-[12px] tracking-wide underline decoration-dotted decoration-slate-500 underline-offset-2" style={{ color: c }}>{tag}</span>
-                    <span className="block whitespace-nowrap text-[12px] font-semibold leading-[14px] text-slate-100">{chartPrice(l.price)} <span className="text-[10px] font-normal text-slate-400">{d >= 0 ? "+" : "-"}{chartPoints(d)}</span></span>
+                    <span className="block whitespace-nowrap font-semibold tracking-wide underline decoration-dotted decoration-slate-500 underline-offset-2" style={{ ...nameStyle, color: c }}>{tag}</span>
+                    <span className="block whitespace-nowrap font-semibold text-slate-100" style={priceStyle}>{chartPrice(l.price)} <span className="font-normal text-slate-400" style={{ fontSize: type.name }}>{d >= 0 ? "+" : "-"}{chartPoints(d)}</span></span>
                   </DefineLevel>
                 </div>
               );

@@ -1179,7 +1179,9 @@ Changed:
 
 Dropped from the path chart: the hover tooltip, the weekly per-day price prints, the unlabelled purple time-decay flip lines and the yellow flip-zone band. The flip prices are still in the ladder and the right rail.
 
-Not verified: the new chart has not been seen on the live site or on a real iPhone. It was drawn in Chrome from the screenshot's numbers at 342, 700 and 900 px with a stand-in page that uses the same layout functions; the component itself is type-checked by CI only. CI's UX audit runs without market data, so it sees the Models tab without a chart.
+Checked: CI's demo edition (sample data) draws the real chart; the first run's screenshot showed the names overlapping, because the site's legibility floor lifts `text-[10px]` to 11 or 13 px with a taller line and the rows were sized for 10 px. The label sizes are now set in pixels on the labels and the rows are sized from them. CI now measures the chart on the sample data at 390, 768 and 1232 px (no two names touching, text inside its row, nothing off the right edge, at most five level names on the phone, every name a 24 px tap target, no price on the time axis) and saves a screenshot of each.
+
+Not verified: the new chart has not been seen on the live site, with real prices, or on a real iPhone. CI's UX audit runs without market data, so it sees the Models tab without a chart; the demo check above is what covers the chart.
 
 Open for the owner:
 - The base path ends on the strongest pin wherever that is within 15% of the price. Keep it (now drawn faint past the move and labelled), limit the search to the move band, or draw a base path only when its end is inside the bull and bear ends.
