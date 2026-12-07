@@ -98,7 +98,7 @@ export function flowTier(r: FlowRow, spot: number | null | undefined, rules: typ
     return { tier: "routine", word: "ROUTINE", reason: "routine near the close" };
   }
   if (!(r.openInterest >= rules.smallOpenInterest)) {
-    return { tier: "routine", word: "ROUTINE", reason: r.openInterest > 0 ? `small open interest (${r.openInterest.toLocaleString("en-US")}): the multiple says little` : "no prior open interest: no multiple to read" };
+    return { tier: "routine", word: "ROUTINE", reason: r.openInterest > 0 ? `small open interest (${r.openInterest.toLocaleString("en-US")})` : "no open interest before this session" };
   }
   const multiple = r.volume / r.openInterest;
   if (!today && r.openInterest >= rules.minOpenInterest && multiple >= rules.minMultiple && r.dollars >= rules.minDollars && r.crossed) {

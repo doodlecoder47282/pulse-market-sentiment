@@ -185,8 +185,8 @@ test("tiers are a filter from stated rules: stands out, routine, or no word", as
   assert.equal(flowTier(row({ strike: 720, dte: 0, openInterest: 100, volume: 87_760 }), 719.8).tier, "routine");
   assert.equal(flowTier(row({ dte: 0 }), null).reason, "routine near the close", "no price: a same-day row cannot be shown to be far from it");
   assert.equal(flowTier(row({ strike: 760, dte: 0 }), 719.8).tier, "plain", "same-day but 5.6% from the price: not routine, and never stands out");
-  assert.equal(flowTier(row({ openInterest: 410, volume: 1200 }), 724.1).reason, "small open interest (410): the multiple says little");
-  assert.equal(flowTier(row({ openInterest: 0, isNewStrike: true }), 724.1).reason, "no prior open interest: no multiple to read");
+  assert.equal(flowTier(row({ openInterest: 410, volume: 1200 }), 724.1).reason, "small open interest (410)");
+  assert.equal(flowTier(row({ openInterest: 0, isNewStrike: true }), 724.1).reason, "no open interest before this session");
   assert.equal(tierSummary(["routine", "routine", "plain"]), "Nothing stands out right now. 2 routine rows below.");
   assert.equal(tierSummary(["stands-out", "routine"]), "1 row stands out. 1 routine row below.");
   assert.equal(tierSummary(["stands-out", "stands-out", "plain"]), "2 rows stand out.");
