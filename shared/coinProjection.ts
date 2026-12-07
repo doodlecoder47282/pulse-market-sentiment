@@ -1,6 +1,7 @@
 // The Majors model on the Crypto tab: a range for BTC, ETH, SOL and LTC at four horizons (1, 7, 30 and
-// 90 days), the coin's link to Bitcoin (or, for Bitcoin, to the stock market), the "if Bitcoin is strong /
-// weak" paths, and the recent highs and lows for the map. Owner request 2026-12-07.
+// 90 days), the coin's link to Bitcoin (or, for Bitcoin, to the stock market), the "if Bitcoin ends high /
+// low" what-if lines, and the recent highs and lows for the chart. Owner request 2026-12-07; audited the
+// same day (docs/MASTER_FIX_LIST.md, "2026-12-07 Majors model audit").
 //
 // Everything here is arithmetic on daily bars, in words a reader can check:
 //
@@ -13,8 +14,12 @@
 //   link           ordinary least squares of the coin's daily log changes on the other series' changes,
 //                  on dates both have a close, last 60 shared closes: slope, r-squared, n. Refused under
 //                  30 changes.
-//   paths          coin x exp(slope x (+/- 0.674 x the other series' horizon size)): where the usual link
-//                  puts the coin IF the other finishes at the top or bottom of its own middle half.
+//   what-if        coin x exp(slope x (+/- 0.674 x the other series' horizon size)): where the usual link
+//                  puts the coin IF the other finishes at the top or bottom of its own middle half. Drawn
+//                  only when the link is strong enough (the other series explains at least 10% of the
+//                  coin's daily movement), steady (the slope in the first and the second half of the
+//                  window has one sign, and the smaller is at least half the larger) and current (the
+//                  newest shared close is at most 5 days behind the coin's). Otherwise the reason is said.
 //   levels         highest high and lowest low of the last 7, 30 and 90 completed daily bars.
 //
 // The range is sized from past movement, not from option prices, and daily crypto changes have fatter
@@ -33,6 +38,12 @@ export const VOL_CLOSES = 60;
 export const VOL_MIN_CLOSES = 30;
 export const LINK_CLOSES = 60;
 export const LINK_MIN_CHANGES = 30;
+/** The what-if lines are drawn only when the other series explains at least this share of the coin's daily movement. */
+export const LINK_MIN_R2 = 0.10;
+/** ...and only when the smaller of the two half-window slopes is at least this share of the larger, with one sign. */
+export const LINK_HALF_RATIO = 0.5;
+/** ...and only when the newest shared close is at most this many days behind the coin's newest close (a long weekend is 4). */
+export const LINK_MAX_LAG_DAYS = 5;
 export const Z_HALF = 0.674;
 export const Z_80 = 1.2816;
 export const HORIZON_DAYS = [1, 7, 30, 90] as const;
@@ -130,8 +141,25 @@ export interface Link {
   from: string; toDate: string;
   /** The other series' size of one CALENDAR day's change over the same window (its squared changes over the days the window spans). */
   otherDaily: number;
+  /** The slope measured again on the first and on the second half of the window; null when a half did not move. */
+  halves: { first: { slope: number; n: number }; second: { slope: number; n: number } } | null;
+  /** Whether the what-if lines are drawn from this link, and the reason when they are not. */
+  drawn: boolean;
+  drawnWhy: string | null;
   line: string;
 }
+
+function olsSlope(x: readonly number[], y: readonly number[]): number | null {
+  const n = x.length;
+  if (n < 2) return null;
+  const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
+  let sxx = 0, sxy = 0;
+  for (let k = 0; k < n; k++) { sxx += (x[k] - mx) ** 2; sxy += (x[k] - mx) * (y[k] - my); }
+  return sxx > 0 ? sxy / sxx : null;
+}
+const times = (v: number) => `${v.toFixed(1)}x`;
+/** One phrase for what n counts, used wherever a link's count is written. */
+const countWords = (unit: "days" | "sessions") => (unit === "sessions" ? "changes on days both trade" : "daily changes");
 
 /**
  * The link between two dated series of closes, on dates both have, over the last `closes` shared closes.
@@ -143,7 +171,8 @@ export function linkTo(
   coin: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>,
   names: { coin: string; other: string; otherSymbol: string; /** A few words on what the other series is, said once. */ otherIs?: string; unit: "days" | "sessions" }, closes: number = LINK_CLOSES,
 ): { link: Link | null; why: string | null } {
-  const days = Object.keys(coin).filter((d) => isIso(d) && coin[d] > 0 && other[d] > 0).sort().slice(-closes);
+  const mine = Object.keys(coin).filter((d) => isIso(d) && coin[d] > 0).sort();
+  const days = mine.filter((d) => other[d] > 0).slice(-closes);
   const x: number[] = [], y: number[] = [];
   for (let k = 1; k < days.length; k++) {
     x.push(Math.log(other[days[k]] / other[days[k - 1]]));
@@ -152,6 +181,9 @@ export function linkTo(
   const n = x.length;
   const shared = names.unit === "sessions" ? "days on which both have a close" : "shared daily closes";
   if (n < LINK_MIN_CHANGES) return { link: null, why: `only ${n} daily ${n === 1 ? "change" : "changes"} could be lined up between ${names.coin} and ${names.other} (${shared}); at least ${LINK_MIN_CHANGES} are needed` };
+  // An old window is not today's link: the newest shared close must sit close to the coin's newest close.
+  const lag = dayNumber(mine[mine.length - 1]) - dayNumber(days[days.length - 1]);
+  if (lag > LINK_MAX_LAG_DAYS) return { link: null, why: `${names.other}'s daily closes stop at ${fullDate(days[days.length - 1])}, ${lag} days behind ${names.coin}'s; too old to tie the two together` };
   const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
   let sxx = 0, sxy = 0, syy = 0, raw = 0;
   for (let k = 0; k < n; k++) { sxx += (x[k] - mx) ** 2; sxy += (x[k] - mx) * (y[k] - my); syy += (y[k] - my) ** 2; raw += x[k] * x[k]; }
@@ -163,10 +195,24 @@ export function linkTo(
   const window = names.unit === "sessions"
     ? `Over the last ${n} changes between days on which both have a daily close (${fullDate(from)} to ${fullDate(toDate)}; stocks do not trade on weekends)`
     : `Over the last ${n} daily changes (${fullDate(from)} to ${fullDate(toDate)})`;
+  // The same slope on each half of the window: a link that only one half shows is not drawn.
+  const cut = Math.floor(n / 2);
+  const s1 = olsSlope(x.slice(0, cut), y.slice(0, cut)), s2 = olsSlope(x.slice(cut), y.slice(cut));
+  const halves = s1 != null && s2 != null ? { first: { slope: s1, n: cut }, second: { slope: s2, n: n - cut } } : null;
+  const halfWords = halves ? `${times(halves.first.slope)} in the first ${halves.first.n} changes, ${times(halves.second.slope)} in the last ${halves.second.n}` : null;
+  const steady = !!halves && halves.first.slope * halves.second.slope > 0
+    && Math.min(Math.abs(halves.first.slope), Math.abs(halves.second.slope)) >= LINK_HALF_RATIO * Math.max(Math.abs(halves.first.slope), Math.abs(halves.second.slope));
+  const count = `n = ${n} ${countWords(names.unit)}`;
+  const drawnWhy = r2 < LINK_MIN_R2 ? `${names.other}'s moves lined up with only ${share}% of ${names.coin}'s daily movement (${count}), too little to draw a line from`
+    : !halves ? `the link could not be checked on each half of the window (${count})`
+    : !steady ? `the link did not hold steady: ${halfWords} (${count})`
+    : null;
+  // The fund's close is taken hours before the coin's day ends, which blurs the match between the two.
+  const timing = names.unit === "sessions" ? ` ${names.other} closes at 4:00 PM Eastern and ${names.coin}'s day ends later (midnight UTC), so the measured link may be a little understated.` : "";
   return {
     link: {
-      to: names.otherSymbol, slope, r2, n, from, toDate, otherDaily: Math.sqrt(raw / span),
-      line: `${window} ${names.coin} moved about ${b}% for each 1% in ${names.other}${names.otherIs ? ` (${names.otherIs})` : ""}, and ${names.other} accounted for about ${share}% of ${names.coin}'s day-to-day movement; the rest was its own.`,
+      to: names.otherSymbol, slope, r2, n, from, toDate, otherDaily: Math.sqrt(raw / span), halves, drawn: drawnWhy == null, drawnWhy,
+      line: `${window} ${names.coin} moved about ${b}% for each 1% in ${names.other}${names.otherIs ? ` (${names.otherIs})` : ""}, and ${names.other} accounted for about ${share}% of ${names.coin}'s day-to-day movement; the rest was its own.${halfWords ? ` Measured on each half of that window: ${halfWords}.` : ""}${timing}`,
     },
     why: null,
   };
@@ -180,10 +226,31 @@ export interface HorizonBand {
   q10: number; q25: number; q50: number; q75: number; q90: number;
   /** One sentence: the range at this horizon. */
   summary: string;
+  /** The one-line read for the card: the range, then the nearest recent high above and low below today's price. */
+  brief: string;
   /** The coin IF the linked series finishes at the top / bottom of its own middle half; null when no link is drawn. */
   strong: number | null; weak: number | null;
   /** The two figures above in words; null when no link is drawn. */
   pathLine: string | null;
+}
+
+/** The nearest marked level above and below a price (levels at one price already share a name). */
+export function nearestLevels<T extends { price: number }>(levels: readonly T[], spot: number): { above: T | null; below: T | null } {
+  let above: T | null = null, below: T | null = null;
+  for (const l of levels) {
+    if (l.price > spot && (!above || l.price < above.price)) above = l;
+    if (l.price < spot && (!below || l.price > below.price)) below = l;
+  }
+  return { above, below };
+}
+
+/** "$46,527 to $50,918 by Dec 8, 2026. Above: 7-day high $61,435, outside the range. Below: ..." */
+export function horizonBrief(h: { q10: number; q90: number; date: string }, levels: ReadonlyArray<{ name: string; price: number }>, spot: number): string {
+  const { above, below } = nearestLevels(levels, spot);
+  const where = (p: number) => (p >= h.q10 && p <= h.q90 ? "inside the range" : "outside the range");
+  const up = above ? `Above: ${above.name} ${usd(above.price)}, ${where(above.price)}.` : "No recent high sits above today's price.";
+  const down = below ? `Below: ${below.name} ${usd(below.price)}, ${where(below.price)}.` : "No recent low sits below today's price.";
+  return `${usd(h.q10)} to ${usd(h.q90)} by ${fullDate(h.date)}. ${up} ${down}`;
 }
 
 export interface Level {
@@ -261,14 +328,32 @@ export function macroLines(series: readonly MacroSeriesIn[] | null | undefined, 
   });
 }
 
-export const MACRO_NOTE = "Context only: these readings are not inputs to the ranges, and no weight is given to them.";
+export const MACRO_NOTE = "Context only. These readings feed neither the ranges nor the what-if lines, and carry no weight.";
 /** The line under the "Majors" heading: what the section shows, without reading as a forecast. */
 export const MAJORS_SUBTITLE = "The range each coin's own recent swings give over a day, a week, a month and 3 months.";
 
 /** The link in one line for the card; the full sentence, with its dates, sits behind the tap. Says why when no link is drawn. */
-export function linkSummary(link: Pick<Link, "slope" | "r2" | "n"> | null, other: string, why?: string | null, unit: "days" | "sessions" = "days"): string {
+export function linkSummary(link: (Pick<Link, "slope" | "r2" | "n"> & Partial<Pick<Link, "halves" | "drawn" | "drawnWhy">>) | null, other: string, why?: string | null, unit: "days" | "sessions" = "days"): string {
   if (!link) return `Link to ${other}: not shown (${why ?? "it could not be measured"}).`;
-  return `Moves about ${link.slope.toFixed(1)}x ${other}; ${other} explains ${Math.round(link.r2 * 100)}% of its day-to-day movement, over the last ${link.n} ${unit === "sessions" ? "changes on days both trade" : "daily changes"}.`;
+  const count = `n = ${link.n} ${countWords(unit)}`;
+  if (link.drawn === false) return `${other} what-if not drawn: ${link.drawnWhy ?? "the link is too loose"}.`;
+  const halves = link.halves ? `; ${times(link.halves.first.slope)} in the first ${link.halves.first.n}, ${times(link.halves.second.slope)} in the last ${link.halves.second.n}` : "";
+  return `Moved about ${times(link.slope)} ${other} over these days. ${other}'s moves line up with about ${Math.round(link.r2 * 100)}% of its daily movement (${count}${halves}).`;
+}
+
+/**
+ * What the card says about the age of its numbers, or null when they are fresh. A refresh that failed and a
+ * read older than 15 minutes are both said, with the time of the read being shown.
+ */
+export const READ_OLD_MS = 15 * 60_000;
+export function readNote(readAtMs: number | null | undefined, nowMs: number, refreshFailed: boolean): string | null {
+  const at = readAtMs != null && Number.isFinite(readAtMs) ? `${etTimeLabel(readAtMs)}, ${fullDate(etDate(readAtMs))}` : null;
+  if (refreshFailed) return at ? `Last refresh failed. Showing the ${at} read.` : "Last refresh failed. Showing the last read; its time is unknown.";
+  if (readAtMs == null || !Number.isFinite(readAtMs)) return null;
+  const age = nowMs - readAtMs;
+  if (age <= READ_OLD_MS) return null;
+  const mins = Math.round(age / 60_000);
+  return `Old read: ${mins >= 120 ? `${Math.round(mins / 60)} hours` : `${mins} minutes`} old (${at}).`;
 }
 export const MACRO_UNAVAILABLE = "The macro readings could not be read just now; none is shown.";
 
@@ -281,6 +366,8 @@ export interface CoinModelInput {
   candlesWhy?: string | null;
   /** Bitcoin's bars, for ETH, SOL and LTC. Not used for BTC. */
   btc?: readonly DailyCandle[] | null;
+  /** When Bitcoin's bars were read; they are cached apart from the coin's, so the two reads can sit either side of midnight UTC. */
+  btcReadAtMs?: number | null;
   btcWhy?: string | null;
   /** The stock market fund's settled closes by date, for BTC. Not used for the others. */
   market?: { symbol: string; description: string; closes: Readonly<Record<string, number>> } | null;
@@ -322,7 +409,7 @@ export interface CoinModel {
   notes: string[];
 }
 
-const CAVEAT = (coin: string) => `These ranges come from ${coin}'s recent swings, not from option prices, and large one-day moves happen more often in crypto than these ranges suggest.`;
+const CAVEAT = (coin: string) => `Middle is today's price: no direction assumed. Ranges come from ${coin}'s recent swings, not option prices, and are not a forecast. Large days come more often than this range allows, so it can break more often than the 1 in 5 it assumes. This desk has not yet counted how often.`;
 
 function closesByDate(bars: readonly DailyCandle[]): Record<string, number> {
   const out: Record<string, number> = {};
@@ -356,8 +443,11 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
   const all = cleanCandles(i.candles);
   if (!all.length) return off(i.candlesWhy ? `${coin}'s daily history did not come back from ${i.venue} just now (${i.candlesWhy})` : `${coin}'s daily history did not come back from ${i.venue} just now`);
   const today = utcDate(i.nowMs);
-  const settled = all.filter((c) => c.date < today);
-  const live = all.find((c) => c.date === today) ?? null;
+  // A bar is complete only if its day had ended when the bars were READ. A read from just before midnight
+  // UTC that is served just after it still holds that day's unfinished bar, and it is treated as unfinished.
+  const readDay = utcDate(Math.min(i.nowMs, i.readAtMs ?? i.nowMs));
+  const settled = all.filter((c) => c.date < readDay);
+  const live = all.find((c) => c.date === readDay) ?? null;
   const newest = settled[settled.length - 1];
   if (!newest) return off(`no completed daily bar for ${coin} came back from ${i.venue}`);
   if (dayNumber(today) - dayNumber(newest.date) > MAX_BAR_AGE_DAYS) return off(`the newest completed daily bar for ${coin} is from ${fullDate(newest.date)}, too old to project from`);
@@ -369,8 +459,8 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
   const volPct = (vol.daily * 100).toFixed(1);
   const window = `over the last ${vol.closes} completed daily closes (${vol.changes} changes, ${fullDate(vol.from)} to ${fullDate(vol.to)}${vol.missingDays ? `; ${vol.missingDays} ${vol.missingDays === 1 ? "day" : "days"} in that span had no bar` : ""})`;
   const header = live
-    ? `${coin} last traded at ${usd(spot)} on ${i.venue} (read ${etTimeLabel(readAt)} on ${fullDate(etDate(readAt))}); its typical one-day change was ${volPct}% ${window}.`
-    : `${coin}'s last completed daily close was ${usd(spot)} on ${fullDate(newest.date)} (${i.venue}; today's unfinished bar did not come back); its typical one-day change was ${volPct}% ${window}.`;
+    ? `${coin} ${usd(spot)} on ${i.venue}, read ${etTimeLabel(readAt)}, ${fullDate(etDate(readAt))}. A usual day moved it ${volPct}% ${window}.`
+    : `${coin} closed at ${usd(spot)} on ${fullDate(newest.date)} (${i.venue}). Today's unfinished bar did not come back. A usual day moved it ${volPct}% ${window}.`;
 
   // The link: the alts to Bitcoin, Bitcoin to the stock market fund.
   let link: Link | null = null, linkWhy: string | null = null;
@@ -382,7 +472,10 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
       link = r.link; linkWhy = r.why;
     }
   } else {
-    const btc = cleanCandles(i.btc).filter((c) => c.date < today);
+    // Bitcoin's bars are complete only up to the day THEY were read on, which can be the day before the coin's read.
+    const btcReadDay = utcDate(Math.min(i.nowMs, i.btcReadAtMs ?? i.readAtMs ?? i.nowMs));
+    const btcDone = btcReadDay < readDay ? btcReadDay : readDay;
+    const btc = cleanCandles(i.btc).filter((c) => c.date < btcDone);
     if (!btc.length) linkWhy = i.btcWhy ? `Bitcoin's daily history did not come back just now (${i.btcWhy})` : "Bitcoin's daily history did not come back just now";
     else {
       const r = linkTo(mine, closesByDate(btc), { coin, other: "Bitcoin", otherSymbol: "BTC", unit: "days" });
@@ -392,33 +485,35 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
 
   const todayEt = etDate(i.nowMs);
   const other = coin === "BTC" ? linkName : "Bitcoin";
+  const lv = recentLevels(settled);
+  const marks = mapLevels(lv.levels);
+  const drawn = link && link.drawn ? link : null;
   const horizons: HorizonBand[] = HORIZON_DAYS.map((days) => {
     const w = HORIZON_WORDS[days], s = vol.daily * Math.sqrt(days), date = addDays(todayEt, days);
     const at = (z: number) => spot * Math.exp(z * s);
     const b = { q10: at(-Z_80), q25: at(-Z_HALF), q50: spot, q75: at(Z_HALF), q90: at(Z_80) };
     let strong: number | null = null, weak: number | null = null, pathLine: string | null = null;
-    if (link) {
-      const move = link.slope * Z_HALF * link.otherDaily * Math.sqrt(days);
+    if (drawn) {
+      const move = drawn.slope * Z_HALF * drawn.otherDaily * Math.sqrt(days);
       strong = spot * Math.exp(move); weak = spot * Math.exp(-move);
-      pathLine = `If ${other} ends ${w.end} at the top of its own middle half, ${coin}'s usual link puts it near ${usd(strong)} (${pctFrom(strong, spot)}); at the bottom, near ${usd(weak)} (${pctFrom(weak, spot)}).`;
+      pathLine = `If ${other} ends ${w.end} at the top of its own middle half, ${coin}'s usual link puts it near ${usd(strong)} (${pctFrom(strong, spot)}); at the bottom, near ${usd(weak)} (${pctFrom(weak, spot)}). A what-if from ${drawn.n} daily changes, not a forecast.`;
     }
     return {
-      days, title: w.title, date, ...b, strong, weak, pathLine,
+      days, title: w.title, date, ...b, strong, weak, pathLine, brief: horizonBrief({ q10: b.q10, q90: b.q90, date }, marks, spot),
       summary: `Over the next ${w.span}, to ${fullDate(date)}, ${coin}'s own swings put it between ${usd(b.q10)} and ${usd(b.q90)} (the middle 80%; middle half ${usd(b.q25)} to ${usd(b.q75)}).`,
     };
   });
 
-  const lv = recentLevels(settled);
   const levelsNote = `The highs and lows are from ${lv.from}, over the last 7, 30 and 90 completed days through ${fullDate(newest.date)}${lv.skipped.length ? ` (not shown for ${lv.skipped.join(" and ")} days: too few bars came back)` : ""}.`;
 
-  const pathNote = link
-    ? `Each "if ${other} is strong / weak" figure is a what-if, not a forecast: it is where ${coin}'s usual link (the ${link.n} daily changes above) would put it IF ${other} ends at the top or the bottom of its own middle half, sized the same way from ${other}'s own swings${coin === "BTC" ? ", counted per calendar day so weekends are included; Bitcoin's daily bar ends at midnight UTC, three or four hours after the stock market's 4 PM ET close, so the two closes are not taken at the same moment" : ""}. It does not say that outcome is likely, and ${coin}'s own news moves it off the line by the part ${other} does not explain.`
-    : `No "if ${other} is strong / weak" figure is shown: ${linkWhy ?? "the link could not be measured"}.`;
+  const pathNote = drawn
+    ? `Each "if ${other} ends high / low" figure is a what-if, not a forecast: it is where ${coin}'s usual link (the ${drawn.n} daily changes above) would put it IF ${other} ends at the top or the bottom of its own middle half, sized the same way from ${other}'s own swings${coin === "BTC" ? ", counted per calendar day so weekends are included; Bitcoin's daily bar ends at midnight UTC, three or four hours after the stock market's 4 PM ET close, so the two closes are not taken at the same moment" : ""}. It does not say that outcome is likely, and ${coin}'s own news moves it off the line by the part ${other} does not explain (${100 - Math.round(drawn.r2 * 100)}% of its day-to-day movement over those ${drawn.n} changes). The line is drawn only when ${other} explains at least ${Math.round(LINK_MIN_R2 * 100)}% of ${coin}'s daily movement and the link reads the same way on each half of the window (one sign, the smaller at least half the larger).`
+    : `No "if ${other} ends high / low" figure is shown: ${link ? link.drawnWhy : linkWhy ?? "the link could not be measured"}.`;
   const notes = [
     `How the range is worked out: the size of ${coin}'s one-day change is read from its last ${vol.closes} completed daily closes on ${i.venue} (each day's percentage change is squared, the ${vol.changes} squares are averaged, and the square root is taken: ${volPct}%). For a longer horizon that size is multiplied by the square root of the number of calendar days, because crypto trades every day. The middle half is 0.674 of that size either side of today's price and the middle 80% is 1.2816, measured in percentage terms, so a range never goes below zero.`,
-    `What it leaves out: the range comes from recent swings, not from option prices, so it knows nothing about events ahead. It assumes the days ahead swing like the last ${vol.closes} did and that changes follow a bell curve. In crypto, large one-day moves happen more often than a bell curve allows, so the price ends outside these ranges more often than "middle 80%" suggests. No direction is forecast: the middle of every range is today's price.`,
+    `What it leaves out: the range uses ${coin}'s own daily closes and nothing else (not ${coin === "BTC" ? "the stock market" : "Bitcoin"}, not the macro readings, not option prices), so it knows nothing about events ahead. It assumes the days ahead swing like the last ${vol.closes} did and that changes follow a bell curve. In crypto, large one-day moves happen more often than a bell curve allows, so the price ends outside these ranges more often than "middle 80%" suggests. No direction is forecast: the middle of every range is today's price.`,
     pathNote,
-    `${levelsNote} They are reference marks, not turning points this desk has tested.`,
+    `${levelsNote} Today's unfinished day is not counted, so a price can sit past a level it has already crossed today. They are reference marks, not turning points this desk has tested.`,
     `A daily bar here runs from midnight to midnight UTC (7 PM ET in winter, 8 PM ET in summer). Prices are in US dollars from one exchange, ${i.venue}.`,
     "Not graded yet: unlike the stock projections, these ranges are not saved and checked against what happened, so there is no record of how often they held.",
   ];

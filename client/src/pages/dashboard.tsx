@@ -1304,11 +1304,13 @@ const MOBILE_TABS: { key: TabKey; label: string }[] = [
 const MOBILE_TAB_KEYS: readonly TabKey[] = MOBILE_TABS.map((t) => t.key);
 
 function MobileTabBar({ activeTab, onSelect }: { activeTab: TabKey; onSelect: (k: TabKey) => void }) {
+  // A pill bar (index.css, "Batcave pro heat"): the active tab amber with dark capitals. The strip keeps its
+  // sideways scroll with snap points, and its "scrollbar-none" class, which the centring effect looks for.
   return (
-    <div className="relative">
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-gradient-to-r from-background to-transparent" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-gradient-to-l from-background to-transparent" aria-hidden="true" />
-      <div className="scrollbar-none flex snap-x snap-proximity overflow-x-auto overscroll-x-contain scroll-smooth" role="tablist" aria-label="Tabs">
+    <div className="bc-tabbar">
+      <div className="bc-tabbar-fade bc-tabbar-fade--left" aria-hidden="true" />
+      <div className="bc-tabbar-fade bc-tabbar-fade--right" aria-hidden="true" />
+      <div className="bc-tabbar-strip scrollbar-none flex snap-x snap-proximity overflow-x-auto overscroll-x-contain scroll-smooth" role="tablist" aria-label="Tabs">
         {MOBILE_TABS.map((t) => {
           const active = activeTab === t.key;
           return (
@@ -1319,12 +1321,9 @@ function MobileTabBar({ activeTab, onSelect }: { activeTab: TabKey; onSelect: (k
               aria-selected={active}
               onClick={() => onSelect(t.key)}
               data-testid={`bottomnav-${t.key}`}
-              className={
-                "flex min-h-[56px] min-w-[84px] shrink-0 snap-center flex-col items-center justify-center border-t-2 px-4 py-2 text-xs font-medium transition-colors " +
-                (active ? "border-primary bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:text-foreground")
-              }
+              className="bc-poster bc-tab snap-center"
             >
-              <span className="whitespace-nowrap">{t.label}</span>
+              {t.label}
             </button>
           );
         })}

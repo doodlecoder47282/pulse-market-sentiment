@@ -1119,6 +1119,71 @@ Could not verify:
 - Overlap on the level board when two tappable names sit in rows one above the other: the rows in the opened detail now have 4 px between them (2 px before), so by the arithmetic the two 24 px tap boxes share 2 px, clear of the audit's 4 px limit. A label with two tappable names gets a 24 px line so wrapped lines cannot collide.
 - The existing "pin level" alias points at the strongest pin's definition ("largest calming total on the map"); the board's pin is the largest calming strike within 1.5% of the price. Left as it was; the owner may want a separate entry.
 
+## 2026-12-07: Signals in the approved look (board E, "Professional heat, with SNIPR")
+
+The owner approved board E and said to start with Signals. Applied to the top card of the Signals tab (`client/src/components/TodayCard.tsx`) and the phone tab strip (`MobileTabBar` in `client/src/pages/dashboard.tsx`). No other tab and not the page header.
+
+What was applied:
+- Heat only at the top of the card: a zone with three blurred colour pools (red, amber, pink) that drift slowly (13 and 17 second loops, still under reduced motion) and fade into near-black. In it: the price line, a headline of a few words in poster capitals with a light-to-amber-to-red fill, and an amber bar with the level the headline is about and how far it is from the price. Small text in the zone sits on a solid pill or plate, never straight on the colour.
+- The headline is positional only (`shared/signalHeadline.ts`, 9 tests): within 0.05% of the turning point "Sitting on the turning point"; within 0.10% of the ceiling or floor "At the ceiling" / "At the floor"; otherwise "Above the turning point" / "Below the turning point"; with no turning point "Between floor and ceiling", "Above the ceiling", "Below the floor", or, when only one of the two was read, "Below the ceiling" / "Above the floor"; with nothing read "Levels not read" and no bar. It never says which side is the calm one: that still comes from the map's read at the price, in the sentence under it.
+- Under the heat: the if-then sentence the card already had (`plan.path[0]`, moved up from the level sheet, same source), then the "In plain words" read, unchanged.
+- SNIPR card, then a quieter list of the levels SNIPR left out with a row that opens the full ladder further down the card (the existing "What sits above and below the price now, in order" section). These replace the three level tiles. The three level numbers keep their test ids, and tapping a name still opens its definition.
+- Phone tab strip: a pill bar, the active tab amber with dark capitals. Still all 12 tabs, sideways scroll with snap, 46 px tall, same test ids, same swipe.
+- The card's own background is near-black on every background style (navy, graphite, black), so the heat fades into it. The rest of the page keeps the chosen style.
+- Font: Anton, added to the existing Google Fonts link in `client/index.html` (no font allow-list exists on the page or the server). If it does not load, the capitals fall back to Bebas Neue, which the site already loads.
+- CSS: one plain block at the end of `client/src/index.css` headed "Batcave pro heat" (`.bc-poster`, `.bc-fire`, `.bc-heat`, `.bc-heat-pool`, `.bc-card` and the rest).
+
+The SNIPR gate (`shared/snipr.ts`). A strict filter, never a relabel. A level is SNIPR only when both hold:
+- It is inside the move options price for the rest of today: the distance from the price is at most the priced move. Exactly at the edge counts as inside.
+- The option data is current. With the last session's copy, or a copy held after a failed refresh, nothing is SNIPR: no rows, no role colours, no gauge. The line reads "Option data is from the last session, so SNIPR is not shown. The levels below are from that session." (or "Option data is a held copy, not a fresh read, so SNIPR is not shown. The levels below are from that copy."), and the levels are in the quieter list under it with their numbers and distances.
+
+And:
+- When the priced move was not read, nothing is SNIPR. The line reads "The move options price for the rest of today could not be read, so SNIPR is not shown. The full ladder is below." and the levels are listed below it, unranked.
+- When no level passes, the card holds its line alone ("No level is inside the move options price for the rest of today (±68)").
+- A pin standing in for a missing ceiling or floor is named "pin level", with the pin's own words, and is not used for the headline or the gauge. With either end of the gauge unknown, no gauge is drawn.
+- The row under it counts the mapped levels outside the priced move, one per price: "Out of range · 13 more levels". With no priced move, or data that is not current, it does not call anything out of range.
+- The limit of the priced move is one tap away, in "How these levels are counted": it is the at-the-money call and put for today together, measured from the current price, so late in the day it covers only the time left, and about 2 sessions in 5 move further.
+
+Where the priced move comes from: the `/api/odte/map` response the card already fetches, field `range.straddle` (`shared/odteMap.ts`, `OdteMap.range.straddle`: the at-the-money call and put together). It is the same number the plain read gives as "a move of about N points either way". No new request and no new number.
+
+Left out on purpose: the turning point row no longer repeats "price is on the calmer / bigger-swing side" under its name (the sentence and the plain read above it say it); the distance under each name is now in points, not percent.
+
+Checked by running: the full quant suite (the new tests included), and the new CSS drawn in headless Chrome from a static page with sample numbers at 320, 390 and 1440 px wide (headline wraps inside the card at 320, no sideways overflow, pill bar and SNIPR rows as on the board).
+
+Seen in CI's own screenshots of the built app (run 47772440793, commit a6253b4e): the demo edition at 1440 px with sample data drew the heat zone, "At the ceiling", the amber bar "7,250 ceiling, 7 points above the price", SNIPR with "2 levels inside today's priced move (±25)" (ceiling 7,250 and turning point 7,237), the floor as "none within 2%", and "Out of range · 6 more levels"; the phone shots (393 px) drew the pill bar and the card's unavailable state on near-black. Type check: no errors. UX budget: all checks pass.
+
+CI caught one fault on that run: the poster capitals turned a missing level's "n/a" into "N/A", and the demo check reads that text as drawn. The level numbers no longer force capitals.
+
+After the independent review (same day, same change):
+- SNIPR now shows nothing when the option data is not current (it had listed the last session's levels with a note: a relabel, not a gate).
+- Light theme: the card is near-black in every theme, and its text below the heat took the light theme's dark colours. Inside the card the theme colours are now the dark theme's own values (`html:not(.dark) .bc-surface` in `index.css`, a copy of the `.dark` block, held to it by `tests/quant/signals-pro-heat.test.ts`). Measured in headless Chrome on a static page with the real theme blocks, light theme, against the card's #070708: ordinary text went from 1.12:1 to 19.29:1, muted text from 3.51:1 to 8.27:1. Dark themes measured unchanged (black: 19.29 and 8.27; navy: 17.78 and 9.14).
+- The line says "the move options price for the rest of today", with the 2-in-5 limit one tap away.
+- Under reduced motion the heat pools also drop `will-change`.
+- Level numbers on the rows and the bar show cents when the price is under 1,000 (`levelText` in `shared/signalHeadline.ts`), so they agree with the distances beside them; index-sized prices stay whole numbers.
+
+Finishing pass (same day, after main gained the level alerts, the wrap and dense props on the definitions, and the crypto Majors model; main merged in, its behaviour kept, the look on top):
+- Not current, said plainly with the time: the SNIPR line now reads "Option data is not current: it is from the last session. SNIPR ranks nothing on it. Last good data: 4:54 PM ET on Friday, December 4, 2026. The levels below are from that read, unranked." (or "the last refresh failed" for a held copy). The time is when the option quotes were last fetched well (`dataFacts.fetchedAtMs`, the chain's own time when that was not recorded), in New York time with the full date (`lastGoodText` in `shared/snipr.ts`). When no time was recorded the line says so. State `not_current`, every level in `unranked`, nothing in `shown` or `outOfRange`: tested across both kinds of old data, five sizes of priced move, an index and a stock, and a pin.
+- The limit of the priced move is now in view, not only one tap away: under the SNIPR line, "Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move." It shows only when a priced move is cited (levels inside it, or none inside it). The 2 in 5 is implied by the pricing (the at-the-money call and put together are about 0.8 of one typical move), not a count of past sessions, so it has no n to give, and the sentence says so. Second review: the first wording ("price ends the session outside that move about 2 times in 5") read as a counted record. It is now one sentence in one place (`PRICED_MOVE_LIMIT` in `shared/levelGlossary.ts`), used by the card's line (`SNIPR_LIMIT`), the note one tap away (`SNIPR_MOVE_NOTE`) and the two tap-to-define rows "TOP / BOTTOM OF THE PRICED MOVE", which had said "About two sessions in five end outside a move priced this way". A test holds the three together.
+- The one-line read under the headline is in the voice the owner chose ("sharper edge": short lines, the number early, active verbs, the hedge once, no instruction): "Above 7,298, swings tend to stay small. Lose it and the tape tends to speed up." / "Below 7,298, swings tend to run bigger. Clear it and the tape tends to calm down." (`signalRead` in `shared/signalHeadline.ts`). The side is the map's read at the price, as before. With no read of the side: "7,298 is the turning point. The map does not say which side of it is the calm one." With no turning point: "No turning point was read on today's option map." The plan's longer if-then sentences are unchanged and one tap away, under "What to watch, step by step".
+- Second review, the read line: each of its two sentences now carries its own hedge (the first pass hedged only the first, which left "the tape speeds up" as a flat claim). And on option data that is not current, judged by the same test SNIPR uses, the line no longer speaks in the present tense: it opens "On the last session's map: below 7,298, swings tend to run bigger. ..." (or "On the last good read of the map: ..." after a failed refresh), and without a turning point "No turning point was read on the last session's option map." Tested for every combination of side, turning point and kind of old data.
+- Other lines shortened in the same voice: "No level was read. SNIPR has nothing to rank."; "The move options price for the rest of today could not be read. SNIPR ranks nothing without it. The full ladder is below."
+- iPhone web view: the page header already pads by `env(safe-area-inset-top)` and the phone tab bar's `nav` by the bottom, left and right insets, with `viewport-fit=cover`; a test now holds all four. The three older rules in `index.css` that set `backdrop-filter` alone (`.vault-chip`, `.vault-card`, `.take5-panel`) now carry `-webkit-backdrop-filter` too, and a test fails if any `backdrop-filter` line in `index.css` lacks it. The pill bar and the Signals card use no backdrop filter of their own (solid near-black).
+
+Not verified in this pass:
+- Nothing here was seen in a browser by the author: the changes are wording, one 12 px line in the SNIPR card, and CSS prefixes. Layout at 390, 768 and 1232 px rests on CI's UX audit, whose phone runs have no market data, so the SNIPR card with rows is not measured at phone width there.
+- The "not current" line is four short sentences; how many lines it takes at 390 px was not seen.
+- The safe-area insets and the blur on a real iPhone 17 or in the iOS app's web view: not seen.
+- That Tailwind's `backdrop-blur` class (header on wide screens, phone nav) emits the `-webkit-` form in the built CSS: expected from Tailwind 3.4 with autoprefixer, not read from a build.
+
+Not verified:
+- The light theme: seen only as computed colours in a headless render of a static page, not in the built app and not by eye.
+- Phone width with market data: not seen.
+- Not seen by the author in a live browser, and not with live Schwab data: only CI screenshots of sample data, and a static page.
+- Not seen on a real iPhone.
+- The heat zone and SNIPR rows at phone width in the real app: the phone runs in CI have no market data (the UX audit sees the card's "unavailable" state and the pill bar), and the demo's phone shot is scrolled past the card. Phone width was seen only on the static page.
+- How readable the headline is over the amber pool on a real screen, and whether the drifting blur is smooth on an older phone.
+- The gauge and the "Out of range" count against a live map.
+
 ## 2026-12-07: Majors model on the Crypto tab (BTC, ETH, SOL, LTC)
 
 Owner request: the Crypto tab should also carry models for the coins with real value (BTC, LTC, ETH, SOL), worked out with the market tie and macro conditions like the model on the Models tab, with a clean summary for each horizon (day, week, month, 3 months) and the levels in a clean map.
@@ -1157,6 +1222,51 @@ Not verified:
 - The macro readings are context, not inputs, pending the owner's decision on whether and how they should enter the model.
 - The BTC to QQQ link with real Schwab data.
 - No saved-and-graded record yet. The ranges are not saved and checked against what happened, as the stock projections are; until they are, "middle 80%" is a size taken from recent movement, not a measured rate. That is the next step.
+
+## 2026-12-07: Majors model audit, and the coin chart redrawn in the style of the Models projection
+
+Owner, 4 AM ET on his phone, looking at the Majors card: "I want this crypto model to be like the models tab projection and verify integrity of calcs on how we weigh price and what output is shown." Two jobs, in that order. Branch `feat/coin-map-audit`.
+
+### Job 1: what was checked, and the result
+
+Every figure was worked out a second time by a separate calculation that shares no code with `shared/coinProjection.ts` (`tests/quant/coin-audit.test.ts`), from one fixed set of 150 daily bars plus an unfinished bar.
+
+| Check | Result |
+| --- | --- |
+| One-day size: root mean square of the 59 log changes between the last 60 completed closes | Pass. Matches the separate calculation to 12 digits. |
+| The unfinished bar is in none of the sums (size, highs and lows, link) | Pass in the normal case. One defect fixed, next row. |
+| A bar read just before midnight UTC and served just after it | Defect, fixed. The split between completed and unfinished bars used the clock at serving time, so for up to 5 minutes after midnight UTC (30 minutes if the exchange was failing) a bar read a few minutes short of complete was counted as a completed close, and the header said today's bar "did not come back". The split now uses the time the bars were read. |
+| Quantiles: "middle 80%" and "middle half" | Pass. 1.2816 and 0.674 are the normal curve's 90% and 75% points (checked by integrating the curve, no table); 0.674 against 0.67449 moves a price by under 0.05%. They are normal-curve quantiles of a size taken from recent swings, not counted from past outcomes, and the card and its details say so. |
+| Horizons scale with time | Pass. Width in log terms grows with the square root of 1, 7, 30 and 90, exactly. |
+| Calendar days for a market open seven days a week | Pass. 60 closes span 59 calendar days; nothing is scaled by trading days. |
+| Dates ("to Jan 6, 2027", "to Mar 7, 2027") | Pass. New York date plus 1, 7, 30, 90 days; also right in the evening when New York and UTC disagree on the date. |
+| No drift | Pass. The middle is today's price at every horizon and the two edges are the same percentage move either way. The card now says so in its second line and on the chart ("Middle"), not only in the details. |
+| The figures on the owner's screen at 4:04 AM ET | Pass. One price ($48,673) and one one-day size (3.52%) reproduce the month and 3-month ranges, both middle halves and both pairs of QQQ figures to within rounding. |
+| Highs and lows | Pass. The extremes of the last 7, 30 and 90 completed bars. Today's unfinished day is not counted; the details now say so. |
+| (a) "If QQQ strong / weak" | It is a slope (least squares of BTC's daily log changes on QQQ's, last 60 shared closes, 59 changes) times the top or bottom of QQQ's own middle half, sized per calendar day. The range itself does not use QQQ: with no QQQ data the four ranges are the same to the cent. Three defects fixed: (1) the phone tiles showed the two figures with no count beside them; the count is now in the legend, the one-line link and each sentence. (2) Nothing checked whether the link was weak or held steady; it is now measured again on each half of the window and the line is drawn only when QQQ explains at least 10% of the coin's daily movement and the two half slopes share a sign with the smaller at least half the larger. Otherwise no line is drawn and the card says why, with the numbers. (3) "Strong / weak" did not say what it meant; the lines are now "if QQQ ends high / low", defined one tap away. The same rules apply to ETH, SOL and LTC against Bitcoin. |
+| (a) wording of "context only, not inputs" | Reworded. The macro readings feed neither the ranges nor the what-if lines; the details now say the range uses the coin's own closes and nothing else. |
+| (c) stale or failed reads | The price carries its read time (pass). Added: a read older than 15 minutes, or a refresh that failed while an older answer is on screen, is said in amber with the time of the read. Added: the link is refused when the other series' newest shared close is more than 5 days behind the coin's (a stale QQQ history could otherwise be used with only the dates in the details to show it). Missing history, too few bars and an old newest bar were already refused with the reason. |
+
+### Job 2: the chart
+
+`shared/coinChartLayout.ts` (pure, `tests/quant/coin-chart-layout.test.ts`) places everything; `CoinProjectionCard.tsx` measures its own width and draws at one unit per pixel, so 10 px text is 10 px on the screen.
+
+- Three paths from now through day, week, month and 3 months: High of range, Middle, Low of range (the owner's names), a dot at each step and the price at each dot. No targets and none of the words for them.
+- Recent highs and lows as labelled lines; every name sits in a column on the right, one 24 px row each, pushed apart when they would collide and joined to its line by a leader. Each name opens its definition (`DefineLevel`, six new glossary entries). A phone names at most the five levels nearest today's price; the rest are listed under the chart with a count. A level type `area` is reserved for volume areas.
+- The what-if lines, when drawn, are thin grey dots with their own rows.
+- The step axis says it is steps: "steps, not time: 1, 7, 30, 90 days".
+- One line per horizon above the chart: the range, then the nearest mark above and below today's price and whether each sits inside the range.
+- Wording on the card follows the owner's "sharper edge" voice for headlines, labels and one-line reads; definitions and the longer notes stay in full sentences. Before and after of each string is in the pull request.
+
+Review follow-up (same day, second commit): (1) Bitcoin's bars are cached apart from the coin's, so the completed-day rule now also uses the time Bitcoin's bars were read; QQQ is not affected (held at most an hour, and its daily bar is final from 4:00 PM Eastern). (2) The one-line link is past tense and claims no cause: "Moved about 1.4x QQQ over these days. QQQ's moves line up with about 62% of its daily movement (n = 59 changes on days both trade; ...)". (3) The second line and the glossary say the range assumes 1 in 5 outside and that the desk has not yet counted how often. (4) One phrase for n everywhere, and the details say QQQ closes at 4:00 PM Eastern while the coin's day ends later, so the measured link may be a little understated.
+
+Tests: 3 files, 33 tests (17 updated, 16 new). Full quant suite: fail 4, the same four as on main.
+
+Not verified:
+- Not seen in a browser on the real site. The chart was drawn in Chrome from the layout function's output on a stand-in page at 326 px and 760 px wide; the React component itself was type-checked only against stand-ins for the libraries, which are not installed locally. CI is the real type check and UX audit.
+- The BTC to QQQ link with real Schwab data, so it is not known whether the live link passes the new rules or the line now reads "not drawn".
+- The thresholds (10% explained, half slopes within a factor of two, 5 days) are operating choices, not estimated; the owner may want them looser or the line kept with a warning instead of dropped.
+- Still not graded: the ranges are not saved and checked against what happened.
 
 ## 2026-12-07: Models tab path chart on a phone, and what its end points are
 
