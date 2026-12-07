@@ -38,7 +38,7 @@ import LevelScopeNote from "@/components/LevelScopeNote";
 import TodayWeek from "@/components/TodayWeek";
 import { readToday } from "@shared/plainReads";
 import { todayPlan, preopenIsLastSession } from "@shared/todayPlan";
-import { signalHeadline } from "@shared/signalHeadline";
+import { signalHeadline, levelText } from "@shared/signalHeadline";
 import { snipr, sniprGauge, sniprMoreTitle, type SniprKind, type SniprLevel } from "@shared/snipr";
 
 type MapResp = OdteMap & { forwardAsOf: string; source: string };
@@ -152,9 +152,10 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     ceiling: aboveIsPin ? null : above, turningPoint: flip, floor: belowIsPin ? null : below,
   });
 
-  // SNIPR (shared/snipr.ts): a level is listed only when it is inside the move options are priced for. That
-  // move is the map's range.straddle (the at-the-money call and put together), the same number the plain read
-  // gives as "a move of about N points either way". With no such number, nothing is listed as SNIPR.
+  // SNIPR (shared/snipr.ts): a level is listed only when it is inside the move options price for the rest of
+  // today AND the option data is current. That move is the map's range.straddle (the at-the-money call and put
+  // together), the same number the plain read gives as "a move of about N points either way". With no such
+  // number, or with the last session's or a held copy of the data, nothing is listed as SNIPR.
   const sn = snipr({
     price: spot,
     levels: [
@@ -166,7 +167,10 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     current: state === "ok",
     staleKind: state === "stale" ? "held" : "last_session",
   });
+  // A pin standing in for a missing ceiling or floor is not an end of the gauge: with either end unknown, no gauge.
   const gauge = sniprGauge(spot, belowIsPin ? null : below, aboveIsPin ? null : above);
+  // Level numbers on the rows and the bar: whole for an index, cents under 1,000, as the distances beside them.
+  const num = (n: number | null | undefined) => levelText(n, spot);
   // What SNIPR left out: read but outside the priced move (or not ranked, when no priced move was read), then
   // the levels the map did not find at all, which keep the note they always had ("none within 2%").
   const rest: SniprLevel[] = [...sn.outOfRange, ...sn.unranked];
@@ -177,15 +181,15 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const shareOf = (k: SniprKind): string => (k === "ceiling" ? share(aboveOi) : k === "floor" ? share(belowOi) : "");
   // The three level numbers keep the test ids they have always had, wherever their row is drawn.
   const priceEl = (k: SniprKind) => (k === "ceiling"
-    ? <span className="bc-poster bc-row-price" data-testid="today-wall-above">{lvl(above)}</span>
+    ? <span className="bc-poster bc-row-price" data-testid="today-wall-above">{num(above)}</span>
     : k === "turning point"
-      ? <span className="bc-poster bc-row-price" data-testid="today-flip">{lvl(flip)}</span>
-      : <span className="bc-poster bc-row-price" data-testid="today-magnet-below">{lvl(below)}</span>);
+      ? <span className="bc-poster bc-row-price" data-testid="today-flip">{num(flip)}</span>
+      : <span className="bc-poster bc-row-price" data-testid="today-magnet-below">{num(below)}</span>);
   // One row: the name and its note are one tap target (the definition sheet), the number sits beside it.
   const levelRow = (l: SniprLevel, testId: string, inSnipr: boolean) => (
     <div className="bc-row" key={l.kind} data-testid={testId}>
       <div className="bc-row-text">
-        <DefineLevel wrap label={l.name} value={lvl(l.price)}>
+        <DefineLevel wrap label={l.name} value={num(l.price)}>
           <span className={`bc-poster bc-row-name${inSnipr ? ` bc-role-${dashed(l.kind)}` : ""}`}>{l.name}</span>
           <span className="bc-row-note">{l.note}{shareOf(l.kind) ? ` · ${shareOf(l.kind)}` : ""}</span>
         </DefineLevel>
@@ -226,7 +230,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           {head.barLevel && (
             <div className="bc-bar" data-testid="signal-bar">
               <span className="bc-bar-level">
-                <span className="bc-poster bc-bar-price">{lvl(head.barLevel.price)}</span>
+                <span className="bc-poster bc-bar-price">{num(head.barLevel.price)}</span>
                 <span className="bc-poster bc-bar-name">{head.barLevel.name}</span>
               </span>
               <span className="bc-bar-phrase">{head.barPhrase}</span>
@@ -254,8 +258,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
         ) : (
           <>
             <div className="space-y-3" data-testid="today-levels">
-              {/* SNIPR: only what passes the gate. No level inside the priced move, or no priced move read, and
-                  the card holds the line alone: the tag is never put on a level that did not pass. */}
+              {/* SNIPR: only what passes the gate. No level inside the priced move, no priced move read, or option
+                  data that is not current, and the card holds the line alone (no rows, no role colours, no gauge):
+                  the tag is never put on a level that did not pass. */}
               <section className="bc-card bc-snipr" data-testid="snipr-card" data-state={sn.state} aria-label="SNIPR">
                 <div className="bc-snipr-head">
                   <span className="bc-poster bc-snipr-tag">SNIPR</span>
@@ -281,7 +286,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 {missing.map((k) => (
                   <div className="bc-row" key={k} data-testid={`snipr-rest-${dashed(k)}`}>
                     <div className="bc-row-text">
-                      <DefineLevel wrap label={plan.labels[slot(k)]} value={lvl(null)}>
+                      <DefineLevel wrap label={plan.labels[slot(k)]} value={num(null)}>
                         <span className="bc-poster bc-row-name">{plan.labels[slot(k)]}</span>
                         <span className="bc-row-note">{plan.notes[slot(k)]}</span>
                       </DefineLevel>
@@ -380,6 +385,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How these levels are counted, and when they were read</summary>
               <div className="mt-1 space-y-1.5">
                 <p data-testid="today-sheet-rule">{sheet.rule}</p>
+                <p data-testid="snipr-move-note">{sn.detail}</p>
                 {plan.path.length > 0 && (
                   <div data-testid="today-path-steps">
                     <div className="font-semibold uppercase tracking-wider">What to watch, step by step</div>

@@ -54,6 +54,16 @@ export function pointsText(distance: number, price: number): string | null {
   return `${v.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${v === 1 ? "point" : "points"}`;
 }
 
+/**
+ * A level's price as drawn on the card: whole numbers for an index-sized price, cents under it, so the number
+ * and the distance beside it agree. "n/a" when the level was not read.
+ */
+export function levelText(level: number | null | undefined, price: number | null | undefined): string {
+  if (!fin(level)) return "n/a";
+  if (fin(price) && price < INDEX_SIZED_PRICE) return level.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return Math.round(level).toLocaleString("en-US");
+}
+
 /** Where a level is from the price: "1 point above the price", "12 points below the price", "at the price". */
 export function distancePhrase(level: number, price: number): string {
   const t = pointsText(level - price, price);

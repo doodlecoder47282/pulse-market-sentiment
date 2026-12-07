@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  signalHeadline, distancePhrase, pointsText,
+  signalHeadline, distancePhrase, pointsText, levelText,
   ON_TURNING_POINT_FRACTION, AT_LEVEL_FRACTION, INDEX_SIZED_PRICE,
 } from "../../shared/signalHeadline";
 
@@ -101,4 +101,15 @@ test("no line tells the reader what to do", () => {
     signalHeadline({ price: 7297, ceiling: null, turningPoint: null, floor: 7100 }),
   ];
   for (const h of all) assert.doesNotMatch(`${h.headline} ${h.barPhrase}`, /\b(buy|sell|long|short)\b/i);
+});
+
+test("level numbers: whole for an index, cents under 1,000, so the number agrees with the distance beside it", () => {
+  assert.equal(levelText(7298, 7297), "7,298");
+  assert.equal(levelText(7297.6, 7297), "7,298");
+  assert.equal(levelText(187.4, 187), "187.40");
+  assert.equal(levelText(190, 187), "190.00");
+  assert.equal(levelText(999.999, 999), "1,000.00");
+  assert.equal(levelText(1000, 1000), "1,000", "1,000 and up is index-sized");
+  for (const none of [null, undefined, NaN]) assert.equal(levelText(none, 7297), "n/a");
+  assert.equal(levelText(7298, null), "7,298", "no price to judge by: the whole-number form");
 });

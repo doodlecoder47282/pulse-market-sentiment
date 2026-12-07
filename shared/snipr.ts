@@ -5,11 +5,13 @@
 //   - A level is SNIPR only when it is inside the move options are priced for: |level - price| <= move,
 //     where the move is the price of the at-the-money call and put together (the map's range.straddle).
 //     Exactly at the edge counts as inside.
+//     That price is taken from where the index is now, so it is the move priced for the REST of today, and
+//     it is about 0.8 of one typical move: about 2 sessions in 5 move further (SNIPR_MOVE_NOTE).
+//   - AND the option data must be current. When it is the last session's copy, or a held copy after a failed
+//     refresh, NOTHING is SNIPR (state "not_current"): the levels are still listed, unranked, and the line
+//     says whose they are.
 //   - When the priced move was not read, NOTHING is SNIPR. The levels are still listed, unranked, and the
 //     line says why.
-//   - When the option data is not from the current session (the last session's copy, or a held copy after a
-//     failed refresh), the line says so. The levels are not hidden: they are the ones the rest of the card
-//     reads, and the line carries the limit.
 // Pure. Descriptive only: a level is a tendency in a model, and no line here says what to do.
 
 import { MODEL_LEVEL_WORDS } from "./modelLevelWords";
@@ -40,7 +42,7 @@ export interface SniprLevel {
   note: string;
 }
 
-export type SniprState = "ok" | "none_in_range" | "no_range" | "not_read";
+export type SniprState = "ok" | "none_in_range" | "no_range" | "not_current" | "not_read";
 
 export interface SniprInput {
   price: number | null | undefined;
@@ -58,9 +60,11 @@ export interface SniprResult {
   shown: SniprLevel[];
   /** Read, and outside the priced move. */
   outOfRange: SniprLevel[];
-  /** Read, with no priced move to judge them by. Never drawn as SNIPR. */
+  /** Read, but not judged: no priced move, or option data that is not current. Never drawn as SNIPR. */
   unranked: SniprLevel[];
   line: string;
+  /** One sentence on what the priced move is and how often a session goes past it. */
+  detail: string;
   state: SniprState;
   current: boolean;
   price: number | null;
@@ -83,6 +87,8 @@ export const SNIPR_WORDS: Record<SniprKind | "pin", string> = {
 };
 
 export const SNIPR_OUTSIDE_NOTE = "outside the priced move";
+/** What the priced move is, and its limit. The count matches the tap-to-define sheet (shared/levelGlossary.ts). */
+export const SNIPR_MOVE_NOTE = "The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. About 2 sessions in 5 move further than that.";
 
 /** The priced move as drawn in the line: whole points for an index, to the cent for a stock. */
 export function moveText(move: number, price: number): string {
@@ -94,7 +100,7 @@ export function snipr(m: SniprInput): SniprResult {
   const price = fin(m.price) && m.price > 0 ? m.price : null;
   const move = fin(m.move) && m.move > 0 ? m.move : null;
   const current = m.current === true;
-  const base = { shown: [] as SniprLevel[], outOfRange: [] as SniprLevel[], unranked: [] as SniprLevel[], current, price, move };
+  const base = { shown: [] as SniprLevel[], outOfRange: [] as SniprLevel[], unranked: [] as SniprLevel[], current, price, move, detail: SNIPR_MOVE_NOTE };
   const read = price == null ? [] : m.levels.filter((l): l is SniprCandidate & { price: number } => fin(l.price));
   if (price == null || read.length === 0) {
     return { ...base, state: "not_read", line: "No level was read, so SNIPR has nothing to show." };
@@ -118,26 +124,33 @@ export function snipr(m: SniprInput): SniprResult {
   const words = (l: SniprCandidate): string => SNIPR_WORDS[l.isPin && l.kind !== "turning point" ? "pin" : l.kind];
   const byPrice = (a: SniprLevel, b: SniprLevel) => b.price - a.price;
 
+  // Not current: a strict gate. Nothing is SNIPR, whatever the distance.
+  if (!current) {
+    return {
+      ...base,
+      unranked: read.map((l) => build(l, "")).sort(byPrice),
+      state: "not_current",
+      line: m.staleKind === "held"
+        ? "Option data is a held copy, not a fresh read, so SNIPR is not shown. The levels below are from that copy."
+        : "Option data is from the last session, so SNIPR is not shown. The levels below are from that session.",
+    };
+  }
   if (move == null) {
     return {
       ...base,
       unranked: read.map((l) => build(l, "")).sort(byPrice),
       state: "no_range",
-      line: "Today's priced move could not be read, so SNIPR is not shown. The full ladder is below.",
+      line: "The move options price for the rest of today could not be read, so SNIPR is not shown. The full ladder is below.",
     };
   }
 
   const mv: number = move;
   const shown = read.filter((l) => Math.abs(l.price - px) <= mv).map((l) => build(l, words(l))).sort(byPrice);
   const outOfRange = read.filter((l) => Math.abs(l.price - px) > mv).map((l) => build(l, SNIPR_OUTSIDE_NOTE)).sort(byPrice);
-  const whose = current ? "today's priced move" : "the priced move";
-  const pm = `(±${moveText(mv, px)})`;
-  const count = shown.length === 0 ? `No level is inside ${whose} ${pm}`
-    : `${shown.length} ${shown.length === 1 ? "level" : "levels"} inside ${whose} ${pm}`;
-  const limit = current ? ""
-    : m.staleKind === "held" ? ". These levels are from a held copy of the option data, not a fresh read."
-    : ". These levels are from the last session's option positions.";
-  return { ...base, shown, outOfRange, state: shown.length === 0 ? "none_in_range" : "ok", line: `${count}${limit}` };
+  const whose = `the move options price for the rest of today (±${moveText(mv, px)})`;
+  const line = shown.length === 0 ? `No level is inside ${whose}`
+    : `${shown.length} ${shown.length === 1 ? "level" : "levels"} inside ${whose}`;
+  return { ...base, shown, outOfRange, state: shown.length === 0 ? "none_in_range" : "ok", line };
 }
 
 /** Two mapped levels this close are one price (the map merges within half a point too). */
@@ -155,7 +168,7 @@ export function sniprMoreTitle(r: SniprResult, ladderPrices: readonly (number | 
     return kept.length;
   };
   const ladder = ladderPrices.filter(fin);
-  if (r.price == null || r.move == null) {
+  if (r.price == null || r.move == null || r.state === "not_current") {
     const n = distinct([...r.unranked.map((l) => l.price), ...ladder]);
     return n > 0 ? `Full ladder · ${n} ${n === 1 ? "level" : "levels"}` : "Full ladder";
   }
@@ -171,7 +184,10 @@ export interface SniprGauge {
   label: string;
 }
 
-/** The gauge beside the rows. Null unless the price, a floor and a ceiling above it were all read. */
+/**
+ * The gauge beside the rows. Null unless the price, a floor and a ceiling above it were all read: with either
+ * end unknown (a pin standing in for it counts as unknown, the caller passes null) no gauge is drawn.
+ */
 export function sniprGauge(price: number | null | undefined, floor: number | null | undefined, ceiling: number | null | undefined): SniprGauge | null {
   if (!fin(price) || !fin(floor) || !fin(ceiling) || price <= 0 || ceiling <= floor) return null;
   const pct = Math.min(100, Math.max(0, ((price - floor) / (ceiling - floor)) * 100));

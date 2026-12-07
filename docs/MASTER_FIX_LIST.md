@@ -1107,13 +1107,16 @@ What was applied:
 - Font: Anton, added to the existing Google Fonts link in `client/index.html` (no font allow-list exists on the page or the server). If it does not load, the capitals fall back to Bebas Neue, which the site already loads.
 - CSS: one plain block at the end of `client/src/index.css` headed "Batcave pro heat" (`.bc-poster`, `.bc-fire`, `.bc-heat`, `.bc-heat-pool`, `.bc-card` and the rest).
 
-The SNIPR gate (`shared/snipr.ts`, 12 tests). A strict filter, never a relabel:
-- A level (ceiling, turning point, floor) is listed as SNIPR only when it is inside the move options are priced for: the distance from the price is at most the priced move. Exactly at the edge counts as inside.
-- When the priced move was not read, nothing is listed as SNIPR. The line reads "Today's priced move could not be read, so SNIPR is not shown. The full ladder is below." and the levels are listed below it, unranked.
-- When no level passes, the card holds its line alone ("No level is inside today's priced move (±68)").
-- When the option data is not from the current session, the line says so: "These levels are from the last session's option positions.", or, for a copy held after a failed refresh, "These levels are from a held copy of the option data, not a fresh read."
-- A pin standing in for a missing ceiling or floor is named "pin level", with the pin's own words, and is not used for the headline or the gauge.
-- The row under it counts the mapped levels outside the priced move, one per price: "Out of range · 13 more levels". With no priced move it does not call anything out of range.
+The SNIPR gate (`shared/snipr.ts`). A strict filter, never a relabel. A level is SNIPR only when both hold:
+- It is inside the move options price for the rest of today: the distance from the price is at most the priced move. Exactly at the edge counts as inside.
+- The option data is current. With the last session's copy, or a copy held after a failed refresh, nothing is SNIPR: no rows, no role colours, no gauge. The line reads "Option data is from the last session, so SNIPR is not shown. The levels below are from that session." (or "Option data is a held copy, not a fresh read, so SNIPR is not shown. The levels below are from that copy."), and the levels are in the quieter list under it with their numbers and distances.
+
+And:
+- When the priced move was not read, nothing is SNIPR. The line reads "The move options price for the rest of today could not be read, so SNIPR is not shown. The full ladder is below." and the levels are listed below it, unranked.
+- When no level passes, the card holds its line alone ("No level is inside the move options price for the rest of today (±68)").
+- A pin standing in for a missing ceiling or floor is named "pin level", with the pin's own words, and is not used for the headline or the gauge. With either end of the gauge unknown, no gauge is drawn.
+- The row under it counts the mapped levels outside the priced move, one per price: "Out of range · 13 more levels". With no priced move, or data that is not current, it does not call anything out of range.
+- The limit of the priced move is one tap away, in "How these levels are counted": it is the at-the-money call and put for today together, measured from the current price, so late in the day it covers only the time left, and about 2 sessions in 5 move further.
 
 Where the priced move comes from: the `/api/odte/map` response the card already fetches, field `range.straddle` (`shared/odteMap.ts`, `OdteMap.range.straddle`: the at-the-money call and put together). It is the same number the plain read gives as "a move of about N points either way". No new request and no new number.
 
@@ -1125,7 +1128,16 @@ Seen in CI's own screenshots of the built app (run 47772440793, commit a6253b4e)
 
 CI caught one fault on that run: the poster capitals turned a missing level's "n/a" into "N/A", and the demo check reads that text as drawn. The level numbers no longer force capitals.
 
+After the independent review (same day, same change):
+- SNIPR now shows nothing when the option data is not current (it had listed the last session's levels with a note: a relabel, not a gate).
+- Light theme: the card is near-black in every theme, and its text below the heat took the light theme's dark colours. Inside the card the theme colours are now the dark theme's own values (`html:not(.dark) .bc-surface` in `index.css`, a copy of the `.dark` block, held to it by `tests/quant/signals-pro-heat.test.ts`). Measured in headless Chrome on a static page with the real theme blocks, light theme, against the card's #070708: ordinary text went from 1.12:1 to 19.29:1, muted text from 3.51:1 to 8.27:1. Dark themes measured unchanged (black: 19.29 and 8.27; navy: 17.78 and 9.14).
+- The line says "the move options price for the rest of today", with the 2-in-5 limit one tap away.
+- Under reduced motion the heat pools also drop `will-change`.
+- Level numbers on the rows and the bar show cents when the price is under 1,000 (`levelText` in `shared/signalHeadline.ts`), so they agree with the distances beside them; index-sized prices stay whole numbers.
+
 Not verified:
+- The light theme: seen only as computed colours in a headless render of a static page, not in the built app and not by eye.
+- Phone width with market data: not seen.
 - Not seen by the author in a live browser, and not with live Schwab data: only CI screenshots of sample data, and a static page.
 - Not seen on a real iPhone.
 - The heat zone and SNIPR rows at phone width in the real app: the phone runs in CI have no market data (the UX audit sees the card's "unavailable" state and the pill bar), and the demo's phone shot is scrolled past the card. Phone width was seen only on the static page.

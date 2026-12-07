@@ -1386,6 +1386,38 @@ main[data-swipe-dir] { overflow-x: clip; }
 }
 
 .bc-surface { background-color: #070708; border-color: rgba(255, 255, 255, 0.1); }
+/* The card is near-black in every theme, so in the light theme its text must not take the light theme's dark
+   colours. Inside the card the theme tokens are set to the dark theme's own values (a copy of the `.dark` block
+   above; tests/quant/signals-pro-heat.test.ts fails if the two drift apart), and the card's own text colour is
+   set from them. The dark themes are untouched. */
+html:not(.dark) .bc-surface {
+  --button-outline: rgba(255, 255, 255, 0.1);
+  --badge-outline: rgba(255, 255, 255, 0.05);
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.09);
+  --background: 0 0% 7%;
+  --foreground: 0 0% 98%;
+  --border: 0 0% 16%;
+  --card: 0 0% 9%;
+  --card-foreground: 0 0% 98%;
+  --card-border: 0 0% 13%;
+  --popover: 0 0% 13%;
+  --popover-foreground: 0 0% 98%;
+  --popover-border: 0 0% 17%;
+  --primary: 38 92% 55%;
+  --primary-foreground: 0 0% 9%;
+  --secondary: 0 0% 18%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 0 0% 19%;
+  --muted-foreground: 0 0% 65%;
+  --accent: 220 9% 17%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 84% 42%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 0 0% 30%;
+  --ring: 38 92% 55%;
+  color: hsl(var(--card-foreground));
+}
 
 .bc-heat {
   position: relative;
@@ -1410,7 +1442,7 @@ main[data-swipe-dir] { overflow-x: clip; }
 @keyframes bc-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-30px, 22px) scale(1.16); } 100% { transform: translate(0, 0) scale(1); } }
 @keyframes bc-drift-2 { 0% { transform: translate(0, 0) scale(1.1); } 50% { transform: translate(38px, -18px) scale(0.94); } 100% { transform: translate(0, 0) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) {
-  .bc-heat-pool { animation: none; }
+  .bc-heat-pool { animation: none; will-change: auto; }
 }
 
 .bc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; }
