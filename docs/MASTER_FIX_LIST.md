@@ -1169,3 +1169,42 @@ Not verified:
 - The heat zone and SNIPR rows at phone width in the real app: the phone runs in CI have no market data (the UX audit sees the card's "unavailable" state and the pill bar), and the demo's phone shot is scrolled past the card. Phone width was seen only on the static page.
 - How readable the headline is over the amber pool on a real screen, and whether the drifting blur is smooth on an older phone.
 - The gauge and the "Out of range" count against a live map.
+
+## 2026-12-07: Majors model on the Crypto tab (BTC, ETH, SOL, LTC)
+
+Owner request: the Crypto tab should also carry models for the coins with real value (BTC, LTC, ETH, SOL), worked out with the market tie and macro conditions like the model on the Models tab, with a clean summary for each horizon (day, week, month, 3 months) and the levels in a clean map.
+
+Assumption (placement was not answered): it lives inside the Crypto tab as a "Majors" section at the top; the existing scanner follows under a "New coins" heading. Nothing in the scanner changed.
+
+What was built:
+- `shared/coinProjection.ts` (pure; `tests/quant/coin-projection.test.ts`, 16 tests): every number and every sentence.
+- `server/sources/cryptoMajors.ts`: `readDailyCandles(coin)` and `parseCoinbaseDailyCandles`, with LTC-USD added for this read only.
+- `server/coinProjection.ts`: reads the bars, QQQ's settled closes (BTC only) and the stored macro readings, and hands them to the pure builder. Nothing is saved.
+- `server/cryptoContext.ts`: `macroRecent(limit)`, the same six stored series the Crypto context already lists, with their last few readings.
+- `GET /api/crypto/majors-model?coin=BTC|ETH|SOL|LTC` (`server/routes.ts`); any other coin answers 400 with the allowed list.
+- `client/src/components/CoinProjectionCard.tsx`, mounted in `CryptoPanel.tsx`: coin picker, the header sentence, four horizon summaries (2 x 2 on wide screens, stacked on phones), the map (inline SVG, a separate drawing for phones), the legend, the dated highs and lows, the link sentence, the macro list, and the longer explanations behind "More detail" (closed by default).
+
+Data source: Coinbase Exchange, keyless, `GET https://api.exchange.coinbase.com/products/{BTC|ETH|SOL|LTC}-USD/candles?granularity=86400`. One request returns the latest 300 daily bars as [time, low, high, open, close, volume], newest first; the newest row is today's unfinished bar (a bar runs midnight to midnight UTC). It is the exchange the majors strip already reads, with the same user agent, 8 second timeout and status-only errors. Bars are cached 5 minutes; a failed refresh serves the last read for at most 30 minutes with its real read time, then the model says the history did not come back. The built answer is held a minute, and one up to 10 minutes old is returned at once while a fresh one is built behind it. Each coin is read once at start-up.
+
+Formulas, in words:
+- Price: the close of today's unfinished bar (the latest trade), with the time it was read; if that bar is missing, the last completed close, and the header says so.
+- One-day size: over the last 60 completed daily closes (59 changes), each day's log change is squared, the squares are averaged and the square root is taken. No average drift is subtracted and none is projected. Refused under 30 closes, when the closes never moved, or when the newest completed bar is more than 2 days old.
+- Horizons: 1, 7, 30 and 90 calendar days; the size is multiplied by the square root of the days (crypto trades every day).
+- Ranges: today's price times e to the power of plus or minus z times the horizon size; z is 0.674 for the middle half and 1.2816 for the middle 80%. The middle is today's price.
+- Link (ETH, SOL, LTC to Bitcoin): ordinary least squares of the coin's daily log changes on Bitcoin's over the last 60 shared closes: the slope, the share of movement explained (r squared) and the count. Refused under 30 changes.
+- Market tie (BTC to QQQ): the same, on dates both have a close (QQQ's settled closes from Schwab, read the way the stock projection reads SPY's); a weekend is one change for both. Not read in the demo edition (its stock prices are simulated) or when Schwab cannot answer; the card then says the link is not drawn and why.
+- "If Bitcoin is strong / weak" (for BTC: "if QQQ"): the coin's price times e to the power of plus or minus slope times 0.674 times the other series' horizon size. The other series' one-day size is its squared changes over the same window divided by the calendar days the window spans, so weekends count for QQQ.
+- Levels: the highest daily high and lowest daily low of the last 7, 30 and 90 completed bars, each with the day it was set (from closes, and said so, if a bar has no high or low). Levels at one price share one label on the map. The map's price axis is a log scale.
+- Macro conditions: the stored FRED readings (10Y and 2Y Treasury yield, broad dollar index, high-yield credit spread, Fed balance sheet, consumer price index), each with its value, its date in full and its direction over the last 5 stored readings. They are context only: no weight, not inputs to the ranges, and the card says so.
+
+Checked while building: the full quant suite; the three new source files under TypeScript 6 strict with stand-ins for the libraries that are not installed locally; the card rendered in Chrome from made-up price series at 375, 393, 820, 1180, 1440 and 1920 px wide with the UX audit's own measuring function (no sideways overflow, no clipped, off-screen or overlapping text, no tap target under 24 px, no text under 10 px) in the read, loading and unread states.
+
+Review follow-up (same day): on a phone the card ran to about 2,300 px before the scanner. The four horizon tiles now sit two per row at every width (figures only on a phone, the full sentence from 640 px up), the link is one line (`linkSummary`), and the dated highs and lows, the full link sentence, the macro list and the full horizon sentences are behind the closed "More detail". Measured on the stand-in page: about 1,400 px at 375 and 393 px wide, with the audit's measure function clean, open and closed. The section's subtitle no longer reads as a forecast (`MAJORS_SUBTITLE`).
+
+Not verified:
+- Not seen in a browser on the real site, with real prices, the site's own fonts or the real page around it; the Chrome check above used a stand-in page.
+- Whether the Coinbase endpoint answers from Railway. It could not be reached from the build sandbox, so the row layout is taken from Coinbase's published documentation, not from a live answer.
+- Coinbase reachability from Railway is unconfirmed until the card is seen live with real prices.
+- The macro readings are context, not inputs, pending the owner's decision on whether and how they should enter the model.
+- The BTC to QQQ link with real Schwab data.
+- No saved-and-graded record yet. The ranges are not saved and checked against what happened, as the stock projections are; until they are, "middle 80%" is a size taken from recent movement, not a measured rate. That is the next step.

@@ -14,6 +14,13 @@
 //       indicates a down-tick because the maker was a buy order ... A sell
 //       side indicates an up-tick." So taker side = opposite of `side`.
 //       https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-trades
+//     GET /products/{id}/candles?granularity=86400 -> rows of
+//       [time, low, high, open, close, volume]: time is the bucket's start in
+//       epoch seconds (UTC), newest first, at most 300 rows per request, so one
+//       request with no start or end returns the latest 300 daily bars. The
+//       newest row is today's unfinished bar. Used by the Majors model only
+//       (server/coinProjection.ts), which adds LTC-USD to the three products.
+//       https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles
 //     Public rate limit 10 req/s per IP (bursts 15):
 //       https://docs.cdp.coinbase.com/exchange/rest-api/rate-limits
 //   Kraken, base https://api.kraken.com/0/public
@@ -38,7 +45,8 @@
 // > 100 bps diverge (treat either print as suspect). These are operating
 // thresholds, not estimated parameters.
 
-import { SourceCache } from "./state";
+import { SourceCache, type CachedResult } from "./state";
+import type { CoinSymbol, DailyCandle } from "../../shared/coinProjection";
 
 export type Major = "BTC" | "ETH" | "SOL";
 export const MAJORS: Major[] = ["BTC", "ETH", "SOL"];
@@ -368,4 +376,44 @@ export async function readMajors(nowMs = Date.now()): Promise<MajorsSnapshot> {
     sources,
     note: "exchange-direct public market data (Coinbase Exchange, Kraken), cross-checked; CoinGecko is a reference only",
   };
+}
+
+// ─── Daily bars for the Majors model ─────────────────────────────────────
+
+/** Coinbase Exchange products the Majors model reads daily bars for (the three majors plus Litecoin). */
+export const DAILY_PRODUCT: Record<CoinSymbol, string> = { BTC: "BTC-USD", ETH: "ETH-USD", SOL: "SOL-USD", LTC: "LTC-USD" };
+export const DAILY_VENUE = "Coinbase Exchange";
+export const DAILY_TTL_MS = 5 * 60_000;
+export const DAILY_STALE_MAX_MS = 30 * 60_000;
+
+/**
+ * Coinbase daily candle rows, [time(s), low, high, open, close, volume], to dated bars, oldest first. A row
+ * that is not six finite numbers with a positive close and a high at or above its low is dropped, never
+ * repaired; the date is the UTC day the bucket starts on.
+ */
+export function parseCoinbaseDailyCandles(arr: any): DailyCandle[] {
+  if (!Array.isArray(arr)) return [];
+  const byDate = new Map<string, DailyCandle>();
+  for (const r of arr) {
+    if (!Array.isArray(r) || r.length < 6) continue;
+    const t = num(r[0]), low = num(r[1]), high = num(r[2]), open = num(r[3]), close = num(r[4]), volume = num(r[5]);
+    if (t == null || low == null || high == null || open == null || close == null || volume == null) continue;
+    if (!(t > 0) || !(close > 0) || !(low > 0) || high < low || volume < 0) continue;
+    const date = new Date(t * 1000).toISOString().slice(0, 10);
+    byDate.set(date, { date, open, high, low, close, volume });
+  }
+  return Array.from(byDate.values()).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/**
+ * The latest 300 daily bars for one coin, one request, cached five minutes. A failed refresh serves the
+ * previous read for at most 30 minutes with its real read time; after that the value is null and the
+ * reason is given. An answer with no usable row is a failure, not an empty history.
+ */
+export async function readDailyCandles(coin: CoinSymbol): Promise<CachedResult<DailyCandle[]>> {
+  return cache.get(`daily:${coin}`, DAILY_TTL_MS, DAILY_STALE_MAX_MS, async () => {
+    const bars = parseCoinbaseDailyCandles(await getJson(`https://api.exchange.coinbase.com/products/${DAILY_PRODUCT[coin]}/candles?granularity=86400`));
+    if (!bars.length) throw new Error("no usable daily bar in the answer");
+    return bars;
+  });
 }

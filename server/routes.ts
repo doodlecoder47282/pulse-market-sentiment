@@ -3,6 +3,7 @@ import { levelsSourceFor, INDEX_NOT_WIRED_REASON } from "../shared/chartLevels";
 import { EMPTY_RETRY_CAP_MS, EMPTY_RETRY_SESSION_CAP_MS, emptyRetryDelayMs, modelsCacheGate, modelsPeekReason } from "./modelsBackoff";
 import { briefForPrompt, sanitizeBrief, renderBriefMarkdown } from "../shared/alphaBrief";
 import { getCryptoContext } from "./cryptoContext";
+import { COINS, isCoin } from "../shared/coinProjection";
 import { createTradeBriefService, registerTradeBriefRoutes } from "./tradeBrief";
 import { registerTradeBriefAiRoutes } from "./tradeBriefAi";
 import { openEvidenceLedger, type EvidenceLedger } from "./evidenceLedger";
@@ -5138,6 +5139,16 @@ Describe the above in the JSON schema specified in the system prompt: what the n
     try { res.json(getCryptoSignals()); }
     catch (e: any) { res.status(500).json({ error: "crypto_signals_failed", message: e?.message ?? String(e) }); }
   });
+  // MAJORS MODEL (server/coinProjection.ts, shared/coinProjection.ts): BTC, ETH, SOL or LTC at 1, 7, 30 and 90 days, sized from the coin's own daily swings; its link to Bitcoin (BTC: to QQQ); dated macro context. Read-only, nothing saved.
+  app.get("/api/crypto/majors-model", async (req, res) => {
+    try {
+      const coin = String(req.query.coin ?? "").trim().toUpperCase();
+      if (!isCoin(coin)) return res.status(400).json({ error: "unknown_coin", message: `coin must be one of ${COINS.join(", ")}`, allowed: [...COINS] });
+      const { buildCoinProjection } = await import("./coinProjection");
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await buildCoinProjection(coin));
+    } catch (e: any) { res.status(500).json({ error: "crypto_majors_model_failed", message: e?.message ?? String(e) }); }
+  });
   // REPLAY (shared/cryptoReplay.ts): the logged record re-read under the current rule book; timing, cap bands, features vs outcome, in/out-of-sample. Descriptive.
   app.get("/api/crypto/replay", (_req, res) => {
     try { res.setHeader("Cache-Control", "no-store"); res.json(getCryptoReplay()); }
@@ -5542,6 +5553,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   // Crypto degen desk — GeckoTerminal/DexScreener/RSS engines + watchdog.
   // Free public APIs, no keys, independent of the Schwab data path.
   try { startCryptoEngines(); } catch (e: any) { console.warn(`[crypto] failed to start: ${e?.message ?? e}`); }
+  // The Majors model's first read of each coin, so the Crypto tab's first open does not wait on the exchange.
+  void import("./coinProjection").then((m) => m.warmCoinProjections()).catch((e: any) => console.warn(`[majorsModel] not warmed: ${e?.message ?? e}`));
   try { startPcrRecorder(); } catch (e: any) { console.warn(`[flow] P/C recorder failed to start: ${e?.message ?? e}`); }
   // Volume per option contract in five-minute steps, from every fresh chain already being read.
   void Promise.all([import("./schwab"), import("./contractVolume")])
