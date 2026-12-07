@@ -107,9 +107,9 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { w
     }));
     const ctxOk = rowCtx.groups.join(",") === "later,today" && rowCtx.heads.every((h) => /^SPY [\d,.]+ (call|put)$/.test(h)) && /SPY 724\.10/.test(rowCtx.price) && /(above|below) SPY 724\.10 \(\d+\.\d%\)/.test(rowCtx.expiry) && rowCtx.notPick
       && rowCtx.tiers.filter((t) => t === "stands-out").length === 1 && rowCtx.tiers.filter((t) => t === "routine").length === 4 && /^STANDS OUT/.test(rowCtx.standsOut) && /1 row stands out/.test(rowCtx.summary);
-    // The stacking is a phone rule; wider screens are held to no overlap, no sideways scroll and the same height limit.
+    // The row is stacked at every width, so every width is held to the same three rules.
     const ok = ctxOk && m.rows.length === FLOW_SAMPLE.contracts.length && !m.overflowX && offRight === 0
-      && (name === "phone" ? bad.length === 0 : verdicts.every((v) => v.overlaps.length === 0 && !v.tooTall));
+      && bad.length === 0;
     await p.locator('[data-testid="ticker-flow-card"]').screenshot({ path: `${OUT}/20-flow-rows-${name}.png` });
     console.log(`${ok ? "PASS" : "FAIL"} unusual option activity rows at ${vp.width}px: ${m.rows.length} rows, heights ${m.rows.map((r) => Math.round(r.height)).join("/")}px, starved ${verdicts.reduce((s, v) => s + v.starved.length, 0)}, overlaps ${verdicts.reduce((s, v) => s + v.overlaps.length, 0)}, too tall ${verdicts.filter((v) => v.tooTall).length}, off right ${offRight}, overflowX ${m.overflowX}, groups ${rowCtx.groups.join(">")}, ticker and price on rows ${ctxOk}${bad.length ? " " + JSON.stringify(bad.slice(0, 3)) : ""}`);
     if (!ok) failed = true;

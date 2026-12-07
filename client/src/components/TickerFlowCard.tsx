@@ -65,19 +65,20 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                     return (
                     // Phone (owner's iPhone, 2026-12-07: the detail was squeezed into a one-word-wide middle column under the
                     // dollar badge, 800 px a row): three stacked lines. Strike and type with the dollars on the right, then the
-                    // expiry, then the detail as a full-width sentence. From 768 px the four parts sit on one line again.
-                    <li key={r.key} data-testid="ticker-flow-row" data-tier={t.tier} className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-l-2 px-3 py-2 md:grid-cols-[auto_auto_minmax(0,1fr)_auto] md:items-center ${out ? "border-l-amber-400" : "border-l-transparent"}`}>
+                    // expiry and where the strike sits, then the detail as a full-width sentence, then the tier. The same at every
+                    // width: with the ticker's price on the expiry line, one line no longer holds a row even at 768 px (CI, 2026-12-07).
+                    <li key={r.key} data-testid="ticker-flow-row" data-tier={t.tier} className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-l-2 px-3 py-1.5 ${out ? "border-l-amber-400" : "border-l-transparent"}`}>
                       <span data-testid="ticker-flow-row-head" className={`order-1 min-w-0 font-mono font-semibold tabular-nums ${routine ? "text-base text-muted-foreground" : `text-lg ${r.type === "C" ? "text-sky-300" : "text-rose-300"}`}`}>
                         {symbol} {r.strike.toLocaleString("en-US", { maximumFractionDigits: 2 })} {r.type === "C" ? "call" : "put"}
                       </span>
-                      <span data-testid="ticker-flow-row-dollars" className={`order-2 justify-self-end rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums md:order-4 ${routine ? "border border-border/60 text-muted-foreground" : r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
-                      <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 min-w-0 text-sm text-muted-foreground md:order-2 md:col-span-1">expires {r.expiry}{Number.isFinite(r.dte) ? ` · ${r.dte} day${r.dte === 1 ? "" : "s"} out` : ""}{dist ? ` · ${dist}` : ""}</span>
-                      <span data-testid="ticker-flow-row-detail" className="order-4 col-span-2 min-w-0 text-[12px] text-muted-foreground md:order-3 md:col-span-1">
+                      <span data-testid="ticker-flow-row-dollars" className={`order-2 justify-self-end rounded px-2 py-0.5 font-mono text-sm font-semibold tabular-nums ${routine ? "border border-border/60 text-muted-foreground" : r.type === "C" ? "bg-sky-500/20 text-sky-200" : "bg-rose-500/20 text-rose-200"}`}>{flowMoney(r.dollars)}</span>
+                      <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 min-w-0 text-sm text-muted-foreground">expires {r.expiry}{Number.isFinite(r.dte) ? ` · ${r.dte} day${r.dte === 1 ? "" : "s"} out` : ""}{dist ? ` · ${dist}` : ""}</span>
+                      <span data-testid="ticker-flow-row-detail" className="order-4 col-span-2 min-w-0 text-[12px] text-muted-foreground">
                         {/* A stands-out row gives its multiple and last trade on its tier line: said once. */}
                         {r.volume.toLocaleString("en-US")} traded{r.each != null ? ` at about $${r.each.toFixed(2)} each` : ""}{out ? "" : ` · ${r.against}${r.lastTrade ? ` · ${r.lastTrade}` : ""}`}
                       </span>
                       {t.word && (
-                        <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] md:col-span-4 ${out ? "text-amber-300" : "text-muted-foreground"}`}>
+                        <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] ${out ? "text-amber-300" : "text-muted-foreground"}`}>
                           <span className="font-mono text-[11px] font-semibold tracking-wider">{t.word}</span> · {t.reason}
                         </span>
                       )}
