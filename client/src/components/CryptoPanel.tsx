@@ -4,6 +4,8 @@
 // but every number is real and every risk flag is shown. FOMO meter, narrative
 // heat chips, agent health strip with pulsing status dots, graded audit log.
 // Tracking mode is displayed loudly until calibration exists (n>=50 graded).
+// The tab opens with the Majors model (CoinProjectionCard: BTC, ETH, SOL, LTC ranges from Coinbase daily
+// bars); the launch scanner follows under "New coins".
 // Sources (server/sources/registry.ts): BTC/ETH/SOL exchange-direct from
 // Coinbase Exchange + Kraken (cross-checked); DEX data from DexScreener with
 // a Jupiter price check; Bluesky and pump.fun (unofficial API) are labeled
@@ -19,6 +21,8 @@ const TARGET_CAP = `$${(CRYPTO_RULES.universe.targetMcapUsd / 1e6).toLocaleStrin
 import BundleRow from "./BundleRow";
 import CoinDesk from "./CoinDesk";
 import CryptoAlphaBrief from "./CryptoAlphaBrief";
+import CoinProjectionCard from "./CoinProjectionCard";
+import { MAJORS_SUBTITLE } from "@shared/coinProjection";
 import type { CardBundle } from "@shared/cryptoBundle";
 import type { DerivsSnapshot, DerivsRow } from "@shared/cryptoFunding";
 import type { Gate, GateSummary, HolderStress } from "@shared/cryptoAutopsy";
@@ -560,6 +564,20 @@ export default function CryptoPanel() {
 
   return (
     <div className="space-y-4" data-testid="crypto-panel">
+      {/* Majors: BTC, ETH, SOL and LTC over the next day, week, month and 3 months (shared/coinProjection.ts) */}
+      <section className="space-y-2" data-testid="crypto-majors" aria-labelledby="crypto-majors-heading">
+        <div>
+          <h2 id="crypto-majors-heading" className="text-lg font-semibold tracking-tight text-foreground">Majors</h2>
+          <p className="break-words text-[12px] text-muted-foreground" data-testid="crypto-majors-subtitle">Bitcoin, Ether, Solana and Litecoin. {MAJORS_SUBTITLE}</p>
+        </div>
+        <CoinProjectionCard />
+      </section>
+
+      {/* New coins: the launch scanner, its brief, tools and record */}
+      <div className="pt-2" data-testid="crypto-new-coins-heading">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">New coins</h2>
+        <p className="break-words text-[12px] text-muted-foreground">The scanner for newly launched coins: what clears the desk's rules right now, and the record so far.</p>
+      </div>
       <DeskBrief feed={feed} feedError={feedQ.isError} health={healthQ.data} sig={sigQ.data} enters={enters} watches={watches}
         onPick={(c) => {
           setView("feed"); setExpanded(`${c.chain}:${c.pairAddress}`);
