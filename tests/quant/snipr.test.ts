@@ -242,13 +242,25 @@ test("missing floor: a morning floor the price fell through is 'crossed', with t
     "none within 2% on this expiry now · this morning's floor 720.50 was crossed; it now sits 2.1 points above the price");
 });
 
+test("missing level on option data that is not current: no 'now'", () => {
+  assert.equal(sniprMissingNote("ceiling", 7204, { price: 7290 }, false),
+    "none within 2% on this expiry · this morning's ceiling 7,290 is 86 points above the price");
+  assert.equal(sniprMissingNote("floor", 7204, { price: 7211, reachedMin: 700 }, false),
+    "none within 2% on this expiry · this morning's floor 7,211 was crossed (first reached in the 5-minute bar starting 11:40 AM ET); it now sits 7 points above the price");
+  assert.equal(sniprMissingNote("floor", 7204, null, false), SNIPR_NONE_NOTE);
+  assert.equal(sniprMissingNote("floor", 7204, { price: 7211 }, true), sniprMissingNote("floor", 7204, { price: 7211 }), "current is the default");
+});
+
 test("measure note: only when a ceiling or floor is missing, and it names both measures", () => {
   assert.equal(sniprMeasureNote([]), "");
   assert.equal(sniprMeasureNote(["turning point"]), "");
   const both = sniprMeasureNote(["ceiling", "floor"], "bigger");
-  assert.equal(both, "No ceiling or floor here means this: on this one expiry, no strike within 2% of the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab then draws its own ceiling or floor, a different count (its largest call and put strikes, across more than one expiry), so the two tabs can name different levels.");
-  const one = sniprMeasureNote(["floor"], "calmer");
-  assert.ok(one.startsWith("No floor here means this: on this one expiry, no strike within 2% below the price stands out"));
-  assert.ok(!one.includes("bigger-swing"));
-  assert.ok(!/\b(buy|sell)\b/i.test(both + one));
+  assert.equal(both, "No ceiling or floor here means this: on this one expiry, no strike within 2% of the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab can draw its own ceiling or floor, a different count (its largest call strike above the price and its largest put strike below it, across the expiries up to 2 days out), so the two tabs can name different levels.");
+  // One missing: only that level's count is named.
+  assert.equal(sniprMeasureNote(["floor"], "calmer"), "No floor here means this: on this one expiry, no strike within 2% below the price stands out as one where the model has dealer hedging leaning against moves. The Models tab can draw its own floor, a different count (its largest put strike, across the expiries up to 2 days out), so the two tabs can name different levels.");
+  assert.equal(sniprMeasureNote(["ceiling", "turning point"]), "No ceiling here means this: on this one expiry, no strike within 2% above the price stands out as one where the model has dealer hedging leaning against moves. The Models tab can draw its own ceiling, a different count (its largest call strike, across the expiries up to 2 days out), so the two tabs can name different levels.");
+  for (const s of [both, sniprMeasureNote(["floor"]), sniprMeasureNote(["ceiling"])]) {
+    assert.ok(!/\b(buy|sell)\b/i.test(s));
+    assert.ok(!s.includes("more than one expiry") && !s.includes("then draws"));
+  }
 });

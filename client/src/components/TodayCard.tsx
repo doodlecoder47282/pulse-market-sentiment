@@ -190,7 +190,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   // morning's level of that kind (the frozen morning sheet below); the line under the rows names the measure
   // and why the Models tab can show its own at the same minute (shared/snipr.ts).
   const missingNote = (k: SniprKind): string => (k === "turning point" ? plan.notes.flip
-    : sniprMissingNote(k, spot, morning.rows.find((r) => r.key === k) ?? null));
+    : sniprMissingNote(k, spot, morning.rows.find((r) => r.key === k) ?? null, state === "ok"));
   const measureNote = priced ? sniprMeasureNote(missing, m.band.atSpot === "long" ? "calmer" : m.band.atSpot === "short" ? "bigger" : null) : "";
   const ladderTitle = sniprMoreTitle(sn, [...m.ladders.above, ...m.ladders.below].map((r) => r.level));
   const slot = (k: SniprKind): "above" | "flip" | "below" => (k === "ceiling" ? "above" : k === "turning point" ? "flip" : "below");
