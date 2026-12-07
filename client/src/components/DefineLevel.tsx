@@ -31,7 +31,8 @@ export default function DefineLevel({ label, value, sub, color, children }: {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="mx-auto max-w-xl rounded-t-2xl border-x border-t border-primary/30 bg-background px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="define-level-sheet">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
-          <div className="flex items-baseline justify-between gap-3">
+          {/* Right padding keeps the price clear of the sheet's close button (seen live: it sat on top of the last digits). */}
+          <div className="flex items-baseline justify-between gap-3 pr-9">
             <SheetTitle className="font-mono text-[13px] font-semibold uppercase tracking-[0.18em] text-primary">{d.name}</SheetTitle>
             {value ? (
               <div className="text-right font-mono">

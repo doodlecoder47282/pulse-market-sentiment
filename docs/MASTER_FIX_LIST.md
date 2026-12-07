@@ -1043,3 +1043,18 @@ Step 2 (2026-12-06, 11:40 PM ET): tap a level's name to read what it is.
 - `shared/levelGlossary.ts` (pure, 4 tests): for every level name the desk draws, one sentence each on what it means, where the number comes from, and what it is not. The meaning sentences are the Models chart's own (`shared/modelLevelWords.ts`), so the sheet and the legend cannot disagree. A name with no definition stays plain text: no dead taps.
 - `client/src/components/DefineLevel.tsx`: the name gets a dotted underline; a tap opens a sheet from the bottom with the name, its price, and the three sentences. The tap area is padded 6 px above and below, inside its own row. Reviewer caught two false sentences before merge (the priced move is outside about two sessions in five, not one in three; the unusual-volume rule is five-minute stretches, not minutes) and five loose ones, all corrected against the code.
 - Wired in first: the three level tiles on the Signals card, and every row of the Models level list. Not yet: the gamma map, Heatseeker, Outlook pivots, Trade Desk ladder, Edge Lab chips.
+
+## 2026-12-06 11:35 PM to 2026-12-07 12:15 AM ET: swipe and tap-to-define seen live
+
+Merged: #322 (overnight pill), #323 (swipe), #324 (tap a level's name).
+
+Seen live at 390 x 844 with synthetic touches (not a real thumb), commits 12612f74 and cdc217a9:
+- Swipe left walked all 12 tabs in order and stopped at Crypto; swipe right walked back; the strip centred the selected tab each time; the page never scrolled sideways (scroll width 390 throughout).
+- Ignored as intended: a right swipe on the first tab, a vertical scroll gesture, a diagonal (120 across, 90 down), an 0.8 s drag, a swipe starting on the Models SVG chart, a swipe starting on the Heatseeker canvas.
+- Once, the first right swipe from Crypto did nothing and the second worked; not reproduced in a second attempt. Unexplained.
+- Tapping "turning point" on the Signals card opened the sheet (390 x 315, flush to the bottom) with the price 7,308 and the three sentences. Fault seen: the sheet's close button sat on top of the price's last digits. Fixed in this change (right padding).
+- Models at phone size showed no level list rows, so the definitions there are not seen live.
+
+First overnight session, seen at 11:37 PM ET Sunday: the header pill read OVERNIGHT with its sentence. SPY still read $723.29, Friday's last after-hours trade, which suggests Schwab's feed is not sending overnight trades here (or nothing printed): not proven. The ticker strip still said "Stocks closed"; fixed in this change (it names the session).
+
+Open from this pass: the status pill is not shown in the phone header; "bundle error" text on the Crypto tab; the Outlook tab read "No SPX price in either read" at 11:36 PM ET.
