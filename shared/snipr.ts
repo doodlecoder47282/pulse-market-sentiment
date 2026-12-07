@@ -214,3 +214,66 @@ export function sniprGauge(price: number | null | undefined, floor: number | nul
     : `Price is ${up == null ? "at the floor" : `${up} above the floor`} and ${down == null ? "at the ceiling" : `${down} below the ceiling`}`;
   return { pct: Math.round(pct * 10) / 10, label };
 }
+
+// ── When the map names no ceiling or no floor ────────────────────────────────────────────────────────────
+// Seen live at 12:51 PM ET on Monday, December 7, 2026 (index 7,204, down 1.25%): this card read "none within
+// 2%" for both, while the Models tab drew CEILING 7,211 and FLOOR 7,161. Both were right on their own count:
+//   - this card: options on ONE expiry (the nearest), net of calls and puts, and only a strike where the net
+//     has dealer hedging leaning AGAINST moves, within 2% of the price and at least 1% of the map
+//     (shared/odteMap.ts). Below the turning point the net leans WITH moves, so there may be no such strike.
+//   - Models, when this card has none: its own pick, the largest call strike at or above the price and the
+//     largest put strike at or below it, across more than one expiry (server/models.ts, extractLevels).
+// Different measures get labels, not forced agreement. So the row says which count found nothing, and what
+// became of this morning's level of that kind (the frozen morning map, shared/morningSheet.ts): still on its
+// side, or crossed, with the first 5-minute bar that reached it. Nothing here is a new level.
+
+/** This morning's level of one kind, as the morning sheet reads it (shared/morningSheet.ts, MorningRow). */
+export interface SniprMorningLevel {
+  price: number | null | undefined;
+  /** Start of the first whole 5-minute bar that reached it, in minutes after midnight ET; null when none did or the bars were not read. */
+  reachedMin?: number | null;
+}
+
+const clockOf = (min: number): string => {
+  const h = Math.floor(min / 60), m = min % 60;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+};
+
+/** The note on a ceiling or floor row with no level: which count found none. */
+export const SNIPR_NONE_NOTE = "none within 2% on this expiry";
+
+/**
+ * The note under a ceiling or floor the map does not name right now. With a morning level of that kind:
+ * where it is now, and, when the price has gone through it, that it was crossed and when it was first reached.
+ * "None within 2% on this expiry · this morning's floor 7,211 was crossed (first reached in the 5-minute bar
+ * starting 11:40 AM ET); it now sits 7 points above the price".
+ */
+export function sniprMissingNote(kind: "ceiling" | "floor", price: number | null | undefined, morning?: SniprMorningLevel | null): string {
+  if (!fin(price) || price <= 0 || !morning || !fin(morning.price)) return SNIPR_NONE_NOTE;
+  const lv = morning.price;
+  const num = price >= INDEX_SIZED_PRICE ? Math.round(lv).toLocaleString("en-US") : lv.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const where = distancePhrase(lv, price);
+  const at = where === "at the price";
+  // A ceiling is crossed once the price is above it; a floor once the price is below it.
+  const crossed = !at && (kind === "ceiling" ? price > lv : price < lv);
+  if (at) return `${SNIPR_NONE_NOTE} now · this morning's ${kind} ${num} is at the price`;
+  if (!crossed) return `${SNIPR_NONE_NOTE} now · this morning's ${kind} ${num} is ${where}`;
+  const when = fin(morning.reachedMin) && morning.reachedMin >= 0 && morning.reachedMin < 24 * 60
+    ? ` (first reached in the 5-minute bar starting ${clockOf(morning.reachedMin)} ET)` : "";
+  return `${SNIPR_NONE_NOTE} now · this morning's ${kind} ${num} was crossed${when}; it now sits ${where}`;
+}
+
+/**
+ * One line under the rows when a ceiling or a floor is missing: which measure this card uses, and why the
+ * Models tab can show a ceiling and floor at the same minute. Empty when both were read.
+ * `side` is the map's read at the price: "bigger" on the side where hedging leans with moves.
+ */
+export function sniprMeasureNote(missing: readonly SniprKind[], side?: "calmer" | "bigger" | null): string {
+  const gone = (["ceiling", "floor"] as const).filter((k) => missing.includes(k));
+  if (!gone.length) return "";
+  const what = gone.length === 2 ? "ceiling or floor" : gone[0];
+  const why = side === "bigger"
+    ? " The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent."
+    : "";
+  return `No ${what} here means this: on this one expiry, no strike within 2% ${gone.length === 2 ? "of" : gone[0] === "ceiling" ? "above" : "below"} the price stands out as one where the model has dealer hedging leaning against moves.${why} The Models tab then draws its own ${what}, a different count (its largest call and put strikes, across more than one expiry), so the two tabs can name different levels.`;
+}

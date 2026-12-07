@@ -207,3 +207,48 @@ test("not current is a gate for every input: no level is shown or called out of 
   // With no level read there is nothing to list either.
   assert.equal(snipr({ price: 7297, levels: [], move: 68, current: false }).state, "not_read");
 });
+
+// Seen live at 12:51 PM ET on Monday, December 7, 2026: index 7,204, no ceiling and no floor on the Signals
+// card while the Models tab drew its own. The rows now say which count found none and what became of the
+// morning's level; nothing is invented when there was no morning level.
+import { sniprMissingNote, sniprMeasureNote, SNIPR_NONE_NOTE } from "../../shared/snipr";
+
+test("missing ceiling or floor: names the count, and never invents a level", () => {
+  assert.equal(SNIPR_NONE_NOTE, "none within 2% on this expiry");
+  assert.equal(sniprMissingNote("floor", 7204, null), SNIPR_NONE_NOTE);
+  assert.equal(sniprMissingNote("floor", 7204, { price: null }), SNIPR_NONE_NOTE);
+  assert.equal(sniprMissingNote("ceiling", null, { price: 7290 }), SNIPR_NONE_NOTE);
+});
+
+test("missing ceiling: this morning's ceiling still overhead is placed against the price", () => {
+  assert.equal(sniprMissingNote("ceiling", 7204, { price: 7290, reachedMin: null }),
+    "none within 2% on this expiry now · this morning's ceiling 7,290 is 86 points above the price");
+});
+
+test("missing floor: a morning floor the price fell through is 'crossed', with the first bar that reached it", () => {
+  assert.equal(sniprMissingNote("floor", 7204, { price: 7211, reachedMin: 11 * 60 + 40 }),
+    "none within 2% on this expiry now · this morning's floor 7,211 was crossed (first reached in the 5-minute bar starting 11:40 AM ET); it now sits 7 points above the price");
+  // Bars not read: crossed is still a fact of the two prices; no time is made up.
+  assert.equal(sniprMissingNote("floor", 7204, { price: 7211 }),
+    "none within 2% on this expiry now · this morning's floor 7,211 was crossed; it now sits 7 points above the price");
+  // A ceiling the price is above is crossed too; afternoon times read in 12-hour form.
+  assert.equal(sniprMissingNote("ceiling", 7300, { price: 7290, reachedMin: 13 * 60 + 5 }),
+    "none within 2% on this expiry now · this morning's ceiling 7,290 was crossed (first reached in the 5-minute bar starting 1:05 PM ET); it now sits 10 points below the price");
+  // Within half a point it is at the price, neither side.
+  assert.equal(sniprMissingNote("floor", 7211.2, { price: 7211, reachedMin: 700 }),
+    "none within 2% on this expiry now · this morning's floor 7,211 is at the price");
+  // A stock-sized price keeps cents.
+  assert.equal(sniprMissingNote("floor", 718.4, { price: 720.5 }),
+    "none within 2% on this expiry now · this morning's floor 720.50 was crossed; it now sits 2.1 points above the price");
+});
+
+test("measure note: only when a ceiling or floor is missing, and it names both measures", () => {
+  assert.equal(sniprMeasureNote([]), "");
+  assert.equal(sniprMeasureNote(["turning point"]), "");
+  const both = sniprMeasureNote(["ceiling", "floor"], "bigger");
+  assert.equal(both, "No ceiling or floor here means this: on this one expiry, no strike within 2% of the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab then draws its own ceiling or floor, a different count (its largest call and put strikes, across more than one expiry), so the two tabs can name different levels.");
+  const one = sniprMeasureNote(["floor"], "calmer");
+  assert.ok(one.startsWith("No floor here means this: on this one expiry, no strike within 2% below the price stands out"));
+  assert.ok(!one.includes("bigger-swing"));
+  assert.ok(!/\b(buy|sell)\b/i.test(both + one));
+});
