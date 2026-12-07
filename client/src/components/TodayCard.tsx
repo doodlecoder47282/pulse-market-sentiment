@@ -38,7 +38,7 @@ import LevelScopeNote from "@/components/LevelScopeNote";
 import TodayWeek from "@/components/TodayWeek";
 import { readToday } from "@shared/plainReads";
 import { todayPlan, preopenIsLastSession } from "@shared/todayPlan";
-import { signalHeadline, levelText } from "@shared/signalHeadline";
+import { signalHeadline, signalRead, levelText } from "@shared/signalHeadline";
 import { snipr, sniprGauge, sniprMoreTitle, type SniprKind, type SniprLevel } from "@shared/snipr";
 
 type MapResp = OdteMap & { forwardAsOf: string; source: string };
@@ -152,6 +152,10 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     ceiling: aboveIsPin ? null : above, turningPoint: flip, floor: belowIsPin ? null : below,
   });
 
+  // The one-line read under the headline (shared/signalHeadline.ts): the turning point, what swings tend to do
+  // on the price's side of it, and what changes across it. The side is the map's read at the price.
+  const read = signalRead({ price: spot, turningPoint: flip, side: m.band.atSpot === "long" ? "calmer" : m.band.atSpot === "short" ? "bigger" : null });
+
   // SNIPR (shared/snipr.ts): a level is listed only when it is inside the move options price for the rest of
   // today AND the option data is current. That move is the map's range.straddle (the at-the-money call and put
   // together), the same number the plain read gives as "a move of about N points either way". With no such
@@ -166,6 +170,8 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     move: m.range.straddle,
     current: state === "ok",
     staleKind: state === "stale" ? "held" : "last_session",
+    // When the option quotes were last fetched well; the chain's own time when that was not recorded.
+    asOfMs: (m as any).dataFacts?.fetchedAtMs ?? m.chainAsOfMs ?? null,
   });
   // A pin standing in for a missing ceiling or floor is not an end of the gauge: with either end unknown, no gauge.
   const gauge = sniprGauge(spot, belowIsPin ? null : below, aboveIsPin ? null : above);
@@ -238,9 +244,10 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           )}
         </div>
 
-        {/* The one plain sentence: the if-then at the turning point, from the plan (shared/todayPlan.ts). */}
+        {/* The one-line read: the turning point and what changes across it (shared/signalHeadline.ts). The plan's
+            longer if-then sentences are one tap away, under "What to watch, step by step". */}
         <div className="bc-sentence" hidden={plan.path.length === 0}>
-          {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{plan.path[0]}</p>}
+          {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{read}</p>}
         </div>
 
         {/* the answer first, in ordinary words (shared/plainReads.ts) */}
@@ -266,6 +273,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                   <span className="bc-poster bc-snipr-tag">SNIPR</span>
                   <p className="bc-snipr-line" data-testid="snipr-line">{sn.line}</p>
                 </div>
+                {sn.limit && <p className="bc-snipr-limit" data-testid="snipr-limit">{sn.limit}</p>}
                 {sn.shown.length > 0 && (
                   <div className="bc-snipr-body">
                     {gauge && (

@@ -1043,6 +1043,7 @@
   background: rgba(6, 28, 16, 0.75);
   border: 1px solid rgba(57, 255, 20, 0.4);
   color: #d4ff66;
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
@@ -1057,6 +1058,7 @@
     inset 0 1px 0 rgba(173, 255, 47, 0.12),
     inset 0 -20px 30px -20px rgba(0, 255, 136, 0.08),
     0 2px 14px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   transition: border-color 180ms ease, box-shadow 220ms ease, transform 180ms ease;
   text-decoration: none;
@@ -1129,6 +1131,7 @@
 .take5-panel {
   background: linear-gradient(180deg, rgba(8, 8, 24, 0.55), rgba(8, 8, 24, 0.3));
   border: 1px solid rgba(255, 208, 0, 0.18);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 
@@ -1479,6 +1482,7 @@ html:not(.dark) .bc-surface {
 .bc-snipr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .bc-snipr-tag { border: 1px solid rgba(255, 179, 0, 0.55); border-radius: 6px; padding: 4px 5px 3px 8px; font-size: 13px; letter-spacing: 0.22em; color: #FFB300; }
 .bc-snipr-line { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.35; color: #D8CFC0; }
+.bc-snipr-limit { margin: 0; font-size: 12px; font-weight: 500; line-height: 1.35; color: #D8CFC0; }
 .bc-snipr-body { display: flex; gap: 14px; }
 .bc-gauge { position: relative; flex: none; width: 22px; min-height: 54px; overflow: hidden; border-radius: 11px; background: linear-gradient(180deg, #FF3B1F 0%, #FF8A1F 45%, #FFD23A 78%, #6BF08A 100%); }
 .bc-gauge-mark { position: absolute; left: 0; right: 0; height: 5px; background-color: #FFF7EA; box-shadow: 0 0 0 3px #101013; }

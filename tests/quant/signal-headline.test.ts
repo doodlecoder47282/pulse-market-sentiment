@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  signalHeadline, distancePhrase, pointsText, levelText,
+  signalHeadline, signalRead, distancePhrase, pointsText, levelText,
   ON_TURNING_POINT_FRACTION, AT_LEVEL_FRACTION, INDEX_SIZED_PRICE,
 } from "../../shared/signalHeadline";
 
@@ -112,4 +112,33 @@ test("level numbers: whole for an index, cents under 1,000, so the number agrees
   assert.equal(levelText(1000, 1000), "1,000", "1,000 and up is index-sized");
   for (const none of [null, undefined, NaN]) assert.equal(levelText(none, 7297), "n/a");
   assert.equal(levelText(7298, null), "7,298", "no price to judge by: the whole-number form");
+});
+
+test("the one-line read: the turning point first, the hedge once, and what changes across it", () => {
+  // The owner's example: 1 point under the turning point, on the bigger-swing side.
+  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: "bigger" }), "Below 7,298, swings tend to run bigger. Clear it and the tape calms down.");
+  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "calmer" }), "Above 7,298, swings tend to stay small. Lose it and the tape speeds up.");
+  // The side comes from the map's read at the price, not from which side of the level the price is on.
+  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: "calmer" }), "Below 7,298, swings tend to stay small. Clear it and the tape speeds up.");
+  assert.equal(signalRead({ price: 7310, turningPoint: 7298, side: "bigger" }), "Above 7,298, swings tend to run bigger. Lose it and the tape calms down.");
+  // At the price exactly: counted as above it, as the plan does.
+  assert.match(signalRead({ price: 7298, turningPoint: 7298, side: "calmer" }), /^Above 7,298, /);
+  // A stock: cents.
+  assert.equal(signalRead({ price: 150.25, turningPoint: 151.5, side: "bigger" }), "Below 151.50, swings tend to run bigger. Clear it and the tape calms down.");
+});
+
+test("the one-line read says what is not known, and is empty without a price", () => {
+  assert.equal(signalRead({ price: 7297, turningPoint: 7298, side: null }), "7,298 is the turning point. The map does not say which side of it is the calm one.");
+  assert.equal(signalRead({ price: 7297, turningPoint: null, side: "calmer" }), "No turning point was read on today's option map.");
+  assert.equal(signalRead({ price: null, turningPoint: 7298, side: "calmer" }), "");
+  assert.equal(signalRead({ price: 0, turningPoint: 7298, side: "calmer" }), "");
+});
+
+test("the voice: no instruction to trade, no hype, one hedge a line", () => {
+  const sides = ["calmer", "bigger", null] as const;
+  for (const side of sides) for (const tp of [7298, 7200, null]) {
+    const line = signalRead({ price: 7250, turningPoint: tp, side });
+    assert.doesNotMatch(line, /\b(buy|sell|long|short|enter|exit|target|stop)\b|!/i, line);
+    assert.ok((line.match(/tend to/g) ?? []).length <= 1, line);
+  }
 });

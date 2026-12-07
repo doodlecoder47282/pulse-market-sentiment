@@ -104,3 +104,27 @@ export function signalHeadline(m: SignalHeadlineInput): SignalHeadline {
   if (floor != null) return out("Above the floor", "above_floor", "floor", floor);
   return none;
 }
+
+export interface SignalReadInput {
+  price: number | null | undefined;
+  turningPoint: number | null | undefined;
+  /** The side the price is on, from the map's read at the price; null when the map does not say. */
+  side: "calmer" | "bigger" | null | undefined;
+}
+
+/**
+ * The one-line read under the headline: the turning point first, what swings tend to do on the price's side
+ * of it, and what changes across it. Descriptive: it names a condition, never an action. The hedge
+ * ("tend to") is said once. Empty when there is no price.
+ */
+export function signalRead(m: SignalReadInput): string {
+  if (!fin(m.price) || m.price <= 0) return "";
+  if (!fin(m.turningPoint)) return "No turning point was read on today's option map.";
+  const tp = levelText(m.turningPoint, m.price);
+  if (m.side !== "calmer" && m.side !== "bigger") return `${tp} is the turning point. The map does not say which side of it is the calm one.`;
+  // Same convention as the plan (shared/todayPlan.ts): a turning point at the price counts as under it.
+  const under = m.turningPoint > m.price;
+  const here = m.side === "calmer" ? "swings tend to stay small" : "swings tend to run bigger";
+  const across = m.side === "calmer" ? "the tape speeds up" : "the tape calms down";
+  return `${under ? "Below" : "Above"} ${tp}, ${here}. ${under ? "Clear" : "Lose"} it and ${across}.`;
+}

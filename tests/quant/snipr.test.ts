@@ -1,7 +1,7 @@
 // SNIPR (shared/snipr.ts): a strict filter on the three levels, never a relabel.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snipr, sniprMoreTitle, sniprGauge, moveText, SNIPR_WORDS, SNIPR_OUTSIDE_NOTE, SNIPR_MOVE_NOTE } from "../../shared/snipr";
+import { snipr, sniprMoreTitle, sniprGauge, moveText, SNIPR_WORDS, SNIPR_OUTSIDE_NOTE, SNIPR_MOVE_NOTE, lastGoodText } from "../../shared/snipr";
 import { MODEL_LEVEL_WORDS } from "../../shared/modelLevelWords";
 
 // The approved example: price 7,297, priced move 68, ceiling 7,375 (78 away), turning point 7,298, floor 7,290.
@@ -57,7 +57,8 @@ test("no priced move: nothing is SNIPR, the levels are listed unranked, and the 
     assert.deepEqual(r.outOfRange, [], "nothing can be called out of range without a range");
     assert.deepEqual(r.unranked.map((l) => l.kind), ["ceiling", "turning point", "floor"]);
     assert.equal(r.unranked[0].note, "78 points above the price");
-    assert.equal(r.line, "The move options price for the rest of today could not be read, so SNIPR is not shown. The full ladder is below.");
+    assert.equal(r.line, "The move options price for the rest of today could not be read. SNIPR ranks nothing without it. The full ladder is below.");
+    assert.equal(r.limit, "", "no priced move is cited, so its limit is not said");
   }
 });
 
@@ -69,7 +70,8 @@ test("not current: nothing is SNIPR, however close the level; the levels are lis
   assert.deepEqual(last.outOfRange, []);
   assert.deepEqual(last.unranked.map((l) => l.kind), ["ceiling", "turning point", "floor"]);
   assert.deepEqual(last.unranked.map((l) => l.note), ["78 points above the price", "1 point above the price", "7 points below the price"]);
-  assert.equal(last.line, "Option data is from the last session, so SNIPR is not shown. The levels below are from that session.");
+  assert.equal(last.line, "Option data is not current: it is from the last session. SNIPR ranks nothing on it. The time of the last good data was not recorded. The levels below are from that read, unranked.");
+  assert.equal(last.limit, "");
   assert.equal(sniprMoreTitle(last, [7400, 7375]), "Full ladder · 4 levels", "nothing is called out of range when nothing was judged");
 });
 
@@ -78,7 +80,7 @@ test("a held copy after a failed refresh is not current either, and is named as 
   assert.equal(held.state, "not_current");
   assert.deepEqual(held.shown, []);
   assert.equal(held.unranked.length, 3);
-  assert.equal(held.line, "Option data is a held copy, not a fresh read, so SNIPR is not shown. The levels below are from that copy.");
+  assert.equal(held.line, "Option data is not current: the last refresh failed. SNIPR ranks nothing on it. The time of the last good data was not recorded. The levels below are from that read, unranked.");
   // Not current wins over a missing move: the reader is told the data is old first.
   assert.equal(snipr({ price: 7297, levels, move: null, current: false }).state, "not_current");
 });
@@ -87,13 +89,15 @@ test("the priced move is said as the rest of today's, with how often a session g
   const r = snipr({ price: 7297, levels, move: 68, current: true });
   assert.match(r.line, /inside the move options price for the rest of today \(±68\)$/);
   assert.equal(r.detail, SNIPR_MOVE_NOTE);
-  assert.match(SNIPR_MOVE_NOTE, /About 2 sessions in 5 move further than that\.$/);
+  assert.match(SNIPR_MOVE_NOTE, /Price ends the session outside that move about 2 times in 5\.$/);
+  assert.equal(r.limit, "Priced, not a forecast: price ends the session outside that move about 2 times in 5.");
+  assert.equal(snipr({ price: 7297, levels, move: 3, current: true }).limit, r.limit, "said with the count of none, too");
   assert.match(SNIPR_MOVE_NOTE, /measured from the current price/);
   assert.equal(snipr({ price: 7297, levels, move: null, current: true }).detail, SNIPR_MOVE_NOTE);
 });
 
 test("empty: no level read, or no price, shows nothing", () => {
-  const line = "No level was read, so SNIPR has nothing to show.";
+  const line = "No level was read. SNIPR has nothing to rank.";
   const a = snipr({ price: 7297, levels: [], move: 68, current: true });
   assert.deepEqual([a.state, a.line, a.shown.length, a.outOfRange.length, a.unranked.length], ["not_read", line, 0, 0, 0]);
   const b = snipr({ price: 7297, levels: [{ kind: "ceiling", price: null }, { kind: "floor", price: undefined }, { kind: "turning point", price: NaN }], move: 68, current: true });
@@ -160,4 +164,39 @@ test("the gauge: where the price sits between floor and ceiling, or nothing when
   // A pin standing in for a missing end is passed as null by the card: a pin-only SNIPR draws no gauge.
   assert.equal(sniprGauge(7297, null, null), null);
   assert.equal(sniprGauge(7297, NaN, 7375), null);
+});
+
+test("not current: the line gives the time of the last good option data, New York time, with the full date", () => {
+  // 2026-12-04 21:54:00 UTC is 4:54 PM in New York (EST, UTC-5), a Friday.
+  const ms = Date.UTC(2026, 11, 4, 21, 54, 0);
+  assert.equal(lastGoodText(ms), "4:54 PM ET on Friday, December 4, 2026");
+  const last = snipr({ price: 7297, levels, move: 68, current: false, asOfMs: ms });
+  assert.equal(last.line, "Option data is not current: it is from the last session. SNIPR ranks nothing on it. Last good data: 4:54 PM ET on Friday, December 4, 2026. The levels below are from that read, unranked.");
+  const held = snipr({ price: 7297, levels, move: 68, current: false, staleKind: "held", asOfMs: ms });
+  assert.equal(held.line, "Option data is not current: the last refresh failed. SNIPR ranks nothing on it. Last good data: 4:54 PM ET on Friday, December 4, 2026. The levels below are from that read, unranked.");
+  // Summer time: 2026-07-06 13:31 UTC is 9:31 AM EDT, a Monday.
+  assert.equal(lastGoodText(Date.UTC(2026, 6, 6, 13, 31)), "9:31 AM ET on Monday, July 6, 2026");
+  for (const bad of [null, undefined, NaN]) assert.equal(lastGoodText(bad), "");
+});
+
+test("not current is a gate for every input: no level is shown or called out of range, whatever the move, distance or pin", () => {
+  for (const staleKind of ["last_session", "held"] as const) {
+    for (const move of [null, 0, 0.01, 68, 1e6]) {
+      for (const price of [7297, 7298, 150.25]) {
+        const r = snipr({
+          price, move, current: false, staleKind, asOfMs: 1,
+          levels: [{ kind: "ceiling", price: price + 0.01, isPin: true }, { kind: "turning point", price }, { kind: "floor", price: price - 50 }],
+        });
+        assert.equal(r.state, "not_current");
+        assert.equal(r.shown.length, 0);
+        assert.equal(r.outOfRange.length, 0);
+        assert.equal(r.unranked.length, 3);
+        assert.equal(r.limit, "");
+        for (const l of r.unranked) assert.doesNotMatch(l.note, /tend|drawn|outside the priced move/, "an unranked level carries its distance only");
+        assert.match(sniprMoreTitle(r, [price + 100]), /^Full ladder/);
+      }
+    }
+  }
+  // With no level read there is nothing to list either.
+  assert.equal(snipr({ price: 7297, levels: [], move: 68, current: false }).state, "not_read");
 });
