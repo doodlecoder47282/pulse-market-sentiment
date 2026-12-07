@@ -1666,6 +1666,13 @@ body, #root, .batcave-shell { background-color: transparent; }
 html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > .hscroll-contain:not(.bc-glass-card, .bg-card, .bc-surface, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *) {
   background-color: hsl(var(--background) / var(--bc-a-surface));
 }
+/* A loose button takes the plate too. The rule above is at zero specificity and the base style for buttons
+   (background-color: transparent on button and [type="button"]) wins over it; this one is at the specificity of that
+   base style and comes later, while a button's own bg-* or hover:bg-* still wins. Found by CI on the "More detail"
+   toggles once their sections are open (the section then holds cards, so its toggle is a loose block). */
+:where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface))) > :is(button, [type="button"], [role="button"]):where(:not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
+  background-color: hsl(var(--background) / var(--bc-a-surface));
+}
 /* A plain plate gets 4 px of the same colour around it, so words do not touch its edge (no layout change). */
 :where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
   box-shadow: 0 0 0 4px hsl(var(--background) / var(--bc-a-surface));
