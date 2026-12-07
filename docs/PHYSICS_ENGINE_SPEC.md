@@ -1,10 +1,12 @@
 # Physics engine: calculation specification for the crypto Majors model
 
 Status: specification only. Nothing in this document is built, and nothing in it has been tested on the
-desk's data. Written Dec 7, 2026 at the owner's request. BTC first, then ETH, SOL and LTC.
+desk's data. Written Dec 7, 2026 at the owner's request, and revised the same day after an independent
+review (section 8 lists what changed). BTC first, then ETH, SOL and LTC.
 
 Readers: the owner (who can buy a call or a put and does not need the Greeks to read this) and the engineer
-who will build it. Every formula is in plain text with each symbol defined. Section 0 is a short word list.
+who will build it. Every formula is in plain text with each symbol defined. A short word list follows
+section 1.
 
 ## 1. What the engine answers
 
@@ -31,7 +33,7 @@ What the desk has today, for contrast:
   90-day highs and lows. Its own header says it is not graded and that crypto's tails are fatter than its
   quantiles. That model is the baseline this engine has to beat (section 4).
 
-## 0. Word list
+### Word list
 
 | Word here | Meaning |
 |---|---|
@@ -44,6 +46,11 @@ What the desk has today, for contrast:
 | diffusion coefficient, D(x) | How fast the probability spreads out at price x: half the square of the local swing size, per day. |
 | touch | Price trades at a level at least once before a date. Different from finishing beyond it on that date. |
 | baseline | The stretch of days the current swing size is measured on. |
+| quantile | The price with a stated share of the probability below it. The 10% quantile (q10) has a 1 in 10 chance below it; q10 to q90 is the middle 80%. |
+| CUSUM | A running total of how far each day sits above (or below) normal, reset to zero whenever it would go negative. Many slightly unusual days in a row push it over a line that no single day would cross. |
+| posterior | The spread of values an unknown (such as the swing size) can still take after the data have been seen, each with its weight. |
+| interval score | The grade for a range: its width, plus a penalty for each time the close fell outside it. Lower is better; it stops a uselessly wide range from looking good. |
+| replay | Running the frozen rules over past days one at a time, each day seeing only data dated before it. |
 
 Units throughout: time in days (crypto trades every day, so calendar days); prices in US dollars; x and all
 log changes are pure numbers; sigma is per square-root day; D is per day. Daily bars are UTC days from
@@ -54,8 +61,8 @@ Coinbase, the venue `server/coinProjection.ts` already reads.
 | # | Method | Its job | Inputs | Output | What the user sees |
 |---|---|---|---|---|---|
 | 1 | Process control (control limits, run rules, CUSUM) | Decide whether the recent days are one steady process, and from which date | Daily log changes; daily high and low | Baseline start date; swing size for that baseline; flags | One sentence: steady since a date, or changed on a date |
-| 2 | Similar past conditions (1-D optimal transport distance) | Find past stretches that looked like now | Last 60 daily changes of BTC and of each matching input; all past 60-day windows | A list of matching days with a count of days and of separate stretches | "Looks most like N earlier days in M stretches", and what followed, with counts |
-| 3 | Bayesian estimate (closed form or grid first; Metropolis-Hastings where needed) | Size the swings and the tails, with honest uncertainty | Baseline changes from step 1; priors | A weighted set of (swing size, tail) values | Wider ranges when the evidence is thin; the count behind them |
+| 2 | Similar past conditions (1-D optimal transport distance) | Find past stretches that looked like now | Last 60 daily changes of BTC and of each matching input; all past 60-day windows | A list of matching days with a count of days and of separate stretches | "Looks most like M separate earlier stretches", and what followed, counted on stretches |
+| 3 | Bayesian estimate (closed form or grid first; Metropolis-Hastings where needed), with multi-day tails read from history | Size the swings and the tails, with honest uncertainty | Baseline changes from step 1; priors; every past h-day outcome divided by the swing size just before it | A weighted set of (swing size, variance multiplier) values | Wider ranges when the evidence is thin; the count behind them |
 | 4 | Terrain (volume by price, option open interest, gamma regime) | Make the spread faster through thinly traded prices and slower through thick ones, if that is proven | Hourly bars; option open interest by strike; gamma tilt | A multiplier m(x) on the spread at each price; a list of thick areas | Ranked price areas; the fan bends only if the test passes |
 | 5 | Forward equation (Fokker-Planck, the diffusion equation) | Carry the probability forward in time over the terrain | Steps 3 and 4 | The density of price at 1, 7, 30, 90 days | The path fan and the ranges |
 | 6 | Backward equation (Feynman-Kac) | Chance of touching a level before a date; expected values | Same grid as step 5; the levels | Touch odds per level and horizon | "About 1 in 6 to trade at $X by a date" |
@@ -104,7 +111,11 @@ change itself and one on its size, and only the size chart can restart the basel
 3. Standardised change: z_t = r_t / sigma_0. The centre line is 0, not the baseline average, for the same
    reason the Majors model projects no drift.
 4. Chart A, the change itself. Limits at z = +/-1, +/-2, +/-3. Rules, each evaluated daily:
-   - A1: one point beyond 3 (either side). Name on screen: "an outlier day".
+   - A1: one point beyond 3 (either side). Name on screen: "an outlier day". On bell-shaped data this is
+     about 1 day in 370. Here it is far more common: sigma_0 is median-based (so wild days do not inflate
+     it) and the tails are fat, so the chance of |z| > 3 is expected to be about 2 to 4 in 100 a day,
+     roughly 8 to 15 such days a year. The replay measures the real figure, and the on-screen line states
+     it, so an outlier day is never read as rarer than it is.
    - A2: two of the last three beyond 2 on the same side.
    - A3: four of the last five beyond 1 on the same side.
    - A4: eight in a row on the same side of 0.
@@ -120,8 +131,12 @@ change itself and one on its size, and only the size chart can restart the basel
 
 **What counts as "the process changed".**
 
-- Changed (the baseline restarts): chart B signals, or two A1 days inside any 10 days.
-- Early warning (shown, baseline kept): A2 on either side, or one A1 day.
+- Changed (the baseline restarts): chart B signals. Nothing else restarts it. (The first draft also
+  restarted on two A1 days inside 10 days. At 8 to 15 outlier days a year, a second one lands within 10
+  days of the first about a quarter of the time by chance alone, which would restart the baseline 2 to 3
+  times a year for no reason. A real cluster of wild days pushes chart B over its line anyway.)
+- Outlier day (shown as a note, baseline kept): A1.
+- Early warning (shown, baseline kept): A2 on either side.
 - One-sided run (shown, baseline kept, no drift added): A3, A4, or the drift CUSUM. A run says the last
   several days leaned one way. It is not evidence that the lean continues, and the engine does not turn it
   into a drift (step 3.7 holds the rule for that).
@@ -139,26 +154,37 @@ change itself and one on its size, and only the size chart can restart the basel
 
 **The two-humped (mixed) case.** Picture (c) is what a chart looks like when two different processes are
 plotted as one. For daily price changes a mix of calm days and wild days does not show two humps in the
-change itself (both kinds centre on zero); it shows them in the day's size. So the check runs on two
-series over the baseline (needs at least 60 days): z_t, and g_t = ln((H_t - L_t) / C_t), the log of the
-day's high-to-low range.
+change itself (both kinds centre on zero, so a two-hump test on z_t could never pass and is not run); it
+shows them in the day's size. The check therefore runs, over the baseline (at least 60 days), in two ways
+that look at size:
 
-- Fit one bell curve and a mix of two (weights w and 1-w, means m1 and m2, spreads s1 and s2, each spread
-  at least a tenth of the overall spread) by expectation-maximisation from three fixed starting splits,
-  200 passes each.
-- Score each fit: BIC = -2 x log-likelihood + (number of fitted values) x ln(n); 2 values for one curve,
-  5 for two.
-- Declare "mixed" only if all three hold: BIC(one) - BIC(two) > 10; the smaller weight is at least 0.2;
-  and the separation |m1 - m2| / sqrt((s1^2 + s2^2) / 2) is above 2.
+- Check 1, on g_t = ln((H_t - L_t) / C_t), the log of the day's high-to-low range. A day whose high equals
+  its low (or whose bar has no high and low) has no g_t and is left out and counted; the check is not run
+  if more than 1 day in 20 is left out. Fit one bell curve and a mix of two (weights w and 1-w, means m1
+  and m2, spreads s1 and s2, each spread at least a tenth of the overall spread) by
+  expectation-maximisation from three fixed starting splits, 200 passes each. Score each fit:
+  BIC = -2 x log-likelihood + (number of fitted values) x ln(n); 2 values for one curve, 5 for two.
+  "Mixed" if all three hold: BIC(one) - BIC(two) > 10; the smaller weight is at least 0.2; and the
+  separation |m1 - m2| / sqrt((s1^2 + s2^2) / 2) is above 2.
+- Check 2, on z_t, a two-spread mix: both parts centred on 0, spreads s1 < s2, weight w (3 fitted values)
+  against one bell curve centred on 0 (1 fitted value), same fitting and scoring. "Mixed" if
+  BIC(one) - BIC(two) > 10, the smaller weight is at least 0.2, and s2 / s1 is at least 2.
+
+Either check passing counts as mixed.
 
 Handling, in this order:
 
 1. If one date splits the days so that at least 90% of them fall on the "right" side of it (one kind
    before, the other after), it is a process change the CUSUM has not caught yet: treat that date as c.
 2. Otherwise test whether a known label explains the two kinds: weekend against weekday; scheduled-event
-   day against other days (`shared/macroCalendar.ts`). A label explains it when the mean squared change
-   differs between the two groups beyond chance (variance-ratio test, p below 0.01, at least 20 days in
-   each group). Then each group gets its own limits, and step 3.5 runs its clock faster on the wilder
+   day against other days (`shared/macroCalendar.ts`). A label explains it when the size of the day
+   differs between the two groups beyond chance, with at least 20 days in each group. The ordinary
+   variance-ratio (F) test is not used: it assumes bell-shaped data and rejects far too often on fat
+   tails. Instead both of these must agree at p below 0.01: the Brown-Forsythe test (compare the groups'
+   average |r_t - group median|), and a shuffle test that respects clustering (for weekends, whole weeks
+   are resampled with replacement 2,000 times and the 99% interval of the ratio of mean squared changes
+   must exclude 1; for event days, each event is moved to a random day of the same weekday in the same
+   month, 2,000 times, and the real ratio must sit beyond the 99.5th percentile of the shuffled ones). Then each group gets its own limits, and step 3.5 runs its clock faster on the wilder
    group's days.
 3. Otherwise say so ("two kinds of day are mixed in this stretch and nothing the desk reads tells them
    apart") and keep one baseline. The fat-tailed estimate in step 3.3 is the model for exactly this case.
@@ -169,8 +195,10 @@ count of changes, the flags, and any group multipliers.
 **How it can be wrong.**
 
 - The textbook false-alarm figures (about 1 point in 370 for A1 alone; about 1 in 92 with the run rules
-  added, per the NIST handbook; about 1 in 465 for a CUSUM with k = 0.5 and hh = 5, a textbook figure
-  quoted from memory) assume independent bell-shaped data. Daily crypto changes are neither: wild days
+  added, per the NIST handbook; about 1 in 465 for a CUSUM with k = 0.5 and hh = 5 on bell-shaped
+  values, and about 1 in 540 on the square-root-of-size values chart B uses, which are not quite
+  bell-shaped; the review confirmed the first figure and supplied the second) assume independent
+  bell-shaped data. Daily crypto changes are neither: wild days
   cluster. The real alarm rates must be measured on shuffled and on real history in the tests before any
   wording depends on them.
 - Because wild days cluster, chart B will signal several times a year. That is the point, but it means the
@@ -218,16 +246,24 @@ end days share 59 of their 60 days, so they are not independent: matching days c
 other are joined into one "separate stretch" for horizon h (the same idea as the n / horizon rule in
 `shared/projectionRecord.ts`).
 
-**Minimum-count rule.** Fewer than 30 matching days: no figure, and the line says why. With 30 or more,
-every sentence carries both counts (matching days and separate stretches). Any statement that one thing
-followed more often than another is made only when it clears two standard errors computed on the count of
-separate stretches, not of days.
+**Minimum-count rule.** The honest count is separate stretches, not days: 212 matching days in 9
+stretches is 9 observations. So:
+
+- Fewer than 30 matching days, or fewer than 10 separate stretches at that horizon: no rate and no range
+  from the matches. The line gives the two counts and says "too few separate stretches".
+- With both minimums met, every rate is stated on stretches ("after 8 of 14 separate stretches"), one
+  outcome per stretch: the outcome following the stretch's first matching day. The day count is given
+  after it, never as the denominator of a rate.
+- Any statement that one thing followed more often than another is made only when it clears two standard
+  errors computed on the count of separate stretches.
 
 **What the matches are used for.**
 
-- A context sentence on what followed (how often higher, the middle half of the outcomes), with counts.
-- A second opinion on the range: the matched outcomes, each scaled by (today's swing size / that window's
-  swing size), give an empirical range that is shown beside the engine's.
+- A context sentence on what followed (how often higher, the middle half of the outcomes), counted on
+  separate stretches.
+- A second opinion on the range: one outcome per separate stretch, each scaled by (today's swing size /
+  that window's swing size), gives an empirical range shown beside the engine's. With 10 to 20 stretches
+  only the middle half is shown; the 1 in 10 marks need at least 20.
 - A candidate adjustment: the ratio of realised variance in the h days after a match to the variance
   inside the matched window. If swings reliably grew or shrank after similar stretches, that ratio would
   scale the clock in step 3.5. It is an adjustment like any other and must pass the rule in step 3.7.
@@ -287,20 +323,31 @@ and the total is the sum over the baseline. lgamma is the log of the gamma funct
   evidence of a drift; wide enough to allow one.
 - ln(sigma): bell curve centred on ln(sigma_long), standard deviation 1, where sigma_long is the root mean
   square of the coin's whole stored history. Weak: it only stops absurd values on a 30-day baseline.
-- nu: Gamma with shape 2 and rate 0.1, restricted to 2.1 <= nu <= 60 (a common weak choice that favours
-  neither very fat nor bell-shaped tails).
+- nu: Gamma with shape 2 and rate 0.1, restricted to 2.1 <= nu <= 60. This is a common choice but it is
+  not neutral: its average is 20 and it puts only about 9% of its weight below nu = 5, so it leans towards
+  moderate tails, while daily crypto changes usually fit nu between 3 and 5. With 100 or more changes the
+  data outweigh it; on a 30-day baseline they may not. So the estimate is also run with a second prior
+  (nu - 2 exponential with average 3, which leans the other way), and when the two give 80% ranges that
+  differ by more than 5% the line says the tail is not pinned down by this baseline and shows the wider.
 
 **When the simple estimate is enough, and it usually is.**
 
-- For sigma alone under a bell curve the answer is closed form: the predictive for the next change is a
-  Student-t with n degrees of freedom scaled by the root mean square. With n = 59 that is almost exactly
-  what the Majors model already does. No sampler is needed, and none should be run.
+- For sigma alone under a bell curve the answer is closed form. With mu fixed at 0 and the standard
+  "know nothing about the scale" prior (weight proportional to 1 / sigma), the predictive for the next
+  change is a Student-t with n degrees of freedom scaled by the root mean square. If mu is treated as
+  unknown with a flat prior instead, it is n - 1 degrees of freedom, centred on the sample average and
+  scaled by s x sqrt(1 + 1/n), s being the sample standard deviation. The engine uses the first (mu = 0),
+  matching the Majors model. With n = 59 that is almost exactly what the Majors model already does. No
+  sampler is needed, and none should be run.
 - mu cannot be learned from a baseline of this length. Its standard error is sigma / sqrt(n): with
   sigma = 0.03 and n = 250 that is about 0.0019 per day, larger than any drift worth the name. The
   posterior for mu is always wide and always includes 0.
 - That leaves sigma and nu: two unknowns. A fixed grid (60 values of ln(sigma) by 40 values of nu, 2,400
   likelihood evaluations) gives the exact posterior with no randomness and no convergence question. This
-  is the recommended first build.
+  is the recommended first build. What the grid does with mu: it sets mu = 0 inside the likelihood (the
+  same centre line as chart A). The uncertainty in mu is not thrown away: it is carried separately as
+  Var(mu) = 1 / (1 / 0.0015^2 + n / sigma_med^2), the bell-curve posterior variance for mu given the
+  prior above and the grid's median sigma, and used only to widen the range (below).
 
 Metropolis-Hastings earns its place only when the unknowns outgrow a grid: pooling the four coins in one
 model, a two-state (calm and wild) model, or tested adjustments that add coefficients. It is specified
@@ -317,7 +364,8 @@ here so it can be built once and checked against the grid.
   sigma_hat / sqrt(n) for mu, 1 / sqrt(2n) for a, 0.5 for b, each times 1.4. The step is symmetric, so the
   acceptance ratio needs no correction term.
 - Accept with probability min(1, exp(log-posterior(new) - log-posterior(old))); otherwise keep the old
-  value and count it again.
+  value and count it again. A proposal whose nu falls outside 2.1 to 60 has prior weight 0 and is always
+  rejected (the old value is kept and counted), never clamped to the edge.
 - Four chains from spread-out starts (the grid's 5th, 35th, 65th and 95th percentile values). Each chain:
   1,000 burn-in steps during which each step size is nudged every 100 steps towards an acceptance rate
   between 20% and 40%, then frozen; then 5,000 kept steps. 24,000 likelihood evaluations in all.
@@ -332,26 +380,69 @@ here so it can be built once and checked against the grid.
 
 - Take J = 8 equal-weight values of sigma from the posterior (the mean of each eighth), each with the nu
   that goes with it.
-- Fat tails as a variance multiplier: a Student-t day is a bell-curve day whose variance has been
-  multiplied by w = (nu - 2) / G, with G drawn from a chi-square curve with nu degrees of freedom (w
-  averages 1). Over h days the multiplier is W_h = the average of h such draws. For each h, 20,000 seeded
-  draws of W_h are reduced to 8 equal-weight values.
-- That gives 64 equally weighted (sigma_j, W_k) pairs per horizon. Each pair is a variance for the
-  horizon: v = sigma_j^2 x W_k x (clock days for h, step 3.5). The forecast density is the average of the
-  64 densities. Mixing bell curves of different widths is what makes the tails fat and the range wider
+- One day ahead, fat tails enter as a variance multiplier: a Student-t day is a bell-curve day whose
+  variance has been multiplied by w = (nu - 2) / G, with G drawn from a chi-square curve with nu degrees
+  of freedom (w averages 1). Because w depends on nu, the 8 equal-weight values of w are made separately
+  for each sigma_j from its own nu_j (20,000 seeded draws each).
+- Seven days and beyond, that construction is NOT the default. Averaging h independent daily multipliers
+  (call it W_h) makes the extra tail weight shrink in proportion to 1 / h, as if wild days arrived
+  independently. They do not: wild days cluster, and the swing size itself moves during the horizon while
+  the model holds it at the baseline figure. Real 7 to 90-day tails stay fat. The multi-day multiplier is
+  therefore read from history ("Tails over several days", next), and the W_h version is kept only as a
+  variant to be scored.
+- Either way there are 64 equally weighted (sigma_j, W_k) pairs per horizon. Each pair is a variance for
+  the horizon: v = sigma_j^2 x W_k x (clock days for h, step 3.5). The forecast density is the average of
+  the 64 densities. Mixing bell curves of different widths is what makes the tails fat and the range wider
   when the baseline is short.
 - Drift: the forecast keeps the middle at today's price, as the Majors model does. The uncertainty in mu
   still widens the range: variance h^2 x Var(mu) is added at horizon h (at 90 days, with a standard
   deviation of 0.001 per day for mu and sigma = 0.03, this widens the range by about 5%). The centre moves off today's price
   only through a tested adjustment (step 3.7).
 
-**Inputs.** Baseline changes. **Output.** The 64 weighted pairs per horizon; posterior summaries with n.
+**Tails over several days: read from history (the tail baseline).** This is filtered historical
+simulation, and it is simpler than any tail model: take what actually followed, measured in units of the
+swing size at the time.
+
+For horizon h and every past day s with at least 60 closes before it and s + h <= t:
+
+- sigma_s = the root mean square of the 59 daily changes ending on s (the Majors model's own measure,
+  frozen as "version E0" so this definition never moves when the engine changes);
+- outcome: e_s = ln(C_(s+h) / C_s) / (sigma_s x sqrt(h));
+- furthest reach up and down: up_s = the largest over k = 1..h of ln(H_(s+k) / C_s), and down_s = the
+  smallest of ln(L_(s+k) / C_s), each divided by (sigma_s x sqrt(h));
+- variance ratio: V_s = (sum of r^2 over the h days after s) / (h x sigma_s^2).
+
+From these, with sigma_now the engine's current swing size:
+
+- Tail-baseline range: price x exp(Q_q x sigma_now x sqrt(h)), where Q_q is the q-quantile of all e_s.
+- Tail-baseline touch odds for a level a log distance d above: the share of past days with
+  up_s >= d / (sigma_now x sqrt(h)); below, the share with down_s <= -d / (sigma_now x sqrt(h)).
+- The engine's multi-day multiplier: 8 equal-weight values of V_s replace W_h in the pairs above.
+
+Because each outcome is divided by the swing size just before it and then multiplied by today's, the
+method keeps whatever clustering and swing-size drift history contained, with no model of either.
+
+Rules that follow from this:
+
+- At 7 and 30 days the range and touch odds SHOWN are the tail baseline's, until the replay in section 4
+  shows the engine's own version scoring better. At 1 day the engine's own (Student-t) version is shown,
+  scored against the same baseline.
+- The past days overlap, so the honest count is days / h: for about 11 years of BTC, about 570 separate
+  7-day stretches, about 130 separate 30-day stretches and about 45 separate 90-day stretches. A 1 in 10
+  mark from 45 stretches rests on four or five of them.
+- At 90 days no touch odds are shown at all, and the range is shown with that count beside it, until the
+  replay supports more. SOL and LTC histories are shorter and are held to the same counts.
+
+**Inputs.** Baseline changes; the full stored daily history. **Output.** The 64 weighted pairs per
+horizon; the tail-baseline quantiles and touch shares with their counts; posterior summaries with n.
 
 **How it can be wrong.**
 
-- The W_h step assumes one day's wildness is independent of the next. It is not: wild days cluster, so the
-  true 7 and 30-day tails are fatter than this. The record will show it as a wide band that holds less
-  than 8 in 10; the fix is then a persistence term, added only on that evidence.
+- The tail baseline assumes the past relation between a swing size and what followed it still holds. It
+  mixes eras (2015 and 2026 are weighed alike), and it cannot know about a kind of move that has not
+  happened yet.
+- The W_h variant assumes one day's wildness is independent of the next, and the grid holds sigma fixed
+  over the horizon. Both understate multi-day tails; that is why neither is the default beyond one day.
 - Priors matter on a 30-day baseline. The record line states n.
 - A Student-t with one tail value for both sides cannot describe a market whose crashes are larger than
   its rallies. Sides are read from option prices when available (`shared/impliedSides.ts`), not from this
@@ -371,9 +462,10 @@ a bell-shaped kernel of width 0.5% of price.
 
 **From volume to a speed multiplier.**
 
-    m_raw(x) = (V_typ / (V(x) + 0.05 x V_typ)) ^ gamma,  clipped to between 1/2 and 2
+    m_raw(x) = (V_typ / (V(x) + 0.05 x V_typ)) ^ eta,  clipped to between 1/2 and 2
 
-where V_typ is the median of V over the prices visited in the last 180 days and gamma is a single exponent.
+where V_typ is the median of V over the prices visited in the last 180 days and eta is a single exponent
+(named eta so it is not confused with the option "gamma" of the gamma map or the Gamma curve in step 3.3).
 Then m(x) = m_raw(x) / (the average of m_raw at the last n daily closes), so that the swing size measured
 in step 3.3 (which was measured while price walked this terrain) is preserved on average. Above the
 highest and below the lowest traded price, m is held at its clip.
@@ -381,13 +473,16 @@ highest and below the lowest traded price, m is held at its clip.
 The local diffusion coefficient is D(x) = 0.5 x sigma^2 x m(x), per day. The local swing size is
 sigma x sqrt(m(x)): between 0.71 and 1.41 times the average at the clips.
 
-**gamma starts at 0.** With gamma = 0, m = 1 everywhere and the terrain does nothing. The claim "thin moves
+**eta starts at 0.** With eta = 0, m = 1 everywhere and the terrain does nothing. The claim "thin moves
 fast" is trading folklore until tested here. The test, on history, using for each day only bars before
-that day: regress ln(r_(t+1)^2 / sigma_t^2) on ln(V(x_t) / V_typ). The claim needs a negative slope. gamma
+that day: regress ln((r_(t+1)^2 + eps) / sigma_t^2) on ln(V(x_t) / V_typ), with eps = (0.1 x sigma_t)^2
+so that a day with no change does not give the log of zero. The recent swing size sigma_t is already in
+the target, so a slope here is an effect beyond "quiet follows quiet". Standard errors as in step 3.7.
+The claim needs a negative slope. eta
 moves to 0.25 or 0.5 only if the slope is negative and clears the rule in step 3.7 in both halves of the
 history; the value is chosen from those two by the score in section 4, once, and then frozen.
 
-Whether or not gamma is ever non-zero, V(x) gives the ranked "big areas of volume" in the outputs. That use
+Whether or not eta is ever non-zero, V(x) gives the ranked "big areas of volume" in the outputs. That use
 needs no proof of an effect; it is a description of where trading happened.
 
 **Option open interest by strike.** From the BTC option listing (step 3.2), sum open interest by strike
@@ -428,7 +523,7 @@ strike list.
 - Thick areas are also where price spent time, so "price is slow where volume is thick" is partly true by
   construction. The test above uses only earlier bars for that reason, and even so may only be measuring
   that quiet periods follow quiet periods. If the slope vanishes once the recent swing size is controlled
-  for, gamma stays 0.
+  for, eta stays 0.
 
 ### 3.5 The forward equation
 
@@ -449,6 +544,14 @@ neutron equation instead has D between the derivatives, d/dx [ D dp/dx ], under 
 two differ by a push equal to the slope of D. Neither is "the physics" for prices. The engine uses the
 form above because it keeps the average log price fixed with no hidden drift; the other form is a
 one-line change in the solver and is scored against it in section 4.
+
+**A second choice: what "no drift" means.** The engine sets a = 0 in log price. That fixes the middle (the
+median) at today's price, as the Majors model does, but it means the average dollar price drifts UP
+slightly, by about sigma^2 / 2 per day (0.045% a day at sigma = 0.03, about 4% over 90 days). The other
+natural choice is no drift in the dollar average, which is a = -sigma^2 / 2 per day in log price (with
+terrain, a(x) = -D(x)); under it the median sits about 4% below today's price at 90 days. Neither is
+right by argument. The engine uses a = 0 for consistency with what is on screen today; the other is saved
+as a variant and scored (section 4). At 1 and 7 days the two are indistinguishable.
 
 **The neutron diffusion analogy: what maps and where it breaks.**
 
@@ -494,14 +597,26 @@ makes a non-zero, this shortcut is lost and the solve runs once per sigma value 
 
       dP_i/dtau = ( c_(i+1) P_(i+1) - 2 c_i P_i + c_(i-1) P_(i-1) ) / dx^2
 
+  and at the two end cells (i = 0 and i = N), where nothing may leave:
+
+      dP_0/dtau = ( c_1 P_1 - c_0 P_0 ) / dx^2
+      dP_N/dtau = ( c_(N-1) P_(N-1) - c_N P_N ) / dx^2
+
+  Every column of this matrix adds to zero, which is what keeps the total at 1.
+
 - Start: a bell curve of standard deviation 3 dx centred at x_0, and the clock started at the tau that
   width corresponds to (9 dx^2 / m(x_0)), so no time is lost.
 - Time stepping: Crank-Nicolson (the average of the explicit and implicit step), solved each step as a
-  three-diagonal system. Step dtau = 4 dx^2. The first four steps are fully implicit half-steps (Rannacher
+  three-diagonal system. Step dtau = dx^2. The first four steps are fully implicit half-steps (Rannacher
   start) so the sharp starting shape does not ring.
 - Stability condition, stated for the tests: the fully explicit scheme is stable only if
-  dtau <= dx^2 / (2 x max c) = dx^2 / 2 at the clip. Crank-Nicolson is stable at any step; its risk is
-  ringing, not blow-up, which the start-up steps and the positivity check below cover.
+  dtau <= dx^2 / (2 x max c) = dx^2 / 2 at the clip. Crank-Nicolson is stable at any step, but it is
+  guaranteed never to produce a negative value only while dtau <= dx^2 / max c = dx^2 at the clip. The
+  first draft used 4 dx^2, outside that guarantee; the step is now dx^2, inside it. The positivity check
+  below stays as a guard.
+- Steps needed at the median swing size: the 7-day variance is 7 x s_1^2 and the near grid's step is
+  (s_1 / 15)^2, so about 1,600 steps; the 90-day variance is 90 x s_1^2 and the far grid's step is
+  (s_1 / 6)^2, so about 3,200 steps. The widest (sigma, W) pair needs a few times more.
 - With a non-zero a: central differences for the push term while |a| x dx / (2 D) < 1 everywhere (true by
   a wide margin for any plausible a); otherwise upwind.
 - Boundaries: zero flux at both ends of the grid (nothing leaves). These ends are not physical; they are
@@ -526,7 +641,9 @@ carries, so the two can be compared mark for mark).
 
 - A diffusion has no gaps. Crypto gaps on news. The fat-tail mixing widens the spread but cannot place a
   jump on a date.
-- Everything rests on sigma staying what the baseline says for the whole horizon. At 90 days it will not.
+- Everything rests on sigma staying what the baseline says for the whole horizon. At 90 days it will not,
+  and at 7 and 30 days it often does not. The history-read multiplier in step 3.3 is there for this, and
+  the replay gate in section 4 decides whether the result may be shown.
 - The form of the equation (the "choice that matters") is an assumption with a test, not a derivation.
 
 ### 3.6 The backward equation (Feynman-Kac)
@@ -553,18 +670,31 @@ in the owner's picture (a).
 
     du_i/dtau = c_i x ( u_(i+1) - 2 u_i + u_(i-1) ) / dx^2
 
-which is exactly the transpose of the forward matrix. The level's cell and everything beyond it is held at
+and at the two end cells, du_0/dtau = c_0 x (u_1 - u_0) / dx^2 and
+du_N/dtau = c_N x (u_(N-1) - u_N) / dx^2. Written as a matrix this is exactly the transpose of the forward
+matrix in step 3.5, end rows included (forward row 0 holds -c_0 and +c_1; backward row 0 holds -c_0 and
++c_0; and so on down the diagonals). The level's cell and everything beyond it is held at
 1. One solve per level per grid in variance time; the value at x_0 is stored at every step, and each
 (sigma, W) pair reads it at its own tau, as in step 3.5. Levels: up to 12 per coin (step 3.8).
 
 **Checks.**
 
-- Duality: for any f, the sum over i of P_i(T) x f_i x dx from the forward solve must equal the backward
-  value at x_0, to 1e-8. This ties the two solvers together and catches most coding errors.
+- Duality: for any smooth f (no absorbing level), with tau_0 the forward solve's starting time and
+  P(tau_0) its starting bell curve, the sum over i of P_i(T) x f_i x dx must equal the sum over i of
+  P_i(tau_0) x u_i(T - tau_0) x dx, where u is the backward solve started from f. It is NOT compared with
+  the single value u(x_0, T): the forward solve starts from a small bell curve, not a point, so that
+  comparison would fail. With plain Crank-Nicolson steps of equal size in both solves the two sums agree
+  to 1e-8 (the step matrices are transposes of each other). With the start-up half-steps switched on the
+  step sequences are no longer mirror images and the tolerance is 1e-4; the test suite runs both. This
+  ties the two solvers together and catches most coding errors.
 - Flat-terrain touch odds match the closed form below to 1e-3.
-- Two-level check: with a = 0, the chance of reaching an upper level before a lower one (no time limit) is
-  (x_0 - lower) / (upper - lower) in logs, for ANY terrain. So terrain changes when a level is reached,
-  not which of two levels is reached first. This is worth knowing before expecting too much of step 3.4.
+- Two-level check: with a = 0 and D inside both derivatives (the form this engine uses), the chance of
+  reaching an upper level before a lower one (no time limit) is (x_0 - lower) / (upper - lower) in logs,
+  whatever the terrain. So under this form terrain changes when a level is reached, not which of two
+  levels is reached first. This does NOT hold for the neutron form (D between the derivatives): its
+  hidden push, the slope of D, tilts the odds towards the thin side. The test therefore runs on this
+  engine's form only, and the difference is one of the things the scored comparison of the two forms
+  measures.
 
 **Closed form (flat terrain), and how touch differs from finish.** With d = |ell - x_0|, variance tau and
 a = 0:
@@ -579,7 +709,11 @@ trading there at least once is about 56 in 100. With a push a over t days and s 
 
     touch = N((a t - d) / (s sqrt(t))) + exp(2 a d / s^2) x N((-d - a t) / (s sqrt(t)))
 
-Both are averaged over the 64 pairs.
+That formula is for a level ABOVE the price (a positive a pushes towards it). For a level below, use the
+same formula with -a in place of a. Both are averaged over the 64 pairs.
+
+At 7 and 30 days the touch odds shown are the tail baseline's shares from step 3.3 until the replay passes
+the engine's own; at 90 days none are shown.
 
 **Inputs.** Grid, m(x), the pairs, the levels. **Output.** Per level and horizon: touch odds, finish-beyond
 odds.
@@ -610,17 +744,33 @@ do.
 form, the thing it adjusts, the horizon. Then:
 
 1. Split the stored history into its earlier and later half by date.
-2. In each half, on non-overlapping h-day blocks, regress the target on the input: for swing size the
-   target is ln(realised variance over the next h days / the variance the engine expected); for a push it
-   is the next h-day log change divided by its expected standard deviation.
-3. The effect must have the same sign in both halves, |t| of at least 3 in each half (not 2: see the
-   warning), and at least 30 blocks in each half.
-4. If it passes, it enters at half its measured size, is saved with its version, and is graded live. It is
-   removed if, after 40 further independent blocks, the engine with it does not score better than without.
+2. In each half, on non-overlapping h-day blocks, regress the target on the input. The targets are frozen
+   so they cannot move when the engine changes. For swing size: ln(V_s), the variance ratio of step 3.3,
+   that is, realised variance over the next h days divided by h x sigma_s^2, where sigma_s is the
+   "version E0" figure (the root mean square of the 59 changes ending on the block's first day). "The
+   variance the engine expected" always means this E0 figure, never the current engine's output. For a
+   push: e_s of step 3.3, the next h-day log change divided by sigma_s x sqrt(h).
+3. Standard errors. The inputs (VIX, yields, funding, stretch) persist from block to block, and so does
+   the variance target. An ordinary regression then reports t-values that are too large, sometimes by a
+   factor of two or more. Two corrected standard errors are computed and the smaller |t| is the one used:
+   Newey-West, with lag equal to the larger of 2 and the whole part of 4 x (n / 100)^(2/9) blocks; and a
+   moving-block bootstrap (runs of 4 consecutive blocks resampled, 2,000 seeded resamples).
+4. The effect must have the same sign in both halves, |t| of at least 3 in each half by that measure (not
+   2: see the warning), and at least 30 blocks in each half.
+5. Which horizons can be tested at all. About 11 years of BTC gives about 2,000 one-day blocks per half,
+   about 285 seven-day blocks, about 67 thirty-day blocks, and about 22 ninety-day blocks. Twenty-two is
+   under the 30 required, so NO adjustment can be tested at 90 days, and none is ever applied there (a
+   30-day result is not carried over to 90). Inputs with shorter histories are tighter still: exchange
+   funding and stablecoin supply reach back roughly 6 to 7 years (to be confirmed), which is about 36 to
+   42 thirty-day blocks per half at best and fewer for SOL; where the count is under 30 the input stays
+   context. Adjustments are therefore tested at 1, 7 and 30 days only.
+6. If it passes, it enters at half its measured size and is saved with its version. The live record is a
+   tripwire, not a second proof (section 4 explains why it cannot be more): the adjustment is switched
+   off if the engine with it scores worse than without by two standard errors on live blocks.
 
-**Warning on testing many inputs.** The table below holds about 15 inputs. With two targets and four
-horizons that is about 120 tests. At the usual 1-in-20 bar, six would pass by luck alone, and each lucky
-pass would be shown as a finding. Hence: one pre-written form per input, the higher bar of |t| >= 3 in
+**Warning on testing many inputs.** The table below holds about 15 inputs. With two targets and three
+testable horizons that is about 90 tests. At the usual 1-in-20 bar, four or five would pass by luck
+alone, and each lucky pass would be shown as a finding. Hence: one pre-written form per input, the higher bar of |t| >= 3 in
 both halves, the count of tests run printed beside any that pass ("1 of 23 tested inputs passed"), and no
 re-running with a different lookback after a failure.
 
@@ -637,7 +787,7 @@ re-running with a different lookback after a failure.
 | ETF flows | No keyless official source found | Daily net dollars | C, and only if a source is agreed | Not integrated today. Not to be scraped without the owner's decision |
 | Stablecoin supply | DefiLlama's public stablecoin series (keyless; to be confirmed) | 30-day log change | M; C | `server/cryptoContext.ts` states it is not integrated and that chain TVL is not a substitute |
 | Breadth of other coins | Coinbase daily bars for ETH, SOL, LTC (already read) | Share above their own 30-day average; average pairwise correlation of daily changes over 60 days | M; C | For the alts, Bitcoin itself stays the link (`linkTo`) |
-| Scheduled events | `shared/macroCalendar.ts` | Event day or not, by type | A candidate (clock multiplier on that day) | Tested as the ratio of mean squared change on event days to other days, with both counts, the way `shared/earningsJump.ts` separates a report's lump from ordinary days |
+| Scheduled events | `shared/macroCalendar.ts` | Event day or not, by type | A candidate (clock multiplier on that day) | Tested as the ratio of mean squared change on event days to other days, with both counts, the way `shared/earningsJump.ts` separates a report's lump from ordinary days. Judged by the Brown-Forsythe and shuffle tests of step 3.1, not the F-test |
 | Speed | Daily bars | 10-day log change / (sigma x sqrt(10)) | M; A candidate (push) | |
 | Acceleration | Daily bars | Speed today minus speed 10 days ago | M | |
 | Stretch | Daily bars | (x - average x over 50 days) / (sigma x sqrt(50)) | M; A candidate (push) | Speed and stretch are the most-mined inputs in all of market research; they get no leniency on the rule |
@@ -666,15 +816,22 @@ fan has no centre line with an arrow.
 
 > "By Jan 6, 2027 (30 days): $74,900 to $111,600 (middle 80%); middle half $82,700 to $101,000. The range
 > from the last 60 closes alone is $76,800 to $108,800. Record: the engine's middle 80% has held the close
-> 31 of 38 times at this horizon, replayed on history; 2 of 2 live. Too few live to judge."
+> 105 of 131 separate 30-day stretches replayed on history; 2 of 2 live. Too few live to judge."
+
+> "By Mar 7, 2027 (90 days): $63,700 to $136,900 (middle 80%). This rests on 45 separate 90-day stretches
+> of BTC history, so each end of the range comes from four or five of them."
 
 **Touch odds, per level.**
 
 > "$100,000 (9.4% above): about 1 in 6 to trade there at least once by Dec 14, 2026, and about 1 in 13 to
-> finish above it that day, by the engine's calculation from 143 daily changes. Record for odds between
-> 10 and 25 in 100: touched 7 of 41 times."
+> finish above it that day. This is how often a move that size, measured against the typical day at the
+> time, happened in 565 separate 7-day stretches of BTC history. Record for odds between 10 and 25 in 100:
+> touched 7 of 41 times."
 
 > "$70,000 (23.4% below): under 1 in 20 to trade there by Dec 14, 2026."
+
+> "No odds are shown for Mar 7, 2027 (90 days): BTC's history holds 45 separate 90-day stretches, too few
+> to put a figure on a level."
 
 Before any record exists the last sentence reads: "Not graded yet: 0 of the 40 checks this needs."
 
@@ -696,17 +853,20 @@ only when one of the others sits on them.
 > day before it (2.1%). Until Dec 18, 2026, when 30 days will have passed, ranges use the larger of the
 > old and the new size."
 
-> "An outlier day: Dec 3, 2026 moved 8.9%, more than three times the typical day (2.4%). One such day does
-> not restart the measurement; a second by Dec 13, 2026 would."
+> "An outlier day: Dec 3, 2026 moved 8.9%, more than three times the typical day (2.4%). Days like
+> this are not rare for BTC: 12 of the last 365. One does not restart the measurement."
 
 > "Two kinds of day are mixed in the last 143: weekends moved 1.5% on a typical day (41 days) and weekdays
 > 2.7% (102 days). Ranges count each kind at its own size."
 
 **Similar stretches.**
 
-> "The last 60 days look most like 212 earlier days in 9 separate stretches between Feb 3, 2016 and
-> Apr 22, 2025. Thirty days after those, BTC was higher 121 of 212 times (5 of the 9 stretches): too few
-> separate stretches to read anything into that."
+> "The last 60 days look most like 9 separate earlier stretches (212 days in all) between Feb 3, 2016 and
+> Apr 22, 2025. That is too few separate stretches to say what tends to follow; at least 10 are needed."
+
+> "The last 60 days look most like 14 separate earlier stretches (203 days in all) between Feb 3, 2016
+> and Apr 22, 2025. Seven days after each began, BTC was higher after 8 of the 14: no more than chance
+> would give."
 
 > "No comparison is shown for SOL at 90 days: 22 earlier days match, and at least 30 are needed."
 
@@ -717,7 +877,7 @@ only when one of the others sits on them.
 
 > "One adjustment is switched on: when the VIX is above 25, BTC's range is widened by 12%. It held in both
 > halves of the history (64 and 71 thirty-day stretches) and is 1 of 23 inputs tested that passed. Live
-> record: 0 of the 40 stretches it needs."
+> so far: 0 thirty-day stretches. The live record can switch it off; it will take years to confirm it."
 
 ## 4. Proof
 
@@ -727,8 +887,8 @@ version so a change of method starts a new record, as `PROJECTION_RECORD_RULES` 
 - price at save; the baseline (start date, n, sigma_0, root mean square, flags);
 - posterior summary (sigma and nu: median and 10th to 90th);
 - per horizon: q10, q25, q50, q75, q90 from the engine, and the same five from `buildCoinModel` (the
-  baseline to beat), and from each switched-off variant being scored (terrain on, the other equation
-  form, swing-size-only matching);
+  baseline to beat), from the tail baseline of step 3.3, and from each variant being scored (the W_h
+  tails, terrain on, the other equation form, no drift in the dollar average, swing-size-only matching);
 - per level (price, kind, source): touch odds and finish-beyond odds per horizon;
 - the similar-stretch counts; every input in step 3.7 with its own date; any adjustment in force.
 
@@ -760,6 +920,26 @@ bar gap is handled the same way: a target day with no bar is not graded.
 - Regime flag: after each "changed" call, was the realised swing size over the next 30 days closer to the
   new figure than to the old one? Counted.
 
+**The replay gate: nothing at 7 or 30 days is shown before it passes.** The live record cannot do this
+job: 20 independent 30-day tries take about 600 days. So before any 7-day or 30-day range or touch odds
+appear on screen, the frozen rules are replayed over the whole stored history (about 11 years for BTC:
+about 570 separate 7-day stretches and about 130 separate 30-day stretches), each day seeing only earlier
+data, and all of the following must hold at that horizon:
+
+1. Coverage: the 80% band holds the close within two standard errors of 8 in 10, and the middle band
+   within two standard errors of 5 in 10, counted on separate stretches, in each half of the history.
+2. Tails: the close falls below q10 and above q90 each about 1 time in 10 (within two standard errors);
+   a band that is right on average but wrong on one side fails.
+3. Touch odds: every bucket with 40 or more tries is within two standard errors of its stated odds.
+4. Against the tail baseline: the version to be shown has an interval score no worse than the tail
+   baseline's by the paired comparison below.
+
+What is shown follows from the result. If the engine's own version passes 1 to 3 and beats the tail
+baseline in 4, it is shown. If not, the tail baseline is shown, provided it passes 1 to 3 itself. If
+neither passes, the Majors model's range stays, no touch odds are shown at that horizon, and the line says
+so. At 90 days there are about 45 separate stretches: the range is shown with that count, touch odds are
+not shown, and no verdict is given.
+
 **Sample sizes before a figure is shown.**
 
 | Output | Shown from | Why |
@@ -767,11 +947,25 @@ bar gap is handled the same way: a target day with no bar is not graded.
 | Range verdict ("too narrow", "about right") | 20 tries per horizon: 20 days at 1 day, 140 at 7, 600 at 30, 1,800 at 90 | Same as `MIN_GRADED`. At 30 and 90 days the live record cannot get there in useful time, so the record line shows the replay on history, labelled as replay, beside the live count |
 | Touch-odds record | 40 tries in the bucket | Two standard errors at 40 tries is about 15 points; fewer is noise |
 | Level hold share | 30 met levels and 30 controls | |
-| Similar-stretch statement | 30 matching days; any "more often than" needs two standard errors on separate stretches | Step 3.2 |
-| An adjustment | 30 blocks in each half, then 40 live | Step 3.7 |
+| Similar-stretch statement | 30 matching days and 10 separate stretches; rates counted on stretches; any "more often than" needs two standard errors on separate stretches | Step 3.2 |
+| An adjustment | 30 blocks in each half on the replay, with corrected standard errors; 1, 7 and 30 days only | Step 3.7 |
+| Any 7 or 30-day range or touch odds | The replay gate above | The live record would take years |
+| 90-day touch odds | Not shown | About 45 separate stretches in all of BTC's history |
 
 The replay on history must use, for each past day, only data dated before it, with every constant in this
 document frozen first. A replay run after tuning on the same history proves nothing and must not be shown.
+
+**How two versions are compared.** For each separate h-day stretch, take the difference between the two
+versions' interval scores. "Better" means the average difference favours the version by at least two of
+its standard errors (Newey-West, as in step 3.7) on the replay, with the same sign in both halves.
+Without that allowance "does not score better" is a coin flip whenever the true difference is small, and
+components would be kept or dropped by luck.
+
+**What the live record can and cannot do.** 140 live days are only 20 separate 7-day stretches. Forty
+separate stretches take about 9 months at 7 days, about 3.3 years at 30 days and about 10 years at 90. A
+small real improvement cannot be confirmed live in useful time. So switching a component ON rests on the
+replay; the live record is a tripwire that switches it OFF when it is worse than its comparator by two
+standard errors, and is otherwise printed as counts with "too few to judge".
 
 **What result removes a component.**
 
@@ -780,13 +974,15 @@ document frozen first. A replay run after tuning on the same history proves noth
 | Adaptive baseline (3.1) | The fixed 60-close window | Its interval score is not lower in both halves of the replay |
 | Mixed-process grouping (3.1) | No grouping | Same test |
 | Transport-distance matching (3.2) | Matching on swing size alone | The scaled matched range does not score better in both halves |
-| Fat tails and parameter spread (3.3) | Bell curve with one sigma | The 80% band's coverage is no closer to 8 in 10 |
+| Fat tails and parameter spread, 1 day (3.3) | Bell curve with one sigma | Its interval score is not better (coverage alone would reward a band that is merely wider) |
+| The engine's multi-day tails (3.3) | The tail baseline (filtered historical simulation) | It does not beat the tail baseline on the replay: the tail baseline is shown instead |
+| No drift in log price (3.5) | No drift in the dollar average | Whichever scores better at 30 days on the replay is kept; if neither is better, a = 0 stays |
 | Metropolis-Hastings (3.3) | The grid | Always, for the two-unknown model: it is kept only as a test of the grid until a larger model needs it |
-| Terrain exponent gamma (3.4) | gamma = 0 | It never leaves 0 unless it passes step 3.7; if switched on, removed when touch-odds calibration and interval score are not both better |
-| Grid solver (3.5, 3.6) | Closed forms | Unused while gamma = 0 and a = 0; built only when one of them is proven |
+| Terrain exponent eta (3.4) | eta = 0 | It never leaves 0 unless it passes step 3.7; if switched on, switched off when touch-odds calibration or interval score is worse by two standard errors |
+| Grid solver (3.5, 3.6) | Closed forms | Unused while eta = 0 and a = 0; built only when one of them is proven |
 | Touch odds (3.6) | Hidden | Two or more buckets off by more than two standard errors after 40 tries each: the figure is withdrawn and the bucket counts stay visible |
-| Each adjustment (3.7) | The engine without it | Step 3.7, point 4 |
-| The whole engine | `buildCoinModel` | After 140 live days, its 7-day interval score is not lower than the baseline's: the Majors model stays as it is and this engine is shown only as a record |
+| Each adjustment (3.7) | The engine without it | Step 3.7, point 6 |
+| The whole engine | `buildCoinModel` | On the replay it is not better than the Majors baseline at 1 and 7 days by the paired comparison: the Majors model stays as it is and this engine is shown only as a record. Live, it is withdrawn if worse by two standard errors; 140 live days (20 separate 7-day stretches) can show a large failure and nothing finer |
 
 ## 5. Build plan
 
@@ -797,13 +993,13 @@ arguments) with tests on constructed series whose answers are known. `server/` o
 | Phase | Piece | Files (proposed) | Tests with known answers |
 |---|---|---|---|
 | 0 | Full daily history reader and store; daily save and grade of the existing Majors bands | `server/sources/cryptoHistory.ts`, `shared/engineRecord.ts`, `server/engineRecordStore.ts` | A hand-made set of bands and closes gives the hand-counted coverage and interval score |
-| 1 | Process control | `shared/processControl.ts` | 500 seeded bell-curve days: alarm counts inside the stated range. Swing size doubled on day 300: chart B signals within 15 days and puts the change date within 10 days of 300. A series made of two alternating day-types: declared mixed, not changed. A series switching once: declared changed |
-| 2 | Closed-form engine: ranges, touch and finish odds, wording | `shared/pathDensity.ts`, `shared/engineWords.ts` | Bell-curve quantiles to 1e-9; touch = 2 x finish with a = 0; the worked example in step 3.6; every sentence checked against the house rules (full dates, a count beside every rate) |
-| 3 | Similar stretches | `shared/similarWindows.ts` | W1 of a sample with itself is 0; with a copy shifted by c is |c|; a planted copy of the current window in a long series is the first match; 29 matching days gives no figure, 30 gives one |
+| 1 | Process control | `shared/processControl.ts` | 50,000 seeded bell-curve days with sigma_0 known: A1 about 1 day in 370; the four run rules together about 1 in 92; a CUSUM on bell-shaped values about 1 in 465 (accept 1 in 470 to 540); chart B on its square-root-of-size values about 1 in 540; each within 15% of the figure. Swing size doubled on day 300: chart B signals within 15 days and puts the change date within 10 days of 300. A series made of two alternating day-types: declared mixed, not changed. A series switching once: declared changed |
+| 2 | Closed-form engine: ranges, touch and finish odds, wording; the tail baseline and the replay gate | `shared/pathDensity.ts`, `shared/tailBaseline.ts`, `shared/replayGate.ts`, `shared/engineWords.ts` | Bell-curve quantiles to 1e-9; touch = 2 x finish with a = 0; the worked example in step 3.6; the lower-level touch formula mirrors the upper one with -a; on a seeded series with constant swing size the tail baseline returns the bell-curve quantiles within sampling error, and on a series whose swing size doubles for clustered spells it returns wider 30-day tails than the W_h version; the gate passes a correctly sized band and fails one made 20% too narrow; every sentence checked against the house rules (full dates, a count beside every rate) |
+| 3 | Similar stretches | `shared/similarWindows.ts` | W1 of a sample with itself is 0; with a copy shifted by c is |c|; a planted copy of the current window in a long series is the first match; 29 matching days gives no figure; 30 days in 9 stretches gives none; 30 days in 10 stretches gives one, with the rate counted on the 10 |
 | 4 | Posterior: grid, then Metropolis-Hastings as cross-check | `shared/posterior.ts` | 2,000 seeded draws with sigma = 0.03 and nu = 4: both recovered inside the posterior's middle 90%. Bell-curve data: the grid matches the closed-form posterior for sigma. The sampler's means match the grid's within 2%. A deliberately tiny step size fails the R-hat check and falls back |
-| 5 | Grid solver, forward and backward | `shared/diffusionGrid.ts` | Flat terrain: quantiles match phase 2 to 1e-3 and touch odds to 1e-3. Conservation, positivity, edge and mean checks. Duality to 1e-8. Slab: survival decays at D x (pi / Wd)^2. Two-level odds equal (x_0 - lower) / (upper - lower) on a bumpy terrain. Halving dx changes no quantile by more than 0.1% |
-| 6 | Terrain and ranked areas | `shared/volumeTerrain.ts` | All volume in one bar's range gives one area with those bounds; gamma = 0 gives m = 1 everywhere; the average of m at the closes is 1 |
-| 7 | Conditions, one at a time | `shared/conditionTest.ts` | A planted effect of known size passes in both halves; pure noise passes at most the expected share of 1,000 seeded runs; an effect planted in one half only fails |
+| 5 | Grid solver, forward and backward | `shared/diffusionGrid.ts` | Flat terrain: quantiles match phase 2 to 1e-3 and touch odds to 1e-3. Conservation, positivity, edge and mean checks. Duality as written in step 3.6 (two sums, 1e-8 with plain steps, 1e-4 with start-up steps). The forward matrix's columns add to zero and the backward matrix is its transpose, end rows included. Slab: survival decays at D x (pi / Wd)^2. Two-level odds equal (x_0 - lower) / (upper - lower) on a bumpy terrain for this engine's form, and do not for the neutron form. No negative value at dtau = dx^2 on a terrain at the clip. Halving dx changes no quantile by more than 0.1% |
+| 6 | Terrain and ranked areas | `shared/volumeTerrain.ts` | All volume in one bar's range gives one area with those bounds; eta = 0 gives m = 1 everywhere; a day with no change does not break the terrain test; the average of m at the closes is 1 |
+| 7 | Conditions, one at a time | `shared/conditionTest.ts` | A planted effect of known size passes in both halves. Noise that persists (input and target each an AR(1) series with coefficient 0.95, unrelated to each other) passes in no more than about 1 in 100 of 1,000 seeded runs with the corrected standard errors, and the same test shows the ordinary t-value passing far more often, which is the reason for the correction. An effect planted in one half only fails. A 90-day request is refused for too few blocks |
 
 Phase 2 is the smallest useful piece: with phases 0 to 2 the Crypto tab gains touch odds, a swing-size
 flag and a graded record, and nothing in it needs a grid, a sampler or a new data source.
@@ -817,7 +1013,9 @@ flag and a graded record, and nothing in it needs a grid, a sampler or a new dat
 | Posterior grid | 2,400 x 250 terms | About 10 ms | Once per UTC day, held |
 | Metropolis-Hastings (when used) | 24,000 x 250 terms | 50 to 150 ms | Once per UTC day, held |
 | Closed-form ranges and odds | 64 pairs x 4 horizons x 12 levels | Under 2 ms | Each rebuild |
-| Grid, forward | 2 grids x about 1,000 cells x 2,000 to 3,500 steps: 2 to 4 million cell updates each | 20 to 60 ms each | When the price has moved a cell or 10 minutes have passed |
+| Tail baseline | About 4,000 past days x 4 horizons, running sums and running highs and lows | Under 10 ms | Once per UTC day, held |
+| Replay gate | The whole pipeline once per past day (about 4,000) | Minutes; run offline as a script when the rules version changes, never on the server's request path | Per rules version |
+| Grid, forward | About 1,000 cells x about 1,600 steps (near grid, 7 days) and about 3,200 steps (far grid, 90 days) at the median swing size and dtau = dx^2: about 2 and 3 million cell updates; a few times more for the widest pair | 20 to 100 ms each | When the price has moved a cell or 10 minutes have passed |
 | Grid, backward | The same per level: 12 levels x 2 grids | 0.3 to 1 s in all | Same |
 
 Budget: 1 second of processor time per coin per rebuild with the grid, under 50 ms without it. Rules:
@@ -848,13 +1046,17 @@ Where a simpler method is recommended over the one named, in one place:
    information. Keep it for a later model with more unknowns.
 2. The forward and backward equations: closed-form bell-curve ranges and the mirror-path touch formula,
    not a grid solver, for as long as the terrain is flat and there is no proven push. The grid produces
-   the same numbers at a hundred times the cost until gamma leaves 0.
+   the same numbers at a hundred times the cost until eta leaves 0.
 3. Optimal transport: in one dimension it is the average gap between two sorted lists. Nothing heavier
    (entropy-regularised transport, information geometry, multi-dimensional plans) is needed, and even the
    sorted-list distance must beat plain matching on swing size to stay.
 
+4. Multi-day tails (added after review): what actually followed, divided by the swing size at the time
+   and scaled to today's (filtered historical simulation), not a tail model. It is the default at 7 and
+   30 days and the comparator everywhere.
+
 Also simpler than the textbook: the full set of control-chart run rules multiplies false alarms; only the
-size CUSUM (or two outlier days) restarts the baseline, and the run rules are shown as notes.
+size CUSUM restarts the baseline, and the outlier-day and run rules are shown as notes.
 
 ## 7. Sources, and what was actually read
 
@@ -878,6 +1080,41 @@ Desk files read for this spec: `shared/coinProjection.ts` and `server/coinProjec
 (header, exports and the macro series), `server/sources/cryptoDerivs.ts` (header and exports),
 `shared/cryptoFunding.ts` (header and exports), and the Models build list and regime items in
 `docs/MASTER_FIX_LIST.md`.
+
+## 8. Review changes, December 7, 2026
+
+An independent reviewer read the first version (pull request 331). It confirmed as correct: the CUSUM
+alarm figure, touch = 2 x finish, the statements on the two forms of the diffusion equation, the
+variance-time change, the stability limit, the transpose stencil, the likelihood, the transport distance,
+the interval score and the worked examples. What changed in response:
+
+| # | Change | Where |
+|---|---|---|
+| 1 | Multi-day tails were understated (independent daily multipliers; swing size frozen over the horizon). Added the tail baseline (filtered historical simulation) as the default at 7 and 30 days and the comparator everywhere; a replay gate over the whole history before anything at 7 or 30 days is shown; no 90-day touch odds | 3.3, 3.5, 3.6, 3.8, 4, 5, 6 |
+| 2 | Adjustment test: Newey-West and block-bootstrap standard errors; the target frozen to a named version (E0); persistent noise in the phase 7 test; 90-day adjustments stated as untestable; short funding and stablecoin histories stated | 3.7, 5 |
+| 3 | Similar stretches: rates counted on separate stretches; minimum of 10 separate stretches as well as 30 days; examples rewritten | 3.2, 3.8, 4, 5 |
+| 4 | Mixed-process check no longer run on z_t for two humps; run on the log range and as a two-spread mix; zero-range days guarded | 3.1 |
+| 5 | Weekend and event-day comparisons use Brown-Forsythe plus a shuffle test, not the F-test | 3.1, 3.7 |
+| 6 | "No drift" stated as a choice between a fixed median and a fixed dollar average, and scored; touch formula given for lower levels | 3.5, 3.6, 4 |
+| 7 | Duality check rewritten as a comparison of two sums; end rows of both matrices written out | 3.5, 3.6, 5 |
+| 8 | The two-level identity limited to the engine's form of the equation | 3.6, 5 |
+| 9 | Closed-form predictive: the assumptions behind "n degrees of freedom" stated, with the n - 1 alternative; what the grid does with mu | 3.3 |
+| 10 | Tail multipliers drawn per sigma value's own nu; proposals outside the allowed nu rejected; the nu prior described accurately, with a second prior as a sensitivity check | 3.3 |
+| 11 | Outlier-day frequency stated (about 8 to 15 a year); the "two outlier days restart the baseline" rule removed | 3.1, 3.8, 6 |
+| 12 | Removal rules use a paired comparison with its standard error; what the live record can and cannot show stated; the fat-tail row uses the interval score | 4 |
+| 13 | Terrain test guarded against a zero change; the terrain exponent renamed eta | 3.4, 4, 5, 6 |
+| 14 | Crank-Nicolson step cut from 4 dx^2 to dx^2 (inside the no-negative-values guarantee); step counts restated: about 1,600 and 3,200 at the median swing size | 3.5, 5 |
+| 15 | Phase 1 alarm-rate targets stated | 5 |
+| 16 | Word list placed after section 1 and given four more entries plus "replay" | 1 |
+
+One point where the revision differs from the reviewer's note. Item 14 gave about 400 and 800 steps; that
+is right for the first draft's step of 4 dx^2. With the step now dx^2 the counts are four times that,
+about 1,600 and 3,200, which is close to what the first cost table assumed; the cost estimate is
+therefore little changed, and still to be measured.
+
+One point taken further than asked. Item 1 allowed 90-day touch odds to be shown as "under 1 in 20". They
+are not shown at all: for a level near the price "under 1 in 20" would be false, and for a far level 45
+separate stretches cannot support it.
 
 Things to confirm before building, because they were written from memory or not verified: the Coinbase
 candle page size and how far back each coin's daily bars go; the Deribit, Cboe, Bybit, OKX and DefiLlama
