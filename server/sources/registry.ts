@@ -205,10 +205,10 @@ export const SOURCES: Record<string, SourceSpec> = {
   // ── Crypto majors (exchange-direct) ──
   coinbase: {
     id: "coinbase", name: "Coinbase Exchange", publisher: "Coinbase",
-    tier: "primary", area: "crypto-majors", access: "public REST /products/{id}/ticker and /trades", cost: "free", key: "none",
-    terms: "public endpoints, 10 req/s per IP; we use 6 requests per 60 s",
+    tier: "primary", area: "crypto-majors", access: "public REST /products/{id}/ticker, /trades and daily /candles", cost: "free", key: "none",
+    terms: "public endpoints, 10 req/s per IP; we use 6 requests per 60 s, plus at most 4 daily-bar requests per 5 minutes for the Majors model",
     termsUrl: "https://docs.cdp.coinbase.com/exchange/rest-api/rate-limits",
-    feeds: "BTC/ETH/SOL top of book, last trade, taker flow", minIntervalMs: MIN,
+    feeds: "BTC/ETH/SOL top of book, last trade, taker flow; BTC/ETH/SOL/LTC daily bars for the Majors model", minIntervalMs: MIN,
   },
   kraken: {
     id: "kraken", name: "Kraken", publisher: "Payward (Kraken)",

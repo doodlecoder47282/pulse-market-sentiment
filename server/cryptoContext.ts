@@ -103,15 +103,29 @@ async function getLiquidQuotes(): Promise<LiquidQuote[]> {
   })().finally(() => { marketFlight = null; });
   return marketFlight;
 }
+const MACRO_SERIES = [
+  ["DGS10", "10Y Treasury yield", "%", 5],
+  ["DGS2", "2Y Treasury yield", "%", 5],
+  ["DTWEXBGS", "Broad dollar index", "index", 7],
+  ["BAMLH0A0HYM2", "High-yield credit spread", "%", 5],
+  ["WALCL", "Fed balance sheet", "USD millions", 14],
+  ["CPIAUCSL", "Consumer price index", "index", 50],
+] as const;
+/**
+ * The same six macro series with their last few stored readings, newest first, for the Majors model's
+ * dated context list (shared/coinProjection.ts macroLines). Read from the desk's own store; a series with
+ * no stored value comes back with no readings, never a zero.
+ */
+export function macroRecent(limit = 5): Array<{ id: string; label: string; unit: string; maxAgeDays: number; readings: Array<{ date: string; value: number }> }> {
+  const n = Math.max(1, Math.min(20, Math.floor(limit)));
+  return MACRO_SERIES.map(([id, label, unit, days]) => {
+    const rows = sqlite.prepare("SELECT date, value FROM fred_series WHERE series_id = ? AND value IS NOT NULL ORDER BY date DESC LIMIT ?")
+      .all(id, n) as Array<{ date: string; value: number }>;
+    return { id, label, unit, maxAgeDays: days, readings: rows.filter((r) => typeof r.date === "string" && Number.isFinite(Number(r.value))).map((r) => ({ date: r.date, value: Number(r.value) })) };
+  });
+}
 function macroContext(): MacroObservation[] {
-  const series = [
-    ["DGS10", "10Y Treasury yield", "%", 5],
-    ["DGS2", "2Y Treasury yield", "%", 5],
-    ["DTWEXBGS", "Broad dollar index", "index", 7],
-    ["BAMLH0A0HYM2", "High-yield credit spread", "%", 5],
-    ["WALCL", "Fed balance sheet", "USD millions", 14],
-    ["CPIAUCSL", "Consumer price index", "index", 50],
-  ] as const;
+  const series = MACRO_SERIES;
   return series.map(([id, label, unit, days]) => {
     const r = sqlite.prepare("SELECT date, value, refreshed_at FROM fred_series WHERE series_id = ? AND value IS NOT NULL ORDER BY date DESC LIMIT 1")
       .get(id) as { date: string; value: number; refreshed_at: number } | undefined;
