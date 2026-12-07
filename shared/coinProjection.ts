@@ -158,6 +158,8 @@ function olsSlope(x: readonly number[], y: readonly number[]): number | null {
   return sxx > 0 ? sxy / sxx : null;
 }
 const times = (v: number) => `${v.toFixed(1)}x`;
+/** One phrase for what n counts, used wherever a link's count is written. */
+const countWords = (unit: "days" | "sessions") => (unit === "sessions" ? "changes on days both trade" : "daily changes");
 
 /**
  * The link between two dated series of closes, on dates both have, over the last `closes` shared closes.
@@ -200,14 +202,17 @@ export function linkTo(
   const halfWords = halves ? `${times(halves.first.slope)} in the first ${halves.first.n} changes, ${times(halves.second.slope)} in the last ${halves.second.n}` : null;
   const steady = !!halves && halves.first.slope * halves.second.slope > 0
     && Math.min(Math.abs(halves.first.slope), Math.abs(halves.second.slope)) >= LINK_HALF_RATIO * Math.max(Math.abs(halves.first.slope), Math.abs(halves.second.slope));
-  const drawnWhy = r2 < LINK_MIN_R2 ? `${names.other} explains only ${share}% of ${names.coin}'s daily movement (n = ${n} daily changes), too little to draw a line from`
-    : !halves ? `the link could not be checked on each half of the ${n} daily changes`
-    : !steady ? `the link did not hold steady: ${halfWords} (n = ${n})`
+  const count = `n = ${n} ${countWords(names.unit)}`;
+  const drawnWhy = r2 < LINK_MIN_R2 ? `${names.other}'s moves lined up with only ${share}% of ${names.coin}'s daily movement (${count}), too little to draw a line from`
+    : !halves ? `the link could not be checked on each half of the window (${count})`
+    : !steady ? `the link did not hold steady: ${halfWords} (${count})`
     : null;
+  // The fund's close is taken hours before the coin's day ends, which blurs the match between the two.
+  const timing = names.unit === "sessions" ? ` ${names.other} closes at 4:00 PM Eastern and ${names.coin}'s day ends later (midnight UTC), so the measured link may be a little understated.` : "";
   return {
     link: {
       to: names.otherSymbol, slope, r2, n, from, toDate, otherDaily: Math.sqrt(raw / span), halves, drawn: drawnWhy == null, drawnWhy,
-      line: `${window} ${names.coin} moved about ${b}% for each 1% in ${names.other}${names.otherIs ? ` (${names.otherIs})` : ""}, and ${names.other} accounted for about ${share}% of ${names.coin}'s day-to-day movement; the rest was its own.${halfWords ? ` Measured on each half of that window: ${halfWords}.` : ""}`,
+      line: `${window} ${names.coin} moved about ${b}% for each 1% in ${names.other}${names.otherIs ? ` (${names.otherIs})` : ""}, and ${names.other} accounted for about ${share}% of ${names.coin}'s day-to-day movement; the rest was its own.${halfWords ? ` Measured on each half of that window: ${halfWords}.` : ""}${timing}`,
     },
     why: null,
   };
@@ -330,10 +335,10 @@ export const MAJORS_SUBTITLE = "The range each coin's own recent swings give ove
 /** The link in one line for the card; the full sentence, with its dates, sits behind the tap. Says why when no link is drawn. */
 export function linkSummary(link: (Pick<Link, "slope" | "r2" | "n"> & Partial<Pick<Link, "halves" | "drawn" | "drawnWhy">>) | null, other: string, why?: string | null, unit: "days" | "sessions" = "days"): string {
   if (!link) return `Link to ${other}: not shown (${why ?? "it could not be measured"}).`;
-  const count = `n = ${link.n} ${unit === "sessions" ? "changes on days both trade" : "daily changes"}`;
+  const count = `n = ${link.n} ${countWords(unit)}`;
   if (link.drawn === false) return `${other} what-if not drawn: ${link.drawnWhy ?? "the link is too loose"}.`;
   const halves = link.halves ? `; ${times(link.halves.first.slope)} in the first ${link.halves.first.n}, ${times(link.halves.second.slope)} in the last ${link.halves.second.n}` : "";
-  return `Moves ${times(link.slope)} ${other}. ${other} explains ${Math.round(link.r2 * 100)}% of its daily movement (${count}${halves}).`;
+  return `Moved about ${times(link.slope)} ${other} over these days. ${other}'s moves line up with about ${Math.round(link.r2 * 100)}% of its daily movement (${count}${halves}).`;
 }
 
 /**
@@ -361,6 +366,8 @@ export interface CoinModelInput {
   candlesWhy?: string | null;
   /** Bitcoin's bars, for ETH, SOL and LTC. Not used for BTC. */
   btc?: readonly DailyCandle[] | null;
+  /** When Bitcoin's bars were read; they are cached apart from the coin's, so the two reads can sit either side of midnight UTC. */
+  btcReadAtMs?: number | null;
   btcWhy?: string | null;
   /** The stock market fund's settled closes by date, for BTC. Not used for the others. */
   market?: { symbol: string; description: string; closes: Readonly<Record<string, number>> } | null;
@@ -402,7 +409,7 @@ export interface CoinModel {
   notes: string[];
 }
 
-const CAVEAT = (coin: string) => `Middle is today's price: no direction assumed. Ranges come from ${coin}'s recent swings, not option prices, and are not a forecast. Crypto breaks a range like this more often than the 80% says.`;
+const CAVEAT = (coin: string) => `Middle is today's price: no direction assumed. Ranges come from ${coin}'s recent swings, not option prices, and are not a forecast. Large days come more often than this range allows, so it can break more often than the 1 in 5 it assumes. This desk has not yet counted how often.`;
 
 function closesByDate(bars: readonly DailyCandle[]): Record<string, number> {
   const out: Record<string, number> = {};
@@ -465,7 +472,10 @@ export function buildCoinModel(i: CoinModelInput): CoinModel {
       link = r.link; linkWhy = r.why;
     }
   } else {
-    const btc = cleanCandles(i.btc).filter((c) => c.date < readDay);
+    // Bitcoin's bars are complete only up to the day THEY were read on, which can be the day before the coin's read.
+    const btcReadDay = utcDate(Math.min(i.nowMs, i.btcReadAtMs ?? i.readAtMs ?? i.nowMs));
+    const btcDone = btcReadDay < readDay ? btcReadDay : readDay;
+    const btc = cleanCandles(i.btc).filter((c) => c.date < btcDone);
     if (!btc.length) linkWhy = i.btcWhy ? `Bitcoin's daily history did not come back just now (${i.btcWhy})` : "Bitcoin's daily history did not come back just now";
     else {
       const r = linkTo(mine, closesByDate(btc), { coin, other: "Bitcoin", otherSymbol: "BTC", unit: "days" });

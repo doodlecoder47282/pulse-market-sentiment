@@ -143,6 +143,19 @@ test("audit: a bar read before midnight UTC and served after it is still unfinis
   assert.match(m.header!, /^BTC \$48,700 on Coinbase Exchange, read 6:58 PM ET, Dec 7, 2026\./);
 });
 
+test("audit: Bitcoin's bars are cached apart from the coin's; a Bitcoin bar read before midnight UTC is not a completed close in the link", () => {
+  // ETH is read at 00:02 UTC on Dec 8 (its Dec 7 bar is complete). Bitcoin's bars are still the 23:57 UTC read, whose Dec 7 bar was unfinished.
+  const ethReadAt = Date.parse("2026-12-08T00:02:00Z"), btcReadAt = Date.parse("2026-12-07T23:57:00Z");
+  const eth: DailyCandle[] = [...BARS, LIVE].map((c) => ({ ...c, close: c.close / 15, open: (c.open as number) / 15, high: (c.high as number) / 15, low: (c.low as number) / 15 }));
+  const ethToday: DailyCandle = { date: "2026-12-08", open: 3200, high: 3210, low: 3190, close: 3205, volume: 1 };
+  const m = buildCoinModel({ coin: "ETH", venue: "Coinbase Exchange", candles: [...eth, ethToday], btc: [...BARS, LIVE], btcReadAtMs: btcReadAt, nowMs: ethReadAt, readAtMs: ethReadAt });
+  assert.equal(m.vol!.to, "2026-12-07", "ETH's own Dec 7 bar is complete");
+  assert.equal(m.link!.toDate, "2026-12-06", "the link stops at Bitcoin's last completed bar");
+  // With a Bitcoin read from after midnight the Dec 7 bar counts for both.
+  const fresh = buildCoinModel({ coin: "ETH", venue: "Coinbase Exchange", candles: [...eth, ethToday], btc: [...BARS, LIVE], btcReadAtMs: ethReadAt, nowMs: ethReadAt, readAtMs: ethReadAt });
+  assert.equal(fresh.link!.toDate, "2026-12-07");
+});
+
 test("audit: the highs and lows are the extremes of the last 7, 30 and 90 completed bars, with the day each was set", () => {
   const m = model();
   for (const n of [7, 30, 90]) {
@@ -197,8 +210,8 @@ test("audit: the link to QQQ and its what-if figures match a separate calculatio
   assert.deepEqual(alone.horizons.map((h) => [h.q10, h.q25, h.q50, h.q75, h.q90]), m.horizons.map((h) => [h.q10, h.q25, h.q50, h.q75, h.q90]));
   assert.ok(alone.horizons.every((h) => h.strong == null && h.weak == null));
   // The one line on the card carries the count and both halves.
-  assert.match(m.linkShort!, /^Moves \d\.\dx QQQ\. QQQ explains \d+% of its daily movement \(n = 59 changes on days both trade; -?\d\.\dx in the first 29, -?\d\.\dx in the last 30\)\.$/);
-  assert.match(link.line, /Measured on each half of that window: /);
+  assert.match(m.linkShort!, /^Moved about \d\.\dx QQQ over these days\. QQQ's moves line up with about \d+% of its daily movement \(n = 59 changes on days both trade; -?\d\.\dx in the first 29, -?\d\.\dx in the last 30\)\.$/);
+  assert.match(link.line, /Measured on each half of that window: .+ QQQ closes at 4:00 PM Eastern and BTC's day ends later \(midnight UTC\), so the measured link may be a little understated\.$/);
 });
 
 test("audit: a link that is weak, unsteady or old draws no what-if line and says why with its count", () => {
@@ -214,8 +227,8 @@ test("audit: a link that is weak, unsteady or old draws no what-if line and says
   const flipflop = linkTo(series((k) => (k < cutAt ? 0.5 : 2) * (k % 2 ? 0.02 : -0.02)), btc, names).link!;
   assert.ok(flipflop.r2 > LINK_MIN_R2);
   assert.equal(flipflop.drawn, false);
-  assert.equal(flipflop.drawnWhy, "the link did not hold steady: 0.5x in the first 29 changes, 2.0x in the last 30 (n = 59)");
-  assert.equal(linkSummary(flipflop, "Bitcoin"), "Bitcoin what-if not drawn: the link did not hold steady: 0.5x in the first 29 changes, 2.0x in the last 30 (n = 59).");
+  assert.equal(flipflop.drawnWhy, "the link did not hold steady: 0.5x in the first 29 changes, 2.0x in the last 30 (n = 59 daily changes)");
+  assert.equal(linkSummary(flipflop, "Bitcoin"), "Bitcoin what-if not drawn: the link did not hold steady: 0.5x in the first 29 changes, 2.0x in the last 30 (n = 59 daily changes).");
   // Opposite signs across the halves.
   const turned = linkTo(series((k) => (k < cutAt ? -1 : 1) * (k % 2 ? 0.02 : -0.02)), btc, names).link!;
   assert.equal(turned.drawn, false);

@@ -1193,11 +1193,12 @@ Every figure was worked out a second time by a separate calculation that shares 
 - One line per horizon above the chart: the range, then the nearest mark above and below today's price and whether each sits inside the range.
 - Wording on the card follows the owner's "sharper edge" voice for headlines, labels and one-line reads; definitions and the longer notes stay in full sentences. Before and after of each string is in the pull request.
 
-Tests: 3 files, 32 tests (17 updated, 15 new). Full quant suite: fail 4, the same four as on main.
+Review follow-up (same day, second commit): (1) Bitcoin's bars are cached apart from the coin's, so the completed-day rule now also uses the time Bitcoin's bars were read; QQQ is not affected (held at most an hour, and its daily bar is final from 4:00 PM Eastern). (2) The one-line link is past tense and claims no cause: "Moved about 1.4x QQQ over these days. QQQ's moves line up with about 62% of its daily movement (n = 59 changes on days both trade; ...)". (3) The second line and the glossary say the range assumes 1 in 5 outside and that the desk has not yet counted how often. (4) One phrase for n everywhere, and the details say QQQ closes at 4:00 PM Eastern while the coin's day ends later, so the measured link may be a little understated.
+
+Tests: 3 files, 33 tests (17 updated, 16 new). Full quant suite: fail 4, the same four as on main.
 
 Not verified:
 - Not seen in a browser on the real site. The chart was drawn in Chrome from the layout function's output on a stand-in page at 326 px and 760 px wide; the React component itself was type-checked only against stand-ins for the libraries, which are not installed locally. CI is the real type check and UX audit.
 - The BTC to QQQ link with real Schwab data, so it is not known whether the live link passes the new rules or the line now reads "not drawn".
 - The thresholds (10% explained, half slopes within a factor of two, 5 days) are operating choices, not estimated; the owner may want them looser or the line kept with a warning instead of dropped.
-- No independent review was run on this change (the brief said not to start other agents); `docs/REVIEWER_BRIEF.md` asks for one on crypto changes.
 - Still not graded: the ranges are not saved and checked against what happened.

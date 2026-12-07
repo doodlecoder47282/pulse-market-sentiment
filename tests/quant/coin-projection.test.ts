@@ -93,7 +93,7 @@ test("the four horizons scale by the square root of calendar days, on a log scal
   assert.match(m.horizons[2].summary, /^Over the next month \(30 days\), to Jan 6, 2027, /);
   assert.match(m.horizons[3].summary, /^Over the next 3 months \(90 days\), to Mar 7, 2027, /);
   assert.equal(m.header, "BTC $120.00 on Coinbase Exchange, read 9:59 AM ET, Dec 7, 2026. A usual day moved it 2.0% over the last 60 completed daily closes (59 changes, Oct 8, 2026 to Dec 6, 2026).");
-  assert.equal(m.caveat, "Middle is today's price: no direction assumed. Ranges come from BTC's recent swings, not option prices, and are not a forecast. Crypto breaks a range like this more often than the 80% says.");
+  assert.equal(m.caveat, "Middle is today's price: no direction assumed. Ranges come from BTC's recent swings, not option prices, and are not a forecast. Large days come more often than this range allows, so it can break more often than the 1 in 5 it assumes. This desk has not yet counted how often.");
   // The market link was not read: no path is drawn and the reason is given, never a guess.
   assert.equal(m.link, null);
   assert.equal(m.linkWhy, "QQQ's daily closes could not be read just now");
@@ -144,11 +144,11 @@ test("an unlinked coin: the share explained is about zero and is still stated wi
   const m = buildCoinModel({ coin: "SOL", venue: "Coinbase Exchange", candles: sol, btc, nowMs: NOW, readAtMs: NOW });
   // A link this loose draws no what-if line: the reason is said with its count, and the coin's own range still stands.
   assert.equal(link!.drawn, false);
-  assert.match(link!.drawnWhy!, /^Bitcoin explains only 0% of SOL's daily movement \(n = 59 daily changes\), too little to draw a line from$/);
+  assert.match(link!.drawnWhy!, /^Bitcoin's moves lined up with only 0% of SOL's daily movement \(n = 59 daily changes\), too little to draw a line from$/);
   const h = m.horizons[2];
   assert.ok(h.strong == null && h.weak == null && h.pathLine == null && h.q75 / m.spot! - 1 > 0.1);
   assert.equal(m.linkShort, `Bitcoin what-if not drawn: ${link!.drawnWhy}.`);
-  assert.ok(m.notes.some((n) => n.startsWith('No "if Bitcoin ends high / low" figure is shown: Bitcoin explains only 0%')));
+  assert.ok(m.notes.some((n) => n.startsWith('No "if Bitcoin ends high / low" figure is shown: Bitcoin\'s moves lined up with only 0%')));
 });
 
 test("misaligned dates: only dates both series have are used, and too few of them is said, not guessed", () => {
@@ -197,7 +197,7 @@ test("market tie: weekends are skipped by date, the count is the shared sessions
   const span = (Date.parse(`${link!.toDate}T00:00:00Z`) - Date.parse(`${link!.from}T00:00:00Z`)) / 86_400_000;
   assert.ok(span > 59, "the window spans more calendar days than sessions");
   near(link!.otherDaily, Math.sqrt((59 * 0.01 * 0.01) / span));
-  assert.match(link!.line, /^Over the last 59 changes between days on which both have a daily close \(.+, 2026 to Dec 4, 2026; stocks do not trade on weekends\) BTC moved about 0\.50% for each 1% in QQQ \(the fund that tracks the Nasdaq 100 index of large US stocks\), and QQQ accounted for about 100% of BTC's day-to-day movement; the rest was its own\. Measured on each half of that window: 0\.5x in the first 29 changes, 0\.5x in the last 30\.$/);
+  assert.match(link!.line, /^Over the last 59 changes between days on which both have a daily close \(.+, 2026 to Dec 4, 2026; stocks do not trade on weekends\) BTC moved about 0\.50% for each 1% in QQQ \(the fund that tracks the Nasdaq 100 index of large US stocks\), and QQQ accounted for about 100% of BTC's day-to-day movement; the rest was its own\. Measured on each half of that window: 0\.5x in the first 29 changes, 0\.5x in the last 30\. QQQ closes at 4:00 PM Eastern and BTC's day ends later \(midnight UTC\), so the measured link may be a little understated\.$/);
   const m = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btc, market: { symbol: "QQQ", description: "the fund that tracks the Nasdaq 100 index of large US stocks", closes: fund }, nowMs: NOW, readAtMs: NOW });
   assert.equal(m.linkName, "QQQ");
   const h = m.horizons[2];
@@ -358,20 +358,20 @@ test("wiring: the route refuses an unknown coin, the server module only reads, a
 test("the one-line link and the section's subtitle", () => {
   const btcBars = series(100000, flip);
   const card = readFileSync(new URL("../../client/src/components/CoinProjectionCard.tsx", import.meta.url), "utf8");
-  assert.equal(linkSummary({ slope: 1.41, r2: 0.617, n: 59 }, "Bitcoin"), "Moves 1.4x Bitcoin. Bitcoin explains 62% of its daily movement (n = 59 daily changes).");
-  assert.equal(linkSummary({ slope: 0.5, r2: 0.12, n: 41 }, "QQQ", null, "sessions"), "Moves 0.5x QQQ. QQQ explains 12% of its daily movement (n = 41 changes on days both trade).");
+  assert.equal(linkSummary({ slope: 1.41, r2: 0.617, n: 59 }, "Bitcoin"), "Moved about 1.4x Bitcoin over these days. Bitcoin's moves line up with about 62% of its daily movement (n = 59 daily changes).");
+  assert.equal(linkSummary({ slope: 0.5, r2: 0.12, n: 41 }, "QQQ", null, "sessions"), "Moved about 0.5x QQQ over these days. QQQ's moves line up with about 12% of its daily movement (n = 41 changes on days both trade).");
   // In the model, Bitcoin's link to the market fund is counted on days both trade.
   const fund: Record<string, number> = {}; let f = 500;
   btcBars.forEach((c, k) => { const w = new Date(`${c.date}T00:00:00Z`).getUTCDay(); if (w !== 0 && w !== 6) { f *= Math.exp(k % 3 ? 0.01 : -0.012); fund[c.date] = f; } });
   const mk = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btcBars, market: { symbol: "QQQ", description: "x", closes: fund }, nowMs: NOW, readAtMs: NOW });
-  assert.match(mk.linkShort!, /^(Moves -?\d+\.\dx QQQ\. QQQ explains \d+% of its daily movement \(n = 59 changes on days both trade; -?\d+\.\dx in the first 29, -?\d+\.\dx in the last 30\)\.|QQQ what-if not drawn: .+\(n = 59[ )].*)$/);
+  assert.match(mk.linkShort!, /^(Moved about -?\d+\.\dx QQQ over these days\. QQQ's moves line up with about \d+% of its daily movement \(n = 59 changes on days both trade; -?\d+\.\dx in the first 29, -?\d+\.\dx in the last 30\)\.|QQQ what-if not drawn: .+\(n = 59[ )].*)$/);
   assert.match(card, /<QuickDetails id="coin-projection-macro-detail" startClosed /);
   assert.equal((card.match(/id="coin-projection-detail"/g) ?? []).length, 1, "the two details do not share one saved state");
   assert.equal(linkSummary(null, "QQQ", "QQQ's daily closes could not be read just now"), "Link to QQQ: not shown (QQQ's daily closes could not be read just now).");
   assert.equal(linkSummary(null, "Bitcoin"), "Link to Bitcoin: not shown (it could not be measured).");
   const btc = series(100000, flip);
   const m = buildCoinModel({ coin: "ETH", venue: "Coinbase Exchange", candles: series(4000, (k) => 1.5 * flip(k)), btc, nowMs: NOW, readAtMs: NOW });
-  assert.equal(m.linkShort, "Moves 1.5x Bitcoin. Bitcoin explains 100% of its daily movement (n = 59 daily changes; 1.5x in the first 29, 1.5x in the last 30).");
+  assert.equal(m.linkShort, "Moved about 1.5x Bitcoin over these days. Bitcoin's moves line up with about 100% of its daily movement (n = 59 daily changes; 1.5x in the first 29, 1.5x in the last 30).");
   const b = buildCoinModel({ coin: "BTC", venue: "Coinbase Exchange", candles: btc, market: null, marketWhy: "this demo runs on simulated stock prices, so no link to the real stock market is measured", nowMs: NOW, readAtMs: NOW });
   assert.equal(b.linkShort, "Link to the stock market: not shown (this demo runs on simulated stock prices, so no link to the real stock market is measured).");
   assert.equal(MAJORS_SUBTITLE, "The range each coin's own recent swings give over a day, a week, a month and 3 months.");
