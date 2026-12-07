@@ -5,7 +5,7 @@
 // past it and a mark where two sources agree; then the short sentences in a fixed order. No score and no
 // direction: shared/tickerRead.ts. It reuses the requests the cards below already make (same query keys).
 import { nextAskMs } from "@shared/retrySoon";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +14,8 @@ import { rangeOf, roughLine, ROUGH_HIDE_FROM, type RangeBucket } from "@shared/i
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
 import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
-import { leanDisplay, leanPlain, LEAN_BAND, type Lean, type Vote } from "@shared/tickerLean";
+import { leanDisplay, leanLive, leanPlain, LEAN_BAND, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen, type Vote } from "@shared/tickerLean";
+import { isRegularSessionOpen } from "@shared/exchangeCalendar";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 import ShareImageButtons from "@/components/ShareImageButtons";
 import { tickerReadShareCard } from "@shared/shareCard";
@@ -79,19 +80,22 @@ const voteWord = (v: Vote) => (v.vote == null ? "n/a" : v.vote > 0.05 ? "up" : v
 const voteTone = (v: Vote) => (v.vote == null ? "text-muted-foreground" : v.vote > 0.05 ? "text-emerald-300" : v.vote < -0.05 ? "text-rose-300" : "text-muted-foreground");
 
 /** The direction call, plain first: one sentence, the dial, the reasons, what would change it; the rest behind a tap. */
-function LeanBlock({ lean, name, history, saved, record }: {
+function LeanBlock({ lean, name, when, history, saved, record }: {
   lean: Lean; name: string;
+  /** When the price behind the call was read, now, and whether the latest request failed: the strong look needs a live read. */
+  when: LeanWhen;
   history: { lines: string[] } | null;
   saved: { readMs: number; score: number; direction: string; outcome: string | null } | null;
   record: { ticker: string; all: string } | null;
 }) {
-  const plain = leanPlain(lean, name);
+  const show = leanDisplay(lean, name, when);
+  // "Right now" only on a live read; otherwise the sentence is in the past and the read's full date and time is shown.
+  const plain = leanPlain(lean, name, show.live);
   const tone = lean.direction === "up" ? "border-emerald-400/30 bg-emerald-400/[0.06]" : lean.direction === "down" ? "border-rose-400/30 bg-rose-400/[0.06]" : "border-border/50 bg-background/40";
   const dot = lean.direction === "up" ? "bg-emerald-300" : lean.direction === "down" ? "bg-rose-300" : "bg-foreground/70";
   const at = Math.max(1, Math.min(99, lean.score));
-  // Three looks (shared/tickerLean.ts leanDisplay): a strong grade A lean is a poster headline with a heavy bar; any
-  // other lean is a smaller headline; no lean or too few inputs is deliberately quiet. The words under it are unchanged.
-  const show = leanDisplay(lean, name);
+  // Three looks (shared/tickerLean.ts leanDisplay): a strong grade A lean on a live read with at least 8 inputs is a
+  // poster headline with a heavy bar; any other lean is a smaller headline; no lean or too few inputs is quiet.
   const strong = show.tier === "strong", quiet = show.tier === "quiet";
   const ink = lean.direction === "up" ? "text-emerald-300" : lean.direction === "down" ? "text-rose-300" : "text-muted-foreground";
   return (
@@ -110,6 +114,16 @@ function LeanBlock({ lean, name, history, saved, record }: {
       </div>
       <h3 className={`mt-2 leading-snug tracking-tight ${quiet ? "text-sm text-muted-foreground" : "text-lg font-semibold text-foreground"}`} data-testid="ticker-lean-plain">{plain.sentence}</h3>
       <p className="mt-1 text-[12px] text-muted-foreground" data-testid="ticker-lean-counts">{show.counts}</p>
+      {show.thin && <p className="mt-1 text-[12px] text-muted-foreground" data-testid="ticker-lean-thin">{show.thin}</p>}
+      {(show.readAt || show.stale || show.held) && (
+        <p className={`mt-1 text-[12px] ${show.live ? "text-muted-foreground" : "text-amber-200/90"}`} data-testid="ticker-lean-when" data-live={show.live}>
+          {[show.readAt ? `${show.readAt}.` : null, show.stale, show.held].filter(Boolean).join(" ")}
+        </p>
+      )}
+      <details className="text-[12px] text-muted-foreground" data-testid="ticker-lean-strong-def">
+        <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What the large headline needs</summary>
+        <p className="mt-1">{LEAN_STRONG_DEFINITION}</p>
+      </details>
       <p className="sr-only" data-testid="ticker-lean-headline">{lean.headline}</p>
       {lean.gradeCap && <p className="mt-1 text-[12px] text-amber-200/90" data-testid="ticker-lean-cap">{lean.gradeCap}</p>}
 
@@ -172,8 +186,16 @@ function LeanBlock({ lean, name, history, saved, record }: {
   );
 }
 
+// Now, ticking, so a read that goes stale while the page sits open drops the strong look without a new request.
+function useNow(ms: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
+  return now;
+}
+
 export default function TickerReadCard({ symbol }: { symbol: string }) {
   const s = encodeURIComponent(symbol);
+  const now = useNow(15_000);
   const common = { refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false } as const;
   const ctx = useQuery<Ctx>({ queryKey: ["/api/ticker-context", symbol], queryFn: get(`/api/ticker-context?symbol=${s}`), refetchInterval: askAgain(60_000, (d) => d?.state === "ok"), staleTime: 30_000, retry: false });
   const range = useQuery<RangeResp>({ queryKey: ["/api/ticker-range", symbol], queryFn: get(`/api/ticker-range?symbol=${s}`), ...common, refetchInterval: askAgain(5 * 60_000, (d) => d?.state === "ok") });
@@ -183,7 +205,11 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? `${activeFlow(flow.data.contracts).line}${flow.data.note ? ` Note from the scan: ${flow.data.note}` : ""}` : null;
   const rec = useQuery<{ state: string; saved: Array<{ side: "up" | "down"; readMs: number; trigger: number; stop: number; target: number; outcome: string | null }>; record: { ticker: { sentence: string; saved: number }; all: { sentence: string; saved: number } } | null }>({ queryKey: ["/api/ticker-play-record", symbol], queryFn: get(`/api/ticker-play-record?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
-  const lean = useQuery<{ state: string; reason: string | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: askAgain(5 * 60_000, (d) => d?.state === "ok"), staleTime: 2 * 60_000, retry: false });
+  // In the session the call is asked for every minute (the server holds it for a minute), so a live read can stay
+  // inside the 2-minute limit; outside it, every 5 minutes as before.
+  const lean = useQuery<{ state: string; reason: string | null; priceTimeMs: number | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: askAgain(isRegularSessionOpen(now) ? 60_000 : 5 * 60_000, (d) => d?.state === "ok"), staleTime: 30_000, retry: false });
+  // A failed later request leaves the earlier answer on screen: say so, with that answer's time.
+  const leanWhen: LeanWhen = { priceTimeMs: lean.data?.priceTimeMs ?? null, nowMs: now, heldFromMs: lean.data && lean.isError ? lean.dataUpdatedAt : null };
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
 
   const name = symbol.replace(/^\$/, "");
@@ -242,7 +268,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   // The read as one picture, built at the click from what the card is showing (shared/shareCard.ts).
   const readShare = () => {
     const L = lean.data?.lean ?? null;
-    const pl = L ? leanPlain(L, name) : null;
+    const pl = L ? leanPlain(L, name, leanLive({ ...leanWhen, nowMs: Date.now() })) : null;
     return tickerReadShareCard(name, {
       price: spot, readLabel: etDayTimeLabel(ah?.timeMs ?? ctx.data?.priceTimeMs ?? null),
       priceNote: ah ? "The price is the latest trade outside regular hours" : null,
@@ -284,7 +310,7 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
         ) : (
           <>
             {lean.isLoading ? <p className="text-sm text-muted-foreground" data-testid="ticker-lean-loading">Working out the direction call…</p> : lean.data?.lean ? (
-              <LeanBlock lean={lean.data.lean} name={name} history={lean.data.history ?? null} saved={lean.data.saved} record={lean.data.record} />
+              <LeanBlock lean={lean.data.lean} name={name} when={leanWhen} history={lean.data.history ?? null} saved={lean.data.saved} record={lean.data.record} />
             ) : lean.data?.reason ? <p className="text-[12px] text-amber-200/90" data-testid="ticker-lean-reason">No direction call: {lean.data.reason}.</p> : null}
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-5" data-testid="ticker-read-tiles">
               {(["up", "dn"] as const).map((side) => { const l = view.tiles[side]; return (

@@ -15,6 +15,9 @@
 // and the card shows the record beside the call. Charm and vanna do not vote yet: their sign conventions
 // are to be checked first. Pure, no I/O.
 
+import { etDate, isRegularSessionOpen, isTradingDay, sessionOpenMs } from "./exchangeCalendar";
+import { etFullLabel } from "./etTime";
+
 export type VoteKey = "trend" | "momentum" | "rsi" | "volume" | "gammaRoom" | "gammaWeight" | "pricing" | "flow" | "strength" | "market" | "sector" | "volRegime" | "charm" | "vanna";
 export interface Vote { key: VoteKey; name: string; weight: number; vote: number | null; why: string }
 
@@ -249,12 +252,14 @@ export interface LeanPlain {
   change: string | null;
 }
 const pull = (x: Vote) => x.weight * Math.abs(x.vote as number);
-export function leanPlain(l: Lean, name: string): LeanPlain {
+/** `live` false (the call is not from a live, fresh read: see leanLive) drops "right now" and puts the sentence in the past. */
+export function leanPlain(l: Lean, name: string, live = true): LeanPlain {
+  const now = live ? "right now" : "at the last read";
   const got = l.votes.filter((x) => x.vote != null && Math.abs(x.vote) > 0.05);
-  if (l.grade == null && l.direction === "none" && l.read < 4) return { sentence: `No call on ${name} right now: too few inputs could be read.`, strength: null, forIt: [], against: null, change: null };
+  if (l.grade == null && l.direction === "none" && l.read < 4) return { sentence: `No call on ${name} ${now}: too few inputs could be read.`, strength: null, forIt: [], against: null, change: null };
   if (l.direction === "none") {
     const up = got.filter((x) => (x.vote as number) > 0).sort((a, b) => pull(b) - pull(a)), dn = got.filter((x) => (x.vote as number) < 0).sort((a, b) => pull(b) - pull(a));
-    return { sentence: `No clear lean on ${name} right now: the inputs pull both ways and about cancel (${l.score} of 100, where 50 is the middle).`, strength: null, forIt: up.slice(0, 2), against: dn[0] ?? null, change: null };
+    return { sentence: live ? `No clear lean on ${name} right now: the inputs pull both ways and about cancel (${l.score} of 100, where 50 is the middle).` : `No clear lean on ${name} at the last read: the inputs pulled both ways and about cancelled (${l.score} of 100, where 50 is the middle).`, strength: null, forIt: up.slice(0, 2), against: dn[0] ?? null, change: null };
   }
   const sign = l.direction === "up" ? 1 : -1;
   const d = Math.abs(l.score - 50);
@@ -273,28 +278,106 @@ export function leanPlain(l: Lean, name: string): LeanPlain {
     const then = side == null ? "no lean" : side === l.direction ? `still a lean ${side}` : `a lean ${side} instead`;
     change = `The heaviest input behind this is ${top.name.toLowerCase() === top.name ? top.name : top.name.charAt(0).toLowerCase() + top.name.slice(1)}. If it read the opposite way by the same amount, the score would be ${sc} of 100: ${then}.`;
   }
-  return { sentence: `${name} leans ${l.direction} right now: a ${strength} lean (${l.score} of 100, where 50 is the middle).`, strength, forIt: forIt.slice(0, 3), against, change };
+  return { sentence: live ? `${name} leans ${l.direction} right now: a ${strength} lean (${l.score} of 100, where 50 is the middle).` : `At the last read, ${name} leaned ${l.direction}: a ${strength} lean (${l.score} of 100, where 50 is the middle).`, strength, forIt: forIt.slice(0, 3), against, change };
 }
 
 // ── how the call is shown (owner, 2026-12-07: "confident leans need to be highlighted or look good") ──────
-// Three looks from two facts the call already carries: how far the score is from 50 (leanPlain's "strong" is
-// 30 points or more) and the grade (A is 75% or more of the read weight agreeing). No new number and no new
-// claim: the look only follows the score and the grade. It is still a score from stated rules, not a probability.
+// Three looks from facts the call already carries: how far the score is from 50 (leanPlain's "strong" is 30
+// points or more), the grade (A is 75% or more of the read weight agreeing), how many inputs were read, and
+// whether the read is live. No new number and no new claim: the look only follows them. It is still a score
+// from stated rules, not a probability.
+//
+// Review, 2026-12-07: the strong look must never sit on a stale read. At weekends and outside the session the
+// call is built from the last session's price; mid-session a quote can stall; a later request can fail and the
+// screen keeps the earlier answer. So the poster and badge need a live read, and anything else is shown in the
+// moderate look with the read's full date and time.
+
+/** A live read's price is at most this old. Hand-set (about two quote refreshes), not fitted to data. */
+export const LEAN_LIVE_MAX_AGE_MS = 2 * 60_000;
+/** The strong look needs at least this many inputs read (of 14). Hand-set, not fitted to data. */
+export const LEAN_POSTER_MIN_READ = 8;
+/** The tap definition beside the counts: what the strong look needs, and which numbers are hand-set. */
+export const LEAN_STRONG_DEFINITION =
+  `The large headline and the badge need all four: a score 30 points or more from 50; grade A (75% or more of the read weight agreeing); at least ${LEAN_POSTER_MIN_READ} of the 14 inputs read; and a live read, meaning the regular session is open and the price behind the call is no more than ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes old. The ${LEAN_POSTER_MIN_READ} inputs and the ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes are hand-set, not fitted to data or tested against what followed. Any other lean is shown smaller. Either way it is a score from stated rules, not a probability.`;
+
+export type LeanSession = "open" | "before the open" | "after the close" | "no session today";
+/** Where the regular session stands at an instant (New York calendar, holidays and early closes included). */
+export function leanSession(nowMs: number): LeanSession {
+  const d = etDate(nowMs);
+  if (!isTradingDay(d)) return "no session today";
+  if (isRegularSessionOpen(nowMs)) return "open";
+  const open = sessionOpenMs(d);
+  return open != null && nowMs < open ? "before the open" : "after the close";
+}
+
+export interface LeanWhen {
+  /** When the price behind the call was read (the response's priceTimeMs); null when not known. */
+  priceTimeMs: number | null;
+  nowMs: number;
+  /** Where the session stands now; worked out from nowMs when not given. */
+  session?: LeanSession;
+  /** Set when the latest request for the call failed and an earlier answer is on screen: when that answer arrived. */
+  heldFromMs?: number | null;
+}
+
+/** Set when the latest request failed and an earlier answer is on screen: says so, with that answer's time. */
+export function leanHeld(w: LeanWhen): string | null {
+  if (w.heldFromMs == null) return null;
+  const at = etFullLabel(w.heldFromMs);
+  return `Held from an earlier fetch${at ? ` at ${at}` : ""}: the latest request for the call failed, so this is not a live read.`;
+}
+/** Why the price behind a read is not live (session closed, stalled or unknown), in plain words; null when it is. */
+export function leanNotLive(w: LeanWhen): string | null {
+  const session = w.session ?? leanSession(w.nowMs);
+  const p = w.priceTimeMs;
+  if (session === "no session today") return "The market is closed today, so this is the call from the last session's price, not a live read.";
+  if (session === "before the open") return "Today's session has not opened, so this is the call from the last session's price, not a live read.";
+  if (session === "after the close") return "The session has closed, so this is the call from its last price, not a live read.";
+  if (p == null || !Number.isFinite(p)) return "The time of the price behind the call is not known, so it is not shown as a live read.";
+  if (p - w.nowMs > 60_000) return "The price time is ahead of this device's clock, so it is not shown as a live read.";
+  if (etDate(p) !== etDate(w.nowMs) || !isRegularSessionOpen(p)) return "The price behind the call is from before today's session opened, so it is not a live read.";
+  const age = w.nowMs - p;
+  if (age > LEAN_LIVE_MAX_AGE_MS) {
+    const min = Math.floor(age / 60_000);
+    const old = min >= 120 ? `more than ${Math.floor(min / 60)} hours` : `more than ${min} minute${min === 1 ? "" : "s"}`;
+    return `The price behind the call is ${old} old (a live read is ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes or less, a hand-set limit), so it is not shown as a live read.`;
+  }
+  return null;
+}
+/** A live read: the session is open, the latest request worked, and the price is from today's session and fresh. */
+export const leanLive = (w: LeanWhen): boolean => leanHeld(w) == null && leanNotLive(w) == null;
+
 export type LeanTier = "strong" | "moderate" | "quiet";
 export interface LeanDisplay {
   tier: LeanTier;
-  /** The headline in a few words; drawn in poster capitals when there is a lean. */
+  /** The headline in a few words; drawn in poster capitals when there is a lean. Past tense when not live. */
   poster: string;
-  /** A short badge for a strong, grade A lean; null otherwise. */
+  /** A short badge for a strong, grade A lean on a live read with enough inputs; null otherwise. */
   badge: string | null;
   /** The counts behind the call, always shown: what share of the read weight agrees and how many inputs were read. */
   counts: string;
+  /** Whether the read is live (see leanLive). "Right now" wording only when true. */
+  live: boolean;
+  /** "Read at 3:59 PM Eastern, Monday, December 7, 2026"; null when the price time is not known. */
+  readAt: string | null;
+  /** Why the price behind the read is not live (closed, stalled, unknown); null when it is. */
+  stale: string | null;
+  /** Set when the latest request failed and the call on screen is from an earlier one, with that one's time. */
+  held: string | null;
+  /** Set when a lean has fewer inputs read than the strong look needs; says so with the count. */
+  thin: string | null;
 }
-export function leanDisplay(l: Lean, name: string): LeanDisplay {
+export function leanDisplay(l: Lean, name: string, w: LeanWhen): LeanDisplay {
   const counts = l.agreement != null
     ? `${Math.round(l.agreement * 100)}% of the read weight agrees; ${l.read} of ${l.total} inputs read`
     : `${l.read} of ${l.total} inputs read`;
-  if (l.direction === "none") return { tier: "quiet", poster: l.grade == null && l.read < 4 ? "No call: too few inputs" : "No lean", badge: null, counts };
-  const strong = Math.abs(l.score - 50) >= 30 && l.grade === "A";
-  return { tier: strong ? "strong" : "moderate", poster: `${name} leans ${l.direction}`, badge: strong ? `Strong lean ${l.direction} · grade A` : null, counts };
+  const stale = leanNotLive(w), held = leanHeld(w), live = stale == null && held == null;
+  const at = etFullLabel(w.priceTimeMs);
+  const base = { counts, live, readAt: at ? `Read at ${at}` : null, stale, held, thin: null as string | null };
+  if (l.direction === "none") return { ...base, tier: "quiet", poster: l.grade == null && l.read < 4 ? "No call: too few inputs" : "No lean", badge: null };
+  const thin = l.read < LEAN_POSTER_MIN_READ
+    ? `Only ${l.read} of ${l.total} inputs were read; the strong look needs at least ${LEAN_POSTER_MIN_READ} (a hand-set minimum).`
+    : null;
+  const strong = Math.abs(l.score - 50) >= 30 && l.grade === "A" && thin == null && live;
+  return { ...base, thin, tier: strong ? "strong" : "moderate", poster: live ? `${name} leans ${l.direction}` : `${name} leaned ${l.direction}`, badge: strong ? `Strong lean ${l.direction} · grade A` : null };
 }
