@@ -15,6 +15,7 @@ import { applyOiHold, type ChainOiState } from "./oiHold";
 import type { ChainSegmentLike } from "./schwabDataPolicy";
 import { readSchwabTokens, writeSchwabTokens, deleteSchwabTokens, tokenStoreStatus, type TokenStoreStatus } from "./schwabTokenStore";
 import { observeQuote } from "./quoteShield";
+import { shareInflight } from "./inflightShare";
 import { etDate, addDays, isRegularSessionOpen, lastSessionDate } from "./exchangeCalendar";
 import { quoteFreshness } from "./quoteFreshness";
 import { gexByStrikeFromChain } from "./gammaProfile";
@@ -464,19 +465,9 @@ export async function schwabFetchMeta(
   // Receipt observers and forced refreshes keep their own call.
   if (opts?.onAcquisition || opts?.skipCache || isDemoEdition()) return schwabFetchMetaOnce(path, params, opts);
   const key = schwabInflightKey(path, params);
-  // A caller with an age limit joins a shared call only when its answer is fresh enough; a call answered from an
-  // older copy is followed by one of its own (getQuotes maxAgeMs: the direction call's live read).
-  const limit = opts?.maxAgeMs;
-  const shared = limit != null ? _inflight.get(key) : undefined;
-  if (shared && limit != null) {
-    const r = await shared;
-    return r.freshness != null && Date.now() - r.freshness.asOfMs > limit ? schwabFetchMetaOnce(path, params, opts) : r;
-  }
-  const running = _inflight.get(key);
-  if (running) return running;
-  const p = schwabFetchMetaOnce(path, params, opts).finally(() => { _inflight.delete(key); });
-  _inflight.set(key, p);
-  return p;
+  // Join the call on the wire, else start one. A caller with an age limit (getQuotes maxAgeMs) keeps the shared
+  // answer only when fresh enough; otherwise it joins the one follow-up call (server/inflightShare.ts).
+  return shareInflight(_inflight, key, () => schwabFetchMetaOnce(path, params, opts), opts?.maxAgeMs);
 }
 
 async function schwabFetchMetaOnce(

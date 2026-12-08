@@ -16,7 +16,7 @@
 // are to be checked first. Pure, no I/O.
 
 import { etDate, isRegularSessionOpen, isTradingDay, sessionOpenMs } from "./exchangeCalendar";
-import { etFullLabel } from "./etTime";
+import { etDayTimeLabel, etFullLabel } from "./etTime";
 
 export type VoteKey = "trend" | "momentum" | "rsi" | "volume" | "gammaRoom" | "gammaWeight" | "pricing" | "flow" | "strength" | "market" | "sector" | "volRegime" | "charm" | "vanna";
 export interface Vote { key: VoteKey; name: string; weight: number; vote: number | null; why: string }
@@ -297,17 +297,25 @@ export const LEAN_LIVE_MAX_AGE_MS = 2 * 60_000;
 /** The strong look needs at least this many inputs read (of 14). Hand-set, not fitted to data. */
 export const LEAN_POSTER_MIN_READ = 8;
 
-// The age our own caching can add to the price behind a call, so a healthy session never trips the limit above.
-// Review, 2026-12-07: with a 60-second server cache on the call and another on the ticker context it read, a call
-// could arrive with a price about 2 minutes old and drop the strong look every minute with nothing stalled.
-/** The server holds a built call this long (server/tickerLean.ts). */
+// The age our own caching and fetching can add to the price behind a call, so a healthy session never trips the
+// limit above. Review, 2026-12-07: with a 60-second server cache on the call and another on the ticker context it
+// read, a call could arrive with a price about 2 minutes old and drop the strong look every minute with nothing
+// stalled. Second review: the sum must also allow for the time a build and its answer take.
+/** The server holds a built call this long, counted from the end of the build (server/tickerLean.ts). */
 export const LEAN_SERVER_CACHE_MS = 20_000;
 /** A call is built on a quote fetched no longer ago than this (server/tickerContext.ts priceMaxAgeMs; getQuotes maxAgeMs). */
 export const LEAN_PRICE_FETCH_MAX_MS = 20_000;
-/** In the session the card asks for the call this often (TickerReadCard.tsx). */
-export const LEAN_REFETCH_LIVE_MS = 60_000;
-/** The most our caching adds to the price's age before the card asks again: quote, server cache, the card's wait. */
-export const leanCacheAgeWorstMs = (): number => LEAN_PRICE_FETCH_MAX_MS + LEAN_SERVER_CACHE_MS + LEAN_REFETCH_LIVE_MS;
+/** In the session the card asks for the call this often (TickerReadCard.tsx; was 60 seconds). */
+export const LEAN_REFETCH_LIVE_MS = 45_000;
+/**
+ * Time for a build after its price is read and for the answer to reach the card: a wait for a slot in the request
+ * budget (up to 15 seconds) and about 15 seconds more for the rest of the build, the network and a device clock a
+ * few seconds fast. Hand-set. A slower build (a chain request that times out after 30 seconds) can still show the
+ * price as old; the card then says how old, which is true.
+ */
+export const LEAN_LATENCY_ALLOWANCE_MS = 30_000;
+/** The most our caching and fetching add to the price's age before the card's next answer lands. */
+export const leanCacheAgeWorstMs = (): number => LEAN_PRICE_FETCH_MAX_MS + LEAN_SERVER_CACHE_MS + LEAN_REFETCH_LIVE_MS + LEAN_LATENCY_ALLOWANCE_MS;
 /** The tap definition beside the counts: what the strong look needs, and which numbers are hand-set. */
 export const LEAN_STRONG_DEFINITION =
   `The large headline and the badge need all four: a score 30 points or more from 50; grade A (75% or more of the read weight agreeing); at least ${LEAN_POSTER_MIN_READ} of the 14 inputs read; and a live read, meaning the regular session is open and the price behind the call is no more than ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes old. The ${LEAN_POSTER_MIN_READ} inputs and the ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes are hand-set, not fitted to data or tested against what followed. Any other lean is shown smaller. Either way it is a score from stated rules, not a probability.`;
@@ -392,4 +400,32 @@ export function leanDisplay(l: Lean, name: string, w: LeanWhen): LeanDisplay {
     : null;
   const strong = Math.abs(l.score - 50) >= 30 && l.grade === "A" && thin == null && live;
   return { ...base, thin, tier: strong ? "strong" : "moderate", poster: live ? `${name} leans ${l.direction}` : `${name} leaned ${l.direction}`, badge: strong ? `Strong lean ${l.direction} · grade A` : null };
+}
+
+/** What heads the shared picture of the read: its price, its read time and a note under them. */
+export interface LeanShareHead { price: number | null; readLabel: string; priceNote: string | null }
+/**
+ * With a call, the picture is headed by the call's own price and its full Eastern read time, live or not, so the
+ * sentence, the price and the time are about the same read ("time not known" when the feed gave none). The level
+ * lines are measured from the card's price (the latest trade outside regular hours when there is one); when that
+ * is not the call's price the note says which price they are measured from. Without a call, the card's price.
+ */
+export function leanShareHead(i: {
+  /** The call's own price and its read time; null price when no call is shown. */
+  callSpot: number | null; callTimeMs: number | null;
+  /** The price the card's levels are measured from, and its read time. */
+  cardSpot: number | null; cardTimeMs: number | null;
+  /** Set when the card's price is the latest trade outside regular hours. */
+  afterHours: boolean;
+}): LeanShareHead {
+  const fp = (n: number) => (n >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2));
+  if (i.callSpot == null) return { price: i.cardSpot, readLabel: etDayTimeLabel(i.cardTimeMs), priceNote: i.afterHours ? "The price is the latest trade outside regular hours" : null };
+  const measured = i.cardSpot != null && i.cardSpot !== i.callSpot
+    ? `The levels below are measured from ${i.afterHours ? "the latest trade outside regular hours" : "the price the card shows"}, ${fp(i.cardSpot)}${etFullLabel(i.cardTimeMs) ? `, read at ${etFullLabel(i.cardTimeMs)}` : ""}.`
+    : null;
+  return {
+    price: i.callSpot,
+    readLabel: etFullLabel(i.callTimeMs) || "time not known",
+    priceNote: measured ? `This is the price the call was built on. ${measured}` : null,
+  };
 }

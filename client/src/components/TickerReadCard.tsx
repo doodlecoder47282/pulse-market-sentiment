@@ -9,12 +9,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { etDayTimeLabel, etFullLabel } from "@shared/etTime";
+import { etDayTimeLabel } from "@shared/etTime";
 import { rangeOf, roughLine, ROUGH_HIDE_FROM, type RangeBucket } from "@shared/impliedRange";
 import { OFF_EXCHANGE_MIN_PRINTS } from "@shared/offExchange";
 import { activeFlow, type FlowContractIn } from "@shared/tickerFlow";
 import { mapShape, playCard, type HeatCells, type PlaySide } from "@shared/tickerPlay";
-import { leanDisplay, leanLive, leanPlain, LEAN_BAND, LEAN_REFETCH_LIVE_MS, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen, type Vote } from "@shared/tickerLean";
+import { leanDisplay, leanLive, leanPlain, leanShareHead, LEAN_BAND, LEAN_REFETCH_LIVE_MS, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen, type Vote } from "@shared/tickerLean";
 import { isRegularSessionOpen } from "@shared/exchangeCalendar";
 import { levelLine, macroLine, tickerRead, READ_BASIS, type MacroTie, type SourcedLevel, type StrengthRow } from "@shared/tickerRead";
 import ShareImageButtons from "@/components/ShareImageButtons";
@@ -165,7 +165,7 @@ function LeanBlock({ lean, name, when, history, saved, record }: {
       )}
 
       <details className="mt-2 text-[12px] text-muted-foreground" data-testid="ticker-lean-more">
-        <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Every input ({lean.read} of {lean.total} read), and the record of these calls</summary>
+        <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">Every input ({lean.read} of {lean.total} read), and the record of these calls</summary>
         <ul className="mt-1 grid gap-x-6 gap-y-1 md:grid-cols-2" data-testid="ticker-lean-votes">
           {lean.votes.map((v) => (
             <li key={v.key} className="flex items-baseline gap-2">
@@ -205,9 +205,11 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
   const flow = useQuery<{ dataState?: string; note?: string | null; contracts?: FlowContractIn[] }>({ queryKey: ["/api/flow/unusual", symbol], queryFn: get(`/api/flow/unusual?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
   const flowLine = flow.data && flow.data.dataState !== "unavailable" && flow.data.dataState !== "delayed" && Array.isArray(flow.data.contracts) ? `${activeFlow(flow.data.contracts).line}${flow.data.note ? ` Note from the scan: ${flow.data.note}` : ""}` : null;
   const rec = useQuery<{ state: string; saved: Array<{ side: "up" | "down"; readMs: number; trigger: number; stop: number; target: number; outcome: string | null }>; record: { ticker: { sentence: string; saved: number }; all: { sentence: string; saved: number } } | null }>({ queryKey: ["/api/ticker-play-record", symbol], queryFn: get(`/api/ticker-play-record?symbol=${s}`), refetchInterval: 5 * 60_000, staleTime: 2 * 60_000, retry: false });
-  // In the session the call is asked for every minute; the server holds it 20 seconds and builds it on a quote at most
-  // 20 seconds old, so a live read stays inside the 2-minute limit (leanCacheAgeWorstMs). Outside it, every 5 minutes.
-  const lean = useQuery<{ state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: askAgain(isRegularSessionOpen(now) ? LEAN_REFETCH_LIVE_MS : 5 * 60_000, (d) => d?.state === "ok"), staleTime: 30_000, retry: false });
+  // In the session the call is asked for every 45 seconds; the server holds it 20 seconds and builds it on a quote at
+  // most 20 seconds old, so with time for the build and the answer a live read stays inside the 2-minute limit
+  // (leanCacheAgeWorstMs). Outside it, every 5 minutes. A tab brought back to the front asks at once: the interval
+  // pauses while the tab is hidden, and the app's default is not to ask on focus.
+  const lean = useQuery<{ state: string; reason: string | null; spot: number | null; priceTimeMs: number | null; lean: Lean | null; saved: { readMs: number; score: number; direction: string; grade: string | null; outcome: string | null } | null; record: { ticker: string; all: string } | null; history?: { state: string; lines: string[]; priceScore: number } | null }>({ queryKey: ["/api/ticker-lean", symbol], queryFn: get(`/api/ticker-lean?symbol=${s}`), refetchInterval: askAgain(isRegularSessionOpen(now) ? LEAN_REFETCH_LIVE_MS : 5 * 60_000, (d) => d?.state === "ok"), refetchOnWindowFocus: true, staleTime: 30_000, retry: false });
   // A failed later request leaves the earlier answer on screen: say so, with that answer's time.
   const leanWhen: LeanWhen = { priceTimeMs: lean.data?.priceTimeMs ?? null, nowMs: now, heldFromMs: lean.data && lean.isError ? lean.dataUpdatedAt : null };
   const cal = useQuery<Cal>({ queryKey: ["/api/ticker-calendar", symbol], queryFn: get(`/api/ticker-calendar?symbol=${s}`), staleTime: 30 * 60_000, retry: false });
@@ -270,14 +272,9 @@ export default function TickerReadCard({ symbol }: { symbol: string }) {
     const L = lean.data?.lean ?? null;
     const live = leanLive({ ...leanWhen, nowMs: Date.now() });
     const pl = L ? leanPlain(L, name, live) : null;
-    // A past-tense call is dated by its own price: that price and its full date and time head the picture, so the
-    // sentence, the price and the read time are about the same read.
-    const callAt = L && !live ? etFullLabel(lean.data?.priceTimeMs ?? null) : "";
-    const fp = (n: number) => (n >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2));
-    const callSpot = lean.data?.spot ?? null;
-    const head = callAt && callSpot != null
-      ? { price: callSpot, readLabel: callAt, priceNote: ah && ah.price !== callSpot ? `The price behind the call. The latest trade outside regular hours was ${fp(ah.price)}${ah.timeMs ? ` at ${etFullLabel(ah.timeMs)}` : ""}.` : null }
-      : { price: spot, readLabel: etDayTimeLabel(ah?.timeMs ?? ctx.data?.priceTimeMs ?? null), priceNote: ah ? "The price is the latest trade outside regular hours" : null };
+    // The call's own price and full read time head the picture; the note says which price the levels are measured
+    // from when that differs (shared/tickerLean.ts leanShareHead).
+    const head = leanShareHead({ callSpot: L ? lean.data?.spot ?? null : null, callTimeMs: lean.data?.priceTimeMs ?? null, cardSpot: spot, cardTimeMs: ah?.timeMs ?? ctx.data?.priceTimeMs ?? null, afterHours: ah != null });
     return tickerReadShareCard(name, {
       ...head,
       call: L && pl ? { sentence: pl.sentence, score: L.score, direction: L.direction, grade: L.grade, gradeCap: L.gradeCap ?? null, read: L.read, total: L.total, forIt: pl.forIt.map((v) => `${v.name}: ${v.why}`), against: pl.against ? `${pl.against.name}: ${pl.against.why}` : null, change: pl.change } : null,

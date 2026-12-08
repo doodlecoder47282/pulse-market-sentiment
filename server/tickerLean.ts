@@ -148,6 +148,7 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
   if (!KEY_OK.test(key)) return none("unavailable", "not a ticker this can read");
   const hit = _cache.get(key);
   if (hit && nowMs - hit.ts < TTL_MS) return hit.body;
+  const builtFrom = Date.now();
 
   // The price behind the call: a quote fetched no more than 20 seconds ago, not the context's one-minute copy.
   const ctx = await buildTickerContext(key, nowMs, { priceMaxAgeMs: LEAN_PRICE_FETCH_MAX_MS });
@@ -270,7 +271,9 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
   } catch { /* the record never breaks the call */ }
 
   const body: TickerLeanResponse = { state: "ok", symbol: key, reason: null, spot, priceTimeMs: ctx.priceTimeMs, lean, saved, record, history };
-  _cache.set(key, { ts: nowMs, body });
+  // Stamped at the end of the build: a slow build is not born expired, so requests during it do not start more
+  // builds. The build's own time is in leanCacheAgeWorstMs's allowance.
+  _cache.set(key, { ts: nowMs + (Date.now() - builtFrom), body });
   if (_cache.size > 200) _cache.delete(_cache.keys().next().value as string);
   return body;
 }

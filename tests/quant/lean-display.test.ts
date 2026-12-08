@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { leanCacheAgeWorstMs, leanDisplay, leanLive, leanPlain, leanSession, LEAN_LIVE_MAX_AGE_MS, LEAN_PRICE_FETCH_MAX_MS, LEAN_REFETCH_LIVE_MS, LEAN_SERVER_CACHE_MS, LEAN_POSTER_MIN_READ, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen } from "../../shared/tickerLean";
+import { leanCacheAgeWorstMs, leanDisplay, leanLive, leanPlain, leanSession, leanShareHead, LEAN_LATENCY_ALLOWANCE_MS, LEAN_LIVE_MAX_AGE_MS, LEAN_PRICE_FETCH_MAX_MS, LEAN_REFETCH_LIVE_MS, LEAN_SERVER_CACHE_MS, LEAN_POSTER_MIN_READ, LEAN_STRONG_DEFINITION, type Lean, type LeanWhen } from "../../shared/tickerLean";
 import { etFullLabel } from "../../shared/etTime";
 
 const lean = (o: Partial<Lean>): Lean => ({ score: 50, direction: "none", grade: null, agreement: null, votes: [], read: 11, total: 14, headline: "", note: "", ...o });
@@ -135,19 +135,22 @@ test("the card draws the three looks, passes the read time, and keeps its wordin
 });
 
 // Review, 2026-12-07: two stacked 60-second caches (the call and the ticker context it read) let a call arrive with a
-// price about 2 minutes old, so the strong look dropped every minute with nothing stalled. Our own caching must
-// leave room inside the live limit.
-test("our caching alone can never push a healthy session's price past the live limit", () => {
-  assert.equal(leanCacheAgeWorstMs(), LEAN_PRICE_FETCH_MAX_MS + LEAN_SERVER_CACHE_MS + LEAN_REFETCH_LIVE_MS);
-  assert.equal(leanCacheAgeWorstMs(), 100_000);
-  assert.ok(leanCacheAgeWorstMs() < LEAN_LIVE_MAX_AGE_MS, `${leanCacheAgeWorstMs()} ms of caching against a ${LEAN_LIVE_MAX_AGE_MS} ms limit`);
-  // The worst case, walked through: a quote fetched 20 s before the build, the built call held 20 s, the card's minute.
-  const quoteAt = NOW - LEAN_PRICE_FETCH_MAX_MS - LEAN_SERVER_CACHE_MS - LEAN_REFETCH_LIVE_MS + 1;
-  assert.equal(leanLive({ priceTimeMs: quoteAt, nowMs: NOW }), true, "still live just before the card asks again");
+// price about 2 minutes old, so the strong look dropped every minute with nothing stalled. Second review: the sum
+// must allow for the build and the answer's time too. Our own caching and fetching must leave room inside the limit.
+test("our caching and fetching can never push a healthy session's price past the live limit", () => {
+  assert.equal(leanCacheAgeWorstMs(), LEAN_PRICE_FETCH_MAX_MS + LEAN_SERVER_CACHE_MS + LEAN_REFETCH_LIVE_MS + LEAN_LATENCY_ALLOWANCE_MS);
+  assert.equal(leanCacheAgeWorstMs(), 115_000);
+  assert.ok(leanCacheAgeWorstMs() < LEAN_LIVE_MAX_AGE_MS, `${leanCacheAgeWorstMs()} ms against a ${LEAN_LIVE_MAX_AGE_MS} ms limit`);
+  assert.ok(LEAN_LATENCY_ALLOWANCE_MS >= 15_000 + 15_000, "the allowance covers a full wait for a budget slot (15 s) and 15 s more");
+  // The worst case, walked through: a quote fetched 20 s before the build, the build and the answer, the call held
+  // 20 s after its build, the card's 45 s: still live just before the next answer lands.
+  const quoteAt = NOW - leanCacheAgeWorstMs() + 1;
+  assert.equal(leanLive({ priceTimeMs: quoteAt, nowMs: NOW }), true);
   const card = readFileSync(new URL("../../client/src/components/TickerReadCard.tsx", import.meta.url), "utf8");
-  assert.match(card, /isRegularSessionOpen\(now\) \? LEAN_REFETCH_LIVE_MS : 5 \* 60_000/, "the card asks every LEAN_REFETCH_LIVE_MS in the session");
+  assert.match(card, /isRegularSessionOpen\(now\) \? LEAN_REFETCH_LIVE_MS : 5 \* 60_000, \(d\) => d\?\.state === "ok"\), refetchOnWindowFocus: true,/, "the card asks every LEAN_REFETCH_LIVE_MS in the session, and at once when its tab comes back");
   const server = readFileSync(new URL("../../server/tickerLean.ts", import.meta.url), "utf8");
   assert.match(server, /const TTL_MS = LEAN_SERVER_CACHE_MS;/, "the server holds a call LEAN_SERVER_CACHE_MS");
+  assert.match(server, /_cache\.set\(key, \{ ts: nowMs \+ \(Date\.now\(\) - builtFrom\), body \}\);/, "counted from the end of the build");
   assert.match(server, /buildTickerContext\(key, nowMs, \{ priceMaxAgeMs: LEAN_PRICE_FETCH_MAX_MS \}\)/, "the call is built on a fresh quote");
   const ctx = readFileSync(new URL("../../server/tickerContext.ts", import.meta.url), "utf8");
   assert.match(ctx, /maxAge == null \|\| nowMs - hit\.priceReadMs <= maxAge/, "a held context is reused only when its quote is fresh enough");
@@ -156,10 +159,24 @@ test("our caching alone can never push a healthy session's price past the live l
   assert.match(schwab, /hit\.expiresAt > Date\.now\(\) && \(opts\?\.maxAgeMs == null \|\| Date\.now\(\) - hit\.fetchedAt <= opts\.maxAgeMs\)/, "the quote cache honours the caller's age limit");
 });
 
-test("the share picture dates a past-tense call by its own price, with the full date", () => {
+test("the shared picture is headed by the call's own price and full read time, live or not", () => {
+  const T = at("2026-12-11T20:59:00Z");
+  assert.equal(etFullLabel(T), "3:59 PM Eastern, Friday, December 11, 2026");
+  // Live, the card's price the same as the call's: no note.
+  assert.deepEqual(leanShareHead({ callSpot: 182.4, callTimeMs: T, cardSpot: 182.4, cardTimeMs: T, afterHours: false }),
+    { price: 182.4, readLabel: "3:59 PM Eastern, Friday, December 11, 2026", priceNote: null });
+  // Out of hours: the head is the call's price; the note says which price the levels are measured from, in full sentences.
+  const ah = leanShareHead({ callSpot: 182.4, callTimeMs: T, cardSpot: 181.1, cardTimeMs: at("2026-12-11T23:10:00Z"), afterHours: true });
+  assert.equal(ah.price, 182.4);
+  assert.equal(ah.readLabel, "3:59 PM Eastern, Friday, December 11, 2026");
+  assert.equal(ah.priceNote, "This is the price the call was built on. The levels below are measured from the latest trade outside regular hours, 181.10, read at 6:10 PM Eastern, Friday, December 11, 2026.");
+  // No price time from the feed: said, never the card's time beside the call.
+  assert.equal(leanShareHead({ callSpot: 182.4, callTimeMs: null, cardSpot: 182.4, cardTimeMs: T, afterHours: false }).readLabel, "time not known");
+  // No call: the card's price and time, as before.
+  assert.deepEqual(leanShareHead({ callSpot: null, callTimeMs: null, cardSpot: 181.1, cardTimeMs: T, afterHours: true }),
+    { price: 181.1, readLabel: "Dec 11, 3:59 PM ET", priceNote: "The price is the latest trade outside regular hours" });
   const card = readFileSync(new URL("../../client/src/components/TickerReadCard.tsx", import.meta.url), "utf8");
-  assert.match(card, /const callAt = L && !live \? etFullLabel\(lean\.data\?\.priceTimeMs \?\? null\) : "";/);
-  assert.match(card, /\{ price: callSpot, readLabel: callAt,/);
-  assert.match(card, /lg:min-h-\[24px\]">What the large headline needs<\/summary>/, "a 24 px tap target on wide screens too");
-  assert.equal(etFullLabel(at("2026-12-11T20:59:00Z")), "3:59 PM Eastern, Friday, December 11, 2026");
+  assert.match(card, /const head = leanShareHead\(\{ callSpot: L \? lean\.data\?\.spot \?\? null : null, callTimeMs: lean\.data\?\.priceTimeMs \?\? null, cardSpot: spot,/);
+  assert.match(card, /lg:min-h-\[24px\]">What the large headline needs<\/summary>/, "24 px tap targets on wide screens too");
+  assert.match(card, /lg:min-h-\[24px\]">Every input \(/);
 });
