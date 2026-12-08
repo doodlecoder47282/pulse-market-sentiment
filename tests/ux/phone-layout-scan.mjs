@@ -27,13 +27,14 @@ const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
 
-// The owner's row first; then the longest wording each part can take, a four-figure strike with a fraction, and a call.
+// The owner's row first; then the longest wording each part can take and a call. Every strike within 50% of the
+// price: a farther one gets no tier (shared/tickerFlow.ts FAR_STRIKE_NOTE).
 const day = new Date().toISOString().slice(0, 10);
 const FLOW_SAMPLE = {
   provider: "schwab", symbol: "SPY", spot: 724.1, asOf: Math.floor(Date.now() / 1000), dataState: "ok",
   contracts: [
     { type: "P", strike: 723, expiration: day, dte: 0, volume: 236135, openInterest: 4107, volOiRatio: 57.5, isNewStrike: false, notional: 76743875, tag: "BELOW_BID", sideKnown: true },
-    { type: "C", strike: 6825.5, expiration: "2027-01-15", dte: 39, volume: 1204550, openInterest: 0, volOiRatio: 0, isNewStrike: true, notional: 1234567890, tag: "ABOVE_ASK", sideKnown: true },
+    { type: "C", strike: 760, expiration: "2027-01-15", dte: 39, volume: 1204550, openInterest: 0, volOiRatio: 0, isNewStrike: true, notional: 1234567890, tag: "ABOVE_ASK", sideKnown: true },
     { type: "C", strike: 725, expiration: day, dte: 0, volume: 188020, openInterest: 9120, volOiRatio: 20.6, isNewStrike: false, notional: 41364400, tag: "AT_ASK", sideKnown: true },
     { type: "P", strike: 720, expiration: "2026-12-18", dte: 11, volume: 72240, openInterest: 12040, volOiRatio: 6.0, isNewStrike: false, notional: 31063200, tag: "AT_BID", sideKnown: true },
     { type: "C", strike: 730, expiration: "2026-12-31", dte: 24, volume: 31877, openInterest: 15020, volOiRatio: 2.1, isNewStrike: false, notional: 9881870, tag: "AT_BID", sideKnown: true },
@@ -201,15 +202,15 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { w
       toggle: (document.querySelector('[data-testid="ticker-flow-method"] summary') || {}).textContent || "",
       tierLines: Array.from(document.querySelectorAll('[data-testid="ticker-flow-row"]')).map((r) => ({ head: (r.querySelector('[data-testid="ticker-flow-row-head"]') || {}).textContent?.trim() || "", tier: (r.querySelector('[data-testid="ticker-flow-row-tier"]') || {}).textContent?.replace(/\s+/g, " ").trim() || "" })),
     }));
-    // Tiers on the sample (review, 2026-12-07): the $1.23B new-strike call and the 720 put stand out; the $912K
+    // Tiers on the sample (review, 2026-12-07): the $1.23B new-strike 760 call and the 720 put stand out; the $912K
     // put on 410 open interest and the two same-day rows near the price are routine. A same-day reason says what
     // was checked and never "near the close".
     const tierOf = (head) => (rowCtx.tierLines.find((x) => x.head === head) || {}).tier || "";
     const tiersOk = rowCtx.tiers.filter((t) => t === "stands-out").length === 2 && rowCtx.tiers.filter((t) => t === "routine").length === 3
-      && /^STANDS OUT · later expiry · new strike: no open interest before this session · last trade at or beyond the ask$/.test(tierOf("SPY 6,825.5 call"))
+      && /^STANDS OUT · later expiry · new strike: no open interest before this session · last trade at or beyond the ask$/.test(tierOf("SPY 760 call"))
       && /^STANDS OUT · later expiry · 6\.0x its open interest of 12,040 · last trade at or beyond the bid$/.test(tierOf("SPY 720 put"))
       && /^ROUTINE · under \$1\.00M · small open interest \(410\)$/.test(tierOf("SPY 700 put"))
-      && ["SPY 723 put", "SPY 725 call"].every((hd) => /^ROUTINE · expires today, within 1% of the price( · read (late in the session|after the close) \(\d{1,2}:\d{2} [AP]M\))?$/.test(tierOf(hd)))
+      && ["SPY 723 put", "SPY 725 call"].every((hd) => /^ROUTINE · expires today, within 1% of the price( · read (late in the session|after the close) \(\d{1,2}:\d{2} [AP]M\)| · read on a day the market was closed)?$/.test(tierOf(hd)))
       && !rowCtx.tierLines.some((x) => /near the close/.test(x.tier))
       && /^2 rows stand out\. 3 routine rows below\.$/.test(rowCtx.summary.trim()) && /^Stands out: expires later/.test(rowCtx.rules.trim()) && rowCtx.toggle.trim() === "How rows are marked";
     const ctxOk = rowCtx.groups.join(",") === "later,today" && rowCtx.heads.every((h) => /^SPY [\d,.]+ (call|put)$/.test(h)) && /SPY 724\.10/.test(rowCtx.price) && /(above|below) SPY 724\.10 \(\d+\.\d%\)/.test(rowCtx.expiry) && rowCtx.notPick

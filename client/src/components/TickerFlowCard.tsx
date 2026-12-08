@@ -79,11 +79,14 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                         {/* A stands-out row gives its multiple and last trade on its tier line: said once. */}
                         {r.volume.toLocaleString("en-US")} traded{r.each != null ? ` at about $${r.each.toFixed(2)} each` : ""}{out ? "" : ` · ${r.against}${r.lastTrade ? ` · ${r.lastTrade}` : ""}`}
                       </span>
-                      {t.word && (
+                      {t.word ? (
                         <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] leading-4 ${out ? "text-amber-300" : "text-muted-foreground"}`}>
                           <span className="font-mono text-[11px] font-semibold tracking-wider">{t.word}</span> · {t.reason}
                         </span>
-                      )}
+                      ) : t.reason ? (
+                        // No tier, a note: a strike more than 50% from the price (shared/tickerFlow.ts FAR_STRIKE_NOTE).
+                        <span data-testid="ticker-flow-row-note" className="order-5 col-span-2 min-w-0 text-[12px] leading-4 text-amber-300">{t.reason}</span>
+                      ) : null}
                     </li>
                     );
                   })}

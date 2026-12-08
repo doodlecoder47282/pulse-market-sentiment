@@ -1395,6 +1395,12 @@ Review fixes, same day (PR #338). The tier rules in the two bullets above are re
 - Flow rows: the detail and tier lines are set on a 16 px line (they took the card's 18 px), so a row with a two-line reason stays under the 160 px limit (CI measured 158 px at 390 px with the longer reasons).
 - CI, every tab at 390 px with everything opened: now a gate, not a report. Its first gated run found one thing: the Models reliability tiles ("0-43 · n=5") were 70 to 77 px wide; each tile is now at least 96 px. A text block under 80 px wide holding more than 3 words (the same rule as the flow rows; it was "on 3 or more lines") or two texts drawn over each other fails the step, and so does a tab that could not be opened.
 
+Re-review, same day (PR #338):
+- **A contracts floor for STANDS OUT: at least 5,000 traded, whatever the base** (the old floor: open interest 1,000 at 5x). Dropping the open-interest floor had let small trades through: a deep in-the-money contract reaches $1.00M on the scan's 100-contract minimum. Probes, 39 days out, last trade at the ask: SPY 600 call, 100 traded on open interest 12, $1.26M, was STANDS OUT, now no word; the same as a new strike, now no word; SPY 760 call, 2,000 traded at about $5 on 300, $1.0M, now no word. Still standing out: $1.23B on 1,204,550 contracts (new strike), $40M on 20,000 over 450, $25M on 50,000 (new strike). The card's one-line rules now read "Stands out: expires later, $1.00M or more, 5,000+ contracts, at least 5x its open interest (or none before this session), last trade at or beyond the bid or ask. ..."
+- **"Late in the session" by the exchange calendar** (`shared/exchangeCalendar.ts`), not the clock: the session's last 2 hours, so from 11:00 AM on a 1:00 PM early-close day (Friday, November 27 and Thursday, December 24, 2026); "read after the close (1:00 PM)" from that day's close; "read on a day the market was closed" on a weekend or holiday.
+- **A strike more than 50% from the price gets no tier** and the note "strike far from the price: check the data" (hand-set; stated on the card). With no price in the read the guard cannot measure and the rules apply as before.
+- CI's sample strike "SPY 6,825.5 call" (842.6% from the price) is now "SPY 760 call" (5.0% above SPY 724.10).
+
 
 ## 2026-12-07, into the close
 
