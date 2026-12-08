@@ -76,6 +76,8 @@ jobs:
           FULL=1
           if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/heads/feat/* ]]; then FULL=0; fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.full }}" = "false" ]; then FULL=0; fi
+          # TEMPORARY (targeted-run proof, removed before review): a push may name its diff base in a trailer.
+          T=$(git log -1 --format=%B | sed -n 's/^CI-Plan-Base: \([0-9a-f]\{7,40\}\)$/\1/p' | head -1); [ -n "$T" ] && PLAN_BASE="$T"
           BASE_REF="${PLAN_BASE:-origin/main}"
           node .github/ci/tab-plan.mjs --full "$FULL" --base "$(git rev-parse -q --verify "$BASE_REF^{commit}" || true)" --out rep
       - name: Production build (head and base)
