@@ -86,7 +86,7 @@ export default function TradeEnvironmentStrip() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         data-testid="trade-environment-toggle"
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left sm:gap-3 sm:px-4"
+        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-left sm:gap-x-3 sm:px-4"
       >
         <span
           className={`shrink-0 rounded border px-2 py-0.5 font-mono text-[11px] font-bold tracking-widest ${st.chip}`}
@@ -107,12 +107,15 @@ export default function TradeEnvironmentStrip() {
         {/* Straight alpha (owner, 2026-12-08): the state chip alone. The hand-set index (a number from fixed points,
             not fitted to outcomes) and its sentence are in the Details, with the drivers. */}
         {readAtChip(data.asOf) && <span className="shrink-0 font-mono text-[11px] text-muted-foreground" data-testid="trade-environment-read-at">{readAtChip(data.asOf)}</span>}
-        <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{open ? "Hide details" : "Details"}</span>
+        {/* The label and the chevron stay together, so a narrow screen wraps them as one (UX audit, phone-se, run
+            48046564883: "UNAVAILABLE", "DEGRADED" and the read time pushed the chevron off the right edge). */}
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">{open ? "Hide details" : "Details"}
         {open ? (
           <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         ) : (
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         )}
+        </span>
       </button>
 
       {open && (
