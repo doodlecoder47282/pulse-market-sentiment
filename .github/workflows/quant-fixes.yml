@@ -1020,9 +1020,11 @@ jobs:
                     if (cover < 0.54) {
                       const tid = el.closest("[data-testid]");
                       bare.push(`${el.tagName.toLowerCase()}${el.ownerSVGElement ? "(svg)" : ""} "${(el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 36)}" in ${tid ? tid.getAttribute("data-testid") : "?"} cover ${cover.toFixed(2)}`);
+                      // The first one with its ancestors (tag, classes, background, a ::before underlay), to say why it is bare.
+                      if (bare.length === 1) { const chain = []; for (let p = el.parentElement; p && p !== shell && chain.length < 8; p = p.parentElement) { const u = getComputedStyle(p, "::before"); chain.push(`${p.tagName.toLowerCase()}.${String(p.className).slice(0, 60)} bg=${getComputedStyle(p).backgroundColor}${u.content !== "none" ? ` before=${u.backgroundColor}/z${u.zIndex}` : ""}`); } bare.push("chain: " + chain.join(" < ")); }
                     }
                   }
-                  return { n, bare: bare.length, samples: bare.slice(0, 8) };
+                  return { n, bare: bare.filter((x) => !x.startsWith("chain: ")).length, samples: bare.slice(0, 9) };
                 });
                 glassBare += r.bare;
                 console.log(`${r.bare ? "FAIL" : "PASS"} no text straight on the backdrop at ${vp.width}px ${t} (${opened} detail sections opened): ${r.bare} of ${r.n}` + (r.bare ? " " + JSON.stringify(r.samples) : ""));

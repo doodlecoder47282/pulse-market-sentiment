@@ -1673,6 +1673,12 @@ html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-
 :where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface))) > :is(button, [type="button"], [role="button"]):where(:not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
   background-color: hsl(var(--background) / var(--bc-a-surface));
 }
+/* The "More detail" toggle (QuickDetails.tsx) always carries its own plate on glass, whatever holds it: CI found it bare
+   on the Heatseeker and Regime tabs once their sections were open, where the structural rules above did not reach it.
+   Inside a card it is a second, quiet layer of the page colour. */
+:where(html:not([data-glass="solid"]) .batcave-shell) .bc-quick-toggle {
+  background-color: hsl(var(--background) / var(--bc-a-surface));
+}
 /* A plain plate gets 4 px of the same colour around it, so words do not touch its edge (no layout change). */
 :where(html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-glass-card, .bg-card, .bc-surface)) > :not(.bc-glass-card, .bg-card, .bc-surface, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, [class*=" bg-"], [class^="bg-"]):not(:has(.bc-glass-card, .bg-card, .bc-surface)):not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
   box-shadow: 0 0 0 4px hsl(var(--background) / var(--bc-a-surface));
