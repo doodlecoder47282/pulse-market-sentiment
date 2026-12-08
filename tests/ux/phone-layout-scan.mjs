@@ -29,7 +29,9 @@ const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk"
 
 // The owner's row first; then the longest wording each part can take and a call. Every strike within 50% of the
 // price: a farther one gets no tier (shared/tickerFlow.ts FAR_STRIKE_NOTE).
-const day = new Date().toISOString().slice(0, 10);
+// Today in New York, not UTC: after 7:00 PM Eastern the UTC date is already tomorrow (CI printed "expires Dec 8"
+// on a read of Dec 7, 7:13 PM ET).
+const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const FLOW_SAMPLE = {
   provider: "schwab", symbol: "SPY", spot: 724.1, asOf: Math.floor(Date.now() / 1000), dataState: "ok",
   contracts: [
