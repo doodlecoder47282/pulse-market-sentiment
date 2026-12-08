@@ -1,0 +1,215 @@
+// The CI plan (.github/ci/tab-plan.mjs): which tabs a feature-branch push sweeps, and the shards that run every
+// check. A wrong map would skip a tab that changed, so each way it can go wrong plans the full sweep instead.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const repo = new URL("../../", import.meta.url).pathname;
+const plan = await import(new URL("../../.github/ci/tab-plan.mjs", import.meta.url).href);
+const src = (p: string) => readFileSync(path.join(repo, p), "utf8");
+
+// A copy of the client and shared code to change, so each case plans against a tree that differs in one way.
+function tree(edit: (root: string) => void): string {
+  const root = mkdtempSync(path.join(tmpdir(), "tab-plan-"));
+  mkdirSync(path.join(root, "client"), { recursive: true });
+  cpSync(path.join(repo, "client/src"), path.join(root, "client/src"), { recursive: true });
+  cpSync(path.join(repo, "shared"), path.join(root, "shared"), { recursive: true });
+  mkdirSync(path.join(root, "server"), { recursive: true });
+  edit(root);
+  return root;
+}
+const write = (root: string, f: string, text: string) => { mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); writeFileSync(path.join(root, f), text); };
+const prepend = (root: string, f: string, text: string) => write(root, f, text + readFileSync(path.join(root, f), "utf8"));
+
+test("every tab root resolves and is drawn only inside its own tab's section of the dashboard", () => {
+  assert.deepEqual(plan.rootProblems(repo), []);
+  const p = plan.planFor(["client/src/components/CosmosPanel.tsx"], repo);
+  assert.equal(p.full, false);
+  assert.deepEqual(p.tabs, ["cosmos"]);
+});
+
+test("a root drawn in another tab's section plans the full sweep (GexChart, a Signals root, put in Regime)", () => {
+  const root = tree((r) => {
+    const f = path.join(r, "client/src/pages/dashboard.tsx");
+    const s = readFileSync(f, "utf8");
+    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />';
+    assert.ok(s.includes(anchor), "the Regime section's widget stack is where the test puts the chart");
+    writeFileSync(f, s.replace(anchor, `${anchor}\n            <GexChart />`));
+  });
+  try {
+    assert.match(plan.rootProblems(root).join("\n"), /draws <GexChart> .* in the regime tab/);
+    const p = plan.planFor(["client/src/components/GexChart.tsx"], root);
+    assert.equal(p.full, true);
+    assert.equal(p.tabs.length, 12);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// The reviewer's adversarial dashboards (2026-12-08): each places a Signals root (GexChart, TodayCard) where the
+// section reading cannot tell which single tab shows it, so a diff to that root must plan the full sweep.
+const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />';
+const SHELL = "          {/* ── Outlook tab (lazy)"; // between the tab sections: the shell
+const inRegime = (snip: string) => (s: string) => s.replace(REGIME, `${REGIME}\n${snip}`);
+const atShell = (snip: string) => (s: string) => s.replace(SHELL, `${snip}\n${SHELL}`);
+const ADVERSARIAL: Record<string, (s: string) => string> = {
+  "an alias, const GexAlias = GexChart, drawn in Regime": (s) => inRegime("            <GexAlias />")(s.replace("const BreadthCard = lazy", "const GexAlias = GexChart;\nconst BreadthCard = lazy")),
+  "a prop, component={GexChart}, in Regime": (s) => inRegime("            <Render component={GexChart} />")(s + "\nfunction Render({ component: C }: any) { return <C />; }\n"),
+  "createElement(GexChart) in Regime": inRegime("            {createElement(GexChart)}"),
+  "drawn in Signals and in Regime": inRegime("            <GexChart />"),
+  "a multi-line ternary across Signals and Regime": atShell(`          {activeTab === "signals" ? (
+            <TodayCard />
+          ) : activeTab === "regime" ? (
+            <GexChart />
+          ) : null}`),
+  "the inverted &&: activeTab !== signals && (...)": atShell(`          {activeTab !== "signals" && (
+            <GexChart />
+          )}`),
+  "the inverted hidden: hidden={activeTab === signals}": atShell(`          <div hidden={activeTab === "signals"}>
+            <GexChart />
+          </div>`),
+  "an or: (signals || regime) && (...)": atShell(`          {(activeTab === "signals" || activeTab === "regime") && (
+            <GexChart />
+          )}`),
+  "a ternary's else branch: signals ? null : (...)": atShell(`          {activeTab === "signals" ? null : (
+            <GexChart />
+          )}`),
+  "one line in the shell: {activeTab === regime && <GexChart />}": atShell(`          {activeTab === "regime" && <GexChart />}`),
+  "JSX kept in a variable, drawn in Regime": (s) => inRegime("            {gexEl}")(s.replace("  const { activeTab, setActiveTab } = useTickers();", "  const { activeTab, setActiveTab } = useTickers();\n  const gexEl = <GexChart />;")),
+  // Second review (adv3): what the comment and string blanking, the tag and the name patterns could miss.
+  "C: a tag split over lines, <GexChart then its props, in Regime": inRegime("            <GexChart\n              compact\n            />"),
+  "D: accept=\"image/*\" before the tag, in Regime": inRegime('            <input type="file" accept="image/*" />\n            <GexChart />'),
+  "E: an odd double quote in JSX text, 13\" iPad, then the tag": inRegime('            <span>13" iPad</span> <GexChart size="sm" />'),
+  "F: a backtick in JSX text, then the tag lines later": inRegime("            <p>Press ` to toggle</p>\n            <GexChart />"),
+  "G: // in JSX text before the tag on the same line": inRegime("            <span>a // b</span><GexChart />"),
+  "H: a namespace import, import * as GexNS": (s) => inRegime("            <GexNS.default />")(s.replace("const GexChart = lazy", 'import * as GexNS from "@/components/GexChart";\nconst GexChart = lazy')),
+  "J: an alias split over lines, const G2 =\\n  GexChart;": (s) => inRegime("            <G2 />")(s.replace("const BreadthCard = lazy", "const G2 =\n  GexChart;\nconst BreadthCard = lazy")),
+  "K: a multi-line array [\\n  GexChart,\\n] mapped in Regime": (s) => inRegime("            {PANELS.map((P, i) => <P key={i} />)}")(s.replace("const BreadthCard = lazy", "const PANELS = [\n  GexChart,\n  CanaryStrip,\n];\nconst BreadthCard = lazy")),
+};
+for (const [name, edit] of Object.entries(ADVERSARIAL)) {
+  test(`a root the section reading cannot place plans the full sweep: ${name}`, () => {
+    const root = tree((r) => {
+      const f = path.join(r, "client/src/pages/dashboard.tsx");
+      const s = readFileSync(f, "utf8");
+      assert.ok(s.includes(REGIME) && s.includes(SHELL), "the anchors the cases are written against");
+      const out = edit(s);
+      assert.notEqual(out, s, "the case changed the dashboard");
+      writeFileSync(f, out);
+    });
+    try {
+      assert.ok(plan.rootProblems(root).length > 0);
+      for (const f of ["client/src/components/GexChart.tsx", "client/src/components/TodayCard.tsx"]) assert.equal(plan.planFor([f], root).full, true, f);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+}
+
+test("a helper imported by name from a root module and called in the shell plans the full sweep", () => {
+  const root = tree((r) => {
+    const f = path.join(r, "client/src/pages/dashboard.tsx");
+    let s = readFileSync(f, "utf8");
+    const imp = 'import TodayCard from "@/components/TodayCard";';
+    assert.ok(s.includes(imp));
+    s = s.replace(imp, 'import TodayCard, { todayBadge } from "@/components/TodayCard";')
+      .replace("  const { activeTab, setActiveTab } = useTickers();", "  const { activeTab, setActiveTab } = useTickers();\n  const badge = todayBadge();\n  todayBadge();");
+    writeFileSync(f, s);
+    const t = path.join(r, "client/src/components/TodayCard.tsx");
+    writeFileSync(t, readFileSync(t, "utf8") + '\nexport function todayBadge() { return "x"; }\n');
+  });
+  try {
+    assert.match(plan.rootProblems(root).join("\n"), /names todayBadge .* outside a JSX tag/);
+    assert.equal(plan.planFor(["client/src/components/TodayCard.tsx"], root).full, true);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a tab root that no longer resolves plans the full sweep", () => {
+  const root = tree((r) => rmSync(path.join(r, "client/src/components/NewsPanel.tsx")));
+  try {
+    assert.match(plan.rootProblems(root).join("\n"), /NewsPanel \(news\) does not resolve/);
+    assert.equal(plan.planFor(["client/src/components/CosmosPanel.tsx"], root).full, true);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a .js specifier names the .ts source: shared code the server imports that way plans the full sweep", () => {
+  const add = (r: string) => {
+    write(r, "shared/ciPlanProbe.ts", "export const probe = 1;\n");
+    prepend(r, "client/src/components/CosmosPanel.tsx", 'import { probe } from "@shared/ciPlanProbe.js";\n');
+  };
+  const clientOnly = tree(add);
+  const withServer = tree((r) => { add(r); write(r, "server/routes.ts", 'import { probe } from "../shared/ciPlanProbe.js";\nexport const x = probe;\n'); });
+  try {
+    assert.deepEqual(plan.planFor(["shared/ciPlanProbe.ts"], clientOnly).tabs, ["cosmos"], "reached from Cosmos through the .js name");
+    const p = plan.planFor(["shared/ciPlanProbe.ts"], withServer);
+    assert.equal(p.full, true);
+    assert.match(p.why.join("\n"), /server or a scan also uses/);
+  } finally { for (const r of [clientOnly, withServer]) rmSync(r, { recursive: true, force: true }); }
+});
+
+test("a plain stylesheet plans the full sweep wherever it is imported; a CSS module does not", () => {
+  const root = tree((r) => {
+    write(r, "client/src/components/cosmos-extra.css", ".x { color: red; }\n");
+    write(r, "client/src/components/cosmos.module.css", ".y { color: blue; }\n");
+    prepend(r, "client/src/components/CosmosPanel.tsx", 'import "./cosmos-extra.css";\nimport s from "./cosmos.module.css";\n');
+  });
+  try {
+    const p = plan.planFor(["client/src/components/cosmos-extra.css"], root);
+    assert.equal(p.full, true);
+    assert.match(p.why.join("\n"), /global stylesheet/);
+    assert.deepEqual(plan.planFor(["client/src/components/cosmos.module.css"], root).tabs, ["cosmos"]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("docs and unit tests touch no tab; the workflow, the server and the scans plan the full sweep", () => {
+  assert.deepEqual(plan.planFor(["docs/NEXT_STEPS.md", "tests/quant/ci-tab-plan.test.ts"], repo).tabs, []);
+  for (const f of [".github/workflows/quant-fixes.yml", "server/routes.ts", "tests/ux/phone-layout-scan.mjs", "client/src/index.css", "client/src/components/ui/card.tsx"]) {
+    assert.equal(plan.planFor([f], repo).full, true, f);
+  }
+});
+
+test("the full-sweep shards run every check: every demo part, every scan part, the API checks, chart levels and all UX viewports", () => {
+  const full = plan.shardsFor(plan.TABS);
+  const list = (k: string) => new Set(full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
+  const flag = (k: string) => full.filter((s: Record<string, string>) => s[k] === "1").length;
+  // Demo parts: the workflow's own list of parts.
+  const wf = src(".github/workflows/quant-fixes.yml");
+  const demoKnown = JSON.parse(wf.match(/if \(!(\[[^\]]+\])\.includes\(x\)\) console\.log\("FAIL unknown demo part "/)![1]);
+  assert.deepEqual([...list("demo_parts")].sort(), [...demoKnown].sort());
+  for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(list("demo_parts").has(p), p);
+  // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
+  const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
+  assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
+  for (const p of ["A", "A2", "A3", "B", "C", "C2"]) assert.ok(list("scan_parts").has(p), p);
+  // UX viewports: the audit's own list.
+  const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
+  assert.equal(uxKnown.length, 7);
+  assert.deepEqual([...list("ux_viewports")].sort(), [...uxKnown].sort());
+  assert.equal(flag("smoke"), 1, "the demo API checks run once");
+  assert.equal(flag("chart_levels"), 1, "the chart levels run once");
+  assert.equal(flag("desktop_shots"), 1, "the desktop screenshots run once");
+  // The base build (the before count) is served exactly where a word-budget part runs: Part C (Heatseeker) and
+  // Part C2 (Signals, #351).
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => x === "C" || x === "C2"), `${s.shard} base_demo`);
+  // Every part runs in exactly one shard.
+  for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
+    const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
+    assert.equal(all.length, new Set(all).size, `${k} run once each`);
+  }
+  for (const s of full) assert.ok(s.kind === "demo" || s.kind === "ux", `${s.shard} kind ${s.kind}`);
+  for (const s of plan.shardsFor([])) assert.ok(s.kind === "demo" || s.kind === "ux", `${s.shard} kind ${s.kind}`);
+  for (const s of full) for (const k of ["scan_tabs", "ux_tabs"]) if (s[k]) assert.equal(s[k], plan.TABS.join(","), `${s.shard} ${k}`);
+});
+
+test("a targeted plan with no tab touched still runs every check that is not a tab sweep", () => {
+  const none = plan.shardsFor([]);
+  const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
+  for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C"]) assert.ok(parts("scan_parts").has(p), p);
+  assert.ok(!parts("scan_parts").has("B"));
+  assert.equal(parts("ux_viewports").size, 0);
+  assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);
+  assert.equal(none.filter((s: Record<string, string>) => s.chart_levels === "1").length, 1);
+});
+
+test("the phone scan refuses a part it does not know", () => {
+  const scan = src("tests/ux/phone-layout-scan.mjs");
+  assert.match(scan, /for \(const x of PARTS\) if \(!KNOWN_PARTS\.includes\(x\)\) \{ console\.log\(`FAIL phone scan: unknown part/);
+});

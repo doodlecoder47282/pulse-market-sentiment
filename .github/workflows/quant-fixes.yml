@@ -3,27 +3,58 @@ name: Batcave quant fixes check
 # Type-check, build, quant tests, and a route-by-route regression comparison
 # between origin/main (base) and this branch (head). The report is pushed to
 # the ci-reports-quant branch because agent sessions cannot read Actions logs.
+#
+# The work runs as parallel jobs (2026-12-08; one serial job took 35 to 45 minutes):
+#   build   head and base builds, the route regression, and the plan (.github/ci/tab-plan.mjs)
+#   types   the per-file type check, head against base, and its gate
+#   quant   the full quant suite
+#   ui      the browser checks, one runner per shard (the shards are listed in the plan): the demo API checks,
+#           the demo feature checks, the glass checks, the phone scan (Parts A, A2, B, C), the UX audit,
+#           the chart levels and the desktop screenshots
+#   check   gathers every job's report, pushes it to ci-reports-quant, and passes only when every job passed;
+#           its name, "check", is the one status this workflow has always reported.
+# On a push to a feat/** branch the tab-by-tab sweeps (phone sweep Part B, UX audit, desktop screenshots) cover
+# only the tabs the branch's diff against origin/main touches; a change to anything shared or unmapped sweeps
+# every tab. Every other check runs on every push. main, quant-fixes and workflow_dispatch (full=true, the
+# default) sweep every tab: run it once on the reviewed head before merging.
 
 on:
   push:
     branches: [main, quant-fixes, "feat/**"]
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Sweep every tab (false: only the tabs this branch touches)"
+        type: boolean
+        default: true
+      base:
+        description: "With full=false: the commit to diff against (default origin/main; e.g. a stacked branch's parent)"
+        type: string
+        default: ""
 
+# Read-only by default; only the check job, which pushes the report branch, may write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: quant-fixes-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
+    outputs:
+      built: ${{ steps.dist.outputs.built }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      base_sha: ${{ steps.basesha.outputs.sha }}
+      mode: ${{ steps.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,32 +65,25 @@ jobs:
         run: |
           git worktree add ../base origin/main
           cd ../base && npm ci --no-audit --no-fund
-      # Per-file tsc error counts, head vs base. The comparison is computed
-      # here (never fails, so the later steps still run and report); the
-      # "Type-check gate" step below fails the job when any file has more
-      # errors on head than on base (a new file with errors counts, base 0).
-      - name: Type check head and base (per file)
+      - name: Base sha
+        id: basesha
+        run: echo "sha=$(git -C ../base rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Which tabs the browser sweeps cover and which shards run (rep/PLAN.txt says why).
+      - name: Plan (every tab, or the tabs this branch touches)
+        id: plan
+        shell: bash
+        env:
+          PLAN_BASE: ${{ inputs.base }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          FULL_INPUT: ${{ inputs.full }}
         run: |
           mkdir -p rep
-          export LC_ALL=C   # sort and join must agree on collation
-          npx tsc --noEmit -p tsconfig.json > rep/tsc-head.log 2>&1 || true
-          (cd ../base && npx tsc --noEmit -p tsconfig.json > "$GITHUB_WORKSPACE/rep/tsc-base.log" 2>&1 || true)
-          for f in head base; do grep -oE '^[^(]+\([0-9]+,[0-9]+\): error TS' rep/tsc-$f.log | sed -E 's/\(.*//' | sort | uniq -c | awk '{print $2, $1}' | sort -k1,1 > rep/tsc-$f-byfile.txt; done
-          echo "tsc errors: head=$(grep -c 'error TS' rep/tsc-head.log) base=$(grep -c 'error TS' rep/tsc-base.log)" | tee rep/tsc-summary.txt
-          echo "--- files with MORE errors on head (file head base) ---" >> rep/tsc-summary.txt
-          join -a 1 -e 0 -o 0,1.2,2.2 rep/tsc-head-byfile.txt rep/tsc-base-byfile.txt | awk '$2>$3' | tee rep/tsc-regressed.txt >> rep/tsc-summary.txt
-          # Errors with no file (config / missing type library, e.g. "error TS2688"):
-          # any such line on head that base does not have is also a regression.
-          for f in head base; do { grep -E '^error TS[0-9]+' rep/tsc-$f.log || true; } | sort -u > rep/tsc-$f-global.txt; done
-          echo "--- file-less tsc errors new on head ---" >> rep/tsc-summary.txt
-          comm -23 rep/tsc-head-global.txt rep/tsc-base-global.txt | tee rep/tsc-global-new.txt >> rep/tsc-summary.txt
-          cat rep/tsc-summary.txt
-      - name: Quant tests
-        run: |
-          node --experimental-transform-types --no-warnings \
-            --import ./tests/quant/loader/register.mjs --test 'tests/quant/*.test.ts' 2>&1 | tee rep/quant-tests.log
-          exit ${PIPESTATUS[0]}
-        shell: bash
+          FULL=1
+          if [ "$EVENT" = "push" ] && [[ "$REF" == refs/heads/feat/* ]]; then FULL=0; fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$FULL_INPUT" = "false" ]; then FULL=0; fi
+          BASE_REF="${PLAN_BASE:-origin/main}"
+          node .github/ci/tab-plan.mjs --full "$FULL" --base "$(git rev-parse -q --verify "$BASE_REF^{commit}" || true)" --out rep
       - name: Production build (head and base)
         shell: bash
         run: |
@@ -67,6 +91,23 @@ jobs:
           npm run build 2>&1 | tail -40 | tee rep/build-head.log
           test -f dist/index.cjs || { echo "FAIL head build produced no dist/index.cjs" | tee -a rep/build-head.log; exit 1; }
           (cd ../base && npm run build 2>&1 | tail -5) > rep/build-base.log || echo "WARN base build failed" >> rep/build-base.log
+      # The builds go to the browser shards: dist/ (head) and base-dist/ (origin/main, for the before count).
+      - name: Hand the builds to the browser shards
+        shell: bash
+        run: |
+          rm -rf base-dist
+          if [ -f ../base/dist/index.cjs ]; then cp -R ../base/dist base-dist; else mkdir -p base-dist; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-dist
+          path: |
+            dist
+            base-dist
+          retention-days: 3
+          if-no-files-found: error
+      - name: Builds handed over
+        id: dist
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
       - name: Route regression and smoke tests
         shell: bash
         run: |
@@ -142,6 +183,58 @@ jobs:
             pkill -f "dist/index.cjs" || true
           fi
           exit $fail
+      - name: Upload report part
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rep-build
+          path: rep
+          if-no-files-found: ignore
+          retention-days: 7
+
+  types:
+    # The base is the commit the build job checked out, so both compare against one origin/main.
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.base_sha != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install head
+        run: npm ci --no-audit --no-fund
+      - name: Prepare base (the build job's origin/main commit)
+        env:
+          BASE_SHA: ${{ needs.build.outputs.base_sha }}
+        run: |
+          git worktree add ../base "$BASE_SHA"
+          cd ../base && npm ci --no-audit --no-fund
+      # Per-file tsc error counts, head vs base. The comparison is computed
+      # here (never fails, so the later steps still run and report); the
+      # "Type-check gate" step below fails the job when any file has more
+      # errors on head than on base (a new file with errors counts, base 0).
+      - name: Type check head and base (per file)
+        run: |
+          mkdir -p rep
+          export LC_ALL=C   # sort and join must agree on collation
+          npx tsc --noEmit -p tsconfig.json > rep/tsc-head.log 2>&1 || true
+          (cd ../base && npx tsc --noEmit -p tsconfig.json > "$GITHUB_WORKSPACE/rep/tsc-base.log" 2>&1 || true)
+          for f in head base; do grep -oE '^[^(]+\([0-9]+,[0-9]+\): error TS' rep/tsc-$f.log | sed -E 's/\(.*//' | sort | uniq -c | awk '{print $2, $1}' | sort -k1,1 > rep/tsc-$f-byfile.txt; done
+          echo "tsc errors: head=$(grep -c 'error TS' rep/tsc-head.log) base=$(grep -c 'error TS' rep/tsc-base.log)" | tee rep/tsc-summary.txt
+          echo "--- files with MORE errors on head (file head base) ---" >> rep/tsc-summary.txt
+          join -a 1 -e 0 -o 0,1.2,2.2 rep/tsc-head-byfile.txt rep/tsc-base-byfile.txt | awk '$2>$3' | tee rep/tsc-regressed.txt >> rep/tsc-summary.txt
+          # Errors with no file (config / missing type library, e.g. "error TS2688"):
+          # any such line on head that base does not have is also a regression.
+          for f in head base; do { grep -E '^error TS[0-9]+' rep/tsc-$f.log || true; } | sort -u > rep/tsc-$f-global.txt; done
+          echo "--- file-less tsc errors new on head ---" >> rep/tsc-summary.txt
+          comm -23 rep/tsc-head-global.txt rep/tsc-base-global.txt | tee rep/tsc-global-new.txt >> rep/tsc-summary.txt
+          cat rep/tsc-summary.txt
       - name: Type-check gate (no file may gain tsc errors vs base)
         shell: bash
         run: |
@@ -159,10 +252,94 @@ jobs:
           fi
           [ "$fail" -eq 0 ] && echo "PASS no file gained tsc errors and no new file-less errors"
           exit $fail
-      - name: Screenshot every tab (no Schwab login in CI)
+      - name: Upload report part
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rep-types
+          path: rep
+          if-no-files-found: ignore
+          retention-days: 7
+
+  quant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install head
+        run: npm ci --no-audit --no-fund
+      - name: Report folder
+        run: mkdir -p rep
+      - name: Quant tests
+        run: |
+          node --experimental-transform-types --no-warnings \
+            --import ./tests/quant/loader/register.mjs --test 'tests/quant/*.test.ts' 2>&1 | tee rep/quant-tests.log
+          exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Upload report part
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rep-quant
+          path: rep
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ui:
+    name: ui ${{ matrix.shard }}
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.built == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install head
+        run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-dist
+      - name: Report folder
+        run: mkdir -p rep
+      # The base build served as a sample edition too (the Heatseeker word count before and after).
+      - name: Prepare base (origin/main) build
+        if: matrix.base_demo == '1'
+        shell: bash
+        env:
+          BASE_SHA: ${{ needs.build.outputs.base_sha }}
+        run: |
+          if [ -f base-dist/index.cjs ]; then
+            git fetch -q --no-tags --depth=1 origin "$BASE_SHA"
+            git worktree add ../base FETCH_HEAD
+            (cd ../base && npm ci --no-audit --no-fund)
+            cp -R base-dist ../base/dist
+          else
+            echo "base build not available"
+          fi
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-1.48.2-chromium-${{ runner.os }}
+      - name: Screenshot every tab (no Schwab login in CI)
+        if: matrix.desktop_shots == '1'
         continue-on-error: true
         shell: bash
+        env:
+          SHOT_TABS: ${{ matrix.ux_tabs }}
         run: |
           mkdir -p rep/shots
           npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
@@ -170,7 +347,8 @@ jobs:
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5070/api/health >/dev/null 2>&1 && break; sleep 1; done
           cat > shot.mjs <<'JS'
           import { chromium } from "playwright";
-          const tabs = ["signals","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
+          const allTabs = ["signals","outlook","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
+          const tabs = allTabs.filter((t) => !process.env.SHOT_TABS || process.env.SHOT_TABS.split(",").includes(t));
           const b = await chromium.launch();
           async function open(vp) {
             const p = await b.newPage({ viewport: vp });
@@ -194,7 +372,8 @@ jobs:
             return { p, errors };
           }
           const { p, errors } = await open({ width: 1440, height: 900 });
-          for (const [i, t] of tabs.entries()) {
+          for (const t of tabs) {
+            const i = allTabs.indexOf(t);
             const btn = p.locator(`[data-testid="tab-${t}"]`);
             if (!(await btn.count())) { console.log("missing tab", t); continue; }
             await btn.first().click({ timeout: 5000 }).catch((e) => console.log(t, e.message.split("\n")[0]));
@@ -204,22 +383,36 @@ jobs:
           }
           console.log("desktop page errors:", errors.length, errors.slice(0, 5));
           const m = await open({ width: 393, height: 852 });
-          await m.p.screenshot({ path: "rep/shots/12-signals-iphone.png", fullPage: false });
+          await m.p.screenshot({ path: "rep/shots/13-signals-iphone.png", fullPage: false });
           console.log("mobile page errors:", m.errors.length, m.errors.slice(0, 5));
           await b.close();
           JS
           npm i --no-save playwright@1.48.2 >/dev/null 2>&1 && node shot.mjs 2>&1 | tee rep/shots/shot.log
           pkill -f "dist/index.cjs" || true
+      # The matrix values come in through env: a run block holding an expression is itself one expression, and
+      # GitHub caps those at 21,000 characters (this step is longer).
       - name: Demo edition (sample data) smoke test and screenshots
-        if: always()
+        if: matrix.kind == 'demo'
         shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          SMOKE: ${{ matrix.smoke }}
+          DEMO_PARTS: ${{ matrix.demo_parts }}
+          SCAN_PARTS: ${{ matrix.scan_parts }}
+          SCAN_TABS: ${{ matrix.scan_tabs }}
+          BASE_DEMO_WANTED: ${{ matrix.base_demo }}
         run: |
           set -u
+          set -o pipefail   # explicit only: shell: bash already runs with -eo pipefail
           mkdir -p rep/demo
-          npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
-          npm ls playwright >/dev/null 2>&1 || npm i --no-save playwright@1.48.2 >/dev/null 2>&1
           # Public bind, no key: the demo must be open, read-only and Schwab-free.
-          NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > rep/server-demo.log 2>&1 &
+          DEMO_LOG="rep/server-demo-$SHARD.log"
+          NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$DEMO_LOG" 2>&1 &
+          SERVER_T0=$(date +%s)
+          # The browser installs while the server starts. Playwright 1.48.2 over the lock file's, as the serial job ran
+          # it (its screenshot step installed 1.48.2 before every later browser step).
+          npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
+          npm i --no-save playwright@1.48.2 >/dev/null 2>&1
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5072/api/health >/dev/null 2>&1 && break; sleep 1; done
           IP=$(hostname -I | awk '{print $1}')
           B="http://$IP:5072"
@@ -235,6 +428,7 @@ jobs:
           echo "no expiry expected 1 to 3 days out: $NO_NEAR_EXPIRY_EXPECTED"
           echo "no expiry expected in the one-day window: $NO_EXPIRY_EXPECTED"
           check() { if [ "$1" = "$2" ]; then echo "PASS $3 ($1)"; else echo "FAIL $3 (got $1, want $2)"; fail=1; fi; }
+          if [ "$SMOKE" = "1" ]; then
           {
             curl -s "$B/api/health" | grep -q '"edition":"demo"' && echo "PASS health edition demo" || { echo "FAIL health edition"; fail=1; }
             curl -s "$B/api/health" | grep -q '"locked":false' && echo "PASS open without a key" || { echo "FAIL locked"; fail=1; }
@@ -401,13 +595,30 @@ jobs:
             [ "$n429" -ge 1 ] && [ "$n400" -ge 3 ] && [ $((n400 + n429)) -eq 14 ] && echo "PASS rate limit: $n400 x 400 then $n429 x 429 in a 14-call scan burst ($ra)" || echo "FAIL rate limit: codes$codes"
             [ "$wcode" = "405" ] || [ "$wcode" = "403" ] && echo "PASS community write refused ($wcode)" || { echo "FAIL community write returned $wcode"; fail=1; }
 
-            grep -ciE "api\.schwabapi\.com|\[schwab\] (401|403|fetch)" rep/server-demo.log | xargs -I{} echo "schwab network lines in log: {}"
+            grep -ciE "api\.schwabapi\.com|\[schwab\] (401|403|fetch)" "$DEMO_LOG" | xargs -I{} echo "schwab network lines in log: {}"
           } 2>&1 | tee rep/demo/smoke.log
           grep -q '^FAIL' rep/demo/smoke.log && fail=1
+          else
+            # A shard without the API checks still gives the browser the warm sample edition it always had: the data
+            # routes read once, and the server up at least 45 s (the API checks' own wait) before the first page.
+            for pth in /api/snapshot /api/trade-environment /api/regime /api/gamma-levels /api/models /api/heatseeker /api/iv-rv /api/chain-audit /api/edgelab/briefing "/api/heatmap/thermal?symbol=%24SPX&greek=gex" "/api/odte/map?symbol=%24SPX" /api/flow/preview; do
+              curl -s -o /dev/null -m 60 "$B$pth" || true
+            done
+            left=$((45 - ($(date +%s) - SERVER_T0)))
+            if [ "$left" -gt 0 ]; then sleep "$left"; fi
+          fi
+          # The browser checks below run in parts, one shard each (DEMO_PART; .github/ci/tab-plan.mjs): "features" (every
+          # tab at 1440 px, the Today card, chart levels, ticker scan, setup log, event replay, 3D surface, method page,
+          # 0DTE Wiener map, macro tape, Models path chart), "glass" (the presets, the tint, the calm side, Solid at
+          # 768 and 1232 px, the Settings control) and "bare:<width>" (no text straight on the backdrop, every tab).
+          if [ -n "$DEMO_PARTS" ]; then
           cat > demo-shot.mjs <<'JS'
           import { chromium } from "playwright";
           const base = process.env.DEMO_BASE;
-          const tabs = ["signals","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
+          const PARTS = (process.env.DEMO_PART || "features,glass,edges,bare:390,bare:768,bare:1232").split(",").map((x) => x.trim()).filter(Boolean);
+          const want = (x) => PARTS.includes(x);
+          for (const x of PARTS) if (!["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"].includes(x)) console.log("FAIL unknown demo part " + x);
+          const tabs = ["signals","outlook","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
           const b = await chromium.launch();
           async function open(vp) {
             const p = await b.newPage({ viewport: vp });
@@ -426,6 +637,7 @@ jobs:
             await p.waitForTimeout(8000);
             return { p, errors };
           }
+          if (want("features")) {
           const { p, errors } = await open({ width: 1440, height: 900 });
           console.log("demo strip visible:", await p.locator('[data-testid="demo-strip"]').isVisible().catch(() => false));
           for (const [i, t] of tabs.entries()) {
@@ -753,6 +965,8 @@ jobs:
               await mp.close();
             } catch (e) { console.log(`FAIL models path chart at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
           }
+          console.log("demo part done: features");
+          }
           // Liquid glass (owner, 2026-12-07). Measured on the sample data:
           // - each preset on a phone: the saved value is applied before first paint, the shared card takes the alpha
           //   shared/glass.ts gives (0.55 Clear, 0.775 Frosted, 1 Solid), only pinned surfaces blur, the backdrop is one
@@ -858,6 +1072,7 @@ jobs:
               return out;
             });
           }
+          if (want("glass")) {
           const glassShots = {};
           for (const [name, value, alpha] of [["clear", "0", 0.55], ["frosted", "0.5", 0.775], ["solid", "1", 1]]) {
             try {
@@ -1018,6 +1233,7 @@ jobs:
               await sctx.close();
             } catch (e) { console.log(`FAIL liquid glass Solid at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
           }
+          }
           // Every closed "More detail" section (QuickDetails, the coin card's own, any <details>) opened, so the scan below
           // reaches what sits inside them. Repeated while new ones appear (a section can hold another).
           async function glassOpenDetails(p) {
@@ -1039,6 +1255,7 @@ jobs:
           // page must cover at least 0.54 of what is behind (a card, a strip, a plate, a box's underlay).
           let glassBare = 0;
           for (const vp of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1232, height: 800 }]) {
+            if (!want(`bare:${vp.width}`)) continue;
             try {
               const { ctx: bctx, p: bp } = await glassOpen(vp, "0", "short_gamma");
               await bp.evaluate(() => { window.__lt = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt += e.duration; }).observe({ type: "longtask" }); } catch {} });
@@ -1082,13 +1299,17 @@ jobs:
               if (vp.width !== 390) { await glassTab(bp, "signals"); await bp.evaluate(() => window.scrollTo(0, 0)); await bp.waitForTimeout(500); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-signals.png`, fullPage: false }); await glassTab(bp, "crypto"); await bp.screenshot({ path: `rep/demo/20-glass-clear-${vp.width}-crypto.png`, fullPage: false }); }
               await bctx.close();
             } catch (e) { console.log(`FAIL liquid glass bare-text scan at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
+            console.log(`demo part done: bare:${vp.width}`);
           }
-          console.log("bare text total: " + glassBare);
-          try {
+          if (PARTS.some((x) => x.startsWith("bare:"))) console.log("bare text total: " + glassBare);
+          if (want("glass")) try {
             const { ctx: wctx, p: gw } = await glassOpen({ width: 1232, height: 800 }, "0.5", "short_gamma");
             await gw.screenshot({ path: "rep/demo/20-glass-frosted-1232.png", fullPage: false });
             await wctx.close();
           } catch (e) { console.log("glass laptop screenshot not taken: " + String(e && e.message || e).split("\n")[0]); }
+          if (want("glass")) console.log("demo part done: glass");
+          // The edge light on opened sections (#350): its own demo part, "edges".
+          if (want("edges")) {
           // Opened sections and the edge light (owner, 2026-12-08): on Heatseeker at Frosted, a card's Details and a "More
           // detail" section opened, with Amber at Subtle (the default) at 390 and 1232 px, Blue at Bold at 390 px (and the
           // Settings control at that choice), and Off. Checked on the drawn page: the colour and strength reach the open
@@ -1165,59 +1386,145 @@ jobs:
               await ectx.close();
             } catch (e) { console.log(`FAIL edge light ${tag}: ` + String(e && e.message || e).split("\n")[0]); }
           }
+          console.log("demo part done: edges");
+          }
           await b.close();
           JS
-          DEMO_BASE="$B" node demo-shot.mjs 2>&1 | tee rep/demo/shot.log
-          grep -q '^FAIL' rep/demo/shot.log && fail=1
+          DEMO_BASE="$B" DEMO_PART="$DEMO_PARTS" node demo-shot.mjs 2>&1 | tee "rep/demo/shot-$SHARD.log"
+          grep -q '^FAIL' "rep/demo/shot-$SHARD.log" && fail=1
+          for part in $(echo "$DEMO_PARTS" | tr ',' ' '); do
+            grep -qx "demo part done: $part" "rep/demo/shot-$SHARD.log" || { echo "FAIL demo part $part did not finish"; fail=1; }
+          done
+          fi
           # Phone layout (owner's iPhone, 2026-12-07): the Chart tab's unusual-option-activity rows at 390, 768 and
           # 1232 px, the Models 3-month chart at 390 px, and every tab at 390 px with every section opened (a starved
           # text block or text over text fails; rep/demo/phone-sweep.json and crops). All three gate.
-          # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C) is
-          # measured before and after in the same run. Informational: a base that does not serve is skipped.
+          # SCAN_PARTS picks the parts this shard runs and SCAN_TABS the tabs Part B sweeps; each part must report.
+          if [ -n "$SCAN_PARTS" ]; then
+          # The log is written as rep/demo/phone-scan.log (the guards below read that name) and kept as this shard's own on exit.
+          SCAN_LOG=rep/demo/phone-scan.log
+          trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          if [ -f ../base/dist/index.cjs ]; then
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*)
+          # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C) and
+          # the Signals word count (Part C2) are measured before and after in the same run. Informational: a base that does not serve is skipped.
+          BASE_DEMO_URL=""
+          if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
             (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
             for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5074/api/health >/dev/null 2>&1 && BASE_DEMO_URL=http://127.0.0.1:5074 && break; sleep 1; done
           fi
           echo "base sample edition for the before count: ${BASE_DEMO_URL:-not served}"
-          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo timeout 2700 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
-          grep -q '^FAIL' rep/demo/phone-scan.log && fail=1
-          grep -q 'unusual option activity rows at 390px' rep/demo/phone-scan.log || { echo "FAIL phone layout scan did not run"; fail=1; }
+          ;; esac
+          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo SCAN_PARTS="$SCAN_PARTS" SCAN_TABS="$SCAN_TABS" timeout 2400 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee "$SCAN_LOG"
+          grep -q '^FAIL' "$SCAN_LOG" && fail=1
+          case ",$SCAN_PARTS," in *,A,*) grep -q 'unusual option activity rows at 390px' "$SCAN_LOG" || { echo "FAIL phone layout scan did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,A2,*) grep -qE 'models path chart at 390px(, 3-month view| \(3-month view\))' "$SCAN_LOG" || { echo "FAIL models 3-month chart check did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,A3,*) grep -q 'models nested chart' "$SCAN_LOG" || { echo "FAIL models nested chart (Part A3) did not run"; fail=1; }; grep -q 'models years zoom' "$SCAN_LOG" || { echo "FAIL models years zoom (Part A3) did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,C,*)
           grep -q 'heatseeker card words at 390px, word budget' rep/demo/phone-scan.log || { echo "FAIL heatseeker word budget did not run"; fail=1; }
           # The worst-state cases (in session, closed, stale an hour) each print one line; all three must have run.
           [ "$(grep -c 'heatseeker worst live state at 390px' rep/demo/phone-scan.log)" -ge 3 ] || { echo "FAIL heatseeker worst live state at 390px did not run (3 cases expected)"; fail=1; }
-          grep -q 'signals card words at 390px, word budget' rep/demo/phone-scan.log || { echo "FAIL signals word budget did not run"; fail=1; }
+          ;; esac
+          case ",$SCAN_PARTS," in *,C2,*)
+          grep -q 'signals card words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL signals word budget did not run"; fail=1; }
           # The Signals worst-state cases (fixtures as read, and the page clock at 3:25 PM) each print one line; both must have run.
-          [ "$(grep -c 'signals card words at 390px-worst' rep/demo/phone-scan.log)" -ge 2 ] || { echo "FAIL signals worst live state at 390px did not run (2 cases expected)"; fail=1; }
+          [ "$(grep -c 'signals card words at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL signals worst live state at 390px did not run (2 cases expected)"; fail=1; }
+          ;; esac
+          case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
+          mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log"
+          fi
           pkill -f "dist/index.cjs" || true
           exit $fail
       - name: UX audit (every tab at six screen sizes)
-        if: always()
+        if: matrix.kind == 'ux'
         shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          UX_VIEWPORTS: ${{ matrix.ux_viewports }}
+          UX_TABS: ${{ matrix.ux_tabs }}
+          CHART_LEVELS: ${{ matrix.chart_levels }}
         run: |
           set -o pipefail
           npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
-          npm ls playwright >/dev/null 2>&1 || npm i --no-save playwright@1.48.2 >/dev/null 2>&1
-          NODE_ENV=production PORT=5071 HOST=127.0.0.1 node dist/index.cjs > rep/server-ux.log 2>&1 &
+          npm i --no-save playwright@1.48.2 >/dev/null 2>&1
+          NODE_ENV=production PORT=5071 HOST=127.0.0.1 node dist/index.cjs > "rep/server-ux-$SHARD.log" 2>&1 &
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5071/api/health >/dev/null 2>&1 && break; sleep 1; done
           rc=0
-          BASE_URL=http://127.0.0.1:5071 UX_OUT=rep/ux timeout 1500 node tests/ux/ux-audit.mjs 2>&1 | tail -40 | tee rep/ux-run.log || rc=$?
+          mkdir -p rep/ux
+          # This shard's viewports (UX_VIEWPORTS) and tabs (UX_TABS); each shard's metrics and scorecard carry its name.
+          if [ -n "$UX_VIEWPORTS" ]; then
+            UX_SHARD="$SHARD" BASE_URL=http://127.0.0.1:5071 UX_OUT=rep/ux timeout 1500 node tests/ux/ux-audit.mjs 2>&1 | tail -40 | tee "rep/ux-run-$SHARD.log" || rc=$?
+            grep -q '^ux audit done' "rep/ux-run-$SHARD.log" || { echo "FAIL UX audit did not finish" | tee -a "rep/ux-run-$SHARD.log"; rc=1; }
+          fi
           # Chart levels drawn only on their own underlying (PR #47): both engines,
           # desktop and 402 px, rapid symbol switching; screenshots + replies in rep/ux/chart-levels.
-          BASE_URL=http://127.0.0.1:5071 CHART_OUT=rep/ux/chart-levels timeout 600 node tests/ux/chart-levels-acceptance.mjs 2>&1 | tee rep/ux/chart-levels-run.log || rc=1
+          if [ "$CHART_LEVELS" = "1" ]; then
+            BASE_URL=http://127.0.0.1:5071 CHART_OUT=rep/ux/chart-levels timeout 600 node tests/ux/chart-levels-acceptance.mjs 2>&1 | tee rep/ux/chart-levels-run.log || rc=1
+          fi
           pkill -f "dist/index.cjs" || true
           # The UX scorecard (tests/ux/budget.json) gates the build: a screen that
           # got worse on any device fails this step.
           exit $rc
       - name: Upload chart-levels evidence (screenshots, level replies, report)
-        if: always()
+        if: always() && matrix.chart_levels == '1'
         uses: actions/upload-artifact@v4
         with:
           name: chart-levels-${{ github.sha }}
           path: rep/ux/chart-levels
           if-no-files-found: warn
-      - name: Publish report to ci-reports-quant branch
+      - name: Upload report part
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rep-ui-${{ matrix.shard }}
+          path: rep
+          if-no-files-found: ignore
+          retention-days: 7
+
+  check:
+    name: check
+    needs: [build, types, quant, ui]
+    # Always runs, so a cancelled run ends in a failed "check", never a skipped one that could read as passed.
+    if: ${{ always() }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          pattern: rep-*
+          path: rep
+          merge-multiple: true
+      # One report as before: the shards' logs joined in shard order, the UX metrics and scorecards merged.
+      - name: Join the shards' reports
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          JOBS_JSON: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p rep/demo rep/ux
+          shopt -s nullglob
+          join() { out="$1"; shift; for f in "$@"; do echo "=== $f"; cat "$f"; done > "$out"; }
+          join rep/demo/shot.log rep/demo/shot-*.log
+          join rep/demo/phone-scan.log rep/demo/phone-scan-*.log
+          join rep/ux-run.log rep/ux-run-*.log
+          node -e '
+            const fs = require("fs");
+            const ls = (re) => fs.readdirSync("rep/ux").filter((f) => re.test(f)).sort().map((f) => JSON.parse(fs.readFileSync("rep/ux/" + f, "utf8")));
+            const metrics = ls(/^metrics-.+\.json$/).flat();
+            const cards = ls(/^scorecard-.+\.json$/);
+            if (metrics.length) fs.writeFileSync("rep/ux/metrics.json", JSON.stringify(metrics, null, 1));
+            if (cards.length) fs.writeFileSync("rep/ux/scorecard.json", JSON.stringify({ scorecard: Object.assign({}, ...cards.map((c) => c.scorecard)), failures: cards.flatMap((c) => c.failures) }, null, 1));
+          '
+          printf '%s\n' "$JOBS_JSON" > rep/JOBS.txt
+          [ -f rep/PLAN.txt ] && cat rep/PLAN.txt || true
+      - name: Publish report to ci-reports-quant branch
+        if: ${{ !cancelled() }}
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p /tmp/rep && cp -R rep/. /tmp/rep/ 2>/dev/null || true
           for f in /tmp/rep/server-*.log; do [ -f "$f" ] && tail -400 "$f" > "$f.tail" && mv "$f.tail" "$f"; done
@@ -1225,4 +1532,25 @@ jobs:
           cd /tmp/rep && git init -q && git checkout -q -b ci-reports-quant
           git -c user.name=batcave-ci -c user.email=batcave-ci@users.noreply.github.com add -A
           git -c user.name=batcave-ci -c user.email=batcave-ci@users.noreply.github.com commit -qm "quant report ${GITHUB_RUN_ID}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-reports-quant
+          git push -qf "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" ci-reports-quant
+      - name: Verdict (every job must pass)
+        if: ${{ always() }}
+        shell: bash
+        env:
+          R_BUILD: ${{ needs.build.result }}
+          R_TYPES: ${{ needs.types.result }}
+          R_QUANT: ${{ needs.quant.result }}
+          R_UI: ${{ needs.ui.result }}
+          MODE: ${{ needs.build.outputs.mode }}
+        run: |
+          fail=0
+          for j in "build:$R_BUILD" "types:$R_TYPES" "quant:$R_QUANT" "ui:$R_UI"; do
+            echo "$j"
+            [ "${j#*:}" = "success" ] || fail=1
+          done
+          # A cancelled or skipped job is not "success", so a cancelled run fails here.
+          MODE="${MODE:-unknown (no plan)}"
+          if [ "$fail" -eq 0 ]; then line="PASS every job passed; $MODE"; else line="FAIL a job did not pass (see its log, and the report on ci-reports-quant); $MODE"; fi
+          echo "$line"
+          { echo "### Batcave quant fixes check"; echo; echo "$line"; echo; echo "build $R_BUILD, types $R_TYPES, quant $R_QUANT, ui $R_UI"; echo; echo '```'; cat rep/PLAN.txt 2>/dev/null || echo "no plan"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $fail
