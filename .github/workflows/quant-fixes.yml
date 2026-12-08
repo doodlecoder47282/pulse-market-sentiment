@@ -664,7 +664,7 @@ jobs:
           // nothing runs off the screen, a phone names at most five levels, every name is a 24 px tap target, and
           // the time axis carries no price. Measured on the sample data at a phone, a tablet and a laptop width.
           // Also the lead banner above it and the one NEAREST tag on the chart (same day).
-          for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
+          for (const [name, vp] of [["small", { width: 320, height: 700 }], ["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
             try {
               const mp = await b.newPage({ viewport: vp });
               await mp.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
@@ -674,6 +674,8 @@ jobs:
               else if (await mp.locator('[data-testid="bottomnav-models"]').first().isVisible().catch(() => false)) await mp.locator('[data-testid="bottomnav-models"]').first().click({ timeout: 5000 });
               else { await mp.locator('[data-testid="bottomnav-more"]').click({ timeout: 5000 }); await mp.locator('[data-testid="moresheet-models"]').click({ timeout: 5000 }); }
               await mp.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
+              // The nested-horizon drawing fills in when /api/models/fractal answers (range boxes need the chain).
+              await mp.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 45000 }).catch(() => {});
               await mp.locator('[data-testid="batcave-chart"]').scrollIntoViewIfNeeded();
               await mp.waitForTimeout(1200);
               const g = await mp.evaluate(() => {
@@ -694,6 +696,28 @@ jobs:
                   small: buttons.filter((r) => r.width < 24 || r.height < 24).length, buttons: buttons.length,
                   pricedTick: axis.filter((t) => /[A-Z]\s+\d{1,2},\d{3}$/.test(t)).length, overflowX: document.documentElement.scrollWidth > innerWidth,
                   legend: !!document.querySelector('[data-testid="batcave-chart-legend"]'),
+                  // Nested horizons (owner, 2026-12-07): envelopes, projected range boxes labelled as not prices, the
+                  // routes as arrows, the middle-range box; every svg text at least 10 px, route and box labels at
+                  // least 12 px, and no two svg texts drawn over each other.
+                  ...(() => {
+                    const texts = Array.from(chart.querySelectorAll("svg text")).map((t) => ({ r: t.getBoundingClientRect(), fs: parseFloat(getComputedStyle(t).fontSize), s: (t.textContent || "").trim(), route: !!t.closest('[data-testid="batcave-chart-leg-label"], [data-testid="batcave-chart-chop-label"]') }));
+                    let svgOverlaps = 0; const pairs = [];
+                    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+                      const a = texts[i].r, c = texts[j].r;
+                      if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 2) { svgOverlaps++; if (pairs.length < 4) pairs.push(texts[i].s + " x " + texts[j].s); }
+                    }
+                    const legend = (document.querySelector('[data-testid="batcave-chart-legend"]')?.textContent || "");
+                    return { envelopes: chart.querySelectorAll('[data-testid^="batcave-chart-envelope-"]:not([data-testid^="batcave-chart-envelope-tag"])').length,
+                      envelopeTags: Array.from(chart.querySelectorAll('[data-testid^="batcave-chart-envelope-tag-"]')).map((t) => (t.textContent || "").replace(/\s+/g, " ").trim()),
+                      rangeBoxes: chart.querySelectorAll('[data-testid="batcave-chart-range-candle"]').length, realCandles: chart.querySelectorAll('[data-testid="batcave-chart-real-candle"]').length,
+                      routeLegs: chart.querySelectorAll('[data-testid="batcave-chart-route-leg"]').length, chopBox: chart.querySelectorAll('[data-testid="batcave-chart-chop-box"]').length,
+                      head: (chart.querySelector('[data-testid="batcave-chart-head"]')?.parentElement?.textContent || "").includes("projected ranges from option prices, not prices") || /Projected ranges from option prices, not prices\./.test(legend),
+                      routeNote: /Routes through the model's levels, not a forecast\./.test(legend),
+                      svgTiny: texts.filter((t) => t.fs < 10).length, routeSmall: texts.filter((t) => t.route && t.fs < 12).length, svgOverlaps, overlapPairs: pairs,
+                      // Route arrowheads on top of each other (two leg ends closer than 12 px), and the share of the plot right of NOW.
+                      arrowOverlaps: (() => { const e = Array.from(chart.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => ({ x: +l.getAttribute("x2"), y: +l.getAttribute("y2") })); let n = 0; for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) if (Math.hypot(e[i].x - e[j].x, e[i].y - e[j].y) < 12) n++; return n; })(),
+                      futureShare: (() => { const pl = chart.querySelector('[data-testid="batcave-chart-plot"]'), nw = chart.querySelector('[data-testid="batcave-chart-now"]'); if (!pl || !nw) return null; const x = +pl.getAttribute("x"), w = +pl.getAttribute("width"); return w > 0 ? Number(((x + w - +nw.getAttribute("x1")) / w).toFixed(3)) : null; })() };
+                  })(),
                   // The lead banner (owner, 2026-12-07): drawn above the chart, names a level and a read time, every tap
                   // target in it at least 24 px, nothing under 10 px; and exactly one level on the chart carries the
                   // NEAREST tag, the same level the banner names. Two levels at one price share one label
@@ -722,7 +746,9 @@ jobs:
               const okLead = g.lead && g.leadPrice.length > 0 && g.leadPrice === g.chartPrice && g.leadAboveChart && !g.leadOffRight && g.leadSmall === 0 && g.leadTiny === 0 && /\d/.test(g.leadRead) && g.leadHeadline.length > 0
                 && (g.levels === 0 ? g.nearestTags === 0 : g.nearestTags === 1 && g.glow === 1 && (g.tagged[0] || "").split("+").includes(g.leadNearest) && g.leadButtons >= 1 && /\d/.test(g.leadHeadline));
               await mp.locator('[data-testid="models-lead"]').screenshot({ path: `rep/demo/20-models-lead-${name}.png` }).catch(() => {});
-              const okM = okLead && g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && (name !== "phone" || g.levels <= 5);
+              const okFractal = g.envelopes >= 1 && g.envelopeTags.length >= 1 && g.rangeBoxes >= 1 && g.routeLegs >= 3 && g.head && g.routeNote && g.svgTiny === 0 && g.routeSmall === 0 && g.svgOverlaps === 0
+                && g.arrowOverlaps === 0 && ((name !== "phone" && name !== "small") || (g.futureShare != null && g.futureShare >= 0.6 && g.envelopes <= 2));
+              const okM = okLead && okFractal && g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && ((name !== "phone" && name !== "small") || g.levels <= 5);
               console.log((okM ? "PASS" : "FAIL") + ` models path chart at ${vp.width}px: ` + JSON.stringify(g));
               await mp.close();
             } catch (e) { console.log(`FAIL models path chart at ${vp.width}px: ` + String(e && e.message || e).split("\n")[0]); }
@@ -1078,7 +1104,7 @@ jobs:
             for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5074/api/health >/dev/null 2>&1 && BASE_DEMO_URL=http://127.0.0.1:5074 && break; sleep 1; done
           fi
           echo "base sample edition for the before count: ${BASE_DEMO_URL:-not served}"
-          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo timeout 1800 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
+          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo timeout 2400 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
           grep -q '^FAIL' rep/demo/phone-scan.log && fail=1
           grep -q 'unusual option activity rows at 390px' rep/demo/phone-scan.log || { echo "FAIL phone layout scan did not run"; fail=1; }
           grep -q 'heatseeker card words at 390px, word budget' rep/demo/phone-scan.log || { echo "FAIL heatseeker word budget did not run"; fail=1; }

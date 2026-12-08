@@ -125,12 +125,14 @@ test("the time axis carries no price: CLOSE 7,486 reads CLOSE", () => {
 
 test("the chart is drawn from these rules, and the tab still names levels from the one table", () => {
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
-  for (const fn of ["niceScale", "pickChartLevels", "layoutLabels", "pointsOutsideMove", "axisTickLabel", "xTickIndexes"]) assert.match(chart, new RegExp(`${fn}\\(`), fn);
+  for (const fn of ["niceScale", "pickTiered", "layoutLabels", "pointsOutsideMove", "axisTickLabel", "xTickIndexes"]) assert.match(chart, new RegExp(`${fn}\\(`), fn);
   assert.match(chart, /<DefineLevel label=\{tag\}/, "a level's name on the chart is a tap target");
   assert.match(chart, /const PHONE_LEVELS = 5;/);
   // 2026-12-07: no path is cut or drawn faint, and none is named after a level; the nearest level glows and is tagged.
   assert.doesNotMatch(chart, /splitPathAtBand|pathAim|baseOutsideEnds|MAGNET/);
-  assert.match(chart, /pickChartLevels\(candidates, px, capacity, nearest \? \[\.\.\.KEY_LEVEL_KINDS, nearest\] : KEY_LEVEL_KINDS\)/, "the nearest level is always named");
+  // The key levels and the nearest first, then the levels the routes turn at (review of PR #344), then the rest.
+  assert.match(chart, /const keyFirst = nearest \? \[\.\.\.KEY_LEVEL_KINDS, nearest\] : KEY_LEVEL_KINDS;/, "the nearest level is always named");
+  assert.match(chart, /const first = \[\.\.\.keyFirst, \.\.\.candidates\.filter\(\(l\) => keyPrices\.has\(chartPrice\(l\.price\)\)\)\.map\(\(l\) => l\.kind\)\];\s*const picked = pickTiered\(candidates, px, capacity, first, routeKinds\);/, "a level at the same price as a key level or the nearest is named with it");
   assert.match(chart, /data-testid="batcave-chart-nearest-tag">NEAREST</);
   assert.match(chart, /className="bc-near-glow"/);
   assert.match(chart, /dimLabelColor\(levelColor\(l\.kind\), CHART_BG\)/, "dimmed names are solid colours checked for contrast");
