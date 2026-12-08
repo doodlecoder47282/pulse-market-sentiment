@@ -143,6 +143,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.setAttribute("data-edge", edgeColour);
     root.style.setProperty("--bc-edge", String(edgeStrength));
+    // At Off a card's Details keeps its grey top line (index.css).
+    if (edgeStrength <= 0.005) root.setAttribute("data-edge-off", "");
+    else root.removeAttribute("data-edge-off");
   }, [edgeColour, edgeStrength]);
 
   // One custom property drives every surface (index.css, "Batcave liquid glass"). client/index.html sets the

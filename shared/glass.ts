@@ -211,27 +211,30 @@ export const rgbCss = (c: Rgb) => `rgb(${Math.round(c[0])}, ${Math.round(c[1])},
 
 /**
  * The plate: dark steel at a fixed strength over whatever is already under the section (a card's fill, a plate, the page).
- * It only darkens (the steel is darker than every dark theme's page and card in every channel), so text that held 4.5:1
- * there still does. It is a layer over the glass, so the slider drives it through what is under it: at Solid that is
- * opaque and so is the section; at Clear the wash shows through it.
+ * It only darkens: the steel is no lighter, in any channel, than any dark ground it can sit on (every dark theme's page,
+ * card and backdrop, and the near-black Signals card, rgb(7 7 8)), so text that held 4.5:1 there still does. It is a
+ * layer over the glass, so the slider drives it through what is under it: at Clear the wash shows through it. Glass only:
+ * at Solid (and in the light theme) a section looks as it did before the glass.
  */
-export const SECTION_PLATE = { steel: [6, 8, 11] as Rgb, smoke: 0.3 } as const;
+export const SECTION_PLATE = { steel: [5, 6, 8] as Rgb, smoke: 0.3 } as const;
 
 /**
- * The edge light, as alphas of the edge colour at Subtle (the default strength). Strength scales every one of them: 0 at
- * Off, 1x at Subtle, 2x at Bold. `warm` is the factor for the section the reader is in. `glow` is a soft light 4 px deep
- * along the inside of the edges, inside the section's padding, so it never sits under text. `inner` is a section inside
- * an open section: a quieter edge, no glow, no plate.
- * None of it is under text, and none of it changes a text colour.
+ * The edge light, as alphas of the edge colour at Subtle (the default strength): 1 px lines inside the section's edge.
+ * Strength scales every one of them: 0 at Off, 1x at Subtle, 2x at Bold. `warm` is the factor for the section the reader
+ * is in. `inner` is a section inside an open section: a quieter edge, no plate.
+ * Nothing moves when a section opens: the edge goes `outsetPx` out to each side and the bottom gets `bottomPx` of room;
+ * nothing is added above the toggle. None of it is under text, and none of it changes a text colour.
  */
 export const SECTION_EDGE = {
-  top: 0.36, side: 0.18, bottom: 0.12, glow: 0.12, warm: 1.5,
+  top: 0.36, side: 0.18, bottom: 0.12, warm: 1.5,
   inner: { top: 0.16, side: 0.1 },
-  radiusPx: 12, innerRadiusPx: 10, padPx: { top: 6, side: 10, bottom: 10 },
+  radiusPx: 12, innerRadiusPx: 10, outsetPx: 8, bottomPx: 8,
 } as const;
 
 export const EDGE_COLOUR_KEY = "batcave:edge-colour";
 export const EDGE_STRENGTH_KEY = "batcave:edge-strength";
+/** The backdrop's last mood, kept so "Follow the read" paints the right colour before the read loads. */
+export const GLASS_MOOD_KEY = "batcave:glass-mood";
 
 export type EdgeColourId = "amber" | "steel" | "blue" | "teal" | "read";
 /**

@@ -362,6 +362,21 @@ test("Solid is the look before the glass: no backdrop, no plates, no underlays, 
     if (!m[2].includes(".batcave-shell")) continue; // the Settings preview and the backdrop are not page content
     assert.ok(m[2].startsWith(NS), `a plate or underlay rule not scoped to "not solid": ${m[2].slice(0, 60)}`);
   }
+  // Nothing new on a section, a <details> or anything in the page at Solid either: every rule that paints a background
+  // image or an inset edge on page content (the opened sections' plate and edge light; liquid-glass-sections.test.ts) is
+  // scoped to "not solid", which also covers a device forced to Solid and the light theme.
+  const flat = glassCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  let painted = 0;
+  for (const m of flat.matchAll(/(?:^|(?<=[{}]))\s*([^{}@]+?)\s*\{([^{}]*)\}/g)) {
+    const sel = m[1], body = m[2];
+    if (!/\.batcave-shell|\.bc-section|details/.test(sel)) continue;
+    if (!/background-image:\s*(?!none)|box-shadow:[^;]*\binset\b/.test(body)) continue;
+    painted++;
+    for (const part of sel.replace(/^:where\((.*)\)(:where\(.*\))?$/s, "$1").split(/,\s*(?=html|:where)/)) {
+      assert.ok(/^(:where\()?html(\.dark)?:not\(\[data-glass="solid"\]\)/.test(part.trim()), `paints a background image or an inset edge at Solid: ${part.trim().slice(0, 90)}`);
+    }
+  }
+  assert.ok(painted >= 3, `the opened sections' plate and edges are among the rules checked (${painted})`);
   assert.ok(glassCss.includes(`\n${NS}.dark .bc-surface .bc-card {`) && glassCss.includes(`\n${NS}.dark .bc-tabbar {`) && glassCss.includes(`\n${NS} .batcave-shell main [data-testid="batcave-chart"] {`));
   // At Solid every alpha is 1, so the fills are the opaque colours the same elements had before.
   assert.deepEqual(glassAlphas(1, "dark"), { surface: 1, chart: 1, sheet: 1, chrome: 1, blurPx: GLASS_BLUR_PX.solid });

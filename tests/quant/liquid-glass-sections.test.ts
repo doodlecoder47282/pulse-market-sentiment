@@ -10,7 +10,7 @@ import vm from "node:vm";
 import {
   EDGE_COLOURS, EDGE_COLOUR_DEFAULT, EDGE_COLOUR_KEY, EDGE_READ_COLOURS, EDGE_STRENGTH_DEFAULT, EDGE_STRENGTH_KEY, EDGE_STRENGTH_PRESETS,
   GLASS_FLOORS, GLASS_MATERIAL, SECTION_EDGE, SECTION_PLATE, clampEdgeColour, clampEdgeStrength, contrastRatio, edgeFactor, edgeRgb,
-  edgeStrengthName, over, type Rgb,
+  edgeStrengthName, over, GLASS_MOOD_KEY, type Rgb,
 } from "../../shared/glass";
 import { STEPS, THEME, THEMES, backdrops, type Theme } from "./glass-pairs";
 
@@ -20,14 +20,18 @@ const glassCss = css.slice(css.indexOf("Batcave liquid glass"));
 const AA = 4.5;
 const at = (t: Theme, v: number) => GLASS_FLOORS[t.kind].surface + (1 - GLASS_FLOORS[t.kind].surface) * v;
 const smoke = (c: Rgb): Rgb => over(SECTION_PLATE.steel, SECTION_PLATE.smoke, c);
-// The block itself, from its heading to the end of its reduced-motion rule.
+// The block itself, from its heading to the end of its last rule (the grey top line kept at Off).
 const start = css.indexOf("/* ── Opened sections");
-const sectionCss = css.slice(start, css.indexOf("\n}\n", css.indexOf("@media (prefers-reduced-motion: reduce) {\n  html.dark :is(.bc-section", start)) + 3);
+const sectionCss = css.slice(start, css.indexOf("\n}\n", css.indexOf(":not([data-edge-off]) .bc-section", start)) + 3);
 const rules = [...sectionCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
 const rule = (sel: string) => { const r = rules.find((x) => x.sel === sel); assert.ok(r, sel); return r!.body; };
-const SEC = ':is(.bc-section[data-open="1"], .batcave-shell main details[open])';
-const OUTER = `html.dark ${SEC}:not(:is(.bc-section[data-open="1"], details[open]) *)`;
-const NESTED = `html.dark ${SEC} :is(.bc-section[data-open="1"], details[open])`;
+const G = 'html.dark:not([data-glass="solid"])';
+const D = 'details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)';
+const ANY = ':is(.bc-section[data-open="1"], details[open])';
+const SEC = `:is(.bc-section[data-open="1"], .batcave-shell main ${D})`;
+const OUTER = `${G} ${SEC}:not(${ANY} *)`;
+const NESTED = `${G} ${ANY} :is(.bc-section[data-open="1"], ${D})`;
+const AREA = `:where(${G} .bc-section[data-open="1"], ${G} .batcave-shell main ${D})`;
 const hue = ([r, g, b]: Rgb) => {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
   if (d === 0) return 0;
@@ -52,91 +56,103 @@ test("the hook: QuickDetails, CardDetails and every <details> in the page are se
   assert.ok(sectionCss.includes(".batcave-shell main details[open]"), "native <details> in the page");
 });
 
-test("the stylesheet carries the numbers in shared/glass.ts: the plate, the edge, the warm factor, the corners and the padding", () => {
+test("the stylesheet carries the numbers in shared/glass.ts: the plate, the edge, the warm factor, the corners and the room", () => {
   const [r, g, b] = SECTION_PLATE.steel;
   const plate = `background-image: linear-gradient(rgb(${r} ${g} ${b} / ${SECTION_PLATE.smoke}), rgb(${r} ${g} ${b} / ${SECTION_PLATE.smoke}));`;
   assert.ok(rule(`${OUTER}:not([class*=" bg-"], [class^="bg-"])`).includes(plate), "the plate, only where the box has no background of its own");
   const line = (inset: string, k: number) => `inset ${inset} rgb(var(--bc-rim) / calc(${k} * var(--bc-rim-k) * var(--bc-heat, 1)))`;
   const outer = rule(OUTER);
-  for (const [inset, k] of [["0 1px 0 0", SECTION_EDGE.top], ["1px 0 0 0", SECTION_EDGE.side], ["-1px 0 0 0", SECTION_EDGE.side], ["0 -1px 0 0", SECTION_EDGE.bottom], ["0 0 8px 0", SECTION_EDGE.glow]] as [string, number][]) {
+  for (const [inset, k] of [["0 1px 0 0", SECTION_EDGE.top], ["1px 0 0 0", SECTION_EDGE.side], ["-1px 0 0 0", SECTION_EDGE.side], ["0 -1px 0 0", SECTION_EDGE.bottom]] as [string, number][]) {
     assert.ok(outer.includes(line(inset, k)), `outer ${inset}`);
   }
+  assert.equal((outer.match(/inset /g) ?? []).length, 4, "four 1 px lines, no glow");
   const nested = rule(NESTED);
   for (const [inset, k] of [["0 1px 0 0", SECTION_EDGE.inner.top], ["1px 0 0 0", SECTION_EDGE.inner.side], ["-1px 0 0 0", SECTION_EDGE.inner.side]] as [string, number][]) {
     assert.ok(nested.includes(line(inset, k)), `nested ${inset}`);
   }
-  // A section inside an open section: no plate, no glow, no bottom line, a smaller corner. No muddy layers.
+  // A section inside an open section: no plate, no bottom line, a smaller corner. No muddy layers.
   assert.match(nested, /background-image: none;/);
-  assert.ok(!/0 0 8px|0 -1px/.test(nested), "no glow and no bottom line inside");
+  assert.ok(!/0 -1px/.test(nested), "no bottom line inside");
   assert.match(nested, new RegExp(`border-radius: ${SECTION_EDGE.innerRadiusPx}px;`));
   assert.ok(SECTION_EDGE.inner.top < SECTION_EDGE.top && SECTION_EDGE.inner.side < SECTION_EDGE.side, "inner sections are lighter");
-  const pad = SECTION_EDGE.padPx;
-  assert.match(rule(':where(html.dark .bc-section[data-open="1"], html.dark .batcave-shell main details[open])'), new RegExp(`border-radius: ${SECTION_EDGE.radiusPx}px;\\n  padding: ${pad.top}px ${pad.side}px ${pad.bottom}px;`));
-  // In the page flow the edge goes out into the gutter (main is px-3, 12 px, on a phone), so the cards inside keep their width.
-  assert.match(rule(':where(html.dark .bc-section[data-open="1"]:not(:is(.bc-glass-card, .bg-card, .bc-surface) *))'), /margin-inline: -8px;\n  padding-inline: 8px;/);
+  // Nothing inside moves when a section opens: room only below, and the edge goes out to the sides (margin and padding
+  // cancel), never above the toggle. A <details> with side padding of its own keeps it and is not moved.
+  assert.match(rule(AREA), new RegExp(`^\\s*border-radius: ${SECTION_EDGE.radiusPx}px;\\n  padding-bottom: ${SECTION_EDGE.bottomPx}px;\\s*$`));
+  const NOPAD = ':not([class*=" p-"], [class^="p-"], [class*=" px-"], [class^="px-"], [class*=" pl-"], [class^="pl-"], [class*=" pr-"], [class^="pr-"])';
+  assert.match(rule(`${AREA}:where(${NOPAD})`), new RegExp(`^\\s*margin-inline: -${SECTION_EDGE.outsetPx}px;\\n  padding-inline: ${SECTION_EDGE.outsetPx}px;\\s*$`));
+  for (const r0 of rules) assert.ok(!/padding(-top)?:|margin-top|padding-block|margin-block|margin:/.test(r0.body), `room above the toggle: ${r0.sel.slice(0, 60)}`);
+  // The outset fits the page gutter (main is px-3, 12 px, on a phone) and the cards' own padding (12 px or more).
   assert.match(read("client/src/pages/dashboard.tsx"), /<main [^>]*className="[^"]* px-3 /);
-  assert.match(rule(`html.dark ${SEC}:focus-within`), new RegExp(`--bc-heat: ${SECTION_EDGE.warm};`));
+  assert.ok(SECTION_EDGE.outsetPx < 12);
+  assert.match(rule(`${G} ${ANY}:focus-within`), new RegExp(`--bc-heat: ${SECTION_EDGE.warm};`));
   // The top is lit: brighter than the sides, the sides brighter than the bottom.
   assert.ok(SECTION_EDGE.top > SECTION_EDGE.side && SECTION_EDGE.side > SECTION_EDGE.bottom);
-  // The closed row stays as it was: nothing in the block matches a closed section but the transition.
-  for (const r0 of rules) if (!/@media/.test(r0.sel)) assert.ok(/\[data-open="1"\]|details\[open\]|transition/.test(r0.sel + r0.body), `a rule for closed rows: ${r0.sel}`);
+  // The closed row stays as it was: every rule is for an open section.
+  for (const r0 of rules) assert.ok(/\[data-open="1"\]|details\[open\]/.test(r0.sel), `a rule for closed rows: ${r0.sel}`);
+  // A <details> with its own border, background or stylesheet frame already shows its edges: no second outline.
+  for (const own of ['[class*="border"]', '[class*=" bg-"]', ".brief-full-record", ".brief-tools details"]) assert.ok(D.includes(own), own);
+  // At Off, a card's Details keeps its grey top line: the line is only cleared while an edge is drawn.
+  assert.match(rule(`${G}:not([data-edge-off]) .bc-section[data-open="1"]`), /^\s*border-top-color: transparent;\s*$/);
+  assert.match(read("client/src/components/ThemeContext.tsx"), /if \(edgeStrength <= 0\.005\) root\.setAttribute\("data-edge-off", ""\);\n\s+else root\.removeAttribute\("data-edge-off"\);/);
 });
 
-test("cheap on phones: no blur, no stacking context, no compositing layer, no endless animation; still for reduced motion", () => {
-  for (const costly of ["backdrop-filter", "filter:", "will-change", "transform", "opacity:", "z-index", "position:", "isolation", "animation", "mix-blend", "contain:"]) {
+test("cheap on phones: no blur, no stacking context, no compositing layer, no animation or transition", () => {
+  for (const costly of ["backdrop-filter", "filter:", "will-change", "transform", "opacity:", "z-index", "position:", "isolation", "animation", "transition", "mix-blend", "contain:"]) {
     assert.ok(!sectionCss.replace(/\/\*[\s\S]*?\*\//g, "").includes(costly), `the opened sections use no ${costly}`);
   }
-  assert.match(rule("html.dark :is(.bc-section, .batcave-shell main details)"), /^\s*transition: box-shadow 280ms ease-out;\s*$/);
-  assert.ok(sectionCss.includes("@media (prefers-reduced-motion: reduce) {\n  html.dark :is(.bc-section, .batcave-shell main details) { transition: none; }\n}"));
   // The app still has exactly its three backdrop-filters (the pinned surfaces' blur and main's two at Solid).
   assert.equal([...glassCss.matchAll(/^\s*backdrop-filter:/gm)].length, 3);
 });
 
-test("dark themes only: the light theme stays solid and plain, with no plate and no edge", () => {
+test("glass only: at Solid, forced Solid and in the light theme a section looks as it did before the glass", () => {
+  // Every rule in the block is scoped to the dark themes on glass. data-glass="solid" is set for the Solid preset, for a
+  // device that asks for less transparency or more contrast, and for a browser without :has() (index.html, ThemeContext),
+  // and the light theme is held at Solid: none of them gets a plate, an edge, a corner, room or the outset.
+  assert.ok(rules.length >= 7, `${rules.length} rules`);
   for (const r0 of rules) {
-    if (r0.sel.startsWith("@media")) continue;
-    assert.ok(/^(:where\()?html\.dark /.test(r0.sel), `not dark-only: ${r0.sel.slice(0, 80)}`);
+    for (const part of r0.sel.replace(/^:where\((.*)\)(:where\(.*\))?$/s, "$1").split(/,\s*(?=html|:where)/)) {
+      assert.ok(part.trim().startsWith(G), `not scoped to glass in the dark themes: ${part.trim().slice(0, 90)}`);
+    }
   }
   assert.ok(!/html:not\(\.dark\)|html\.light|\.light /.test(sectionCss), "no light-theme rule");
-  // The edge on the card rims and the tab bar is dark-only already (liquid-glass.test.ts, "the material"), and the light
-  // theme's slider is held at Solid.
   assert.match(glassCss, /\nhtml:not\(\.dark\) \{ --bc-glass: 1 !important; \}/);
+  const ctx = read("client/src/components/ThemeContext.tsx");
+  assert.match(ctx, /if \(glass >= 0\.995 \|\| glassForcedBy\) root\.setAttribute\("data-glass", "solid"\);/);
+  // Settings says so.
   const p = read("client/src/components/EdgePicker.tsx");
+  assert.match(p, /const solid = theme !== "light" && \(glassForcedBy != null \|\| glass >= 0\.995\);/);
+  assert.match(p, /data-testid="edge-solid-note">Edges are off at Solid\./);
   assert.match(p, /The edge light applies to the dark themes\. The light theme stays plain\./);
 });
 
-test("the plate only darkens: the steel is darker than every dark theme's page and card, in every channel", () => {
+test("the plate only darkens: the steel is no lighter than any dark ground, in any channel", () => {
+  const grounds: [string, Rgb][] = [["the Signals card", [7, 7, 8]]];
   for (const tn of THEMES) {
     const t = THEME[tn];
-    for (const c of [t.page, t.card]) for (let i = 0; i < 3; i++) assert.ok(SECTION_PLATE.steel[i] <= c[i], `${tn}: steel ${SECTION_PLATE.steel} against ${c.map(Math.round)}`);
-    for (const b of backdrops(t)) for (let i = 0; i < 3; i++) assert.ok(SECTION_PLATE.steel[i] <= b.c[i] + 1e-9, `${tn} ${b.mood} ${b.desc}`);
+    grounds.push([`${tn} page`, t.page], [`${tn} card`, t.card]);
+    for (const b of backdrops(t)) grounds.push([`${tn} ${b.mood} ${b.desc}`, b.c]);
   }
+  for (const [name, c] of grounds) for (let i = 0; i < 3; i++) assert.ok(SECTION_PLATE.steel[i] <= c[i] + 1e-9, `${name}: steel ${SECTION_PLATE.steel} against ${c.map(Math.round)}`);
   assert.ok(SECTION_PLATE.smoke >= 0.2 && SECTION_PLATE.smoke <= 0.4, "smoked, not black");
 });
 
-test("the slider drives the sections: more see-through at Clear, opaque at Solid, and the light theme is opaque", () => {
-  // What a section lets through of the backdrop: the plate over a card's fill (a card's Details), the plate over a loose
-  // plate (a <details> in the page), and a card inside a "More detail" section over the plate. Over the page colour on
-  // <html> at Solid (the backdrop is hidden there).
-  const through = (v: number) => ({
-    inCard: (1 - SECTION_PLATE.smoke) * (1 - at(THEME.black, v)),
-    loose: (1 - SECTION_PLATE.smoke) * (1 - at(THEME.black, v)),
-    cardInSection: (1 - at(THEME.black, v)) * (1 - SECTION_PLATE.smoke),
-  });
-  for (const k of ["inCard", "loose", "cardInSection"] as const) {
-    assert.equal(through(1)[k], 0, `${k} is opaque at Solid`);
-    assert.ok(through(0)[k] > through(0.5)[k] && through(0.5)[k] > through(1)[k], `${k}: Clear lets more through than Frosted, Frosted more than Solid`);
-  }
-  assert.ok(Math.abs(through(0).inCard - 0.315) < 1e-9, "at Clear 31.5% of the wash shows through a card's open Details");
+test("the slider drives the sections: more see-through at Clear than Frosted, and at Solid the plain opaque section of before", () => {
+  // What a section lets through of the backdrop: the plate over a card's fill (a card's Details) or over a loose plate (a
+  // <details> in the page), and a card inside a "More detail" section over the plate.
+  const through = (v: number) => (1 - SECTION_PLATE.smoke) * (1 - at(THEME.black, v));
+  assert.ok(through(0) > through(0.5) && through(0.5) > through(0.99) && through(0.99) > 0, "Clear lets more through than Frosted, Frosted more than near-Solid");
+  assert.ok(Math.abs(through(0) - 0.315) < 1e-9, "at Clear 31.5% of the wash shows through a card's open Details");
+  // At Solid the section rules are off (previous test): the card is opaque and there is no backdrop, as before the glass.
+  assert.equal(at(THEME.black, 1), 1);
   // Every alpha the block draws with comes from a fixed number or the edge settings, never from a second slider: the one
-  // number (--bc-glass) decides the fills under it. The light theme holds --bc-glass at 1 and has no section rules.
+  // number (--bc-glass) decides the fills under it.
   assert.ok(!/--bc-glass[^-]/.test(sectionCss.replace(/\/\*[\s\S]*?\*\//g, "")), "no new opacity of its own");
-  assert.match(glassCss, /\nhtml:not\(\.dark\) \{ --bc-glass: 1 !important; \}/);
 });
 
-// The grounds text can sit on inside an opened section, glass against Solid (no lift applies at Solid).
+// The grounds text can sit on inside an opened section on glass (at Solid there is no section treatment).
 const GROUNDS: { name: string; glass: (t: Theme, p: Rgb, v: number) => Rgb }[] = [
   { name: "in a card's open Details", glass: (t, p, v) => smoke(over(t.card, at(t, v), p)) },
+  { name: "in an open Details in the Signals card", glass: (t, p, v) => smoke(over([7, 7, 8], at(t, v), p)) },
   { name: "in an open <details> on a plate", glass: (t, p, v) => smoke(over(t.page, at(t, v), p)) },
   { name: "on a card inside an open section", glass: (t, p, v) => over(t.card, at(t, v), smoke(p)) },
   { name: "on a card inside a card inside an open section", glass: (t, p, v) => over(t.page, 0.3, over(t.card, at(t, v), smoke(p))) },
@@ -159,11 +175,10 @@ test("body, grey, amber and accent text hold 4.5:1 inside an open section at eve
     }
   }
   t.diagnostic(`worst: ${worst.r.toFixed(2)} ${worst.where}`);
-  t.diagnostic(`grey text in a card's open Details, worst: Clear ${worstAt.get(0)!.r.toFixed(2)}, Frosted ${worstAt.get(0.5)!.r.toFixed(2)}, Solid ${worstAt.get(1)!.r.toFixed(2)}`);
+  t.diagnostic(`grey text in a card's open Details, worst: Clear ${worstAt.get(0)!.r.toFixed(2)}, Frosted ${worstAt.get(0.5)!.r.toFixed(2)}, at 1 (where Solid would be; Solid itself draws no plate) ${worstAt.get(1)!.r.toFixed(2)}`);
   // The figures quoted in the PR. Update them with the plate.
-  assert.equal(worstAt.get(0)!.r.toFixed(2), "6.64");
-  assert.equal(worstAt.get(0.5)!.r.toFixed(2), "7.18");
-  assert.equal(worstAt.get(1)!.r.toFixed(2), "7.65");
+  assert.equal(worstAt.get(0)!.r.toFixed(2), "6.68");
+  assert.equal(worstAt.get(0.5)!.r.toFixed(2), "7.21");
   // Never worse than the same text with no section (the plate only darkens).
   for (const tn of THEMES) for (const v of [0, 0.5, 1]) for (const b of backdrops(THEME[tn])) {
     const th = THEME[tn];
@@ -230,7 +245,7 @@ test("edge strength: Off removes every rim, Subtle is the material's own figures
   assert.deepEqual(EDGE_STRENGTH_PRESETS.map((p) => edgeStrengthName(p.value)), ["Off", "Subtle", "Bold"]);
   // Every edge alpha in the stylesheet is a figure times --bc-rim-k, so at Off every one is 0.
   const alphas = [...sectionCss.matchAll(/rgb\(var\(--bc-rim\) \/ ([^;\n]+?)\)(?:,|;)/g)].map((m) => m[1]);
-  assert.equal(alphas.length, 8, "five lines on an outer section, three inside");
+  assert.equal(alphas.length, 7, "four lines on an outer section, three inside");
   for (const a of alphas) assert.match(a, /^calc\([\d.]+ \* var\(--bc-rim-k\)( \* var\(--bc-heat, 1\))?\)$/, a);
   // Strength reaches nothing but the edge: no text colour, fill or plate in the block uses it, and the plate is a fixed figure.
   for (const r0 of rules) for (const decl of r0.body.split(";")) {
@@ -241,11 +256,11 @@ test("edge strength: Off removes every rim, Subtle is the material's own figures
   assert.ok(SECTION_EDGE.top * edgeFactor(1) * SECTION_EDGE.warm <= 1.08, "the top line at Bold, warm, is at most full strength (clamped at 1)");
 });
 
-test("every edge colour is there to see on the plate at Subtle and never a glare, in every theme at Clear, Frosted and Solid", (t) => {
+test("every edge colour is there to see on the plate at Subtle and never a glare, in every theme from Clear to near Solid", (t) => {
   const report: string[] = [];
   for (const [id, c] of [...EDGE_COLOURS.filter((x) => x.rgb).map((x) => [x.id, x.rgb!] as [string, Rgb]), ["read calm", EDGE_READ_COLOURS.calm] as [string, Rgb]]) {
     let lo = Infinity, hi = 0;
-    for (const tn of THEMES) for (const v of [0, 0.5, 1]) for (const b of backdrops(THEME[tn])) {
+    for (const tn of THEMES) for (const v of [0, 0.5, 0.99]) for (const b of backdrops(THEME[tn])) {
       const ground = smoke(over(THEME[tn].card, at(THEME[tn], v), b.c));
       // The top line at Subtle, and a side line at Bold and warm.
       const top = contrastRatio(over(c, SECTION_EDGE.top * edgeFactor(0.5), ground), ground);
@@ -257,12 +272,12 @@ test("every edge colour is there to see on the plate at Subtle and never a glare
     assert.ok(hi <= 6, `${id}: a side line at Bold is ${hi.toFixed(2)}:1`);
   }
   t.diagnostic(report.join("; "));
-  // The edge and its glow sit inside the padding (the glow fades out within half its 8 px blur), so no text is drawn over
-  // them, whatever the colour: what is under text is the plate, proved above.
-  const pad = SECTION_EDGE.padPx;
-  assert.ok(Math.min(pad.side, pad.bottom) >= 8 / 2 + 1 && pad.top >= 4, "the padding clears the edge and its glow");
-  // A card's Details keeps its own 4 px top padding (pt-1) under a 32 px toggle row, whose label sits mid-row.
+  // The edge is 1 px lines at the section's own edge: 8 px of outset at the sides and 8 px of room below keep text clear
+  // of them, and along the top the toggle row's label sits mid-row (a card's Details: a 32 px row under its own 4 px top
+  // padding; QuickDetails: a 44 px bordered button). What is under text is the plate, proved above.
+  assert.ok(SECTION_EDGE.outsetPx >= 4 && SECTION_EDGE.bottomPx >= 4);
   assert.match(read("client/src/components/CardDetails.tsx"), /min-h-\[32px\] w-full items-center/);
+  assert.match(read("client/src/components/QuickDetails.tsx"), /min-h-\[44px\] w-full items-center/);
 });
 
 test("saved per device with storage guarded, painted before the app loads, Amber at Subtle when storage is empty or throws", () => {
@@ -290,13 +305,24 @@ test("saved per device with storage guarded, painted before the app loads, Amber
     const documentElement = { setAttribute: (k: string, v: string) => { attrs[k] = v; }, style: { setProperty: (k: string, v: string) => { props[k] = v; } } };
     const localStorage = { getItem: (k: string) => { if (store === "throws") throw new Error("blocked"); return k in store ? store[k] : null; } };
     vm.runInNewContext(src!, { document: { documentElement }, localStorage, isFinite, Number, Math, String });
-    return { edge: attrs["data-edge"] ?? null, strength: props["--bc-edge"] ?? null };
+    return { edge: attrs["data-edge"] ?? null, strength: props["--bc-edge"] ?? null, off: "data-edge-off" in attrs, mood: attrs["data-glass-mood"] ?? null };
   };
-  assert.deepEqual(run({}), { edge: null, strength: null }, "nothing saved: the stylesheet's Amber at Subtle");
-  assert.deepEqual(run("throws"), { edge: null, strength: null }, "storage throws: the same");
-  assert.deepEqual(run({ "batcave:edge-colour": "blue", "batcave:edge-strength": "1" }), { edge: "blue", strength: "1" });
-  assert.deepEqual(run({ "batcave:edge-colour": "red", "batcave:edge-strength": "lots" }), { edge: null, strength: null }, "junk is ignored");
-  assert.deepEqual(run({ "batcave:edge-strength": "7" }), { edge: null, strength: "1" }, "clamped");
+  const none = { edge: null, strength: null, off: false, mood: null };
+  assert.deepEqual(run({}), none, "nothing saved: the stylesheet's Amber at Subtle");
+  assert.deepEqual(run("throws"), none, "storage throws: the same");
+  assert.deepEqual(run({ "batcave:edge-colour": "blue", "batcave:edge-strength": "1" }), { ...none, edge: "blue", strength: "1" });
+  assert.deepEqual(run({ "batcave:edge-colour": "red", "batcave:edge-strength": "lots", "batcave:glass-mood": "stormy" }), none, "junk is ignored");
+  assert.deepEqual(run({ "batcave:edge-strength": "7" }), { ...none, strength: "1" }, "clamped");
+  assert.deepEqual(run({ "batcave:edge-strength": "0" }), { ...none, strength: "0", off: true }, "Off keeps a card's grey top line");
+  // Whitespace is nothing saved, as clampEdgeStrength reads it (Subtle), not 0 (Off).
+  assert.deepEqual(run({ "batcave:edge-strength": "   " }), none);
+  assert.equal(clampEdgeStrength("   "), EDGE_STRENGTH_DEFAULT);
+  // "Follow the read" on a calm day: the last mood is painted before the read loads, so it does not flash amber.
+  assert.deepEqual(run({ "batcave:edge-colour": "read", "batcave:glass-mood": "calm" }), { ...none, edge: "read", mood: "calm" });
+  assert.equal(GLASS_MOOD_KEY, "batcave:glass-mood");
+  const back = read("client/src/components/GlassBackdrop.tsx");
+  assert.match(back, /const loaded = !!data\?\.inputs;/);
+  assert.match(back, /if \(!loaded\) return;\n\s+document\.documentElement\.setAttribute\("data-glass-mood", mood\);\n\s+try \{ window\.localStorage\.setItem\(GLASS_MOOD_KEY, mood\); \} catch/);
   for (const c of EDGE_COLOURS) assert.ok(src!.includes(`c==="${c.id}"`), `the script accepts ${c.id}`);
   assert.equal((src!.match(/c==="/g) ?? []).length, EDGE_COLOURS.length, "and nothing else");
 });
@@ -312,6 +338,13 @@ test("Settings: Edge colour and Edge strength beside the glass slider, full tap 
   for (const m of p.matchAll(/<button[\s\S]*?className=\{?[`"]([^`"]*)/g)) assert.match(m[1], /min-h-\[44px\]/, `a button under 44 px: ${m[1].slice(0, 60)}`);
   for (const m of p.matchAll(/text-\[(\d+)px\]/g)) assert.ok(Number(m[1]) >= 10, `text at ${m[1]}px`);
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(p), "no emoji");
-  assert.match(p, /aria-pressed=\{on\}/);
+  // Each choice is a radio group, as BackgroundPicker: one tab stop, arrow keys, Home and End move the choice.
+  assert.equal((p.match(/role="radiogroup"/g) ?? []).length, 2);
+  assert.equal((p.match(/role="radio"\n\s+aria-checked=\{on\}/g) ?? []).length, 2);
+  assert.ok(!/aria-pressed/.test(p));
+  assert.match(p, /tabIndex=\{on \? 0 : -1\}/);
+  for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"]) assert.ok(p.includes(`"${k}"`), k);
+  assert.equal((p.match(/onKeyDown=\{\(e\) => onRadioKeys\(/g) ?? []).length, 2);
+  assert.match(read("client/src/components/BackgroundPicker.tsx"), /role="radio"\n\s+aria-checked=\{on\}/);
   assert.match(p, /aria-valuetext=\{`\$\{pct\}, \$\{name\}`\}/);
 });

@@ -17,7 +17,7 @@
  */
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BACKDROP_POOLS, BACKDROP_POOL_PX, glassMood } from "@shared/glass";
+import { BACKDROP_POOLS, BACKDROP_POOL_PX, GLASS_MOOD_KEY, glassMood } from "@shared/glass";
 import { useTheme } from "@/components/ThemeContext";
 
 const POOL_CLASS = ["a", "b", "c"] as const;
@@ -35,8 +35,15 @@ export default function GlassBackdrop() {
     staleTime: 30_000,
   });
   const mood = glassMood(data?.inputs?.gexRegime);
-  // The edge light's "Follow the read" colour takes the same mood (index.css, html[data-glass-mood]).
-  useEffect(() => { document.documentElement.setAttribute("data-glass-mood", mood); }, [mood]);
+  // The edge light's "Follow the read" colour takes the same mood (index.css, html[data-glass-mood]). Only once the read has
+  // loaded: until then the mood client/index.html restored from the last visit stays, so a calm day does not flash amber.
+  // The mood is kept for the next visit (a per-device convenience; storage may be blocked).
+  const loaded = !!data?.inputs;
+  useEffect(() => {
+    if (!loaded) return;
+    document.documentElement.setAttribute("data-glass-mood", mood);
+    try { window.localStorage.setItem(GLASS_MOOD_KEY, mood); } catch { /* per-device convenience only */ }
+  }, [mood, loaded]);
 
   // The drift stops while the tab is hidden, and while the page (or any panel in it) is being scrolled: each frame of
   // drift repaints the pools, and the blur under the header, the strip and the tab bar has to be redrawn over them;

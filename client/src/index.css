@@ -2047,48 +2047,44 @@ html[data-glass="solid"] .bc-glass--bar {
 .bc-glass-range { width: 100%; min-height: 44px; accent-color: hsl(var(--primary)); touch-action: pan-y; }
 
 /* ── Opened sections (owner, 2026-12-08: "the sides of tabs when open make it batcave spiffy", "clean like APPLE") ──────
-   An open "More detail" section (QuickDetails.tsx), a card's open "Details" (CardDetails.tsx) and any open <details> in the
-   page: smoked dark steel with a thin edge light down its sides, lit brighter along the top and closing faintly along the
-   bottom, so the reader sees where the section starts and ends. Closed rows stay as they were. shared/glass.ts
-   (SECTION_PLATE, SECTION_EDGE) holds the same numbers; tests/quant/liquid-glass-sections.test.ts reads them from here.
+   An open "More detail" section (QuickDetails.tsx), a card's open "Details" (CardDetails.tsx) and an open plain <details> in
+   the page (one without a border or a background of its own: those already show their edges): smoked dark steel with a thin
+   edge light down its sides, lit brighter along the top and closing faintly along the bottom, so the reader sees where the
+   section starts and ends. Closed rows stay as they were. shared/glass.ts (SECTION_PLATE, SECTION_EDGE) holds the same
+   numbers; tests/quant/liquid-glass-sections.test.ts reads them from here.
+   - Glass only, like every other new surface: at Solid (the preset, and a device that asks for less transparency or more
+     contrast) and in the light theme, sections look exactly as they did before the glass.
    - The plate is a layer of steel at 0.3 over what the section already has under it (a card's fill, a plate, the page),
-     drawn as a background image so the element's own fill stays. The steel is darker than every dark theme's page and
-     card, so it only darkens: text that held 4.5:1 there still does. At Solid what is under it is opaque, so the section
-     is opaque; at Clear the wash shows through. A box with a background of its own keeps it and takes the edge only.
-   - The edge is 1 px inset lines (they follow the corners) and a soft light 4 px deep inside the edges; the padding keeps
-     text clear of both. A section in the page flow puts its edge out in the gutter instead, so the cards in it keep
-     their width. Its colour is --bc-rim and its strength --bc-rim-k (0 Off, 1 Subtle, 2 Bold): Settings.
-   - The section the reader is in (focus inside it) warms: its edge is 1.5 times as strong, eased over 280 ms, and still
-     for anyone who asked for reduced motion. Opening a section eases its edge in the same way.
-   - A section inside an open section takes a quieter edge, no glow and no plate: open sections never stack into layers.
-   - No backdrop-filter, no stacking context, no compositing layer: nothing here is redrawn while the backdrop drifts or
-     the page scrolls. The dark themes only: the light theme stays solid and plain. */
-html.dark :is(.bc-section, .batcave-shell main details) {
-  transition: box-shadow 280ms ease-out;
-}
-:where(html.dark .bc-section[data-open="1"], html.dark .batcave-shell main details[open]) {
+     drawn as a background image so the element's own fill stays. The steel is no lighter than any dark ground in any
+     channel (pages, cards, the near-black Signals card), so it only darkens: text that held 4.5:1 there still does.
+   - The edge is 1 px inset lines (they follow the corners). Its colour is --bc-rim and its strength --bc-rim-k (0 Off,
+     1 Subtle, 2 Bold): Settings. The section the reader is in (focus inside it) is 1.5 times as strong.
+   - Nothing inside moves when a section opens: the edge goes 8 px out to each side (into the card's padding or the page
+     gutter) and the bottom gets 8 px of room; nothing is added above the toggle. A <details> with side padding of its
+     own keeps it and is not moved.
+   - A section inside an open section takes a quieter edge and no plate: open sections never stack into layers.
+   - At Off, a card's Details keeps its grey line on top (html[data-edge-off]).
+   - No backdrop-filter, no stacking context, no compositing layer, no transition: nothing here is redrawn while the
+     backdrop drifts or the page scrolls. */
+:where(html.dark:not([data-glass="solid"]) .bc-section[data-open="1"], html.dark:not([data-glass="solid"]) .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)) {
   border-radius: 12px;
-  padding: 6px 10px 10px;
+  padding-bottom: 8px;
 }
-/* A "More detail" section in the page flow (not inside a card) wraps whole cards: its edge sits 8 px outside them, in the
-   page gutter (12 px or more), so the cards inside keep their width. Found by the phone sweep: 20 px of padding starved a
-   label on the Trade Desk gamma map at 390 px. */
-:where(html.dark .bc-section[data-open="1"]:not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
+:where(html.dark:not([data-glass="solid"]) .bc-section[data-open="1"], html.dark:not([data-glass="solid"]) .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)):where(:not([class*=" p-"], [class^="p-"], [class*=" px-"], [class^="px-"], [class*=" pl-"], [class^="pl-"], [class*=" pr-"], [class^="pr-"])) {
   margin-inline: -8px;
   padding-inline: 8px;
 }
-html.dark :is(.bc-section[data-open="1"], .batcave-shell main details[open]):not(:is(.bc-section[data-open="1"], details[open]) *) {
+html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)):not(:is(.bc-section[data-open="1"], details[open]) *) {
   box-shadow:
     inset 0 1px 0 0 rgb(var(--bc-rim) / calc(0.36 * var(--bc-rim-k) * var(--bc-heat, 1))),
     inset 1px 0 0 0 rgb(var(--bc-rim) / calc(0.18 * var(--bc-rim-k) * var(--bc-heat, 1))),
     inset -1px 0 0 0 rgb(var(--bc-rim) / calc(0.18 * var(--bc-rim-k) * var(--bc-heat, 1))),
-    inset 0 -1px 0 0 rgb(var(--bc-rim) / calc(0.12 * var(--bc-rim-k) * var(--bc-heat, 1))),
-    inset 0 0 8px 0 rgb(var(--bc-rim) / calc(0.12 * var(--bc-rim-k) * var(--bc-heat, 1)));
+    inset 0 -1px 0 0 rgb(var(--bc-rim) / calc(0.12 * var(--bc-rim-k) * var(--bc-heat, 1)));
 }
-html.dark :is(.bc-section[data-open="1"], .batcave-shell main details[open]):not(:is(.bc-section[data-open="1"], details[open]) *):not([class*=" bg-"], [class^="bg-"]) {
-  background-image: linear-gradient(rgb(6 8 11 / 0.3), rgb(6 8 11 / 0.3));
+html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)):not(:is(.bc-section[data-open="1"], details[open]) *):not([class*=" bg-"], [class^="bg-"]) {
+  background-image: linear-gradient(rgb(5 6 8 / 0.3), rgb(5 6 8 / 0.3));
 }
-html.dark :is(.bc-section[data-open="1"], .batcave-shell main details[open]) :is(.bc-section[data-open="1"], details[open]) {
+html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], details[open]) :is(.bc-section[data-open="1"], details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)) {
   border-radius: 10px;
   box-shadow:
     inset 0 1px 0 0 rgb(var(--bc-rim) / calc(0.16 * var(--bc-rim-k) * var(--bc-heat, 1))),
@@ -2096,15 +2092,12 @@ html.dark :is(.bc-section[data-open="1"], .batcave-shell main details[open]) :is
     inset -1px 0 0 0 rgb(var(--bc-rim) / calc(0.1 * var(--bc-rim-k) * var(--bc-heat, 1)));
   background-image: none;
 }
-html.dark :is(.bc-section[data-open="1"], .batcave-shell main details[open]):focus-within {
+html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], details[open]):focus-within {
   --bc-heat: 1.5;
 }
-/* A card's Details has a grey line above it while closed; open, the edge light is its top. */
-html.dark .bc-section[data-open="1"] {
+/* A card's Details has a grey line above it while closed; open, the edge light is its top (unless the edge is Off). */
+html.dark:not([data-glass="solid"]):not([data-edge-off]) .bc-section[data-open="1"] {
   border-top-color: transparent;
-}
-@media (prefers-reduced-motion: reduce) {
-  html.dark :is(.bc-section, .batcave-shell main details) { transition: none; }
 }
 
 /* ── Models lead banner and the nearest-level glow (owner, 2026-12-07) ─────────────────────────────────

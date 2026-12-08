@@ -58,13 +58,15 @@ const PLAIN: Ground[] = [
   { name: "the desktop tab row", glass: (t, p, v) => over(t.tok("muted"), a(t, "chrome", v), p), solid: (t) => t.tok("muted") },
   { name: "a sheet", glass: (t, _p, v) => over(t.page, a(t, "sheet", v), dimmed(t)), solid: (t) => t.page },
 ];
-/** An opened section (index.css, "Opened sections"): the smoked steel plate over what is under it, in a card and loose
- *  (over a plate), and a card inside an opened section (the card's fill over the plate). At Solid the same layers over
- *  opaque colours. A section inside an open section has no plate of its own, so it adds no ground. */
+/** An opened section (index.css, "Opened sections"): the smoked steel plate over what is under it, in a card, loose (over a
+ *  plate) and in the Signals card, and a card inside an opened section (the card's fill over the plate). The plate is
+ *  glass only, so at Solid each is the ground it had before the glass. A section inside an open section has no plate of
+ *  its own, so it adds no ground. */
 const smoke = (c: Rgb): Rgb => over(SECTION_PLATE.steel, SECTION_PLATE.smoke, c);
 export const SECTION_GROUNDS: Ground[] = [
-  { name: "an open section in a card", glass: (t, p, v) => smoke(over(t.card, a(t, "surface", v), p)), solid: (t) => smoke(t.card) },
-  { name: "an open section loose (over a plate)", glass: (t, p, v) => smoke(over(t.page, a(t, "surface", v), p)), solid: (t) => smoke(solidPage(t)) },
+  { name: "an open section in a card", glass: (t, p, v) => smoke(over(t.card, a(t, "surface", v), p)), solid: (t) => t.card },
+  { name: "an open section loose (over a plate)", glass: (t, p, v) => smoke(over(t.page, a(t, "surface", v), p)), solid: (t) => solidPage(t) },
+  { name: "an open section in the Signals card", glass: (t, p, v) => smoke(over([7, 7, 8], a(t, "surface", v), p)), solid: () => [7, 7, 8] },
   { name: "a card inside an open section", glass: (t, p, v) => over(t.card, a(t, "surface", v), smoke(p)), solid: (t) => t.card },
 ];
 /** Inside the near-black Signals card (.bc-surface, rgba(7, 7, 8) at the card alpha in the dark themes). */
