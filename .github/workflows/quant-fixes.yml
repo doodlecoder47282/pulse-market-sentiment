@@ -1082,6 +1082,8 @@ jobs:
           grep -q '^FAIL' rep/demo/phone-scan.log && fail=1
           grep -q 'unusual option activity rows at 390px' rep/demo/phone-scan.log || { echo "FAIL phone layout scan did not run"; fail=1; }
           grep -q 'heatseeker card words at 390px, word budget' rep/demo/phone-scan.log || { echo "FAIL heatseeker word budget did not run"; fail=1; }
+          # The worst-state cases (in session, closed, stale an hour) each print one line; all three must have run.
+          [ "$(grep -c 'heatseeker worst live state at 390px' rep/demo/phone-scan.log)" -ge 3 ] || { echo "FAIL heatseeker worst live state at 390px did not run (3 cases expected)"; fail=1; }
           pkill -f "dist/index.cjs" || true
           exit $fail
       - name: UX audit (every tab at six screen sizes)
