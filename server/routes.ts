@@ -1849,8 +1849,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     let gradable: MocPlay | null = null;
 
     // A vertical spread as its structure and whether it fits. Both strikes sit on the listed strike grid (SPX lists
-    // 5-point strikes near the money: server/schwabDataPolicy.ts strikeSpacingFor), the far strike is held inside the
-    // move still priced and the brief says so when it moved it, and the fit is judged on the rounded strikes. A play
+    // 5-point strikes near the money: server/schwabDataPolicy.ts strikeSpacingFor; a credit spread's short strike rounds
+    // away from the price, so never through the wall the play fades, a debit spread's long strike toward it), the far
+    // strike is held inside the move still priced and the brief says so when it moved it, and the fit is judged on the
+    // rounded strikes. A play
     // whose spread has no listed pair inside the move is withheld (shared/mocBrief.ts spreadStrikes, spreadGate).
     const strikeStep = strikeSpacingFor("SPX", spx);
     const vertical = (kind: "debit" | "credit", near: number, far: number, side: "call" | "put") => {
