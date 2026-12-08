@@ -318,9 +318,9 @@ test("the material: a hairline, a rim along the top edge and a soft shadow on th
   // fades match its glass fill. One blur (pinned and floating surfaces), less saturation than before (120%, not 150%).
   assert.ok(glassCss.includes(`\n${ON} .bc-glass-strip {\n  border-color: var(--bc-glass-border);\n}`));
   assert.ok(glassCss.includes(`\n${ON} .bc-glass--sheet {\n  box-shadow: inset 0 1px 0 0 var(--bc-glass-rim), `));
-  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar { background-color: rgba(16, 16, 19, 0.6); border-color: var(--bc-glass-border); box-shadow: inset 0 1px 0 0 var(--bc-glass-rim); }`));
-  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar-fade--left { background: linear-gradient(90deg, rgba(16, 16, 19, 0.6), rgba(16, 16, 19, 0)); }`));
-  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar-fade--right { background: linear-gradient(270deg, rgba(16, 16, 19, 0.6), rgba(16, 16, 19, 0)); }`));
+  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar { background-color: rgba(16, 16, 19, 0.82); border-color: var(--bc-glass-border); box-shadow: inset 0 1px 0 0 var(--bc-glass-rim); -webkit-backdrop-filter: blur(16px) saturate(120%); backdrop-filter: blur(16px) saturate(120%); }`));
+  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar-fade--left { background: linear-gradient(90deg, rgba(16, 16, 19, 0.82), rgba(16, 16, 19, 0)); }`));
+  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar-fade--right { background: linear-gradient(270deg, rgba(16, 16, 19, 0.82), rgba(16, 16, 19, 0)); }`));
   // Real blur stays off the cards (each would be a stacking context, which lifts the underlays above the card's fill).
   assert.ok(!/\.bc-glass-card[^{]*\{[^}]*backdrop-filter/.test(glassCss));
   // Every backdrop-filter in the stylesheet has its -webkit- twin right before it (Safari on the owner's iPhone).

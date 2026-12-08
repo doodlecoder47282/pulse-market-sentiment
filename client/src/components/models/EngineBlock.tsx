@@ -54,9 +54,12 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
   // Draw again at the next horizon's close, so its range is not shown after it.
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    const next = Math.min(...(raw?.horizons ?? []).filter((h) => !h.ended).map((h) => sessionCloseMs(h.targetDate) ?? Infinity));
+    // Only closes still ahead: a horizon whose close has passed stays unmarked in `raw` until the next fetch,
+    // and counting it again would redraw the block every second until then.
+    const now = Date.now();
+    const next = Math.min(...(raw?.horizons ?? []).filter((h) => !h.ended).map((h) => sessionCloseMs(h.targetDate) ?? Infinity).filter((ms) => ms > now));
     if (!Number.isFinite(next)) return;
-    const wait = next - Date.now();
+    const wait = next - now;
     if (wait > 2 ** 31 - 1) return;
     const t = setTimeout(() => setNowMs(Date.now()), Math.max(0, wait) + 1000);
     return () => clearTimeout(t);
