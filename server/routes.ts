@@ -49,7 +49,7 @@ import { watchdogStatus } from "./cusumWatchdog";
 import { shieldStatus } from "./quoteShield";
 import { computeRND, type CallStrike } from "./breedenLitzenberger";
 import { sessionLengthAt } from "../shared/exchangeCalendar";
-import { briefReadLine, derivedTouchNote, flagPastMove, noSpreadLine, pastMoveText, playWindowLine, spreadFitsMove, spreadGate, spreadInMove, stopText, targetsInMove } from "../shared/mocBrief";
+import { briefReadLine, derivedTouchNote, flagPastMove, noSpreadLine, pastMoveText, playWindowLine, spreadGate, stopText, targetsInMove, verticalSpread } from "../shared/mocBrief";
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "./eodEnhancer";
 import { moveReadAt, timeLeftGate, triggerGate, type MocPlay, type TimeLeftGate } from "../shared/mocPlay";
 import { gradeMocPlays, mocRecord, saveMocPlay } from "./mocPlayRecord";
@@ -102,7 +102,7 @@ import { buildModelsSnapshot, type ModelsResponse, type Horizon } from "./models
 import type { Snapshot_Public } from "@shared/schema";
 import { readCacheEntry, writeCache, rthSessionKey } from "./sessionCache";
 import { upgradeLegacyPaths } from "../shared/modelPathEnds";
-import { lastSettledCloseMs, maxServeAgeMs, modelsFallbackDecision, oldestChainAsOf } from "./schwabDataPolicy";
+import { lastSettledCloseMs, maxServeAgeMs, modelsFallbackDecision, oldestChainAsOf, strikeSpacingFor } from "./schwabDataPolicy";
 import { buildSeasonalitySnapshot, fetchBars, computeSeasonality, generateAnalysisText } from "./seasonality";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
@@ -1839,6 +1839,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       trigger: string; target: string; stop: string; size: string; horizon: string;
       /** The level an alternate is built on, so it can be checked against the time left like the primary. */
       level?: number;
+      /** False when the structure is a vertical spread with no listed strike pair inside the move still priced; absent when it is not a spread. */
+      fits?: boolean;
     };
 
     let primary: Setup;
@@ -1846,18 +1848,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     // The same play as numbers, when its trigger is a price level (shared/mocPlay.ts); null otherwise.
     let gradable: MocPlay | null = null;
 
-    // Helper to format a vertical spread string
-    // The far strike is held inside the move still priced, and the brief says so when it moved it. A spread with no
-    // strike pair inside the move is remembered, and a play built on it is withheld (shared/mocBrief.ts spreadGate).
-    const noFit = new Set<string>();
+    // A vertical spread as its structure and whether it fits. Both strikes sit on the listed strike grid (SPX lists
+    // 5-point strikes near the money: server/schwabDataPolicy.ts strikeSpacingFor), the far strike is held inside the
+    // move still priced and the brief says so when it moved it, and the fit is judged on the rounded strikes. A play
+    // whose spread has no listed pair inside the move is withheld (shared/mocBrief.ts spreadStrikes, spreadGate).
+    const strikeStep = strikeSpacingFor("SPX", spx);
     const vertical = (kind: "debit" | "credit", near: number, far: number, side: "call" | "put") => {
-      const text = spreadInMove(kind, near, far, side, spx, mv);
-      if (!spreadFitsMove(near, far, spx, mv)) noFit.add(text);
-      return text;
+      const v = verticalSpread(kind, near, far, side, spx, mv, strikeStep);
+      return { structure: v.text, fits: v.fits };
     };
     const verticalBuy = (long: number, short: number, side: "call" | "put") => vertical("debit", long, short, side);
     const verticalSell = (short: number, long: number, side: "call" | "put") => vertical("credit", short, long, side);
-    const fits = (p: { structure: string }) => !noFit.has(p.structure);
+    const fits = (p: Setup) => p.fits !== false;
     const tgt = (entry: number, dir: "long" | "short", levels: Array<{ name: string; price: number }>) => targetsInMove(entry, dir, levels, spx, mv);
     // A stop says how far past the move still priced it lies when it does (shared/mocBrief.ts stopText).
     const stopAt = (side: "above" | "below", price: number, what: string | null = null) => stopText(side, price, what, spx, mv);
@@ -1871,9 +1873,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       primary = {
         type: "GAMMA PIN",
         direction: aboveZg ? "short fade" : "long fade",
-        structure: aboveZg
+        ...(aboveZg
           ? verticalSell(Math.round(spx + 5), Math.round(spx + 15), "call")
-          : verticalSell(Math.round(spx - 5), Math.round(spx - 15), "put"),
+          : verticalSell(Math.round(spx - 5), Math.round(spx - 15), "put")),
         trigger: `price rotates away from zero-\u03b3 ${zeroGamma.toFixed(0)} by \u2265 3 pts then stalls`,
         target: tgt(spx, aboveZg ? "short" : "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "HVL", price: hvl }]).text,
         stop: aboveZg
@@ -1894,7 +1896,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       primary = {
         type: "WALL REJECTION",
         direction: "short",
-        structure: verticalSell(Math.round(callWall), Math.round(callWall + 15), "call"),
+        ...verticalSell(Math.round(callWall), Math.round(callWall + 15), "call"),
         trigger: `tag of call wall ${callWall.toFixed(0)} with fail to close above`,
         target: tgt(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]).text,
         stop: stopAt("above", Math.round(callWall + 5)),
@@ -1904,7 +1906,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       gradable = { type: "WALL REJECTION", direction: "short", kind: "touch", entry: callWall, stop: Math.round(callWall + 5), target: tgt(callWall, "short", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "put wall", price: putWall }, { name: "HVL", price: hvl }]).first };
       alternates.push({
         type: "FLIP BREAKOUT", direction: "long",
-        structure: verticalBuy(Math.round(callWall), Math.round(callWall + 20), "call"),
+        ...verticalBuy(Math.round(callWall), Math.round(callWall + 20), "call"),
         trigger: `break + hold above ${callWall.toFixed(0)}`,
         target: Number.isFinite(t2up) ? tgt(callWall, "long", [{ name: "T2 UP", price: t2up }]).text : "T2 UP (unset)", stop: stopAt("below", Math.round(callWall - 3)),
         size: "1%", horizon: "intraday runner", level: callWall,
@@ -1914,7 +1916,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       primary = {
         type: "WALL REJECTION",
         direction: "long",
-        structure: verticalSell(Math.round(putWall), Math.round(putWall - 15), "put"),
+        ...verticalSell(Math.round(putWall), Math.round(putWall - 15), "put"),
         trigger: `tag of put wall ${putWall.toFixed(0)} with fail to close below`,
         target: tgt(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]).text,
         stop: stopAt("below", Math.round(putWall - 5)),
@@ -1924,7 +1926,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       gradable = { type: "WALL REJECTION", direction: "long", kind: "touch", entry: putWall, stop: Math.round(putWall - 5), target: tgt(putWall, "long", [{ name: "zero-\u03b3", price: zeroGamma }, { name: "call wall", price: callWall }, { name: "HVL", price: hvl }]).first };
       alternates.push({
         type: "FLIP BREAKOUT", direction: "short",
-        structure: verticalBuy(Math.round(putWall), Math.round(putWall - 20), "put"),
+        ...verticalBuy(Math.round(putWall), Math.round(putWall - 20), "put"),
         trigger: `break + hold below ${putWall.toFixed(0)}`,
         target: Number.isFinite(t2down) ? tgt(putWall, "short", [{ name: "T2 DOWN", price: t2down }]).text : "T2 DOWN (unset)", stop: stopAt("above", Math.round(putWall + 3)),
         size: "1%", horizon: "intraday runner", level: putWall,
@@ -1934,9 +1936,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       primary = {
         type: "FLIP BREAKOUT",
         direction: aboveZg ? "long" : "short",
-        structure: aboveZg
+        ...(aboveZg
           ? verticalBuy(Math.round(spx), Math.round(callWall), "call")
-          : verticalBuy(Math.round(spx), Math.round(putWall), "put"),
+          : verticalBuy(Math.round(spx), Math.round(putWall), "put")),
         trigger: aboveZg
           ? `break + hold above gamma-flip ${gammaFlip.toFixed(0)}`
           : `break + hold below gamma-flip ${gammaFlip.toFixed(0)}`,
@@ -1960,9 +1962,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       primary = {
         type: "MEAN REVERSION",
         direction: spx > hvl ? "short fade" : "long fade",
-        structure: spx > hvl
+        ...(spx > hvl
           ? verticalSell(Math.round(spx + 5), Math.round(spx + 20), "call")
-          : verticalSell(Math.round(spx - 5), Math.round(spx - 20), "put"),
+          : verticalSell(Math.round(spx - 5), Math.round(spx - 20), "put")),
         trigger: `SPX at or past ${(spx > hvl ? hvl + oneDayEm : hvl - oneDayEm).toFixed(0)} (HVL ${hvl.toFixed(0)} ${spx > hvl ? "plus" : "minus"} the 1D EM)`,
         target: tgt(spx, spx > hvl ? "short" : "long", [{ name: "HVL", price: hvl }, { name: "zero-\u03b3", price: zeroGamma }]).text,
         stop: spx > hvl ? stopAt("above", Math.round(emUpper), "1D EM upper") : stopAt("below", Math.round(emLower), "1D EM lower"),
@@ -1975,9 +1977,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       alternates.push({
         type: "WALL REJECTION",
         direction: distToCallWall < distToPutWall ? "short" : "long",
-        structure: distToCallWall < distToPutWall
+        ...(distToCallWall < distToPutWall
           ? verticalSell(Math.round(callWall), Math.round(callWall + 15), "call")
-          : verticalSell(Math.round(putWall), Math.round(putWall - 15), "put"),
+          : verticalSell(Math.round(putWall), Math.round(putWall - 15), "put")),
         trigger: "nearest wall tag",
         target: distToCallWall < distToPutWall ? tgt(callWall, "short", [{ name: "HVL", price: hvl }]).text : tgt(putWall, "long", [{ name: "HVL", price: hvl }]).text, stop: "close through the wall",
         size: "1%", horizon: "intraday", level: distToCallWall < distToPutWall ? callWall : putWall,
