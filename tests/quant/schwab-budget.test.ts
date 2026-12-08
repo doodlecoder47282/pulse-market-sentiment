@@ -31,7 +31,8 @@ test("whale scanner: priority every cycle, the watchlist in two halves on altern
 
 test("budget full: identical requests share one call and others wait for a slot instead of failing at once", () => {
   const f = src("server/schwab.ts");
-  assert.match(f, /const running = _inflight\.get\(key\);\s*if \(running\) return running;/);
+  // Sharing lives in server/inflightShare.ts (behaviour tested below); schwabFetchMeta hands every call to it.
+  assert.match(f, /return shareInflight\(_inflight, key, \(\) => schwabFetchMetaOnce\(path, params, opts\), opts\?\.maxAgeMs\);/);
   assert.match(f, /const SLOT_WAIT_MS = 15_000;/);
   // The check and the push stay synchronous so concurrent callers cannot overspend.
   assert.match(f, /if \(!\(await waitForSlot\(\)\)\) \{[\s\S]{0,260}\}\s*_reqLog\.push\(Date\.now\(\)\);/);
@@ -90,4 +91,77 @@ test("market closed: a chain read after the last settled close is served as the 
   assert.equal(staleServeDecision(afterClose, "quotes", "self-throttle", night).serve, false, "quotes move after hours");
   const rth = Date.parse("2026-10-28T15:00:00Z");
   assert.equal(staleServeDecision(afterClose, "chains", "self-throttle", rth).serve, false, "in session the age cap applies");
+});
+
+// Review, 2026-12-07 (PR #340): the direction call reads a quote no older than 20 s (getQuotes maxAgeMs). Sharing a
+// call on the wire, with a stubbed fetch: a caller with no limit is unchanged; a caller with a limit joins a fresh
+// shared answer; when the shared answer is older, concurrent limit callers share one follow-up call.
+type R = { freshness: { asOfMs: number } | null; n: number };
+const stub = () => {
+  let calls = 0;
+  const gates: Array<(r: R) => void> = [];
+  const run = (asOfMs: number) => () => new Promise<R>((res) => { calls++; gates.push((r) => res(r)); }).then((r) => ({ ...r, freshness: { asOfMs } }));
+  return { run, calls: () => calls, release: (k: number, n: number) => gates[k]({ freshness: null, n }) };
+};
+const tick = () => new Promise((r) => setImmediate(r));
+
+test("in-flight sharing: callers with no limit share one call, as before", async () => {
+  const { shareInflight } = await import("../../server/inflightShare");
+  const m = new Map<string, Promise<R>>(), s = stub(), now = () => 1_000_000;
+  const a = shareInflight(m, "q", s.run(1_000_000), undefined, now);
+  const b = shareInflight(m, "q", s.run(1_000_000), undefined, now);
+  assert.equal(s.calls(), 1);
+  s.release(0, 7);
+  assert.deepEqual([(await a).n, (await b).n], [7, 7]);
+  assert.equal(m.size, 0, "the key is cleared once answered");
+  // Even an old answer is shared with a caller that set no limit.
+  const c = shareInflight(m, "q", s.run(1), undefined, now), d = shareInflight(m, "q", s.run(1), undefined, now);
+  s.release(1, 8);
+  assert.deepEqual([(await c).n, (await d).n], [8, 8]);
+  assert.equal(s.calls(), 2);
+});
+
+test("in-flight sharing: a caller with a limit joins a shared answer that is fresh enough", async () => {
+  const { shareInflight } = await import("../../server/inflightShare");
+  const m = new Map<string, Promise<R>>(), s = stub(), now = () => 1_000_000;
+  const a = shareInflight(m, "q", s.run(1_000_000 - 5_000), undefined, now);
+  const b = shareInflight(m, "q", s.run(0), 20_000, now);
+  s.release(0, 1);
+  assert.equal((await a).n, 1);
+  assert.equal((await b).n, 1, "a 5 s old answer is inside a 20 s limit");
+  assert.equal(s.calls(), 1);
+});
+
+test("in-flight sharing: when the shared answer is too old, concurrent limit callers share one follow-up call", async () => {
+  const { shareInflight, freshKey } = await import("../../server/inflightShare");
+  const m = new Map<string, Promise<R>>(), s = stub(), now = () => 1_000_000;
+  const plain = shareInflight(m, "q", s.run(1_000_000 - 25_000), undefined, now); // answered from a 25 s old copy
+  const followers = [1, 2, 3, 4].map(() => shareInflight(m, "q", s.run(1_000_000), 20_000, now));
+  s.release(0, 1);
+  assert.equal((await plain).n, 1, "the caller with no limit keeps the old answer");
+  await tick(); await tick();
+  assert.equal(s.calls(), 2, "four limit callers, one follow-up call between them");
+  assert.ok(m.has(freshKey("q")));
+  s.release(1, 2);
+  for (const f of followers) assert.equal((await f).n, 2);
+  assert.equal(m.size, 0);
+});
+
+test("lean call request rate per open ticker, against the 100-a-minute budget", async () => {
+  const { LEAN_REFETCH_LIVE_MS, LEAN_SERVER_CACHE_MS } = await import("../../shared/tickerLean");
+  const { FRESH_TTL_MS, chainLadderSegments } = await import("../../server/schwabDataPolicy");
+  const lean = src("server/tickerLean.ts");
+  assert.match(lean, /getOptionChainLadder\(key, 45\)/);
+  const segments = chainLadderSegments(45).length;
+  assert.equal(segments, 4);
+  assert.match(src("server/schwab.ts"), /const MAX_REQ_PER_MIN = 100;/);
+  // Per build: the price quote (no older than 20 s, so asked every build), the market, volatility and sector quotes
+  // (30 s cache), the 4 chain segments (60 s cache, shared with other cards). Volatility readings (5 min) and the
+  // held flow scan (5 min) are left out: under 0.5 a minute together.
+  const perMin = (builds: number) => builds + Math.min(builds, 60_000 / FRESH_TTL_MS.quotes) + segments * Math.min(builds, 60_000 / FRESH_TTL_MS.chains);
+  const one = perMin(60_000 / LEAN_REFETCH_LIVE_MS); // one viewer: one build per ask
+  const many = perMin(60_000 / LEAN_SERVER_CACHE_MS); // several viewers: one build per server hold
+  assert.ok(one >= 6 && one <= 7, `one viewer: ${one.toFixed(2)} requests a minute`);
+  assert.equal(many, 9, "several viewers: up to 3 builds a minute");
+  assert.ok(many <= 10 && many / 100 <= 0.1, `${many} of the 100-a-minute budget per open ticker`);
 });
