@@ -3905,4 +3905,9 @@ Open owner decisions:
 - Risks: no local build or type check was possible here (node_modules is a skeleton); CI is the check. The window
   row picks one event by the calendar's importance (FOMC, quad witching, CPI, jobs report, OPEX, VIX expiry); the
   others are counted on the row and listed in Details. Not seen on a real phone with live prices.
+- Review of #353: the picture's chip keeps "calendar in part" apart from "none listed"; the card's sentence drops the
+  at-the-price clause (the "Price now" row says it; the full sentence is the AI read), rows read "+N more" and the
+  pivot's bracketed definition is in Details (worst real names: 41 and 42 words before, 27 and 31 after, pinned in
+  tests/quant/outlook-straight-alpha.test.ts); "by <date>" on a window row whose range ends before its last weekday;
+  chips for "collar not on file" and "strike range read in part"; ISO dates written out in the moved lines.
 - Next step: Chart, with the same pattern.

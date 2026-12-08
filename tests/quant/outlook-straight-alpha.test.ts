@@ -5,8 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { outlookWindows, expirySummary, type OutlookEvent } from "../../shared/outlook";
-import { dteReadChip, eventsStateChip, keyEvent, nextEventsChip, oiStateChip, shortEventName, windowRow, windowRowText, windowSpan } from "../../shared/outlookCompact";
+import { outlookWindows, expirySummary, rankLevels, outlookChart, outlookSentence, type OutlookEvent } from "../../shared/outlook";
+import {
+  CHART_CARD_TITLE, NEAREST_TITLE, dteReadChip, eventsStateChip, fullDatesIn, keyEvent, lastWeekday, nearestRow, nextEvents, nextEventsChip, oiStateChip, priceNowNote, shortEventName,
+  strikeCoverageChip, visibleLevelName, visibleOutlookSentence, windowRow, windowRowText, windowSpan,
+} from "../../shared/outlookCompact";
+import { plainLevelName } from "../../shared/plainLevelName";
 import { wordCount } from "../../shared/aiContext";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -97,7 +101,7 @@ test("moved, not deleted: the subtitle, legend, list, table, notes and window li
     "The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line.",
     "A level is a mapped price, not a target.",
     "The level board could not be read (the request failed); its levels are missing from this list.",
-    "The board's levels are for the ${board.data.forSession} session.",
+    "The board's levels are for the ${fullDate(board.data.forSession)} session.",
     "Only the next ${dteRead} days of expiries could be read this time (the longer read failed)",
     "Max pain: the strike where that expiry's options pay holders least",
     "This is not a calendar with nothing on it.",
@@ -156,4 +160,70 @@ test("the phone scan budgets words per Outlook card (Part C3), in its own shard,
   assert.match(wf, /grep -c 'outlook card words at 390px-worst' "\$SCAN_LOG"\)" -ge 2 \]/);
   assert.match(wf, /grep -q 'outlook expiry table at 390px:' "\$SCAN_LOG"/);
   assert.match(read(".github/ci/tab-plan.mjs"), /\{ shard: "phone-outlook", kind: "demo", scan_parts: "C3", base_demo: "1" \}/);
+});
+
+test("review of #353: the worst real level names keep the picture's card and its nearest list at 40 words or fewer", () => {
+  // The longest names the board and the option map give, each line joined with others within a few points (so every
+  // row carries "+N more"), the pivot nearest above, a level at the price, and the longest "Next" chip.
+  const spot = 7330;
+  const lv = rankLevels([
+    { price: 7345, label: "pivot 7,345 + prior-day high 7,346 + today's open 7,347", source: "level board" },
+    { price: 7373, label: "pivot R1 7,373 + prior-week high 7,374 + 20-session high 7,375 + 62-session high 7,376", source: "level board" },
+    { price: 7330, label: "straddle low 7,330 + prior-day close 7,330 + month open 7,331 + week open 7,329 + prior-month close 7,330 + magnet below 7,330 + pin 7,330", source: "option map, joined with board levels within a few points" },
+    { price: 7300, label: "pivot S1 7,300 + prior-day low 7,299 + opening-range low 7,301", source: "level board" },
+    { price: 7288, label: "max pain, Dec 8 expiry", source: "open interest" },
+    { price: 7287, label: "prior-week low 7,287 + 20-session low 7,286", source: "level board" },
+  ], spot);
+  const ex = expirySummary([c("2026-12-11", 3, "call", 7330, 300, 0.2), c("2027-01-15", 38, "call", 7330, 900, 0.2)], spot);
+  const ch = outlookChart("2026-12-08", spot, ex, lv, [])!;
+  const next = nextEventsChip([ev("2026-12-16", "VIX Dec Exp", "vix_exp"), ev("2026-12-18", "Dec Quad Witching", "quad_witching")], "2026-12-08")!;
+  assert.equal(next, "Next: VIX expiry Dec 16 · Quad witching Dec 18");
+  const shown = visibleOutlookSentence(ch.levels)!;
+  const chartCard = [CHART_CARD_TITLE, next, shown, "Details"].join(" ");
+  const px = (n: number) => Math.round(n).toLocaleString("en-US");
+  const row = (l: (typeof ch.levels)[number]) => { const r = nearestRow(l); return [r.name, r.more, px(l.price)].filter(Boolean).join(" "); };
+  const nearest = [NEAREST_TITLE, ...ch.levels.filter((l) => l.side === "above").map(row), "Price now", ...priceNowNote(ch.levels.filter((l) => l.side === "at")).map((t) => `· ${t}`), px(spot), ...ch.levels.filter((l) => l.side === "below").map(row)].join(" ");
+  assert.ok(wordCount(chartCard) <= 40, `chart card ${wordCount(chartCard)} words: ${chartCard}`);
+  assert.ok(wordCount(nearest) <= 40, `nearest list ${wordCount(nearest)} words: ${nearest}`);
+  // What the card used to draw for the same read: over the budget (the review's 41 and 42 words).
+  const fullSentence = outlookSentence(ch.levels, plainLevelName)!;
+  assert.match(fullSentence, /It is sitting on a mapped level now\./, "the full sentence stays the AI read");
+  const oldRow = (l: (typeof ch.levels)[number]) => [plainLevelName(l.short), l.also > 0 ? `· ${l.also} more here` : null, px(l.price)].filter(Boolean).join(" ");
+  const oldNearest = [NEAREST_TITLE, ...ch.levels.filter((l) => l.side === "above").map(oldRow), "Price now", ...ch.levels.filter((l) => l.side === "at").map((l) => `· on ${plainLevelName(l.short)} and ${l.also} more`), px(spot), ...ch.levels.filter((l) => l.side === "below").map(oldRow)].join(" ");
+  assert.ok(wordCount(oldNearest) > 40, `the old rows: ${wordCount(oldNearest)} words`);
+  // The visible names: no pivot definition, no at-the-price clause; the extra levels as "+N more".
+  assert.doesNotMatch(chartCard + nearest, /average of high, low and close|sitting on a mapped level|more here/);
+  assert.equal(visibleLevelName("pivot"), "yesterday's pivot");
+  assert.equal(visibleLevelName("pivot R1"), "resistance from yesterday's pivot (R1)", "a short tag in brackets stays");
+  assert.deepEqual(nearestRow({ short: "pin", also: 2 }), { name: "pin level", more: "+2 more" });
+  assert.deepEqual(priceNowNote([{ short: "zero gamma", also: 6 }]), ["on turning point +6 more"]);
+  assert.equal(visibleOutlookSentence([{ side: "at", distPts: 0, short: "pin" }]), null, "only a level at the price: the row says it");
+});
+
+test("review of #353: the calendar read in part, the range's own date, the collar and strike-range chips, full dates", () => {
+  // The picture's chip is the calendar's own state when no event is named: in part is never folded into none.
+  const o = read("client/src/components/Outlook.tsx");
+  assert.match(o, /const chartEventsChip = nextChip \? null : eventsChip;/);
+  assert.match(o, /className=\{cal\.isError \|\| calWarnings\.length \? CHIP_WARN : CHIP_QUIET\} data-testid="outlook-chart-events-state"/);
+  assert.match(o, /data-testid="outlook-collar-chip"[^>]*>collar not on file</);
+  assert.match(o, /data-testid="outlook-coverage-chip"[^>]*>\{coverageChip\}</);
+  assert.match(o, /value: nextEvents\(events, today\)\.map/, "the AI text reads the chip's own sorted list");
+  assert.equal(strikeCoverageChip({ complete: false }), "strike range read in part");
+  assert.equal(strikeCoverageChip({ complete: true }), null);
+  assert.equal(strikeCoverageChip(null), null);
+  assert.deepEqual(nextEvents([ev("2026-12-18", "b", "x"), ev("2026-12-09", "a", "x"), ev("2026-12-01", "old", "x")], "2026-12-08").map((e) => e.label), ["a", "b"]);
+  assert.equal(fullDatesIn("the strikes on file expired at the 2026-06-30 roll; schedule ends 2027-01-27."), "the strikes on file expired at the Jun 30, 2026 roll; schedule ends Jan 27, 2027.");
+  // "by <date>" when the range runs to an expiry before the window's last weekday (Dec 25, 2026 is a holiday: by Dec 24).
+  assert.equal(lastWeekday("2026-12-27"), "2026-12-25");
+  assert.equal(lastWeekday("2026-12-31"), "2026-12-31");
+  const ex = expirySummary([c("2026-12-11", 3, "call", 7330, 300, 0.2), c("2026-12-24", 16, "call", 7330, 100, 0.2), c("2027-01-15", 38, "call", 7330, 900, 0.2)], 7330);
+  const ws = outlookWindows("2026-12-08", ex, [], 7330);
+  assert.equal(windowRow(ws.find((w) => w.from === "2026-12-21")!).by, "by Dec 24");
+  assert.equal(windowRow(ws[0]).by, null, "Dec 11 is the last weekday of Dec 8 to 13");
+  assert.match(windowRowText(ws.find((w) => w.from === "2026-12-21")!), /\(±\d+\) by Dec 24/);
+  assert.match(o, /\{r\.by && <span className="font-sans text-muted-foreground"> \{r\.by\}<\/span>\}/);
+  // Scan: the chart card's in-part chip is checked in the worst state, and the copied text in every worst state.
+  const scan = read("tests/ux/phone-layout-scan.mjs");
+  assert.match(scan, /\["outlook-chart", \/calendar in part\/\]/);
+  assert.match(scan, /outlook Copy for AI at \$\{vp\.width\}px\$\{tag\}/);
 });

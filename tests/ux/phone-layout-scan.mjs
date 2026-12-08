@@ -1153,7 +1153,7 @@ if (PARTS.has("C3")) try {
     const missingCore = isBase ? [] : core.filter((id) => !ids.has(id));
     // Each worst state must show its states as chips, kept apart (not read, none listed, last session, partial).
     const text = (id) => (r.rows.find((x) => x.id === id) || { text: "" }).text;
-    const want = isBase ? [] : tag === "-worst" ? [["outlook-header", /last session/i], ["outlook-header", /quote stale/], ["outlook-expiries", /next 21 days only/], ["outlook-expiries", /open interest held from/], ["outlook-windows", /no events listed · calendar in part/], ["outlook-levels", /levels partial/], ["outlook-levels", /collar not read/]]
+    const want = isBase ? [] : tag === "-worst" ? [["outlook-header", /last session/i], ["outlook-header", /quote stale/], ["outlook-expiries", /next 21 days only/], ["outlook-expiries", /open interest held from/], ["outlook-windows", /no events listed · calendar in part/], ["outlook-chart", /calendar in part/], ["outlook-levels", /levels partial/], ["outlook-levels", /collar not read/]]
       : tag === "-worst-failed" ? [["outlook-header", /unavailable/i], ["outlook-chart", /could not be read/], ["outlook-expiries", /This is not a list of no expiries/], ["outlook-windows", /events not read/]]
       : [["outlook-chart", /Next: /]];
     const missingState = want.filter(([id, re]) => !re.test(text(id))).map(([id, re]) => `${id} ${re}`);
@@ -1165,6 +1165,16 @@ if (PARTS.has("C3")) try {
     console.log(`${label} outlook card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.tabWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
     if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
+    // The house rule on the copied text too, in every state (review of #353): the preamble says the desk gives no buy
+    // or sell instruction, so the cards' own text is checked.
+    if (tag.startsWith("-worst")) {
+      const at = r.copy?.dom || "";
+      const bannedW = at.slice(at.indexOf("Tab: Outlook.")).match(new RegExp(OUTLOOK_BANNED.source, "gi")) || [];
+      const okW = at.length > 200 && /Tab: Outlook\./.test(at) && bannedW.length === 0;
+      console.log(`${okW ? "PASS" : "FAIL"} outlook Copy for AI at ${vp.width}px${tag}: ${at.length} characters, ${(at.match(/^## /gm) || []).length} cards, buy/sell/take/will ${JSON.stringify(bannedW)}`);
+      if (!okW) failed = true;
+      writeFileSync(`${OUT}/27-outlook-ai-context${tag}.txt`, at);
+    }
     if (banned.length) console.log(`  buy, sell, take or will on screen in: ${banned.join(", ")}`);
     if (!isBase) for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  headroom ${String(CARD_WORD_BUDGET - x.words).padStart(3)}  ${x.hasDetails ? "Details" : "no Details"}  [${x.id}] ${x.text.slice(0, 220)}`);
     console.log(`  outside cards: ${r.outside.words} words: ${r.outside.text.slice(0, 240)}`);

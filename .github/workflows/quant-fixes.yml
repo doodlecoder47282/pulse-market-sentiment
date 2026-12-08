@@ -1437,6 +1437,7 @@ jobs:
           [ "$(grep -c 'outlook card words at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook worst states at 390px did not run (2 cases expected)"; fail=1; }
           grep -q 'outlook expiry table at 390px:' "$SCAN_LOG" || { echo "FAIL outlook expiry table check at 390px did not run"; fail=1; }
           grep -q 'outlook Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL outlook Copy for AI check did not run"; fail=1; }
+          [ "$(grep -c 'outlook Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
           mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log"

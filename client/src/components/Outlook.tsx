@@ -20,7 +20,9 @@ import {
   rankLevels, outlookWindows, windowLines, windowHasContent, WINDOW_RANGE_NOTE, mainExpiryRows, outlookChart, outlookSentence, collarLevels, boardOutlookLevels, sharePct, shortDate,
   type ExpiryRow, type OutlookEvent, type OutlookLevelIn, type CollarIn, type BoardLine,
 } from "@shared/outlook";
-import { dteReadChip, eventsStateChip, nextEventsChip, oiStateChip, windowRow, windowRowText } from "@shared/outlookCompact";
+import {
+  CHART_CARD_TITLE, NEAREST_TITLE, dteReadChip, eventsStateChip, fullDatesIn, nearestRow, nextEvents, nextEventsChip, oiStateChip, priceNowNote, strikeCoverageChip, visibleOutlookSentence, windowRow, windowRowText,
+} from "@shared/outlookCompact";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { fullDate } from "@shared/fullDate";
 import { etDate } from "@shared/exchangeCalendar";
@@ -131,6 +133,9 @@ function OutlookCards({ active }: { active: boolean }) {
   const dteRead = audit.data?.audit?.dteRead ?? null;
   // Labels pushed apart so one does not print on another (about one line of text in a 300 px plot).
   const sentence = useMemo(() => (chart ? outlookSentence(chart.levels, plainLevelName) : null), [chart]);
+  // The sentence as the card draws it: the visible names, without the at-the-price clause (the "Price now" row says
+  // it). The full sentence above is the card's AI read (review of #353: real names pushed the card past 40 words).
+  const shownSentence = useMemo(() => (chart ? visibleOutlookSentence(chart.levels) : null), [chart]);
   // The page's one-line answer, and whether the reads behind it have settled (data or a failed request).
   const settled = (!!audit.data || audit.isError) && (!!board.data || board.isError);
 
@@ -144,30 +149,33 @@ function OutlookCards({ active }: { active: boolean }) {
   const calWarnings = cal.data?.warnings ?? [];
   const eventsChip = eventsStateChip({ loading: cal.isLoading, failed: cal.isError, events: events.filter((e) => e.date >= today).length, warnings: calWarnings.length });
   const nextChip = cal.isError ? null : nextEventsChip(events, today);
-  // The picture's own chip: the next events, or why there are none (not read, reading, none listed). A calendar read
-  // in part is said on the windows card, under it, so this card keeps its headroom.
-  const chartEventsChip = nextChip ? null : eventsStateChip({ loading: cal.isLoading, failed: cal.isError, events: events.filter((e) => e.date >= today).length, warnings: 0 });
+  // The picture's own chip: the next events, or the calendar's state when there are none to name (not read, reading,
+  // none listed, none listed with the calendar read in part), the same state the windows card and the AI text say.
+  const chartEventsChip = nextChip ? null : eventsChip;
   const oiChip = oiStateChip(oi);
   const dteChip = dteReadChip(dteRead);
+  const coverageChip = strikeCoverageChip(audit.data?.audit?.chainCoverage ?? null);
   const lastExpiry = ahead.length ? ahead[ahead.length - 1].expiry : null;
   const shownWindows = windows.filter(windowHasContent);
 
   // ── the moved text, word for word (each card's Details and its AI context) ──
   const headerLines = [
     "Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.",
-    spot != null ? `SPX ${px(spot)} from ${spotFrom}${spx && spx.quoteState !== "ok" ? `; ${spx.quoteReason ?? "the quote is not current"}` : ""}.` : "No SPX price in either read, so no distances or ranges are shown.",
-    audit.data?.staleReason ? `Option chain: ${audit.data.staleReason}` : null,
+    spot != null ? `SPX ${px(spot)} from ${spotFrom}${spx && spx.quoteState !== "ok" ? `; ${fullDatesIn(spx.quoteReason ?? "the quote is not current")}` : ""}.` : "No SPX price in either read, so no distances or ranges are shown.",
+    audit.data?.staleReason ? `Option chain: ${fullDatesIn(audit.data.staleReason)}` : null,
   ];
   const chartEmpty = audit.isError ? "The option chain could not be read (the request failed), so there is no time axis to draw." : !audit.data ? "Reading the option chain." : spot == null ? "No price to draw around." : "The chain that was read has no expiry ahead of today.";
   const notDrawn = chart && chart.levelsNotDrawn > 0 ? `The picture and the list beside it show the nearest two lines each way; levels within a few points of each other share one line. All ${chart.levels.length + chart.levelsNotDrawn} are in the list below.` : null;
   const eventsLine = chart && chart.events.length > 0 ? `Events: ${chart.events.map((e) => `${e.label} ${shortDate(e.date)}`).join(" · ")}` : null;
+  // The pivot's bracketed definition is off the card's rows and sentence (review of #353): it is said here.
+  const pivotLine = chart && chart.levels.some((l) => /\(average of high, low and close\)/.test(plainLevelName(l.short))) ? "Names: yesterday's pivot (average of high, low and close)." : null;
   const axisLine = chart ? `time: today to ${shortDate(chart.to)} · price axis: ${px(chart.lo)} to ${px(chart.hi)}` : null;
   const levelNotes = [
     board.isError ? "The level board could not be read (the request failed); its levels are missing from this list." : null,
-    spx && spx.levelsState !== "ok" && spx.levelsReason ? `The board marks its levels ${spx.levelsState}: ${spx.levelsReason}` : null,
-    board.data?.sessionOpen === false && board.data.forSession ? `The board's levels are for the ${board.data.forSession} session.` : null,
-    fromBoard.optionsNote,
-    col.note ? `JPM collar: ${col.note}` : null,
+    spx && spx.levelsState !== "ok" && spx.levelsReason ? `The board marks its levels ${spx.levelsState}: ${fullDatesIn(spx.levelsReason)}` : null,
+    board.data?.sessionOpen === false && board.data.forSession ? `The board's levels are for the ${fullDate(board.data.forSession)} session.` : null,
+    fromBoard.optionsNote ? fullDatesIn(fromBoard.optionsNote) : null,
+    col.note ? `JPM collar: ${fullDatesIn(col.note)}` : null,
     collar.isError ? "The collar could not be read (the request failed)." : null,
   ];
   const levelsEmpty = spot == null ? "No price to measure from." : !board.data && !board.isError ? "Reading the level board." : "No mapped level in this read.";
@@ -176,7 +184,7 @@ function OutlookCards({ active }: { active: boolean }) {
   const expiriesEmpty = audit.isError ? "The option chain could not be read (the request failed). This is not a list of no expiries." : !audit.data ? "Reading the option chain." : "The chain that was read has no expiry ahead of today.";
   const expiryNotes = [
     noOi ? "This read of the chain carries no open interest (Schwab reports none at some hours), so shares and max pain are not shown." : null,
-    oi?.note ? `Open interest: ${oi.note}` : null,
+    oi?.note ? `Open interest: ${fullDatesIn(oi.note)}` : null,
     dteRead != null && dteRead < 60 ? `Only the next ${dteRead} days of expiries could be read this time (the longer read failed), so the page ends there and each share is of that shorter chain.` : null,
   ];
   const shareNote = `Share: of the ${px(ahead.reduce((n, e) => n + e.oi, 0))} open contracts in the ${ahead.length} expiries read (next ${dteRead ?? 60} days), not of all SPX options. Max pain: the strike where that expiry's options pay holders least, from the strikes read${audit.data?.audit?.chainCoverage && !audit.data.audit.chainCoverage.complete ? " (the strike range read is not complete, so it can sit at the edge of what was read)" : ""}; not a target. Implied move: one standard deviation from at-the-money implied volatility; priced in, not a forecast.`;
@@ -184,13 +192,13 @@ function OutlookCards({ active }: { active: boolean }) {
   const calNotes = [
     cal.isLoading ? "Reading the event calendar." : null,
     cal.isError ? "The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it." : null,
-    ...calWarnings,
+    ...calWarnings.map(fullDatesIn),
   ];
   const windowDetail = (w: (typeof windows)[number]) => `${w.title}: ${windowLines(w).map((ln) => `${ln.label}: ${ln.text}`).join("; ")}`;
 
   const nearRow = (l: NonNullable<typeof chart>["levels"][number]) => (
     <li key={`n|${l.source}|${plainLevelName(l.label)}|${l.price}`} title={plainLevelName(l.label)} className="flex items-baseline justify-between gap-3 rounded bg-background/40 px-3 py-2 text-sm">
-      <span className="min-w-0 break-words">{plainLevelName(l.short)}{l.also > 0 ? <span className="text-muted-foreground"> · {l.also} more here</span> : null}</span>
+      <span className="min-w-0 break-words">{nearestRow(l).name}{l.also > 0 ? <span className="text-muted-foreground"> {nearestRow(l).more}</span> : null}</span>
       <span className={`font-mono font-semibold tabular-nums ${SIDE_CLS[l.side]}`}>{px(l.price)}</span>
     </li>
   );
@@ -217,7 +225,7 @@ function OutlookCards({ active }: { active: boolean }) {
           title: "Outlook header", order: 10,
           read: spot != null ? `SPX ${px(spot)}${lastExpiry ? `; the page runs from now to ${fullDate(lastExpiry)}, the last expiry read` : ""}` : "No SPX price in either read",
           readAt: chainReadText ? `${chainReadText} (when the option chain was read)` : null,
-          states: [chainChipText, "not a forecast", quoteChip ? `${quoteChip}: ${spx?.quoteReason ?? "the quote is not current"}` : null].filter((x): x is string => !!x),
+          states: [chainChipText, "not a forecast", quoteChip ? `${quoteChip}: ${fullDatesIn(spx?.quoteReason ?? "the quote is not current")}` : null].filter((x): x is string => !!x),
           figures: spot != null ? [{ label: "SPX", value: px(spot), tag: spotFrom }] : [],
         }} />
       </div>
@@ -225,15 +233,15 @@ function OutlookCards({ active }: { active: boolean }) {
       {/* ── the picture ── */}
       <div className={CARD} data-testid="outlook-chart-card" data-card="outlook-chart">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={TITLE}>Price and time</span>
+          <span className={TITLE}>{CHART_CARD_TITLE}</span>
           {nextChip ? <span className={CHIP_QUIET} data-testid="outlook-next-events">{nextChip}</span>
-            : chartEventsChip && <span className={cal.isError ? CHIP_WARN : CHIP_QUIET} data-testid="outlook-chart-events-state">{chartEventsChip}</span>}
+            : chartEventsChip && <span className={cal.isError || calWarnings.length ? CHIP_WARN : CHIP_QUIET} data-testid="outlook-chart-events-state">{chartEventsChip}</span>}
         </div>
         {!chart ? (
           <p className="text-xs text-muted-foreground" data-testid="outlook-chart-empty">{chartEmpty}</p>
         ) : (
           <>
-            {sentence && <p className="mb-3 text-sm leading-relaxed text-foreground" data-testid="outlook-sentence">{sentence}</p>}
+            {shownSentence && <p className="mb-3 text-sm leading-relaxed text-foreground" data-testid="outlook-sentence" title={sentence ?? undefined}>{shownSentence}</p>}
             <div className="flex flex-wrap gap-4">
             <div className="relative h-[300px] min-w-0 flex-[999_1_420px] overflow-hidden rounded border border-border/40 bg-background/40 sm:h-[340px]" data-testid="outlook-chart" data-word-budget="data" role="img"
               aria-label={`SPX ${px(spot!)} with the range option prices imply to each expiry through ${shortDate(chart.to)}, ${chart.levels.length} lines for ${chart.levels.length + chart.levelsNotDrawn} mapped levels and ${chart.events.length} scheduled events`}>
@@ -264,10 +272,10 @@ function OutlookCards({ active }: { active: boolean }) {
               {/* The names sit beside the picture, not on it (master list V2): the picture carries the price alone.
                   The list is the card's key levels, measured on its own words as Signals' Today card parts are. */}
               <ol className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5" data-testid="outlook-nearest" data-card="outlook-nearest" aria-label="The lines drawn on the picture, highest first">
-                <li className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Nearest levels</li>
+                <li className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{NEAREST_TITLE}</li>
                 {chart.levels.filter((l) => l.side === "above").map(nearRow)}
                 <li className="flex items-baseline justify-between gap-3 rounded border border-foreground/30 bg-background/60 px-3 py-2 text-sm">
-                  <span className="font-semibold">Price now{chart.levels.filter((l) => l.side === "at").map((l) => <span key={l.source + l.price} className="font-normal text-amber-300"> · on {plainLevelName(l.short)}{l.also > 0 ? ` and ${l.also} more` : ""}</span>)}</span>
+                  <span className="font-semibold">Price now{priceNowNote(chart.levels.filter((l) => l.side === "at")).map((t) => <span key={t} className="font-normal text-amber-300"> · {t}</span>)}</span>
                   <span className="font-mono font-semibold tabular-nums">{px(spot!)}</span>
                 </li>
                 {chart.levels.filter((l) => l.side === "below").map(nearRow)}
@@ -277,7 +285,7 @@ function OutlookCards({ active }: { active: boolean }) {
         )}
         <CardDetails id="outlook-chart" lines={[]} className="mt-2" aiExtra={[
           ...(chart ? ["Legend: blue band, the range option prices imply (one standard deviation; not a forecast); yellow bars, expiry: taller, more open interest; violet lines, scheduled event.", axisLine!] : []),
-          ...(notDrawn ? [notDrawn] : []), ...(eventsLine ? [eventsLine] : []),
+          ...(notDrawn ? [notDrawn] : []), ...(eventsLine ? [eventsLine] : []), ...(pivotLine ? [pivotLine] : []),
           ...(chart ? definitionLines(chart.levels.map((l) => l.short)) : []),
         ]} ai={{
           title: "Price and time", order: 20,
@@ -288,7 +296,7 @@ function OutlookCards({ active }: { active: boolean }) {
             ...chart.levels.map((l) => ({ label: `${plainLevelName(l.label)}${l.also > 0 ? ` (and ${l.also} more within a few points)` : ""}`, value: l.side === "at" ? `${px(l.price)}, at the price` : `${px(l.price)} (${signed(l.distPts)} points)`, tag: l.source })),
             { label: "Price now", value: px(spot!) },
             ...chart.cone.slice(-1).map((c) => ({ label: `Implied range to ${fullDate(c.expiry)} (one standard deviation, from option prices)`, value: `${px(spot! - c.sigmaPts)} to ${px(spot! + c.sigmaPts)} (±${px(c.sigmaPts)})`, tag: "priced, not a forecast" })),
-            ...(nextChip ? [{ label: "Next scheduled events", value: events.filter((e) => e.date >= today).slice(0, 2).map((e) => `${e.label} ${fullDate(e.date)}`).join("; ") }] : []),
+            ...(nextChip ? [{ label: "Next scheduled events", value: nextEvents(events, today).map((e) => `${e.label} ${fullDate(e.date)}`).join("; ") }] : []),
           ] : [],
         }}>
           {chart && (
@@ -301,6 +309,7 @@ function OutlookCards({ active }: { active: boolean }) {
               </div>
               {notDrawn && <p className="text-[11px] text-muted-foreground" data-testid="outlook-not-drawn">{notDrawn}</p>}
               {eventsLine && <p className="text-[11px] text-muted-foreground">{eventsLine}</p>}
+              {pivotLine && <p className="text-[11px] text-muted-foreground">{pivotLine}</p>}
             </>
           )}
         </CardDetails>
@@ -315,8 +324,9 @@ function OutlookCards({ active }: { active: boolean }) {
             <span className={TITLE}>Every mapped level, highest first</span>
             {board.isError && <span className={CHIP_WARN} title="The level board could not be read (the request failed); its levels are missing from this list.">board not read</span>}
             {spx && spx.levelsState !== "ok" && <span className={CHIP_WARN} title={spx.levelsReason ?? undefined}>{`levels ${spx.levelsState}`}</span>}
-            {fromBoard.optionsNote && <span className={CHIP_WARN} data-testid="outlook-options-note" title={fromBoard.optionsNote}>option-map levels left out</span>}
+            {fromBoard.optionsNote && <span className={CHIP_WARN} data-testid="outlook-options-note" title={fullDatesIn(fromBoard.optionsNote)}>option-map levels left out</span>}
             {collar.isError && <span className={CHIP_WARN} title="The collar could not be read (the request failed).">collar not read</span>}
+            {col.note && <span className={CHIP_QUIET} data-testid="outlook-collar-chip" title={`JPM collar: ${fullDatesIn(col.note)}`}>collar not on file</span>}
             {board.data?.sessionOpen === false && board.data.forSession && <span className={CHIP_QUIET}>{`for the ${fullDate(board.data.forSession)} session`}</span>}
             {boardReadChip && <span className="text-[11px] text-muted-foreground" title="when the level board was composed">{boardReadChip}</span>}
           </div>
@@ -325,7 +335,7 @@ function OutlookCards({ active }: { active: boolean }) {
             title: "Every mapped level, highest first", order: 30,
             read: levels.length ? `${levels.length} mapped ${levels.length === 1 ? "level" : "levels"}, ${levels.filter((l) => l.side === "above").length} above the price, ${levels.filter((l) => l.side === "at").length} at it, ${levels.filter((l) => l.side === "below").length} below` : levelsEmpty,
             readAt: readAtText(board.data?.asOf ?? null, now) ? `${readAtText(board.data?.asOf ?? null, now)} (when the level board was composed)` : null,
-            states: [board.isError ? "board not read" : null, spx && spx.levelsState !== "ok" ? `levels ${spx.levelsState}` : null, fromBoard.optionsNote ? "option-map levels left out" : null, collar.isError ? "collar not read" : null,
+            states: [board.isError ? "board not read" : null, spx && spx.levelsState !== "ok" ? `levels ${spx.levelsState}` : null, fromBoard.optionsNote ? "option-map levels left out" : null, collar.isError ? "collar not read" : null, col.note ? "collar not on file" : null,
               board.data?.sessionOpen === false && board.data.forSession ? `for the ${fullDate(board.data.forSession)} session` : null].filter((x): x is string => !!x),
           }}>
             {levels.length > 0 && (
@@ -351,8 +361,9 @@ function OutlookCards({ active }: { active: boolean }) {
           <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={TITLE}>Option expiries ahead</span>
             {noOi && <span className={CHIP_WARN} title="This read of the chain carries no open interest (Schwab reports none at some hours), so shares and max pain are not shown.">no open interest read</span>}
-            {oiChip && <span className={CHIP_WARN} data-testid="outlook-oi-chip" title={oi?.note ?? undefined}>{oiChip}</span>}
+            {oiChip && <span className={CHIP_WARN} data-testid="outlook-oi-chip" title={oi?.note ? fullDatesIn(oi.note) : undefined}>{oiChip}</span>}
             {dteChip && <span className={CHIP_WARN} data-testid="outlook-dte-chip" title="the longer read failed">{dteChip}</span>}
+            {ahead.length > 0 && coverageChip && <span className={CHIP_WARN} data-testid="outlook-coverage-chip" title="The strike range read is not complete, so max pain can sit at the edge of what was read.">{coverageChip}</span>}
             {ahead.length > 0 && chainReadChip && <span className="text-[11px] text-muted-foreground">{chainReadChip}</span>}
           </div>
           {ahead.length === 0 && <p className="text-xs text-muted-foreground" data-testid="outlook-expiries-empty">{expiriesEmpty}</p>}
@@ -360,12 +371,12 @@ function OutlookCards({ active }: { active: boolean }) {
             title: "Option expiries ahead", order: 40,
             read: ahead.length ? `${ahead.length} expiries read, ${fullDate(ahead[0].expiry)} to ${fullDate(ahead[ahead.length - 1].expiry)}${maxShare > 0 ? `; the largest by open interest is ${ahead.filter((e) => e.oiShare === maxShare).map((e) => `${fullDate(e.expiry)} (${sharePct(maxShare)} of the ${px(ahead.reduce((n, x) => n + x.oi, 0))} open contracts read)`).join(", ")}` : ""}` : expiriesEmpty,
             readAt: chainReadText,
-            states: [noOi ? "no open interest read" : null, oiChip, dteChip].filter((x): x is string => !!x),
+            states: [noOi ? "no open interest read" : null, oiChip, dteChip, coverageChip].filter((x): x is string => !!x),
           }}>
             {ahead.length > 0 && (
               <>
                 {noOi && <p className="text-[11px] text-amber-300">This read of the chain carries no open interest (Schwab reports none at some hours), so shares and max pain are not shown.</p>}
-                {oi?.note && <p className="text-[11px] text-amber-300" data-testid="outlook-oi-note">Open interest: {oi.note}</p>}
+                {oi?.note && <p className="text-[11px] text-amber-300" data-testid="outlook-oi-note">Open interest: {fullDatesIn(oi.note)}</p>}
                 {dteRead != null && dteRead < 60 && <p className="text-[11px] text-amber-300" data-testid="outlook-dte-note">Only the next {dteRead} days of expiries could be read this time (the longer read failed), so the page ends there and each share is of that shorter chain.</p>}
                 <div className="hscroll-contain hscroll-hint" data-testid="outlook-expiries-scroll">
                   <table className="w-full min-w-[420px] text-xs">
@@ -412,7 +423,7 @@ function OutlookCards({ active }: { active: boolean }) {
         <div className={CARD} data-testid="outlook-windows" data-card="outlook-windows">
           <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={TITLE}>Windows ahead</span>
-            {eventsChip && <span className={cal.isError || calWarnings.length ? CHIP_WARN : CHIP_QUIET} data-testid="outlook-events-state" title={cal.isError ? "The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it." : calWarnings.join(" ") || undefined}>{eventsChip}</span>}
+            {eventsChip && <span className={cal.isError || calWarnings.length ? CHIP_WARN : CHIP_QUIET} data-testid="outlook-events-state" title={cal.isError ? "The event calendar could not be read (the request failed), so no events are shown. This is not a calendar with nothing on it." : calWarnings.map(fullDatesIn).join(" ") || undefined}>{eventsChip}</span>}
           </div>
           {shownWindows.length > 0 && (
             <ul className="space-y-1.5" data-testid="outlook-window-rows">
@@ -421,7 +432,7 @@ function OutlookCards({ active }: { active: boolean }) {
                 return (
                   <li key={w.from} className="flex flex-wrap items-baseline gap-x-2 text-xs" title={w.range ? `Implied range by ${shortDate(w.range.expiry)}` : undefined}>
                     <span className="font-mono font-semibold text-foreground">{r.span}</span>
-                    <span className="font-mono tabular-nums text-foreground">· {r.range ?? <span className="font-sans text-muted-foreground">no implied range</span>}</span>
+                    <span className="font-mono tabular-nums text-foreground">· {r.range ?? <span className="font-sans text-muted-foreground">no implied range</span>}{r.by && <span className="font-sans text-muted-foreground"> {r.by}</span>}</span>
                     {r.event && <span className="text-muted-foreground">· {r.event}{r.more > 0 ? ` +${r.more} more` : ""}</span>}
                   </li>
                 );
