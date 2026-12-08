@@ -5,6 +5,7 @@
 
 import { MODEL_LEVEL_WORDS } from "./modelLevelWords";
 import { plainLevelName } from "./plainLevelName";
+import { FLOOR_PIVOT_DEFS, RECENT_LEVEL_DEFS } from "./levelDerivation";
 
 /**
  * The limit of the priced move, said the same way everywhere it appears (these rows, and the SNIPR card through
@@ -96,6 +97,8 @@ const TABLE: Map<string, LevelDefinition> = (() => {
   for (const [kind, w] of Object.entries(MODEL_LEVEL_WORDS)) m.set(w.tag, { name: w.tag, means: w.means, from: FROM[kind] ?? POSITIONING, not: MODEL });
   for (const e of EXTRA) m.set(e.name, e);
   for (const e of COIN) m.set(e.name, e);
+  // The nested-horizon chart's pivots and recent highs and lows (shared/levelDerivation.ts states the rules).
+  for (const e of [...FLOOR_PIVOT_DEFS, ...RECENT_LEVEL_DEFS]) m.set(e.name, e);
   return m;
 })();
 

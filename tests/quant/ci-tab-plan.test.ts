@@ -102,7 +102,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "B", "C"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -125,7 +125,7 @@ test("a targeted plan with no tab touched still runs every check that is not a t
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
   for (const p of ["features", "glass", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
-  for (const p of ["A", "A2", "C"]) assert.ok(parts("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);
   assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);

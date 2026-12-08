@@ -58,7 +58,12 @@ import {
   type StraddleExpectedMove,
 } from "./impliedScenario";
 import { pathEndRule, pathEventText, pathsAtPricedMove, type PathEndRule } from "../shared/modelPathEnds";
+import { cdfGrid } from "../shared/modelFractal";
 import { fetchOHLC } from "./ohlc";
+import {
+  CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP, SIGMA_VIX_MISSING,
+  STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT,
+} from "../shared/modelLevelRules";
 import { buildMMMatrix } from "./mmMatrix";
 
 // Resolve real SPX spot from Schwab `$SPX`, else the last Schwab $SPX bar (fetchOHLC is Schwab).
@@ -228,6 +233,11 @@ export interface ModelAudit {
     quotesUsed: number;
     negativeMassClipped: number;
   } | null;
+  // P(close <= k) on a short grid from the same accepted distribution the odds above are read from (only when
+  // scenarioProbSource is "risk-neutral-implied"), with the bull and bear targets as exact points. The Models
+  // chart reads the chance of a close inside its middle range from it, so that chance and the odds are one
+  // distribution, one read (review of PR #344). Null when the odds are not option-priced.
+  impliedCdfGrid?: { expiry: string | null; points: Array<{ k: number; p: number }> } | null;
   // Price targets per scenario for the close at the END of this horizon:
   // bull = spot + EM, base = spot, bear = spot - EM,
   // with EM = expectedMove.oneSigma of this horizon (horizonEM). oneDayEM is
@@ -334,6 +344,8 @@ export interface ModelsResponse {
 // Horizon DTE windows
 // ──────────────────────────────────────────────────────────────────────────
 
+// The same numbers as shared/levelScope.ts MODEL_DTE_MAX, which the "How these levels are found" panel reads
+// (tests/quant/one-set-of-levels.test.ts holds the two together).
 const DTE_MAX: Record<Horizon, number> = {
   daily: 2,      // 0DTE + next-day
   weekly: 7,     // current week + front-week
@@ -411,12 +423,8 @@ function maxPain(rows: ExposureRow[]): number | null {
 // VIX overstates true ATM vol (it prices the whole put wing), so convert
 // via VIX_TO_ATM before building the band — otherwise "1σ" is really ~1.15σ.
 function sigmaBand(spot: number, vix: number | null, horizon: Horizon): number {
-  const vol = vixToAtmPct(Math.max(8, Math.min(80, vix ?? 18))) / 100;  // clamp for sanity
-  const days =
-    horizon === "daily" ? 1
-      : horizon === "weekly" ? 5
-      : horizon === "monthly" ? 21
-      : 63; // quarterly = 63 trading days
+  const vol = vixToAtmPct(Math.max(SIGMA_VIX_CLAMP[0], Math.min(SIGMA_VIX_CLAMP[1], vix ?? SIGMA_VIX_MISSING))) / 100;  // clamp for sanity
+  const days = SIGMA_DAYS[horizon]; // 1, 5, 21, 63 trading days
   return spot * vol * Math.sqrt(days / 252);
 }
 
@@ -435,11 +443,11 @@ function extractLevels(
   // ±2σ search window (constrains DOWNSIDE PIVOT + EXTREME VAC so they
   // don't wander to far-OTM tail strikes with almost no OI).
   const sigma = sigmaBand(spot, vix, horizon);
-  const twoSigmaUp = spot + 2 * sigma;
-  const twoSigmaDown = spot - 2 * sigma;
+  const twoSigmaUp = spot + SEARCH_SIGMAS * sigma;
+  const twoSigmaDown = spot - SEARCH_SIGMAS * sigma;
 
   // Call wall — highest positive call GEX within reasonable band (±15%)
-  const band = buckets.filter((b) => Math.abs(b.strike - spot) / spot < 0.15);
+  const band = buckets.filter((b) => Math.abs(b.strike - spot) / spot < WALL_BAND_PCT);
   // Tight band for vacuum / pivot searches — prevents wandering
   const tight = buckets.filter((b) => b.strike >= twoSigmaDown && b.strike <= twoSigmaUp);
   // With a shared map the ceiling and floor are its levels (server/sharedLevels.ts), so this tab and the top
@@ -541,8 +549,8 @@ function extractLevels(
 
   // Upside pivot — just above call wall, where vanna flip sits if present
   const upPivot = profile.zeroVannaSpot && callWall
-    ? (profile.zeroVannaSpot > callWall.strike ? profile.zeroVannaSpot : callWall.strike * 1.008)
-    : callWall ? callWall.strike * 1.005 : null;
+    ? (profile.zeroVannaSpot > callWall.strike ? profile.zeroVannaSpot : callWall.strike * UPSIDE_TARGET_X.pastFlip)
+    : callWall ? callWall.strike * UPSIDE_TARGET_X.noFlip : null;
   if (upPivot) {
     out.push({
       label: `UPSIDE PIVOT ${fmtK(upPivot)}`,
@@ -557,8 +565,8 @@ function extractLevels(
   // Clamp to ±2σ window — without this, the charm zero-crossing often
   // lands at a far-OTM strike (e.g. 6629) with no economic meaning.
   let downPivotRaw = profile.zeroCharmSpot && putWall
-    ? (profile.zeroCharmSpot < putWall.strike ? profile.zeroCharmSpot : putWall.strike * 0.992)
-    : putWall ? putWall.strike * 0.995 : null;
+    ? (profile.zeroCharmSpot < putWall.strike ? profile.zeroCharmSpot : putWall.strike * DOWNSIDE_TARGET_X.pastFlip)
+    : putWall ? putWall.strike * DOWNSIDE_TARGET_X.noFlip : null;
   if (downPivotRaw != null) {
     const downPivot = Math.max(downPivotRaw, twoSigmaDown);
     out.push({
@@ -576,7 +584,7 @@ function extractLevels(
   if (experimental) {
     // VANNA FLIP — the profile's zero-vanna spot, constrained to within 1σ
     // of spot (otherwise it's not the "nearest-to-spot flip" traders watch).
-    if (profile.zeroVannaSpot && Math.abs(profile.zeroVannaSpot - spot) <= sigma * 1.5) {
+    if (profile.zeroVannaSpot && Math.abs(profile.zeroVannaSpot - spot) <= sigma * VANNA_FLIP_SIGMAS) {
       out.push({
         label: `VANNA FLIP ${fmtK(profile.zeroVannaSpot)}`,
         name: "VANNA FLIP",
@@ -620,7 +628,7 @@ function extractLevels(
     // long-charm above spot, charm decay pulls spot upward toward the strike
     // with highest |charm × OI|. We approximate with the highest netGex
     // strike above spot within 1σ.
-    const charmBand = buckets.filter((b) => b.strike > spot && b.strike <= spot + sigma * 1.5);
+    const charmBand = buckets.filter((b) => b.strike > spot && b.strike <= spot + sigma * CHARM_TARGET_SIGMAS);
     const charmTarget = charmBand.sort((a, b) => b.netGex - a.netGex)[0];
     if (charmTarget) {
       out.push({
@@ -658,7 +666,7 @@ function extractLevels(
     // UPPER VOMMA / LOWER VOMMA — far-OTM vomma peaks. Proxy: highest |netGex|
     // strike in the 1σ→2.5σ zone on each side (tails where ∂Vega/∂σ spikes).
     const upperBand = buckets.filter(
-      (b) => b.strike > spot + sigma && b.strike <= spot + sigma * 2.5,
+      (b) => b.strike > spot + sigma * FAR_LEVEL_SIGMAS[0] && b.strike <= spot + sigma * FAR_LEVEL_SIGMAS[1],
     );
     const upperVomma = upperBand.sort((a, b) => Math.abs(b.netGex) - Math.abs(a.netGex))[0];
     if (upperVomma) {
@@ -674,7 +682,7 @@ function extractLevels(
     }
 
     const lowerBand = buckets.filter(
-      (b) => b.strike < spot - sigma && b.strike >= spot - sigma * 2.5,
+      (b) => b.strike < spot - sigma * FAR_LEVEL_SIGMAS[0] && b.strike >= spot - sigma * FAR_LEVEL_SIGMAS[1],
     );
     const lowerVomma = lowerBand.sort((a, b) => Math.abs(b.netGex) - Math.abs(a.netGex))[0];
     if (lowerVomma) {
@@ -692,11 +700,11 @@ function extractLevels(
 
   // T1/T2 up/down — simple ATR-ish targets from GEX profile range
   const rng = profile.ranges.gex.max - profile.ranges.gex.min;
-  const spread = Math.abs(callWall && putWall ? callWall.strike - putWall.strike : spot * 0.02);
-  const t1Up = spot + spread * 0.8;
-  const t2Up = spot + spread * 1.6;
-  const t1Down = spot - spread * 0.8;
-  const t2Down = spot - spread * 1.6;
+  const spread = Math.abs(callWall && putWall ? callWall.strike - putWall.strike : spot * STRETCH_X.missingSpreadPct);
+  const t1Up = spot + spread * STRETCH_X.t1;
+  const t2Up = spot + spread * STRETCH_X.t2;
+  const t1Down = spot - spread * STRETCH_X.t1;
+  const t2Down = spot - spread * STRETCH_X.t2;
   out.push({ label: `T1 UP ${fmtK(t1Up)}`, name: "T1 UP", price: t1Up, kind: "t1Up" });
   out.push({ label: `T2 UP ${fmtK(t2Up)}`, name: "T2 UP", price: t2Up, kind: "t2Up" });
   out.push({ label: `T1 DOWN ${fmtK(t1Down)}`, name: "T1 DOWN", price: t1Down, kind: "t1Down" });
@@ -1097,6 +1105,9 @@ function buildAudit(
     scenarioProbEvent: `bull: close >= ${scenarioTargets.bull}; bear: close <= ${scenarioTargets.bear}; base: neither (${extras.horizon} horizon${extras.impliedDistribution?.expiry ? `, ${extras.impliedDistribution.expiry} close` : ""})`,
     expectedMove,
     impliedDistribution: extras.impliedDistribution ?? null,
+    impliedCdfGrid: scenarioProbSource === "risk-neutral-implied" && extras.impliedCdf
+      ? { expiry: extras.impliedDistribution?.expiry ?? null, points: cdfGrid(extras.impliedCdf, spot, extras.impliedAtmTotalVol != null && extras.impliedAtmTotalVol > 0 ? spot * extras.impliedAtmTotalVol : horizonEM, [scenarioTargets.bull, scenarioTargets.bear]) }
+      : null,
     scenarioTargets,
     closeTargets,
     lastRecal: extras.lastRecal,

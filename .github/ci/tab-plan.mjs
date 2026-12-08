@@ -210,6 +210,8 @@ export function shardsFor(tabs) {
     { shard: "demo-api-scan", kind: "demo", smoke: "1", scan_parts: "A,A2" },
     // Part C (the Heatseeker word budget, seven page loads with the base build's before count, about 260 s).
     { shard: "phone-heatseeker", kind: "demo", scan_parts: "C", base_demo: "1" },
+    // Part A3 (the nested Models chart on every view and the years zoom, about 330 s) on its own runner.
+    { shard: "phone-models", kind: "demo", scan_parts: "A3" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
