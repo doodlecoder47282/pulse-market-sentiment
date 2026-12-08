@@ -32,8 +32,9 @@ on:
         type: string
         default: ""
 
+# Read-only by default; only the check job, which pushes the report branch, may write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: quant-fixes-${{ github.ref }}
@@ -48,10 +49,12 @@ jobs:
       built: ${{ steps.dist.outputs.built }}
       matrix: ${{ steps.plan.outputs.matrix }}
       base_sha: ${{ steps.basesha.outputs.sha }}
+      mode: ${{ steps.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -71,11 +74,14 @@ jobs:
         shell: bash
         env:
           PLAN_BASE: ${{ inputs.base }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          FULL_INPUT: ${{ inputs.full }}
         run: |
           mkdir -p rep
           FULL=1
-          if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/heads/feat/* ]]; then FULL=0; fi
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.full }}" = "false" ]; then FULL=0; fi
+          if [ "$EVENT" = "push" ] && [[ "$REF" == refs/heads/feat/* ]]; then FULL=0; fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$FULL_INPUT" = "false" ]; then FULL=0; fi
           BASE_REF="${PLAN_BASE:-origin/main}"
           node .github/ci/tab-plan.mjs --full "$FULL" --base "$(git rev-parse -q --verify "$BASE_REF^{commit}" || true)" --out rep
       - name: Production build (head and base)
@@ -187,21 +193,27 @@ jobs:
           retention-days: 7
 
   types:
+    # The base is the commit the build job checked out, so both compare against one origin/main.
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.base_sha != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - name: Install head
         run: npm ci --no-audit --no-fund
-      - name: Prepare base (origin/main)
+      - name: Prepare base (the build job's origin/main commit)
+        env:
+          BASE_SHA: ${{ needs.build.outputs.base_sha }}
         run: |
-          git worktree add ../base origin/main
+          git worktree add ../base "$BASE_SHA"
           cd ../base && npm ci --no-audit --no-fund
       # Per-file tsc error counts, head vs base. The comparison is computed
       # here (never fails, so the later steps still run and report); the
@@ -254,6 +266,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -288,6 +302,8 @@ jobs:
       matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -303,9 +319,11 @@ jobs:
       - name: Prepare base (origin/main) build
         if: matrix.base_demo == '1'
         shell: bash
+        env:
+          BASE_SHA: ${{ needs.build.outputs.base_sha }}
         run: |
           if [ -f base-dist/index.cjs ]; then
-            git fetch -q --no-tags --depth=1 origin ${{ needs.build.outputs.base_sha }}
+            git fetch -q --no-tags --depth=1 origin "$BASE_SHA"
             git worktree add ../base FETCH_HEAD
             (cd ../base && npm ci --no-audit --no-fund)
             cp -R base-dist ../base/dist
@@ -1354,6 +1372,8 @@ jobs:
     name: check
     needs: [build, types, quant, ui]
     if: ${{ !cancelled() }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -1365,6 +1385,8 @@ jobs:
       # One report as before: the shards' logs joined in shard order, the UX metrics and scorecards merged.
       - name: Join the shards' reports
         shell: bash
+        env:
+          JOBS_JSON: ${{ toJSON(needs) }}
         run: |
           mkdir -p rep/demo rep/ux
           shopt -s nullglob
@@ -1380,12 +1402,13 @@ jobs:
             if (metrics.length) fs.writeFileSync("rep/ux/metrics.json", JSON.stringify(metrics, null, 1));
             if (cards.length) fs.writeFileSync("rep/ux/scorecard.json", JSON.stringify({ scorecard: Object.assign({}, ...cards.map((c) => c.scorecard)), failures: cards.flatMap((c) => c.failures) }, null, 1));
           '
-          cat > rep/JOBS.txt <<'EOF'
-          ${{ toJSON(needs) }}
-          EOF
+          printf '%s\n' "$JOBS_JSON" > rep/JOBS.txt
           [ -f rep/PLAN.txt ] && cat rep/PLAN.txt || true
       - name: Publish report to ci-reports-quant branch
         if: always()
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p /tmp/rep && cp -R rep/. /tmp/rep/ 2>/dev/null || true
           for f in /tmp/rep/server-*.log; do [ -f "$f" ] && tail -400 "$f" > "$f.tail" && mv "$f.tail" "$f"; done
@@ -1393,14 +1416,23 @@ jobs:
           cd /tmp/rep && git init -q && git checkout -q -b ci-reports-quant
           git -c user.name=batcave-ci -c user.email=batcave-ci@users.noreply.github.com add -A
           git -c user.name=batcave-ci -c user.email=batcave-ci@users.noreply.github.com commit -qm "quant report ${GITHUB_RUN_ID}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-reports-quant
+          git push -qf "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" ci-reports-quant
       - name: Verdict (every job must pass)
         shell: bash
+        env:
+          R_BUILD: ${{ needs.build.result }}
+          R_TYPES: ${{ needs.types.result }}
+          R_QUANT: ${{ needs.quant.result }}
+          R_UI: ${{ needs.ui.result }}
+          MODE: ${{ needs.build.outputs.mode }}
         run: |
           fail=0
-          for j in build:${{ needs.build.result }} types:${{ needs.types.result }} quant:${{ needs.quant.result }} ui:${{ needs.ui.result }}; do
+          for j in "build:$R_BUILD" "types:$R_TYPES" "quant:$R_QUANT" "ui:$R_UI"; do
             echo "$j"
             [ "${j#*:}" = "success" ] || fail=1
           done
-          [ "$fail" -eq 0 ] && echo "PASS every job passed" || echo "FAIL a job did not pass (see its log, and the report on ci-reports-quant)"
+          MODE="${MODE:-unknown (no plan)}"
+          if [ "$fail" -eq 0 ]; then line="PASS every job passed; $MODE"; else line="FAIL a job did not pass (see its log, and the report on ci-reports-quant); $MODE"; fi
+          echo "$line"
+          { echo "### Batcave quant fixes check"; echo; echo "$line"; echo; echo "build $R_BUILD, types $R_TYPES, quant $R_QUANT, ui $R_UI"; echo; echo '```'; cat rep/PLAN.txt 2>/dev/null || echo "no plan"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $fail

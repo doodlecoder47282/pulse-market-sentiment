@@ -51,69 +51,143 @@ const DASHBOARD = "client/src/pages/dashboard.tsx";
 const NEUTRAL = [/^docs\//, /\.md$/i, /^tests\/quant\//, /^tests\/[^/]+\.test\.ts$/];
 
 const EXT = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", "/index.ts", "/index.tsx", "/index.js"];
-function resolve(from, spec) {
-  let base;
-  if (spec.startsWith("@/")) base = "client/src/" + spec.slice(2);
-  else if (spec.startsWith("@shared/")) base = "shared/" + spec.slice(8);
-  else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
-  else return null; // a package
-  for (const e of EXT) { const f = base + e; if (existsSync(f) && statSync(f).isFile()) return f; }
-  return null;
-}
 const RE = [
   /\bimport\s+(?:type\s+)?(?:[^'"();]*?\sfrom\s*)?['"]([^'"]+)['"]/g,
   /\bexport\s+(?:type\s+)?(?:\*|\{[^}]*\})\s*(?:as\s+\w+\s*)?from\s*['"]([^'"]+)['"]/g,
   /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
   /@import\s+['"]([^'"]+)['"]/g,
 ];
-const edgeCache = new Map();
-function edges(f) {
-  if (edgeCache.has(f)) return edgeCache.get(f);
-  let src = "";
-  try { src = readFileSync(f, "utf8"); } catch { /* unreadable: no edges */ }
-  const out = new Set();
-  for (const re of RE) for (const m of src.matchAll(re)) { const r = resolve(f, m[1]); if (r) out.add(r); }
-  edgeCache.set(f, out);
-  return out;
-}
-function closure(roots, skip = () => false) {
-  const seen = new Set();
-  const stack = roots.filter((r) => existsSync(r));
-  while (stack.length) {
-    const f = stack.pop();
-    if (seen.has(f)) continue;
-    seen.add(f);
-    for (const g of edges(f)) if (!seen.has(g) && !skip(f, g)) stack.push(g);
-  }
-  return seen;
-}
-function files(dir, re) {
-  const out = [];
-  if (!existsSync(dir)) return out;
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = path.posix.join(dir, e.name);
-    if (e.isDirectory()) { if (e.name !== "node_modules") out.push(...files(p, re)); }
-    else if (re.test(e.name)) out.push(p);
-  }
-  return out;
-}
-function withExt(r) { for (const e of EXT) if (existsSync(r + e) && statSync(r + e).isFile()) return r + e; return null; }
 
-export function planFor(changed) {
-  const tabRootFiles = Object.fromEntries(Object.entries(TAB_ROOTS).map(([t, rs]) => [t, rs.map(withExt).filter(Boolean)]));
+// The import graph of the checkout at `root` (paths in and out are relative to it, with "/").
+function graph(root) {
+  const abs = (f) => path.join(root, f);
+  const isFile = (f) => existsSync(abs(f)) && statSync(abs(f)).isFile();
+  // "./x.js" in TypeScript names x.ts or x.tsx (moduleResolution "bundler"): try the source names too.
+  const candidates = (base) => {
+    const out = EXT.map((e) => base + e);
+    const m = base.match(/^(.*)\.(js|jsx|mjs)$/);
+    if (m) out.push(m[1] + ".ts", m[1] + ".tsx");
+    return out;
+  };
+  const resolve = (from, spec) => {
+    let base;
+    if (spec.startsWith("@/")) base = "client/src/" + spec.slice(2);
+    else if (spec.startsWith("@shared/")) base = "shared/" + spec.slice(8);
+    else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+    else return null; // a package
+    return candidates(base).find(isFile) ?? null;
+  };
+  const cache = new Map();
+  const edges = (f) => {
+    if (cache.has(f)) return cache.get(f);
+    let src = "";
+    try { src = readFileSync(abs(f), "utf8"); } catch { /* unreadable: no edges */ }
+    const out = new Set();
+    for (const re of RE) for (const m of src.matchAll(re)) { const r = resolve(f, m[1]); if (r) out.add(r); }
+    cache.set(f, out);
+    return out;
+  };
+  const closure = (roots, skip = () => false) => {
+    const seen = new Set();
+    const stack = roots.filter(isFile);
+    while (stack.length) {
+      const f = stack.pop();
+      if (seen.has(f)) continue;
+      seen.add(f);
+      for (const g of edges(f)) if (!seen.has(g) && !skip(f, g)) stack.push(g);
+    }
+    return seen;
+  };
+  const files = (dir, re) => {
+    const out = [];
+    if (!existsSync(abs(dir))) return out;
+    for (const e of readdirSync(abs(dir), { withFileTypes: true })) {
+      const p = path.posix.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== "node_modules") out.push(...files(p, re)); }
+      else if (re.test(e.name)) out.push(p);
+    }
+    return out;
+  };
+  const withExt = (r) => EXT.map((e) => r + e).find(isFile) ?? null;
+  return { abs, isFile, resolve, edges, closure, files, withExt };
+}
+
+// Where each tab root is drawn. For every JSX use (<Ident) in dashboard.tsx of a component imported from a
+// root's module, the enclosing section is read by indentation: the nearest <TabsContent value="x">, or a block
+// shown only on one tab (hidden={activeTab !== "x"}, {activeTab === "x" && ...}). A root drawn outside its own
+// tab's section, or a root that does not resolve to a file, makes the mapping untrustworthy: the plan is full.
+export function rootProblems(root = ".") {
+  const g = graph(root);
+  const problems = [];
+  const owners = new Map(); // module file -> tabs it is a root of
+  for (const [t, rs] of Object.entries(TAB_ROOTS)) for (const r of rs) {
+    const f = g.withExt(r);
+    if (!f) { problems.push(`tab root ${r} (${t}) does not resolve to a file`); continue; }
+    owners.set(f, [...(owners.get(f) ?? []), t]);
+  }
+  let src = "";
+  try { src = readFileSync(g.abs(DASHBOARD), "utf8"); } catch { problems.push(`${DASHBOARD} unreadable`); return problems; }
+  const idents = new Map(); // identifier -> module file
+  for (const m of src.matchAll(/\bimport\s+(?!type\b)([^'";]*?)\s+from\s*['"]([^'"]+)['"]/g)) {
+    const f = g.resolve(DASHBOARD, m[2]);
+    if (!f || !owners.has(f)) continue;
+    const spec = m[1].replace(/\s+as\s+/g, " as ");
+    const def = spec.match(/^([A-Za-z_$][\w$]*)/);
+    if (def) idents.set(def[1], f);
+    const named = spec.match(/\{([^}]*)\}/);
+    if (named) for (const part of named[1].split(",")) { const n = part.trim().split(/\s+as\s+/).pop(); if (n && !/^type\s/.test(part.trim())) idents.set(n, f); }
+  }
+  for (const m of src.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*lazy\(\s*\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]\s*\)\s*\)/g)) {
+    const f = g.resolve(DASHBOARD, m[2]);
+    if (f && owners.has(f)) idents.set(m[1], f);
+  }
+  const lines = src.split("\n");
+  const indent = (l) => l.match(/^\s*/)[0].replace(/\t/g, "  ").length;
+  const sectionOf = (i) => {
+    let cur = indent(lines[i]);
+    for (let k = i - 1; k >= 0 && cur > 0; k--) {
+      if (!lines[k].trim()) continue;
+      const d = indent(lines[k]);
+      if (d >= cur) continue;
+      cur = d;
+      const tc = lines[k].match(/<TabsContent\s+value="(\w+)"/);
+      if (tc) return tc[1];
+      const only = lines[k].match(/activeTab\s*(?:!==|===)\s*"(\w+)"/);
+      if (only) return only[1];
+    }
+    return null;
+  };
+  for (const [id, f] of idents) {
+    const re = new RegExp(`<${id.replace(/\$/g, "\\$")}(?=[\\s/>])`);
+    lines.forEach((l, i) => {
+      if (!re.test(l)) return;
+      const sec = sectionOf(i), want = owners.get(f);
+      if (!sec || !want.includes(sec)) problems.push(`${DASHBOARD}:${i + 1} draws <${id}> (${f}, a root of ${want.join(", ")}) ${sec ? `in the ${sec} tab` : "outside any tab section"}`);
+    });
+  }
+  return problems;
+}
+
+export function planFor(changed, root = ".") {
+  const g = graph(root);
+  const why = [];
+  const problems = rootProblems(root);
+  if (problems.length) return { full: true, tabs: [...TABS], why: problems.map((p) => `${p} -> full (the tab map needs updating)`) };
+  const tabRootFiles = Object.fromEntries(Object.entries(TAB_ROOTS).map(([t, rs]) => [t, rs.map(g.withExt).filter(Boolean)]));
   const allRoots = new Set(Object.values(tabRootFiles).flat());
   // The shell: everything the app loads outside a tab's own section of the dashboard.
-  const shell = closure(SHELL_ROOTS, (from, to) => from === DASHBOARD && allRoots.has(to));
-  const tabSets = Object.fromEntries(Object.entries(tabRootFiles).map(([t, rs]) => [t, closure(rs)]));
+  const shell = g.closure(SHELL_ROOTS, (from, to) => from === DASHBOARD && allRoots.has(to));
+  const tabSets = Object.fromEntries(Object.entries(tabRootFiles).map(([t, rs]) => [t, g.closure(rs)]));
   // Shared code the server or a CI scan also imports: its effect is not limited to one tab's screen.
-  const serverSide = closure([...files("server", /\.(ts|tsx|mjs|js)$/), ...files("api", /\.(ts|js|mjs)$/), ...files("tests/ux", /\.mjs$/)]);
+  const serverSide = g.closure([...g.files("server", /\.(ts|tsx|mjs|js)$/), ...g.files("api", /\.(ts|js|mjs)$/), ...g.files("tests/ux", /\.mjs$/)]);
   const tabs = new Set();
-  const why = [];
   let full = false;
   for (const f of changed) {
     if (NEUTRAL.some((re) => re.test(f))) { why.push(`${f}: no tab (docs or unit tests)`); continue; }
-    if (!existsSync(f)) { full = true; why.push(`${f}: deleted or renamed -> full`); continue; }
+    if (!g.isFile(f)) { full = true; why.push(`${f}: deleted or renamed -> full`); continue; }
     if (shell.has(f)) { full = true; why.push(`${f}: shell (header, nav, shared UI, styles) -> full`); continue; }
+    // A plain stylesheet is global wherever it is imported: its rules reach every tab.
+    if (/\.css$/.test(f) && !/\.module\.css$/.test(f)) { full = true; why.push(`${f}: global stylesheet -> full`); continue; }
     if (f.startsWith("shared/") && serverSide.has(f)) { full = true; why.push(`${f}: shared code the server or a scan also uses -> full`); continue; }
     const hit = TABS.filter((t) => tabSets[t]?.has(f));
     if (!hit.length) { full = true; why.push(`${f}: not mapped to a tab -> full`); continue; }
@@ -162,11 +236,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
     `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232), Heatseeker word budget (Part C), unusual-activity rows and Models chart (Parts A, A2), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
+    ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,
     `changed files vs origin/main (${changed ? changed.length : "n/a"}):`, ...plan.why.map((w) => "  " + w)].join("\n");
   writeFileSync(path.join(out, "PLAN.txt"), text + "\n");
   console.log(text);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `full=${plan.full ? "1" : "0"}\ntabs=${plan.tabs.join(",")}\nmatrix=${JSON.stringify({ include })}\n`);
+    const summary = plan.full ? "full sweep (every tab)" : `targeted sweep: ${plan.tabs.join(", ") || "no tab"} (UX budget totals cover only these tabs)`;
+    appendFileSync(process.env.GITHUB_OUTPUT, `full=${plan.full ? "1" : "0"}\ntabs=${plan.tabs.join(",")}\nmode=${summary}\nmatrix=${JSON.stringify({ include })}\n`);
   }
 }
