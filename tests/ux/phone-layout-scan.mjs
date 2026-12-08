@@ -31,6 +31,9 @@
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
 //                   the step. A tab that could not be opened fails it too.
+//
+// CI runs the parts on parallel runners: SCAN_PARTS picks the parts (default all) and SCAN_TABS the tabs Part B
+// sweeps (default every tab; a feature-branch push sweeps only the tabs its diff touches, .github/ci/tab-plan.mjs).
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
@@ -42,6 +45,12 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C"];
+for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
+const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
+for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
+console.log(`phone scan parts: ${[...PARTS].join(", ")}${PARTS.has("B") ? `; Part B tabs: ${sweepTabs.join(", ")}` : ""}`);
 
 // The owner's row first; then the longest wording each part can take and a call. Every strike within 50% of the
 // price: a farther one gets no tier (shared/tickerFlow.ts FAR_STRIKE_NOTE).
@@ -193,7 +202,7 @@ function collectTexts(rootSel) {
 }
 
 // ── Part A: the unusual-option-activity list ──────────────────────────────
-for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
+if (PARTS.has("A")) for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
   try {
     const { ctx, p } = await open(vp, true);
     await gotoTab(p, "chart");
@@ -248,7 +257,7 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { w
 // The plot keeps at least 55% of the chart's width, no name runs off the chart or touches another, every
 // name is a 24 px tap target, two levels at one price share one label (and here that label is the NEAREST
 // one), and the note says when the move is priced to an expiry other than the chart's last date.
-try {
+if (PARTS.has("A2")) try {
   const { ctx, p } = await open({ width: 390, height: 844 }, false, true);
   await gotoTab(p, "models");
   await p.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
@@ -402,7 +411,7 @@ function svgTextCheck(sel) {
     overflowX: document.documentElement.scrollWidth > innerWidth };
 }
 const VIEW_BANDS = { daily: 1, weekly: 2, monthly: 3, quarterly: 4 };
-for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], ["monthly", [390, 1232]], ["quarterly", [320, 390, 768, 1232]]]) {
+if (PARTS.has("A3")) for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], ["monthly", [390, 1232]], ["quarterly", [320, 390, 768, 1232]]]) {
   for (const width of widths) {
     try {
       const { ctx, p } = await open({ width, height: width < 768 ? 844 : 900 }, false);
@@ -440,7 +449,7 @@ for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], [
     } catch (e) { failed = true; console.log(`FAIL models nested chart, ${view} view at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
   }
 }
-for (const [mode, widths] of [["sample", [390, 1232]], ["fixture", [320, 390, 768, 1232]]]) {
+if (PARTS.has("A3")) for (const [mode, widths] of [["sample", [390, 1232]], ["fixture", [320, 390, 768, 1232]]]) {
   for (const width of widths) {
     try {
       const ctx0 = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
@@ -629,7 +638,7 @@ async function heatCards(vp, server, tag, fixture = null) {
   return { rows, outside: Math.max(0, wordCount(m.panelText) - cardWords), panelWords: wordCount(m.panelText), overflowX: m.overflowX, copied, copy };
 }
 const wordRows = {};
-try {
+if (PARTS.has("C")) try {
   const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""],
     ...WORST_VARIANTS.map((v) => [{ width: 390, height: 844 }, base, `-worst-${v}`, worstFixture(v)])];
   if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base"], [{ width: 1232, height: 800 }, process.env.BASE_DEMO, "-base"]);
@@ -678,14 +687,15 @@ try {
     }
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker card words: " + String((e && e.message) || e).split("\n")[0]); }
-writeFileSync(`${OUT}/24-heatseeker-words.json`, JSON.stringify(wordRows, null, 1));
+if (PARTS.has("C")) writeFileSync(`${OUT}/24-heatseeker-words.json`, JSON.stringify(wordRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
 // phone, with everything opened: reported, not gated (a smaller screen than the gate's, so a finding there is a lead to
 // look at, not a regression).
 const sweep = [];
-for (const [W, TABS, GATE] of [[390, tabs, true], [320, tabs.filter((x) => x === "heatseeker" || x === "tradedesk"), false]]) try {
+// Part B runs the tabs in SCAN_TABS: the 390 px pass gates; the 320 px pass (#350) is a report on those of its two tabs.
+if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320, sweepTabs.filter((x) => x === "heatseeker" || x === "tradedesk"), false]]) try {
   const { ctx, p } = await open({ width: W, height: 844 }, true);
   for (const t of TABS) {
     const entry = { tab: t, width: W, opened: 0, details: 0, starved: [], overlaps: [], error: null };
@@ -792,6 +802,6 @@ for (const [W, TABS, GATE] of [[390, tabs, true], [320, tabs.filter((x) => x ===
   }
   await ctx.close();
 } catch (e) { if (GATE) failed = true; console.log(`${GATE ? "FAIL" : "NOTE"} phone sweep at ${W}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
-writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
+if (PARTS.has("B")) writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
 await b.close();
 process.exit(failed ? 1 : 0);
