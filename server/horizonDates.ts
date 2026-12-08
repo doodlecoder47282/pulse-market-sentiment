@@ -12,6 +12,8 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
   spotAnchorDate: string;
   targetDate: string;
   targetDateLong: string;
+  /** The target date as YYYY-MM-DD: the last date on the view's time axis. */
+  targetIso: string;
   waypointLabels: string[];
 } {
   // New York's date, held as local noon so the day arithmetic below is the same under any server clock.
@@ -23,6 +25,7 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
   const mm = (d: Date) => d.getMonth() + 1;
   const dd = (d: Date) => d.getDate();
   const fmt = (d: Date) => `${dayNames[d.getDay()]} ${mm(d)}/${dd(d)}`;
+  const iso = (d: Date) => `${d.getFullYear()}-${String(mm(d)).padStart(2, "0")}-${String(dd(d)).padStart(2, "0")}`;
   const fmtLong = (d: Date) => `${dayNames[d.getDay()].toUpperCase()} ${monthNames[d.getMonth()].toUpperCase()} ${dd(d)}, ${d.getFullYear()}`;
 
   const spotAnchorDate = fmt(now);
@@ -35,7 +38,7 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
     const todayIso = etDate(nowMs);
     const [sy, sm, sd] = (isTradingDay(todayIso) ? todayIso : nextTradingDay(todayIso)).split("-").map(Number);
     const session = new Date(sy, sm - 1, sd, 12);
-    return { spotAnchorDate, targetDate: `${fmt(session)} CLOSE`, targetDateLong: fmtLong(session), waypointLabels: labels };
+    return { spotAnchorDate, targetDate: `${fmt(session)} CLOSE`, targetDateLong: fmtLong(session), targetIso: iso(session), waypointLabels: labels };
   }
 
   if (h === "weekly") {
@@ -56,7 +59,7 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
     }
     const fri = new Date(mon);
     fri.setDate(mon.getDate() + 4);
-    return { spotAnchorDate, targetDate: fmt(fri), targetDateLong: fmtLong(fri), waypointLabels: labels };
+    return { spotAnchorDate, targetDate: fmt(fri), targetDateLong: fmtLong(fri), targetIso: iso(fri), waypointLabels: labels };
   }
 
   if (h === "monthly") {
@@ -72,7 +75,7 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
       labels.push(fmt(d));
     }
     if (labels.length < 2) labels.push(fmt(target));
-    return { spotAnchorDate, targetDate: fmt(target), targetDateLong: fmtLong(target), waypointLabels: labels };
+    return { spotAnchorDate, targetDate: fmt(target), targetDateLong: fmtLong(target), targetIso: iso(target), waypointLabels: labels };
   }
 
   // quarterly — target 3rd Friday three months out
@@ -85,7 +88,7 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
     const opex = thirdFridayOf(midMonth);
     labels.push(fmt(opex));
   }
-  return { spotAnchorDate, targetDate: fmt(target), targetDateLong: fmtLong(target), waypointLabels: labels };
+  return { spotAnchorDate, targetDate: fmt(target), targetDateLong: fmtLong(target), targetIso: iso(target), waypointLabels: labels };
 }
 
 function thirdFridayOf(ref: Date): Date {

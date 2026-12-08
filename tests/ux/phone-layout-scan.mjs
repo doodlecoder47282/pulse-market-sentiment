@@ -1,0 +1,394 @@
+// Phone layout scan (owner's iPhone, 2026-12-07: "some tabs and areas where drop down presents itself is just
+// out of wack"). Run by CI against the sample edition (DEMO_BASE), with type stripping so the rules come from
+// shared/phoneLayout.ts and are the same ones the unit tests check.
+//
+//   Part A (gate)   The Chart tab's "Unusual option activity" list at 390 px, on fixed sample contracts that
+//                   include the owner's row (723 put, 236,135 traded, $76.74M). Every row: under 160 px tall,
+//                   no text element narrower than 80 px holding more than 3 words, no text over other text.
+//                   Also measured at 768 and 1232 px (no sideways scroll, no overlap). The tiers on the sample:
+//                   2 stand out (one of them a new strike), 3 routine.
+//   Part A2 (gate)  The Models chart on the 3-month view at 390 px. The sample's /api/models reply is passed
+//                   through with two facts set (injectQuarterly): a key level moved onto the nearest level's
+//                   price, so one shared label carries NEAREST, and the move priced to an expiry 21 days before
+//                   the chart's last date, so the expiry-gap note is drawn. Both are asserted, and the
+//                   screenshot's chart area is checked for drawn pixels (it came out black on 2026-12-07).
+//   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
+//                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
+//                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
+//                   the step. A tab that could not be opened fails it too.
+import { chromium } from "playwright";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
+import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
+
+const base = process.env.DEMO_BASE;
+const OUT = process.env.SCAN_OUT || "rep/demo";
+const SWEEP = `${OUT}/phone-sweep`;
+mkdirSync(SWEEP, { recursive: true });
+const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+
+// The owner's row first; then the longest wording each part can take and a call. Every strike within 50% of the
+// price: a farther one gets no tier (shared/tickerFlow.ts FAR_STRIKE_NOTE).
+// Today in New York, not UTC: after 7:00 PM Eastern the UTC date is already tomorrow (CI printed "expires Dec 8"
+// on a read of Dec 7, 7:13 PM ET).
+const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const FLOW_SAMPLE = {
+  provider: "schwab", symbol: "SPY", spot: 724.1, asOf: Math.floor(Date.now() / 1000), dataState: "ok",
+  contracts: [
+    { type: "P", strike: 723, expiration: day, dte: 0, volume: 236135, openInterest: 4107, volOiRatio: 57.5, isNewStrike: false, notional: 76743875, tag: "BELOW_BID", sideKnown: true },
+    { type: "C", strike: 760, expiration: "2027-01-15", dte: 39, volume: 1204550, openInterest: 0, volOiRatio: 0, isNewStrike: true, notional: 1234567890, tag: "ABOVE_ASK", sideKnown: true },
+    { type: "C", strike: 725, expiration: day, dte: 0, volume: 188020, openInterest: 9120, volOiRatio: 20.6, isNewStrike: false, notional: 41364400, tag: "AT_ASK", sideKnown: true },
+    { type: "P", strike: 720, expiration: "2026-12-18", dte: 11, volume: 72240, openInterest: 12040, volOiRatio: 6.0, isNewStrike: false, notional: 31063200, tag: "AT_BID", sideKnown: true },
+    { type: "C", strike: 730, expiration: "2026-12-31", dte: 24, volume: 31877, openInterest: 15020, volOiRatio: 2.1, isNewStrike: false, notional: 9881870, tag: "AT_BID", sideKnown: true },
+    { type: "P", strike: 700, expiration: "2027-02-19", dte: 74, volume: 1200, openInterest: 410, volOiRatio: 2.9, isNewStrike: false, notional: 912000, tag: "BELOW_BID", sideKnown: false },
+  ],
+};
+
+const b = await chromium.launch();
+let failed = false;
+
+// The 3-month view on the sample data had no two levels at one price and a move priced by the VIX fallback, so
+// the shared NEAREST label and the expiry-gap note were never drawn in CI (review, 2026-12-07). The reply is
+// the sample server's own; only these two facts are set on the 3-month view.
+const LEAD_SKIP = new Set(["t1Up", "t2Up", "t1Down", "t2Down"]);
+const injected = { merged: null, expiry: null, viewEnd: null };
+function injectQuarterly(h) {
+  const lv = (h.levels || []).filter((l) => l && Number.isFinite(l.price) && !LEAD_SKIP.has(l.kind));
+  const nearest = lv.slice().sort((a, c) => Math.abs(a.price - h.spot) - Math.abs(c.price - h.spot))[0];
+  // A key level (always named on the chart) moved onto the nearest one's price: the two share one label, and
+  // whichever of them the banner names, the shared label is the one tagged NEAREST.
+  const partner = nearest && ["callWall", "putWall", "zeroGamma"].map((k) => lv.find((l) => l.kind === k)).find((l) => l && l.kind !== nearest.kind);
+  if (partner) { partner.price = nearest.price; injected.merged = [nearest.kind, partner.kind]; }
+  const end = h.targetIso;
+  if (h.audit && /^\d{4}-\d{2}-\d{2}$/.test(end || "")) {
+    const d = new Date(`${end}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 21);
+    const expiry = d.toISOString().slice(0, 10);
+    const em = h.audit.expectedMove || {};
+    h.audit.expectedMove = { ...em, oneSigma: em.oneSigma ?? h.audit.scenarioTargets?.horizonEM, source: "implied-atm", expiry };
+    // A move priced from option prices comes with odds from the same prices (server/models.ts): set both, so the
+    // note does not say "not read from option prices" beside "comes from the same option prices".
+    h.audit.scenarioProbSource = "risk-neutral-implied";
+    injected.expiry = expiry; injected.viewEnd = end;
+  }
+}
+
+async function open(vp, routeFlow, routeModels = false) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  if (routeFlow) await ctx.route("**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FLOW_SAMPLE) }));
+  if (routeModels) await ctx.route((u) => new URL(u).pathname === "/api/models", async (r) => {
+    const res = await r.fetch();
+    let body = await res.text();
+    try { const j = JSON.parse(body); if (j?.horizons?.quarterly) { injectQuarterly(j.horizons.quarterly); body = JSON.stringify(j); } } catch { /* passed through as sent */ }
+    const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => !/^(content-length|content-encoding|transfer-encoding)$/i.test(k)));
+    await r.fulfill({ status: res.status(), headers, body });
+  });
+  const p = await ctx.newPage();
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  return { ctx, p };
+}
+async function gotoTab(p, t) {
+  const top = p.locator(`[data-testid="tab-${t}"]`).first(), bottom = p.locator(`[data-testid="bottomnav-${t}"]`).first();
+  if (await top.isVisible().catch(() => false)) return top.click({ timeout: 5000 });
+  if (await bottom.isVisible().catch(() => false)) return bottom.click({ timeout: 5000 });
+  await p.locator('[data-testid="bottomnav-more"]').click({ timeout: 5000 });
+  await p.locator(`[data-testid="moresheet-${t}"]`).click({ timeout: 5000 });
+}
+
+// An element screenshot taller than the window, under phone emulation, made Chromium resize the page while it
+// drew: the 3-month chart came out black (2026-12-07) and the pinned header was printed across the flow card.
+// So: a window tall enough for the element, pinned bars hidden for the picture, animations stopped.
+async function shoot(p, loc, path) {
+  const vp = p.viewportSize();
+  const h = await loc.evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
+  const grow = h + 120 > vp.height;
+  if (grow) { await p.setViewportSize({ width: vp.width, height: h + 160 }); await p.waitForTimeout(800); }
+  await loc.evaluate((el) => {
+    window.__scanHidden = [];
+    for (const x of Array.from(document.querySelectorAll("body *"))) {
+      if (x.contains(el) || el.contains(x)) continue;
+      const pos = getComputedStyle(x).position;
+      if (pos === "fixed" || pos === "sticky") { window.__scanHidden.push([x, x.style.visibility]); x.style.visibility = "hidden"; }
+    }
+    el.scrollIntoView({ block: "center" });
+  });
+  await p.waitForTimeout(600);
+  const buf = await loc.screenshot({ path, animations: "disabled" });
+  await loc.evaluate(() => { for (const [x, v] of window.__scanHidden || []) x.style.visibility = v; window.__scanHidden = []; });
+  if (grow) { await p.setViewportSize(vp); await p.waitForTimeout(500); }
+  return buf;
+}
+
+// A PNG (8-bit, non-interlaced, as Playwright writes them) to its size and the share of pixels whose brightest
+// channel is over `lit` in rows y0..y1: a black picture of a chart has almost none.
+function litShare(png, y0, y1, lit = 80) {
+  let pos = 8, w = 0, h = 0, bpp = 0;
+  const idat = [];
+  while (pos < png.length) {
+    const len = png.readUInt32BE(pos), type = png.toString("ascii", pos + 4, pos + 8), data = png.subarray(pos + 8, pos + 8 + len);
+    if (type === "IHDR") { w = data.readUInt32BE(0); h = data.readUInt32BE(4); bpp = { 2: 3, 6: 4, 0: 1, 4: 2 }[data[9]] ?? 3; }
+    if (type === "IDAT") idat.push(data);
+    pos += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat)), stride = w * bpp;
+  const cur = Buffer.alloc(stride), prev = Buffer.alloc(stride);
+  let litN = 0, n = 0;
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? cur[i - bpp] : 0, up = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+      let v = row[i];
+      if (f === 1) v += a; else if (f === 2) v += up; else if (f === 3) v += (a + up) >> 1;
+      else if (f === 4) { const q = a + up - c, pa = Math.abs(q - a), pb = Math.abs(q - up), pc = Math.abs(q - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? up : c; }
+      cur[i] = v & 255;
+    }
+    if (y >= y0 && y < Math.min(h, y1)) for (let x = 0; x < w; x++) { n++; const o = x * bpp; if (Math.max(cur[o], cur[o + Math.min(1, bpp - 1)], cur[o + Math.min(2, bpp - 1)]) > lit) litN++; }
+    cur.copy(prev);
+  }
+  return { w, h, share: n ? litN / n : 0 };
+}
+
+// Runs in the page. For every element under `root` that holds text of its own: the text, the element's width,
+// and one box per drawn line of that text (Range rects), so a wrapped span is not taken for a block.
+function collectTexts(rootSel) {
+  const out = [];
+  for (const root of Array.from(document.querySelectorAll(rootSel))) {
+    const rr = root.getBoundingClientRect();
+    const texts = [];
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+      if (el.ownerSVGElement || el.tagName === "svg") continue;
+      const nodes = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!nodes.length) continue;
+      if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true })) continue;
+      const boxes = [];
+      for (const n of nodes) {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const r of Array.from(range.getClientRects())) if (r.width > 1 && r.height > 1) boxes.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      if (!boxes.length) continue;
+      const er = el.getBoundingClientRect();
+      texts.push({ text: nodes.map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim(), width: er.width, boxes, lines: new Set(boxes.map((x) => Math.round(x.top))).size, tid: el.closest("[data-testid]")?.getAttribute("data-testid") ?? null });
+    }
+    out.push({ height: rr.height, width: rr.width, right: rr.right, texts });
+  }
+  return { rows: out, overflowX: document.documentElement.scrollWidth > innerWidth, vw: innerWidth };
+}
+
+// ── Part A: the unusual-option-activity list ──────────────────────────────
+for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
+  try {
+    const { ctx, p } = await open(vp, true);
+    await gotoTab(p, "chart");
+    await p.locator('[data-testid="quick-details-toggle-ticker-flow"]').waitFor({ timeout: 60000 });
+    if ((await p.locator('[data-testid="quick-details-ticker-flow"]').getAttribute("data-open")) !== "1") await p.locator('[data-testid="quick-details-toggle-ticker-flow"]').click();
+    await p.locator('[data-testid="ticker-flow-row"]').first().waitFor({ timeout: 30000 });
+    await p.locator('[data-testid="ticker-flow-card"]').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(800);
+    const m = await p.evaluate(collectTexts, '[data-testid="ticker-flow-row"]');
+    const verdicts = m.rows.map((r) => judgeRow(r));
+    const bad = verdicts.filter((v) => !v.ok);
+    const offRight = m.rows.filter((r) => r.right > m.vw + 1).length;
+    // Later expirations come first, every row names the ticker, and the ticker's price is printed above the rows.
+    const rowCtx = await p.evaluate(() => ({
+      groups: Array.from(document.querySelectorAll('[data-testid^="ticker-flow-group-"]')).map((g) => g.getAttribute("data-testid").replace("ticker-flow-group-", "")),
+      heads: Array.from(document.querySelectorAll('[data-testid="ticker-flow-row-head"]')).map((h) => h.textContent.trim()),
+      price: (document.querySelector('[data-testid="ticker-flow-price"]') || {}).textContent || "",
+      expiry: (document.querySelector('[data-testid="ticker-flow-row-expiry"]') || {}).textContent || "",
+      notPick: !!document.querySelector('[data-testid="ticker-flow-not-a-pick"]'),
+      tiers: Array.from(document.querySelectorAll('[data-testid="ticker-flow-row"]')).map((r) => r.getAttribute("data-tier")),
+      standsOut: (document.querySelector('[data-tier="stands-out"] [data-testid="ticker-flow-row-tier"]') || {}).textContent || "",
+      summary: (document.querySelector('[data-testid="ticker-flow-tier-summary"]') || {}).textContent || "",
+      rules: (document.querySelector('[data-testid="ticker-flow-tier-rules"]') || {}).textContent || "",
+      toggle: (document.querySelector('[data-testid="ticker-flow-method"] summary') || {}).textContent || "",
+      tierLines: Array.from(document.querySelectorAll('[data-testid="ticker-flow-row"]')).map((r) => ({ head: (r.querySelector('[data-testid="ticker-flow-row-head"]') || {}).textContent?.trim() || "", tier: (r.querySelector('[data-testid="ticker-flow-row-tier"]') || {}).textContent?.replace(/\s+/g, " ").trim() || "" })),
+    }));
+    // Tiers on the sample (review, 2026-12-07): the $1.23B new-strike 760 call and the 720 put stand out; the $912K
+    // put on 410 open interest and the two same-day rows near the price are routine. A same-day reason says what
+    // was checked and never "near the close".
+    const tierOf = (head) => (rowCtx.tierLines.find((x) => x.head === head) || {}).tier || "";
+    const tiersOk = rowCtx.tiers.filter((t) => t === "stands-out").length === 2 && rowCtx.tiers.filter((t) => t === "routine").length === 3
+      && /^STANDS OUT · later expiry · new strike: no open interest before this session · last trade at or beyond the ask$/.test(tierOf("SPY 760 call"))
+      && /^STANDS OUT · later expiry · 6\.0x its open interest of 12,040 · last trade at or beyond the bid$/.test(tierOf("SPY 720 put"))
+      && /^ROUTINE · under \$1\.00M · small open interest \(410\)$/.test(tierOf("SPY 700 put"))
+      && ["SPY 723 put", "SPY 725 call"].every((hd) => /^ROUTINE · expires today, within 1% of the price( · read (late in the session|after the close) \(\d{1,2}:\d{2} [AP]M\)| · read on a day the market was closed)?$/.test(tierOf(hd)))
+      && !rowCtx.tierLines.some((x) => /near the close/.test(x.tier))
+      && /^2 rows stand out\. 3 routine rows below\.$/.test(rowCtx.summary.trim()) && /^Stands out: expires later/.test(rowCtx.rules.trim()) && rowCtx.toggle.trim() === "How rows are marked";
+    const ctxOk = rowCtx.groups.join(",") === "later,today" && rowCtx.heads.every((h) => /^SPY [\d,.]+ (call|put)$/.test(h)) && /SPY 724\.10/.test(rowCtx.price) && /(above|below) SPY 724\.10 \(\d+\.\d%\)/.test(rowCtx.expiry) && rowCtx.notPick
+      && tiersOk && /^STANDS OUT/.test(rowCtx.standsOut);
+    // The row is stacked at every width, so every width is held to the same three rules.
+    const ok = ctxOk && m.rows.length === FLOW_SAMPLE.contracts.length && !m.overflowX && offRight === 0
+      && bad.length === 0;
+    await shoot(p, p.locator('[data-testid="ticker-flow-card"]'), `${OUT}/20-flow-rows-${name}.png`);
+    console.log(`${ok ? "PASS" : "FAIL"} unusual option activity rows at ${vp.width}px: ${m.rows.length} rows, heights ${m.rows.map((r) => Math.round(r.height)).join("/")}px, starved ${verdicts.reduce((s, v) => s + v.starved.length, 0)}, overlaps ${verdicts.reduce((s, v) => s + v.overlaps.length, 0)}, too tall ${verdicts.filter((v) => v.tooTall).length}, off right ${offRight}, overflowX ${m.overflowX}, groups ${rowCtx.groups.join(">")}, ticker and price on rows ${ctxOk}, tiers ${tiersOk}${bad.length ? " " + JSON.stringify(bad.slice(0, 3)) : ""}`);
+    if (!tiersOk) console.log("  tiers seen: " + JSON.stringify({ summary: rowCtx.summary, rules: rowCtx.rules.slice(0, 60), toggle: rowCtx.toggle, rows: rowCtx.tierLines }));
+    if (!ok) failed = true;
+    await ctx.close();
+  } catch (e) { failed = true; console.log(`FAIL unusual option activity rows at ${vp.width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+
+// ── Part A2: the Models path chart on the 3-month view at 390 px ──────────
+// The plot keeps at least 55% of the chart's width, no name runs off the chart or touches another, every
+// name is a 24 px tap target, two levels at one price share one label (and here that label is the NEAREST
+// one), and the note says when the move is priced to an expiry other than the chart's last date.
+try {
+  const { ctx, p } = await open({ width: 390, height: 844 }, false, true);
+  await gotoTab(p, "models");
+  await p.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
+  await p.locator('[data-testid="btn-horizon-quarterly"]').click({ timeout: 8000 });
+  // Wait for the 3-month view itself, not any chart: the daily chart's svg is already there before the click.
+  const built = await p.waitForFunction(() => /The chart runs to /.test(document.querySelector('[data-testid="models-scenario-footnote"]')?.textContent || "")
+    && !!document.querySelector('[data-testid="batcave-chart"] svg') && document.querySelectorAll('[data-testid^="batcave-chart-level-"]').length > 0, null, { timeout: 45000 }).then(() => true).catch(() => false);
+  await p.locator('[data-testid="batcave-chart"]').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(1200);
+  const g = await p.evaluate(() => {
+    const chart = document.querySelector('[data-testid="batcave-chart"]');
+    const cr = chart.getBoundingClientRect();
+    const plot = chart.querySelector('[data-testid="batcave-chart-plot"]').getBoundingClientRect();
+    const boxes = Array.from(chart.querySelectorAll('[data-testid^="batcave-chart-level-"], [data-testid^="batcave-chart-end-"], [data-testid="batcave-chart-price"]')).map((el) => {
+      const r = el.getBoundingClientRect();
+      const kids = Array.from(el.querySelectorAll("span")).map((k) => k.getBoundingClientRect());
+      return { id: el.getAttribute("data-testid"), top: r.top, bottom: r.bottom, right: Math.max(r.right, ...kids.map((k) => k.right)), textBottom: Math.max(...kids.map((k) => k.bottom)), text: el.innerText.replace(/\s+/g, " "), nearest: el.getAttribute("data-nearest") === "true", tag: !!el.querySelector('[data-testid="batcave-chart-nearest-tag"]') };
+    }).sort((a, c) => a.top - c.top);
+    let touching = 0, spill = 0;
+    for (let i = 0; i < boxes.length; i++) { if (boxes[i].textBottom > boxes[i].bottom + 1) spill++; if (i && boxes[i].top < boxes[i - 1].bottom + 1) touching++; }
+    const prices = boxes.filter((x) => x.id.startsWith("batcave-chart-level-")).map((x) => (x.text.match(/\d{1,3}(?:,\d{3})*(?:\.\d+)?(?= [+-])/) || [""])[0]);
+    const buttons = Array.from(chart.querySelectorAll("button")).map((x) => x.getBoundingClientRect());
+    const merged = boxes.filter((x) => x.id.includes("+"));
+    return { chartW: Math.round(cr.width), plotW: Math.round(plot.width), share: plot.width / cr.width, labels: boxes.length, touching, spill,
+      offRight: boxes.filter((x) => x.right > Math.min(innerWidth, cr.right) + 1).length, belowChart: boxes.filter((x) => x.bottom > cr.bottom + 1).length,
+      small: buttons.filter((r) => r.width < 24 || r.height < 24).length, samePriceTwice: prices.length - new Set(prices).size,
+      merged: merged.map((x) => x.text), mergedNearest: merged.filter((x) => x.nearest && x.tag).length,
+      nearestTags: chart.querySelectorAll('[data-testid="batcave-chart-nearest-tag"]').length,
+      legendGap: (document.querySelector('[data-testid="batcave-chart-legend"]')?.textContent || "").replace(/\s+/g, " ").match(/It is priced to the [^.]*expiry, \d+ days? (before|after) the chart's last date \([^)]*\)\./)?.[0] ?? "",
+      overflowX: document.documentElement.scrollWidth > innerWidth };
+  });
+  const note = (await p.locator('[data-testid="models-scenario-footnote"]').first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  const noteGap = (note.match(/The chart runs to [^.]+\. The move is priced to [^:]+: \d+ days? (before|after) the chart's last date\. It is the move to that expiry, not to the end of the chart\./) || [""])[0];
+  // The picture, then a check that the chart area in it is drawn: the plot, the lines and the names light up
+  // pixels; the black picture of 2026-12-07 had none. The chart is the first 460 px of the block on a phone.
+  const shot = await shoot(p, p.locator('[data-testid="batcave-chart-block"]'), `${OUT}/21-models-chart-3m-phone.png`);
+  const chartH = Math.round(await p.locator('[data-testid="batcave-chart"]').evaluate((el) => el.getBoundingClientRect().height));
+  const px = litShare(shot, 0, chartH);
+  const layoutOk = g.share >= 0.55 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.belowChart === 0 && g.small === 0 && g.samePriceTwice === 0 && !g.overflowX;
+  const shownOk = built && g.merged.length >= 1 && g.mergedNearest === 1 && g.nearestTags === 1 && !!noteGap && !!g.legendGap && /21 days before/.test(noteGap) && px.share >= 0.01;
+  const ok = layoutOk && shownOk;
+  console.log(`${ok ? "PASS" : "FAIL"} models path chart at 390px, 3-month view: ` + JSON.stringify({ ...g, built, injected, chartLitShare: Number(px.share.toFixed(4)), shot: `${px.w}x${px.h}`, noteGap }));
+  console.log("models note on that view: " + note.slice(0, 900));
+  if (!ok) failed = true;
+  await ctx.close();
+} catch (e) { failed = true; console.log("FAIL models path chart at 390px (3-month view): " + String((e && e.message) || e).split("\n")[0]); }
+
+// ── Part B: every tab, everything opened, at 390 px ───────────────────────
+const sweep = [];
+try {
+  const { ctx, p } = await open({ width: 390, height: 844 }, true);
+  for (const t of tabs) {
+    const entry = { tab: t, opened: 0, details: 0, starved: [], overlaps: [], error: null };
+    try {
+      await gotoTab(p, t);
+      await p.waitForTimeout(5000);
+      // "More detail" sections can hold more of them: open until none is left closed (bounded).
+      for (let pass = 0; pass < 3; pass++) {
+        const closed = p.locator('[data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible, [data-testid^="toggle-leaders-laggards-"]:visible:not([data-scan-opened])');
+        const n = await closed.count().catch(() => 0);
+        if (!n) break;
+        for (let k = 0; k < n; k++) {
+          const el = closed.first();
+          await el.evaluate((x) => x.setAttribute("data-scan-opened", "1")).catch(() => {});
+          await el.click({ timeout: 5000 }).catch(() => {});
+          entry.opened++;
+        }
+        await p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
+        await p.waitForTimeout(2000);
+      }
+      // Other collapsibles in the page body (row expanders, "more" lines, the regime headline): one pass, bounded.
+      const others = p.locator('main button[aria-expanded="false"]:not([aria-haspopup]):not([data-testid^="quick-details-toggle-"]):visible');
+      const nOthers = Math.min(40, await others.count().catch(() => 0));
+      for (let k = 0; k < nOthers; k++) {
+        const el = others.nth(0);
+        if (!(await el.count().catch(() => 0))) break;
+        await el.evaluate((x) => x.setAttribute("aria-haspopup", "scan-tried")).catch(() => {});
+        await el.click({ timeout: 3000 }).catch(() => {});
+        entry.expanders = (entry.expanders ?? 0) + 1;
+      }
+      if (nOthers) await p.waitForTimeout(1500);
+      entry.details = await p.evaluate(() => { const d = Array.from(document.querySelectorAll("main details:not([open]), details:not([open])")); d.forEach((x) => { x.open = true; }); return d.length; });
+      await p.waitForTimeout(1500);
+      const found = await p.evaluate(() => {
+        const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+        const fixedOrAbs = (el) => { for (let q = el; q && q !== document.body; q = q.parentElement) { const pos = getComputedStyle(q).position; if (pos === "fixed" || pos === "sticky") return true; /* page chrome and pinned headers; a badge positioned over text is kept */ } return false; };
+        // Every box that cuts this element's drawing: its own (line clamp, truncate) and each ancestor's (scrollers, clipped cards).
+        const clips = (el) => { const out = []; for (let q = el; q && q !== document.body; q = q.parentElement) { const cs = getComputedStyle(q); if (cs.overflowX !== "visible" || cs.overflowY !== "visible") out.push(q.getBoundingClientRect()); } return out; };
+        const items = [];
+        let n = 0;
+        for (const el of Array.from(document.querySelectorAll("body *"))) {
+          if (el.ownerSVGElement || el.tagName === "svg" || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "OPTION") continue;
+          const nodes = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim());
+          if (!nodes.length || !vis(el) || fixedOrAbs(el)) continue;
+          // The macro tape is a marquee that runs under its own pinned "Sample" and "Details" chips by design
+          // (it has its own check in the demo step): not a row to judge.
+          if (el.closest('[data-testid="macro-ticker-tape"]')) continue;
+          const cl = clips(el);
+          const boxes = [];
+          for (const x of nodes) {
+            const range = document.createRange();
+            range.selectNodeContents(x);
+            for (const r of Array.from(range.getClientRects())) {
+              let b = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+              for (const c of cl) b = { left: Math.max(b.left, c.left), top: Math.max(b.top, c.top), right: Math.min(b.right, c.right), bottom: Math.min(b.bottom, c.bottom) };
+              if (b.right - b.left <= 2 || b.bottom - b.top <= 2) continue; // not drawn: scrolled or clamped out of its box
+              // A line of text is drawn inside its font's box; tight leading lets two such boxes share a few px with no ink touching.
+              const trim = (b.bottom - b.top) * 0.18;
+              boxes.push({ left: b.left, top: b.top + trim + scrollY, right: b.right, bottom: b.bottom - trim + scrollY });
+            }
+          }
+          if (!boxes.length) continue;
+          const id = `scan-${n++}`;
+          el.setAttribute("data-scan-id", id);
+          const near = el.closest("[data-testid]");
+          items.push({ id, text: nodes.map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim().slice(0, 140), width: el.getBoundingClientRect().width, boxes, lines: new Set(boxes.map((x) => Math.round(x.top))).size, tid: near ? near.getAttribute("data-testid") : null, tag: el.tagName.toLowerCase() });
+        }
+        return { items, overflowX: document.documentElement.scrollWidth - innerWidth, height: document.documentElement.scrollHeight };
+      });
+      entry.textElements = found.items.length;
+      entry.docOverflowX = found.overflowX;
+      entry.pageHeight = found.height;
+      // The same rule as Part A and shared/phoneLayout.ts: under 80 px wide with more than 3 words (review,
+      // 2026-12-07: it was "on 3 or more lines" and report-only).
+      entry.starved = found.items.filter((it) => isStarvedText(it.width, it.text)).map((it) => ({ id: it.id, in: it.tid, tag: it.tag, width: Math.round(it.width), lines: it.lines, text: it.text }));
+      // Overlaps: sort by top, compare neighbours only (as tests/ux/ux-audit.mjs does).
+      const sorted = found.items.map((it) => ({ it, top: Math.min(...it.boxes.map((x) => x.top)), bottom: Math.max(...it.boxes.map((x) => x.bottom)) })).sort((a, c) => a.top - c.top);
+      const meet = (A, B) => A.boxes.some((a) => B.boxes.some((c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 4 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 4));
+      for (let i = 0; i < sorted.length && entry.overlaps.length < 30; i++) {
+        for (let j = i + 1; j < sorted.length && sorted[j].top < sorted[i].bottom - 4; j++) {
+          if (meet(sorted[i].it, sorted[j].it)) { entry.overlaps.push({ a: sorted[i].it.text.slice(0, 50), b: sorted[j].it.text.slice(0, 50), in: sorted[i].it.tid, ids: [sorted[i].it.id, sorted[j].it.id] }); if (entry.overlaps.length >= 30) break; }
+        }
+      }
+      if (t === "regime") await p.locator('[data-testid^="toggle-leaders-laggards-"]').first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]").screenshot({ path: `${OUT}/22-regime-leaders-phone.png`, timeout: 8000 }).catch(() => {});
+      if (t === "signals") await p.locator('[data-testid="stat-net-gex"]').first().locator("xpath=..").screenshot({ path: `${OUT}/23-signals-gamma-tiles-phone.png`, timeout: 8000 }).catch(() => {});
+      // A picture of each finding with the screen around it (full width, 60 px above and below), at most ten a tab.
+      const byId = new Map(found.items.map((it) => [it.id, it]));
+      const shots = [...entry.starved.map((s) => [s.id]), ...entry.overlaps.map((o) => o.ids)].slice(0, 10);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      for (const [k, ids] of shots.entries()) {
+        const bx = ids.flatMap((id) => byId.get(id)?.boxes ?? []);
+        if (!bx.length) continue;
+        const y0 = Math.max(0, Math.min(...bx.map((x) => x.top)) - 60), y1 = Math.min(found.height, Math.max(...bx.map((x) => x.bottom)) + 60);
+        await p.screenshot({ path: `${SWEEP}/${t}-${k + 1}.png`, fullPage: true, clip: { x: 0, y: y0, width: 390, height: Math.max(40, y1 - y0) } }).catch(() => {});
+      }
+      await p.screenshot({ path: `${SWEEP}/${t}-open-390.png`, fullPage: true }).catch(() => {});
+    } catch (e) { entry.error = String((e && e.message) || e).split("\n")[0]; }
+    sweep.push(entry);
+    const tabOk = !entry.error && entry.starved.length === 0 && entry.overlaps.length === 0;
+    if (!tabOk) failed = true;
+    console.log(`${tabOk ? "PASS" : "FAIL"} phone sweep ${t}: opened ${entry.opened} sections, ${entry.expanders ?? 0} expanders and ${entry.details} details, ${entry.textElements ?? 0} texts, starved ${entry.starved.length}, overlaps ${entry.overlaps.length}, overflowX ${entry.docOverflowX ?? "?"}${entry.error ? ", error " + entry.error : ""}`);
+    for (const s of entry.starved.slice(0, 12)) console.log(`  starved ${s.width}px x ${s.lines} lines in [${s.in}] <${s.tag}> "${s.text.slice(0, 70)}"`);
+    for (const o of entry.overlaps.slice(0, 12)) console.log(`  overlap in [${o.in}] "${o.a}" x "${o.b}"`);
+  }
+  await ctx.close();
+} catch (e) { failed = true; console.log("FAIL phone sweep stopped: " + String((e && e.message) || e).split("\n")[0]); }
+writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
+await b.close();
+process.exit(failed ? 1 : 0);

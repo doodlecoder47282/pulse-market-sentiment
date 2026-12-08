@@ -94,6 +94,6 @@ test("Models chart: a level close to the price is labelled on the right, clear o
   // The path chart was rebuilt 2026-12-07: no name is drawn inside the plot at all. Every name sits in the right-hand
   // gutter, clear of the path start and the path ends (shared/modelChartLayout.ts, tests/quant/model-chart-layout.test.ts).
   const m = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
-  assert.match(m, /const labelX = plotR \+ 16;/);
+  assert.match(m, /const labelX = plotR \+ \(phone \? 12 : 16\);/); // 12 px on a phone since 2026-12-07 (the plot keeps 55% of the width)
   assert.match(m, /style=\{\{ left: labelX, top: p\.labelY - p\.h \/ 2, width: labelW, height: p\.h \}\}/);
 });

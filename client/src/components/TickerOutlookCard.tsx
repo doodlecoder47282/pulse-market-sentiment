@@ -827,10 +827,12 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                     {sortedPivots.map((l, i) => (
                       <div
                         key={`${l.label}-${i}`}
-                        className="flex items-center justify-between gap-2 text-xs"
+                        // Phone: the name and the price on one line, the levels stacked with it under them at full width
+                        // (they were a 71 px column between the two, three and four lines deep). From 640 px, one line.
+                        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs"
                         data-testid={`pivot-${l.label}`}
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="order-1 flex min-w-0 items-center gap-2">
                           <span
                             className={`rounded border px-1 py-0 font-mono text-[11px] uppercase tracking-wider ${
                               // Magnet (three or more sources agree) is the strong mark; key (two) is a faint one.
@@ -848,13 +850,13 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                               <DefineLevel label={l.tier === "magnet" ? "magnet" : "key level"}>x{l.confluence}</DefineLevel>
                             </span>
                           )}
-                          {l.stackedWith.length > 0 && (
-                            <span className="text-[11px] text-muted-foreground">
-                              + {l.stackedWith.map((c) => pivotName(c, q.data?.pivots?.levels.find((x) => x.label === c)?.side)).join(", ")}
-                            </span>
-                          )}
                         </div>
-                        <div className="flex items-center gap-2 font-mono tabular-nums">
+                        {l.stackedWith.length > 0 && (
+                          <span className="order-3 min-w-0 basis-full text-[11px] text-muted-foreground sm:order-2 sm:flex-1 sm:basis-0" data-testid={`pivot-stacked-${l.label}`}>
+                            + {l.stackedWith.map((c) => pivotName(c, q.data?.pivots?.levels.find((x) => x.label === c)?.side)).join(", ")}
+                          </span>
+                        )}
+                        <div className="order-2 ml-auto flex items-center gap-2 font-mono tabular-nums sm:order-3">
                           <span className="text-foreground">{fmtMoney(l.price)}</span>
                           <span
                             className={

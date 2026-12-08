@@ -10,7 +10,7 @@ const c = (type: "C" | "P", strike: number, notional: number, o: Partial<{ volum
 test("rows are the largest by dollars, with facts only", () => {
   const r = tickerFlowRows([c("P", 83, 397_000), c("C", 93, 1_230_000, { tag: "AT_ASK" }), c("P", 92, 242_000, { openInterest: 0, isNewStrike: true }), c("C", 95, 0)], 2);
   assert.deepEqual(r.rows.map((x) => [x.type, x.strike, x.expiry, x.dollars]), [["C", 93, "Dec 4, 2026", 1_230_000], ["P", 83, "Dec 4, 2026", 397_000]]);
-  assert.equal(r.rows[0].against, "5.2x open interest");
+  assert.equal(r.rows[0].against, "5.2x its open interest of 1,000", "a multiple is never shown without its base");
   assert.equal(r.rows[0].lastTrade, "last trade at the ask");
   assert.equal(r.rows[1].lastTrade, null);
   assert.equal(r.leftOut, 1); assert.equal(r.calls, 1); assert.equal(r.puts, 2);
@@ -57,7 +57,7 @@ test("the flow card says what the dollars are, when the quote was read, and pass
   const card = readFileSync(new URL("../../client/src/components/TickerFlowCard.tsx", import.meta.url), "utf8");
   assert.match(card, /Dollars are contracts traded × 100 shares × the option's mark\./);
   assert.match(card, /compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade/);
-  assert.match(card, /\{d\?\.note && !unavailable && v && v\.rows\.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">/);
+  assert.match(card, /\{d\?\.note && !unavailable && v && v\.groups\.length > 0 && <p className="text-xs text-amber-300" data-testid="ticker-flow-note">/);
   assert.match(card, /expiring within \{FLOW_SCAN_DAYS\} days that traded at least twice their open interest in the latest session/);
   assert.ok(!/\btoday\b/.test(card), "the session's volume is not called today's: overnight it is the last session's");
 });
@@ -139,4 +139,129 @@ test("an expiration is printed with its month name and year, and a row carries t
   const r = tickerFlowRows([{ type: "C", strike: 590, expiration: "2027-01-08", dte: 33, volume: 2171, openInterest: 724, volOiRatio: 3, isNewStrike: false, notional: 30_290_000, tag: "ABOVE_ASK" }]).rows[0];
   assert.equal(r.expiry, "Jan 8, 2027");
   assert.ok(Math.abs(r.each! - 139.52) < 0.01);
+});
+
+test("rows are grouped by expiry, later expirations first, largest dollars first inside each; the rule is unchanged", async () => {
+  const { flowGroups, strikeDistance, FLOW_NOT_A_PICK } = await import("../../shared/tickerFlow.ts");
+  const g = flowGroups([
+    c("P", 724, 47_270_000, { dte: 0, expiration: "2026-12-07" }), c("C", 720, 41_000_000, { dte: 0, expiration: "2026-12-07" }),
+    c("C", 730, 2_000_000, { dte: 11, expiration: "2026-12-18" }), c("P", 700, 9_000_000, { dte: 39, expiration: "2027-01-15" }), c("C", 95, 0, { dte: 5 }),
+  ]);
+  assert.deepEqual(g.groups.map((x) => [x.id, x.title, x.rows.map((r) => r.strike)]), [["later", "Later expirations", [700, 730]], ["today", "Expiring today", [724, 720]]]);
+  assert.equal(g.calls, 2); assert.equal(g.puts, 2); assert.equal(g.leftOut, 0);
+  // Each group keeps its own cap, so same-day contracts cannot crowd the later ones out.
+  const many = flowGroups([...Array.from({ length: 10 }, (_, i) => c("P", 700 + i, 1e6 + i, { dte: 0 })), c("C", 800, 5, { dte: 30 })], 8);
+  assert.deepEqual(many.groups.map((x) => [x.id, x.rows.length, x.leftOut]), [["later", 1, 0], ["today", 8, 2]]);
+  assert.equal(many.leftOut, 2);
+  assert.deepEqual(flowGroups([c("C", 720, 5, { dte: 0 })]).groups.map((x) => x.id), ["today"], "an empty group is not drawn");
+  assert.deepEqual(flowGroups(null).groups, []);
+  assert.equal(strikeDistance("SPY", 724, 719.8), "strike 4.20 above SPY 719.80 (0.6%)");
+  assert.equal(strikeDistance("SPY", 700, 719.8), "strike 19.80 below SPY 719.80 (2.8%)");
+  assert.equal(strikeDistance("$SPX", 7300, 7297.5), "strike 2.50 above $SPX 7,297.50 (0.0%)");
+  assert.equal(strikeDistance("SPY", 720, 720), "strike at SPY 720.00");
+  assert.equal(strikeDistance("SPY", 720, null), null, "no price, no distance: never a made-up one");
+  assert.equal(strikeDistance("SPY", 720, 0), null);
+  assert.equal(FLOW_NOT_A_PICK, "A list of what traded, not a pick. Same-day contracts near the price often trade many times their open interest late in a session; that alone is routine.");
+  assert.ok(!/every afternoon/.test(FLOW_NOT_A_PICK), "no uncounted rate");
+  const card = readFileSync(new URL("../../client/src/components/TickerFlowCard.tsx", import.meta.url), "utf8");
+  assert.match(card, /flowGroups\(d\.contracts\)/);
+  assert.match(card, /\{FLOW_NOT_A_PICK\}/);
+  assert.match(card, /\{symbol\} \{r\.strike\.toLocaleString/, "every row names its ticker");
+  assert.match(card, /strikeDistance\(symbol, r\.strike, d\.spot\)/);
+});
+
+test("tiers are a filter from stated rules: stands out, routine, or no word", async () => {
+  const { flowTier, tickerFlowRows, tierRulesText, tierRulesShort, tierSummary, TIER_RULES, TIER_NOT_A_PICK } = await import("../../shared/tickerFlow.ts");
+  const row = (o: Record<string, unknown>) => tickerFlowRows([{ type: "P", strike: 720, expiration: "2026-12-18", dte: 11, volume: 72_240, openInterest: 12_040, volOiRatio: 6, isNewStrike: false, notional: 31_063_200, tag: "AT_BID", sideKnown: true, ...o } as never]).rows[0];
+  assert.deepEqual(TIER_RULES, { minMultiple: 5, minDollars: 1_000_000, minContracts: 5_000, nearPricePct: 1, smallOpenInterest: 500, farFromPricePct: 50, lateWindowMin: 120 });
+  assert.deepEqual(flowTier(row({}), 724.1), { tier: "stands-out", word: "STANDS OUT", reason: "later expiry · 6.0x its open interest of 12,040 · last trade at or beyond the bid" });
+  // Each rule on its own turns it off.
+  assert.equal(flowTier(row({ volume: 48_160 }), 724.1).tier, "plain", "4.0x is under 5x");
+  assert.equal(flowTier(row({ tag: null }), 724.1).tier, "plain", "a last trade inside the quote");
+  assert.equal(flowTier(row({ sideKnown: false }), 724.1).tier, "plain", "a quote that could not place the last trade");
+  assert.equal(flowTier(row({ notional: 900_000 }), 724.1).tier, "plain", "under $1.00M on a base of 12,040");
+  assert.equal(flowTier(row({ openInterest: 800, volume: 8000, notional: 900_000 }), 724.1).tier, "plain", "small trade, open interest between 500 and 1,000: neither tier");
+  assert.equal(flowTier(row({ openInterest: 800, volume: 8000 }), 724.1).tier, "stands-out", "10x of 800, $31M, last trade at the bid");
+  // Review, 2026-12-07: the small-open-interest test applies only to small trades. Large later-expiry trades on
+  // a small or new base are judged on the stands-out rules, and the row names the base.
+  const big450 = flowTier(row({ type: "C", strike: 740, dte: 39, expiration: "2027-01-15", openInterest: 450, volume: 20_000, notional: 40_000_000, tag: "ABOVE_ASK" }), 724.1);
+  assert.deepEqual(big450, { tier: "stands-out", word: "STANDS OUT", reason: "later expiry · 44.4x its open interest of 450 · last trade at or beyond the ask" });
+  const newBig = flowTier(row({ type: "C", strike: 750, dte: 39, expiration: "2027-01-15", openInterest: 0, isNewStrike: true, volume: 50_000, notional: 25_000_000, tag: "AT_ASK" }), 724.1);
+  assert.deepEqual(newBig, { tier: "stands-out", word: "STANDS OUT", reason: "later expiry · new strike: no open interest before this session · last trade at or beyond the ask" });
+  // CI's own sample row: SPY 760 call, 39 days out, $1.23B on 1,204,550 contracts, new strike, last trade above the ask.
+  assert.equal(flowTier(row({ type: "C", strike: 760, dte: 39, expiration: "2027-01-15", volume: 1_204_550, openInterest: 0, isNewStrike: true, notional: 1_234_567_890, tag: "ABOVE_ASK" }), 724.1).tier, "stands-out");
+  // Re-review, 2026-12-07: a contracts floor of 5,000 for STANDS OUT, whatever the base. A deep in-the-money
+  // contract reaches $1M on the scan's 100-contract minimum.
+  const itm = { type: "C", strike: 600, dte: 39, expiration: "2027-01-15", volume: 100, openInterest: 12, notional: 1_260_000, tag: "AT_ASK" };
+  assert.deepEqual(flowTier(row(itm), 724.1), { tier: "plain", word: null, reason: null }, "100 contracts on open interest 12, $1.26M: no word");
+  assert.equal(flowTier(row({ ...itm, openInterest: 0, isNewStrike: true }), 724.1).tier, "plain", "the same as a new strike");
+  assert.equal(flowTier(row({ type: "C", strike: 760, dte: 39, expiration: "2027-01-15", volume: 2000, openInterest: 300, notional: 1_000_000, tag: "AT_ASK" }), 724.1).tier, "plain", "2,000 contracts at about $5 on 300: under 5,000");
+  assert.equal(flowTier(row({ volume: 4_999, openInterest: 900, notional: 2_000_000 }), 724.1).tier, "plain", "4,999 contracts");
+  assert.equal(flowTier(row({ volume: 5_000, openInterest: 900, notional: 2_000_000 }), 724.1).tier, "stands-out", "5,000 contracts");
+  // Far from the price: no tier, a note (hand-set at 50%).
+  const far = flowTier(row({ type: "C", strike: 6825.5, dte: 39, expiration: "2027-01-15", volume: 1_204_550, openInterest: 0, isNewStrike: true, notional: 1_234_567_890, tag: "ABOVE_ASK" }), 724.1);
+  assert.deepEqual(far, { tier: "plain", word: null, reason: "strike far from the price: check the data" }, "842.6% from the price");
+  assert.equal(flowTier(row({ strike: 1087, dte: 0 }), 724.1).reason, "strike far from the price: check the data", "same-day too");
+  assert.equal(flowTier(row({ strike: 1086 }), 724.1).tier, "stands-out", "50.0% from the price: still judged");
+  assert.equal(flowTier(row({ strike: 300, openInterest: 410, volume: 1200, notional: 900_000 }), 724.1).reason, "strike far from the price: check the data", "below the price too");
+  assert.equal(flowTier(row({ strike: 6825.5 }), null).tier, "stands-out", "no price: the guard cannot measure, the rules apply");
+  assert.equal(flowTier(row({ openInterest: 0, isNewStrike: true, tag: null }), 724.1).tier, "plain", "a large new strike with the last trade inside the quote: no word");
+  assert.equal(flowTier(row({ openInterest: 450, volume: 2000, notional: 5_000_000 }), 724.1).tier, "plain", "large, but 4.4x of 450 is under 5x");
+  // Small trades on a small or new base stay routine.
+  assert.deepEqual(flowTier(row({ openInterest: 410, volume: 1200, notional: 912_000 }), 724.1), { tier: "routine", word: "ROUTINE", reason: "under $1.00M · small open interest (410)" });
+  assert.equal(flowTier(row({ openInterest: 0, isNewStrike: true, notional: 600_000 }), 724.1).reason, "under $1.00M · new strike, no open interest before this session");
+  assert.equal(flowTier(row({ openInterest: 0, notional: 600_000 }), 724.1).reason, "under $1.00M · no open interest before this session");
+
+  // Same-day rows: routine within 1% of the price, whatever the multiple. The words say what was checked, and
+  // "late in the session" only from 2:00 PM Eastern by the read time (review, 2026-12-07).
+  const at = (hhmm: string) => Date.parse(`2026-12-07T${hhmm}:00-05:00`);
+  const sameDay = row({ strike: 724, dte: 0, volume: 47_000, openInterest: 1403, notional: 47_270_000 });
+  assert.deepEqual(flowTier(sameDay, 719.8, at("15:40")), { tier: "routine", word: "ROUTINE", reason: "expires today, within 1% of the price · read late in the session (3:40 PM)" });
+  assert.equal(flowTier(sameDay, 719.8, at("10:05")).reason, "expires today, within 1% of the price", "10:05 AM: nothing about the close");
+  assert.equal(flowTier(sameDay, 719.8, at("14:00")).reason, "expires today, within 1% of the price · read late in the session (2:00 PM)");
+  assert.equal(flowTier(sameDay, 719.8, at("13:59")).reason, "expires today, within 1% of the price");
+  assert.equal(flowTier(sameDay, 719.8, at("17:29")).reason, "expires today, within 1% of the price · read after the close (5:29 PM)");
+  assert.equal(flowTier(sameDay, 719.8).reason, "expires today, within 1% of the price", "no read time: no time words");
+  assert.equal(flowTier(row({ strike: 720, dte: 0, openInterest: 100, volume: 87_760 }), 719.8).tier, "routine");
+  assert.deepEqual(flowTier(row({ dte: 0 }), null, at("10:05")), { tier: "routine", word: "ROUTINE", reason: "expires today; no price to measure against" }, "no price: not called near");
+  assert.equal(flowTier(row({ dte: 0 }), null, at("15:10")).reason, "expires today; no price to measure against · read late in the session (3:10 PM)");
+  for (const t of [flowTier(row({ dte: 0 }), null, at("15:10")), flowTier(row({ dte: 0 }), null)]) assert.ok(!/near/.test(t.reason ?? ""), t.reason ?? "");
+  assert.equal(flowTier(row({ strike: 760, dte: 0 }), 719.8, at("15:40")).tier, "plain", "same-day but 5.6% from the price: not routine, and never stands out");
+  // The summer clock: 2:00 PM Eastern is 18:00 UTC in July.
+  assert.equal(flowTier(sameDay, 719.8, Date.parse("2026-07-15T18:00:00Z")).reason, "expires today, within 1% of the price · read late in the session (2:00 PM)");
+  // By the exchange calendar (re-review, 2026-12-07): Thursday, December 24, 2026 closes at 1:00 PM, so its last
+  // 2 hours start at 11:00 AM; weekends and holidays say the market was closed.
+  const xmasEve = (hhmm: string) => Date.parse(`2026-12-24T${hhmm}:00-05:00`);
+  assert.equal(flowTier(sameDay, 719.8, xmasEve("10:59")).reason, "expires today, within 1% of the price");
+  assert.equal(flowTier(sameDay, 719.8, xmasEve("11:00")).reason, "expires today, within 1% of the price · read late in the session (11:00 AM)");
+  assert.equal(flowTier(sameDay, 719.8, xmasEve("12:59")).reason, "expires today, within 1% of the price · read late in the session (12:59 PM)");
+  assert.equal(flowTier(sameDay, 719.8, xmasEve("13:00")).reason, "expires today, within 1% of the price · read after the close (1:00 PM)");
+  assert.equal(flowTier(sameDay, 719.8, xmasEve("14:30")).reason, "expires today, within 1% of the price · read after the close (2:30 PM)", "not \"late in the session\" after a 1:00 PM close");
+  assert.equal(flowTier(sameDay, 719.8, Date.parse("2026-11-27T12:15:00-05:00")).reason, "expires today, within 1% of the price · read late in the session (12:15 PM)", "the day after Thanksgiving closes at 1:00 PM too");
+  assert.equal(flowTier(sameDay, 719.8, Date.parse("2026-12-05T15:00:00-05:00")).reason, "expires today, within 1% of the price · read on a day the market was closed", "a Saturday");
+  assert.equal(flowTier(sameDay, 719.8, Date.parse("2026-12-25T15:00:00-05:00")).reason, "expires today, within 1% of the price · read on a day the market was closed", "Christmas Day");
+  assert.equal(flowTier(sameDay, 719.8, at("08:00")).reason, "expires today, within 1% of the price", "before the open: no time words");
+
+  assert.equal(tierSummary(["routine", "routine", "plain"]), "Nothing stands out right now. 2 routine rows below.");
+  assert.equal(tierSummary(["stands-out", "routine"]), "1 row stands out. 1 routine row below.");
+  assert.equal(tierSummary(["stands-out", "stands-out", "plain"]), "2 rows stand out.");
+  assert.equal(tierSummary([]), "Nothing stands out right now.");
+  assert.equal(TIER_NOT_A_PICK, "Stands out is a filter from stated rules. It is not a pick and not a forecast.");
+  const rules = tierRulesText();
+  assert.match(rules, /^Stands out = expires after today, at least \$1\.00M in dollars, at least 5,000 contracts traded, at least 5 times its open interest \(or a strike with no open interest before this session\), and a last trade at or beyond the bid or the ask\./);
+  assert.match(rules, /Routine = expires today within 1% of the price \(or with no price to measure against\), or under \$1\.00M with open interest under 500\./);
+  assert.match(rules, /in the session's last 2 hours \(from 2:00 PM Eastern, or 11:00 AM on a 1:00 PM early-close day\) says "late in the session", one read after that day's close says "after the close", and one read on a weekend or holiday says so/);
+  assert.match(rules, /A strike more than 50% from the price gets no word and the note "strike far from the price: check the data"\./);
+  assert.match(rules, /hand-set rules and have not been tested against what followed\.$/);
+  const short = tierRulesShort();
+  assert.equal(short, "Stands out: expires later, $1.00M or more, 5,000+ contracts, at least 5x its open interest (or none before this session), last trade at or beyond the bid or ask. Routine: expires today within 1% of the price, or under $1.00M on open interest under 500.");
+  for (const t of [rules, short, TIER_NOT_A_PICK, tierSummary(["stands-out"]), big450.reason ?? "", newBig.reason ?? ""]) assert.ok(!/\b(buy|sell|take|will|bullish|bearish|smart money|institution)\b/i.test(t), t);
+  const card = readFileSync(new URL("../../client/src/components/TickerFlowCard.tsx", import.meta.url), "utf8");
+  assert.match(card, /data-tier=\{t\.tier\}/);
+  assert.match(card, /\{t\.word\}<\/span> · \{t\.reason\}/, "the tier is a printed word with its reason, not colour alone");
+  assert.match(card, /flowTier\(r, d\.spot, d\.asOf \* 1000\)/, "the row's words follow the read time");
+  assert.match(card, /\{tierRulesText\(\)\}/);
+  assert.match(card, /data-testid="ticker-flow-tier-rules">\{tierRulesShort\(\)\}/, "the rules in one line on the card, not only behind the toggle");
+  assert.match(card, />How rows are marked<\/summary>/);
+  assert.match(card, /data-testid="ticker-flow-row-note"[^>]*>\{t\.reason\}/, "a row with no word still prints its note");
 });

@@ -98,6 +98,8 @@ export default function IvRvPanel() {
           {/* RV cones */}
           <div className="rounded border border-border p-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">realized vol cones</div>
+            {/* Six columns: on a phone the table scrolls inside its own box. */}
+            <div className="hscroll-contain">
             <table className="w-full text-xs">
               <thead className="text-muted-foreground">
                 <tr className="border-b border-border">
@@ -133,6 +135,7 @@ export default function IvRvPanel() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Ratios */}

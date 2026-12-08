@@ -692,7 +692,8 @@ jobs:
                   legend: !!document.querySelector('[data-testid="batcave-chart-legend"]'),
                   // The lead banner (owner, 2026-12-07): drawn above the chart, names a level and a read time, every tap
                   // target in it at least 24 px, nothing under 10 px; and exactly one level on the chart carries the
-                  // NEAREST tag, the same level the banner names.
+                  // NEAREST tag, the same level the banner names. Two levels at one price share one label
+                  // ("callWall+extremeVac"), so the tagged label holds the banner's level among its kinds.
                   ...(() => {
                     const lead = document.querySelector('[data-testid="models-lead"]');
                     const tags = Array.from(chart.querySelectorAll('[data-testid="batcave-chart-nearest-tag"]'));
@@ -715,7 +716,7 @@ jobs:
               });
               await mp.locator('[data-testid="batcave-chart-block"]').screenshot({ path: `rep/demo/19-models-chart-${name}.png` });
               const okLead = g.lead && g.leadPrice.length > 0 && g.leadPrice === g.chartPrice && g.leadAboveChart && !g.leadOffRight && g.leadSmall === 0 && g.leadTiny === 0 && /\d/.test(g.leadRead) && g.leadHeadline.length > 0
-                && (g.levels === 0 ? g.nearestTags === 0 : g.nearestTags === 1 && g.glow === 1 && g.tagged[0] === g.leadNearest && g.leadButtons >= 1 && /\d/.test(g.leadHeadline));
+                && (g.levels === 0 ? g.nearestTags === 0 : g.nearestTags === 1 && g.glow === 1 && (g.tagged[0] || "").split("+").includes(g.leadNearest) && g.leadButtons >= 1 && /\d/.test(g.leadHeadline));
               await mp.locator('[data-testid="models-lead"]').screenshot({ path: `rep/demo/20-models-lead-${name}.png` }).catch(() => {});
               const okM = okLead && g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && (name !== "phone" || g.levels <= 5);
               console.log((okM ? "PASS" : "FAIL") + ` models path chart at ${vp.width}px: ` + JSON.stringify(g));
@@ -1045,6 +1046,12 @@ jobs:
           JS
           DEMO_BASE="$B" node demo-shot.mjs 2>&1 | tee rep/demo/shot.log
           grep -q '^FAIL' rep/demo/shot.log && fail=1
+          # Phone layout (owner's iPhone, 2026-12-07): the Chart tab's unusual-option-activity rows at 390, 768 and
+          # 1232 px, the Models 3-month chart at 390 px, and every tab at 390 px with every section opened (a starved
+          # text block or text over text fails; rep/demo/phone-sweep.json and crops). All three gate.
+          DEMO_BASE="$B" SCAN_OUT=rep/demo timeout 1500 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
+          grep -q '^FAIL' rep/demo/phone-scan.log && fail=1
+          grep -q 'unusual option activity rows at 390px' rep/demo/phone-scan.log || { echo "FAIL phone layout scan did not run"; fail=1; }
           pkill -f "dist/index.cjs" || true
           exit $fail
       - name: UX audit (every tab at six screen sizes)
