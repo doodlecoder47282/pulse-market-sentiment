@@ -27,6 +27,10 @@ on:
         description: "Sweep every tab (false: only the tabs this branch touches)"
         type: boolean
         default: true
+      base:
+        description: "With full=false: the commit to diff against (default origin/main; e.g. a stacked branch's parent)"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -65,12 +69,15 @@ jobs:
       - name: Plan (every tab, or the tabs this branch touches)
         id: plan
         shell: bash
+        env:
+          PLAN_BASE: ${{ inputs.base }}
         run: |
           mkdir -p rep
           FULL=1
           if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/heads/feat/* ]]; then FULL=0; fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.full }}" = "false" ]; then FULL=0; fi
-          node .github/ci/tab-plan.mjs --full "$FULL" --base "$(git rev-parse origin/main)" --out rep
+          BASE_REF="${PLAN_BASE:-origin/main}"
+          node .github/ci/tab-plan.mjs --full "$FULL" --base "$(git rev-parse -q --verify "$BASE_REF^{commit}" || true)" --out rep
       - name: Production build (head and base)
         shell: bash
         run: |
