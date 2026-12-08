@@ -403,7 +403,7 @@ jobs:
           BASE_DEMO_WANTED: ${{ matrix.base_demo }}
         run: |
           set -u
-          set -o pipefail
+          set -o pipefail   # explicit only: shell: bash already runs with -eo pipefail
           mkdir -p rep/demo
           # Public bind, no key: the demo must be open, read-only and Schwab-free.
           DEMO_LOG="rep/server-demo-$SHARD.log"
@@ -618,7 +618,7 @@ jobs:
           const PARTS = (process.env.DEMO_PART || "features,glass,bare:390,bare:768,bare:1232").split(",").map((x) => x.trim()).filter(Boolean);
           const want = (x) => PARTS.includes(x);
           for (const x of PARTS) if (!["features", "glass", "bare:390", "bare:768", "bare:1232"].includes(x)) console.log("FAIL unknown demo part " + x);
-          const tabs = ["signals","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
+          const tabs = ["signals","outlook","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
           const b = await chromium.launch();
           async function open(vp) {
             const p = await b.newPage({ viewport: vp });

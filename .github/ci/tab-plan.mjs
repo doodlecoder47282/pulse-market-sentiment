@@ -137,6 +137,7 @@ export function rootProblems(root = ".") {
     const named = spec.match(/\{([^}]*)\}/);
     if (named) for (const part of named[1].split(",")) { const n = part.trim().split(/\s+as\s+/).pop(); if (n && !/^type\s/.test(part.trim())) idents.set(n, f); }
   }
+  for (const m of src.matchAll(/\bimport\s+(?:[\w$]+\s*,\s*)?\*\s+as\s+([\w$]+)\s+from\s*['"]([^'"]+)['"]/g)) { const f = g.resolve(DASHBOARD, m[2]); if (f && owners.has(f)) problems.push(`${DASHBOARD} imports ${f} as a namespace (${m[1]})`); }
   for (const m of src.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*lazy\(\s*\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]\s*\)\s*\)/g)) {
     const f = g.resolve(DASHBOARD, m[2]);
     if (f && owners.has(f)) idents.set(m[1], f);
@@ -175,15 +176,15 @@ export function rootProblems(root = ".") {
   const importLine = (l) => /^\s*import\b/.test(l) || /^\s*const\s+[\w$]+\s*=\s*lazy\(/.test(l) || /^\s*[\w$,\s]*\}\s*from\s*['"]/.test(l);
   for (const [id, f] of idents) {
     const esc = id.replace(/\$/g, "\\$");
-    const tag = new RegExp(`<${esc}(?=[\\s/>])`);
+    const tag = new RegExp(`<${esc}(?![\\w$])`);
     // A root named in code other than its JSX tag (an alias, a prop value, createElement, a spread, a helper
     // call) cannot be placed in a tab: the plan is full.
-    const ref = new RegExp(`(?:[=({\\[,:?&|]|\\breturn|\\.\\.\\.)\\s*${esc}(?![\\w$])|^\\s*${esc}\\s*[.(]`);
+    const ref = new RegExp(`(?:[=({\\[,:?&|]|\\breturn|\\.\\.\\.)\\s*${esc}(?![\\w$])|^\\s*${esc}\\s*[.(,;)\\]}]`);
     const want = owners.get(f);
     code.forEach((c, i) => {
       if (importLine(lines[i])) return;
       if (ref.test(c)) { problems.push(`${DASHBOARD}:${i + 1} names ${id} (${f}, a root of ${want.join(", ")}) outside a JSX tag`); return; }
-      if (!tag.test(c)) return;
+      if (!tag.test(c) && !tag.test(lines[i])) return;
       const sec = testsTab(c) ? null : sectionOf(i);
       if (!sec || !want.includes(sec)) problems.push(`${DASHBOARD}:${i + 1} draws <${id}> (${f}, a root of ${want.join(", ")}) ${sec ? `in the ${sec} tab` : "outside any single tab's section"}`);
     });

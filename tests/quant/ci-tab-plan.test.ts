@@ -76,6 +76,15 @@ const ADVERSARIAL: Record<string, (s: string) => string> = {
           )}`),
   "one line in the shell: {activeTab === regime && <GexChart />}": atShell(`          {activeTab === "regime" && <GexChart />}`),
   "JSX kept in a variable, drawn in Regime": (s) => inRegime("            {gexEl}")(s.replace("  const { activeTab, setActiveTab } = useTickers();", "  const { activeTab, setActiveTab } = useTickers();\n  const gexEl = <GexChart />;")),
+  // Second review (adv3): what the comment and string blanking, the tag and the name patterns could miss.
+  "C: a tag split over lines, <GexChart then its props, in Regime": inRegime("            <GexChart\n              compact\n            />"),
+  "D: accept=\"image/*\" before the tag, in Regime": inRegime('            <input type="file" accept="image/*" />\n            <GexChart />'),
+  "E: an odd double quote in JSX text, 13\" iPad, then the tag": inRegime('            <span>13" iPad</span> <GexChart size="sm" />'),
+  "F: a backtick in JSX text, then the tag lines later": inRegime("            <p>Press ` to toggle</p>\n            <GexChart />"),
+  "G: // in JSX text before the tag on the same line": inRegime("            <span>a // b</span><GexChart />"),
+  "H: a namespace import, import * as GexNS": (s) => inRegime("            <GexNS.default />")(s.replace("const GexChart = lazy", 'import * as GexNS from "@/components/GexChart";\nconst GexChart = lazy')),
+  "J: an alias split over lines, const G2 =\\n  GexChart;": (s) => inRegime("            <G2 />")(s.replace("const BreadthCard = lazy", "const G2 =\n  GexChart;\nconst BreadthCard = lazy")),
+  "K: a multi-line array [\\n  GexChart,\\n] mapped in Regime": (s) => inRegime("            {PANELS.map((P, i) => <P key={i} />)}")(s.replace("const BreadthCard = lazy", "const PANELS = [\n  GexChart,\n  CanaryStrip,\n];\nconst BreadthCard = lazy")),
 };
 for (const [name, edit] of Object.entries(ADVERSARIAL)) {
   test(`a root the section reading cannot place plans the full sweep: ${name}`, () => {
