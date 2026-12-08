@@ -344,7 +344,14 @@ for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], [
       const { ctx, p } = await open({ width, height: width < 768 ? 844 : 900 }, false);
       await gotoTab(p, "models");
       await p.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
-      await p.locator(`[data-testid="btn-horizon-${view}"]`).click({ timeout: 8000 });
+      // One retry after scrolling the tap into view (CI, 2026-12-08: one 8 s click timeout at 1232 px, the other views fine).
+      const tap = p.locator(`[data-testid="btn-horizon-${view}"]`).first();
+      await tap.click({ timeout: 8000 }).catch(async (e) => {
+        console.log(`note: ${view} tap at ${width}px retried after: ${String((e && e.message) || e).split("\n")[0]}`);
+        await tap.scrollIntoViewIfNeeded().catch(() => {});
+        await p.waitForTimeout(1500);
+        await tap.click({ timeout: 15000 });
+      });
       await p.waitForFunction((v) => document.querySelector('[data-testid="batcave-chart"]')?.getAttribute("data-view") === v, view, { timeout: 45000 }).catch(() => {});
       await p.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 45000 }).catch(() => {});
       await p.waitForTimeout(1500);

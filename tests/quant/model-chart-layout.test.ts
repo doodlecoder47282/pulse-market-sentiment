@@ -131,7 +131,8 @@ test("the chart is drawn from these rules, and the tab still names levels from t
   // 2026-12-07: no path is cut or drawn faint, and none is named after a level; the nearest level glows and is tagged.
   assert.doesNotMatch(chart, /splitPathAtBand|pathAim|baseOutsideEnds|MAGNET/);
   // The key levels and the nearest first, then the levels the routes turn at (review of PR #344), then the rest.
-  assert.match(chart, /const first = nearest \? \[\.\.\.KEY_LEVEL_KINDS, nearest\] : KEY_LEVEL_KINDS;\s*const picked = pickTiered\(candidates, px, capacity, first, routeKinds\);/, "the nearest level is always named");
+  assert.match(chart, /const keyFirst = nearest \? \[\.\.\.KEY_LEVEL_KINDS, nearest\] : KEY_LEVEL_KINDS;/, "the nearest level is always named");
+  assert.match(chart, /const first = \[\.\.\.keyFirst, \.\.\.candidates\.filter\(\(l\) => keyPrices\.has\(chartPrice\(l\.price\)\)\)\.map\(\(l\) => l\.kind\)\];\s*const picked = pickTiered\(candidates, px, capacity, first, routeKinds\);/, "a level at the same price as a key level or the nearest is named with it");
   assert.match(chart, /data-testid="batcave-chart-nearest-tag">NEAREST</);
   assert.match(chart, /className="bc-near-glow"/);
   assert.match(chart, /dimLabelColor\(levelColor\(l\.kind\), CHART_BG\)/, "dimmed names are solid colours checked for contrast");

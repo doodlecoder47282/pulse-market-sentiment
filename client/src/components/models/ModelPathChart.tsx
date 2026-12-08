@@ -311,7 +311,10 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const pickFor = (capacity: number) => {
     // The nearest level is always among the named ones, so exactly one label carries the tag. Then the levels the
     // routes and the middle range turn at, so a turn is named where the gutter has room; then the nearest others.
-    const first = nearest ? [...KEY_LEVEL_KINDS, nearest] : KEY_LEVEL_KINDS;
+    const keyFirst = nearest ? [...KEY_LEVEL_KINDS, nearest] : KEY_LEVEL_KINDS;
+    // A level printing the same price as one of those shares its label, so it is named with it (one label, both names).
+    const keyPrices = new Set(candidates.filter((l) => keyFirst.includes(l.kind)).map((l) => chartPrice(l.price)));
+    const first = [...keyFirst, ...candidates.filter((l) => keyPrices.has(chartPrice(l.price))).map((l) => l.kind)];
     const picked = pickTiered(candidates, px, capacity, first, routeKinds);
     const groups = groupLevelsAtSamePrice(picked.shown, (x, y) => chartPrice(x) === chartPrice(y)).map((g) => {
       const near = nearest != null && g.levels.some((l) => l.kind === nearest);
