@@ -64,16 +64,17 @@ export interface LivenessBadgeProps {
   className?: string;
 }
 
-export default function LivenessBadge({
-  feedName,
+/**
+ * The badge's state and the word it shows, for a caller that must write the same word elsewhere (the Heatseeker
+ * header's "Copy for AI" states). One computation for the pill and for that text.
+ */
+export function useLiveness({
   value,
   requiresSchwab = true,
   status: statusProp,
   stale,
   lastSession,
-  asOfMs,
-  className,
-}: LivenessBadgeProps) {
+}: Pick<LivenessBadgeProps, "value" | "requiresSchwab" | "status" | "stale" | "lastSession">): { state: LivenessState; label: string; status: SchwabStatus | undefined } {
   const { data: fetched } = useQuery<SchwabStatus>({
     queryKey: ["/api/schwab/status"],
     queryFn: async () => {
@@ -101,11 +102,25 @@ export default function LivenessBadge({
           : schwabLive
             ? "LIVE"
             : "STALE";
+  // Demo edition: "connected" to the simulated market, so LIVE reads SAMPLE.
+  const label = status?.demo && state === "LIVE" ? "SAMPLE" : STATE_STYLE[state].label;
+  return { state, label, status };
+}
+
+export default function LivenessBadge({
+  feedName,
+  value,
+  requiresSchwab = true,
+  status: statusProp,
+  stale,
+  lastSession,
+  asOfMs,
+  className,
+}: LivenessBadgeProps) {
+  const { state, label } = useLiveness({ value, requiresSchwab, status: statusProp, stale, lastSession });
   const ageSec = asOfMs != null && Number.isFinite(asOfMs) ? Math.max(0, Math.round((Date.now() - asOfMs) / 1000)) : null;
 
   const s = STATE_STYLE[state];
-  // Demo edition: "connected" to the simulated market, so LIVE reads SAMPLE.
-  const label = status?.demo && state === "LIVE" ? "SAMPLE" : s.label;
 
   return (
     <span

@@ -1718,3 +1718,46 @@ After PR #341 merged (c8ec73ec). An independent review found that the determinis
 2. **The fit is judged on the rounded strikes.** A spread that fit only on unlisted strikes (SPX 7,201, about 3.5 points priced, 7201/7204) no longer fits (7200/7205 runs past the edge) and the play is withheld with the existing "No play for the time left: no spread fits ..." sentence.
 3. **A fit flag, not a text match.** `verticalSpread` returns the structure with its fit; the brief carries `fits` on each setup in place of the set of non-fitting structure strings.
 4. **Text check.** `flagPastMove` skips a count with one word before contracts, shares or lots ("6,500 0DTE contracts"), unless that word is strike, call or put; trades and traded still count only directly after the number, so "7,260 was traded", "7,300 level trades" and "7,260 area traded heavily" are checked as prices. A bare "7k" is no longer read as 7,000 ("7.4k" still reads as 7,400).
+
+## 2026-12-08, 12:52 AM ET: the straight-alpha rule (owner), first applied to Heatseeker
+
+Owner, looking at the Heatseeker card: "we don't need this bs info unless it's straight edge; we should leave it for
+our AI to understand, but besides that users want a clean effortless screen with straight alpha. Once you do, clean
+that up, then look at each tab to be certain."
+
+**The rule, for this and every later tab pass:**
+
+1. **On screen: only the straight read.** Per card: the headline read, the key number(s) and level(s), the time of
+   the read, and, where a figure is a rate or odds, its n in compact form ("62% · n=140"). At most one line of plain
+   words under a headline. Large, clean, scannable, generous spacing; the liquid-glass look stays.
+2. **Everything else moves off the main surface** into ONE closed "Details" disclosure per card
+   (`client/src/components/CardDetails.tsx`, closed by default, remembered per device in
+   `batcave:details:<id>`): methodology, definitions, caveat essays, "what this can and cannot say", data-source
+   notes, long legends, rule lists, diagnostics, inputs. Nothing true is deleted.
+3. **For the AI:** one "Copy for AI" button per tab (`AiContextButton` in `client/src/components/AiContext.tsx`)
+   copies every card's full context (the read plus every Details line, figures with their n, rules, read times) as
+   one text block built by `shared/aiContext.ts` `formatAiContext` (tested in `tests/quant/ai-context.test.ts`).
+   Cards register with `useAiCard` (or the `ai` prop on `CardDetails`); a card whose panel is unmounted in a closed
+   section registers from its parent, or is named under "Not read on this screen". The desk calls no LLM.
+4. **Honesty is compressed, not deleted.** Never buy/sell; no "will"; a rate never without its n; odds tagged
+   "priced" / "implied" or "rule of thumb"; honest data states (stale, closed, held, partial, not read) stay on
+   screen as a small chip, never only in Details. A short tag replaces a sentence.
+5. **Same data, same numbers.** Wording and layout only; no logic or calculation changes.
+6. **Budget.** CI (`tests/ux/phone-layout-scan.mjs` Part C) counts the words each Heatseeker card shows at 390 px
+   with every Details closed and fails over `CARD_WORD_BUDGET` (40). A word is a token holding a letter: bare
+   prices, ranges and percentages are the data a card exists to show; data grids, tables and charts are marked
+   `data-word-budget="data"` and not counted. Add each tab to the check as it is cleaned.
+
+**How to apply it to a tab:** wrap the tab in `<AiContextProvider tab="…" expected={…}>`, give each card
+`data-card="<id>"` and one `<CardDetails id lines ai />`, put one `<AiContextButton />` on the tab, inventory every
+visible text block first (kept / moved / chip), move text unchanged where possible (most wording pins test the
+composer, not where it is drawn), and never add `QuickDetails` ids (several tests pin those lists).
+
+**Heatseeker (branch `feat/clean-heatseeker`):** every card done: map header, Greek heatmap, level bands, Greek
+profile, sticky zones, depth/skew/flow, live 0DTE tracker, path to the close (0DTE Wiener map), Killbox view, the
+OI-state banner and the drill-down note. The inventory and the before-and-after word counts are in the pull request.
+Not changed: the drill-down contract chart (already numbers only, with its own details pane), TabHeadline's look
+(already one line with a tap; it now also registers its text for the AI), the Schwab notice.
+Expiry chips read as dates ("exp Dec 8", the full date in Details and the AI text), not ISO strings. "Copy for AI"
+on a plain-http page (no secure context, so no `navigator.clipboard`) copies with the copy command; the button
+keeps the copied text and how it copied it (`data-ai-copied`, `data-ai-path`) for the phone scan.

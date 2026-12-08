@@ -41,7 +41,8 @@ test("display: null numbers read n/a or unknown, not 0 or now", () => {
   // The floors are scoped to .batcave-shell, which must be on the dashboard root (it had been dropped, so both floors were dead).
   assert.match(read("client/src/pages/dashboard.tsx"), /className="batcave-shell min-h-screen bg-background"/);
   // The 0DTE map shows the CHAIN's time, not the computation's.
-  assert.match(read("client/src/components/OdteForward.tsx"), /<AsOfNote asOf=\{data\.chainAsOfMs \?\? null\} label="chain" \/>/);
+  // Compact on the Wiener map (word budget): "chain 12m ago", the read time in its title (review, 2026-12-08).
+  assert.match(read("client/src/components/OdteForward.tsx"), /<AsOfNote asOf=\{data\.chainAsOfMs \?\? null\} label="chain" compact showLabel=\{!data\.chainStale\} \/>/);
   assert.match(read("client/src/components/AsOfNote.tsx"), /whitespace-nowrap/);
   const css = read("client/src/index.css");
   assert.match(css, /@media \(max-width: 1023px\) \{\s*\.batcave-shell \[class~="text-\[8px\]"\],\s*\.batcave-shell \[class~="text-\[9px\]"\],\s*\.batcave-shell \[class~="text-\[10px\]"\] \{ font-size: 11px;/);

@@ -16,8 +16,10 @@ test("Models catalysts: '+N more' is a button that opens the day's full list", (
 
 test("Wiener map: a plain-language read comes first, with a guide; its statements match the model", () => {
   const o = read("client/src/components/OdteForward.tsx");
-  const i = o.indexOf('data-testid="odte-plain-read"'), j = o.indexOf('label="Clock"');
-  assert.ok(i > 0 && i < j, "the plain read is above the chips");
+  // Straight alpha (2026-12-08): the chips grid is gone; the clock and the other chips are in the Details.
+  const i = o.indexOf('data-testid="odte-plain-read"'), j = o.indexOf('data-testid="odte-projected-close"');
+  assert.ok(i > 0 && i < j, "the plain read is above the centres of the close");
+  assert.match(o, /`Clock: \$\{vp\?\.source === "empirical"/, "the clock is in the Details text");
   assert.match(o, /no view on direction/);
   assert.match(o, /not a forecast/);
   assert.match(o, /data-testid="odte-wiener-guide"/);

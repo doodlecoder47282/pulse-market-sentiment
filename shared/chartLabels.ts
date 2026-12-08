@@ -86,3 +86,33 @@ export function labelNudges(values: ReadonlyArray<number | null | undefined>, mi
   flush();
   return out;
 }
+
+/**
+ * Hour labels along a time axis that is too narrow for one label per hour (the 0DTE Wiener map at 390 px drew
+ * "10:00 AM" over "11:00 AM"). Gridlines stay hourly; only every `step` hours gets a label, where
+ * step = ceil((widest label + 8) / pixels per hour). Each label is clamped inside the plot (so the first and last
+ * do not hang off it), and a label that would still touch the one before it after clamping is dropped.
+ *
+ * `hours` are the gridline positions in pixels with their label text and measured width; returns the labels to
+ * draw with their centre x. Pure.
+ */
+export function hourAxisLabels(
+  hours: ReadonlyArray<{ x: number; text: string; width: number }>,
+  pxPerHour: number,
+  widest: number,
+  plotLeft: number,
+  plotRight: number,
+  gap = 8,
+): Array<{ x: number; text: string }> {
+  const step = Math.max(1, Math.ceil((widest + gap) / Math.max(1e-6, pxPerHour)));
+  const out: Array<{ x: number; text: string; right: number }> = [];
+  hours.forEach((h, i) => {
+    if (i % step !== 0) return;
+    const half = h.width / 2;
+    const x = Math.max(plotLeft + half, Math.min(plotRight - half, h.x));
+    const prev = out[out.length - 1];
+    if (prev && x - half < prev.right + gap / 2) return;
+    out.push({ x, text: h.text, right: x + half });
+  });
+  return out.map(({ x, text }) => ({ x, text }));
+}

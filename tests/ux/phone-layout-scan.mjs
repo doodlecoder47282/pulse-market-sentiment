@@ -12,6 +12,10 @@
 //                   price, so one shared label carries NEAREST, and the move priced to an expiry 21 days before
 //                   the chart's last date, so the expiry-gap note is drawn. Both are asserted, and the
 //                   screenshot's chart area is checked for drawn pixels (it came out black on 2026-12-07).
+//   Part C (gate)   Heatseeker at 390 px with every card's Details closed: each card at most CARD_WORD_BUDGET (40)
+//                   words (shared/aiContext.ts), printed per card; 1232 px and the base build (BASE_DEMO) measured
+//                   for the before and after, with screenshots (SCAN_OUT/24-heatseeker-*.png). "Copy for AI" holds
+//                   every card on screen.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -23,6 +27,7 @@ import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
+import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
 
 const base = process.env.DEMO_BASE;
 const OUT = process.env.SCAN_OUT || "rep/demo";
@@ -30,6 +35,8 @@ const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
 const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,B,C").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "B", "C"];
+for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
 console.log(`phone scan parts: ${[...PARTS].join(", ")}${PARTS.has("B") ? `; Part B tabs: ${sweepTabs.join(", ")}` : ""}`);
@@ -286,6 +293,217 @@ if (PARTS.has("A2")) try {
   if (!ok) failed = true;
   await ctx.close();
 } catch (e) { failed = true; console.log("FAIL models path chart at 390px (3-month view): " + String((e && e.message) || e).split("\n")[0]); }
+
+// ── Part C: Heatseeker, words per card with every Details closed ──────────
+// The straight-alpha rule (owner, 2026-12-08; docs/MASTER_FIX_LIST.md): a card shows its read, its key numbers and
+// levels, the read time and honest state chips; everything else is in its one closed Details. This holds the screen
+// to it: on the Heatseeker tab at 390 px, with the tab's own "More detail" sections opened (so every card is drawn)
+// and every card's Details left closed, each card may show at most CARD_WORD_BUDGET words. A word is a token holding
+// a letter (shared/aiContext.ts wordCount): bare prices, ranges and percentages are the data a card is for and are
+// not counted; the data grids, tables and charts marked data-word-budget="data" are not counted either. Tokens
+// with numbers are printed beside the words. Gate: head at 390 px. Also measured: head at 1232 px, and the base
+// build (BASE_DEMO, origin/main) at both widths when it is served, for the before and after; screenshots of each.
+// The Copy for AI button is pressed at 390 px and the text it copied is read back (from the button, and from the
+// clipboard too where the page is secure enough to allow it): every card on screen must be in it.
+// The worst states (reviews, 2026-12-08): the sample edition's replies with every chip a card can carry set at once.
+// Each must still fit the word budget, and the Wiener map must render in full (its close range and the "no lean
+// readable" tag are in the card's text), or the case fails.
+//   session  in the session: stale chain read 3 minutes ago (badge and chip), OI posting pending, the sign chip, a
+//            partial net DEX, net GEX flat at the price, the Signals turning point; on the Wiener map 389 minutes
+//            left, chain stale, side not determined, an options centre under half a strike from the price, the
+//            dealer centre with its heuristic tag, and a graded scorecard.
+//   closed   market closed: badge "closed", chip "last session" with an 11-hour age, OI date unknown, the sign chip,
+//            partial net DEX, net GEX flat at the price, this map's own turning point in a flat zone (approximate);
+//            the Wiener map for the next session from a chain read the day before (so its date is shown).
+//   stale1h  in the session with a chain an hour and 12 minutes old ("chain 1h 12m"), the session's other chips.
+const WORST_VARIANTS = ["session", "closed", "stale1h"];
+const WORST = {};
+function worstFixture(variant) {
+  return async (ctx) => {
+    const st = (WORST[variant] = { applied: { header: false, forward: false, ledger: false }, forwardStatus: null, forwardError: null });
+    const now = Date.now();
+    const closed = variant === "closed";
+    const chainAge = closed ? 11 * 3600_000 + 43 * 60_000 : variant === "stale1h" ? 72 * 60_000 : 3 * 60_000;
+    const json = async (route, edit) => {
+      const r = await route.fetch();
+      let body = null;
+      try { body = await r.json(); } catch { body = null; }
+      if (!r.ok() || !body) return route.fulfill({ response: r });
+      edit(body);
+      return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
+    };
+    await ctx.route((u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
+      if (!d.totals) return;
+      d.chainStale = !closed; d.chainLastSession = closed; d.chainAsOfMs = now - chainAge;
+      d.oiBasis = closed ? { ...(d.oiBasis ?? {}), note: d.oiBasis?.note ?? "", sessionDate: null, postingPending: false }
+        : { ...(d.oiBasis ?? { note: "" }), sessionDate: d.oiBasis?.sessionDate ?? day, postingPending: true };
+      d.dealerSensitivity = { assumption: "", conventions: [], note: "", ...(d.dealerSensitivity ?? {}), regimeSignRobust: false };
+      d.totals.dexState = "partial";
+      d.totals.gexSignAtSpot = null;
+      if (d.totals.netGex == null) d.totals.netGex = -1.72e9;
+      if (closed) {
+        d.sharedTurningPoint = null;
+        d.totals.zeroGamma = d.totals.zeroGamma ?? d.spot ?? 7330;
+        d.totals.zeroGammaInValley = true;
+      } else if (!d.sharedTurningPoint) d.sharedTurningPoint = { view: "today", value: d.totals.zeroGamma ?? d.spot ?? 7330, readAtMs: now };
+      st.applied.header = true;
+    }));
+    await ctx.route((u) => u.pathname === "/api/odte/forward", async (route) => {
+      const r = await route.fetch();
+      st.forwardStatus = r.status();
+      let d = null;
+      try { d = await r.json(); } catch { d = null; }
+      if (d && !r.ok()) st.forwardError = d.error ?? null;
+      if (!r.ok() || !d || !d.wiener || d.wiener.state !== "ok" || !d.wiener.bands?.length) return route.fulfill({ response: r });
+      const w = d.wiener, spot = w.spot ?? d.spot;
+      d.expiry = day;
+      if (closed) {
+        // A chain read the day before: the card shows its day beside the time.
+        w.horizon = "next_session";
+        d.session = { ...(d.session ?? {}), state: "closed", minutesToClose: 0 };
+        d.chainStale = false; d.chainAsOfMs = now - 25 * 3600_000;
+      } else {
+        w.horizon = "rest_of_today";
+        d.session = { ...(d.session ?? {}), state: "intraday", minutesToClose: 389 };
+        d.chainStale = true; d.chainAsOfMs = now - (variant === "stale1h" ? 72 * 60_000 : 12 * 60_000);
+      }
+      d.regime = "indeterminate"; d.gexValid = true;
+      if (!w.expected) w.expected = { high: Math.round(spot + 20), low: Math.round(spot - 20), range: 40 };
+      d.impliedClose = { state: "ok", reason: null, method: "fixture", sigma: w.sigmaToClose, mean: spot + 1, median: spot + 1, bucket: 5,
+        buckets: [], diagnostics: { strikes: 40, clipped: 0, renormalised: 0, lowTail: 0, highTail: 0 } };
+      d.closeComparison = null;
+      if (!d.path?.length) d.path = w.bands.map((b) => ({ minute: b.minute, et: b.et, median: spot + 4 }));
+      st.applied.forward = true;
+      return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route((u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
+      const bucket = (n) => ({ n, buckets: [], brier: 0.21, brierBaseRate: 0.23 });
+      d.wienerScorecard = { days: 60, minDays: 50, tested: true, touch: bucket(600), close: bucket(600) };
+      st.applied.ledger = true;
+    }));
+  };
+}
+
+async function heatCards(vp, server, tag, fixture = null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
+  if (fixture) await fixture(ctx);
+  const p = await ctx.newPage();
+  await p.goto(`${server}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "heatseeker");
+  await p.waitForTimeout(6000);
+  for (let pass = 0; pass < 3; pass++) {
+    const closed = p.locator('[role="tabpanel"][data-state="active"] [data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible');
+    const n = await closed.count().catch(() => 0);
+    if (!n) break;
+    for (let k = 0; k < n; k++) await closed.first().click({ timeout: 5000 }).catch(() => {});
+    await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(2500);
+  }
+  const m = await p.evaluate(() => {
+    const panel = document.querySelector('[role="tabpanel"][data-state="active"]') || document.querySelector("main");
+    const sel = '[data-card], .bc-glass-card, [data-testid="odte-forward-panel"]';
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const all = Array.from(panel.querySelectorAll(sel)).filter(shown);
+    const top = all.filter((el) => !all.some((o) => o !== el && o.contains(el)));
+    const textOf = (root) => {
+      const out = [];
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const el = n.parentElement;
+        if (!el || !n.textContent.trim()) continue;
+        if (el.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]')) continue;
+        if (!shown(el)) continue;
+        out.push(n.textContent);
+      }
+      return out.join(" ").replace(/\s+/g, " ").trim();
+    };
+    const cards = top.map((el) => ({
+      id: el.getAttribute("data-card") || el.getAttribute("data-testid") || "",
+      text: textOf(el),
+      detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length,
+      hasDetails: el.querySelectorAll('[data-testid^="card-details-toggle-"]').length,
+    }));
+    return { cards, panelText: textOf(panel), overflowX: document.documentElement.scrollWidth - innerWidth };
+  });
+  // Words outside any card (the tab headline, the pickers, the section toggles), so a before-and-after counts both.
+  const cardWords = m.cards.reduce((s, c) => s + wordCount(c.text), 0);
+  const rows = m.cards.map((c, i) => ({ id: c.id || `card-${i + 1} "${c.text.slice(0, 32)}"`, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: `${OUT}/24-heatseeker-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
+  // The sample edition is served on the runner's address over plain http, which is not a secure context: the
+  // browser offers no navigator.clipboard there, so the button copies with the older copy command and a script
+  // cannot read the clipboard back (run 48000086343 read "0 characters" for that reason). The button keeps the
+  // text it copied and how (data-ai-copied, data-ai-path); that is what is checked, and when the clipboard can be
+  // read (a secure page) it must hold the same text.
+  let copied = null, copy = null;
+  const btn = p.locator('[data-testid="ai-context-copy-heatseeker"]').first();
+  if (await btn.count().catch(() => 0)) {
+    await btn.click({ timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    copy = await p.evaluate(async () => {
+      const el = document.querySelector('[data-testid="ai-context-copy-heatseeker"]');
+      let clip = null;
+      try { clip = window.isSecureContext && navigator.clipboard ? await navigator.clipboard.readText() : null; } catch { clip = null; }
+      return { dom: el ? el.getAttribute("data-ai-copied") : null, path: el ? el.getAttribute("data-ai-path") : null, label: el ? el.textContent.trim() : null, secure: window.isSecureContext, clip };
+    }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
+    copied = copy.dom ?? null;
+  }
+  await ctx.close();
+  return { rows, outside: Math.max(0, wordCount(m.panelText) - cardWords), panelWords: wordCount(m.panelText), overflowX: m.overflowX, copied, copy };
+}
+const wordRows = {};
+if (PARTS.has("C")) try {
+  const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""],
+    ...WORST_VARIANTS.map((v) => [{ width: 390, height: 844 }, base, `-worst-${v}`, worstFixture(v)])];
+  if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base"], [{ width: 1232, height: 800 }, process.env.BASE_DEMO, "-base"]);
+  for (const [vp, server, tag, fixture] of runs) {
+    let r;
+    try { r = await heatCards(vp, server, tag, fixture ?? null); }
+    catch (e) { const gated = !tag || tag.startsWith("-worst"); console.log(`${gated ? "FAIL" : "INFO"} heatseeker card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (gated) failed = true; continue; }
+    if (tag.startsWith("-worst")) {
+      // Gate: the header and the Wiener map with every chip of this state at once, each within the budget, and the
+      // Wiener map drawn in full (its close range and the "no lean readable" tag in its text). Only a forward that
+      // answers "no expiry" (a day without a 0DTE chain) excuses the map, and that is said.
+      const v = tag.slice("-worst-".length), st = WORST[v] ?? { applied: {}, forwardStatus: null };
+      wordRows[`${vp.width}${tag}`] = { ...r, applied: st.applied, forwardStatus: st.forwardStatus };
+      const noExpiry = st.forwardStatus === 503 && /no_(live_)?expiries/.test(String(st.forwardError ?? ""));
+      const want = ["heat-header", ...(noExpiry ? [] : ["odte-forward"])];
+      const rowsW = want.map((id) => r.rows.find((x) => x.id === id) ?? { id, words: null, text: "" });
+      const fwd = r.rows.find((x) => x.id === "odte-forward");
+      const fullMap = !!fwd && /Random-walk close 50%:/.test(fwd.text) && /no lean readable/.test(fwd.text) && /heuristic/.test(fwd.text);
+      const okW = st.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (noExpiry || (st.applied.forward && fullMap));
+      console.log(`${okW ? "PASS" : "FAIL"} heatseeker worst live state at ${vp.width}px (${v}), word budget ${CARD_WORD_BUDGET}: ${rowsW.map((x) => `${x.id} ${x.words ?? "missing"} words (headroom ${x.words == null ? "n/a" : CARD_WORD_BUDGET - x.words})`).join(", ")}; Wiener map drawn in full ${fullMap}; fixture applied ${JSON.stringify(st.applied)}, forward ${st.forwardStatus}${noExpiry ? " (no 0DTE expiry today)" : ""}`);
+      for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  [${x.id}] ${x.text.slice(0, 240)}`);
+      if (!okW) failed = true;
+      continue;
+    }
+    wordRows[`${vp.width}${tag}`] = r;
+    const over = r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
+    const openD = r.rows.filter((x) => x.detailsOpen > 0);
+    const gate = !tag && vp.width === 390;
+    const ok = r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0;
+    const label = tag ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : (ok ? "PASS" : "INFO");
+    console.log(`${label} heatseeker card words at ${vp.width}px${tag ? " (base, origin/main)" : ""}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.panelWords} words on the tab (${r.outside} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}`);
+    for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  ${x.hasDetails ? "Details" : "no Details"}  [${x.id}] ${x.text.slice(0, 110)}`);
+    if (gate && !ok) failed = true;
+    if (!tag && vp.width === 390) {
+      // The copied text holds every card on screen, with its Details, and nothing claims the desk called an AI.
+      const t = r.copied || "";
+      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
+      const shownIds = r.rows.map((x) => x.id).filter((id) => ids[id]);
+      const missing = shownIds.filter((id) => !t.includes(ids[id]));
+      const c = r.copy || {};
+      const clipOk = c.clip == null || c.clip === t;
+      const okC = t.length > 500 && missing.length === 0 && /Details \(closed on screen\):/.test(t) && /calls no AI/.test(t) && (c.path === "clipboard" || c.path === "copy-command") && clipOk;
+      console.log(`${okC ? "PASS" : "FAIL"} heatseeker Copy for AI at 390px: ${t.length} characters, ${(t.match(/^## /gm) || []).length} cards, missing ${JSON.stringify(missing)}, copied by ${c.path ?? "nothing"} (button reads "${c.label ?? ""}"), secure page ${c.secure ?? "n/a"}, clipboard ${c.clip == null ? "not readable here" : c.clip === t ? "holds the same text" : "differs"}${c.error ? `, error ${c.error}` : ""}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/24-heatseeker-ai-context.txt`, t);
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL heatseeker card words: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("C")) writeFileSync(`${OUT}/24-heatseeker-words.json`, JSON.stringify(wordRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 const sweep = [];
