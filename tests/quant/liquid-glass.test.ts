@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
-  BACKDROP_POOLS, GLASS_BLUR_PX, GLASS_DEFAULT, GLASS_FLOORS, GLASS_PRESETS, GLASS_STORAGE_KEY,
+  BACKDROP_POOLS, GLASS_BLUR_PX, GLASS_DEFAULT, GLASS_FLOORS, GLASS_MATERIAL, GLASS_PRESETS, GLASS_STORAGE_KEY,
   backdropPeak, chartPlateAlpha, clampGlass, contrastRatio, glassAlphas, glassLevelName, glassMood, glassSeeThroughPct,
   hslTokenToRgb, over, relLuminance, tintUnderlayAlpha, BACKDROP_POOL_PX, GRAPHITE_ACCENT_LIFT_PCT, MODEL_CHART_GROUND, NAVY_ACCENT_LIFT_PCT, TINT_MAX, TINT_UNDERLAY_FLOOR,
   type GlassMood, type Rgb,
@@ -98,7 +98,9 @@ test("the stylesheet carries the same floors, default and formulas as shared/gla
   assert.ok(glassCss.includes("--bc-a-tint: calc(var(--bc-f-tint) + (1 - var(--bc-f-tint)) * var(--bc-glass));"));
   assert.ok(glassCss.includes(`--bc-glass-blur: calc(${GLASS_BLUR_PX.clear}px - ${GLASS_BLUR_PX.clear - GLASS_BLUR_PX.solid}px * var(--bc-glass));`));
   assert.ok(glassCss.includes("--bc-glass-bg: hsl(var(--card) / var(--bc-a-surface));"));
-  assert.match(glassCss, /--bc-glass-border: hsl\(var\(--foreground\) \/ 0\.1\);/);
+  assert.ok(glassCss.includes(`--bc-glass-border: hsl(0 0% 100% / ${GLASS_MATERIAL.hairline});`), "the hairline");
+  assert.ok(glassCss.includes(`--bc-glass-rim: hsl(0 0% 100% / ${GLASS_MATERIAL.rim});`), "the rim");
+  assert.ok(glassCss.includes(`--bc-glass-radius: ${GLASS_MATERIAL.radiusPx}px;`), "the corner");
 });
 
 // The navy-glow background style paints two soft blue lights on <body>, above the backdrop.
@@ -118,12 +120,14 @@ const TINTS: { name: string; tint: Rgb; text: [string, Rgb][] }[] = [
 const dimLabelLum = 4.7 * (relLuminance(MODEL_CHART_GROUND.color) + 0.05) - 0.05;
 const ratioForLum = (textLum: number, bg: Rgb) => { const b = relLuminance(bg); return (Math.max(textLum, b) + 0.05) / (Math.min(textLum, b) + 0.05); };
 
-test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider position, over the strongest backdrop, in every mood, tinted boxes included", () => {
+test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider position, over the strongest backdrop, in every mood, tinted boxes included", (t) => {
   let worst = { ratio: Infinity, where: "" };
   let worstTint = { ratio: Infinity, where: "" };
+  let worstCard = { ratio: Infinity, where: "" };
   const check = (ratio: number, where: string, tinted = false) => {
     if (ratio < worst.ratio) worst = { ratio, where };
     if (tinted && ratio < worstTint.ratio) worstTint = { ratio, where };
+    if (!tinted && / on a card at /.test(where) && ratio < worstCard.ratio) worstCard = { ratio, where };
     assert.ok(ratio >= AA, `${where}: ${ratio.toFixed(2)}`);
   };
   assert.ok(glassCss.includes(`--primary: 217 100% calc(68% + ${NAVY_ACCENT_LIFT_PCT}% * (1 - var(--bc-glass)));`), "the navy accent lift");
@@ -167,15 +171,26 @@ test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider
       }
     }
   }
-  // The figures quoted in docs/MASTER_FIX_LIST.md and the PR. Update both if the palette or a floor changes.
-  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.60 graphite calm a dimmed level name on the Models path chart at 0");
+  // The figures quoted in docs/MASTER_FIX_LIST.md and the PR. Update both if the palette or a floor changes. With the
+  // subtle tint (2026-12-07) muted text straight on a card at Clear rose from 5.10 to 5.81; the overall worst is the
+  // Models chart's own ground (0.92 of #030712, nearly opaque, so the pools barely reach it) and a tinted box in a dialog
+  // (no pools under a dialog), so those two hardly move.
+  t.diagnostic(`worst: ${worst.ratio.toFixed(2)} ${worst.where}; worst tinted box: ${worstTint.ratio.toFixed(2)} ${worstTint.where}; worst text straight on a card: ${worstCard.ratio.toFixed(2)} ${worstCard.where}`);
+  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.61 graphite warm a dimmed level name on the Models path chart at 0");
   assert.equal(`${worstTint.ratio.toFixed(2)} ${worstTint.where}`, "4.80 black warm muted on a amber/20 box in a dialog at 0");
-  // The pools are strong: where all three meet, a card at Clear is visibly the mood's colour, not the card's.
+  assert.equal(`${worstCard.ratio.toFixed(2)} ${worstCard.where}`, "5.81 black warm muted on a card at 0");
+  // A subtle tint (owner, 2026-12-07: "clean like APPLE", "subtle tint"): where all three pools meet, at full strength,
+  // the page shifts by about a third of what the first palette made (165, 152 and 148 red minus blue warm; 124, 137 and
+  // 142 blue minus red calm), and a card at Clear by less than half of that. Visible, never a glow.
+  const shift = (a: Rgb, b: Rgb) => (a[0] - a[2]) - (b[0] - b[2]);
   for (const [name, t] of Object.entries(DARK)) {
-    const warm = over(t.card, GLASS_FLOORS.dark.surface, backdropPeak(t.page, "dark", "warm"));
-    const calm = over(t.card, GLASS_FLOORS.dark.surface, backdropPeak(t.page, "dark", "calm"));
-    assert.ok((warm[0] - warm[2]) - (t.card[0] - t.card[2]) >= 60, `${name}: a card at Clear is at least 60 warmer (red minus blue) than at Solid`);
-    assert.ok((calm[2] - calm[0]) - (t.card[2] - t.card[0]) >= 35, `${name}: a card at Clear is at least 35 bluer than at Solid`);
+    const wPeak = backdropPeak(t.page, "dark", "warm"), cPeak = backdropPeak(t.page, "dark", "calm");
+    const warm = over(t.card, GLASS_FLOORS.dark.surface, wPeak), calm = over(t.card, GLASS_FLOORS.dark.surface, cPeak);
+    const pw = shift(wPeak, t.page), pc = -shift(cPeak, t.page), cw = shift(warm, t.card), cc = -shift(calm, t.card);
+    assert.ok(pw >= 35 && pw <= 65, `${name}: the page under all three warm pools is ${pw.toFixed(0)} warmer`);
+    assert.ok(pc >= 30 && pc <= 60, `${name}: the page under all three calm pools is ${pc.toFixed(0)} bluer`);
+    assert.ok(cw >= 15 && cw <= 35, `${name}: a card at Clear is ${cw.toFixed(0)} warmer than at Solid at most`);
+    assert.ok(cc >= 10 && cc <= 30, `${name}: a card at Clear is ${cc.toFixed(0)} bluer than at Solid at most`);
   }
 });
 
@@ -193,7 +208,7 @@ test("the light theme stays solid: no backdrop, no translucency, no lifts, and S
   assert.equal(lightTok.get("--primary"), "38 92% 50%");
 });
 
-test("the backdrop follows the read: warm is amber and ember, calm is blue and teal, and red is never used", () => {
+test("the backdrop follows the read: warm is amber, calm is blue and teal, red is never used, and the colours are muted", () => {
   assert.equal(glassMood("short_gamma"), "warm");
   assert.equal(glassMood("long_gamma"), "calm");
   for (const x of ["unknown", "", null, undefined, "neutral"]) assert.equal(glassMood(x), "neutral");
@@ -213,7 +228,15 @@ test("the backdrop follows the read: warm is amber and ember, calm is blue and t
       assert.ok(p.opacity < BACKDROP_POOLS[theme].warm[i].opacity);
     });
   }
-  assert.ok(relLuminance(backdropPeak(DARK.navy.page, "dark", "warm")) > 10 * relLuminance(DARK.navy.page), "the pools are visible");
+  // Visible but faint: brighter than the page where the pools meet, a long way short of the first palette (15.7 times the
+  // navy page warm, 12.8 calm). Muted: no dark pool is more than 65% saturated (the first palette was 84 to 100%).
+  for (const mood of ["warm", "calm"] as const) {
+    const k = relLuminance(backdropPeak(DARK.navy.page, "dark", mood)) / relLuminance(DARK.navy.page);
+    assert.ok(k > 3 && k < 10, `${mood}: the pools at full strength are ${k.toFixed(1)} times the navy page`);
+  }
+  const sat = ([r, g, b]: Rgb) => { const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255, l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); };
+  for (const mood of MOODS) for (const p of BACKDROP_POOLS.dark[mood]) assert.ok(sat(p.color) <= 0.65, `dark ${mood} saturation ${(sat(p.color) * 100).toFixed(0)}%`);
+  for (const mood of MOODS) for (const p of BACKDROP_POOLS.dark[mood]) assert.ok(p.opacity <= 0.26, `dark ${mood} pool at ${p.opacity}: a wash, not a light`);
 });
 
 test("the backdrop is one fixed layer that takes no taps, drifts slowly on transform only, costs kilobytes, and stops when asked", () => {
@@ -221,7 +244,14 @@ test("the backdrop is one fixed layer that takes no taps, drifts slowly on trans
   for (const d of ["position: fixed;", "inset: 0;", "z-index: -1;", "overflow: hidden;", "pointer-events: none;"]) assert.ok(b.includes(d), d);
   const drifts = [...glassCss.matchAll(/\.bc-backdrop-pool--[abc] \{[^}]*animation: bc-pool-[abc] (\d+)s ease-in-out infinite;/g)].map((m) => Number(m[1]));
   assert.equal(drifts.length, 3);
-  for (const s of drifts) assert.ok(s >= 15, `${s}s per cycle`);
+  // A minute or more per cycle, a few percent of the screen: light shifting, not movement (the clean pass, 2026-12-07).
+  for (const s of drifts) assert.ok(s >= 60, `${s}s per cycle`);
+  for (const m of glassCss.matchAll(/@keyframes bc-pool-[abc] \{[^\n]*\}/g)) {
+    for (const t of m[0].matchAll(/translate3d\((-?[\d.]+)vmax, (-?[\d.]+)vmax/g)) assert.ok(Math.abs(Number(t[1])) <= 6 && Math.abs(Number(t[2])) <= 6, `drift ${t[0]}`);
+    for (const k of m[0].matchAll(/scale\(([\d.]+)\)/g)) assert.ok(Math.abs(Number(k[1]) - 1) <= 0.06 + 1e-9, `scale ${k[1]}`);
+  }
+  // Larger and softer: each pool at least 1.5 times the screen's longer side, drawn with a bell-shaped fall-off (no plateau).
+  for (const m of glassCss.matchAll(/\.bc-backdrop-pool--[abc] \{ width: (\d+)vmax; height: (\d+)vmax;/g)) assert.ok(Number(m[1]) >= 150 && m[1] === m[2], m[0]);
   const frames = [...glassCss.matchAll(/@keyframes bc-pool-[abc] \{(.*)\}/g)];
   assert.equal(frames.length, 3);
   for (const f of frames) {
@@ -240,6 +270,10 @@ test("the backdrop is one fixed layer that takes no taps, drifts slowly on trans
   assert.match(comp, /className="bc-backdrop" aria-hidden="true"/);
   assert.match(comp, /<canvas\n\s+key=\{POOL_CLASS\[i\]\}/);
   assert.match(comp, /width=\{BACKDROP_POOL_PX\}\n\s+height=\{BACKDROP_POOL_PX\}/);
+  const fall = [...comp.matchAll(/\[(0|1|0\.\d+), (0|1|0\.\d+)\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.ok(fall.length >= 6 && fall[0][0] === 0 && fall[0][1] === 1 && fall[fall.length - 1][0] === 1 && fall[fall.length - 1][1] === 0, "a fall-off from full at the centre to nothing at the edge");
+  for (let i = 1; i < fall.length; i++) assert.ok(fall[i][0] > fall[i - 1][0] && fall[i][1] < fall[i - 1][1], "strictly falling: no plateau, no rim");
+  assert.match(comp, /for \(const \[at, a\] of POOL_FALLOFF\) g\.addColorStop\(at,/);
   assert.match(comp, /document\.addEventListener\("visibilitychange", onVis\)/);
   // It also stops while anything scrolls (a capture listener sees inner scrollers too) and resumes 400 ms after the last
   // scroll event, set on the element directly so a scroll never re-renders React.
@@ -256,6 +290,49 @@ test("the backdrop is one fixed layer that takes no taps, drifts slowly on trans
   assert.match(glassCss, /\nbody, #root, \.batcave-shell \{ background-color: transparent; \}/);
 });
 
+test("the material: a hairline, a rim along the top edge and a soft shadow on the outermost cards, nothing under text, never at Solid", () => {
+  const ON = 'html:not([data-glass="solid"]).dark';
+  const OUTER = ":not(:is(.bc-glass-card, .bg-card, .bc-surface) *)";
+  // The outermost card floats: the focus ring's shadows first (kept), then the rim inside the top edge, then the lift.
+  assert.ok(glassCss.includes(`\n${ON} .bc-glass-card${OUTER} {\n  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), inset 0 1px 0 0 var(--bc-glass-rim), var(--bc-glass-lift);\n}`), "outer card");
+  // The hairline replaces only the default grey border; a coloured border of a card's own is kept.
+  assert.ok(glassCss.includes(`\n${ON} :is(.bc-glass-card.border-card-border, .bc-surface) {\n  border-color: var(--bc-glass-border);\n}`), "hairline");
+  // The larger corner only on an outer card with the default corner, never on the Signals card (its heat headline is
+  // drawn to 12 px).
+  assert.ok(glassCss.includes(`\n${ON} .bc-glass-card.rounded-xl:not(.bc-surface)${OUTER} {\n  border-radius: var(--bc-glass-radius);\n}`), "corner");
+  assert.ok(/rounded-xl/.test(read("client/src/components/ui/card.tsx")));
+  // Nothing in it sits under text: no gradient or background image on a card (the rim is a 1 px inset line, the shadow is
+  // outside), so the contrast proofs in this file and the two pair tests are the fills' alone.
+  for (const m of glassCss.matchAll(/^[^\n{]*\.bc-glass-card[^\n{]*\{([^}]*)\}/gm)) assert.ok(!/background-image|gradient\(|backdrop-filter/.test(m[1]), `a card rule draws over its fill: ${m[0].slice(0, 90)}`);
+  assert.match(glassCss, /--bc-glass-rim: hsl\(0 0% 100% \/ 0\.07\);/);
+  assert.ok(!/inset 0 [2-9]px|inset 0 1px [1-9]/.test(glassCss), "the rim is one hard 1 px line, no wider glow into the card");
+  // Every rule that uses the material is glass-only and dark-only (the light theme and Solid are the look before the glass).
+  // The tokens themselves are defined once on :root; the Settings preview carries the material at the chosen value.
+  for (const m of glassCss.matchAll(/^([^\n{]+)\{[^}]*var\(--bc-glass-(?:rim|lift|radius)\)/gm)) {
+    const sel = m[1].trim();
+    assert.ok(sel.startsWith(ON) || sel.startsWith(':where(html.dark:not([data-glass="solid"]))'), `not glass-only: ${sel.slice(0, 90)}`);
+  }
+  assert.equal(GLASS_MATERIAL.radiusPx, 16);
+  assert.ok(GLASS_MATERIAL.hairline <= 0.1 && GLASS_MATERIAL.rim <= 0.1, "a hairline, not an outline");
+  // The chrome is the same material: the strips take the hairline, sheets the rim, the phone pill bar both, and its edge
+  // fades match its glass fill. One blur (pinned and floating surfaces), less saturation than before (120%, not 150%).
+  assert.ok(glassCss.includes(`\n${ON} .bc-glass-strip {\n  border-color: var(--bc-glass-border);\n}`));
+  assert.ok(glassCss.includes(`\n${ON} .bc-glass--sheet {\n  box-shadow: inset 0 1px 0 0 var(--bc-glass-rim), `));
+  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar { background-color: rgba(16, 16, 19, 0.82); border-color: var(--bc-glass-border); box-shadow: inset 0 1px 0 0 var(--bc-glass-rim); -webkit-backdrop-filter: blur(16px) saturate(120%); backdrop-filter: blur(16px) saturate(120%); }`));
+  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar-fade--left { background: linear-gradient(90deg, rgba(16, 16, 19, 0.82), rgba(16, 16, 19, 0)); }`));
+  assert.ok(glassCss.includes(`\n${ON} .bc-tabbar-fade--right { background: linear-gradient(270deg, rgba(16, 16, 19, 0.82), rgba(16, 16, 19, 0)); }`));
+  // Real blur stays off the cards (each would be a stacking context, which lifts the underlays above the card's fill).
+  assert.ok(!/\.bc-glass-card[^{]*\{[^}]*backdrop-filter/.test(glassCss));
+  // Every backdrop-filter in the stylesheet has its -webkit- twin right before it (Safari on the owner's iPhone).
+  const lines = css.split("\n");
+  lines.forEach((l, i) => {
+    if (/^\s*backdrop-filter:/.test(l)) assert.match(lines[i - 1] ?? "", /-webkit-backdrop-filter:/, `line ${i + 1}: ${l.trim()}`);
+  });
+  // Settings shows the material: the preview pane takes it on glass and the card's own border and 12 px corner at Solid.
+  assert.ok(glassCss.includes(':where(html.dark:not([data-glass="solid"])) .bc-glass-preview-pane {\n  border-color: var(--bc-glass-border);\n  border-radius: var(--bc-glass-radius);\n  box-shadow: inset 0 1px 0 0 var(--bc-glass-rim), var(--bc-glass-lift);\n}'));
+  assert.match(block("\n.bc-glass-preview-pane {", glassCss), /border: 1px solid hsl\(var\(--card-border\)\);\n  border-radius: 12px;/);
+});
+
 test("Solid is the look before the glass: no backdrop, no plates, no underlays, no blur, the old border", () => {
   const NS = 'html:not([data-glass="solid"])';
   assert.match(glassCss, /\nhtml\[data-glass="solid"\] \.bc-backdrop \{ display: none; \}/);
@@ -263,7 +340,7 @@ test("Solid is the look before the glass: no backdrop, no plates, no underlays, 
   // Every rule that draws something new is scoped to "not solid".
   const layer = glassCss.slice(glassCss.indexOf("@layer components {"));
   const inner = (sel: string) => { const i = layer.indexOf(sel); assert.ok(i >= 0, sel); return layer.slice(i, layer.indexOf("\n  }", i)); };
-  assert.ok(layer.includes(`  :where(${NS}) .bc-glass {\n    transition: background-color 200ms ease-out, border-color 200ms ease-out;\n    border-color: var(--bc-glass-border);\n    -webkit-backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);\n    backdrop-filter: blur(var(--bc-glass-blur)) saturate(150%);`), "blur, the glass border and the ease");
+  assert.ok(layer.includes(`  :where(${NS}) .bc-glass {\n    transition: background-color 200ms ease-out, border-color 200ms ease-out;\n    border-color: var(--bc-glass-border);\n    -webkit-backdrop-filter: blur(var(--bc-glass-blur)) saturate(120%);\n    backdrop-filter: blur(var(--bc-glass-blur)) saturate(120%);`), "blur, the glass border and the ease");
   assert.ok(!/\n\s+border-color:|backdrop-filter|box-shadow|transition/.test(inner("\n  .bc-glass {")), "the unscoped .bc-glass rule sets only the fill");
   for (const sel of ["\n  .bc-glass-card {", "\n  .bc-glass-strip {"]) assert.ok(!/transition|box-shadow/.test(inner(sel)), `${sel.trim()} sets only the fill at Solid`);
   // At Solid the press is main's (scale, 120 ms); the brightness and the 180 ms ease-out are glass only. The chart

@@ -62,6 +62,7 @@ import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartW
 import { showFlipRow } from "@shared/modelChartLayout";
 import { LEAD_SKIP_KINDS, modelLead } from "@shared/modelLead";
 import ModelLeadBanner from "@/components/models/ModelLeadBanner";
+import EngineBlock from "@/components/models/EngineBlock";
 import MLAccuracyCard from "@/components/models/MLAccuracyCard";
 import MultiDayCone from "@/components/models/MultiDayCone";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
@@ -2423,6 +2424,13 @@ export default function ModelsPanel() {
       {active && (
         <ErrorBoundary label="BATCAVE Model View">
           <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} all={data!.horizons} years={years} />
+        </ErrorBoundary>
+      )}
+
+      {/* Physics engine, in testing: after the model view so it reads as secondary (SPX only in this first version). */}
+      {symbol === "^GSPC" && (
+        <ErrorBoundary label="Physics engine">
+          <EngineBlock horizon={horizon} />
         </ErrorBoundary>
       )}
 

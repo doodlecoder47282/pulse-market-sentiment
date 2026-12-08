@@ -154,6 +154,41 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## 2026-12-07, 9:40 PM ET: the price physics engine, first build (SPX), in testing
+
+Owner, 9:18 PM ET: "lets run it with physics spec ... we need A1 calcs and logic". Built from
+`docs/PHYSICS_ENGINE_SPEC.md` (PR #331, head 8e201e7c, section 8 included), applied to SPX first. Branch
+`feat/physics-engine`. The Models chart's main ranges stay option-priced; the engine shows next to them,
+tagged "in testing" with its history score, until it beats its baseline on history.
+
+| ID | What | Status |
+|---|---|---|
+| PE1 | Data: SPX daily bars from Schwab (20, then 15, then 10 years asked; the longest answer kept and its span stated on screen), SPY daily volume for the terrain test. Stored in `engine_daily_bars`. No other source. | Built; the span Schwab actually gives is seen only after deploy (the build sandbox cannot reach Schwab) |
+| PE2 | Regime alarm: size CUSUM on the square root of each day's size, allowance 0.5, line 5, robust baseline of 30 to 250 changes, change date from the last zero, provisional "never narrower" rule; outlier days are notes only (the two-outliers restart rule is removed). Measured on 2,000,000 simulated bell-curve days: one false alarm in about 528 days (textbook for plain bell-curve values about 465; measured 460 to 475). The full procedure with estimated baselines: about 1 in 437. Real-SPX rate: printed by the replay. | Built, tested |
+| PE3 | Fat-tail ranges: filtered historical simulation, E0 swing size (59 changes), centred (zero drift in log price), 1, 5, 21, 63 sessions, middle 80% and middle half. A variant scaled by the alarm's swing size replaces it only if it scores better by the paired rule. | Built, tested |
+| PE4 | Touch odds: mirror rule (touch = 2 x finish, -a for lower levels) against the history count of reaching that distance; shown only from a method whose buckets pass; none at 3 months. | Built, tested |
+| PE5 | Terrain: eta stays 0 unless the slope passes the adjustment rule (Newey-West and block bootstrap, both halves, t of at least 3 either way) AND the 1-day score beats eta 0. Found while building: without controls for the 5 and 20-day swing size the test passed on simulated prices whose volume had no effect; controls added; the placebo now fails on five 20-year seeds and the 10-year test series. | Built; expected to stay 0 |
+| PE6 | History replay gate, pass rule stated in `shared/replayGate.ts` before any run; summary saved to `engine_replay`; about 3.2 s of work for ten years of bars (6.6 s for twenty), in the background after each new bar, never on a request. It pauses between steps (each paired comparison and the terrain test pause inside their bootstrap); loops pause every 50 forecast days (every 2 days in the terrain build). On twenty years, measured on a shared, loaded 2-core build machine over five runs: the slowest step's median 8 ms, the longest single step 11 to 36 ms (other work on the machine included), against 51 to 134 ms before (median 70 ms). The numbers are the same as before, to the last digit. | Built; real results after deploy |
+| PE7 | GET /api/models/engine?symbol=SPX, typed by `shared/engineTypes.ts` for the Models chart (feat/models-fractal) to draw later; one row per session per horizon in `engine_forecast_log`, graded from stored bars, no rate under 30. | Built |
+| PE8 | Models tab: "Physics engine (in testing)" block after the model view (the chart and its levels), muted until a horizon passes. Once a horizon's last close is in (4:00 PM Eastern, 1:00 PM on an early close) and its bar is not stored yet, its range and odds are hidden: "Today's close is in; the next 1-day range appears once the closing bar is stored." | Built; to be seen live |
+
+Independent review of #343 (2026-12-07, late evening), applied on the same branch: before the first history
+test the block says so and shows the server's real state (not started, running, or failed with its reason);
+history asks wait 20 minutes and back off after failures, a short full answer counts as complete, the full
+re-ask is weekly (Saturday 10:00 AM Eastern), and nothing is asked or replayed from 9:15 to 10:00 AM Eastern
+on trading days; the terrain's scored check holds the same recent swing sizes (placebo volume no longer
+"wins") and v1 never applies a terrain exponent; the alarm line states the measured full-procedure rate
+(about 1 in 415 to 440 on simulated days); no verdict under 20 separate stretches (10 per half) and at least
+450 bars before any range; the regime line names the horizons using the alarm's swing size; the history test
+pauses every 250 days (longest step about 22 ms on ten simulated years); the block sits after the model
+view; while the session trades, 1-day odds are hidden and levels today's range reached are marked, and the
+record is saved only between the close and the next open; finish-beyond odds have their own calibration
+test and show only when it passes; every figure carries its replayed tries.
+
+Not built in v1 (spec phases 3 to 5 and 7): similar past stretches, the Bayesian grid and sampler, the grid
+solver, outside-input adjustments, the mixed-process check. Next: read the first real replay at
+/api/models/engine after deploy and record its numbers here.
+
 ## 2026-12-06, 6:15 to 7:05 AM ET: more of the list, and what was seen live
 
 | PR | What | State at 7:05 AM ET |
@@ -1445,6 +1480,35 @@ Open for the owner:
 - An older SPY scenario chart on the Models tab still uses desk jargon ("Put Wall", "Gamma Flip", "FLUSH LOWER").
 - The strip above the Signals card still has the old look.
 - The chain chip reads "2026-12-07 chain" instead of a full date.
+
+## 2026-12-07, 10:43 PM ET onward: liquid glass, the clean pass (subtle tint, the material, calmer chrome)
+
+Owner, live on his iPhone: "the liquid glass has to be clean like APPLE". What makes it Apple-like: "whatever will appeal the cleanest". How much colour behind the glass: a subtle tint (a faint warm or cool wash that follows the read; mostly neutral dark glass). It was a strong ember glow (mood warm, Frosted 0.5). Standing taste kept: Batcave's own look, professional, nothing slanted, Anton capitals on names and numbers. Shared tokens, the backdrop and shared surface classes only; no Models component touched (PRs #343 and #344 are open there).
+
+What changed:
+- The tint (`shared/glass.ts`, `BACKDROP_POOLS`): about a third of the first palette's colour strength where all three pools meet (the page's shift, red minus blue: warm 57, 50 and 48 in navy, graphite and black, was 165, 152 and 148; calm 42, 49 and 52, was 124, 137 and 142), and less everywhere else because the pools now fall off like a bell. Lower saturation (52 to 63%, was 84 to 100%): warm is a muted amber `rgb(206 142 70)` (never red, hue 30 to 33), calm a slate blue `rgb(64 112 210)` and a muted teal. Opacity 0.24 / 0.08 / 0.09 warm, 0.26 / 0.08 / 0.09 calm, half of warm when the side is not read.
+- The pools (`GlassBackdrop.tsx`, `index.css`): bigger (200, 170 and 150 vmax, was 150, 130 and 100), softer (a bell-shaped fall-off from the centre, close to a Gaussian, in place of a flat disc with a linear edge), slower (64, 82 and 98 s per cycle, was 34, 46 and 58) and smaller moves (at most 6 vmax and 6% scale, was 10 vmax and 12%). Still three 128 px canvases, transform only, paused while scrolling, on a hidden tab and under reduced motion.
+- The material (`index.css`, "The material"; numbers in `GLASS_MATERIAL`), dark themes on glass only: the outermost card of each stack floats on a soft two-part shadow (`0 1px 2px` at 28% black, `0 14px 36px -14px` at 65%) with a 1 px rim of light inside its top edge (white 7%, an inset line that follows the corners and fades round them); cards with the default border take a 1 px white hairline at 8% in place of the grey; outer cards with the default 12 px corner take 16 px. A card inside a card stays a quiet fill (no shadow, no rim, 12 px). A focus ring on a card is kept (its shadows come first). A card with a coloured border or a corner of its own keeps it. The Signals card takes the hairline and the shadow and keeps 12 px (its heat headline is drawn to that corner).
+- Nothing in the material sits under text: no gradient or sheen across the card face (a vertical sheen over the title area would lighten the ground under titles, and every pair checked at its Solid figure would need a lift), the rim is the 1 px line inside the border, the shadow is outside. So the contrast proofs are the fills' alone, and the tests fail if a card rule ever draws a gradient or image over its fill.
+- The chrome, the same material and quieter: one hairline colour for every glass edge (`--bc-glass-border`, white 8%, was the text colour at 10%); the blur under the header, the regime strip, the phone tab bar and sheets saturates 120% (was 150%, which made the tint pop through the chrome); the trade environment strip and the tape take the hairline in place of their grey edges; dialogs and sheets take the rim over their own shadow; the phone pill bar takes the hairline and the rim, and its two edge fades now match its glass fill (they were opaque and drew two dark caps on the glass bar). No other glow was found in the shell; the Signals heat headline is unchanged.
+- Settings preview: a slice of the page with the faint wash behind one pane drawn in the material at the chosen value (hairline, rim, shadow, 16 px on glass; the card's own border and 12 px at Solid).
+- `script/glass-text-lifts.ts`: it looked for "/* Coloured text on glass." while the block starts "/* Coloured text on glass (dark themes", so a rerun added a second block instead of replacing the first. Fixed; the block was regenerated once.
+
+Card blur (backdrop-filter on the outermost card only): measured and left off.
+- Measured in headless Chrome at 390 x 844, 3x pixel ratio, CPU slowed 4 times, a page with the real backdrop (same pools, same drift) and 16 glass cards, three runs each: without card blur 228 to 240 frames in 4 s of drift (mean 16.7 to 17.6 ms, 0 to 11 frames over 20 ms) and 226 to 240 while scrolling (0 to 14 over 20 ms); with blur(19px) on each card 93 to 134 frames in 4 s of drift (mean 30 to 43 ms, 55 to 77 over 20 ms) and 108 to 130 while scrolling (59 to 82 over 20 ms). Headless Chrome composites in software, so the numbers are worse than an iPhone's GPU would give, but the direction is plain: about half the frame rate.
+- It would show nothing: a blurred copy of a faint bell-shaped wash is the same wash.
+- It would break the layering the contrast proofs rest on: each blurred card becomes a stacking context, which lifts the underlays inside it (z-index -1) above the card's own fill and would cover the tint of a card that has one.
+- CI keeps failing on any backdrop-filter inside the page content.
+
+Contrast, computed (tests/quant/liquid-glass.test.ts; every slider step, every mood, all three pools stacked at full strength):
+- Grey label text straight on a card at Clear, the lowest case on a card: 5.81:1 (black theme, warm), was 5.10.
+- The lowest figure overall is unchanged in kind: a dimmed level name on the Models path chart, 4.61:1 (was 4.60; the chart keeps its own near-opaque ground, so the pools barely reach it). Tinted boxes: 4.80:1 in a dialog (no pools under a dialog), unchanged.
+- Coloured text lifts on glass (`script/glass-text-lifts.ts`, regenerated): 54 of 212 class-theme colours are drawn lighter on glass (9 of them also more opaque), was 68 (13); the largest step is 18.5 points of lightness, was 26. None added; 14 no longer needed (among them text-red-400, text-rose-400, text-violet-400, text-purple-400, text-slate-400, text-zinc-400, text-emerald-400/80). The rule still holds everywhere (closest: 4.37 against 4.37 at Solid, a lime at 60% in a 20% amber box in a card).
+- Light theme: solid, unchanged. Solid: unchanged (every new rule is scoped to "not solid" and the dark themes; CI compares computed styles with main's classes at 390, 768 and 1232 px).
+
+Guards changed: the tint is now held to "subtle" both ways (the page's shift under all three pools between 35 and 65 warm and 30 and 60 calm, a card at Clear between 15 and 35 warm and 10 and 30 cool, no dark pool over 65% saturation or 0.26 opacity, drift of a minute or more, a fall-off with no plateau); a new test holds the material (rules glass-only and dark-only, nothing drawn over a card's fill, a 1 px rim, the hairline only on the default border, the corner only on outer default cards, no blur on cards, a `-webkit-` twin before every backdrop-filter in the stylesheet). CI's colour checks moved from "strong" to "there but faint" (the gutter 10 to 50 warmer than at Solid, a card 6 to 32 warmer at Clear, the calm side 8 to 49 bluer) and it now measures the material on a probe card at each preset (rim and shadow, 16 px, the hairline and no blur on glass; a nested card with no rim and 12 px; at Solid no rim and 12 px).
+
+Not verified: not seen on a real iPhone; the frame figures above are from headless Chrome, not a phone; the spacing between cards is each tab's own (not changed here, so as not to touch the Models components).
 
 ## 2026-12-07: liquid glass shell (app-wide surfaces, backdrop, Settings control)
 

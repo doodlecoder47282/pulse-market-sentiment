@@ -753,8 +753,9 @@ jobs:
           // - each preset on a phone: the saved value is applied before first paint, the shared card takes the alpha
           //   shared/glass.ts gives (0.55 Clear, 0.775 Frosted, 1 Solid), only pinned surfaces blur, the backdrop is one
           //   layer of three pools that takes no taps, nothing widens the page;
-          // - the colour is there to see: the gap beside the cards is warm (red minus blue) at every preset, and a
-          //   card's own pixels are warmer at Clear than at Solid (bluer, with the read forced to the calm side);
+          // - a subtle tint (owner, 2026-12-07: "clean like APPLE", "subtle tint"): the gap beside the cards is warmer than
+          //   the page at Solid (red minus blue, 10 to 50 more; the first palette made about 95) and a card's own pixels a
+          //   little warmer at Clear than at Solid (6 to 32), bluer on the calm side; there to see, never a glow;
           // - no text sits straight on the backdrop: every tab at 390, 768 and 1232 px (a failure names the text);
           // - Solid is the look before the glass: computed styles equal to main's own classes, no backdrop, no
           //   plates, no underlays; a tinted box has its underlay otherwise; no backdrop-filter in the page content;
@@ -864,11 +865,23 @@ jobs:
                 // A probe with the shared card's class: a real card may carry its own tint.
                 const card = document.createElement("div"); card.className = "bc-glass-card"; document.querySelector("main").appendChild(card);
                 const cardAlpha = alphaOf(card), cardBlur = blurOf(card); card.remove();
+                // The material (the clean pass, 2026-12-07): a shared card with its own classes and one inside it. On glass the
+                // outer one floats (a rim inside its top edge and a shadow), takes the white hairline and a 16 px corner, and
+                // has no blur; the inner one is a quiet fill (no rim, 12 px). At Solid both are the card as before.
+                const material = (() => {
+                  const cls = "shadcn-card bc-glass-card rounded-xl border border-card-border text-card-foreground shadow-sm";
+                  const outer = document.createElement("div"); outer.className = cls; document.querySelector("main").appendChild(outer);
+                  const inner = document.createElement("div"); inner.className = cls; outer.appendChild(inner);
+                  const co = getComputedStyle(outer), ci = getComputedStyle(inner);
+                  const out = { shadow: co.boxShadow, radius: co.borderTopLeftRadius, border: co.borderTopColor, blur: blurOf(outer), innerShadow: ci.boxShadow, innerRadius: ci.borderTopLeftRadius };
+                  outer.remove();
+                  return out;
+                })();
                 return {
                   cards: document.querySelectorAll("main .bc-glass-card").length,
                   value: getComputedStyle(document.documentElement).getPropertyValue("--bc-glass").trim(),
                   solidAttr: document.documentElement.getAttribute("data-glass"),
-                  card: cardAlpha, cardBlur,
+                  card: cardAlpha, cardBlur, material,
                   header: alphaOf(document.querySelector("header")), headerBlur: blurOf(document.querySelector("header")),
                   nav: alphaOf(document.querySelector('[data-testid="mobile-bottom-nav"]')),
                   pools: back ? back.children.length : 0, mood: back ? back.getAttribute("data-mood") : null,
@@ -912,13 +925,16 @@ jobs:
               const near = (a, b) => a != null && Math.abs(a - b) < 0.01;
               const okG = Number(g.value) === Number(value) && near(g.card, alpha) && g.cardBlur === "none" && g.header != null && g.header >= 0.82 - 0.01
                 && (name === "solid" ? g.headerBlur === "none" && g.solidAttr === "solid" : /blur/.test(g.headerBlur))
+                && (name === "solid"
+                  ? !/inset/.test(g.material.shadow) && g.material.radius === "12px"
+                  : /inset/.test(g.material.shadow) && g.material.radius === "16px" && g.material.border === "rgba(255, 255, 255, 0.08)" && g.material.blur === "none" && !/inset/.test(g.material.innerShadow) && g.material.innerRadius === "12px")
                 && g.pools === 3 && g.poolPx.every((x) => x === "canvas 128x128") && g.mood === "warm" && g.backTaps === "none" && g.backHidden === "true" && !g.overflowX && g.filters === 0
                 && (name === "solid"
                   ? g.backDisplay === "none" && ["plain", "badge", "button"].every((k) => g.under[k].content === "none") && g.under.badge.selfZ === "0" && g.under.badge.afterZ === "999" && g.under.button.selfZ === "0"
                     && Math.abs(gutter[0] - 10) <= 3 && Math.abs(gutter[1] - 19) <= 3 && Math.abs(gutter[2] - 36) <= 3
                   : g.backDisplay !== "none" && ["plain", "badge", "button"].every((k) => g.under[k].z === "-1" && g.under[k].pos === "relative" && g.under[k].selfZ === "auto")
                     && g.under.badge.afterZ === "auto" && g.under.button.afterZ === "auto"
-                    && g.under.plain.bg === g.under.page && g.under.button.bg === g.under.page && g.under.badge.bg === g.under.card && gutter[0] - gutter[2] >= 20);
+                    && g.under.plain.bg === g.under.page && g.under.button.bg === g.under.page && g.under.badge.bg === g.under.card && gutter[0] - gutter[2] >= -16 && gutter[0] - gutter[2] <= 24);
               console.log((okG ? "PASS" : "FAIL") + ` liquid glass ${name} at 390px: ` + JSON.stringify({ ...g, gutter, cardPx }));
               if (name === "solid") {
                 // Solid is the look before the glass. Each element is compared with a probe that carries the
@@ -959,12 +975,13 @@ jobs:
               await gctx.close();
             } catch (e) { console.log(`FAIL liquid glass ${name} at 390px: ` + String(e && e.message || e).split("\n")[0]); }
           }
-          // The tint through a card: the same strip of the same card, Clear against Solid. Warm is red over blue.
+          // The tint through a card: the same strip of the same card, Clear against Solid. Warm is red over blue. A faint
+          // wash: visible (6 or more) and never a glow (32 or less; the first palette made about 40).
           try {
             const c = glassShots.clear, s = glassShots.solid;
             const warmth = (px) => px[0] - px[2];
             const delta = c && s && c.cardPx && s.cardPx ? warmth(c.cardPx) - warmth(s.cardPx) : null;
-            console.log((delta != null && delta >= 12 ? "PASS" : "FAIL") + " liquid glass tint through a card (red minus blue, Clear against Solid): " + JSON.stringify({ card: c && c.card, clear: c && c.cardPx, frosted: glassShots.frosted && glassShots.frosted.cardPx, solid: s && s.cardPx, delta }));
+            console.log((delta != null && delta >= 6 && delta <= 32 ? "PASS" : "FAIL") + " liquid glass tint through a card (red minus blue, Clear against Solid): " + JSON.stringify({ card: c && c.card, clear: c && c.cardPx, frosted: glassShots.frosted && glassShots.frosted.cardPx, solid: s && s.cardPx, delta }));
           } catch (e) { console.log("FAIL liquid glass tint through a card: " + String(e && e.message || e).split("\n")[0]); }
           // The calm side (dealer hedging leaning against moves), forced on the strip's own read: blue and teal.
           try {
@@ -982,7 +999,7 @@ jobs:
             await cp.screenshot({ path: "rep/demo/20-glass-calm-clear-390-models-scrolled.png", fullPage: false });
             const s = glassShots.solid;
             const cool = cardPx && s && s.cardPx ? (cardPx[2] - cardPx[0]) - (s.cardPx[2] - s.cardPx[0]) : null;
-            const okC = mood === "calm" && gutter[2] - gutter[0] >= 40 && cool != null && cool >= 8;
+            const okC = mood === "calm" && gutter[2] - gutter[0] >= 34 && gutter[2] - gutter[0] <= 75 && cool != null && cool >= 2 && cool <= 25;
             console.log((okC ? "PASS" : "FAIL") + " liquid glass calm side at 390px: " + JSON.stringify({ mood, gutter, cardPx, solid: s && s.cardPx, bluerThanSolid: cool }));
             await cctx.close();
           } catch (e) { console.log("FAIL liquid glass calm side at 390px: " + String(e && e.message || e).split("\n")[0]); }

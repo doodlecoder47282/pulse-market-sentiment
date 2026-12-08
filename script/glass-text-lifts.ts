@@ -17,7 +17,7 @@ const intro = `/* Coloured text on glass (dark themes; the light theme stays sol
    little more opaque instead. At Solid none of this applies. */`;
 const block = `${intro}\n${cssBlock(lifts)}`;
 let out: string;
-const a = css.indexOf("/* Coloured text on glass."), b = css.indexOf(END);
+const a = css.indexOf("/* Coloured text on glass"), b = css.indexOf(END);
 if (a >= 0 && b >= 0) out = css.slice(0, a) + block + css.slice(b + END.length);
 else { const at = css.indexOf("/* Chart plates. Lines, gridlines"); out = css.slice(0, at) + block + "\n\n" + css.slice(at); }
 writeFileSync(path, out);
