@@ -597,16 +597,20 @@ jobs:
               const sigma = (await wp.locator('[data-testid="odte-em-sigma"]').innerText()).trim();
               const btns = await wp.evaluate(() => ["button-toggle-levelmap", "button-toggle-overlay"].map((id) => { const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return r ? Math.round(r.height) : 0; }));
               const overflowX = await wp.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-              // The dealer line is on by default: its note shows, the toggle hides it, and it is switched back on for the shot.
+              // The dealer line is on by default. Its "heuristic" tag is drawn either way (review, 2026-12-08): the toggle
+              // switches the line off and dims the dealer item, tag included; it is switched back on for the shot.
               const proj = await wp.locator('[data-testid="odte-projected-close"]').count();
               const noteOn = await wp.locator('[data-testid="odte-overlay-note"]').count();
+              const lineOn = await wp.locator('[data-testid="odte-proj-dealer"]').getAttribute("data-line").catch(() => null);
               await wp.locator('[data-testid="button-toggle-overlay"]').click();
               const noteOff = await wp.locator('[data-testid="odte-overlay-note"]').count();
+              const lineOff = await wp.locator('[data-testid="odte-proj-dealer"]').getAttribute("data-line").catch(() => null);
+              const dimOff = await wp.locator('[data-testid="odte-proj-dealer"]').evaluate((el) => Number(getComputedStyle(el).opacity)).catch(() => 1);
               await wp.locator('[data-testid="button-toggle-overlay"]').click();
-              const note = noteOn === 1 && noteOff === 0 && proj === 1 ? 1 : 0;
+              const note = noteOn === 1 && noteOff === 1 && lineOn === "on" && lineOff === "off" && dimOff < 1 && proj === 1 ? 1 : 0;
               await wp.locator('[data-testid="odte-forward-panel"]').screenshot({ path: "rep/demo/19-odte-wiener-402.png" });
               okW = !!cv && cv.height >= 300 && rows > 0 && /^±[0-9]/.test(sigma) && btns.every((h) => h >= 44) && !overflowX && note === 1;
-              detail = `chart ${cv ? Math.round(cv.width) + "x" + Math.round(cv.height) : "missing"}, ${rows} level rows, sigma ${sigma}, toggles ${btns.join("/")}px, centre block ${proj}, dealer note on/off ${noteOn}/${noteOff}, overflowX ${overflowX}`;
+              detail = `chart ${cv ? Math.round(cv.width) + "x" + Math.round(cv.height) : "missing"}, ${rows} level rows, sigma ${sigma}, toggles ${btns.join("/")}px, centre block ${proj}, dealer tag on/off ${noteOn}/${noteOff} (line ${lineOn}/${lineOff}, opacity off ${dimOff}), overflowX ${overflowX}`;
             } else {
               const why = panel ? (await wp.locator('[data-testid="odte-wiener-unavailable"]').innerText()).trim() : (await wp.locator('[data-testid="odte-forward-error"]').innerText()).trim();
               // Unavailable is only the honest answer between Friday's close and Monday's open (the
@@ -1066,9 +1070,20 @@ jobs:
           # Phone layout (owner's iPhone, 2026-12-07): the Chart tab's unusual-option-activity rows at 390, 768 and
           # 1232 px, the Models 3-month chart at 390 px, and every tab at 390 px with every section opened (a starved
           # text block or text over text fails; rep/demo/phone-sweep.json and crops). All three gate.
-          DEMO_BASE="$B" SCAN_OUT=rep/demo timeout 1500 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
+          # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C) is
+          # measured before and after in the same run. Informational: a base that does not serve is skipped.
+          BASE_DEMO_URL=""
+          if [ -f ../base/dist/index.cjs ]; then
+            (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
+            for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5074/api/health >/dev/null 2>&1 && BASE_DEMO_URL=http://127.0.0.1:5074 && break; sleep 1; done
+          fi
+          echo "base sample edition for the before count: ${BASE_DEMO_URL:-not served}"
+          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo timeout 1800 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
           grep -q '^FAIL' rep/demo/phone-scan.log && fail=1
           grep -q 'unusual option activity rows at 390px' rep/demo/phone-scan.log || { echo "FAIL phone layout scan did not run"; fail=1; }
+          grep -q 'heatseeker card words at 390px, word budget' rep/demo/phone-scan.log || { echo "FAIL heatseeker word budget did not run"; fail=1; }
+          # The worst-state cases (in session, closed, stale an hour) each print one line; all three must have run.
+          [ "$(grep -c 'heatseeker worst live state at 390px' rep/demo/phone-scan.log)" -ge 3 ] || { echo "FAIL heatseeker worst live state at 390px did not run (3 cases expected)"; fail=1; }
           pkill -f "dist/index.cjs" || true
           exit $fail
       - name: UX audit (every tab at six screen sizes)

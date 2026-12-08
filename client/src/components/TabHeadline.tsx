@@ -12,6 +12,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { TrendingUp, TrendingDown, Minus, AlertTriangle, Info, ChevronDown } from "lucide-react";
+import { useAiCard } from "@/components/AiContext";
+import { etTimeLabel } from "@shared/etTime";
 
 type Tab =
   | "signals" | "chart" | "models" | "heatseeker" | "tradedesk"
@@ -54,6 +56,11 @@ export default function TabHeadline({ tab, showExplainer = true }: Props) {
   // Collapsed to one line by default so tab content starts near the top;
   // the bullets and explainer open on tap.
   const [open, setOpen] = useState(false);
+  // On a tab with "Copy for AI" (AiContext.tsx) the headline and everything behind its tap go into the copied text.
+  useAiCard(data ? {
+    id: `headline-${tab}`, order: 0, title: "Tab headline", read: data.topLine, readAt: etTimeLabel(data.asOf) || null,
+    details: [data.subLine, ...(data.bullets ?? []), data.whatThisIs].filter((x): x is string => !!x),
+  } : null);
 
   if (isError) {
     // An honest answer: the summary did not load. Not a spinner that never ends.
