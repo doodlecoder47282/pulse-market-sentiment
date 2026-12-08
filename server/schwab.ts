@@ -331,7 +331,9 @@ function fingerprintPayload(data: any): string | undefined {
   try { return payloadFingerprint(serialize(data)); } catch { return undefined; }
 }
 type SchwabFetchOpts = { skipCache?: boolean; onAcquisition?: (metadata: EvidenceAcquisition) => void;
-  priority?: "interactive"; onBudgetBlocked?: () => void };
+  priority?: "interactive"; onBudgetBlocked?: () => void;
+  /** Serve a cached copy only when it was fetched no longer ago than this (still within the kind's TTL). */
+  maxAgeMs?: number };
 const _cache = new Map<string, CacheEntry>();
 // Eviction: an entry that can never be served again (schwabDataPolicy
 // cacheEntryUnservable) leaves the map. Keys carry expiry windows and date
@@ -462,6 +464,14 @@ export async function schwabFetchMeta(
   // Receipt observers and forced refreshes keep their own call.
   if (opts?.onAcquisition || opts?.skipCache || isDemoEdition()) return schwabFetchMetaOnce(path, params, opts);
   const key = schwabInflightKey(path, params);
+  // A caller with an age limit joins a shared call only when its answer is fresh enough; a call answered from an
+  // older copy is followed by one of its own (getQuotes maxAgeMs: the direction call's live read).
+  const limit = opts?.maxAgeMs;
+  const shared = limit != null ? _inflight.get(key) : undefined;
+  if (shared && limit != null) {
+    const r = await shared;
+    return r.freshness != null && Date.now() - r.freshness.asOfMs > limit ? schwabFetchMetaOnce(path, params, opts) : r;
+  }
   const running = _inflight.get(key);
   if (running) return running;
   const p = schwabFetchMetaOnce(path, params, opts).finally(() => { _inflight.delete(key); });
@@ -516,7 +526,7 @@ async function schwabFetchMetaOnce(
   // Fresh cache hit (younger than the TTL): real fetch time, not stale.
   if (!opts?.skipCache && ttl > 0) {
     const hit = _cache.get(cacheKey);
-    if (hit && hit.expiresAt > Date.now()) {
+    if (hit && hit.expiresAt > Date.now() && (opts?.maxAgeMs == null || Date.now() - hit.fetchedAt <= opts.maxAgeMs)) {
       return deliver({ data: hit.data, freshness: freshFreshness(hit.fetchedAt, kind, true), reason: null }, "cache_hit", hit.fetchedAt, hit.fingerprint);
     }
   }
@@ -910,7 +920,7 @@ let _futureKeysLogged = false;
 /** Get quotes for multiple symbols via Schwab. Returns empty array if not authenticated. */
 /** `restOnly`: skip the stream and read from REST (the off-exchange sampler needs the quote block's last trade
  *  with its venue code, which the stream path does not carry). */
-export async function getQuotes(symbols: string[], opts?: { restOnly?: boolean }): Promise<NormalizedQuote[]> {
+export async function getQuotes(symbols: string[], opts?: { restOnly?: boolean; /** A REST copy no older than this (ms). */ maxAgeMs?: number }): Promise<NormalizedQuote[]> {
   if (!symbols.length) return [];
   const futureRoots = symbols.filter(isFutureRoot);
   for (const f of futureRoots) _quoteRefusals.delete(f);
@@ -947,7 +957,7 @@ export async function getQuotes(symbols: string[], opts?: { restOnly?: boolean }
     return ordered([]);
   }
   try {
-    const meta = await schwabFetchMeta("marketdata/v1/quotes", { symbols: restSymbols.join(",") });
+    const meta = await schwabFetchMeta("marketdata/v1/quotes", { symbols: restSymbols.join(",") }, opts?.maxAgeMs != null ? { maxAgeMs: opts.maxAgeMs } : undefined);
     const data = meta.data;
     if (data && typeof data === "object") {
       const results: NormalizedQuote[] = [];

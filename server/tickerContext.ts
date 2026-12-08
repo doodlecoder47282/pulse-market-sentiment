@@ -18,7 +18,9 @@ import { settledDailyHistory } from "./settledHistory";
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
 const MARKET = "SPY";
 const TTL_MS = 60_000;
-const _cache = new Map<string, { ts: number; body: TickerContextResponse }>();
+// priceReadMs: when the quote behind the body was fetched (a REST copy's fetch time; a streamed quote is live
+// at the read), so a caller that needs a fresher price than the one-minute copy can ask for one.
+const _cache = new Map<string, { ts: number; priceReadMs: number; body: TickerContextResponse }>();
 
 export interface TickerContextResponse {
   state: "ok" | "demo" | "unavailable";
@@ -78,14 +80,17 @@ const sessionName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateSt
 const off = (symbol: string, state: TickerContextResponse["state"], reason: string): TickerContextResponse =>
   ({ state, symbol, reason, spot: null, priceTimeMs: null, priceDay: null, priorDay: null, chartLevels: [], strength: [], market: MARKET, afterHours: null, averageRange: null, macro: [] });
 
-export async function buildTickerContext(raw: string, nowMs: number = Date.now()): Promise<TickerContextResponse> {
+/** `priceMaxAgeMs`: reuse a held copy only when its quote was fetched no longer ago than this, and fetch a quote no
+ *  older than this (the direction call's live read: shared/tickerLean.ts LEAN_PRICE_FETCH_MAX_MS). */
+export async function buildTickerContext(raw: string, nowMs: number = Date.now(), opts?: { priceMaxAgeMs?: number }): Promise<TickerContextResponse> {
   const key = tickerSpelling(raw);
   if (editionFromEnv() === "demo") return off(key, "demo", "the demo edition's prices are made up");
   if (!KEY_OK.test(key)) return off(key, "unavailable", "not a ticker this can read");
+  const maxAge = opts?.priceMaxAgeMs;
   const hit = _cache.get(key);
-  if (hit && nowMs - hit.ts < TTL_MS) return hit.body;
+  if (hit && nowMs - hit.ts < TTL_MS && (maxAge == null || nowMs - hit.priceReadMs <= maxAge)) return hit.body;
 
-  const quotes = await getQuotes(key === MARKET ? [key] : [key, MARKET]);
+  const quotes = await getQuotes(key === MARKET ? [key] : [key, MARKET], maxAge != null ? { maxAgeMs: maxAge } : undefined);
   const find = (k: string) => quotes.find((x: any) => tickerSpelling(String(x?.symbol ?? "")) === k);
   const read = (q: any) => {
     const price = q ? (q.regularMarketLast ?? q.last) : null;
@@ -148,7 +153,9 @@ export async function buildTickerContext(raw: string, nowMs: number = Date.now()
     // An index against the fund that tracks it says nothing: no comparison for SPY or the S&P 500 index.
     chartLevels: levels, strength: key === MARKET || key === "$SPX" ? [] : strength, market: MARKET, afterHours, averageRange: averageRange(bars), macro,
   };
-  _cache.set(key, { ts: nowMs, body });
+  const q0: any = find(key);
+  const priceReadMs = q0?.feed === "rest" && typeof q0?.fetchedAtMs === "number" ? q0.fetchedAtMs : nowMs;
+  _cache.set(key, { ts: nowMs, priceReadMs, body });
   if (_cache.size > 200) _cache.delete(_cache.keys().next().value as string);
   return body;
 }

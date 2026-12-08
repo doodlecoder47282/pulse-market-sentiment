@@ -14,7 +14,7 @@ import { etDate, isRegularSessionOpen, nextTradingDay, sessionCloseMs, sessionOp
 import { tickerSpelling, hasListedOptions } from "../shared/tickerFlow";
 import { barDay } from "../shared/outlookRecord";
 import { livePlayRead, playGradeDue } from "../shared/playRecord";
-import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, type Lean, type LeanInput, type LeanOutcome } from "../shared/tickerLean";
+import { gradeLean, summarizeLeans, tickerLean, LEAN_GIVE_UP_DAYS, LEAN_PRICE_FETCH_MAX_MS, LEAN_SERVER_CACHE_MS, type Lean, type LeanInput, type LeanOutcome } from "../shared/tickerLean";
 import { historyRead, pastCalls, type HistoryRead, type PastCall } from "../shared/leanHistory";
 import { sectorFundOf } from "../shared/sectorFund";
 import { activeFlow } from "../shared/tickerFlow";
@@ -41,7 +41,9 @@ sqlite.exec(`
 /** Bumped when the rules or weights change, so a record is never read across two rule sets. */
 export const LEAN_RULES_VERSION = 4;
 const KEY_OK = /^\$?[A-Z][A-Z0-9.\/]{0,9}$/;
-const TTL_MS = 60_000;
+// 20 seconds (was 60): with the 20-second price read below and the card's one-minute ask, a healthy session
+// keeps the price behind a shown call inside the 2-minute live limit (shared/tickerLean.ts leanCacheAgeWorstMs).
+const TTL_MS = LEAN_SERVER_CACHE_MS;
 const _cache = new Map<string, { ts: number; body: TickerLeanResponse }>();
 
 export interface TickerLeanResponse {
@@ -147,7 +149,8 @@ export async function buildTickerLean(raw: string, nowMs: number = Date.now()): 
   const hit = _cache.get(key);
   if (hit && nowMs - hit.ts < TTL_MS) return hit.body;
 
-  const ctx = await buildTickerContext(key, nowMs);
+  // The price behind the call: a quote fetched no more than 20 seconds ago, not the context's one-minute copy.
+  const ctx = await buildTickerContext(key, nowMs, { priceMaxAgeMs: LEAN_PRICE_FETCH_MAX_MS });
   if (ctx.state !== "ok" || ctx.spot == null) return none("unavailable", ctx.reason ?? "no price for the ticker just now");
   const spot = ctx.spot;
 

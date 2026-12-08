@@ -296,6 +296,18 @@ export function leanPlain(l: Lean, name: string, live = true): LeanPlain {
 export const LEAN_LIVE_MAX_AGE_MS = 2 * 60_000;
 /** The strong look needs at least this many inputs read (of 14). Hand-set, not fitted to data. */
 export const LEAN_POSTER_MIN_READ = 8;
+
+// The age our own caching can add to the price behind a call, so a healthy session never trips the limit above.
+// Review, 2026-12-07: with a 60-second server cache on the call and another on the ticker context it read, a call
+// could arrive with a price about 2 minutes old and drop the strong look every minute with nothing stalled.
+/** The server holds a built call this long (server/tickerLean.ts). */
+export const LEAN_SERVER_CACHE_MS = 20_000;
+/** A call is built on a quote fetched no longer ago than this (server/tickerContext.ts priceMaxAgeMs; getQuotes maxAgeMs). */
+export const LEAN_PRICE_FETCH_MAX_MS = 20_000;
+/** In the session the card asks for the call this often (TickerReadCard.tsx). */
+export const LEAN_REFETCH_LIVE_MS = 60_000;
+/** The most our caching adds to the price's age before the card asks again: quote, server cache, the card's wait. */
+export const leanCacheAgeWorstMs = (): number => LEAN_PRICE_FETCH_MAX_MS + LEAN_SERVER_CACHE_MS + LEAN_REFETCH_LIVE_MS;
 /** The tap definition beside the counts: what the strong look needs, and which numbers are hand-set. */
 export const LEAN_STRONG_DEFINITION =
   `The large headline and the badge need all four: a score 30 points or more from 50; grade A (75% or more of the read weight agreeing); at least ${LEAN_POSTER_MIN_READ} of the 14 inputs read; and a live read, meaning the regular session is open and the price behind the call is no more than ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes old. The ${LEAN_POSTER_MIN_READ} inputs and the ${LEAN_LIVE_MAX_AGE_MS / 60_000} minutes are hand-set, not fitted to data or tested against what followed. Any other lean is shown smaller. Either way it is a score from stated rules, not a probability.`;
