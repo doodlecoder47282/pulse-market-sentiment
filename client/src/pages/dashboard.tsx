@@ -634,7 +634,7 @@ export default function Dashboard() {
           {/* Today, first thing on the opening tab: the plain read, the levels that matter and the projected path, before search or flow */}
           <div hidden={activeTab !== "signals"} className="mb-4" data-testid="today-block">
             {/* One "Copy for AI" for the tab: every card's read and Details as text for the owner's own AI (AiContext.tsx). */}
-            <div className="mb-2 flex justify-end"><AiContextButton testId="ai-context-copy-signals" /></div>
+            <div className="mb-2 ml-auto w-fit"><AiContextButton testId="ai-context-copy-signals" /></div>
             {/* Into the close (shared/intoClose.ts): from 60 minutes before the close the magnet and the priced band lead the tab; before that it is one quiet line under the card. */}
             <ErrorBoundary label="Into the close"><div className="mb-3 empty:hidden"><IntoCloseCard active={activeTab === "signals"} only="card" /></div></ErrorBoundary>
             <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => { openQuickDetails("heat-forward"); setActiveTab("heatseeker"); }} /></ErrorBoundary>

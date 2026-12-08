@@ -86,9 +86,9 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
   if (r.show === "line") {
     if (only === "card") return null;
     return (
-      <div className="px-1 text-xs text-muted-foreground" data-testid={`${testId}-line`} data-state={r.state} data-card={`${testId}-line`}>
+      <div className="flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground" data-testid={`${testId}-line`} data-state={r.state} data-card={`${testId}-line`}>
         <span className="rounded border border-border/50 px-1.5 py-0.5 text-[11px]" data-testid={`${testId}-line-chip`}>{intoCloseLineChip(r)}</span>
-        <CardDetails id={`${testId}-line`} lines={[r.read]} ai={{ title: "Into the close", order: 20, read: intoCloseLineChip(r), readAt: etTimeLabel(nowMs), states: [r.state === "no_session" ? "no session today" : "before the card's hour"] }} />
+        <CardDetails id={`${testId}-line`} className="!border-t-0 !pt-0 data-[open=1]:basis-full [&>button]:w-auto" lines={[r.read]} ai={{ title: "Into the close", order: 20, read: intoCloseLineChip(r), readAt: etTimeLabel(nowMs), states: [r.state === "no_session" ? "no session today" : "before the card's hour"] }} />
       </div>
     );
   }

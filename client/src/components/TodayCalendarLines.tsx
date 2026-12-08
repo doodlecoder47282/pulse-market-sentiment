@@ -23,10 +23,10 @@ export default function TodayCalendarLines({ active }: { active: boolean }) {
   const lines = [c.releases, c.earnings, c.missing, c.timesNote, c.timesDetail];
   if (c.state === "loading") return <CardDetails id="today-calendar" lines={[]} ai={{ title: "Today's calendar", order: 40, read: "not read yet: loading", states: ["loading"] }} />;
   return (
-    <div className="mt-1 space-y-0.5 px-1 text-xs text-muted-foreground" data-testid="today-calendar" data-state={c.state} data-card="today-calendar">
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground" data-testid="today-calendar" data-state={c.state} data-card="today-calendar">
       <p className={c.missing ? "text-amber-300" : undefined} data-testid="today-calendar-chip">{c.chip}</p>
       {/* The full lines, as they were (shared/todayCalendar.ts), one tap away. */}
-      <CardDetails id="today-calendar" lines={lines} ai={{
+      <CardDetails id="today-calendar" className="!border-t-0 !pt-0 data-[open=1]:basis-full [&>button]:w-auto" lines={lines} ai={{
         title: "Today's calendar", order: 40, read: c.chip,
         readAt: q.dataUpdatedAt ? `${etTimeLabel(q.dataUpdatedAt)} on ${etDate(q.dataUpdatedAt)}` : null,
         states: [c.state === "unavailable" ? "not read" : c.state === "none_today" ? "no release scheduled today" : c.state === "no_day" ? "no calendar for today" : null, c.missing].filter((x): x is string => !!x),
