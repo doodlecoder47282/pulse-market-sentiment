@@ -207,7 +207,10 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const plotL = axisW, plotR = Math.max(axisW + 40, box.w - gutter);
 
   // ── Header band: what the two sides are, the axis, then the envelope tags and the middle-range tag ──
-  const viewEndIso = viewEnd ?? null;
+  // The date the view's routes run to: the zoomed band's last session (the daily view's own date can still be
+  // today after the close, when the session drawn is the next one).
+  const zoomEndIso = fractal ? fractal.segments.find((sg) => sg.key === SEG_OF_VIEW[fractal.view])?.endIso ?? null : null;
+  const viewEndIso = zoomEndIso ?? viewEnd ?? null;
   const byWords = viewEndIso ? `by ${shortDay(viewEndIso)}` : "";
   const headLine = fractal
     ? `Left of now: real ${fractal.view === "daily" ? "30-minute" : fractal.view === "weekly" ? "daily" : fractal.view === "monthly" ? "weekly" : "monthly"} candles. Right: projected ranges from option prices, not prices. Time: labelled steps, not to scale.`

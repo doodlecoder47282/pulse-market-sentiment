@@ -19,10 +19,18 @@ const ms = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(
 const LABEL_PX = 13;
 const BOX = "#ef4444", LEG = "#22c55e", LINE = "#cbd5e1";
 
-/** Log-axis ticks: 1, 2 and 5 times powers of ten inside lo..hi (at most `max`). */
-function logTicks(lo: number, hi: number, max: number): number[] {
+/** Log-axis ticks: 1, 2 and 5 times powers of ten inside lo..hi (at most `max`); even round steps when the range holds fewer than three of those. */
+export function logTicks(lo: number, hi: number, max: number): number[] {
   const out: number[] = [];
   for (let e = Math.floor(Math.log10(lo)) - 1; e <= Math.ceil(Math.log10(hi)); e++) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (v >= lo && v <= hi) out.push(v); }
+  // A narrow range (a few years) can hold no 1-2-5 value: even steps of a round size are used instead.
+  if (out.length < 3) {
+    const raw = (hi - lo) / 4, pow = 10 ** Math.floor(Math.log10(raw));
+    const step = ([1, 2, 2.5, 5, 10].find((m) => m * pow >= raw) ?? 10) * pow;
+    const even: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) even.push(v);
+    return even;
+  }
   if (out.length <= max) return out;
   const step = Math.ceil(out.length / max);
   return out.filter((_, i) => i % step === 0);

@@ -363,9 +363,11 @@ for (const [mode, widths] of [["sample", [390, 1232]], ["fixture", [320, 390, 76
       const shot = await shoot(p, p.locator('[data-testid="batcave-years-block"]'), `${OUT}/25-models-years-${mode}-${width}.png`);
       const chartH = Math.round(await p.locator('[data-testid="batcave-years-chart"]').evaluate((el) => el.getBoundingClientRect().bottom - el.closest('[data-testid="batcave-years-block"]').getBoundingClientRect().top));
       const px = litShare(shot, 0, chartH);
-      const base0 = g.found && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && g.yLegs >= 1 && px.share >= 0.02 && /^[A-Z][a-z]+ \d+, \d{4} to [A-Z][a-z]+ \d+, \d{4}, [\d,]+ daily closes/.test(span) && /sideways stretch/.test(counts);
+      // At least three price ticks on the log axis besides the note and the year ticks (a 3-year span drew none, CI 2026-12-07).
+      const priceTicks = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="batcave-years-chart"] svg text')).map((t) => (t.textContent || "").trim()).filter((x) => /^[\d,.]+$/.test(x) && !/^(19|20)\d\d$/.test(x)).length);
+      const base0 = priceTicks >= 3 && g.found && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && g.yLegs >= 1 && px.share >= 0.02 && /^[A-Z][a-z]+ \d+, \d{4} to [A-Z][a-z]+ \d+, \d{4}, [\d,]+ daily closes/.test(span) && /sideways stretch/.test(counts);
       const ok = mode === "fixture" ? base0 && g.yBoxes >= 2 && g.yLegs >= 2 && g.yTurns >= 4 && g.yLabels >= 2 : base0;
-      console.log(`${ok ? "PASS" : "FAIL"} models years zoom (${mode}) at ${width}px: ` + JSON.stringify({ ...g, span, counts: counts.slice(0, 220), litShare: Number(px.share.toFixed(4)) }));
+      console.log(`${ok ? "PASS" : "FAIL"} models years zoom (${mode}) at ${width}px: ` + JSON.stringify({ ...g, priceTicks, span, counts: counts.slice(0, 220), litShare: Number(px.share.toFixed(4)) }));
       if (!ok) failed = true;
       await ctx0.close();
     } catch (e) { failed = true; console.log(`FAIL models years zoom (${mode}) at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }

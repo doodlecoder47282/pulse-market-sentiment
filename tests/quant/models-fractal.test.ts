@@ -249,3 +249,11 @@ test("wiring: the chart draws the nested horizons, the routes and the boxes; the
   const srv = readFileSync(new URL("../../server/modelFractal.ts", import.meta.url), "utf8");
   assert.match(srv, /ratio = spx \/ spy/, "SPY areas converted by the live ratio, never a fixed 10");
 });
+
+test("a level sitting on the price is neither a turn nor an edge of the middle range (CI, 2026-12-07: a 0.0% box)", () => {
+  const lv = [{ kind: "dominantMag", price: 7331 }, { kind: "recent:pdh", price: 7330 }, { kind: "callWall", price: 7350 }, { kind: "putWall", price: 7318 }];
+  const box = chopBox(7330, lv, { bull: 7351, bear: 7309 })!;
+  assert.deepEqual([box.lo, box.hi], [7318, 7350]);
+  const [bull] = pivotRoutes(7330, lv, { bull: 7351, base: 7330, bear: 7309 });
+  assert.deepEqual(bull.stops.map((s) => s.price), [7330, 7350, 7351]);
+});

@@ -13,7 +13,7 @@ import {
   STRETCH_X, UPSIDE_TARGET_X, VANNA_FLIP_SIGMAS, WALL_BAND_PCT,
 } from "./modelLevelRules";
 import { AREAS_RULES_VERSION, CLEAR_PCT, JOIN_SHARE, MAX_AREA_PCT, MIN_OTHER_SESSIONS, STEP_PCT, UNUSUAL_MULTIPLE } from "./volumeAreas";
-import { MIDDLE_HALF_Z, ROUTE_MAX_STOPS, ROUTE_MIN_GAP_SHARE } from "./modelFractal";
+import { AT_PRICE_SHARE, MIDDLE_HALF_Z, ROUTE_MAX_STOPS, ROUTE_MIN_GAP_SHARE } from "./modelFractal";
 import { QUARTERLY_MEAN_REVERSION_DAMP, RESIDUAL_SESSION_FACTOR } from "./horizonExpectedMove";
 import { LEVEL_RECORD_RULES } from "./levelRecord";
 
@@ -129,8 +129,8 @@ export const DERIVATIONS: Derivation[] = [
   {
     id: "routes", names: ["BULL ROUTE", "BASE ROUTE", "BEAR ROUTE", "MIDDLE RANGE"], group: "ranges and routes",
     inputs: "The levels above (option levels, pivots, recent highs and lows, volume areas) and the view's priced move.",
-    rule: `Bull: from the price to the nearest level above, then to levels at least ${pct(ROUTE_MIN_GAP_SHARE).replace("%", "")} percent of the move further on (at most ${ROUTE_MAX_STOPS}), then to the top of the priced move. Bear: the same downward. Base: to the nearest level above, the nearest level below, and back to the price; the box between those two is the middle range, with the option-implied chance of a close inside it. A drawn route through the model's levels, not a forecast: the spacing in time says nothing about when.`,
-    handSet: `The ${pct(ROUTE_MIN_GAP_SHARE)} spacing and the ${ROUTE_MAX_STOPS}-stop limit are hand-set.`,
+    rule: `Bull: from the price to the nearest level above, then to levels at least ${pct(ROUTE_MIN_GAP_SHARE).replace("%", "")} percent of the move further on (at most ${ROUTE_MAX_STOPS}), then to the top of the priced move. Bear: the same downward. Base: to the nearest level above, the nearest level below, and back to the price; the box between those two is the middle range, with the option-implied chance of a close inside it. A level within ${pct(AT_PRICE_SHARE)} of the move from the price counts as at the price and is skipped. A drawn route through the model's levels, not a forecast: the spacing in time says nothing about when.`,
+    handSet: `The ${pct(ROUTE_MIN_GAP_SHARE)} spacing, the ${pct(AT_PRICE_SHARE)} "at the price" distance and the ${ROUTE_MAX_STOPS}-stop limit are hand-set.`,
     readFrom: "none", record: null,
   },
 ];

@@ -357,6 +357,11 @@ export interface Route { kind: "bull" | "base" | "bear"; stops: RouteStop[]; leg
 export const ROUTE_MIN_GAP_SHARE = 0.25;
 /** At most this many levels on a route before its end. Hand-set. */
 export const ROUTE_MAX_STOPS = 3;
+/**
+ * A level closer to the price than this share of the move is "at the price": no route turns there and it is not
+ * an edge of the middle range (seen in CI, 2026-12-07: a box between 7,330 and 7,331, 0.0% wide). Hand-set.
+ */
+export const AT_PRICE_SHARE = 0.05;
 
 function legsOf(prices: RouteStop[], ref: number): RouteLeg[] {
   const out: RouteLeg[] = [];
@@ -372,7 +377,7 @@ function legsOf(prices: RouteStop[], ref: number): RouteLeg[] {
  */
 export function pivotRoutes(spot: number, levels: readonly RouteLevel[], ends: { bull: number; base: number; bear: number }): Route[] {
   const move = Math.max(ends.bull - spot, spot - ends.bear);
-  const usable = levels.filter((l) => fin(l.price) && l.price > ends.bear && l.price < ends.bull && Math.abs(l.price - spot) > 1e-9);
+  const usable = levels.filter((l) => fin(l.price) && l.price > ends.bear && l.price < ends.bull && Math.abs(l.price - spot) > Math.max(1e-9, AT_PRICE_SHARE * move));
   const pick = (dir: 1 | -1): RouteStop[] => {
     const side = usable.filter((l) => (l.price - spot) * dir > 0).sort((a, b) => (a.price - b.price) * dir);
     const out: RouteStop[] = [];
@@ -397,7 +402,8 @@ export function pivotRoutes(spot: number, levels: readonly RouteLevel[], ends: {
 export interface ChopBox { lo: number; hi: number; loKind: string; hiKind: string; widthPct: number }
 /** The middle range: the nearest level above and below the price, both inside the priced move. */
 export function chopBox(spot: number, levels: readonly RouteLevel[], ends: { bull: number; bear: number }): ChopBox | null {
-  const inside = levels.filter((l) => fin(l.price) && l.price > ends.bear && l.price < ends.bull);
+  const move = Math.max(ends.bull - spot, spot - ends.bear);
+  const inside = levels.filter((l) => fin(l.price) && l.price > ends.bear && l.price < ends.bull && Math.abs(l.price - spot) > AT_PRICE_SHARE * move);
   const hi = inside.filter((l) => l.price > spot).sort((a, b) => a.price - b.price)[0];
   const lo = inside.filter((l) => l.price < spot).sort((a, b) => b.price - a.price)[0];
   if (!hi || !lo) return null;
