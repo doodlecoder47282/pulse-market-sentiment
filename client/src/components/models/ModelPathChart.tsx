@@ -220,7 +220,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const past = fractal?.past ?? [];
   const xNow = fractal ? xNowOf(plotL, plotR, past.length > 0) : plotL + 10;
   const futureR = plotR - 10;
-  const axis = fractal ? stepXs(fractal.segments, xNow + 4, futureR) : { steps: [], bands: [] };
+  const axis: ReturnType<typeof stepXs> = fractal ? stepXs(fractal.segments, xNow + 4, futureR) : { steps: [], bands: [] };
   const zoomSeg = fractal ? SEG_OF_VIEW[fractal.view] : null;
   const zoomBand = axis.bands.find((b) => b.key === zoomSeg) ?? axis.bands[axis.bands.length - 1] ?? null;
   const xEnd = fractal && zoomBand ? zoomBand.x1 : plotL + 10 + (plotR - plotL - 26);
@@ -315,10 +315,14 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const pastTicks = past.map((c, i) => ({ t: i, text: axisTickLabel(c.label) }));
   const pastIdx = new Set(xTickIndexes(pastTicks.length, pastW, Math.max(0, ...pastTicks.map((t) => t.text.length)) * 6.4 + 8));
   const tickW = (s: string) => s.length * 6.2 + 4;
-  const tickItems = fractal
+  type Tick = { x: number; w: number; text: string; priority: number };
+  const tickItems: Tick[] = fractal
     ? [
       { x: xNow, w: tickW("NOW"), text: "NOW", priority: 0 },
-      ...axis.bands.map((b, i) => ({ x: b.x1, w: tickW(b.key === "day" ? (axis.steps.find((s) => s.seg === "day")?.label ?? "") : shortDay(b.endIso)), text: b.key === "day" ? (axis.steps.filter((s) => s.seg === "day").slice(-1)[0]?.label ?? "") : shortDay(b.endIso), priority: 1 + (axis.bands.length - i) })),
+      ...axis.bands.map((b, i) => {
+        const text = shortDay(b.endIso);
+        return { x: b.x1, w: tickW(text), text, priority: 1 + (axis.bands.length - i) };
+      }),
       ...axis.steps.map((s, i) => ({ x: s.x1, w: tickW(s.label), text: s.label, priority: 10 + i })),
       ...past.map((c, i) => (pastIdx.has(i) ? { x: candleX(i), w: tickW(pastTicks[i].text), text: pastTicks[i].text, priority: 30 + (past.length - i) } : null)).filter(Boolean) as Array<{ x: number; w: number; text: string; priority: number }>,
     ]
@@ -345,7 +349,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     return { r, pts };
   });
   // Leg labels in the plot (wide screens): "+0.3%" at each leg's middle, kept off each other and off the gutter.
-  const legLabels = !phone && fractal ? placeLabels(
+  const legLabels: ReturnType<typeof placeLabels> = !phone && fractal ? placeLabels(
     routeGeo.flatMap(({ r, pts }) => r.legs.map((lg, i) => {
       const a = pts[i], b = pts[i + 1];
       const text = i === r.legs.length - 1 && r.kind !== "base" ? `${pctText(r.totalPct)} ${byWords}`.trim() : pctText(lg.pct);
