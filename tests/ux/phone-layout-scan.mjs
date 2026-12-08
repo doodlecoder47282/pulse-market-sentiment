@@ -100,9 +100,42 @@ function injectQuarterly(h) {
   }
 }
 
+// The live 0DTE tracker (Heatseeker) draws its controls only while it streams, in the session. Outside it the sweep
+// saw the idle card and never the controls (the "Size of buy to flag" label squeezed to 70 px showed up only in
+// session runs). So when the server's snapshot is not streaming, the sweep is given a streaming one built around its
+// price: the same controls and table at any time of day. A streaming snapshot is passed through as it is.
+async function routeLiveTracker(ctx) {
+  await ctx.route((u) => new URL(u).pathname === "/api/odte-tracker", async (r) => {
+    let d = null;
+    try { const res = await r.fetch(); d = await res.json(); } catch { d = null; }
+    if (d && d.connected && Array.isArray(d.contracts) && d.contracts.length) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
+    const spot = Number.isFinite(d?.spot) && d.spot > 0 ? d.spot : 7330;
+    const now = Date.now(), expiry = new Date(now).toISOString().slice(0, 10), atm = Math.round(spot / 5) * 5;
+    const contracts = [];
+    for (const k of [-10, -5, 0, 5, 10]) for (const side of ["call", "put"]) {
+      const strike = atm + k, last = Math.max(0.5, 6 - Math.abs(k) * 0.3 + (side === "put" ? 0.4 : 0));
+      const volume = 400 + Math.abs(k) * 37, deltaVol = 20 + Math.abs(k);
+      contracts.push({ key: `SPXW_${strike}${side === "call" ? "C" : "P"}_${expiry}`, symbol: "$SPX", strike, side, expiry, bid: last - 0.1, ask: last + 0.1, mid: last, last, prevLast: last - 0.05,
+        volume, deltaVol, openInterest: 1200 + Math.abs(k) * 50, notional: Math.round(deltaVol * last * 100), classification: k === 0 ? "buy" : k > 0 ? "neutral" : "sell", buyFlag: k === 0, distance: strike - spot, lastTradeTime: now - 30000 });
+    }
+    const body = { asOf: now, symbol: d?.symbol ?? "$SPX", spot, expiry, dte: 0, contracts, events: [], tracked: [], connected: true, note: "sample: streaming state for the layout sweep" };
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+}
+
+// A route handler still awaiting route.fetch() when its context closes throws TargetClosedError, and an error thrown
+// in a route handler is not caught by anything here: it ended the phone-heatseeker shard once, after its 390 and 1232
+// px runs had passed (a worst-state fixture's /api/odte/forward fetch was in flight when heatCards closed the context).
+// So every context is closed with its routes removed first, not waiting for handlers in flight and ignoring their errors.
+async function closeCtx(ctx) {
+  await ctx.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+  await ctx.close().catch(() => {});
+}
+
 async function open(vp, routeFlow, routeModels = false) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   if (routeFlow) await ctx.route("**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FLOW_SAMPLE) }));
+  if (routeFlow) await routeLiveTracker(ctx);
   if (routeModels) await ctx.route((u) => new URL(u).pathname === "/api/models", async (r) => {
     const res = await r.fetch();
     let body = await res.text();
@@ -251,7 +284,7 @@ if (PARTS.has("A")) for (const [name, vp] of [["phone", { width: 390, height: 84
     console.log(`${ok ? "PASS" : "FAIL"} unusual option activity rows at ${vp.width}px: ${m.rows.length} rows, heights ${m.rows.map((r) => Math.round(r.height)).join("/")}px, starved ${verdicts.reduce((s, v) => s + v.starved.length, 0)}, overlaps ${verdicts.reduce((s, v) => s + v.overlaps.length, 0)}, too tall ${verdicts.filter((v) => v.tooTall).length}, off right ${offRight}, overflowX ${m.overflowX}, groups ${rowCtx.groups.join(">")}, ticker and price on rows ${ctxOk}, tiers ${tiersOk}${bad.length ? " " + JSON.stringify(bad.slice(0, 3)) : ""}`);
     if (!tiersOk) console.log("  tiers seen: " + JSON.stringify({ summary: rowCtx.summary, rules: rowCtx.rules.slice(0, 60), toggle: rowCtx.toggle, rows: rowCtx.tierLines }));
     if (!ok) failed = true;
-    await ctx.close();
+    await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL unusual option activity rows at ${vp.width}px: ` + String((e && e.message) || e).split("\n")[0]); }
 }
 
@@ -304,7 +337,7 @@ if (PARTS.has("A2")) try {
   console.log(`${ok ? "PASS" : "FAIL"} models path chart at 390px, 3-month view: ` + JSON.stringify({ ...g, built, injected, chartLitShare: Number(px.share.toFixed(4)), shot: `${px.w}x${px.h}`, noteGap }));
   console.log("models note on that view: " + note.slice(0, 900));
   if (!ok) failed = true;
-  await ctx.close();
+  await closeCtx(ctx);
 } catch (e) { failed = true; console.log("FAIL models path chart at 390px (3-month view): " + String((e && e.message) || e).split("\n")[0]); }
 
 // ── Part A3: the nested-horizon chart on every view, and the years zoom ──────
@@ -451,7 +484,7 @@ if (PARTS.has("A3")) for (const [view, widths] of [["daily", [390, 1232]], ["wee
         && g.gutterLines > 0 && g.gutterOut === 0 && g.routeHits === 0;
       console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)) }));
       if (!ok) failed = true;
-      await ctx.close();
+      await closeCtx(ctx);
     } catch (e) { failed = true; console.log(`FAIL models nested chart, ${view} view at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
   }
 }
@@ -479,7 +512,7 @@ if (PARTS.has("A3")) for (const [mode, widths] of [["sample", [390, 1232]], ["fi
       const ok = mode === "fixture" ? base0 && g.yBoxes >= 2 && g.yLegs >= 2 && g.yTurns >= 4 && g.yLabels >= 2 : base0;
       console.log(`${ok ? "PASS" : "FAIL"} models years zoom (${mode}) at ${width}px: ` + JSON.stringify({ ...g, priceTicks, span, counts: counts.slice(0, 220), litShare: Number(px.share.toFixed(4)) }));
       if (!ok) failed = true;
-      await ctx0.close();
+      await closeCtx(ctx0);
     } catch (e) { failed = true; console.log(`FAIL models years zoom (${mode}) at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
   }
 }
@@ -583,11 +616,19 @@ async function heatCards(vp, server, tag, fixture = null) {
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
   await gotoTab(p, "heatseeker");
   await p.waitForTimeout(6000);
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 4; pass++) {
     const closed = p.locator('[role="tabpanel"][data-state="active"] [data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible');
     const n = await closed.count().catch(() => 0);
     if (!n) break;
-    for (let k = 0; k < n; k++) await closed.first().click({ timeout: 5000 }).catch(() => {});
+    // Every toggle of this pass, each held as a handle: with `closed.first()` a toggle that could not be clicked
+    // (covered by the tab bar, say) stayed first and took every later try, so the sections under it stayed shut (in
+    // session at 390 px the Wiener map's section never opened: "odte-forward missing"). A toggle the pointer cannot
+    // reach is opened with a DOM click instead.
+    const handles = await closed.elementHandles().catch(() => []);
+    for (const h of handles) {
+      await h.click({ timeout: 3000 }).catch(() => h.evaluate((x) => x.click()).catch(() => {}));
+      await h.dispose().catch(() => {});
+    }
     await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(2500);
   }
@@ -650,7 +691,7 @@ async function heatCards(vp, server, tag, fixture = null) {
     }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
     copied = copy.dom ?? null;
   }
-  await ctx.close();
+  await closeCtx(ctx);
   return { rows, outside: Math.max(0, wordCount(m.panelText) - cardWords), panelWords: wordCount(m.panelText), overflowX: m.overflowX, copied, copy };
 }
 const wordRows = {};
@@ -873,7 +914,7 @@ async function signalsCards(vp, server, tag, fixture = null) {
   }, SIG_GROUPS);
   } catch (e) {
     await p.screenshot({ path: `${OUT}/26-signals-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
-    await ctx.close();
+    await closeCtx(ctx);
     throw e;
   }
   await p.evaluate(() => window.scrollTo(0, 0));
@@ -888,7 +929,7 @@ async function signalsCards(vp, server, tag, fixture = null) {
       return { dom: el ? el.getAttribute("data-ai-copied") : null, path: el ? el.getAttribute("data-ai-path") : null, label: el ? el.textContent.trim() : null };
     }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
   }
-  await ctx.close();
+  await closeCtx(ctx);
   const rows = m.cards.map((c) => ({ id: c.id, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
   const groups = Object.fromEntries(Object.entries(m.groups).map(([k, t]) => [k, { words: wordCount(t), text: t.slice(0, 300) }]));
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, mainWords: wordCount(m.mainText), groups, overflowX: m.overflowX, copy };
@@ -952,10 +993,15 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
         const closed = p.locator('[data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible, [data-testid^="toggle-leaders-laggards-"]:visible:not([data-scan-opened])');
         const n = await closed.count().catch(() => 0);
         if (!n) break;
+        // Each toggle is taken as a handle before it is marked: a locator is resolved again at every call, and the
+        // mark takes the toggle out of the locator's set, so marking then clicking `closed.first()` had clicked the
+        // next toggle and left this one shut (every other toggle stayed closed: 2 of 5 on Outlook).
         for (let k = 0; k < n; k++) {
-          const el = closed.first();
-          await el.evaluate((x) => x.setAttribute("data-scan-opened", "1")).catch(() => {});
-          await el.click({ timeout: 5000 }).catch(() => {});
+          const h = await closed.first().elementHandle({ timeout: 2000 }).catch(() => null);
+          if (!h) break;
+          await h.evaluate((x) => x.setAttribute("data-scan-opened", "1")).catch(() => {});
+          await h.click({ timeout: 5000 }).catch(() => h.evaluate((x) => x.click()).catch(() => {}));
+          await h.dispose().catch(() => {});
           entry.opened++;
         }
         await p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
@@ -964,11 +1010,13 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
       // Other collapsibles in the page body (row expanders, "more" lines, the regime headline): one pass, bounded.
       const others = p.locator('main button[aria-expanded="false"]:not([aria-haspopup]):not([data-testid^="quick-details-toggle-"]):visible');
       const nOthers = Math.min(40, await others.count().catch(() => 0));
+      // The same here: the mark takes the button out of `others`, so the button is held as a handle while it is clicked.
       for (let k = 0; k < nOthers; k++) {
-        const el = others.nth(0);
-        if (!(await el.count().catch(() => 0))) break;
-        await el.evaluate((x) => x.setAttribute("aria-haspopup", "scan-tried")).catch(() => {});
-        await el.click({ timeout: 3000 }).catch(() => {});
+        const h = await others.first().elementHandle({ timeout: 2000 }).catch(() => null);
+        if (!h) break;
+        await h.evaluate((x) => x.setAttribute("aria-haspopup", "scan-tried")).catch(() => {});
+        await h.click({ timeout: 3000 }).catch(() => h.evaluate((x) => x.click()).catch(() => {}));
+        await h.dispose().catch(() => {});
         entry.expanders = (entry.expanders ?? 0) + 1;
       }
       if (nOthers) await p.waitForTimeout(1500);
@@ -1045,7 +1093,7 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
     for (const s of entry.starved.slice(0, 12)) console.log(`  starved ${s.width}px x ${s.lines} lines in [${s.in}] <${s.tag}> "${s.text.slice(0, 70)}"`);
     for (const o of entry.overlaps.slice(0, 12)) console.log(`  overlap in [${o.in}] "${o.a}" x "${o.b}"`);
   }
-  await ctx.close();
+  await closeCtx(ctx);
 } catch (e) { if (GATE) failed = true; console.log(`${GATE ? "FAIL" : "NOTE"} phone sweep at ${W}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("B")) writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
 await b.close();
