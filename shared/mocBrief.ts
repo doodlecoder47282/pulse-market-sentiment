@@ -11,6 +11,9 @@
 //    (server/eodEnhancer.ts).
 // 5. (2026-12-07, follow-up) A play whose spread cannot fit inside the move still priced is not printed and not saved
 //    (spreadGate); the enhancers' text check skips counts ("6,000 contracts") and reads "7.4k" prices.
+// 6. (2026-12-07, second follow-up) Both spread strikes sit on the listed strike grid (spreadStrikes), the fit is
+//    judged on those strikes and carried with the structure (a credit spread's short strike rounds away from the
+//    price, so never through the wall it fades); the text check skips "6,500 0DTE contracts" and "7k".
 // Pure, no I/O.
 import { etDate, sessionCloseMs } from "./exchangeCalendar";
 import { etTime } from "./etTime";
@@ -146,7 +149,10 @@ export function stopText(side: "above" | "below", price: number, what: string | 
  * the index, so dates and times are left alone, or a "7.4k" / "7.41K" figure) that lies past the move still priced
  * gets a note after the text: "7,412 mentioned above lies 200 points past the move still priced." The text itself
  * is not changed. Unchanged when the move was not read. A number followed by contracts, shares, lots, trades or the
- * word "traded" is a count, not a price, and is skipped: "6,000 contracts at the 7200 strike" checks 7200 only.
+ * word "traded" is a count, not a price, and is skipped: "6,000 contracts at the 7200 strike" checks 7200 only. Before
+ * contracts, shares or lots one word may stand between ("6,500 0DTE contracts"), unless that word is strike, call or
+ * put ("7,300 calls" names the strike); trades and traded count only directly after the number ("7,260 was traded" is
+ * checked). A thousands figure needs its decimal ("7.4k"); a bare "7k" is skipped.
  */
 export function flagPastMove(text: string, spot: number, move: number | null | undefined): string {
   if (!text || !okNum(spot) || !okNum(move)) return text;
@@ -163,10 +169,12 @@ export function flagPastMove(text: string, spot: number, move: number | null | u
   return `${text.trimEnd()}\n\n**Checked against the move still priced:**\n${notes.join("\n")}`;
 }
 /**
- * A price in free text: "7,412", "7412", "7395.5" (groups 1 and 2) or "7.4k", "7.41K" (group 3, in thousands).
- * Not part of a longer number on either side, and not followed by a word that makes it a count.
+ * A price in free text: "7,412", "7412", "7395.5" (groups 1 and 2) or "7.4k", "7.41K" (group 3, in thousands; the
+ * decimal is required, so "7k" is not read). Not part of a longer number on either side, and not followed by a word
+ * that makes it a count: contracts, shares or lots directly or after one other word that is not strike, call or put;
+ * trades or traded only directly ("7,260 was traded" and "7,300 level trades" name prices).
  */
-const PRICE_IN_TEXT = /(?<![\d.])(?<!\d,)(?:(\d{1,2},\d{3}|\d{4})(\.\d+)?(?!\d)(?!,\d)(?!\.\d)|(\d{1,2}(?:\.\d{1,3})?)[kK](?![A-Za-z\d]))(?!\s*(?:contracts?|shares?|lots?|trades?|traded)\b)/gi;
+const PRICE_IN_TEXT = /(?<![\d.])(?<!\d,)(?:(\d{1,2},\d{3}|\d{4})(\.\d+)?(?!\d)(?!,\d)(?!\.\d)|(\d{1,2}\.\d{1,3})[kK](?![A-Za-z\d]))(?!\s*(?:(?:(?!(?:strikes?|calls?|puts?)\b)[A-Za-z\d][\w-]*\s+)?(?:contracts?|shares?|lots?)|trades?|traded)\b)/gi;
 
 /**
  * The far strike of a spread held to the move still priced. `near` is the strike at the level, `far` the one
@@ -182,19 +190,57 @@ export function farStrikeInMove(near: number, far: number, spot: number, move: n
   return (up ? capped > near : capped < near) ? capped : null;
 }
 
-/** "SPX 7200/7210 call debit spread (7,412, the far strike the picker named, lies 200 points past the move still priced)". */
-export function spreadInMove(kind: "debit" | "credit", near: number, far: number, side: "call" | "put", spot: number, move: number | null | undefined): string {
-  const f = farStrikeInMove(near, far, spot, move);
-  if (f == null) return `no ${side} spread with both strikes inside the move still priced (about ${pts(move as number)})`;
-  const base = `SPX ${near.toFixed(0)}/${f.toFixed(0)} ${side} ${kind} spread`;
-  if (f === far) return base;
-  const over = pointsPastMove(far, spot, move);
-  return `${base} (far strike held inside the move still priced; ${over != null ? `${whole(far)}, the far strike the picker named, lies ${pastMovePhrase(over)}` : `the picker named ${whole(far)}`})`;
+/**
+ * A vertical spread's two strikes on the listed strike grid, held to the move still priced (review of 2026-12-07,
+ * second follow-up). Seen in review: the call wall at 7,203 printed and saved "SPX 7203/7205 call credit spread", and
+ * SPX lists no 7,203 strike. `step` is the listed strike increment (5 points for SPX near the money,
+ * server/schwabDataPolicy.ts strikeSpacingFor). How the near strike is rounded depends on the spread:
+ *  - debit: toward the price (down for a spread that runs up, up for one that runs down), the side that keeps the
+ *    spread inside the move still priced;
+ *  - credit: away from the price (a call strike up, a put strike down). The short strike of a credit spread at a wall
+ *    is never rounded through the wall the play fades: rounded down, the call wall at 7,203 gave a short 7,200 call,
+ *    3 points in the money at its own trigger ("tag of call wall 7203").
+ * The far strike is rounded the same way as the near one, at least one step beyond it, then held inside the move
+ * (farStrikeInMove). The fit is judged on these rounded strikes: `fits` is false, and `far` null, when no listed
+ * pair fits (the call wall at 7,203 with SPX at 7,200 and 8 points priced: 7205/7210 runs past the 7,208 edge, so
+ * the play is withheld). When the move was not read the strikes are only rounded.
+ */
+export interface SpreadStrikes { near: number; far: number | null; fits: boolean; /** The far strike on the grid before it was held inside the move. */ farOnGrid: number }
+export function spreadStrikes(kind: "debit" | "credit", near: number, far: number, spot: number, move: number | null | undefined, step = 5): SpreadStrikes {
+  const s = Number.isFinite(step) && step > 0 ? step : 5;
+  const up = far > near;
+  // A hair of slack so 7205 / 5 reads as 1441 and not 1440.9999.
+  const down = (x: number) => Math.floor(x / s + 1e-9) * s, upTo = (x: number) => Math.ceil(x / s - 1e-9) * s;
+  // A spread that runs up rounds down when it is a debit (toward the price) and up when it is a credit (away from it).
+  const r = (x: number) => (up === (kind === "debit") ? down(x) : upTo(x));
+  const n = r(near);
+  const f = up ? Math.max(r(far), n + s) : Math.min(r(far), n - s);
+  const held = farStrikeInMove(n, f, spot, move, s);
+  return { near: n, far: held, fits: held != null, farOnGrid: f };
 }
 
-/** Whether a vertical spread from `near` toward `far` has both strikes inside the move still priced (spreadInMove prints one). True when the move was not read: the play is withheld then anyway. */
-export function spreadFitsMove(near: number, far: number, spot: number, move: number | null | undefined): boolean {
-  return farStrikeInMove(near, far, spot, move) != null;
+/**
+ * "SPX 7200/7210 call debit spread (far strike held inside the move still priced; 7,412, the far strike the picker
+ * named, lies 200 points past the move still priced)", with whether a listed strike pair fits inside the move. The
+ * fit travels with the structure, so a play built on it is gated on the flag, not on the words.
+ */
+export function verticalSpread(kind: "debit" | "credit", near: number, far: number, side: "call" | "put", spot: number, move: number | null | undefined, step = 5): { text: string; fits: boolean } {
+  const k = spreadStrikes(kind, near, far, spot, move, step);
+  if (k.far == null) return { text: `no ${side} spread with both strikes inside the move still priced (about ${pts(move as number)})`, fits: false };
+  const base = `SPX ${k.near.toFixed(0)}/${k.far.toFixed(0)} ${side} ${kind} spread`;
+  if (k.far === k.farOnGrid) return { text: base, fits: true };
+  const over = pointsPastMove(far, spot, move);
+  return { text: `${base} (far strike held inside the move still priced; ${over != null ? `${whole(far)}, the far strike the picker named, lies ${pastMovePhrase(over)}` : `the picker named ${whole(far)}`})`, fits: true };
+}
+
+/** The words of verticalSpread. */
+export function spreadInMove(kind: "debit" | "credit", near: number, far: number, side: "call" | "put", spot: number, move: number | null | undefined, step = 5): string {
+  return verticalSpread(kind, near, far, side, spot, move, step).text;
+}
+
+/** Whether a vertical spread from `near` toward `far` has a listed strike pair inside the move still priced (spreadStrikes). True when the move was not read: the play is withheld then anyway. */
+export function spreadFitsMove(kind: "debit" | "credit", near: number, far: number, spot: number, move: number | null | undefined, step = 5): boolean {
+  return spreadStrikes(kind, near, far, spot, move, step).fits;
 }
 
 /** "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern)." `readAt` as shared/mocPlay.ts moveReadAt says it. */
