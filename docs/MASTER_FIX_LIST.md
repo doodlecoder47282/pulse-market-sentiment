@@ -33,6 +33,41 @@ morning levels were graded; measuring the Signals trim (#253).
 Not to be reused: the 0 to 100 "stack health" score in `server/mtfStack.ts` (hand-set bands), and the Outlook
 card's dropped positioning score.
 
+## 2026-12-07, 9:40 PM ET: the price physics engine, first build (SPX), in testing
+
+Owner, 9:18 PM ET: "lets run it with physics spec ... we need A1 calcs and logic". Built from
+`docs/PHYSICS_ENGINE_SPEC.md` (PR #331, head 8e201e7c, section 8 included), applied to SPX first. Branch
+`feat/physics-engine`. The Models chart's main ranges stay option-priced; the engine shows next to them,
+tagged "in testing" with its history score, until it beats its baseline on history.
+
+| ID | What | Status |
+|---|---|---|
+| PE1 | Data: SPX daily bars from Schwab (20, then 15, then 10 years asked; the longest answer kept and its span stated on screen), SPY daily volume for the terrain test. Stored in `engine_daily_bars`. No other source. | Built; the span Schwab actually gives is seen only after deploy (the build sandbox cannot reach Schwab) |
+| PE2 | Regime alarm: size CUSUM on the square root of each day's size, allowance 0.5, line 5, robust baseline of 30 to 250 changes, change date from the last zero, provisional "never narrower" rule; outlier days are notes only (the two-outliers restart rule is removed). Measured on 2,000,000 simulated bell-curve days: one false alarm in about 528 days (textbook for plain bell-curve values about 465; measured 460 to 475). The full procedure with estimated baselines: about 1 in 437. Real-SPX rate: printed by the replay. | Built, tested |
+| PE3 | Fat-tail ranges: filtered historical simulation, E0 swing size (59 changes), centred (zero drift in log price), 1, 5, 21, 63 sessions, middle 80% and middle half. A variant scaled by the alarm's swing size replaces it only if it scores better by the paired rule. | Built, tested |
+| PE4 | Touch odds: mirror rule (touch = 2 x finish, -a for lower levels) against the history count of reaching that distance; shown only from a method whose buckets pass; none at 3 months. | Built, tested |
+| PE5 | Terrain: eta stays 0 unless the slope passes the adjustment rule (Newey-West and block bootstrap, both halves, t of at least 3 either way) AND the 1-day score beats eta 0. Found while building: without controls for the 5 and 20-day swing size the test passed on simulated prices whose volume had no effect; controls added; the placebo now fails on five 20-year seeds and the 10-year test series. | Built; expected to stay 0 |
+| PE6 | History replay gate, pass rule stated in `shared/replayGate.ts` before any run; summary saved to `engine_replay`; about 3.2 s of work for ten years of bars (6.6 s for twenty), in the background after each new bar, never on a request. It pauses between steps (each paired comparison and the terrain test pause inside their bootstrap); loops pause every 50 forecast days (every 2 days in the terrain build). On twenty years, measured on a shared, loaded 2-core build machine over five runs: the slowest step's median 8 ms, the longest single step 11 to 36 ms (other work on the machine included), against 51 to 134 ms before (median 70 ms). The numbers are the same as before, to the last digit. | Built; real results after deploy |
+| PE7 | GET /api/models/engine?symbol=SPX, typed by `shared/engineTypes.ts` for the Models chart (feat/models-fractal) to draw later; one row per session per horizon in `engine_forecast_log`, graded from stored bars, no rate under 30. | Built |
+| PE8 | Models tab: "Physics engine (in testing)" block after the model view (the chart and its levels), muted until a horizon passes. Once a horizon's last close is in (4:00 PM Eastern, 1:00 PM on an early close) and its bar is not stored yet, its range and odds are hidden: "Today's close is in; the next 1-day range appears once the closing bar is stored." | Built; to be seen live |
+
+Independent review of #343 (2026-12-07, late evening), applied on the same branch: before the first history
+test the block says so and shows the server's real state (not started, running, or failed with its reason);
+history asks wait 20 minutes and back off after failures, a short full answer counts as complete, the full
+re-ask is weekly (Saturday 10:00 AM Eastern), and nothing is asked or replayed from 9:15 to 10:00 AM Eastern
+on trading days; the terrain's scored check holds the same recent swing sizes (placebo volume no longer
+"wins") and v1 never applies a terrain exponent; the alarm line states the measured full-procedure rate
+(about 1 in 415 to 440 on simulated days); no verdict under 20 separate stretches (10 per half) and at least
+450 bars before any range; the regime line names the horizons using the alarm's swing size; the history test
+pauses every 250 days (longest step about 22 ms on ten simulated years); the block sits after the model
+view; while the session trades, 1-day odds are hidden and levels today's range reached are marked, and the
+record is saved only between the close and the next open; finish-beyond odds have their own calibration
+test and show only when it passes; every figure carries its replayed tries.
+
+Not built in v1 (spec phases 3 to 5 and 7): similar past stretches, the Bayesian grid and sampler, the grid
+solver, outside-input adjustments, the mixed-process check. Next: read the first real replay at
+/api/models/engine after deploy and record its numbers here.
+
 ## 2026-12-06, 6:15 to 7:05 AM ET: more of the list, and what was seen live
 
 | PR | What | State at 7:05 AM ET |
