@@ -199,7 +199,7 @@ export function planFor(changed, root = ".") {
 
 // The shards. Each runs on its own runner against its own server; the demo ones on the sample edition.
 // Balanced on run 48013074335 (seconds of work): features 278, glass presets 121, bare text 85/90/110 per width,
-// Parts A+A2 77, Part C 110, Part B 209, demo API checks 66, UX audit about 70 per viewport, chart levels 20,
+// Parts A+A2 77, Part C 260 (run 48037441420), Part B 209, demo API checks 66, UX audit about 70 per viewport, chart levels 20,
 // desktop screenshots 150.
 export function shardsFor(tabs) {
   const t = tabs.join(",");
@@ -207,7 +207,9 @@ export function shardsFor(tabs) {
     { shard: "demo-features", kind: "demo", demo_parts: "features" },
     { shard: "demo-glass", kind: "demo", demo_parts: "glass,bare:390" },
     { shard: "demo-bare", kind: "demo", demo_parts: "bare:768,bare:1232" },
-    { shard: "demo-api-scan", kind: "demo", smoke: "1", scan_parts: "A,A2,C", base_demo: "1" },
+    { shard: "demo-api-scan", kind: "demo", smoke: "1", scan_parts: "A,A2" },
+    // Part C (the Heatseeker word budget, seven page loads with the base build's before count, about 260 s).
+    { shard: "phone-heatseeker", kind: "demo", scan_parts: "C", base_demo: "1" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
