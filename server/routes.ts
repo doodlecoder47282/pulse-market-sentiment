@@ -920,6 +920,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   }));
 
+  // PHYSICS ENGINE (server/physicsEngine.ts; docs/PHYSICS_ENGINE_SPEC.md): fat-tail ranges, touch odds for the
+  // Models tab's levels, the swing-size alarm and the history test, SPX only, in testing beside the option-priced
+  // ranges. Served from the stored bars and the saved history test; nothing heavy runs on the request.
+  app.get("/api/models/engine", async (req, res) => {
+    const sym = String(req.query.symbol ?? "SPX").toUpperCase().replace(/^\^GSPC$|^\$SPX$/, "SPX");
+    if (sym !== "SPX") return res.status(400).json({ error: "spx_only", reason: "The physics engine covers SPX only in this first version." });
+    try {
+      const { getEngineView } = await import("./physicsEngine");
+      res.json(await getEngineView());
+    } catch (e: any) {
+      res.status(503).json({ state: "unavailable", dataState: "unavailable", reason: e?.message ?? String(e) });
+    }
+  });
+
   // ───── MM-matrix prediction logger ─────
   // POST /api/mm-snapshot — capture current cell probabilities for each horizon.
   // Reuses the /api/models cache if fresh to avoid rebuilding.
@@ -5608,6 +5622,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   try { startSetupEngine(); } catch (e: any) { console.warn(`[setups] failed to start: ${e?.message ?? e}`); }
   try { const { startProtocolEngine } = await import("./protocolEngine"); startProtocolEngine(); } catch (e: any) { console.warn(`[protocols] failed to start: ${e?.message ?? e}`); }
   try { startResearchStore(); } catch (e: any) { console.warn(`[research] failed to start: ${e?.message ?? e}`); }
+  // The price physics engine (server/physicsEngine.ts): SPX daily bars, the history test after each new bar, and its record.
+  void import("./physicsEngine").then((m) => m.startPhysicsEngine()).catch((e: any) => console.warn(`[engine] not started: ${e?.message ?? e}`));
   // Into the close (server/intoCloseRecord.ts): one row a session, 30 minutes before the close, graded after it.
   void import("./intoCloseRecord").then((m) => m.startIntoCloseRecord()).catch((e: any) => console.warn(`[intoClose] not started: ${e?.message ?? e}`));
   try { import("./odteMapLedger").then((m) => m.startOdteMapLedger()).catch((e: any) => console.warn(`[odte-map] failed to start: ${e?.message ?? e}`)); } catch (e: any) { console.warn(`[odte-map] failed to start: ${e?.message ?? e}`); }
