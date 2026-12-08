@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import {
   cdfBetween, chopBox, daySession, envelopeHalfAt, envelopeTag, futureSegments, optionEnvelopes, pastCandles, periodRanges, pickTicks,
-  pivotRoutes, placeLabels, segmentsForView, sessionsBetween, stackTags, stepXs, xOfTime, axisNote, MIDDLE_HALF_Z, ROUTE_MAX_STOPS,
+  pivotRoutes, placeLabels, segmentsForView, sessionsBetween, stackTags, stepXs, flowTags, xOfTime, axisNote, MIDDLE_HALF_Z, ROUTE_MAX_STOPS,
 } from "../../shared/modelFractal";
 import { floorPivots, periodPivots, tradingDaysBetween } from "../../shared/floorPivots";
 import { fractalLevels, fractalTag, recentLevels } from "../../shared/fractalLevels";
@@ -120,10 +120,12 @@ test("labels never overlap: tag rows, placed labels and axis ticks", () => {
   assert.deepEqual(t.map((x) => x.x), [60, 150]);
   const ax = stepXs(futureSegments("weekly", NOW, ENDS), 100, 200);
   assert.equal(ax.steps.length, 10);
-  assert.ok(Math.abs(ax.steps[1].x0 - 110) < 1e-9, "labelled steps: every step the same width");
-  assert.deepEqual(ax.bands.map((b) => b.key), ["day", "week"]);
+  assert.deepEqual(ax.bands.map((b) => [b.key, b.x0, b.x1]), [["day", 100, 150], ["week", 150, 200]], "segmented: every band the same width");
+  assert.ok(Math.abs(ax.steps[8].x0 - (150 + 50 / 3)) < 1e-9, "inside a band, every step the same width");
+  const fl = flowTags([{ id: "a", w: 100 }, { id: "b", w: 100 }, { id: "c", w: 100 }], 0, 230);
+  assert.deepEqual(fl.map((t) => [t.row, t.x]), [[0, 0], [0, 106], [1, 0]], "phone tags flow and wrap");
   assert.equal(xOfTime(ax.steps, ax.steps[0].startMs), 100);
-  assert.match(axisNote("quarterly"), /^Time: labelled steps, not to scale\. Each step right of now is one hour, session, week or month; each candle left of now is one month\.$/);
+  assert.match(axisNote("quarterly"), /^Time: labelled steps, not to scale\. Right of now each band \(one horizon\) is drawn the same width, and each step in it is one hour, session, week or month; each candle left of now is one month\.$/);
 });
 
 test("real candles left of now: 30-minute today, sessions, weeks, months", () => {

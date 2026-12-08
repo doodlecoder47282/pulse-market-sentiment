@@ -473,20 +473,34 @@ export function pickTicks<T extends { x: number; w: number; priority: number }>(
   return kept.sort((a, b) => a.x - b.x);
 }
 
-/** The x of each step's left edge and the band edges, across a width: every step the same width (labelled steps). */
+/**
+ * The x of each step and band across a width. Every band (today, rest of the week, rest of the month, rest of
+ * 3 months) gets the same width, and inside a band every step the same width: a segmented, labelled-step axis,
+ * not to time scale (said on the chart).
+ */
 export function stepXs(segments: readonly Segment[], x0: number, x1: number): { steps: Array<Step & { x0: number; x1: number }>; bands: Array<{ key: SegKey; x0: number; x1: number; endIso: string }> } {
-  const all = segments.flatMap((s) => s.steps);
-  const n = all.length || 1;
-  const w = (x1 - x0) / n;
-  let i = 0;
+  const used = segments.filter((s) => s.steps.length > 0);
+  const bw = (x1 - x0) / Math.max(1, used.length);
   const steps: Array<Step & { x0: number; x1: number }> = [];
   const bands: Array<{ key: SegKey; x0: number; x1: number; endIso: string }> = [];
-  for (const s of segments) {
-    const b0 = x0 + i * w;
-    for (const st of s.steps) { steps.push({ ...st, x0: x0 + i * w, x1: x0 + (i + 1) * w }); i++; }
-    bands.push({ key: s.key, x0: b0, x1: x0 + i * w, endIso: s.endIso });
-  }
+  used.forEach((s, bi) => {
+    const b0 = x0 + bi * bw, sw = bw / s.steps.length;
+    s.steps.forEach((st, i) => steps.push({ ...st, x0: b0 + i * sw, x1: b0 + (i + 1) * sw }));
+    bands.push({ key: s.key, x0: b0, x1: b0 + bw, endIso: s.endIso });
+  });
   return { steps, bands };
+}
+
+/** Tags in reading order, left to right, wrapping to a new row when the next one would not fit (phones). */
+export function flowTags(tags: ReadonlyArray<{ id: string; w: number }>, minX: number, maxX: number, gap = 6): Array<{ id: string; row: number; x: number }> {
+  const out: Array<{ id: string; row: number; x: number }> = [];
+  let row = 0, x = minX;
+  for (const t of tags) {
+    if (x > minX && x + t.w > maxX) { row++; x = minX; }
+    out.push({ id: t.id, row, x });
+    x += t.w + gap;
+  }
+  return out;
 }
 
 /** The x of an instant on the step axis: linear inside the step that holds it. */
@@ -501,5 +515,5 @@ export function xOfTime(steps: ReadonlyArray<{ startMs: number; endMs: number; x
 export function axisNote(view: FractalView): string {
   const units = segmentsForView(view).map((k) => STEP_NAME[k]);
   const list = units.length > 1 ? `${units.slice(0, -1).join(", ")} or ${units[units.length - 1]}` : units[0];
-  return `Time: labelled steps, not to scale. Each step right of now is one ${list}; each candle left of now is ${view === "daily" ? "" : "one "}${PAST_UNIT[view]}.`;
+  return `Time: labelled steps, not to scale. Right of now each band (one horizon) is drawn the same width, and each step in it is one ${list}; each candle left of now is ${view === "daily" ? "" : "one "}${PAST_UNIT[view]}.`;
 }

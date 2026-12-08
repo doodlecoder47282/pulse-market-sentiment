@@ -39,7 +39,7 @@ import {
 } from "@shared/modelChartWords";
 import { dimLabelColor, modelLead } from "@shared/modelLead";
 import {
-  SEG_OF_VIEW, axisNote, cdfBetween, chopBox, envelopeHalfAt, envelopeTag, pickTicks, pivotRoutes, placeLabels, shortDay, stackTags, stepXs,
+  SEG_OF_VIEW, axisNote, cdfBetween, chopBox, envelopeHalfAt, envelopeTag, flowTags, pickTicks, pivotRoutes, placeLabels, shortDay, stackTags, stepXs,
   type Candle, type EnvelopeSet, type FractalView, type PeriodRange, type Segment,
 } from "@shared/modelFractal";
 
@@ -233,7 +233,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     const w = Math.max(textWidth(t.head, 11, 600, family), textWidth(t.range, 12, 600, family)) + 6;
     return { id: `${e.set.id}:${e.r.seg}`, xRight: e.band.x1 + 4, w, t, e };
   });
-  const tagRows = stackTags(tagIn.map(({ id, xRight, w }) => ({ id, xRight, w })), 2, box.w - 2);
+  // Wide: each tag over its envelope's end, in rows so none touches another. Phone: in reading order, wrapped.
+  const tagRows = phone ? flowTags(tagIn.map(({ id, w }) => ({ id, w })), 2, box.w - 2) : stackTags(tagIn.map(({ id, xRight, w }) => ({ id, xRight, w })), 2, box.w - 2);
   const TAG_H = 30;
   const nTagRows = tagRows.length ? Math.max(...tagRows.map((r) => r.row)) + 1 : 0;
   const tagsTop = 6 + headH;
@@ -259,7 +260,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     const aim = fractal && e.path.kind === "base" ? "back at the price now" : lbl.aim;
     const tot = ((e.path.target - spot) / spot) * 100;
     const odd = odds ? `${Math.round(odds[e.path.kind])}% ${oddsSource === "risk-neutral-implied" ? "implied" : "hand-set"}` : null;
-    const extra = fractal ? [`${e.path.kind === "base" ? "0.0%" : pctText(tot)} ${byWords}`.trim(), odd].filter(Boolean).join(" · ") : null;
+    // On a phone the date is left to the envelope tag and the axis, so the line fits the gutter once.
+    const extra = fractal ? [`${e.path.kind === "base" ? "0.0%" : pctText(tot)}${phone ? "" : ` ${byWords}`}`.trim(), odd].filter(Boolean).join(" · ") : null;
     const head = fit(lbl.head, 600), aimL = fit(aim, 400), aim2 = fractal ? (extra ? fit(extra, 600) : []) : lbl.aim2 ? fit(lbl.aim2, 400) : [];
     return { e, head, aim: aimL, aim2, routed: !!fractal, h: type.nameLine * (head.length + aimL.length + aim2.length) + 2 };
   });
@@ -360,7 +362,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     [],
     { x: xNow, y: plotT, w: plotR - xNow, h: plotH },
   ) : [];
-  const legText = new Map(routeGeo.flatMap(({ r }) => r.legs.map((lg, i) => [`${r.kind}:${i}`, { text: i === r.legs.length - 1 && r.kind !== "base" ? `${pctText(r.totalPct)} ${byWords}`.trim() : pctText(lg.pct), kind: r.kind }] as const)));
+  const legText = new Map<string, { text: string; kind: PathKind }>(routeGeo.flatMap(({ r }) => r.legs.map((lg, i) => [`${r.kind}:${i}`, { text: i === r.legs.length - 1 && r.kind !== "base" ? `${pctText(r.totalPct)} ${byWords}`.trim() : pctText(lg.pct), kind: r.kind }] as const)));
 
   const zeroGamma = levels.find((l) => l.kind === "zeroGamma")?.price;
   const bandGap = hasMove && moveSource === "implied-atm" ? expiryGapShort(moveExpiry, viewEnd) : null;
@@ -382,7 +384,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   return (
     <div className="min-w-0" data-testid="batcave-chart-block">
-      <div ref={ref} className={`relative w-full ${fractal ? "h-[560px] sm:h-[660px] xl:h-[720px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon}>
+      <div ref={ref} className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] xl:h-[720px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon}>
         {empty ? (
           <div className="flex h-full items-center justify-center rounded border border-border/30 px-4 text-center text-[13px] text-muted-foreground" data-testid="batcave-chart-empty">
             No paths to draw. The model sent no price or no path for this view.
