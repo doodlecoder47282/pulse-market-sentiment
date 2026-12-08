@@ -105,7 +105,7 @@ function injectQuarterly(h) {
 // session runs). So when the server's snapshot is not streaming, the sweep is given a streaming one built around its
 // price: the same controls and table at any time of day. A streaming snapshot is passed through as it is.
 async function routeLiveTracker(ctx) {
-  await ctx.route((u) => new URL(u).pathname === "/api/odte-tracker", async (r) => {
+  await guardRoute(ctx, (u) => new URL(u).pathname === "/api/odte-tracker", async (r) => {
     let d = null;
     try { const res = await r.fetch(); d = await res.json(); } catch { d = null; }
     if (d && d.connected && Array.isArray(d.contracts) && d.contracts.length) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
@@ -127,6 +127,16 @@ async function routeLiveTracker(ctx) {
 // in a route handler is not caught by anything here: it ended the phone-heatseeker shard once, after its 390 and 1232
 // px runs had passed (a worst-state fixture's /api/odte/forward fetch was in flight when heatCards closed the context).
 // So every context is closed with its routes removed first, not waiting for handlers in flight and ignoring their errors.
+// The same for any other error in a handler: a route.fetch() the server reset (ECONNRESET) ended the shard once
+// (run of 2026-12-08, 10:12 AM ET). Every handler here goes through guardRoute: on an error the request goes on to
+// the server untouched (or is dropped quietly if the page is gone), and the check that needed the fixture reports
+// it as not applied instead of the whole scan stopping.
+async function guardRoute(ctx, match, handler) {
+  await ctx.route(match, async (route, request) => {
+    try { await handler(route, request); }
+    catch { await route.continue().catch(() => {}); }
+  });
+}
 async function closeCtx(ctx) {
   await ctx.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
   await ctx.close().catch(() => {});
@@ -134,9 +144,9 @@ async function closeCtx(ctx) {
 
 async function open(vp, routeFlow, routeModels = false) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
-  if (routeFlow) await ctx.route("**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FLOW_SAMPLE) }));
+  if (routeFlow) await guardRoute(ctx, "**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FLOW_SAMPLE) }));
   if (routeFlow) await routeLiveTracker(ctx);
-  if (routeModels) await ctx.route((u) => new URL(u).pathname === "/api/models", async (r) => {
+  if (routeModels) await guardRoute(ctx, (u) => new URL(u).pathname === "/api/models", async (r) => {
     const res = await r.fetch();
     let body = await res.text();
     try { const j = JSON.parse(body); if (j?.horizons?.quarterly) { injectQuarterly(j.horizons.quarterly); body = JSON.stringify(j); } } catch { /* passed through as sent */ }
@@ -492,7 +502,7 @@ if (PARTS.has("A3")) for (const [mode, widths] of [["sample", [390, 1232]], ["fi
   for (const width of widths) {
     try {
       const ctx0 = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
-      if (mode === "fixture") await ctx0.route((u) => new URL(u).pathname === "/api/models/history", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(yearsFixture()) }));
+      if (mode === "fixture") await guardRoute(ctx0, (u) => new URL(u).pathname === "/api/models/history", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(yearsFixture()) }));
       const p = await ctx0.newPage();
       await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
       await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
@@ -555,7 +565,7 @@ function worstFixture(variant) {
       edit(body);
       return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
     };
-    await ctx.route((u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
       if (!d.totals) return;
       d.chainStale = !closed; d.chainLastSession = closed; d.chainAsOfMs = now - chainAge;
       d.oiBasis = closed ? { ...(d.oiBasis ?? {}), note: d.oiBasis?.note ?? "", sessionDate: null, postingPending: false }
@@ -571,7 +581,7 @@ function worstFixture(variant) {
       } else if (!d.sharedTurningPoint) d.sharedTurningPoint = { view: "today", value: d.totals.zeroGamma ?? d.spot ?? 7330, readAtMs: now };
       st.applied.header = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/odte/forward", async (route) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/forward", async (route) => {
       const r = await route.fetch();
       st.forwardStatus = r.status();
       let d = null;
@@ -599,7 +609,7 @@ function worstFixture(variant) {
       st.applied.forward = true;
       return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(d) });
     });
-    await ctx.route((u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
       const bucket = (n) => ({ n, buckets: [], brier: 0.21, brierBaseRate: 0.23 });
       d.wienerScorecard = { days: 60, minDays: 50, tested: true, touch: bucket(600), close: bucket(600) };
       st.applied.ledger = true;
@@ -791,7 +801,7 @@ function signalsWorst({ close = false } = {}) {
       if (ctx.clock && typeof ctx.clock.setFixedTime === "function") await ctx.clock.setFixedTime(t);
       else await ctx.addInitScript((ms) => { const real = Date.now.bind(Date); const off = ms - real(); Date.now = () => real() + off; }, t);
     }
-    await ctx.route((u) => u.pathname === "/api/odte/map" && /SPX/.test(decodeURIComponent(u.search)) && !/expiry=week/.test(u.search), (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/map" && /SPX/.test(decodeURIComponent(u.search)) && !/expiry=week/.test(u.search), (route) => json(route, (d) => {
       if (!d.landmarks || !Number.isFinite(d.spot)) return;
       const spot = d.spot;
       if (close) {
@@ -811,12 +821,12 @@ function signalsWorst({ close = false } = {}) {
       d.todaySoFar = { spot, path: [{ min: 9 * 60 + 35, high: spot + 21, low: spot - 3, close: spot + 2 }, { min: 9 * 60 + 40, high: spot + 3, low: spot - 6, close: spot }] };
       SIG.applied.map = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/odte/level-record", (route) => { SIG.applied.record = true; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/level-record", (route) => { SIG.applied.record = true; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
       state: "ok",
       current: { measure: "open interest alone", record: { sessions: 3, firstSession: "2026-12-02", lastSession: "2026-12-04", total: { touches: 5, held: 2, broke: 1, neither: 1, ungraded: 1 }, byLevel: [{ key: "ceiling", touches: 2, held: 1, broke: 1, neither: 0, ungraded: 0 }], kinds: { ceiling: { named: 3, startedNear: 0 } } } },
       earlier: { measure: "open interest plus a quarter of the day's volume", record: { sessions: 8, firstSession: "2026-11-20", lastSession: "2026-12-01", total: { touches: 29, held: 11, broke: 17, neither: 1, ungraded: 0 } } },
     }) }); });
-    await ctx.route((u) => u.pathname === "/api/econ-week", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/econ-week", (route) => json(route, (d) => {
       if (!Array.isArray(d.days)) return;
       let today = d.days.find((x) => x.iso === day);
       if (!today) { today = { iso: day, events: [] }; d.days.push(today); }
@@ -829,12 +839,12 @@ function signalsWorst({ close = false } = {}) {
       d.sources = [...(d.sources ?? []).filter((s) => !/fixture/.test(s.name)), { name: "Nasdaq calendar (fixture)", state: "partial" }];
       SIG.applied.calendar = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/regime" && /w4/.test(u.search), (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/regime" && /w4/.test(u.search), (route) => json(route, (d) => {
       d.dataState = "partial";
       if (Array.isArray(d.axes) && d.axes[0]) { d.axes[0].compositeZ = -0.74; d.axes[0].direction = -1; }
       SIG.applied.regime = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/snapshot", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/snapshot", (route) => json(route, (d) => {
       if (!d.vol) return;
       const v = (x, val) => ({ ...(x ?? {}), value: val, stale: true });
       d.vol.vix = v(d.vol.vix, 18.4); d.vol.vix9d = v(d.vol.vix9d, 20.1); d.vol.vvix = v(d.vol.vvix, 131.2);
