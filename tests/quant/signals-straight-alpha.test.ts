@@ -53,6 +53,8 @@ test("the record chip: today's measure with its n, never added to the other; rea
   assert.equal(recordSummaryChip(null, null), "Record: not read");
   assert.equal(recordSummaryChip(cur, old, false, true), "Record: not read");
   assert.equal(recordSummaryChip({ measure: "x", record: { sessions: 0 } }, null), "Record: no finished session yet");
+  assert.equal(recordSummaryChip(null, null, false, false, 20, "off in the demo edition: it keeps no map ledger"), "Record: off in the demo edition", "kept off is not 'not read'");
+  assert.equal(recordSummaryChip(null, null, false, true, 20, "off in the demo edition: it keeps no map ledger"), "Record: not read");
   assert.equal(recordSummaryChip({ measure: "x", record: { sessions: 1, total: { touches: 0, held: 0, broke: 0, neither: 0 } } }, null), "Record: none reached · 1 session");
   const big = { measure: "open interest alone", record: { sessions: 30, total: { touches: 41, held: 15, broke: 20, neither: 6 } } };
   assert.doesNotMatch(recordSummaryChip(big, null), /too few/);

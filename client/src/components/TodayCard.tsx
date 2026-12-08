@@ -65,7 +65,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   // The option-level record, shared with the record line below (same key, so one request): the morning sheet
   // puts each kind's counts beside its level.
   type RecPart = { measure: string; record: NonNullable<Parameters<typeof recordByKind>[0]> & { sessions?: number; firstSession?: string | null; lastSession?: string | null } };
-  const rec = useQuery<{ state: string; current: RecPart | null; earlier: RecPart | null }>({
+  const rec = useQuery<{ state: string; reason?: string | null; current: RecPart | null; earlier: RecPart | null }>({
     queryKey: ["/api/odte/level-record"],
     queryFn: async () => (await apiRequest("GET", "/api/odte/level-record")).json(),
     enabled: active && symbol === "$SPX",
@@ -240,9 +240,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const check = levelCheckChip(m.levelCheck);
   const compareChip = showCompare ? ((m as any).weightFallback ? "blended count" : "with-volume levels differ") : null;
   const unpricedChip = unpriced && df ? `${Number(df.contractsUnpriced ?? 0).toLocaleString("en-US")} unpriced` : null;
-  const limitChip = sn.limit ? `${/about (\d+ in \d+)/.exec(sn.limit)?.[1] ?? "some"} outside · priced, not counted` : null;
+  const limitChip = sn.limit ? `${/(\d+ in \d+)/.exec(sn.limit)?.[1] ?? "some"} outside · priced, not counted` : null;
   const recordLine = recordSummaryLine(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError);
-  const recordChip = recordSummaryChip(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError, MORNING_RECORD_MIN_TOUCHES);
+  const recordChip = recordSummaryChip(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError, MORNING_RECORD_MIN_TOUCHES, rec.data?.state === "unavailable" ? rec.data.reason ?? null : null);
   const takenAt = mr?.levels?.takenAtMs != null ? etTimeLabel(mr.levels.takenAtMs) : null;
   const plain = readToday({
     spot, sessionState: m.session.state, dataState: m.dataState, atSpot: m.band.atSpot,

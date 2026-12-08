@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { PRICED_MOVE_LIMIT } from "../../shared/levelGlossary";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const css = read("client/src/index.css");
@@ -57,7 +58,9 @@ test("the priced move's limit is in view under the SNIPR line, and the not-curre
   // outside · priced, not counted", from the same sentence); the sentence itself is the chip's title and is in the
   // card's Details, with the full SNIPR line (which carries the last good time).
   assert.match(tc, /\{sn\.limit && <p className="bc-snipr-limit" data-testid="snipr-limit" title=\{sn\.limit\}>\{limitChip\}<\/p>\}/);
-  assert.match(tc, /const limitChip = sn\.limit \? `\$\{\/about \(\\d\+ in \\d\+\)\/\.exec\(sn\.limit\)\?\.\[1\] \?\? "some"\} outside · priced, not counted` : null;/);
+  assert.match(tc, /const limitChip = sn\.limit \? `\$\{\/\(\\d\+ in \\d\+\)\/\.exec\(sn\.limit\)\?\.\[1\] \?\? "some"\} outside · priced, not counted` : null;/);
+  // The odds the chip reads are in the glossary's sentence (CI run 48025281636 drew "some outside": "about a 2 in 5").
+  assert.equal(/(\d+ in \d+)/.exec(PRICED_MOVE_LIMIT)?.[1], "2 in 5");
   assert.match(tc, /priced && sn\.limit,/, "the sentence is in the Details");
   assert.match(tc, /priced && `SNIPR: \$\{sn\.line\}`,/, "the full line, with the last good time, is in the Details");
   assert.match(tc, /asOfMs: \(m as any\)\.dataFacts\?\.fetchedAtMs \?\? m\.chainAsOfMs \?\? null,/);

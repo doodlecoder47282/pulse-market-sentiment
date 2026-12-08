@@ -503,7 +503,13 @@ function signalsWorst({ close = false } = {}) {
       return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
     };
     await ctx.addInitScript(() => { try { localStorage.setItem("batcave.scan.symbol", "QQQ"); } catch { /* storage blocked */ } });
-    if (close) await ctx.addInitScript((t) => { const D = Date; const off = t - D.now(); Date.now = () => D.now() + off; }, etMs(day, 15, 25));
+    // The page's clock at 3:25 PM Eastern (Date and Date.now alike; timers still run). Run 48025281636 replaced
+    // Date.now with a function that called itself, and the page never drew.
+    if (close) {
+      const t = etMs(day, 15, 25);
+      if (ctx.clock && typeof ctx.clock.setFixedTime === "function") await ctx.clock.setFixedTime(t);
+      else await ctx.addInitScript((ms) => { const real = Date.now.bind(Date); const off = ms - real(); Date.now = () => real() + off; }, t);
+    }
     await ctx.route((u) => u.pathname === "/api/odte/map" && /SPX/.test(decodeURIComponent(u.search)) && !/expiry=week/.test(u.search), (route) => json(route, (d) => {
       if (!d.landmarks || !Number.isFinite(d.spot)) return;
       const spot = d.spot;
@@ -582,8 +588,11 @@ async function signalsCards(vp, server, tag, fixture = null) {
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
   await gotoTab(p, "signals").catch(() => {});
   await p.waitForTimeout(7000);
-  const m = await p.evaluate((groups) => {
+  let m;
+  try {
+  m = await p.evaluate((groups) => {
     const main = document.querySelector("main");
+    if (!main) throw new Error(`no <main> on the page; it reads: ${(document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 200)}`);
     const shells = [["shell-regime-headline", document.querySelector('[data-testid="regime-headline"]')], ["shell-trade-environment", document.querySelector('[data-testid="trade-environment-strip"]')]];
     const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
     const nodes = (root) => {
@@ -622,6 +631,11 @@ async function signalsCards(vp, server, tag, fixture = null) {
     }
     return { cards, outside: outside.join(" ").replace(/\s+/g, " ").trim(), groups: grp, mainText: nodes(main).map((x) => x[1]).join(" "), overflowX: document.documentElement.scrollWidth - innerWidth };
   }, SIG_GROUPS);
+  } catch (e) {
+    await p.screenshot({ path: `${OUT}/26-signals-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
+    await ctx.close();
+    throw e;
+  }
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.screenshot({ path: `${OUT}/26-signals-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
   let copy = null;

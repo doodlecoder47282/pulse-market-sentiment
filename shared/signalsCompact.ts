@@ -70,8 +70,11 @@ interface RecordPartLike { measure: string; record: { sessions?: number; total?:
  * stays in the full line in the Details). "Record: 4 reached · 1 held · 1 broke · 1 neither · 2 sessions (too few)".
  * Reading, not read and no finished session are three different chips.
  */
-export function recordSummaryChip(current: RecordPartLike | null | undefined, earlier: RecordPartLike | null | undefined, loading = false, failed = false, minTouches = 20): string {
+export function recordSummaryChip(current: RecordPartLike | null | undefined, earlier: RecordPartLike | null | undefined, loading = false, failed = false, minTouches = 20, offReason: string | null = null): string {
   if (loading) return "Record: reading";
+  // The server's own reason when it keeps no record ("off in the demo edition: it keeps no map ledger"): that is
+  // not "not read", so it is said as given (CI run 48025281636 drew "Record: not read" on the sample edition).
+  if (!failed && !current && !earlier && offReason) return `Record: ${offReason.split(":")[0]}`;
   if (failed || (!current && !earlier)) return "Record: not read";
   const p = current && (current.record.sessions ?? 0) > 0 ? current : earlier && (earlier.record.sessions ?? 0) > 0 ? earlier : null;
   if (!p) return "Record: no finished session yet";
