@@ -29,6 +29,9 @@
 //                   every card on screen.
 //   Part C2 (gate)  Signals the same way, each marked card on its own words, with two worst live states (one with
 //                   the page clock at 3:25 PM Eastern for the Into-the-close card); SCAN_OUT/26-signals-*.
+//   Part C3 (gate)  Outlook the same way, with two worst states (last session, a shorter expiry read, no event
+//                   listed; and the chain and calendar reads failed), and the expiry table at 390 px with its Details
+//                   open: inside its card and the screen, its last column reachable; SCAN_OUT/27-outlook-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -47,8 +50,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -919,6 +922,245 @@ if (PARTS.has("C2")) try {
   }
 } catch (e) { failed = true; console.log("FAIL signals card words: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("C2")) writeFileSync(`${OUT}/26-signals-words.json`, JSON.stringify(sigRows, null, 1));
+
+// ── Part C3: Outlook, words per card with every Details closed ────────────
+// The same rule as Parts C and C2, for the Outlook tab (owner, 2026-12-08; plan section 3.2). Each marked card
+// ([data-card]) is measured on its OWN words: every text node is counted once, for the nearest [data-card] around it
+// (the "Price and time" card holds its nearest-levels list, "outlook-nearest", measured on its own as Signals' Today
+// card parts are), and text in no card is printed as "outside". Same word rule (shared/aiContext.ts wordCount), same
+// data marks (data-word-budget="data": the picture). Gate: head at 390 px and two worst states at 390 px, each card
+// at most CARD_WORD_BUDGET; the headroom left in each worst state is printed.
+//   worst         the chain from the last session (17 hours old), only the next 21 days of expiries read (the longer
+//                 read failed) with open interest held from a past session and a partial strike range; the board's
+//                 quote stale, its levels partial and its option map stale, the market closed; no event listed with
+//                 the calendar read in part; the collar request failed.
+//   worst-failed  the chain audit and the event calendar requests both failed (no picture, no expiry, no event).
+// At 390 px on head the expiry table's Details is opened and the table must sit inside its card and the screen,
+// scrolling sideways in its own box with its last column ("implied move") reachable (CI run 48075772808 drew it cut
+// off at the right edge). Before and after: every card group is also measured by its test id, on head and on the
+// base build. Copy for AI must hold every card on screen.
+const OUTLOOK_ST = { applied: {} };
+function outlookWorst(variant) {
+  return async (ctx) => {
+    const failed = variant === "failed";
+    OUTLOOK_ST.applied = failed ? { audit: false, calendar: false } : { audit: false, board: false, calendar: false, collar: false };
+    const fail = (key, path) => ctx.route((u) => u.pathname === path, (route) => { OUTLOOK_ST.applied[key] = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "internal", message: "request failed (fixture)" }) }); });
+    const json = async (route, edit) => {
+      const r = await route.fetch();
+      let body = null;
+      try { body = await r.json(); } catch { body = null; }
+      if (!r.ok() || !body) return route.fulfill({ response: r });
+      edit(body);
+      return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
+    };
+    if (failed) { await fail("audit", "/api/chain-audit"); await fail("calendar", "/api/vol-calendar"); return; }
+    const prev = new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    await ctx.route((u) => u.pathname === "/api/chain-audit", (route) => json(route, (d) => {
+      if (!d.audit || !Array.isArray(d.audit.expiries)) return;
+      const t = Date.now() - (17 * 60 + 4) * 60_000;
+      d.chainLastSession = true; d.chainStale = false; d.chainAsOfMs = t; d.asOf = t;
+      // Only the next 21 days read: the rows past that are dropped and each share is of the shorter chain.
+      const kept = d.audit.expiries.filter((e) => e.dte <= 21);
+      const total = kept.reduce((n, e) => n + (e.oi || 0), 0);
+      for (const e of kept) e.oiShare = total > 0 ? e.oi / total : null;
+      d.audit.expiries = kept; d.audit.dteRead = 21;
+      d.audit.oiState = { source: "held", sessionDate: prev, contractsWithOi: 1200, note: `No new open interest until the next session posts it; 1,200 contracts use the open interest Schwab carried on ${prev} (last session), held until new figures post.` };
+      d.audit.chainCoverage = { belowPct: 0.4, abovePct: 0.4, complete: false };
+      OUTLOOK_ST.applied.audit = kept.length > 0;
+    }));
+    await ctx.route((u) => u.pathname === "/api/desk/board", (route) => json(route, (d) => {
+      const t = (d.tickers || []).find((x) => x.symbol === "$SPX");
+      if (!t) return;
+      t.quoteState = "stale"; t.quoteReason = "the quote is older than two minutes in session, or was re-served after a failed refresh";
+      t.levelsState = "partial"; t.levelsReason = "the quote is not current, so its high and low may be behind";
+      d.sessionOpen = false; d.forSession = d.forSession || day;
+      if (d.cases) { d.cases.optionsState = "stale"; d.cases.optionsReason = "the option map is from the last session (fixture)"; }
+      OUTLOOK_ST.applied.board = true;
+    }));
+    await ctx.route((u) => u.pathname === "/api/vol-calendar", (route) => json(route, (d) => {
+      d.events = [];
+      d.warnings = ["FOMC schedule ends 2027-01-27: meetings after that date inside the next 90 days are not listed. (fixture)"];
+      OUTLOOK_ST.applied.calendar = true;
+    }));
+    await fail("collar", "/api/jpm-collar");
+  };
+}
+const OUTLOOK_GROUPS = {
+  "header": '[data-testid="outlook"] > :first-child',
+  "price and time": '[data-testid="outlook-chart-card"]',
+  "every mapped level": '[data-testid="outlook-levels"]',
+  "option expiries": '[data-testid="outlook-expiries"]',
+  "windows": '[data-testid="outlook-windows"], [data-testid="outlook"] > div.grid.gap-3, [data-testid="outlook"] > p',
+  "whole tab": '[data-testid="outlook"]',
+};
+async function outlookCards(vp, server, tag, fixture = null, checkTable = false) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
+  if (fixture) await fixture(ctx);
+  const p = await ctx.newPage();
+  await p.goto(`${server}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "outlook").catch(() => {});
+  await p.locator('[data-testid="outlook-spot"][data-ready="1"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+  await p.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  let m;
+  try {
+    m = await p.evaluate((groups) => {
+      const root = document.querySelector('[data-testid="outlook"]');
+      if (!root) throw new Error(`no Outlook tab on the page; it reads: ${(document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 200)}`);
+      const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+      const nodes = (r0) => {
+        const out = [];
+        const tw = document.createTreeWalker(r0, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          const el = n.parentElement;
+          if (!el || !n.textContent.trim()) continue;
+          if (el.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]')) continue;
+          if (!shown(el)) continue;
+          out.push([el, n.textContent]);
+        }
+        return out;
+      };
+      const own = new Map(), order = [];
+      const outside = [];
+      for (const [el, t] of nodes(root)) {
+        const c = el.closest("[data-card]");
+        if (!c || !root.contains(c)) { outside.push(t); continue; }
+        const id = c.getAttribute("data-card");
+        if (!own.has(id)) { own.set(id, []); order.push(id); }
+        own.get(id).push(t);
+      }
+      const cards = order.map((id) => {
+        const el = document.querySelector(`[data-card="${id}"]`);
+        return { id, text: own.get(id).join(" ").replace(/\s+/g, " ").trim(),
+          detailsOpen: el ? el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length : 0,
+          hasDetails: el ? el.querySelectorAll('[data-testid^="card-details-toggle-"]').length : 0 };
+      });
+      const grp = {};
+      for (const [name, sel] of Object.entries(groups)) {
+        const els = Array.from(document.querySelectorAll(sel)).filter(shown);
+        if (!els.length) continue;
+        grp[name] = els.map((e) => nodes(e).map((x) => x[1]).join(" ")).join(" ").replace(/\s+/g, " ").trim();
+      }
+      return { cards, outside: outside.join(" ").replace(/\s+/g, " ").trim(), groups: grp, rootText: nodes(root).map((x) => x[1]).join(" "), overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, OUTLOOK_GROUPS);
+  } catch (e) {
+    await p.screenshot({ path: `${OUT}/27-outlook-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
+    await ctx.close();
+    throw e;
+  }
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: `${OUT}/27-outlook-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
+  let copy = null;
+  const btn = p.locator('[data-testid="ai-context-copy-outlook"]').first();
+  if (await btn.count().catch(() => 0)) {
+    await btn.click({ timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    copy = await p.evaluate(async () => {
+      const el = document.querySelector('[data-testid="ai-context-copy-outlook"]');
+      let clip = null;
+      try { clip = window.isSecureContext && navigator.clipboard ? await navigator.clipboard.readText() : null; } catch { clip = null; }
+      return { dom: el ? el.getAttribute("data-ai-copied") : null, path: el ? el.getAttribute("data-ai-path") : null, label: el ? el.textContent.trim() : null, clip };
+    }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
+  }
+  // The expiry table at a phone's width, with its Details opened (head) or as drawn (the base build has no Details).
+  let table = null;
+  if (checkTable) {
+    const tog = p.locator('[data-testid="card-details-toggle-outlook-expiries"]').first();
+    if (await tog.count().catch(() => 0)) { await tog.click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(800); }
+    table = await p.evaluate(() => {
+      const card = document.querySelector('[data-testid="outlook-expiries"]');
+      const sc = card && card.querySelector('[data-testid="outlook-expiries-scroll"], .overflow-x-auto');
+      const lv = document.querySelector('[data-testid="outlook-levels"]');
+      if (!card || !sc) return { found: false };
+      const th = Array.from(sc.querySelectorAll("th")).pop();
+      const r = sc.getBoundingClientRect(), c = card.getBoundingClientRect();
+      sc.scrollLeft = sc.scrollWidth;
+      const t = th ? th.getBoundingClientRect() : null;
+      const out = { found: true, vw: innerWidth, cardRight: Math.round(c.right), levelsRight: lv ? Math.round(lv.getBoundingClientRect().right) : null, boxRight: Math.round(r.right), scrollWidth: sc.scrollWidth, clientWidth: sc.clientWidth,
+        lastHead: th ? th.textContent.trim() : null, lastHeadReachable: !!t && t.right <= r.right + 1 && t.left >= r.left - 1, overflowX: document.documentElement.scrollWidth - innerWidth };
+      sc.scrollLeft = 0;
+      return out;
+    }).catch((e) => ({ found: false, error: String((e && e.message) || e).split("\n")[0] }));
+    const card = p.locator('[data-testid="outlook-expiries"]').first();
+    if (await card.count().catch(() => 0)) {
+      await shoot(p, card, `${OUT}/27-outlook-${vp.width}${tag}-expiries-open.png`).catch(() => {});
+      await card.evaluate((el) => { const sc = el.querySelector('[data-testid="outlook-expiries-scroll"], .overflow-x-auto'); if (sc) sc.scrollLeft = sc.scrollWidth; }).catch(() => {});
+      await shoot(p, card, `${OUT}/27-outlook-${vp.width}${tag}-expiries-scrolled.png`).catch(() => {});
+    }
+  }
+  await ctx.close();
+  const rows = m.cards.map((c) => ({ id: c.id, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
+  const groups = Object.fromEntries(Object.entries(m.groups).map(([k, t]) => [k, { words: wordCount(t), text: t.slice(0, 300) }]));
+  return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, tabWords: wordCount(m.rootText), groups, overflowX: m.overflowX, copy, table };
+}
+// The title each card is copied under (Outlook.tsx): a card on screen must be in the copied text.
+const OUTLOOK_TITLES = { "outlook-header": "## Outlook header", "outlook-chart": "## Price and time", "outlook-nearest": "## Price and time", "outlook-levels": "## Every mapped level, highest first", "outlook-expiries": "## Option expiries ahead", "outlook-windows": "## Windows ahead" };
+// House rules for what the cards show and what is copied (owner): no buy, sell, take or will.
+const OUTLOOK_BANNED = /\b(buy|sell|take|will)\b/i;
+const outlookRows = {};
+if (PARTS.has("C3")) try {
+  const runs = [[{ width: 390, height: 844 }, base, "", null, true], [{ width: 1232, height: 800 }, base, ""],
+    [{ width: 390, height: 844 }, base, "-worst", outlookWorst("stale")], [{ width: 390, height: 844 }, base, "-worst-failed", outlookWorst("failed")]];
+  if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base", null, true], [{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base-worst", outlookWorst("stale")]);
+  for (const [vp, server, tag, fixture, checkTable] of runs) {
+    let r;
+    const isBase = tag.startsWith("-base");
+    const gated = !isBase;
+    try { r = await outlookCards(vp, server, tag, fixture ?? null, !!checkTable); }
+    catch (e) { console.log(`${gated ? "FAIL" : "INFO"} outlook card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (gated) failed = true; continue; }
+    const applied = fixture ? { ...OUTLOOK_ST.applied } : null;
+    outlookRows[`${vp.width}${tag}`] = { ...r, applied };
+    const over = isBase ? [] : r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
+    const openD = r.rows.filter((x) => x.detailsOpen > 0);
+    const gate = gated && vp.width === 390;
+    const ids = new Set(r.rows.map((x) => x.id));
+    // The cards that must be on the tab in each state, so a page that drew only some cards fails.
+    const core = tag === "-worst-failed" ? ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"]
+      : ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"];
+    const missingCore = isBase ? [] : core.filter((id) => !ids.has(id));
+    // Each worst state must show its states as chips, kept apart (not read, none listed, last session, partial).
+    const text = (id) => (r.rows.find((x) => x.id === id) || { text: "" }).text;
+    const want = isBase ? [] : tag === "-worst" ? [["outlook-header", /last session/i], ["outlook-header", /quote stale/], ["outlook-expiries", /next 21 days only/], ["outlook-expiries", /open interest held from/], ["outlook-windows", /no events listed · calendar in part/], ["outlook-levels", /levels partial/], ["outlook-levels", /collar not read/]]
+      : tag === "-worst-failed" ? [["outlook-header", /unavailable/i], ["outlook-chart", /could not be read/], ["outlook-expiries", /This is not a list of no expiries/], ["outlook-windows", /events not read/]]
+      : [["outlook-chart", /Next: /]];
+    const missingState = want.filter(([id, re]) => !re.test(text(id))).map(([id, re]) => `${id} ${re}`);
+    const banned = isBase ? [] : r.rows.filter((x) => OUTLOOK_BANNED.test(x.text)).map((x) => x.id);
+    const fixtureOk = !fixture || Object.values(OUTLOOK_ST.applied).every(Boolean);
+    const ok = isBase || (missingCore.length === 0 && missingState.length === 0 && banned.length === 0 && r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && fixtureOk);
+    const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
+    const worstHead = tag.startsWith("-worst") ? `, least headroom ${Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words))} words (fixture applied ${JSON.stringify(OUTLOOK_ST.applied)})` : "";
+    console.log(`${label} outlook card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.tabWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);
+    if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
+    if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
+    if (banned.length) console.log(`  buy, sell, take or will on screen in: ${banned.join(", ")}`);
+    if (!isBase) for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  headroom ${String(CARD_WORD_BUDGET - x.words).padStart(3)}  ${x.hasDetails ? "Details" : "no Details"}  [${x.id}] ${x.text.slice(0, 220)}`);
+    console.log(`  outside cards: ${r.outside.words} words: ${r.outside.text.slice(0, 240)}`);
+    for (const [k, g] of Object.entries(r.groups)) console.log(`  group ${String(g.words).padStart(4)} words  [${k}] ${g.text.slice(0, 140)}`);
+    if (gate && !ok) failed = true;
+    if (r.table) {
+      const t = r.table;
+      const okT = t.found && t.cardRight <= t.vw && (t.levelsRight == null || t.levelsRight <= t.vw) && t.boxRight <= t.cardRight && t.lastHeadReachable && t.overflowX <= 0;
+      console.log(`${isBase ? "INFO" : okT ? "PASS" : "FAIL"} outlook expiry table at ${vp.width}px${tag}${isBase ? " (base, origin/main)" : ""}: inside the card and the screen, last column reachable: ${JSON.stringify(t)}`);
+      if (!isBase && !okT) failed = true;
+    }
+    if (!tag && vp.width === 390) {
+      const t = r.copy?.dom || "";
+      const missing = [...new Set(r.rows.map((x) => x.id))].filter((id) => !OUTLOOK_TITLES[id] || !t.includes(OUTLOOK_TITLES[id]));
+      // The preamble says the desk gives no buy or sell instruction: the rule is checked on the cards' own text.
+      const cardsText = t.slice(t.indexOf("Tab: Outlook."));
+      const bannedAi = (cardsText.match(new RegExp(OUTLOOK_BANNED.source, "gi")) || []);
+      const c = r.copy || {};
+      const clipOk = c.clip == null || c.clip === t;
+      const okC = t.length > 500 && missing.length === 0 && bannedAi.length === 0 && /Details \(closed on screen\):/.test(t) && /calls no AI/.test(t) && /Tab: Outlook\./.test(t) && (c.path === "clipboard" || c.path === "copy-command") && clipOk;
+      console.log(`${okC ? "PASS" : "FAIL"} outlook Copy for AI at 390px: ${t.length} characters, ${(t.match(/^## /gm) || []).length} cards, missing ${JSON.stringify(missing)}, buy/sell/take/will ${JSON.stringify(bannedAi)}, copied by ${c.path ?? "nothing"} (button reads "${c.label ?? ""}"), clipboard ${c.clip == null ? "not readable here" : c.clip === t ? "holds the same text" : "differs"}${c.error ? `, error ${c.error}` : ""}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/27-outlook-ai-context.txt`, t);
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL outlook card words: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("C3")) writeFileSync(`${OUT}/27-outlook-words.json`, JSON.stringify(outlookRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
