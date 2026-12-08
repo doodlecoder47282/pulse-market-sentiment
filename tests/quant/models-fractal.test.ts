@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import {
   cdfBetween, cdfGrid, chopBox, coverageWords, daySession, envelopeAt, envelopeDomain, envelopePoints, envelopeTag, futureSegments, middleRangeOdds, optionEnvelopes,
-  pastCandles, periodRanges, phoneEnvelopeSegs, pickTicks, pivotRoutes, placeLabels, routeLevels, segmentsForView, separateTurns, sessionEndMs, sessionsBetween,
+  pastCandles, periodRanges, phoneEnvelopeSegs, pickTicks, pivotRoutes, placeLabels, routeLevels, routeObstacles, segmentsForView, separateTurns, sessionEndMs, sessionsBetween,
   stackTags, stepXs, flowTags, xOfTime, axisNote, MIDDLE_HALF_Z, ONE_SIGMA_COVERAGE, ROUTE_MAX_STOPS, type EnvelopeSet,
 } from "../../shared/modelFractal";
 import { floorPivots, periodPivots, tradingDaysBetween } from "../../shared/floorPivots";
@@ -338,6 +338,20 @@ test("MUST 1: the prior session must have its own bar; built from 5-minute bars 
   assert.equal(xmasEve.bars[xmasEve.bars.length - 1].date, "2026-12-24");
   // While the session is open, today is never a "prior" bar.
   assert.equal(withLatestSession(days, fullSession("2026-12-07"), ET("2026-12-07", 14 * 60)).note, null);
+  // Reviewer's probe: a second bar in the 11:00 AM slot with a high of 9999. One bar per slot; two that disagree
+  // leave the session gapped and said, so 9999 never becomes the session's high.
+  const whole = fullSession("2026-12-07");
+  const at11 = whole.find((b) => b.t === ET("2026-12-07", 660))!;
+  const dup = withLatestSession(days, [...whole, { ...at11, h: 9999 }], now);
+  assert.equal(dup.bars.length, days.length, "not built");
+  assert.ok(!dup.bars.some((b) => b.high === 9999));
+  assert.match(String(dup.note), /hold two different bars for 1 of 78 \(11:00 AM to 11:05 AM ET\), so that session is missing/);
+  const flDup = fractalLevels("daily", { daily: days, intraday: [...whole, { ...at11, h: 9999 }], nowMs: now });
+  assert.ok(!flDup.levels.some((l) => l.kind === "recent:pdh" || l.price === 9999));
+  // An exact duplicate is one bar: the session is built, with the same high as without it.
+  const same = withLatestSession(days, [...whole, { ...at11 }], now);
+  assert.equal(same.bars[same.bars.length - 1].date, "2026-12-07");
+  assert.equal(same.bars[same.bars.length - 1].high, built.bars[built.bars.length - 1].high);
 });
 
 test("MUST 2: SPY areas convert at each day's own regular-session close ratio, ex-dividend days included", () => {
@@ -390,6 +404,12 @@ test("MUST 3: the middle range's odds come from the view's own grid and never ex
   // Display slack only: raw within the base, rounding one point over the base shown, prints the base's figure.
   const flat = [{ k: 7200, p: 0.2 }, { k: 7250, p: 0.2 }, { k: 7350, p: 0.6051 }, { k: 7400, p: 0.6051 }];
   assert.deepEqual([middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 40, { bull: 7400, bear: 7200 }).pct, middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 40, { bull: 7400, bear: 7200 }).excess], [40, null]);
+  assert.equal(middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 40, { bull: 7400, bear: 7200 }).overShown, null);
+  // Re-review: the raw check passes (the box reads 41%, the same as the base read from the grid) but the base shown
+  // beside it is 37%: 4 points over the figure printed is flagged too, and 2 points is the threshold.
+  const over = middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 37, { bull: 7400, bear: 7200 });
+  assert.deepEqual([over.excess, over.pct, over.overShown], [null, 41, 4]);
+  assert.equal(middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 39, { bull: 7400, bear: 7200 }).overShown, 2);
   // Wiring: the chart's grid is the view's own odds grid, published by /api/models; the fractal route reads none.
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.points \?\? null : null/);
@@ -400,6 +420,7 @@ test("MUST 3: the middle range's odds come from the view's own grid and never ex
   assert.match(chart, /middleRangeOdds\(fractal\?\.cdf, box3, odds\?\.base, bullEnd != null && bearEnd != null \? \{ bull: bullEnd, bear: bearEnd \} : null\)/);
   assert.match(chart, /console\.warn\(`\[models\] middle-range odds/);
   assert.match(chart, /data-odds-excess=/);
+  assert.match(chart, /const oddsFlag = boxRead\.excess != null \|\| boxRead\.overShown != null;/);
   assert.match(chart, /" · close odds not read"/);
 });
 
@@ -508,4 +529,53 @@ test("re-review: odds dated to their expiry; every turn named; the phone scan ch
   assert.match(panel, /oddsExpiry=\{a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.expiry \?\? a\.impliedDistribution\?\.expiry \?\? null : null\}/);
   const scan = readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8");
   assert.match(scan, /if \(!viewDrawn\) throw new Error\(`the chart did not switch to the \$\{view\} view/);
+});
+
+test("re-review 2: turn labels and the middle-range label never sit on an arrowhead or a route leg; the gutter wraps", () => {
+  // Two routes from (0, 100): one up through (60, 60) to (120, 40), one down to (120, 150).
+  const routes = [[{ x: 0, y: 100 }, { x: 60, y: 60 }, { x: 120, y: 40 }], [{ x: 0, y: 100 }, { x: 120, y: 150 }]];
+  const obs = routeObstacles(routes);
+  // A box about every route point after the first; none about the first (the price dot).
+  for (const p of [routes[0][1], routes[0][2], routes[1][1]]) assert.ok(obs.some((o) => o.w === 14 && o.h === 14 && o.x === p.x - 7 && o.y === p.y - 7));
+  assert.ok(!obs.some((o) => o.w === 14 && o.x === -7 && o.y === 93));
+  // Dense check, independent of the samples: points every 1 px along each leg and over each arrowhead's triangle.
+  const inside = (r: { x: number; y: number; w: number; h: number }, x: number, y: number, pad = 1) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
+  const hits = (r: { x: number; y: number; w: number; h: number }) => routes.some((pts) => pts.slice(1).some((b, i) => {
+    const a = pts[i], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    for (let d = 0; d <= L; d += 1) if (inside(r, a.x + ux * d, a.y + uy * d)) return true;
+    for (let back = -2.4; back <= 9.6; back += 1) for (let side = -6 * (back + 2.4) / 12; side <= 6 * (back + 2.4) / 12; side += 1) if (inside(r, b.x - ux * back - uy * side, b.y - uy * back + ux * side)) return true;
+    return false;
+  }));
+  // Every spot on a 2 px grid: placed against the obstacles, never a hit; and the old spot (8 px over the turn) was one.
+  const items = [];
+  for (let y = 0; y < 170; y += 2) for (let x = -20; x < 130; x += 2) items.push({ id: `${x},${y}`, w: 30, h: 17, spots: [{ x, y }] });
+  let placedN = 0;
+  for (const it of items) {
+    const [r] = placeLabels([it], obs, { x: -40, y: -20, w: 200, h: 200 });
+    if ("dropped" in r) continue;
+    placedN++;
+    assert.ok(!hits({ x: r.x, y: r.y, w: 30, h: 17 }), `label at ${r.x},${r.y} covers a route`);
+  }
+  assert.ok(placedN > 100, "plenty of clear spots are still used");
+  assert.ok(hits({ x: 15, y: 72, w: 30, h: 17 }), "the dense check finds a label laid over a leg's middle");
+  assert.ok("dropped" in placeLabels([{ id: "m", w: 30, h: 17, spots: [{ x: 15, y: 72 }] }], obs, { x: -40, y: -20, w: 200, h: 200 })[0]);
+  // A label with no clear spot is left out (named in the "Turns:" list), never drawn on the route.
+  const [none] = placeLabels([{ id: "t", w: 30, h: 17, spots: [{ x: 45, y: 52 }] }], obs, { x: -40, y: -20, w: 200, h: 200 });
+  assert.ok("dropped" in none);
+  // Wiring: the turn labels and the middle-range label get the route obstacles; the no-op bound is gone.
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /placeLabels\(turnItems, routeBlocks, \{ x: xNow, y: plotT, w: plotR - xNow, h: plotH \}\)/);
+  assert.match(chart, /const obstacles = \[\.\.\.routeBlocks, /);
+  assert.doesNotMatch(chart, /phone \? plotR : plotR/);
+  // The gutter: the change and the odds are their own lines, each wrapped at every width.
+  assert.match(chart, /const aim2 = fractal \? \[\.\.\.\(move1 \? fitAlways\(move1, 600\) : \[\]\), \.\.\.\(odd \? fitAlways\(odd, 600\) : \[\]\)\]/);
+  assert.doesNotMatch(chart, /\]\.filter\(Boolean\)\.join\(" · "\) : null;/, "no one-line change-and-odds join");
+  // One name for areas: the turn at an area's edge uses the area's own tag.
+  assert.match(chart, /`\$\{modelLevelTag\(st\.kind\)\} \$\{st\.edge === "low" \? "LOW" : "HIGH"\} EDGE`/);
+  assert.equal(`${modelLevelTag("area:0")} LOW EDGE`, "UNUSUAL-VOLUME AREA LOW EDGE");
+  // The scan measures the gutter against the chart block and counts labels on routes, at every width it scans.
+  const scan = readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8");
+  assert.match(scan, /g\.gutterOut === 0/);
+  assert.match(scan, /g\.routeHits === 0/);
+  assert.match(scan, /view: root\.dataset\.view/);
 });

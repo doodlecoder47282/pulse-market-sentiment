@@ -128,7 +128,7 @@ export const DERIVATIONS: Derivation[] = [
   },
   {
     id: "routes", names: ["BULL ROUTE", "BASE ROUTE", "BEAR ROUTE", "MIDDLE RANGE"], group: "ranges and routes",
-    inputs: "The levels above (option levels, pivots, recent highs and lows, volume areas) and the view's priced move.",
+    inputs: "The levels above (option levels, pivots, recent highs and lows, unusual-volume areas) and the view's priced move.",
     rule: `Bull: from the price to the nearest level above, then to levels at least ${pct(ROUTE_MIN_GAP_SHARE).replace("%", "")} percent of the move further on (at most ${ROUTE_MAX_STOPS}), then to the top of the priced move. Bear: the same downward. Base: to the nearest level above, the nearest level below, and back to the price; the box between those two is the middle range, with the chance of a close inside it that option prices imply, read from the same distribution as the view's odds (never above the base odds; not read when the view's odds are not priced by options). Every level drawn is used, so the routes are the same on every screen; an unusual-volume area is turned at its edge nearest the price. A level within ${pct(AT_PRICE_SHARE)} of the move from the price counts as at the price and is skipped. A drawn route through the model's levels, not a forecast: the spacing in time says nothing about when.`,
     handSet: `The ${pct(ROUTE_MIN_GAP_SHARE)} spacing, the ${pct(AT_PRICE_SHARE)} "at the price" distance and the ${ROUTE_MAX_STOPS}-stop limit are hand-set.`,
     readFrom: "none", record: null,

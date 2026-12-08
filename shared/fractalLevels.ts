@@ -62,25 +62,46 @@ export function withLatestSession(daily: readonly PivotDayBar[], intra: Readonly
   if (bars.some((b) => b.date === prior)) return { bars, note: null };
   const closeMin = sessionCloseMinutes(prior);
   if (closeMin == null || nowMs < sessionEndMs(prior)) return { bars, note: null };
-  const day = intra.filter((b) => [b.o, b.h, b.l, b.c].every((x) => Number.isFinite(x) && x > 0) && b.h >= b.l)
+  const inSession = intra.filter((b) => [b.o, b.h, b.l, b.c].every((x) => Number.isFinite(x) && x > 0) && b.h >= b.l)
     .filter((b) => { const c = etClock(b.t); return c.date === prior && c.minutes >= REGULAR_OPEN_MIN && c.minutes < closeMin; })
     .sort((a, b) => a.t - b.t);
-  if (!day.length) return { bars, note: null };
+  if (!inSession.length) return { bars, note: null };
+  // One bar per 5-minute slot (review of PR #344: a duplicate bar with a high of 9999 became the session's high).
+  // Two bars in one slot that agree are one bar; two that disagree leave that slot unknown, so the session is
+  // counted as gapped and is not built.
+  const bySlot = new Map<number, { t: number; o: number; h: number; l: number; c: number }>();
+  const clash = new Set<number>();
+  for (const b of inSession) {
+    const m = etClock(b.t).minutes - ((etClock(b.t).minutes - REGULAR_OPEN_MIN) % 5);
+    const had = bySlot.get(m);
+    if (!had) bySlot.set(m, b);
+    else if (had.o !== b.o || had.h !== b.h || had.l !== b.l || had.c !== b.c) clash.add(m);
+  }
+  const day = [...bySlot.entries()].filter(([m]) => !clash.has(m)).map(([, b]) => b).sort((a, b) => a.t - b.t);
   // Every 5-minute bar of the session, from the one starting 9:30 AM to the one ending at the close (1:00 PM on a
   // half day): a missing bar could hold the high, the low or the close, so the session is then not built.
   const have = new Set(day.map((b) => etClock(b.t).minutes));
   const missing: number[] = [];
-  for (let m = REGULAR_OPEN_MIN; m < closeMin; m += 5) if (!have.has(m)) missing.push(m);
-  if (missing.length) {
+  for (let m = REGULAR_OPEN_MIN; m < closeMin; m += 5) if (!have.has(m) && !clash.has(m)) missing.push(m);
+  if (missing.length || clash.size) {
     const at = (m: number) => etClockLabel(etWallToEpochMs(prior, m));
-    const runs: string[] = [];
-    for (let i = 0; i < missing.length; i++) {
-      let j = i;
-      while (j + 1 < missing.length && missing[j + 1] === missing[j] + 5) j++;
-      runs.push(`${at(missing[i])} to ${at(missing[j] + 5)}`);
-      i = j;
-    }
-    return { bars, note: `Schwab's daily bars hold no bar yet for ${pivotDateWords(prior)}, and its 5-minute bars are missing ${missing.length} of ${(closeMin - REGULAR_OPEN_MIN) / 5} (${runs.slice(0, 3).join("; ")}${runs.length > 3 ? "; ..." : ""} ET), so that session is missing: it is not built from them.` };
+    const runsOf = (list: number[]) => {
+      const runs: string[] = [];
+      for (let i = 0; i < list.length; i++) {
+        let j = i;
+        while (j + 1 < list.length && list[j + 1] === list[j] + 5) j++;
+        runs.push(`${at(list[i])} to ${at(list[j] + 5)}`);
+        i = j;
+      }
+      return `${runs.slice(0, 3).join("; ")}${runs.length > 3 ? "; ..." : ""} ET`;
+    };
+    const of = (closeMin - REGULAR_OPEN_MIN) / 5;
+    const clashList = [...clash].sort((a, b) => a - b);
+    const parts = [
+      ...(missing.length ? [`are missing ${missing.length} of ${of} (${runsOf(missing)})`] : []),
+      ...(clashList.length ? [`hold two different bars for ${clashList.length} of ${of} (${runsOf(clashList)})`] : []),
+    ];
+    return { bars, note: `Schwab's daily bars hold no bar yet for ${pivotDateWords(prior)}, and its 5-minute bars ${parts.join(" and ")}, so that session is missing: it is not built from them.` };
   }
   bars.push({ date: prior, open: day[0].o, high: Math.max(...day.map((b) => b.h)), low: Math.min(...day.map((b) => b.l)), close: day[day.length - 1].c });
   return { bars, note: `Schwab's daily bars hold no bar yet for ${pivotDateWords(prior)}; its high, low and close are built from its 5-minute bars, every one from 9:30 AM to the ${etClockLabel(etWallToEpochMs(prior, closeMin))} close.` };

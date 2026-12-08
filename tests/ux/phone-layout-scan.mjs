@@ -16,6 +16,8 @@
 //                   at 390 and 1232 px (3 months also at 320 and 768), and the years zoom. Each: the envelopes of every
 //                   band drawn (Week two, 3 months four; a phone draws the zoomed one and the one inside it), range
 //                   boxes, the routes as arrows with no two arrowheads on each other, no two svg texts over each other,
+//                   every line of gutter text inside the chart block (gutterOut), no turn or middle-range label on an
+//                   arrowhead or a route leg (routeHits),
 //                   nothing under 10 px, arrow and box labels at least 12 px, at least 60% of the plot right of NOW on
 //                   a phone, and drawn pixels in the screenshot.
 //                   The years zoom is checked on the sample server's own history (its span printed) and on a fixed
@@ -329,6 +331,63 @@ function svgTextCheck(sel) {
       let n = 0; for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) if (Math.hypot(ends[i].x - ends[j].x, ends[i].y - ends[j].y) < 12) n++;
       return n;
     })(),
+    // Gutter text inside the chart block (re-review of PR #344: at 1232 and 768 px "39% implied f..." was cut off at
+    // the block's edge): every drawn line of every path-end, PRICE and level label, measured as text (Range rects),
+    // inside the block, the window and every box that clips it.
+    ...(() => {
+      const block = root.closest('[data-testid="batcave-chart-block"]') || root;
+      let lim = block.getBoundingClientRect();
+      lim = { left: Math.max(0, lim.left), top: lim.top, right: Math.min(innerWidth, lim.right), bottom: lim.bottom };
+      for (let q = block.parentElement; q && q !== document.body; q = q.parentElement) {
+        const cs = getComputedStyle(q);
+        if (cs.overflowX !== "visible" || cs.overflowY !== "visible") { const c = q.getBoundingClientRect(); lim = { left: Math.max(lim.left, c.left), top: Math.max(lim.top, c.top), right: Math.min(lim.right, c.right), bottom: Math.max(lim.top, Math.min(lim.bottom, c.bottom)) }; }
+      }
+      const out = [];
+      let lines = 0;
+      for (const lab of Array.from(root.querySelectorAll('[data-testid^="batcave-chart-end-"], [data-testid="batcave-chart-price"], [data-testid^="batcave-chart-level-"]'))) {
+        const walker = document.createTreeWalker(lab, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.textContent.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of Array.from(range.getClientRects())) {
+            if (r.width <= 1 || r.height <= 1) continue;
+            lines++;
+            if (r.left < lim.left - 1 || r.right > lim.right + 1 || r.top < lim.top - 1 || r.bottom > lim.bottom + 1) out.push(`${n.textContent.trim().slice(0, 40)} (right ${Math.round(r.right)} > ${Math.round(lim.right)})`);
+          }
+        }
+      }
+      return { gutterLines: lines, gutterOut: out.length, gutterOutText: out.slice(0, 4) };
+    })(),
+    // Labels on the routes (re-review of PR #344: a turn label over an arrowhead, another over the base route): each
+    // turn label and the middle-range label, as drawn (its background rect, 1 px around it), against points every
+    // 1 px along every leg and over every arrowhead's triangle, sized from the marker itself. Counted per label and leg.
+    ...(() => {
+      const labels = Array.from(root.querySelectorAll('[data-testid="batcave-chart-leg-label"] > rect, [data-testid="batcave-chart-chop-label"] > rect')).map((r) => ({ x: +r.getAttribute("x"), y: +r.getAttribute("y"), w: +r.getAttribute("width"), h: +r.getAttribute("height"), t: (r.parentElement.textContent || "").trim() }));
+      const legs = Array.from(root.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => {
+        const id = ((l.getAttribute("marker-end") || "").match(/url\(#([^)]+)\)/) || [])[1];
+        const m = id ? root.querySelector(`marker[id="${id}"]`) : null;
+        const vb = m ? (m.getAttribute("viewBox") || "0 0 10 10").split(/\s+/).map(Number) : [0, 0, 10, 10];
+        const sc = m ? +m.getAttribute("markerWidth") / vb[2] : 0, refX = m ? +m.getAttribute("refX") : 0;
+        return { r: l.getAttribute("data-route"), x1: +l.getAttribute("x1"), y1: +l.getAttribute("y1"), x2: +l.getAttribute("x2"), y2: +l.getAttribute("y2"), tip: (vb[2] - refX) * sc, back: refX * sc, half: (vb[3] / 2) * sc };
+      });
+      const inR = (b, x, y) => x > b.x - 1 && x < b.x + b.w + 1 && y > b.y - 1 && y < b.y + b.h + 1;
+      let n = 0; const pairs = [];
+      for (const b of labels) for (const g of legs) {
+        const L = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
+        if (!L) continue;
+        const ux = (g.x2 - g.x1) / L, uy = (g.y2 - g.y1) / L;
+        let hit = false;
+        for (let d = 0; d <= L && !hit; d += 1) hit = inR(b, g.x1 + ux * d, g.y1 + uy * d);
+        for (let back = -g.tip; back <= g.back && !hit; back += 1) {
+          const w = (g.half * (back + g.tip)) / (g.back + g.tip);
+          for (let side = -w; side <= w && !hit; side += 1) hit = inR(b, g.x2 - ux * back - uy * side, g.y2 - uy * back + ux * side);
+        }
+        if (hit) { n++; if (pairs.length < 4) pairs.push(`${b.t.slice(0, 40)} x ${g.r} leg`); }
+      }
+      return { routeLabels: labels.length, routeHits: n, routeHitPairs: pairs };
+    })(),
+    view: root.dataset.view ?? null,
     futureShare: (() => {
       const plot = root.querySelector('[data-testid="batcave-chart-plot"]'), now = root.querySelector('[data-testid="batcave-chart-now"]');
       if (!plot || !now) return null;
@@ -357,8 +416,9 @@ for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], [
       if (!viewDrawn) throw new Error(`the chart did not switch to the ${view} view (data-view is ${await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-view").catch(() => "missing")})`);
       await p.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 45000 }).catch(() => {});
       await p.waitForTimeout(1500);
+      // The view and the measurement come from one read in the page (review of PR #344).
       const g = await p.evaluate(svgTextCheck, '[data-testid="batcave-chart"]');
-      if ((await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-view")) !== view) throw new Error(`data-view changed away from ${view} before the check`);
+      if (g.view !== view) throw new Error(`data-view is ${g.view} in the measurement, not ${view}`);
       const shot = await shoot(p, p.locator('[data-testid="batcave-chart-block"]'), `${OUT}/24-models-${view}-${width}.png`);
       const chartH = Math.round(await p.locator('[data-testid="batcave-chart"]').evaluate((el) => el.getBoundingClientRect().height));
       const px = litShare(shot, 0, chartH);
@@ -367,7 +427,8 @@ for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], [
       // and no two route arrowheads sit on each other at any width.
       const phoneW = width < 560, want = phoneW ? Math.min(2, VIEW_BANDS[view]) : VIEW_BANDS[view];
       const ok = g.found && g.envelopes >= want && (!phoneW || g.envelopes <= 2) && g.tags.length >= want && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02
-        && g.arrowOverlaps === 0 && (!phoneW || (g.futureShare != null && g.futureShare >= 0.6));
+        && g.arrowOverlaps === 0 && (!phoneW || (g.futureShare != null && g.futureShare >= 0.6))
+        && g.gutterLines > 0 && g.gutterOut === 0 && g.routeHits === 0;
       console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)) }));
       if (!ok) failed = true;
       await ctx.close();

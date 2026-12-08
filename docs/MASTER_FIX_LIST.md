@@ -103,6 +103,29 @@ Re-review of PR #344 at 38d24b2b (2026-12-08): the three must-fixes above verifi
 - The phone scan fails when the tapped view is not the one drawn.
 - Left for the owner: the reviewer's phone-width note (layout unchanged).
 
+Independent review of PR #344 at ebb6e151 (2026-12-08): the logic fixes confirmed; the new on-chart text had
+visible regressions in CI's screenshots. Fixed:
+- MUST: the wide gutter cut the odds off at 1232 and 768 px ("+0.3% by Tue 12/8 · 39% implied f..."). The change
+  and the odds are now two lines ("+0.3% by Tue 12/8", then "39% implied for Wed 12/9"), and every path-end line
+  is wrapped to the gutter at every width. The phone scan measures every line of gutter text (path ends, PRICE,
+  levels) against the chart block, the window and any clipping box, at every width it scans (gutterOut).
+- MUST: the legend lines gave the odds without their date. With the odds' expiry set, each says "a close at or
+  above it on Wed 12/9 (the expiry those prices are for)" (likewise "at or below" and "between"); hand-set odds
+  name no expiry (shared/modelChartWords.ts pathOddsSentence, tested).
+- MUST: turn labels sat on arrowheads and on the base route. Labels now avoid every route point after the first
+  (14 px box), each arrowhead's own triangle and points every 4 px along each leg (shared/modelFractal.ts
+  routeObstacles); the middle-range label avoids the same. A label with no clear spot is named in the "Turns:"
+  list. The phone scan counts labels over an arrowhead or a leg, sampled every 1 px from the drawn marker, and
+  fails above 0 (routeHits). The no-op `(phone ? plotR : plotR)` is gone.
+- SHOULD: one bar per 5-minute slot when a session is built from 5-minute bars; two bars in one slot that disagree
+  leave the session gapped and said (the reviewer's probe, a duplicate with a high of 9999, is a test).
+- SHOULD: the middle range is also flagged (console warning, data-odds-excess "shown+N", legend clause) when it
+  prints 2 or more points above the base odds shown, even when the grid check passes.
+- SHOULD: the scan reads the view and the measurement in one page read.
+- SHOULD: one name for areas: a turn at an area's edge is "UNUSUAL-VOLUME AREA LOW EDGE" (or HIGH), the gutter's own
+  tag; "How these levels are found" says "unusual-volume areas". On a phone that name is wider than most clear
+  spots, so it is more often named in the "Turns:" list than on the chart.
+
 ## ON HOLD from 2026-12-01, 3:41 PM ET: the owner's direction, and the plan that replaces the order below
 
 Owner, 3:35 to 3:43 PM ET: a friend asked of the gamma map "show me this information is useful and give me a

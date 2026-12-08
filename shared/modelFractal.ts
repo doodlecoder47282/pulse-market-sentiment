@@ -532,6 +532,11 @@ export interface MiddleRangeOdds {
   raw: number | null; rawBase: number | null;
   /** How far the raw box odds exceed the raw base odds beyond ODDS_EXCESS_TOLERANCE; null when they do not. */
   excess: number | null;
+  /**
+   * Whole points the box's figure is above the base odds shown beside it, when that is 2 or more; null otherwise.
+   * Flagged even when the raw grid check passes (review of PR #344): the reader compares the two figures printed.
+   */
+  overShown: number | null;
 }
 /**
  * The option-implied chance, in whole percent, of a close inside the middle range, read from the view's own grid.
@@ -539,10 +544,11 @@ export interface MiddleRangeOdds {
  * unrounded base odds F(bull) - F(bear) from the same grid: a box inside the move cannot hold more. Only the display
  * rounding is allowed for (the base odds shown are rounded to sum to 100 with the other two, so a box at the full
  * base can round one point over them; it is then shown at the base's figure). Any excess beyond that is flagged
- * (`excess`), never hidden.
+ * (`excess`), never hidden; so is a box figure 2 or more points above the base figure shown (`overShown`), even
+ * when the raw check passes (the base shown can come from another source than this grid).
  */
 export function middleRangeOdds(points: ReadonlyArray<{ k: number; p: number }> | null | undefined, box: { lo: number; hi: number } | null, baseOddsPct: number | null | undefined, ends?: { bull: number; bear: number } | null): MiddleRangeOdds {
-  const none: MiddleRangeOdds = { pct: null, raw: null, rawBase: null, excess: null };
+  const none: MiddleRangeOdds = { pct: null, raw: null, rawBase: null, excess: null, overShown: null };
   if (!points || !box) return none;
   const raw = cdfBetween(points, box.lo, box.hi);
   if (raw == null) return none;
@@ -551,7 +557,8 @@ export function middleRangeOdds(points: ReadonlyArray<{ k: number; p: number }> 
   let pct = Math.round(raw * 100);
   // Display slack only: a box within the base by the raw numbers never prints more than the base figure shown.
   if (excess == null && fin(baseOddsPct) && pct > Math.round(baseOddsPct) && pct - Math.round(baseOddsPct) <= 1) pct = Math.round(baseOddsPct);
-  return { pct, raw, rawBase, excess };
+  const overShown = fin(baseOddsPct) && pct - Math.round(baseOddsPct) >= 2 ? pct - Math.round(baseOddsPct) : null;
+  return { pct, raw, rawBase, excess, overShown };
 }
 
 /**
@@ -633,6 +640,39 @@ export function placeLabels(items: ReadonlyArray<{ id: string; w: number; h: num
     }
     return { id: it.id, dropped: true as const };
   });
+}
+
+/**
+ * What a label on the routes must not cover (re-review of PR #344: turn labels sat on arrowheads and route legs):
+ * a box of `head` px around every route point after the first, the bounding box of the arrowhead drawn there
+ * (`arrowLen` px long, its tip `arrowTip` px past the point, `arrowHalf` px either side of the leg), and boxes of
+ * `sampleHalf` px around points every `sampleStep` px along each leg. With a step no more than the half size,
+ * a label clear of every sample box is at least sampleHalf - sampleStep / 2 px from the leg's centre line.
+ */
+export function routeObstacles(routes: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>>, o: { head?: number; arrowLen?: number; arrowTip?: number; arrowHalf?: number; sampleStep?: number; sampleHalf?: number } = {}): Rect[] {
+  const head = o.head ?? 14, len = o.arrowLen ?? 9.6, tip = o.arrowTip ?? 2.4, half = o.arrowHalf ?? 6, step = o.sampleStep ?? 4, sh = o.sampleHalf ?? 5;
+  const out: Rect[] = [];
+  for (const pts of routes) for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    out.push({ x: b.x - head / 2, y: b.y - head / 2, w: head, h: head });
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
+    if (L > 0) {
+      const ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+      const corners = [
+        { x: b.x + ux * tip, y: b.y + uy * tip },
+        { x: b.x - ux * len + nx * half, y: b.y - uy * len + ny * half },
+        { x: b.x - ux * len - nx * half, y: b.y - uy * len - ny * half },
+      ];
+      const x0 = Math.min(...corners.map((c) => c.x)) - 1, y0 = Math.min(...corners.map((c) => c.y)) - 1;
+      out.push({ x: x0, y: y0, w: Math.max(...corners.map((c) => c.x)) + 1 - x0, h: Math.max(...corners.map((c) => c.y)) + 1 - y0 });
+    }
+    const n = Math.max(1, Math.ceil(L / step));
+    for (let k = 0; k <= n; k++) {
+      const x = a.x + (dx * k) / n, y = a.y + (dy * k) / n;
+      out.push({ x: x - sh, y: y - sh, w: 2 * sh, h: 2 * sh });
+    }
+  }
+  return out;
 }
 
 /** Axis labels centred at `x`, kept in priority order (lower first) when they do not touch one already kept. */
