@@ -313,6 +313,8 @@ jobs:
         if: matrix.desktop_shots == '1'
         continue-on-error: true
         shell: bash
+        env:
+          SHOT_TABS: ${{ matrix.ux_tabs }}
         run: |
           mkdir -p rep/shots
           npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
@@ -360,15 +362,23 @@ jobs:
           console.log("mobile page errors:", m.errors.length, m.errors.slice(0, 5));
           await b.close();
           JS
-          npm i --no-save playwright@1.48.2 >/dev/null 2>&1 && SHOT_TABS="${{ matrix.ux_tabs }}" node shot.mjs 2>&1 | tee rep/shots/shot.log
+          npm i --no-save playwright@1.48.2 >/dev/null 2>&1 && node shot.mjs 2>&1 | tee rep/shots/shot.log
           pkill -f "dist/index.cjs" || true
+      # The matrix values come in through env: a run block holding an expression is itself one expression, and
+      # GitHub caps those at 21,000 characters (this step is longer).
       - name: Demo edition (sample data) smoke test and screenshots
         if: matrix.kind == 'demo'
         shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          SMOKE: ${{ matrix.smoke }}
+          DEMO_PARTS: ${{ matrix.demo_parts }}
+          SCAN_PARTS: ${{ matrix.scan_parts }}
+          SCAN_TABS: ${{ matrix.scan_tabs }}
+          BASE_DEMO_WANTED: ${{ matrix.base_demo }}
         run: |
           set -u
           mkdir -p rep/demo
-          SHARD="${{ matrix.shard }}"
           # Public bind, no key: the demo must be open, read-only and Schwab-free.
           DEMO_LOG="rep/server-demo-$SHARD.log"
           NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$DEMO_LOG" 2>&1 &
@@ -392,7 +402,7 @@ jobs:
           echo "no expiry expected 1 to 3 days out: $NO_NEAR_EXPIRY_EXPECTED"
           echo "no expiry expected in the one-day window: $NO_EXPIRY_EXPECTED"
           check() { if [ "$1" = "$2" ]; then echo "PASS $3 ($1)"; else echo "FAIL $3 (got $1, want $2)"; fail=1; fi; }
-          if [ "${{ matrix.smoke }}" = "1" ]; then
+          if [ "$SMOKE" = "1" ]; then
           {
             curl -s "$B/api/health" | grep -q '"edition":"demo"' && echo "PASS health edition demo" || { echo "FAIL health edition"; fail=1; }
             curl -s "$B/api/health" | grep -q '"locked":false' && echo "PASS open without a key" || { echo "FAIL locked"; fail=1; }
@@ -575,7 +585,7 @@ jobs:
           # tab at 1440 px, the Today card, chart levels, ticker scan, setup log, event replay, 3D surface, method page,
           # 0DTE Wiener map, macro tape, Models path chart), "glass" (the presets, the tint, the calm side, Solid at
           # 768 and 1232 px, the Settings control) and "bare:<width>" (no text straight on the backdrop, every tab).
-          if [ -n "${{ matrix.demo_parts }}" ]; then
+          if [ -n "$DEMO_PARTS" ]; then
           cat > demo-shot.mjs <<'JS'
           import { chromium } from "playwright";
           const base = process.env.DEMO_BASE;
@@ -1244,9 +1254,9 @@ jobs:
           if (want("glass")) console.log("demo part done: glass");
           await b.close();
           JS
-          DEMO_BASE="$B" DEMO_PART="${{ matrix.demo_parts }}" node demo-shot.mjs 2>&1 | tee "rep/demo/shot-$SHARD.log"
+          DEMO_BASE="$B" DEMO_PART="$DEMO_PARTS" node demo-shot.mjs 2>&1 | tee "rep/demo/shot-$SHARD.log"
           grep -q '^FAIL' "rep/demo/shot-$SHARD.log" && fail=1
-          for part in $(echo "${{ matrix.demo_parts }}" | tr ',' ' '); do
+          for part in $(echo "$DEMO_PARTS" | tr ',' ' '); do
             grep -qx "demo part done: $part" "rep/demo/shot-$SHARD.log" || { echo "FAIL demo part $part did not finish"; fail=1; }
           done
           fi
@@ -1254,23 +1264,26 @@ jobs:
           # 1232 px, the Models 3-month chart at 390 px, and every tab at 390 px with every section opened (a starved
           # text block or text over text fails; rep/demo/phone-sweep.json and crops). All three gate.
           # SCAN_PARTS picks the parts this shard runs and SCAN_TABS the tabs Part B sweeps; each part must report.
-          SCAN_PARTS="${{ matrix.scan_parts }}"
           if [ -n "$SCAN_PARTS" ]; then
           SCAN_LOG="rep/demo/phone-scan-$SHARD.log"
-          DEMO_BASE="$B" SCAN_OUT=rep/demo SCAN_PARTS="$SCAN_PARTS" SCAN_TABS="${{ matrix.scan_tabs }}" timeout 1500 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee "$SCAN_LOG"
+          DEMO_BASE="$B" SCAN_OUT=rep/demo SCAN_PARTS="$SCAN_PARTS" SCAN_TABS="$SCAN_TABS" timeout 1500 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee "$SCAN_LOG"
           grep -q '^FAIL' "$SCAN_LOG" && fail=1
           case ",$SCAN_PARTS," in *,A,*) grep -q 'unusual option activity rows at 390px' "$SCAN_LOG" || { echo "FAIL phone layout scan did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,A2,*) grep -qE 'models path chart at 390px(, 3-month view| \(3-month view\))' "$SCAN_LOG" || { echo "FAIL models 3-month chart check did not run"; fail=1; } ;; esac
-          case ",$SCAN_PARTS," in *,B,*) for t in $(echo "${{ matrix.scan_tabs }}" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
+          case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
           fi
           pkill -f "dist/index.cjs" || true
           exit $fail
       - name: UX audit (every tab at six screen sizes)
         if: matrix.kind == 'ux'
         shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          UX_VIEWPORTS: ${{ matrix.ux_viewports }}
+          UX_TABS: ${{ matrix.ux_tabs }}
+          CHART_LEVELS: ${{ matrix.chart_levels }}
         run: |
           set -o pipefail
-          SHARD="${{ matrix.shard }}"
           npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
           npm i --no-save playwright@1.48.2 >/dev/null 2>&1
           NODE_ENV=production PORT=5071 HOST=127.0.0.1 node dist/index.cjs > "rep/server-ux-$SHARD.log" 2>&1 &
@@ -1278,13 +1291,13 @@ jobs:
           rc=0
           mkdir -p rep/ux
           # This shard's viewports (UX_VIEWPORTS) and tabs (UX_TABS); each shard's metrics and scorecard carry its name.
-          if [ -n "${{ matrix.ux_viewports }}" ]; then
-            UX_SHARD="$SHARD" UX_VIEWPORTS="${{ matrix.ux_viewports }}" UX_TABS="${{ matrix.ux_tabs }}" BASE_URL=http://127.0.0.1:5071 UX_OUT=rep/ux timeout 1500 node tests/ux/ux-audit.mjs 2>&1 | tail -40 | tee "rep/ux-run-$SHARD.log" || rc=$?
+          if [ -n "$UX_VIEWPORTS" ]; then
+            UX_SHARD="$SHARD" BASE_URL=http://127.0.0.1:5071 UX_OUT=rep/ux timeout 1500 node tests/ux/ux-audit.mjs 2>&1 | tail -40 | tee "rep/ux-run-$SHARD.log" || rc=$?
             grep -q '^ux audit done' "rep/ux-run-$SHARD.log" || { echo "FAIL UX audit did not finish" | tee -a "rep/ux-run-$SHARD.log"; rc=1; }
           fi
           # Chart levels drawn only on their own underlying (PR #47): both engines,
           # desktop and 402 px, rapid symbol switching; screenshots + replies in rep/ux/chart-levels.
-          if [ "${{ matrix.chart_levels }}" = "1" ]; then
+          if [ "$CHART_LEVELS" = "1" ]; then
             BASE_URL=http://127.0.0.1:5071 CHART_OUT=rep/ux/chart-levels timeout 600 node tests/ux/chart-levels-acceptance.mjs 2>&1 | tee rep/ux/chart-levels-run.log || rc=1
           fi
           pkill -f "dist/index.cjs" || true
