@@ -2,52 +2,38 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { rangeOdds, TWO_ODDS_NOTE, HOLDS_PRICE_TAG, type PathLike } from "../../shared/scenarioRegions";
+import { closeOdds, ONE_ODDS_NOTE } from "../../shared/scenarioRegions";
 import { levelScopeText, MODEL_DTE_MAX } from "../../shared/levelScope";
 
-// Read live 2026-11-18: spot 7,324; path targets bull 7,582, base 7,572, bear 7,196; splits at 7,577 and 7,384.
-const implied: PathLike[] = [
-  { kind: "bull", probability: 0.004, probabilitySource: "risk-neutral-implied", region: { lo: 7577, hi: null }, target: 7582 },
-  { kind: "base", probability: 0.27, probabilitySource: "risk-neutral-implied", region: { lo: 7384, hi: 7577 }, target: 7572 },
-  { kind: "bear", probability: 0.726, probabilitySource: "risk-neutral-implied", region: { lo: null, hi: 7384 }, target: 7196 },
-];
+// 2026-12-07: this file used to pin two sets of odds told apart by name ("UPPER range 0%" beside "BULL 30%"), the
+// range that held the price, and a note explaining the two. The paths now end at the prices the headline odds are
+// for (shared/modelPathEnds.ts), so there is one set and each number is named for the close it is the odds of.
+// Read live 2026-12-07: price 7,249; priced move 51; a close at or above 7,300 / at or below 7,198.
+const probs = { bull: 16, base: 68, bear: 16 };
+const targets = { bull: 7300.12, base: 7249.12, bear: 7198.12 };
 
-test("a range is named by where it is, and the one holding the price is flagged: an unchanged close is not a 'bear' outcome", () => {
-  const bear = rangeOdds(implied, "bear", 7324, 28);
-  assert.deepEqual([bear.position, bear.pct, bear.holdsPrice, bear.label, bear.rangeText], ["lower", 73, true, "LOWER range 73%", "below 7,384"]);
-  assert.doesNotMatch(bear.label, /BEAR/);
-  const base = rangeOdds(implied, "base", 7324, 42);
-  assert.deepEqual([base.position, base.pct, base.holdsPrice, base.label, base.rangeText], ["middle", 27, false, "MIDDLE range 27%", "7,384-7,577"]);
-  const bull = rangeOdds(implied, "bull", 7324, 30);
-  assert.deepEqual([bull.position, bull.pct, bull.holdsPrice, bull.label, bull.rangeText], ["upper", 0, false, "UPPER range 0%", "above 7,577"]);
+test("each of the three odds is named for the close it is the odds of, at its path's own end", () => {
+  const bull = closeOdds("bull", probs, targets);
+  assert.deepEqual([bull.pct, bull.label, bull.rangeText, bull.chip], [16, "BULL 16%", "7,300 or higher", "16% at or above"]);
+  const base = closeOdds("base", probs, targets);
+  assert.deepEqual([base.pct, base.label, base.rangeText, base.chip], [68, "BASE 68%", "7,198 to 7,300", "68% in between"]);
+  const bear = closeOdds("bear", probs, targets);
+  assert.deepEqual([bear.pct, bear.label, bear.rangeText, bear.chip], [16, "BEAR 16%", "7,198 or lower", "16% at or below"]);
+  assert.equal(bull.pct + base.pct + bear.pct, 100);
+  assert.equal(closeOdds("bull", probs, { bull: 730.01, base: 724.9, bear: 719.8 }).rangeText, "730.01 or higher", "SPY keeps its cents");
 });
 
-test("exactly one range holds the price, a boundary belongs to the range above it, and an unread price flags none", () => {
-  for (const spot of [7000, 7383.99, 7384, 7500, 7577, 9000]) {
-    const held = (["bull", "base", "bear"] as const).filter((k) => rangeOdds(implied, k, spot, 0).holdsPrice);
-    assert.equal(held.length, 1, `spot ${spot}: ${held}`);
-  }
-  assert.equal(rangeOdds(implied, "base", 7384, 0).holdsPrice, true);
-  assert.equal(rangeOdds(implied, "bear", 7384, 0).holdsPrice, false);
-  assert.equal(rangeOdds(implied, "bull", 7577, 0).holdsPrice, false, "the server counts a close exactly on the upper split in the middle range");
-  assert.equal(rangeOdds(implied, "base", 7577, 0).holdsPrice, true);
-  assert.equal(rangeOdds(implied, "bear", null, 0).holdsPrice, false);
+test("without targets the odds still print, and no price is made up for them", () => {
+  assert.deepEqual([closeOdds("bull", probs, null).label, closeOdds("bull", probs, null).rangeText], ["BULL 16%", ""]);
+  assert.equal(closeOdds("base", probs, { bull: 7300 }).rangeText, "");
 });
 
-test("without implied odds or a region, the number is the hand-set split and keeps the path name", () => {
-  const heur: PathLike[] = implied.map((p) => ({ ...p, probabilitySource: "hand-set-heuristic", region: null }));
-  const r = rangeOdds(heur, "bear", 7324, 28);
-  assert.deepEqual([r.position, r.pct, r.holdsPrice, r.label, r.rangeText], [null, 28, false, "BEAR 28%", "near 7,196"]);
-  const noRegion = rangeOdds([{ ...implied[2], region: null }], "bear", 7324, 28);
-  assert.equal(noRegion.label, "BEAR 73%", "implied odds with no region sent still show the implied number");
-  assert.equal(rangeOdds([], "bull", 7324, 30).label, "BULL 30%");
-});
-
-test("the note tells the two sets apart without calling either a forecast", () => {
-  assert.match(TWO_ODDS_NOTE, /at least one expected move above the current price, in between, or at least one below/);
-  assert.match(TWO_ODDS_NOTE, /halfway between the base path target and the bull and bear path targets; when the base target is outside those two, the current price is used in its place\. The range that holds the current price is marked\./);
-  assert.match(TWO_ODDS_NOTE, /An unchanged close counts toward whichever range holds the price\./);
-  assert.equal(HOLDS_PRICE_TAG, "price is in this range");
+test("the note says there is one set of odds and what each is for, without calling any a forecast", () => {
+  assert.match(ONE_ODDS_NOTE, /^One set of odds, each for the price its path ends at\./);
+  assert.match(ONE_ODDS_NOTE, /BULL: a close at or above the bull path's end, one expected move above the current price\./);
+  assert.match(ONE_ODDS_NOTE, /BASE: a close between the two, which is where an unchanged close lands\./);
+  assert.match(ONE_ODDS_NOTE, /The levels on the chart are marked lines, not path ends\./);
+  assert.doesNotMatch(ONE_ODDS_NOTE, /\bwill\b|forecast|halfway/);
 });
 
 test("each panel states which expiries its levels add up, and the Models limits match the server", () => {
@@ -67,10 +53,12 @@ test("the Models tab no longer prints 'BULL region' / 'BEAR region' for range od
   const m = read("ModelsPanel.tsx");
   assert.doesNotMatch(m, /BULL region|BEAR region|BASE region \{|MIDDLE region \{/);
   assert.match(m, /<RailRow label=\{ro\.bear\.label\} value=\{ro\.bear\.rangeText\}/);
-  assert.match(m, /BEAR path · \{lg\.bear\.label\}\{lg\.bear\.holdsPrice \? ` \(\$\{HOLDS_PRICE_TAG\}\)` : ""\}/);
-  assert.match(m, /data-testid="models-two-odds-note">\{TWO_ODDS_NOTE\}/);
+  assert.match(m, /bear: closeOdds\("bear", probs, a\.scenarioTargets\),/, "the rail's odds are the audit's, at the audit's targets");
+  assert.match(m, /data-testid="models-scenario-bear">\{bear\}/);
+  assert.match(m, /data-testid="models-one-odds-note">\{ONE_ODDS_NOTE\}/);
+  assert.doesNotMatch(m, /rangeOdds|TWO_ODDS_NOTE|HOLDS_PRICE_TAG|UPPER range|LOWER range/, "the second set of odds is gone");
   assert.match(m, /data-testid="models-headline-odds"/);
-  assert.match(m, /data-testid="close-chip-odds-bear">\{chipOdds\("bear", a\.closeTargets\.bear\.prob\)\}/);
+  assert.match(m, /data-testid="close-chip-odds-bear">\{chipOdds\("bear"\)\}/);
   assert.match(m, /<LevelScopeNote panel="models" horizon=\{horizon\.horizon\}/);
   {
     // The scope line sits in the card's "how these levels are counted" details, inside the branch that draws the levels.
