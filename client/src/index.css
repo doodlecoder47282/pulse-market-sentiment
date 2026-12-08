@@ -1941,9 +1941,9 @@ html:not([data-glass="solid"]) .batcave-shell main [data-testid="batcave-chart"]
 .dark .bc-surface { background-color: rgba(7, 7, 8, var(--bc-a-surface)); }
 :where(html:not([data-glass="solid"])).dark .bc-surface { transition: background-color 200ms ease-out; }
 html:not([data-glass="solid"]).dark .bc-surface .bc-card { background-color: rgba(255, 255, 255, 0.04); }
-html:not([data-glass="solid"]).dark .bc-tabbar { background-color: rgba(16, 16, 19, 0.6); border-color: var(--bc-glass-border); box-shadow: inset 0 1px 0 0 var(--bc-glass-rim); }
-html:not([data-glass="solid"]).dark .bc-tabbar-fade--left { background: linear-gradient(90deg, rgba(16, 16, 19, 0.6), rgba(16, 16, 19, 0)); }
-html:not([data-glass="solid"]).dark .bc-tabbar-fade--right { background: linear-gradient(270deg, rgba(16, 16, 19, 0.6), rgba(16, 16, 19, 0)); }
+html:not([data-glass="solid"]).dark .bc-tabbar { background-color: rgba(16, 16, 19, 0.82); border-color: var(--bc-glass-border); box-shadow: inset 0 1px 0 0 var(--bc-glass-rim); -webkit-backdrop-filter: blur(16px) saturate(120%); backdrop-filter: blur(16px) saturate(120%); }
+html:not([data-glass="solid"]).dark .bc-tabbar-fade--left { background: linear-gradient(90deg, rgba(16, 16, 19, 0.82), rgba(16, 16, 19, 0)); }
+html:not([data-glass="solid"]).dark .bc-tabbar-fade--right { background: linear-gradient(270deg, rgba(16, 16, 19, 0.82), rgba(16, 16, 19, 0)); }
 /* The phone pill bar's tabs ease like every other press on glass; at Solid they keep their own 150 ms colour change. */
 :where(html:not([data-glass="solid"])) .bc-tab { transition: background-color 180ms ease-out, color 180ms ease-out, transform 180ms ease-out, filter 180ms ease-out; }
 
