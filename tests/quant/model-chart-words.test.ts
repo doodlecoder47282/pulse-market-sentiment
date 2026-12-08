@@ -1,6 +1,7 @@
 // The words on and beside the Models path chart (shared/modelChartWords.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   chartPoints, chartPrice, fullDate, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, movePeriod, oddsPlainNote,
   pathEndIs, pathEndLabel, pathLegendLine, pathName, pathsCaption, scenarioLine, touchOddsWords,
@@ -42,6 +43,23 @@ test("a path's end says its value, that it is the edge of the move, and the odds
   assert.equal(levelPastMove(0.4), null);
   assert.equal(levelPastMove(null), null);
   for (const s of [pathLegendLine(bull), pathLegendLine(base), pathLegendLine(bear), pathLegendLine(est)]) { clean(s); assert.doesNotMatch(s, /\bwill\b|magnet/i, s); }
+});
+
+test("re-review of PR #344: a path's odds are dated to the expiry they are for when it is not the chart's last date", () => {
+  const live = { move: 51, moveSource: "implied-atm" as const, horizon: "quarterly" as const, bullEnd: 7300, bearEnd: 7198, oddsSource: "risk-neutral-implied" as const, oddsDate: "2026-12-09" };
+  assert.equal(pathLegendLine({ ...live, kind: "bull", target: 7300, pct: 39 }), "Bull path ends at 7,300: the price plus this quarter's priced move of 51 points. Option prices imply 39% odds of a close at or above it on Wed 12/9 (the expiry those prices are for). Not a forecast.");
+  assert.match(pathLegendLine({ ...live, kind: "bear", target: 7198, pct: 27 }), /odds of a close at or below it on Wed 12\/9 \(the expiry those prices are for\)\. Not a forecast\.$/);
+  assert.match(pathLegendLine({ ...live, kind: "base", target: 7249, pct: 34 }), /odds of a close between 7,198 and 7,300 on Wed 12\/9 \(the expiry those prices are for\)\. Not a forecast\.$/);
+  assert.match(pathLegendLine({ ...live, kind: "base", target: 7249, pct: 34, bullEnd: null }), /a close between the other two ends on Wed 12\/9 \(the expiry those prices are for\)/);
+  // No date, or hand-set odds: no expiry is named.
+  assert.doesNotMatch(pathLegendLine({ ...live, oddsDate: null, kind: "bull", target: 7300, pct: 39 }), /expiry/);
+  assert.doesNotMatch(pathLegendLine({ ...live, oddsSource: "hand-set-heuristic", kind: "bull", target: 7300, pct: 39 }), /expiry|12\/9/);
+  // The end label carries no odds, so it is unchanged by the date.
+  assert.deepEqual(pathEndLabel({ ...live, kind: "bull", target: 7300, pct: 39 }), pathEndLabel({ ...live, oddsDate: null, kind: "bull", target: 7300, pct: 39 }));
+  clean(pathLegendLine({ ...live, kind: "bull", target: 7300, pct: 39 }));
+  // The chart passes the date through to both.
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /pct: odds \? odds\[p\.kind\] : null, oddsSource, oddsDate \}/);
 });
 
 test("a scenario line names the path's end, the odds of that price, and the marked levels past it", () => {

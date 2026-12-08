@@ -78,7 +78,8 @@ test("a level-board label is split into names, each defined or left plain, and r
   for (const label of ["wall above", "pin + magnet below", "pivot S1 7,152 + pin 7,150 + wall above 7,150", "prior-day high", "20-session high", "day high (quote) 512.30 + straddle low 512.10", "pivot R1"]) {
     assert.equal(levelLabelParts(label).map((p) => p.lead + p.tail).join(" + "), plainLevelName(label), label);
   }
-  assert.deepEqual(levelLabelParts("20-session high"), [{ lead: "20-session high", tail: "", name: null }]);
+  // Defined since 2026-12-07: the Models chart draws the same 20-session high (shared/levelDerivation.ts RECENT_LEVEL_DEFS).
+  assert.deepEqual(levelLabelParts("20-session high"), [{ lead: "20-session high", tail: "", name: "20-SESSION HIGH" }]);
   assert.deepEqual(levelLabelParts(""), []);
   assert.deepEqual(levelLabelParts(null), []);
 });

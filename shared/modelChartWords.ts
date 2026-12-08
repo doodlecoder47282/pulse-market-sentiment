@@ -7,6 +7,7 @@
 
 
 import { etTime } from "./etTime";
+import { shortDay } from "./modelFractal";
 
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 /** A price the way the chart prints it: whole points with a comma at 1,000 and over, two decimals under. */
@@ -56,6 +57,11 @@ export interface PathEndIn {
   /** The odds printed for this path, in whole percent, and where they come from. */
   pct?: number | null;
   oddsSource?: OddsSource | null;
+  /**
+   * The expiry (ISO date) whose close option-implied odds are for, when it is not the chart's last date: said with
+   * the odds ("on Wed 12/9 (the expiry those prices are for)"). Null or left out when the two are the same.
+   */
+  oddsDate?: string | null;
 }
 
 /**
@@ -95,8 +101,10 @@ export function pathOddsSentence(i: PathEndIn): string {
   const what = i.kind === "bull" ? "a close at or above it"
     : i.kind === "bear" ? "a close at or below it"
     : fin(i.bearEnd) && fin(i.bullEnd) ? `a close between ${chartPrice(i.bearEnd)} and ${chartPrice(i.bullEnd)}` : "a close between the other two ends";
+  // Only option-implied odds have an expiry of their own (hand-set odds are for the chart's end).
+  const on = i.oddsSource === "risk-neutral-implied" && i.oddsDate && /^\d{4}-\d{2}-\d{2}$/.test(i.oddsDate) ? ` on ${shortDay(i.oddsDate)} (the expiry those prices are for)` : "";
   return i.oddsSource === "risk-neutral-implied"
-    ? ` Option prices imply ${Math.round(i.pct)}% odds of ${what}. Not a forecast.`
+    ? ` Option prices imply ${Math.round(i.pct)}% odds of ${what}${on}. Not a forecast.`
     : ` Hand-set odds of ${what}: ${Math.round(i.pct)}%. Not read from option prices.`;
 }
 

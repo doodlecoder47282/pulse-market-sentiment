@@ -2,6 +2,8 @@
 // chart: a tag nobody explains is no use to a reader). One table: the tag drawn on the line, written out in
 // full, and one sentence on what the line means. The chart, the ladder under it and the legend all read it.
 
+import { fractalTag } from "./fractalLevels";
+
 export interface LevelWords { tag: string; means: string }
 
 export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
@@ -30,7 +32,8 @@ export const MODEL_LEVEL_WORDS: Record<string, LevelWords> = {
 };
 
 export function modelLevelTag(kind: string): string {
-  return MODEL_LEVEL_WORDS[kind]?.tag ?? kind.toUpperCase();
+  // Pivots, recent highs and lows, and unusual-volume areas on the nested-horizon chart (shared/fractalLevels.ts).
+  return MODEL_LEVEL_WORDS[kind]?.tag ?? fractalTag(kind) ?? kind.toUpperCase();
 }
 
 // ── A ceiling or floor that is the model's own pick, not the Signals level ───────────────────────────────
