@@ -27,6 +27,8 @@
 //                   words (shared/aiContext.ts), printed per card; 1232 px and the base build (BASE_DEMO) measured
 //                   for the before and after, with screenshots (SCAN_OUT/24-heatseeker-*.png). "Copy for AI" holds
 //                   every card on screen.
+//   Part C2 (gate)  Signals the same way, each marked card on its own words, with two worst live states (one with
+//                   the page clock at 3:25 PM Eastern for the Into-the-close card); SCAN_OUT/26-signals-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -45,8 +47,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -688,6 +690,235 @@ if (PARTS.has("C")) try {
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker card words: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("C")) writeFileSync(`${OUT}/24-heatseeker-words.json`, JSON.stringify(wordRows, null, 1));
+
+// ── Part C2: Signals, words per card with every Details closed ────────────
+// The same rule as Part C, for the opening tab (owner, 2026-12-08). Signals is a column of cards, and the Today
+// card is a surface holding three marked parts (its heat zone "today-hero", its SNIPR levels "today-levels" and its
+// morning sheet "today-morning"), so each marked card ([data-card]) is measured on its OWN words: every text node is
+// counted once, for the nearest [data-card] around it, and text in no card is printed as "outside" (the section
+// toggles, the tab headline). The two strips above the tabs are measured too ("shell-*"). Same word rule
+// (shared/aiContext.ts wordCount), same data marks (data-word-budget="data"). Gate: head at 390 px and the worst
+// live state at 390 px, each card at most CARD_WORD_BUDGET; the headroom left in the worst state is printed.
+// Before and after: every card group is also measured by its test id (whole text), on head and on the base build.
+// Worst live state, from the sample edition's own replies with these set: the Today map from the last session
+// (the read line then opens "On the last session's map:"), the level check failed, the blended-count fallback, a
+// third of the contracts unpriced, no floor, this morning's three levels with one reached and the record counted;
+// the calendar with a source read in part and three tracked earnings; the rotation read partial; the VIX quote not
+// current with the 9-day above the 30-day and VVIX over its line (both alerts drawn); a scanned ticker. A second
+// worst run fixes the page clock at 3:25 PM Eastern on today's date with a current map, so the Into-the-close card
+// is drawn with a magnet and a band.
+const SIG = { applied: {}, };
+function etMs(day, hh, mm) {
+  // The Eastern offset for that date (EST -5 or EDT -4), found by formatting a UTC guess back to New York time.
+  for (const off of [5, 4]) {
+    const t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), hh + off, mm);
+    const s = new Date(t).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" });
+    if (s === `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`) return t;
+  }
+  return Date.now();
+}
+function signalsWorst({ close = false } = {}) {
+  return async (ctx) => {
+    SIG.applied = { map: false, record: false, calendar: false, regime: false, snapshot: false };
+    const json = async (route, edit) => {
+      const r = await route.fetch();
+      let body = null;
+      try { body = await r.json(); } catch { body = null; }
+      if (!r.ok() || !body) return route.fulfill({ response: r });
+      edit(body);
+      return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
+    };
+    await ctx.addInitScript(() => { try { localStorage.setItem("batcave.scan.symbol", "QQQ"); } catch { /* storage blocked */ } });
+    // The page's clock at 3:25 PM Eastern (Date and Date.now alike; timers still run). Run 48025281636 replaced
+    // Date.now with a function that called itself, and the page never drew.
+    if (close) {
+      const t = etMs(day, 15, 25);
+      if (ctx.clock && typeof ctx.clock.setFixedTime === "function") await ctx.clock.setFixedTime(t);
+      else await ctx.addInitScript((ms) => { const real = Date.now.bind(Date); const off = ms - real(); Date.now = () => real() + off; }, t);
+    }
+    await ctx.route((u) => u.pathname === "/api/odte/map" && /SPX/.test(decodeURIComponent(u.search)) && !/expiry=week/.test(u.search), (route) => json(route, (d) => {
+      if (!d.landmarks || !Number.isFinite(d.spot)) return;
+      const spot = d.spot;
+      if (close) {
+        d.dataState = "ok"; d.expiry = day; d.chainStale = false; d.chainLastSession = false;
+        d.session = { ...(d.session ?? {}), state: "intraday" };
+        d.landmarks.pin = Math.round(spot - 4); d.range = { ...(d.range ?? {}), straddle: 20 };
+        if (d.dataFacts) d.dataFacts.fetchedAtMs = etMs(day, 15, 24);
+      } else {
+        d.dataState = "stale_session"; d.chainLastSession = true;
+      }
+      d.levelCheck = { state: "differs", rows: [], contracts: 600, worstStrike: null, turningPointVolChoicePts: null, basis: "fixture", sentence: "Check failed: the second calculation does not agree (fixture). The levels shown may be wrong." };
+      d.weightFallback = "open interest not posted (fixture)";
+      d.dataFacts = { ...(d.dataFacts ?? {}), contractsPriced: 800, contractsUnpriced: 400 };
+      d.landmarks.magnetBelow = null;
+      const taken = etMs(day, 9, 31);
+      d.morning = { state: "ok", levels: { takenAtMs: taken, chainAsOfMs: null, spot, weightingKind: "open_interest", ceiling: Math.round(spot + 20), turningPoint: Math.round(spot + 4), floor: Math.round(spot - 25), beyondAbove: null, beyondBelow: null } };
+      d.todaySoFar = { spot, path: [{ min: 9 * 60 + 35, high: spot + 21, low: spot - 3, close: spot + 2 }, { min: 9 * 60 + 40, high: spot + 3, low: spot - 6, close: spot }] };
+      SIG.applied.map = true;
+    }));
+    await ctx.route((u) => u.pathname === "/api/odte/level-record", (route) => { SIG.applied.record = true; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      state: "ok",
+      current: { measure: "open interest alone", record: { sessions: 3, firstSession: "2026-12-02", lastSession: "2026-12-04", total: { touches: 5, held: 2, broke: 1, neither: 1, ungraded: 1 }, byLevel: [{ key: "ceiling", touches: 2, held: 1, broke: 1, neither: 0, ungraded: 0 }], kinds: { ceiling: { named: 3, startedNear: 0 } } } },
+      earlier: { measure: "open interest plus a quarter of the day's volume", record: { sessions: 8, firstSession: "2026-11-20", lastSession: "2026-12-01", total: { touches: 29, held: 11, broke: 17, neither: 1, ungraded: 0 } } },
+    }) }); });
+    await ctx.route((u) => u.pathname === "/api/econ-week", (route) => json(route, (d) => {
+      if (!Array.isArray(d.days)) return;
+      let today = d.days.find((x) => x.iso === day);
+      if (!today) { today = { iso: day, events: [] }; d.days.push(today); }
+      const at = (hh, mm) => Math.floor(etMs(day, hh, mm) / 1000);
+      const ev = (title, hh, mm, extra = {}) => ({ kind: "ECON", title, longTitle: title, importance: "HIGH", when: at(hh, mm), timeLabel: `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, "0")}${hh >= 12 ? "pm" : "am"} et`, ...extra });
+      today.events = [...(today.events ?? []).filter((e) => e.kind === "EARN"), ev("Nonfarm Payrolls", 8, 30), ev("Unemployment Rate", 8, 30), ev("ISM Services PMI", 10, 0), ev("JOLTS Job Openings", 10, 0), ev("Fed speech", 14, 0), ev("3-Month Bill Auction", 11, 30), ev("Consumer Credit", 15, 0),
+        { kind: "EARN", title: "AVGO", ticker: "AVGO", note: "AC", importance: "HIGH", when: at(16, 5), timeLabel: "after close" },
+        { kind: "EARN", title: "COST", ticker: "COST", note: "BMO", importance: "HIGH", when: at(8, 0), timeLabel: "before open" },
+        { kind: "EARN", title: "ORCL", ticker: "ORCL", note: "AC", importance: "HIGH", when: at(16, 5), timeLabel: "after close" }];
+      d.sources = [...(d.sources ?? []).filter((s) => !/fixture/.test(s.name)), { name: "Nasdaq calendar (fixture)", state: "partial" }];
+      SIG.applied.calendar = true;
+    }));
+    await ctx.route((u) => u.pathname === "/api/regime" && /w4/.test(u.search), (route) => json(route, (d) => {
+      d.dataState = "partial";
+      if (Array.isArray(d.axes) && d.axes[0]) { d.axes[0].compositeZ = -0.74; d.axes[0].direction = -1; }
+      SIG.applied.regime = true;
+    }));
+    await ctx.route((u) => u.pathname === "/api/snapshot", (route) => json(route, (d) => {
+      if (!d.vol) return;
+      const v = (x, val) => ({ ...(x ?? {}), value: val, stale: true });
+      d.vol.vix = v(d.vol.vix, 18.4); d.vol.vix9d = v(d.vol.vix9d, 20.1); d.vol.vvix = v(d.vol.vvix, 131.2);
+      if (d.term) d.term.ratio9dOver30d = 20.1 / 18.4;
+      SIG.applied.snapshot = true;
+    }));
+  };
+}
+
+// Card groups by test id: the same groups on the base build (origin/main), for the before and after.
+const SIG_GROUPS = {
+  "tab-headline": '[data-answer-tab="signals"]',
+  "today card (whole)": '[data-testid="today-card"], [data-testid="today-card-loading"], [data-testid="today-card-unavailable"]',
+  "into-close line": '[data-testid="into-close-line"]',
+  "into-close card": '[data-testid="into-close-card"]',
+  "VIX line": '[data-testid="today-vix-line"]',
+  "calendar": '[data-testid="today-calendar"]',
+  "scoreboard": '[data-testid="scoreboard"], [data-testid="scoreboard-unavailable"]',
+  "look up a ticker (base only)": '[data-testid="ticker-lookup"]',
+  "ticker box": '[data-testid="ticker-scan-card"]',
+  "rotation chip": '[data-testid="regime-chip-signals"]',
+  "alert banner": '[data-testid="global-edge-banner"]',
+  "shell: market state strip": '[data-testid="regime-headline"]',
+  "shell: trade environment strip": '[data-testid="trade-environment-strip"]',
+};
+async function signalsCards(vp, server, tag, fixture = null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
+  if (fixture) await fixture(ctx);
+  const p = await ctx.newPage();
+  await p.goto(`${server}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "signals").catch(() => {});
+  await p.waitForTimeout(7000);
+  let m;
+  try {
+  m = await p.evaluate((groups) => {
+    const main = document.querySelector("main");
+    if (!main) throw new Error(`no <main> on the page; it reads: ${(document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 200)}`);
+    const shells = [["shell-regime-headline", document.querySelector('[data-testid="regime-headline"]')], ["shell-trade-environment", document.querySelector('[data-testid="trade-environment-strip"]')]];
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const nodes = (root) => {
+      const out = [];
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const el = n.parentElement;
+        if (!el || !n.textContent.trim()) continue;
+        if (el.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]')) continue;
+        if (!shown(el)) continue;
+        out.push([el, n.textContent]);
+      }
+      return out;
+    };
+    const own = new Map(), order = [];
+    let outside = [];
+    for (const [el, t] of nodes(main)) {
+      const c = el.closest("[data-card]");
+      if (!c || !main.contains(c)) { outside.push(t); continue; }
+      const id = c.getAttribute("data-card");
+      if (!own.has(id)) { own.set(id, { text: [], detailsOpen: 0, hasDetails: 0 }); order.push(id); }
+      own.get(id).text.push(t);
+    }
+    for (const [id, el] of shells) if (el && shown(el)) { own.set(id, { text: nodes(el).map((x) => x[1]), detailsOpen: 0, hasDetails: 1 }); order.unshift(id); }
+    const cards = order.map((id) => {
+      const el = document.querySelector(`[data-card="${id}"]`);
+      return { id, text: own.get(id).text.join(" ").replace(/\s+/g, " ").trim(),
+        detailsOpen: el ? el.querySelectorAll(':scope [data-testid^="card-details-"][data-open="1"]').length : 0,
+        hasDetails: el ? el.querySelectorAll('[data-testid^="card-details-toggle-"]').length : own.get(id).hasDetails };
+    });
+    const grp = {};
+    for (const [name, sel] of Object.entries(groups)) {
+      const els = Array.from(document.querySelectorAll(sel)).filter(shown);
+      if (!els.length) continue;
+      grp[name] = els.map((e) => nodes(e).map((x) => x[1]).join(" ")).join(" ").replace(/\s+/g, " ").trim();
+    }
+    return { cards, outside: outside.join(" ").replace(/\s+/g, " ").trim(), groups: grp, mainText: nodes(main).map((x) => x[1]).join(" "), overflowX: document.documentElement.scrollWidth - innerWidth };
+  }, SIG_GROUPS);
+  } catch (e) {
+    await p.screenshot({ path: `${OUT}/26-signals-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
+    await ctx.close();
+    throw e;
+  }
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: `${OUT}/26-signals-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
+  let copy = null;
+  const btn = p.locator('[data-testid="ai-context-copy-signals"]').first();
+  if (await btn.count().catch(() => 0)) {
+    await btn.click({ timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    copy = await p.evaluate(() => {
+      const el = document.querySelector('[data-testid="ai-context-copy-signals"]');
+      return { dom: el ? el.getAttribute("data-ai-copied") : null, path: el ? el.getAttribute("data-ai-path") : null, label: el ? el.textContent.trim() : null };
+    }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
+  }
+  await ctx.close();
+  const rows = m.cards.map((c) => ({ id: c.id, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
+  const groups = Object.fromEntries(Object.entries(m.groups).map(([k, t]) => [k, { words: wordCount(t), text: t.slice(0, 300) }]));
+  return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, mainWords: wordCount(m.mainText), groups, overflowX: m.overflowX, copy };
+}
+// The title each card is copied under (AiContext.tsx): a card on screen must be in the copied text.
+const SIG_TITLES = [[/^today-vix$/, "## VIX"], [/^today-calendar$/, "## Today's calendar"], [/^today-/, "## Today ·"], [/^into-close-/, "## Into the close"], [/^scoreboard$/, "## Scoreboard"], [/^ticker-scan$/, "## Look up a ticker"], [/^signals-rotation$/, "## Rotation chip"], [/^edge-/, "## Alert: "], [/^shell-regime-headline$/, "## Market state strip"], [/^shell-trade-environment$/, "## Trade environment strip"]];
+const sigRows = {};
+if (PARTS.has("C2")) try {
+  const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""], [{ width: 390, height: 844 }, base, "-worst", signalsWorst()], [{ width: 390, height: 844 }, base, "-worst-close", signalsWorst({ close: true })]];
+  if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base"], [{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base-worst", signalsWorst()]);
+  for (const [vp, server, tag, fixture] of runs) {
+    let r;
+    const gated = !tag || tag.startsWith("-worst");
+    try { r = await signalsCards(vp, server, tag, fixture ?? null); }
+    catch (e) { console.log(`${gated ? "FAIL" : "INFO"} signals card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (gated) failed = true; continue; }
+    sigRows[`${vp.width}${tag}`] = { ...r, applied: fixture ? { ...SIG.applied } : null };
+    const isBase = tag.startsWith("-base");
+    const over = isBase ? [] : r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
+    const openD = r.rows.filter((x) => x.detailsOpen > 0);
+    const gate = gated && vp.width === 390;
+    // The cards that must be on the tab in every state (review of #351), so a page that drew only some cards fails.
+    const ids = new Set(r.rows.map((x) => x.id));
+    const core = ["today-hero", "today-card", "today-levels", "today-morning", "today-vix", "today-calendar", "scoreboard", "ticker-scan", "signals-rotation", "shell-regime-headline", "shell-trade-environment"];
+    const missingCore = isBase ? [] : [...core.filter((id) => !ids.has(id)), ...(ids.has("into-close-line") || ids.has("into-close-card") ? [] : ["into-close-line or into-close-card"])];
+    if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
+    const ok = isBase || (missingCore.length === 0 && r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && (!tag.startsWith("-worst") || ["map", "record", "calendar", "regime", "snapshot"].every((k) => SIG.applied[k])));
+    const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
+    const worstHead = tag.startsWith("-worst") ? `, least headroom ${Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words))} words (fixture applied ${JSON.stringify(SIG.applied)})` : "";
+    console.log(`${label} signals card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.mainWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);
+    if (!isBase) for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  headroom ${String(CARD_WORD_BUDGET - x.words).padStart(3)}  ${x.hasDetails ? "Details" : "no Details"}  [${x.id}] ${x.text.slice(0, 200)}`);
+    console.log(`  outside cards: ${r.outside.words} words: ${r.outside.text.slice(0, 240)}`);
+    for (const [k, g] of Object.entries(r.groups)) console.log(`  group ${String(g.words).padStart(4)} words  [${k}] ${g.text.slice(0, 140)}`);
+    if (gate && !ok) failed = true;
+    if (!tag && vp.width === 390) {
+      const t = r.copy?.dom || "";
+      const missing = r.rows.map((x) => x.id).filter((id) => { const hit = SIG_TITLES.find(([re]) => re.test(id)); return !hit || !t.includes(hit[1]); });
+      const okC = t.length > 500 && missing.length === 0 && /Details \(closed on screen\):/.test(t) && /calls no AI/.test(t) && /Tab: Signals\./.test(t) && (r.copy?.path === "clipboard" || r.copy?.path === "copy-command");
+      console.log(`${okC ? "PASS" : "FAIL"} signals Copy for AI at 390px: ${t.length} characters, ${(t.match(/^## /gm) || []).length} cards, missing ${JSON.stringify(missing)}, copied by ${r.copy?.path ?? "nothing"} (button reads "${r.copy?.label ?? ""}")${r.copy?.error ? `, error ${r.copy.error}` : ""}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/26-signals-ai-context.txt`, t);
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL signals card words: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("C2")) writeFileSync(`${OUT}/26-signals-words.json`, JSON.stringify(sigRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -185,9 +185,9 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   assert.equal(flag("smoke"), 1, "the demo API checks run once");
   assert.equal(flag("chart_levels"), 1, "the chart levels run once");
   assert.equal(flag("desktop_shots"), 1, "the desktop screenshots run once");
-  assert.equal(flag("base_demo"), 1, "one shard serves the base build for the before count");
-  const cShard = full.find((s: Record<string, string>) => s.scan_parts.split(",").includes("C"));
-  assert.equal(cShard.base_demo, "1", "the base build is served where Part C runs");
+  // The base build (the before count) is served exactly where a word-budget part runs: Part C (Heatseeker) and
+  // Part C2 (Signals, #351).
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => x === "C" || x === "C2"), `${s.shard} base_demo`);
   // Every part runs in exactly one shard.
   for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));

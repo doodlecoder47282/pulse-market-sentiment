@@ -42,5 +42,9 @@ test("the line is on the Signals tab under the Today card, from values the page 
   assert.match(d, /data-testid="today-vix-line"/);
   assert.match(d, /vix: vol\.vix\.value, vvix: vol\.vvix\.value, stale: vol\.vix\.stale === true \|\| vol\.vvix\.stale === true,/);
   assert.match(d, /loading: isLoading, failed: isError && !data,/);
-  assert.match(d, /return line\.sentence \? <p /, "nothing is drawn while loading");
+  assert.match(d, /return line\.sentence \? <div /, "nothing is drawn while loading");
+  // Straight alpha (owner, 2026-12-08): the line is short on screen ("VIX 18.40 · 1-day band ..."), with "closed"
+  // and "not current" as chips; the sentence is in its Details, word for word.
+  const card = readFileSync(new URL("../../client/src/components/VixLineCard.tsx", import.meta.url), "utf8");
+  assert.match(card, /lines=\{line\.state === "ok" \|\| line\.state === "no_range" \? \[line\.sentence\] : \[\]\}/);
 });

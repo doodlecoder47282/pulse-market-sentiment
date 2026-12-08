@@ -4,6 +4,8 @@ import { TrendingUp, TrendingDown, Activity, AlertTriangle, ChevronDown } from "
 
 import { stripRead } from "@shared/stripRead";
 import AsOfNote from "@/components/AsOfNote";
+import { useAiCard } from "@/components/AiContext";
+import { etTimeLabel } from "@shared/etTime";
 type Tier = "bullish" | "bearish" | "neutral" | "warning";
 
 interface HeadlineResponse {
@@ -54,6 +56,15 @@ export default function RegimeHeadline() {
     staleTime: 30_000,
   });
 
+  // Copy for AI (straight alpha, owner 2026-12-08): the label, the sentence and the facts behind the tap.
+  const read0 = data ? stripRead(data.regime, data.inputs) : null;
+  useAiCard(read0 && data ? {
+    id: "shell-regime-headline", order: 1, title: "Market state strip (above every tab)",
+    read: read0.label, readAt: etTimeLabel(data.asOf) || null,
+    figures: data.inputs.vix != null ? [{ label: "VIX", value: data.inputs.vix.toFixed(1) }] : [],
+    details: [read0.sentence, ...read0.facts, read0.rule].filter((x): x is string => !!x),
+  } : null);
+
   if (isLoading) {
     return (
       <div className="bc-glass-strip border-b border-border px-4 py-2 text-xs font-mono text-muted-foreground" data-testid="regime-headline-loading">
@@ -92,8 +103,10 @@ export default function RegimeHeadline() {
               {read.label}
             </span>
           </div>
-          {/* Phone only: the read time stays on the one line, beside the tap that opens the rest. */}
-          <div className="ml-auto flex items-center gap-2 sm:hidden">
+          {/* Straight alpha (owner, 2026-12-08): the label, the VIX and the read time on the one line at every width;
+              the sentence and the two facts open on the tap. */}
+          {data.inputs.vix != null && <span className="font-mono text-xs tabular-nums text-muted-foreground" data-testid="regime-headline-vix">VIX {data.inputs.vix.toFixed(1)}</span>}
+          <div className="ml-auto flex items-center gap-2">
             <AsOfNote asOf={data.asOf} />
             <button
               type="button"
@@ -104,11 +117,11 @@ export default function RegimeHeadline() {
               className="inline-flex min-h-[36px] min-w-[44px] items-center justify-center gap-0.5 rounded border border-border/60 px-1.5 text-[11px] text-muted-foreground"
               data-testid="regime-headline-toggle"
             >
-              {open ? "Less" : "More"}
+              {open ? "Hide details" : "Details"}
               <ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
           </div>
-          <div id="regime-headline-more" className={`${open ? "flex" : "hidden"} min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-1 sm:contents`}>
+          {open && <div id="regime-headline-more" className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-1">
             <div className={`min-w-0 flex-1 basis-full whitespace-normal break-words text-sm md:basis-0 ${style.text}`} data-testid="regime-headline-text" title={read.rule}>
               {read.sentence}
             </div>
@@ -116,7 +129,7 @@ export default function RegimeHeadline() {
               {read.facts.map((f) => <span key={f}>{f}</span>)}
               <AsOfNote asOf={data.asOf} className="hidden sm:inline" testId="as-of-note-wide" />
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

@@ -31,7 +31,7 @@ export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tra
 // Take Five is not here: its module also gives the shell's floating button, so a change to it is a full sweep.
 const C = "client/src/components/";
 export const TAB_ROOTS = {
-  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "TickerLookup", "TickerScanCard",
+  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard", "TickerScanCard",
     "BreadthCard", "Gauge", "GexChart", "GammaBasisStamp", "UnavailablePanel", "RegimeChip", "CollapsibleCard", "WidgetStack",
     "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel"].map((x) => C + x),
   outlook: [C + "Outlook"],
@@ -235,6 +235,8 @@ export function shardsFor(tabs) {
     { shard: "demo-api-scan", kind: "demo", smoke: "1", demo_parts: "edges", scan_parts: "A,A2" },
     // Part C (the Heatseeker word budget, seven page loads with the base build's before count, about 260 s).
     { shard: "phone-heatseeker", kind: "demo", scan_parts: "C", base_demo: "1" },
+    // Part C2 (the Signals word budget: four page loads on head, two on the base build for the before count).
+    { shard: "phone-signals", kind: "demo", scan_parts: "C2", base_demo: "1" },
     // Part A3 (the nested Models chart on every view and the years zoom, about 330 s) on its own runner.
     { shard: "phone-models", kind: "demo", scan_parts: "A3" },
   ];

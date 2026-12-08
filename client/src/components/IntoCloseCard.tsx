@@ -19,6 +19,12 @@ import { etDate } from "@shared/exchangeCalendar";
 import { preopenIsLastSession } from "@shared/todayPlan";
 import { lastGoodText } from "@shared/snipr";
 import { closeClock, intoClose, CLOSE_MAGNET_NAME, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
+import { intoCloseLineChip, intoCloseStateChip } from "@shared/signalsCompact";
+import { etTimeLabel } from "@shared/etTime";
+import CardDetails from "@/components/CardDetails";
+
+/** The first sentence of a read: "The session has closed." from "The session has closed. The close is not saved yet; ..." */
+const firstSentence = (t: string): string => { const m = /^.+?\.(?=\s+[A-Z]|$)/.exec(t.trim()); return m ? m[0] : t; };
 
 type MapResp = OdteMap & { dataFacts?: { fetchedAtMs?: number | null } | null };
 type View = { today: IntoCloseRow | null; previous: IntoCloseRow | null; record: IntoCloseRecord; kept: boolean };
@@ -75,9 +81,16 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
     today: v.data?.today ?? null, previous: v.data?.previous ?? null, record: v.data?.record ?? null,
   });
 
+  // Straight alpha (owner, 2026-12-08): before the card's hour the line is one chip ("Into-close read at 3:00 PM");
+  // the sentence, with the last session's result, is in its Details, word for word.
   if (r.show === "line") {
     if (only === "card") return null;
-    return <p className="px-1 text-xs text-muted-foreground" data-testid={`${testId}-line`} data-state={r.state}>{r.read}</p>;
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground" data-testid={`${testId}-line`} data-state={r.state} data-card={`${testId}-line`}>
+        <span className="rounded border border-border/50 px-1.5 py-0.5 text-[11px]" data-testid={`${testId}-line-chip`}>{intoCloseLineChip(r)}</span>
+        <CardDetails id={`${testId}-line`} className="!border-t-0 !pt-0 data-[open=1]:basis-full [&>button]:w-auto" lines={[r.read]} ai={{ title: "Into the close", order: 20, read: intoCloseLineChip(r), readAt: etTimeLabel(nowMs), states: [r.state === "no_session" ? "no session today" : "before the card's hour"] }} />
+      </div>
+    );
   }
   if (only === "line") return null;
 
@@ -85,9 +98,10 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
   // the height it is going to have (so the Signals card under it moves little when the read lands) and says so; it names no level. A saved row that could not be read is said as that, never as "no row".
   const waiting = r.state === "closed" ? v.isLoading : q.isLoading;
   const read = r.state === "closed" && v.isError ? "The session has closed. Today's saved row could not be read, so the close is not set against the magnet here." : r.read;
+  const stateChip = intoCloseStateChip(r, r.state === "closed" && v.isError);
   const record = v.isLoading ? "Record: being read." : v.isError ? "Record: could not be read." : v.data && !v.data.kept ? "Record: none is kept in this edition." : r.record;
   return (
-    <section className="bc-surface bc-card bc-close" data-testid={`${testId}-card`} data-state={waiting ? "loading" : r.state} aria-label="Into the close">
+    <section className="bc-surface bc-card bc-close" data-testid={`${testId}-card`} data-card={`${testId}-card`} data-state={waiting ? "loading" : r.state} aria-label="Into the close">
       <div className="bc-snipr-head">
         <span className="bc-poster bc-snipr-tag">Into the close</span>
         <p className="bc-snipr-line" data-testid={`${testId}-clock`}>{r.clock}</p>
@@ -123,13 +137,18 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
               </span>
             </div>
           )}
-          <p className="bc-close-read" data-testid={`${testId}-read`}>{read}</p>
-          {r.bandNote && <p className="bc-snipr-limit" data-testid={`${testId}-band-note`}>{r.bandNote}</p>}
-          {r.limit && <p className="bc-snipr-limit" data-testid={`${testId}-limit`}>{r.limit}</p>}
-          {r.caveat && <p className="bc-snipr-limit" data-testid={`${testId}-caveat`}>{r.caveat}</p>}
+          {/* The read repeats the headline and the line under it when there is one; then only its first sentence
+              stands here when there is none. The whole read is in the Details. */}
+          {!r.sub && <p className="bc-close-read" data-testid={`${testId}-read`} title={read}>{firstSentence(read)}</p>}
+          {stateChip && <p className="mt-1"><span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] text-amber-300" data-testid={`${testId}-state-chip`}>{stateChip}</span></p>}
         </>
       )}
-      <p className="bc-snipr-limit" data-testid={`${testId}-record`}>{record}</p>
+      {/* Straight alpha (owner, 2026-12-08): the full read, the band's note, the limit, the caveat and the record
+          are in the card's one Details, word for word. */}
+      <CardDetails id={`${testId}-card`} className="mt-2" lines={waiting ? [record] : [read, r.bandNote, r.limit, r.caveat, record]} ai={{
+        title: "Into the close", order: 5, read: waiting ? "being read" : [r.headline, r.number, r.sub, r.band].filter(Boolean).join(" · "),
+        readAt: etTimeLabel(nowMs), states: [r.clock, waiting ? "loading" : r.state === "live_not_current" ? "data not current" : r.state === "closed" ? "closed" : null, waiting ? null : stateChip].filter((x): x is string => !!x),
+      }} />
     </section>
   );
 }

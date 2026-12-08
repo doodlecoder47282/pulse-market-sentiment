@@ -4,23 +4,34 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { recordSummaryLine } from "../../shared/morningSheet";
 
-const tc = readFileSync(new URL("../../client/src/components/TodayCard.tsx", import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+const tc = read("client/src/components/TodayCard.tsx");
 const i = (x: string) => tc.indexOf(x);
 
-test("in view: the if-then sentence, the morning sheet, and one line of the record with its counts", () => {
-  // The turning-point sentence is outside the closed section.
-  assert.ok(i('data-testid="today-sheet-why"') > 0 && i('data-testid="today-sheet-why"') < i('<QuickDetails id="today-now-ladder"'));
-  assert.ok(i('data-testid="today-morning-sheet"') < i('<QuickDetails id="today-now-ladder"'));
-  assert.ok(i('data-testid="today-record-summary"') < i('<QuickDetails id="today-record"'));
+// Straight alpha (owner, 2026-12-08): the three closed sections (the live columns, the full record, this week's
+// levels) and the counting notes are now the card's one Details (CardDetails id "today-card"), which is closed by
+// default and mounts nothing while closed. The ids that must stay in view are still outside it.
+const details = i('<CardDetails id="today-card" lines={detailLines}');
+
+test("in view: the if-then sentence, the morning sheet, and one chip of the record with its counts", () => {
+  // The turning-point sentence is outside the closed Details.
+  assert.ok(details > 0);
+  assert.ok(i('data-testid="today-sheet-why"') > 0 && i('data-testid="today-sheet-why"') < details);
+  assert.ok(i('data-testid="today-morning-sheet"') > 0 && i('data-testid="today-morning-sheet"') < details);
+  assert.ok(i('data-testid="today-record-summary"') > 0 && i('data-testid="today-record-summary"') < details);
+  // The record chip in view is today's measure with its n; the full line (both measures, never added) is in the Details.
+  assert.match(tc, /data-testid="today-record-summary" title=\{recordLine\}>\{recordChip\}<\/p>/);
+  assert.match(tc, /symbol === "\$SPX" && recordLine,/);
 });
 
 test("one tap away, and not mounted until opened: the live columns, the full record, this week's levels", () => {
-  for (const id of ["today-now-ladder", "today-record", "today-week"]) assert.match(tc, new RegExp(`<QuickDetails id="${id}" label="[^"]+" startClosed>`), id);
-  const ladder = tc.slice(i('<QuickDetails id="today-now-ladder"'), i('<QuickDetails id="today-record"'));
+  const inside = tc.slice(details, tc.indexOf("</CardDetails>", details));
+  for (const id of ['data-testid="today-level-sheet"', "<OptionLevelRecordLine />", '<TodayWeek symbol={symbol} active={active} />']) assert.ok(inside.includes(id), id);
+  assert.doesNotMatch(tc, /<QuickDetails /, "one Details per card: no second disclosure on the card");
+  const ladder = inside.slice(inside.indexOf('data-testid="today-level-sheet"'), inside.indexOf("<OptionLevelRecordLine />"));
   assert.match(ladder, /today-sheet-\$\{key\}/);
   assert.match(ladder, /data-testid="today-sheet-order"/, "'the order is not a forecast' travels with the columns");
-  const week = tc.slice(i('<QuickDetails id="today-week"'));
-  assert.match(week, /<TodayWeek symbol=\{symbol\} active=\{active\} \/>/, "closed, so the week's map is not requested");
+  assert.match(read("client/src/components/CardDetails.tsx"), /\{open && \(/, "closed, so the record and the week's map are not requested");
   assert.doesNotMatch(tc, /h-2\.5 rounded-full bg-gradient-to-r/, "the position bar is gone");
   assert.doesNotMatch(tc, /gammaLine/);
 });

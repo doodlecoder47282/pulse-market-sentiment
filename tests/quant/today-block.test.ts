@@ -73,7 +73,11 @@ test("path geometry: nothing is drawn from degenerate or unread inputs", () => {
 
 test("the card opens with the read, closes with the path, sits above the stock search, and polls only on its tab", () => {
   const card = readFileSync(new URL("../../client/src/components/TodayCard.tsx", import.meta.url), "utf8");
-  assert.ok(card.indexOf('<PlainRead testId="today-plain"') < card.indexOf('data-testid="today-levels"'), "the sentence comes before the level tiles");
+  // Straight alpha (owner, 2026-12-08): the plain read repeated the headline and the if-then line, so it is not a
+  // second headline on the card: its answer and its detail are the first lines of the card's one Details.
+  assert.doesNotMatch(card, /<PlainRead /, "no second headline");
+  assert.match(card, /const detailLines = cleanLines\(\[\s*`In plain words: \$\{plan\.headline\}`,\s*plain\.detail,/);
+  assert.ok(card.indexOf('data-testid="today-sheet-why"') < card.indexOf('data-testid="today-levels"'), "the read line comes before the levels");
   assert.doesNotMatch(card, /<TodayPath/, "the projected-path card is off the top card (it ended 'None of these lines is a forecast')");
   assert.match(card, /data-testid="today-open-map"/, "a plain link to the full option map remains");
   assert.match(card, /above, below, aboveIsPin, belowIsPin, flip,/, "the sentence is built from the same values the tiles show");

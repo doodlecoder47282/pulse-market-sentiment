@@ -77,7 +77,7 @@ test("a source that was not read is named: a missing release must not look like 
 });
 
 test("loading says nothing; a failed read and a weekend are said as such", () => {
-  assert.deepEqual(todayCalendar(null, DAY, NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null, timesNote: null, timesDetail: null });
+  assert.deepEqual(todayCalendar(null, DAY, NINE, { loading: true }), { state: "loading", releases: null, earnings: null, missing: null, timesNote: null, timesDetail: null, chip: null });
   assert.equal(todayCalendar(null, DAY, NINE, { failed: true }).releases, "Today's calendar: not read just now.");
   assert.equal(todayCalendar(null, DAY, NINE).state, "unavailable");
   const wk = todayCalendar(week([]), "2026-12-05", NINE);

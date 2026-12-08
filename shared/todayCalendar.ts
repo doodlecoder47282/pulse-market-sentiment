@@ -40,6 +40,12 @@ export interface TodayCalendar {
   timesNote: string | null;
   /** The calendar's own diagnostic about its times (field names it sent); for a tooltip, not for the card's text. */
   timesDetail: string | null;
+  /**
+   * The same day in one short line for the card (straight alpha, owner 2026-12-08): "Today: 9 releases, first
+   * 8:30 AM · no tracked earnings". The lines above stay, word for word, in the card's Details. Not read, none
+   * today and no calendar for the day are said apart. Null while loading.
+   */
+  chip: string | null;
 }
 
 export const CALENDAR_MAX_RELEASES = 5;
@@ -67,13 +73,13 @@ export const EARNINGS_LIST_WORDS = `the ${EARNINGS_LIST_COMPANIES} large compani
 const rank = { HIGH: 0, MED: 1, LOW: 2 } as const;
 
 export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: string, nowMs: number, opts: { loading?: boolean; failed?: boolean } = {}): TodayCalendar {
-  const empty = { releases: null, earnings: null, missing: null, timesNote: null, timesDetail: null };
+  const empty = { releases: null, earnings: null, missing: null, timesNote: null, timesDetail: null, chip: null };
   if (opts.loading) return { state: "loading", ...empty };
-  if (opts.failed || !week || !Array.isArray(week.days)) return { state: "unavailable", ...empty, releases: "Today's calendar: not read just now." };
+  if (opts.failed || !week || !Array.isArray(week.days)) return { state: "unavailable", ...empty, releases: "Today's calendar: not read just now.", chip: "Today's calendar: not read" };
   const bad = (week.sources ?? []).filter((s) => s.state === "failed" || s.state === "partial").map((s) => `${s.name}${s.state === "partial" ? " (in part)" : ""}`);
   const missing = bad.length ? `Not read: ${bad.join(", ")}. A release from there would be missing from this line.` : null;
   const day = week.days.find((d) => d.iso === todayIso);
-  if (!day) return { state: "no_day", releases: "No calendar for today: the calendar covers Monday to Friday of this week.", earnings: null, missing, timesNote: null, timesDetail: null };
+  if (!day) return { state: "no_day", releases: "No calendar for today: the calendar covers Monday to Friday of this week.", earnings: null, missing, timesNote: null, timesDetail: null, chip: bad.length ? `No calendar for today · not read: ${bad.join(", ")}` : "No calendar for today" };
 
   const earn = day.events.filter((e) => e.kind === "EARN");
   // An estimate (a date worked out by cadence rule) is dropped when the calendar has the real release that day:
@@ -117,7 +123,13 @@ export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: s
     }
   }
   let earnings: string | null = null;
+  // A source the server holds from an earlier read (state "stale") is said as not current, never as not read
+  // (review of #351).
+  const earnStale = (week.sources ?? []).some((x) => /earnings/i.test(x.name) && x.state === "stale");
+  let earnChip = earnStale ? "tracked earnings not current" : "tracked earnings not read";
   if (earn.length) {
+    const tick = earn.map((e) => e.ticker ?? e.title).sort();
+    earnChip = `${tick.length <= 3 ? `tracked earnings: ${tick.join(", ")}` : `${tick.length} tracked earnings`}${earnStale ? " · not current" : ""}`;
     const names = (tag: string) => earn.filter((e) => (e.note ?? "") === tag).map((e) => e.ticker ?? e.title).sort();
     const parts: string[] = [];
     const bmo = names("BMO"), ac = names("AC");
@@ -129,9 +141,16 @@ export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: s
   } else if ((week.sources ?? []).some((x) => /earnings/i.test(x.name) && x.state === "ok")) {
     // Read, and none of the list reports: said, so an empty line is not taken for "no earnings today".
     earnings = `None of ${EARNINGS_LIST_WORDS} report today. Other companies are not listed here.`;
+    earnChip = "no tracked earnings";
   }
+  const stale = (week.sources ?? []).filter((s) => s.state === "stale" && !(earnStale && /earnings/i.test(s.name))).map((s) => s.name);
+  const notRead = `${bad.length ? ` · not read: ${bad.join(", ")}` : ""}${stale.length ? ` · not current: ${stale.join(", ")}` : ""}`;
+  let first: string | null = null;
+  for (const e of [...econ].sort((a, b) => a.when - b.when)) { const t = clockOf(e); if (t) { first = t; break; } }
+  const relChip = econ.length ? `Today: ${econ.length} ${econ.length === 1 ? "release" : "releases"}${first ? `, first ${first}` : ", no clock time"}` : "Today: no release scheduled";
+  const chip = `${relChip} · ${earnChip}${notRead}`;
   if (!releases) {
-    return { state: earn.length ? "ok" : "none_today", releases: "No release scheduled today on the desk's calendar.", earnings, missing, timesNote: null, timesDetail: null };
+    return { state: earn.length ? "ok" : "none_today", releases: "No release scheduled today on the desk's calendar.", earnings, missing, timesNote: null, timesDetail: null, chip };
   }
-  return { state: "ok", releases, earnings, missing, timesNote, timesDetail };
+  return { state: "ok", releases, earnings, missing, timesNote, timesDetail, chip };
 }
