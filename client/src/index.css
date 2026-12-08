@@ -1612,6 +1612,8 @@ html:not(.dark) .bc-surface {
   --bc-rim: 255 176 64;
   --bc-rim-k: calc(2 * var(--bc-edge));
 }
+/* Off (below shared/glass.ts EDGE_OFF_BELOW, what Settings names "Off"): no rim at all, not a faint one. */
+html[data-edge-off] { --bc-rim-k: 0; }
 html[data-edge="steel"] { --bc-rim: 200 208 220; }
 html[data-edge="blue"] { --bc-rim: 96 156 255; }
 html[data-edge="teal"] { --bc-rim: 64 200 190; }
@@ -2062,7 +2064,9 @@ html[data-glass="solid"] .bc-glass--bar {
    - Nothing inside moves when a section opens: the edge goes 8 px out to each side (into the card's padding or the page
      gutter) and the bottom gets 8 px of room; nothing is added above the toggle. A <details> with side padding of its
      own keeps it and is not moved.
-   - A section inside an open section takes a quieter edge and no plate: open sections never stack into layers.
+   - A section inside an open section takes a quieter edge and no plate: open sections never stack into layers. Only a
+     section that draws its own plate and edge counts as the open section around it: a plain <details> inside a
+     bordered or tinted one (which shows its own edges and gets none of this) is an outer section, plate and all.
    - At Off, a card's Details keeps its grey line on top (html[data-edge-off]).
    - No backdrop-filter, no stacking context, no compositing layer, no transition: nothing here is redrawn while the
      backdrop drifts or the page scrolls. */
@@ -2074,17 +2078,17 @@ html[data-glass="solid"] .bc-glass--bar {
   margin-inline: -8px;
   padding-inline: 8px;
 }
-html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)):not(:is(.bc-section[data-open="1"], details[open]) *) {
+html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)):not(:is(.bc-section[data-open="1"], details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)) *) {
   box-shadow:
     inset 0 1px 0 0 rgb(var(--bc-rim) / calc(0.36 * var(--bc-rim-k) * var(--bc-heat, 1))),
     inset 1px 0 0 0 rgb(var(--bc-rim) / calc(0.18 * var(--bc-rim-k) * var(--bc-heat, 1))),
     inset -1px 0 0 0 rgb(var(--bc-rim) / calc(0.18 * var(--bc-rim-k) * var(--bc-heat, 1))),
     inset 0 -1px 0 0 rgb(var(--bc-rim) / calc(0.12 * var(--bc-rim-k) * var(--bc-heat, 1)));
 }
-html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)):not(:is(.bc-section[data-open="1"], details[open]) *):not([class*=" bg-"], [class^="bg-"]) {
+html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], .batcave-shell main details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)):not(:is(.bc-section[data-open="1"], details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)) *):not([class*=" bg-"], [class^="bg-"]) {
   background-image: linear-gradient(rgb(5 6 8 / 0.3), rgb(5 6 8 / 0.3));
 }
-html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], details[open]) :is(.bc-section[data-open="1"], details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)) {
+html.dark:not([data-glass="solid"]) :is(.bc-section[data-open="1"], details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)) :is(.bc-section[data-open="1"], details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)) {
   border-radius: 10px;
   box-shadow:
     inset 0 1px 0 0 rgb(var(--bc-rim) / calc(0.16 * var(--bc-rim-k) * var(--bc-heat, 1))),

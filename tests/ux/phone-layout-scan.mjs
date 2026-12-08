@@ -376,8 +376,9 @@ function svgTextCheck(sel) {
       return { gutterLines: lines, gutterOut: out.length, gutterOutText: out.slice(0, 4) };
     })(),
     // Labels on the routes (re-review of PR #344: a turn label over an arrowhead, another over the base route): each
-    // turn label and the middle-range label, as drawn (its background rect, 1 px around it), against points every
-    // 1 px along every leg and over every arrowhead's triangle, sized from the marker itself. Counted per label and leg.
+    // turn label and the middle-range label, as drawn (its background rect), against points every 1 px along every
+    // leg (half the leg's stroke plus 1 px around them) and over every arrowhead's triangle (1 px around), sized from
+    // the marker itself. Counted per label and leg.
     ...(() => {
       const labels = Array.from(root.querySelectorAll('[data-testid="batcave-chart-leg-label"] > rect, [data-testid="batcave-chart-chop-label"] > rect')).map((r) => ({ x: +r.getAttribute("x"), y: +r.getAttribute("y"), w: +r.getAttribute("width"), h: +r.getAttribute("height"), t: (r.parentElement.textContent || "").trim() }));
       const legs = Array.from(root.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => {
@@ -385,16 +386,19 @@ function svgTextCheck(sel) {
         const m = id ? root.querySelector(`marker[id="${id}"]`) : null;
         const vb = m ? (m.getAttribute("viewBox") || "0 0 10 10").split(/\s+/).map(Number) : [0, 0, 10, 10];
         const sc = m ? +m.getAttribute("markerWidth") / vb[2] : 0, refX = m ? +m.getAttribute("refX") : 0;
-        return { r: l.getAttribute("data-route"), x1: +l.getAttribute("x1"), y1: +l.getAttribute("y1"), x2: +l.getAttribute("x2"), y2: +l.getAttribute("y2"), tip: (vb[2] - refX) * sc, back: refX * sc, half: (vb[3] / 2) * sc };
+        // The leg is a stroke (4.2 px), so a point on its centre line paints half the stroke either side of it: the
+        // leg's pad is that half plus 1 px (review of #344); the arrowhead is a filled triangle and keeps 1 px.
+        const sw = +l.getAttribute("stroke-width") || 0;
+        return { r: l.getAttribute("data-route"), x1: +l.getAttribute("x1"), y1: +l.getAttribute("y1"), x2: +l.getAttribute("x2"), y2: +l.getAttribute("y2"), tip: (vb[2] - refX) * sc, back: refX * sc, half: (vb[3] / 2) * sc, pad: sw / 2 + 1 };
       });
-      const inR = (b, x, y) => x > b.x - 1 && x < b.x + b.w + 1 && y > b.y - 1 && y < b.y + b.h + 1;
+      const inR = (b, x, y, pad = 1) => x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad;
       let n = 0; const pairs = [];
       for (const b of labels) for (const g of legs) {
         const L = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
         if (!L) continue;
         const ux = (g.x2 - g.x1) / L, uy = (g.y2 - g.y1) / L;
         let hit = false;
-        for (let d = 0; d <= L && !hit; d += 1) hit = inR(b, g.x1 + ux * d, g.y1 + uy * d);
+        for (let d = 0; d <= L && !hit; d += 1) hit = inR(b, g.x1 + ux * d, g.y1 + uy * d, g.pad);
         for (let back = -g.tip; back <= g.back && !hit; back += 1) {
           const w = (g.half * (back + g.tip)) / (g.back + g.tip);
           for (let side = -w; side <= w && !hit; side += 1) hit = inR(b, g.x2 - ux * back - uy * side, g.y2 - uy * back + ux * side);
@@ -618,6 +622,16 @@ async function heatCards(vp, server, tag, fixture = null) {
   const rows = m.cards.map((c, i) => ({ id: c.id || `card-${i + 1} "${c.text.slice(0, 32)}"`, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.screenshot({ path: `${OUT}/24-heatseeker-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
+  // The ladder scrolled down and sideways, so a review can see that the rows' pinned Strike cells pass under the
+  // pinned header row (review of #348: they looked to paint over it). Picture only; nothing is gated on it.
+  if (!tag) {
+    const box = p.locator('[data-testid="heatseeker-grid-box"]').first();
+    if (await box.count().catch(() => 0)) {
+      await box.evaluate((el) => { el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, el.scrollTop + 90); el.scrollLeft = Math.min(el.scrollWidth - el.clientWidth, 120); }).catch(() => {});
+      await p.waitForTimeout(300);
+      await box.screenshot({ path: `${OUT}/24-heatseeker-${vp.width}-grid-scrolled.png` }).catch(() => {});
+    }
+  }
   // The sample edition is served on the runner's address over plain http, which is not a secure context: the
   // browser offers no navigator.clipboard there, so the button copies with the older copy command and a script
   // cannot read the clipboard back (run 48000086343 read "0 characters" for that reason). The button keeps the

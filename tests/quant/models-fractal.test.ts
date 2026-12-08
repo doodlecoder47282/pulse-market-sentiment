@@ -523,7 +523,7 @@ test("re-review: odds dated to their expiry; every turn named; the phone scan ch
   assert.match(chart, /odds of a close inside \$\{oddsBy\}/);
   assert.match(chart, /implied\$\{oddsDate \? ` for \$\{shortDay\(oddsDate\)\}` : ""\}/);
   assert.match(chart, /`\$\{turnName\(stop\)\} \$\{chartPrice\(stop\.price\)\} · \$\{pctText\(lg\.pct\)\}`/, "wide: level, price and change at each turn");
-  assert.match(chart, /if \(phone\) \{ if \(!first\) return; text = turnName\(stop\); \}/, "phone: the level's name at each turn");
+  assert.match(chart, /if \(phone\) \{ if \(!first\) return; text = turnName\(stop\); namesTurn = true; \}/, "phone: the level's name at each turn");
   assert.match(chart, /Turns: \{turnWords\.join\("; "\)\}/, "every turn named in the legend, labels dropped for room included");
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /oddsExpiry=\{a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.expiry \?\? a\.impliedDistribution\?\.expiry \?\? null : null\}/);
@@ -540,9 +540,12 @@ test("re-review 2: turn labels and the middle-range label never sit on an arrowh
   assert.ok(!obs.some((o) => o.w === 14 && o.x === -7 && o.y === 93));
   // Dense check, independent of the samples: points every 1 px along each leg and over each arrowhead's triangle.
   const inside = (r: { x: number; y: number; w: number; h: number }, x: number, y: number, pad = 1) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
+  // A leg is drawn 4.2 px wide, so it is checked half its stroke plus 1 px around its centre line (review of #344); the
+  // arrowhead is a filled triangle, checked 1 px around. The phone scan measures the same way.
+  const legPad = 4.2 / 2 + 1;
   const hits = (r: { x: number; y: number; w: number; h: number }) => routes.some((pts) => pts.slice(1).some((b, i) => {
     const a = pts[i], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
-    for (let d = 0; d <= L; d += 1) if (inside(r, a.x + ux * d, a.y + uy * d)) return true;
+    for (let d = 0; d <= L; d += 0.5) if (inside(r, a.x + ux * d, a.y + uy * d, legPad)) return true;
     for (let back = -2.4; back <= 9.6; back += 1) for (let side = -6 * (back + 2.4) / 12; side <= 6 * (back + 2.4) / 12; side += 1) if (inside(r, b.x - ux * back - uy * side, b.y - uy * back + ux * side)) return true;
     return false;
   }));
@@ -578,4 +581,32 @@ test("re-review 2: turn labels and the middle-range label never sit on an arrowh
   assert.match(scan, /g\.gutterOut === 0/);
   assert.match(scan, /g\.routeHits === 0/);
   assert.match(scan, /view: root\.dataset\.view/);
+  assert.match(chart, /data-testid="batcave-chart-route-leg"[^>]*strokeWidth=\{4\.2\}/, "the stroke the pad is sized for");
+  assert.match(scan, /pad: sw \/ 2 \+ 1 \}/, "the scan pads each leg by half its stroke plus 1 px");
+  assert.match(scan, /hit = inR\(b, g\.x1 \+ ux \* d, g\.y1 \+ uy \* d, g\.pad\)/);
+});
+
+test("review of #344, should-fixes: named turns placed first, the middle range's bounds in the note, no claim every turn is labelled", () => {
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  // (c) The labels that name a turn are placed before a leg's change or a route's total, so they get the spots nearest
+  // their turn. placeLabels takes items in order, first come first served:
+  const obs = [{ x: 48, y: 48, w: 4, h: 4 }];
+  const near = { x: 60, y: 40 }, far = { x: 60, y: 120 };
+  const total = { id: "bear:2", w: 30, h: 17, spots: [near, far] }, named = { id: "bull:0", w: 30, h: 17, spots: [near, far] };
+  const asIs = placeLabels([total, named], obs, { x: 0, y: 0, w: 200, h: 200 });
+  assert.deepEqual(asIs.map((l) => ("dropped" in l ? null : l.y)), [40, 120], "in route order the total takes the named turn's spot");
+  const sorted = [{ ...total, namesTurn: false }, { ...named, namesTurn: true }].sort((a, b) => Number(b.namesTurn) - Number(a.namesTurn));
+  assert.deepEqual(placeLabels(sorted, obs, { x: 0, y: 0, w: 200, h: 200 }).map((l) => [l.id, "dropped" in l ? null : l.y]), [["bull:0", 40], ["bear:2", 120]]);
+  assert.match(chart, /turnItems\.sort\(\(a, b\) => Number\(b\.namesTurn\) - Number\(a\.namesTurn\)\);\n\s+\}\n[\s\S]*placeLabels\(turnItems, routeBlocks,/, "sorted before they are placed");
+  assert.match(chart, /if \(phone\) \{ if \(!first\) return; text = turnName\(stop\); namesTurn = true; \}/);
+  assert.match(chart, /text = first \? `\$\{turnName\(stop\)\} \$\{chartPrice\(stop\.price\)\} · \$\{pctText\(lg\.pct\)\}` : pctText\(lg\.pct\); namesTurn = first;/);
+  // (a) The box's own label seldom finds room on the chart, so the note under it carries the bounds and the odds, with
+  // the odds' date (their expiry when it differs from the chart's end), written in full.
+  assert.match(chart, / Middle range \$\{chartPrice\(box3!\.lo\)\} to \$\{chartPrice\(box3!\.hi\)\} · \$\{box3!\.widthPct\.toFixed\(1\)\}% wide · \$\{boxOdds != null \? `\$\{boxOdds\}% implied for a close inside it \$\{oddsByFull\}/);
+  assert.match(chart, /const oddsByFull = oddsDate \? `on \$\{fullDay\(oddsDate\)\}` : viewEndIso \? `by \$\{fullDay\(viewEndIso\)\}` : "";/);
+  // (b) With labels left out for room, the note does not say every turn is labelled.
+  assert.match(chart, /\{droppedTurns \? "turns are labelled where they fit, each" : "each turn is labelled"\} with its level/);
+  // Plain words: none of the words the site does not use, in the note's new text.
+  const note = chart.slice(chart.indexOf('data-testid="batcave-chart-route-note"'), chart.indexOf("</p>", chart.indexOf('data-testid="batcave-chart-route-note"')));
+  for (const w of [/\bbuy\b/i, /\bsell\b/i, /\btake\b/i, /\bwill\b/i]) assert.doesNotMatch(note, w);
 });

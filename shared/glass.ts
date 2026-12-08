@@ -272,12 +272,20 @@ export function clampEdgeStrength(x: unknown): number {
   if (!Number.isFinite(n)) return EDGE_STRENGTH_DEFAULT;
   return Math.min(1, Math.max(0, n));
 }
+/**
+ * Below this strength the edge is Off, the one threshold everywhere: Settings names it "Off", no rim is drawn (index.css:
+ * html[data-edge-off] sets --bc-rim-k to 0) and a card's Details keeps its grey top line. ThemeContext and the script in
+ * client/index.html set data-edge-off below it.
+ */
+export const EDGE_OFF_BELOW = 0.125;
+/** True where the edge is Off (a saved or typed strength below EDGE_OFF_BELOW). */
+export const edgeIsOff = (strength: number) => clampEdgeStrength(strength) < EDGE_OFF_BELOW;
 /** The factor every edge alpha is multiplied by: 0 at Off, 1 at Subtle, 2 at Bold (index.css, --bc-rim-k). */
-export const edgeFactor = (strength: number) => 2 * clampEdgeStrength(strength);
+export const edgeFactor = (strength: number) => (edgeIsOff(strength) ? 0 : 2 * clampEdgeStrength(strength));
 /** The name shown beside the strength slider. */
 export function edgeStrengthName(strength: number): "Off" | "Subtle" | "Bold" {
   const s = clampEdgeStrength(strength);
-  return s < 0.125 ? "Off" : s < 0.75 ? "Subtle" : "Bold";
+  return edgeIsOff(s) ? "Off" : s < 0.75 ? "Subtle" : "Bold";
 }
 /** The colour an edge choice draws in a mood. */
 export function edgeRgb(id: EdgeColourId, mood: GlassMood = "neutral"): Rgb {

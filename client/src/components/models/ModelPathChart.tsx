@@ -40,7 +40,7 @@ import {
 import { dimLabelColor, modelLead } from "@shared/modelLead";
 import {
   SEG_OF_VIEW, axisNote, chopBox, coverageWords, envelopeDomain, envelopePoints, envelopeTag, flowTags, middleRangeOdds, phoneEnvelopeSegs, pickTicks, pivotRoutes,
-  placeLabels, routeLevels, routeObstacles, separateTurns, sessionEndMs, shortDay, stackTags, stepXs, xOfTime,
+  placeLabels, routeLevels, routeObstacles, separateTurns, sessionEndMs, fullDay, shortDay, stackTags, stepXs, xOfTime,
   type Candle, type ChopBox, type EnvelopeSet, type FractalView, type PeriodRange, type Route, type RouteLevel, type Segment,
 } from "@shared/modelFractal";
 
@@ -210,6 +210,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   // the third Friday); they are dated to it whenever it differs from the chart's last date.
   const oddsDate = oddsSource === "risk-neutral-implied" && oddsExpiry && oddsExpiry !== viewEndIso ? oddsExpiry : null;
   const oddsBy = oddsDate ? `on ${shortDay(oddsDate)}` : byWords;
+  // The same date in the note under the chart, written in full (it has the room the chart does not).
+  const oddsByFull = oddsDate ? `on ${fullDay(oddsDate)}` : viewEndIso ? `by ${fullDay(viewEndIso)}` : "";
 
   const endOf = (k: PathKind) => usablePaths.find((p) => p.kind === k)?.target ?? null;
 
@@ -426,7 +428,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     { x: px0 - w / 2, y: py0 - h - g }, { x: px0 - w / 2, y: py0 + g }, { x: px0 + g, y: py0 - h / 2 }, { x: px0 - w - g, y: py0 - h / 2 },
     { x: px0 + g, y: py0 - h - g }, { x: px0 + g, y: py0 + g }, { x: px0 - w - g, y: py0 - h - g }, { x: px0 - w - g, y: py0 + g },
   ]);
-  const turnItems: Array<{ id: string; w: number; h: number; text: string; kind: PathKind; spots: Array<{ x: number; y: number }> }> = [];
+  const turnItems: Array<{ id: string; w: number; h: number; text: string; kind: PathKind; namesTurn: boolean; spots: Array<{ x: number; y: number }> }> = [];
   if (fractal) {
     const named = new Set<string>();
     for (const { r, pts } of routeGeo) r.legs.forEach((lg, i) => {
@@ -436,14 +438,20 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
       const first = key != null && !named.has(key);
       if (key) named.add(key);
       let text: string;
-      if (phone) { if (!first) return; text = turnName(stop); }
+      // A label that names the level turned at (every phone label; on wider screens a level's first turn).
+      let namesTurn = false;
+      if (phone) { if (!first) return; text = turnName(stop); namesTurn = true; }
       else if (last && r.kind !== "base") text = `${pctText(r.totalPct)} ${byWords}`.trim();
-      else text = first ? `${turnName(stop)} ${chartPrice(stop.price)} · ${pctText(lg.pct)}` : pctText(lg.pct);
+      else { text = first ? `${turnName(stop)} ${chartPrice(stop.price)} · ${pctText(lg.pct)}` : pctText(lg.pct); namesTurn = first; }
       const w = textWidth(text, ROUTE_LABEL_PX, 700, family) + 8, h = 17;
       const atTurn = spotsNear(b.x, b.y, w, h, [9, 16, 26]);
       const atMid = [0.5, 0.35, 0.65].flatMap((f) => spotsNear(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, w, h, [7, 14, 24]));
-      turnItems.push({ id: `${r.kind}:${i}`, w, h, text, kind: r.kind, spots: stop.kind ? [...atTurn, ...atMid] : atMid });
+      turnItems.push({ id: `${r.kind}:${i}`, w, h, text, kind: r.kind, namesTurn, spots: stop.kind ? [...atTurn, ...atMid] : atMid });
     });
+    // The labels that name a turn are placed first, so they get the spots nearest their turn; a leg's change or a
+    // route's total goes where room is left (review of #344: at 768 px a bear total took the spot by a named turn's
+    // arrowhead). The sort is stable: within each group, the order is the routes' own.
+    turnItems.sort((a, b) => Number(b.namesTurn) - Number(a.namesTurn));
   }
   // Nothing on the routes is covered: every arrowhead and route point after the first, and each leg along its length
   // (shared routeObstacles). A label with no clear spot is left out and named in the "Turns:" list under the chart.
@@ -801,7 +809,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
           ))}
           {fractal ? (
             <>
-              <p data-testid="batcave-chart-route-note"><span className="text-foreground">Routes through the model's levels, not a forecast.</span> Each arrow runs from the price to the nearest level drawn on the chart (an unusual-volume area at its edge nearest the price), on through levels at least a quarter of the move apart, to the end the odds are for. The base route visits the nearest level above and below and comes back to the price; the shaded box between those two levels is the middle range{boxTag ? ` (${box3!.widthPct.toFixed(1)}% wide${boxOdds != null ? `; option prices imply ${boxOdds}% odds of a close inside it ${oddsBy}${oddsDate ? ` (the expiry those prices are for; the chart runs to ${shortDay(viewEndIso!)})` : ""}, read from the same option-implied distribution as the base odds and checked against them${boxRead.excess != null ? `; it reads above them, a fault in the distribution that is flagged, not hidden` : boxRead.overShown != null ? `; it prints ${boxRead.overShown} points above the base odds shown, though a range inside the move cannot hold more, so the two figures do not agree: flagged, not hidden` : ""}` : `; close odds not read: ${oddsSource === "risk-neutral-implied" ? "the option-implied distribution behind this view's odds was not sent with this build, or does not reach the box" : "this view's odds are not priced by options"}`})` : ""}. Routes and the middle range use every level drawn, so they are the same on every screen; each turn is labelled with its level{phone ? "" : ", its price and the leg's change"}. Turns: {turnWords.join("; ")}.{droppedTurns ? ` ${droppedTurns} turn label${droppedTurns === 1 ? "" : "s"} did not fit on the chart at this width; ${droppedTurns === 1 ? "it is" : "they are"} named in this list.` : ""} Arrows are spread evenly in time; the spacing says nothing about when.</p>
+              <p data-testid="batcave-chart-route-note"><span className="text-foreground">Routes through the model's levels, not a forecast.</span> Each arrow runs from the price to the nearest level drawn on the chart (an unusual-volume area at its edge nearest the price), on through levels at least a quarter of the move apart, to the end the odds are for. The base route visits the nearest level above and below and comes back to the price; the shaded box between those two levels is the middle range.{boxTag ? ` Middle range ${chartPrice(box3!.lo)} to ${chartPrice(box3!.hi)} · ${box3!.widthPct.toFixed(1)}% wide · ${boxOdds != null ? `${boxOdds}% implied for a close inside it ${oddsByFull}${oddsDate && viewEndIso ? ` (the expiry those prices are for; the chart runs to ${fullDay(viewEndIso)})` : ""}, read from the same option-implied distribution as the base odds and checked against them${boxRead.excess != null ? `; it reads above them, a fault in the distribution that is flagged, not hidden` : boxRead.overShown != null ? `; it prints ${boxRead.overShown} points above the base odds shown, though a range inside the move cannot hold more, so the two figures do not agree: flagged, not hidden` : ""}` : `close odds not read: ${oddsSource === "risk-neutral-implied" ? "the option-implied distribution behind this view's odds was not sent with this build, or does not reach the box" : "this view's odds are not priced by options"}`}.` : ""} Routes and the middle range use every level drawn, so they are the same on every screen; {droppedTurns ? "turns are labelled where they fit, each" : "each turn is labelled"} with its level{phone ? "" : ", its price and the leg's change"}. Turns: {turnWords.join("; ")}.{droppedTurns ? ` ${droppedTurns} turn label${droppedTurns === 1 ? "" : "s"} did not fit on the chart at this width; ${droppedTurns === 1 ? "it is" : "they are"} named in this list.` : ""} Arrows are spread evenly in time; the spacing says nothing about when.</p>
               <p data-testid="batcave-chart-envelope-note"><span className="text-foreground">Envelopes:</span> each horizon's priced range{primaryEnv ? ` (${primaryEnv.label.replace(/^Priced range \(|\)$/g, "")}, ${coverageWords(primaryEnv.coverage)} if moves are normal; the same move the bull and bear routes end on)` : ""}, opening from the price to its date, tagged at its end. {primaryEnv ? primaryEnv.ranges.filter((r) => axis.bands.some((b) => b.key === r.seg)).map((r) => `${envelopeTag(r, fractal.todayIso).full} (${r.sizeFrom}${listedOnly.includes(r) ? "; listed here, not drawn at this width" : ""}).`).join(" ") : ""}{fractal.envelopes.filter((s) => s.secondary).map((s) => ` Thin dotted yellow, clipped to the chart and not used to scale it: ${s.label} from ${s.source}, ${coverageWords(s.coverage)}${s.inTesting ? ", in testing" : ""}.`).join("")}</p>
               <p data-testid="batcave-chart-candle-note"><span className="text-foreground">Projected ranges from option prices, not prices.</span> Each hollow hatched box is one {fractal.view === "daily" ? "hour" : fractal.view === "weekly" ? "session" : fractal.view === "monthly" ? "week" : "month"}'s own priced swing: the dashed whiskers are one expected move either way, the box its middle half, centred on the price (no direction assumed).{zoomRanges.length ? (scaledAny ? ` ${zoomRanges.filter((r) => r.scaled).length} of ${zoomRanges.length} are scaled from the nearest expiry by the square root of trading time (finer dashes); the rest come from the expiry on that date.` : " Each comes from the expiry on that date.") : " The per-expiry moves were not read, so no boxes are drawn."} Trading time counts sessions: a half day (1:00 PM close) counts as one whole session. Filled candles left of NOW are real prices.</p>
               <p>{axisNote(fractal.view)} Bands, left to right: {axis.bands.map((b) => (b.key === "day" ? `the session of ${shortDay(b.endIso)} by hour` : `to ${shortDay(b.endIso)} by ${b.key === "week" ? "session" : b.key === "month" ? "week" : "month"}`)).join(", ")}.</p>

@@ -1238,9 +1238,10 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
           />
         )}
 
-        {/* GEX Crossover Strike (legacy — smaller, for reference) */}
+        {/* GEX Crossover Strike (legacy — smaller, for reference). The row wraps: at 320 px the name, the strike and
+            the note on one line squeezed the name to 68 px over four lines (phone sweep); now the note takes its own line. */}
         {gammaMap.gexCrossoverStrike != null && (
-          <div className="mb-4 flex items-center justify-between rounded-sm border border-border/50 bg-card/20 px-3 py-1.5 text-[11px] font-mono text-muted-foreground">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-sm border border-border/50 bg-card/20 px-3 py-1.5 text-[11px] font-mono text-muted-foreground">
             <span className="uppercase tracking-wider">GEX Crossover Strike (legacy)</span>
             <span className="tabular-nums text-foreground/70">{gammaMap.gexCrossoverStrike.toFixed(2)}</span>
             <span className="text-[11px] normal-case tracking-normal text-muted-foreground/80">
