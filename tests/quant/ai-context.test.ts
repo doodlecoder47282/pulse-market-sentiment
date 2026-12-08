@@ -120,7 +120,7 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   assert.match(h, /\{`\$\{symbol\} · \$\{dte\}DTE · exp \$\{shortDate\(expiry\)\}`\}/);
   assert.match(h, /`Expiry \$\{fullDate\(expiry\)\} \(\$\{dte\}DTE\)\.`/);
   const o = src("client/src/components/OdteForward.tsx");
-  assert.match(o, /title=\{`expiry \$\{fullDate\(data\.expiry\)\}`\} data-testid="odte-expiry">\{`\$\{data\.symbol\} · \$\{shortDate\(data\.expiry\)\} · \$\{sessionChip\}`\}/);
+  assert.match(o, /title=\{`expiry \$\{fullDate\(data\.expiry\)\}`\} data-testid="odte-expiry">\{`\$\{data\.symbol\} · exp \$\{shortDate\(data\.expiry\)\} · \$\{sessionChip\}`\}/);
   // Review, 2026-12-08: the dealer centre's "heuristic" tag is drawn whether the line is on or off (dimmed when off),
   // and an options centre under half a strike from the price says no lean is readable.
   const centres = o.slice(o.indexOf('data-testid="odte-projected-close"'), o.indexOf("ref={wrapRef}"));
@@ -128,7 +128,15 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   assert.doesNotMatch(centres, /showOverlay && <> <span[^>]*odte-overlay-note/);
   assert.match(centres, /proj\.implied\.withinGrid && <>[^\n]*data-testid="odte-proj-no-lean"[^\n]*>no lean readable</);
   // The Wiener read time carries its date when it is not from today (ET).
-  assert.match(o, /etDate\(data\.chainAsOfMs\) !== etDate\(\) \? ` on \$\{fullDate\(etDate\(data\.chainAsOfMs\)\)\}`/);
+  // The chain's read time is on the card itself (phones have no hover; confirmation review, 2026-12-08): the
+  // compact note writes "4:00 PM ET · 11.7h" (with the day when not today), and the first Details line and the AI
+  // "Read at" carry the same time with its full date, from one string.
+  assert.match(o, /<AsOfNote asOf=\{data\.chainAsOfMs \?\? null\} label="chain" compact showLabel=\{!data\.chainStale\} \/>/);
+  assert.match(src("client/src/components/AsOfNote.tsx"), /\{compact \? asOfStampText\(asOf\) : asOfText\(asOf\)\}/);
+  assert.match(src("client/src/lib/asOf.ts"), /return `\$\{etTimeLabel\(t\)\}\$\{day\} · \$\{short\}`;/);
+  assert.match(o, /const chainRead = data\.chainAsOfMs \? `\$\{etTimeLabel\(data\.chainAsOfMs\)\} on \$\{fullDate\(etDate\(data\.chainAsOfMs\)\)\}` : null;/);
+  assert.match(o, /`Expiry \$\{fullDate\(data\.expiry\)\}; \$\{sessionWords\}; chain read \$\{chainRead \?\? "time unknown"\}/);
+  assert.match(o, /readAt: chainRead,/);
   assert.match(o, /n: sc \? sc\.days : null,/, "the level odds print with their n");
   assert.match(o, /data-testid="odte-chain-stale">chain stale</);
   assert.match(o, /`Expiry \$\{fullDate\(data\.expiry\)\}; \$\{sessionWords\}/);
@@ -144,6 +152,11 @@ test("the phone scan budgets words per Heatseeker card with every Details closed
   assert.match(scan, /heatseeker card words at \$\{vp\.width\}px/);
   assert.match(src(".github/workflows/quant-fixes.yml"), /heatseeker card words at 390px, word budget/, "CI fails when the budget check did not run");
   assert.match(scan, /word budget \$\{CARD_WORD_BUDGET\}/);
+  // The worst states (in session, closed, stale an hour) are gated, and each needs the full Wiener map drawn.
+  assert.match(scan, /const WORST_VARIANTS = \["session", "closed", "stale1h"\];/);
+  assert.match(scan, /heatseeker worst live state at \$\{vp\.width\}px \(\$\{v\}\)/);
+  assert.match(scan, /const fullMap = !!fwd && \/Random-walk close 50%:\/\.test\(fwd\.text\) && \/no lean readable\/\.test\(fwd\.text\)/);
+  assert.match(src(".github/workflows/quant-fixes.yml"), /grep -c 'heatseeker worst live state at 390px' rep\/demo\/phone-scan\.log\)" -ge 3 \]/, "CI fails when the worst-state cases did not run");
 });
 
 test("the header's wall sentences follow the server: net GEX, its side of zero, the display window", () => {

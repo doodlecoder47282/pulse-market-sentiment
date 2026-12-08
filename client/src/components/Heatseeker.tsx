@@ -911,10 +911,10 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
   const charmValue = totals.netCharm != null ? fmtM(totals.netCharm) : "—";
   // One turning point per view (master list H1): the Signals card's figure for this expiry when there is one.
   const turning = data.sharedTurningPoint
-    ? { value: data.sharedTurningPoint.value, tag: "same as Signals", chip: "from Signals",
+    ? { value: data.sharedTurningPoint.value, tag: "same as Signals", chip: "from Signals", approx: false,
         line: `Turning point ${data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card (${data.sharedTurningPoint.view === "week" ? "This week" : "Today"}). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.` }
     : totals.zeroGamma !== null
-      ? { value: totals.zeroGamma, tag: totals.zeroGammaInValley ? "this map · approx" : "this map", chip: totals.zeroGammaInValley ? "this map · approx" : "this map",
+      ? { value: totals.zeroGamma, tag: totals.zeroGammaInValley ? "this map · approx" : "this map", chip: "this map", approx: !!totals.zeroGammaInValley,
           line: `Turning point on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Gamma flip: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel).` }
       : null;
   const oiFlag = !oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null;
@@ -992,7 +992,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             <LevelTile tone="emerald" testId="heatseeker-calming-above" value={totals.callWall != null ? totals.callWall.toFixed(0) : "n/a"}>
               <DefineLevel label="largest calming level above" value={totals.callWall?.toFixed(0)}>Calming above</DefineLevel>
             </LevelTile>
-            <LevelTile tone="amber" testId={data.sharedTurningPoint ? "heatseeker-shared-turning-point" : "heatseeker-turning-point"} value={turning ? turning.value.toFixed(0) : "n/a"} tag={turning?.chip}>
+            <LevelTile tone="amber" testId={data.sharedTurningPoint ? "heatseeker-shared-turning-point" : "heatseeker-turning-point"} value={turning ? `${turning.approx ? "≈" : ""}${turning.value.toFixed(0)}` : "n/a"} tag={turning?.chip}>
               <DefineLevel label="turning point" value={turning?.value.toFixed(0)}>Turning point</DefineLevel>
             </LevelTile>
             <LevelTile tone="rose" testId="heatseeker-swing-below" value={totals.putWall != null ? totals.putWall.toFixed(0) : "n/a"}>
@@ -1000,8 +1000,10 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             </LevelTile>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Net GEX" value={gexValue} positive={totals.netGex != null ? totals.netGex >= 0 : null} tag={gexFlat ? "flat" : null} />
-            <Stat label="Net DEX" value={dexValue} positive={dexUsable ? totals.netDex! >= 0 : null} tag={dexTag} />
+            {/* "GEX" and "DEX" as "Vanna" and "Charm": all four are net totals (word budget, Part C); Details and the
+                AI text name them in full ("Net GEX (full expiry, $ per 1%)"). */}
+            <Stat label="GEX" value={gexValue} positive={totals.netGex != null ? totals.netGex >= 0 : null} tag={gexFlat ? "flat at price" : null} />
+            <Stat label="DEX" value={dexValue} positive={dexUsable ? totals.netDex! >= 0 : null} tag={dexTag} />
             <Stat label="Vanna" value={vannaValue} positive={totals.netVanna != null ? totals.netVanna >= 0 : null} />
             <Stat label="Charm" value={charmValue} positive={totals.netCharm != null ? totals.netCharm >= 0 : null} />
           </div>
@@ -1407,7 +1409,7 @@ function dexStatLabel(
 
 function Stat({ label, value, positive, tag }: { label: string; value: string; positive: boolean | null; tag?: string | null }) {
   // positive === null: missing value, rendered neutral (no up/down colour or arrow). A tag is a short data state
-  // ("partial", "no delta", "flat": no material gamma at the price); the sentence behind it is in the card's Details.
+  // ("partial", "no delta", "flat at price"); the sentence behind it is in the card's Details.
   return (
     <div className="min-w-0">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>

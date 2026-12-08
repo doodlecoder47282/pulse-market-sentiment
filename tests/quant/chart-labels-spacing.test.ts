@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hourAxisLabels, labelLanes, labelNudges, levelLabelVertical, tradingDayToDateLabel } from "../../shared/chartLabels";
-import { asOfAgeText } from "../../client/src/lib/asOf";
+import { asOfStampText } from "../../client/src/lib/asOf";
 import { isTradingDay } from "../../shared/exchangeCalendar";
 
 test("labels closer than a label's width go into different lanes", () => {
@@ -82,10 +82,10 @@ test("Wiener map time axis at 390 px: a gridline every hour, labels only where t
   assert.equal(hourAxisLabels(ticks.map((t) => ({ ...t, x: t.x * 4 })), pxPerHour * 4, W, plotLeft, plotRight * 4).length, 7);
 });
 
-test("the compact chain age reads in the fewest words", () => {
-  const now = Date.parse("2026-12-08T07:30:00Z");
-  assert.equal(asOfAgeText(now - 45_000, now), "45s ago");
-  assert.equal(asOfAgeText(now - 12 * 60_000, now), "12m ago");
-  assert.equal(asOfAgeText(now - 10.5 * 3600_000, now), "10.5h ago");
-  assert.equal(asOfAgeText(null, now), "age unknown");
+test("the Wiener chain stamp keeps the read time on the card, with the day when it is not today (ET)", () => {
+  const now = Date.parse("2026-12-08T08:42:00Z"); // 3:42 AM ET, December 8, 2026
+  assert.equal(asOfStampText(now - 45_000, now), "3:41 AM ET · 45s");
+  assert.equal(asOfStampText(now - 72 * 60_000, now), "2:30 AM ET · 1.2h");
+  assert.equal(asOfStampText(Date.parse("2026-12-07T21:00:00Z"), now), "4:00 PM ET Dec 7 · 11.7h");
+  assert.equal(asOfStampText(null, now), "read time unknown");
 });
