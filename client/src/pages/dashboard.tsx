@@ -1244,7 +1244,11 @@ function KeyStat({
   const [open, setOpen] = useState(false);
   const inner = (
     <div
-      className={`min-w-[90px] flex-1 rounded-md border border-border bg-card/50 px-2.5 py-1.5 sm:flex-none ${tooltip ? "cursor-pointer" : "cursor-default"}`}
+      // Phone: two tiles a row (a 132 px starting width, then they share what is left). The width is set as a flex
+      // basis, not a min-width: a tile with a definition is a role="button", and the site's touch rule (index.css)
+      // sets every button's min-width to 44 px !important, which beat min-w-[90px] and let six tiles shrink to
+      // 50 px each with their numbers printed over each other (measured in CI at 390 px, 2026-12-07).
+      className={`min-w-[90px] flex-[1_1_132px] rounded-md border border-border bg-card/50 px-2.5 py-1.5 sm:flex-none ${tooltip ? "cursor-pointer" : "cursor-default"}`}
       data-testid={testId}
       role={tooltip ? "button" : undefined}
       tabIndex={tooltip ? 0 : undefined}

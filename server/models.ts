@@ -273,6 +273,7 @@ export interface ModelHorizon {
   spotAnchorDate: string;                  // "TUE 4/21"
   targetDate: string;                      // "FRI 4/24" (daily = same day; weekly = Fri; monthly = 3rd Friday of next month)
   targetDateLong: string;                  // "Wed Apr 22, 2026"
+  targetIso?: string;                      // "2026-04-22": the last date on the view's time axis
   priceRange: [number, number];            // y-axis suggested bounds
   // Compression band the market is currently sitting in — derived from the
   // nearest support and resistance to spot. Used by alerts and the daily
@@ -1198,7 +1199,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     input.experimental ?? false,
     shared,
   );
-  const { spotAnchorDate, targetDate, targetDateLong, waypointLabels } = buildHorizonDates(horizon);
+  const { spotAnchorDate, targetDate, targetDateLong, targetIso, waypointLabels } = buildHorizonDates(horizon);
   // ---- Options-implied scenario odds + 0DTE straddle expected move ----
   // The implied distribution is accepted on its own quality (enough quotes, enough of the mass inside the
   // quoted strikes). The audit reads the graded odds from it at the scenario targets, and the paths are then
@@ -1390,6 +1391,7 @@ async function buildHorizon(input: ModelBuildInput): Promise<ModelHorizon> {
     spotAnchorDate,
     targetDate,
     targetDateLong,
+    targetIso,
     priceRange: [yMin, yMax],
     rangeBox,
     levels: enrichedLevels,

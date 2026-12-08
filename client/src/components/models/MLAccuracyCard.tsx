@@ -450,7 +450,7 @@ export default function MLAccuracyCard({ defaultSymbol = "^GSPC" }: { defaultSym
                 {data.reliability.bins.filter((b) => b.n > 0).map((b) => (
                   <div
                     key={b.lo}
-                    className={`rounded border ${b.inInterval === false ? "border-red-500/40 text-red-300" : b.tested ? "border-green-500/30 text-green-300" : "border-slate-500/30 text-slate-400"} bg-black/40 px-1.5 py-1 font-mono text-[11px]`}
+                    className={`rounded border ${b.inInterval === false ? "border-red-500/40 text-red-300" : b.tested ? "border-green-500/30 text-green-300" : "border-slate-500/30 text-slate-400"} min-w-[96px] bg-black/40 px-1.5 py-1 font-mono text-[11px]`}
                     title={b.tested ? "tested bin" : "too few forecasts to test"}
                   >
                     <div className="text-muted-foreground/80">{Math.round(b.lo * 100)}-{Math.round(b.hi * 100)}%</div>

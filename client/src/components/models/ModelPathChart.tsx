@@ -16,15 +16,18 @@
 //   - A level's name is a button: tap it for what the level is (DefineLevel).
 //   - The level nearest the price glows and carries a NEAREST tag; the others are dimmed (owner,
 //     2026-12-07). Which level that is comes from shared/modelLead.ts, the same answer as the lead banner.
+//   - On a phone the plot keeps at least 55% of the width (chartGutterPx) and a name too long for the
+//     gutter wraps to a second line. Levels that print the same price share one label ("FAST-MOVE ZONE /
+//     FASTER ABOVE 7,212"); a shared label that holds the nearest level carries the tag.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import DefineLevel from "@/components/DefineLevel";
 import { modelLevelTag } from "@shared/modelLevelWords";
 import {
-  KEY_LEVEL_KINDS, axisTickLabel, layoutLabels, levelLabelCapacity, niceScale, pickChartLevels,
-  pointsOutsideMove, xTickIndexes, type LabelIn,
+  KEY_LEVEL_KINDS, axisTickLabel, chartGutterPx, groupLevelsAtSamePrice, layoutLabels, levelLabelCapacity, niceScale,
+  pickChartLevels, pointsOutsideMove, wrapWords, xTickIndexes, type LabelIn,
 } from "@shared/modelChartLayout";
 import {
-  PATH_STYLE_WORDS, chartPoints, chartPrice, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
+  PATH_STYLE_WORDS, chartPoints, chartPrice, expiryGapShort, levelPastMove, livePriceNote, moreLevelsNote, moveBandCaption, moveName, pathEndLabel,
   pathLegendLine, pathsCaption, type MoveHorizon, type MoveSource, type OddsSource, type PathKind,
 } from "@shared/modelChartWords";
 import { dimLabelColor, modelLead } from "@shared/modelLead";
@@ -41,6 +44,9 @@ export interface ModelPathChartProps {
   /** One move to the end of this view, in points, and where that size comes from. */
   move?: number | null;
   moveSource?: MoveSource | null;
+  /** The expiry the move is priced to and the last date on the time axis (ISO). Said under the chart when they differ. */
+  moveExpiry?: string | null;
+  viewEnd?: string | null;
   /** The odds printed for each path, in whole percent, and where they come from: said in the legend against each path's own end. */
   odds?: { bull: number; base: number; bear: number } | null;
   oddsSource?: OddsSource | null;
@@ -75,6 +81,24 @@ const CHART_BG = "#030712";
 /** The NEAREST tag is its own row on the label: 10 px capitals on a 12 px line, plus 1 px under it. */
 const NEAR_TAG_H = 13;
 const PHONE_LEVELS = 5; // owner, 2026-12-07
+/** A name that is its own tap target (the first name of two levels at one price) is at least this tall. */
+const TAP_MIN = 24;
+
+// Width of a label's text, so a name too long for a phone's gutter is broken into lines here and the layout
+// knows each label's real height. A canvas measures with the chart's own font; without one (no DOM) a wide
+// estimate stands in, which can only make a label taller than it needs to be.
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+function textWidth(text: string, px: number, weight: number, family: string, trackingEm = 0): number {
+  if (measureCtx === undefined) {
+    try { measureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null; } catch { measureCtx = null; }
+  }
+  const spacing = trackingEm * px * text.length;
+  if (!measureCtx) return text.length * px * 0.72 + spacing;
+  measureCtx.font = `${weight} ${px}px ${family}`;
+  // 4% over the measured width: the labels use tabular figures, which a canvas does not, and a line that is
+  // broken one word early costs nothing while one that is too long would run off the screen.
+  return measureCtx.measureText(text).width * 1.04 + spacing;
+}
 
 function useBox() {
   const ref = useRef<HTMLDivElement>(null);
@@ -114,7 +138,7 @@ function Swatch({ kind }: { kind: PathKind }) {
   );
 }
 
-export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, odds, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor }: ModelPathChartProps) {
+export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone, move, moveSource, moveExpiry, viewEnd, odds, oddsSource, nearestKind, livePrice, livePriceAtMs, modelAtMs, levelColor }: ModelPathChartProps) {
   // The price as drawn: the page's freshest when the tab passes one, else the model's own.
   const px = typeof livePrice === "number" && Number.isFinite(livePrice) && livePrice > 0 ? livePrice : spot;
   const priceNote = livePriceNote(px, spot, livePriceAtMs, modelAtMs);
@@ -136,9 +160,12 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const empty = !Number.isFinite(spot) || usablePaths.length === 0;
   const phone = box.w > 0 && box.w < 560;
   const axisW = 42, top = 12, bottom = 30;
-  const gutter = phone ? 140 : 204;
+  // Phone: the plot keeps at least 55% of the width; the gutter takes the rest and long names wrap to a second line.
+  const gutter = chartGutterPx(box.w, phone, axisW);
   const plotL = axisW, plotR = Math.max(axisW + 40, box.w - gutter), plotT = top, plotB = Math.max(top + 40, box.h - bottom);
   const plotW = plotR - plotL, plotH = plotB - plotT;
+  const labelX = plotR + (phone ? 12 : 16);
+  const labelW = Math.max(40, box.w - labelX - 2);
 
   // Levels named on the chart. No path ends on a level, so every level is a line of its own.
   const candidates = levels.filter((l) => !LIST_ONLY.has(l.kind) && Number.isFinite(l.price));
@@ -146,17 +173,43 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const nearest = nearestKind !== undefined ? nearestKind : modelLead(px, candidates).nearest?.kind ?? null;
   const type = phone ? TYPE_PHONE : TYPE_WIDE;
   const LEVEL_ROW = type.nameLine + type.priceLine + 1;
-  const endLabelH = (e: (typeof ends)[number]) => type.nameLine * (e.label.aim2 ? 3 : 2) + 2;
   const pastOf = (l: ChartLevel) => levelPastMove(pointsOutsideMove(l.price, spot, hasMove ? move : null));
-  /** A level's label: name and price, one more line when it sits past the move, and the NEAREST tag's row. */
-  const levelH = (l: ChartLevel) => LEVEL_ROW + (pastOf(l) ? type.nameLine : 0) + (l.kind === nearest ? NEAR_TAG_H : 0);
   const nameStyle = { fontSize: type.name, lineHeight: `${type.nameLine}px` };
   const priceStyle = { fontSize: type.price, lineHeight: `${type.priceLine}px` };
-  const fixedH = ends.reduce((sum, e) => sum + endLabelH(e) + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP + NEAR_TAG_H;
+  const family = (typeof window !== "undefined" && ref.current ? getComputedStyle(ref.current).fontFamily : "") || "sans-serif";
+  // On a phone a name wider than the gutter is broken into lines; on wider screens every name is one line, as before.
+  const fit = (text: string, weight: number, trackingEm = 0): string[] => (phone ? wrapWords(text, labelW - 4, (t) => textWidth(t, type.name, weight, family, trackingEm)) : [text]);
+  const endLabels = ends.map((e) => {
+    const head = fit(e.label.head, 600), aim = fit(e.label.aim, 400), aim2 = e.label.aim2 ? fit(e.label.aim2, 400) : [];
+    return { e, head, aim, aim2, h: type.nameLine * (head.length + aim.length + aim2.length) + 2 };
+  });
+  // The path ends and the PRICE label; the NEAREST tag's row is reserved on top of that when counting how many levels fit.
+  const baseH = endLabels.reduce((s, l) => s + l.h + LABEL_GAP, 0) + LEVEL_ROW + LABEL_GAP;
+  const fixedH = baseH + NEAR_TAG_H;
   // A wide chart names as many as fit, counting each as if it carried the "past the move" line.
-  const capacity = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW + type.nameLine, LABEL_GAP, 12);
-  // The nearest level is always among the named ones, so exactly one name carries the tag.
-  const { shown, hidden } = pickChartLevels(candidates, px, capacity, nearest ? [...KEY_LEVEL_KINDS, nearest] : KEY_LEVEL_KINDS);
+  const maxLevels = phone ? PHONE_LEVELS : levelLabelCapacity(plotH, fixedH, LEVEL_ROW + type.nameLine, LABEL_GAP, 12);
+  // Levels that print the same price share one label; then as many labels as fit the gutter's height (wrapped
+  // names are taller, so on a phone that can be fewer than five). What does not fit is in the list under the chart.
+  const pickFor = (capacity: number) => {
+    // The nearest level is always among the named ones, so exactly one label carries the tag.
+    const picked = pickChartLevels(candidates, px, capacity, nearest ? [...KEY_LEVEL_KINDS, nearest] : KEY_LEVEL_KINDS);
+    const groups = groupLevelsAtSamePrice(picked.shown, (x, y) => chartPrice(x) === chartPrice(y)).map((g) => {
+      const near = nearest != null && g.levels.some((l) => l.kind === nearest);
+      // One price, so one "past the move" line, under the price.
+      const past = pastOf(g.levels[0]);
+      const pastLines = past ? fit(past, 400) : [];
+      const names = g.levels.map((l, i) => fit(`${modelLevelTag(l.kind)}${i < g.levels.length - 1 ? " /" : ""}`, 600, 0.025));
+      // Every name but the last is its own tap target (at least 24 px tall); the last one's target also holds the price.
+      const heights = names.map((n, i) => (i < names.length - 1 ? Math.max(TAP_MIN, n.length * type.nameLine) : (n.length + pastLines.length) * type.nameLine + type.priceLine + 1));
+      const tagH = near ? NEAR_TAG_H : 0;
+      return { ...g, id: g.levels.map((l) => l.kind).join("+"), near, past: pastLines, names, heights, tagH, h: tagH + heights.reduce((s, x) => s + x, 0) };
+    });
+    const total = baseH + groups.reduce((s, g) => s + g.h + LABEL_GAP, 0) - LABEL_GAP;
+    return { ...picked, groups, total };
+  };
+  let pick = pickFor(maxLevels);
+  for (let cap = maxLevels - 1; cap >= 0 && pick.total > plotH + 8; cap--) pick = pickFor(cap);
+  const { shown, hidden, groups } = pick;
   const hiddenCount = hidden.length + levels.filter((l) => LIST_ONLY.has(l.kind)).length;
 
   // The price axis covers the paths, the named levels and the move band, on even round numbers.
@@ -175,17 +228,16 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   // Gutter labels: path ends, the price, and the named levels, spaced so none touches another.
   const labelIn: LabelIn[] = [
-    ...ends.map((e) => ({ id: `path:${e.path.kind}`, y: yOf(e.path.target), h: endLabelH(e) })),
+    ...endLabels.map((l) => ({ id: `path:${l.e.path.kind}`, y: yOf(l.e.path.target), h: l.h })),
     { id: "price", y: yOf(px), h: LEVEL_ROW },
-    ...shown.map((l) => ({ id: `level:${l.kind}`, y: yOf(l.price), h: levelH(l) })),
+    ...groups.map((g) => ({ id: `level:${g.id}`, y: yOf(g.price), h: g.h })),
   ];
   const placed = new Map(layoutLabels(labelIn, plotT - 4, plotB + 4, LABEL_GAP).map((p) => [p.id, p]));
-  const labelX = plotR + 16;
-  const labelW = Math.max(40, box.w - labelX - 2);
   const xEnd = xOf(1);
 
   const zeroGamma = levels.find((l) => l.kind === "zeroGamma")?.price;
-  const bandText = moveBandCaption(hasMove ? move : null, moveSource, horizon);
+  const bandGap = hasMove && moveSource === "implied-atm" ? expiryGapShort(moveExpiry, viewEnd) : null;
+  const bandText = [moveBandCaption(hasMove ? move : null, moveSource, horizon), bandGap].filter(Boolean).join(" ") || null;
   const more = moreLevelsNote(hiddenCount);
 
   return (
@@ -214,6 +266,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                   <text x={plotL - 6} y={yOf(t) + 4} textAnchor="end" fontSize={11} fill="#94a3b8" style={{ fontVariantNumeric: "tabular-nums" }}>{chartPrice(t)}</text>
                 </g>
               ))}
+              {/* The plot's own box, drawn empty: CI measures it against the chart's width (at least 55% on a phone). */}
+              <rect data-testid="batcave-chart-plot" x={plotL} y={plotT} width={plotW} height={plotH} fill="none" pointerEvents="none" />
               <line x1={plotL} x2={plotL} y1={plotT} y2={plotB} stroke="#334155" />
               <line x1={plotL} x2={plotR} y1={plotB} y2={plotB} stroke="#334155" />
 
@@ -230,13 +284,15 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
               {/* Level lines, each joined to its name in the gutter. The nearest to the price glows at full
                   brightness; the others are drawn at about 60%. The glow is a wide soft copy of the line under
-                  it whose opacity pulses slowly (index.css .bc-near-glow; still under prefers-reduced-motion). */}
-              {shown.map((l) => {
-                const p = placed.get(`level:${l.kind}`);
-                const c = levelColor(l.kind), y = yOf(l.price), key = KEY_KINDS.has(l.kind);
-                const near = l.kind === nearest, dim = nearest != null && !near ? 0.6 : 1;
+                  it whose opacity pulses slowly (index.css .bc-near-glow; still under prefers-reduced-motion).
+                  Two levels at one price are one line in the nearest's (else the key level's) colour. */}
+              {groups.map((g) => {
+                const p = placed.get(`level:${g.id}`);
+                const lead = g.levels.find((l) => l.kind === nearest) ?? g.levels.find((l) => KEY_KINDS.has(l.kind)) ?? g.levels[0];
+                const c = levelColor(lead.kind), y = yOf(g.price), key = KEY_KINDS.has(lead.kind);
+                const near = g.near, dim = nearest != null && !near ? 0.6 : 1;
                 return (
-                  <g key={`lv-${l.kind}`} data-nearest={near ? "true" : undefined}>
+                  <g key={`lv-${g.id}`} data-nearest={near ? "true" : undefined}>
                     {/* A band that fades out above and below the line. A rect, not a blurred line: a filter on a flat line has no box to draw in. */}
                     {near && (
                       <>
@@ -284,7 +340,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
             </svg>
 
             {/* Names in the gutter. Level names are buttons: tap for what the level is. */}
-            {ends.map((e) => {
+            {endLabels.map((l) => {
+              const e = l.e;
               const p = placed.get(`path:${e.path.kind}`);
               if (!p) return null;
               // The glossary defines the top and bottom of the priced move for a session read from same-day
@@ -292,9 +349,9 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
               const defined = e.path.kind !== "base" && moveSource === "0dte-straddle" && horizon === "daily";
               const body = (
                 <>
-                  <span className="block whitespace-nowrap font-semibold" style={{ ...nameStyle, color: PATH_COLOR[e.path.kind] }}>{e.label.head}</span>
-                  <span className={`block whitespace-nowrap text-slate-300 ${defined ? "underline decoration-dotted decoration-slate-500 underline-offset-2" : ""}`} style={nameStyle}>{e.label.aim}</span>
-                  {e.label.aim2 && <span className="block whitespace-nowrap text-slate-300" style={nameStyle}>{e.label.aim2}</span>}
+                  {l.head.map((t, i) => <span key={`h${i}`} className="block whitespace-nowrap font-semibold" style={{ ...nameStyle, color: PATH_COLOR[e.path.kind] }}>{t}</span>)}
+                  {l.aim.map((t, i) => <span key={`a${i}`} className={`block whitespace-nowrap text-slate-300 ${defined ? "underline decoration-dotted decoration-slate-500 underline-offset-2" : ""}`} style={nameStyle}>{t}</span>)}
+                  {l.aim2.map((t, i) => <span key={`b${i}`} className="block whitespace-nowrap text-slate-300" style={nameStyle}>{t}</span>)}
                 </>
               );
               return (
@@ -314,25 +371,33 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                 </div>
               ) : null;
             })()}
-            {shown.map((l) => {
-              const p = placed.get(`level:${l.kind}`);
+            {groups.map((g) => {
+              const p = placed.get(`level:${g.id}`);
               if (!p) return null;
-              const tag = modelLevelTag(l.kind), d = l.price - px, past = pastOf(l);
-              const near = l.kind === nearest, dimmed = nearest != null && !near;
-              // Dimmed names are solid colours mixed toward the background, never under 4.5 to 1 against it (shared/modelLead.ts).
-              const c = dimmed ? dimLabelColor(levelColor(l.kind), CHART_BG) : levelColor(l.kind);
-              const priceColor = dimmed ? dimLabelColor("#f1f5f9", CHART_BG) : "#f1f5f9";
-              const subColor = dimmed ? dimLabelColor("#94a3b8", CHART_BG) : "#94a3b8";
+              const near = g.near, dimmed = nearest != null && !near;
+              const tint = (col: string) => (dimmed ? dimLabelColor(col, CHART_BG) : col);
+              const priceColor = tint("#f1f5f9"), subColor = tint("#94a3b8"), pastColor = tint("#fcd34d");
+              const nearLevel = g.levels.find((l) => l.kind === nearest) ?? g.levels[0];
               return (
-                <div key={`ll-${l.kind}`} className={`absolute tabular-nums${near ? " bc-near-label" : ""}`} style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid={`batcave-chart-level-${l.kind}`} data-nearest={near ? "true" : undefined}>
+                <div key={`ll-${g.id}`} className={`absolute tabular-nums${near ? " bc-near-label" : ""}`} style={{ left: labelX, top: p.labelY - p.h / 2, width: labelW, height: p.h }} data-testid={`batcave-chart-level-${g.id}`} data-nearest={near ? "true" : undefined}>
                   {/* A div, not a span: the CI check measures every span in a label as its text. */}
-                  {near && <div className="bc-near-halo" style={{ backgroundColor: levelColor(l.kind) }} aria-hidden />}
-                  <DefineLevel label={tag} value={chartPrice(l.price)} sub={`${d >= 0 ? "+" : "-"}${chartPoints(d)} points`} color={levelColor(l.kind)} wrap>
-                    {near && <span className="block whitespace-nowrap" style={{ height: NEAR_TAG_H, lineHeight: "12px" }}><span className="bc-near-tag" data-testid="batcave-chart-nearest-tag">NEAREST</span></span>}
-                    <span className="block whitespace-nowrap font-semibold tracking-wide underline decoration-dotted decoration-slate-500 underline-offset-2" style={{ ...nameStyle, color: c }}>{tag}</span>
-                    <span className="block whitespace-nowrap font-semibold" style={{ ...priceStyle, color: priceColor }}>{chartPrice(l.price)} <span className="font-normal" style={{ fontSize: type.name, color: subColor }}>{d >= 0 ? "+" : "-"}{chartPoints(d)}</span></span>
-                    {past && <span className="block whitespace-nowrap" style={{ ...nameStyle, color: dimmed ? dimLabelColor("#fcd34d", CHART_BG) : "#fcd34d" }}>{past}</span>}
-                  </DefineLevel>
+                  {near && <div className="bc-near-halo" style={{ backgroundColor: levelColor(nearLevel.kind) }} aria-hidden />}
+                  {near && <span className="block whitespace-nowrap" style={{ height: NEAR_TAG_H, lineHeight: "12px" }}><span className="bc-near-tag" data-testid="batcave-chart-nearest-tag">NEAREST</span></span>}
+                  {g.levels.map((l, i) => {
+                    const tag = modelLevelTag(l.kind), d = l.price - px, last = i === g.levels.length - 1;
+                    // Dimmed names are solid colours mixed toward the background, never under 4.5 to 1 against it (shared/modelLead.ts).
+                    const c = dimmed ? dimLabelColor(levelColor(l.kind), CHART_BG) : levelColor(l.kind);
+                    return (
+                      <DefineLevel label={tag} key={l.kind} value={chartPrice(l.price)} sub={`${d >= 0 ? "+" : "-"}${chartPoints(d)} points`} color={levelColor(l.kind)} wrap>
+                        {/* Two levels at one price: one label, both names, each still its own tap target, one price under the last. */}
+                        <span className="flex flex-col justify-center" style={{ height: g.heights[i] }}>
+                          {g.names[i].map((t, k) => <span key={k} className="block whitespace-nowrap font-semibold tracking-wide underline decoration-dotted decoration-slate-500 underline-offset-2" style={{ ...nameStyle, color: c }}>{t}</span>)}
+                          {last && <span className="block whitespace-nowrap font-semibold" style={{ ...priceStyle, color: priceColor }}>{chartPrice(g.price)} <span className="font-normal" style={{ fontSize: type.name, color: subColor }}>{d >= 0 ? "+" : "-"}{chartPoints(d)}</span></span>}
+                          {last && g.past.map((t, k) => <span key={`past${k}`} className="block whitespace-nowrap" style={{ ...nameStyle, color: pastColor }}>{t}</span>)}
+                        </span>
+                      </DefineLevel>
+                    );
+                  })}
                 </div>
               );
             })}

@@ -827,7 +827,7 @@ export default function ChainAudit() {
                               <div className="flex flex-col leading-tight">
                                 <span>{row.expiry}</span>
                                 {data?.asOf ? (
-                                  <span className="text-[11px] text-muted-foreground">loaded {fmtClockET(data.asOf)} ET</span>
+                                  <span className="whitespace-nowrap text-[11px] text-muted-foreground">loaded {fmtClockET(data.asOf)} ET</span>
                                 ) : null}
                               </div>
                             </TableCell>
@@ -903,7 +903,7 @@ export default function ChainAudit() {
                             <div className="flex flex-col leading-tight">
                               <span>{row.expiry}</span>
                               {data?.asOf && i === 0 ? (
-                                <span className="text-[11px] text-muted-foreground">loaded {fmtClockET(data.asOf)} ET</span>
+                                <span className="whitespace-nowrap text-[11px] text-muted-foreground">loaded {fmtClockET(data.asOf)} ET</span>
                               ) : null}
                             </div>
                           </TableCell>

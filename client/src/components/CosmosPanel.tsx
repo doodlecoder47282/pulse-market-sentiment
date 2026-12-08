@@ -595,6 +595,8 @@ export default function CosmosPanel() {
         .cosmos-panel .cm-stat-val { font-family: monospace; font-size: 20px; color: ${ACCENT_GOLD}; font-weight: bold; }
         .cosmos-panel .cm-stat-label { font-size: 10px; color: ${MUTED}; font-family: monospace; margin-top: 2px; }
         .cosmos-panel .cm-sub-tab { padding: 8px 18px; font-size: 12px; font-family: monospace; letter-spacing: 0.06em; color: ${MUTED}; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.15s; background: transparent; border-top: none; border-left: none; border-right: none; }
+        /* Each tab keeps its own width: on a phone the five were squeezed into the row and their names printed over each other (measured in CI at 390 px, 2026-12-07). The strip scrolls sideways inside its box instead. */
+        .cosmos-panel .cm-sub-tab { flex: 0 0 auto; white-space: nowrap; }
         .cosmos-panel .cm-sub-tab:hover { color: ${TEXT}; }
         .cosmos-panel .cm-sub-tab.active { color: ${ACCENT_GOLD}; border-bottom-color: ${ACCENT_GOLD}; }
         .cosmos-panel .cm-academic-row { padding: 0.7rem 0; border-bottom: 1px solid ${BORDER_COL}; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
