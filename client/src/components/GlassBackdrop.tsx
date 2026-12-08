@@ -4,9 +4,10 @@
  * Liquid glass: the slow colour pools behind every tab. One fixed layer behind the app (it takes no taps and
  * is hidden from screen readers). The colours follow the read the strip above every tab already makes
  * (/api/regime/headline, the same cached query as RegimeHeadline, which does the polling, so no extra request):
- * ember and amber when the model has dealer hedging leaning with moves (bigger swings), deep blue and teal when
- * it leans against them (calmer), the warm colours at half strength when that side was not read. Colours and
- * strengths come from shared/glass.ts, where the test that proves the text contrast reads them.
+ * amber when the model has dealer hedging leaning with moves (bigger swings), slate blue and teal when it leans
+ * against them (calmer), the warm colours at half strength when that side was not read. A faint wash, not a
+ * light (owner, 2026-12-07: "subtle tint"). Colours and strengths come from shared/glass.ts, where the test that proves
+ * the text contrast reads them.
  *
  * Each pool is a 128 x 128 px canvas, drawn once per mood and stretched over the screen by CSS: the texture is
  * 64 KB whatever the screen size or pixel ratio, and the compositor does the stretching. Only transform is
@@ -20,6 +21,10 @@ import { BACKDROP_POOLS, BACKDROP_POOL_PX, glassMood } from "@shared/glass";
 import { useTheme } from "@/components/ThemeContext";
 
 const POOL_CLASS = ["a", "b", "c"] as const;
+/** The pool's strength from its centre (0) to its edge (1): exp(-4.5 r^2), brought to 0 at the edge. */
+export const POOL_FALLOFF: ReadonlyArray<readonly [number, number]> = [
+  [0, 1], [0.15, 0.9], [0.3, 0.67], [0.45, 0.4], [0.6, 0.19], [0.75, 0.07], [0.9, 0.015], [1, 0],
+];
 /** How long after the last scroll event the drift resumes. */
 export const SCROLL_RESUME_MS = 400;
 
@@ -59,7 +64,8 @@ export default function GlassBackdrop() {
 
   const pools = BACKDROP_POOLS[theme][mood];
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
-  // A soft disc: the full colour out to 30% of the radius, then fading to nothing at the edge.
+  // A soft disc with no visible edge: a bell-shaped fall-off from the centre (close to a Gaussian), so the wash has no
+  // rim or plateau anywhere on the screen.
   useEffect(() => {
     pools.forEach((p, i) => {
       const c = canvases.current[i];
@@ -68,9 +74,7 @@ export default function GlassBackdrop() {
       const r = BACKDROP_POOL_PX / 2;
       const [red, green, blue] = p.color;
       const g = ctx.createRadialGradient(r, r, 0, r, r, r);
-      g.addColorStop(0, `rgba(${red}, ${green}, ${blue}, 1)`);
-      g.addColorStop(0.3, `rgba(${red}, ${green}, ${blue}, 1)`);
-      g.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+      for (const [at, a] of POOL_FALLOFF) g.addColorStop(at, `rgba(${red}, ${green}, ${blue}, ${a})`);
       ctx.clearRect(0, 0, BACKDROP_POOL_PX, BACKDROP_POOL_PX);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, BACKDROP_POOL_PX, BACKDROP_POOL_PX);
