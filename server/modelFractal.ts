@@ -95,7 +95,8 @@ export async function buildModelFractal(symbol: FractalSymbol, nowMs: number = D
       const v = await buildVolumeAreas("SPY", nowMs);
       if (v.state !== "ok") return { ...none([], v.reason ?? "SPY areas unavailable"), ...base, line: v.line };
       const plain = v.areas.map((a) => ({ low: a.low, high: a.high, dollars: a.dollars, days: a.days, dayList: a.dayList }));
-      if (symbol !== "^GSPC") return { state: "ok", reason: null, asOfMs: v.asOfMs, value: plain, ...base, record: v.record?.ticker ?? null, line: v.line };
+      // No unusual area this read: nothing to convert, and nothing is said to be missing.
+      if (symbol !== "^GSPC" || !plain.length) return { state: "ok", reason: null, asOfMs: v.asOfMs, value: plain, ...base, record: v.record?.ticker ?? null, line: v.line };
       // Each day's ratio from the two regular-session closes; a session not yet in the daily bars from the two
       // 5-minute bars that end at the same time.
       const [spxD, spyD, spxI, spyI] = await Promise.all([
@@ -109,7 +110,7 @@ export async function buildModelFractal(symbol: FractalSymbol, nowMs: number = D
       const conv = convertAreasByDay(plain, spxD.value.map((b) => ({ date: b.date, close: b.close })), spy, {
         spx: intraday(spxI).map((b) => ({ t: b.t, c: b.c })), spy: (spyI?.candles ?? []).map((c) => ({ t: c.datetime, c: c.close })),
       });
-      if (!conv.areas.length) return { ...none([], `no SPY area could be converted: ${conv.line}`), ...base, ratios: conv.ratios, conversion: conv.line, line: v.line };
+      if (!conv.areas.length) return { ...none([], `none of SPY's ${plain.length} area${plain.length === 1 ? "" : "s"} could be converted: the days ${plain.length === 1 ? "it was" : "they were"} built on have no SPX and SPY regular-session close in the daily bars and no matching 5-minute bars`), ...base, ratios: conv.ratios, conversion: null, line: v.line };
       return { state: "ok", reason: null, asOfMs: v.asOfMs, value: conv.areas, ...base, ratios: conv.ratios, conversion: conv.line, record: v.record?.ticker ?? null, line: v.line };
     } catch (e: any) { return { ...none([], String(e?.message ?? e).slice(0, 120)), ...base }; }
   })();
