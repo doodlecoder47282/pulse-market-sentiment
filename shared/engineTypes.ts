@@ -6,7 +6,7 @@
 // `horizons[].engine` (q10..q90 by `targetDate`) beside the option-priced ranges. Types only, no logic.
 
 /** Rules version: any change of a hand-set number or a method starts a new replay and a new record. */
-export const ENGINE_RULES_VERSION = "2026.12.07-1";
+export const ENGINE_RULES_VERSION = "2026.12.07-2";
 
 /** Horizons in trading sessions after the anchor close: 1 day, 1 week, 1 month, 3 months. */
 export const ENGINE_HORIZONS = [1, 5, 21, 63] as const;
@@ -92,7 +92,13 @@ export interface HorizonReplay {
     passes: boolean;
     reasons: string[];
   };
-  touch: { reflection: TouchScore; history: TouchScore; shown: TouchMethod | null; why: string | null };
+  touch: {
+    reflection: TouchScore; history: TouchScore; shown: TouchMethod | null; why: string | null;
+    /** Calibration of the finish-beyond odds on the same tries (the close at the end of the horizon beyond the level). */
+    finishReflection: TouchScore; finishHistory: TouchScore;
+    /** Finish-beyond odds are shown beside the touch odds only when the shown method's finish odds passed too. */
+    finishShown: boolean;
+  };
 }
 
 export interface TerrainReplay {
@@ -101,8 +107,10 @@ export interface TerrainReplay {
   volumeFrom: string;
   slope: { state: "passed" | "failed" | "too few"; slopeEarly: number | null; tEarly: number | null; slopeLate: number | null; tLate: number | null; nEarly: number; nLate: number; why: string | null } | null;
   candidates: Array<{ eta: number; h: number; vsZero: PairedComparison | null }>;
-  /** The exponent kept: 0 unless the slope test passed AND a candidate beat eta = 0. */
+  /** The exponent applied to the live ranges. Always 0 in v1: a non-zero exponent needs the grid solver, not built. */
   etaKept: number;
+  /** Both terrain tests passed on this history, but v1 does not apply the terrain (see etaKept). */
+  passedNotApplied: boolean;
 }
 
 export interface RegimeReplay {
@@ -147,9 +155,13 @@ export interface EngineLevelOdds {
   /** Chance of the target close being beyond it (0..1). */
   finish: number | null;
   method: TouchMethod | null;
+  /** True when today's range (session trading) has already reached the level. */
+  reachedToday: boolean;
   /** Past days (history) behind the figure, and separate stretches. */
   n: number;
   separate: number;
+  /** Replayed tries the shown method's calibration was checked on. */
+  tries: number;
   words: string;
 }
 
@@ -169,7 +181,7 @@ export interface EngineHorizonView {
   levels: EngineLevelOdds[];
   touchShown: TouchMethod | null;
   touchLine: string;
-  replay: { passes: boolean; verdictGiven: boolean; line: string };
+  replay: { passes: boolean; verdictGiven: boolean; line: string; /** "passing on 2,197 days" and the like, for a compact row. */ short: string };
   record: { graded: number; line: string };
 }
 
@@ -203,5 +215,7 @@ export interface EngineView {
   horizons: EngineHorizonView[];
   terrainLine: string | null;
   replay: { ranAtMs: number; runtimeMs: number; passRule: string[] } | null;
+  /** Where the history test stands on the server. */
+  replayStatus: { state: "not_started" | "running" | "failed" | "done"; reason: string | null };
   limits: string[];
 }

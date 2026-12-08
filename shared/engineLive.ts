@@ -11,7 +11,7 @@ import { normalRange, reflectionTouch, finishBeyond } from "./pathDensity";
 import { nextTradingDay } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import { modelLevelTag } from "./modelLevelWords";
-import { HORIZON_LABEL, levelOddsWords, pct, rangeLine, recordLine, regimeAlarmLine, replayLine, terrainLine, touchLine, count } from "./engineWords";
+import { HORIZON_LABEL, horizonsWords, levelOddsWords, pct, rangeLine, recordLine, regimeAlarmLine, replayLine, replayShort, terrainLine, touchLine, count } from "./engineWords";
 import { ENGINE_RECORD_MIN } from "./engineRecord";
 import {
   ENGINE_HORIZONS, ENGINE_RULES_VERSION,
@@ -22,7 +22,7 @@ export const ENGINE_LIMITS: string[] = [
   "In testing. The option-priced ranges above stay the main ranges until this engine beats its baseline on history.",
   "A range is a spread of where the close could be, not a direction: the middle is today's close (zero drift in log price, a stated choice).",
   "Ranges are read from what followed on past days, each divided by the swing size of its time and multiplied by today's. History mixes eras, and it cannot know about a kind of move that has not happened before.",
-  "Touch odds count a level as reached when a daily high or low gets there. They start from the last settled close and do not use the moves of a session still trading.",
+  "Touch odds count a level as reached when a daily high or low gets there. They start from the last settled close: while a session trades, the 1-day odds are hidden and a level today's range has already reached is marked as reached.",
   "Neighbouring days overlap, so counts are also given as separate stretches (days divided by the horizon); every rate stands on that count.",
   "Every number in the rules is hand-set before the history test, and a change to any of them starts a new test and a new record.",
 ];
@@ -43,7 +43,13 @@ export function sessionsAfter(date: string, h: number): string {
   return d;
 }
 
-function regimeView(bars: readonly EngineBar[], tr: RegimeTrack, replay: ReplaySummary | null, rangesUseIt: boolean): EngineRegimeView {
+/** Where the history test stands on the server: the regime line and the block say so instead of guessing. */
+export interface ReplayStatus { state: "not_started" | "running" | "failed" | "done"; reason: string | null }
+
+/** Every horizon gets replayed days from this many bars: 60 closes for the first swing size, 250 past outcomes, and 63 sessions twice (the outcomes known, and the day forecast). */
+export const ENGINE_MIN_BARS = 450;
+
+function regimeView(bars: readonly EngineBar[], tr: RegimeTrack, replay: ReplaySummary | null, adaptiveHorizons: number[] | null, status: ReplayStatus): EngineRegimeView {
   const last = tr.sigma.length - 1;
   const dateOf = (i: number) => bars[i + 1]?.date ?? null;
   const sigma = last >= 0 && Number.isFinite(tr.sigma[last]) ? tr.sigma[last] : null;
@@ -63,13 +69,21 @@ function regimeView(bars: readonly EngineBar[], tr: RegimeTrack, replay: ReplayS
   if (state === "unknown") line = "Swing size: fewer than 30 daily changes stored, so it is not measured yet.";
   else if (state === "provisional" && ev) {
     const firm = sessionsAfter(dateOf(ev.changeIdx) ?? bars[bars.length - 1].date, 30);
-    line = `Swing size changed on ${fullDate(changeDate!)}: SPX's daily swings ${ev.direction} (typical day before: ${pct(ev.sigmaBefore, 2)}). ${count(baselineDays)} days measured since; until about ${fullDate(firm)}, when 30 will have passed, the larger of the old and the new size is used (${typical}).`;
+    line = `Swing size changed on ${fullDate(changeDate!)}: SPX's daily swings ${ev.direction} (typical day before: ${pct(ev.sigmaBefore, 2)}). ${count(baselineDays)} days measured since. Until about ${fullDate(firm)}, 30 sessions after the change, the larger of the old and the new size is used (${typical}).`;
   } else if (state === "changed" && ev) {
     line = `Swing size changed on ${fullDate(changeDate!)}: SPX's daily swings ${ev.direction} (typical day before: ${pct(ev.sigmaBefore, 2)}; since: ${typical}, ${count(baselineDays)} days).`;
   } else {
     line = `Steady: no change in the size of SPX's daily swings found in the ${count(baselineDays)} days from ${fullDate(dateOf(start) ?? "")}. Typical day: ${typical}.`;
   }
-  line += rangesUseIt ? " The ranges use this measure." : " The ranges use the last 60 closes instead: this measure did not score better on history.";
+  if (adaptiveHorizons == null) {
+    line += status.state === "failed" ? ` History test failed${status.reason ? ` (${status.reason})` : ""}, so no range uses this measure yet.` : " History test not run yet, so no range uses this measure yet.";
+  } else if (adaptiveHorizons.length === 0) {
+    line += " The ranges use the last 60 closes instead: this measure did not score better on history at any horizon.";
+  } else if (adaptiveHorizons.length === ENGINE_HORIZONS.length) {
+    line += " Every range uses this measure: it scored better on history at each horizon.";
+  } else {
+    line += ` ${horizonsWords(adaptiveHorizons).replace(/^the/, "The")} use${adaptiveHorizons.length === 1 ? "s" : ""} this measure (it scored better on history there); the others use the last 60 closes.`;
+  }
   if (lastOutlier != null) line += ` Last outlier day: ${fullDate(dateOf(lastOutlier)!)}, a move of more than three typical days; ${count(outl250)} of the last ${count(Math.min(250, last + 1))} days were. An outlier day does not restart the measurement.`;
   const alarm = replay ? regimeAlarmLine(replay.regime, replay.bars) : "How the alarm works: a running total of how much bigger or smaller each day is than the baseline's typical day (allowance 0.5, line at 5: textbook values, hand-set). Its measured rate on SPX history appears after the history test runs.";
   return { state, changeDate, direction: ev ? ev.direction : null, baselineStart: dateOf(start), baselineDays, sigmaDaily: sigma, sigmaRobust: robust, lastOutlierDate: lastOutlier != null ? dateOf(lastOutlier) : null, line, alarmLine: alarm };
@@ -94,13 +108,19 @@ export function buildEngineView(input: {
   levelsNote?: string | null;
   record: RecordByHorizon;
   nowMs: number;
+  /** Where the history test stands; defaults to "done" with a replay and "not_started" without. */
+  replayStatus?: ReplayStatus;
+  /** While the regular session trades: today's high and low so far (null when not read). */
+  session?: { open: boolean; dayHigh: number | null; dayLow: number | null } | null;
 }): EngineView {
   const { bars, replay, nowMs } = input;
+  const status: ReplayStatus = input.replayStatus ?? (replay ? { state: "done", reason: null } : { state: "not_started", reason: null });
+  const sess = input.session?.open ? input.session : null;
   const empty: EngineView = {
     state: "unavailable", reason: null, symbol: "SPX", rules: ENGINE_RULES_VERSION, readAtMs: nowMs, anchorDate: null, anchorClose: null,
-    dataSpan: null, regime: null, horizons: [], terrainLine: null, replay: null, limits: ENGINE_LIMITS,
+    dataSpan: null, regime: null, horizons: [], terrainLine: null, replay: null, replayStatus: status, limits: ENGINE_LIMITS,
   };
-  if (bars.length < 400) return { ...empty, reason: `${bars.length} daily bars stored; at least 400 are needed` };
+  if (bars.length < ENGINE_MIN_BARS) return { ...empty, reason: `${bars.length} daily bars stored; at least ${ENGINE_MIN_BARS} are needed` };
   const last = bars.length - 1;
   const anchor = bars[last];
   const first = bars[0];
@@ -111,9 +131,14 @@ export function buildEngineView(input: {
   const tr = regimeTrack(r.subarray(1));
   const sigA = new Float64Array(bars.length).fill(NaN);
   for (let i = 0; i < tr.sigma.length; i++) sigA[i + 1] = tr.sigma[i];
-  const anyAdaptive = !!replay?.horizons.some((h) => h.shown === "history_adaptive");
-  const regime = regimeView(bars, tr, replay, anyAdaptive);
-  if (!replay) return { ...empty, state: "warming", reason: "the history test is running; ranges appear when it finishes", dataSpan, regime, anchorDate: anchor.date, anchorClose: anchor.close };
+  const adaptiveHorizons = replay ? replay.horizons.filter((h) => h.shown === "history_adaptive").map((h) => h.h) : null;
+  const regime = regimeView(bars, tr, replay, adaptiveHorizons, status);
+  if (!replay) {
+    const reason = status.state === "running" ? "the history test is running; the ranges appear when it finishes"
+      : status.state === "failed" ? `the history test failed${status.reason ? `: ${status.reason}` : ""}`
+      : `the history test has not run yet${status.reason ? ` (${status.reason})` : ""}`;
+    return { ...empty, state: "warming", reason, dataSpan, regime, anchorDate: anchor.date, anchorClose: anchor.close };
+  }
 
   const horizons: EngineHorizonView[] = [];
   for (const h of ENGINE_HORIZONS) {
@@ -128,18 +153,29 @@ export function buildEngineView(input: {
     const engine = historyRange(distShown, anchor.close, sigmaNow);
     const baseline = normalRange(anchor.close, sigE0[last], h);
     const method = rp.touch.shown;
+    const tries = method === "history" ? rp.touch.history.tries : method === "reflection" ? rp.touch.reflection.tries : 0;
+    const haveRange = !!sess && sess.dayHigh != null && sess.dayLow != null;
     const levels: EngineLevelOdds[] = pickLevels(anchor.close, input.levels[h]).map((l) => {
       const d = Math.log(l.price / anchor.close);
       const side: "above" | "below" = d > 0 ? "above" : "below";
       const distancePct = Math.abs(l.price / anchor.close - 1) * 100;
+      const reachedToday = haveRange && l.price <= sess!.dayHigh! && l.price >= sess!.dayLow!;
+      // Odds start from the last settled close. While the session trades they do not know today's path, so:
+      // the 1-day odds are hidden (that day is today), a level today's range has already reached is marked,
+      // and without today's high and low no odds are shown at all.
+      let note: string | null = null;
+      if (sess && h === 1) note = "the 1-day odds are hidden while the session trades: they start from the last close and do not know today's path.";
+      else if (reachedToday) note = `already traded there today (today's range so far ${Math.round(sess!.dayLow!).toLocaleString("en-US")} to ${Math.round(sess!.dayHigh!).toLocaleString("en-US")}).`;
+      else if (sess && !haveRange) note = "odds hidden while the session trades: today's high and low were not read.";
       let touch: number | null = null, finish: number | null = null;
-      if (method === "history") ({ touch, finish } = historyTouch(distE0, d, sigE0[last]));
-      else if (method === "reflection") { touch = reflectionTouch(d, sigE0[last], h); finish = finishBeyond(Math.abs(d), sigE0[last], h); }
+      if (!note && method === "history") ({ touch, finish } = historyTouch(distE0, d, sigE0[last]));
+      else if (!note && method === "reflection") { touch = reflectionTouch(d, sigE0[last], h); finish = finishBeyond(Math.abs(d), sigE0[last], h); }
+      if (!rp.touch.finishShown) finish = null;
       const name = modelLevelTag(l.kind).toLowerCase().replace(/^./, (c) => c.toUpperCase());
       return {
-        kind: l.kind, name, price: l.price, side, distancePct, touch, finish, method,
-        n: method === "history" ? distE0.n : 0, separate: method === "history" ? distE0.separate : 0,
-        words: levelOddsWords(name, l.price, side, distancePct, target, touch, finish, method, distE0.n, distE0.separate, h),
+        kind: l.kind, name, price: l.price, side, distancePct, touch, finish, method: note ? null : method, reachedToday,
+        n: method === "history" ? distE0.n : 0, separate: method === "history" ? distE0.separate : 0, tries,
+        words: levelOddsWords(name, l.price, side, distancePct, target, touch, finish, method, distE0.n, distE0.separate, h, tries, note),
       };
     });
     const rec = input.record[h] ?? { graded: 0, in80: 0 };
@@ -150,12 +186,12 @@ export function buildEngineView(input: {
       levels,
       touchShown: method,
       touchLine: input.levels[h] == null && input.levelsNote ? `${touchLine(rp)} ${input.levelsNote}` : touchLine(rp),
-      replay: { passes: rp.gate.passes, verdictGiven: rp.gate.verdictGiven, line: replayLine(rp) },
+      replay: { passes: rp.gate.passes, verdictGiven: rp.gate.verdictGiven, line: replayLine(rp), short: replayShort(rp) },
       record: { graded: rec.graded, line: recLine },
     });
   }
   return {
     state: "ok", reason: null, symbol: "SPX", rules: ENGINE_RULES_VERSION, readAtMs: nowMs, anchorDate: anchor.date, anchorClose: anchor.close,
-    dataSpan, regime, horizons, terrainLine: terrainLine(replay.terrain), replay: { ranAtMs: replay.ranAtMs, runtimeMs: replay.runtimeMs, passRule: replay.passRule }, limits: ENGINE_LIMITS,
+    dataSpan, regime, horizons, terrainLine: terrainLine(replay.terrain), replay: { ranAtMs: replay.ranAtMs, runtimeMs: replay.runtimeMs, passRule: replay.passRule }, replayStatus: status, limits: ENGINE_LIMITS,
   };
 }

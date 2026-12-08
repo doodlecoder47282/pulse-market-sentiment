@@ -37,8 +37,8 @@
 
 import { GrowingSorted, blockBootstrapSeOfMean, gaussian, neweyWestLag, neweyWestSeOfMean, normInv, rng } from "./engineMath";
 import { logChanges, e0Sigma, outcomeAt } from "./tailBaseline";
-import { regimeTrack } from "./processControl";
-import { reflectionTouch } from "./pathDensity";
+import { regimeTrackSteps } from "./processControl";
+import { reflectionTouch, finishBeyond } from "./pathDensity";
 import { conditionTest } from "./conditionTest";
 import { TERRAIN_RULES, terrainAt, terrainTarget, speedAt } from "./volumeTerrain";
 import {
@@ -59,6 +59,12 @@ export const REPLAY_RULES = {
   minJudgedBuckets: 2,
   /** No verdict and no touch odds at this horizon or longer. */
   noVerdictFrom: 63,
+  /** No verdict under this many separate stretches over the whole replay (the spec's table: 20 tries per horizon). */
+  minSeparate: 20,
+  /** ...nor under this many in either half (the coverage test is run half by half). */
+  minSeparatePerHalf: 10,
+  /** Forecast days between pauses, so no single step holds the server for long. */
+  yieldEvery: 250,
   bootstrapReps: 2000,
   seed: 20261207,
 } as const;
@@ -68,7 +74,7 @@ export const PASS_RULE: string[] = [
   "Coverage: in each half of the history the 80% range held the close within two standard errors of 8 in 10, and the middle half within two standard errors of 5 in 10, counted on separate stretches (days divided by the horizon).",
   "Tails: below the 10% mark and above the 90% mark each within two standard errors of 1 in 10.",
   "Better than the baseline (a bell-curve range from the last 60 closes): a lower interval score by at least two standard errors (Newey-West or block bootstrap, whichever is larger), and lower in both halves.",
-  "At 3 months no verdict is given: about ten years hold only about 40 separate 3-month stretches.",
+  "No verdict under 20 separate stretches over the whole history, or under 10 in either half; and none at 3 months: about ten years hold only about 40 separate 3-month stretches.",
   "Touch odds are shown only from a method whose buckets of stated odds, each with 40 or more tries, all sit within two standard errors of what happened (at least two such buckets); none at 3 months.",
 ];
 
@@ -180,7 +186,7 @@ export function touchScore(method: TouchMethod, stated: ArrayLike<number>, touch
 
 interface HorizonRun { replay: HorizonReplay; engineIs80: Float64Array }
 
-function runHorizon(bars: readonly EngineBar[], sigE0: Float64Array, sigA: Float64Array, h: EngineHorizonDays): HorizonRun {
+export function* runHorizon(bars: readonly EngineBar[], sigE0: Float64Array, sigA: Float64Array, h: EngineHorizonDays): Generator<void, HorizonRun> {
   const n = bars.length;
   const R = REPLAY_RULES;
   const dates = bars.map((b) => b.date);
@@ -190,9 +196,11 @@ function runHorizon(bars: readonly EngineBar[], sigE0: Float64Array, sigA: Float
   const yv = new Float64Array(cap);
   const bE = newBands(cap), bA = newBands(cap), bD = newBands(cap), bB = newBands(cap);
   const tStatedR: number[] = [], tStatedH: number[] = [], tTouched: number[] = [];
+  const fStatedR: number[] = [], fStatedH: number[] = [], fBeyond: number[] = [];
   let s0 = -1, m = 0;
   const sqh = Math.sqrt(h);
   for (let s = 0; s < n; s++) {
+    if (s > 0 && s % R.yieldEvery === 0) yield;
     const u = s - h;
     if (u >= 0) {
       const oE = outcomeAt(bars, sigE0, u, h);
@@ -227,6 +235,11 @@ function runHorizon(bars: readonly EngineBar[], sigE0: Float64Array, sigA: Float
       tStatedR.push(reflectionTouch(k * se, sigE0[s], h));
       tStatedH.push(above ? gu.shareAtLeast(k) : gd.shareAtMost(-k));
       tTouched.push(hit);
+      // The same level's finish-beyond odds, graded on the close at the end of the horizon.
+      const end = bars[s + h].close;
+      fStatedR.push(finishBeyond(k * se, sigE0[s], h));
+      fStatedH.push(above ? ge.shareAtLeast(k) : ge.shareAtMost(-k));
+      fBeyond.push(above ? (end >= level ? 1 : 0) : (end <= level ? 1 : 0));
     }
     dayList.push(s);
     m++;
@@ -234,30 +247,42 @@ function runHorizon(bars: readonly EngineBar[], sigE0: Float64Array, sigA: Float
   const days = Int32Array.from(dayList);
   const y = yv.subarray(0, m);
   const cut = (b: Bands): Bands => ({ lo80: b.lo80.subarray(0, m), hi80: b.hi80.subarray(0, m), lo50: b.lo50.subarray(0, m), hi50: b.hi50.subarray(0, m) });
+  yield;
   const E = scoreVersion(days, y, cut(bE), h, dates);
   const A = scoreVersion(days, y, cut(bA), h, dates);
   const D = scoreVersion(days, y, cut(bD), h, dates);
   const B = scoreVersion(days, y, cut(bB), h, dates);
+  yield;
+  // The adaptive-or-fixed choice is made on the same history the gate then grades (a small selection
+  // effect, held down by the two-standard-error bar the adaptive version must clear).
   const adaptiveVsFixed = pairedComparison(A.is80, E.is80, h, R.seed + h);
-  const useAdaptive = adaptiveVsFixed.better;
+  yield;
+  // Not chosen on too few separate stretches either.
+  const halvesE = E.summary.halves.length ? Math.min(...E.summary.halves.map((x) => x.separate)) : 0;
+  const useAdaptive = adaptiveVsFixed.better && E.summary.separate >= R.minSeparate && halvesE >= R.minSeparatePerHalf;
   const shownScore = useAdaptive ? A : E;
   const vsBaseline = pairedComparison(shownScore.is80, B.is80, h, R.seed + 100 + h);
+  yield;
 
   const sm = shownScore.summary;
   const reasons: string[] = [];
-  const verdictGiven = h < R.noVerdictFrom;
+  const minHalf = sm.halves.length ? Math.min(...sm.halves.map((x) => x.separate)) : 0;
+  const enough = sm.separate >= R.minSeparate && minHalf >= R.minSeparatePerHalf;
+  const verdictGiven = h < R.noVerdictFrom && enough;
   const { coverage, tails } = rangeGate(sm);
   if (!coverage) reasons.push("coverage was off by more than two standard errors in at least one half");
   if (!tails) reasons.push(`the tails were uneven: ${(sm.below10 * 100).toFixed(1)}% of closes fell below the 10% mark and ${(sm.above90 * 100).toFixed(1)}% above the 90% mark`);
   const beatsBaseline = vsBaseline.better;
-  if (!beatsBaseline) reasons.push("its interval score was not lower than the baseline's by two standard errors in both halves");
-  if (!verdictGiven) reasons.unshift(`no verdict at ${h} sessions: ${sm.separate} separate stretches`);
+  if (!beatsBaseline) reasons.push("its interval score was not lower than the baseline's by two standard errors over the whole history, and lower in each half");
+  if (!verdictGiven) reasons.unshift(h >= R.noVerdictFrom ? `${sm.separate} separate ${h}-session stretches are too few to judge` : `too few separate stretches (${sm.separate} in all, ${minHalf} in the smaller half; ${R.minSeparate} and ${R.minSeparatePerHalf} are needed)`);
 
   const tr = touchScore("reflection", tStatedR, tTouched);
   const th = touchScore("history", tStatedH, tTouched);
+  const fr = touchScore("reflection", fStatedR, fBeyond);
+  const fh = touchScore("history", fStatedH, fBeyond);
   let shownTouch: TouchMethod | null = null;
   let touchWhy: string | null = null;
-  if (!verdictGiven) touchWhy = `no touch odds at ${h} sessions: too few separate stretches`;
+  if (!verdictGiven) touchWhy = h >= R.noVerdictFrom ? `no touch odds at ${h} sessions: too few separate stretches` : "too few separate stretches to judge the touch odds";
   else if (tr.passes && th.passes) shownTouch = th.brier <= tr.brier ? "history" : "reflection";
   else if (th.passes) shownTouch = "history";
   else if (tr.passes) shownTouch = "reflection";
@@ -271,7 +296,12 @@ function runHorizon(bars: readonly EngineBar[], sigE0: Float64Array, sigA: Float
       engine: E.summary, baseline: B.summary, adaptive: A.summary, withDrift: D.summary,
       vsBaseline, adaptiveVsFixed,
       gate: { coverage, tails, beatsBaseline, verdictGiven, passes: verdictGiven && coverage && tails && beatsBaseline, reasons },
-      touch: { reflection: tr, history: th, shown: shownTouch, why: touchWhy },
+      touch: {
+        reflection: tr, history: th, shown: shownTouch, why: touchWhy,
+        // Finish-beyond odds are shown only beside touch odds, and only when the same method's finish odds passed too.
+        finishReflection: fr, finishHistory: fh,
+        finishShown: shownTouch != null && (shownTouch === "history" ? fh.passes : fr.passes),
+      },
     },
   };
 }
@@ -281,15 +311,14 @@ const perSignal = (days: number, signals: number) => (signals > 0 ? days / signa
 
 function* regimeReplay(bars: readonly EngineBar[], r: Float64Array): Generator<void, { summary: RegimeReplay; sigA: Float64Array }> {
   const changes = r.subarray(1);
-  const tr = regimeTrack(changes);
-  yield;
+  const tr = yield* regimeTrackSteps(changes, REPLAY_RULES.yieldEvery);
   const sigA = new Float64Array(bars.length).fill(NaN);
   for (let i = 0; i < tr.sigma.length; i++) sigA[i + 1] = tr.sigma[i];
   // The same changes shuffled (seeded): clustering removed, so every signal there is a false alarm.
   const sh = Float64Array.from(changes);
   const u = rng(REPLAY_RULES.seed);
   for (let i = sh.length - 1; i > 0; i--) { const j = Math.floor(u() * (i + 1)); const t = sh[i]; sh[i] = sh[j]; sh[j] = t; }
-  const trS = regimeTrack(sh);
+  const trS = yield* regimeTrackSteps(sh, REPLAY_RULES.yieldEvery);
   let outl = 0;
   for (let i = 0; i < tr.outlier.length; i++) outl += tr.outlier[i];
   const recent = tr.events.slice(-5).map((e) => ({ changeDate: bars[e.changeIdx + 1].date, signalDate: bars[e.signalIdx + 1].date, direction: e.direction }));
@@ -316,7 +345,7 @@ function* terrainReplay(bars: readonly EngineBar[], r: Float64Array, sigE0: Floa
   const volumeFrom = "SPY daily volume on the same date, spread over the index's low-to-high range that day (Schwab)";
   const withVol = bars.filter((b) => (b.volume ?? 0) > 0).length;
   if (withVol < TERRAIN_RULES.windowSessions + 300) {
-    return { tested: false, why: `${withVol} days with volume; at least ${TERRAIN_RULES.windowSessions + 300} are needed`, volumeFrom, slope: null, candidates: [], etaKept: 0 };
+    return { tested: false, why: `${withVol} days with volume; at least ${TERRAIN_RULES.windowSessions + 300} are needed`, volumeFrom, slope: null, candidates: [], etaKept: 0, passedNotApplied: false };
   }
   const tb = bars.map((b) => ({ low: b.low, high: b.high, close: b.close, volume: b.volume ?? 0 }));
   const lnRel = new Float64Array(n).fill(NaN);
@@ -324,7 +353,7 @@ function* terrainReplay(bars: readonly EngineBar[], r: Float64Array, sigE0: Floa
   for (let t = TERRAIN_RULES.windowSessions; t < n; t++) {
     const p = terrainAt(tb, t);
     if (p) { lnRel[t] = p.lnRel; m25[t] = speedAt(p, 0.25); m50[t] = speedAt(p, 0.5); }
-    if (t % 20 === 0) yield;
+    if (t % 8 === 0) yield;
   }
   // Controls: the swing size of the last 5 and the last 20 changes against the E0 figure. Without them the
   // test passes on simulated prices whose volume has no effect at all (seen while building, 2026-12-07):
@@ -346,19 +375,30 @@ function* terrainReplay(bars: readonly EngineBar[], r: Float64Array, sigE0: Floa
     nEarly: ct.nEarly, nLate: ct.nLate, why: ct.why,
   };
   // Candidates: 1 and 5 sessions, all three exponents on the same days, outcomes only from terrain days.
+  // The flat comparator holds the same controls as the slope test: its swing size blends the last 5, the last
+  // 20 and the last 59 changes (equal weights, hand-set). Against the plain 59-change figure, volume that has
+  // no effect at all still "won" (review of 2026-12-07: 5 of 5 placebo seeds at 1 day), because it stood in
+  // for the recent swing size; against the blend it has to add something beyond it.
   const candidates: TerrainReplay["candidates"] = [];
+  const blend = new Float64Array(n).fill(NaN);
+  for (let t = TERRAIN_RULES.controlWindows[1]; t < n; t++) {
+    if (!(sigE0[t] > 0)) continue;
+    const s5 = shortRms(t, TERRAIN_RULES.controlWindows[0]), s20 = shortRms(t, TERRAIN_RULES.controlWindows[1]);
+    blend[t] = Math.sqrt((s5 * s5 + s20 * s20 + sigE0[t] * sigE0[t]) / 3);
+  }
   for (const h of [1, 5]) {
-    // Each exponent's swing size on the days the terrain is defined (NaN elsewhere); eta = 0 is the E0 figure.
+    // Each exponent's swing size on the days the terrain is defined (NaN elsewhere); eta = 0 is the flat blend.
     const sets = [new Float64Array(n).fill(NaN), new Float64Array(n).fill(NaN), new Float64Array(n).fill(NaN)];
     for (let t = 0; t < n; t++) {
-      if (!(Number.isFinite(lnRel[t]) && sigE0[t] > 0)) continue;
-      sets[0][t] = sigE0[t];
-      sets[1][t] = sigE0[t] * Math.sqrt(m25[t]);
-      sets[2][t] = sigE0[t] * Math.sqrt(m50[t]);
+      if (!(Number.isFinite(lnRel[t]) && blend[t] > 0)) continue;
+      sets[0][t] = blend[t];
+      sets[1][t] = blend[t] * Math.sqrt(m25[t]);
+      sets[2][t] = blend[t] * Math.sqrt(m50[t]);
     }
     const g = sets.map(() => new GrowingSorted(n));
     const sc: number[][] = [[], [], []];
     for (let s = 0; s < n; s++) {
+      if (s > 0 && s % REPLAY_RULES.yieldEvery === 0) yield;
       if (s - h >= 0) sets.forEach((sg, k) => { const o = outcomeAt(bars, sg, s - h, h); if (o) g[k].add(o.e); });
       if (s + h >= n || !sets.every((sg) => sg[s] > 0) || g.some((x) => x.n < REPLAY_RULES.minPast)) continue;
       const y = Math.log(bars[s + h].close / bars[s].close);
@@ -372,12 +412,11 @@ function* terrainReplay(bars: readonly EngineBar[], r: Float64Array, sigE0: Floa
     candidates.push({ eta: 0.5, h, vsZero: sc[0].length > 100 ? pairedComparison(sc[2], sc[0], h, REPLAY_RULES.seed + 8) : null });
     yield;
   }
-  let etaKept = 0;
-  if (ct.state === "passed") {
-    const ok = candidates.filter((c) => c.h === 1 && c.vsZero?.better);
-    if (ok.length) etaKept = ok.sort((a, b) => (a.vsZero!.meanDiff - b.vsZero!.meanDiff))[0].eta;
-  }
-  return { tested: true, why: ct.state === "passed" ? null : ct.why, volumeFrom, slope, candidates, etaKept };
+  // v1 never applies a non-zero exponent: applying it needs the grid solver (spec 3.5), which is not built.
+  // If both tests pass, that is recorded and said, and the ranges stay on flat terrain.
+  const passedNotApplied = ct.state === "passed" && candidates.some((c) => c.h === 1 && c.vsZero?.better);
+  const why = ct.state !== "passed" ? ct.why : passedNotApplied ? null : "the 1-day range did not score better with it than flat terrain holding the same recent swing sizes";
+  return { tested: true, why, volumeFrom, slope, candidates, etaKept: 0, passedNotApplied };
 }
 
 /** Walk the whole replay, yielding between heavy steps so a server can let other work run. */
@@ -388,7 +427,7 @@ export function* replaySteps(bars: readonly EngineBar[], opts: { symbol: string;
   yield;
   const horizons: HorizonReplay[] = [];
   for (const h of ENGINE_HORIZONS) {
-    horizons.push(runHorizon(bars, sigE0, sigA, h).replay);
+    horizons.push((yield* runHorizon(bars, sigE0, sigA, h)).replay);
     yield;
   }
   const terrain = yield* terrainReplay(bars, r, sigE0);

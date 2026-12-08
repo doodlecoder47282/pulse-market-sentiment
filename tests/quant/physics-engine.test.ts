@@ -292,3 +292,185 @@ test("bars: a bar whose high and low do not hold its open and close is dropped; 
   assert.equal(out[0].volume, null);
   assert.equal(logChanges(out).length, 2);
 });
+
+// ── review of 2026-12-07 (PR #343) ──────────────────────────────────────────────────────────────────────
+import { historyPlan, inQuietWindow, lastWeeklyRefillMs, retryWaitMs } from "../../shared/engineSchedule";
+import { terrainLine, horizonsWords, ALARM_FALSE_RATE_WORDS } from "../../shared/engineWords";
+import { replaySteps } from "../../shared/replayGate";
+import { ENGINE_MIN_BARS } from "../../shared/engineLive";
+import { readFileSync } from "node:fs";
+
+/** Bars from daily log changes (high and low a fixed share around the open and close). */
+function barsFrom(r: ArrayLike<number>, start = "2017-01-02"): EngineBar[] {
+  const out: EngineBar[] = [];
+  let p = 4000, d = Date.parse(`${start}T12:00:00Z`);
+  for (let i = 0; i < r.length; i++) {
+    const o = p; p = p * Math.exp(r[i]);
+    do { d += 86400_000; } while ([0, 6].includes(new Date(d).getUTCDay()));
+    out.push({ date: new Date(d).toISOString().slice(0, 10), open: o, high: Math.max(o, p) * 1.002, low: Math.min(o, p) * 0.998, close: p, volume: 1e8 });
+  }
+  return out;
+}
+const ET = (iso: string) => Date.parse(iso);
+/** Twenty simulated years and their history test, built once for the tests that need them. */
+let bigCache: { bars: EngineBar[]; rp: ReturnType<typeof runReplay> } | null = null;
+const big = () => (bigCache ??= (() => { const bars = simulatedBars(5030, 7, { startDate: "2006-12-01" }); return { bars, rp: runReplay(bars, { symbol: "SPX", nowMs: 0 }) }; })());
+
+test("must-fix 1: before the first history test nothing claims a result; the server's real state is said", () => {
+  const bars = simulatedBars(1200, 4, { startDate: "2022-01-03" });
+  for (const st of ["not_started", "running", "failed"] as const) {
+    const v = buildEngineView({ bars, replay: null, levels: {}, record: {}, nowMs: 0, replayStatus: { state: st, reason: st === "failed" ? "out of memory" : null } });
+    assert.equal(v.state, "warming");
+    assert.equal(v.replayStatus.state, st);
+    assert.doesNotMatch(v.regime!.line, /did not score better|use the last 60 closes instead/);
+    assert.match(v.regime!.line, st === "failed" ? /History test failed \(out of memory\)/ : /History test not run yet/);
+    assert.match(v.reason!, st === "running" ? /is running/ : st === "failed" ? /failed: out of memory/ : /has not run yet/);
+  }
+});
+
+test("must-fix 2: history asks wait and back off, a short full answer is complete, weekly re-ask on Saturday 10:00 AM Eastern, quiet 9:15 to 10:00 AM", () => {
+  const mon0930 = ET("2026-12-07T09:30:00-05:00"), mon1100 = ET("2026-12-07T11:00:00-05:00"), sat0930 = ET("2026-12-12T09:30:00-05:00"), sat1001 = ET("2026-12-12T10:01:00-05:00");
+  assert.equal(inQuietWindow(mon0930), true);
+  assert.equal(inQuietWindow(ET("2026-12-07T09:14:00-05:00")), false);
+  assert.equal(inQuietWindow(ET("2026-12-07T10:00:00-05:00")), false);
+  assert.equal(inQuietWindow(sat0930), false, "not on a weekend");
+  assert.deepEqual([0, 1, 2, 3, 4, 9].map((f) => retryWaitMs(f) / 60_000), [20, 40, 80, 160, 320, 320]);
+  assert.equal(historyPlan(null, mon0930, "2026-12-04").action, "none", "quiet window, even with nothing stored");
+  assert.equal(historyPlan(null, mon1100, "2026-12-04").action, "full");
+  // Never filled and failing: the wait still applies and grows.
+  const failing = { through: null, checkedMs: mon1100, fails: 3, fullMs: null };
+  assert.equal(historyPlan(failing, mon1100 + 100 * 60_000, "2026-12-04").action, "none");
+  assert.equal(historyPlan(failing, mon1100 + 161 * 60_000, "2026-12-04").action, "full");
+  // A short full answer (any bars) counts: only a top-up follows, not another full ask.
+  const filled = { through: "2026-12-04", checkedMs: mon1100, fails: 0, fullMs: mon1100 };
+  assert.equal(historyPlan(filled, mon1100 + 30 * 60_000, "2026-12-04").action, "none");
+  assert.equal(historyPlan(filled, ET("2026-12-07T16:30:00-05:00"), "2026-12-07").action, "top_up");
+  assert.equal(historyPlan({ ...filled, through: "2026-12-11" }, sat0930, "2026-12-11").action, "none", "Saturday before 10:00");
+  assert.equal(historyPlan({ ...filled, through: "2026-12-11" }, sat1001, "2026-12-11").action, "full", "the weekly re-ask");
+  assert.equal(lastWeeklyRefillMs(ET("2026-12-14T12:00:00-05:00")), ET("2026-12-12T10:00:00-05:00"));
+  const server = readFileSync(new URL("../../server/physicsEngine.ts", import.meta.url), "utf8");
+  assert.match(server, /if \(inQuietWindow\(nowMs\)\) \{ lastSkip = /, "the tick runs no refresh and no history test in the quiet window");
+  const hist = readFileSync(new URL("../../server/engineHistory.ts", import.meta.url), "utf8");
+  assert.match(hist, /const plan = historyPlan\(/);
+  assert.doesNotMatch(hist, /FULL_FILL_MIN_BARS|RETRY_MS =/);
+});
+
+test("should 1 and 2: placebo volume does not beat flat terrain at 1 day; the terrain is never said to be on in v1", () => {
+  const s = runReplay(simulatedBars(2515, 101, { startDate: "2016-12-01" }), { symbol: "SPX", nowMs: 0 });
+  for (const c of s.terrain.candidates.filter((x) => x.h === 1)) assert.equal(c.vsZero?.better ?? false, false, `eta ${c.eta}`);
+  assert.equal(s.terrain.etaKept, 0);
+  const passed = { ...s.terrain, passedNotApplied: true, why: null, slope: { ...s.terrain.slope!, state: "passed" as const } };
+  assert.equal(passed.etaKept, 0);
+  assert.doesNotMatch(terrainLine(passed), /terrain is on|exponent 0\.\d/i);
+  assert.match(terrainLine(passed), /not have\. Ranges use flat terrain/);
+});
+
+test("should 3: the alarm's false-alarm figure is the measured full procedure, not the textbook range", () => {
+  let days = 0, sig = 0;
+  for (const seed of [31, 32]) {
+    const g = gaussian(seed);
+    const tr = regimeTrack(Float64Array.from({ length: 80_000 }, () => 0.01 * g()));
+    days += tr.daysMonitored; sig += tr.events.length;
+  }
+  const rate = days / sig;
+  assert.ok(rate > 370 && rate < 480, `full procedure: 1 in ${rate.toFixed(0)}`);
+  assert.match(ALARM_FALSE_RATE_WORDS, /415 to 440/);
+  const s = runReplay(simulatedBars(800, 2), { symbol: "SPX", nowMs: 0 });
+  const v = buildEngineView({ bars: simulatedBars(800, 2), replay: s, levels: {}, record: {}, nowMs: 0 });
+  assert.match(v.regime!.alarmLine, /415 to 440 days/);
+  assert.doesNotMatch(v.regime!.alarmLine, /465 to 540/);
+});
+
+test("should 4: a provisional baseline is worded without 'will'", () => {
+  const g = gaussian(14);
+  const r = Float64Array.from({ length: 900 }, (_, i) => (i < 885 ? 0.006 : 0.03) * g());
+  const bars = barsFrom(r, "2023-01-02");
+  const s = runReplay(bars, { symbol: "SPX", nowMs: 0 });
+  const v = buildEngineView({ bars, replay: s, levels: {}, record: {}, nowMs: 0 });
+  assert.equal(v.regime!.state, "provisional", v.regime!.line);
+  assert.match(v.regime!.line, /30 sessions after the change, the larger of the old and the new size is used/);
+  assert.doesNotMatch(v.regime!.line, /\bwill\b/i);
+});
+
+test("should 5: short history: below the minimum the engine is unavailable; above it no NaN and no verdict on too few stretches", () => {
+  const v420 = buildEngineView({ bars: simulatedBars(420, 5), replay: null, levels: {}, record: {}, nowMs: 0 });
+  assert.equal(v420.state, "unavailable");
+  assert.match(v420.reason!, new RegExp(`at least ${ENGINE_MIN_BARS}`));
+  for (const n of [ENGINE_MIN_BARS, 600]) {
+    const bars = simulatedBars(n, 5);
+    const rp = runReplay(bars, { symbol: "SPX", nowMs: 0 });
+    const v = buildEngineView({ bars, replay: rp, levels: { 1: [{ kind: "callWall", price: bars[n - 1].close * 1.01 }] }, record: {}, nowMs: 0 });
+    const text = JSON.stringify(v);
+    assert.doesNotMatch(text, /NaN/, `n=${n}`);
+    for (const h of rp.horizons) if (h.engine.separate < 20) assert.equal(h.gate.verdictGiven, false);
+  }
+});
+
+test("should 6: the regime line names the horizons that use the alarm's swing size", () => {
+  assert.equal(horizonsWords([1]), "the 1-day range");
+  assert.equal(horizonsWords([1, 5, 21]), "the 1-day, 1-week and 1-month ranges");
+  const { bars, rp } = big();
+  const some = rp.horizons.filter((h) => h.shown === "history_adaptive").map((h) => h.h);
+  const v = buildEngineView({ bars, replay: rp, levels: {}, record: {}, nowMs: 0 });
+  if (some.length > 0 && some.length < 4) assert.match(v.regime!.line, new RegExp(`${horizonsWords(some).replace(/^the/, "The")} uses? this measure`));
+  assert.doesNotMatch(v.regime!.line, /The ranges use this measure\./);
+});
+
+test("should 7: the history test pauses often (no step holds the thread for long)", () => {
+  const it = replaySteps(simulatedBars(2515, 7, { startDate: "2016-12-01" }), { symbol: "SPX", nowMs: 0 });
+  let steps = 0, worst = 0;
+  for (;;) { const t0 = performance.now(); const s = it.next(); worst = Math.max(worst, performance.now() - t0); steps++; if (s.done) break; }
+  console.log(`# history test: ${steps} steps, longest ${worst.toFixed(0)} ms`);
+  assert.ok(steps > 200, `${steps} steps`);
+  assert.ok(worst < 150, `longest step ${worst.toFixed(0)} ms`);
+});
+
+test("should 8: the engine block sits after the model view; its summary is a 24 px tap target; rows carry their count", () => {
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.ok(panel.indexOf("<EngineBlock") > panel.indexOf("<ModelView horizon={active}"), "after the model view");
+  const block = readFileSync(new URL("../../client/src/components/models/EngineBlock.tsx", import.meta.url), "utf8");
+  assert.match(block, /<summary className="[^"]*min-h-\[24px\]/);
+  assert.match(block, /text: h\.replay\.short/);
+  const bars = simulatedBars(2515, 7, { startDate: "2017-01-02" });
+  const v = buildEngineView({ bars, replay: runReplay(bars, { symbol: "SPX", nowMs: 0 }), levels: {}, record: {}, nowMs: 0 });
+  for (const h of v.horizons) assert.match(h.replay.short, /(passing|not passing yet) on [\d,]+ days|no verdict \([\d,]+ separate stretches\)/);
+});
+
+test("should 9: while the session trades, 1-day odds are hidden and a level today's range reached is marked; no odds without today's range", () => {
+  const bars = simulatedBars(2515, 7, { startDate: "2017-01-02" });
+  const rp = runReplay(bars, { symbol: "SPX", nowMs: 0 });
+  const c = bars[bars.length - 1].close;
+  const lv = [{ kind: "callWall", price: c * 1.004 }, { kind: "putWall", price: c * 0.97 }];
+  const levels = { 1: lv, 5: lv, 21: lv, 63: lv };
+  const v = buildEngineView({ bars, replay: rp, levels, record: {}, nowMs: 0, session: { open: true, dayHigh: c * 1.006, dayLow: c * 0.995 } });
+  const d1 = v.horizons.find((h) => h.h === 1)!;
+  for (const l of d1.levels) { assert.equal(l.touch, null); assert.match(l.words, /hidden while the session trades/); }
+  const w = v.horizons.find((h) => h.h === 5)!;
+  const up = w.levels.find((l) => l.kind === "callWall")!;
+  assert.equal(up.reachedToday, true);
+  assert.equal(up.touch, null);
+  assert.match(up.words, /already traded there today/);
+  assert.equal(w.levels.find((l) => l.kind === "putWall")!.reachedToday, false);
+  const blind = buildEngineView({ bars, replay: rp, levels, record: {}, nowMs: 0, session: { open: true, dayHigh: null, dayLow: null } });
+  for (const h of blind.horizons) for (const l of h.levels) assert.equal(l.touch, null);
+  const server = readFileSync(new URL("../../server/physicsEngine.ts", import.meta.url), "utf8");
+  assert.match(server, /if \(nextOpen == null \|\| nowMs >= nextOpen \|\| isRegularSessionOpen\(nowMs\)\) return 0;/, "the record is saved only between the close and the next open");
+});
+
+test("should 10: finish-beyond odds have their own calibration and show only when it passes; odds carry their replayed tries", () => {
+  const { bars, rp } = big();
+  for (const h of rp.horizons) {
+    assert.equal(h.touch.finishHistory.tries, h.touch.history.tries);
+    assert.equal(h.touch.finishShown, h.touch.shown != null && (h.touch.shown === "history" ? h.touch.finishHistory.passes : h.touch.finishReflection.passes));
+  }
+  const c = bars[bars.length - 1].close;
+  const lv = [{ kind: "callWall", price: c * 1.01 }];
+  const v = buildEngineView({ bars, replay: rp, levels: { 1: lv, 5: lv, 21: lv, 63: lv }, record: {}, nowMs: 0 });
+  for (const h of v.horizons) {
+    const r = rp.horizons.find((x) => x.h === h.h)!;
+    for (const l of h.levels) {
+      if (!r.touch.finishShown) assert.equal(l.finish, null);
+      if (l.touch != null) assert.match(l.words, /checked on [\d,]+ replayed tries/);
+    }
+  }
+});

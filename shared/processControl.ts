@@ -123,6 +123,12 @@ function robustStats(r: ArrayLike<number>, lo: number, hi: number): { sigma0: nu
  * day, each day seeing only changes up to that day. O(n x 250 log 250).
  */
 export function regimeTrack(r: ArrayLike<number>): RegimeTrack {
+  const it = regimeTrackSteps(r, Infinity);
+  for (;;) { const s = it.next(); if (s.done) return s.value; }
+}
+
+/** The same walk, pausing every `every` days so a server can let other work run. */
+export function* regimeTrackSteps(r: ArrayLike<number>, every: number): Generator<void, RegimeTrack> {
   const n = r.length;
   const R = REGIME_RULES;
   const sigma = new Float64Array(n).fill(NaN);
@@ -138,6 +144,7 @@ export function regimeTrack(r: ArrayLike<number>): RegimeTrack {
   let lastZeroUp = -1, lastZeroDown = -1;
   let daysMonitored = 0;
   for (let t = 0; t < n; t++) {
+    if (t > 0 && t % every === 0) yield;
     // 1. Judge day t against the baseline before it.
     const lo = Math.max(b, t - R.baselineMax);
     const nb = t - lo;
