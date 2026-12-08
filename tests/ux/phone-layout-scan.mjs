@@ -681,11 +681,14 @@ try {
 writeFileSync(`${OUT}/24-heatseeker-words.json`, JSON.stringify(wordRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
+// Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
+// phone, with everything opened: reported, not gated (a smaller screen than the gate's, so a finding there is a lead to
+// look at, not a regression).
 const sweep = [];
-try {
-  const { ctx, p } = await open({ width: 390, height: 844 }, true);
-  for (const t of tabs) {
-    const entry = { tab: t, opened: 0, details: 0, starved: [], overlaps: [], error: null };
+for (const [W, TABS, GATE] of [[390, tabs, true], [320, tabs.filter((x) => x === "heatseeker" || x === "tradedesk"), false]]) try {
+  const { ctx, p } = await open({ width: W, height: 844 }, true);
+  for (const t of TABS) {
+    const entry = { tab: t, width: W, opened: 0, details: 0, starved: [], overlaps: [], error: null };
     try {
       await gotoTab(p, t);
       await p.waitForTimeout(5000);
@@ -776,19 +779,19 @@ try {
         const bx = ids.flatMap((id) => byId.get(id)?.boxes ?? []);
         if (!bx.length) continue;
         const y0 = Math.max(0, Math.min(...bx.map((x) => x.top)) - 60), y1 = Math.min(found.height, Math.max(...bx.map((x) => x.bottom)) + 60);
-        await p.screenshot({ path: `${SWEEP}/${t}-${k + 1}.png`, fullPage: true, clip: { x: 0, y: y0, width: 390, height: Math.max(40, y1 - y0) } }).catch(() => {});
+        await p.screenshot({ path: `${SWEEP}/${t}${W === 390 ? "" : `-${W}`}-${k + 1}.png`, fullPage: true, clip: { x: 0, y: y0, width: W, height: Math.max(40, y1 - y0) } }).catch(() => {});
       }
-      await p.screenshot({ path: `${SWEEP}/${t}-open-390.png`, fullPage: true }).catch(() => {});
+      await p.screenshot({ path: `${SWEEP}/${t}-open-${W}.png`, fullPage: true }).catch(() => {});
     } catch (e) { entry.error = String((e && e.message) || e).split("\n")[0]; }
     sweep.push(entry);
     const tabOk = !entry.error && entry.starved.length === 0 && entry.overlaps.length === 0;
-    if (!tabOk) failed = true;
-    console.log(`${tabOk ? "PASS" : "FAIL"} phone sweep ${t}: opened ${entry.opened} sections, ${entry.expanders ?? 0} expanders and ${entry.details} details, ${entry.textElements ?? 0} texts, starved ${entry.starved.length}, overlaps ${entry.overlaps.length}, overflowX ${entry.docOverflowX ?? "?"}${entry.error ? ", error " + entry.error : ""}`);
+    if (!tabOk && GATE) failed = true;
+    console.log(`${tabOk ? "PASS" : GATE ? "FAIL" : "NOTE"} phone sweep ${t}${W === 390 ? "" : ` at ${W}px`}: opened ${entry.opened} sections, ${entry.expanders ?? 0} expanders and ${entry.details} details, ${entry.textElements ?? 0} texts, starved ${entry.starved.length}, overlaps ${entry.overlaps.length}, overflowX ${entry.docOverflowX ?? "?"}${entry.error ? ", error " + entry.error : ""}`);
     for (const s of entry.starved.slice(0, 12)) console.log(`  starved ${s.width}px x ${s.lines} lines in [${s.in}] <${s.tag}> "${s.text.slice(0, 70)}"`);
     for (const o of entry.overlaps.slice(0, 12)) console.log(`  overlap in [${o.in}] "${o.a}" x "${o.b}"`);
   }
   await ctx.close();
-} catch (e) { failed = true; console.log("FAIL phone sweep stopped: " + String((e && e.message) || e).split("\n")[0]); }
+} catch (e) { if (GATE) failed = true; console.log(`${GATE ? "FAIL" : "NOTE"} phone sweep at ${W}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
 writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
 await b.close();
 process.exit(failed ? 1 : 0);

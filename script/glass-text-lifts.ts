@@ -12,9 +12,9 @@ const intro = `/* Coloured text on glass (dark themes; the light theme stays sol
    ground is lighter than at Solid. Each text colour class the app uses is drawn on glass a little lighter, same hue and
    saturation, by the smallest step (0.5 points of HSL lightness, never past 85%) that keeps every pair at min(4.5, the
    same pair at Solid) at every slider step over every backdrop (every backdrop for a translucent colour): on a plain card,
-   a card inside a card, a plate or strip, a chart plate, the header, the desktop tab row, a sheet, inside the Signals card,
-   and inside a box in a dark surface colour or a light tint. Where 85% is not enough, a translucent colour is made a
-   little more opaque instead. At Solid none of this applies. */`;
+   a card inside a card, a plate or strip, a chart plate, the header, the desktop tab row, a sheet, an opened section and a
+   card inside one, inside the Signals card, and inside a box in a dark surface colour or a light tint. Where 85% is not
+   enough, a translucent colour is made a little more opaque instead. At Solid none of this applies. */`;
 const block = `${intro}\n${cssBlock(lifts)}`;
 let out: string;
 const a = css.indexOf("/* Coloured text on glass"), b = css.indexOf(END);
