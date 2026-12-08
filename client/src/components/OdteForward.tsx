@@ -114,9 +114,12 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
   const regimeWords = regime === "indeterminate" ? "side of the turning point not determined" : regime === "long_gamma" ? "calmer side: hedging leans against moves" : "bigger-swing side: hedging leans with moves";
   const vp = w.varianceProfile;
   const ic = data.impliedClose;
+  // The chain's read time with its full date: the first Details line and the AI text's "Read at" share it. The card
+  // shows it short ("chain 4:00 PM ET · 11.7h", AsOfNote compact).
+  const chainRead = data.chainAsOfMs ? `${etTimeLabel(data.chainAsOfMs)} on ${fullDate(etDate(data.chainAsOfMs))}` : null;
   const sessionWords = session.state === "intraday" ? `${session.minutesToClose}m to close` : session.state === "preopen" ? "pre-open, full session" : "closed, next session from the last price";
   const details = cleanLines([
-    `Expiry ${fullDate(data.expiry)}; ${sessionWords}${data.chainStale ? "; chain stale" : ""}.`,
+    `Expiry ${fullDate(data.expiry)}; ${sessionWords}; chain read ${chainRead ?? "time unknown"}${data.chainStale ? "; chain stale" : ""}.`,
     plain,
     `Side of the turning point: ${regimeWords}.`,
     `Clock: ${vp?.source === "empirical" ? `own profile · ${vp.sessions}d; busiest 5 min ${vp.peakRatio}x flat; bands only` : /unreadable/.test(vp?.note ?? "") ? "flat: stored bars unreadable" : vp ? `flat: ${vp.sessions} of 10 sessions stored` : "flat: even spread"}.`,
@@ -144,8 +147,8 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
   const card: AiCardContext = {
     id: "odte-forward", order: 80, title: `Path to the close · 0DTE Wiener map · ${data.symbol} · exp ${fullDate(data.expiry)}`,
     read: `Model close (random walk at the priced move): 50% between ${last.p25} and ${last.p75}; 80% between ${last.p10} and ${last.p90}. One typical move to the close ±${w.sigmaToClose}.`,
-    // A read from an earlier day (ET) carries its date: "4:00 PM ET on Dec 7, 2026".
-    readAt: data.chainAsOfMs ? `${etTimeLabel(data.chainAsOfMs)}${etDate(data.chainAsOfMs) !== etDate() ? ` on ${fullDate(etDate(data.chainAsOfMs))}` : ""}` : null,
+    // With its date: "4:00 PM ET on Dec 7, 2026" (the same string as the first Details line).
+    readAt: chainRead,
     states: cleanLines([data.chainStale ? "chain stale" : null, next ? "market closed: map for the next session" : null, sc && !sc.tested ? `scorecard untested (${sc.days} of ${sc.minDays} days)` : null,
       proj?.implied?.withinGrid ? "options centre: no lean readable (under half a strike from the price)" : null, `dealer centre: heuristic${showOverlay ? "" : ", line switched off"}`]),
     figures: [
@@ -468,8 +471,9 @@ export default function OdteForward() {
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-cyan-300">0DTE Wiener map</span>
         {w?.horizon === "next_session" && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider text-amber-300" data-testid="odte-next-session">next session</span>}
-        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground" title={`expiry ${fullDate(data.expiry)}`} data-testid="odte-expiry">{`${data.symbol} · ${shortDate(data.expiry)} · ${sessionChip}`}</span>
-        {/* "chain stale" already names the chain, so the age beside it drops the label: "chain stale 12m ago". */}
+        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground" title={`expiry ${fullDate(data.expiry)}`} data-testid="odte-expiry">{`${data.symbol} · exp ${shortDate(data.expiry)} · ${sessionChip}`}</span>
+        {/* The chain's read time and age stay on the card (phones have no hover): "chain 4:00 PM ET · 11.7h", with the
+            day when it is not today. "chain stale" already names the chain, so the note beside it drops the label. */}
         {data.chainStale && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider text-amber-300" data-testid="odte-chain-stale">chain stale</span>}
         <AsOfNote asOf={data.chainAsOfMs ?? null} label="chain" compact showLabel={!data.chainStale} />
         <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider ${regime === "indeterminate" ? "border-border text-muted-foreground" : regime === "long_gamma" ? "border-lime-500/40 text-lime-400" : "border-red-500/40 text-red-400"}`} data-testid="odte-regime">

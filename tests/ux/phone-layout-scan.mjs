@@ -298,56 +298,83 @@ try {
 // build (BASE_DEMO, origin/main) at both widths when it is served, for the before and after; screenshots of each.
 // The Copy for AI button is pressed at 390 px and the text it copied is read back (from the button, and from the
 // clipboard too where the page is secure enough to allow it): every card on screen must be in it.
-// The worst live state (review, 2026-12-08): the sample edition's replies with every chip a card can carry in the
-// session set at once. Header: stale chain (badge and chip), OI posting pending, the sign chip, a partial net DEX,
-// net GEX flat at the price and the Signals turning point. Wiener map: 389 minutes left, chain stale, side not
-// determined, an options centre under half a strike from the price ("no lean readable"), the dealer centre with its
-// heuristic tag, and a graded scorecard. Each must still fit the word budget.
-const WORST = { applied: { header: false, forward: false, ledger: false }, forwardStatus: null };
-async function worstFixture(ctx) {
-  const now = Date.now();
-  const json = async (route, edit) => {
-    const r = await route.fetch();
-    let body = null;
-    try { body = await r.json(); } catch { body = null; }
-    if (!r.ok() || !body) return route.fulfill({ response: r });
-    edit(body);
-    return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
+// The worst states (reviews, 2026-12-08): the sample edition's replies with every chip a card can carry set at once.
+// Each must still fit the word budget, and the Wiener map must render in full (its close range and the "no lean
+// readable" tag are in the card's text), or the case fails.
+//   session  in the session: stale chain read 3 minutes ago (badge and chip), OI posting pending, the sign chip, a
+//            partial net DEX, net GEX flat at the price, the Signals turning point; on the Wiener map 389 minutes
+//            left, chain stale, side not determined, an options centre under half a strike from the price, the
+//            dealer centre with its heuristic tag, and a graded scorecard.
+//   closed   market closed: badge "closed", chip "last session" with an 11-hour age, OI date unknown, the sign chip,
+//            partial net DEX, net GEX flat at the price, this map's own turning point in a flat zone (approximate);
+//            the Wiener map for the next session from a chain read the day before (so its date is shown).
+//   stale1h  in the session with a chain an hour and 12 minutes old ("chain 1h 12m"), the session's other chips.
+const WORST_VARIANTS = ["session", "closed", "stale1h"];
+const WORST = {};
+function worstFixture(variant) {
+  return async (ctx) => {
+    const st = (WORST[variant] = { applied: { header: false, forward: false, ledger: false }, forwardStatus: null, forwardError: null });
+    const now = Date.now();
+    const closed = variant === "closed";
+    const chainAge = closed ? 11 * 3600_000 + 43 * 60_000 : variant === "stale1h" ? 72 * 60_000 : 3 * 60_000;
+    const json = async (route, edit) => {
+      const r = await route.fetch();
+      let body = null;
+      try { body = await r.json(); } catch { body = null; }
+      if (!r.ok() || !body) return route.fulfill({ response: r });
+      edit(body);
+      return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
+    };
+    await ctx.route((u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
+      if (!d.totals) return;
+      d.chainStale = !closed; d.chainLastSession = closed; d.chainAsOfMs = now - chainAge;
+      d.oiBasis = closed ? { ...(d.oiBasis ?? {}), note: d.oiBasis?.note ?? "", sessionDate: null, postingPending: false }
+        : { ...(d.oiBasis ?? { note: "" }), sessionDate: d.oiBasis?.sessionDate ?? day, postingPending: true };
+      d.dealerSensitivity = { assumption: "", conventions: [], note: "", ...(d.dealerSensitivity ?? {}), regimeSignRobust: false };
+      d.totals.dexState = "partial";
+      d.totals.gexSignAtSpot = null;
+      if (d.totals.netGex == null) d.totals.netGex = -1.72e9;
+      if (closed) {
+        d.sharedTurningPoint = null;
+        d.totals.zeroGamma = d.totals.zeroGamma ?? d.spot ?? 7330;
+        d.totals.zeroGammaInValley = true;
+      } else if (!d.sharedTurningPoint) d.sharedTurningPoint = { view: "today", value: d.totals.zeroGamma ?? d.spot ?? 7330, readAtMs: now };
+      st.applied.header = true;
+    }));
+    await ctx.route((u) => u.pathname === "/api/odte/forward", async (route) => {
+      const r = await route.fetch();
+      st.forwardStatus = r.status();
+      let d = null;
+      try { d = await r.json(); } catch { d = null; }
+      if (d && !r.ok()) st.forwardError = d.error ?? null;
+      if (!r.ok() || !d || !d.wiener || d.wiener.state !== "ok" || !d.wiener.bands?.length) return route.fulfill({ response: r });
+      const w = d.wiener, spot = w.spot ?? d.spot;
+      d.expiry = day;
+      if (closed) {
+        // A chain read the day before: the card shows its day beside the time.
+        w.horizon = "next_session";
+        d.session = { ...(d.session ?? {}), state: "closed", minutesToClose: 0 };
+        d.chainStale = false; d.chainAsOfMs = now - 25 * 3600_000;
+      } else {
+        w.horizon = "rest_of_today";
+        d.session = { ...(d.session ?? {}), state: "intraday", minutesToClose: 389 };
+        d.chainStale = true; d.chainAsOfMs = now - (variant === "stale1h" ? 72 * 60_000 : 12 * 60_000);
+      }
+      d.regime = "indeterminate"; d.gexValid = true;
+      if (!w.expected) w.expected = { high: Math.round(spot + 20), low: Math.round(spot - 20), range: 40 };
+      d.impliedClose = { state: "ok", reason: null, method: "fixture", sigma: w.sigmaToClose, mean: spot + 1, median: spot + 1, bucket: 5,
+        buckets: [], diagnostics: { strikes: 40, clipped: 0, renormalised: 0, lowTail: 0, highTail: 0 } };
+      d.closeComparison = null;
+      if (!d.path?.length) d.path = w.bands.map((b) => ({ minute: b.minute, et: b.et, median: spot + 4 }));
+      st.applied.forward = true;
+      return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route((u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
+      const bucket = (n) => ({ n, buckets: [], brier: 0.21, brierBaseRate: 0.23 });
+      d.wienerScorecard = { days: 60, minDays: 50, tested: true, touch: bucket(600), close: bucket(600) };
+      st.applied.ledger = true;
+    }));
   };
-  await ctx.route((u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
-    if (!d.totals) return;
-    d.chainStale = true; d.chainLastSession = false; d.chainAsOfMs = now - 3 * 60_000;
-    d.oiBasis = { ...(d.oiBasis ?? { note: "" }), sessionDate: d.oiBasis?.sessionDate ?? day, postingPending: true };
-    d.dealerSensitivity = { assumption: "", conventions: [], note: "", ...(d.dealerSensitivity ?? {}), regimeSignRobust: false };
-    d.totals.dexState = "partial";
-    d.totals.gexSignAtSpot = null;
-    if (d.totals.netGex == null) d.totals.netGex = -1.72e9;
-    if (!d.sharedTurningPoint) d.sharedTurningPoint = { view: "today", value: d.totals.zeroGamma ?? d.spot ?? 7330, readAtMs: now };
-    WORST.applied.header = true;
-  }));
-  await ctx.route((u) => u.pathname === "/api/odte/forward", async (route) => {
-    const r = await route.fetch();
-    WORST.forwardStatus = r.status();
-    let d = null;
-    try { d = await r.json(); } catch { d = null; }
-    if (!r.ok() || !d || !d.wiener || d.wiener.state !== "ok" || !d.wiener.bands?.length) return route.fulfill({ response: r });
-    const w = d.wiener, spot = w.spot ?? d.spot;
-    d.expiry = day; w.horizon = "rest_of_today";
-    d.session = { ...(d.session ?? {}), state: "intraday", minutesToClose: 389 };
-    d.chainStale = true; d.chainAsOfMs = now - 12 * 60_000; d.regime = "indeterminate"; d.gexValid = true;
-    if (!w.expected) w.expected = { high: Math.round(spot + 20), low: Math.round(spot - 20), range: 40 };
-    d.impliedClose = { state: "ok", reason: null, method: "fixture", sigma: w.sigmaToClose, mean: spot + 1, median: spot + 1, bucket: 5,
-      buckets: [], diagnostics: { strikes: 40, clipped: 0, renormalised: 0, lowTail: 0, highTail: 0 } };
-    d.closeComparison = null;
-    if (!d.path?.length) d.path = w.bands.map((b) => ({ minute: b.minute, et: b.et, median: spot + 4 }));
-    WORST.applied.forward = true;
-    return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(d) });
-  });
-  await ctx.route((u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
-    const bucket = (n) => ({ n, buckets: [], brier: 0.21, brierBaseRate: 0.23 });
-    d.wienerScorecard = { days: 60, minDays: 50, tested: true, touch: bucket(600), close: bucket(600) };
-    WORST.applied.ledger = true;
-  }));
 }
 
 async function heatCards(vp, server, tag, fixture = null) {
@@ -421,21 +448,27 @@ async function heatCards(vp, server, tag, fixture = null) {
 }
 const wordRows = {};
 try {
-  const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""], [{ width: 390, height: 844 }, base, "-worst", worstFixture]];
+  const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""],
+    ...WORST_VARIANTS.map((v) => [{ width: 390, height: 844 }, base, `-worst-${v}`, worstFixture(v)])];
   if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base"], [{ width: 1232, height: 800 }, process.env.BASE_DEMO, "-base"]);
   for (const [vp, server, tag, fixture] of runs) {
     let r;
     try { r = await heatCards(vp, server, tag, fixture ?? null); }
-    catch (e) { const gated = !tag || tag === "-worst"; console.log(`${gated ? "FAIL" : "INFO"} heatseeker card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (gated) failed = true; continue; }
-    if (tag === "-worst") {
-      // Gate: the header and the Wiener map with every in-session chip at once, each within the budget. The Wiener
-      // fixture needs the sample's own map; on a day with no 0DTE expiry the forward answers 503 and that is said.
-      wordRows[`${vp.width}${tag}`] = { ...r, applied: WORST.applied, forwardStatus: WORST.forwardStatus };
-      const want = ["heat-header", ...(WORST.applied.forward ? ["odte-forward"] : [])];
-      const rowsW = want.map((id) => r.rows.find((x) => x.id === id) ?? { id, words: null });
-      const okW = WORST.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (WORST.applied.forward || WORST.forwardStatus === 503);
-      console.log(`${okW ? "PASS" : "FAIL"} heatseeker worst live state at ${vp.width}px, word budget ${CARD_WORD_BUDGET}: ${rowsW.map((x) => `${x.id} ${x.words ?? "missing"} words (headroom ${x.words == null ? "n/a" : CARD_WORD_BUDGET - x.words})`).join(", ")}; fixture applied ${JSON.stringify(WORST.applied)}, forward ${WORST.forwardStatus}`);
-      for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  [${x.id}] ${x.text.slice(0, 220)}`);
+    catch (e) { const gated = !tag || tag.startsWith("-worst"); console.log(`${gated ? "FAIL" : "INFO"} heatseeker card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (gated) failed = true; continue; }
+    if (tag.startsWith("-worst")) {
+      // Gate: the header and the Wiener map with every chip of this state at once, each within the budget, and the
+      // Wiener map drawn in full (its close range and the "no lean readable" tag in its text). Only a forward that
+      // answers "no expiry" (a day without a 0DTE chain) excuses the map, and that is said.
+      const v = tag.slice("-worst-".length), st = WORST[v] ?? { applied: {}, forwardStatus: null };
+      wordRows[`${vp.width}${tag}`] = { ...r, applied: st.applied, forwardStatus: st.forwardStatus };
+      const noExpiry = st.forwardStatus === 503 && /no_(live_)?expiries/.test(String(st.forwardError ?? ""));
+      const want = ["heat-header", ...(noExpiry ? [] : ["odte-forward"])];
+      const rowsW = want.map((id) => r.rows.find((x) => x.id === id) ?? { id, words: null, text: "" });
+      const fwd = r.rows.find((x) => x.id === "odte-forward");
+      const fullMap = !!fwd && /Random-walk close 50%:/.test(fwd.text) && /no lean readable/.test(fwd.text) && /heuristic/.test(fwd.text);
+      const okW = st.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (noExpiry || (st.applied.forward && fullMap));
+      console.log(`${okW ? "PASS" : "FAIL"} heatseeker worst live state at ${vp.width}px (${v}), word budget ${CARD_WORD_BUDGET}: ${rowsW.map((x) => `${x.id} ${x.words ?? "missing"} words (headroom ${x.words == null ? "n/a" : CARD_WORD_BUDGET - x.words})`).join(", ")}; Wiener map drawn in full ${fullMap}; fixture applied ${JSON.stringify(st.applied)}, forward ${st.forwardStatus}${noExpiry ? " (no 0DTE expiry today)" : ""}`);
+      for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  [${x.id}] ${x.text.slice(0, 240)}`);
       if (!okW) failed = true;
       continue;
     }
