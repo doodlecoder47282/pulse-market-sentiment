@@ -1063,6 +1063,59 @@ jobs:
             await gw.screenshot({ path: "rep/demo/20-glass-frosted-1232.png", fullPage: false });
             await wctx.close();
           } catch (e) { console.log("glass laptop screenshot not taken: " + String(e && e.message || e).split("\n")[0]); }
+          // Opened sections and the edge light (owner, 2026-12-08): on Heatseeker at Frosted, a card's Details and a "More
+          // detail" section opened, with Amber at Subtle (the default) at 390 and 1232 px, Blue at Bold at 390 px (and the
+          // Settings control at that choice), and Off. Checked on the drawn page: the colour and strength reach the open
+          // section's edge, the section the reader is in warms, Off draws no edge, and nothing widens the page.
+          for (const [edge, strength, vp] of [["amber", "0.5", { width: 390, height: 844 }], ["blue", "1", { width: 390, height: 844 }], ["amber", "0.5", { width: 1232, height: 800 }], ["amber", "0", { width: 390, height: 844 }]]) {
+            const tag = `${edge}-${strength === "1" ? "bold" : strength === "0" ? "off" : "subtle"}-${vp.width}`;
+            try {
+              const ectx = await b.newContext({ viewport: vp });
+              await ectx.addInitScript(([e, s]) => { try { localStorage.setItem("batcave:glass", "0.5"); localStorage.setItem("batcave:edge-colour", e); localStorage.setItem("batcave:edge-strength", s); } catch {} }, [edge, strength]);
+              const ep = await ectx.newPage();
+              await ep.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+              await ep.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+              await ep.locator('[data-testid="glass-backdrop"]').waitFor({ state: "attached", timeout: 30000 });
+              await ep.waitForTimeout(2500);
+              await glassTab(ep, "heatseeker");
+              const open = async (sel) => { const t = ep.locator(sel).first(); if (!(await t.count())) return false; await t.scrollIntoViewIfNeeded().catch(() => {}); await t.click({ timeout: 5000 }).catch(() => {}); await ep.waitForTimeout(700); return true; };
+              const hasCard = await open('main [data-testid^="card-details-toggle-"][aria-expanded="false"]');
+              const hasMore = await open('main [data-testid^="quick-details-toggle-"][aria-expanded="false"]');
+              await ep.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+              await ep.waitForTimeout(500);
+              const look = () => ep.evaluate(() => {
+                const first = (el) => { if (!el) return null; const bs = getComputedStyle(el).boxShadow; const m = bs.match(/rgba?\(([^)]+)\)/); return m ? m[1].split(",").map((x) => Number(x.trim())) : null; };
+                const card = document.querySelector('main .bc-section[data-open="1"][data-testid^="card-details-"]');
+                const more = document.querySelector('main .bc-section[data-open="1"][data-testid^="quick-details-"]');
+                return { edge: document.documentElement.getAttribute("data-edge"), strength: getComputedStyle(document.documentElement).getPropertyValue("--bc-edge").trim(), card: first(card), more: first(more), plate: card ? getComputedStyle(card).backgroundImage.slice(0, 60) : null, overflowX: document.documentElement.scrollWidth > innerWidth };
+              });
+              const calm = await look();
+              const shoot = async (sel, name) => { const el = ep.locator(sel).first(); if (!(await el.count())) return; await el.evaluate((n) => n.scrollIntoView({ block: "center" })); await ep.waitForTimeout(500); await ep.screenshot({ path: `rep/demo/21-edge-${tag}-${name}.png`, fullPage: false }); };
+              if (strength !== "0") { await shoot('main .bc-section[data-open="1"][data-testid^="card-details-"]', "card-details"); await shoot('main .bc-section[data-open="1"][data-testid^="quick-details-"]', "more-detail"); }
+              // The section the reader is in: focus inside it warms its edge.
+              await ep.locator('main .bc-section[data-open="1"][data-testid^="card-details-"] button').first().focus().catch(() => {});
+              await ep.waitForTimeout(500);
+              const warm = await look();
+              const want = { amber: [255, 176, 64], blue: [96, 156, 255] }[edge];
+              const k = 2 * Number(strength);
+              const near = (a, b) => a != null && Math.abs(a - b) < 0.02;
+              const colourOk = (c) => c && c[0] === want[0] && c[1] === want[1] && c[2] === want[2];
+              const ok = calm.edge === edge && Number(calm.strength) === Number(strength) && !calm.overflowX && hasCard && hasMore
+                && (k === 0 ? (calm.card == null || calm.card[3] === 0) : colourOk(calm.card) && near(calm.card[3], Math.min(1, 0.36 * k)) && colourOk(calm.more) && (warm.card[3] > calm.card[3] || calm.card[3] >= 1) && /linear-gradient/.test(calm.plate || ""));
+              console.log((ok ? "PASS" : "FAIL") + ` edge light ${tag} on opened sections: ` + JSON.stringify({ hasCard, hasMore, calm, warmTop: warm.card }));
+              if (edge === "blue") {
+                await ep.evaluate(() => window.scrollTo(0, 0));
+                await ep.locator('[data-testid="button-settings"]').first().click({ timeout: 5000 });
+                await ep.locator('[data-testid="edge-picker"]').waitFor({ timeout: 10000 });
+                await ep.locator('[data-testid="edge-picker"]').scrollIntoViewIfNeeded();
+                await ep.waitForTimeout(500);
+                await ep.screenshot({ path: `rep/demo/21-edge-settings-${tag}.png`, fullPage: false });
+                const st = await ep.evaluate(() => ({ blue: document.querySelector('[data-testid="edge-colour-blue"]')?.getAttribute("aria-pressed"), bold: document.querySelector('[data-testid="edge-strength-bold"]')?.getAttribute("aria-pressed"), small: Array.from(document.querySelectorAll('[data-testid="edge-picker"] button, [data-testid="edge-picker"] input')).filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.getAttribute("data-testid")), overflowX: document.documentElement.scrollWidth > innerWidth }));
+                console.log((st.blue === "true" && st.bold === "true" && st.small.length === 0 && !st.overflowX ? "PASS" : "FAIL") + " edge light Settings control at 390px: " + JSON.stringify(st));
+              }
+              await ectx.close();
+            } catch (e) { console.log(`FAIL edge light ${tag}: ` + String(e && e.message || e).split("\n")[0]); }
+          }
           await b.close();
           JS
           DEMO_BASE="$B" node demo-shot.mjs 2>&1 | tee rep/demo/shot.log

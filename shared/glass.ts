@@ -199,3 +199,84 @@ export function backdropPeak(page: Rgb, theme: GlassTheme, mood: GlassMood): Rgb
 }
 
 export const rgbCss = (c: Rgb) => `rgb(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])})`;
+
+// ── Opened sections and the edge light ──────────────────────────────────────────────────────────────────
+// Owner, 2026-12-08: "the sides of tabs when open make it batcave spiffy", "clean like APPLE". An opened section (a "More
+// detail" section, QuickDetails.tsx; a card's "Details", CardDetails.tsx; any <details> in the page) takes a smoked steel
+// plate and a thin edge light along its sides, lit brighter along the top, so it shows where it starts and ends. Closed
+// rows stay quiet. The section the reader is in (focus inside it) warms a little. A section inside an open section takes
+// a lighter edge and no plate, so open sections never stack into muddy layers. Dark themes only (the light theme stays
+// solid and plain). index.css, "Opened sections", repeats these numbers; tests/quant/liquid-glass-sections.test.ts
+// fails if the two drift apart and proves the text contrast from them.
+
+/**
+ * The plate: dark steel at a fixed strength over whatever is already under the section (a card's fill, a plate, the page).
+ * It only darkens (the steel is darker than every dark theme's page and card in every channel), so text that held 4.5:1
+ * there still does. It is a layer over the glass, so the slider drives it through what is under it: at Solid that is
+ * opaque and so is the section; at Clear the wash shows through it.
+ */
+export const SECTION_PLATE = { steel: [6, 8, 11] as Rgb, smoke: 0.3 } as const;
+
+/**
+ * The edge light, as alphas of the edge colour at Subtle (the default strength). Strength scales every one of them: 0 at
+ * Off, 1x at Subtle, 2x at Bold. `warm` is the factor for the section the reader is in. `glow` is a soft light 4 px deep
+ * along the inside of the edges, inside the section's padding, so it never sits under text. `inner` is a section inside
+ * an open section: a quieter edge, no glow, no plate.
+ * None of it is under text, and none of it changes a text colour.
+ */
+export const SECTION_EDGE = {
+  top: 0.36, side: 0.18, bottom: 0.12, glow: 0.12, warm: 1.5,
+  inner: { top: 0.16, side: 0.1 },
+  radiusPx: 12, innerRadiusPx: 10, padPx: { top: 6, side: 10, bottom: 10 },
+} as const;
+
+export const EDGE_COLOUR_KEY = "batcave:edge-colour";
+export const EDGE_STRENGTH_KEY = "batcave:edge-strength";
+
+export type EdgeColourId = "amber" | "steel" | "blue" | "teal" | "read";
+/**
+ * The edge colours (Settings > Edge colour). Never red. "read" follows the backdrop's mood: amber on the warm side and when
+ * the side is not read, blue-teal on the calm side. Each one is checked in tests/quant/liquid-glass-sections.test.ts: the
+ * edge is visible on the plate at Subtle, never bright at Bold, and text and tinted chips next to it hold 4.5:1.
+ * The same colour lights every glass rim: the opened sections, the outer cards' top edge and the phone tab bar.
+ */
+export const EDGE_COLOURS: ReadonlyArray<{ id: EdgeColourId; label: string; rgb: Rgb | null }> = [
+  { id: "amber", label: "Amber", rgb: [255, 176, 64] },
+  { id: "steel", label: "Steel", rgb: [200, 208, 220] },
+  { id: "blue", label: "Blue", rgb: [96, 156, 255] },
+  { id: "teal", label: "Teal", rgb: [64, 200, 190] },
+  { id: "read", label: "Follow the read", rgb: null },
+];
+/** "Follow the read": the colour for each backdrop mood. */
+export const EDGE_READ_COLOURS: Record<GlassMood, Rgb> = { warm: [255, 176, 64], neutral: [255, 176, 64], calm: [80, 168, 230] };
+export const EDGE_COLOUR_DEFAULT: EdgeColourId = "amber";
+
+/** Edge strength, 0 (Off) to 1 (Bold); Subtle is the default. */
+export const EDGE_STRENGTH_DEFAULT = 0.5;
+export const EDGE_STRENGTH_PRESETS: ReadonlyArray<{ id: "off" | "subtle" | "bold"; label: string; value: number }> = [
+  { id: "off", label: "Off", value: 0 },
+  { id: "subtle", label: "Subtle", value: EDGE_STRENGTH_DEFAULT },
+  { id: "bold", label: "Bold", value: 1 },
+];
+
+/** A saved or typed edge colour; anything else is the default. */
+export function clampEdgeColour(x: unknown): EdgeColourId {
+  return typeof x === "string" && EDGE_COLOURS.some((c) => c.id === x) ? (x as EdgeColourId) : EDGE_COLOUR_DEFAULT;
+}
+/** A saved or typed strength as a number from 0 to 1; anything else is the default. */
+export function clampEdgeStrength(x: unknown): number {
+  const n = typeof x === "number" ? x : typeof x === "string" && x.trim() !== "" ? Number(x) : NaN;
+  if (!Number.isFinite(n)) return EDGE_STRENGTH_DEFAULT;
+  return Math.min(1, Math.max(0, n));
+}
+/** The factor every edge alpha is multiplied by: 0 at Off, 1 at Subtle, 2 at Bold (index.css, --bc-rim-k). */
+export const edgeFactor = (strength: number) => 2 * clampEdgeStrength(strength);
+/** The name shown beside the strength slider. */
+export function edgeStrengthName(strength: number): "Off" | "Subtle" | "Bold" {
+  const s = clampEdgeStrength(strength);
+  return s < 0.125 ? "Off" : s < 0.75 ? "Subtle" : "Bold";
+}
+/** The colour an edge choice draws in a mood. */
+export function edgeRgb(id: EdgeColourId, mood: GlassMood = "neutral"): Rgb {
+  return EDGE_COLOURS.find((c) => c.id === id)?.rgb ?? EDGE_READ_COLOURS[mood];
+}

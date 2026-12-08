@@ -99,7 +99,8 @@ test("the stylesheet carries the same floors, default and formulas as shared/gla
   assert.ok(glassCss.includes(`--bc-glass-blur: calc(${GLASS_BLUR_PX.clear}px - ${GLASS_BLUR_PX.clear - GLASS_BLUR_PX.solid}px * var(--bc-glass));`));
   assert.ok(glassCss.includes("--bc-glass-bg: hsl(var(--card) / var(--bc-a-surface));"));
   assert.ok(glassCss.includes(`--bc-glass-border: hsl(0 0% 100% / ${GLASS_MATERIAL.hairline});`), "the hairline");
-  assert.ok(glassCss.includes(`--bc-glass-rim: hsl(0 0% 100% / ${GLASS_MATERIAL.rim});`), "the rim");
+  // The rim takes the edge colour and strength from Settings (Opened sections; liquid-glass-sections.test.ts): GLASS_MATERIAL.rim at Subtle.
+  assert.ok(glassCss.includes(`--bc-glass-rim: rgb(var(--bc-rim) / calc(${GLASS_MATERIAL.rim} * var(--bc-rim-k)));`), "the rim");
   assert.ok(glassCss.includes(`--bc-glass-radius: ${GLASS_MATERIAL.radiusPx}px;`), "the corner");
 });
 
@@ -304,7 +305,7 @@ test("the material: a hairline, a rim along the top edge and a soft shadow on th
   // Nothing in it sits under text: no gradient or background image on a card (the rim is a 1 px inset line, the shadow is
   // outside), so the contrast proofs in this file and the two pair tests are the fills' alone.
   for (const m of glassCss.matchAll(/^[^\n{]*\.bc-glass-card[^\n{]*\{([^}]*)\}/gm)) assert.ok(!/background-image|gradient\(|backdrop-filter/.test(m[1]), `a card rule draws over its fill: ${m[0].slice(0, 90)}`);
-  assert.match(glassCss, /--bc-glass-rim: hsl\(0 0% 100% \/ 0\.07\);/);
+  assert.match(glassCss, /--bc-glass-rim: rgb\(var\(--bc-rim\) \/ calc\(0\.07 \* var\(--bc-rim-k\)\)\);/);
   assert.ok(!/inset 0 [2-9]px|inset 0 1px [1-9]/.test(glassCss), "the rim is one hard 1 px line, no wider glow into the card");
   // Every rule that uses the material is glass-only and dark-only (the light theme and Solid are the look before the glass).
   // The tokens themselves are defined once on :root; the Settings preview carries the material at the chosen value.

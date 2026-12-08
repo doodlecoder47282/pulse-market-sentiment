@@ -35,6 +35,8 @@ export default function GlassBackdrop() {
     staleTime: 30_000,
   });
   const mood = glassMood(data?.inputs?.gexRegime);
+  // The edge light's "Follow the read" colour takes the same mood (index.css, html[data-glass-mood]).
+  useEffect(() => { document.documentElement.setAttribute("data-glass-mood", mood); }, [mood]);
 
   // The drift stops while the tab is hidden, and while the page (or any panel in it) is being scrolled: each frame of
   // drift repaints the pools, and the blur under the header, the strip and the tab bar has to be redrawn over them;
