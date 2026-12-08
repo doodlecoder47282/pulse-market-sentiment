@@ -416,9 +416,10 @@ function LiveTrackerView({
 
         {/* Controls row */}
         <div className="mt-3 flex flex-wrap items-center gap-4 rounded-md border bg-muted/20 p-3 text-xs">
-          <div className="flex items-center gap-2">
+          {/* Wraps on a phone: on one line the name was squeezed to 70 px over two lines at 390 px (phone sweep). */}
+          <div className="flex flex-wrap items-center gap-2">
             <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-muted-foreground">Size of buy to flag</span>
+            <span className="text-muted-foreground">Trade size to flag</span>
             <div className="w-36">
               <Slider
                 value={[sizeMultiple]}

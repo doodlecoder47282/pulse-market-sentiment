@@ -44,7 +44,12 @@ test("CI opens the path section before it checks the chart at phone width", () =
 test("the two strike grids scroll inside a box that opens on the current price", () => {
   const h = src("client/src/components/Heatseeker.tsx");
   assert.match(h, /ref=\{gridBoxRef\} className="relative hscroll-contain hscroll-hint max-h-\[70vh\] overflow-y-auto"/);
-  assert.match(h, /className="sticky top-0 z-20 grid grid-cols-\[92px_repeat\(4,1fr\)_96px\]/, "the header row stays in view");
+  assert.match(h, /className="sticky top-0 z-30 grid grid-cols-\[92px_repeat\(4,1fr\)_96px\]/, "the header row stays in view");
+  // Layers, bottom to top: the GEX figures (z-10), the rows' pinned Strike cells, the header row, its Strike corner.
+  // Scrolled sideways on a phone, the GEX figures had been drawn over the Strike cells (both z-10).
+  assert.match(h, /<div className="sticky left-0 z-40 bg-card pr-1">Strike<\/div>/);
+  assert.match(h, /<div className="sticky left-0 z-20 flex items-center gap-1\.5 bg-card pr-1 font-mono text-sm tabular-nums">/);
+  assert.match(h, /<span className=\{`relative z-10 \$\{labelColor\}`\}>/);
   assert.match(h, /box\.querySelector<HTMLElement>\('\[data-spot-row="1"\]'\)/);
   assert.match(h, /centredFor\.current === key\) return;/, "centred once, never against the reader's own scrolling");
   const t = src("client/src/components/ThermalHeatmap.tsx");
