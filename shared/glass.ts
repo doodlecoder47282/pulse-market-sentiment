@@ -121,19 +121,20 @@ export interface BackdropPool { color: Rgb; opacity: number }
 export const BACKDROP_POOL_PX = 128;
 
 /**
- * Three pools per mood, strong enough to see: this is the colour in the gaps between cards and behind the
- * header and tab bar, and the tint that shows through the glass.
- * No text may sit straight on it. Every block of text in the page is on a card, a strip or a plate
- * (index.css, "loose text"), and CI lists any that is not. What limits the strength is therefore text on a
- * card at its Clear alpha: the test stacks all three pools at full strength (which the soft edges never
- * reach) and requires 4.5:1 there. The hues are picked to be vivid for little luminance: ember rather than
- * yellow, deep blue rather than cyan. Neutral (side not read) is the warm palette at about half strength.
+ * Three pools per mood: a faint wash, not a light (owner, 2026-12-07, on his iPhone: "the liquid glass has to be clean
+ * like APPLE", "subtle tint": mostly neutral dark glass with a faint warm or cool wash that follows the read).
+ * About a quarter to a third of the first palette's colour strength (the shift a pool makes on the page, red minus blue,
+ * tests/quant/liquid-glass.test.ts), at lower saturation: amber at 55 to 59% saturation rather than a pure ember, a
+ * slate blue rather than a pure deep blue. Warm stays amber (never red), calm stays blue and teal; the near-black page
+ * dominates. No text sits straight on the backdrop (index.css, "loose text"), and the test stacks all three pools at full
+ * strength (which the soft edges never reach) under every surface to prove the text contrast.
+ * Neutral (side not read) is the warm palette at half strength.
  */
 export const BACKDROP_POOLS: Record<GlassTheme, Record<GlassMood, readonly [BackdropPool, BackdropPool, BackdropPool]>> = {
   dark: {
-    warm: [{ color: [216, 78, 0], opacity: 0.5 }, { color: [240, 120, 0], opacity: 0.15 }, { color: [228, 84, 0], opacity: 0.2 }],
-    calm: [{ color: [20, 80, 235], opacity: 0.55 }, { color: [0, 150, 150], opacity: 0.18 }, { color: [40, 110, 255], opacity: 0.2 }],
-    neutral: [{ color: [216, 78, 0], opacity: 0.26 }, { color: [240, 120, 0], opacity: 0.08 }, { color: [228, 84, 0], opacity: 0.1 }],
+    warm: [{ color: [206, 142, 70], opacity: 0.24 }, { color: [214, 160, 96], opacity: 0.08 }, { color: [200, 132, 66], opacity: 0.09 }],
+    calm: [{ color: [64, 112, 210], opacity: 0.26 }, { color: [48, 140, 150], opacity: 0.08 }, { color: [72, 124, 214], opacity: 0.09 }],
+    neutral: [{ color: [206, 142, 70], opacity: 0.12 }, { color: [214, 160, 96], opacity: 0.04 }, { color: [200, 132, 66], opacity: 0.045 }],
   },
   light: {
     warm: [{ color: [255, 150, 40], opacity: 0.32 }, { color: [255, 120, 50], opacity: 0.12 }, { color: [255, 190, 90], opacity: 0.16 }],
@@ -141,6 +142,17 @@ export const BACKDROP_POOLS: Record<GlassTheme, Record<GlassMood, readonly [Back
     neutral: [{ color: [255, 150, 40], opacity: 0.18 }, { color: [255, 120, 50], opacity: 0.08 }, { color: [255, 190, 90], opacity: 0.1 }],
   },
 };
+
+/**
+ * The glass material on the outermost cards, in the dark themes on glass (index.css, "The material"). Nothing here sits
+ * under text: the hairline is the border, the rim is a 1 px inset line along the top edge (inside the border, above the
+ * card's padding), and the shadow falls outside the card. So the text contrast is the card fill's alone, as proved above.
+ * - hairline: the border, white at this alpha (the card's own grey border at Solid).
+ * - rim: the inner top highlight, white at this alpha, brightest along the top and fading round the corners.
+ * - radiusPx: the corner radius of an outer shared card (12 px at Solid). Nested cards keep 12 px.
+ * Real blur (backdrop-filter) stays off the cards: see index.css.
+ */
+export const GLASS_MATERIAL = { hairline: 0.08, rim: 0.07, radiusPx: 16 } as const;
 
 /**
  * The blue accent text of the navy and graphite themes (--primary, 68% and 72% lightness) is dimmer than
