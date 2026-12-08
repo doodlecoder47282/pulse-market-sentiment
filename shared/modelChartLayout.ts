@@ -57,6 +57,21 @@ export function pickChartLevels<T extends LevelLike>(levels: readonly T[], spot:
   };
 }
 
+/**
+ * pickChartLevels in tiers: the `first` kinds (key levels and the nearest), then the `second` kinds (the levels the
+ * routes and the middle range turn at), then the rest, each tier nearest the price first, up to `max`. Which
+ * levels the routes use does not depend on this (shared/modelFractal.ts routeLevels); this only decides which of
+ * them the gutter names when it has room.
+ */
+export function pickTiered<T extends LevelLike>(levels: readonly T[], spot: number, max: number, first: readonly string[], second: ReadonlySet<string>): { shown: T[]; hidden: T[] } {
+  const usable = levels.filter((l) => fin(l.price));
+  const tier = (l: T) => (first.includes(l.kind) ? 0 : second.has(l.kind) ? 1 : 2);
+  const order = usable.map((l, i) => ({ l, i })).sort((a, b) => tier(a.l) - tier(b.l) || Math.abs(a.l.price - spot) - Math.abs(b.l.price - spot) || a.i - b.i);
+  const keep = new Set(order.slice(0, Math.max(0, Math.floor(max))).map((x) => x.i));
+  const desc = (a: T, b: T) => b.price - a.price;
+  return { shown: usable.filter((_, i) => keep.has(i)).sort(desc), hidden: usable.filter((_, i) => !keep.has(i)).sort(desc) };
+}
+
 /** How many level names fit in a gutter `height` tall once `fixed` (path ends, the price) is set aside. */
 export function levelLabelCapacity(height: number, fixed: number, rowHeight: number, gap: number, cap: number): number {
   if (!(rowHeight > 0)) return 0;

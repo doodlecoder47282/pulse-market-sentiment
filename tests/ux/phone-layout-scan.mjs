@@ -12,6 +12,17 @@
 //                   price, so one shared label carries NEAREST, and the move priced to an expiry 21 days before
 //                   the chart's last date, so the expiry-gap note is drawn. Both are asserted, and the
 //                   screenshot's chart area is checked for drawn pixels (it came out black on 2026-12-07).
+//   Part A3 (gate)  The nested-horizon Models chart (owner, 2026-12-07) on each view: Today, Week, Month and 3 months
+//                   at 390 and 1232 px (3 months also at 320 and 768), and the years zoom. Each: the envelopes of every
+//                   band drawn (Week two, 3 months four; a phone draws the zoomed one and the one inside it), range
+//                   boxes, the routes as arrows with no two arrowheads on each other, no two svg texts over each other,
+//                   every line of gutter text inside the chart block (gutterOut), no turn or middle-range label on an
+//                   arrowhead or a route leg (routeHits),
+//                   nothing under 10 px, arrow and box labels at least 12 px, at least 60% of the plot right of NOW on
+//                   a phone, and drawn pixels in the screenshot.
+//                   The years zoom is checked on the sample server's own history (its span printed) and on a fixed
+//                   36-year fixture passed in its place (YEARS_FIXTURE: made-up closes shaped to hold sideways
+//                   stretches, legs and falls, for layout only), which must show boxes, arrows and markers.
 //   Part C (gate)   Heatseeker at 390 px with every card's Details closed: each card at most CARD_WORD_BUDGET (40)
 //                   words (shared/aiContext.ts), printed per card; 1232 px and the base build (BASE_DEMO) measured
 //                   for the before and after, with screenshots (SCAN_OUT/24-heatseeker-*.png). "Copy for AI" holds
@@ -286,6 +297,179 @@ try {
   if (!ok) failed = true;
   await ctx.close();
 } catch (e) { failed = true; console.log("FAIL models path chart at 390px (3-month view): " + String((e && e.message) || e).split("\n")[0]); }
+
+// ── Part A3: the nested-horizon chart on every view, and the years zoom ──────
+// A made-up 36-year series of daily closes for the layout check only: anchor closes joined in log steps.
+function yearsFixture() {
+  const anchors = [["1990-01-02", 350], ["2000-03-24", 1520], ["2002-10-09", 780], ["2007-10-09", 1560], ["2009-03-09", 680], ["2013-03-28", 1570],
+    ["2020-02-19", 3380], ["2020-03-23", 2240], ["2020-08-18", 3390], ["2022-01-03", 4790], ["2022-10-12", 3580], ["2024-01-19", 4840], ["2026-12-04", 7200]];
+  const dates = [], closes = [];
+  for (let k = 1; k < anchors.length; k++) {
+    const [d0, c0] = anchors[k - 1], [d1, c1] = anchors[k];
+    const t0 = Date.parse(d0 + "T12:00:00Z"), t1 = Date.parse(d1 + "T12:00:00Z");
+    for (let t = t0; t < t1 || (k === anchors.length - 1 && t <= t1); t += 86400000) {
+      const dow = new Date(t).getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      const f = (t - t0) / (t1 - t0);
+      const wobble = 1 + 0.01 * Math.sin(t / 86400000 / 9);
+      dates.push(new Date(t).toISOString().slice(0, 10)); closes.push(+(Math.exp(Math.log(c0) + f * (Math.log(c1) - Math.log(c0))) * wobble).toFixed(2));
+    }
+  }
+  return { symbol: "^GSPC", display: "SPX", state: "ok", reason: null, asOfMs: Date.now(), dates, closes, requested: "FIXTURE for the layout check (made-up closes)" };
+}
+function svgTextCheck(sel) {
+  const root = document.querySelector(sel);
+  if (!root) return { found: false };
+  const texts = Array.from(root.querySelectorAll("svg text")).map((t) => ({ r: t.getBoundingClientRect(), fs: parseFloat(getComputedStyle(t).fontSize), s: (t.textContent || "").trim(), big: !!t.closest('[data-testid="batcave-chart-leg-label"], [data-testid="batcave-chart-chop-label"], [data-testid="batcave-years-label"]') }));
+  let overlaps = 0; const pairs = [];
+  for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+    const a = texts[i].r, c = texts[j].r;
+    if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 2) { overlaps++; if (pairs.length < 4) pairs.push(texts[i].s + " x " + texts[j].s); }
+  }
+  const q = (s) => root.querySelectorAll(s).length;
+  return { found: true, texts: texts.length, overlaps, pairs, tiny: texts.filter((t) => t.fs < 10).length, bigSmall: texts.filter((t) => t.big && t.fs < 12).length,
+    envelopes: q('[data-testid^="batcave-chart-envelope-"]:not([data-testid^="batcave-chart-envelope-tag"])'), tags: Array.from(root.querySelectorAll('[data-testid^="batcave-chart-envelope-tag-"]')).map((t) => (t.textContent || "").replace(/\s+/g, " ").trim()),
+    rangeBoxes: q('[data-testid="batcave-chart-range-candle"]'), realCandles: q('[data-testid="batcave-chart-real-candle"]'), legs: q('[data-testid="batcave-chart-route-leg"]'), chop: q('[data-testid="batcave-chart-chop-box"]'),
+    yBoxes: q('[data-testid="batcave-years-box"]'), yLegs: q('[data-testid="batcave-years-leg"]'), yTurns: q('[data-testid="batcave-years-turn"]'), yLabels: q('[data-testid="batcave-years-label"]'),
+    // Route arrowheads drawn on top of each other (review of PR #344: bull and base at the first level): two leg
+    // ends closer than 12 px. And the share of the plot right of NOW (a phone keeps at least 60%).
+    arrowOverlaps: (() => {
+      const ends = Array.from(root.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => ({ r: l.getAttribute("data-route"), x: +l.getAttribute("x2"), y: +l.getAttribute("y2") }));
+      let n = 0; for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) if (Math.hypot(ends[i].x - ends[j].x, ends[i].y - ends[j].y) < 12) n++;
+      return n;
+    })(),
+    // Gutter text inside the chart block (re-review of PR #344: at 1232 and 768 px "39% implied f..." was cut off at
+    // the block's edge): every drawn line of every path-end, PRICE and level label, measured as text (Range rects),
+    // inside the block, the window and every box that clips it.
+    ...(() => {
+      const block = root.closest('[data-testid="batcave-chart-block"]') || root;
+      let lim = block.getBoundingClientRect();
+      lim = { left: Math.max(0, lim.left), top: lim.top, right: Math.min(innerWidth, lim.right), bottom: lim.bottom };
+      for (let q = block.parentElement; q && q !== document.body; q = q.parentElement) {
+        const cs = getComputedStyle(q);
+        if (cs.overflowX !== "visible" || cs.overflowY !== "visible") { const c = q.getBoundingClientRect(); lim = { left: Math.max(lim.left, c.left), top: Math.max(lim.top, c.top), right: Math.min(lim.right, c.right), bottom: Math.max(lim.top, Math.min(lim.bottom, c.bottom)) }; }
+      }
+      const out = [];
+      let lines = 0;
+      for (const lab of Array.from(root.querySelectorAll('[data-testid^="batcave-chart-end-"], [data-testid="batcave-chart-price"], [data-testid^="batcave-chart-level-"]'))) {
+        const walker = document.createTreeWalker(lab, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.textContent.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of Array.from(range.getClientRects())) {
+            if (r.width <= 1 || r.height <= 1) continue;
+            lines++;
+            if (r.left < lim.left - 1 || r.right > lim.right + 1 || r.top < lim.top - 1 || r.bottom > lim.bottom + 1) out.push(`${n.textContent.trim().slice(0, 40)} (right ${Math.round(r.right)} > ${Math.round(lim.right)})`);
+          }
+        }
+      }
+      return { gutterLines: lines, gutterOut: out.length, gutterOutText: out.slice(0, 4) };
+    })(),
+    // Labels on the routes (re-review of PR #344: a turn label over an arrowhead, another over the base route): each
+    // turn label and the middle-range label, as drawn (its background rect, 1 px around it), against points every
+    // 1 px along every leg and over every arrowhead's triangle, sized from the marker itself. Counted per label and leg.
+    ...(() => {
+      const labels = Array.from(root.querySelectorAll('[data-testid="batcave-chart-leg-label"] > rect, [data-testid="batcave-chart-chop-label"] > rect')).map((r) => ({ x: +r.getAttribute("x"), y: +r.getAttribute("y"), w: +r.getAttribute("width"), h: +r.getAttribute("height"), t: (r.parentElement.textContent || "").trim() }));
+      const legs = Array.from(root.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => {
+        const id = ((l.getAttribute("marker-end") || "").match(/url\(#([^)]+)\)/) || [])[1];
+        const m = id ? root.querySelector(`marker[id="${id}"]`) : null;
+        const vb = m ? (m.getAttribute("viewBox") || "0 0 10 10").split(/\s+/).map(Number) : [0, 0, 10, 10];
+        const sc = m ? +m.getAttribute("markerWidth") / vb[2] : 0, refX = m ? +m.getAttribute("refX") : 0;
+        return { r: l.getAttribute("data-route"), x1: +l.getAttribute("x1"), y1: +l.getAttribute("y1"), x2: +l.getAttribute("x2"), y2: +l.getAttribute("y2"), tip: (vb[2] - refX) * sc, back: refX * sc, half: (vb[3] / 2) * sc };
+      });
+      const inR = (b, x, y) => x > b.x - 1 && x < b.x + b.w + 1 && y > b.y - 1 && y < b.y + b.h + 1;
+      let n = 0; const pairs = [];
+      for (const b of labels) for (const g of legs) {
+        const L = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
+        if (!L) continue;
+        const ux = (g.x2 - g.x1) / L, uy = (g.y2 - g.y1) / L;
+        let hit = false;
+        for (let d = 0; d <= L && !hit; d += 1) hit = inR(b, g.x1 + ux * d, g.y1 + uy * d);
+        for (let back = -g.tip; back <= g.back && !hit; back += 1) {
+          const w = (g.half * (back + g.tip)) / (g.back + g.tip);
+          for (let side = -w; side <= w && !hit; side += 1) hit = inR(b, g.x2 - ux * back - uy * side, g.y2 - uy * back + ux * side);
+        }
+        if (hit) { n++; if (pairs.length < 4) pairs.push(`${b.t.slice(0, 40)} x ${g.r} leg`); }
+      }
+      return { routeLabels: labels.length, routeHits: n, routeHitPairs: pairs };
+    })(),
+    view: root.dataset.view ?? null,
+    futureShare: (() => {
+      const plot = root.querySelector('[data-testid="batcave-chart-plot"]'), now = root.querySelector('[data-testid="batcave-chart-now"]');
+      if (!plot || !now) return null;
+      const x = +plot.getAttribute("x"), w = +plot.getAttribute("width"), nx = +now.getAttribute("x1");
+      return w > 0 ? Number(((x + w - nx) / w).toFixed(3)) : null;
+    })(),
+    overflowX: document.documentElement.scrollWidth > innerWidth };
+}
+const VIEW_BANDS = { daily: 1, weekly: 2, monthly: 3, quarterly: 4 };
+for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], ["monthly", [390, 1232]], ["quarterly", [320, 390, 768, 1232]]]) {
+  for (const width of widths) {
+    try {
+      const { ctx, p } = await open({ width, height: width < 768 ? 844 : 900 }, false);
+      await gotoTab(p, "models");
+      await p.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
+      // One retry after scrolling the tap into view (CI, 2026-12-08: one 8 s click timeout at 1232 px, the other views fine).
+      const tap = p.locator(`[data-testid="btn-horizon-${view}"]`).first();
+      await tap.click({ timeout: 8000 }).catch(async (e) => {
+        console.log(`note: ${view} tap at ${width}px retried after: ${String((e && e.message) || e).split("\n")[0]}`);
+        await tap.scrollIntoViewIfNeeded().catch(() => {});
+        await p.waitForTimeout(1500);
+        await tap.click({ timeout: 15000 });
+      });
+      // The tapped view must be the one drawn: a missed wait fails here, not as a check of the previous view.
+      const viewDrawn = await p.waitForFunction((v) => document.querySelector('[data-testid="batcave-chart"]')?.getAttribute("data-view") === v, view, { timeout: 45000 }).then(() => true).catch(() => false);
+      if (!viewDrawn) throw new Error(`the chart did not switch to the ${view} view (data-view is ${await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-view").catch(() => "missing")})`);
+      await p.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 45000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      // The view and the measurement come from one read in the page (review of PR #344).
+      const g = await p.evaluate(svgTextCheck, '[data-testid="batcave-chart"]');
+      if (g.view !== view) throw new Error(`data-view is ${g.view} in the measurement, not ${view}`);
+      const shot = await shoot(p, p.locator('[data-testid="batcave-chart-block"]'), `${OUT}/24-models-${view}-${width}.png`);
+      const chartH = Math.round(await p.locator('[data-testid="batcave-chart"]').evaluate((el) => el.getBoundingClientRect().height));
+      const px = litShare(shot, 0, chartH);
+      // Envelope polygons: one per band drawn (Week two, 3 months four), plus a tag for each. A phone draws the zoomed
+      // envelope and the one inside it (the rest listed under the chart), keeps at least 60% of the plot right of NOW,
+      // and no two route arrowheads sit on each other at any width.
+      const phoneW = width < 560, want = phoneW ? Math.min(2, VIEW_BANDS[view]) : VIEW_BANDS[view];
+      const ok = g.found && g.envelopes >= want && (!phoneW || g.envelopes <= 2) && g.tags.length >= want && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02
+        && g.arrowOverlaps === 0 && (!phoneW || (g.futureShare != null && g.futureShare >= 0.6))
+        && g.gutterLines > 0 && g.gutterOut === 0 && g.routeHits === 0;
+      console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)) }));
+      if (!ok) failed = true;
+      await ctx.close();
+    } catch (e) { failed = true; console.log(`FAIL models nested chart, ${view} view at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+}
+for (const [mode, widths] of [["sample", [390, 1232]], ["fixture", [320, 390, 768, 1232]]]) {
+  for (const width of widths) {
+    try {
+      const ctx0 = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+      if (mode === "fixture") await ctx0.route((u) => new URL(u).pathname === "/api/models/history", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(yearsFixture()) }));
+      const p = await ctx0.newPage();
+      await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+      await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+      await gotoTab(p, "models");
+      await p.locator('[data-testid="btn-horizon-years"]').click({ timeout: 60000 });
+      await p.locator('[data-testid="batcave-years-chart"] svg').waitFor({ timeout: 60000 });
+      await p.waitForTimeout(1200);
+      const g = await p.evaluate(svgTextCheck, '[data-testid="batcave-years-block"]');
+      const span = (await p.locator('[data-testid="batcave-years-span"]').innerText().catch(() => "")).trim();
+      const counts = (await p.locator('[data-testid="batcave-years-counts"]').innerText().catch(() => "")).trim();
+      const shot = await shoot(p, p.locator('[data-testid="batcave-years-block"]'), `${OUT}/25-models-years-${mode}-${width}.png`);
+      const chartH = Math.round(await p.locator('[data-testid="batcave-years-chart"]').evaluate((el) => el.getBoundingClientRect().bottom - el.closest('[data-testid="batcave-years-block"]').getBoundingClientRect().top));
+      const px = litShare(shot, 0, chartH);
+      // At least three price ticks on the log axis besides the note and the year ticks (a 3-year span drew none, CI 2026-12-07).
+      const priceTicks = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="batcave-years-chart"] svg text')).map((t) => (t.textContent || "").trim()).filter((x) => /^[\d,.]+$/.test(x) && !/^(19|20)\d\d$/.test(x)).length);
+      const base0 = priceTicks >= 3 && g.found && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && g.yLegs >= 1 && px.share >= 0.02 && /^[A-Z][a-z]+ \d+, \d{4} to [A-Z][a-z]+ \d+, \d{4}, [\d,]+ daily closes/.test(span) && /sideways stretch/.test(counts);
+      const ok = mode === "fixture" ? base0 && g.yBoxes >= 2 && g.yLegs >= 2 && g.yTurns >= 4 && g.yLabels >= 2 : base0;
+      console.log(`${ok ? "PASS" : "FAIL"} models years zoom (${mode}) at ${width}px: ` + JSON.stringify({ ...g, priceTicks, span, counts: counts.slice(0, 220), litShare: Number(px.share.toFixed(4)) }));
+      if (!ok) failed = true;
+      await ctx0.close();
+    } catch (e) { failed = true; console.log(`FAIL models years zoom (${mode}) at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+}
 
 // ── Part C: Heatseeker, words per card with every Details closed ──────────
 // The straight-alpha rule (owner, 2026-12-08; docs/MASTER_FIX_LIST.md): a card shows its read, its key numbers and
