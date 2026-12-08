@@ -152,17 +152,40 @@ export function rootProblems(root = ".") {
       cur = d;
       const tc = lines[k].match(/<TabsContent\s+value="(\w+)"/);
       if (tc) return tc[1];
-      const only = lines[k].match(/activeTab\s*(?:!==|===)\s*"(\w+)"/);
+      // Only the two exact "shown on one tab" forms count. Any other test of activeTab met on the way up (!==
+      // with &&, === in hidden, ||, a ternary and its else branch) cannot be placed: null, so the plan is full.
+      const only = lines[k].match(/\bhidden=\{activeTab !== "(\w+)"\}/) || lines[k].match(/^\s*\{activeTab === "(\w+)" && \(\s*$/);
       if (only) return only[1];
+      if (testsTab(lines[k])) return null;
     }
     return null;
   };
+  // A test of activeTab on a line, other than a component's own active={activeTab === "x"} prop.
+  const testsTab = (l) => /\bactiveTab\b/.test(l.replace(/\bactive=\{activeTab === "[^"]*"\}/g, "").replace(/\bsetActiveTab\b/g, "").replace(/\{\s*activeTab\s*,\s*setActiveTab\s*\}/g, ""));
+  // The dashboard as code: comments and string literals blanked (newlines kept, so line numbers hold). A
+  // single-quoted string only where code expects a value, so an apostrophe in JSX text is left alone.
+  const blank = (m) => m.replace(/[^\n]/g, " ");
+  const codeSrc = src
+    .replace(/\/\*[\s\S]*?\*\//g, blank)
+    .replace(/(^|[^:\w"'`])\/\/[^\n]*/g, (m, p1) => p1 + blank(m.slice(p1.length)))
+    .replace(/"[^"\n]*"/g, (m) => '"' + blank(m.slice(1, -1)) + '"')
+    .replace(/`[^`]*`/g, (m) => "`" + blank(m.slice(1, -1)) + "`")
+    .replace(/([=(,:\[?{]\s*)'[^'\n]*'/g, (m, p1) => p1 + "'" + blank(m.slice(p1.length + 1, -1)) + "'");
+  const code = codeSrc.split("\n");
+  const importLine = (l) => /^\s*import\b/.test(l) || /^\s*const\s+[\w$]+\s*=\s*lazy\(/.test(l) || /^\s*[\w$,\s]*\}\s*from\s*['"]/.test(l);
   for (const [id, f] of idents) {
-    const re = new RegExp(`<${id.replace(/\$/g, "\\$")}(?=[\\s/>])`);
-    lines.forEach((l, i) => {
-      if (!re.test(l)) return;
-      const sec = sectionOf(i), want = owners.get(f);
-      if (!sec || !want.includes(sec)) problems.push(`${DASHBOARD}:${i + 1} draws <${id}> (${f}, a root of ${want.join(", ")}) ${sec ? `in the ${sec} tab` : "outside any tab section"}`);
+    const esc = id.replace(/\$/g, "\\$");
+    const tag = new RegExp(`<${esc}(?=[\\s/>])`);
+    // A root named in code other than its JSX tag (an alias, a prop value, createElement, a spread, a helper
+    // call) cannot be placed in a tab: the plan is full.
+    const ref = new RegExp(`(?:[=({\\[,:?&|]|\\breturn|\\.\\.\\.)\\s*${esc}(?![\\w$])|^\\s*${esc}\\s*[.(]`);
+    const want = owners.get(f);
+    code.forEach((c, i) => {
+      if (importLine(lines[i])) return;
+      if (ref.test(c)) { problems.push(`${DASHBOARD}:${i + 1} names ${id} (${f}, a root of ${want.join(", ")}) outside a JSX tag`); return; }
+      if (!tag.test(c)) return;
+      const sec = testsTab(c) ? null : sectionOf(i);
+      if (!sec || !want.includes(sec)) problems.push(`${DASHBOARD}:${i + 1} draws <${id}> (${f}, a root of ${want.join(", ")}) ${sec ? `in the ${sec} tab` : "outside any single tab's section"}`);
     });
   }
   return problems;

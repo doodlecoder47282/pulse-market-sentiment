@@ -46,6 +46,72 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+// The reviewer's adversarial dashboards (2026-12-08): each places a Signals root (GexChart, TodayCard) where the
+// section reading cannot tell which single tab shows it, so a diff to that root must plan the full sweep.
+const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />';
+const SHELL = "          {/* ── Outlook tab (lazy)"; // between the tab sections: the shell
+const inRegime = (snip: string) => (s: string) => s.replace(REGIME, `${REGIME}\n${snip}`);
+const atShell = (snip: string) => (s: string) => s.replace(SHELL, `${snip}\n${SHELL}`);
+const ADVERSARIAL: Record<string, (s: string) => string> = {
+  "an alias, const GexAlias = GexChart, drawn in Regime": (s) => inRegime("            <GexAlias />")(s.replace("const BreadthCard = lazy", "const GexAlias = GexChart;\nconst BreadthCard = lazy")),
+  "a prop, component={GexChart}, in Regime": (s) => inRegime("            <Render component={GexChart} />")(s + "\nfunction Render({ component: C }: any) { return <C />; }\n"),
+  "createElement(GexChart) in Regime": inRegime("            {createElement(GexChart)}"),
+  "drawn in Signals and in Regime": inRegime("            <GexChart />"),
+  "a multi-line ternary across Signals and Regime": atShell(`          {activeTab === "signals" ? (
+            <TodayCard />
+          ) : activeTab === "regime" ? (
+            <GexChart />
+          ) : null}`),
+  "the inverted &&: activeTab !== signals && (...)": atShell(`          {activeTab !== "signals" && (
+            <GexChart />
+          )}`),
+  "the inverted hidden: hidden={activeTab === signals}": atShell(`          <div hidden={activeTab === "signals"}>
+            <GexChart />
+          </div>`),
+  "an or: (signals || regime) && (...)": atShell(`          {(activeTab === "signals" || activeTab === "regime") && (
+            <GexChart />
+          )}`),
+  "a ternary's else branch: signals ? null : (...)": atShell(`          {activeTab === "signals" ? null : (
+            <GexChart />
+          )}`),
+  "one line in the shell: {activeTab === regime && <GexChart />}": atShell(`          {activeTab === "regime" && <GexChart />}`),
+  "JSX kept in a variable, drawn in Regime": (s) => inRegime("            {gexEl}")(s.replace("  const { activeTab, setActiveTab } = useTickers();", "  const { activeTab, setActiveTab } = useTickers();\n  const gexEl = <GexChart />;")),
+};
+for (const [name, edit] of Object.entries(ADVERSARIAL)) {
+  test(`a root the section reading cannot place plans the full sweep: ${name}`, () => {
+    const root = tree((r) => {
+      const f = path.join(r, "client/src/pages/dashboard.tsx");
+      const s = readFileSync(f, "utf8");
+      assert.ok(s.includes(REGIME) && s.includes(SHELL), "the anchors the cases are written against");
+      const out = edit(s);
+      assert.notEqual(out, s, "the case changed the dashboard");
+      writeFileSync(f, out);
+    });
+    try {
+      assert.ok(plan.rootProblems(root).length > 0);
+      for (const f of ["client/src/components/GexChart.tsx", "client/src/components/TodayCard.tsx"]) assert.equal(plan.planFor([f], root).full, true, f);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+}
+
+test("a helper imported by name from a root module and called in the shell plans the full sweep", () => {
+  const root = tree((r) => {
+    const f = path.join(r, "client/src/pages/dashboard.tsx");
+    let s = readFileSync(f, "utf8");
+    const imp = 'import TodayCard from "@/components/TodayCard";';
+    assert.ok(s.includes(imp));
+    s = s.replace(imp, 'import TodayCard, { todayBadge } from "@/components/TodayCard";')
+      .replace("  const { activeTab, setActiveTab } = useTickers();", "  const { activeTab, setActiveTab } = useTickers();\n  const badge = todayBadge();\n  todayBadge();");
+    writeFileSync(f, s);
+    const t = path.join(r, "client/src/components/TodayCard.tsx");
+    writeFileSync(t, readFileSync(t, "utf8") + '\nexport function todayBadge() { return "x"; }\n');
+  });
+  try {
+    assert.match(plan.rootProblems(root).join("\n"), /names todayBadge .* outside a JSX tag/);
+    assert.equal(plan.planFor(["client/src/components/TodayCard.tsx"], root).full, true);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("a tab root that no longer resolves plans the full sweep", () => {
   const root = tree((r) => rmSync(path.join(r, "client/src/components/NewsPanel.tsx")));
   try {
@@ -118,6 +184,8 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
     assert.equal(all.length, new Set(all).size, `${k} run once each`);
   }
+  for (const s of full) assert.ok(s.kind === "demo" || s.kind === "ux", `${s.shard} kind ${s.kind}`);
+  for (const s of plan.shardsFor([])) assert.ok(s.kind === "demo" || s.kind === "ux", `${s.shard} kind ${s.kind}`);
   for (const s of full) for (const k of ["scan_tabs", "ux_tabs"]) if (s[k]) assert.equal(s[k], plan.TABS.join(","), `${s.shard} ${k}`);
 });
 

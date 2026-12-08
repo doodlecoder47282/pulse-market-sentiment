@@ -347,7 +347,7 @@ jobs:
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5070/api/health >/dev/null 2>&1 && break; sleep 1; done
           cat > shot.mjs <<'JS'
           import { chromium } from "playwright";
-          const allTabs = ["signals","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
+          const allTabs = ["signals","outlook","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
           const tabs = allTabs.filter((t) => !process.env.SHOT_TABS || process.env.SHOT_TABS.split(",").includes(t));
           const b = await chromium.launch();
           async function open(vp) {
@@ -383,7 +383,7 @@ jobs:
           }
           console.log("desktop page errors:", errors.length, errors.slice(0, 5));
           const m = await open({ width: 393, height: 852 });
-          await m.p.screenshot({ path: "rep/shots/12-signals-iphone.png", fullPage: false });
+          await m.p.screenshot({ path: "rep/shots/13-signals-iphone.png", fullPage: false });
           console.log("mobile page errors:", m.errors.length, m.errors.slice(0, 5));
           await b.close();
           JS
@@ -403,6 +403,7 @@ jobs:
           BASE_DEMO_WANTED: ${{ matrix.base_demo }}
         run: |
           set -u
+          set -o pipefail
           mkdir -p rep/demo
           # Public bind, no key: the demo must be open, read-only and Schwab-free.
           DEMO_LOG="rep/server-demo-$SHARD.log"
@@ -1398,19 +1399,22 @@ jobs:
   check:
     name: check
     needs: [build, types, quant, ui]
-    if: ${{ !cancelled() }}
+    # Always runs, so a cancelled run ends in a failed "check", never a skipped one that could read as passed.
+    if: ${{ always() }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           pattern: rep-*
           path: rep
           merge-multiple: true
       # One report as before: the shards' logs joined in shard order, the UX metrics and scorecards merged.
       - name: Join the shards' reports
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           JOBS_JSON: ${{ toJSON(needs) }}
@@ -1432,7 +1436,7 @@ jobs:
           printf '%s\n' "$JOBS_JSON" > rep/JOBS.txt
           [ -f rep/PLAN.txt ] && cat rep/PLAN.txt || true
       - name: Publish report to ci-reports-quant branch
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           PUSH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -1445,8 +1449,10 @@ jobs:
           git -c user.name=batcave-ci -c user.email=batcave-ci@users.noreply.github.com commit -qm "quant report ${GITHUB_RUN_ID}"
           git push -qf "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" ci-reports-quant
       - name: Verdict (every job must pass)
+        if: ${{ always() }}
         shell: bash
         env:
+          RUN_CANCELLED: ${{ cancelled() }}
           R_BUILD: ${{ needs.build.result }}
           R_TYPES: ${{ needs.types.result }}
           R_QUANT: ${{ needs.quant.result }}
@@ -1458,6 +1464,7 @@ jobs:
             echo "$j"
             [ "${j#*:}" = "success" ] || fail=1
           done
+          if [ "$RUN_CANCELLED" = "true" ]; then echo "run cancelled"; fail=1; fi
           MODE="${MODE:-unknown (no plan)}"
           if [ "$fail" -eq 0 ]; then line="PASS every job passed; $MODE"; else line="FAIL a job did not pass (see its log, and the report on ci-reports-quant); $MODE"; fi
           echo "$line"
