@@ -99,7 +99,8 @@ test("the stylesheet carries the same floors, default and formulas as shared/gla
   assert.ok(glassCss.includes(`--bc-glass-blur: calc(${GLASS_BLUR_PX.clear}px - ${GLASS_BLUR_PX.clear - GLASS_BLUR_PX.solid}px * var(--bc-glass));`));
   assert.ok(glassCss.includes("--bc-glass-bg: hsl(var(--card) / var(--bc-a-surface));"));
   assert.ok(glassCss.includes(`--bc-glass-border: hsl(0 0% 100% / ${GLASS_MATERIAL.hairline});`), "the hairline");
-  assert.ok(glassCss.includes(`--bc-glass-rim: hsl(0 0% 100% / ${GLASS_MATERIAL.rim});`), "the rim");
+  // The rim takes the edge colour and strength from Settings (Opened sections; liquid-glass-sections.test.ts): GLASS_MATERIAL.rim at Subtle.
+  assert.ok(glassCss.includes(`--bc-glass-rim: rgb(var(--bc-rim) / calc(${GLASS_MATERIAL.rim} * var(--bc-rim-k)));`), "the rim");
   assert.ok(glassCss.includes(`--bc-glass-radius: ${GLASS_MATERIAL.radiusPx}px;`), "the corner");
 });
 
@@ -304,7 +305,7 @@ test("the material: a hairline, a rim along the top edge and a soft shadow on th
   // Nothing in it sits under text: no gradient or background image on a card (the rim is a 1 px inset line, the shadow is
   // outside), so the contrast proofs in this file and the two pair tests are the fills' alone.
   for (const m of glassCss.matchAll(/^[^\n{]*\.bc-glass-card[^\n{]*\{([^}]*)\}/gm)) assert.ok(!/background-image|gradient\(|backdrop-filter/.test(m[1]), `a card rule draws over its fill: ${m[0].slice(0, 90)}`);
-  assert.match(glassCss, /--bc-glass-rim: hsl\(0 0% 100% \/ 0\.07\);/);
+  assert.match(glassCss, /--bc-glass-rim: rgb\(var\(--bc-rim\) \/ calc\(0\.07 \* var\(--bc-rim-k\)\)\);/);
   assert.ok(!/inset 0 [2-9]px|inset 0 1px [1-9]/.test(glassCss), "the rim is one hard 1 px line, no wider glow into the card");
   // Every rule that uses the material is glass-only and dark-only (the light theme and Solid are the look before the glass).
   // The tokens themselves are defined once on :root; the Settings preview carries the material at the chosen value.
@@ -361,6 +362,21 @@ test("Solid is the look before the glass: no backdrop, no plates, no underlays, 
     if (!m[2].includes(".batcave-shell")) continue; // the Settings preview and the backdrop are not page content
     assert.ok(m[2].startsWith(NS), `a plate or underlay rule not scoped to "not solid": ${m[2].slice(0, 60)}`);
   }
+  // Nothing new on a section, a <details> or anything in the page at Solid either: every rule that paints a background
+  // image or an inset edge on page content (the opened sections' plate and edge light; liquid-glass-sections.test.ts) is
+  // scoped to "not solid", which also covers a device forced to Solid and the light theme.
+  const flat = glassCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  let painted = 0;
+  for (const m of flat.matchAll(/(?:^|(?<=[{}]))\s*([^{}@]+?)\s*\{([^{}]*)\}/g)) {
+    const sel = m[1], body = m[2];
+    if (!/\.batcave-shell|\.bc-section|details/.test(sel)) continue;
+    if (!/background-image:\s*(?!none)|box-shadow:[^;]*\binset\b/.test(body)) continue;
+    painted++;
+    for (const part of sel.replace(/^:where\((.*)\)(:where\(.*\))?$/s, "$1").split(/,\s*(?=html|:where)/)) {
+      assert.ok(/^(:where\()?html(\.dark)?:not\(\[data-glass="solid"\]\)/.test(part.trim()), `paints a background image or an inset edge at Solid: ${part.trim().slice(0, 90)}`);
+    }
+  }
+  assert.ok(painted >= 3, `the opened sections' plate and edges are among the rules checked (${painted})`);
   assert.ok(glassCss.includes(`\n${NS}.dark .bc-surface .bc-card {`) && glassCss.includes(`\n${NS}.dark .bc-tabbar {`) && glassCss.includes(`\n${NS} .batcave-shell main [data-testid="batcave-chart"] {`));
   // At Solid every alpha is 1, so the fills are the opaque colours the same elements had before.
   assert.deepEqual(glassAlphas(1, "dark"), { surface: 1, chart: 1, sheet: 1, chrome: 1, blurPx: GLASS_BLUR_PX.solid });

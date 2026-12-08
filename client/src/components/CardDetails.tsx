@@ -50,7 +50,7 @@ export default function CardDetails({
     try { window.localStorage.setItem(KEY(id), next ? "1" : "0"); } catch { /* per-device convenience only */ }
   };
   return (
-    <div className={`border-t border-border/30 pt-1 ${className}`} data-testid={`card-details-${id}`} data-open={open ? "1" : "0"}>
+    <div className={`bc-section border-t border-border/30 pt-1 ${className}`} data-testid={`card-details-${id}`} data-open={open ? "1" : "0"}>
       <button
         type="button"
         onClick={toggle}
