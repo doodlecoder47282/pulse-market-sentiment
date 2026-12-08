@@ -70,7 +70,11 @@ test("the chart draws only what the helper allows, resets its line state, and wo
   assert.match(src, /for \(const v of \[drawImplied, drawDealer\]\) if \(v != null\) \{ lo = Math\.min\(lo, v\); hi = Math\.max\(hi, v\); \}/, "drawn ends stay on the chart");
   assert.match(src, /ctx\.setLineDash\(\[9, 5\]\);\n\s*ctx\.beginPath\(\); ctx\.moveTo\(X\(geo\.startAbs\), Y\(proj\.spot\)\); ctx\.lineTo\(X\(geo\.endAbs\), Y\(drawImplied\)\)/, "the chain line is dashed: only its end is data");
   assert.match(src, /ctx\.stroke\(\); ctx\.setLineDash\(\[\]\); ctx\.lineWidth = 1;\n    \}\n\n    \/\/ today's path so far/, "the dealer stroke does not leave a wider line for what follows");
-  const block = src.slice(src.indexOf('data-testid="odte-projected-close"'), src.indexOf("ref={wrapRef}"));
+  // Straight alpha (2026-12-08): the block on screen carries the three ends with short tags; its sentences moved
+  // to the panel's Details, built in forwardWords(). Both are checked together.
+  const words = src.slice(src.indexOf("function forwardWords("), src.indexOf("export default function OdteForward("));
+  const block = words + src.slice(src.indexOf('data-testid="odte-projected-close"'), src.indexOf("ref={wrapRef}"));
+  assert.ok(words.length > 1000, "the Details text is built in forwardWords");
   assert.match(block, /Centre of the close · three reads/);
   assert.match(src, /const day = next \? "the next session's" : "today's";/);
   assert.match(src, /const from = session\.state === "intraday" \? "now" : "the last price";/);

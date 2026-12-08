@@ -10,6 +10,7 @@ import { etDate, isTradingDay, sessionOpenMs, sessionCloseMs } from "@shared/exc
 import { parseUnavailableError } from "@shared/unavailable";
 import { gexDteShares, GEX_DTE_SPLIT_TEXT } from "@shared/gammaBasis";
 import GammaBasisStamp from "@/components/GammaBasisStamp";
+import { AiContextProvider } from "@/components/AiContext";
 import DataStateChip from "@/components/DataStateChip";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -79,6 +80,13 @@ const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
 const TabHeadline = lazy(() => import("@/components/TabHeadline"));
 import QuickDetails, { openQuickDetails } from "@/components/QuickDetails";
+
+// Heatseeker cards whose panels mount only when their section is open: named in the copied AI text when not read.
+const HEAT_AI_EXPECTED = [
+  { id: "odte-forward", title: "Path to the close (0DTE Wiener map)", why: "its section was closed, so its data was not read on this screen" },
+  { id: "heat-depth-skew-flow", title: "Depth · Skew · Flow", why: "its section was closed, so its data was not read on this screen" },
+  { id: "heat-tracker", title: "Live 0DTE tracker", why: "its section was closed, so its data was not read on this screen" },
+];
 const GexChart = lazy(() => import("@/components/GexChart"));
 const Heatseeker = lazy(() => import("@/components/Heatseeker"));
 const OdteForward = lazy(() => import("@/components/OdteForward"));
@@ -721,6 +729,9 @@ export default function Dashboard() {
 
           {/* ── Heatseeker tab (lazy) ─ 0DTE live Greeks + sticky zones ── */}
           <TabsContent value="heatseeker" className="space-y-6">
+            {/* Straight alpha (owner, 2026-12-08): each card shows its read; its explanations are in its Details, and
+                the tab's "Copy for AI" button (in the Heatseeker header row) copies every card's full context. */}
+            <AiContextProvider tab="Heatseeker" expected={HEAT_AI_EXPECTED}>
             <Suspense fallback={null}><TabHeadline tab="heatseeker" /></Suspense>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="0DTE option-chain data" />
             {/* The strike map first (2026-11-30: this tab ran 2,487 to 2,817 words over 7.7 to 11.5 screens). The
@@ -730,13 +741,14 @@ export default function Dashboard() {
                 <Heatseeker />
               </Suspense>
             </ErrorBoundary>
-            <QuickDetails id="heat-forward" startClosed label="today's path to the close: the range chart, the levels on it and how often it has held">
+            <QuickDetails id="heat-forward" startClosed label="path to the close">
               <ErrorBoundary compact label="OdteForward">
                 <Suspense fallback={<PanelSkeleton variant="chart" />}>
                   <OdteForward />
                 </Suspense>
               </ErrorBoundary>
             </QuickDetails>
+            </AiContextProvider>
           </TabsContent>
 
           {/* ── Trade Desk tab (lazy) ── */}

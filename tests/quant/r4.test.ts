@@ -187,7 +187,12 @@ test("chain audit DEX: missing delta is excluded and reported, not summed as 0",
   assert.equal(none.dexState, "unavailable");
   assert.match(src("server/chainAudit.ts"), /Math\.abs\(c\.delta\) <= 1 \? c\.delta : null/);
   assert.doesNotMatch(src("server/chainAudit.ts"), /delta: c\.delta \?\? 0/);
-  assert.match(src("client/src/components/Heatseeker.tsx"), /label=\{dexStatLabel\(totals\.dexState, totals\.dexCoverage\)\}/);
+  // Straight alpha (2026-12-08): the tile reads "Net DEX" with a short "partial" / "no delta" tag; the full coverage
+  // label (dexStatLabel) moved into the header card's Details and the tab's AI text.
+  const hs = src("client/src/components/Heatseeker.tsx");
+  assert.match(hs, /`\$\{dexStatLabel\(totals\.dexState, totals\.dexCoverage\)\}: \$\{dexValue\}\.`/);
+  assert.match(hs, /<Stat label="Net DEX" value=\{dexValue\} .*tag=\{dexTag\} \/>/);
+  assert.match(hs, /const dexTag = totals\.dexState === "partial" \? "partial" : totals\.dexState === "unavailable" \? "no delta" : null;/);
 });
 
 // ── 5. Edge Lab LLM filter: allow-list, verdict filtered ────────────────────

@@ -19,6 +19,10 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
 import AsOfNote from "@/components/AsOfNote";
+import CardDetails from "@/components/CardDetails";
+import { useAiCard } from "@/components/AiContext";
+import { cleanLines, type AiCardContext } from "@shared/aiContext";
+import { etTimeLabel } from "@shared/etTime";
 import { projectedClose } from "@shared/odteProjection";
 import { forwardFreshness } from "@shared/odteFreshness";
 type BandKey = "p025" | "p10" | "p25" | "p50" | "p75" | "p90" | "p975";
@@ -76,6 +80,75 @@ function fmtUsd(v: number): string {
   return `$${v.toFixed(0)}`;
 }
 
+// ── Straight alpha (owner, 2026-12-08) ───────────────────────────────────────────────────────────────────
+// The panel shows the close range, the chips' values, the three centres of the close, the chart, the level
+// odds, and short state lines. Every sentence that explained them is here, one source for the panel's Details
+// and for the tab's "Copy for AI" text. Wording and layout only: the numbers are the ones the panel always drew.
+type Proj = ReturnType<typeof projectedClose>;
+type Scorecard = NonNullable<LedgerResp["wienerScorecard"]>;
+interface ForwardWords { details: string[]; guide: string[]; card: AiCardContext }
+
+function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: Scorecard | undefined, showOverlay: boolean): ForwardWords {
+  const { session, levels, regime } = data;
+  const last = w.bands[w.bands.length - 1].q;
+  const next = w.horizon === "next_session";
+  const day = next ? "the next session's" : "today's";
+  const from = session.state === "intraday" ? "now" : "the last price";
+  const sgn = (g: number) => `${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} pts vs ${from}`;
+  const plain = `In plain terms: ${w.spot != null ? `${data.symbol} is at ${Math.round(w.spot)}` : `${data.symbol}`}${w.horizon === "next_session" ? "; the market is closed, so this is the map for the next session"
+    : session.state === "preopen" ? " (the last price before the open); the session has not started, so this is the map for the full session"
+    : w.minutesLeft != null ? ` with ${w.minutesLeft} minutes of the session left` : ""}. If price only wandered at random from here, at the size of move the options market is pricing (about ±${w.sigmaToClose} points to the close), half of closes would land between ${last.p25} and ${last.p75} and four in five between ${last.p10} and ${last.p90}. The map has no view on direction: it is the yardstick a real move is measured against, not a forecast.`;
+  const guide = [
+    "Shaded bands on the chart: where price sits at each time under the random-walk assumption. Darkest band holds half of outcomes, the next four in five, the widest 95 in 100. They are ranges at a moment, not paths price will follow.",
+    "The bands start from now: they are redrawn from the current price on every refresh, and today's path so far is the line to their left. They show the range ahead from here, so the chart does not show whether the session has already left this morning's bands.",
+    "Touch by close: the share of random walks that trade at that level at least once before the close. Close above: the share that finish above it. A level 1σ away is touched about one time in three.",
+    `One typical move to the close: one standard deviation of the remaining move, ${w!.sigmaSource === "atm_iv" ? "from the 0DTE at-the-money implied volatility" : "from the price of the 0DTE at-the-money straddle (no implied volatility was available)"}. It normally shrinks through the day as time runs out; a rise in implied volatility can offset that.`,
+    "Pin, walls, flip: dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.",
+    `Morning odds scorecard: each morning's stated odds are compared after the close with what happened. Until ${sc?.minDays ?? 50} days are scored the odds are untested and say so.`,
+    "What it leaves out: trend, news, dealer hedging and jumps. Real sessions have fatter tails than this model.",
+  ];
+  const regimeWords = regime === "indeterminate" ? "side of the turning point not determined" : regime === "long_gamma" ? "calmer side: hedging leans against moves" : "bigger-swing side: hedging leans with moves";
+  const vp = w.varianceProfile;
+  const ic = data.impliedClose;
+  const details = cleanLines([
+    plain,
+    `Side of the turning point: ${regimeWords}.`,
+    `Clock: ${vp?.source === "empirical" ? `own profile · ${vp.sessions}d; busiest 5 min ${vp.peakRatio}x flat; bands only` : /unreadable/.test(vp?.note ?? "") ? "flat: stored bars unreadable" : vp ? `flat: ${vp.sessions} of 10 sessions stored` : "flat: even spread"}.`,
+    `One typical move to the close ±${w.sigmaToClose}: ${w.sigmaSource === "atm_iv" ? `ATM IV ${data.atmIV}%${w.sigmaFromStraddle != null ? `; straddle implies ±${w.sigmaFromStraddle}` : ""}` : "from the ATM straddle (no IV)"}.`,
+    w.expected && `Expected high left ${w.expected.high} (mean of the remaining high); expected low left ${w.expected.low} (mean of the remaining low); expected range left ${w.expected.range} pts (mean high minus low).`,
+    `Pin · walls · flip: ${levels.pin ?? "n/a"} · ${levels.putWall ?? "n/a"}–${levels.callWall ?? "n/a"} · ${levels.gammaFlip ?? "n/a"}; ${data.netGex != null ? `0DTE net GEX ${fmtUsd(data.netGex)}` : "gamma not priced"}.`,
+    proj && `Centre of the close · three reads. Random walk ${Math.round(proj.walk)} (no drift, so the centre is the current price by construction; the shaded bands are the spread around it).`,
+    proj && (proj.implied
+      ? `Options chain ${Math.round(proj.implied.end)} (${sgn(proj.implied.gap)}${proj.implied.forwardGap != null ? `, of which ${proj.implied.forwardGap >= 0 ? "+" : "−"}${Math.abs(proj.implied.forwardGap).toFixed(1)} pts is the chain's forward sitting away from the last index print` : ""}${proj.implied.withinGrid ? "; under half a strike, so no lean is readable" : ""}; median of the settle distribution priced in ${day} options; only the end point is read, the dashed line to it is drawn straight${proj.implied.draw ? "" : "; no line outside the live session, where the index print is not live"}).`
+      : `Options chain: ${proj.impliedWhy}; no line is drawn.`),
+    proj && (proj.dealer
+      ? `Dealer rules ${Math.round(proj.dealer.end)} (${sgn(proj.dealer.gap)}; rules of thumb on dealer positioning, a heuristic, not graded${showOverlay ? "" : "; line switched off"}).`
+      : `Dealer rules: ${proj.dealerWhy}; no line is drawn.`),
+    proj && `Each line ends at the middle of one distribution of ${day} close, so half of that distribution lies either side of it. A gap between two ends is the distance between those centres; it includes any distance between the chain's forward and the last index print, and under half a strike it is not a reading. None of them is a forecast, and the scorecard below grades only the random walk's odds.`,
+    `Model close: 50% between ${last.p25} and ${last.p75}; 80% between ${last.p10} and ${last.p90}; 95% between ${last.p025} and ${last.p975}.`,
+    `Pink dotted line: ${data.pathBasis ?? "dealer-positioning rules of thumb"}. Not part of the Wiener baseline and not graded.`,
+    `${w.model}. Bands are percentiles of the price at each time, not paths. Touch = trading at the level at least once before the close (exact for this model). ${w.caveats.join("; ")}.`,
+    ic?.state === "ok" && data.closeComparison
+      ? `Chain's own settle distribution (amber outline beside the plot on wide screens): ${data.closeComparison.text} Read from ${ic.diagnostics.strikes} strikes with two-sided mids${ic.diagnostics.clipped ? `, ${ic.diagnostics.clipped} butterflies clipped at zero` : ""}${((ic.diagnostics.lowTail ?? 0) + (ic.diagnostics.highTail ?? 0)) > 0.1 ? `; ${Math.round(((ic.diagnostics.lowTail ?? 0) + (ic.diagnostics.highTail ?? 0)) * 100)}% of the mass lies beyond the readable strikes and is placed just past them` : ""}; ${ic.method}.`
+      : `Chain's own settle distribution not readable: ${ic?.reason ?? "no chain mids"}. Nothing is drawn in its place.`,
+    !sc ? "Scorecard unavailable: the settle ledger did not answer."
+      : sc.days === 0 ? `No scored days yet. Each session's morning map (the first map after the open) has its odds scored after the close; the odds stay untested until ${sc.minDays} days are scored.`
+      : `Morning odds scorecard: ${sc.days} scored day${sc.days === 1 ? "" : "s"}${sc.tested ? "" : ` of ${sc.minDays} needed: untested`} · touch Brier ${sc.touch.brier ?? "n/a"} vs ${sc.touch.brierBaseRate ?? "n/a"} for always stating the base rate (lower is better). ${sc.touch.buckets.filter((b) => b.n > 0).map((b) => `${Math.round(b.lo * 100)}–${Math.round(b.hi * 100)}%: said ${pct(b.stated ?? 0)}, happened ${pct(b.observed ?? 0)} (n ${b.n})`).join("; ")}`,
+  ]);
+  const card: AiCardContext = {
+    id: "odte-forward", order: 80, title: `Path to the close · 0DTE Wiener map · ${data.symbol} · exp ${data.expiry}`,
+    read: `Model close (random walk at the priced move): 50% between ${last.p25} and ${last.p75}; 80% between ${last.p10} and ${last.p90}. One typical move to the close ±${w.sigmaToClose}.`,
+    readAt: data.chainAsOfMs ? etTimeLabel(data.chainAsOfMs) : null,
+    states: cleanLines([data.chainStale ? "chain stale" : null, next ? "market closed: map for the next session" : null, sc && !sc.tested ? `scorecard untested (${sc.days} of ${sc.minDays} days)` : null]),
+    figures: [
+      ...w.levels.map((L) => ({ label: `${L.label} ${Math.round(L.price)}`, value: L.side === "at" ? "at price" : `${L.distance > 0 ? "+" : ""}${Math.round(L.distance)} pts (${L.distanceSigma}σ); touch by close ${pct(L.pTouch)}; close above ${pct(L.pCloseAbove)}${L.touchedToday ? "; traded earlier today" : ""}`, tag: "random-walk model" })),
+      ...(sc && sc.days > 0 ? [{ label: "Morning odds scorecard, touch Brier", value: `${sc.touch.brier ?? "n/a"} vs base rate ${sc.touch.brierBaseRate ?? "n/a"}`, n: sc.days, tag: sc.tested ? "graded" : "untested" }] : []),
+    ],
+    details: [...details, ...guide],
+  };
+  return { details, guide, card };
+}
+
 export default function OdteForward() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -84,7 +157,6 @@ export default function OdteForward() {
   // The dealer-rule path is one of the three projected lines, so it is drawn unless switched off; it stays labelled a heuristic.
   const [showOverlay, setShowOverlay] = useState(true);
   const [showLevels, setShowLevels] = useState(true);
-  const [showGuide, setShowGuide] = useState(false);
 
   const { data, isLoading, isError, isFetching, refetch, dataUpdatedAt } = useQuery<OdteResponse>({
     queryKey: ["/api/odte/forward"],
@@ -325,6 +397,15 @@ export default function OdteForward() {
     return { kind: "band" as const, et: hhmm(Number(b.et.slice(0, 2)) * 60 + Number(b.et.slice(3))), q: b.q };
   }, [hoverMin, w, geo]);
 
+  // The panel's full context for the tab's "Copy for AI" text (AiContext.tsx); a state the panel shows in place of
+  // the map is registered as that state.
+  const fx = data && w && ok && w.bands.length && fresh.state !== "out_of_date" && fresh.state !== "wrong_expiry"
+    ? forwardWords(data, w, proj, ledger?.wienerScorecard, showOverlay) : null;
+  useAiCard(fx ? fx.card : data && (fresh.state === "out_of_date" || fresh.state === "wrong_expiry")
+    ? { id: "odte-forward", order: 80, title: "Path to the close · 0DTE Wiener map", read: `Not shown: ${fresh.reason}.`, states: [fresh.state === "out_of_date" ? "out of date" : "not this session's chain"] }
+    : data && w && !ok ? { id: "odte-forward", order: 80, title: "Path to the close · 0DTE Wiener map", read: `Wiener map unavailable: ${w.reason ?? "the forward did not include it"}`, states: ["unavailable"] }
+    : null);
+
   if (isLoading) {
     return (
       <div className="rounded border border-border bg-card/40 p-4 animate-pulse" data-testid="odte-forward-loading">
@@ -345,9 +426,8 @@ export default function OdteForward() {
     return (
       <div className="rounded border border-amber-500/40 bg-card/40 p-3" data-testid="odte-forward-out-of-date">
         <div className="mb-1 text-[11px] font-mono font-bold uppercase tracking-widest text-amber-300">0DTE Wiener map · out of date</div>
-        <div className="text-xs leading-relaxed text-muted-foreground">
-          Not shown: {fresh.reason}. A map that old does not describe the price now, so no ranges, odds or countdown are drawn from it. {isFetching ? "Reading again now." : "It is read again automatically."}
-        </div>
+        <div className="text-xs leading-relaxed text-muted-foreground">Not shown: {fresh.reason}. {isFetching ? "Reading again now." : ""}</div>
+        <CardDetails id="odte-forward-state" className="mt-1" lines={[`A map that old does not describe the price now, so no ranges, odds or countdown are drawn from it. ${isFetching ? "Reading again now." : "It is read again automatically."}`]} />
       </div>
     );
   }
@@ -355,9 +435,8 @@ export default function OdteForward() {
     return (
       <div className="rounded border border-amber-500/40 bg-card/40 p-3" data-testid="odte-forward-wrong-expiry">
         <div className="mb-1 text-[11px] font-mono font-bold uppercase tracking-widest text-amber-300">0DTE Wiener map · not this session's chain</div>
-        <div className="text-xs leading-relaxed text-muted-foreground">
-          Not shown: the read is recent, but {fresh.reason}. Ranges, odds and a countdown from another session's chain would not describe this one. It is read again every minute.
-        </div>
+        <div className="text-xs leading-relaxed text-muted-foreground">Not shown: {fresh.reason}.</div>
+        <CardDetails id="odte-forward-state" className="mt-1" lines={[`The read is recent, but ${fresh.reason}. Ranges, odds and a countdown from another session's chain would not describe this one. It is read again every minute.`]} />
       </div>
     );
   }
@@ -365,15 +444,16 @@ export default function OdteForward() {
   const { session, levels, regime } = data;
   const sessionLabel = session.state === "intraday" ? `${session.minutesToClose}m to close` : session.state === "preopen" ? "pre-open, full session" : "closed, next session from the last price";
   const sc = ledger?.wienerScorecard;
+  const lastQ = ok && w!.bands.length ? w!.bands[w!.bands.length - 1].q : null;
 
   return (
-    <div className="rounded border border-border bg-card/40 p-3" data-testid="odte-forward-panel">
+    <div className="rounded border border-border bg-card/40 p-3" data-testid="odte-forward-panel" data-card="odte-forward">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-cyan-300">0DTE Wiener map · {w?.horizon === "next_session" ? "next session" : "today"}</span>
         <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">{data.symbol} · exp {data.expiry} · {sessionLabel}{data.chainStale ? " · chain stale" : ""}</span>
         <AsOfNote asOf={data.chainAsOfMs ?? null} label="chain" />
         <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider ${regime === "indeterminate" ? "border-border text-muted-foreground" : regime === "long_gamma" ? "border-lime-500/40 text-lime-400" : "border-red-500/40 text-red-400"}`} data-testid="odte-regime">
-          {regime === "indeterminate" ? "side of the turning point not determined" : regime === "long_gamma" ? "calmer side: hedging leans against moves" : "bigger-swing side: hedging leans with moves"}
+          {regime === "indeterminate" ? "side not determined" : regime === "long_gamma" ? "calmer side" : "bigger-swing side"}
         </span>
       </div>
 
@@ -383,73 +463,37 @@ export default function OdteForward() {
         </div>
       ) : (
         <>
-          {/* Plain-language read first: what the map says right now, in one sentence, before any chip or chart. */}
-          <div className="mb-2 rounded border border-cyan-400/30 bg-cyan-400/5 px-2 py-1.5 text-xs leading-relaxed" data-testid="odte-plain-read">
-            <span className="font-semibold text-cyan-200">In plain terms: </span>
-            <span className="text-foreground/90">
-              {w!.spot != null ? `${data.symbol} is at ${Math.round(w!.spot)}` : `${data.symbol}`}{w!.horizon === "next_session" ? "; the market is closed, so this is the map for the next session"
-                : session.state === "preopen" ? " (the last price before the open); the session has not started, so this is the map for the full session"
-                : w!.minutesLeft != null ? ` with ${w!.minutesLeft} minutes of the session left` : ""}.
-              If price only wandered at random from here, at the size of move the options market is pricing (about ±{w!.sigmaToClose} points to the close),
-              half of closes would land between {w!.bands[w!.bands.length - 1].q.p25} and {w!.bands[w!.bands.length - 1].q.p75} and
-              four in five between {w!.bands[w!.bands.length - 1].q.p10} and {w!.bands[w!.bands.length - 1].q.p90}.
-              The map has no view on direction: it is the yardstick a real move is measured against, not a forecast.
-            </span>
-            <button type="button" onClick={() => setShowGuide((v) => !v)} aria-expanded={showGuide} data-testid="button-toggle-wiener-guide"
-              className="ml-1 min-h-[28px] rounded border border-border px-2 align-middle text-[11px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground">
-              {showGuide ? "Hide guide" : "How to read this"}
-            </button>
-            {showGuide && (
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] text-muted-foreground" data-testid="odte-wiener-guide">
-                <li><span className="text-foreground/85">Shaded bands on the chart:</span> where price sits at each time under the random-walk assumption. Darkest band holds half of outcomes, the next four in five, the widest 95 in 100. They are ranges at a moment, not paths price will follow.</li>
-                <li><span className="text-foreground/85">The bands start from now:</span> they are redrawn from the current price on every refresh, and today's path so far is the line to their left. They show the range ahead from here, so the chart does not show whether the session has already left this morning's bands.</li>
-                <li><span className="text-foreground/85">Touch by close:</span> the share of random walks that trade at that level at least once before the close. <span className="text-foreground/85">Close above:</span> the share that finish above it. A level 1σ away is touched about one time in three.</li>
-                <li><span className="text-foreground/85">One typical move to the close:</span> one standard deviation of the remaining move, {w!.sigmaSource === "atm_iv" ? "from the 0DTE at-the-money implied volatility" : "from the price of the 0DTE at-the-money straddle (no implied volatility was available)"}. It normally shrinks through the day as time runs out; a rise in implied volatility can offset that.</li>
-                <li><span className="text-foreground/85">Pin, walls, flip:</span> dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.</li>
-                <li><span className="text-foreground/85">Morning odds scorecard:</span> each morning's stated odds are compared after the close with what happened. Until {sc?.minDays ?? 50} days are scored the odds are untested and say so.</li>
-                <li><span className="text-foreground/85">What it leaves out:</span> trend, news, dealer hedging and jumps. Real sessions have fatter tails than this model.</li>
-              </ul>
-            )}
+          {/* The straight read first: where the model puts the close. Every sentence about it is in the Details. */}
+          <div className="mb-2 rounded border border-cyan-400/30 bg-cyan-400/5 px-2.5 py-2" data-testid="odte-plain-read">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">Close range · random walk</div>
+            <div className="font-mono text-lg font-semibold tabular-nums text-foreground" data-testid="odte-close-range">
+              50%: {lastQ!.p25}–{lastQ!.p75} <span className="text-muted-foreground">·</span> 80%: {lastQ!.p10}–{lastQ!.p90}
+            </div>
           </div>
           <div className="mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
             <Chip label="Clock" testId="odte-variance-profile"
-              value={w!.varianceProfile?.source === "empirical" ? `own profile · ${w!.varianceProfile.sessions}d` : "flat"}
-              sub={w!.varianceProfile?.source === "empirical" ? `busiest 5 min ${w!.varianceProfile.peakRatio}x flat; bands only`
-                : /unreadable/.test(w!.varianceProfile?.note ?? "") ? "flat: stored bars unreadable"
-                : w!.varianceProfile ? `flat: ${w!.varianceProfile.sessions} of 10 sessions stored` : "flat: even spread"} />
-            <Chip label="one typical move to the close" testId="odte-em-sigma" value={`±${w!.sigmaToClose}`} sub={w!.sigmaSource === "atm_iv" ? `ATM IV ${data.atmIV}%${w!.sigmaFromStraddle != null ? `; straddle implies ±${w!.sigmaFromStraddle}` : ""}` : "from the ATM straddle (no IV)"} />
-            <Chip label="Expected high left" testId="odte-exp-high" value={`${w!.expected!.high}`} sub="mean of the remaining high" />
-            <Chip label="Expected low left" testId="odte-exp-low" value={`${w!.expected!.low}`} sub="mean of the remaining low" />
-            <Chip label="Expected range left" testId="odte-exp-range" value={`${w!.expected!.range} pts`} sub="mean high minus low" />
-            <Chip label="Pin · walls · flip" testId="odte-walls" value={`${levels.pin ?? "n/a"} · ${levels.putWall ?? "n/a"}–${levels.callWall ?? "n/a"} · ${levels.gammaFlip ?? "n/a"}`} sub={data.netGex != null ? `0DTE net GEX ${fmtUsd(data.netGex)}` : "gamma not priced"} />
+              value={w!.varianceProfile?.source === "empirical" ? `own profile · ${w!.varianceProfile.sessions}d` : "flat"} />
+            <Chip label="Typical move" testId="odte-em-sigma" value={`±${w!.sigmaToClose}`} />
+            <Chip label="Expected high left" testId="odte-exp-high" value={`${w!.expected!.high}`} />
+            <Chip label="Expected low left" testId="odte-exp-low" value={`${w!.expected!.low}`} />
+            <Chip label="Expected range left" testId="odte-exp-range" value={`${w!.expected!.range} pts`} />
+            <Chip label="Pin · walls · flip" testId="odte-walls" value={`${levels.pin ?? "n/a"} · ${levels.putWall ?? "n/a"}–${levels.callWall ?? "n/a"} · ${levels.gammaFlip ?? "n/a"}`} />
           </div>
 
-          {proj && (() => {
-            const next = w!.horizon === "next_session";
-            const day = next ? "the next session's" : "today's";
-            const from = session.state === "intraday" ? "now" : "the last price";
-            const sgn = (g: number) => `${g >= 0 ? "+" : "−"}${Math.abs(g).toFixed(1)} pts vs ${from}`;
-            return (
-            <div className="mb-2 rounded border border-border/60 p-2 text-[11px] leading-relaxed" data-testid="odte-projected-close">
-              <div className="font-semibold uppercase tracking-[0.14em] text-muted-foreground">Centre of the close · three reads</div>
-              <ul className="mt-1 space-y-0.5 font-mono">
-                <li data-testid="odte-proj-walk"><span className="text-cyan-300">━ random walk</span> {Math.round(proj.walk)} <span className="font-sans text-muted-foreground">(no drift, so the centre is the current price by construction; the shaded bands are the spread around it)</span></li>
+          {proj && (
+            <div className="mb-2 rounded border border-border/60 p-2 text-[12px]" data-testid="odte-projected-close">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Centre of the close</div>
+              <ul className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 font-mono sm:grid-cols-3">
+                <li data-testid="odte-proj-walk"><span className="text-cyan-300">━ random walk</span> {Math.round(proj.walk)}</li>
                 <li data-testid="odte-proj-implied"><span className="text-amber-300">╌ options chain</span> {proj.implied
-                  ? <>{Math.round(proj.implied.end)} <span className="font-sans text-muted-foreground">({sgn(proj.implied.gap)}
-                      {proj.implied.forwardGap != null ? `, of which ${proj.implied.forwardGap >= 0 ? "+" : "−"}${Math.abs(proj.implied.forwardGap).toFixed(1)} pts is the chain's forward sitting away from the last index print` : ""}
-                      {proj.implied.withinGrid ? "; under half a strike, so no lean is readable" : ""}; median of the settle distribution priced in {day} options; only the end point is read, the dashed line to it is drawn straight
-                      {proj.implied.draw ? "" : "; no line outside the live session, where the index print is not live"})</span></>
-                  : <span className="font-sans text-muted-foreground">{proj.impliedWhy}; no line is drawn</span>}</li>
+                  ? <>{Math.round(proj.implied.end)} <span className="font-sans text-[11px] text-muted-foreground">priced{proj.implied.withinGrid ? " · no lean readable" : ""}</span></>
+                  : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}</li>
                 <li data-testid="odte-proj-dealer"><span className="text-pink-300">┅ dealer rules</span> {proj.dealer
-                  ? <>{Math.round(proj.dealer.end)} <span className="font-sans text-muted-foreground">({sgn(proj.dealer.gap)}; rules of thumb on dealer positioning, a heuristic, not graded{showOverlay ? "" : "; line switched off"})</span></>
-                  : <span className="font-sans text-muted-foreground">{proj.dealerWhy}; no line is drawn</span>}</li>
+                  ? <>{Math.round(proj.dealer.end)} <span className="font-sans text-[11px] text-muted-foreground">rule of thumb</span></>
+                  : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}</li>
               </ul>
-              <div className="mt-1 text-muted-foreground">
-                Each line ends at the middle of one distribution of {day} close, so half of that distribution lies either side of it. A gap between two ends is the distance between those centres; it includes any distance between the chain's forward and the last index print, and under half a strike it is not a reading. None of them is a forecast, and the scorecard below grades only the random walk's odds.
-              </div>
             </div>
-            );
-          })()}
+          )}
           <div
             ref={wrapRef}
             className="bc-chart relative touch-pan-y select-none"
@@ -459,6 +503,8 @@ export default function OdteForward() {
             onTouchMove={(e) => onMove(e.touches[0]?.clientX)}
             onTouchEnd={() => setHoverMin(null)}
             data-testid="odte-cone"
+            data-no-swipe
+            data-word-budget="data"
             role="group"
             aria-label="Today's path so far, the Wiener model's percentile bands to the close, and the projected close lines"
           >
@@ -478,7 +524,7 @@ export default function OdteForward() {
             )}
           </div>
 
-          <div className="mt-1 flex flex-wrap gap-2">
+          <div className="mt-1 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setShowLevels((v) => !v)} aria-expanded={showLevels} data-testid="button-toggle-levelmap"
               className="min-h-[44px] rounded border border-border px-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground">
               {showLevels ? "Hide level odds" : "Show level odds"}
@@ -487,18 +533,13 @@ export default function OdteForward() {
               className="min-h-[44px] rounded border border-border px-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground">
               {showOverlay ? "Hide dealer line" : "Show dealer line (heuristic)"}
             </button>
+            {showOverlay && (
+              <span className="text-[11px] text-pink-300/90" data-testid="odte-overlay-note">dealer line: rule of thumb, not graded</span>
+            )}
           </div>
-          <div className="mt-1 text-[11px] text-muted-foreground" data-testid="odte-close-range">
-            Model close: 50% between {w!.bands[w!.bands.length - 1].q.p25} and {w!.bands[w!.bands.length - 1].q.p75}; 80% between {w!.bands[w!.bands.length - 1].q.p10} and {w!.bands[w!.bands.length - 1].q.p90}; 95% between {w!.bands[w!.bands.length - 1].q.p025} and {w!.bands[w!.bands.length - 1].q.p975}.
-          </div>
-          {showOverlay && (
-            <div className="mt-1 text-[11px] text-pink-300/90" data-testid="odte-overlay-note">
-              Pink dotted line: {data.pathBasis ?? "dealer-positioning rules of thumb"}. Not part of the Wiener baseline and not graded.
-            </div>
-          )}
 
           {showLevels && (
-            <div className="mt-2 overflow-x-auto" data-testid="odte-level-map">
+            <div className="mt-2 overflow-x-auto" data-testid="odte-level-map" data-word-budget="data">
               <table className="w-full text-[11px] font-mono lg:w-auto lg:[&_td]:pr-6 lg:[&_th]:pr-6">
                 <thead className="text-muted-foreground">
                   <tr className="text-left">
@@ -521,43 +562,41 @@ export default function OdteForward() {
                   ))}
                 </tbody>
               </table>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">odds: random-walk model</div>
             </div>
           )}
 
-          <div className="mt-2 rounded border border-border/60 p-2 text-[11px]" data-testid="odte-wiener-scorecard">
-            <div className="font-mono uppercase tracking-wider text-muted-foreground">Morning odds scorecard</div>
+          {/* The record: the count always beside the score. The buckets and the rule are in the Details. */}
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[12px]" data-testid="odte-wiener-scorecard">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Morning odds scorecard</span>
             {!sc ? (
-              <div className="text-muted-foreground">Scorecard unavailable: the settle ledger did not answer.</div>
+              <span className="text-muted-foreground">unavailable</span>
             ) : sc.days === 0 ? (
-              <div className="text-muted-foreground">No scored days yet. Each session's morning map (the first map after the open) has its odds scored after the close; the odds stay untested until {sc.minDays} days are scored.</div>
+              <span className="text-amber-300/90">untested · n=0 days</span>
             ) : (
-              <>
-                <div className={sc.tested ? "text-foreground" : "text-amber-300/90"}>
-                  {sc.days} scored day{sc.days === 1 ? "" : "s"}{sc.tested ? "" : ` of ${sc.minDays} needed: untested`} · touch Brier {sc.touch.brier ?? "n/a"} vs {sc.touch.brierBaseRate ?? "n/a"} for always stating the base rate (lower is better)
-                </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
-                  {sc.touch.buckets.filter((b) => b.n > 0).map((b) => (
-                    <span key={b.lo}>{Math.round(b.lo * 100)}–{Math.round(b.hi * 100)}%: said {pct(b.stated ?? 0)}, happened {pct(b.observed ?? 0)} (n {b.n})</span>
-                  ))}
-                </div>
-              </>
+              <span className={sc.tested ? "font-mono text-foreground" : "font-mono text-amber-300/90"}>
+                touch Brier {sc.touch.brier ?? "n/a"} vs {sc.touch.brierBaseRate ?? "n/a"} base · n={sc.days} days{sc.tested ? "" : ` · untested (${sc.minDays} needed)`}
+              </span>
             )}
           </div>
-
-          <div className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground" data-testid="odte-wiener-method">
-            {w!.model}. Bands are percentiles of the price at each time, not paths. Touch = trading at the level at least once before the close (exact for this model). {w!.caveats.join("; ")}.
-          </div>
-          <div className="mt-1.5 rounded border border-amber-400/30 bg-amber-400/5 px-2 py-1.5 text-[11px] leading-relaxed" data-testid="odte-implied-close">
-            <span className="font-semibold uppercase tracking-[0.14em] text-amber-300/90">Chain's own settle distribution</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[12px]" data-testid="odte-implied-close">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-amber-300/90">Chain's own settle</span>
             {data.impliedClose?.state === "ok" && data.closeComparison ? (
-              <>
-                <span className="text-foreground/85"> (amber outline beside the plot on wide screens): {data.closeComparison.text}</span>
-                <span className="text-muted-foreground"> Read from {data.impliedClose.diagnostics.strikes} strikes with two-sided mids{data.impliedClose.diagnostics.clipped ? `, ${data.impliedClose.diagnostics.clipped} butterflies clipped at zero` : ""}{((data.impliedClose.diagnostics.lowTail ?? 0) + (data.impliedClose.diagnostics.highTail ?? 0)) > 0.1 ? `; ${Math.round(((data.impliedClose.diagnostics.lowTail ?? 0) + (data.impliedClose.diagnostics.highTail ?? 0)) * 100)}% of the mass lies beyond the readable strikes and is placed just past them` : ""}; {data.impliedClose.method}.</span>
-              </>
+              <span className="font-mono text-foreground/85">±{data.impliedClose.sigma} vs walk ±{w!.sigmaToClose} · {Math.round(data.closeComparison.pAboveSpotImplied * 100)}% above price <span className="font-sans text-[11px] text-muted-foreground">priced</span></span>
             ) : (
-              <span className="text-muted-foreground"> not readable: {data.impliedClose?.reason ?? "no chain mids"}. Nothing is drawn in its place.</span>
+              <span className="text-muted-foreground">not readable: {data.impliedClose?.reason ?? "no chain mids"}. Nothing is drawn in its place.</span>
             )}
           </div>
+          {fx && (
+            <CardDetails id="odte-forward" lines={fx.details} className="mt-2">
+              <div>
+                <div className="font-medium text-foreground/85">How to read this</div>
+                <ul className="mt-1 list-disc space-y-1 pl-4" data-testid="odte-wiener-guide">
+                  {fx.guide.map((g, i) => <li key={i}>{g}</li>)}
+                </ul>
+              </div>
+            </CardDetails>
+          )}
         </>
       )}
     </div>

@@ -1,6 +1,6 @@
 # Batcave checkpoint
 
-Updated: 2026-12-07 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
+Updated: 2026-12-08 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
 
 
 
@@ -3846,3 +3846,12 @@ Open owner decisions:
 - An older SPY scenario chart on the Models tab still uses desk jargon ("Put Wall", "Gamma Flip", "FLUSH LOWER").
 - The strip above the Signals card still has the old look.
 - The chain chip reads "2026-12-07 chain" instead of a full date.
+
+## 2026-12-08: straight alpha on Heatseeker (owner, 12:52 AM ET)
+
+- Objective: Heatseeker shows only the straight read per card; every explanation is in one closed Details per card
+  and in the tab's "Copy for AI" text. Rule and pattern: docs/MASTER_FIX_LIST.md, section of that date.
+- Evidence and tests: tests/quant/ai-context.test.ts; CI Part C word budget (40 per card at 390 px) in
+  tests/ux/phone-layout-scan.mjs, measured on the base build too. Result in the pull request.
+- Risks: not seen on a real phone or with live prices; CI draws the sample edition only.
+- Next step: apply the same pattern to Signals.

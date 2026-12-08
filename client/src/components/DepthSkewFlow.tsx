@@ -1,4 +1,3 @@
-import EdgeInfo from "@/components/EdgeInfo";
 /**
  * DepthSkewFlow.tsx — three synchronized real-time views of the 0DTE chain
  *   1. Depth    — call OI vs put OI per strike (bipolar horizontal DOM)
@@ -33,7 +32,13 @@ import {
 } from "recharts";
 import { Layers, TrendingUpIcon, Waves } from "lucide-react";
 
+import EdgeInfo from "@/components/EdgeInfo";
 import AsOfNote from "@/components/AsOfNote";
+import CardDetails from "@/components/CardDetails";
+import { useAiCard } from "@/components/AiContext";
+import { edgeInfoLines } from "@/components/EdgeInfo";
+import { cleanLines } from "@shared/aiContext";
+import { etTimeLabel } from "@shared/etTime";
 import { livePoll, pacedInterval } from "@/lib/pollInterval";
 // ─── Types (mirror server payloads) ─────────────────────────────────────────
 interface HeatseekerStrike {
@@ -229,6 +234,33 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
     [flowData],
   );
 
+  // Straight alpha (owner, 2026-12-08): the card shows the mode, its three figures and the chart; the blurbs and
+  // the definitions behind the short labels are its Details and go into the tab's "Copy for AI" text.
+  const dsfDetails = cleanLines([
+    "Depth: open interest by strike — where liquidity lives.",
+    "Skew: IV smirk across strikes — put vs call volatility pricing. ATM smirk is put IV minus call IV at the strike nearest the price, in percentage points (pp).",
+    "Flow: live buy vs sell notional, tick-rule classified, from the 0DTE tracker ($SPX nearest expiry). Buys fire near ask, sells near bid; mid prints are excluded from net. Net flow is in dollars as of the last poll.",
+    "PCR (OI) is put open interest over call open interest across the strikes shown; unavailable when the chain did not return strikes or call OI is 0.",
+    heatUnavailable && "Heatseeker chain unavailable (Schwab did not return strikes). Nothing is shown in place of the data.",
+  ]);
+  useAiCard(heat.isLoading ? null : {
+    id: "heat-depth-skew-flow", order: 70, title: `Depth · Skew · Flow · ${heat.data?.symbol ?? symbol ?? ""} ${dteLabel}`.trim(),
+    read: heatUnavailable ? "chain unavailable" : `Call OI ${fmtK(totalCallOI)}, put OI ${fmtK(totalPutOI)}, PCR (OI) ${pcrOI == null ? "unavailable" : pcrOI.toFixed(2)}.`,
+    readAt: heat.data?.asOf ? etTimeLabel(heat.data.asOf) : null,
+    states: cleanLines([heatUnavailable ? "chain unavailable" : null, mode === "flow" && flowData.length === 0 ? "no classified tick prints yet" : null]),
+    figures: [
+      { label: "Call OI", value: heatUnavailable ? "unavailable" : fmtK(totalCallOI) },
+      { label: "Put OI", value: heatUnavailable ? "unavailable" : fmtK(totalPutOI) },
+      { label: "PCR (OI)", value: pcrOI == null ? "unavailable" : pcrOI.toFixed(2) },
+      { label: "ATM call IV", value: fmtPct(atmStrike?.callIV) },
+      { label: "ATM put IV", value: fmtPct(atmStrike?.putIV) },
+      { label: "ATM smirk (P−C, pp = percentage points)", value: atmSkew != null ? `${atmSkew.toFixed(2)}pp` : "—" },
+      ...(tracker.data ? [{ label: "Net flow ($, last poll)", value: fmtDollars(flowNet) }, { label: "Active strikes", value: String(flowData.length) }] : []),
+      { label: "Spot", value: spot != null ? spot.toFixed(2) : "—" },
+    ],
+    details: [...dsfDetails, ...edgeInfoLines("depth-skew-flow")],
+  });
+
   if (heat.isLoading) {
     return (
       <Card data-testid="depth-skew-flow-loading">
@@ -264,19 +296,16 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
   };
 
   return (
-    <Card data-testid="depth-skew-flow">
+    <Card data-testid="depth-skew-flow" data-card="heat-depth-skew-flow">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               {modeMeta[mode].icon}
-              {modeMeta[mode].label} · {heat.data?.symbol} {mode === "flow" ? "0DTE tracker ($SPX nearest expiry)" : dteLabel}
+              {modeMeta[mode].label} · {heat.data?.symbol} {mode === "flow" ? "0DTE tracker" : dteLabel}
               <EdgeInfo id="depth-skew-flow" />
               <AsOfNote asOf={mode === "flow" ? tracker.data?.asOf : heat.data?.asOf} />
             </CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {modeMeta[mode].blurb}
-            </p>
           </div>
 
           {/* Mode toggle */}
@@ -330,7 +359,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
                 tone="emerald"
               />
               <Stat
-                label="ATM smirk (P−C, pp = percentage points)"
+                label="ATM smirk"
                 value={atmSkew != null ? `${atmSkew.toFixed(2)}pp` : "—"}
                 tone={
                   atmSkew == null
@@ -347,7 +376,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
           {mode === "flow" && (
             <>
               <Stat
-                label="Net flow ($, last poll)"
+                label="Net flow"
                 value={fmtDollars(flowNet)}
                 tone={flowNet > 0 ? "emerald" : flowNet < 0 ? "rose" : "muted"}
               />
@@ -373,13 +402,13 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
       </CardHeader>
 
       <CardContent>
-        <div className="h-80">
+        <div className="h-80" data-word-budget="data">
           {heatUnavailable && mode !== "flow" && (
             <div
               className="flex h-full items-center justify-center rounded-md border border-border/60 bg-muted/10 text-xs text-muted-foreground"
               data-testid="depth-skew-flow-unavailable"
             >
-              Heatseeker chain unavailable (Schwab did not return strikes). Nothing is shown in place of the data.
+              chain unavailable
             </div>
           )}
           {mode === "depth" && !heatUnavailable && (
@@ -544,14 +573,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
               <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                 <div className="text-center">
                   <Waves className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                  <p>
-                    Monitoring the 0DTE tracker ($SPX nearest expiry) — no classified tick prints yet.
-                    <br />
-                    <span className="text-xs opacity-70">
-                      Buys fire near ask, sells near bid; mid prints are
-                      excluded from net.
-                    </span>
-                  </p>
+                  <p>no classified tick prints yet</p>
                 </div>
               </div>
             ) : (
@@ -635,6 +657,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
               </ResponsiveContainer>
             ))}
         </div>
+        <CardDetails id="heat-depth-skew-flow" lines={dsfDetails} className="mt-3" />
       </CardContent>
     </Card>
   );

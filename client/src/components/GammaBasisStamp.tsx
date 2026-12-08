@@ -6,8 +6,8 @@
 // (phones have no hover); the title repeats them for the desktop.
 import { OI_BASIS_SHORT, OI_BASIS_TOOLTIP, WEIGHTING_DIFFERS_TEXT, oiStampText, type GammaWeighting, type OiBasis } from "@shared/gammaBasis";
 
-/** The short visible reason beside the chip. */
-function oiReason(oiBasis: OiBasis | null | undefined): string {
+/** The short visible reason beside the chip (also written into the Heatseeker card's AI context). */
+export function oiReason(oiBasis: OiBasis | null | undefined): string {
   if (!oiBasis) return "this response does not state it";
   if (oiBasis.postingPending) return OI_BASIS_SHORT; // the chip already says the posting may be pending
   const extra = (oiBasis.note ?? "").replace(OI_BASIS_TOOLTIP, "").trim();

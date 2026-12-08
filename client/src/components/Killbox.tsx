@@ -19,7 +19,11 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import LivenessBadge from "@/components/LivenessBadge";
 import DataAgeChip from "@/components/DataAgeChip";
-import GammaBasisStamp from "@/components/GammaBasisStamp";
+import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
+import CardDetails from "@/components/CardDetails";
+import { useAiCard } from "@/components/AiContext";
+import { cleanLines } from "@shared/aiContext";
+import { oiStampText } from "@shared/gammaBasis";
 
 type Greek = "gex" | "vanna" | "charm" | "vomma" | "zomma";
 
@@ -128,8 +132,29 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
     return Math.max(0, ...visible.map(p => Math.abs(p.exposure)));
   }, [visible]);
 
+  // Straight alpha (owner, 2026-12-08): the key levels, the stability read and the chart stay; the inputs line,
+  // the dealer assumption, the lens units and the stamp's reasons are the Details and the tab's AI text.
+  const oiBasis = (data as any)?.oiBasis ?? null;
+  const oiFlag = data && (!oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null);
+  const kbDetails = cleanLines([
+    data?.flipInputs?.label && `γ flip inputs: ${data.flipInputs.label}. Heatseeker's flip uses one expiry, so the two can differ.`,
+    "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.",
+    "Stability runs from short-γ near spot (left) to long-γ near spot (right); the wall-to-wall range is put wall to call wall.",
+    `Lenses: ${GREEK_LENSES.map((l) => `${l.label} = ${l.sub}`).join("; ")}.`,
+    "The chart shows strikes within ±2.5% of spot (at most 40, nearest first); the ranked list is the 10 largest by size in the chosen lens.",
+    data && `${oiStampText(oiBasis)}: ${oiReason(oiBasis)}.`,
+  ]);
+  useAiCard(data ? {
+    id: "killbox", order: 30, title: `Killbox · ${symbol} · dealer positioning (model)`,
+    read: `Call wall ${levels?.callWall ?? "n/a"}, put wall ${levels?.putWall ?? "n/a"}, γ flip ${levels?.gammaFlip != null ? levels.gammaFlip.toFixed(0) : "n/a"}; stability ${(data.stability * 100).toFixed(0)}/100 (${data.stability > 0.65 ? "long-γ near spot" : data.stability < 0.35 ? "short-γ near spot" : "mixed"}).`,
+    readAt: data.asOf ? etTimeLabel((data as any).chainAsOfMs ?? data.asOf) : null,
+    states: cleanLines([data.weightMode && data.weightMode !== "oi" ? (data.weightMode === "volume" ? "vol-weighted (OI stale)" : "hybrid") : null, data.dataState === "no_iv" ? "dealer book cannot be priced" : null, oiFlag, "dealer side assumed"]),
+    figures: ranked.map((p) => ({ label: `${GREEK_LENSES.find((l) => l.key === greek)?.label ?? greek} ${p.strike}`, value: String(Math.round(p.exposure)) })),
+    details: kbDetails,
+  } : null);
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-card="killbox">
       {/* Header — title + lens + freshness */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-baseline gap-2">
@@ -154,9 +179,7 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
         </div>
       </div>
 
-      {data && (
-        <GammaBasisStamp oiBasis={(data as any).oiBasis ?? null} weighting={(data as any).weighting ?? null} testId="killbox-gamma-basis" />
-      )}
+      {oiFlag && <span className="inline-block rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300">{oiFlag}</span>}
 
       {/* Key levels strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded border border-border bg-card/40 p-2">
@@ -188,11 +211,6 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
           color={GAMMA_FLIP}
         />
       </div>
-      {data?.flipInputs?.label && (
-        <div className="px-1 font-mono text-[11px] text-muted-foreground" data-testid="killbox-flip-inputs">
-          γ flip inputs: {data.flipInputs.label}. Heatseeker's flip uses one expiry, so the two can differ.
-        </div>
-      )}
 
       {/* Stability gauge */}
       {data && (
@@ -220,7 +238,6 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
               }`}
             >
               <span className="text-[11px] font-mono font-bold">{l.label}</span>
-              <span className="text-[11px] uppercase tracking-wider opacity-70">{l.sub}</span>
             </button>
           );
         })}
@@ -258,6 +275,9 @@ export default function Killbox({ symbol = "$SPX" }: { symbol?: string }) {
           activeGreek={greek}
         />
       )}
+      <CardDetails id="killbox" lines={kbDetails}>
+        {data && <GammaBasisStamp oiBasis={(data as any).oiBasis ?? null} weighting={(data as any).weighting ?? null} testId="killbox-gamma-basis" />}
+      </CardDetails>
     </div>
   );
 }
@@ -334,9 +354,7 @@ function StabilityGauge({
         <span>short-γ near spot</span>
         <span>long-γ near spot</span>
       </div>
-      <div className="mt-1 text-[11px] text-muted-foreground" data-testid="killbox-dealer-assumption">
-        Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.
-      </div>
+      <div className="mt-1 font-mono text-[11px] text-muted-foreground" data-testid="killbox-dealer-assumption">dealer side assumed · heuristic</div>
     </div>
   );
 }

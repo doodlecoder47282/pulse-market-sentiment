@@ -12,6 +12,10 @@
 //                   price, so one shared label carries NEAREST, and the move priced to an expiry 21 days before
 //                   the chart's last date, so the expiry-gap note is drawn. Both are asserted, and the
 //                   screenshot's chart area is checked for drawn pixels (it came out black on 2026-12-07).
+//   Part C (gate)   Heatseeker at 390 px with every card's Details closed: each card at most CARD_WORD_BUDGET (40)
+//                   words (shared/aiContext.ts), printed per card; 1232 px and the base build (BASE_DEMO) measured
+//                   for the before and after, with screenshots (SCAN_OUT/24-heatseeker-*.png). "Copy for AI" holds
+//                   every card on screen.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -20,6 +24,7 @@ import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
+import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
 
 const base = process.env.DEMO_BASE;
 const OUT = process.env.SCAN_OUT || "rep/demo";
@@ -279,6 +284,105 @@ try {
   if (!ok) failed = true;
   await ctx.close();
 } catch (e) { failed = true; console.log("FAIL models path chart at 390px (3-month view): " + String((e && e.message) || e).split("\n")[0]); }
+
+// ── Part C: Heatseeker, words per card with every Details closed ──────────
+// The straight-alpha rule (owner, 2026-12-08; docs/MASTER_FIX_LIST.md): a card shows its read, its key numbers and
+// levels, the read time and honest state chips; everything else is in its one closed Details. This holds the screen
+// to it: on the Heatseeker tab at 390 px, with the tab's own "More detail" sections opened (so every card is drawn)
+// and every card's Details left closed, each card may show at most CARD_WORD_BUDGET words. A word is a token holding
+// a letter (shared/aiContext.ts wordCount): bare prices, ranges and percentages are the data a card is for and are
+// not counted; the data grids, tables and charts marked data-word-budget="data" are not counted either. Tokens
+// with numbers are printed beside the words. Gate: head at 390 px. Also measured: head at 1232 px, and the base
+// build (BASE_DEMO, origin/main) at both widths when it is served, for the before and after; screenshots of each.
+// The Copy for AI button is pressed at 390 px and its text read back from the clipboard: every card must be in it.
+async function heatCards(vp, server, tag) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
+  const p = await ctx.newPage();
+  await p.goto(`${server}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "heatseeker");
+  await p.waitForTimeout(6000);
+  for (let pass = 0; pass < 3; pass++) {
+    const closed = p.locator('[role="tabpanel"][data-state="active"] [data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible');
+    const n = await closed.count().catch(() => 0);
+    if (!n) break;
+    for (let k = 0; k < n; k++) await closed.first().click({ timeout: 5000 }).catch(() => {});
+    await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(2500);
+  }
+  const m = await p.evaluate(() => {
+    const panel = document.querySelector('[role="tabpanel"][data-state="active"]') || document.querySelector("main");
+    const sel = '[data-card], .bc-glass-card, [data-testid="odte-forward-panel"]';
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const all = Array.from(panel.querySelectorAll(sel)).filter(shown);
+    const top = all.filter((el) => !all.some((o) => o !== el && o.contains(el)));
+    const textOf = (root) => {
+      const out = [];
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const el = n.parentElement;
+        if (!el || !n.textContent.trim()) continue;
+        if (el.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]')) continue;
+        if (!shown(el)) continue;
+        out.push(n.textContent);
+      }
+      return out.join(" ").replace(/\s+/g, " ").trim();
+    };
+    const cards = top.map((el) => ({
+      id: el.getAttribute("data-card") || el.getAttribute("data-testid") || "",
+      text: textOf(el),
+      detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length,
+      hasDetails: el.querySelectorAll('[data-testid^="card-details-toggle-"]').length,
+    }));
+    return { cards, panelText: textOf(panel), overflowX: document.documentElement.scrollWidth - innerWidth };
+  });
+  // Words outside any card (the tab headline, the pickers, the section toggles), so a before-and-after counts both.
+  const cardWords = m.cards.reduce((s, c) => s + wordCount(c.text), 0);
+  const rows = m.cards.map((c, i) => ({ id: c.id || `card-${i + 1} "${c.text.slice(0, 32)}"`, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: `${OUT}/24-heatseeker-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
+  let copied = null;
+  const btn = p.locator('[data-testid="ai-context-copy-heatseeker"]').first();
+  if (await btn.count().catch(() => 0)) {
+    await btn.click({ timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    copied = await p.evaluate(() => navigator.clipboard.readText().catch(() => null)).catch(() => null);
+  }
+  await ctx.close();
+  return { rows, outside: Math.max(0, wordCount(m.panelText) - cardWords), panelWords: wordCount(m.panelText), overflowX: m.overflowX, copied };
+}
+const wordRows = {};
+try {
+  const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""]];
+  if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base"], [{ width: 1232, height: 800 }, process.env.BASE_DEMO, "-base"]);
+  for (const [vp, server, tag] of runs) {
+    let r;
+    try { r = await heatCards(vp, server, tag); }
+    catch (e) { console.log(`${tag ? "INFO" : "FAIL"} heatseeker card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (!tag) failed = true; continue; }
+    wordRows[`${vp.width}${tag}`] = r;
+    const over = r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
+    const openD = r.rows.filter((x) => x.detailsOpen > 0);
+    const gate = !tag && vp.width === 390;
+    const ok = r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0;
+    const label = tag ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : (ok ? "PASS" : "INFO");
+    console.log(`${label} heatseeker card words at ${vp.width}px${tag ? " (base, origin/main)" : ""}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.panelWords} words on the tab (${r.outside} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}`);
+    for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  ${x.hasDetails ? "Details" : "no Details"}  [${x.id}] ${x.text.slice(0, 110)}`);
+    if (gate && !ok) failed = true;
+    if (!tag && vp.width === 390) {
+      // The copied text holds every card on screen, with its Details, and nothing claims the desk called an AI.
+      const t = r.copied || "";
+      const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
+      const shownIds = r.rows.map((x) => x.id).filter((id) => ids[id]);
+      const missing = shownIds.filter((id) => !t.includes(ids[id]));
+      const okC = t.length > 500 && missing.length === 0 && /Details \(closed on screen\):/.test(t) && /calls no AI/.test(t);
+      console.log(`${okC ? "PASS" : "FAIL"} heatseeker Copy for AI at 390px: ${t.length} characters, ${(t.match(/^## /gm) || []).length} cards, missing ${JSON.stringify(missing)}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/24-heatseeker-ai-context.txt`, t);
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL heatseeker card words: " + String((e && e.message) || e).split("\n")[0]); }
+writeFileSync(`${OUT}/24-heatseeker-words.json`, JSON.stringify(wordRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 const sweep = [];

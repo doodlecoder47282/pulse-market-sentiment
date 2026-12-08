@@ -1,0 +1,111 @@
+/**
+ * AiContext.tsx — "Copy for AI", one button per tab (straight-alpha rule, owner 2026-12-08).
+ *
+ * Each card on a tab registers its full context (its straight read plus every line it tucks into Details,
+ * figures with their n, rules, read times) with useAiCard. AiContextButton writes all of them out with
+ * shared/aiContext.ts formatAiContext and copies the text to the clipboard, for the owner to paste into their own
+ * AI. The desk calls no AI and sends nothing anywhere: the text is built in the browser and copied, nothing else.
+ *
+ *   <AiContextProvider tab="Heatseeker" expected={[{ id, title, why }]}>  ...cards...  </AiContextProvider>
+ *   useAiCard({ id: "heat-header", title: "Map header", read, readAt, figures, details });
+ *   <AiContextButton />
+ *
+ * `expected` names cards whose panels may not be mounted (a closed section): when one has not registered, the
+ * copied text says it was not read on this screen instead of leaving it out silently.
+ */
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, Copy } from "lucide-react";
+import { formatAiContext, type AiCardContext, type AiCardNotLoaded } from "@shared/aiContext";
+import { etDate } from "@shared/exchangeCalendar";
+import { etTimeLabel } from "@shared/etTime";
+import { defineLevel } from "@shared/levelGlossary";
+
+/** The glossary's definition of each named level, as lines for a card's AI context (what DefineLevel opens on tap). */
+export function definitionLines(labels: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const l of labels) {
+    const d = defineLevel(l);
+    if (!d || seen.has(d.name)) continue;
+    seen.add(d.name);
+    out.push(`Definition, ${d.name.toLowerCase()}: ${d.means} Where the number comes from: ${d.from} What it is not: ${d.not}`);
+  }
+  return out;
+}
+
+interface Registry {
+  tab: string;
+  cards: Map<string, AiCardContext>;
+  expected: AiCardNotLoaded[];
+}
+
+const Ctx = createContext<Registry | null>(null);
+
+export function AiContextProvider({ tab, expected = [], children }: { tab: string; expected?: AiCardNotLoaded[]; children: ReactNode }) {
+  const reg = useRef<Registry>({ tab, cards: new Map(), expected });
+  reg.current.tab = tab;
+  reg.current.expected = expected;
+  return <Ctx.Provider value={reg.current}>{children}</Ctx.Provider>;
+}
+
+/** Register (and keep current) one card's full context. A null card registers nothing. */
+export function useAiCard(card: AiCardContext | null): void {
+  const reg = useContext(Ctx);
+  const key = card ? JSON.stringify(card) : "";
+  const idRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!reg) return;
+    if (idRef.current && (!card || idRef.current !== card.id)) reg.cards.delete(idRef.current);
+    if (card) { reg.cards.set(card.id, card); idRef.current = card.id; } else idRef.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reg, key]);
+  useEffect(() => () => { if (reg && idRef.current) reg.cards.delete(idRef.current); }, [reg]);
+}
+
+/** The tab's text as it would be copied now (also used by the copy button). */
+export function useAiContextText(): () => string {
+  const reg = useContext(Ctx);
+  return useMemo(() => () => {
+    if (!reg) return "";
+    const now = Date.now();
+    return formatAiContext({ tab: reg.tab, copiedAt: `${etTimeLabel(now)} on ${etDate()}`, cards: [...reg.cards.values()], notLoaded: reg.expected });
+  }, [reg]);
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok;
+  } catch { return false; }
+}
+
+export function AiContextButton({ testId, className = "" }: { testId: string; className?: string }) {
+  const build = useAiContextText();
+  const [state, setState] = useState<"ok" | "fail" | null>(null);
+  const [chars, setChars] = useState<number | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    const t = setTimeout(() => setState(null), 4000);
+    return () => clearTimeout(t);
+  }, [state]);
+  const onCopy = async () => {
+    const text = build();
+    setChars(text.length);
+    setState((await copyText(text)) ? "ok" : "fail");
+  };
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      data-testid={testId}
+      data-ai-chars={chars ?? undefined}
+      title="Copies every card on this tab, with what its Details hold, as text for your own AI. The desk calls no AI."
+      className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-border/40 bg-card/40 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground ${className}`}
+    >
+      {state === "ok" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+      {state === "ok" ? "Copied" : state === "fail" ? "Copy blocked" : "Copy for AI"}
+    </button>
+  );
+}
