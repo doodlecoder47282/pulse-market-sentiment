@@ -1,0 +1,7 @@
+UX audit: tablet-portrait, tablet-landscape, tablet-13-landscape x signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto
+tablet-portrait tabs visible after gates: true
+tablet-landscape tabs visible after gates: true
+tablet-13-landscape tabs visible after gates: true
+ux audit done 39
+UX scorecard: {"tablet-portrait":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":0,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":2,"cls":0,"clsLoad":0,"tabSwitchMs":122,"answerMs":210},"tabsWithoutAnswer":[],"tabsMeasured":12},"tablet-landscape":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":2,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":3,"cls":0,"clsLoad":0,"tabSwitchMs":188,"answerMs":251},"tabsWithoutAnswer":[],"tabsMeasured":12},"tablet-13-landscape":{"docOverflowX":0,"clippedText":0,"offscreen":0,"overlappingText":0,"overlappingSvgText":0,"tapTargetsUnder24":2,"pageErrorsExcluding503":0,"worstTab":{"textUnder10px":3,"contrastFailures":3,"cls":0,"clsLoad":0,"tabSwitchMs":172,"answerMs":319},"tabsWithoutAnswer":[],"tabsMeasured":12}}
+UX budget: all checks pass

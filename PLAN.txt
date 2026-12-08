@@ -1,0 +1,19 @@
+mode: full (a changed file is shared or unmapped)
+tabs swept: signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto
+always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, Heatseeker word budget (Part C), unusual-activity rows and Models chart (Parts A, A2), chart levels
+tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots
+shards: demo-features, demo-glass, demo-bare, demo-api-scan, phone-heatseeker, phone-signals, phone-models, phone-sweep, ux-phones, ux-tablets, ux-desktop
+changed files vs origin/main (13):
+  client/index.html: not mapped to a tab -> full
+  client/src/components/Heatseeker.tsx: heatseeker
+  client/src/components/LiveOdteTracker.tsx: signals, heatseeker, regime
+  client/src/components/OdteForward.tsx: heatseeker
+  client/src/components/ThemeContext.tsx: shell (header, nav, shared UI, styles) -> full
+  client/src/components/TradeDesk.tsx: tradedesk
+  client/src/components/models/ModelPathChart.tsx: models
+  client/src/index.css: shell (header, nav, shared UI, styles) -> full
+  shared/glass.ts: shell (header, nav, shared UI, styles) -> full
+  tests/quant/heat-regime-sections.test.ts: no tab (docs or unit tests)
+  tests/quant/liquid-glass-sections.test.ts: no tab (docs or unit tests)
+  tests/quant/models-fractal.test.ts: no tab (docs or unit tests)
+  tests/ux/phone-layout-scan.mjs: not mapped to a tab -> full

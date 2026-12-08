@@ -1,0 +1,372 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Heatseeker. Copied at 10:19 AM ET on 2026-12-08. Cards: 9.
+
+## Tab headline
+Read: 0DTE · SPX 7,319 · ceiling 7,340 · turning point 7,335 · no floor within 2% · bigger-swing side (in the model)
+Read at: 10:18 AM ET
+Details (closed on screen):
+- Trend-or-chop model: strong trend. In the model, estimated dealer hedging tends to add to moves, in either direction (descriptive, no edge claimed).
+- Dealer exposure by strike for the selected expiry (GEX, DEX, vanna, charm), from the Schwab chain.
+- The 0DTE map: 1-sigma bands to the close from the same-day straddle, with the chain's implied close beside it.
+- 0DTE alerts post to Discord 9:45-15:45 ET on level breaks and gamma flips.
+- Live 0DTE option scanner — Greeks, hot strikes, sticky zones, real-time.
+
+## Map header · $SPX · 0DTE · exp Dec 8, 2026
+Read: $SPX 7319.28. Calming above 7340; turning point 7335 (same as Signals); bigger-swing below 7300.
+Read at: 10:19 AM ET
+Data state: badge: SAMPLE; chain chip: ok · chain 17s at 10:19 AM ET (chain read 10:19 AM ET); sign depends on the dealer assumption
+Figures:
+- Price: 7319.28
+- Largest calming level above: 7340
+- Turning point: 7335 [same as Signals]
+- Largest bigger-swing level below: 7300
+- Net GEX (full expiry, $ per 1%): -17.23B
+- Net DEX: 44.45B
+- Net Vanna ($ per vol pt, ±window): 478.8M
+- Net Charm ($ per day, ±window): -2.59B
+Details (closed on screen):
+- Net GEX (full expiry, $ per 1%): -17.23B.
+- Net DEX: 44.45B.
+- Net Vanna ($ per vol pt, ±window): 478.8M. Net Charm ($ per day, ±window): -2.59B.
+- Expiry Dec 8, 2026 (0DTE).
+- Largest calming level above 7340: the strike at or above the price with the largest net GEX above zero (call minus put gamma exposure on open interest, $ per 1% move), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond. None is named when no strike there is above zero. Not the Signals ceiling.
+- Largest bigger-swing level below 7300: the strike at or below the price with the most negative net GEX, among the same strikes. None is named when no strike there is below zero. Not the Signals floor.
+- Turning point 7335 · same as the Signals card (Today). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.
+- cum-strike 7260: secondary reference only: first strike where cumulative per-strike GEX at today's spot changes sign. Not the gamma flip.
+- Flip and Net GEX inputs: OI-weighted, single expiry 2026-12-08 (0 DTE), naive dealer convention (long calls, short puts). Net GEX covers every strike of this expiry (displayed window: -17.24B). The dealer gamma structure panel on Signals and the 45-day turning point on the Models pivot chart use every expiry out to 45 days, so theirs is a different level.
+- Dealer-positioning assumption (Schwab has no open/close or customer-type data): naive: dealers long calls, short puts (SqueezeMetrics): net GEX -17.23B, flip 7335 | dealers short calls and puts (customers net long both): net GEX -63.17B, flip none in range | dealers flat calls, short puts: net GEX -40.20B, flip none in range | dealers long calls and puts (customers write both): net GEX 63.17B, flip none in range | dealers long calls, flat puts (customers write half the puts): net GEX 22.97B, flip none in range. short-gamma reading flips if 21% of the dominant side's open interest is misassigned (below the 25% tolerance): treat the long/short gamma call as unconfirmed
+- OI as of the close of Mon 7 Dec: today's trading is not in these figures.
+- Gamma weighting on this tab: weight: open interest (differs by tab).
+- Field manual, what it is: Live per-strike exposures for today's expiry: gamma, delta, vanna, and charm, refreshed all session.
+- Field manual, how to use it: Hide zero-volume strikes to focus. Tap any strike to drill into that contract's live tape and quotes.
+- Field manual, what it does and does not show: The model treats dealer hedging at the heaviest 0DTE gamma strike as pulling price toward it into the close. Closes clustering near heavy strikes on expiry days is documented for stock options (Ni, Pearson and Poteshman 2005), not for SPX 0DTE; how often it happens on a given day, and which way price travels, is not measured here.
+- Field manual, what breaks it: Before the session prints, the chain is empty and every score reads zero — the panel says so instead of faking a rank.
+- Definition, largest calming level above: The strike at or above the price where the positioning in this expiry calms moves the most; a rally can slow there. Where the number comes from: On the Heatseeker map, for the one expiry shown, each strike has a net hedging figure from its open contracts: the call figure minus the put figure. This is the strike at or above the price where that figure is largest and above zero, among strikes within 5% of the price for an expiry today or tomorrow, 7% for one up to two weeks out and 10% beyond that. What it is not: A model: it assumes dealers hold the other side of the open contracts, and a level is a tendency, not a wall the price must respect. It is not the ceiling on the Signals card, which is read from a different map.
+- Definition, turning point: Above this price swings tend to be smaller; below it they tend to be bigger. Where the number comes from: The price where the modelled dealer hedging switches from working against moves to adding to them. What it is not: A model: it assumes dealers hold the other side of the open contracts, and a level is a tendency, not a wall the price must respect.
+- Definition, largest bigger-swing level below: The strike at or below the price where the positioning in this expiry adds to moves the most; a drop into it can speed up. Where the number comes from: On the Heatseeker map, for the one expiry shown, each strike has a net hedging figure from its open contracts: the call figure minus the put figure. This is the strike at or below the price where that figure is furthest below zero, among strikes within 5% of the price for an expiry today or tomorrow, 7% for one up to two weeks out and 10% beyond that. What it is not: A model: it assumes dealers hold the other side of the open contracts, and a level is a tendency, not a wall the price must respect. It is not the floor on the Signals card: the floor is a calming level, and this is the opposite kind.
+
+## Greek heatmap · $SPX · exp Dec 8, 2026
+Read: 147 strikes shown; the row at 7320 is nearest the price.
+Read at: 10:19 AM ET
+Figures:
+- Strike 7685: net GEX 0 (calls 0, puts 0) · DEX 27.1M · Vanna 0 · Charm 228 · OI 119 · Vol 3
+- Strike 7680: net GEX 0 (calls 0, puts 0) · DEX 27.8M · Vanna 0 · Charm 234 · OI 77 · Vol 1
+- Strike 7675: net GEX 0 (calls 0, puts 0) · DEX 21.2M · Vanna 0 · Charm 179 · OI 145 · Vol 3
+- Strike 7670: net GEX 0 (calls 0, puts 0) · DEX 20.5M · Vanna 0 · Charm 173 · OI 88 · Vol 1
+- Strike 7665: net GEX 0 (calls 0, puts 0) · DEX 19.0M · Vanna 0 · Charm 160 · OI 61 · Vol 1
+- Strike 7660: net GEX 0 (calls 0, puts 0) · DEX 24.2M · Vanna 0 · Charm 203 · OI 75 · Vol 1
+- Strike 7655: net GEX 0 (calls 0, puts 0) · DEX 27.8M · Vanna 0 · Charm 234 · OI 100 · Vol 2
+- Strike 7650: net GEX 0 (calls 0, puts 0) · DEX 50.5M · Vanna 0 · Charm 425 · OI 148 · Vol 3
+- Strike 7645: net GEX 0 (calls 0, puts 0) · DEX 21.2M · Vanna 0 · Charm 179 · OI 100 · Vol 3
+- Strike 7640: net GEX 0 (calls 0, puts 0) · DEX 21.2M · Vanna 0 · Charm 179 · OI 76 · Vol 2
+- Strike 7635: net GEX 0 (calls 0, puts 0) · DEX 28.5M · Vanna 0 · Charm 240 · OI 90 · Vol 2
+- Strike 7630: net GEX 0 (calls 0, puts 0) · DEX 17.6M · Vanna 0 · Charm 148 · OI 105 · Vol 2
+- Strike 7625: net GEX 0 (calls 0, puts 0) · DEX 28.5M · Vanna 0 · Charm 240 · OI 94 · Vol 2
+- Strike 7620: net GEX 0 (calls 0, puts 0) · DEX 27.1M · Vanna 0 · Charm 228 · OI 81 · Vol 2
+- Strike 7615: net GEX 0 (calls 0, puts 0) · DEX 15.4M · Vanna 0 · Charm 129 · OI 95 · Vol 2
+- Strike 7610: net GEX 0 (calls 0, puts 0) · DEX 18.3M · Vanna 0 · Charm 154 · OI 76 · Vol 2
+- Strike 7605: net GEX 0 (calls 0, puts 0) · DEX 11.7M · Vanna 0 · Charm 99 · OI 73 · Vol 1
+- Strike 7600: net GEX 0 (calls 0, puts 0) · DEX 48.3M · Vanna 0 · Charm 407 · OI 250 · Vol 6
+- Strike 7595: net GEX -0 (calls 0, puts 0) · DEX 27.1M · Vanna 0 · Charm 228 · OI 74 · Vol 1
+- Strike 7590: net GEX 0 (calls 0, puts 0) · DEX 25.6M · Vanna 0 · Charm 216 · OI 98 · Vol 2
+- Strike 7585: net GEX 0 (calls 0, puts 0) · DEX 13.9M · Vanna 0 · Charm 117 · OI 93 · Vol 2
+- Strike 7580: net GEX 0 (calls 0, puts 0) · DEX 11.0M · Vanna 0 · Charm 92 · OI 90 · Vol 2
+- Strike 7575: net GEX 0 (calls 0, puts 0) · DEX 35.1M · Vanna 0 · Charm 296 · OI 132 · Vol 2
+- Strike 7570: net GEX 0 (calls 0, puts 0) · DEX 22.0M · Vanna 0 · Charm 185 · OI 97 · Vol 3
+- Strike 7565: net GEX 0 (calls 0, puts 0) · DEX 22.7M · Vanna 0 · Charm 191 · OI 111 · Vol 2
+- Strike 7560: net GEX 0 (calls 0, puts 0) · DEX 15.4M · Vanna 0 · Charm 129 · OI 62 · Vol 2
+- Strike 7555: net GEX 0 (calls 0, puts 0) · DEX 24.2M · Vanna 0 · Charm 203 · OI 74 · Vol 2
+- Strike 7550: net GEX 0 (calls 0, puts 0) · DEX 24.9M · Vanna 0 · Charm 210 · OI 177 · Vol 4
+- Strike 7545: net GEX 0 (calls 0, puts 0) · DEX 15.4M · Vanna 0 · Charm 129 · OI 56 · Vol 1
+- Strike 7540: net GEX 0 (calls 0, puts 0) · DEX 26.3M · Vanna 0 · Charm 222 · OI 125 · Vol 4
+- Strike 7535: net GEX 0 (calls 0, puts 0) · DEX 23.4M · Vanna 0 · Charm 197 · OI 94 · Vol 2
+- Strike 7530: net GEX 0 (calls 0, puts 0) · DEX 26.3M · Vanna 0 · Charm 222 · OI 123 · Vol 3
+- Strike 7525: net GEX 0 (calls 0, puts 0) · DEX 20.5M · Vanna 0 · Charm 173 · OI 124 · Vol 3
+- Strike 7520: net GEX 0 (calls 0, puts 0) · DEX 22.7M · Vanna 0 · Charm 191 · OI 102 · Vol 1
+- Strike 7515: net GEX 0 (calls 0, puts 0) · DEX 19.0M · Vanna 0 · Charm 160 · OI 114 · Vol 4
+- Strike 7510: net GEX 0 (calls 0, puts 0) · DEX 22.0M · Vanna 0 · Charm 185 · OI 125 · Vol 3
+- Strike 7505: net GEX 0 (calls 0, puts 0) · DEX 30.0M · Vanna 0 · Charm 253 · OI 95 · Vol 2
+- Strike 7500: net GEX 0 (calls 0, puts 0) · DEX 74.7M · Vanna 0 · Charm 629 · OI 273 · Vol 6
+- Strike 7495: net GEX 0 (calls 0, puts 0) · DEX 36.6M · Vanna 0 · Charm 308 · OI 158 · Vol 4
+- Strike 7490: net GEX 0 (calls 0, puts 0) · DEX 32.2M · Vanna 0 · Charm 271 · OI 132 · Vol 2
+- Strike 7485: net GEX 0 (calls 0, puts 0) · DEX 32.9M · Vanna 0 · Charm 277 · OI 151 · Vol 4
+- Strike 7480: net GEX 0 (calls 0, puts 0) · DEX 24.2M · Vanna 0 · Charm 203 · OI 174 · Vol 5
+- Strike 7475: net GEX 0 (calls 0, puts 0) · DEX 86.4M · Vanna 0 · Charm 727 · OI 245 · Vol 4
+- Strike 7470: net GEX 0 (calls 0, puts 0) · DEX 39.5M · Vanna 0 · Charm 333 · OI 149 · Vol 3
+- Strike 7465: net GEX 0 (calls 0, puts 0) · DEX 54.9M · Vanna 0 · Charm 462 · OI 339 · Vol 9
+- Strike 7460: net GEX 0 (calls 0, puts 0) · DEX 82.0M · Vanna 0 · Charm 690 · OI 399 · Vol 8
+- Strike 7455: net GEX 0 (calls 0, puts 0) · DEX 52.7M · Vanna 0 · Charm 444 · OI 324 · Vol 8
+- Strike 7450: net GEX 0 (calls 0, puts 0) · DEX 164.7M · Vanna 0 · Charm 1.4K · OI 2.2K · Vol 51
+- Strike 7445: net GEX 0 (calls 0, puts 0) · DEX 151.5M · Vanna 0 · Charm 1.3K · OI 659 · Vol 10
+- Strike 7440: net GEX 0 (calls 0, puts 0) · DEX 144.9M · Vanna 0 · Charm 1.2K · OI 621 · Vol 12
+- Strike 7435: net GEX 0 (calls 0, puts 0) · DEX 170.5M · Vanna 0 · Charm 1.4K · OI 918 · Vol 24
+- Strike 7430: net GEX 0 (calls 0, puts 0) · DEX 256.2M · Vanna 0 · Charm 2.2K · OI 999 · Vol 27
+- Strike 7425: net GEX 0 (calls 0, puts 0) · DEX 271.5M · Vanna 0 · Charm 2.3K · OI 1.3K · Vol 36
+- Strike 7420: net GEX 1 (calls 3, puts 2) · DEX 346.2M · Vanna 0 · Charm 2.9K · OI 1.1K · Vol 45
+- Strike 7415: net GEX 24 (calls 46, puts 22) · DEX 390.8M · Vanna 4 · Charm 3.3K · OI 1.7K · Vol 83
+- Strike 7410: net GEX 287 (calls 390, puts 103) · DEX 254.7M · Vanna 40 · Charm 2.1K · OI 1.7K · Vol 132
+- Strike 7405: net GEX 40 (calls 1.3K, puts 1.3K) · DEX 481.6M · Vanna 5 · Charm 4.1K · OI 1.3K · Vol 56
+- Strike 7400: net GEX 5.4K (calls 27.8K, puts 22.4K) · DEX 1.49B · Vanna 667 · Charm 12.3K · OI 4.5K · Vol 332
+- Strike 7395: net GEX 82.7K (calls 106.3K, puts 23.5K) · DEX 311.1M · Vanna 9.4K · Charm -1.4K · OI 2.3K · Vol 153
+- Strike 7390: net GEX 250.5K (calls 409.9K, puts 159.4K) · DEX 488.9M · Vanna 26.4K · Charm -9.2K · OI 2.4K · Vol 275
+- Strike 7385: net GEX 1.0M (calls 2.0M, puts 916.1K) · DEX 742.2M · Vanna 100.3K · Charm -53.9K · OI 3.2K · Vol 346
+- Strike 7380: net GEX 7.0M (calls 8.6M, puts 1.6M) · DEX 391.3M · Vanna 617.1K · Charm -443.9K · OI 3.4K · Vol 559
+- Strike 7375: net GEX 20.2M (calls 31.5M, puts 11.4M) · DEX 939.7M · Vanna 1.6M · Charm -1.4M · OI 4.8K · Vol 1.2K
+- Strike 7370: net GEX 52.4M (calls 76.4M, puts 24.0M) · DEX 773.4M · Vanna 3.8M · Charm -4.1M · OI 4.4K · Vol 726
+- Strike 7365: net GEX 138.5M (calls 183.4M, puts 44.9M) · DEX 642.4M · Vanna 8.8M · Charm -12.2M · OI 4.4K · Vol 1.3K
+- Strike 7360: net GEX 295.3M (calls 397.9M, puts 102.6M) · DEX 736.8M · Vanna 17.0M · Charm -27.5M · OI 5.1K · Vol 1.4K
+- Strike 7355: net GEX 388.4M (calls 709.1M, puts 320.7M) · DEX 1.26B · Vanna 19.7M · Charm -39.8M · OI 5.7K · Vol 1.6K
+- Strike 7350: net GEX 1.56B (calls 2.01B, puts 449.1M) · DEX 1.54B · Vanna 61.5M · Charm -209.6M · OI 8.3K · Vol 2.6K
+- Strike 7345: net GEX 1.39B (calls 1.94B, puts 547.3M) · DEX 1.11B · Vanna 45.9M · Charm -211.4M · OI 5.4K · Vol 2.3K
+- Strike 7340: net GEX 1.79B (calls 3.01B, puts 1.22B) · DEX 1.75B · Vanna 45.7M · Charm -327.1M · OI 6.7K · Vol 2.6K
+- Strike 7335: net GEX 1.13B (calls 1.85B, puts 718.9M) · DEX 901.2M · Vanna 21.7M · Charm -240.3M · OI 3.3K · Vol 1.2K
+- Strike 7330: net GEX -2.94B (calls 929.3M, puts 3.87B) · DEX 2.37B · Vanna -39.3M · Charm 700.0M · OI 5.2K · Vol 1.2K
+- Strike 7325: net GEX -2.06B (calls 1.60B, puts 3.66B) · DEX 2.10B · Vanna -14.2M · Charm 593.4M · OI 5.3K · Vol 2.2K
+- Strike 7320 (at the price): net GEX -2.96B (calls 1.40B, puts 4.36B) · DEX 2.11B · Vanna -2.1M · Charm 1.04B · OI 5.7K · Vol 1.2K
+- Strike 7315: net GEX -3.96B (calls 854.4M, puts 4.81B) · DEX 1.89B · Vanna 20.8M · Charm -1.24B · OI 5.8K · Vol 1.5K
+- Strike 7310: net GEX -1.13B (calls 1.08B, puts 2.21B) · DEX 1.21B · Vanna 12.4M · Charm -306.9M · OI 3.7K · Vol 1.2K
+- Strike 7305: net GEX -2.63B (calls 1.38B, puts 4.01B) · DEX 1.96B · Vanna 43.6M · Charm -632.6M · OI 7.0K · Vol 2.5K
+- Strike 7300: net GEX -4.92B (calls 2.61B, puts 7.54B) · DEX 4.06B · Vanna 106.9M · Charm -1.08B · OI 15.7K · Vol 4.4K
+- Strike 7295: net GEX -843.7M (calls 620.2M, puts 1.46B) · DEX 1.03B · Vanna 22.6M · Charm -170.7M · OI 3.9K · Vol 983
+- Strike 7290: net GEX -1.12B (calls 619.7M, puts 1.74B) · DEX 1.28B · Vanna 35.2M · Charm -211.0M · OI 5.6K · Vol 792
+- Strike 7285: net GEX -360.6M (calls 517.1M, puts 877.7M) · DEX 1.20B · Vanna 13.2M · Charm -61.9M · OI 4.3K · Vol 627
+- Strike 7280: net GEX -425.9M (calls 294.6M, puts 720.5M) · DEX 894.4M · Vanna 17.6M · Charm -68.8M · OI 4.1K · Vol 482
+- Strike 7275: net GEX -311.8M (calls 306.0M, puts 617.8M) · DEX 1.15B · Vanna 14.6M · Charm -45.5M · OI 4.9K · Vol 799
+- Strike 7270: net GEX -199.2M (calls 165.5M, puts 364.7M) · DEX 802.9M · Vanna 10.3M · Charm -27.1M · OI 3.9K · Vol 523
+- Strike 7265: net GEX -150.1M (calls 85.5M, puts 235.6M) · DEX 505.1M · Vanna 8.0M · Charm -21.3M · OI 2.9K · Vol 325
+- Strike 7260: net GEX -28.5M (calls 64.1M, puts 92.6M) · DEX 526.0M · Vanna 1.9M · Charm -2.6M · OI 2.1K · Vol 152
+- Strike 7255: net GEX -1.2M (calls 46.9M, puts 48.1M) · DEX 490.7M · Vanna 368.1K · Charm 1.2M · OI 1.8K · Vol 126
+- Strike 7250: net GEX 1.4M (calls 68.3M, puts 66.8M) · DEX 700.3M · Vanna 474.2K · Charm 3.1M · OI 2.7K · Vol 124
+- Strike 7245: net GEX 7.6M (calls 29.0M, puts 21.4M) · DEX 376.9M · Vanna -256.2K · Charm 2.2M · OI 1.2K · Vol 69
+- Strike 7240: net GEX -5.7M (calls 11.0M, puts 16.8M) · DEX 192.9M · Vanna 464.2K · Charm -442.1K · OI 996 · Vol 41
+- Strike 7235: net GEX -2.3M (calls 13.4M, puts 15.6M) · DEX 211.8M · Vanna 321.6K · Charm 477.7K · OI 1.2K · Vol 40
+- Strike 7230: net GEX 5.1M (calls 10.3M, puts 5.1M) · DEX 215.4M · Vanna -247.9K · Charm 1.3M · OI 699 · Vol 16
+- Strike 7225: net GEX 705.8K (calls 7.5M, puts 6.8M) · DEX 236.0M · Vanna 19.5K · Charm 402.6K · OI 1.0K · Vol 16
+- Strike 7220: net GEX 761.7K (calls 4.5M, puts 3.7M) · DEX 110.8M · Vanna 10.4K · Charm 423.3K · OI 656 · Vol 14
+- Strike 7215: net GEX 979.9K (calls 2.4M, puts 1.4M) · DEX 89.8M · Vanna -44.9K · Charm 272.7K · OI 379 · Vol 6
+- Strike 7210: net GEX 471.5K (calls 1.9M, puts 1.4M) · DEX 54.7M · Vanna -2.6K · Charm 231.1K · OI 400 · Vol 5
+- Strike 7205: net GEX 385.3K (calls 1.1M, puts 719.5K) · DEX 47.4M · Vanna -13.7K · Charm 131.7K · OI 275 · Vol 6
+- Strike 7200: net GEX -3.1M (calls 4.5M, puts 7.6M) · DEX 150.0M · Vanna 355.7K · Charm 16.1K · OI 3.0K · Vol 59
+- Strike 7195: net GEX 702.8K (calls 949.0K, puts 246.3K) · DEX 46.7M · Vanna -41.9K · Charm 179.2K · OI 177 · Vol 4
+- Strike 7190: net GEX 650.3K (calls 907.5K, puts 257.2K) · DEX 34.2M · Vanna -34.6K · Charm 199.0K · OI 193 · Vol 5
+- Strike 7185: net GEX 491.3K (calls 744.9K, puts 253.5K) · DEX 41.6M · Vanna -27.5K · Charm 142.4K · OI 234 · Vol 3
+- Strike 7180: net GEX 1.1M (calls 1.3M, puts 124.2K) · DEX 53.1M · Vanna -67.9K · Charm 327.0K · OI 178 · Vol 4
+- Strike 7175: net GEX 446.0K (calls 650.5K, puts 204.5K) · DEX 40.9M · Vanna -25.3K · Charm 135.6K · OI 263 · Vol 7
+- Strike 7170: net GEX 777.8K (calls 888.6K, puts 110.8K) · DEX 42.2M · Vanna -46.4K · Charm 242.7K · OI 191 · Vol 5
+- Strike 7165: net GEX 303.6K (calls 343.3K, puts 39.8K) · DEX 24.1M · Vanna -19.6K · Charm 86.5K · OI 89 · Vol 3
+- Strike 7160: net GEX 508.6K (calls 538.0K, puts 29.4K) · DEX 28.4M · Vanna -31.7K · Charm 160.9K · OI 87 · Vol 2
+- Strike 7155: net GEX 246.0K (calls 281.4K, puts 35.4K) · DEX 21.9M · Vanna -15.8K · Charm 74.4K · OI 97 · Vol 2
+- Strike 7150: net GEX 732.0K (calls 787.3K, puts 55.3K) · DEX 45.9M · Vanna -45.5K · Charm 245.6K · OI 182 · Vol 4
+- Strike 7145: net GEX 321.7K (calls 340.3K, puts 18.5K) · DEX 29.2M · Vanna -21.5K · Charm 98.5K · OI 85 · Vol 2
+- Strike 7140: net GEX 322.8K (calls 341.4K, puts 18.7K) · DEX 21.8M · Vanna -20.4K · Charm 112.5K · OI 81 · Vol 1
+- Strike 7135: net GEX 169.1K (calls 193.9K, puts 24.7K) · DEX 18.2M · Vanna -11.0K · Charm 56.4K · OI 100 · Vol 2
+- Strike 7130: net GEX 422.2K (calls 437.5K, puts 15.2K) · DEX 30.6M · Vanna -27.1K · Charm 152.2K · OI 93 · Vol 2
+- Strike 7125: net GEX 321.5K (calls 340.9K, puts 19.4K) · DEX 35.0M · Vanna -21.7K · Charm 107.9K · OI 119 · Vol 2
+- Strike 7120: net GEX 286.2K (calls 296.8K, puts 10.6K) · DEX 22.6M · Vanna -18.4K · Charm 107.6K · OI 73 · Vol 2
+- Strike 7115: net GEX 133.2K (calls 143.7K, puts 10.5K) · DEX 16.1M · Vanna -9.0K · Charm 47.0K · OI 67 · Vol 2
+- Strike 7110: net GEX 174.4K (calls 194.3K, puts 19.9K) · DEX 16.0M · Vanna -10.9K · Charm 71.0K · OI 113 · Vol 2
+- Strike 7105: net GEX 220.9K (calls 241.2K, puts 20.3K) · DEX 29.2M · Vanna -14.9K · Charm 81.6K · OI 139 · Vol 4
+- Strike 7100: net GEX 725.7K (calls 777.1K, puts 51.4K) · DEX 69.2M · Vanna -46.4K · Charm 300.3K · OI 360 · Vol 7
+- Strike 7095: net GEX 148.6K (calls 156.4K, puts 7.8K) · DEX 20.4M · Vanna -10.2K · Charm 56.1K · OI 70 · Vol 1
+- Strike 7090: net GEX 126.4K (calls 144.4K, puts 18.0K) · DEX 13.9M · Vanna -7.8K · Charm 56.2K · OI 121 · Vol 2
+- Strike 7085: net GEX 193.8K (calls 202.5K, puts 8.7K) · DEX 28.5M · Vanna -13.4K · Charm 75.5K · OI 90 · Vol 2
+- Strike 7080: net GEX 196.3K (calls 212.4K, puts 16.1K) · DEX 21.9M · Vanna -12.6K · Charm 87.8K · OI 128 · Vol 3
+- Strike 7075: net GEX 246.7K (calls 261.3K, puts 14.6K) · DEX 39.4M · Vanna -17.0K · Charm 100.2K · OI 145 · Vol 5
+- Strike 7070: net GEX 106.0K (calls 119.1K, puts 13.1K) · DEX 13.1M · Vanna -6.7K · Charm 50.0K · OI 102 · Vol 2
+- Strike 7065: net GEX 113.2K (calls 122.1K, puts 8.9K) · DEX 19.7M · Vanna -7.8K · Charm 48.0K · OI 85 · Vol 2
+- Strike 7060: net GEX 198.3K (calls 210.7K, puts 12.4K) · DEX 24.8M · Vanna -13.0K · Charm 93.8K · OI 116 · Vol 2
+- Strike 7055: net GEX 99.6K (calls 105.9K, puts 6.3K) · DEX 18.3M · Vanna -6.9K · Charm 43.4K · OI 79 · Vol 2
+- Strike 7050: net GEX 186.8K (calls 197.8K, puts 11.1K) · DEX 24.8M · Vanna -12.3K · Charm 91.1K · OI 163 · Vol 5
+- Strike 7045: net GEX 89.3K (calls 95.5K, puts 6.2K) · DEX 17.5M · Vanna -6.2K · Charm 40.3K · OI 123 · Vol 4
+- Strike 7040: net GEX 144.7K (calls 147.8K, puts 3.1K) · DEX 19.7M · Vanna -9.7K · Charm 71.4K · OI 96 · Vol 3
+- Strike 7035: net GEX 95.2K (calls 97.3K, puts 2.1K) · DEX 19.0M · Vanna -6.8K · Charm 43.3K · OI 90 · Vol 3
+- Strike 7030: net GEX 106.9K (calls 108.4K, puts 1.5K) · DEX 15.3M · Vanna -7.2K · Charm 54.1K · OI 85 · Vol 1
+- Strike 7025: net GEX 164.8K (calls 165.9K, puts 1.2K) · DEX 34.3M · Vanna -11.8K · Charm 76.6K · OI 116 · Vol 2
+- Strike 7020: net GEX 169.6K (calls 170.7K, puts 1.1K) · DEX 25.5M · Vanna -11.6K · Charm 87.9K · OI 124 · Vol 2
+- Strike 7015: net GEX 96.2K (calls 96.7K, puts 524) · DEX 21.2M · Vanna -6.9K · Charm 45.9K · OI 91 · Vol 2
+- Strike 7010: net GEX 161.1K (calls 161.5K, puts 432) · DEX 25.5M · Vanna -11.0K · Charm 85.6K · OI 108 · Vol 2
+- Strike 7005: net GEX 126.0K (calls 126.2K, puts 222) · DEX 29.2M · Vanna -9.1K · Charm 61.7K · OI 94 · Vol 2
+- Strike 7000: net GEX 332.0K (calls 332.4K, puts 416) · DEX 55.4M · Vanna -22.8K · Charm 181.1K · OI 222 · Vol 5
+- Strike 6995: net GEX 125.5K (calls 125.6K, puts 116) · DEX 30.7M · Vanna -9.1K · Charm 63.1K · OI 101 · Vol 3
+- Strike 6990: net GEX 66.4K (calls 66.4K, puts 71) · DEX 11.7M · Vanna -4.6K · Charm 37.1K · OI 69 · Vol 2
+- Strike 6985: net GEX 48.2K (calls 48.3K, puts 62) · DEX 12.4M · Vanna -3.5K · Charm 24.9K · OI 85 · Vol 1
+- Strike 6980: net GEX 165.8K (calls 165.8K, puts 36) · DEX 30.6M · Vanna -11.5K · Charm 95.1K · OI 101 · Vol 2
+- Strike 6975: net GEX 151.2K (calls 151.2K, puts 51) · DEX 40.9M · Vanna -11.0K · Charm 80.0K · OI 179 · Vol 5
+- Strike 6970: net GEX 127.8K (calls 127.8K, puts 14) · DEX 24.8M · Vanna -8.9K · Charm 75.1K · OI 84 · Vol 2
+- Strike 6965: net GEX 77.1K (calls 77.1K, puts 9) · DEX 21.9M · Vanna -5.6K · Charm 41.8K · OI 78 · Vol 2
+- Strike 6960: net GEX 103.9K (calls 103.9K, puts 8) · DEX 21.2M · Vanna -7.2K · Charm 62.5K · OI 94 · Vol 2
+- Strike 6955: net GEX 78.4K (calls 78.4K, puts 8) · DEX 23.4M · Vanna -5.8K · Charm 43.5K · OI 138 · Vol 3
+Details (closed on screen):
+- In plain words: A map of where dealer hedging is concentrated, strike by strike, for one expiry (the nearest unless you pick another).
+- Each row is one strike of the chosen expiry. In the GEX column the green bar is the model's dealer hedging exposure from calls, the red bar from puts, and the number is calls minus puts; bigger bars mean more hedging at that strike. It is built from open interest and the model's assumption about who holds what, not from observed trades.
+- Tap any strike to open the contract chart. Hover GEX cells for call/put split.
+- A small arrow and number in a GEX cell is the change in that strike's net GEX since this browser first saw it this session (since first view, not since the open); under 5% is not marked.
+- Traded only: strikes with no session volume are hidden (0 now); the row at the price and any saved level are always kept.
+- Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume.
+
+## Level bands · $SPX · exp Dec 8, 2026
+Read: 6 bands; nearest at or above the price FLIP 7328.9, nearest below ACCEL 7315.9.
+Read at: 10:19 AM ET
+Details (closed on screen):
+- 0DTE · 2026-12-08 — weighted centers of gamma, volume, OI and charm. Tight zones, not wide ranges.
+- Each row: the band's kind, its centre, its low to high edge, its distance from the price, its strength out of 100 (the bar) and its freshness.
+- EXHAUST 7349.1 (7346.9 – 7351.3, +0.41%, strength 39/100, fresh 16): largest long-gamma concentration above spot, centered 7349.1 (model)
+- FLIP 7340.7 (7338.6 – 7342.9, +0.29%, strength 41/100, fresh 19): net dealer gamma changes sign near 7340.7 (model): hedging dampens on one side, adds to moves on the other
+- FLIP 7328.9 (7326.6 – 7331.1, +0.13%, strength 47/100, fresh 11): net dealer gamma changes sign near 7328.9 (model): hedging dampens on one side, adds to moves on the other
+- ACCEL 7315.9 (7313.7 – 7318.1, -0.05%, strength 65/100, fresh 13): short-gamma band at 7315.9 (model): dealer hedging goes with the move here
+- ACCEL 7301.0 (7298.8 – 7303.2, -0.25%, strength 98/100, fresh 14): short-gamma band at 7301.0 (model): dealer hedging goes with the move here
+- ACCEL 7290.8 (7288.6 – 7293.0, -0.39%, strength 23/100, fresh 7): short-gamma band at 7290.8 (model): dealer hedging goes with the move here
+- Field manual, what it is: Tight, machine-computed pivot zones for the selected expiry — each band is a weighted center of gamma notional, today's option volume, open interest, and charm, with sub-strike precision instead of a wide strike-to-strike range.
+- Field manual, how to use it: Each band carries a model label. EXHAUST marks where the model sees hedging absorbing a rally or flush. ACCELERANT marks short-gamma zones where the model sees hedging adding to a move through them. PIN marks where the model sees hedging pulling price back. FLIP is the line where the model switches between damping and amplifying. FRESH shows how much of the positioning is today's flow versus stale open interest. These are model labels; Batcave has not measured how often price behaves that way.
+- Field manual, what it does and does not show: The bands are narrower than strike-to-strike walls, which makes them easier to compare with price. They are model output from the current chain; Batcave has not measured whether narrower levels improve any entry or exit.
+- Field manual, what breaks it: Bands move as flow updates — a band that was exhaust in the morning can flip to accelerant after a big print. The label is as of the last flow update, and volume expansion through a band is not part of it.
+- Definition, exhaust band: A narrow band above or below the price where the positioning does not add to moves; a move toward it tends to slow there. Where the number comes from: Heatseeker scores each strike of the expiry shown out of 100 (hedging size 45, today's volume 25, open contracts 15, time-decay pull 15) and keeps a strike that scores at least 22 and no lower than the strike on either side. The band's centre is an average of that strike and its two neighbours, weighted by the score and by today's volume. What it is not: A model, and a tendency rather than a wall. When the option readings are offline the bands are found from volume alone, and the page says so.
+- Definition, flip band: A narrow band at this expiry's turning point: on one side of it hedging calms moves, on the other it adds to them. Where the number comes from: Heatseeker scores each strike of the expiry shown out of 100 (hedging size 45, today's volume 25, open contracts 15, time-decay pull 15) and keeps a strike that scores at least 22 and no lower than the strike on either side. The band's centre is an average of that strike and its two neighbours, weighted by the score and by today's volume. It is named a flip band when that strike and the turning point are less than 0.1% of the price apart. What it is not: A model, and a tendency rather than a wall. When the option readings are offline the bands are found from volume alone, and the page says so.
+- Definition, accel band: A narrow band where the positioning adds to moves; the price tends to travel through it quickly. Where the number comes from: Heatseeker scores each strike of the expiry shown out of 100 (hedging size 45, today's volume 25, open contracts 15, time-decay pull 15) and keeps a strike that scores at least 22 and no lower than the strike on either side. The band's centre is an average of that strike and its two neighbours, weighted by the score and by today's volume. What it is not: A model, and a tendency rather than a wall. When the option readings are offline the bands are found from volume alone, and the page says so.
+
+## Greek profile · $SPX · exp Dec 8, 2026
+Read: Exposure curves across 147 strikes, price 7319.
+Read at: 10:19 AM ET
+Details (closed on screen):
+- GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = locked targets · solid = spot.
+- Saved levels drawn as dashed lines: T2 UP 7270, UPPER VOMMA 7265, UPSIDE 7140, CHARM 7128, NEG γ 7100, VANNA 7089, ZOMMA 7070, MOPEX 7025, LOWER VOMMA 6960.
+- Field manual, what it is: Exposures across strikes drawn as curves: GEX bars, with delta, vanna, and charm overlaid. Dashed lines are your locked targets, solid is spot.
+- Field manual, how to use it: Find where GEX flips sign — that's the battle line. Vanna and charm show the modelled drift when IV moves or time passes with nothing else happening.
+- Field manual, what it does and does not show: The flip point and charm drift sketch where hedging flows would push if nothing else happened. Real days have news and other flows, so this is a model's default path, not a forecast.
+
+## Sticky zones · top 5 · $SPX · exp Dec 8, 2026
+Read: #1 7300 (score 98), #2 7315 (score 71), #3 7320 (score 58), #4 7330 (score 51), #5 7305 (score 50)
+Read at: 10:19 AM ET
+Figures:
+- #1 7300: below the price -0.26%, score 98 (GEX 100, OI 100, charm 88)
+- #2 7315: below the price -0.06%, score 71 (GEX 80, OI 37, charm 100)
+- #3 7320: above the price +0.01%, score 58 (GEX 60, OI 36, charm 85)
+- #4 7330: above the price +0.15%, score 51 (GEX 60, OI 33, charm 57)
+- #5 7305: below the price -0.20%, score 50 (GEX 53, OI 45, charm 51)
+Rules:
+- Score = 50% |GEX| + 30% OI density + 20% charm acceleration.
+Details (closed on screen):
+- Score = 50% |GEX| + 30% OI density + 20% charm acceleration. Higher rank = largest exposure concentration.
+- Each zone: its rank, strike, side of the price and distance, its score, and the three parts of the score (GEX, OI, charm, each out of 100).
+- #1 7300: Short-gamma concentration with heavy OI at this strike (model)
+- #2 7315: Largest charm (delta decay) concentration at this strike (model)
+- #3 7320: Largest charm (delta decay) concentration at this strike (model)
+- #4 7330: Moderate sticky factor
+- #5 7305: Moderate sticky factor
+- Field manual, what it is: The top five strikes ranked by magnet strength: 50% gamma size, 30% open-interest density, 20% charm acceleration.
+- Field manual, how to use it: The model expects hedging to concentrate around ranks #1–#2. They are reference levels, not entry signals, and Batcave has not measured how often price respects them.
+- Field manual, what it does and does not show: Heavy open-interest strikes are where hedging concentrates into expiry. Whether price stays near them is something to watch; Batcave does not measure how reliably it does, and open interest does not show who holds the other side.
+
+## Depth · Skew · Flow (on screen: Depth · $SPX 0DTE)
+Read: Call OI 88K, put OI 95K, PCR (OI) 1.09.
+Read at: 10:19 AM ET
+Figures:
+- Call OI: 88K
+- Put OI: 95K
+- PCR (OI): 1.09
+- ATM call IV: 11.5%
+- ATM put IV: 11.4%
+- ATM smirk (P−C, pp = percentage points): -0.16pp
+- Net flow, $SPX 0DTE tracker ($, last poll): -164.6K
+- Active strikes, $SPX 0DTE tracker: 40
+- Spot: 7319.28
+Details (closed on screen):
+- Depth: open interest by strike — where liquidity lives.
+- Skew: IV smirk across strikes — put vs call volatility pricing. ATM smirk is put IV minus call IV at the strike nearest the price, in percentage points (pp).
+- Flow: live buy vs sell notional, tick-rule classified, from the 0DTE tracker ($SPX nearest expiry). Buys fire near ask, sells near bid; mid prints are excluded from net. Net flow is in dollars as of the last poll.
+- PCR (OI) is put open interest over call open interest across the strikes shown; unavailable when the chain did not return strikes or call OI is 0.
+- Field manual, what it is: Three synchronized views: where size sits in the book, what downside protection costs versus upside, and which way net flow leans.
+- Field manual, how to use it: Read them together, never alone. Depth = the walls, skew = the fear price, flow = the lean.
+- Field manual, what it does and does not show: Steeper skew while flow stays call-heavy is a combination worth noticing: demand for protection and call buying at once. Both can be hedging, so it does not show what any trader expects.
+
+## Live 0DTE tracker · $SPX · 0DTE · exp 2026-12-08
+Read: 80 contracts tracked near the price; 5 buy-classified at or over the flag size ($13.1K notional); 0 armed.
+Read at: 10:18 AM ET
+Figures:
+- Spot: 7319.71
+- 7320C: bid 8.30 ask 8.50 last 8.32 · vol 366 (Δ 4) · OI 1402 · notional $3.3K · side sell
+- 7320P: bid 8.50 ask 8.70 last 8.61 · vol 792 (Δ 10) · OI 4313 · notional $8.6K · side sell
+- 7315C: bid 11.20 ask 11.50 last 11.26 · vol 387 (Δ 5) · OI 895 · notional $5.6K · side sell
+- 7315P: bid 6.40 ask 6.60 last 6.54 · vol 1114 (Δ 14) · OI 4944 · notional $9.2K · side buy
+- 7325C: bid 5.90 ask 6.10 last 6.06 · vol 615 (Δ 7) · OI 1625 · notional $4.2K · side buy
+- 7325P: bid 11.00 ask 11.30 last 11.19 · vol 1554 (Δ 19) · OI 3680 · notional $21.3K · side sell
+- 7310C: bid 14.50 ask 14.80 last 14.70 · vol 398 (Δ 5) · OI 1240 · notional $7.3K · side buy
+- 7310P: bid 4.70 ask 4.80 last 4.71 · vol 810 (Δ 10) · OI 2504 · notional $4.7K · side sell
+- 7330C: bid 4.00 ask 4.10 last 4.05 · vol 235 (Δ 3) · OI 1020 · notional $1.2K · side buy
+- 7330P: bid 14.10 ask 14.40 last 14.13 · vol 923 (Δ 11) · OI 4198 · notional $15.5K · side sell
+- 7305C: bid 18.10 ask 18.50 last 18.16 · vol 769 (Δ 9) · OI 1810 · notional $16.3K · side sell
+- 7305P: bid 3.40 ask 3.50 last 3.46 · vol 1739 (Δ 21) · OI 5183 · notional $7.3K · side sell
+- 7335C: bid 2.60 ask 2.70 last 2.66 · vol 899 (Δ 11) · OI 2353 · notional $2.9K · side buy
+- 7335P: bid 17.60 ask 18.00 last 17.97 · vol 310 (Δ 4) · OI 903 · notional $7.2K · side buy
+- 7300C: bid 22.10 ask 22.60 last 22.17 · vol 1222 (Δ 15) · OI 4068 · notional $33.3K · side sell
+- 7300P: bid 2.50 ask 2.60 last 2.54 · vol 3171 (Δ 39) · OI 11639 · notional $9.9K · side sell
+- 7340C: bid 1.55 ask 1.60 last 1.56 · vol 2185 (Δ 26) · OI 4764 · notional $4.1K · side sell
+- 7340P: bid 21.50 ask 22.00 last 21.67 · vol 370 (Δ 4) · OI 1940 · notional $8.7K · side sell
+- 7295C: bid 26.30 ask 26.90 last 26.84 · vol 405 (Δ 5) · OI 1174 · notional $13.4K · side buy
+- 7295P: bid 1.80 ask 1.85 last 1.83 · vol 571 (Δ 7) · OI 2774 · notional $1.3K · side sell
+- 7345C: bid 0.85 ask 0.90 last 0.90 · vol 2070 (Δ 25) · OI 4182 · notional $2.3K · side buy
+- 7345P: bid 25.70 ask 26.30 last 26.13 · vol 257 (Δ 3) · OI 1230 · notional $7.8K · side sell
+- 7290C: bid 30.70 ask 31.40 last 31.38 · vol 257 (Δ 3) · OI 1459 · notional $9.4K · side buy
+- 7290P: bid 1.25 ask 1.30 last 1.28 · vol 530 (Δ 7) · OI 4143 · notional $896 · side sell
+- 7350C: bid 0.45 ask 0.50 last 0.49 · vol 2224 (Δ 27) · OI 6471 · notional $1.3K · side buy
+- 7350P: bid 30.20 ask 30.90 last 30.27 · vol 343 (Δ 4) · OI 1813 · notional $12.1K · side sell
+- 7285C: bid 35.30 ask 36.10 last 35.93 · vol 353 (Δ 4) · OI 1556 · notional $14.4K · side buy
+- 7285P: bid 0.85 ask 0.90 last 0.88 · vol 269 (Δ 3) · OI 2700 · notional $264 · side sell
+- 7355C: bid 0.20 ask 0.25 last 0.21 · vol 927 (Δ 12) · OI 4001 · notional $252 · side sell
+- 7355P: bid 34.90 ask 35.70 last 35.02 · vol 704 (Δ 9) · OI 1672 · notional $31.5K · side sell
+- 7280C: bid 40.00 ask 40.90 last 40.26 · vol 134 (Δ 2) · OI 1128 · notional $8.1K · side buy
+- 7280P: bid 0.60 ask 0.65 last 0.63 · vol 345 (Δ 4) · OI 2939 · notional $252 · side sell
+- 7360C: bid 0.05 ask 0.10 last 0.10 · vol 1035 (Δ 12) · OI 4169 · notional $120 · side buy
+- 7360P: bid 39.70 ask 40.60 last 39.72 · vol 343 (Δ 4) · OI 969 · notional $15.9K · side sell
+- 7275C: bid 44.70 ask 45.70 last 45.44 · vol 276 (Δ 4) · OI 1509 · notional $18.2K · side buy
+- 7275P: bid 0.40 ask 0.45 last 0.44 · vol 517 (Δ 6) · OI 3394 · notional $264 · side buy
+- 7365C: bid 0.00 ask 0.05 last 0.02 · vol 1098 (Δ 14) · OI 3516 · notional $28 · side sell
+- 7365P: bid 44.60 ask 45.60 last 45.15 · vol 211 (Δ 3) · OI 861 · notional $13.5K · side sell
+- 7270C: bid 49.60 ask 50.70 last 49.67 · vol 120 (Δ 2) · OI 1060 · notional $9.9K · side sell
+- 7270P: bid 0.25 ask 0.30 last 0.28 · vol 400 (Δ 5) · OI 2796 · notional $140 · side sell
+Details (closed on screen):
+- ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · BUY when notional ≥ $13.1K (5 contracts at the average last price, at least $5K).
+- Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. SELL INFERRED: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a sell-classified print reaches the flag size; an inference from snapshots, not an observed sale.
+- Field manual, what it is: Live quotes, session volume, and buy/sell classification for strikes within ±20 of the money on today's SPX expiry.
+- Field manual, how to use it: Tap a row to open that contract's full tape. "Last trade" shows exactly when real money last printed — not just a stale quote.
+- Field manual, what it does and does not show: Yesterday's open interest cannot show what was added today. This tracker shows where 0DTE volume and open interest are building intraday; it does not show who is on which side or why.
+
+## Path to the close · 0DTE Wiener map · $SPX · exp Dec 8, 2026
+Read: Model close (random walk at the priced move): 50% between 7304.92 and 7333.64; 80% between 7291.99 and 7346.57. One typical move to the close ±21.29.
+Read at: 10:19 AM ET on Dec 8, 2026
+Data state: scorecard untested (0 of 50 days); dealer centre: heuristic
+Figures:
+- Call Wall 7340: +21 pts (0.97σ); touch by close 33%; close above 17% · n=0 [random-walk model, untested]
+- ORB High 7338: +19 pts (0.87σ); touch by close 38%; close above 19%; traded earlier today · n=0 [random-walk model, untested]
+- Gamma Flip 7335: +16 pts (0.74σ); touch by close 46%; close above 23%; traded earlier today · n=0 [random-walk model, untested]
+- Prior Close 7330: +11 pts (0.52σ); touch by close 60%; close above 30%; traded earlier today · n=0 [random-walk model, untested]
+- GEX −7320 7320: +1 pts (0.03σ); touch by close 97%; close above 49%; traded earlier today · n=0 [random-walk model, untested]
+- GEX −7315 7315: -4 pts (0.2σ); touch by close 84%; close above 58%; traded earlier today · n=0 [random-walk model, untested]
+- ORB Low 7313: -6 pts (0.3σ); touch by close 77%; close above 62%; traded earlier today · n=0 [random-walk model, untested]
+- GEX −7305 7305: -14 pts (0.67σ); touch by close 50%; close above 75% · n=0 [random-walk model, untested]
+- Put Wall 7300: -19 pts (0.91σ); touch by close 37%; close above 82% · n=0 [random-walk model, untested]
+Details (closed on screen):
+- Expiry Dec 8, 2026; 341m to close; chain read 10:19 AM ET on Dec 8, 2026.
+- In plain terms: $SPX is at 7319 with 341 minutes of the session left. If price only wandered at random from here, at the size of move the options market is pricing (about ±21.29 points to the close), half of closes would land between 7304.92 and 7333.64 and four in five between 7291.99 and 7346.57. The map has no view on direction: it is the yardstick a real move is measured against, not a forecast.
+- Side of the turning point: bigger-swing side: hedging leans with moves.
+- Clock: flat: 0 of 10 sessions stored.
+- One typical move to the close ±21.29: ATM IV 11.43%; straddle implies ±21.31.
+- Expected high left 7336.27 (mean of the remaining high); expected low left 7302.29 (mean of the remaining low); expected range left 33.98 pts (mean high minus low).
+- Pin · walls · flip: 7340 · 7300–7340 · 7335; 0DTE net GEX $-17.2B.
+- Centre of the close · three reads. Random walk 7319 (no drift, so the centre is the current price by construction; the shaded bands are the spread around it).
+- Options chain: median not read: 1 strike priced out of line (clipped to zero); no line is drawn.
+- Dealer rules 7321 (+2.1 pts vs now; rules of thumb on dealer positioning, a heuristic, not graded).
+- Each line ends at the middle of one distribution of today's close, so half of that distribution lies either side of it. A gap between two ends is the distance between those centres; it includes any distance between the chain's forward and the last index print, and under half a strike it is not a reading. None of them is a forecast, and the scorecard below grades only the random walk's odds.
+- Model close: 50% between 7304.92 and 7333.64; 80% between 7291.99 and 7346.57; 95% between 7277.55 and 7361.01.
+- Pink dotted line: dealer overlay (heuristic, untested): pin pull up to 60% toward the pin, charm tilt, cone 15% wider in short gamma. Not part of the Wiener baseline and not graded.
+- arithmetic Brownian motion (Wiener), zero drift, sigma from the 0DTE chain's implied volatility. Bands are percentiles of the price at each time, not paths. Touch = trading at the level at least once before the close (exact for this model). a model of the remaining range under a random walk with the market's own implied volatility, not a forecast and not a direction; real intraday moves have fatter tails than this model assumes; touch odds are for trading at the level at least once before the close; they say nothing about holding it; variance is spread evenly over the remaining minutes; real sessions carry more variance per minute at the open and the close.
+- Chain's own settle distribution (amber outline beside the plot on wide screens): the chain's own settle distribution is about the same width as the random walk's (implied 1σ ±21.44 from its interquartile range vs ±21.29); median not read: 1 strike priced out of line (clipped to zero), 53% of its mass above spot (the random walk has 50%); 1% of mass renormalised; on 1σ-wide bins the two differ by 7% of their mass (strike-bucket detail below about 1% per bucket is mid-tick noise, not a reading; bins this wide do not show a two-humped shape, the histogram does). A description of two models, not a signal. Read from 23 strikes with two-sided mids, 1 butterflies clipped at zero; Breeden-Litzenberger butterflies on 0DTE option mids (calls above the parity forward, puts below via parity), zero rate, no smoothing.
+- No scored days yet. Each session's morning map (the first map after the open) has its odds scored after the close; the odds stay untested until 50 days are scored.
+- Shaded bands on the chart: where price sits at each time under the random-walk assumption. Darkest band holds half of outcomes, the next four in five, the widest 95 in 100. They are ranges at a moment, not paths price will follow.
+- The bands start from now: they are redrawn from the current price on every refresh, and today's path so far is the line to their left. They show the range ahead from here, so the chart does not show whether the session has already left this morning's bands.
+- Touch by close: the share of random walks that trade at that level at least once before the close. Close above: the share that finish above it. A level 1σ away is touched about one time in three.
+- One typical move to the close: one standard deviation of the remaining move, from the 0DTE at-the-money implied volatility. It normally shrinks through the day as time runs out; a rise in implied volatility can offset that.
+- Pin, walls, flip: dealer-positioning levels from the same chain, listed for reference. The random walk does not use them; the level table shows the model's odds of reaching each.
+- Morning odds scorecard: each morning's stated odds are compared after the close with what happened. Until 50 days are scored the odds are untested and say so.
+- What it leaves out: trend, news, dealer hedging and jumps. Real sessions have fatter tails than this model.

@@ -1,0 +1,1064 @@
+{
+ "390": {
+  "rows": [
+   {
+    "id": "shell-trade-environment",
+    "words": 5,
+    "tokens": 6,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "NORMAL read 10:17 AM ET Details"
+   },
+   {
+    "id": "shell-regime-headline",
+    "words": 10,
+    "tokens": 13,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "No clear setup VIX 9.5 read 10:18 AM ET · 0 s ago Details"
+   },
+   {
+    "id": "today-hero",
+    "words": 17,
+    "tokens": 22,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 15s Below the turning point 7,335 turning point 16 points above the price"
+   },
+   {
+    "id": "today-card",
+    "words": 23,
+    "tokens": 25,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts Trade Desk ladder Heatseeker map Details"
+   },
+   {
+    "id": "today-levels",
+    "words": 24,
+    "tokens": 34,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SNIPR 1 level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +16 7,335 ceiling +21 7,340 floor below none within 2% n/a Out of range · 6 more levels"
+   },
+   {
+    "id": "today-morning",
+    "words": 14,
+    "tokens": 14,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Morning levels: not kept in the demo edition Record: off in the demo edition"
+   },
+   {
+    "id": "into-close-line",
+    "words": 6,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   {
+    "id": "today-vix",
+    "words": 7,
+    "tokens": 10,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VIX 9.50 · 1-day band 8.97–10.03 fetched 10:17 AM ET Details"
+   },
+   {
+    "id": "today-calendar",
+    "words": 23,
+    "tokens": 26,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details"
+   },
+   {
+    "id": "scoreboard",
+    "words": 9,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   {
+    "id": "ticker-scan",
+    "words": 7,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Look up a ticker Chart Scan Details"
+   },
+   {
+    "id": "signals-rotation",
+    "words": 7,
+    "tokens": 8,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Rotation: risk-off −0.7σ (early) read 10:17 AM ET"
+   },
+   {
+    "id": "edge-gex-flip",
+    "words": 7,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "SPY 729.76 is at its turning point 729.22 Details"
+   }
+  ],
+  "outside": {
+   "words": 50,
+   "text": "Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest trades, tracked signals, put/call flow More detail · breadth, sentiment, gamma, term structure, social, Fear & Greed"
+  },
+  "mainWords": 194,
+  "groups": {
+   "tab-headline": {
+    "words": 15,
+    "text": "3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend."
+   },
+   "today card (whole)": {
+    "words": 78,
+    "text": "SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 15s Below the turning point 7,335 turning point 16 points above the price Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts SNIPR 1 level inside the priced move (±17) 2 in 5 o"
+   },
+   "into-close line": {
+    "words": 6,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   "VIX line": {
+    "words": 7,
+    "text": "VIX 9.50 · 1-day band 8.97–10.03 fetched 10:17 AM ET Details"
+   },
+   "calendar": {
+    "words": 23,
+    "text": "Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details"
+   },
+   "scoreboard": {
+    "words": 9,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   "ticker box": {
+    "words": 7,
+    "text": "Look up a ticker Chart Scan Details"
+   },
+   "rotation chip": {
+    "words": 4,
+    "text": "Rotation: risk-off −0.7σ (early)"
+   },
+   "alert banner": {
+    "words": 7,
+    "text": "SPY 729.76 is at its turning point 729.22 Details"
+   },
+   "shell: market state strip": {
+    "words": 10,
+    "text": "No clear setup VIX 9.5 read 10:18 AM ET · 0 s ago Details"
+   },
+   "shell: trade environment strip": {
+    "words": 5,
+    "text": "NORMAL read 10:17 AM ET Details"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Signals. Copied at 10:18 AM ET on 2026-12-08. Cards: 11.\n\n## Tab headline\nRead: 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend.\nRead at: 10:18 AM ET\nDetails (closed on screen):\n- Whale flow: fresh large option trades, tracked positions and recent closes.\n- Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.\n- Trend read: one-sided whale flow has tended to line up with the move (descriptive).\n- Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner with cap-tiered clustering for any-ticker, any-date alerts.\n\n## Market state strip (above every tab)\nRead: No clear setup\nRead at: 10:18 AM ET\nFigures:\n- VIX: 9.5\nDetails (closed on screen):\n- No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).\n- VIX (the fear gauge): 9-day 9.3 · 30-day 9.5 · 3-month 11.5\n- 30-day options: 8% net leaning with moves\n- Fixed rule, not a forecast: none of the five named rules matched.\n\n## Trade environment strip (above every tab; heuristic composite)\nRead: NORMAL\nRead at: 10:17 AM ET\nFigures:\n- Heuristic convexity index (hand-set points, not fitted to outcomes): 41/100 [rule of thumb]\n- dealer gamma: +28/28\n- vol term structure: +0/22\n- range expansion: +0/15\n- tick-volume impulse: +0/10\n- cross-asset canaries: +0/12\n- whale conflux: +5/10\n- wall proximity: +8/8\nDetails (closed on screen):\n- no unusual combination of drivers (heuristic composite).\n- no unusual combination of drivers\n- dealer gamma: dealers are SHORT gamma — their hedging amplifies every move. flushes and squeezes travel.\n- vol term structure: vol is cheap and the curve is calm — big sustained moves need a catalyst.\n- range expansion: range is 0.6x normal — inside the expected envelope, nothing breaking out.\n- tick-volume impulse: signed tick volume is balanced.\n- cross-asset canaries: cross-asset canaries quiet.\n- whale conflux: some same-direction heavy-contract premium in the last hour.\n- wall proximity: price is sitting ON the put wall (7300) while short gamma — if it gives, the flush accelerates. floor-break watch.\n- heuristic composite: hand-set points, not fitted to outcomes, not a forecast; drivers overlap (not independent)\n- context only: hand-set points, not a forecast; no entry or size comes from this index\n\n## Today · SPX · 2026-12-08 chain\nRead: Below the turning point · turning point 7,335, 16 points above the price. Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down.\nRead at: 10:18 AM ET\nData state: state chip: ok · Sample 1s; session: intraday; level check: cross-checked · 600 contracts; SNIPR: 1 level inside the priced move (±17); Morning levels: not kept in the demo edition; Record: off in the demo edition\nFigures:\n- Price: 7,319\n- Gap: +0.07%\n- Ceiling: 7,340 (+21)\n- Turning point: 7,335 (+16)\n- Floor: none within 2%\n- Priced move by the close (straddle): ±17 [priced]\nDetails (closed on screen):\n- In plain words: Bigger swings are the setup today: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 17 points either way by today's close: roughly 7,302 to 7,336.\n- That read is for the nearest expiry only. The level where hedging would switch from one to the other (the gamma flip) is 7,335, 16 points above the price. Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,340. No strike below the price within 2% stands out as one where the model has dealer hedging damping moves. The at-the-money straddle prices a range of 7,302 to 7,336. Dealer levels come from open interest and an assumption about who holds what. They describe positioning; they do not forecast direction.\n- SNIPR: 1 level inside the move options price for the rest of today (±17)\n- Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- Turning point 7,335: 16 points above the price · swings tend to change size across it.\n- Ceiling 7,340: 21 points above the price · outside the priced move · 6% of the option map nearby.\n- Floor below: none within 2% on this expiry.\n- No floor here means this: on this one expiry, no strike within 2% below the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab can draw its own floor, a different count (its largest put strike, across the expiries up to 2 days out), so the two tabs can name different levels.\n- Checked: a second, separate calculation from the same 600 priced contracts gives the same ceiling, floor, pin level and turning point.\n- This morning's levels: not kept in the demo edition.\n- Record of these levels: off in the demo edition: it keeps no map ledger.\n- Above the price: Ceiling 7,340, 21 points up. On the way to it: 7,325 (thin spot), 7,330 (thin spot and yesterday's close). Other levels beyond it, in order: 7,345 (smaller ceiling), 7,350 (smaller ceiling).\n- Below the price: No floor stands out within 2%. The bottom of the move options are priced for is 7,302, 17 points down. The record does not grade that kind of level. Other levels on this side, nearest first: 7,315 (thin spot), 7,313 (today's low), 7,305 (thin spot).\n- Levels are listed by distance from the price. The order is not a forecast.\n- How the record counts it: a level is broken when a 1-minute bar closes 10 points past it within 30 minutes of first reaching it, and held when one closes 10 points back first. A level that starts the count within 10 points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.\n- The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- What to watch, step 1: If SPX gets above 7,335, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).\n- What to watch, step 2: While it stays below 7,335, it is on the bigger-swing side.\n- What to watch, step 3: The largest level overhead on the option map is 7,340, where the model has hedging leaning against rallies.\n- What to watch, step 4: No level stands out underneath within 2%; the low end of the priced move is 7,302.\n\n## Into the close\nRead: Into-close read at 3:00 PM ET\nRead at: 10:18 AM ET\nData state: before the card's hour\nDetails (closed on screen):\n- Into the close: the magnet and the priced band appear at 3:00 PM Eastern, 60 minutes before today's 4:00 PM close.\n\n## VIX and its one-day band\nRead: VIX 9.50 · 1-day band 8.97–10.03\nRead at: 10:17 AM ET (when the snapshot was fetched; no quote time)\nFigures:\n- VIX: 9.50\n- One-day band (VVIX scaled to one trading day): 8.97 to 10.03 (±0.53) [rough one standard deviation]\nDetails (closed on screen):\n- VIX 9.50. VVIX 88.3 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 0.53 points: roughly 8.97 to 10.03. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more.\n\n## Today's calendar\nRead: Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API)\nRead at: 10:18 AM ET\nData state: Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API). A release from there would be missing from this line.\nDetails (closed on screen):\n- Scheduled today (ET): 8:30 AM U.S. International Trade in Goods and Services, October 2026, already out; 8:30 AM Productivity and Costs, already out; 10:00 AM CB Employment Trends Index, already out; 11:00 AM NY Fed 1-Year Consumer Inflation Expectations; 11:30 AM 3-Month Bill Auction; and 4 more on the Models tab.\n- Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API). A release from there would be missing from this line.\n- 1 of today's 9 releases came with no clock time from the calendar, and are counted, not named.\n\n## Scoreboard (every graded record the desk keeps)\nRead: No record is kept in this edition.\nRead at: 10:18 AM ET\nFigures:\n- Whale alerts: the sample edition keeps no record (not kept; graded as: option up 30% or more at expiry; full record on Desk)\n- Whale contracts if bought: the sample edition keeps no record (not kept; graded as: closed, ask in and bid out, after fees; full record on Signals)\n- Setups: the sample edition keeps no record (not kept; graded as: exit replayed on minute bars, after costs; full record on Desk)\n- Protocols, live: the sample edition keeps no record (not kept; graded as: outcome price before cancel price, on minute bars; full record on Desk)\n- Protocol, replayed over past sessions: the sample edition keeps no record (not kept; graded as: same rule and grader, on past bars; full record on Desk)\n- 0DTE morning map: the sample edition keeps no record (not kept; graded as: settle inside the morning straddle range; full record on Desk)\n- Regime calls: the sample edition keeps no record (not kept; graded as: index move over the called horizon against a move-size threshold (a proxy, not the regime itself); full record on Desk)\nDetails (closed on screen):\n- Each row is a record kept elsewhere on the desk, shown with its own counts and its own floor; nothing is recomputed or combined. A floor is the least number of graded cases that record asks for before its figures are shown as more than raw counts; reaching it is not a claim of edge or a calibrated probability. Whale and regime records set no floor. A row describes what happened after a flag; it is not a statement about what to do with one.\n\n## Look up a ticker\nRead: no ticker scanned yet\nRead at: time not stated\nDetails (closed on screen):\n- Type a symbol Schwab serves. Five reads come back, each with its own state: instrument, quote, volume against its 20-session pace, per-name dealer gamma, and the chain's most active contracts.\n- Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.\n\n## Rotation chip (sector and style rotation, 4-week window)\nRead: Rotation: risk-off −0.7σ (early)\nRead at: 10:17 AM ET\nFigures:\n- Risk-on / Risk-off: z -0.65 (early)\n- Growth / Value: z -0.45 (early)\n- Cyclicals / Defensives: z +0.00 (early)\n- Small / Large: z -0.27 (early)\nDetails (closed on screen):\n- Regime tab headline: No dominant rotation\n- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.\n- An early-stage risk-off rotation: long bonds leading equities — defensive bid.\n- An early-stage value-led rotation: value rotating ahead of growth.\n- Balanced — no clear rotation on this axis.\n- Balanced — no clear rotation on this axis.\n\n## Alert: SPY 729.76 is at its turning point 729.22\nRead: SPY 729.76 is at its turning point 729.22\nRead at: time not stated\nData state: SPY chain, expiries to 45 days\nDetails (closed on screen):\n- The turning point is where the model's net gamma changes sign: on one side dealer hedging leans against moves (smaller swings), on the other it adds to them (bigger swings). SPY is within 0.3% of it, so a small move can change sides. This is from SPY's own option chain (expiries to 45 days); the SPX turning point on the Today card comes from the SPX chain's nearest expiry.\n\n## Not read on this screen\n- What followed past S&P 500 moves like today's: its section was closed, so its counts were not read on this screen\n- Option flow (largest trades, tracked signals, put/call flow): its section was closed, so its data was not read on this screen\n- Breadth, sentiment, gamma, term structure, social, Fear & Greed: its section was closed, so its data was not read on this screen\n",
+   "path": "copy-command",
+   "label": "Copied"
+  },
+  "applied": null
+ },
+ "1232": {
+  "rows": [
+   {
+    "id": "shell-trade-environment",
+    "words": 5,
+    "tokens": 6,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "NORMAL read 10:17 AM ET Details"
+   },
+   {
+    "id": "shell-regime-headline",
+    "words": 10,
+    "tokens": 13,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "No clear setup VIX 9.5 read 10:18 AM ET · 1 s ago Details"
+   },
+   {
+    "id": "today-hero",
+    "words": 17,
+    "tokens": 22,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 21s Below the turning point 7,335 turning point 15 points above the price"
+   },
+   {
+    "id": "today-card",
+    "words": 23,
+    "tokens": 25,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts Trade Desk ladder Heatseeker map Details"
+   },
+   {
+    "id": "today-levels",
+    "words": 24,
+    "tokens": 34,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SNIPR 1 level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +15 7,335 ceiling +20 7,340 floor below none within 2% n/a Out of range · 6 more levels"
+   },
+   {
+    "id": "today-morning",
+    "words": 14,
+    "tokens": 14,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Morning levels: not kept in the demo edition Record: off in the demo edition"
+   },
+   {
+    "id": "into-close-line",
+    "words": 6,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   {
+    "id": "today-vix",
+    "words": 7,
+    "tokens": 10,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VIX 9.50 · 1-day band 8.97–10.03 fetched 10:18 AM ET Details"
+   },
+   {
+    "id": "today-calendar",
+    "words": 23,
+    "tokens": 26,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details"
+   },
+   {
+    "id": "scoreboard",
+    "words": 9,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   {
+    "id": "ticker-scan",
+    "words": 7,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Look up a ticker Chart Scan Details"
+   },
+   {
+    "id": "signals-rotation",
+    "words": 7,
+    "tokens": 8,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Rotation: risk-off −0.7σ (early) read 10:17 AM ET"
+   },
+   {
+    "id": "edge-gex-flip",
+    "words": 7,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "SPY 729.87 is at its turning point 729.21 Details"
+   }
+  ],
+  "outside": {
+   "words": 65,
+   "text": "Signals Outlook Chart Models Heatseeker Trade Desk Regime Cosmos News Take Five Edge Lab Crypto Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest trades, tracked signals, put/call flow More detail · breadth, sent"
+  },
+  "mainWords": 209,
+  "groups": {
+   "tab-headline": {
+    "words": 15,
+    "text": "3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend."
+   },
+   "today card (whole)": {
+    "words": 78,
+    "text": "SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 21s Below the turning point 7,335 turning point 15 points above the price Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts SNIPR 1 level inside the priced move (±17) 2 in 5 o"
+   },
+   "into-close line": {
+    "words": 6,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   "VIX line": {
+    "words": 7,
+    "text": "VIX 9.50 · 1-day band 8.97–10.03 fetched 10:18 AM ET Details"
+   },
+   "calendar": {
+    "words": 23,
+    "text": "Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details"
+   },
+   "scoreboard": {
+    "words": 9,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   "ticker box": {
+    "words": 7,
+    "text": "Look up a ticker Chart Scan Details"
+   },
+   "rotation chip": {
+    "words": 4,
+    "text": "Rotation: risk-off −0.7σ (early)"
+   },
+   "alert banner": {
+    "words": 7,
+    "text": "SPY 729.87 is at its turning point 729.21 Details"
+   },
+   "shell: market state strip": {
+    "words": 10,
+    "text": "No clear setup VIX 9.5 read 10:18 AM ET · 1 s ago Details"
+   },
+   "shell: trade environment strip": {
+    "words": 5,
+    "text": "NORMAL read 10:17 AM ET Details"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Signals. Copied at 10:19 AM ET on 2026-12-08. Cards: 11.\n\n## Tab headline\nRead: 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend.\nRead at: 10:18 AM ET\nDetails (closed on screen):\n- Whale flow: fresh large option trades, tracked positions and recent closes.\n- Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.\n- Trend read: one-sided whale flow has tended to line up with the move (descriptive).\n- Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner with cap-tiered clustering for any-ticker, any-date alerts.\n\n## Market state strip (above every tab)\nRead: No clear setup\nRead at: 10:18 AM ET\nFigures:\n- VIX: 9.5\nDetails (closed on screen):\n- No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).\n- VIX (the fear gauge): 9-day 9.3 · 30-day 9.5 · 3-month 11.5\n- 30-day options: 7% net leaning with moves\n- Fixed rule, not a forecast: none of the five named rules matched.\n\n## Trade environment strip (above every tab; heuristic composite)\nRead: NORMAL\nRead at: 10:17 AM ET\nFigures:\n- Heuristic convexity index (hand-set points, not fitted to outcomes): 41/100 [rule of thumb]\n- dealer gamma: +28/28\n- vol term structure: +0/22\n- range expansion: +0/15\n- tick-volume impulse: +0/10\n- cross-asset canaries: +0/12\n- whale conflux: +5/10\n- wall proximity: +8/8\nDetails (closed on screen):\n- no unusual combination of drivers (heuristic composite).\n- no unusual combination of drivers\n- dealer gamma: dealers are SHORT gamma — their hedging amplifies every move. flushes and squeezes travel.\n- vol term structure: vol is cheap and the curve is calm — big sustained moves need a catalyst.\n- range expansion: range is 0.6x normal — inside the expected envelope, nothing breaking out.\n- tick-volume impulse: signed tick volume is balanced.\n- cross-asset canaries: cross-asset canaries quiet.\n- whale conflux: some same-direction heavy-contract premium in the last hour.\n- wall proximity: price is sitting ON the put wall (7300) while short gamma — if it gives, the flush accelerates. floor-break watch.\n- heuristic composite: hand-set points, not fitted to outcomes, not a forecast; drivers overlap (not independent)\n- context only: hand-set points, not a forecast; no entry or size comes from this index\n\n## Today · SPX · 2026-12-08 chain\nRead: Below the turning point · turning point 7,335, 15 points above the price. Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down.\nRead at: 10:18 AM ET\nData state: state chip: ok · Sample 8s; session: intraday; level check: cross-checked · 600 contracts; SNIPR: 1 level inside the priced move (±17); Morning levels: not kept in the demo edition; Record: off in the demo edition\nFigures:\n- Price: 7,320\n- Gap: +0.07%\n- Ceiling: 7,340 (+20)\n- Turning point: 7,335 (+15)\n- Floor: none within 2%\n- Priced move by the close (straddle): ±17 [priced]\nDetails (closed on screen):\n- In plain words: Bigger swings are the setup today: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 17 points either way by today's close: roughly 7,303 to 7,337.\n- That read is for the nearest expiry only. The level where hedging would switch from one to the other (the gamma flip) is 7,335, 15 points above the price. Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,340. No strike below the price within 2% stands out as one where the model has dealer hedging damping moves. The at-the-money straddle prices a range of 7,303 to 7,337. Dealer levels come from open interest and an assumption about who holds what. They describe positioning; they do not forecast direction.\n- SNIPR: 1 level inside the move options price for the rest of today (±17)\n- Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- Turning point 7,335: 15 points above the price · swings tend to change size across it.\n- Ceiling 7,340: 20 points above the price · outside the priced move · 6% of the option map nearby.\n- Floor below: none within 2% on this expiry.\n- No floor here means this: on this one expiry, no strike within 2% below the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab can draw its own floor, a different count (its largest put strike, across the expiries up to 2 days out), so the two tabs can name different levels.\n- Checked: a second, separate calculation from the same 600 priced contracts gives the same ceiling, floor, pin level and turning point.\n- This morning's levels: not kept in the demo edition.\n- Record of these levels: off in the demo edition: it keeps no map ledger.\n- Above the price: Ceiling 7,340, 20 points up. On the way to it: 7,325 (thin spot), 7,330 (thin spot and yesterday's close). Other levels beyond it, in order: 7,341 (one typical move up), 7,345 (smaller ceiling).\n- Below the price: No floor stands out within 2%. The bottom of the move options are priced for is 7,303, 17 points down. The record does not grade that kind of level. Other levels on this side, nearest first: 7,315 (thin spot), 7,313 (today's low), 7,305 (thin spot).\n- Levels are listed by distance from the price. The order is not a forecast.\n- How the record counts it: a level is broken when a 1-minute bar closes 10 points past it within 30 minutes of first reaching it, and held when one closes 10 points back first. A level that starts the count within 10 points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.\n- The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- What to watch, step 1: If SPX gets above 7,335, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).\n- What to watch, step 2: While it stays below 7,335, it is on the bigger-swing side.\n- What to watch, step 3: The largest level overhead on the option map is 7,340, where the model has hedging leaning against rallies.\n- What to watch, step 4: No level stands out underneath within 2%; the low end of the priced move is 7,303.\n\n## Into the close\nRead: Into-close read at 3:00 PM ET\nRead at: 10:18 AM ET\nData state: before the card's hour\nDetails (closed on screen):\n- Into the close: the magnet and the priced band appear at 3:00 PM Eastern, 60 minutes before today's 4:00 PM close.\n\n## VIX and its one-day band\nRead: VIX 9.50 · 1-day band 8.97–10.03\nRead at: 10:18 AM ET (when the snapshot was fetched; no quote time)\nFigures:\n- VIX: 9.50\n- One-day band (VVIX scaled to one trading day): 8.97 to 10.03 (±0.53) [rough one standard deviation]\nDetails (closed on screen):\n- VIX 9.50. VVIX 88.3 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 0.53 points: roughly 8.97 to 10.03. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more.\n\n## Today's calendar\nRead: Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API)\nRead at: 10:18 AM ET\nData state: Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API). A release from there would be missing from this line.\nDetails (closed on screen):\n- Scheduled today (ET): 8:30 AM U.S. International Trade in Goods and Services, October 2026, already out; 8:30 AM Productivity and Costs, already out; 10:00 AM CB Employment Trends Index, already out; 11:00 AM NY Fed 1-Year Consumer Inflation Expectations; 11:30 AM 3-Month Bill Auction; and 4 more on the Models tab.\n- Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API). A release from there would be missing from this line.\n- 1 of today's 9 releases came with no clock time from the calendar, and are counted, not named.\n\n## Scoreboard (every graded record the desk keeps)\nRead: No record is kept in this edition.\nRead at: 10:18 AM ET\nFigures:\n- Whale alerts: the sample edition keeps no record (not kept; graded as: option up 30% or more at expiry; full record on Desk)\n- Whale contracts if bought: the sample edition keeps no record (not kept; graded as: closed, ask in and bid out, after fees; full record on Signals)\n- Setups: the sample edition keeps no record (not kept; graded as: exit replayed on minute bars, after costs; full record on Desk)\n- Protocols, live: the sample edition keeps no record (not kept; graded as: outcome price before cancel price, on minute bars; full record on Desk)\n- Protocol, replayed over past sessions: the sample edition keeps no record (not kept; graded as: same rule and grader, on past bars; full record on Desk)\n- 0DTE morning map: the sample edition keeps no record (not kept; graded as: settle inside the morning straddle range; full record on Desk)\n- Regime calls: the sample edition keeps no record (not kept; graded as: index move over the called horizon against a move-size threshold (a proxy, not the regime itself); full record on Desk)\nDetails (closed on screen):\n- Each row is a record kept elsewhere on the desk, shown with its own counts and its own floor; nothing is recomputed or combined. A floor is the least number of graded cases that record asks for before its figures are shown as more than raw counts; reaching it is not a claim of edge or a calibrated probability. Whale and regime records set no floor. A row describes what happened after a flag; it is not a statement about what to do with one.\n\n## Look up a ticker\nRead: no ticker scanned yet\nRead at: time not stated\nDetails (closed on screen):\n- Type a symbol Schwab serves. Five reads come back, each with its own state: instrument, quote, volume against its 20-session pace, per-name dealer gamma, and the chain's most active contracts.\n- Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.\n\n## Rotation chip (sector and style rotation, 4-week window)\nRead: Rotation: risk-off −0.7σ (early)\nRead at: 10:17 AM ET\nFigures:\n- Risk-on / Risk-off: z -0.65 (early)\n- Growth / Value: z -0.45 (early)\n- Cyclicals / Defensives: z +0.00 (early)\n- Small / Large: z -0.27 (early)\nDetails (closed on screen):\n- Regime tab headline: No dominant rotation\n- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.\n- An early-stage risk-off rotation: long bonds leading equities — defensive bid.\n- An early-stage value-led rotation: value rotating ahead of growth.\n- Balanced — no clear rotation on this axis.\n- Balanced — no clear rotation on this axis.\n\n## Alert: SPY 729.87 is at its turning point 729.21\nRead: SPY 729.87 is at its turning point 729.21\nRead at: time not stated\nData state: SPY chain, expiries to 45 days\nDetails (closed on screen):\n- The turning point is where the model's net gamma changes sign: on one side dealer hedging leans against moves (smaller swings), on the other it adds to them (bigger swings). SPY is within 0.3% of it, so a small move can change sides. This is from SPY's own option chain (expiries to 45 days); the SPX turning point on the Today card comes from the SPX chain's nearest expiry.\n\n## Not read on this screen\n- What followed past S&P 500 moves like today's: its section was closed, so its counts were not read on this screen\n- Option flow (largest trades, tracked signals, put/call flow): its section was closed, so its data was not read on this screen\n- Breadth, sentiment, gamma, term structure, social, Fear & Greed: its section was closed, so its data was not read on this screen\n",
+   "path": "copy-command",
+   "label": "Copied"
+  },
+  "applied": null
+ },
+ "390-worst": {
+  "rows": [
+   {
+    "id": "shell-trade-environment",
+    "words": 5,
+    "tokens": 6,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "NORMAL read 10:19 AM ET Details"
+   },
+   {
+    "id": "shell-regime-headline",
+    "words": 10,
+    "tokens": 13,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "No clear setup VIX 9.5 read 10:19 AM ET · 0 s ago Details"
+   },
+   {
+    "id": "today-hero",
+    "words": 18,
+    "tokens": 23,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 15 points above the price"
+   },
+   {
+    "id": "today-card",
+    "words": 32,
+    "tokens": 34,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced Trade Desk ladder Heatseeker map Details"
+   },
+   {
+    "id": "today-levels",
+    "words": 20,
+    "tokens": 26,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SNIPR Not ranked: option data from the last session ceiling +20 7,340 turning point +15 7,335 floor below none within 2% n/a Full ladder · 14 levels"
+   },
+   {
+    "id": "today-morning",
+    "words": 27,
+    "tokens": 38,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Morning levels · taken 9:31 AM ET Ceiling 7,340 · reached 9:35 AM Turning point 7,324 · started near the price Floor 7,295 · not reached Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded · 3 sessions (too few)"
+   },
+   {
+    "id": "into-close-line",
+    "words": 6,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   {
+    "id": "today-vix",
+    "words": 9,
+    "tokens": 12,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details"
+   },
+   {
+    "id": "today-calendar",
+    "words": 29,
+    "tokens": 32,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM ET Details"
+   },
+   {
+    "id": "scoreboard",
+    "words": 9,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   {
+    "id": "ticker-scan",
+    "words": 23,
+    "tokens": 26,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details"
+   },
+   {
+    "id": "signals-rotation",
+    "words": 8,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Rotation: risk-off −0.7σ (early, partial) read 10:17 AM ET"
+   },
+   {
+    "id": "edge-vix9d-inversion",
+    "words": 7,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Near-term fear is above 30-day fear Details"
+   },
+   {
+    "id": "edge-vvix-spike",
+    "words": 9,
+    "tokens": 10,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VVIX 131.2: options price large swings in the VIX Details"
+   },
+   {
+    "id": "edge-gex-flip",
+    "words": 7,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "SPY 729.87 is at its turning point 729.21 Details"
+   }
+  ],
+  "outside": {
+   "words": 50,
+   "text": "Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest trades, tracked signals, put/call flow More detail · breadth, sentiment, gamma, term structure, social, Fear & Greed"
+  },
+  "mainWords": 254,
+  "groups": {
+   "tab-headline": {
+    "words": 15,
+    "text": "3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend."
+   },
+   "today card (whole)": {
+    "words": 97,
+    "text": "SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 15 points above the price On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpric"
+   },
+   "into-close line": {
+    "words": 6,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   "VIX line": {
+    "words": 9,
+    "text": "VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details"
+   },
+   "calendar": {
+    "words": 29,
+    "text": "Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM ET Details"
+   },
+   "scoreboard": {
+    "words": 9,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   "ticker box": {
+    "words": 23,
+    "text": "Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details"
+   },
+   "rotation chip": {
+    "words": 5,
+    "text": "Rotation: risk-off −0.7σ (early, partial)"
+   },
+   "alert banner": {
+    "words": 23,
+    "text": "Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.87 is at its turning point 729.21 Details"
+   },
+   "shell: market state strip": {
+    "words": 10,
+    "text": "No clear setup VIX 9.5 read 10:19 AM ET · 0 s ago Details"
+   },
+   "shell: trade environment strip": {
+    "words": 5,
+    "text": "NORMAL read 10:19 AM ET Details"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Signals. Copied at 10:19 AM ET on 2026-12-08. Cards: 13.\n\n## Tab headline\nRead: 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.\nRead at: 10:19 AM ET\nDetails (closed on screen):\n- Whale flow: fresh large option trades, tracked positions and recent closes.\n- Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.\n- Trend read: one-sided whale flow has tended to line up with the move (descriptive).\n- Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner with cap-tiered clustering for any-ticker, any-date alerts.\n\n## Market state strip (above every tab)\nRead: No clear setup\nRead at: 10:19 AM ET\nFigures:\n- VIX: 9.5\nDetails (closed on screen):\n- No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).\n- VIX (the fear gauge): 9-day 9.3 · 30-day 9.5 · 3-month 11.5\n- 30-day options: 7% net leaning with moves\n- Fixed rule, not a forecast: none of the five named rules matched.\n\n## Trade environment strip (above every tab; heuristic composite)\nRead: NORMAL\nRead at: 10:19 AM ET\nFigures:\n- Heuristic convexity index (hand-set points, not fitted to outcomes): 41/100 [rule of thumb]\n- dealer gamma: +28/28\n- vol term structure: +0/22\n- range expansion: +0/15\n- tick-volume impulse: +0/10\n- cross-asset canaries: +0/12\n- whale conflux: +5/10\n- wall proximity: +8/8\nDetails (closed on screen):\n- no unusual combination of drivers (heuristic composite).\n- no unusual combination of drivers\n- dealer gamma: dealers are SHORT gamma — their hedging amplifies every move. flushes and squeezes travel.\n- vol term structure: vol is cheap and the curve is calm — big sustained moves need a catalyst.\n- range expansion: range is 0.6x normal — inside the expected envelope, nothing breaking out.\n- tick-volume impulse: signed tick volume is balanced.\n- cross-asset canaries: cross-asset canaries quiet.\n- whale conflux: some same-direction heavy-contract premium in the last hour.\n- wall proximity: price is sitting ON the put wall (7300) while short gamma — if it gives, the flush accelerates. floor-break watch.\n- heuristic composite: hand-set points, not fitted to outcomes, not a forecast; drivers overlap (not independent)\n- context only: hand-set points, not a forecast; no entry or size comes from this index\n\n## Today · SPX · 2026-12-08 chain\nRead: Below the turning point · turning point 7,335, 15 points above the price. On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down.\nRead at: 10:19 AM ET\nData state: state chip: last session · Sample 0s; session: intraday; level check: levels check failed; blended count; 400 unpriced; SNIPR: Not ranked: option data from the last session; Morning levels · taken 9:31 AM ET; Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded · 3 sessions (too few)\nFigures:\n- Price: 7,320\n- Gap: +0.07%\n- Ceiling: 7,340 (+20)\n- Turning point: 7,335 (+15)\n- Floor: none within 2%\n- Priced move by the close (straddle): ±17 [priced]\n- Morning ceiling: Ceiling 7,340 · reached 9:35 AM\n- Morning turning point: Turning point 7,324 · started near the price\n- Morning floor: Floor 7,295 · not reached\nDetails (closed on screen):\n- In plain words: Bigger swings are the setup today: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 17 points either way by today's close: roughly 7,303 to 7,337.\n- That read is for the nearest expiry only. The level where hedging would switch from one to the other (the gamma flip) is 7,335, 15 points above the price. Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,340. No strike below the price within 2% stands out as one where the model has dealer hedging damping moves. The at-the-money straddle prices a range of 7,303 to 7,337. This is from the last chain read, not a live one. Dealer levels come from open interest and an assumption about who holds what. They describe positioning; they do not forecast direction.\n- SNIPR: Option data is not current: it is from the last session. SNIPR ranks nothing on it. Last good data: 10:19 AM ET on Tuesday, December 8, 2026. The levels below are from that read, unranked.\n- Ceiling 7,340: 20 points above the price · 6% of the option map nearby.\n- Turning point 7,335: 15 points above the price.\n- Floor below: none within 2% on this expiry · this morning's floor 7,295 is 25 points below the price.\n- No floor here means this: on this one expiry, no strike within 2% below the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab can draw its own floor, a different count (its largest put strike, across the expiries up to 2 days out), so the two tabs can name different levels.\n- Check failed: the second calculation does not agree (fixture). The levels shown may be wrong.\n- 400 of 1,200 contracts in this expiry had no usable gamma (no implied volatility, or too far from the price to count this close to expiry).\n- Today's morning levels, taken 9:31 AM ET with the index at 7,320\n- Ceiling 7,340: reached in the 5-minute bar starting 9:35 AM ET; the index is now 20 points below it. Record: 1 held, 1 broke, 0 neither of 2 reached (too few to read).\n- Turning point 7,324: within 10 points of the index when the map was taken, so the record will most likely not score it today. Record: none yet.\n- Floor 7,295: not reached in a 5-minute bar from 9:35 AM ET on; the low in that time was 7,314, 19 points short. Record: none yet.\n- These do not move during the day; the levels above do. \"Reached\" here is a whole 5-minute bar, starting after the map was taken, touching the price. Held or broke is decided after the close by the record's rule: a 1-minute close 10 points past it or 10 points back, within 30 minutes of first reaching it.\n- Each record is for mornings counted on open interest alone, 2026-12-02 to 2026-12-04 (3 sessions): what followed the first time that morning's level was reached. A level that started within 10 points of the index is not scored.\n- How these levels have done: 3 sessions counted on open interest alone, a level was reached 5 times: 2 held, 1 broke, 1 neither, 1 not graded; 8 sessions counted on open interest plus a quarter of the day's volume, a level was reached 29 times: 11 held, 17 broke, 1 neither. On today's measure, too few to read as a rate.\n- Above the price: Ceiling 7,340, 20 points up. On the way to it: 7,325 (thin spot), 7,330 (thin spot and yesterday's close). Other levels beyond it, in order: 7,341 (one typical move up), 7,345 (smaller ceiling).\n- Below the price: No floor stands out within 2%. The bottom of the move options are priced for is 7,303, 17 points down. The record does not grade that kind of level. Other levels on this side, nearest first: 7,315 (thin spot), 7,313 (today's low), 7,305 (thin spot).\n- Levels are listed by distance from the price. The order is not a forecast.\n- How the record counts it: a level is broken when a 1-minute bar closes 10 points past it within 30 minutes of first reaching it, and held when one closes 10 points back first. A level that starts the count within 10 points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.\n- The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- What to watch, step 1: If SPX gets above 7,335, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).\n- What to watch, step 2: While it stays below 7,335, it is on the bigger-swing side.\n- What to watch, step 3: The largest level overhead on the option map is 7,340, where the model has hedging leaning against rallies.\n- What to watch, step 4: No level stands out underneath within 2%; the low end of the priced move is 7,303.\n\n## Into the close\nRead: Into-close read at 3:00 PM ET\nRead at: 10:19 AM ET\nData state: before the card's hour\nDetails (closed on screen):\n- Into the close: the magnet and the priced band appear at 3:00 PM Eastern, 60 minutes before today's 4:00 PM close.\n\n## VIX and its one-day band\nRead: VIX 18.40 · 1-day band 16.88–19.92\nRead at: 10:18 AM ET (when the snapshot was fetched; no quote time)\nData state: not current\nFigures:\n- VIX: 18.40\n- One-day band (VVIX scaled to one trading day): 16.88 to 19.92 (±1.52) [rough one standard deviation]\nDetails (closed on screen):\n- VIX 18.40. VVIX 131.2 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 1.52 points: roughly 16.88 to 19.92. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more. The quote is not current.\n\n## Today's calendar\nRead: Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part)\nRead at: 10:18 AM ET\nData state: Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part). A release from there would be missing from this line.\nDetails (closed on screen):\n- Scheduled today (ET): 8:30 AM Nonfarm Payrolls, already out; 8:30 AM Unemployment Rate, already out; 10:00 AM ISM Services PMI, already out; 10:00 AM JOLTS Job Openings, already out; 11:30 AM 3-Month Bill Auction; and 2 more on the Models tab.\n- Earnings today among the 18 large companies the desk tracks (the Mag 7 and 11 others): before the open COST; after the close AVGO, ORCL. Other companies are not listed here.\n- Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part). A release from there would be missing from this line.\n\n## Scoreboard (every graded record the desk keeps)\nRead: No record is kept in this edition.\nRead at: 10:18 AM ET\nFigures:\n- Whale alerts: the sample edition keeps no record (not kept; graded as: option up 30% or more at expiry; full record on Desk)\n- Whale contracts if bought: the sample edition keeps no record (not kept; graded as: closed, ask in and bid out, after fees; full record on Signals)\n- Setups: the sample edition keeps no record (not kept; graded as: exit replayed on minute bars, after costs; full record on Desk)\n- Protocols, live: the sample edition keeps no record (not kept; graded as: outcome price before cancel price, on minute bars; full record on Desk)\n- Protocol, replayed over past sessions: the sample edition keeps no record (not kept; graded as: same rule and grader, on past bars; full record on Desk)\n- 0DTE morning map: the sample edition keeps no record (not kept; graded as: settle inside the morning straddle range; full record on Desk)\n- Regime calls: the sample edition keeps no record (not kept; graded as: index move over the called horizon against a move-size threshold (a proxy, not the regime itself); full record on Desk)\nDetails (closed on screen):\n- Each row is a record kept elsewhere on the desk, shown with its own counts and its own floor; nothing is recomputed or combined. A floor is the least number of graded cases that record asks for before its figures are shown as more than raw counts; reaching it is not a claim of edge or a calibrated probability. Whale and regime records set no floor. A row describes what happened after a flag; it is not a statement about what to do with one.\n\n## Look up a ticker\nRead: QQQ: last 661.88 (-0.01%), call wall 670, gamma flip 661.55, put wall 660\nRead at: 10:19 AM ET\nData state: session open; quote: ok; volume: ok; structure: ok; chain: ok\nFigures:\n- Last: 661.88\n- Change: -0.01%\n- Volume vs 20-session average (paced): 1.1x · n=20\n- Call wall: 670\n- Gamma flip: 661.55\n- Put wall: 660\n- Most active contracts: 665C 2026-12-11 vol 26.4K OI 758\nDetails (closed on screen):\n- Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.\n- volume 1.1x its pace, price -0.01% on the day no streamed prints for this symbol (block reads cover the streamed symbols only)\n- ATM IV = nearest-strike IV (4 samples, 0-45 DTE). Skew = 8% OTM put IV minus 8% OTM call IV, all expiries, in pp (percentage points).\n- One symbol, five reads, each with its own state: instrument, quote, volume against its 20-session average (paced to the session), per-name dealer gamma, and the chain's most active contracts. Block-sized prints are read from Level-1 updates for the streamed symbols only and carry no venue. Descriptive only.\n\n## Rotation chip (sector and style rotation, 4-week window)\nRead: Rotation: risk-off −0.7σ (early, partial)\nRead at: 10:17 AM ET\nData state: partial\nFigures:\n- Risk-on / Risk-off: z -0.74 (early)\n- Growth / Value: z -0.45 (early)\n- Cyclicals / Defensives: z +0.00 (early)\n- Small / Large: z -0.27 (early)\nDetails (closed on screen):\n- Regime tab headline: No dominant rotation\n- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.\n- An early-stage risk-off rotation: long bonds leading equities — defensive bid.\n- An early-stage value-led rotation: value rotating ahead of growth.\n- Balanced — no clear rotation on this axis.\n- Balanced — no clear rotation on this axis.\n\n## Alert: Near-term fear is above 30-day fear\nRead: Near-term fear is above 30-day fear\nRead at: time not stated\nData state: hand-set line, no record\nDetails (closed on screen):\n- The 9-day fear gauge (VIX9D) is 1.092 times the 30-day gauge (VIX): options covering the next 9 days are priced for bigger day-to-day swings than options covering the next 30 days.\n\n## Alert: VVIX 131.2: options price large swings in the VIX\nRead: VVIX 131.2: options price large swings in the VIX\nRead at: time not stated\nData state: hand-set line, no record\nDetails (closed on screen):\n- VVIX measures how far the VIX itself is priced to move. It is above 120 (a hand-set line): options imply bigger swings in the VIX than at lower readings.\n\n## Alert: SPY 729.87 is at its turning point 729.21\nRead: SPY 729.87 is at its turning point 729.21\nRead at: time not stated\nData state: SPY chain, expiries to 45 days\nDetails (closed on screen):\n- The turning point is where the model's net gamma changes sign: on one side dealer hedging leans against moves (smaller swings), on the other it adds to them (bigger swings). SPY is within 0.3% of it, so a small move can change sides. This is from SPY's own option chain (expiries to 45 days); the SPX turning point on the Today card comes from the SPX chain's nearest expiry.\n\n## Not read on this screen\n- What followed past S&P 500 moves like today's: its section was closed, so its counts were not read on this screen\n- Option flow (largest trades, tracked signals, put/call flow): its section was closed, so its data was not read on this screen\n- Breadth, sentiment, gamma, term structure, social, Fear & Greed: its section was closed, so its data was not read on this screen\n",
+   "path": "copy-command",
+   "label": "Copied"
+  },
+  "applied": {
+   "map": true,
+   "record": true,
+   "calendar": true,
+   "regime": true,
+   "snapshot": true
+  }
+ },
+ "390-worst-close": {
+  "rows": [
+   {
+    "id": "shell-trade-environment",
+    "words": 5,
+    "tokens": 6,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "NORMAL read 10:19 AM ET Details"
+   },
+   {
+    "id": "shell-regime-headline",
+    "words": 10,
+    "tokens": 13,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "No clear setup VIX 9.5 read 10:19 AM ET · 5.1 h ago Details"
+   },
+   {
+    "id": "into-close-card",
+    "words": 26,
+    "tokens": 32,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Into the close 35 minutes to the close · 3:25 PM ET Magnet 4 points under the price · inside the move still priced 7,315 Options price 7,299 to 7,339 for the close Details"
+   },
+   {
+    "id": "today-hero",
+    "words": 18,
+    "tokens": 23,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 5h 05m Below the turning point 7,335 turning point 16 points above the price"
+   },
+   {
+    "id": "today-card",
+    "words": 27,
+    "tokens": 29,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced Trade Desk ladder Heatseeker map Details"
+   },
+   {
+    "id": "today-levels",
+    "words": 21,
+    "tokens": 32,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SNIPR 2 levels inside the priced move (±20) 2 in 5 outside · priced, not counted turning point +16 7,335 pin level −4 7,315 ceiling +21 7,340 Out of range · 4 more levels"
+   },
+   {
+    "id": "today-morning",
+    "words": 27,
+    "tokens": 38,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Morning levels · taken 9:31 AM ET Ceiling 7,339 · reached 9:35 AM Turning point 7,323 · started near the price Floor 7,294 · not reached Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded · 3 sessions (too few)"
+   },
+   {
+    "id": "today-vix",
+    "words": 9,
+    "tokens": 12,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details"
+   },
+   {
+    "id": "today-calendar",
+    "words": 29,
+    "tokens": 32,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM ET Details"
+   },
+   {
+    "id": "scoreboard",
+    "words": 9,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   {
+    "id": "ticker-scan",
+    "words": 23,
+    "tokens": 26,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details"
+   },
+   {
+    "id": "signals-rotation",
+    "words": 8,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Rotation: risk-off −0.7σ (early, partial) read 10:17 AM ET"
+   },
+   {
+    "id": "edge-vix9d-inversion",
+    "words": 7,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Near-term fear is above 30-day fear Details"
+   },
+   {
+    "id": "edge-vvix-spike",
+    "words": 9,
+    "tokens": 10,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VVIX 131.2: options price large swings in the VIX Details"
+   },
+   {
+    "id": "edge-gex-flip",
+    "words": 7,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "SPY 729.87 is at its turning point 729.21 Details"
+   }
+  ],
+  "outside": {
+   "words": 50,
+   "text": "Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest trades, tracked signals, put/call flow More detail · breadth, sentiment, gamma, term structure, social, Fear & Greed"
+  },
+  "mainWords": 270,
+  "groups": {
+   "tab-headline": {
+    "words": 15,
+    "text": "3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend."
+   },
+   "today card (whole)": {
+    "words": 93,
+    "text": "SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 5h 05m Below the turning point 7,335 turning point 16 points above the price Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced SNIPR 2 levels inside the price"
+   },
+   "into-close card": {
+    "words": 26,
+    "text": "Into the close 35 minutes to the close · 3:25 PM ET Magnet 4 points under the price · inside the move still priced 7,315 Options price 7,299 to 7,339 for the close Details"
+   },
+   "VIX line": {
+    "words": 9,
+    "text": "VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details"
+   },
+   "calendar": {
+    "words": 29,
+    "text": "Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM ET Details"
+   },
+   "scoreboard": {
+    "words": 9,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   "ticker box": {
+    "words": 23,
+    "text": "Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details"
+   },
+   "rotation chip": {
+    "words": 5,
+    "text": "Rotation: risk-off −0.7σ (early, partial)"
+   },
+   "alert banner": {
+    "words": 23,
+    "text": "Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.87 is at its turning point 729.21 Details"
+   },
+   "shell: market state strip": {
+    "words": 10,
+    "text": "No clear setup VIX 9.5 read 10:19 AM ET · 5.1 h ago Details"
+   },
+   "shell: trade environment strip": {
+    "words": 5,
+    "text": "NORMAL read 10:19 AM ET Details"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Signals. Copied at 3:25 PM ET on 2026-12-08. Cards: 13.\n\n## Tab headline\nRead: 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.\nRead at: 10:19 AM ET\nDetails (closed on screen):\n- Whale flow: fresh large option trades, tracked positions and recent closes.\n- Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.\n- Trend read: one-sided whale flow has tended to line up with the move (descriptive).\n- Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner with cap-tiered clustering for any-ticker, any-date alerts.\n\n## Market state strip (above every tab)\nRead: No clear setup\nRead at: 10:19 AM ET\nFigures:\n- VIX: 9.5\nDetails (closed on screen):\n- No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).\n- VIX (the fear gauge): 9-day 9.3 · 30-day 9.5 · 3-month 11.5\n- 30-day options: 8% net leaning with moves\n- Fixed rule, not a forecast: none of the five named rules matched.\n\n## Trade environment strip (above every tab; heuristic composite)\nRead: NORMAL\nRead at: 10:19 AM ET\nFigures:\n- Heuristic convexity index (hand-set points, not fitted to outcomes): 41/100 [rule of thumb]\n- dealer gamma: +28/28\n- vol term structure: +0/22\n- range expansion: +0/15\n- tick-volume impulse: +0/10\n- cross-asset canaries: +0/12\n- whale conflux: +5/10\n- wall proximity: +8/8\nDetails (closed on screen):\n- no unusual combination of drivers (heuristic composite).\n- no unusual combination of drivers\n- dealer gamma: dealers are SHORT gamma — their hedging amplifies every move. flushes and squeezes travel.\n- vol term structure: vol is cheap and the curve is calm — big sustained moves need a catalyst.\n- range expansion: range is 0.6x normal — inside the expected envelope, nothing breaking out.\n- tick-volume impulse: signed tick volume is balanced.\n- cross-asset canaries: cross-asset canaries quiet.\n- whale conflux: some same-direction heavy-contract premium in the last hour.\n- wall proximity: price is sitting ON the put wall (7300) while short gamma — if it gives, the flush accelerates. floor-break watch.\n- heuristic composite: hand-set points, not fitted to outcomes, not a forecast; drivers overlap (not independent)\n- context only: hand-set points, not a forecast; no entry or size comes from this index\n\n## Into the close\nRead: Magnet · 7,315 · 4 points under the price · inside the move still priced · Options price 7,299 to 7,339 for the close\nRead at: 3:25 PM ET\nData state: 35 minutes to the close · 3:25 PM ET\nDetails (closed on screen):\n- Magnet 7,315, 4 points under the price. Inside the move still priced. A magnet is the strike in today's expiry where the modelled dealer hedging calms moves the most, among strikes within 1.5% of the price. This desk is counting how often the close ends near it: 0 sessions so far.\n- About 20 points either way from 7,319: what the at-the-money call and put for today cost together, so it covers only the time left.\n- Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- Nobody knows the closing price. The magnet is a tendency in a model and the band is what option prices imply; neither is a forecast.\n- Record: none is kept in this edition.\n\n## Today · SPX · 2026-12-08 chain\nRead: Below the turning point · turning point 7,335, 16 points above the price. Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down.\nRead at: 10:19 AM ET\nData state: state chip: ok · Sample 5h 05m; session: intraday; level check: levels check failed; blended count; 400 unpriced; SNIPR: 2 levels inside the priced move (±20); Morning levels · taken 9:31 AM ET; Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded · 3 sessions (too few)\nFigures:\n- Price: 7,319\n- Gap: +0.07%\n- Ceiling: 7,340 (+21)\n- Turning point: 7,335 (+16)\n- Pin level (in the floor slot): 7,315 (−4)\n- Priced move by the close (straddle): ±20 [priced]\n- Morning ceiling: Ceiling 7,339 · reached 9:35 AM\n- Morning turning point: Turning point 7,323 · started near the price\n- Morning floor: Floor 7,294 · not reached\nDetails (closed on screen):\n- In plain words: Bigger swings are the setup today: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 20 points either way by today's close: roughly 7,302 to 7,336.\n- That read is for the nearest expiry only. The level where hedging would switch from one to the other (the gamma flip) is 7,335, 16 points above the price. Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,340. No such strike stands out below the price, so the pin (7,315), the largest one near the price, is shown there. The at-the-money straddle prices a range of 7,302 to 7,336. Dealer levels come from open interest and an assumption about who holds what. They describe positioning; they do not forecast direction.\n- SNIPR: 2 levels inside the move options price for the rest of today (±20)\n- Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- Turning point 7,335: 16 points above the price · swings tend to change size across it.\n- Pin level 7,315: 4 points below the price · modelled dealer hedging damps moves most near it · 13% of the option map nearby.\n- Ceiling 7,340: 21 points above the price · outside the priced move · 6% of the option map nearby.\n- Check failed: the second calculation does not agree (fixture). The levels shown may be wrong.\n- 400 of 1,200 contracts in this expiry had no usable gamma (no implied volatility, or too far from the price to count this close to expiry).\n- Today's morning levels, taken 9:31 AM ET with the index at 7,319\n- Ceiling 7,339: reached in the 5-minute bar starting 9:35 AM ET; the index is now 20 points below it. Record: 1 held, 1 broke, 0 neither of 2 reached (too few to read).\n- Turning point 7,323: within 10 points of the index when the map was taken, so the record will most likely not score it today. Record: none yet.\n- Floor 7,294: not reached in a 5-minute bar from 9:35 AM ET on; the low in that time was 7,313, 19 points short. Record: none yet.\n- These do not move during the day; the levels above do. \"Reached\" here is a whole 5-minute bar, starting after the map was taken, touching the price. Held or broke is decided after the close by the record's rule: a 1-minute close 10 points past it or 10 points back, within 30 minutes of first reaching it.\n- Each record is for mornings counted on open interest alone, 2026-12-02 to 2026-12-04 (3 sessions): what followed the first time that morning's level was reached. A level that started within 10 points of the index is not scored.\n- How these levels have done: 3 sessions counted on open interest alone, a level was reached 5 times: 2 held, 1 broke, 1 neither, 1 not graded; 8 sessions counted on open interest plus a quarter of the day's volume, a level was reached 29 times: 11 held, 17 broke, 1 neither. On today's measure, too few to read as a rate.\n- Above the price: Ceiling 7,340, 21 points up. On the way to it: 7,325 (thin spot), 7,330 (thin spot and yesterday's close). Other levels beyond it, in order: 7,345 (smaller ceiling), 7,350 (smaller ceiling).\n- Below the price: No floor stands out within 2%; the pin level 7,315 is 4 points down. The record does not grade the pin level. Other levels beyond it, in order: 7,313 (today's low), 7,305 (thin spot), 7,302 (bottom of the priced move).\n- Levels are listed by distance from the price. The order is not a forecast.\n- How the record counts it: a level is broken when a 1-minute bar closes 10 points past it within 30 minutes of first reaching it, and held when one closes 10 points back first. A level that starts the count within 10 points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.\n- The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- What to watch, step 1: If SPX gets above 7,335, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).\n- What to watch, step 2: While it stays below 7,335, it is on the bigger-swing side.\n- What to watch, step 3: The largest level overhead on the option map is 7,340, where the model has hedging leaning against rallies.\n- What to watch, step 4: The largest level underneath on the option map is 7,315, where the model has hedging leaning against drops.\n\n## VIX and its one-day band\nRead: VIX 18.40 · 1-day band 16.88–19.92\nRead at: 10:18 AM ET (when the snapshot was fetched; no quote time)\nData state: not current\nFigures:\n- VIX: 18.40\n- One-day band (VVIX scaled to one trading day): 16.88 to 19.92 (±1.52) [rough one standard deviation]\nDetails (closed on screen):\n- VIX 18.40. VVIX 131.2 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 1.52 points: roughly 16.88 to 19.92. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more. The quote is not current.\n\n## Today's calendar\nRead: Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part)\nRead at: 10:18 AM ET\nData state: Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part). A release from there would be missing from this line.\nDetails (closed on screen):\n- Scheduled today (ET): 8:30 AM Nonfarm Payrolls, already out; 8:30 AM Unemployment Rate, already out; 10:00 AM ISM Services PMI, already out; 10:00 AM JOLTS Job Openings, already out; 11:30 AM 3-Month Bill Auction, already out; and 2 more on the Models tab.\n- Earnings today among the 18 large companies the desk tracks (the Mag 7 and 11 others): before the open COST; after the close AVGO, ORCL. Other companies are not listed here.\n- Not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part). A release from there would be missing from this line.\n\n## Scoreboard (every graded record the desk keeps)\nRead: No record is kept in this edition.\nRead at: 10:18 AM ET\nFigures:\n- Whale alerts: the sample edition keeps no record (not kept; graded as: option up 30% or more at expiry; full record on Desk)\n- Whale contracts if bought: the sample edition keeps no record (not kept; graded as: closed, ask in and bid out, after fees; full record on Signals)\n- Setups: the sample edition keeps no record (not kept; graded as: exit replayed on minute bars, after costs; full record on Desk)\n- Protocols, live: the sample edition keeps no record (not kept; graded as: outcome price before cancel price, on minute bars; full record on Desk)\n- Protocol, replayed over past sessions: the sample edition keeps no record (not kept; graded as: same rule and grader, on past bars; full record on Desk)\n- 0DTE morning map: the sample edition keeps no record (not kept; graded as: settle inside the morning straddle range; full record on Desk)\n- Regime calls: the sample edition keeps no record (not kept; graded as: index move over the called horizon against a move-size threshold (a proxy, not the regime itself); full record on Desk)\nDetails (closed on screen):\n- Each row is a record kept elsewhere on the desk, shown with its own counts and its own floor; nothing is recomputed or combined. A floor is the least number of graded cases that record asks for before its figures are shown as more than raw counts; reaching it is not a claim of edge or a calibrated probability. Whale and regime records set no floor. A row describes what happened after a flag; it is not a statement about what to do with one.\n\n## Look up a ticker\nRead: QQQ: last 661.88 (-0.01%), call wall 670, gamma flip 661.55, put wall 660\nRead at: 10:19 AM ET\nData state: session open; quote: ok; volume: ok; structure: ok; chain: ok\nFigures:\n- Last: 661.88\n- Change: -0.01%\n- Volume vs 20-session average (paced): 1.1x · n=20\n- Call wall: 670\n- Gamma flip: 661.55\n- Put wall: 660\n- Most active contracts: 665C 2026-12-11 vol 26.4K OI 758\nDetails (closed on screen):\n- Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.\n- volume 1.1x its pace, price -0.01% on the day no streamed prints for this symbol (block reads cover the streamed symbols only)\n- ATM IV = nearest-strike IV (4 samples, 0-45 DTE). Skew = 8% OTM put IV minus 8% OTM call IV, all expiries, in pp (percentage points).\n- One symbol, five reads, each with its own state: instrument, quote, volume against its 20-session average (paced to the session), per-name dealer gamma, and the chain's most active contracts. Block-sized prints are read from Level-1 updates for the streamed symbols only and carry no venue. Descriptive only.\n\n## Rotation chip (sector and style rotation, 4-week window)\nRead: Rotation: risk-off −0.7σ (early, partial)\nRead at: 10:17 AM ET\nData state: partial\nFigures:\n- Risk-on / Risk-off: z -0.74 (early)\n- Growth / Value: z -0.45 (early)\n- Cyclicals / Defensives: z +0.00 (early)\n- Small / Large: z -0.27 (early)\nDetails (closed on screen):\n- Regime tab headline: No dominant rotation\n- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.\n- An early-stage risk-off rotation: long bonds leading equities — defensive bid.\n- An early-stage value-led rotation: value rotating ahead of growth.\n- Balanced — no clear rotation on this axis.\n- Balanced — no clear rotation on this axis.\n\n## Alert: Near-term fear is above 30-day fear\nRead: Near-term fear is above 30-day fear\nRead at: time not stated\nData state: hand-set line, no record\nDetails (closed on screen):\n- The 9-day fear gauge (VIX9D) is 1.092 times the 30-day gauge (VIX): options covering the next 9 days are priced for bigger day-to-day swings than options covering the next 30 days.\n\n## Alert: VVIX 131.2: options price large swings in the VIX\nRead: VVIX 131.2: options price large swings in the VIX\nRead at: time not stated\nData state: hand-set line, no record\nDetails (closed on screen):\n- VVIX measures how far the VIX itself is priced to move. It is above 120 (a hand-set line): options imply bigger swings in the VIX than at lower readings.\n\n## Alert: SPY 729.87 is at its turning point 729.21\nRead: SPY 729.87 is at its turning point 729.21\nRead at: time not stated\nData state: SPY chain, expiries to 45 days\nDetails (closed on screen):\n- The turning point is where the model's net gamma changes sign: on one side dealer hedging leans against moves (smaller swings), on the other it adds to them (bigger swings). SPY is within 0.3% of it, so a small move can change sides. This is from SPY's own option chain (expiries to 45 days); the SPX turning point on the Today card comes from the SPX chain's nearest expiry.\n\n## Not read on this screen\n- What followed past S&P 500 moves like today's: its section was closed, so its counts were not read on this screen\n- Option flow (largest trades, tracked signals, put/call flow): its section was closed, so its data was not read on this screen\n- Breadth, sentiment, gamma, term structure, social, Fear & Greed: its section was closed, so its data was not read on this screen\n",
+   "path": "copy-command",
+   "label": "Copied"
+  },
+  "applied": {
+   "map": true,
+   "record": true,
+   "calendar": true,
+   "regime": true,
+   "snapshot": true
+  }
+ },
+ "390-base": {
+  "rows": [
+   {
+    "id": "shell-trade-environment",
+    "words": 5,
+    "tokens": 6,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "NORMAL read 10:19 AM ET Details"
+   },
+   {
+    "id": "shell-regime-headline",
+    "words": 10,
+    "tokens": 13,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "No clear setup VIX 9.5 read 10:19 AM ET · 1 s ago Details"
+   },
+   {
+    "id": "today-hero",
+    "words": 17,
+    "tokens": 22,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 34s Below the turning point 7,335 turning point 16 points above the price"
+   },
+   {
+    "id": "today-card",
+    "words": 23,
+    "tokens": 25,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts Trade Desk ladder Heatseeker map Details"
+   },
+   {
+    "id": "today-levels",
+    "words": 24,
+    "tokens": 34,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SNIPR 1 level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +16 7,335 ceiling +21 7,340 floor below none within 2% n/a Out of range · 6 more levels"
+   },
+   {
+    "id": "today-morning",
+    "words": 14,
+    "tokens": 14,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Morning levels: not kept in the demo edition Record: off in the demo edition"
+   },
+   {
+    "id": "into-close-line",
+    "words": 6,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   {
+    "id": "today-vix",
+    "words": 7,
+    "tokens": 10,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VIX 9.50 · 1-day band 8.97–10.03 fetched 10:19 AM ET Details"
+   },
+   {
+    "id": "today-calendar",
+    "words": 21,
+    "tokens": 24,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Today: 3 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API) read 10:19 AM ET Details"
+   },
+   {
+    "id": "scoreboard",
+    "words": 9,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   {
+    "id": "ticker-scan",
+    "words": 7,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Look up a ticker Chart Scan Details"
+   },
+   {
+    "id": "signals-rotation",
+    "words": 7,
+    "tokens": 8,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Rotation: risk-off −0.7σ (early) read 10:19 AM ET"
+   },
+   {
+    "id": "edge-gex-flip",
+    "words": 7,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "SPY 729.66 is at its turning point 729.22 Details"
+   }
+  ],
+  "outside": {
+   "words": 50,
+   "text": "Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest trades, tracked signals, put/call flow More detail · breadth, sentiment, gamma, term structure, social, Fear & Greed"
+  },
+  "mainWords": 192,
+  "groups": {
+   "tab-headline": {
+    "words": 15,
+    "text": "3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend."
+   },
+   "today card (whole)": {
+    "words": 78,
+    "text": "SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 34s Below the turning point 7,335 turning point 16 points above the price Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts SNIPR 1 level inside the priced move (±17) 2 in 5 o"
+   },
+   "into-close line": {
+    "words": 6,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   "VIX line": {
+    "words": 7,
+    "text": "VIX 9.50 · 1-day band 8.97–10.03 fetched 10:19 AM ET Details"
+   },
+   "calendar": {
+    "words": 21,
+    "text": "Today: 3 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API) read 10:19 AM ET Details"
+   },
+   "scoreboard": {
+    "words": 9,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   "ticker box": {
+    "words": 7,
+    "text": "Look up a ticker Chart Scan Details"
+   },
+   "rotation chip": {
+    "words": 4,
+    "text": "Rotation: risk-off −0.7σ (early)"
+   },
+   "alert banner": {
+    "words": 7,
+    "text": "SPY 729.66 is at its turning point 729.22 Details"
+   },
+   "shell: market state strip": {
+    "words": 10,
+    "text": "No clear setup VIX 9.5 read 10:19 AM ET · 1 s ago Details"
+   },
+   "shell: trade environment strip": {
+    "words": 5,
+    "text": "NORMAL read 10:19 AM ET Details"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Signals. Copied at 10:20 AM ET on 2026-12-08. Cards: 11.\n\n## Tab headline\nRead: 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.\nRead at: 10:19 AM ET\nDetails (closed on screen):\n- Whale flow: fresh large option trades, tracked positions and recent closes.\n- Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.\n- Trend read: one-sided whale flow has tended to line up with the move (descriptive).\n- Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner with cap-tiered clustering for any-ticker, any-date alerts.\n\n## Market state strip (above every tab)\nRead: No clear setup\nRead at: 10:19 AM ET\nFigures:\n- VIX: 9.5\nDetails (closed on screen):\n- No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).\n- VIX (the fear gauge): 9-day 9.3 · 30-day 9.5 · 3-month 11.5\n- 30-day options: 8% net leaning with moves\n- Fixed rule, not a forecast: none of the five named rules matched.\n\n## Trade environment strip (above every tab; heuristic composite)\nRead: NORMAL\nRead at: 10:19 AM ET\nFigures:\n- Heuristic convexity index (hand-set points, not fitted to outcomes): 41/100 [rule of thumb]\n- dealer gamma: +28/28\n- vol term structure: +0/22\n- range expansion: +0/15\n- tick-volume impulse: +0/10\n- cross-asset canaries: +0/12\n- whale conflux: +5/10\n- wall proximity: +8/8\nDetails (closed on screen):\n- no unusual combination of drivers (heuristic composite).\n- no unusual combination of drivers\n- dealer gamma: dealers are SHORT gamma — their hedging amplifies every move. flushes and squeezes travel.\n- vol term structure: vol is cheap and the curve is calm — big sustained moves need a catalyst.\n- range expansion: range is 0.6x normal — inside the expected envelope, nothing breaking out.\n- tick-volume impulse: signed tick volume is balanced.\n- cross-asset canaries: cross-asset canaries quiet.\n- whale conflux: some same-direction heavy-contract premium in the last hour.\n- wall proximity: price is sitting ON the put wall (7300) while short gamma — if it gives, the flush accelerates. floor-break watch.\n- heuristic composite: hand-set points, not fitted to outcomes, not a forecast; drivers overlap (not independent)\n- context only: hand-set points, not a forecast; no entry or size comes from this index\n\n## Today · SPX · 2026-12-08 chain\nRead: Below the turning point · turning point 7,335, 16 points above the price. Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down.\nRead at: 10:19 AM ET\nData state: state chip: ok · Sample 23s; session: intraday; level check: cross-checked · 600 contracts; SNIPR: 1 level inside the priced move (±17); Morning levels: not kept in the demo edition; Record: off in the demo edition\nFigures:\n- Price: 7,319\n- Gap: +0.07%\n- Ceiling: 7,340 (+21)\n- Turning point: 7,335 (+16)\n- Floor: none within 2%\n- Priced move by the close (straddle): ±17 [priced]\nDetails (closed on screen):\n- In plain words: Bigger swings are the setup today: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 17 points either way by today's close: roughly 7,302 to 7,336.\n- That read is for the nearest expiry only. The level where hedging would switch from one to the other (the gamma flip) is 7,335, 16 points above the price. Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,340. No strike below the price within 2% stands out as one where the model has dealer hedging damping moves. The at-the-money straddle prices a range of 7,302 to 7,336. Dealer levels come from open interest and an assumption about who holds what. They describe positioning; they do not forecast direction.\n- SNIPR: 1 level inside the move options price for the rest of today (±17)\n- Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- Turning point 7,335: 16 points above the price · swings tend to change size across it.\n- Ceiling 7,340: 21 points above the price · outside the priced move · 6% of the option map nearby.\n- Floor below: none within 2% on this expiry.\n- No floor here means this: on this one expiry, no strike within 2% below the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab can draw its own floor, a different count (its largest put strike, across the expiries up to 2 days out), so the two tabs can name different levels.\n- Checked: a second, separate calculation from the same 600 priced contracts gives the same ceiling, floor, pin level and turning point.\n- This morning's levels: not kept in the demo edition.\n- Record of these levels: off in the demo edition: it keeps no map ledger.\n- Above the price: Ceiling 7,340, 21 points up. On the way to it: 7,325 (thin spot), 7,330 (thin spot and yesterday's close). Other levels beyond it, in order: 7,345 (smaller ceiling), 7,350 (smaller ceiling).\n- Below the price: No floor stands out within 2%. The bottom of the move options are priced for is 7,302, 17 points down. The record does not grade that kind of level. Other levels on this side, nearest first: 7,315 (thin spot), 7,313 (today's low), 7,305 (thin spot).\n- Levels are listed by distance from the price. The order is not a forecast.\n- How the record counts it: a level is broken when a 1-minute bar closes 10 points past it within 30 minutes of first reaching it, and held when one closes 10 points back first. A level that starts the count within 10 points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.\n- The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- What to watch, step 1: If SPX gets above 7,335, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).\n- What to watch, step 2: While it stays below 7,335, it is on the bigger-swing side.\n- What to watch, step 3: The largest level overhead on the option map is 7,340, where the model has hedging leaning against rallies.\n- What to watch, step 4: No level stands out underneath within 2%; the low end of the priced move is 7,302.\n\n## Into the close\nRead: Into-close read at 3:00 PM ET\nRead at: 10:19 AM ET\nData state: before the card's hour\nDetails (closed on screen):\n- Into the close: the magnet and the priced band appear at 3:00 PM Eastern, 60 minutes before today's 4:00 PM close.\n\n## VIX and its one-day band\nRead: VIX 9.50 · 1-day band 8.97–10.03\nRead at: 10:19 AM ET (when the snapshot was fetched; no quote time)\nFigures:\n- VIX: 9.50\n- One-day band (VVIX scaled to one trading day): 8.97 to 10.03 (±0.53) [rough one standard deviation]\nDetails (closed on screen):\n- VIX 9.50. VVIX 88.3 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 0.53 points: roughly 8.97 to 10.03. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more.\n\n## Today's calendar\nRead: Today: 3 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API)\nRead at: 10:19 AM ET\nData state: Not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API). A release from there would be missing from this line.\nDetails (closed on screen):\n- Scheduled today (ET): 8:30 AM U.S. International Trade in Goods and Services, October 2026, already out; 8:30 AM Productivity and Costs, already out; and 1 more on the Models tab.\n- Not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API). A release from there would be missing from this line.\n- 1 of today's 3 releases came with no clock time from the calendar, and are counted, not named.\n\n## Scoreboard (every graded record the desk keeps)\nRead: No record is kept in this edition.\nRead at: 10:19 AM ET\nFigures:\n- Whale alerts: the sample edition keeps no record (not kept; graded as: option up 30% or more at expiry; full record on Desk)\n- Whale contracts if bought: the sample edition keeps no record (not kept; graded as: closed, ask in and bid out, after fees; full record on Signals)\n- Setups: the sample edition keeps no record (not kept; graded as: exit replayed on minute bars, after costs; full record on Desk)\n- Protocols, live: the sample edition keeps no record (not kept; graded as: outcome price before cancel price, on minute bars; full record on Desk)\n- Protocol, replayed over past sessions: the sample edition keeps no record (not kept; graded as: same rule and grader, on past bars; full record on Desk)\n- 0DTE morning map: the sample edition keeps no record (not kept; graded as: settle inside the morning straddle range; full record on Desk)\n- Regime calls: the sample edition keeps no record (not kept; graded as: index move over the called horizon against a move-size threshold (a proxy, not the regime itself); full record on Desk)\nDetails (closed on screen):\n- Each row is a record kept elsewhere on the desk, shown with its own counts and its own floor; nothing is recomputed or combined. A floor is the least number of graded cases that record asks for before its figures are shown as more than raw counts; reaching it is not a claim of edge or a calibrated probability. Whale and regime records set no floor. A row describes what happened after a flag; it is not a statement about what to do with one.\n\n## Look up a ticker\nRead: no ticker scanned yet\nRead at: time not stated\nDetails (closed on screen):\n- Type a symbol Schwab serves. Five reads come back, each with its own state: instrument, quote, volume against its 20-session pace, per-name dealer gamma, and the chain's most active contracts.\n- Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.\n\n## Rotation chip (sector and style rotation, 4-week window)\nRead: Rotation: risk-off −0.7σ (early)\nRead at: 10:19 AM ET\nFigures:\n- Risk-on / Risk-off: z -0.65 (early)\n- Growth / Value: z -0.45 (early)\n- Cyclicals / Defensives: z +0.00 (early)\n- Small / Large: z -0.27 (early)\nDetails (closed on screen):\n- Regime tab headline: No dominant rotation\n- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.\n- An early-stage risk-off rotation: long bonds leading equities — defensive bid.\n- An early-stage value-led rotation: value rotating ahead of growth.\n- Balanced — no clear rotation on this axis.\n- Balanced — no clear rotation on this axis.\n\n## Alert: SPY 729.66 is at its turning point 729.22\nRead: SPY 729.66 is at its turning point 729.22\nRead at: time not stated\nData state: SPY chain, expiries to 45 days\nDetails (closed on screen):\n- The turning point is where the model's net gamma changes sign: on one side dealer hedging leans against moves (smaller swings), on the other it adds to them (bigger swings). SPY is within 0.3% of it, so a small move can change sides. This is from SPY's own option chain (expiries to 45 days); the SPX turning point on the Today card comes from the SPX chain's nearest expiry.\n\n## Not read on this screen\n- What followed past S&P 500 moves like today's: its section was closed, so its counts were not read on this screen\n- Option flow (largest trades, tracked signals, put/call flow): its section was closed, so its data was not read on this screen\n- Breadth, sentiment, gamma, term structure, social, Fear & Greed: its section was closed, so its data was not read on this screen\n",
+   "path": "clipboard",
+   "label": "Copied"
+  },
+  "applied": null
+ },
+ "390-base-worst": {
+  "rows": [
+   {
+    "id": "shell-trade-environment",
+    "words": 5,
+    "tokens": 6,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "NORMAL read 10:19 AM ET Details"
+   },
+   {
+    "id": "shell-regime-headline",
+    "words": 10,
+    "tokens": 13,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "No clear setup VIX 9.5 read 10:20 AM ET · 1 s ago Details"
+   },
+   {
+    "id": "today-hero",
+    "words": 18,
+    "tokens": 23,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SPX 7,317 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 18 points above the price"
+   },
+   {
+    "id": "today-card",
+    "words": 32,
+    "tokens": 34,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced Trade Desk ladder Heatseeker map Details"
+   },
+   {
+    "id": "today-levels",
+    "words": 20,
+    "tokens": 26,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "SNIPR Not ranked: option data from the last session ceiling +23 7,340 turning point +18 7,335 floor below none within 2% n/a Full ladder · 12 levels"
+   },
+   {
+    "id": "today-morning",
+    "words": 27,
+    "tokens": 38,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Morning levels · taken 9:31 AM ET Ceiling 7,337 · reached 9:35 AM Turning point 7,321 · started near the price Floor 7,292 · not reached Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded · 3 sessions (too few)"
+   },
+   {
+    "id": "into-close-line",
+    "words": 6,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   {
+    "id": "today-vix",
+    "words": 9,
+    "tokens": 12,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:19 AM ET Details"
+   },
+   {
+    "id": "today-calendar",
+    "words": 27,
+    "tokens": 30,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:19 AM ET Details"
+   },
+   {
+    "id": "scoreboard",
+    "words": 9,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   {
+    "id": "ticker-scan",
+    "words": 23,
+    "tokens": 26,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Look up a ticker QQQ · open · read 10:20 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details"
+   },
+   {
+    "id": "signals-rotation",
+    "words": 8,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 0,
+    "text": "Rotation: risk-off −0.7σ (early, partial) read 10:19 AM ET"
+   },
+   {
+    "id": "edge-vix9d-inversion",
+    "words": 7,
+    "tokens": 7,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "Near-term fear is above 30-day fear Details"
+   },
+   {
+    "id": "edge-vvix-spike",
+    "words": 9,
+    "tokens": 10,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "VVIX 131.2: options price large swings in the VIX Details"
+   },
+   {
+    "id": "edge-gex-flip",
+    "words": 7,
+    "tokens": 9,
+    "detailsOpen": 0,
+    "hasDetails": 1,
+    "text": "SPY 729.66 is at its turning point 729.22 Details"
+   }
+  ],
+  "outside": {
+   "words": 50,
+   "text": "Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest trades, tracked signals, put/call flow More detail · breadth, sentiment, gamma, term structure, social, Fear & Greed"
+  },
+  "mainWords": 252,
+  "groups": {
+   "tab-headline": {
+    "words": 15,
+    "text": "3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend."
+   },
+   "today card (whole)": {
+    "words": 97,
+    "text": "SPX 7,317 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 18 points above the price On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpric"
+   },
+   "into-close line": {
+    "words": 6,
+    "text": "Into-close read at 3:00 PM ET Details"
+   },
+   "VIX line": {
+    "words": 9,
+    "text": "VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:19 AM ET Details"
+   },
+   "calendar": {
+    "words": 27,
+    "text": "Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:19 AM ET Details"
+   },
+   "scoreboard": {
+    "words": 9,
+    "text": "Scoreboard No record is kept in this edition. records"
+   },
+   "ticker box": {
+    "words": 23,
+    "text": "Look up a ticker QQQ · open · read 10:20 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details"
+   },
+   "rotation chip": {
+    "words": 5,
+    "text": "Rotation: risk-off −0.7σ (early, partial)"
+   },
+   "alert banner": {
+    "words": 23,
+    "text": "Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.66 is at its turning point 729.22 Details"
+   },
+   "shell: market state strip": {
+    "words": 10,
+    "text": "No clear setup VIX 9.5 read 10:20 AM ET · 1 s ago Details"
+   },
+   "shell: trade environment strip": {
+    "words": 5,
+    "text": "NORMAL read 10:19 AM ET Details"
+   }
+  },
+  "overflowX": 0,
+  "copy": {
+   "dom": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Signals. Copied at 10:20 AM ET on 2026-12-08. Cards: 13.\n\n## Tab headline\nRead: 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.\nRead at: 10:20 AM ET\nDetails (closed on screen):\n- Whale flow: fresh large option trades, tracked positions and recent closes.\n- Whale criteria: $2.5M+ premium on one contract, volume/OI 15x, bought above the ask, 1–3 days to expiry.\n- Trend read: one-sided whale flow has tended to line up with the move (descriptive).\n- Whale flow — heavy contracts ($2.5M+ cumulative day premium on one contract, 1–3DTE; can be many small trades, not block prints) plus a separate UOA scanner with cap-tiered clustering for any-ticker, any-date alerts.\n\n## Market state strip (above every tab)\nRead: No clear setup\nRead at: 10:20 AM ET\nFigures:\n- VIX: 9.5\nDetails (closed on screen):\n- No clear setup: VIX 9.5, flat today · short-term fear below longer-term (the usual shape) · 30-day SPX options: dealer hedging leans with moves (bigger swings in the model).\n- VIX (the fear gauge): 9-day 9.3 · 30-day 9.5 · 3-month 11.5\n- 30-day options: 8% net leaning with moves\n- Fixed rule, not a forecast: none of the five named rules matched.\n\n## Trade environment strip (above every tab; heuristic composite)\nRead: NORMAL\nRead at: 10:19 AM ET\nFigures:\n- Heuristic convexity index (hand-set points, not fitted to outcomes): 41/100 [rule of thumb]\n- dealer gamma: +28/28\n- vol term structure: +0/22\n- range expansion: +0/15\n- tick-volume impulse: +0/10\n- cross-asset canaries: +0/12\n- whale conflux: +5/10\n- wall proximity: +8/8\nDetails (closed on screen):\n- no unusual combination of drivers (heuristic composite).\n- no unusual combination of drivers\n- dealer gamma: dealers are SHORT gamma — their hedging amplifies every move. flushes and squeezes travel.\n- vol term structure: vol is cheap and the curve is calm — big sustained moves need a catalyst.\n- range expansion: range is 0.6x normal — inside the expected envelope, nothing breaking out.\n- tick-volume impulse: signed tick volume is balanced.\n- cross-asset canaries: cross-asset canaries quiet.\n- whale conflux: some same-direction heavy-contract premium in the last hour.\n- wall proximity: price is sitting ON the put wall (7300) while short gamma — if it gives, the flush accelerates. floor-break watch.\n- heuristic composite: hand-set points, not fitted to outcomes, not a forecast; drivers overlap (not independent)\n- context only: hand-set points, not a forecast; no entry or size comes from this index\n\n## Today · SPX · 2026-12-08 chain\nRead: Below the turning point · turning point 7,335, 18 points above the price. On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down.\nRead at: 10:20 AM ET\nData state: state chip: last session · Sample 1s; session: intraday; level check: levels check failed; blended count; 400 unpriced; SNIPR: Not ranked: option data from the last session; Morning levels · taken 9:31 AM ET; Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded · 3 sessions (too few)\nFigures:\n- Price: 7,317\n- Gap: +0.07%\n- Ceiling: 7,340 (+23)\n- Turning point: 7,335 (+18)\n- Floor: none within 2%\n- Priced move by the close (straddle): ±17 [priced]\n- Morning ceiling: Ceiling 7,337 · reached 9:35 AM\n- Morning turning point: Turning point 7,321 · started near the price\n- Morning floor: Floor 7,292 · not reached\nDetails (closed on screen):\n- In plain words: Bigger swings are the setup today: at this price, the option map has the hedging of big option dealers leaning with moves, which tends to push SPX further in whichever direction it is already going. Options are priced for a move of about 17 points either way by today's close: roughly 7,300 to 7,334.\n- That read is for the nearest expiry only. The level where hedging would switch from one to the other (the gamma flip) is 7,335, 18 points above the price. Above the price, the largest strike within 2% where the model has dealer hedging damping moves is 7,340. No strike below the price within 2% stands out as one where the model has dealer hedging damping moves. The at-the-money straddle prices a range of 7,300 to 7,334. This is from the last chain read, not a live one. Dealer levels come from open interest and an assumption about who holds what. They describe positioning; they do not forecast direction.\n- SNIPR: Option data is not current: it is from the last session. SNIPR ranks nothing on it. Last good data: 10:20 AM ET on Tuesday, December 8, 2026. The levels below are from that read, unranked.\n- Ceiling 7,340: 23 points above the price · 5% of the option map nearby.\n- Turning point 7,335: 18 points above the price.\n- Floor below: none within 2% on this expiry · this morning's floor 7,292 is 25 points below the price.\n- No floor here means this: on this one expiry, no strike within 2% below the price stands out as one where the model has dealer hedging leaning against moves. The price is on the bigger-swing side of the turning point, where the model has hedging leaning with moves, so such a strike can be absent. The Models tab can draw its own floor, a different count (its largest put strike, across the expiries up to 2 days out), so the two tabs can name different levels.\n- Check failed: the second calculation does not agree (fixture). The levels shown may be wrong.\n- 400 of 1,200 contracts in this expiry had no usable gamma (no implied volatility, or too far from the price to count this close to expiry).\n- Today's morning levels, taken 9:31 AM ET with the index at 7,317\n- Ceiling 7,337: reached in the 5-minute bar starting 9:35 AM ET; the index is now 20 points below it. Record: 1 held, 1 broke, 0 neither of 2 reached (too few to read).\n- Turning point 7,321: within 10 points of the index when the map was taken, so the record will most likely not score it today. Record: none yet.\n- Floor 7,292: not reached in a 5-minute bar from 9:35 AM ET on; the low in that time was 7,311, 19 points short. Record: none yet.\n- These do not move during the day; the levels above do. \"Reached\" here is a whole 5-minute bar, starting after the map was taken, touching the price. Held or broke is decided after the close by the record's rule: a 1-minute close 10 points past it or 10 points back, within 30 minutes of first reaching it.\n- Each record is for mornings counted on open interest alone, 2026-12-02 to 2026-12-04 (3 sessions): what followed the first time that morning's level was reached. A level that started within 10 points of the index is not scored.\n- How these levels have done: 3 sessions counted on open interest alone, a level was reached 5 times: 2 held, 1 broke, 1 neither, 1 not graded; 8 sessions counted on open interest plus a quarter of the day's volume, a level was reached 29 times: 11 held, 17 broke, 1 neither. On today's measure, too few to read as a rate.\n- Above the price: Ceiling 7,340, 23 points up. On the way to it: 7,320 (thin spot), 7,325 (thin spot). Other levels beyond it, in order: 7,345 (smaller ceiling).\n- Below the price: No floor stands out within 2%. The bottom of the move options are priced for is 7,300, 17 points down. The record does not grade that kind of level. Other levels on this side, nearest first: 7,313 (today's low), 7,305 (thin spot), 7,295 (one typical move down).\n- Levels are listed by distance from the price. The order is not a forecast.\n- How the record counts it: a level is broken when a 1-minute bar closes 10 points past it within 30 minutes of first reaching it, and held when one closes 10 points back first. A level that starts the count within 10 points of the price is not scored, and counting starts the minute after the morning's first map. The record above is for each morning's first ceiling, floor and turning point; a level that has moved since the morning has no record of its own.\n- The priced move is what the at-the-money call and put for today cost together, measured from the current price, so late in the day it covers only the time left. Priced, not counted: at this price options imply about a 2 in 5 chance of the session ending outside that move.\n- What to watch, step 1: If SPX gets above 7,335, the option map switches to the calmer side: there the model has dealer hedging leaning against moves (smaller swings in this model).\n- What to watch, step 2: While it stays below 7,335, it is on the bigger-swing side.\n- What to watch, step 3: The largest level overhead on the option map is 7,340, where the model has hedging leaning against rallies.\n- What to watch, step 4: No level stands out underneath within 2%; the low end of the priced move is 7,300.\n\n## Into the close\nRead: Into-close read at 3:00 PM ET\nRead at: 10:20 AM ET\nData state: before the card's hour\nDetails (closed on screen):\n- Into the close: the magnet and the priced band appear at 3:00 PM Eastern, 60 minutes before today's 4:00 PM close.\n\n## VIX and its one-day band\nRead: VIX 18.40 · 1-day band 16.88–19.92\nRead at: 10:19 AM ET (when the snapshot was fetched; no quote time)\nData state: not current\nFigures:\n- VIX: 18.40\n- One-day band (VVIX scaled to one trading day): 16.88 to 19.92 (±1.52) [rough one standard deviation]\nDetails (closed on screen):\n- VIX 18.40. VVIX 131.2 (the 30-day implied volatility of VIX options), scaled to one trading day, is about 1.52 points: roughly 16.88 to 19.92. A rough one-standard-deviation band, not a limit; it describes VIX futures, and the VIX itself often moves more. The quote is not current.\n\n## Today's calendar\nRead: Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part)\nRead at: 10:19 AM ET\nData state: Not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part). A release from there would be missing from this line.\nDetails (closed on screen):\n- Scheduled today (ET): 8:30 AM Nonfarm Payrolls, already out; 8:30 AM Unemployment Rate, already out; 10:00 AM ISM Services PMI, already out; 10:00 AM JOLTS Job Openings, already out; 11:30 AM 3-Month Bill Auction; and 2 more on the Models tab.\n- Earnings today among the 18 large companies the desk tracks (the Mag 7 and 11 others): before the open COST; after the close AVGO, ORCL. Other companies are not listed here.\n- Not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part). A release from there would be missing from this line.\n\n## Scoreboard (every graded record the desk keeps)\nRead: No record is kept in this edition.\nRead at: 10:19 AM ET\nFigures:\n- Whale alerts: the sample edition keeps no record (not kept; graded as: option up 30% or more at expiry; full record on Desk)\n- Whale contracts if bought: the sample edition keeps no record (not kept; graded as: closed, ask in and bid out, after fees; full record on Signals)\n- Setups: the sample edition keeps no record (not kept; graded as: exit replayed on minute bars, after costs; full record on Desk)\n- Protocols, live: the sample edition keeps no record (not kept; graded as: outcome price before cancel price, on minute bars; full record on Desk)\n- Protocol, replayed over past sessions: the sample edition keeps no record (not kept; graded as: same rule and grader, on past bars; full record on Desk)\n- 0DTE morning map: the sample edition keeps no record (not kept; graded as: settle inside the morning straddle range; full record on Desk)\n- Regime calls: the sample edition keeps no record (not kept; graded as: index move over the called horizon against a move-size threshold (a proxy, not the regime itself); full record on Desk)\nDetails (closed on screen):\n- Each row is a record kept elsewhere on the desk, shown with its own counts and its own floor; nothing is recomputed or combined. A floor is the least number of graded cases that record asks for before its figures are shown as more than raw counts; reaching it is not a claim of edge or a calibrated probability. Whale and regime records set no floor. A row describes what happened after a flag; it is not a statement about what to do with one.\n\n## Look up a ticker\nRead: QQQ: last 661.68 (-0.04%), call wall 670, gamma flip 661.55, put wall 660\nRead at: 10:20 AM ET\nData state: session open; quote: ok; volume: ok; structure: ok; chain: ok\nFigures:\n- Last: 661.68\n- Change: -0.04%\n- Volume vs 20-session average (paced): 1.1x · n=20\n- Call wall: 670\n- Gamma flip: 661.55\n- Put wall: 660\n- Most active contracts: 665C 2026-12-11 vol 26.4K OI 758\nDetails (closed on screen):\n- Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.\n- volume 1.1x its pace, price -0.04% on the day no streamed prints for this symbol (block reads cover the streamed symbols only)\n- ATM IV = nearest-strike IV (4 samples, 0-45 DTE). Skew = 8% OTM put IV minus 8% OTM call IV, all expiries, in pp (percentage points).\n- One symbol, five reads, each with its own state: instrument, quote, volume against its 20-session average (paced to the session), per-name dealer gamma, and the chain's most active contracts. Block-sized prints are read from Level-1 updates for the streamed symbols only and carry no venue. Descriptive only.\n\n## Rotation chip (sector and style rotation, 4-week window)\nRead: Rotation: risk-off −0.7σ (early, partial)\nRead at: 10:19 AM ET\nData state: partial\nFigures:\n- Risk-on / Risk-off: z -0.74 (early)\n- Growth / Value: z -0.45 (early)\n- Cyclicals / Defensives: z +0.00 (early)\n- Small / Large: z -0.27 (early)\nDetails (closed on screen):\n- Regime tab headline: No dominant rotation\n- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.\n- An early-stage risk-off rotation: long bonds leading equities — defensive bid.\n- An early-stage value-led rotation: value rotating ahead of growth.\n- Balanced — no clear rotation on this axis.\n- Balanced — no clear rotation on this axis.\n\n## Alert: Near-term fear is above 30-day fear\nRead: Near-term fear is above 30-day fear\nRead at: time not stated\nData state: hand-set line, no record\nDetails (closed on screen):\n- The 9-day fear gauge (VIX9D) is 1.092 times the 30-day gauge (VIX): options covering the next 9 days are priced for bigger day-to-day swings than options covering the next 30 days.\n\n## Alert: VVIX 131.2: options price large swings in the VIX\nRead: VVIX 131.2: options price large swings in the VIX\nRead at: time not stated\nData state: hand-set line, no record\nDetails (closed on screen):\n- VVIX measures how far the VIX itself is priced to move. It is above 120 (a hand-set line): options imply bigger swings in the VIX than at lower readings.\n\n## Alert: SPY 729.66 is at its turning point 729.22\nRead: SPY 729.66 is at its turning point 729.22\nRead at: time not stated\nData state: SPY chain, expiries to 45 days\nDetails (closed on screen):\n- The turning point is where the model's net gamma changes sign: on one side dealer hedging leans against moves (smaller swings), on the other it adds to them (bigger swings). SPY is within 0.3% of it, so a small move can change sides. This is from SPY's own option chain (expiries to 45 days); the SPX turning point on the Today card comes from the SPX chain's nearest expiry.\n\n## Not read on this screen\n- What followed past S&P 500 moves like today's: its section was closed, so its counts were not read on this screen\n- Option flow (largest trades, tracked signals, put/call flow): its section was closed, so its data was not read on this screen\n- Breadth, sentiment, gamma, term structure, social, Fear & Greed: its section was closed, so its data was not read on this screen\n",
+   "path": "clipboard",
+   "label": "Copied"
+  },
+  "applied": {
+   "map": true,
+   "record": true,
+   "calendar": true,
+   "regime": true,
+   "snapshot": true
+  }
+ }
+}

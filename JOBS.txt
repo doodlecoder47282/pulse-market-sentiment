@@ -1,0 +1,23 @@
+{
+  "build": {
+    "result": "success",
+    "outputs": {
+      "mode": "full sweep (every tab)",
+      "built": "true",
+      "matrix": "{\"include\":[{\"shard\":\"demo-features\",\"kind\":\"demo\",\"demo_parts\":\"features\",\"smoke\":\"\",\"scan_parts\":\"\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"demo-glass\",\"kind\":\"demo\",\"demo_parts\":\"glass,bare:390\",\"smoke\":\"\",\"scan_parts\":\"\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"demo-bare\",\"kind\":\"demo\",\"demo_parts\":\"bare:768,bare:1232\",\"smoke\":\"\",\"scan_parts\":\"\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"demo-api-scan\",\"kind\":\"demo\",\"demo_parts\":\"edges\",\"smoke\":\"1\",\"scan_parts\":\"A,A2\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"phone-heatseeker\",\"kind\":\"demo\",\"demo_parts\":\"\",\"smoke\":\"\",\"scan_parts\":\"C\",\"scan_tabs\":\"\",\"base_demo\":\"1\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"phone-signals\",\"kind\":\"demo\",\"demo_parts\":\"\",\"smoke\":\"\",\"scan_parts\":\"C2\",\"scan_tabs\":\"\",\"base_demo\":\"1\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"phone-models\",\"kind\":\"demo\",\"demo_parts\":\"\",\"smoke\":\"\",\"scan_parts\":\"A3\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"phone-sweep\",\"kind\":\"demo\",\"demo_parts\":\"\",\"smoke\":\"\",\"scan_parts\":\"B\",\"scan_tabs\":\"signals,outlook,chart,models,heatseeker,tradedesk,regime,cosmos,news,takefive,edgelab,crypto\",\"base_demo\":\"\",\"ux_viewports\":\"\",\"ux_tabs\":\"\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"ux-phones\",\"kind\":\"ux\",\"demo_parts\":\"\",\"smoke\":\"\",\"scan_parts\":\"\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"phone-se,phone-15\",\"ux_tabs\":\"signals,outlook,chart,models,heatseeker,tradedesk,regime,cosmos,news,takefive,edgelab,crypto\",\"desktop_shots\":\"1\",\"chart_levels\":\"\"},{\"shard\":\"ux-tablets\",\"kind\":\"ux\",\"demo_parts\":\"\",\"smoke\":\"\",\"scan_parts\":\"\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"tablet-portrait,tablet-landscape,tablet-13-landscape\",\"ux_tabs\":\"signals,outlook,chart,models,heatseeker,tradedesk,regime,cosmos,news,takefive,edgelab,crypto\",\"desktop_shots\":\"\",\"chart_levels\":\"\"},{\"shard\":\"ux-desktop\",\"kind\":\"ux\",\"demo_parts\":\"\",\"smoke\":\"\",\"scan_parts\":\"\",\"scan_tabs\":\"\",\"base_demo\":\"\",\"ux_viewports\":\"laptop,wide\",\"ux_tabs\":\"signals,outlook,chart,models,heatseeker,tradedesk,regime,cosmos,news,takefive,edgelab,crypto\",\"desktop_shots\":\"\",\"chart_levels\":\"1\"}]}",
+      "base_sha": "eccf32ae4bedb6d8cea14e28db036f32c3fa6efc"
+    }
+  },
+  "types": {
+    "result": "success",
+    "outputs": {}
+  },
+  "quant": {
+    "result": "success",
+    "outputs": {}
+  },
+  "ui": {
+    "result": "failure",
+    "outputs": {}
+  }
+}

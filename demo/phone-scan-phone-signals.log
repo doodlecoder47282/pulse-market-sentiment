@@ -1,0 +1,136 @@
+phone scan parts: C2
+PASS signals card words at 390px, word budget 40 per card, every Details closed: 13 cards, 194 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:17 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:18 AM ET · 0 s ago Details
+  ok    17 words   22 tokens  headroom  23  no Details  [today-hero] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 15s Below the turning point 7,335 turning point 16 points above the price
+  ok    23 words   25 tokens  headroom  17  Details  [today-card] Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts Trade Desk ladder Heatseeker map Details
+  ok    24 words   34 tokens  headroom  16  no Details  [today-levels] SNIPR 1 level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +16 7,335 ceiling +21 7,340 floor below none within 2% n/a Out of range · 6 more levels
+  ok    14 words   14 tokens  headroom  26  no Details  [today-morning] Morning levels: not kept in the demo edition Record: off in the demo edition
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     7 words   10 tokens  headroom  33  Details  [today-vix] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:17 AM ET Details
+  ok    23 words   26 tokens  headroom  17  Details  [today-calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     7 words    7 tokens  headroom  33  Details  [ticker-scan] Look up a ticker Chart Scan Details
+  ok     7 words    8 tokens  headroom  33  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early) read 10:17 AM ET
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.76 is at its turning point 729.22 Details
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tr
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend.
+  group   78 words  [today card (whole)] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 15s Below the turning point 7,335 turning point 16 points above the price Bel
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:17 AM ET Details
+  group   23 words  [calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API)
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    7 words  [ticker box] Look up a ticker Chart Scan Details
+  group    4 words  [rotation chip] Rotation: risk-off −0.7σ (early)
+  group    7 words  [alert banner] SPY 729.76 is at its turning point 729.22 Details
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:18 AM ET · 0 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:17 AM ET Details
+PASS signals Copy for AI at 390px: 13030 characters, 12 cards, missing [], copied by copy-command (button reads "Copied")
+PASS signals card words at 1232px, word budget 40 per card, every Details closed: 13 cards, 209 words on the tab (65 outside cards), over budget 0, Details open 0, overflowX 0
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:17 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:18 AM ET · 1 s ago Details
+  ok    17 words   22 tokens  headroom  23  no Details  [today-hero] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 21s Below the turning point 7,335 turning point 15 points above the price
+  ok    23 words   25 tokens  headroom  17  Details  [today-card] Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts Trade Desk ladder Heatseeker map Details
+  ok    24 words   34 tokens  headroom  16  no Details  [today-levels] SNIPR 1 level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +15 7,335 ceiling +20 7,340 floor below none within 2% n/a Out of range · 6 more levels
+  ok    14 words   14 tokens  headroom  26  no Details  [today-morning] Morning levels: not kept in the demo edition Record: off in the demo edition
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     7 words   10 tokens  headroom  33  Details  [today-vix] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:18 AM ET Details
+  ok    23 words   26 tokens  headroom  17  Details  [today-calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     7 words    7 tokens  headroom  33  Details  [ticker-scan] Look up a ticker Chart Scan Details
+  ok     7 words    8 tokens  headroom  33  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early) read 10:17 AM ET
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.87 is at its turning point 729.21 Details
+  outside cards: 65 words: Signals Outlook Chart Models Heatseeker Trade Desk Regime Cosmos News Take Five Edge Lab Crypto Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend.
+  group   78 words  [today card (whole)] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 21s Below the turning point 7,335 turning point 15 points above the price Bel
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:18 AM ET Details
+  group   23 words  [calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API)
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    7 words  [ticker box] Look up a ticker Chart Scan Details
+  group    4 words  [rotation chip] Rotation: risk-off −0.7σ (early)
+  group    7 words  [alert banner] SPY 729.87 is at its turning point 729.21 Details
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:18 AM ET · 1 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:17 AM ET Details
+PASS signals card words at 390px-worst, word budget 40 per card, every Details closed: 15 cards, 254 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 8 words (fixture applied {"map":true,"record":true,"calendar":true,"regime":true,"snapshot":true})
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:19 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:19 AM ET · 0 s ago Details
+  ok    18 words   23 tokens  headroom  22  no Details  [today-hero] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 15 points above the price
+  ok    32 words   34 tokens  headroom   8  Details  [today-card] On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced Trade Desk ladder Heatseeker map Details
+  ok    20 words   26 tokens  headroom  20  no Details  [today-levels] SNIPR Not ranked: option data from the last session ceiling +20 7,340 turning point +15 7,335 floor below none within 2% n/a Full ladder · 14 levels
+  ok    27 words   38 tokens  headroom  13  no Details  [today-morning] Morning levels · taken 9:31 AM ET Ceiling 7,340 · reached 9:35 AM Turning point 7,324 · started near the price Floor 7,295 · not reached Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     9 words   12 tokens  headroom  31  Details  [today-vix] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  ok    29 words   32 tokens  headroom  11  Details  [today-calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok    23 words   26 tokens  headroom  17  Details  [ticker-scan] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  ok     8 words    9 tokens  headroom  32  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early, partial) read 10:17 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  ok     9 words   10 tokens  headroom  31  Details  [edge-vvix-spike] VVIX 131.2: options price large swings in the VIX Details
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.87 is at its turning point 729.21 Details
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   97 words  [today card (whole)] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 15 points above the
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  group   29 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unoffi
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group   23 words  [ticker box] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  group    5 words  [rotation chip] Rotation: risk-off −0.7σ (early, partial)
+  group   23 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.87 is at its turning point 729
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:19 AM ET · 0 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details
+PASS signals card words at 390px-worst-close, word budget 40 per card, every Details closed: 15 cards, 270 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 11 words (fixture applied {"map":true,"record":true,"calendar":true,"regime":true,"snapshot":true})
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:19 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:19 AM ET · 5.1 h ago Details
+  ok    26 words   32 tokens  headroom  14  Details  [into-close-card] Into the close 35 minutes to the close · 3:25 PM ET Magnet 4 points under the price · inside the move still priced 7,315 Options price 7,299 to 7,339 for the close Details
+  ok    18 words   23 tokens  headroom  22  no Details  [today-hero] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 5h 05m Below the turning point 7,335 turning point 16 points above the price
+  ok    27 words   29 tokens  headroom  13  Details  [today-card] Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced Trade Desk ladder Heatseeker map Details
+  ok    21 words   32 tokens  headroom  19  no Details  [today-levels] SNIPR 2 levels inside the priced move (±20) 2 in 5 outside · priced, not counted turning point +16 7,335 pin level −4 7,315 ceiling +21 7,340 Out of range · 4 more levels
+  ok    27 words   38 tokens  headroom  13  no Details  [today-morning] Morning levels · taken 9:31 AM ET Ceiling 7,339 · reached 9:35 AM Turning point 7,323 · started near the price Floor 7,294 · not reached Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded
+  ok     9 words   12 tokens  headroom  31  Details  [today-vix] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  ok    29 words   32 tokens  headroom  11  Details  [today-calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok    23 words   26 tokens  headroom  17  Details  [ticker-scan] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  ok     8 words    9 tokens  headroom  32  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early, partial) read 10:17 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  ok     9 words   10 tokens  headroom  31  Details  [edge-vvix-spike] VVIX 131.2: options price large swings in the VIX Details
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.87 is at its turning point 729.21 Details
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   93 words  [today card (whole)] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 5h 05m Below the turning point 7,335 turning point 16 points above the price 
+  group   26 words  [into-close card] Into the close 35 minutes to the close · 3:25 PM ET Magnet 4 points under the price · inside the move still priced 7,315 Options price 7,299
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  group   29 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unoffi
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group   23 words  [ticker box] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  group    5 words  [rotation chip] Rotation: risk-off −0.7σ (early, partial)
+  group   23 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.87 is at its turning point 729
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:19 AM ET · 5.1 h ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details
+INFO signals card words at 390px-base, word budget 40 per card, every Details closed: 13 cards, 192 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   78 words  [today card (whole)] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 34s Below the turning point 7,335 turning point 16 points above the price Bel
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:19 AM ET Details
+  group   21 words  [calendar] Today: 3 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API) read 10:1
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    7 words  [ticker box] Look up a ticker Chart Scan Details
+  group    4 words  [rotation chip] Rotation: risk-off −0.7σ (early)
+  group    7 words  [alert banner] SPY 729.66 is at its turning point 729.22 Details
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:19 AM ET · 1 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details
+INFO signals card words at 390px-base-worst, word budget 40 per card, every Details closed: 15 cards, 252 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   97 words  [today card (whole)] SPX 7,317 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 18 points above the
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:19 AM ET Details
+  group   27 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API),
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group   23 words  [ticker box] Look up a ticker QQQ · open · read 10:20 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  group    5 words  [rotation chip] Rotation: risk-off −0.7σ (early, partial)
+  group   23 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.66 is at its turning point 729
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:20 AM ET · 1 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details

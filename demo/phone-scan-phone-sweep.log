@@ -1,0 +1,15 @@
+phone scan parts: B; Part B tabs: signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto
+PASS phone sweep signals: opened 3 sections, 11 expanders and 3 details, 634 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep outlook: opened 0 sections, 0 expanders and 0 details, 326 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep chart: opened 7 sections, 1 expanders and 7 details, 621 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep models: opened 4 sections, 0 expanders and 8 details, 1492 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep heatseeker: opened 7 sections, 9 expanders and 0 details, 814 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep tradedesk: opened 4 sections, 13 expanders and 5 details, 813 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep regime: opened 7 sections, 1 expanders and 2 details, 776 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep cosmos: opened 0 sections, 1 expanders and 0 details, 171 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep news: opened 0 sections, 2 expanders and 2 details, 191 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep takefive: opened 0 sections, 1 expanders and 0 details, 73 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep edgelab: opened 0 sections, 0 expanders and 0 details, 219 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep crypto: opened 3 sections, 2 expanders and 0 details, 408 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep heatseeker at 320px: opened 6 sections, 3 expanders and 0 details, 680 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep tradedesk at 320px: opened 4 sections, 13 expanders and 5 details, 812 texts, starved 0, overlaps 0, overflowX 0

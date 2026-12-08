@@ -1,0 +1,244 @@
+=== rep/demo/phone-scan-demo-api-scan.log
+phone scan parts: A, A2
+PASS unusual option activity rows at 390px: 6 rows, heights 150/135/117/133/132/133px, starved 0, overlaps 0, too tall 0, off right 0, overflowX false, groups later>today, ticker and price on rows true, tiers true
+PASS unusual option activity rows at 768px: 6 rows, heights 98/99/81/97/96/97px, starved 0, overlaps 0, too tall 0, off right 0, overflowX false, groups later>today, ticker and price on rows true, tiers true
+PASS unusual option activity rows at 1232px: 6 rows, heights 105/106/84/106/105/106px, starved 0, overlaps 0, too tall 0, off right 0, overflowX false, groups later>today, ticker and price on rows true, tiers true
+PASS models path chart at 390px, 3-month view: {"chartW":340,"plotW":188,"share":0.5529411764705883,"labels":6,"touching":0,"spill":0,"offRight":0,"belowChart":0,"small":0,"samePriceTwice":0,"merged":["NEAREST CEILING / SECOND PIN / MAX PAIN 7,331 -0.9","FLOOR / FAST-MOVE ZONE 7,321 -11"],"mergedNearest":1,"nearestTags":1,"legendGap":"It is priced to the Feb 26, 2027 expiry, 21 days before the chart's last date (Mar 19, 2027).","overflowX":false,"built":true,"injected":{"merged":["strongMag","callWall"],"expiry":"2027-02-26","viewEnd":"2027-03-19"},"chartLitShare":0.0848,"shot":"340x1750","noteGap":"The chart runs to Friday, March 19, 2027. The move is priced to Friday, February 26, 2027, the listed expiry nearest that date in the option prices the desk reads: 21 days before the chart's last date. It is the move to that expiry, not to the end of the chart."}
+models note on that view: These odds are what option prices imply. They are not a forecast. Bull is a close at or above 7,590. Bear is a close at or below 7,074. Base is anything in between. Each path on the chart ends at the price its odds are for: the bull and bear lines at those two prices, the base line at the current price. They are read from a smooth curve fitted to the option prices for this view's expiry. The two targets sit one priced move from the price: 258 points either way. That size comes from the same option prices, for the expiry on Friday, February 26, 2027. The chart runs to Friday, March 19, 2027. The move is priced to Friday, February 26, 2027, the listed expiry nearest that date in the option prices the desk reads: 21 days before the chart's last date. It is the move to that expiry, not to the end of the chart. How this is worked out
+=== rep/demo/phone-scan-phone-heatseeker.log
+phone scan parts: C
+PASS heatseeker card words at 390px, word budget 40 per card, every Details closed: 8 cards, 228 words on the tab (63 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain 7s $SPX · 0DTE · exp Dec 8 sign assumption-dependent 7319.28 10:19 AM ET Calming above 7340 
+  ok     5 words    5 tokens  Details  [heat-grid] Greek heatmap traded only Details
+  ok    13 words   27 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 8 EXHAUST 7349.1 + 0.41 % FLIP 7340.7 + 0.29 % FLIP 7328.9 + 0.13 % SPOT 7319.3 ACC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 10:19 AM ET · 4 s ago depth skew flow Call OI 88K Put OI 95K PCR (OI) 1.09 Spot 7319.28
+  ok    27 words   32 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-08 tick 10:18 AM ET flag at ≥ $13.1K notional Spot 7319.71 minimi
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7300 below spot · -0.26 % 98 SCORE GEX 100 OI 100 Charm 88 # 2 7315 below spot · -0.0
+  ok    33 words   45 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 8 · 341m left chain 10:19 AM ET · 16s bigger-swing side Random-walk close 50%: 
+PASS heatseeker Copy for AI at 390px: 44427 characters, 9 cards, missing [], copied by copy-command (button reads "Copied"), secure page false, clipboard not readable here
+PASS heatseeker card words at 1232px, word budget 40 per card, every Details closed: 8 cards, 230 words on the tab (63 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain 5s $SPX · 0DTE · exp Dec 8 sign assumption-dependent 7315.97 10:20 AM ET Calming above 7340 
+  ok     5 words    5 tokens  Details  [heat-grid] Greek heatmap traded only Details
+  ok    13 words   27 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 8 EXHAUST 7349.1 + 0.45 % FLIP 7340.7 + 0.34 % FLIP 7328.8 + 0.18 % SPOT 7316.0 ACC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 10:20 AM ET · 8 s ago depth skew flow Call OI 88K Put OI 95K PCR (OI) 1.09 Spot 7315.97
+  ok    27 words   32 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-08 tick 10:20 AM ET flag at ≥ $13.1K notional Spot 7315.74 minimi
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7300 below spot · -0.22 % 99 SCORE GEX 100 OI 100 Charm 93 # 2 7315 below spot · -0.0
+  ok    35 words   48 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 8 · 340m left chain 10:20 AM ET · 7s bigger-swing side Random-walk close 50%: 7
+PASS heatseeker worst live state at 390px (session), word budget 40: heat-header 35 words (headroom 5), odte-forward 37 words (headroom 3); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    35 words   41 tokens  [heat-header] stale stale · chain 3m $SPX · 0DTE · exp Dec 8 OI pending sign assumption-dependent 7315.07 10:21 AM ET Calming above 7340 Turning point 7335 from Signals Swing below 7300 GEX -20.88B flat at price DEX 45.46B partial Vanna 381.4M Charm -3.6
+  ok     5 words    5 tokens  [heat-grid] Greek heatmap traded only Details
+  ok    12 words   24 tokens  [heat-bands] Level bands 0DTE · exp Dec 8 EXHAUST 7349.1 + 0.47 % FLIP 7340.7 + 0.35 % ACCEL 7315.7 + 0.01 % SPOT 7315.1 ACCEL 7301.0 -0.19 % ACCEL 7290.8 -0.33 % Details
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 10:21 AM ET · 3 s ago depth skew flow Call OI 88K Put OI 95K PCR (OI) 1.09 Spot 7315.07 Details
+  ok    27 words   32 tokens  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-08 tick 10:21 AM ET flag at ≥ $13.1K notional Spot 7315.10 minimize Min trade size to flag 5 cons ≈ $13.1K notional ALL CALL PUT Details
+  ok     3 words    3 tokens  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7300 below spot · -0.21 % 98 SCORE GEX 100 OI 100 Charm 92 # 2 7315 below spot · -0.00 % 67 SCORE GEX 71 OI 37 Charm 100 # 3 7305 below spot · -0.14 % 50 SCORE GEX 51 OI 45 Charm 54 # 4 7320 above spot · + 0.07 % 48
+  ok    37 words   52 tokens  [odte-forward] 0DTE Wiener map $SPX · exp Dec 8 · 389m left chain stale 10:08 AM ET · 13m side undetermined Random-walk close 50%: 7300.73 – 7329.47 · 80%: 7287.8 – 7342.4 typical move ± 21.31 · high 7332.1 · low 7298.1 left Centres options 7316 priced no
+PASS heatseeker worst live state at 390px (closed), word budget 40: heat-header 38 words (headroom 2), odte-forward 38 words (headroom 2); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    38 words   44 tokens  [heat-header] closed last session · chain 11h 43m $SPX · 0DTE · exp Dec 8 OI date unknown sign assumption-dependent 7316.06 10:23 AM ET Calming above 7340 Turning point ≈7335 this map Swing below 7300 GEX -20.27B flat at price DEX 45.17B partial Vanna 40
+  ok     5 words    5 tokens  [heat-grid] Greek heatmap traded only Details
+  ok    13 words   27 tokens  [heat-bands] Level bands 0DTE · exp Dec 8 EXHAUST 7349.1 + 0.45 % FLIP 7340.7 + 0.34 % FLIP 7328.8 + 0.17 % SPOT 7316.1 ACCEL 7315.8 0.00 % ACCEL 7301.0 -0.21 % ACCEL 7290.8 -0.35 % Details
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 10:23 AM ET · 2 s ago depth skew flow Call OI 88K Put OI 95K PCR (OI) 1.09 Spot 7316.06 Details
+  ok    27 words   32 tokens  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-08 tick 10:22 AM ET flag at ≥ $13.1K notional Spot 7315.62 minimize Min trade size to flag 5 cons ≈ $13.1K notional ALL CALL PUT Details
+  ok     3 words    3 tokens  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7300 below spot · -0.22 % 98 SCORE GEX 100 OI 100 Charm 91 # 2 7315 below spot · -0.01 % 68 SCORE GEX 74 OI 37 Charm 100 # 3 7320 above spot · + 0.05 % 51 SCORE GEX 54 OI 36 Charm 65 # 4 7305 below spot · -0.15 % 50
+  ok    38 words   54 tokens  [odte-forward] 0DTE Wiener map next session $SPX · exp Dec 8 · closed chain 9:22 AM ET Dec 7 · 1d side undetermined Random-walk close 50%: 7301.36 – 7330.26 · 80%: 7288.36 – 7343.26 typical move ± 21.42 · high 7332.9 · low 7298.72 left Centres options 731
+PASS heatseeker worst live state at 390px (stale1h), word budget 40: heat-header 36 words (headroom 4), odte-forward 37 words (headroom 3); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    36 words   42 tokens  [heat-header] stale stale · chain 1h 13m $SPX · 0DTE · exp Dec 8 OI pending sign assumption-dependent 7322.23 10:24 AM ET Calming above 7340 Turning point 7335 from Signals Swing below 7300 GEX -14.36B flat at price DEX 43.85B partial Vanna 535.3M Charm 
+  ok     5 words    5 tokens  [heat-grid] Greek heatmap traded only Details
+  ok    13 words   27 tokens  [heat-bands] Level bands 0DTE · exp Dec 8 EXHAUST 7349.1 + 0.37 % FLIP 7340.8 + 0.25 % FLIP 7328.9 + 0.09 % SPOT 7322.2 ACCEL 7316.0 -0.09 % ACCEL 7301.0 -0.29 % ACCEL 7290.8 -0.43 % Details
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 10:24 AM ET · 4 s ago depth skew flow Call OI 88K Put OI 95K PCR (OI) 1.09 Spot 7322.23 Details
+  ok    27 words   32 tokens  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-08 tick 10:23 AM ET flag at ≥ $13.1K notional Spot 7317.44 minimize Min trade size to flag 5 cons ≈ $13.1K notional ALL CALL PUT Details
+  ok     3 words    3 tokens  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7300 below spot · -0.30 % 97 SCORE GEX 100 OI 100 Charm 83 # 2 7315 below spot · -0.10 % 74 SCORE GEX 86 OI 37 Charm 100 # 3 7320 below spot · -0.03 % 62 SCORE GEX 67 OI 36 Charm 89 # 4 7330 above spot · + 0.11 % 61
+  ok    37 words   52 tokens  [odte-forward] 0DTE Wiener map $SPX · exp Dec 8 · 389m left chain stale 9:11 AM ET · 1.2h side undetermined Random-walk close 50%: 7308.55 – 7336.95 · 80%: 7295.76 – 7349.74 typical move ± 21.06 · high 7339.55 · low 7305.95 left Centres options 7324 price
+INFO heatseeker card words at 390px (base, origin/main), word budget 40 per card, every Details closed: 8 cards, 230 words on the tab (63 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain 21s $SPX · 0DTE · exp Dec 8 sign assumption-dependent 7320.47 10:25 AM ET Calming above 7340
+  ok     5 words    5 tokens  Details  [heat-grid] Greek heatmap traded only Details
+  ok    13 words   27 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 8 EXHAUST 7349.2 + 0.39 % FLIP 7340.8 + 0.28 % FLIP 7328.9 + 0.11 % SPOT 7320.5 ACC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 10:25 AM ET · 0 s ago depth skew flow Call OI 88K Put OI 95K PCR (OI) 1.09 Spot 7320.47
+  ok    27 words   32 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-08 tick 10:25 AM ET flag at ≥ $13.1K notional Spot 7320.63 minimi
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7300 below spot · -0.28 % 97 SCORE GEX 100 OI 100 Charm 85 # 2 7315 below spot · -0.0
+  ok    35 words   48 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 8 · 335m left chain 10:25 AM ET · 27s bigger-swing side Random-walk close 50%: 
+INFO heatseeker card words at 1232px (base, origin/main), word budget 40 per card, every Details closed: 8 cards, 227 words on the tab (63 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    29 words   35 tokens  Details  [heat-header] SAMPLE ok · chain 24s $SPX · 0DTE · exp Dec 8 sign assumption-dependent 7327.08 10:27 AM ET Calming above 7350
+  ok     5 words    5 tokens  Details  [heat-grid] Greek heatmap traded only Details
+  ok    12 words   24 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 8 EXHAUST 7349.1 + 0.30 % FLIP 7340.8 + 0.19 % FLIP 7329.1 + 0.03 % SPOT 7327.1 ACC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 10:27 AM ET · 0 s ago depth skew flow Call OI 88K Put OI 95K PCR (OI) 1.08 Spot 7327.08
+  ok    27 words   32 tokens  Details  [heat-tracker] Live 0DTE Tracker · $SPX 0 DTE · exp 2026-12-08 tick 10:26 AM ET flag at ≥ $13.1K notional Spot 7323.43 minimi
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7300 below spot · -0.37 % 93 SCORE GEX 100 OI 100 Charm 64 # 2 7330 above spot · + 0.
+  ok    33 words   45 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 8 · 333m left chain 10:27 AM ET · 18s bigger-swing side Random-walk close 50%: 
+=== rep/demo/phone-scan-phone-models.log
+phone scan parts: A3
+PASS models nested chart, daily view at 390px: {"found":true,"texts":17,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":1,"tags":["Today:7,299 to 7,341Today: 7,299 to 7,341"],"rangeBoxes":6,"realCandles":2,"legs":9,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":34,"gutterOut":0,"gutterOutText":[],"routeLabels":2,"routeHits":0,"routeHitPairs":[],"view":"daily","futureShare":0.76,"overflowX":false,"litShare":0.0926}
+PASS models nested chart, daily view at 1232px: {"found":true,"texts":27,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":1,"tags":["Today:7,299 to 7,341Today: 7,299 to 7,341"],"rangeBoxes":6,"realCandles":2,"legs":9,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":33,"gutterOut":0,"gutterOutText":[],"routeLabels":8,"routeHits":0,"routeHitPairs":[],"view":"daily","futureShare":0.74,"overflowX":false,"litShare":0.0496}
+PASS models nested chart, weekly view at 390px: {"found":true,"texts":19,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":2,"tags":["Today:7,299 to 7,341Today: 7,299 to 7,341","Week to Fri 12/11:7,249 to 7,391Week to Fri 12/11: 7,249 to 7,391"],"rangeBoxes":3,"realCandles":5,"legs":8,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":34,"gutterOut":0,"gutterOutText":[],"routeLabels":1,"routeHits":0,"routeHitPairs":[],"view":"weekly","futureShare":0.76,"overflowX":false,"litShare":0.0856}
+PASS models nested chart, weekly view at 1232px: {"found":true,"texts":31,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":2,"tags":["Today:7,299 to 7,341Today: 7,299 to 7,341","Week to Fri 12/11:7,249 to 7,391Week to Fri 12/11: 7,249 to 7,391"],"rangeBoxes":3,"realCandles":5,"legs":8,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":33,"gutterOut":0,"gutterOutText":[],"routeLabels":8,"routeHits":0,"routeHitPairs":[],"view":"weekly","futureShare":0.74,"overflowX":false,"litShare":0.0519}
+PASS models nested chart, monthly view at 390px: {"found":true,"texts":22,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":2,"tags":["Week to Fri 12/11:7,249 to 7,391Week to Fri 12/11: 7,249 to 7,391","Month to Fri 12/18:7,206 to 7,434Month to Fri 12/18: 7,206 to 7,434"],"rangeBoxes":1,"realCandles":4,"legs":10,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":37,"gutterOut":0,"gutterOutText":[],"routeLabels":2,"routeHits":0,"routeHitPairs":[],"view":"monthly","futureShare":0.76,"overflowX":false,"litShare":0.0883}
+PASS models nested chart, monthly view at 1232px: {"found":true,"texts":37,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":3,"tags":["Today:7,299 to 7,341Today: 7,299 to 7,341","Week to Fri 12/11:7,249 to 7,391Week to Fri 12/11: 7,249 to 7,391","Month to Fri 12/18:7,206 to 7,434Month to Fri 12/18: 7,206 to 7,434"],"rangeBoxes":1,"realCandles":4,"legs":10,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":33,"gutterOut":0,"gutterOutText":[],"routeLabels":10,"routeHits":0,"routeHitPairs":[],"view":"monthly","futureShare":0.74,"overflowX":false,"litShare":0.0512}
+PASS models nested chart, quarterly view at 320px: {"found":true,"texts":16,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":2,"tags":["Month to Fri 12/18:7,206 to 7,434Month to Fri 12/18: 7,206 to 7,434","3 months to Fri 3/19:7,062 to 7,5783 months to Fri 3/19: 7,062 to 7,578"],"rangeBoxes":3,"realCandles":3,"legs":8,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":44,"gutterOut":0,"gutterOutText":[],"routeLabels":0,"routeHits":0,"routeHitPairs":[],"view":"quarterly","futureShare":0.76,"overflowX":false,"litShare":0.1053}
+PASS models nested chart, quarterly view at 390px: {"found":true,"texts":19,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":2,"tags":["Month to Fri 12/18:7,206 to 7,434Month to Fri 12/18: 7,206 to 7,434","3 months to Fri 3/19:7,062 to 7,5783 months to Fri 3/19: 7,062 to 7,578"],"rangeBoxes":3,"realCandles":3,"legs":8,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":37,"gutterOut":0,"gutterOutText":[],"routeLabels":1,"routeHits":0,"routeHitPairs":[],"view":"quarterly","futureShare":0.76,"overflowX":false,"litShare":0.0893}
+PASS models nested chart, quarterly view at 768px: {"found":true,"texts":30,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":4,"tags":["Today:7,299 to 7,341Today: 7,299 to 7,341","Week to Fri 12/11:7,249 to 7,391Week to Fri 12/11: 7,249 to 7,391","Month to Fri 12/18:7,206 to 7,434Month to Fri 12/18: 7,206 to 7,434","3 months to Fri 3/19:7,062 to 7,5783 months to Fri 3/19: 7,062 to 7,578"],"rangeBoxes":3,"realCandles":3,"legs":8,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":33,"gutterOut":0,"gutterOutText":[],"routeLabels":6,"routeHits":0,"routeHitPairs":[],"view":"quarterly","futureShare":0.74,"overflowX":false,"litShare":0.066}
+PASS models nested chart, quarterly view at 1232px: {"found":true,"texts":36,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":4,"tags":["Today:7,302 to 7,345Today: 7,302 to 7,345","Week to Fri 12/11:7,252 to 7,395Week to Fri 12/11: 7,252 to 7,395","Month to Fri 12/18:7,209 to 7,438Month to Fri 12/18: 7,209 to 7,438","3 months to Fri 3/19:6,894 to 7,7533 months to Fri 3/19: 6,894 to 7,753"],"rangeBoxes":3,"realCandles":3,"legs":10,"chop":1,"yBoxes":0,"yLegs":0,"yTurns":0,"yLabels":0,"arrowOverlaps":0,"gutterLines":30,"gutterOut":0,"gutterOutText":[],"routeLabels":10,"routeHits":0,"routeHitPairs":[],"view":"quarterly","futureShare":0.74,"overflowX":false,"litShare":0.0559}
+PASS models years zoom (sample) at 390px: {"found":true,"texts":7,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":0,"tags":[],"rangeBoxes":0,"realCandles":0,"legs":0,"chop":0,"yBoxes":0,"yLegs":1,"yTurns":0,"yLabels":1,"arrowOverlaps":0,"gutterLines":0,"gutterOut":0,"gutterOutText":[],"routeLabels":0,"routeHits":0,"routeHitPairs":[],"view":null,"futureShare":null,"overflowX":false,"priceTicks":3,"span":"January 2, 2024 to December 8, 2026, 757 daily closes (Schwab's daily bars, 20-year window (the longest Schwab offers))","counts":"SPX daily closes from January 2, 2024 to December 8, 2026 (757 sessions): 0 sideways stretches of 3 years or more and 0 falls of 20% or more from a closing high. Counts of what happened, not a forecast for the current st","litShare":0.057}
+PASS models years zoom (sample) at 1232px: {"found":true,"texts":7,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":0,"tags":[],"rangeBoxes":0,"realCandles":0,"legs":0,"chop":0,"yBoxes":0,"yLegs":1,"yTurns":0,"yLabels":1,"arrowOverlaps":0,"gutterLines":0,"gutterOut":0,"gutterOutText":[],"routeLabels":0,"routeHits":0,"routeHitPairs":[],"view":null,"futureShare":null,"overflowX":false,"priceTicks":3,"span":"January 2, 2024 to December 8, 2026, 757 daily closes (Schwab's daily bars, 20-year window (the longest Schwab offers))","counts":"SPX daily closes from January 2, 2024 to December 8, 2026 (757 sessions): 0 sideways stretches of 3 years or more and 0 falls of 20% or more from a closing high. Counts of what happened, not a forecast for the current st","litShare":0.028}
+PASS models years zoom (fixture) at 320px: {"found":true,"texts":12,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":0,"tags":[],"rangeBoxes":0,"realCandles":0,"legs":0,"chop":0,"yBoxes":2,"yLegs":3,"yTurns":8,"yLabels":4,"arrowOverlaps":0,"gutterLines":0,"gutterOut":0,"gutterOutText":[],"routeLabels":0,"routeHits":0,"routeHitPairs":[],"view":null,"futureShare":null,"overflowX":false,"priceTicks":4,"span":"January 2, 1990 to December 4, 2026, 9,634 daily closes (FIXTURE for the layout check (made-up closes))","counts":"SPX daily closes from January 2, 1990 to December 4, 2026 (9,634 sessions): 2 sideways stretches of 3 years or more and 4 falls of 20% or more from a closing high. Counts of what happened, not a forecast for the current ","litShare":0.0596}
+PASS models years zoom (fixture) at 390px: {"found":true,"texts":12,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":0,"tags":[],"rangeBoxes":0,"realCandles":0,"legs":0,"chop":0,"yBoxes":2,"yLegs":3,"yTurns":8,"yLabels":4,"arrowOverlaps":0,"gutterLines":0,"gutterOut":0,"gutterOutText":[],"routeLabels":0,"routeHits":0,"routeHitPairs":[],"view":null,"futureShare":null,"overflowX":false,"priceTicks":4,"span":"January 2, 1990 to December 4, 2026, 9,634 daily closes (FIXTURE for the layout check (made-up closes))","counts":"SPX daily closes from January 2, 1990 to December 4, 2026 (9,634 sessions): 2 sideways stretches of 3 years or more and 4 falls of 20% or more from a closing high. Counts of what happened, not a forecast for the current ","litShare":0.054}
+PASS models years zoom (fixture) at 768px: {"found":true,"texts":13,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":0,"tags":[],"rangeBoxes":0,"realCandles":0,"legs":0,"chop":0,"yBoxes":2,"yLegs":3,"yTurns":8,"yLabels":5,"arrowOverlaps":0,"gutterLines":0,"gutterOut":0,"gutterOutText":[],"routeLabels":0,"routeHits":0,"routeHitPairs":[],"view":null,"futureShare":null,"overflowX":false,"priceTicks":4,"span":"January 2, 1990 to December 4, 2026, 9,634 daily closes (FIXTURE for the layout check (made-up closes))","counts":"SPX daily closes from January 2, 1990 to December 4, 2026 (9,634 sessions): 2 sideways stretches of 3 years or more and 4 falls of 20% or more from a closing high. Counts of what happened, not a forecast for the current ","litShare":0.0295}
+PASS models years zoom (fixture) at 1232px: {"found":true,"texts":13,"overlaps":0,"pairs":[],"tiny":0,"bigSmall":0,"envelopes":0,"tags":[],"rangeBoxes":0,"realCandles":0,"legs":0,"chop":0,"yBoxes":2,"yLegs":3,"yTurns":8,"yLabels":5,"arrowOverlaps":0,"gutterLines":0,"gutterOut":0,"gutterOutText":[],"routeLabels":0,"routeHits":0,"routeHitPairs":[],"view":null,"futureShare":null,"overflowX":false,"priceTicks":4,"span":"January 2, 1990 to December 4, 2026, 9,634 daily closes (FIXTURE for the layout check (made-up closes))","counts":"SPX daily closes from January 2, 1990 to December 4, 2026 (9,634 sessions): 2 sideways stretches of 3 years or more and 4 falls of 20% or more from a closing high. Counts of what happened, not a forecast for the current ","litShare":0.0222}
+=== rep/demo/phone-scan-phone-signals.log
+phone scan parts: C2
+PASS signals card words at 390px, word budget 40 per card, every Details closed: 13 cards, 194 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:17 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:18 AM ET · 0 s ago Details
+  ok    17 words   22 tokens  headroom  23  no Details  [today-hero] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 15s Below the turning point 7,335 turning point 16 points above the price
+  ok    23 words   25 tokens  headroom  17  Details  [today-card] Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts Trade Desk ladder Heatseeker map Details
+  ok    24 words   34 tokens  headroom  16  no Details  [today-levels] SNIPR 1 level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +16 7,335 ceiling +21 7,340 floor below none within 2% n/a Out of range · 6 more levels
+  ok    14 words   14 tokens  headroom  26  no Details  [today-morning] Morning levels: not kept in the demo edition Record: off in the demo edition
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     7 words   10 tokens  headroom  33  Details  [today-vix] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:17 AM ET Details
+  ok    23 words   26 tokens  headroom  17  Details  [today-calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     7 words    7 tokens  headroom  33  Details  [ticker-scan] Look up a ticker Chart Scan Details
+  ok     7 words    8 tokens  headroom  33  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early) read 10:17 AM ET
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.76 is at its turning point 729.22 Details
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tr
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend.
+  group   78 words  [today card (whole)] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 15s Below the turning point 7,335 turning point 16 points above the price Bel
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:17 AM ET Details
+  group   23 words  [calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API)
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    7 words  [ticker box] Look up a ticker Chart Scan Details
+  group    4 words  [rotation chip] Rotation: risk-off −0.7σ (early)
+  group    7 words  [alert banner] SPY 729.76 is at its turning point 729.22 Details
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:18 AM ET · 0 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:17 AM ET Details
+PASS signals Copy for AI at 390px: 13030 characters, 12 cards, missing [], copied by copy-command (button reads "Copied")
+PASS signals card words at 1232px, word budget 40 per card, every Details closed: 13 cards, 209 words on the tab (65 outside cards), over budget 0, Details open 0, overflowX 0
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:17 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:18 AM ET · 1 s ago Details
+  ok    17 words   22 tokens  headroom  23  no Details  [today-hero] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 21s Below the turning point 7,335 turning point 15 points above the price
+  ok    23 words   25 tokens  headroom  17  Details  [today-card] Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. cross-checked · 600 contracts Trade Desk ladder Heatseeker map Details
+  ok    24 words   34 tokens  headroom  16  no Details  [today-levels] SNIPR 1 level inside the priced move (±17) 2 in 5 outside · priced, not counted turning point +15 7,335 ceiling +20 7,340 floor below none within 2% n/a Out of range · 6 more levels
+  ok    14 words   14 tokens  headroom  26  no Details  [today-morning] Morning levels: not kept in the demo edition Record: off in the demo edition
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     7 words   10 tokens  headroom  33  Details  [today-vix] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:18 AM ET Details
+  ok    23 words   26 tokens  headroom  17  Details  [today-calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API) read 10:18 AM ET Details
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok     7 words    7 tokens  headroom  33  Details  [ticker-scan] Look up a ticker Chart Scan Details
+  ok     7 words    8 tokens  headroom  33  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early) read 10:17 AM ET
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.87 is at its turning point 729.21 Details
+  outside cards: 65 words: Signals Outlook Chart Models Heatseeker Trade Desk Regime Cosmos News Take Five Edge Lab Crypto Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for less than 1 min) · trend-or-chop model: strong trend.
+  group   78 words  [today card (whole)] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 21s Below the turning point 7,335 turning point 15 points above the price Bel
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:18 AM ET Details
+  group   23 words  [calendar] Today: 9 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API)
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    7 words  [ticker box] Look up a ticker Chart Scan Details
+  group    4 words  [rotation chip] Rotation: risk-off −0.7σ (early)
+  group    7 words  [alert banner] SPY 729.87 is at its turning point 729.21 Details
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:18 AM ET · 1 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:17 AM ET Details
+PASS signals card words at 390px-worst, word budget 40 per card, every Details closed: 15 cards, 254 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 8 words (fixture applied {"map":true,"record":true,"calendar":true,"regime":true,"snapshot":true})
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:19 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:19 AM ET · 0 s ago Details
+  ok    18 words   23 tokens  headroom  22  no Details  [today-hero] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 15 points above the price
+  ok    32 words   34 tokens  headroom   8  Details  [today-card] On the last session's map: below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced Trade Desk ladder Heatseeker map Details
+  ok    20 words   26 tokens  headroom  20  no Details  [today-levels] SNIPR Not ranked: option data from the last session ceiling +20 7,340 turning point +15 7,335 floor below none within 2% n/a Full ladder · 14 levels
+  ok    27 words   38 tokens  headroom  13  no Details  [today-morning] Morning levels · taken 9:31 AM ET Ceiling 7,340 · reached 9:35 AM Turning point 7,324 · started near the price Floor 7,295 · not reached Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded
+  ok     6 words    7 tokens  headroom  34  Details  [into-close-line] Into-close read at 3:00 PM ET Details
+  ok     9 words   12 tokens  headroom  31  Details  [today-vix] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  ok    29 words   32 tokens  headroom  11  Details  [today-calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok    23 words   26 tokens  headroom  17  Details  [ticker-scan] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  ok     8 words    9 tokens  headroom  32  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early, partial) read 10:17 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  ok     9 words   10 tokens  headroom  31  Details  [edge-vvix-spike] VVIX 131.2: options price large swings in the VIX Details
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.87 is at its turning point 729.21 Details
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   97 words  [today card (whole)] SPX 7,320 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 15 points above the
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  group   29 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unoffi
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group   23 words  [ticker box] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  group    5 words  [rotation chip] Rotation: risk-off −0.7σ (early, partial)
+  group   23 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.87 is at its turning point 729
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:19 AM ET · 0 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details
+PASS signals card words at 390px-worst-close, word budget 40 per card, every Details closed: 15 cards, 270 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0, least headroom 11 words (fixture applied {"map":true,"record":true,"calendar":true,"regime":true,"snapshot":true})
+  ok     5 words    6 tokens  headroom  35  Details  [shell-trade-environment] NORMAL read 10:19 AM ET Details
+  ok    10 words   13 tokens  headroom  30  Details  [shell-regime-headline] No clear setup VIX 9.5 read 10:19 AM ET · 5.1 h ago Details
+  ok    26 words   32 tokens  headroom  14  Details  [into-close-card] Into the close 35 minutes to the close · 3:25 PM ET Magnet 4 points under the price · inside the move still priced 7,315 Options price 7,299 to 7,339 for the close Details
+  ok    18 words   23 tokens  headroom  22  no Details  [today-hero] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 5h 05m Below the turning point 7,335 turning point 16 points above the price
+  ok    27 words   29 tokens  headroom  13  Details  [today-card] Below 7,335, swings tend to run bigger. Clear it and the tape tends to calm down. levels check failed blended count 400 unpriced Trade Desk ladder Heatseeker map Details
+  ok    21 words   32 tokens  headroom  19  no Details  [today-levels] SNIPR 2 levels inside the priced move (±20) 2 in 5 outside · priced, not counted turning point +16 7,335 pin level −4 7,315 ceiling +21 7,340 Out of range · 4 more levels
+  ok    27 words   38 tokens  headroom  13  no Details  [today-morning] Morning levels · taken 9:31 AM ET Ceiling 7,339 · reached 9:35 AM Turning point 7,323 · started near the price Floor 7,294 · not reached Record: 5 reached · 2 held · 1 broke · 1 neither · 1 not graded
+  ok     9 words   12 tokens  headroom  31  Details  [today-vix] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  ok    29 words   32 tokens  headroom  11  Details  [today-calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unofficial API), Nasdaq calendar (fixture) (in part) read 10:18 AM
+  ok     9 words    9 tokens  headroom  31  no Details  [scoreboard] Scoreboard No record is kept in this edition. records
+  ok    23 words   26 tokens  headroom  17  Details  [ticker-scan] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  ok     8 words    9 tokens  headroom  32  no Details  [signals-rotation] Rotation: risk-off −0.7σ (early, partial) read 10:17 AM ET
+  ok     7 words    7 tokens  headroom  33  Details  [edge-vix9d-inversion] Near-term fear is above 30-day fear Details
+  ok     9 words   10 tokens  headroom  31  Details  [edge-vvix-spike] VVIX 131.2: options price large swings in the VIX Details
+  ok     7 words    9 tokens  headroom  33  Details  [edge-gex-flip] SPY 729.87 is at its turning point 729.21 Details
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   93 words  [today card (whole)] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 5h 05m Below the turning point 7,335 turning point 16 points above the price 
+  group   26 words  [into-close card] Into the close 35 minutes to the close · 3:25 PM ET Magnet 4 points under the price · inside the move still priced 7,315 Options price 7,299
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:18 AM ET Details
+  group   29 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API) (in part), Nasdaq earnings (unoffi
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group   23 words  [ticker box] Look up a ticker QQQ · open · read 10:19 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  group    5 words  [rotation chip] Rotation: risk-off −0.7σ (early, partial)
+  group   23 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.87 is at its turning point 729
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:19 AM ET · 5.1 h ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details
+INFO signals card words at 390px-base, word budget 40 per card, every Details closed: 13 cards, 192 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   78 words  [today card (whole)] SPX 7,319 gap + 0.07 % intraday · 2026-12-08 chain ok · Sample 34s Below the turning point 7,335 turning point 16 points above the price Bel
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    7 words  [VIX line] VIX 9.50 · 1-day band 8.97–10.03 fetched 10:19 AM ET Details
+  group   21 words  [calendar] Today: 3 releases, first 8:30 AM · tracked earnings not read · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API) read 10:1
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group    7 words  [ticker box] Look up a ticker Chart Scan Details
+  group    4 words  [rotation chip] Rotation: risk-off −0.7σ (early)
+  group    7 words  [alert banner] SPY 729.66 is at its turning point 729.22 Details
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:19 AM ET · 1 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details
+INFO signals card words at 390px-base-worst, word budget 40 per card, every Details closed: 15 cards, 252 words on the tab (50 outside cards), over budget 0, Details open 0, overflowX 0
+  outside cards: 50 words: Copy for AI More detail · what followed past S&P 500 moves like today's (counts, ten years) 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend. More detail · option flow: largest tra
+  group   15 words  [tab-headline] 3 whales this hour, puts leading 2-1 (complete scans for the last 1 min) · trend-or-chop model: strong trend.
+  group   97 words  [today card (whole)] SPX 7,317 gap + 0.07 % intraday · 2026-12-08 chain last session · Sample 15s Below the turning point 7,335 turning point 18 points above the
+  group    6 words  [into-close line] Into-close read at 3:00 PM ET Details
+  group    9 words  [VIX line] VIX 18.40 · 1-day band 16.88–19.92 not current fetched 10:19 AM ET Details
+  group   27 words  [calendar] Today: 7 releases, first 8:30 AM · tracked earnings: AVGO, COST, ORCL · not read: Nasdaq (unofficial API), Nasdaq earnings (unofficial API),
+  group    9 words  [scoreboard] Scoreboard No record is kept in this edition. records
+  group   23 words  [ticker box] Look up a ticker QQQ · open · read 10:20 AM ET Chart Scan quote ok volume ok gamma (45 DTE) ok most active (45 DTE) ok Details
+  group    5 words  [rotation chip] Rotation: risk-off −0.7σ (early, partial)
+  group   23 words  [alert banner] Near-term fear is above 30-day fear Details VVIX 131.2: options price large swings in the VIX Details SPY 729.66 is at its turning point 729
+  group   10 words  [shell: market state strip] No clear setup VIX 9.5 read 10:20 AM ET · 1 s ago Details
+  group    5 words  [shell: trade environment strip] NORMAL read 10:19 AM ET Details
+=== rep/demo/phone-scan-phone-sweep.log
+phone scan parts: B; Part B tabs: signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto
+PASS phone sweep signals: opened 3 sections, 11 expanders and 3 details, 634 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep outlook: opened 0 sections, 0 expanders and 0 details, 326 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep chart: opened 7 sections, 1 expanders and 7 details, 621 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep models: opened 4 sections, 0 expanders and 8 details, 1492 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep heatseeker: opened 7 sections, 9 expanders and 0 details, 814 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep tradedesk: opened 4 sections, 13 expanders and 5 details, 813 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep regime: opened 7 sections, 1 expanders and 2 details, 776 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep cosmos: opened 0 sections, 1 expanders and 0 details, 171 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep news: opened 0 sections, 2 expanders and 2 details, 191 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep takefive: opened 0 sections, 1 expanders and 0 details, 73 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep edgelab: opened 0 sections, 0 expanders and 0 details, 219 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep crypto: opened 3 sections, 2 expanders and 0 details, 408 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep heatseeker at 320px: opened 6 sections, 3 expanders and 0 details, 680 texts, starved 0, overlaps 0, overflowX 0
+PASS phone sweep tradedesk at 320px: opened 4 sections, 13 expanders and 5 details, 812 texts, starved 0, overlaps 0, overflowX 0

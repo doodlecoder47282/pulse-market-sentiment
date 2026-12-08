@@ -1,0 +1,88 @@
+=== rep/demo/shot-demo-api-scan.log
+PASS edge light amber-subtle-390 on opened sections: {"hasCard":true,"hasMore":true,"still":true,"toggles":[{"id":"card-details-toggle-heat-header","before":[49,1297],"after":[49,1297]},{"id":"quick-details-toggle-heat-levels","before":[25,3081],"after":[25,3081]}],"calm":{"edge":"amber","strength":"0.5","solid":null,"card":[255,176,64,0.36],"more":[255,176,64,0.36],"plate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","morePlate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","cardShadow":"rgba(255, 176, 64, 0.36) 0px 1px 0px 0px","moreShadow":"rgba(255, 176, 64, 0.36) 0px 1px 0px 0px","cardTop":"rgba(0, 0, 0, 0)","cardRadius":"12px","overflowX":false},"warmTop":[255,176,64,0.54]}
+PASS edge light blue-bold-390 on opened sections: {"hasCard":true,"hasMore":true,"still":true,"toggles":[{"id":"card-details-toggle-heat-header","before":[49,1297],"after":[49,1297]},{"id":"quick-details-toggle-heat-levels","before":[25,3081],"after":[25,3081]}],"calm":{"edge":"blue","strength":"1","solid":null,"card":[96,156,255,0.72],"more":[96,156,255,0.72],"plate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","morePlate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","cardShadow":"rgba(96, 156, 255, 0.72) 0px 1px 0px 0px","moreShadow":"rgba(96, 156, 255, 0.72) 0px 1px 0px 0px","cardTop":"rgba(0, 0, 0, 0)","cardRadius":"12px","overflowX":false},"warmTop":[96,156,255]}
+PASS edge light Settings control at 390px: {"blue":"true","bold":"true","solidNote":null,"small":[],"overflowX":false}
+PASS edge light amber-subtle-1232 on opened sections: {"hasCard":true,"hasMore":true,"still":true,"toggles":[{"id":"card-details-toggle-heat-header","before":[65,780],"after":[65,780]},{"id":"quick-details-toggle-heat-levels","before":[42,1936],"after":[42,1936]}],"calm":{"edge":"amber","strength":"0.5","solid":null,"card":[255,176,64,0.36],"more":[255,176,64,0.36],"plate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","morePlate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","cardShadow":"rgba(255, 176, 64, 0.36) 0px 1px 0px 0px","moreShadow":"rgba(255, 176, 64, 0.36) 0px 1px 0px 0px","cardTop":"rgba(0, 0, 0, 0)","cardRadius":"12px","overflowX":false},"warmTop":[255,176,64,0.54]}
+PASS edge light amber-off-390 on opened sections: {"hasCard":true,"hasMore":true,"still":true,"toggles":[{"id":"card-details-toggle-heat-header","before":[49,1297],"after":[49,1297]},{"id":"quick-details-toggle-heat-levels","before":[25,3081],"after":[25,3081]}],"calm":{"edge":"amber","strength":"0","solid":null,"card":[255,176,64,0],"more":[255,176,64,0],"plate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","morePlate":"linear-gradient(rgba(5, 6, 8, 0.3), rgba(5, 6, 8, 0.3))","cardShadow":"rgba(255, 176, 64, 0) 0px 1px 0px 0px in","moreShadow":"rgba(255, 176, 64, 0) 0px 1px 0px 0px in","cardTop":"rgba(30, 43, 72, 0.3)","cardRadius":"12px","overflowX":false},"warmTop":[255,176,64,0]}
+PASS edge light blue-bold-390-solid on opened sections (Solid: plain, as before the glass): {"hasCard":true,"hasMore":true,"still":true,"toggles":[{"id":"card-details-toggle-heat-header","before":[49,1297],"after":[49,1297]},{"id":"quick-details-toggle-heat-levels","before":[25,3073],"after":[25,3073]}],"calm":{"edge":"blue","strength":"1","solid":"solid","card":null,"more":null,"plate":"none","morePlate":"none","cardShadow":"none","moreShadow":"none","cardTop":"rgba(30, 43, 72, 0.3)","cardRadius":"0px","overflowX":false},"warmTop":null}
+PASS edge light Settings control at 390px at Solid: {"blue":"true","bold":"true","solidNote":"Edges are off at Solid. Choose Frosted or Clear above to see them.","small":[],"overflowX":false}
+demo part done: edges
+=== rep/demo/shot-demo-bare.log
+PASS no text straight on the backdrop at 768px signals (5 detail sections opened): 0 of 985
+PASS no text straight on the backdrop at 768px outlook (0 detail sections opened): 0 of 180
+PASS no text straight on the backdrop at 768px chart (14 detail sections opened): 0 of 860
+PASS no text straight on the backdrop at 768px models (12 detail sections opened): 0 of 2104
+PASS no text straight on the backdrop at 768px heatseeker (4 detail sections opened): 0 of 1263
+FAIL liquid glass tab tradedesk could not be clicked in 8 s at 768px (waited 11124 ms): {"rect":[441,968,64,44],"scrollY":0,"at":"button.bc-poster bc-tab snap-center [bottomnav-tradedesk]","onTop":true}
+PASS no text straight on the backdrop at 768px tradedesk (9 detail sections opened): 0 of 1069
+PASS no text straight on the backdrop at 768px regime (5 detail sections opened): 0 of 18366
+PASS no text straight on the backdrop at 768px cosmos (0 detail sections opened): 0 of 335
+PASS no text straight on the backdrop at 768px news (2 detail sections opened): 0 of 292
+PASS no text straight on the backdrop at 768px takefive (0 detail sections opened): 0 of 229
+PASS no text straight on the backdrop at 768px edgelab (0 detail sections opened): 0 of 379
+PASS no text straight on the backdrop at 768px crypto (3 detail sections opened): 0 of 520
+liquid glass long-task ms per tab at 768px: {"signals":0,"outlook":244,"chart":669,"models":4581,"heatseeker":1777,"tradedesk":12296,"regime":345,"cosmos":5888,"news":0,"takefive":91,"edgelab":129,"crypto":51}
+demo part done: bare:768
+PASS no text straight on the backdrop at 1232px signals (5 detail sections opened): 0 of 1057
+PASS no text straight on the backdrop at 1232px outlook (0 detail sections opened): 0 of 189
+PASS no text straight on the backdrop at 1232px chart (14 detail sections opened): 0 of 868
+PASS no text straight on the backdrop at 1232px models (4 detail sections opened): 0 of 784
+FAIL liquid glass tab heatseeker could not be clicked in 8 s at 1232px (waited 19458 ms): {"rect":[423,249,95,32],"scrollY":0,"at":"button.inline-flex items-center justify-center whitespace-nowrap rounded-sm py-1.5 font [tab-heatseeker]","onTop":true}
+PASS no text straight on the backdrop at 1232px heatseeker (8 detail sections opened): 0 of 2153
+PASS no text straight on the backdrop at 1232px tradedesk (9 detail sections opened): 0 of 1078
+PASS no text straight on the backdrop at 1232px regime (5 detail sections opened): 0 of 18375
+PASS no text straight on the backdrop at 1232px cosmos (0 detail sections opened): 0 of 344
+PASS no text straight on the backdrop at 1232px news (2 detail sections opened): 0 of 301
+PASS no text straight on the backdrop at 1232px takefive (0 detail sections opened): 0 of 238
+PASS no text straight on the backdrop at 1232px edgelab (0 detail sections opened): 0 of 192
+PASS no text straight on the backdrop at 1232px crypto (3 detail sections opened): 0 of 529
+liquid glass long-task ms per tab at 1232px: {"signals":0,"outlook":527,"chart":1032,"models":235,"heatseeker":20363,"tradedesk":475,"regime":412,"cosmos":8899,"news":51,"takefive":118,"edgelab":57,"crypto":292}
+demo part done: bare:1232
+bare text total: 0
+=== rep/demo/shot-demo-features.log
+demo strip visible: true
+desktop page errors: 0 []
+PASS today card: rendered, 2 of 3 levels named, cells ["7,340","7,334","n/a"]
+PASS chart levels: 3 rows, tags chart only/chart only/chart only, map state OK · 0DTE map 27s
+PASS ticker scan card: 4 section states for QQQ
+PASS event replay card: 14 past sessions shown
+PASS setup log card: counts 1, method panel 1, ranked list 1
+PASS 3D surface: 1 canvas, sign labels true, readout after a blind centre tap true (informational: the tap can miss the mesh), page errors 0
+PASS 3D rotated desktop: 30 labels, 0 touching, canvas aspect 1.92, overflow false
+PASS 3D rotated ultrawide: 30 labels, 0 touching, canvas aspect 1.92, overflow false
+PASS 3D rotated phone: 23 labels, 0 touching, canvas aspect 0.97, overflow false
+PASS method page: demo note 1, back link 1, disclaimer true, observed zero true, 6793 chars
+PASS 0DTE Wiener map at 402px: chart 352x360, 9 level rows, sigma ±21.16, toggles 44/44px, centre block 1, dealer tag on/off 1/1 (line on/off, opacity off 0.5), overflowX false
+mobile page errors: 0 []
+PASS macro tape Details at 402px: hit area 89x44, on top true, inside tape true, overflowX false, panel true (23 rows)
+PASS models path chart at 320px: {"n":7,"levels":3,"ends":3,"touching":0,"spill":0,"offRight":0,"small":0,"buttons":7,"pricedTick":0,"overflowX":false,"legend":true,"envelopes":1,"envelopeTags":["Today:7,301 to 7,344Today: 7,301 to 7,344"],"rangeBoxes":6,"realCandles":2,"routeLegs":9,"chopBox":1,"head":true,"routeNote":true,"svgTiny":0,"routeSmall":0,"svgOverlaps":0,"overlapPairs":[],"arrowOverlaps":0,"futureShare":0.76,"lead":true,"nearestTags":1,"tagged":["putWall+extremeVac+mopexMaxPain"],"leadNearest":"putWall","leadState":"live","leadHeadline":"FLOOR 7,321","leadRead":"Price 10:24 AM ET. Levels read 10:24 AM ET, Tuesday, December 8, 2026.","leadAboveChart":true,"leadOffRight":false,"leadSmall":0,"leadButtons":2,"leadTiny":0,"glow":1,"leadPrice":"7,323","chartPrice":"7,323"}
+PASS models path chart at 390px: {"n":7,"levels":3,"ends":3,"touching":0,"spill":0,"offRight":0,"small":0,"buttons":7,"pricedTick":0,"overflowX":false,"legend":true,"envelopes":1,"envelopeTags":["Today:7,301 to 7,344Today: 7,301 to 7,344"],"rangeBoxes":6,"realCandles":2,"routeLegs":9,"chopBox":1,"head":true,"routeNote":true,"svgTiny":0,"routeSmall":0,"svgOverlaps":0,"overlapPairs":[],"arrowOverlaps":0,"futureShare":0.76,"lead":true,"nearestTags":1,"tagged":["putWall+extremeVac+mopexMaxPain"],"leadNearest":"putWall","leadState":"live","leadHeadline":"FLOOR 7,321","leadRead":"Price 10:25 AM ET. Levels read 10:24 AM ET, Tuesday, December 8, 2026.","leadAboveChart":true,"leadOffRight":false,"leadSmall":0,"leadButtons":3,"leadTiny":0,"glow":1,"leadPrice":"7,322","chartPrice":"7,322"}
+PASS models path chart at 768px: {"n":8,"levels":4,"ends":3,"touching":0,"spill":0,"offRight":0,"small":0,"buttons":8,"pricedTick":0,"overflowX":false,"legend":true,"envelopes":1,"envelopeTags":["Today:7,301 to 7,344Today: 7,301 to 7,344"],"rangeBoxes":6,"realCandles":2,"routeLegs":9,"chopBox":1,"head":true,"routeNote":true,"svgTiny":0,"routeSmall":0,"svgOverlaps":0,"overlapPairs":[],"arrowOverlaps":0,"futureShare":0.74,"lead":true,"nearestTags":1,"tagged":["putWall+extremeVac+mopexMaxPain"],"leadNearest":"putWall","leadState":"live","leadHeadline":"FLOOR 7,321","leadRead":"Price 10:25 AM ET. Levels read 10:24 AM ET, Tuesday, December 8, 2026.","leadAboveChart":true,"leadOffRight":false,"leadSmall":0,"leadButtons":3,"leadTiny":0,"glow":1,"leadPrice":"7,322","chartPrice":"7,322"}
+PASS models path chart at 1232px: {"n":8,"levels":4,"ends":3,"touching":0,"spill":0,"offRight":0,"small":0,"buttons":8,"pricedTick":0,"overflowX":false,"legend":true,"envelopes":1,"envelopeTags":["Today:7,301 to 7,344Today: 7,301 to 7,344"],"rangeBoxes":6,"realCandles":2,"routeLegs":9,"chopBox":1,"head":true,"routeNote":true,"svgTiny":0,"routeSmall":0,"svgOverlaps":0,"overlapPairs":[],"arrowOverlaps":0,"futureShare":0.74,"lead":true,"nearestTags":1,"tagged":["putWall+extremeVac+mopexMaxPain"],"leadNearest":"putWall","leadState":"live","leadHeadline":"FLOOR 7,321","leadRead":"Price 10:25 AM ET. Levels read 10:24 AM ET, Tuesday, December 8, 2026.","leadAboveChart":true,"leadOffRight":false,"leadSmall":0,"leadButtons":3,"leadTiny":0,"glow":1,"leadPrice":"7,322","chartPrice":"7,322"}
+demo part done: features
+=== rep/demo/shot-demo-glass.log
+PASS liquid glass clear at 390px: {"cards":3,"value":"0","solidAttr":null,"card":0.55,"cardBlur":"none","material":{"shadow":"rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(255, 176, 64, 0.07) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.65) 0px 14px 36px -14px","radius":"16px","border":"rgba(255, 255, 255, 0.08)","blur":"none","innerShadow":"rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px","innerRadius":"12px"},"header":0.82,"headerBlur":"blur(26px) saturate(1.2)","nav":0.82,"pools":3,"mood":"warm","backTaps":"none","backHidden":"true","filters":0,"under":{"page":"rgb(10, 19, 36)","card":"rgb(15, 27, 51)","plain":{"content":"\"\"","z":"-1","bg":"rgb(10, 19, 36)","pos":"relative","selfZ":"auto","afterZ":"auto"},"badge":{"content":"\"\"","z":"-1","bg":"rgb(15, 27, 51)","pos":"relative","selfZ":"auto","afterZ":"auto"},"button":{"content":"\"\"","z":"-1","bg":"rgb(10, 19, 36)","pos":"relative","selfZ":"auto","afterZ":"auto"}},"poolPx":["canvas 128x128","canvas 128x128","canvas 128x128"],"backDisplay":"block","overflowX":false,"gutter":[43,38,37],"cardPx":[30,33,46]}
+PASS liquid glass frosted at 390px: {"cards":3,"value":"0.5","solidAttr":null,"card":0.776,"cardBlur":"none","material":{"shadow":"rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(255, 176, 64, 0.07) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.65) 0px 14px 36px -14px","radius":"16px","border":"rgba(255, 255, 255, 0.08)","blur":"none","innerShadow":"rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px","innerRadius":"12px"},"header":0.91,"headerBlur":"blur(19px) saturate(1.2)","nav":0.91,"pools":3,"mood":"warm","backTaps":"none","backHidden":"true","filters":0,"under":{"page":"rgb(10, 19, 36)","card":"rgb(15, 27, 51)","plain":{"content":"\"\"","z":"-1","bg":"rgb(10, 19, 36)","pos":"relative","selfZ":"auto","afterZ":"auto"},"badge":{"content":"\"\"","z":"-1","bg":"rgb(15, 27, 51)","pos":"relative","selfZ":"auto","afterZ":"auto"},"button":{"content":"\"\"","z":"-1","bg":"rgb(10, 19, 36)","pos":"relative","selfZ":"auto","afterZ":"auto"}},"poolPx":["canvas 128x128","canvas 128x128","canvas 128x128"],"backDisplay":"block","overflowX":false,"gutter":[43,38,37],"cardPx":[22,29,48]}
+PASS liquid glass Settings control at 390px: {"afterClear":{"v":"0","saved":"0","num":"100","name":"Clear"},"afterReset":{"v":"0.5","saved":"0.5","name":"Frosted","sliderH":44,"overflowX":false}}
+PASS liquid glass solid at 390px: {"cards":3,"value":"1","solidAttr":"solid","card":1,"cardBlur":"none","material":{"shadow":"rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px","radius":"12px","border":"rgb(27, 39, 65)","blur":"none","innerShadow":"rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px","innerRadius":"12px"},"header":1,"headerBlur":"none","nav":0.8,"pools":3,"mood":"warm","backTaps":"none","backHidden":"true","filters":0,"under":{"page":"rgb(10, 19, 36)","card":"rgb(15, 27, 51)","plain":{"content":"none","z":"auto","bg":"rgba(0, 0, 0, 0)","pos":"static","selfZ":"auto","afterZ":"auto"},"badge":{"content":"none","z":"auto","bg":"rgba(0, 0, 0, 0)","pos":"relative","selfZ":"0","afterZ":"999"},"button":{"content":"none","z":"auto","bg":"rgba(0, 0, 0, 0)","pos":"relative","selfZ":"0","afterZ":"999"}},"poolPx":["canvas 128x128","canvas 128x128","canvas 128x128"],"backDisplay":"none","overflowX":false,"gutter":[10,19,36],"cardPx":[15,27,51]}
+PASS liquid glass Solid is the look before the glass (computed styles against main's classes; page and card pixels): {"diffs":[],"gutter":[10,19,36],"cardPx":[15,27,51],"nav":"rgba(10, 19, 36, 0.8)"}
+PASS liquid glass tint through a card (red minus blue, Clear against Solid): {"card":"ticker-scan-card","clear":[30,33,46],"frosted":[22,29,48],"solid":[15,27,51],"delta":20}
+PASS liquid glass calm side at 390px: {"mood":"calm","gutter":[16,33,62],"cardPx":[16,31,60],"solid":[15,27,51],"bluerThanSolid":8}
+PASS liquid glass Solid is the look before the glass at 768px (computed styles against main's classes, the header and the phone bar included): {"diffs":[],"header":"rgba(10, 19, 36, 0.8) blur(8px)","bar":"rgba(10, 19, 36, 0.8) blur(8px) rgb(30, 43, 72)"}
+PASS liquid glass Solid is the look before the glass at 1232px (computed styles against main's classes, the header and the phone bar included): {"diffs":[],"header":"rgba(10, 19, 36, 0.8) blur(8px)","bar":"rgba(10, 19, 36, 0.8) blur(8px) rgb(30, 43, 72)"}
+PASS no text straight on the backdrop at 390px signals (5 detail sections opened): 0 of 981
+PASS no text straight on the backdrop at 390px outlook (0 detail sections opened): 0 of 513
+PASS no text straight on the backdrop at 390px chart (14 detail sections opened): 0 of 855
+PASS no text straight on the backdrop at 390px models (6 detail sections opened): 0 of 1058
+PASS no text straight on the backdrop at 390px heatseeker (4 detail sections opened): 0 of 1261
+PASS no text straight on the backdrop at 390px tradedesk (9 detail sections opened): 0 of 1071
+PASS no text straight on the backdrop at 390px regime (5 detail sections opened): 0 of 18362
+PASS no text straight on the backdrop at 390px cosmos (0 detail sections opened): 0 of 331
+PASS no text straight on the backdrop at 390px news (2 detail sections opened): 0 of 282
+PASS no text straight on the backdrop at 390px takefive (0 detail sections opened): 0 of 225
+PASS no text straight on the backdrop at 390px edgelab (0 detail sections opened): 0 of 179
+PASS no text straight on the backdrop at 390px crypto (3 detail sections opened): 0 of 515
+liquid glass long-task ms per tab at 390px: {"signals":0,"outlook":362,"chart":288,"models":2578,"heatseeker":608,"tradedesk":2486,"regime":149,"cosmos":3244,"news":0,"takefive":0,"edgelab":0,"crypto":121}
+demo part done: bare:390
+bare text total: 0
+demo part done: glass

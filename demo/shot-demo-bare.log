@@ -1,0 +1,31 @@
+PASS no text straight on the backdrop at 768px signals (5 detail sections opened): 0 of 985
+PASS no text straight on the backdrop at 768px outlook (0 detail sections opened): 0 of 180
+PASS no text straight on the backdrop at 768px chart (14 detail sections opened): 0 of 860
+PASS no text straight on the backdrop at 768px models (12 detail sections opened): 0 of 2104
+PASS no text straight on the backdrop at 768px heatseeker (4 detail sections opened): 0 of 1263
+FAIL liquid glass tab tradedesk could not be clicked in 8 s at 768px (waited 11124 ms): {"rect":[441,968,64,44],"scrollY":0,"at":"button.bc-poster bc-tab snap-center [bottomnav-tradedesk]","onTop":true}
+PASS no text straight on the backdrop at 768px tradedesk (9 detail sections opened): 0 of 1069
+PASS no text straight on the backdrop at 768px regime (5 detail sections opened): 0 of 18366
+PASS no text straight on the backdrop at 768px cosmos (0 detail sections opened): 0 of 335
+PASS no text straight on the backdrop at 768px news (2 detail sections opened): 0 of 292
+PASS no text straight on the backdrop at 768px takefive (0 detail sections opened): 0 of 229
+PASS no text straight on the backdrop at 768px edgelab (0 detail sections opened): 0 of 379
+PASS no text straight on the backdrop at 768px crypto (3 detail sections opened): 0 of 520
+liquid glass long-task ms per tab at 768px: {"signals":0,"outlook":244,"chart":669,"models":4581,"heatseeker":1777,"tradedesk":12296,"regime":345,"cosmos":5888,"news":0,"takefive":91,"edgelab":129,"crypto":51}
+demo part done: bare:768
+PASS no text straight on the backdrop at 1232px signals (5 detail sections opened): 0 of 1057
+PASS no text straight on the backdrop at 1232px outlook (0 detail sections opened): 0 of 189
+PASS no text straight on the backdrop at 1232px chart (14 detail sections opened): 0 of 868
+PASS no text straight on the backdrop at 1232px models (4 detail sections opened): 0 of 784
+FAIL liquid glass tab heatseeker could not be clicked in 8 s at 1232px (waited 19458 ms): {"rect":[423,249,95,32],"scrollY":0,"at":"button.inline-flex items-center justify-center whitespace-nowrap rounded-sm py-1.5 font [tab-heatseeker]","onTop":true}
+PASS no text straight on the backdrop at 1232px heatseeker (8 detail sections opened): 0 of 2153
+PASS no text straight on the backdrop at 1232px tradedesk (9 detail sections opened): 0 of 1078
+PASS no text straight on the backdrop at 1232px regime (5 detail sections opened): 0 of 18375
+PASS no text straight on the backdrop at 1232px cosmos (0 detail sections opened): 0 of 344
+PASS no text straight on the backdrop at 1232px news (2 detail sections opened): 0 of 301
+PASS no text straight on the backdrop at 1232px takefive (0 detail sections opened): 0 of 238
+PASS no text straight on the backdrop at 1232px edgelab (0 detail sections opened): 0 of 192
+PASS no text straight on the backdrop at 1232px crypto (3 detail sections opened): 0 of 529
+liquid glass long-task ms per tab at 1232px: {"signals":0,"outlook":527,"chart":1032,"models":235,"heatseeker":20363,"tradedesk":475,"regime":412,"cosmos":8899,"news":51,"takefive":118,"edgelab":57,"crypto":292}
+demo part done: bare:1232
+bare text total: 0

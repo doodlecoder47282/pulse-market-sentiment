@@ -1,0 +1,194 @@
+3:17:35 PM [security] BATCAVE_EDITION=demo: /api is open and read-only on 0.0.0.0; simulated sample data, no Schwab.
+3:17:35 PM [security] BATCAVE_TOKEN_KEY not set and bind host 0.0.0.0 is reachable: Schwab token storage is locked until the key is set (32 bytes, base64: openssl rand -base64 32); on Railway, attach a volume and the key is generated on it
+[odteTracker] started, polling every 60000ms in session (60000ms off-hours) for ATM ±20 0DTE $SPX contracts
+[pump] listener started (api.mainnet-beta.solana.com); restored 0 recent launches
+[crypto] engines started — scanner/momentum/narratives/security/social/grader + watchdog
+[mmScheduler] started — 10:00/13:00/15:30 ET snapshots, 16:30 ET grading (weekdays only, holidays skipped)
+[discordScheduler] started — daily 9:30 ET + 9:30 0DTE pre-open scan + 10:00 regime snapshot + 30-min cadence (10:00–16:00 ET) + 0DTE bangers (9:45–15:45 ET), alerts on level breaks + gamma flips + macro news
+[tradeEnv] watch started — 60s cadence, alerts on LOADED/STRIKE transitions, 30min refire cap
+[outcomeGrader] started — 30-min cadence, grades whale + regime predictions
+[dbBackup] started — daily snapshots, retention 7
+[seedSpotHistory] Schwab returned 47 candles, 29 in last 30m
+[seedSpotHistory] seeded 29 bars into spotHistory via Schwab (length=16), oldest=1796742060000, newest=1796742960000
+[scheduler] seedSpotHistory: seeded=29 oldestTs=1796742060000 newestTs=1796742960000
+[playbookScheduler] started — 9:00 ET lock + 5min drift refresh
+[regimeHistoryTicker] started — 60s cadence during 9:00–16:00 ET
+[ml-service] autostart disabled via PULSE_ML_AUTOSTART=0
+[stockBars] started: 15 min passes, 43 symbols
+[canary] watch started — 5min cadence RTH, divergence/alarm to Discord, 4h refire cap
+[exitBrain] started — 30s eval cadence, hard stop bid <= 0.80 x entry ask, exit≥75 trim≥55
+[flowAlerts] started — 30s eval, WHALE-ONLY (prem≥$2.5M, vol/OI≥15x OR new-strike, AT_ASK, dte 1-3), 60s coalesce
+[flowAlerts] dedup hydrated — 0 keys from whale_alerts (last 18h)
+[stockBars] refresh, expected 2026-12-07: fetched=43 cached=0 failed=0 behind=0
+3:17:39 PM [express] serving on 0.0.0.0:5072
+[ml:retrain] disabled: requires non-demo edition and PULSE_ML_RETRAIN_ENABLED=1
+[schwab-stream] demo edition: simulated sample data, no streamer
+[voices] warmed cache: 26 items, X disabled
+[discordScheduler] firing 30-min Batcave card for slot 2026-12-08 10:00 ET (tick at 10:17)
+[playbook] locked SPY for 2026-12-08 @ 729.76
+[playbookScheduler] catch-up lock fired (server booted post-9:00 ET)
+[backtest] boot rebuild (empty)…
+[backtest] boot backfill: {
+  status: 'ok',
+  datesProcessed: 664,
+  observations: 29216,
+  aggregates: 44
+}
+[killbox-seed] $SPX +1500 rows @ 2026-12-08T15:17:48.167Z
+[crypto] desk risk unknown -> on: BTC -1.75% vs its Kraken 24 h VWAP (Kraken mid)
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] computeJumpRegime: score=0/4 regime=false gap=null% range=null% gexFlip=null vix1d=0.00%
+[auditEnrich] computeJumpRegime: score=0/4 regime=false gap=null% range=null% gexFlip=null vix1d=0.00%
+[schwab] fetchVixSpot: 9.5
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7322.6 spxPct=-0.055% breakdown=false dir=null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7322.6 spxPct=-0.055% breakdown=false dir=null
+[sdZones] detectSDZones: 2 live zones (47 candles)
+[sdZones] detectSDZones: 2 live zones (47 candles)
+[signedTickVolume] computeOfiTrend: bars=46 cum=-2551190 slope15m=-1085192 slope5m=-128939 trend=NEUTRAL accel=DECELERATING method=tick-rule-1m
+[signedTickVolume] computeOfiTrend: bars=46 cum=-2551190 slope15m=-1085192 slope5m=-128939 trend=NEUTRAL accel=DECELERATING method=tick-rule-1m
+[wickTiming] computeWickTiming: bars=47 last3=BEARISH strongCount15m=13 strongDir=BEARISH
+[wickTiming] computeWickTiming: bars=47 last3=BEARISH strongCount15m=13 strongDir=BEARISH
+[discord:model] Discord webhook disabled: set PULSE_DISCORD_MODEL_WEBHOOK to enable this card.
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7322.6 spxPct=-0.055% breakdown=false dir=null
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7322.6 spxPct=-0.055% breakdown=false dir=null
+3:17:53 PM [express] GET /api/health 200 in 3ms
+3:17:54 PM [express] GET /api/snapshot 200 in 2ms
+3:17:54 PM [express] GET /api/trade-environment 200 in 201ms
+3:17:56 PM [express] GET /api/regime 200 in 1991ms
+3:17:56 PM [express] GET /api/gamma-levels 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7322.6 spxPct=-0.055% breakdown=false dir=null
+3:17:56 PM [express] GET /api/models 200 in 26ms
+3:17:56 PM [express] GET /api/heatseeker 200 in 2ms
+3:17:56 PM [express] GET /api/iv-rv 200 in 64ms
+3:17:59 PM [express] GET /api/chain-audit 200 in 2515ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=729.7 spx5mAgo=7322.6 spxPct=-90.035% breakdown=false dir=null
+3:18:03 PM [express] GET /api/edgelab/briefing 200 in 4503ms
+3:18:04 PM [express] GET /api/heatmap/thermal 200 in 917ms
+3:18:04 PM [express] GET /api/odte/map 200 in 177ms
+3:18:04 PM [express] GET /api/flow/preview 200 in 93ms
+3:18:25 PM [express] GET /api/health 200 in 1ms
+3:18:26 PM [express] GET /api/regime/headline 200 in 544ms
+3:18:26 PM [express] GET /api/health 200 in 0ms
+3:18:26 PM [express] GET /api/quotes 200 in 1ms
+3:18:26 PM [express] GET /api/schwab/status 200 in 2ms
+3:18:26 PM [express] GET /api/alerts 200 in 2ms
+3:18:26 PM [express] GET /api/trade-environment 200 in 1ms
+3:18:26 PM [express] GET /api/odte/into-close 200 in 2ms
+3:18:26 PM [express] GET /api/odte/map 200 in 405ms
+3:18:26 PM [express] GET /api/odte/level-record 200 in 1ms
+3:18:26 PM [express] GET /api/econ-week 200 in 1ms
+3:18:26 PM [express] GET /api/scoreboard 200 in 2ms
+3:18:26 PM [express] GET /api/regime 200 in 1ms
+3:18:26 PM [express] GET /api/headline 200 in 5ms
+3:18:26 PM [express] GET /api/snapshot 200 in 1ms
+3:18:26 PM [express] GET /api/schwab/status 304 in 1ms
+3:18:27 PM [express] GET /api/regime/headline 200 in 430ms
+3:18:27 PM [express] GET /api/health 200 in 0ms
+3:18:27 PM [express] GET /api/alerts 200 in 1ms
+3:18:27 PM [express] GET /api/trade-environment 304 in 0ms
+3:18:27 PM [express] GET /api/quotes 304 in 0ms
+3:18:27 PM [express] GET /api/macro 200 in 645ms
+3:18:32 PM [express] GET /api/quotes 200 in 2ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7321.4 spxPct=-0.038% breakdown=false dir=null
+[signedTickVolume] computeOfiTrend: bars=47 cum=-2771685 slope15m=-998480 slope5m=-539471 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+[wickTiming] computeWickTiming: bars=48 last3=BEARISH strongCount15m=13 strongDir=BEARISH
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7321.4 spxPct=-0.038% breakdown=false dir=null
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7321.4 spxPct=-0.038% breakdown=false dir=null
+[discord:whale] Discord webhook disabled: set PULSE_DISCORD_WHALE_WEBHOOK to enable this card.
+3:18:37 PM [express] GET /api/quotes 200 in 2ms
+3:18:37 PM [express] GET /api/macro 304 in 1ms
+3:18:42 PM [express] GET /api/quotes 200 in 1ms
+3:18:44 PM [express] GET /api/health 200 in 1ms
+3:18:45 PM [express] GET /api/regime/headline 200 in 436ms
+3:18:45 PM [express] GET /api/health 200 in 0ms
+3:18:45 PM [express] GET /api/quotes 200 in 0ms
+3:18:45 PM [express] GET /api/schwab/status 200 in 0ms
+3:18:45 PM [express] GET /api/alerts 200 in 0ms
+3:18:45 PM [express] GET /api/trade-environment 200 in 0ms
+3:18:45 PM [express] GET /api/odte/into-close 200 in 0ms
+3:18:45 PM [express] GET /api/odte/map 200 in 197ms
+3:18:45 PM [express] GET /api/odte/level-record 200 in 1ms
+3:18:45 PM [express] GET /api/econ-week 200 in 1ms
+3:18:45 PM [express] GET /api/scoreboard 200 in 0ms
+3:18:45 PM [express] GET /api/macro 200 in 13ms
+3:18:45 PM [express] GET /api/regime 200 in 2ms
+3:18:45 PM [express] GET /api/headline 200 in 1ms
+3:18:45 PM [express] GET /api/health 200 in 1ms
+3:18:46 PM [express] GET /api/regime/headline 200 in 356ms
+3:18:46 PM [express] GET /api/quotes 304 in 1ms
+3:18:46 PM [express] GET /api/schwab/status 304 in 1ms
+3:18:47 PM [express] GET /api/snapshot 200 in 1541ms
+3:18:51 PM [express] GET /api/quotes 200 in 2ms
+3:18:55 PM [express] GET /api/macro 304 in 1ms
+3:18:56 PM [express] GET /api/quotes 200 in 1ms
+3:19:01 PM [express] GET /api/quotes 200 in 2ms
+3:19:04 PM [express] GET /api/health 200 in 0ms
+3:19:05 PM [express] GET /api/regime/headline 200 in 434ms
+3:19:05 PM [express] GET /api/health 200 in 1ms
+3:19:05 PM [express] GET /api/quotes 200 in 1ms
+3:19:05 PM [express] GET /api/schwab/status 200 in 0ms
+3:19:05 PM [express] GET /api/alerts 200 in 1ms
+3:19:05 PM [express] GET /api/macro 200 in 10ms
+3:19:05 PM [express] GET /api/odte/into-close 200 in 1ms
+3:19:05 PM [express] GET /api/scoreboard 200 in 0ms
+3:19:05 PM [express] GET /api/scan 200 in 847ms
+[signedTickVolume] computeOfiTrend: bars=48 cum=-2518989 slope15m=-957029 slope5m=-537850 trend=NEUTRAL accel=ACCELERATING method=tick-rule-1m
+3:19:06 PM [express] GET /api/trade-environment 200 in 240ms
+3:19:06 PM [express] GET /api/odte/map 200 in 230ms
+3:19:06 PM [express] GET /api/health 200 in 0ms
+3:19:06 PM [express] GET /api/schwab/status 200 in 0ms
+3:19:06 PM [express] GET /api/regime/headline 200 in 335ms
+3:19:06 PM [express] GET /api/quotes 200 in 1ms
+3:19:06 PM [express] GET /api/alerts 200 in 0ms
+3:19:06 PM [express] GET /api/econ-week 200 in 0ms
+3:19:06 PM [express] GET /api/headline 200 in 3ms
+3:19:06 PM [express] GET /api/regime 200 in 1ms
+3:19:06 PM [express] GET /api/snapshot 200 in 1ms
+3:19:11 PM [express] GET /api/quotes 200 in 2ms
+3:19:15 PM [express] GET /api/macro 200 in 2ms
+3:19:16 PM [express] GET /api/quotes 200 in 1ms
+3:19:21 PM [express] GET /api/quotes 200 in 1ms
+3:19:24 PM [express] GET /api/health 200 in 0ms
+3:19:24 PM [express] GET /api/regime/headline 200 in 484ms
+3:19:24 PM [express] GET /api/health 200 in 0ms
+3:19:24 PM [express] GET /api/quotes 200 in 0ms
+3:19:24 PM [express] GET /api/schwab/status 200 in 1ms
+3:19:24 PM [express] GET /api/alerts 200 in 1ms
+3:19:24 PM [express] GET /api/trade-environment 200 in 0ms
+3:19:24 PM [express] GET /api/odte/into-close 200 in 0ms
+3:19:24 PM [express] GET /api/scoreboard 200 in 0ms
+3:19:24 PM [express] GET /api/macro 200 in 11ms
+3:19:25 PM [express] GET /api/odte/map 200 in 219ms
+3:19:25 PM [express] GET /api/health 200 in 0ms
+3:19:25 PM [express] GET /api/schwab/status 200 in 0ms
+3:19:25 PM [express] GET /api/regime/headline 200 in 348ms
+3:19:25 PM [express] GET /api/scan 200 in 1ms
+3:19:25 PM [express] GET /api/headline 200 in 1ms
+3:19:25 PM [express] GET /api/quotes 200 in 0ms
+3:19:25 PM [express] GET /api/econ-week 200 in 1ms
+3:19:25 PM [express] GET /api/alerts 200 in 1ms
+3:19:25 PM [express] GET /api/regime 200 in 1ms
+3:19:25 PM [express] GET /api/snapshot 200 in 1ms
+3:19:30 PM [express] GET /api/quotes 200 in 2ms
+3:19:34 PM [express] GET /api/macro 200 in 0ms
+3:19:35 PM [express] GET /api/quotes 200 in 1ms
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[schwab] fetchVixSpot: 9.5
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7320.7 spxPct=-0.028% breakdown=false dir=null
+[sdZones] detectSDZones: 2 live zones (49 candles)
+[wickTiming] computeWickTiming: bars=49 last3=MIXED strongCount15m=13 strongDir=BEARISH
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7320.7 spxPct=-0.028% breakdown=false dir=null
+[auditEnrich] vwapProfile: no intraday bars available, will be null
+[auditEnrich] Wire 11 correlationBreakdown: vixNow=9.50 vix5mAgo=null vixPct=null% spxNow=7318.6 spx5mAgo=7320.7 spxPct=-0.028% breakdown=false dir=null
+3:19:40 PM [express] GET /api/quotes 200 in 1ms
