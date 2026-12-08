@@ -10,7 +10,7 @@
 // over every backdrop. At Solid nothing changes.
 import { readFileSync } from "node:fs";
 import {
-  BACKDROP_POOLS, GLASS_FLOORS, TINT_UNDERLAY_FLOOR, WELL_UNDERLAY_FLOOR, hslTokenToRgb, over, type Rgb,
+  BACKDROP_POOLS, GLASS_FLOORS, SECTION_PLATE, TINT_UNDERLAY_FLOOR, WELL_UNDERLAY_FLOOR, hslTokenToRgb, over, type Rgb,
 } from "../../shared/glass";
 import {
   AA, STEPS, THEME, THEMES, backdrops, colourOf, cr, css, lin, listFiles, literals, lum, stripComments, BEGIN, END, esc, scopeOf,
@@ -57,6 +57,17 @@ const PLAIN: Ground[] = [
   { name: "the header", glass: (t, p, v) => over(t.page, a(t, "chrome", v), p), solid: (t) => t.page },
   { name: "the desktop tab row", glass: (t, p, v) => over(t.tok("muted"), a(t, "chrome", v), p), solid: (t) => t.tok("muted") },
   { name: "a sheet", glass: (t, _p, v) => over(t.page, a(t, "sheet", v), dimmed(t)), solid: (t) => t.page },
+];
+/** An opened section (index.css, "Opened sections"): the smoked steel plate over what is under it, in a card, loose (over a
+ *  plate) and in the Signals card, and a card inside an opened section (the card's fill over the plate). The plate is
+ *  glass only, so at Solid each is the ground it had before the glass. A section inside an open section has no plate of
+ *  its own, so it adds no ground. */
+const smoke = (c: Rgb): Rgb => over(SECTION_PLATE.steel, SECTION_PLATE.smoke, c);
+export const SECTION_GROUNDS: Ground[] = [
+  { name: "an open section in a card", glass: (t, p, v) => smoke(over(t.card, a(t, "surface", v), p)), solid: (t) => t.card },
+  { name: "an open section loose (over a plate)", glass: (t, p, v) => smoke(over(t.page, a(t, "surface", v), p)), solid: (t) => solidPage(t) },
+  { name: "an open section in the Signals card", glass: (t, p, v) => smoke(over([7, 7, 8], a(t, "surface", v), p)), solid: () => [7, 7, 8] },
+  { name: "a card inside an open section", glass: (t, p, v) => over(t.card, a(t, "surface", v), smoke(p)), solid: (t) => t.card },
 ];
 /** Inside the near-black Signals card (.bc-surface, rgba(7, 7, 8) at the card alpha in the dark themes). */
 export const SIGNALS_CARD: Ground = { name: "inside the Signals card", glass: (t, p, v) => over([7, 7, 8], a(t, "surface", v), p), solid: () => [7, 7, 8] };
@@ -217,7 +228,7 @@ function liftOne(orig: Rgb, alpha: number, themes: Theme[], grounds: Ground[]): 
   return null;
 }
 /** The grounds a text class is checked on (the dark themes; the light theme stays solid). */
-export function groundsFor(_group: Group = "dark"): Ground[] { return [...PLAIN, SIGNALS_CARD, ...boxGrounds()]; }
+export function groundsFor(_group: Group = "dark"): Ground[] { return [...PLAIN, ...SECTION_GROUNDS, SIGNALS_CARD, ...boxGrounds()]; }
 /** Every text colour in use: its glass colour in the dark themes (the same where no lift is needed). Palette colours are the
  *  same in all dark themes, so they get one lift (the largest the four need); theme colours (foreground/80) one per theme. */
 export function computeLifts(): { lifts: Lift[]; impossible: { token: string; group: Group; theme: ThemeName | null }[] } {

@@ -173,7 +173,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   const wf = src(".github/workflows/quant-fixes.yml");
   const demoKnown = JSON.parse(wf.match(/if \(!(\[[^\]]+\])\.includes\(x\)\) console\.log\("FAIL unknown demo part "/)![1]);
   assert.deepEqual([...list("demo_parts")].sort(), [...demoKnown].sort());
-  for (const p of ["features", "glass", "bare:390", "bare:768", "bare:1232"]) assert.ok(list("demo_parts").has(p), p);
+  for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(list("demo_parts").has(p), p);
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
@@ -201,7 +201,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
 test("a targeted plan with no tab touched still runs every check that is not a tab sweep", () => {
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
-  for (const p of ["features", "glass", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
+  for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
   for (const p of ["A", "A2", "A3", "C"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);

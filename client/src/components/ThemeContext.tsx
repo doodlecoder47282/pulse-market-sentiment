@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { GLASS_DEFAULT, GLASS_STORAGE_KEY, clampGlass } from "@shared/glass";
+import {
+  EDGE_COLOUR_DEFAULT, EDGE_COLOUR_KEY, EDGE_STRENGTH_DEFAULT, EDGE_STRENGTH_KEY, GLASS_DEFAULT, GLASS_STORAGE_KEY,
+  clampEdgeColour, clampEdgeStrength, clampGlass, type EdgeColourId,
+} from "@shared/glass";
 
 type Theme = "light" | "dark";
 
@@ -36,6 +39,23 @@ function getInitialGlass(): number {
   return GLASS_DEFAULT;
 }
 
+/** The edge light (Settings > Edge colour, Edge strength): the saved choice, or Amber at Subtle when nothing usable is
+ *  saved or storage is blocked. */
+function getInitialEdgeColour(): EdgeColourId {
+  try {
+    const v = window.localStorage.getItem(EDGE_COLOUR_KEY);
+    if (v != null) return clampEdgeColour(v);
+  } catch { /* storage blocked: default */ }
+  return EDGE_COLOUR_DEFAULT;
+}
+function getInitialEdgeStrength(): number {
+  try {
+    const v = window.localStorage.getItem(EDGE_STRENGTH_KEY);
+    if (v != null) return clampEdgeStrength(v);
+  } catch { /* storage blocked: default */ }
+  return EDGE_STRENGTH_DEFAULT;
+}
+
 /** Why the panels are held solid whatever is saved: the device asked for it. Null when they are not. */
 export type GlassForcedBy = "reduced-transparency" | "more-contrast" | "unsupported" | "light-theme" | null;
 const FORCED_QUERIES: { q: string; by: Exclude<GlassForcedBy, null | "light-theme"> }[] = [
@@ -65,6 +85,11 @@ interface ThemeContextValue {
   glass: number;
   setGlass: (v: number) => void;
   glassForcedBy: GlassForcedBy;
+  /** The edge light on opened sections and glass rims: its colour and strength (0 Off to 1 Bold). Saved on this device. */
+  edgeColour: EdgeColourId;
+  setEdgeColour: (c: EdgeColourId) => void;
+  edgeStrength: number;
+  setEdgeStrength: (v: number) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -99,6 +124,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setGlassState(c);
     try { window.localStorage.setItem(GLASS_STORAGE_KEY, String(c)); } catch { /* per-device convenience only */ }
   };
+
+  const [edgeColour, setEdgeColourState] = useState<EdgeColourId>(getInitialEdgeColour);
+  const [edgeStrength, setEdgeStrengthState] = useState<number>(getInitialEdgeStrength);
+  const setEdgeColour = (c: EdgeColourId) => {
+    const v = clampEdgeColour(c);
+    setEdgeColourState(v);
+    try { window.localStorage.setItem(EDGE_COLOUR_KEY, v); } catch { /* per-device convenience only */ }
+  };
+  const setEdgeStrength = (x: number) => {
+    const v = clampEdgeStrength(x);
+    setEdgeStrengthState(v);
+    try { window.localStorage.setItem(EDGE_STRENGTH_KEY, String(v)); } catch { /* per-device convenience only */ }
+  };
+  // The edge light: one attribute for the colour and one custom property for the strength (index.css, "Opened sections").
+  // client/index.html sets the same two before first paint.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-edge", edgeColour);
+    root.style.setProperty("--bc-edge", String(edgeStrength));
+    // At Off a card's Details keeps its grey top line (index.css).
+    if (edgeStrength <= 0.005) root.setAttribute("data-edge-off", "");
+    else root.removeAttribute("data-edge-off");
+  }, [edgeColour, edgeStrength]);
 
   // One custom property drives every surface (index.css, "Batcave liquid glass"). client/index.html sets the
   // same two things before first paint, so there is no flash; this keeps them in step after a change.
@@ -145,7 +193,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const toggleCompact = () => setCompact((c) => !c);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, compact, toggleCompact, background, setBackground, glass, setGlass, glassForcedBy }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, compact, toggleCompact, background, setBackground, glass, setGlass, glassForcedBy, edgeColour, setEdgeColour, edgeStrength, setEdgeStrength }}>
       {children}
     </ThemeContext.Provider>
   );

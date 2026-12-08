@@ -8,6 +8,7 @@
  */
 import { BACKDROP_POOLS, GLASS_DEFAULT, GLASS_PRESETS, glassLevelName, glassSeeThroughPct, rgbCss } from "@shared/glass";
 import { useTheme } from "@/components/ThemeContext";
+import EdgePicker from "@/components/EdgePicker";
 
 const FORCED_NOTE = {
   "reduced-transparency": "This device is set to reduce transparency, so the panels stay solid. Change it in the device's accessibility settings to use the slider.",
@@ -84,6 +85,7 @@ export default function GlassPicker() {
           Reset
         </button>
       )}
+      <EdgePicker />
     </section>
   );
 }

@@ -59,7 +59,7 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
     try { window.localStorage.setItem(KEY(id), next ? "1" : "0"); } catch { /* per-device convenience only */ }
   };
   return (
-    <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className="space-y-6">
+    <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className="bc-section space-y-6">
       <button
         type="button"
         onClick={toggle}
