@@ -167,6 +167,18 @@ const SECTIONS: Array<{
   { key: "edge", label: "What it does and doesn't show", icon: Scale, tone: "text-slate-300" },
 ];
 
+/** The field manual for one panel as plain lines, for the copied AI context (AiContext.tsx). Empty when unknown. */
+export function edgeInfoLines(id: string): string[] {
+  const info = INFO[id];
+  if (!info) return [];
+  return [
+    `Field manual, what it is: ${info.what}`,
+    `Field manual, how to use it: ${info.how}`,
+    `Field manual, what it does and does not show: ${info.edge}`,
+    ...(info.risk ? [`Field manual, what breaks it: ${info.risk}`] : []),
+  ];
+}
+
 export default function EdgeInfo({ id, className = "" }: { id: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const info = INFO[id];

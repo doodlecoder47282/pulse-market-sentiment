@@ -16,6 +16,9 @@ import EdgeInfo from "@/components/EdgeInfo";
  */
 
 import { etTimeLabel } from "@shared/etTime";
+import CardDetails from "@/components/CardDetails";
+import { useAiCard } from "@/components/AiContext";
+import { edgeInfoLines } from "@/components/EdgeInfo";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -191,13 +194,22 @@ export default function LiveOdteTracker() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/odte-tracker"] }),
   });
 
+  // The tracker's states that draw no table register here, so the tab's "Copy for AI" text says what the card
+  // showed (idle outside the session, not loaded, collapsed) rather than calling it unread. The full view
+  // registers itself (LiveTrackerView).
+  useAiCard(isLoading ? null
+    : error || !data ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: "Unable to load 0DTE tracker.", states: ["unavailable"] }
+    : !data.connected ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: data.note ?? "Connect Schwab to stream live 0DTE contracts.", states: ["not streaming"] }
+    : collapsed ? { id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · collapsed`, read: `${data.tracked.filter((t) => t.status === "active").length} armed; ${data.contracts.filter((c) => c.buyFlag).length} buy flags.`, readAt: etTimeLabel(data.asOf) }
+    : null);
+
   if (isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
 
   if (error || !data) {
     return (
-      <Card className="border-amber-500/30 bg-amber-500/5">
+      <Card className="border-amber-500/30 bg-amber-500/5" data-card="heat-tracker">
         <CardContent className="pt-6 text-sm text-amber-400">
           Unable to load 0DTE tracker.
         </CardContent>
@@ -207,7 +219,7 @@ export default function LiveOdteTracker() {
 
   if (!data.connected) {
     return (
-      <Card className="border-amber-500/30 bg-amber-500/5">
+      <Card className="border-amber-500/30 bg-amber-500/5" data-card="heat-tracker">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Radio className="h-4 w-4 text-amber-500" />Live 0DTE Tracker
@@ -352,9 +364,25 @@ function LiveTrackerView({
   const exitedTracked = data.tracked.filter(t => t.status === "exited").slice(-5);
 
   const tickTime = etTimeLabel(data.asOf);
+  // Straight alpha (owner, 2026-12-08): the method line under the title is the card's Details and AI text.
+  const trackerDetails = [
+    `ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · BUY when notional ≥ ${fmtMoney(minNotional)} (${sizeMultiple} contracts at the average last price, at least $5K).`,
+    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. SELL INFERRED: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a sell-classified print reaches the flag size; an inference from snapshots, not an observed sale.",
+  ];
+  const buyCount = data.contracts.filter((c) => c.classification === "buy" && c.notional >= minNotional).length;
+  useAiCard({
+    id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · ${data.dte}DTE · exp ${data.expiry ?? "—"}`,
+    read: `${data.contracts.length} contracts tracked near the price; ${buyCount} buy-classified at or over the flag size (${fmtMoney(minNotional)} notional); ${activeTracked.length} armed.`,
+    readAt: tickTime,
+    figures: [
+      { label: "Spot", value: data.spot.toFixed(2) },
+      ...shown.slice(0, 40).map((r) => ({ label: `${r.strike.toFixed(0)}${r.side === "call" ? "C" : "P"}`, value: `bid ${r.bid?.toFixed(2) ?? "—"} ask ${r.ask?.toFixed(2) ?? "—"} last ${r.last?.toFixed(2) ?? "—"} · vol ${r.volume} (Δ ${r.deltaVol}) · OI ${r.openInterest} · notional ${fmtMoney(r.notional)} · side ${r.classification}` })),
+    ],
+    details: [...trackerDetails, ...edgeInfoLines("odte-tracker")],
+  });
 
   return (
-    <Card className="border-orange-500/20">
+    <Card className="border-orange-500/20" data-card="heat-tracker">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -368,8 +396,7 @@ function LiveTrackerView({
               <Badge variant="outline" className="font-mono text-[11px]">tick {tickTime}</Badge>
             </CardTitle>
             <div className="mt-1 text-xs text-muted-foreground">
-              ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) ·
-              BUY when notional ≥ <span className="font-mono text-orange-400">{fmtMoney(minNotional)}</span>
+              flag at ≥ <span className="font-mono text-orange-400">{fmtMoney(minNotional)}</span> notional
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs">
@@ -497,7 +524,7 @@ function LiveTrackerView({
         )}
 
         {/* Contract table */}
-        <div className="hscroll-contain hscroll-hint">
+        <div className="hscroll-contain hscroll-hint" data-word-budget="data">
           <table className="w-full min-w-[780px] text-[11px]">
             <thead>
               <tr className="border-b text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
@@ -605,6 +632,7 @@ function LiveTrackerView({
             />
           </div>
         )}
+        <CardDetails id="heat-tracker" lines={trackerDetails} className="mt-3" />
       </CardContent>
     </Card>
   );

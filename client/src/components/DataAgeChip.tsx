@@ -5,7 +5,7 @@
  * "unavailable", the server stale flag or an age past maxAgeMs renders
  * "stale", otherwise "ok" with the Schwab age.
  */
-import DataStateChip from "./DataStateChip";
+import DataStateChip, { dataStateChipView } from "./DataStateChip";
 
 export interface DataAgeChipProps {
   /** When Schwab produced the data, epoch ms (seconds are accepted and converted). */
@@ -36,4 +36,10 @@ export default function DataAgeChip({ asOfMs, stale, lastSession, maxAgeMs, labe
       testId="data-age-chip"
     />
   );
+}
+
+/** The chip's words as plain text ("last session · chain 10h 28m"), aged at `now`: the same words the chip draws. */
+export function dataAgeChipText({ asOfMs, stale, lastSession, maxAgeMs, label = "Schwab" }: Omit<DataAgeChipProps, "className">, now: number): string {
+  const has = asOfMs != null && Number.isFinite(asOfMs);
+  return dataStateChipView({ state: has ? "ok" : "unavailable", asOf: has ? asOfMs : null, stale, lastSession, maxAgeMs, source: label, showAge: true }, now).text;
 }
