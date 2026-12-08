@@ -67,7 +67,7 @@ function CoinChart({ d, onLayout }: { d: CoinModel; onLayout?: (lay: CoinChartLa
     + (last.strong != null && last.weak != null ? ` What-if: ${usd(last.strong)} if ${tie} ends high, ${usd(last.weak)} if it ends low.` : "")
     + (levels.length ? ` Marked: ${levels.map((l) => `${l.name} ${usd(l.price)}`).join(", ")}.` : "");
   return (
-    <div ref={ref} className="relative w-full" style={{ height: CHART_H }} data-no-swipe data-testid="coin-projection-map">
+    <div ref={ref} className="bc-chart relative w-full" style={{ height: CHART_H }} data-no-swipe data-testid="coin-projection-map">
       {lay ? (
         <>
           <svg width={lay.W} height={lay.H} viewBox={`0 0 ${lay.W} ${lay.H}`} className="block" role="img" aria-label={label}>

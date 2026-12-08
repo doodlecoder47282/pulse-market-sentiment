@@ -710,7 +710,7 @@ function AgentStrip({ health }: { health?: HealthResp }) {
     : s === "starting" ? "bg-sky-400 animate-pulse"
     : "bg-rose-500";
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border/50 bg-background/50 px-3 py-2 backdrop-blur" data-testid="crypto-agent-strip">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border/50 bg-background/50 px-3 py-2" data-testid="crypto-agent-strip">
       <HeartPulse className="h-3.5 w-3.5 text-muted-foreground" />
       {(health?.engines ?? []).filter((e) => e.name !== "watchdog").map((e) => (
         <div key={e.name} className="flex items-center gap-1.5" title={`${e.name}: ${e.status} · ${e.runs} runs · ${e.errors} errors${e.lastError ? ` · ${e.lastError}` : ""}`}>

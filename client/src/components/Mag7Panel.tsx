@@ -113,7 +113,7 @@ export default function Mag7Panel() {
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-border/60 bg-card/40 p-4 backdrop-blur">
+      <div className="rounded-xl border border-border/60 bg-card/40 p-4">
         <div className="h-24 animate-pulse rounded bg-muted/20" />
       </div>
     );
@@ -138,7 +138,7 @@ export default function Mag7Panel() {
 
   return (
     <div
-      className="rounded-xl border border-border/60 bg-gradient-to-br from-card/70 to-card/40 p-4 backdrop-blur-md"
+      className="rounded-xl border border-border/60 bg-gradient-to-br from-card/70 to-card/40 p-4"
       data-testid="mag7-panel"
     >
       {/* Header row */}
@@ -255,7 +255,7 @@ export function Mag7Strip() {
 
   return (
     <div
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-card/50 px-3 py-2 text-xs backdrop-blur"
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-card/50 px-3 py-2 text-xs"
       data-testid="mag7-strip"
     >
       <div className="flex items-center gap-1.5">

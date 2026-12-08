@@ -60,7 +60,7 @@ function Chart({ d }: { d: Resp }) {
   if (over > 0) for (const l of labels) l.at = Math.max(T + 6, l.at - over);
   const day5 = d.bands.find((b) => b.day === d.figuresDay);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" data-testid="stock-projection-chart"
+    <svg viewBox={`0 0 ${W} ${H}`} className="bc-chart w-full" role="img" data-testid="stock-projection-chart"
       aria-label={`${d.symbol} over the next ${n} sessions: the range its own options price${d.paths.length ? `, and three paths tied to ${d.market}` : ""}${inView.length ? `, with ${inView.map((l) => l.name).join(", ")} marked` : ""}`}>
       {ticks.map((t, k) => (
         <g key={k}>
