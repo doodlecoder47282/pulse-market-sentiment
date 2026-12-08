@@ -178,7 +178,7 @@ export function CandlestickChart({
     >
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full min-w-[640px] sm:min-w-0"
+        className="bc-chart w-full min-w-[640px] sm:min-w-0"
         style={{ height }}
         preserveAspectRatio="none"
         onMouseLeave={() => setHoverIdx(null)}
@@ -488,7 +488,7 @@ export function CandlestickChart({
 
       {/* Hover tooltip row */}
       {hovered && (
-        <div className="mt-2 flex flex-wrap items-center gap-3 rounded-md border border-border/40 bg-card/40 px-3 py-1.5 font-mono text-[11px] tabular-nums backdrop-blur">
+        <div className="mt-2 flex flex-wrap items-center gap-3 rounded-md border border-border/40 bg-card/40 px-3 py-1.5 font-mono text-[11px] tabular-nums">
           <span className="text-muted-foreground">
             {new Date(hovered.t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/New_York" })} ET
           </span>

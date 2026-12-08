@@ -37,7 +37,7 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
         {children ?? label}
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="mx-auto max-w-xl rounded-t-2xl border-x border-t border-primary/30 bg-background px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="define-level-sheet">
+        <SheetContent side="bottom" className="mx-auto max-w-xl rounded-t-2xl border-x border-t border-primary/30 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="define-level-sheet">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
           {/* Right padding keeps the price clear of the sheet's close button, which is 45 px wide on a phone (seen live twice: 36 px of padding still overlapped by 4 px). */}
           <div className="flex items-baseline justify-between gap-3 pr-14">

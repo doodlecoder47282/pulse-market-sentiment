@@ -197,14 +197,14 @@ export function MacroTicker() {
   // A failed first request is a failure, never an endless "Loading".
   if (isError && !data) {
     return (
-      <div className="border-y border-border/50 bg-black/20 py-1.5" data-testid="macro-tape-failed">
+      <div className="bc-glass-strip border-y border-border/50 bg-gradient-to-r from-black/20 to-black/20 py-1.5" data-testid="macro-tape-failed">
         <div className="px-4 text-xs text-amber-400">Tape request failed; no prices to show</div>
       </div>
     );
   }
   if (isLoading || !data) {
     return (
-      <div className="border-y border-border/50 bg-black/20 py-1.5">
+      <div className="bc-glass-strip border-y border-border/50 bg-gradient-to-r from-black/20 to-black/20 py-1.5">
         <div className="px-4 text-xs text-muted-foreground">Loading tape…</div>
       </div>
     );
@@ -220,7 +220,7 @@ export function MacroTicker() {
   return (
     <div>
     <div
-      className="relative flex min-h-[44px] items-center overflow-hidden border-y border-border/50 bg-gradient-to-r from-black/40 via-black/20 to-black/40 py-2"
+      className="bc-glass-strip relative flex min-h-[44px] items-center overflow-hidden border-y border-border/50 bg-gradient-to-r from-black/40 via-black/20 to-black/40 py-2"
       data-testid="macro-ticker-tape"
     >
       {/* Tap-accessible row details (tooltips do not work on phones). */}
@@ -332,7 +332,7 @@ export function MacroCarousel() {
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-border/60 bg-card/50 p-4 backdrop-blur">
+      <div className="rounded-xl border border-border/60 bg-card/50 p-4">
         <div className="h-20 animate-pulse rounded bg-muted/30" />
       </div>
     );
@@ -348,7 +348,7 @@ export function MacroCarousel() {
 
   return (
     <div
-      className="rounded-xl border border-border/60 bg-card/60 p-4 backdrop-blur-md"
+      className="rounded-xl border border-border/60 bg-card/60 p-4"
       data-testid="macro-carousel"
     >
       {/* Category selector — horizontally-scrollable on mobile, wraps on desktop */}

@@ -7,6 +7,7 @@
 import { etTimeLabel, etDayTimeLabel } from "@shared/etTime";
 import { streamFeedLabel } from "@shared/streamFeed";
 import BackgroundPicker from "@/components/BackgroundPicker";
+import GlassPicker from "@/components/GlassPicker";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { readKeptLoginLink, keepLoginLink, forgetLoginLink, type KeyValueStore } from "@shared/loginLinkKeep";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -177,7 +178,7 @@ export function SchwabStatusPill({ onClick }: { onClick: () => void }) {
     return (
       <button
         onClick={onClick}
-        className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/10 px-2 py-0.5 transition hover:opacity-80 lg:min-h-0"
+        className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/10 px-2 py-0.5 transition hover:ring-1 hover:ring-indigo-400/50 lg:min-h-0"
         data-testid="schwab-status-pill"
         title="Demo: simulated sample data, not Schwab. Click for details."
       >
@@ -559,6 +560,7 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
             Method and disclosures: what every number is and is not
           </a>
           <BackgroundPicker />
+          <GlassPicker />
           <div className="space-y-3 text-sm text-muted-foreground" data-testid="demo-settings">
             <p>The stock/options screens demonstrate calculations, not current market conditions. Passing the tests does not establish forecast accuracy or a trading edge.</p>
             <p>Schwab sign-in is turned off. Live use requires rotated developer credentials and a verified protected server. This is not a multi-user brokerage service.</p>
@@ -603,6 +605,7 @@ export default function SchwabSettings({ open, onOpenChange }: SchwabSettingsPro
             Method and disclosures: what every number is and is not
           </a>
           <BackgroundPicker />
+          <GlassPicker />
 
           {/* Connection status card */}
           <div className={`rounded-lg border p-4 ${

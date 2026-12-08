@@ -227,7 +227,7 @@ export default function ChartPanel() {
           about one ticker). They follow the chart in a closed section; closed, they make no requests. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]" data-testid="chart-panel">
         {/* Watchlist sidebar */}
-        <aside className="min-w-0 space-y-2 rounded-xl border border-border/60 bg-card/40 p-3 backdrop-blur">
+        <aside className="min-w-0 space-y-2 rounded-xl border border-border/60 bg-card/40 p-3">
           <div className="mb-1 flex items-center justify-between">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Watchlist</div>
             <Badge variant="outline" className="text-[11px]">{watchlist.length}</Badge>
@@ -283,7 +283,7 @@ export default function ChartPanel() {
         </aside>
 
         {/* Main chart area */}
-        <section className="min-w-0 space-y-3 rounded-xl border border-border/60 bg-card/40 p-3 backdrop-blur sm:p-4">
+        <section className="min-w-0 space-y-3 rounded-xl border border-border/60 bg-card/40 p-3 sm:p-4">
           {/* Recents strip — quick-flip between tickers you clicked from elsewhere */}
           {recents.length > 0 && (
             <div className="flex items-center gap-1.5 hscroll-contain pb-1">
