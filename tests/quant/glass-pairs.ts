@@ -85,7 +85,7 @@ export function colourOf(body: string, t: Theme): Col | null {
 
 // ── The scan ────────────────────────────────────────────────────────────────────────────────────────────
 export interface Literal { file: string; line: number; text: string; tag: string | null }
-function listFiles(dir: string, out: string[] = []): string[] {
+export function listFiles(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(root(dir), { withFileTypes: true })) {
     if (e.isDirectory()) listFiles(`${dir}/${e.name}`, out);
     else if (/\.(tsx|ts)$/.test(e.name)) out.push(`${dir}/${e.name}`);
@@ -93,7 +93,7 @@ function listFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 /** Comments out, so a quote or a backtick in prose does not start a string. Lengths are kept (line numbers stay right). */
-function stripComments(src: string): string {
+export function stripComments(src: string): string {
   const blank = (s: string) => s.replace(/[^\n]/g, " ");
   return src
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, blank)
@@ -101,7 +101,7 @@ function stripComments(src: string): string {
     .replace(/(^|[\s;{}(),])\/\/[^\n]*/g, (m, p) => p + blank(m.slice(p.length)));
 }
 /** Every string literal: "..." and '...' on one line, and the static text of a template literal (its ${...} parts scanned in turn). */
-function literals(src: string): { at: number; text: string }[] {
+export function literals(src: string): { at: number; text: string }[] {
   const out: { at: number; text: string }[] = [];
   const scan = (s: string, offset: number) => {
     let i = 0;
@@ -300,7 +300,7 @@ function activeTokens(text: string, t: Theme): { tok: string; dark: boolean }[] 
 }
 const pick = <T extends { dark: boolean }>(xs: T[]) => (xs.some((x) => x.dark) ? xs.filter((x) => x.dark) : xs);
 const NOT_TEXT_COLOUR = /^(?:xs|sm|base|lg|[2-9]?xl|left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|\[\d)/;
-export interface Paint { layers: Col[]; texts: { name: string; col: Col }[] }
+export interface Paint { layers: Col[]; texts: { name: string; col: Col; glass?: Col }[] }
 /** Each background this string can paint in the theme (its own colour, or a gradient stop over it), and its text colours. */
 /** A box that holds text: it sets a text colour, or has padding round content, or is a Badge, Button or Card.
  *  A bar, a dot, a legend swatch or a scrim (a size and a colour, no padding) holds none. */
@@ -315,11 +315,14 @@ export function paintsOf(text: string, t: Theme, withDefaults = true): Paint[] {
   const stops = gradient ? pick(act.filter((x) => /^(?:from|via|to)-/.test(x.tok)).map((x) => ({ ...x, col: colourOf(x.tok.replace(/^(?:from|via|to)-/, ""), t) })).filter((x) => x.col && x.col.alpha < 1) as { tok: string; dark: boolean; col: Col }[]) : [];
   const own = pick(act.filter((x) => x.tok.startsWith("text-") && !NOT_TEXT_COLOUR.test(x.tok.slice(5))).map((x) => ({ ...x, col: colourOf(x.tok.slice(5), t) })).filter((x) => x.col && !x.col.current) as { tok: string; dark: boolean; col: Col }[]);
   const texts = [
-    ...own.map((x) => ({ name: x.tok, col: x.col })),
+    // On glass a text colour class is drawn in its lifted colour where the stylesheet has one (dark themes; in the
+    // light theme the lift stays off boxes with a fill of their own, and every string here has one).
+    ...own.map((x) => { const l = liftedFromCss(`${x.dark ? "dark:" : ""}${x.tok}`, t.name, true); return { name: x.tok, col: x.col, glass: l ? { rgb: l.rgb, alpha: l.alpha ?? x.col.alpha } : undefined }; }),
     ...(withDefaults && own.length === 0 ? [{ name: "body text", col: { rgb: t.body, alpha: 1 } }, { name: "grey label text", col: { rgb: t.muted, alpha: 1 } }] : []),
   ];
   // A strip in the page flow (.bc-glass-strip) has a fill of its own: the page colour at the card alpha.
-  const strip: Col[] = tokensOf(text).includes("bc-glass-strip") ? [{ page: true, alpha: 1, glassAlpha: "surface" }] : [];
+  // In the light theme the strip is opaque (index.css).
+  const strip: Col[] = tokensOf(text).includes("bc-glass-strip") ? [t.kind === "light" ? { page: true, alpha: 1 } : { page: true, alpha: 1, glassAlpha: "surface" }] : [];
   const bgCols = bgs.filter((b) => b.col.alpha < 1).map((b) => b.col);
   const out: Paint[] = [];
   for (const b of bgCols) out.push({ layers: [...strip, b], texts });
@@ -388,7 +391,7 @@ function groundUnder(place: Place, t: Theme, peak: Rgb, v: number, lay: Layering
   const sheet = f.sheet + (1 - f.sheet) * v;
   const tintA = TINT_UNDERLAY_FLOOR[t.kind] + (1 - TINT_UNDERLAY_FLOOR[t.kind]) * v;
   const well = WELL_UNDERLAY_FLOOR[t.kind] + (1 - WELL_UNDERLAY_FLOOR[t.kind]) * v;
-  const uA = (u: Under) => (u === "tint" ? tintA : u === "surface" ? well : u ? surface : 0);
+  const uA = (u: Under) => (u === "tint" ? tintA : u === "surface" || u === "card" ? well : u ? surface : 0);
   // The underlay is a ::before at z-index -1 on a box that is no stacking context: it is painted straight over
   // the backdrop, under every fill between it and the page. A tinted box's underlay is the card colour inside a
   // card and the page colour elsewhere (index.css, "Tinted boxes").
@@ -400,7 +403,7 @@ function groundUnder(place: Place, t: Theme, peak: Rgb, v: number, lay: Layering
   const out = (under: Rgb) => ({ under, uInside: inside, uA: uA(own) });
   switch (place) {
     case "in a card": return out(over(t.card, surface, base(lay.underlay)));
-    case "in a card inside a card": return out(over(t.page, 0.3, over(t.card, surface, base(lay.underlay))));
+    case "in a card inside a card": return out(over(t.kind === "light" ? t.card : t.page, 0.3, over(t.card, surface, base(lay.underlay))));
     case "loose on the page": return out(base(lay.looseUnderlay));
     case "a card on the page": return out(base(lay.underlay));
     case "a card inside a card": return out(over(t.card, surface, base(lay.underlay)));
@@ -415,16 +418,16 @@ function groundUnder(place: Place, t: Theme, peak: Rgb, v: number, lay: Layering
 function solidUnder(place: Place, t: Theme): Rgb {
   const page = t.glow ? withGlow(t.page) : t.page;
   switch (place) {
-    case "in a card": case "a card inside a card": return t.card;
-    case "in a card inside a card": return over(t.page, 0.3, t.card);
+    // At Solid a card inside a card is the opaque card colour (the nested-card fill is a glass-only rule).
+    case "in a card": case "a card inside a card": case "in a card inside a card": return t.card;
     case "loose on the page": case "a card on the page": return page;
     case "in a dialog": return t.page;
   }
 }
 
-const lin = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
-const lum = (c: Rgb) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-const cr = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+export const lin = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+export const lum = (c: Rgb) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+export const cr = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 function resolve(c: Col, t: Theme, v: number, text: Rgb | null): Rgb {
   if (c.rgb) return c.rgb;
   if (c.page) return t.page;
@@ -458,10 +461,10 @@ function grounds(place: Place, t: Theme, lay: Layering) {
   return g;
 }
 /** The worst ratio under glass for this text on this box in this place, and the ratio at Solid. */
-export function worstPair(p: Paint, text: Col, place: Place, t: Theme, lay: Layering): PairResult {
+export function worstPair(p: Paint, text: Col, place: Place, t: Theme, lay: Layering, glassText: Col = text): PairResult {
   let worst = Infinity, where = "";
   for (const g of grounds(place, t, lay)) {
-    const r = ratio(p, text, g.under, t, g.v, lay, g.uInside, g.uA);
+    const r = ratio(p, glassText, g.under, t, g.v, lay, g.uInside, g.uA);
     if (r < worst) { worst = r; where = g.where; }
   }
   return { glass: worst, solid: ratio(p, text, solidUnder(place, t), t, 1, lay.opacity < 1 ? { ...lay, inside: false } : null, null, 0), where };
@@ -480,9 +483,9 @@ export function allPairs(): { literals: Literal[]; rows: PairRow[] } {
     for (const tn of THEMES) {
       const t = THEME[tn];
       for (const p of paintsOf(lit.text, t, holdsText(lit.text, lit.tag))) for (const tx of p.texts) for (const place of placesFor(kind, lit.text)) {
-        const key = JSON.stringify([tn, place, lay, p.layers, tx.col]);
+        const key = JSON.stringify([tn, place, lay, p.layers, tx.col, tx.glass ?? null]);
         let r = seen.get(key);
-        if (!r) { r = { ...worstPair(p, tx.col, place, t, lay), theme: tn, place, text: tx.name, layering: lay, at: [] }; seen.set(key, r); }
+        if (!r) { r = { ...worstPair(p, tx.col, place, t, lay, tx.glass ?? tx.col), theme: tn, place, text: tx.name, layering: lay, at: [] }; seen.set(key, r); }
         r.at.push({ file: lit.file, line: lit.line, kind, cls: lit.text.trim() });
       }
     }
@@ -491,3 +494,32 @@ export function allPairs(): { literals: Literal[]; rows: PairRow[] } {
 }
 /** Glass may never make a pair worse than at Solid, and never below 4.5:1 where Solid was 4.5 or more. */
 export const required = (r: PairResult) => Math.min(AA, r.solid) - 1e-6;
+
+// ── Coloured text on glass: the lifted colours the stylesheet writes (see glass-text.ts) ────────────────────
+export const BEGIN = "/* glass text lifts: generated by script/glass-text-lifts.ts from tests/quant/glass-text.ts; do not edit by hand */";
+export const END = "/* end of glass text lifts */";
+/** In the light theme the lift is not applied inside a box with a translucent fill of its own (it reads as at Solid there). */
+export const OUTSIDE_BOXES = ':where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *))';
+export const esc = (cls: string) => cls.replace(/([:/\[\]#.])/g, "\\$1");
+export const scopeOf = (group: "dark" | "light", theme: ThemeName | null) => {
+  const html = group === "light" ? "html:not(.dark)" : theme === "black" ? 'html.dark[data-bg="black"]' : theme === "navy" || theme === "navy-glow" ? 'html.dark:is([data-bg="navy"], [data-bg="navy-glow"])' : theme === "graphite" ? 'html.dark[data-bg="graphite"]' : "html.dark";
+  return `:where(${html}:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]))`;
+};
+export function currentBlock(): string | null {
+  const a0 = css.indexOf(BEGIN), b0 = css.indexOf(END);
+  return a0 < 0 || b0 < 0 ? null : css.slice(a0, b0 + END.length);
+}
+/** The glass colour (and opacity) the stylesheet gives a text class in a theme, or null if it has none. In the light theme
+ *  the lift is not applied on or inside a box with a translucent fill (inBox). */
+export function liftedFromCss(cls: string, theme: ThemeName, inBox = false): { rgb: Rgb; alpha: number | null } | null {
+  const block = currentBlock() ?? "";
+  const group = theme === "light" ? "light" : "dark";
+  if (group === "light" && inBox) return null;
+  const scopes = group === "light" ? [scopeOf("light", null)] : [scopeOf("dark", theme === "navy-glow" ? "navy" : theme), scopeOf("dark", null)];
+  for (const scope of scopes) for (const suffix of ["", ":is(.dark *)", OUTSIDE_BOXES]) {
+    const sel = `${scope} .${esc(cls)}${suffix} { color: rgb(`;
+    const i = block.indexOf(sel);
+    if (i >= 0) { const m = block.slice(i + sel.length).match(/^(\d+) (\d+) (\d+) \/ ([\d.]+|var\(--tw-text-opacity, 1\))/)!; return { rgb: [Number(m[1]), Number(m[2]), Number(m[3])], alpha: m[4].startsWith("var") ? null : Number(m[4]) }; }
+  }
+  return null;
+}

@@ -27,10 +27,6 @@ const KNOWN: { file: string; cls: string; themes: ThemeName[]; why: string }[] =
     themes: ["light"], why: "the news panel floating over the chart (z-30): a near-black panel in every theme; at Solid the light theme's own text on it is 1.0 to 3.2:1 already",
   },
   {
-    file: "client/src/components/MacroCarousel.tsx", cls: "bc-glass-strip",
-    themes: ["light"], why: "the tape: a black gradient on its strip, made for the dark themes; grey label text on it in the light theme is 2.0 to 3.6:1 at Solid already",
-  },
-  {
     file: "client/src/components/TradeEnvironmentStrip.tsx", cls: "bg-rose-950/70 text-rose-300 border-rose-800 animate-pulse",
     themes: ["light"], why: "the STRIKE chip pulses (an animation, so a stacking context, so no underlay): a near-black chip; in the light theme 3.49:1 at Solid, 3.44 at worst on glass",
   },

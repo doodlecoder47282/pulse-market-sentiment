@@ -178,7 +178,7 @@ export function SchwabStatusPill({ onClick }: { onClick: () => void }) {
     return (
       <button
         onClick={onClick}
-        className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/10 px-2 py-0.5 transition hover:opacity-80 lg:min-h-0"
+        className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-indigo-400/40 bg-indigo-500/10 px-2 py-0.5 transition hover:ring-1 hover:ring-indigo-400/50 lg:min-h-0"
         data-testid="schwab-status-pill"
         title="Demo: simulated sample data, not Schwab. Click for details."
       >
