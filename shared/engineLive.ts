@@ -6,7 +6,7 @@
 // with only bars up to the anchor. It does not use the moves of a session still trading. Pure, no I/O.
 
 import { logChanges, e0Sigma, historyDistribution, historyRange, historyTouch } from "./tailBaseline";
-import { regimeTrack } from "./processControl";
+import { regimeTrack, type RegimeTrack } from "./processControl";
 import { normalRange, reflectionTouch, finishBeyond } from "./pathDensity";
 import { nextTradingDay } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
@@ -43,10 +43,8 @@ export function sessionsAfter(date: string, h: number): string {
   return d;
 }
 
-function regimeView(bars: readonly EngineBar[], replay: ReplaySummary | null, rangesUseIt: boolean): EngineRegimeView {
-  const r = logChanges(bars).subarray(1);
-  const tr = regimeTrack(r);
-  const last = r.length - 1;
+function regimeView(bars: readonly EngineBar[], tr: RegimeTrack, replay: ReplaySummary | null, rangesUseIt: boolean): EngineRegimeView {
+  const last = tr.sigma.length - 1;
   const dateOf = (i: number) => bars[i + 1]?.date ?? null;
   const sigma = last >= 0 && Number.isFinite(tr.sigma[last]) ? tr.sigma[last] : null;
   const robust = last >= 0 && Number.isFinite(tr.sigmaRobust[last]) ? tr.sigmaRobust[last] : null;
@@ -114,7 +112,7 @@ export function buildEngineView(input: {
   const sigA = new Float64Array(bars.length).fill(NaN);
   for (let i = 0; i < tr.sigma.length; i++) sigA[i + 1] = tr.sigma[i];
   const anyAdaptive = !!replay?.horizons.some((h) => h.shown === "history_adaptive");
-  const regime = regimeView(bars, replay, anyAdaptive);
+  const regime = regimeView(bars, tr, replay, anyAdaptive);
   if (!replay) return { ...empty, state: "warming", reason: "the history test is running; ranges appear when it finishes", dataSpan, regime, anchorDate: anchor.date, anchorClose: anchor.close };
 
   const horizons: EngineHorizonView[] = [];
