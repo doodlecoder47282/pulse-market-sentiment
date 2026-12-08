@@ -33,8 +33,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import LivenessBadge from "@/components/LivenessBadge";
-import DataAgeChip from "@/components/DataAgeChip";
+import LivenessBadge, { useLiveness } from "@/components/LivenessBadge";
+import DataAgeChip, { dataAgeChipText } from "@/components/DataAgeChip";
 import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
@@ -842,7 +842,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
   // The ladder lists bands from the highest down (it puts the price marker at the first band under the price).
   const bandName = (b: PivotBand | undefined) => (b ? `${BAND_STYLE[b.role].label} ${b.center.toFixed(1)}` : "none");
   useAiCard(pivotBands.length ? {
-    id: "heat-bands", order: 40, title: `Level bands · ${symbol} · exp ${expiry}`,
+    id: "heat-bands", order: 40, title: `Level bands · ${symbol} · exp ${fullDate(expiry)}`,
     read: `${pivotBands.length} bands; nearest at or above the price ${bandName(pivotBands.filter((b) => b.center >= spot).pop())}, nearest below ${bandName(pivotBands.find((b) => b.center < spot))}.`,
     readAt: tickTime,
     states: chainDead ? ["volume-only (greeks and OI offline)"] : [],
@@ -854,7 +854,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     visibleLevels.length > 0 && `Saved levels drawn as dashed lines: ${visibleLevels.map((l) => `${l.label} ${l.value}`).join(", ")}.`,
   ]);
   useAiCard({
-    id: "heat-profile", order: 50, title: `Greek profile · ${symbol} · exp ${expiry}`,
+    id: "heat-profile", order: 50, title: `Greek profile · ${symbol} · exp ${fullDate(expiry)}`,
     read: chainDead ? `chain empty — no OI or volume posted for ${expiry} yet` : `Exposure curves across ${strikes.length} strikes, price ${spot.toFixed(0)}.`,
     readAt: tickTime,
     states: chainDead ? ["chain empty"] : [],
@@ -867,7 +867,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     ...(chainDead ? [] : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)}: ${z.interpretation}`)),
   ]);
   useAiCard({
-    id: "heat-sticky", order: 60, title: `Sticky zones · top 5 · ${symbol} · exp ${expiry}`,
+    id: "heat-sticky", order: 60, title: `Sticky zones · top 5 · ${symbol} · exp ${fullDate(expiry)}`,
     read: chainDead ? "no rankable zones — chain has zero GEX, OI, and charm right now" : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)} (score ${z.score.toFixed(0)})`).join(", "),
     readAt: tickTime,
     states: chainDead ? ["chain empty"] : [],
@@ -886,7 +886,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     "Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume.",
   ]);
   useAiCard({
-    id: "heat-grid", order: 20, title: `Greek heatmap · ${symbol} · exp ${expiry}`,
+    id: "heat-grid", order: 20, title: `Greek heatmap · ${symbol} · exp ${fullDate(expiry)}`,
     read: `${rows.length} strikes shown${hiddenCount > 0 ? `, ${hiddenCount} hidden (no session volume)` : ""}; the row at ${atmStrike.toFixed(0)} is nearest the price.`,
     readAt: tickTime,
     figures: rows.map((r) => ({
@@ -911,13 +911,15 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
   const charmValue = totals.netCharm != null ? fmtM(totals.netCharm) : "—";
   // One turning point per view (master list H1): the Signals card's figure for this expiry when there is one.
   const turning = data.sharedTurningPoint
-    ? { value: data.sharedTurningPoint.value, tag: "same as Signals",
+    ? { value: data.sharedTurningPoint.value, tag: "same as Signals", chip: "from Signals",
         line: `Turning point ${data.sharedTurningPoint.value.toFixed(0)} · same as the Signals card (${data.sharedTurningPoint.view === "week" ? "This week" : "Today"}). The price where dealer hedging switches from calming moves to adding to them, for this expiry. This is the figure the Signals card shows, taken from the same source, so the two tabs give one number.` }
     : totals.zeroGamma !== null
-      ? { value: totals.zeroGamma, tag: totals.zeroGammaInValley ? "this map · approx" : "this map",
+      ? { value: totals.zeroGamma, tag: totals.zeroGammaInValley ? "this map · approx" : "this map", chip: totals.zeroGammaInValley ? "this map · approx" : "this map",
           line: `Turning point on this map ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}. Gamma flip: spot level where net dealer gamma changes sign, with every contract of this expiry re-priced at each hypothetical spot (same definition as the Signals panel).` }
       : null;
   const oiFlag = !oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI posting pending" : null;
+  // The same state in fewer words on the phone (word budget, Part C); the AI text keeps oiFlag.
+  const oiChip = !oiBasis?.sessionDate ? "OI date unknown" : oiBasis.postingPending ? "OI pending" : null;
   const signFragile = data.dealerSensitivity?.regimeSignRobust === false;
   const headerDetails = cleanLines([
     `${gexLabel}: ${gexValue}.`,
@@ -942,11 +944,16 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     `${oiStampText(oiBasis)}: ${oiReason(oiBasis)}.`,
     weighting?.label && `Gamma weighting on this tab: ${weighting.label} (${WEIGHTING_DIFFERS_TEXT}).${weighting.detail ? ` ${weighting.detail}` : ""}`,
   ]);
+  // The badge and the chain chip as drawn above the price, written into the AI states in the same words.
+  const chainAsOfMs: number | null = (data as any).chainAsOfMs ?? null;
+  const liveness = useLiveness({ value: spot, stale: (data as any).chainStale ?? null, lastSession: (data as any).chainLastSession ?? null });
+  const chainChip = dataAgeChipText({ asOfMs: chainAsOfMs, stale: (data as any).chainStale ?? null, lastSession: (data as any).chainLastSession ?? null, maxAgeMs: (data as any).chainMaxAgeMs ?? null, label: "chain" }, Date.now());
+  const chainReadAt = chainAsOfMs != null ? `${etTimeLabel(chainAsOfMs)}${etDate(chainAsOfMs) !== etDate() ? ` on ${fullDate(etDate(chainAsOfMs))}` : ""}` : "";
   useAiCard({
     id: "heat-header", order: 10, title: `Map header · ${symbol} · ${dte}DTE · exp ${fullDate(expiry)}`,
     read: `${symbol} ${Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "price not read"}. Calming above ${totals.callWall ?? "n/a"}; turning point ${turning ? `${turning.value.toFixed(0)} (${turning.tag})` : "n/a"}; bigger-swing below ${totals.putWall ?? "n/a"}.`,
     readAt: tickTime,
-    states: cleanLines([(data as any).chainStale ? "chain stale" : null, (data as any).chainLastSession ? "last session's chain" : null, oiFlag, signFragile ? "sign depends on the dealer assumption" : null, dexTag ? `net DEX ${dexTag}` : null, gexFlat ? "net GEX flat at the price" : null]),
+    states: cleanLines([`badge: ${liveness.label}`, `chain chip: ${chainChip} at ${etTimeLabel(Date.now())}${chainAsOfMs != null ? ` (chain read ${chainReadAt})` : ""}`, (data as any).chainStale ? "chain stale" : null, (data as any).chainLastSession ? "last session's chain" : null, oiFlag, signFragile ? "sign depends on the dealer assumption" : null, dexTag ? `net DEX ${dexTag}` : null, gexFlat ? "net GEX flat at the price" : null]),
     figures: [
       { label: "Price", value: Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "—" },
       { label: "Largest calming level above", value: totals.callWall != null ? totals.callWall.toFixed(0) : "n/a" },
@@ -969,7 +976,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             <LivenessBadge feedName="heatseeker" value={spot} stale={(data as any).chainStale ?? null} lastSession={(data as any).chainLastSession ?? null} asOfMs={(data as any).chainAsOfMs ?? null} />
             <DataAgeChip asOfMs={(data as any).chainAsOfMs ?? null} stale={(data as any).chainStale ?? null} lastSession={(data as any).chainLastSession ?? null} maxAgeMs={(data as any).chainMaxAgeMs ?? null} label="chain" />
             <span className="font-mono" title={`expiry ${fullDate(expiry)}`} data-testid="heatseeker-expiry">{`${symbol} · ${dte}DTE · exp ${shortDate(expiry)}`}</span>
-            {oiFlag && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300" data-testid="heatseeker-oi-flag">{oiFlag}</span>}
+            {oiChip && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300" data-testid="heatseeker-oi-flag" title={oiFlag ?? undefined}>{oiChip}</span>}
             {signFragile && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300" data-testid="heatseeker-sign-fragile" title="The sign of net GEX at the price changes under another dealer-positioning assumption; the readings under each are in Details.">sign assumption-dependent</span>}
             <EdgeInfo id="heatseeker-map" className="ml-auto h-6 w-6" />
           </div>
@@ -978,14 +985,14 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             <div className="font-mono text-4xl font-bold tabular-nums leading-none" data-testid="heatseeker-price">
               {Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "—"}
             </div>
-            <span className="font-mono text-[12px] text-muted-foreground" data-testid="heatseeker-read-time">read {tickTime}</span>
+            <span className="font-mono text-[12px] text-muted-foreground" data-testid="heatseeker-read-time" title="when this map was read">{tickTime}</span>
           </div>
           {/* The three levels: the read. Each name opens its definition. */}
           <div className="grid grid-cols-3 gap-2" data-testid="heatseeker-levels">
             <LevelTile tone="emerald" testId="heatseeker-calming-above" value={totals.callWall != null ? totals.callWall.toFixed(0) : "n/a"}>
               <DefineLevel label="largest calming level above" value={totals.callWall?.toFixed(0)}>Calming above</DefineLevel>
             </LevelTile>
-            <LevelTile tone="amber" testId={data.sharedTurningPoint ? "heatseeker-shared-turning-point" : "heatseeker-turning-point"} value={turning ? turning.value.toFixed(0) : "n/a"} tag={turning?.tag}>
+            <LevelTile tone="amber" testId={data.sharedTurningPoint ? "heatseeker-shared-turning-point" : "heatseeker-turning-point"} value={turning ? turning.value.toFixed(0) : "n/a"} tag={turning?.chip}>
               <DefineLevel label="turning point" value={turning?.value.toFixed(0)}>Turning point</DefineLevel>
             </LevelTile>
             <LevelTile tone="rose" testId="heatseeker-swing-below" value={totals.putWall != null ? totals.putWall.toFixed(0) : "n/a"}>
@@ -993,7 +1000,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             </LevelTile>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Net GEX" value={gexValue} positive={totals.netGex != null ? totals.netGex >= 0 : null} tag={gexFlat ? "flat at price" : null} />
+            <Stat label="Net GEX" value={gexValue} positive={totals.netGex != null ? totals.netGex >= 0 : null} tag={gexFlat ? "flat" : null} />
             <Stat label="Net DEX" value={dexValue} positive={dexUsable ? totals.netDex! >= 0 : null} tag={dexTag} />
             <Stat label="Vanna" value={vannaValue} positive={totals.netVanna != null ? totals.netVanna >= 0 : null} />
             <Stat label="Charm" value={charmValue} positive={totals.netCharm != null ? totals.netCharm >= 0 : null} />
@@ -1400,7 +1407,7 @@ function dexStatLabel(
 
 function Stat({ label, value, positive, tag }: { label: string; value: string; positive: boolean | null; tag?: string | null }) {
   // positive === null: missing value, rendered neutral (no up/down colour or arrow). A tag is a short data state
-  // ("partial", "no delta", "flat at price"); the sentence behind it is in the card's Details.
+  // ("partial", "no delta", "flat": no material gamma at the price); the sentence behind it is in the card's Details.
   return (
     <div className="min-w-0">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>

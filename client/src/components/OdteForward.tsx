@@ -27,6 +27,8 @@ import { shortDate } from "@shared/barDates";
 import { fullDate } from "@shared/fullDate";
 import { projectedClose } from "@shared/odteProjection";
 import { forwardFreshness } from "@shared/odteFreshness";
+import { etDate } from "@shared/exchangeCalendar";
+import { hourAxisLabels } from "@shared/chartLabels";
 type BandKey = "p025" | "p10" | "p25" | "p50" | "p75" | "p90" | "p975";
 interface WienerBand { minute: number; et: string; q: Record<BandKey, number> }
 interface WienerLevel {
@@ -142,10 +144,14 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
   const card: AiCardContext = {
     id: "odte-forward", order: 80, title: `Path to the close · 0DTE Wiener map · ${data.symbol} · exp ${fullDate(data.expiry)}`,
     read: `Model close (random walk at the priced move): 50% between ${last.p25} and ${last.p75}; 80% between ${last.p10} and ${last.p90}. One typical move to the close ±${w.sigmaToClose}.`,
-    readAt: data.chainAsOfMs ? etTimeLabel(data.chainAsOfMs) : null,
-    states: cleanLines([data.chainStale ? "chain stale" : null, next ? "market closed: map for the next session" : null, sc && !sc.tested ? `scorecard untested (${sc.days} of ${sc.minDays} days)` : null]),
+    // A read from an earlier day (ET) carries its date: "4:00 PM ET on Dec 7, 2026".
+    readAt: data.chainAsOfMs ? `${etTimeLabel(data.chainAsOfMs)}${etDate(data.chainAsOfMs) !== etDate() ? ` on ${fullDate(etDate(data.chainAsOfMs))}` : ""}` : null,
+    states: cleanLines([data.chainStale ? "chain stale" : null, next ? "market closed: map for the next session" : null, sc && !sc.tested ? `scorecard untested (${sc.days} of ${sc.minDays} days)` : null,
+      proj?.implied?.withinGrid ? "options centre: no lean readable (under half a strike from the price)" : null, `dealer centre: heuristic${showOverlay ? "" : ", line switched off"}`]),
     figures: [
-      ...w.levels.map((L) => ({ label: `${L.label} ${Math.round(L.price)}`, value: L.side === "at" ? "at price" : `${L.distance > 0 ? "+" : ""}${Math.round(L.distance)} pts (${L.distanceSigma}σ); touch by close ${pct(L.pTouch)}; close above ${pct(L.pCloseAbove)}${L.touchedToday ? "; traded earlier today" : ""}`, tag: "random-walk model" })),
+      ...w.levels.map((L) => ({ label: `${L.label} ${Math.round(L.price)}`, value: L.side === "at" ? "at price" : `${L.distance > 0 ? "+" : ""}${Math.round(L.distance)} pts (${L.distanceSigma}σ); touch by close ${pct(L.pTouch)}; close above ${pct(L.pCloseAbove)}${L.touchedToday ? "; traded earlier today" : ""}`,
+        // The odds' n is the days the morning odds have been scored (0 while untested); unknown when the ledger did not answer.
+        n: sc ? sc.days : null, tag: sc?.tested ? "random-walk model, graded" : "random-walk model, untested" })),
       ...(sc && sc.days > 0 ? [{ label: "Morning odds scorecard, touch Brier", value: `${sc.touch.brier ?? "n/a"} vs base rate ${sc.touch.brierBaseRate ?? "n/a"}`, n: sc.days, tag: sc.tested ? "graded" : "untested" }] : []),
     ],
     details: [...details, ...guide],
@@ -254,16 +260,20 @@ export default function OdteForward() {
     const X = (abs: number) => padL + iw * ((abs - geo.x0) / Math.max(1, geo.endAbs - geo.x0));
     const Y = (v: number) => padT + ih * (1 - (v - lo) / (hi - lo));
 
-    // time grid every hour
+    // Time grid: a gridline every hour; a label only every `step` hours, where a label fits (390 px drew
+    // "10:00 AM" over "11:00 AM"), each kept inside the plot (shared/chartLabels.ts hourAxisLabels).
     ctx.font = "10px ui-monospace, monospace";
     ctx.fillStyle = "rgba(148,163,184,0.75)";
     ctx.strokeStyle = "rgba(148,163,184,0.10)";
     ctx.textAlign = "center";
+    const hourTicks: Array<{ x: number; text: string; width: number }> = [];
     for (let m = Math.ceil(geo.x0 / 60) * 60; m <= geo.endAbs; m += 60) {
       const x = X(m);
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ih); ctx.stroke();
-      ctx.fillText(hhmm(m), x, H - 6);
+      hourTicks.push({ x, text: hhmm(m), width: ctx.measureText(hhmm(m)).width });
     }
+    const pxPerHour = (iw * 60) / Math.max(1, geo.endAbs - geo.x0);
+    for (const l of hourAxisLabels(hourTicks, pxPerHour, ctx.measureText("12:00 PM").width, padL, padL + iw)) ctx.fillText(l.text, l.x, H - 6);
 
     // bands (outer to inner)
     const fillBand = (a: BandKey, b: BandKey, alpha: number) => {
@@ -458,11 +468,12 @@ export default function OdteForward() {
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-cyan-300">0DTE Wiener map</span>
         {w?.horizon === "next_session" && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider text-amber-300" data-testid="odte-next-session">next session</span>}
-        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground" title={`expiry ${fullDate(data.expiry)}`} data-testid="odte-expiry">{`${data.symbol} · exp ${shortDate(data.expiry)} · ${sessionChip}`}</span>
+        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground" title={`expiry ${fullDate(data.expiry)}`} data-testid="odte-expiry">{`${data.symbol} · ${shortDate(data.expiry)} · ${sessionChip}`}</span>
+        {/* "chain stale" already names the chain, so the age beside it drops the label: "chain stale 12m ago". */}
         {data.chainStale && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider text-amber-300" data-testid="odte-chain-stale">chain stale</span>}
-        <AsOfNote asOf={data.chainAsOfMs ?? null} label="chain" />
+        <AsOfNote asOf={data.chainAsOfMs ?? null} label="chain" compact showLabel={!data.chainStale} />
         <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider ${regime === "indeterminate" ? "border-border text-muted-foreground" : regime === "long_gamma" ? "border-lime-500/40 text-lime-400" : "border-red-500/40 text-red-400"}`} data-testid="odte-regime">
-          {regime === "indeterminate" ? "side not determined" : regime === "long_gamma" ? "calmer side" : "bigger-swing side"}
+          {regime === "indeterminate" ? "side undetermined" : regime === "long_gamma" ? "calmer side" : "bigger-swing side"}
         </span>
       </div>
 
@@ -475,7 +486,7 @@ export default function OdteForward() {
           {/* The straight read first: where the model puts the close, the typical move and the expected high and low
               left. Clock, expected range, pin, walls and flip, and every sentence about them, are in the Details. */}
           <div className="mb-2 rounded border border-cyan-400/30 bg-cyan-400/5 px-2.5 py-2" data-testid="odte-plain-read">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">Close range · random walk</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">Random-walk close</div>
             <div className="font-mono text-lg font-semibold tabular-nums text-foreground" data-testid="odte-close-range">
               50%: {lastQ!.p25}–{lastQ!.p75} <span className="text-muted-foreground">·</span> 80%: {lastQ!.p10}–{lastQ!.p90}
             </div>
@@ -489,14 +500,17 @@ export default function OdteForward() {
               construction and is drawn on the chart. The sentences behind them are in the Details. */}
           {proj && (
             <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-[12px]" data-testid="odte-projected-close">
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Close centres</span>
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Centres</span>
               <span data-testid="odte-proj-implied"><span className="text-amber-300">options</span> {proj.implied
-                ? <>{Math.round(proj.implied.end)} <span className="font-sans text-[11px] text-muted-foreground">priced</span></>
+                ? <>{Math.round(proj.implied.end)} <span className="font-sans text-[11px] text-muted-foreground">priced</span>
+                  {/* Under half a strike from the price the grid cannot place the median closer than that. */}
+                  {proj.implied.withinGrid && <> <span className="font-sans text-[11px] text-amber-300/90" data-testid="odte-proj-no-lean" title="Under half a strike from the price: the strike grid cannot place the median closer than that.">no lean readable</span></>}</>
                 : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}</span>
-              <span data-testid="odte-proj-dealer" className={showOverlay ? "" : "opacity-50"}><span className="text-pink-300">dealer</span> {proj.dealer
+              {/* The heuristic tag always sits beside the dealer number; with the line off the whole item is dimmed. */}
+              <span data-testid="odte-proj-dealer" data-line={showOverlay ? "on" : "off"} className={showOverlay ? "" : "opacity-50"}><span className="text-pink-300">dealer</span> {proj.dealer
                 ? <>{Math.round(proj.dealer.end)}</>
                 : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}
-                {showOverlay && <> <span className="font-sans text-[11px] text-pink-300/90" data-testid="odte-overlay-note">heuristic</span></>}</span>
+                {" "}<span className="font-sans text-[11px] text-pink-300/90" data-testid="odte-overlay-note">heuristic</span></span>
             </div>
           )}
           <div
@@ -532,10 +546,10 @@ export default function OdteForward() {
           {/* The two switches (each says its state by its look and aria-pressed / aria-expanded), and the morning odds'
               record as a chip: the count always beside the score, "untested" until enough days are scored. */}
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setShowLevels((v) => !v)} aria-expanded={showLevels} data-testid="button-toggle-levelmap"
+            <button type="button" onClick={() => setShowLevels((v) => !v)} aria-expanded={showLevels} aria-label="Level odds" data-testid="button-toggle-levelmap"
               title={showLevels ? "Hide the level odds" : "Show the level odds"}
               className={`min-h-[44px] rounded border px-3 text-[11px] font-mono uppercase tracking-wider hover:text-foreground ${showLevels ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border text-muted-foreground"}`}>
-              Level odds
+              Odds
             </button>
             <button type="button" onClick={() => setShowOverlay((v) => !v)} aria-pressed={showOverlay} data-testid="button-toggle-overlay"
               title={showOverlay ? "Hide the dealer line (a heuristic)" : "Show the dealer line (a heuristic)"}

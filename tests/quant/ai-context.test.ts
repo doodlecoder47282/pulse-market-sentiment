@@ -111,13 +111,25 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
     "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = locked targets · solid = spot.",
   ]) assert.ok(h.includes(s), s);
   // Honest states stay on screen as chips.
-  assert.match(h, /data-testid="heatseeker-oi-flag">\{oiFlag\}</);
+  assert.match(h, /data-testid="heatseeker-oi-flag" title=\{oiFlag \?\? undefined\}>\{oiChip\}</);
+  assert.match(h, /oiFlag, signFragile \? "sign depends on the dealer assumption"/, "the AI states keep the full OI wording");
+  // The badge and the chain chip as drawn, in the header's AI states (review, 2026-12-08).
+  assert.match(h, /`badge: \$\{liveness\.label\}`, `chain chip: \$\{chainChip\}/);
   assert.match(h, /data-testid="heatseeker-sign-fragile" title="[^"]+">sign assumption-dependent</);
   // Expiry chips are dates, not ISO strings; the full date is in Details and the AI text (owner, 2026-12-06).
   assert.match(h, /\{`\$\{symbol\} · \$\{dte\}DTE · exp \$\{shortDate\(expiry\)\}`\}/);
   assert.match(h, /`Expiry \$\{fullDate\(expiry\)\} \(\$\{dte\}DTE\)\.`/);
   const o = src("client/src/components/OdteForward.tsx");
-  assert.match(o, /\{`\$\{data\.symbol\} · exp \$\{shortDate\(data\.expiry\)\} · \$\{sessionChip\}`\}/);
+  assert.match(o, /title=\{`expiry \$\{fullDate\(data\.expiry\)\}`\} data-testid="odte-expiry">\{`\$\{data\.symbol\} · \$\{shortDate\(data\.expiry\)\} · \$\{sessionChip\}`\}/);
+  // Review, 2026-12-08: the dealer centre's "heuristic" tag is drawn whether the line is on or off (dimmed when off),
+  // and an options centre under half a strike from the price says no lean is readable.
+  const centres = o.slice(o.indexOf('data-testid="odte-projected-close"'), o.indexOf("ref={wrapRef}"));
+  assert.match(centres, /\{" "\}<span className="font-sans text-\[11px\] text-pink-300\/90" data-testid="odte-overlay-note">heuristic<\/span><\/span>/);
+  assert.doesNotMatch(centres, /showOverlay && <> <span[^>]*odte-overlay-note/);
+  assert.match(centres, /proj\.implied\.withinGrid && <>[^\n]*data-testid="odte-proj-no-lean"[^\n]*>no lean readable</);
+  // The Wiener read time carries its date when it is not from today (ET).
+  assert.match(o, /etDate\(data\.chainAsOfMs\) !== etDate\(\) \? ` on \$\{fullDate\(etDate\(data\.chainAsOfMs\)\)\}`/);
+  assert.match(o, /n: sc \? sc\.days : null,/, "the level odds print with their n");
   assert.match(o, /data-testid="odte-chain-stale">chain stale</);
   assert.match(o, /`Expiry \$\{fullDate\(data\.expiry\)\}; \$\{sessionWords\}/);
   assert.match(h, /data-testid="pivot-bands-degraded">volume-only</);

@@ -1,9 +1,13 @@
-// GammaBasisStamp: the two facts every dealer-gamma figure rests on, shown
+// GammaBasisStamp: the two facts every dealer-gamma figure rests on, written
 // the same way on every tab (shared/gammaBasis.ts):
 //   - which session's end-of-day open interest the figures use
 //   - what gamma is multiplied by on this tab (the tabs differ on purpose)
 // Descriptive only and not interactive. The explanations are visible text
-// (phones have no hover); the title repeats them for the desktop.
+// (phones have no hover); the title repeats them for the desktop. On the
+// Heatseeker header (straight alpha, 2026-12-08) the stamp sits inside the
+// card's closed Details, with oiReason() also written into its AI context;
+// the header itself shows only the short OI chip. Other tabs still draw it
+// on the card.
 import { OI_BASIS_SHORT, OI_BASIS_TOOLTIP, WEIGHTING_DIFFERS_TEXT, oiStampText, type GammaWeighting, type OiBasis } from "@shared/gammaBasis";
 
 /** The short visible reason beside the chip (also written into the Heatseeker card's AI context). */

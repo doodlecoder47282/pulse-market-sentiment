@@ -83,8 +83,9 @@ async function copyText(text: string): Promise<CopyPath> {
   try { await navigator.clipboard.writeText(text); return "clipboard"; } catch { /* fall through */ }
   try {
     const ta = document.createElement("textarea");
-    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok ? "copy-command" : "none";
+    // iOS Safari: a readonly textarea needs an explicit selection range, and a font under 16px makes it zoom the page.
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; ta.style.fontSize = "16px";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length); const ok = document.execCommand("copy"); ta.remove(); return ok ? "copy-command" : "none";
   } catch { return "none"; }
 }
 

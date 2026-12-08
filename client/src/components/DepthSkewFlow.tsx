@@ -243,8 +243,13 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
     "PCR (OI) is put open interest over call open interest across the strikes shown; unavailable when the chain did not return strikes or call OI is 0.",
     heatUnavailable && "Heatseeker chain unavailable (Schwab did not return strikes). Nothing is shown in place of the data.",
   ]);
+  // The card title as drawn. Flow reads /api/odte-tracker, which is always the $SPX 0DTE chain (getOdteSnapshot()
+  // takes no symbol), so the flow title names $SPX whatever ticker the depth and skew views are on.
+  const shownTitle = mode === "flow"
+    ? "Flow · $SPX 0DTE tracker"
+    : `${mode === "depth" ? "Depth" : "Skew"} · ${heat.data?.symbol ?? symbol ?? ""} ${dteLabel}`.replace(/\s+/g, " ").trim();
   useAiCard(heat.isLoading ? null : {
-    id: "heat-depth-skew-flow", order: 70, title: `Depth · Skew · Flow · ${heat.data?.symbol ?? symbol ?? ""} ${dteLabel}`.trim(),
+    id: "heat-depth-skew-flow", order: 70, title: `Depth · Skew · Flow (on screen: ${shownTitle})`,
     read: heatUnavailable ? "chain unavailable" : `Call OI ${fmtK(totalCallOI)}, put OI ${fmtK(totalPutOI)}, PCR (OI) ${pcrOI == null ? "unavailable" : pcrOI.toFixed(2)}.`,
     readAt: heat.data?.asOf ? etTimeLabel(heat.data.asOf) : null,
     states: cleanLines([heatUnavailable ? "chain unavailable" : null, mode === "flow" && flowData.length === 0 ? "no classified tick prints yet" : null]),
@@ -255,7 +260,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
       { label: "ATM call IV", value: fmtPct(atmStrike?.callIV) },
       { label: "ATM put IV", value: fmtPct(atmStrike?.putIV) },
       { label: "ATM smirk (P−C, pp = percentage points)", value: atmSkew != null ? `${atmSkew.toFixed(2)}pp` : "—" },
-      ...(tracker.data ? [{ label: "Net flow ($, last poll)", value: fmtDollars(flowNet) }, { label: "Active strikes", value: String(flowData.length) }] : []),
+      ...(tracker.data ? [{ label: "Net flow, $SPX 0DTE tracker ($, last poll)", value: fmtDollars(flowNet) }, { label: "Active strikes, $SPX 0DTE tracker", value: String(flowData.length) }] : []),
       { label: "Spot", value: spot != null ? spot.toFixed(2) : "—" },
     ],
     details: [...dsfDetails, ...edgeInfoLines("depth-skew-flow")],
@@ -302,7 +307,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
           <div>
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               {modeMeta[mode].icon}
-              {modeMeta[mode].label} · {heat.data?.symbol} {mode === "flow" ? "0DTE tracker" : dteLabel}
+              {mode === "flow" ? "Flow · $SPX 0DTE tracker" : <>{modeMeta[mode].label} · {heat.data?.symbol} {dteLabel}</>}
               <EdgeInfo id="depth-skew-flow" />
               <AsOfNote asOf={mode === "flow" ? tracker.data?.asOf : heat.data?.asOf} />
             </CardTitle>

@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { labelLanes, labelNudges, levelLabelVertical, tradingDayToDateLabel } from "../../shared/chartLabels";
+import { hourAxisLabels, labelLanes, labelNudges, levelLabelVertical, tradingDayToDateLabel } from "../../shared/chartLabels";
+import { asOfAgeText } from "../../client/src/lib/asOf";
 import { isTradingDay } from "../../shared/exchangeCalendar";
 
 test("labels closer than a label's width go into different lanes", () => {
@@ -56,4 +57,35 @@ test("the sweep's four fixes are in place", () => {
   assert.match(read("client/src/components/models/ModelPathChart.tsx"), /y=\{plotB \+ 18\}/);
   assert.doesNotMatch(read("client/src/components/models/PivotProjection.tsx"), /y=\{PAD_T \+ PLOT_H - 4\}/, "the caption no longer sits on the lowest level's label");
   assert.match(read("client/src/components/SectorWeb.tsx"), /fill="rgba\(10, 15, 25, 0\.96\)"/);
+});
+
+test("Wiener map time axis at 390 px: a gridline every hour, labels only where they fit, inside the plot", () => {
+  // 390 px card: plot from 6 to 390 - 32 (padding) - 6 - 70 = 282 px wide, 9:30 AM to 4:00 PM (390 minutes).
+  const plotLeft = 6, plotRight = 288, span = 390, x0 = 570;
+  const pxPerHour = ((plotRight - plotLeft) * 60) / span;
+  const W = 48; // "12:00 PM" at 10px monospace is about 48 px wide
+  const hhmm = (m: number) => { const h = Math.floor(m / 60); return `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? "AM" : "PM"}`; };
+  const ticks = [] as Array<{ x: number; text: string; width: number }>;
+  for (let m = 600; m <= x0 + span; m += 60) ticks.push({ x: plotLeft + (plotRight - plotLeft) * ((m - x0) / span), text: hhmm(m), width: hhmm(m).length * 6 });
+  assert.equal(ticks.length, 7, "seven hourly gridlines, 10:00 AM to 4:00 PM");
+  const labels = hourAxisLabels(ticks, pxPerHour, W, plotLeft, plotRight);
+  assert.ok(labels.length >= 2 && labels.length < ticks.length, `labels thinned: ${labels.map((l) => l.text).join(", ")}`);
+  for (let i = 0; i < labels.length; i++) {
+    const w = labels[i].text.length * 6;
+    assert.ok(labels[i].x - w / 2 >= plotLeft - 1e-9 && labels[i].x + w / 2 <= plotRight + 1e-9, `${labels[i].text} inside the plot`);
+    if (i) assert.ok(labels[i].x - w / 2 >= labels[i - 1].x + (labels[i - 1].text.length * 6) / 2, `${labels[i].text} clear of ${labels[i - 1].text}`);
+  }
+  // A last gridline on the plot's right edge is clamped inside it rather than hanging off.
+  const edge = hourAxisLabels([{ x: plotLeft + 1, text: "10:00 AM", width: 48 }, { x: plotRight, text: "4:00 PM", width: 42 }], 400, W, plotLeft, plotRight);
+  assert.deepEqual(edge.map((l) => l.x), [plotLeft + 24, plotRight - 21]);
+  // A wide screen keeps every hour labelled.
+  assert.equal(hourAxisLabels(ticks.map((t) => ({ ...t, x: t.x * 4 })), pxPerHour * 4, W, plotLeft, plotRight * 4).length, 7);
+});
+
+test("the compact chain age reads in the fewest words", () => {
+  const now = Date.parse("2026-12-08T07:30:00Z");
+  assert.equal(asOfAgeText(now - 45_000, now), "45s ago");
+  assert.equal(asOfAgeText(now - 12 * 60_000, now), "12m ago");
+  assert.equal(asOfAgeText(now - 10.5 * 3600_000, now), "10.5h ago");
+  assert.equal(asOfAgeText(null, now), "age unknown");
 });

@@ -63,6 +63,25 @@ export interface DataStateChipProps {
   testId?: string;
 }
 
+/**
+ * What the chip says, as plain text ("last session · chain 10h 28m"), with its parts: the same computation the
+ * chip draws, for a caller that writes the chip's words elsewhere (a card's "Copy for AI" states). Pure.
+ */
+export function dataStateChipView(p: Pick<DataStateChipProps, "state" | "reason" | "asOf" | "maxAgeMs" | "stale" | "lastSession" | "source" | "showAge">, now: number) {
+  const { state, reason, asOf, maxAgeMs, stale, lastSession, source, showAge } = p;
+  const hasAsOf = asOf != null && asOf !== "";
+  const ageMs = hasAsOf ? ageFromAsOf(asOf ?? null, now) : null;
+  const eff = effectiveDataState(state, ageMs, maxAgeMs, lastSession);
+  // The server stale flag downgrades an ok/partial payload, never upgrades a bad one.
+  const flagged = stale === true && (eff === "ok" || eff === "partial");
+  // Keep the caller's original string for "unknown state" labelling unless
+  // age (or the stale flag) downgraded it to stale, or it is the last-session copy.
+  const view = describeDataState(eff === "last_session" ? "last_session" : eff === "stale" || flagged ? "stale" : state, reason);
+  const ageText = hasAsOf || showAge ? formatAge(ageMs) : null;
+  const text = `${view.label}${ageText ? ` · ${source ? `${source} ` : ""}${ageText}` : ""}`;
+  return { view, ageText, text };
+}
+
 export default function DataStateChip({
   state,
   reason,
@@ -81,16 +100,9 @@ export default function DataStateChip({
   if (isDemo && source && /schwab/i.test(source)) source = "Sample";
   const hasAsOf = asOf != null && asOf !== "";
   const now = useNow(15_000, hasAsOf);
-  const ageMs = hasAsOf ? ageFromAsOf(asOf ?? null, now) : null;
-  const eff = effectiveDataState(state, ageMs, maxAgeMs, lastSession);
-  // The server stale flag downgrades an ok/partial payload, never upgrades a bad one.
-  const flagged = stale === true && (eff === "ok" || eff === "partial");
-  // Keep the caller's original string for "unknown state" labelling unless
-  // age (or the stale flag) downgraded it to stale, or it is the last-session copy.
-  const view = describeDataState(eff === "last_session" ? "last_session" : eff === "stale" || flagged ? "stale" : state, reason);
+  const { view, ageText } = dataStateChipView({ state, reason, asOf, maxAgeMs, stale, lastSession, source, showAge }, now);
   if (hideWhenOk && view.state === "ok") return null;
 
-  const ageText = hasAsOf || showAge ? formatAge(ageMs) : null;
   const title = [
     source ? `Source: ${source}.` : null,
     view.title,

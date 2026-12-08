@@ -296,9 +296,62 @@ try {
 // build (BASE_DEMO, origin/main) at both widths when it is served, for the before and after; screenshots of each.
 // The Copy for AI button is pressed at 390 px and the text it copied is read back (from the button, and from the
 // clipboard too where the page is secure enough to allow it): every card on screen must be in it.
-async function heatCards(vp, server, tag) {
+// The worst live state (review, 2026-12-08): the sample edition's replies with every chip a card can carry in the
+// session set at once. Header: stale chain (badge and chip), OI posting pending, the sign chip, a partial net DEX,
+// net GEX flat at the price and the Signals turning point. Wiener map: 389 minutes left, chain stale, side not
+// determined, an options centre under half a strike from the price ("no lean readable"), the dealer centre with its
+// heuristic tag, and a graded scorecard. Each must still fit the word budget.
+const WORST = { applied: { header: false, forward: false, ledger: false }, forwardStatus: null };
+async function worstFixture(ctx) {
+  const now = Date.now();
+  const json = async (route, edit) => {
+    const r = await route.fetch();
+    let body = null;
+    try { body = await r.json(); } catch { body = null; }
+    if (!r.ok() || !body) return route.fulfill({ response: r });
+    edit(body);
+    return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
+  };
+  await ctx.route((u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
+    if (!d.totals) return;
+    d.chainStale = true; d.chainLastSession = false; d.chainAsOfMs = now - 3 * 60_000;
+    d.oiBasis = { ...(d.oiBasis ?? { note: "" }), sessionDate: d.oiBasis?.sessionDate ?? day, postingPending: true };
+    d.dealerSensitivity = { assumption: "", conventions: [], note: "", ...(d.dealerSensitivity ?? {}), regimeSignRobust: false };
+    d.totals.dexState = "partial";
+    d.totals.gexSignAtSpot = null;
+    if (d.totals.netGex == null) d.totals.netGex = -1.72e9;
+    if (!d.sharedTurningPoint) d.sharedTurningPoint = { view: "today", value: d.totals.zeroGamma ?? d.spot ?? 7330, readAtMs: now };
+    WORST.applied.header = true;
+  }));
+  await ctx.route((u) => u.pathname === "/api/odte/forward", async (route) => {
+    const r = await route.fetch();
+    WORST.forwardStatus = r.status();
+    let d = null;
+    try { d = await r.json(); } catch { d = null; }
+    if (!r.ok() || !d || !d.wiener || d.wiener.state !== "ok" || !d.wiener.bands?.length) return route.fulfill({ response: r });
+    const w = d.wiener, spot = w.spot ?? d.spot;
+    d.expiry = day; w.horizon = "rest_of_today";
+    d.session = { ...(d.session ?? {}), state: "intraday", minutesToClose: 389 };
+    d.chainStale = true; d.chainAsOfMs = now - 12 * 60_000; d.regime = "indeterminate"; d.gexValid = true;
+    if (!w.expected) w.expected = { high: Math.round(spot + 20), low: Math.round(spot - 20), range: 40 };
+    d.impliedClose = { state: "ok", reason: null, method: "fixture", sigma: w.sigmaToClose, mean: spot + 1, median: spot + 1, bucket: 5,
+      buckets: [], diagnostics: { strikes: 40, clipped: 0, renormalised: 0, lowTail: 0, highTail: 0 } };
+    d.closeComparison = null;
+    if (!d.path?.length) d.path = w.bands.map((b) => ({ minute: b.minute, et: b.et, median: spot + 4 }));
+    WORST.applied.forward = true;
+    return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(d) });
+  });
+  await ctx.route((u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
+    const bucket = (n) => ({ n, buckets: [], brier: 0.21, brierBaseRate: 0.23 });
+    d.wienerScorecard = { days: 60, minDays: 50, tested: true, touch: bucket(600), close: bucket(600) };
+    WORST.applied.ledger = true;
+  }));
+}
+
+async function heatCards(vp, server, tag, fixture = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
+  if (fixture) await fixture(ctx);
   const p = await ctx.newPage();
   await p.goto(`${server}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
@@ -366,12 +419,24 @@ async function heatCards(vp, server, tag) {
 }
 const wordRows = {};
 try {
-  const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""]];
+  const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""], [{ width: 390, height: 844 }, base, "-worst", worstFixture]];
   if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base"], [{ width: 1232, height: 800 }, process.env.BASE_DEMO, "-base"]);
-  for (const [vp, server, tag] of runs) {
+  for (const [vp, server, tag, fixture] of runs) {
     let r;
-    try { r = await heatCards(vp, server, tag); }
-    catch (e) { console.log(`${tag ? "INFO" : "FAIL"} heatseeker card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (!tag) failed = true; continue; }
+    try { r = await heatCards(vp, server, tag, fixture ?? null); }
+    catch (e) { const gated = !tag || tag === "-worst"; console.log(`${gated ? "FAIL" : "INFO"} heatseeker card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (gated) failed = true; continue; }
+    if (tag === "-worst") {
+      // Gate: the header and the Wiener map with every in-session chip at once, each within the budget. The Wiener
+      // fixture needs the sample's own map; on a day with no 0DTE expiry the forward answers 503 and that is said.
+      wordRows[`${vp.width}${tag}`] = { ...r, applied: WORST.applied, forwardStatus: WORST.forwardStatus };
+      const want = ["heat-header", ...(WORST.applied.forward ? ["odte-forward"] : [])];
+      const rowsW = want.map((id) => r.rows.find((x) => x.id === id) ?? { id, words: null });
+      const okW = WORST.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (WORST.applied.forward || WORST.forwardStatus === 503);
+      console.log(`${okW ? "PASS" : "FAIL"} heatseeker worst live state at ${vp.width}px, word budget ${CARD_WORD_BUDGET}: ${rowsW.map((x) => `${x.id} ${x.words ?? "missing"} words (headroom ${x.words == null ? "n/a" : CARD_WORD_BUDGET - x.words})`).join(", ")}; fixture applied ${JSON.stringify(WORST.applied)}, forward ${WORST.forwardStatus}`);
+      for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  [${x.id}] ${x.text.slice(0, 220)}`);
+      if (!okW) failed = true;
+      continue;
+    }
     wordRows[`${vp.width}${tag}`] = r;
     const over = r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
     const openD = r.rows.filter((x) => x.detailsOpen > 0);
