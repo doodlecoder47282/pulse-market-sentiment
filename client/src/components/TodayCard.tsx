@@ -33,6 +33,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import DataStateChip, { dataStateChipView } from "@/components/DataStateChip";
+import { useIsDemo } from "@/lib/useEdition";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { ArrowRight, Map as MapIcon } from "lucide-react";
 import type { OdteMap } from "@shared/odteMap";
@@ -72,6 +73,8 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     staleTime: 10 * 60_000,
     retry: false,
   });
+  // The source the state chip names on screen ("Sample" in the demo edition), for the same words in the AI text.
+  const isDemo = useIsDemo();
   const m = q.data;
   const sym = symbol.replace(/^\$/, "");
 
@@ -241,8 +244,11 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const compareChip = showCompare ? ((m as any).weightFallback ? "blended count" : "with-volume levels differ") : null;
   const unpricedChip = unpriced && df ? `${Number(df.contractsUnpriced ?? 0).toLocaleString("en-US")} unpriced` : null;
   const limitChip = sn.limit ? `${/(\d+ in \d+)/.exec(sn.limit)?.[1] ?? "some"} outside · priced, not counted` : null;
-  const recordLine = recordSummaryLine(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError);
-  const recordChip = recordSummaryChip(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError, MORNING_RECORD_MIN_TOUCHES, rec.data?.state === "unavailable" ? rec.data.reason ?? null : null);
+  // A record the server keeps off by design (the sample edition) is said with the server's own reason, in the
+  // Details and the AI text as on the chip, never as "not read just now" (review of #351).
+  const recordOff = !rec.isError && rec.data?.state === "unavailable" && rec.data.reason ? rec.data.reason : null;
+  const recordLine = recordOff ? `Record of these levels: ${recordOff}.` : recordSummaryLine(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError);
+  const recordChip = recordSummaryChip(rec.data?.current ?? null, rec.data?.earlier ?? null, rec.isLoading, rec.isError, MORNING_RECORD_MIN_TOUCHES, recordOff);
   const takenAt = mr?.levels?.takenAtMs != null ? etTimeLabel(mr.levels.takenAtMs) : null;
   const plain = readToday({
     spot, sessionState: m.session.state, dataState: m.dataState, atSpot: m.band.atSpot,
@@ -250,7 +256,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     above, below, aboveIsPin, belowIsPin, flip,
   });
   const chainAt = m.chainAsOfMs ?? (m as any).dataFacts?.fetchedAtMs ?? null;
-  const stateChip = dataStateChipView({ state, reason: m.reason, asOf: m.chainAsOfMs ?? m.asOf, stale: m.chainStale, lastSession: (m as any).chainLastSession ?? null, source: "Schwab" }, Date.now()).text;
+  const stateChip = dataStateChipView({ state, reason: m.reason, asOf: m.chainAsOfMs ?? m.asOf, stale: m.chainStale, lastSession: (m as any).chainLastSession ?? null, source: isDemo ? "Sample" : "Schwab" }, Date.now()).text;
 
   // Everything this card moved off the screen, in the order its Details shows it; the same lines go to Copy for AI.
   const detailLines = cleanLines([

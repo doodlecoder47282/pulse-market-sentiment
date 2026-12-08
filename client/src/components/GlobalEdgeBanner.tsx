@@ -15,8 +15,9 @@
  *
  * Straight alpha (owner, 2026-12-08): each alert is its title, as a chip, with the body in its one Details
  * (shared/edgeAlerts.ts, word for word). `omit` leaves an alert out where another card on the tab already says it:
- * the SPY turning-point alert is drawn on the Chart tab, beside the SPY chart, and left out on Signals, Models and
- * the Trade Desk, whose own cards give their turning point.
+ * the Trade Desk leaves out the SPY turning-point alert, because its SPY gamma map shows the same zero-gamma level.
+ * Signals keeps it (review of #351): the Today card's turning point is the SPX nearest expiry's, and the SPY one,
+ * expiries to 45 days, is shown nowhere else there.
  */
 import { useState, useMemo } from "react";
 import { AlertTriangle, X, Zap, Activity } from "lucide-react";

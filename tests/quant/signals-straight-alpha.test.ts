@@ -13,7 +13,7 @@ import { morningSheet } from "../../shared/morningSheet";
 import { todayCalendar, type CalendarWeek } from "../../shared/todayCalendar";
 import { wordCount } from "../../shared/aiContext";
 import {
-  intoCloseLineChip, levelCheckChip, morningHeadingChip, morningRowChip, pricedMoveChip, recordSummaryChip,
+  intoCloseLineChip, intoCloseStateChip, readAtChip, readAtText, levelCheckChip, morningHeadingChip, morningRowChip, pricedMoveChip, recordSummaryChip,
   signedPoints, sniprShortLine, vixShortLine,
 } from "../../shared/signalsCompact";
 
@@ -128,17 +128,22 @@ test("wiring: every Signals card is marked and has one Details; Copy for AI cove
   assert.doesNotMatch(compact, /\b(buy|sell|take|will)\b/i);
 });
 
-test("cross-tab: the SPY turning-point alert is drawn on the Chart tab only; a plain rotation chip; the into-close line a chip", () => {
+test("cross-tab: the SPY turning-point alert stays on Signals, Chart and Models, off the Trade Desk; a plain rotation chip; the into-close line a chip", () => {
   const d = read("client/src/pages/dashboard.tsx");
   const tab = (v: string) => d.slice(d.indexOf(`<TabsContent value="${v}"`), d.indexOf("</TabsContent>", d.indexOf(`<TabsContent value="${v}"`)));
-  assert.doesNotMatch(tab("chart"), /omit=/, "the Chart tab keeps every alert, beside the SPY chart");
-  for (const v of ["signals", "models", "tradedesk"]) assert.match(tab(v), /omit=\{\["gex-flip"\]\}/, v);
+  // Review of #351: Signals' own turning point is the SPX nearest expiry's; the SPY one (expiries to 45 days) is
+  // shown nowhere else there, so the alert stays as a title chip with its Details. The Trade Desk's SPY gamma map
+  // shows the same zero-gamma level, so it is left out there.
+  for (const v of ["chart", "signals", "models"]) assert.doesNotMatch(tab(v), /omit=/, v);
+  assert.match(tab("tradedesk"), /omit=\{\["gex-flip"\]\}/);
   const b = read("client/src/components/GlobalEdgeBanner.tsx");
   assert.match(b, /<CardDetails id=\{`edge-\$\{a\.id\}`\} className="mt-1 border-current\/20" lines=\{\[a\.body\]\}/, "the body, word for word, in the Details");
   const rc = read("client/src/components/RegimeChip.tsx");
-  assert.match(rc, /Rotation: \{dirCopy\} \(\{top\.stage\}\{partial \? ", partial" : ""\}\)/);
+  assert.match(rc, /const chipText = unavailable \? "Rotation: unavailable" : balanced \? "Rotation: balanced" : `Rotation: \$\{dirCopy\} \(\$\{top!\.stage\}\$\{partial \? ", partial" : ""\}\)`;/);
+  assert.match(rc, /read: chipText,/, "the AI text reads what the chip shows");
+  assert.match(rc, /readAt: readAtText\(data\.capturedAt\),/);
   assert.doesNotMatch(rc.slice(rc.indexOf("return (", rc.lastIndexOf("const tone"))), />[^<]*σ/, "no unexplained sigma on the chip");
-  assert.match(rc, /title=\{`\$\{top\.label\} \$\{dirCopy\} · z=/, "the z-score is in the title");
+  assert.match(rc, /title=\{`\$\{top!\.label\} \$\{dirCopy\} · z=/, "the z-score is in the title");
   const ic = read("client/src/components/IntoCloseCard.tsx");
   assert.match(ic, /\{intoCloseLineChip\(r\)\}<\/span>/);
   assert.match(ic, /lines=\{\[r\.read\]\}/);
@@ -152,4 +157,47 @@ test("the strip above the tabs: the state, the VIX and the read time; the hand-s
   const rh = read("client/src/components/RegimeHeadline.tsx");
   assert.match(rh, /data-testid="regime-headline-vix">VIX \{data\.inputs\.vix\.toFixed\(1\)\}/);
   assert.match(rh, /\{open && <div id="regime-headline-more"/, "the sentence and the facts are not mounted while closed");
+});
+
+test("review of #351: read times in view, the record and into-close states said apart, a stale calendar source is not 'not read'", () => {
+  const now = at(MON, 10 * 60);
+  assert.equal(readAtChip(at(MON, 9 * 60 + 33), now), "read 9:33 AM ET");
+  assert.equal(readAtChip(Math.floor(at(MON, 9 * 60 + 33) / 1000), now), "read 9:33 AM ET", "epoch seconds");
+  assert.equal(readAtChip(at("2026-12-04", 16 * 60), now), "read 4:00 PM ET on Dec 4, 2026", "the date when not today");
+  assert.equal(readAtChip(at(MON, 9 * 60), now, "fetched"), "fetched 9:00 AM ET");
+  assert.equal(readAtChip(null, now), "");
+  assert.equal(readAtText(at(MON, 9 * 60 + 33), now), "9:33 AM ET");
+  // The record: the other measure's counts carry no "too few" (that is said of today's measure only).
+  const old = { measure: "open interest plus a quarter of the day's volume", record: { sessions: 8, total: { touches: 3, held: 1, broke: 1, neither: 1 } } };
+  assert.equal(recordSummaryChip({ measure: "open interest alone", record: { sessions: 0 } }, old), "Record: 3 reached · 1 held · 1 broke · 1 neither · 8 sessions (other measure)");
+  // Into the close: a magnet with no priced move, and the closed states.
+  const live = { nowMs: at(MON, 15 * 60 + 42), price: 7204, pin: 7200, move: null, current: true };
+  assert.equal(intoCloseStateChip(intoClose(live)), "priced move not read");
+  assert.equal(intoCloseStateChip(intoClose({ ...live, move: 12 })), null);
+  const closedNoRow = intoClose({ ...live, move: 12, nowMs: at(MON, 16 * 60 + 30), today: null });
+  assert.equal(intoCloseStateChip(closedNoRow), "not in the record");
+  assert.equal(intoCloseStateChip(intoClose({ ...live, move: 12, nowMs: at(MON, 16 * 60 + 30), today: { day: MON, savedMs: at(MON, 15 * 60 + 30), price: 7204, pin: 7200, move: 14, close: null } as any })), "close not saved yet");
+  assert.equal(intoCloseStateChip(closedNoRow, true), "saved row not read");
+  // The calendar: a stale source is not current, a failed one not read.
+  const DAY = "2026-12-01", NINE = at(DAY, 9 * 60);
+  const wk = (sources: unknown) => ({ days: [{ iso: DAY, events: [] }], sources }) as unknown as CalendarWeek;
+  assert.equal(todayCalendar(wk([{ name: "Nasdaq earnings", state: "stale" }]), DAY, NINE).chip, "Today: no release scheduled · tracked earnings not current");
+  assert.equal(todayCalendar(wk([{ name: "Nasdaq earnings", state: "failed" }]), DAY, NINE).chip, "Today: no release scheduled · tracked earnings not read · not read: Nasdaq earnings");
+  assert.equal(todayCalendar(wk([{ name: "Nasdaq earnings", state: "ok" }, { name: "Fed calendar", state: "stale" }]), DAY, NINE).chip, "Today: no release scheduled · no tracked earnings · not current: Fed calendar");
+  // The Today card's record line says the server's reason as the chip does, and its state chip names the
+  // same source as the one on screen.
+  const tc = read("client/src/components/TodayCard.tsx");
+  assert.match(tc, /const recordLine = recordOff \? `Record of these levels: \$\{recordOff\}\.` : recordSummaryLine\(/);
+  assert.match(tc, /source: isDemo \? "Sample" : "Schwab" \}, Date\.now\(\)\)\.text;/);
+  // Read times in view.
+  for (const [f, id] of [["VixLineCard", "today-vix-read-at"], ["TodayCalendarLines", "today-calendar-read-at"], ["TickerScanCard", "ticker-scan-read-at"], ["TradeEnvironmentStrip", "trade-environment-read-at"], ["RegimeChip", "-read-at"]]) {
+    assert.ok(read(`client/src/components/${f}.tsx`).includes(id), `${f}: ${id}`);
+  }
+  assert.match(read("client/src/pages/dashboard.tsx"), /<RegimeChip origin="signals" showTime \/>/);
+  assert.match(read("client/src/components/VixLineCard.tsx"), /closed · last session/);
+  // The ticker box: Enter opens the ticker on the Chart tab (as the lookup box did); with the box empty, Chart
+  // opens the ticker already scanned.
+  const tb = read("client/src/components/TickerScanCard.tsx");
+  assert.match(tb, /onSubmit=\{\(e\) => \{ e\.preventDefault\(\); openChart\(\); \}\}/);
+  assert.match(tb, /const chartSym = tickerSpelling\(draft\) \|\| \(symbol \? tickerSpelling\(symbol\) : ""\);/);
 });

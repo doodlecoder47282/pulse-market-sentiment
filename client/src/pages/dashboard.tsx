@@ -646,7 +646,7 @@ export default function Dashboard() {
                 vix: vol.vix.value, vvix: vol.vvix.value, stale: vol.vix.stale === true || vol.vvix.stale === true,
                 sessionOpen: o != null && c != null && now >= o && now < c, loading: isLoading, failed: isError && !data,
               });
-              return line.sentence ? <div className="mt-2 px-1" data-testid="today-vix-line" data-state={line.state} data-card="today-vix"><VixLineCard line={line} closed={!(o != null && c != null && now >= o && now < c)} stale={vol.vix.stale === true || vol.vvix.stale === true} readAtMs={dataUpdatedAt || null} /></div> : null;
+              return line.sentence ? <div className="mt-2 px-1" data-testid="today-vix-line" data-state={line.state} data-card="today-vix"><VixLineCard line={line} closed={!(o != null && c != null && now >= o && now < c)} stale={vol.vix.stale === true || vol.vvix.stale === true} readAtMs={data?.capturedAt ?? null} /></div> : null;
             })()}
             {/* Today's releases and earnings from the week calendar (shared/todayCalendar.ts); fetched only while Signals is open. */}
             <ErrorBoundary label="Today's calendar"><TodayCalendarLines active={activeTab === "signals"} /></ErrorBoundary>
@@ -708,7 +708,6 @@ export default function Dashboard() {
               ratio9dOver30d={term.ratio9dOver30d}
               spot={spy.price ?? null /* SPY $: same scale as gamma.zeroGamma (Schwab SPY chain); was SPY x10 vs an SPY-scale flip */}
               zeroGamma={gamma?.zeroGamma ?? null}
-              omit={["gex-flip"]}
             />
             <ErrorBoundary label="Models Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
@@ -853,7 +852,7 @@ export default function Dashboard() {
 
             {/* Regime conditioning chip — pulled from /api/regime, shared across tabs */}
             <div className="flex items-center gap-2" data-card="signals-rotation">
-              <RegimeChip origin="signals" />
+              <RegimeChip origin="signals" showTime />
             </div>
 
             {/* Sticky alert strip — surfaces VIX9D inversion / VVIX spike / Kp storm / GEX flip */}
@@ -864,7 +863,6 @@ export default function Dashboard() {
               ratio9dOver30d={term.ratio9dOver30d}
               spot={spy.price ?? null /* SPY $: same scale as gamma.zeroGamma (Schwab SPY chain); was SPY x10 vs an SPY-scale flip */}
               zeroGamma={gamma?.zeroGamma ?? null}
-              omit={["gex-flip"]}
             />
 
             {/* Option flow (master list V6): measured 2026-11-30, the put/call flow panel alone ran to 4,175 words and

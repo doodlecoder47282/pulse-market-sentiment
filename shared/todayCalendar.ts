@@ -123,7 +123,10 @@ export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: s
     }
   }
   let earnings: string | null = null;
-  let earnChip = "tracked earnings not read";
+  // A source the server holds from an earlier read (state "stale") is said as not current, never as not read
+  // (review of #351).
+  const earnStale = (week.sources ?? []).some((x) => /earnings/i.test(x.name) && x.state === "stale");
+  let earnChip = earnStale ? "tracked earnings not current" : "tracked earnings not read";
   if (earn.length) {
     const tick = earn.map((e) => e.ticker ?? e.title).sort();
     earnChip = tick.length <= 3 ? `tracked earnings: ${tick.join(", ")}` : `${tick.length} tracked earnings`;
@@ -140,7 +143,8 @@ export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: s
     earnings = `None of ${EARNINGS_LIST_WORDS} report today. Other companies are not listed here.`;
     earnChip = "no tracked earnings";
   }
-  const notRead = bad.length ? ` · not read: ${bad.join(", ")}` : "";
+  const stale = (week.sources ?? []).filter((s) => s.state === "stale" && !(earnStale && /earnings/i.test(s.name))).map((s) => s.name);
+  const notRead = `${bad.length ? ` · not read: ${bad.join(", ")}` : ""}${stale.length ? ` · not current: ${stale.join(", ")}` : ""}`;
   let first: string | null = null;
   for (const e of [...econ].sort((a, b) => a.when - b.when)) { const t = clockOf(e); if (t) { first = t; break; } }
   const relChip = econ.length ? `Today: ${econ.length} ${econ.length === 1 ? "release" : "releases"}${first ? `, first ${first}` : ", no clock time"}` : "Today: no release scheduled";

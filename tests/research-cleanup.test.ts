@@ -66,7 +66,10 @@ test("distinctive financial issuer titles pass only with original date, health a
 });
 test("stock content is scoped, Crypto is pinned, selection scrolls forward as well as back", () => {
   const dashboard = readFileSync("client/src/pages/dashboard.tsx", "utf8");
-  assert.match(dashboard, /hidden=\{activeTab !== "signals"\} data-testid="stock-research-workspace"/);
+  // Straight alpha (#351): the one ticker box sits inside the Signals tab's own content, which is mounted only
+  // while Signals is open, so it is scoped to that tab without a hidden flag.
+  const signals = dashboard.slice(dashboard.indexOf('<TabsContent value="signals"'), dashboard.indexOf("</TabsContent>", dashboard.indexOf('<TabsContent value="signals"')));
+  assert.match(signals, /<div data-testid="stock-research-workspace">\s*<TickerScanCard \/>/);
   assert.match(dashboard, /const primary = \["signals", "crypto", "chart"\]/);
   assert.match(dashboard, /data-testid="bottomnav-more"/);
   assert.doesNotMatch(dashboard, /if \(window\.scrollY > top - offset\)/);

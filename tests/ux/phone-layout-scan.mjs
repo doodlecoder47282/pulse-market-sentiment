@@ -886,7 +886,7 @@ try {
     const over = isBase ? [] : r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
     const openD = r.rows.filter((x) => x.detailsOpen > 0);
     const gate = gated && vp.width === 390;
-    const ok = isBase || (r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && (!tag.startsWith("-worst") || (SIG.applied.map && SIG.applied.snapshot)));
+    const ok = isBase || (r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && (!tag.startsWith("-worst") || ["map", "record", "calendar", "regime", "snapshot"].every((k) => SIG.applied[k])));
     const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
     const worstHead = tag.startsWith("-worst") ? `, least headroom ${Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words))} words (fixture applied ${JSON.stringify(SIG.applied)})` : "";
     console.log(`${label} signals card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.mainWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);

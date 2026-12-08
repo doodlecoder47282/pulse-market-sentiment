@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import EdgeInfo from "@/components/EdgeInfo";
 import { useAiCard } from "@/components/AiContext";
-import { etTimeLabel } from "@shared/etTime";
+import { readAtChip, readAtText } from "@shared/signalsCompact";
 
 type EnvDriver = {
   key: string;
@@ -67,7 +67,7 @@ export default function TradeEnvironmentStrip() {
   // Copy for AI (straight alpha, owner 2026-12-08): the state, the hand-set index and every driver.
   useAiCard(data ? {
     id: "shell-trade-environment", order: 2, title: "Trade environment strip (above every tab; heuristic composite)",
-    read: (STATE_STYLE[data.state] ?? STATE_STYLE.UNAVAILABLE).label, readAt: data.asOf ? etTimeLabel(data.asOf) : null,
+    read: (STATE_STYLE[data.state] ?? STATE_STYLE.UNAVAILABLE).label, readAt: readAtText(data.asOf),
     states: data.degraded ? ["degraded: some drivers unavailable, the index is a lower bound"] : [],
     figures: [{ label: "Heuristic convexity index (hand-set points, not fitted to outcomes)", value: `${data.score}/100${data.degraded ? "+" : ""}`, tag: "rule of thumb" },
       ...data.drivers.map((d) => ({ label: d.label, value: d.dataState === "unavailable" ? "n/a" : `+${d.points}/${d.max}` }))],
@@ -106,6 +106,7 @@ export default function TradeEnvironmentStrip() {
         )}
         {/* Straight alpha (owner, 2026-12-08): the state chip alone. The hand-set index (a number from fixed points,
             not fitted to outcomes) and its sentence are in the Details, with the drivers. */}
+        {readAtChip(data.asOf) && <span className="shrink-0 font-mono text-[11px] text-muted-foreground" data-testid="trade-environment-read-at">{readAtChip(data.asOf)}</span>}
         <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{open ? "Hide details" : "Details"}</span>
         {open ? (
           <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

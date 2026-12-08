@@ -10,6 +10,31 @@ import type { MorningRow, MorningSheet } from "./morningSheet";
 import type { VixLine } from "./vixLine";
 import type { IntoCloseRead } from "./intoClose";
 
+import { etTimeLabel } from "./etTime";
+import { etDate } from "./exchangeCalendar";
+import { fullDate } from "./fullDate";
+
+/**
+ * When a card's data was read, in view (owner: every card shows its read time): "read 5:33 AM ET", with the full
+ * date when it is not today in New York ("read 4:00 PM ET on Dec 7, 2026"). `verb` is "fetched" where the time is
+ * when the page got the reply rather than the quote's own time. Empty when no time was given.
+ */
+export function readAtChip(at: number | string | null | undefined, nowMs: number = Date.now(), verb: "read" | "fetched" = "read"): string {
+  // Epoch seconds (the regime read's capturedAt), epoch milliseconds or an ISO string.
+  const ms = typeof at === "string" ? Date.parse(at) : at != null && at > 0 && at < 1e12 ? at * 1000 : at;
+  if (ms == null || !Number.isFinite(ms) || ms <= 0) return "";
+  const t = etTimeLabel(ms);
+  if (!t) return "";
+  const day = etDate(ms);
+  return `${verb} ${t}${day !== etDate(nowMs) ? ` on ${fullDate(day)}` : ""}`;
+}
+
+/** The same time for the AI text: "5:33 AM ET", with the full date when it is not today. */
+export function readAtText(at: number | string | null | undefined, nowMs: number = Date.now()): string | null {
+  const c = readAtChip(at, nowMs);
+  return c ? c.replace(/^read /, "") : null;
+}
+
 const n0 = (n: number) => Math.round(n).toLocaleString("en-US");
 const clock = (min: number) => {
   const h = Math.floor(min / 60), m = min % 60;
@@ -83,7 +108,8 @@ export function recordSummaryChip(current: RecordPartLike | null | undefined, ea
   const sessions = `${n} ${n === 1 ? "session" : "sessions"}`;
   const which = p === current ? "" : " (other measure)";
   if (!t || t.touches === 0) return `Record: none reached · ${sessions}${which}`;
-  const few = (current?.record.total?.touches ?? 0) < minTouches ? " (too few)" : "";
+  // "Too few" is said of today's measure only, so it is not put on a chip that shows the other one.
+  const few = p === current && (current?.record.total?.touches ?? 0) < minTouches ? " (too few)" : "";
   return `Record: ${t.touches} reached · ${t.held} held · ${t.broke} broke · ${t.neither} neither${t.ungraded ? ` · ${t.ungraded} not graded` : ""} · ${sessions}${which}${few}`;
 }
 
@@ -117,6 +143,21 @@ export function vixShortLine(l: VixLine): string {
   if (l.state === "ok" && l.vix != null && l.low != null && l.high != null) return `VIX ${l.vix.toFixed(2)} · 1-day band ${l.low.toFixed(2)}–${l.high.toFixed(2)}`;
   if (l.state === "no_range" && l.vix != null) return `VIX ${l.vix.toFixed(2)} · no 1-day band`;
   return l.sentence;
+}
+
+/**
+ * The Into-the-close card's state chip, when the card's own lines leave a state unsaid (review of #351): a magnet
+ * with no priced move read ("priced move not read"), a closed session whose close is not saved yet, a session not
+ * in the record, and a saved row that could not be read. Null when the card's lines already say it.
+ */
+export function intoCloseStateChip(r: Pick<IntoCloseRead, "state" | "read" | "inside" | "number">, savedRowFailed = false): string | null {
+  if (r.state === "live" && r.inside === null && r.number) return "priced move not read";
+  if (r.state === "closed") {
+    if (savedRowFailed) return "saved row not read";
+    if (/The close is not saved yet/.test(r.read)) return "close not saved yet";
+    if (/not in the record/.test(r.read)) return "not in the record";
+  }
+  return null;
 }
 
 /** The Into-the-close quiet line, short: "Into-close read at 3:00 PM"; on a day with no session, that. */

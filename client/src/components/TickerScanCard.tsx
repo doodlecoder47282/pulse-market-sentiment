@@ -15,7 +15,7 @@ import DataStateChip, { dataStateChipView } from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
 import { useTickers } from "@/components/TickerContext";
 import { tickerSpelling } from "@shared/tickerFlow";
-import { etTimeLabel } from "@shared/etTime";
+import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { Search } from "lucide-react";
 
 interface Section { dataState: string; reason: string | null }
@@ -76,7 +76,8 @@ export default function TickerScanCard() {
   });
   const d = q.data;
   const submit = () => { const s = draft.trim().toUpperCase().replace(/^\$/, ""); if (/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)) { setSymbol(s); setDraft(""); } };
-  const chartSym = tickerSpelling(draft);
+  // With the box empty, Chart opens the ticker already scanned here (review of #351).
+  const chartSym = tickerSpelling(draft) || (symbol ? tickerSpelling(symbol) : "");
   const openChart = () => { if (chartSym) { focusChart(chartSym); setDraft(""); } };
 
   // Everything the card used to print under its tables (the method notes, the volume notes, the server's note)
@@ -100,13 +101,14 @@ export default function TickerScanCard() {
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-amber-400" />
             <CardTitle className="text-sm font-semibold tracking-tight">Look up a ticker</CardTitle>
-            {d && <span className="font-mono text-[11px] text-muted-foreground" title={d.instrument.description ?? undefined}>{d.symbol} · {d.session}</span>}
+            {d && <span className="font-mono text-[11px] text-muted-foreground" title={d.instrument.description ?? undefined} data-testid="ticker-scan-read-at">{d.symbol} · {d.session} · {readAtChip(d.asOf)}</span>}
           </div>
-          <form className="flex w-full items-center gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <form className="flex w-full items-center gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); openChart(); }}>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={symbol || "NVDA"} aria-label="ticker" autoCapitalize="characters"
               className="min-h-[44px] w-full min-w-0 flex-1 rounded-md border border-border/60 bg-background px-3 font-mono text-sm uppercase sm:min-h-[36px] sm:w-28 sm:flex-none" data-testid="ticker-scan-input" maxLength={10} />
-            <button type="button" onClick={openChart} disabled={!chartSym} className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50 sm:min-h-[36px]" data-testid="ticker-lookup-go" title="Open it on the Chart tab">Chart</button>
-            <button type="submit" className="min-h-[44px] rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300 sm:min-h-[36px] sm:px-3" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
+            {/* Enter opens the ticker on the Chart tab, as the "Look up a ticker" box did on main; Scan is the second action. */}
+            <button type="submit" disabled={!chartSym} className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50 sm:min-h-[36px]" data-testid="ticker-lookup-go" title="Open it on the Chart tab">Chart</button>
+            <button type="button" onClick={submit} className="min-h-[44px] rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300 sm:min-h-[36px] sm:px-3" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
           </form>
         </div>
       </CardHeader>
@@ -187,7 +189,7 @@ export default function TickerScanCard() {
         <CardDetails id="ticker-scan" lines={details} ai={{
           title: "Look up a ticker", order: 70,
           read: d ? `${d.symbol}${d.instrument.description ? ` (${d.instrument.description})` : ""}: last ${px(d.quote.last)} (${pct(d.quote.changePct)}), call wall ${px(d.structure.callWall)}, gamma flip ${px(d.structure.gammaFlip)}, put wall ${px(d.structure.putWall)}` : symbol ? `${symbol}: ${q.isLoading ? "scanning" : q.isError ? "scan unavailable" : "no reply"}` : "no ticker scanned yet",
-          readAt: d ? `${etTimeLabel(d.asOf)}` : null,
+          readAt: d ? readAtText(d.asOf) : null,
           states: [d ? `session ${d.session}` : null, ...sectionStates].filter((x): x is string => !!x),
           figures: d ? [
             { label: "Last", value: px(d.quote.last) }, { label: "Change", value: pct(d.quote.changePct) },

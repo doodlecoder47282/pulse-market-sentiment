@@ -19,7 +19,7 @@ import { etDate } from "@shared/exchangeCalendar";
 import { preopenIsLastSession } from "@shared/todayPlan";
 import { lastGoodText } from "@shared/snipr";
 import { closeClock, intoClose, CLOSE_MAGNET_NAME, type IntoCloseRecord, type IntoCloseRow } from "@shared/intoClose";
-import { intoCloseLineChip } from "@shared/signalsCompact";
+import { intoCloseLineChip, intoCloseStateChip } from "@shared/signalsCompact";
 import { etTimeLabel } from "@shared/etTime";
 import CardDetails from "@/components/CardDetails";
 
@@ -98,6 +98,7 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
   // the height it is going to have (so the Signals card under it moves little when the read lands) and says so; it names no level. A saved row that could not be read is said as that, never as "no row".
   const waiting = r.state === "closed" ? v.isLoading : q.isLoading;
   const read = r.state === "closed" && v.isError ? "The session has closed. Today's saved row could not be read, so the close is not set against the magnet here." : r.read;
+  const stateChip = intoCloseStateChip(r, r.state === "closed" && v.isError);
   const record = v.isLoading ? "Record: being read." : v.isError ? "Record: could not be read." : v.data && !v.data.kept ? "Record: none is kept in this edition." : r.record;
   return (
     <section className="bc-surface bc-card bc-close" data-testid={`${testId}-card`} data-card={`${testId}-card`} data-state={waiting ? "loading" : r.state} aria-label="Into the close">
@@ -139,13 +140,14 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
           {/* The read repeats the headline and the line under it when there is one; then only its first sentence
               stands here when there is none. The whole read is in the Details. */}
           {!r.sub && <p className="bc-close-read" data-testid={`${testId}-read`} title={read}>{firstSentence(read)}</p>}
+          {stateChip && <p className="mt-1"><span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] text-amber-300" data-testid={`${testId}-state-chip`}>{stateChip}</span></p>}
         </>
       )}
       {/* Straight alpha (owner, 2026-12-08): the full read, the band's note, the limit, the caveat and the record
           are in the card's one Details, word for word. */}
       <CardDetails id={`${testId}-card`} className="mt-2" lines={waiting ? [record] : [read, r.bandNote, r.limit, r.caveat, record]} ai={{
         title: "Into the close", order: 5, read: waiting ? "being read" : [r.headline, r.number, r.sub, r.band].filter(Boolean).join(" · "),
-        readAt: etTimeLabel(nowMs), states: [r.clock, waiting ? "loading" : r.state === "live_not_current" ? "data not current" : r.state === "closed" ? "closed" : null].filter((x): x is string => !!x),
+        readAt: etTimeLabel(nowMs), states: [r.clock, waiting ? "loading" : r.state === "live_not_current" ? "data not current" : r.state === "closed" ? "closed" : null, waiting ? null : stateChip].filter((x): x is string => !!x),
       }} />
     </section>
   );
