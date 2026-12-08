@@ -194,13 +194,22 @@ export default function LiveOdteTracker() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/odte-tracker"] }),
   });
 
+  // The tracker's states that draw no table register here, so the tab's "Copy for AI" text says what the card
+  // showed (idle outside the session, not loaded, collapsed) rather than calling it unread. The full view
+  // registers itself (LiveTrackerView).
+  useAiCard(isLoading ? null
+    : error || !data ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: "Unable to load 0DTE tracker.", states: ["unavailable"] }
+    : !data.connected ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: data.note ?? "Connect Schwab to stream live 0DTE contracts.", states: ["not streaming"] }
+    : collapsed ? { id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · collapsed`, read: `${data.tracked.filter((t) => t.status === "active").length} armed; ${data.contracts.filter((c) => c.buyFlag).length} buy flags.`, readAt: etTimeLabel(data.asOf) }
+    : null);
+
   if (isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
 
   if (error || !data) {
     return (
-      <Card className="border-amber-500/30 bg-amber-500/5">
+      <Card className="border-amber-500/30 bg-amber-500/5" data-card="heat-tracker">
         <CardContent className="pt-6 text-sm text-amber-400">
           Unable to load 0DTE tracker.
         </CardContent>
@@ -210,7 +219,7 @@ export default function LiveOdteTracker() {
 
   if (!data.connected) {
     return (
-      <Card className="border-amber-500/30 bg-amber-500/5">
+      <Card className="border-amber-500/30 bg-amber-500/5" data-card="heat-tracker">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Radio className="h-4 w-4 text-amber-500" />Live 0DTE Tracker

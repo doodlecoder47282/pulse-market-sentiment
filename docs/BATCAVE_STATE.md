@@ -3853,5 +3853,13 @@ Open owner decisions:
   and in the tab's "Copy for AI" text. Rule and pattern: docs/MASTER_FIX_LIST.md, section of that date.
 - Evidence and tests: tests/quant/ai-context.test.ts; CI Part C word budget (40 per card at 390 px) in
   tests/ux/phone-layout-scan.mjs, measured on the base build too. Result in the pull request.
+- Second pass (CI run 48000086343 failed Part C): the map header (41 words) and the path to the close (131) brought
+  under 40 (states as chips, expiry as "exp Dec 8" with the full date in Details, the edit button an icon, the
+  0DTE map's chips, settle line and long state lines moved into its Details). "Copy for AI" read 0 characters in
+  CI because the sample edition is served over plain http on the runner's address: not a secure context, so the
+  page has no navigator.clipboard and the check could not read the clipboard back. The button copies through the
+  copy command there and now keeps the copied text and the path on itself (data-ai-copied, data-ai-path), which
+  the scan reads. The header's wall sentences were corrected against server/heatseeker.ts (net GEX, its side of
+  zero, the 5/7/10% window).
 - Risks: not seen on a real phone or with live prices; CI draws the sample edition only.
 - Next step: apply the same pattern to Signals.

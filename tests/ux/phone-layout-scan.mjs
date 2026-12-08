@@ -294,7 +294,8 @@ try {
 // not counted; the data grids, tables and charts marked data-word-budget="data" are not counted either. Tokens
 // with numbers are printed beside the words. Gate: head at 390 px. Also measured: head at 1232 px, and the base
 // build (BASE_DEMO, origin/main) at both widths when it is served, for the before and after; screenshots of each.
-// The Copy for AI button is pressed at 390 px and its text read back from the clipboard: every card must be in it.
+// The Copy for AI button is pressed at 390 px and the text it copied is read back (from the button, and from the
+// clipboard too where the page is secure enough to allow it): every card on screen must be in it.
 async function heatCards(vp, server, tag) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
@@ -342,15 +343,26 @@ async function heatCards(vp, server, tag) {
   const rows = m.cards.map((c, i) => ({ id: c.id || `card-${i + 1} "${c.text.slice(0, 32)}"`, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.screenshot({ path: `${OUT}/24-heatseeker-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
-  let copied = null;
+  // The sample edition is served on the runner's address over plain http, which is not a secure context: the
+  // browser offers no navigator.clipboard there, so the button copies with the older copy command and a script
+  // cannot read the clipboard back (run 48000086343 read "0 characters" for that reason). The button keeps the
+  // text it copied and how (data-ai-copied, data-ai-path); that is what is checked, and when the clipboard can be
+  // read (a secure page) it must hold the same text.
+  let copied = null, copy = null;
   const btn = p.locator('[data-testid="ai-context-copy-heatseeker"]').first();
   if (await btn.count().catch(() => 0)) {
     await btn.click({ timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(800);
-    copied = await p.evaluate(() => navigator.clipboard.readText().catch(() => null)).catch(() => null);
+    copy = await p.evaluate(async () => {
+      const el = document.querySelector('[data-testid="ai-context-copy-heatseeker"]');
+      let clip = null;
+      try { clip = window.isSecureContext && navigator.clipboard ? await navigator.clipboard.readText() : null; } catch { clip = null; }
+      return { dom: el ? el.getAttribute("data-ai-copied") : null, path: el ? el.getAttribute("data-ai-path") : null, label: el ? el.textContent.trim() : null, secure: window.isSecureContext, clip };
+    }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
+    copied = copy.dom ?? null;
   }
   await ctx.close();
-  return { rows, outside: Math.max(0, wordCount(m.panelText) - cardWords), panelWords: wordCount(m.panelText), overflowX: m.overflowX, copied };
+  return { rows, outside: Math.max(0, wordCount(m.panelText) - cardWords), panelWords: wordCount(m.panelText), overflowX: m.overflowX, copied, copy };
 }
 const wordRows = {};
 try {
@@ -375,8 +387,10 @@ try {
       const ids = { "heat-header": "## Map header", "heat-grid": "## Greek heatmap", "heat-bands": "## Level bands", "heat-profile": "## Greek profile", "heat-sticky": "## Sticky zones", "odte-forward": "## Path to the close", "heat-depth-skew-flow": "## Depth · Skew · Flow", "heat-tracker": "## Live 0DTE tracker" };
       const shownIds = r.rows.map((x) => x.id).filter((id) => ids[id]);
       const missing = shownIds.filter((id) => !t.includes(ids[id]));
-      const okC = t.length > 500 && missing.length === 0 && /Details \(closed on screen\):/.test(t) && /calls no AI/.test(t);
-      console.log(`${okC ? "PASS" : "FAIL"} heatseeker Copy for AI at 390px: ${t.length} characters, ${(t.match(/^## /gm) || []).length} cards, missing ${JSON.stringify(missing)}`);
+      const c = r.copy || {};
+      const clipOk = c.clip == null || c.clip === t;
+      const okC = t.length > 500 && missing.length === 0 && /Details \(closed on screen\):/.test(t) && /calls no AI/.test(t) && (c.path === "clipboard" || c.path === "copy-command") && clipOk;
+      console.log(`${okC ? "PASS" : "FAIL"} heatseeker Copy for AI at 390px: ${t.length} characters, ${(t.match(/^## /gm) || []).length} cards, missing ${JSON.stringify(missing)}, copied by ${c.path ?? "nothing"} (button reads "${c.label ?? ""}"), secure page ${c.secure ?? "n/a"}, clipboard ${c.clip == null ? "not readable here" : c.clip === t ? "holds the same text" : "differs"}${c.error ? `, error ${c.error}` : ""}`);
       if (!okC) failed = true;
       writeFileSync(`${OUT}/24-heatseeker-ai-context.txt`, t);
     }

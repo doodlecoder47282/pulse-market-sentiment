@@ -76,6 +76,12 @@ test("wiring: the shared pieces exist and copy only to the clipboard", () => {
   assert.match(ai, /navigator\.clipboard\.writeText\(text\)/);
   assert.doesNotMatch(ai, /fetch\(|apiRequest|anthropic|openai/i, "the button builds text and copies it; nothing is sent");
   assert.match(ai, /"Copy for AI"/);
+  // A plain-http page has no navigator.clipboard: the copy command is the fallback, and the button keeps the text
+  // it copied and how, which the phone scan reads (CI serves the sample edition over http on the runner's address).
+  assert.match(ai, /document\.execCommand\("copy"\)/);
+  assert.match(ai, /data-ai-copied=\{copied\?\.text\}/);
+  assert.match(ai, /data-ai-path=\{copied\?\.path\}/);
+  assert.match(src("tests/ux/phone-layout-scan.mjs"), /getAttribute\("data-ai-copied"\)/);
   assert.match(ai, /formatAiContext\(/);
 });
 
@@ -106,7 +112,14 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   ]) assert.ok(h.includes(s), s);
   // Honest states stay on screen as chips.
   assert.match(h, /data-testid="heatseeker-oi-flag">\{oiFlag\}</);
-  assert.match(h, /data-testid="heatseeker-sign-fragile">sign depends on assumption</);
+  assert.match(h, /data-testid="heatseeker-sign-fragile" title="[^"]+">sign assumption-dependent</);
+  // Expiry chips are dates, not ISO strings; the full date is in Details and the AI text (owner, 2026-12-06).
+  assert.match(h, /\{`\$\{symbol\} · \$\{dte\}DTE · exp \$\{shortDate\(expiry\)\}`\}/);
+  assert.match(h, /`Expiry \$\{fullDate\(expiry\)\} \(\$\{dte\}DTE\)\.`/);
+  const o = src("client/src/components/OdteForward.tsx");
+  assert.match(o, /\{`\$\{data\.symbol\} · exp \$\{shortDate\(data\.expiry\)\} · \$\{sessionChip\}`\}/);
+  assert.match(o, /data-testid="odte-chain-stale">chain stale</);
+  assert.match(o, /`Expiry \$\{fullDate\(data\.expiry\)\}; \$\{sessionWords\}/);
   assert.match(h, /data-testid="pivot-bands-degraded">volume-only</);
   assert.match(h, /<DataAgeChip /);
   assert.match(h, /<LivenessBadge /);
@@ -119,4 +132,16 @@ test("the phone scan budgets words per Heatseeker card with every Details closed
   assert.match(scan, /heatseeker card words at \$\{vp\.width\}px/);
   assert.match(src(".github/workflows/quant-fixes.yml"), /heatseeker card words at 390px, word budget/, "CI fails when the budget check did not run");
   assert.match(scan, /word budget \$\{CARD_WORD_BUDGET\}/);
+});
+
+test("the header's wall sentences follow the server: net GEX, its side of zero, the display window", () => {
+  const srv = src("server/heatseeker.ts");
+  assert.match(srv, /const windowPct = dte <= 1 \? 5 : dte <= 14 \? 7 : 10;/);
+  assert.match(srv, /if \(s\.strike >= spot && s\.netGex > callWallVal\)/);
+  assert.match(srv, /if \(s\.strike <= spot && s\.netGex < putWallVal\)/);
+  assert.match(srv, /let callWallVal = 0;\s*let putWallVal = 0;/);
+  const h = src("client/src/components/Heatseeker.tsx");
+  assert.match(h, /the strike at or above the price with the largest net GEX above zero \(call minus put gamma exposure on open interest, \$ per 1% move\), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond\. None is named when no strike there is above zero\. Not the Signals ceiling\./);
+  assert.match(h, /the strike at or below the price with the most negative net GEX, among the same strikes\. None is named when no strike there is below zero\. Not the Signals floor\./);
+  assert.doesNotMatch(h, /largest calming strike at or above the price on open interest/);
 });

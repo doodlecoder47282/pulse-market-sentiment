@@ -53,13 +53,16 @@ export function useAiCard(card: AiCardContext | null): void {
   const reg = useContext(Ctx);
   const key = card ? JSON.stringify(card) : "";
   const idRef = useRef<string | null>(null);
+  // The entry this hook wrote: it removes only its own, so a parent that stops registering a card in the same
+  // render a child starts registering it (child effects run first) does not delete the child's entry.
+  const mine = useRef<AiCardContext | null>(null);
   useEffect(() => {
     if (!reg) return;
-    if (idRef.current && (!card || idRef.current !== card.id)) reg.cards.delete(idRef.current);
-    if (card) { reg.cards.set(card.id, card); idRef.current = card.id; } else idRef.current = null;
+    if (idRef.current && (!card || idRef.current !== card.id) && reg.cards.get(idRef.current) === mine.current) reg.cards.delete(idRef.current);
+    if (card) { reg.cards.set(card.id, card); idRef.current = card.id; mine.current = card; } else { idRef.current = null; mine.current = null; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reg, key]);
-  useEffect(() => () => { if (reg && idRef.current) reg.cards.delete(idRef.current); }, [reg]);
+  useEffect(() => () => { if (reg && idRef.current && reg.cards.get(idRef.current) === mine.current) reg.cards.delete(idRef.current); }, [reg]);
 }
 
 /** The tab's text as it would be copied now (also used by the copy button). */
@@ -72,19 +75,29 @@ export function useAiContextText(): () => string {
   }, [reg]);
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+/** How the text reached the clipboard: the Clipboard API (secure pages: https, localhost), the older copy command
+ *  (plain-http pages, where the browser does not offer navigator.clipboard), or neither. */
+type CopyPath = "clipboard" | "copy-command" | "none";
+
+async function copyText(text: string): Promise<CopyPath> {
+  try { await navigator.clipboard.writeText(text); return "clipboard"; } catch { /* fall through */ }
   try {
     const ta = document.createElement("textarea");
     ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok;
-  } catch { return false; }
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok ? "copy-command" : "none";
+  } catch { return "none"; }
 }
 
+/**
+ * The button also keeps the last text it copied on itself (data-ai-copied) and how it copied it (data-ai-path).
+ * A page served over plain http (the CI sample edition on the runner's address, or the app on a home network)
+ * is not a secure context, so the browser offers no navigator.clipboard there: the copy goes through the older
+ * copy command, and a script cannot read the clipboard back. The phone scan reads the copied text from here.
+ */
 export function AiContextButton({ testId, className = "" }: { testId: string; className?: string }) {
   const build = useAiContextText();
   const [state, setState] = useState<"ok" | "fail" | null>(null);
-  const [chars, setChars] = useState<number | null>(null);
+  const [copied, setCopied] = useState<{ text: string; path: CopyPath } | null>(null);
   useEffect(() => {
     if (!state) return;
     const t = setTimeout(() => setState(null), 4000);
@@ -92,15 +105,18 @@ export function AiContextButton({ testId, className = "" }: { testId: string; cl
   }, [state]);
   const onCopy = async () => {
     const text = build();
-    setChars(text.length);
-    setState((await copyText(text)) ? "ok" : "fail");
+    const path = await copyText(text);
+    setCopied({ text, path });
+    setState(path !== "none" ? "ok" : "fail");
   };
   return (
     <button
       type="button"
       onClick={onCopy}
       data-testid={testId}
-      data-ai-chars={chars ?? undefined}
+      data-ai-chars={copied ? copied.text.length : undefined}
+      data-ai-path={copied?.path}
+      data-ai-copied={copied?.text}
       title="Copies every card on this tab, with what its Details hold, as text for your own AI. The desk calls no AI."
       className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-border/40 bg-card/40 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground ${className}`}
     >

@@ -2,6 +2,8 @@ import { SlowNote } from "@/components/ui/panel-skeleton";
 import { expiryQuickPicks } from "@shared/opexDay";
 import { etDate } from "@shared/exchangeCalendar";
 import { etTimeLabel } from "@shared/etTime";
+import { shortDate } from "@shared/barDates";
+import { fullDate } from "@shared/fullDate";
 import { labelLanes } from "@shared/chartLabels";
 import EdgeInfo, { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
@@ -48,7 +50,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import { Activity, AlertTriangle, Crosshair, Flame, Target, TrendingDown, TrendingUp } from "lucide-react";
+import { Activity, AlertTriangle, Crosshair, Flame, Pencil, Target, TrendingDown, TrendingUp } from "lucide-react";
 import LiveOdteTracker from "./LiveOdteTracker";
 import DepthSkewFlow from "./DepthSkewFlow";
 import UnavailablePanel from "./UnavailablePanel";
@@ -658,7 +660,7 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <Crosshair className="h-4 w-4 text-primary" />
           Level bands
-          <span className="font-mono text-[12px] font-normal text-muted-foreground">{dte === 0 ? "0DTE" : `${dte}DTE`} · {expiry}</span>
+          <span className="font-mono text-[12px] font-normal text-muted-foreground" title={`expiry ${fullDate(expiry)}`}>{`${dte === 0 ? "0DTE" : `${dte}DTE`} · exp ${shortDate(expiry)}`}</span>
           {degraded && (
             <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] font-normal text-amber-300" data-testid="pivot-bands-degraded">volume-only</span>
           )}
@@ -921,8 +923,12 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     `${gexLabel}: ${gexValue}.`,
     `${dexStatLabel(totals.dexState, totals.dexCoverage)}: ${dexValue}.`,
     `Net Vanna ($ per vol pt, ±window): ${vannaValue}. Net Charm ($ per day, ±window): ${charmValue}.`,
-    totals.callWall !== null && `Largest calming level above ${totals.callWall.toFixed(0)}: the largest calming strike at or above the price on open interest. Not the Signals ceiling.`,
-    totals.putWall !== null && `Largest bigger-swing level below ${totals.putWall.toFixed(0)}: the strike with the most move-adding positioning at or below the price. Not the Signals floor.`,
+    `Expiry ${fullDate(expiry)} (${dte}DTE).`,
+    // Checked against server/heatseeker.ts (buildHeatseeker, "Totals, walls, zero gamma"): each wall is read from
+    // the strike's net GEX (call minus put gamma exposure on open interest, $ per 1% move), only among the strikes
+    // kept in the display window, and only on its side of zero; none when no strike qualifies.
+    totals.callWall !== null && `Largest calming level above ${totals.callWall.toFixed(0)}: the strike at or above the price with the largest net GEX above zero (call minus put gamma exposure on open interest, $ per 1% move), among strikes within 5% of the price for an expiry today or tomorrow, 7% up to two weeks out and 10% beyond. None is named when no strike there is above zero. Not the Signals ceiling.`,
+    totals.putWall !== null && `Largest bigger-swing level below ${totals.putWall.toFixed(0)}: the strike at or below the price with the most negative net GEX, among the same strikes. None is named when no strike there is below zero. Not the Signals floor.`,
     turning?.line,
     data.sharedTurningPoint && totals.zeroGamma != null && Math.round(totals.zeroGamma) !== Math.round(data.sharedTurningPoint.value) &&
       `The header shows the Signals card's turning point. This tab's own separate read of the same expiry works out to ${totals.zeroGamma.toFixed(0)}${totals.zeroGammaInValley ? " (flat zone, level approximate)" : ""}.`,
@@ -937,7 +943,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     weighting?.label && `Gamma weighting on this tab: ${weighting.label} (${WEIGHTING_DIFFERS_TEXT}).${weighting.detail ? ` ${weighting.detail}` : ""}`,
   ]);
   useAiCard({
-    id: "heat-header", order: 10, title: `Map header · ${symbol} · ${dte}DTE · exp ${expiry}`,
+    id: "heat-header", order: 10, title: `Map header · ${symbol} · ${dte}DTE · exp ${fullDate(expiry)}`,
     read: `${symbol} ${Number.isFinite(spot) && spot > 0 ? spot.toFixed(2) : "price not read"}. Calming above ${totals.callWall ?? "n/a"}; turning point ${turning ? `${turning.value.toFixed(0)} (${turning.tag})` : "n/a"}; bigger-swing below ${totals.putWall ?? "n/a"}.`,
     readAt: tickTime,
     states: cleanLines([(data as any).chainStale ? "chain stale" : null, (data as any).chainLastSession ? "last session's chain" : null, oiFlag, signFragile ? "sign depends on the dealer assumption" : null, dexTag ? `net DEX ${dexTag}` : null, gexFlat ? "net GEX flat at the price" : null]),
@@ -962,9 +968,9 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <LivenessBadge feedName="heatseeker" value={spot} stale={(data as any).chainStale ?? null} lastSession={(data as any).chainLastSession ?? null} asOfMs={(data as any).chainAsOfMs ?? null} />
             <DataAgeChip asOfMs={(data as any).chainAsOfMs ?? null} stale={(data as any).chainStale ?? null} lastSession={(data as any).chainLastSession ?? null} maxAgeMs={(data as any).chainMaxAgeMs ?? null} label="chain" />
-            <span className="font-mono">{symbol} · {dte}DTE · exp {expiry}</span>
+            <span className="font-mono" title={`expiry ${fullDate(expiry)}`} data-testid="heatseeker-expiry">{`${symbol} · ${dte}DTE · exp ${shortDate(expiry)}`}</span>
             {oiFlag && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300" data-testid="heatseeker-oi-flag">{oiFlag}</span>}
-            {signFragile && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300" data-testid="heatseeker-sign-fragile">sign depends on assumption</span>}
+            {signFragile && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 font-mono text-[11px] text-amber-300" data-testid="heatseeker-sign-fragile" title="The sign of net GEX at the price changes under another dealer-positioning assumption; the readings under each are in Details.">sign assumption-dependent</span>}
             <EdgeInfo id="heatseeker-map" className="ml-auto h-6 w-6" />
           </div>
           <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
@@ -996,15 +1002,18 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             <CardDetails id="heat-header" lines={headerDetails} className="min-w-0 flex-1">
               <GammaBasisStamp oiBasis={(data as any).oiBasis ?? null} weighting={(data as any).weighting ?? null} testId="heatseeker-gamma-basis" />
             </CardDetails>
+            {/* A control, not a read: an icon with its name for screen readers and on hover. */}
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="h-11 px-3 text-[11px] font-mono uppercase tracking-wider sm:h-8 sm:px-2"
+              className="h-11 w-11 p-0 sm:h-8 sm:w-8"
               onClick={() => setEditOpen(true)}
+              aria-label="Edit levels"
+              title="Edit levels"
               data-testid="button-edit-levels"
             >
-              Edit levels
+              <Pencil className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </CardContent>

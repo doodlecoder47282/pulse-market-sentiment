@@ -23,6 +23,8 @@ import CardDetails from "@/components/CardDetails";
 import { useAiCard } from "@/components/AiContext";
 import { cleanLines, type AiCardContext } from "@shared/aiContext";
 import { etTimeLabel } from "@shared/etTime";
+import { shortDate } from "@shared/barDates";
+import { fullDate } from "@shared/fullDate";
 import { projectedClose } from "@shared/odteProjection";
 import { forwardFreshness } from "@shared/odteFreshness";
 type BandKey = "p025" | "p10" | "p25" | "p50" | "p75" | "p90" | "p975";
@@ -81,8 +83,8 @@ function fmtUsd(v: number): string {
 }
 
 // ── Straight alpha (owner, 2026-12-08) ───────────────────────────────────────────────────────────────────
-// The panel shows the close range, the chips' values, the three centres of the close, the chart, the level
-// odds, and short state lines. Every sentence that explained them is here, one source for the panel's Details
+// The panel shows the close range with the typical move and the expected high and low, the options and dealer
+// centres of the close, the chart, the level odds, and short state chips (session, chain stale, scorecard n). Every sentence that explained them is here, one source for the panel's Details
 // and for the tab's "Copy for AI" text. Wording and layout only: the numbers are the ones the panel always drew.
 type Proj = ReturnType<typeof projectedClose>;
 type Scorecard = NonNullable<LedgerResp["wienerScorecard"]>;
@@ -110,7 +112,9 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
   const regimeWords = regime === "indeterminate" ? "side of the turning point not determined" : regime === "long_gamma" ? "calmer side: hedging leans against moves" : "bigger-swing side: hedging leans with moves";
   const vp = w.varianceProfile;
   const ic = data.impliedClose;
+  const sessionWords = session.state === "intraday" ? `${session.minutesToClose}m to close` : session.state === "preopen" ? "pre-open, full session" : "closed, next session from the last price";
   const details = cleanLines([
+    `Expiry ${fullDate(data.expiry)}; ${sessionWords}${data.chainStale ? "; chain stale" : ""}.`,
     plain,
     `Side of the turning point: ${regimeWords}.`,
     `Clock: ${vp?.source === "empirical" ? `own profile · ${vp.sessions}d; busiest 5 min ${vp.peakRatio}x flat; bands only` : /unreadable/.test(vp?.note ?? "") ? "flat: stored bars unreadable" : vp ? `flat: ${vp.sessions} of 10 sessions stored` : "flat: even spread"}.`,
@@ -136,7 +140,7 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
       : `Morning odds scorecard: ${sc.days} scored day${sc.days === 1 ? "" : "s"}${sc.tested ? "" : ` of ${sc.minDays} needed: untested`} · touch Brier ${sc.touch.brier ?? "n/a"} vs ${sc.touch.brierBaseRate ?? "n/a"} for always stating the base rate (lower is better). ${sc.touch.buckets.filter((b) => b.n > 0).map((b) => `${Math.round(b.lo * 100)}–${Math.round(b.hi * 100)}%: said ${pct(b.stated ?? 0)}, happened ${pct(b.observed ?? 0)} (n ${b.n})`).join("; ")}`,
   ]);
   const card: AiCardContext = {
-    id: "odte-forward", order: 80, title: `Path to the close · 0DTE Wiener map · ${data.symbol} · exp ${data.expiry}`,
+    id: "odte-forward", order: 80, title: `Path to the close · 0DTE Wiener map · ${data.symbol} · exp ${fullDate(data.expiry)}`,
     read: `Model close (random walk at the priced move): 50% between ${last.p25} and ${last.p75}; 80% between ${last.p10} and ${last.p90}. One typical move to the close ±${w.sigmaToClose}.`,
     readAt: data.chainAsOfMs ? etTimeLabel(data.chainAsOfMs) : null,
     states: cleanLines([data.chainStale ? "chain stale" : null, next ? "market closed: map for the next session" : null, sc && !sc.tested ? `scorecard untested (${sc.days} of ${sc.minDays} days)` : null]),
@@ -441,16 +445,21 @@ export default function OdteForward() {
     );
   }
 
-  const { session, levels, regime } = data;
-  const sessionLabel = session.state === "intraday" ? `${session.minutesToClose}m to close` : session.state === "preopen" ? "pre-open, full session" : "closed, next session from the last price";
+  const { session, regime } = data;
+  // Straight alpha: the session is a one-word chip here; the full wording ("pre-open, full session") is the
+  // first line of the Details and of the AI text.
+  const sessionChip = session.state === "intraday" ? `${session.minutesToClose}m left` : session.state === "preopen" ? "pre-open" : "closed";
   const sc = ledger?.wienerScorecard;
   const lastQ = ok && w!.bands.length ? w!.bands[w!.bands.length - 1].q : null;
+  const ic = data.impliedClose;
 
   return (
     <div className="rounded border border-border bg-card/40 p-3" data-testid="odte-forward-panel" data-card="odte-forward">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-cyan-300">0DTE Wiener map · {w?.horizon === "next_session" ? "next session" : "today"}</span>
-        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">{data.symbol} · exp {data.expiry} · {sessionLabel}{data.chainStale ? " · chain stale" : ""}</span>
+        <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-cyan-300">0DTE Wiener map</span>
+        {w?.horizon === "next_session" && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider text-amber-300" data-testid="odte-next-session">next session</span>}
+        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground" title={`expiry ${fullDate(data.expiry)}`} data-testid="odte-expiry">{`${data.symbol} · exp ${shortDate(data.expiry)} · ${sessionChip}`}</span>
+        {data.chainStale && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider text-amber-300" data-testid="odte-chain-stale">chain stale</span>}
         <AsOfNote asOf={data.chainAsOfMs ?? null} label="chain" />
         <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider ${regime === "indeterminate" ? "border-border text-muted-foreground" : regime === "long_gamma" ? "border-lime-500/40 text-lime-400" : "border-red-500/40 text-red-400"}`} data-testid="odte-regime">
           {regime === "indeterminate" ? "side not determined" : regime === "long_gamma" ? "calmer side" : "bigger-swing side"}
@@ -463,35 +472,31 @@ export default function OdteForward() {
         </div>
       ) : (
         <>
-          {/* The straight read first: where the model puts the close. Every sentence about it is in the Details. */}
+          {/* The straight read first: where the model puts the close, the typical move and the expected high and low
+              left. Clock, expected range, pin, walls and flip, and every sentence about them, are in the Details. */}
           <div className="mb-2 rounded border border-cyan-400/30 bg-cyan-400/5 px-2.5 py-2" data-testid="odte-plain-read">
             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-200">Close range · random walk</div>
             <div className="font-mono text-lg font-semibold tabular-nums text-foreground" data-testid="odte-close-range">
               50%: {lastQ!.p25}–{lastQ!.p75} <span className="text-muted-foreground">·</span> 80%: {lastQ!.p10}–{lastQ!.p90}
             </div>
-          </div>
-          <div className="mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
-            <Chip label="Clock" testId="odte-variance-profile"
-              value={w!.varianceProfile?.source === "empirical" ? `own profile · ${w!.varianceProfile.sessions}d` : "flat"} />
-            <Chip label="Typical move" testId="odte-em-sigma" value={`±${w!.sigmaToClose}`} />
-            <Chip label="Expected high left" testId="odte-exp-high" value={`${w!.expected!.high}`} />
-            <Chip label="Expected low left" testId="odte-exp-low" value={`${w!.expected!.low}`} />
-            <Chip label="Expected range left" testId="odte-exp-range" value={`${w!.expected!.range} pts`} />
-            <Chip label="Pin · walls · flip" testId="odte-walls" value={`${levels.pin ?? "n/a"} · ${levels.putWall ?? "n/a"}–${levels.callWall ?? "n/a"} · ${levels.gammaFlip ?? "n/a"}`} />
+            <div className="font-mono text-[12px] tabular-nums text-muted-foreground">
+              typical move <span className="text-foreground" data-testid="odte-em-sigma">±{w!.sigmaToClose}</span>
+              {w!.expected && <> · high <span className="text-foreground" data-testid="odte-exp-high">{w!.expected.high}</span> · low <span className="text-foreground" data-testid="odte-exp-low">{w!.expected.low}</span> left</>}
+            </div>
           </div>
 
+          {/* Two of the three centres of the close, each with its tag; the random walk's centre is the price by
+              construction and is drawn on the chart. The sentences behind them are in the Details. */}
           {proj && (
-            <div className="mb-2 rounded border border-border/60 p-2 text-[12px]" data-testid="odte-projected-close">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Centre of the close</div>
-              <ul className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 font-mono sm:grid-cols-3">
-                <li data-testid="odte-proj-walk"><span className="text-cyan-300">━ random walk</span> {Math.round(proj.walk)}</li>
-                <li data-testid="odte-proj-implied"><span className="text-amber-300">╌ options chain</span> {proj.implied
-                  ? <>{Math.round(proj.implied.end)} <span className="font-sans text-[11px] text-muted-foreground">priced{proj.implied.withinGrid ? " · no lean readable" : ""}</span></>
-                  : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}</li>
-                <li data-testid="odte-proj-dealer"><span className="text-pink-300">┅ dealer rules</span> {proj.dealer
-                  ? <>{Math.round(proj.dealer.end)} <span className="font-sans text-[11px] text-muted-foreground">rule of thumb</span></>
-                  : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}</li>
-              </ul>
+            <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-[12px]" data-testid="odte-projected-close">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Close centres</span>
+              <span data-testid="odte-proj-implied"><span className="text-amber-300">options</span> {proj.implied
+                ? <>{Math.round(proj.implied.end)} <span className="font-sans text-[11px] text-muted-foreground">priced</span></>
+                : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}</span>
+              <span data-testid="odte-proj-dealer" className={showOverlay ? "" : "opacity-50"}><span className="text-pink-300">dealer</span> {proj.dealer
+                ? <>{Math.round(proj.dealer.end)}</>
+                : <span className="font-sans text-[11px] text-muted-foreground">not drawn</span>}
+                {showOverlay && <> <span className="font-sans text-[11px] text-pink-300/90" data-testid="odte-overlay-note">heuristic</span></>}</span>
             </div>
           )}
           <div
@@ -524,18 +529,26 @@ export default function OdteForward() {
             )}
           </div>
 
+          {/* The two switches (each says its state by its look and aria-pressed / aria-expanded), and the morning odds'
+              record as a chip: the count always beside the score, "untested" until enough days are scored. */}
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setShowLevels((v) => !v)} aria-expanded={showLevels} data-testid="button-toggle-levelmap"
-              className="min-h-[44px] rounded border border-border px-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground">
-              {showLevels ? "Hide level odds" : "Show level odds"}
+              title={showLevels ? "Hide the level odds" : "Show the level odds"}
+              className={`min-h-[44px] rounded border px-3 text-[11px] font-mono uppercase tracking-wider hover:text-foreground ${showLevels ? "border-foreground/40 bg-foreground/10 text-foreground" : "border-border text-muted-foreground"}`}>
+              Level odds
             </button>
             <button type="button" onClick={() => setShowOverlay((v) => !v)} aria-pressed={showOverlay} data-testid="button-toggle-overlay"
-              className="min-h-[44px] rounded border border-border px-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground">
-              {showOverlay ? "Hide dealer line" : "Show dealer line (heuristic)"}
+              title={showOverlay ? "Hide the dealer line (a heuristic)" : "Show the dealer line (a heuristic)"}
+              className={`min-h-[44px] rounded border px-3 text-[11px] font-mono uppercase tracking-wider hover:text-foreground ${showOverlay ? "border-pink-400/50 bg-pink-400/10 text-pink-200" : "border-border text-muted-foreground"}`}>
+              Dealer line
             </button>
-            {showOverlay && (
-              <span className="text-[11px] text-pink-300/90" data-testid="odte-overlay-note">dealer line: rule of thumb, not graded</span>
-            )}
+            <span className={`font-mono text-[11px] ${sc?.tested ? "text-foreground/85" : "text-amber-300/90"}`} data-testid="odte-wiener-scorecard"
+              title="The morning map's touch odds, scored after each close; the full record is in Details.">
+              {!sc ? "scorecard unavailable"
+                : sc.days === 0 ? "untested · n=0"
+                : sc.tested ? `Brier ${sc.touch.brier ?? "n/a"} vs ${sc.touch.brierBaseRate ?? "n/a"} · n=${sc.days}d`
+                : `untested · n=${sc.days}d`}
+            </span>
           </div>
 
           {showLevels && (
@@ -566,29 +579,15 @@ export default function OdteForward() {
             </div>
           )}
 
-          {/* The record: the count always beside the score. The buckets and the rule are in the Details. */}
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[12px]" data-testid="odte-wiener-scorecard">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Morning odds scorecard</span>
-            {!sc ? (
-              <span className="text-muted-foreground">unavailable</span>
-            ) : sc.days === 0 ? (
-              <span className="text-amber-300/90">untested · n=0 days</span>
-            ) : (
-              <span className={sc.tested ? "font-mono text-foreground" : "font-mono text-amber-300/90"}>
-                touch Brier {sc.touch.brier ?? "n/a"} vs {sc.touch.brierBaseRate ?? "n/a"} base · n={sc.days} days{sc.tested ? "" : ` · untested (${sc.minDays} needed)`}
-              </span>
-            )}
-          </div>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[12px]" data-testid="odte-implied-close">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-amber-300/90">Chain's own settle</span>
-            {data.impliedClose?.state === "ok" && data.closeComparison ? (
-              <span className="font-mono text-foreground/85">±{data.impliedClose.sigma} vs walk ±{w!.sigmaToClose} · {Math.round(data.closeComparison.pAboveSpotImplied * 100)}% above price <span className="font-sans text-[11px] text-muted-foreground">priced</span></span>
-            ) : (
-              <span className="text-muted-foreground">not readable: {data.impliedClose?.reason ?? "no chain mids"}. Nothing is drawn in its place.</span>
-            )}
-          </div>
           {fx && (
             <CardDetails id="odte-forward" lines={fx.details} className="mt-2">
+              {/* The chain's own settle, as figures (its sentence is in the lines above). */}
+              <div className="font-mono text-[11px]" data-testid="odte-implied-close">
+                <span className="uppercase tracking-wider text-amber-300/90">Chain's own settle</span>{" "}
+                {ic?.state === "ok" && data.closeComparison
+                  ? <>±{ic.sigma} vs walk ±{w!.sigmaToClose} · {Math.round(data.closeComparison.pAboveSpotImplied * 100)}% above price · priced</>
+                  : <>not readable: {data.impliedClose?.reason ?? "no chain mids"}. Nothing is drawn in its place.</>}
+              </div>
               <div>
                 <div className="font-medium text-foreground/85">How to read this</div>
                 <ul className="mt-1 list-disc space-y-1 pl-4" data-testid="odte-wiener-guide">
@@ -599,16 +598,6 @@ export default function OdteForward() {
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function Chip({ label, value, sub, testId }: { label: string; value: string; sub?: string; testId: string }) {
-  return (
-    <div className="rounded border border-border bg-card/40 px-2 py-1.5">
-      <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="text-xs font-mono text-foreground" data-testid={testId}>{value}</div>
-      {sub && <div className="text-[10px] text-muted-foreground">{sub}</div>}
     </div>
   );
 }

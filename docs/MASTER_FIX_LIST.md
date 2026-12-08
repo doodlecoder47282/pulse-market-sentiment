@@ -1758,3 +1758,6 @@ profile, sticky zones, depth/skew/flow, live 0DTE tracker, path to the close (0D
 OI-state banner and the drill-down note. The inventory and the before-and-after word counts are in the pull request.
 Not changed: the drill-down contract chart (already numbers only, with its own details pane), TabHeadline's look
 (already one line with a tap; it now also registers its text for the AI), the Schwab notice.
+Expiry chips read as dates ("exp Dec 8", the full date in Details and the AI text), not ISO strings. "Copy for AI"
+on a plain-http page (no secure context, so no `navigator.clipboard`) copies with the copy command; the button
+keeps the copied text and how it copied it (`data-ai-copied`, `data-ai-path`) for the phone scan.
