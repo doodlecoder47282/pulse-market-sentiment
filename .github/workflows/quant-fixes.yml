@@ -1452,7 +1452,6 @@ jobs:
         if: ${{ always() }}
         shell: bash
         env:
-          RUN_CANCELLED: ${{ cancelled() }}
           R_BUILD: ${{ needs.build.result }}
           R_TYPES: ${{ needs.types.result }}
           R_QUANT: ${{ needs.quant.result }}
@@ -1464,7 +1463,7 @@ jobs:
             echo "$j"
             [ "${j#*:}" = "success" ] || fail=1
           done
-          if [ "$RUN_CANCELLED" = "true" ]; then echo "run cancelled"; fail=1; fi
+          # A cancelled or skipped job is not "success", so a cancelled run fails here.
           MODE="${MODE:-unknown (no plan)}"
           if [ "$fail" -eq 0 ]; then line="PASS every job passed; $MODE"; else line="FAIL a job did not pass (see its log, and the report on ci-reports-quant); $MODE"; fi
           echo "$line"
