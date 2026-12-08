@@ -18,9 +18,10 @@
 
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
-import { addDays, etDate, nextTradingDay, sessionCloseMs } from "../shared/exchangeCalendar";
+import { addDays, etDate, isRegularSessionOpen, nextTradingDay, sessionOpenMs } from "../shared/exchangeCalendar";
+import { inQuietWindow } from "../shared/engineSchedule";
 import { replaySteps } from "../shared/replayGate";
-import { buildEngineView, type LevelsByHorizon, type RecordByHorizon } from "../shared/engineLive";
+import { buildEngineView, type LevelsByHorizon, type RecordByHorizon, type ReplayStatus } from "../shared/engineLive";
 import { engineRowsToSave, gradeEngineRow, ENGINE_RECORD_GIVE_UP_DAYS, type EngineRecordRow } from "../shared/engineRecord";
 import { ENGINE_RULES_VERSION, type EngineBar, type EngineView, type ReplaySummary } from "../shared/engineTypes";
 import { ENGINE_SYMBOL, ENGINE_VOLUME_SYMBOL, engineBars, historyNote, refreshEngineHistory } from "./engineHistory";
@@ -68,6 +69,7 @@ try {
 let replay: ReplaySummary | null = null;
 let replayRunning = false;
 let lastReplayError: string | null = null;
+let lastSkip: string | null = null;
 let barsCache: { key: string; bars: EngineBar[] } | null = null;
 let viewCache: { at: number; view: EngineView } | null = null;
 let viewInFlight: Promise<EngineView> | null = null;
@@ -94,6 +96,8 @@ function savedReplay(): ReplaySummary | null {
 async function runReplayInBackground(bars: EngineBar[], nowMs: number): Promise<void> {
   if (replayRunning) return;
   replayRunning = true;
+  lastReplayError = null;
+  viewCache = null;
   const wall0 = performance.now();
   let cpu = 0;
   try {
@@ -153,16 +157,33 @@ function recordByHorizon(): RecordByHorizon {
   } catch { return {}; }
 }
 
+/** While the regular session trades: today's high and low so far from a Schwab quote (null when not read or stale). */
+async function sessionRange(nowMs: number): Promise<{ open: boolean; dayHigh: number | null; dayLow: number | null } | null> {
+  if (!isRegularSessionOpen(nowMs)) return null;
+  try {
+    const { getQuotes } = await import("./schwab");
+    const q = (await getQuotes([ENGINE_SYMBOL], { restOnly: true }))[0];
+    const ok = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x > 0;
+    if (!q || q.stale || !ok(q.dayHigh) || !ok(q.dayLow)) return { open: true, dayHigh: null, dayLow: null };
+    const last = ok(q.last) ? q.last : null;
+    return { open: true, dayHigh: Math.max(q.dayHigh, last ?? q.dayHigh), dayLow: Math.min(q.dayLow, last ?? q.dayLow) };
+  } catch {
+    return { open: true, dayHigh: null, dayLow: null };
+  }
+}
+
 async function compose(nowMs: number): Promise<EngineView> {
   const bars = loadBars();
   const rp = savedReplay();
   const { levels, note } = await readLevels();
-  const view = buildEngineView({ bars, replay: rp, levels, levelsNote: note, record: recordByHorizon(), nowMs });
+  const replayStatus: ReplayStatus = rp ? { state: "done", reason: null }
+    : replayRunning ? { state: "running", reason: null }
+    : lastReplayError ? { state: "failed", reason: lastReplayError }
+    : { state: "not_started", reason: lastSkip };
+  const view = buildEngineView({ bars, replay: rp, levels, levelsNote: note, record: recordByHorizon(), nowMs, replayStatus, session: await sessionRange(nowMs) });
   if (view.state === "unavailable") {
     const h = historyNote(ENGINE_SYMBOL);
     view.reason = [view.reason, h ? `bars: ${h}` : null, lastReplayError ? `last history test failed: ${lastReplayError}` : null].filter(Boolean).join("; ");
-  } else if (view.state === "warming" && !replayRunning && lastReplayError) {
-    view.reason = `the history test failed: ${lastReplayError}`;
   }
   return view;
 }
@@ -170,7 +191,7 @@ async function compose(nowMs: number): Promise<EngineView> {
 /** The live answer, held for a minute. */
 export async function getEngineView(nowMs: number = Date.now()): Promise<EngineView> {
   if (editionFromEnv() === "demo") {
-    return { state: "unavailable", reason: "off in the demo edition: its bars are simulated", symbol: "SPX", rules: ENGINE_RULES_VERSION, readAtMs: nowMs, anchorDate: null, anchorClose: null, dataSpan: null, regime: null, horizons: [], terrainLine: null, replay: null, limits: [] };
+    return { state: "unavailable", reason: "off in the demo edition: its bars are simulated", symbol: "SPX", rules: ENGINE_RULES_VERSION, readAtMs: nowMs, anchorDate: null, anchorClose: null, dataSpan: null, regime: null, horizons: [], terrainLine: null, replay: null, replayStatus: { state: "not_started", reason: "off in the demo edition" }, limits: [] };
   }
   if (viewCache && nowMs - viewCache.at < VIEW_CACHE_MS) return viewCache.view;
   if (viewInFlight) return viewInFlight;
@@ -178,12 +199,16 @@ export async function getEngineView(nowMs: number = Date.now()): Promise<EngineV
   return viewInFlight;
 }
 
-/** Save today's rows once, before the first session of the horizon has closed. Never throws. */
+/**
+ * Save the rows for the last settled close once, between that close (the bars hold it only once it has
+ * settled) and the next session's open: never mid-session, when live levels and the day's path so far would
+ * mix with odds stated from the close. A night the server is down is simply missing. Never throws.
+ */
 function saveRecord(view: EngineView, nowMs: number): number {
   if (!ready || view.state !== "ok" || !view.anchorDate) return 0;
   try {
-    const firstClose = sessionCloseMs(nextTradingDay(view.anchorDate));
-    if (firstClose == null || nowMs >= firstClose) return 0;
+    const nextOpen = sessionOpenMs(nextTradingDay(view.anchorDate));
+    if (nextOpen == null || nowMs >= nextOpen || isRegularSessionOpen(nowMs)) return 0;
     const ins = sqlite.prepare(`INSERT OR IGNORE INTO engine_forecast_log (anchor_date, symbol, horizon, rules, target_date, anchor_close, q10, q25, q75, q90, b10, b90, up_level, up_odds, dn_level, dn_odds, method, saved_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     let n = 0;
     sqlite.transaction(() => {
@@ -233,6 +258,10 @@ function gradeRecord(bars: EngineBar[], nowMs: number): number {
 let tickRunning = false;
 async function tick(nowMs: number = Date.now()): Promise<void> {
   if (tickRunning) return;
+  // 9:15 to 10:00 AM Eastern on a trading day: no history asked and no history test run (the first tick
+  // after a restart included); grading and saving need neither, and wait for the next tick.
+  if (inQuietWindow(nowMs)) { lastSkip = "held during the 9:15 to 10:00 AM Eastern quiet window"; return; }
+  lastSkip = null;
   tickRunning = true;
   try {
     await refreshEngineHistory(ENGINE_SYMBOL, nowMs);

@@ -13,9 +13,10 @@ import type { EngineHorizonView, EngineView } from "@shared/engineTypes";
 const HORIZON_DAYS: Record<string, number> = { daily: 1, weekly: 5, monthly: 21, quarterly: 63 };
 const px = (n: number) => Math.round(n).toLocaleString("en-US");
 
+// The words (with their count of days) come from the server: "passing on 2,197 days".
 function testWord(h: EngineHorizonView): { text: string; cls: string } {
-  if (!h.replay.verdictGiven) return { text: "no verdict", cls: "text-muted-foreground" };
-  return h.replay.passes ? { text: "passing", cls: "text-emerald-400" } : { text: "not passing yet", cls: "text-amber-300/90" };
+  const cls = !h.replay.verdictGiven ? "text-muted-foreground" : h.replay.passes ? "text-emerald-400" : "text-amber-300/90";
+  return { text: h.replay.short, cls };
 }
 
 function nearest(h: EngineHorizonView) {
@@ -51,7 +52,9 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
       {isError && <p className="mt-1">The engine could not be read just now.</p>}
       {data && data.state !== "ok" && (
         <p className="mt-1" data-testid="models-engine-reason">
-          {data.state === "warming" ? "The history test is running; the ranges appear when it finishes." : `Not available: ${data.reason ?? "no reason given"}.`}
+          {data.state === "warming"
+            ? `No ranges yet: ${data.reason ?? (data.replayStatus?.state === "running" ? "the history test is running" : "the history test has not run yet")}.`
+            : `Not available: ${data.reason ?? "no reason given"}.`}
         </p>
       )}
       {data?.regime && <p className="mt-1" data-testid="models-engine-regime">{data.regime.line}</p>}
@@ -79,7 +82,7 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
             </div>
           )}
           <details className="mt-1.5">
-            <summary className="cursor-pointer text-[11px]">How the engine is tested, and its limits</summary>
+            <summary className="flex min-h-[24px] cursor-pointer items-center text-[11px]">How the engine is tested, and its limits</summary>
             <div className="mt-1 space-y-1">
               {active && <p>{active.rangeLine}</p>}
               {active && <p>{active.record.line}</p>}

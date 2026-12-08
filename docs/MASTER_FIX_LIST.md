@@ -51,6 +51,19 @@ tagged "in testing" with its history score, until it beats its baseline on histo
 | PE7 | GET /api/models/engine?symbol=SPX, typed by `shared/engineTypes.ts` for the Models chart (feat/models-fractal) to draw later; one row per session per horizon in `engine_forecast_log`, graded from stored bars, no rate under 30. | Built |
 | PE8 | Models tab: "Physics engine (in testing)" block under the lead banner, muted until a horizon passes. | Built; to be seen live |
 
+Independent review of #343 (2026-12-07, late evening), applied on the same branch: before the first history
+test the block says so and shows the server's real state (not started, running, or failed with its reason);
+history asks wait 20 minutes and back off after failures, a short full answer counts as complete, the full
+re-ask is weekly (Saturday 10:00 AM Eastern), and nothing is asked or replayed from 9:15 to 10:00 AM Eastern
+on trading days; the terrain's scored check holds the same recent swing sizes (placebo volume no longer
+"wins") and v1 never applies a terrain exponent; the alarm line states the measured full-procedure rate
+(about 1 in 415 to 440 on simulated days); no verdict under 20 separate stretches (10 per half) and at least
+450 bars before any range; the regime line names the horizons using the alarm's swing size; the history test
+pauses every 250 days (longest step about 22 ms on ten simulated years); the block sits after the model
+view; while the session trades, 1-day odds are hidden and levels today's range reached are marked, and the
+record is saved only between the close and the next open; finish-beyond odds have their own calibration
+test and show only when it passes; every figure carries its replayed tries.
+
 Not built in v1 (spec phases 3 to 5 and 7): similar past stretches, the Bayesian grid and sampler, the grid
 solver, outside-input adjustments, the mixed-process check. Next: read the first real replay at
 /api/models/engine after deploy and record its numbers here.

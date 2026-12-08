@@ -2304,15 +2304,16 @@ export default function ModelsPanel() {
           />
         </ErrorBoundary>
       )}
-      {/* Physics engine, in testing beside the option-priced ranges (SPX only in this first version). */}
-      {symbol === "^GSPC" && (
-        <ErrorBoundary label="Physics engine">
-          <EngineBlock horizon={horizon} />
-        </ErrorBoundary>
-      )}
       {active && (
         <ErrorBoundary label="BATCAVE Model View">
           <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} />
+        </ErrorBoundary>
+      )}
+
+      {/* Physics engine, in testing: after the model view so it reads as secondary (SPX only in this first version). */}
+      {symbol === "^GSPC" && (
+        <ErrorBoundary label="Physics engine">
+          <EngineBlock horizon={horizon} />
         </ErrorBoundary>
       )}
 

@@ -5,27 +5,29 @@
 // rule for equities and index data); no other source is asked. Stored in the existing SQLite database
 // (server/storage.ts) so a restart does not ask Schwab for twenty years again.
 //
-// How much history: Schwab's daily price history is asked for 20 years, then 15, then 10, and the longest
-// answer is kept; the span actually stored is reported with every answer (EngineView.dataSpan). After the
-// first fill, one year is asked once per settled session to add the newest bar. A bar whose high and low do
-// not contain its open and close is dropped, never repaired. Off in the demo edition (simulated bars).
+// How much history: Schwab's daily price history is asked for 20 years (15, then 10, only if a longer ask
+// returns nothing); the span actually stored is reported with every answer (EngineView.dataSpan). The full
+// ask is repeated once a week, Saturday 10:00 AM Eastern; otherwise one year is asked when a new session has
+// settled. Every ask waits 20 minutes after the last, doubling after failures, and nothing is asked from
+// 9:15 to 10:00 AM Eastern on a trading day (shared/engineSchedule.ts). A bar whose high and low do not
+// contain its open and close is dropped, never repaired. Off in the demo edition (simulated bars).
 
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { cleanBars } from "../shared/engineBars";
+import { historyPlan } from "../shared/engineSchedule";
 import { settledThrough } from "./breadthMath";
 import { settledEndDateMs } from "./dailyBarsSettled";
 import type { EngineBar } from "../shared/engineTypes";
 
 export const ENGINE_SYMBOL = "$SPX";
 export const ENGINE_VOLUME_SYMBOL = "SPY";
-/** Years asked for, longest first (Schwab's documented choices for a yearly period). */
+/**
+ * Years asked for, longest first (Schwab's documented choices for a yearly period). The first answer with
+ * bars is kept: a shorter request cannot return more. A shorter one is asked only when a longer one returned
+ * nothing (for example a period Schwab refuses).
+ */
 export const HISTORY_YEARS = [20, 15, 10] as const;
-/** Fewer stored bars than this: ask for the full history again. */
-const FULL_FILL_MIN_BARS = 2000;
-/** A full re-ask at most this often, in case Schwab gave less the first time. */
-const FULL_REFILL_MS = 7 * 86400_000;
-const RETRY_MS = 20 * 60_000;
 
 let ready = false;
 try {
@@ -43,6 +45,7 @@ try {
       checked_ms INTEGER,
       full_ms INTEGER,              -- last full-history request
       years INTEGER,                -- years that request was answered for
+      fails INTEGER NOT NULL DEFAULT 0, -- asks in a row without bars (the wait doubles with each)
       note TEXT
     );
   `);
@@ -51,8 +54,8 @@ try {
   console.warn("[engine] history store init failed:", (e as Error).message);
 }
 
-interface Mark { through: string | null; checked_ms: number | null; full_ms: number | null; years: number | null; note: string | null }
-const markOf = (symbol: string): Mark | null => (sqlite.prepare("SELECT through, checked_ms, full_ms, years, note FROM engine_history_mark WHERE symbol = ?").get(symbol) as Mark | undefined) ?? null;
+interface Mark { through: string | null; checked_ms: number | null; full_ms: number | null; years: number | null; fails: number; note: string | null }
+const markOf = (symbol: string): Mark | null => (sqlite.prepare("SELECT through, checked_ms, full_ms, years, fails, note FROM engine_history_mark WHERE symbol = ?").get(symbol) as Mark | undefined) ?? null;
 
 function store(symbol: string, bars: EngineBar[]): void {
   const ins = sqlite.prepare("INSERT OR REPLACE INTO engine_daily_bars (symbol, date, o, h, l, c, v) VALUES (?,?,?,?,?,?,?)");
@@ -84,10 +87,15 @@ export async function refreshEngineHistory(symbol: string, nowMs: number = Date.
   if (editionFromEnv() === "demo") return out(false, "off in the demo edition: its bars are simulated");
   const expected = settledThrough(nowMs);
   const m = markOf(symbol);
-  const count = (sqlite.prepare("SELECT COUNT(*) AS n FROM engine_daily_bars WHERE symbol = ?").get(symbol) as { n: number }).n;
-  const needFull = count < FULL_FILL_MIN_BARS || !m?.full_ms || nowMs - m.full_ms > FULL_REFILL_MS;
-  if (!needFull && m?.through && m.through >= expected) return out(false, null);
-  if (m?.checked_ms && nowMs - m.checked_ms < RETRY_MS && !(needFull && !m.full_ms)) return out(false, null);
+  // When to ask is decided in shared/engineSchedule.ts (quiet window, growing wait, weekly full re-ask).
+  const plan = historyPlan(m ? { through: m.through, checkedMs: m.checked_ms, fails: m.fails ?? 0, fullMs: m.full_ms } : null, nowMs, expected);
+  if (plan.action === "none") return out(false, null);
+  const needFull = plan.action === "full";
+  const fail = (note: string): RefreshOutcome => {
+    sqlite.prepare("INSERT INTO engine_history_mark (symbol, through, checked_ms, full_ms, years, fails, note) VALUES (?,?,?,?,?,1,?) ON CONFLICT(symbol) DO UPDATE SET checked_ms = excluded.checked_ms, fails = engine_history_mark.fails + 1, note = excluded.note")
+      .run(symbol, m?.through ?? null, nowMs, m?.full_ms ?? null, m?.years ?? null, note);
+    return out(true, note);
+  };
   try {
     const { getPriceHistory } = await import("./schwab");
     const endDateMs = settledEndDateMs(nowMs);
@@ -98,27 +106,20 @@ export async function refreshEngineHistory(symbol: string, nowMs: number = Date.
       const resp = await getPriceHistory(symbol, "year", years, "daily", 1, false, { endDateMs });
       const bars = cleanBars(resp.candles ?? [], expected);
       if (!bars.length) { notes.push(`${years} years: ${resp.reason ?? resp.dataState ?? "no bars"}`); continue; }
-      if (!best || bars.length > best.bars.length) best = { years, bars };
-      // A longer answer is not coming from a shorter request: stop at the first that reaches back far.
-      if (needFull && bars.length >= years * 240) break;
+      best = { years, bars };
+      break;
     }
-    const checked = nowMs;
-    if (!best) {
-      sqlite.prepare("INSERT INTO engine_history_mark (symbol, through, checked_ms, full_ms, years, note) VALUES (?,?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET checked_ms = excluded.checked_ms, note = excluded.note")
-        .run(symbol, m?.through ?? null, checked, m?.full_ms ?? null, m?.years ?? null, `Schwab gave no daily bars (${notes.join("; ")})`);
-      return out(true, `Schwab gave no daily bars (${notes.join("; ")})`);
-    }
+    if (!best) return fail(`Schwab gave no daily bars (${notes.join("; ")})`);
     store(symbol, best.bars);
     const through = best.bars[best.bars.length - 1].date;
     const span = `${best.bars[0].date} to ${through}, ${best.bars.length} bars`;
-    sqlite.prepare("INSERT INTO engine_history_mark (symbol, through, checked_ms, full_ms, years, note) VALUES (?,?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET through = excluded.through, checked_ms = excluded.checked_ms, full_ms = COALESCE(excluded.full_ms, engine_history_mark.full_ms), years = COALESCE(excluded.years, engine_history_mark.years), note = excluded.note")
-      .run(symbol, through, checked, needFull ? checked : null, needFull ? best.years : null, needFull ? `asked ${best.years} years, got ${span}` : `topped up: ${span}`);
-    if (needFull) console.log(`[engine] ${symbol} daily history: asked ${best.years} years, got ${span}`);
+    // A short full answer still counts as a completed full ask: the next one is the weekly re-ask.
+    sqlite.prepare("INSERT INTO engine_history_mark (symbol, through, checked_ms, full_ms, years, fails, note) VALUES (?,?,?,?,?,0,?) ON CONFLICT(symbol) DO UPDATE SET through = excluded.through, checked_ms = excluded.checked_ms, full_ms = COALESCE(excluded.full_ms, engine_history_mark.full_ms), years = COALESCE(excluded.years, engine_history_mark.years), fails = 0, note = excluded.note")
+      .run(symbol, through, nowMs, needFull ? nowMs : null, needFull ? best.years : null, needFull ? `asked ${best.years} years, got ${span}` : `topped up: ${span}`);
+    if (needFull) console.log(`[engine] ${symbol} daily history (${plan.why}): asked ${best.years} years, got ${span}`);
     return out(true, null);
   } catch (e: any) {
-    sqlite.prepare("INSERT INTO engine_history_mark (symbol, checked_ms, note) VALUES (?,?,?) ON CONFLICT(symbol) DO UPDATE SET checked_ms = excluded.checked_ms, note = excluded.note")
-      .run(symbol, nowMs, `fetch failed: ${String(e?.message ?? e).slice(0, 120)}`);
-    return out(true, `fetch failed: ${String(e?.message ?? e).slice(0, 120)}`);
+    return fail(`fetch failed: ${String(e?.message ?? e).slice(0, 120)}`);
   }
 }
 
