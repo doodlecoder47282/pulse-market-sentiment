@@ -14,8 +14,10 @@
 //                   screenshot's chart area is checked for drawn pixels (it came out black on 2026-12-07).
 //   Part A3 (gate)  The nested-horizon Models chart (owner, 2026-12-07) on each view: Today, Week, Month and 3 months
 //                   at 390 and 1232 px (3 months also at 320 and 768), and the years zoom. Each: the envelopes of every
-//                   band drawn (Week two, 3 months four), range boxes, the routes as arrows, no two svg texts over each
-//                   other, nothing under 10 px, arrow and box labels at least 12 px, and drawn pixels in the screenshot.
+//                   band drawn (Week two, 3 months four; a phone draws the zoomed one and the one inside it), range
+//                   boxes, the routes as arrows with no two arrowheads on each other, no two svg texts over each other,
+//                   nothing under 10 px, arrow and box labels at least 12 px, at least 60% of the plot right of NOW on
+//                   a phone, and drawn pixels in the screenshot.
 //                   The years zoom is checked on the sample server's own history (its span printed) and on a fixed
 //                   36-year fixture passed in its place (YEARS_FIXTURE: made-up closes shaped to hold sideways
 //                   stretches, legs and falls, for layout only), which must show boxes, arrows and markers.
@@ -320,6 +322,19 @@ function svgTextCheck(sel) {
     envelopes: q('[data-testid^="batcave-chart-envelope-"]:not([data-testid^="batcave-chart-envelope-tag"])'), tags: Array.from(root.querySelectorAll('[data-testid^="batcave-chart-envelope-tag-"]')).map((t) => (t.textContent || "").replace(/\s+/g, " ").trim()),
     rangeBoxes: q('[data-testid="batcave-chart-range-candle"]'), realCandles: q('[data-testid="batcave-chart-real-candle"]'), legs: q('[data-testid="batcave-chart-route-leg"]'), chop: q('[data-testid="batcave-chart-chop-box"]'),
     yBoxes: q('[data-testid="batcave-years-box"]'), yLegs: q('[data-testid="batcave-years-leg"]'), yTurns: q('[data-testid="batcave-years-turn"]'), yLabels: q('[data-testid="batcave-years-label"]'),
+    // Route arrowheads drawn on top of each other (review of PR #344: bull and base at the first level): two leg
+    // ends closer than 12 px. And the share of the plot right of NOW (a phone keeps at least 60%).
+    arrowOverlaps: (() => {
+      const ends = Array.from(root.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => ({ r: l.getAttribute("data-route"), x: +l.getAttribute("x2"), y: +l.getAttribute("y2") }));
+      let n = 0; for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) if (Math.hypot(ends[i].x - ends[j].x, ends[i].y - ends[j].y) < 12) n++;
+      return n;
+    })(),
+    futureShare: (() => {
+      const plot = root.querySelector('[data-testid="batcave-chart-plot"]'), now = root.querySelector('[data-testid="batcave-chart-now"]');
+      if (!plot || !now) return null;
+      const x = +plot.getAttribute("x"), w = +plot.getAttribute("width"), nx = +now.getAttribute("x1");
+      return w > 0 ? Number(((x + w - nx) / w).toFixed(3)) : null;
+    })(),
     overflowX: document.documentElement.scrollWidth > innerWidth };
 }
 const VIEW_BANDS = { daily: 1, weekly: 2, monthly: 3, quarterly: 4 };
@@ -337,8 +352,12 @@ for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], [
       const shot = await shoot(p, p.locator('[data-testid="batcave-chart-block"]'), `${OUT}/24-models-${view}-${width}.png`);
       const chartH = Math.round(await p.locator('[data-testid="batcave-chart"]').evaluate((el) => el.getBoundingClientRect().height));
       const px = litShare(shot, 0, chartH);
-      // Envelope polygons: one per band drawn (Week two, 3 months four), plus a tag for each.
-      const ok = g.found && g.envelopes >= VIEW_BANDS[view] && g.tags.length >= VIEW_BANDS[view] && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02;
+      // Envelope polygons: one per band drawn (Week two, 3 months four), plus a tag for each. A phone draws the zoomed
+      // envelope and the one inside it (the rest listed under the chart), keeps at least 60% of the plot right of NOW,
+      // and no two route arrowheads sit on each other at any width.
+      const phoneW = width < 560, want = phoneW ? Math.min(2, VIEW_BANDS[view]) : VIEW_BANDS[view];
+      const ok = g.found && g.envelopes >= want && (!phoneW || g.envelopes <= 2) && g.tags.length >= want && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02
+        && g.arrowOverlaps === 0 && (!phoneW || (g.futureShare != null && g.futureShare >= 0.6));
       console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)) }));
       if (!ok) failed = true;
       await ctx.close();

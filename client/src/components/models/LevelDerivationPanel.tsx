@@ -18,12 +18,16 @@ interface OptionRecordReply { state: "ok" | "unavailable"; reason: string | null
 
 export interface ReadTimes { chain: number | null; daily: number | null; areas: number | null; terms: number | null }
 
+/** "Monday, December 7, 2026" for an ISO date; anything else as given. */
+const dateWords = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? fullDay(d) : d);
+
 function tallyLine(r: RecordLike | null | undefined, keys: string[] | undefined): string | null {
   if (!r || !keys?.length) return null;
   const rows = r.byLevel.filter((t) => keys.includes(t.key));
   if (!r.sessions) return "No past session counted yet.";
   if (!rows.length) return `Over ${r.sessions} past session${r.sessions === 1 ? "" : "s"}, none of these was reached.`;
-  return `Over ${r.sessions} past session${r.sessions === 1 ? "" : "s"} (${r.firstSession} to ${r.lastSession}): ` + rows.map((t) => `${t.label} reached ${t.touches} time${t.touches === 1 ? "" : "s"}, held ${t.held}, broke ${t.broke}, neither ${t.neither}${t.ungraded ? `, not graded ${t.ungraded}` : ""}`).join("; ") + ".";
+  const span = r.firstSession && r.lastSession ? ` (${dateWords(r.firstSession)} to ${dateWords(r.lastSession)})` : "";
+  return `Over ${r.sessions} past session${r.sessions === 1 ? "" : "s"}${span}: ` + rows.map((t) => `${t.label} reached ${t.touches} time${t.touches === 1 ? "" : "s"}, held ${t.held}, broke ${t.broke}, neither ${t.neither}${t.ungraded ? `, not graded ${t.ungraded}` : ""}`).join("; ") + ".";
 }
 
 export default function LevelDerivationPanel({ readTimes, areaRecord, areaFrom }: { readTimes: ReadTimes; areaRecord: string | null; areaFrom: string | null }) {

@@ -67,7 +67,7 @@ import MultiDayCone from "@/components/models/MultiDayCone";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
-import { futureSegments, optionEnvelopes, pastCandles, periodRanges, etClockLabel, fullDay, type HorizonLike } from "@shared/modelFractal";
+import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -180,6 +180,8 @@ interface ModelAudit {
   scenarioProb: { bull: number; base: number; bear: number };
   scenarioProbSource?: "risk-neutral-implied" | "hand-set-heuristic";
   scenarioProbNote?: string;
+  /** P(close <= k) from the distribution the odds above were read from (server/models.ts); null when they are not option-priced. */
+  impliedCdfGrid?: { expiry: string | null; points: Array<{ k: number; p: number }> } | null;
   /** Price thresholds the audit odds refer to: bull = close >= bull, bear = close <= bear, base = neither. */
   scenarioTargets?: { bull: number; base: number; bear: number; oneDayEM: number; horizonEM?: number; horizonDays?: number };
   expectedMove?: {
@@ -1038,8 +1040,7 @@ export interface FractalReply {
   daily: FractalPart<Array<{ date: string; open: number; high: number; low: number; close: number }>>;
   intraday: FractalPart<Array<{ t: number; o: number; h: number; l: number; c: number }>>;
   terms: FractalPart<Array<{ expiry: string; oneSigma: number; strike: number; straddleMid: number }>> & { chain: string };
-  cdf: FractalPart<Array<{ horizon: Horizon; expiry: string; points: Array<{ k: number; p: number }> }>>;
-  areas: FractalPart<Array<{ low: number; high: number; dollars: number; days: number; dayList: string[] }>> & { from: string; ratio: number | null; ratioAtMs: number | null; record: string | null; line: string | null };
+  areas: FractalPart<Array<{ low: number; high: number; dollars: number; days: number; dayList: string[] }>> & { from: string; conversion: string | null; record: string | null; line: string | null };
 }
 interface RecentTouch { date: string; price: number; label: string; touchedAt: number; outcome: string }
 
@@ -1047,15 +1048,19 @@ function useModelFractal(symbol: string) {
   return useQuery<FractalReply>({
     queryKey: ["/api/models/fractal", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/models/fractal?symbol=${encodeURIComponent(symbol)}`)).json(),
-    refetchInterval: 5 * 60_000,
+    // The server holds the reply 60 seconds: re-asked at that pace in the session, every 5 minutes outside it.
+    refetchInterval: livePoll(60_000),
     staleTime: 60_000,
   });
 }
 
-/** The pivots, recent highs and lows, and unusual-volume areas this view adds to the option levels. */
+/**
+ * The pivots, recent highs and lows, and unusual-volume areas this view adds to the option levels. "Prior" is
+ * relative to the session the chart projects (after the close, the next one), never to the calendar date.
+ */
 function extraLevelsFor(view: Horizon, fr: FractalReply | null | undefined, nowMs: number) {
   if (!fr) return { levels: [] as Array<{ kind: string; price: number; band?: { low: number; high: number } }>, notes: [] as string[] };
-  return fractalLevels(view, { daily: fr.daily.value ?? [], todayEt: etDate(nowMs), areas: fr.areas.state === "ok" ? fr.areas.value : [] });
+  return fractalLevels(view, { daily: fr.daily.value ?? [], intraday: fr.intraday.value ?? [], nowMs, areas: fr.areas.state === "ok" ? fr.areas.value : [] });
 }
 
 /** The nested-horizon drawing for one view (shared/modelFractal.ts), from all four built horizons and the fractal reply. */
@@ -1072,8 +1077,7 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
     if (fr.terms.state !== "ok") notes.push(`Range boxes not drawn: the per-expiry moves could not be read (${fr.terms.reason}).`);
     if (fr.daily.state !== "ok") notes.push(`Real candles, pivots and recent highs and lows not drawn: the daily bars could not be read (${fr.daily.reason}).`);
     if (fr.areas.state !== "ok") notes.push(`Unusual-volume areas not drawn: ${fr.areas.reason}.`);
-    else if (fr.areas.ratio != null) notes.push(`Unusual-volume areas are SPY's, converted to SPX points at the SPX to SPY ratio ${fr.areas.ratio.toFixed(4)} read ${fr.areas.ratioAtMs ? `${fullDay(etDate(fr.areas.ratioAtMs))}, ${etClockLabel(fr.areas.ratioAtMs)} ET` : "with them"}.`);
-    if (fr.cdf.state !== "ok") notes.push(`No option-implied odds for the middle range: ${fr.cdf.reason}.`);
+    else if (fr.areas.conversion) notes.push(fr.areas.conversion);
   } else notes.push("The candles, pivots, areas and range boxes are still loading.");
   // Where real price met a level in the visible candles (the level record's recent touches).
   const keyOf = (t: RecentTouch): string | null => {
@@ -1086,7 +1090,9 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
     const k = keyOf(t);
     return k ? { candleKey: k, price: t.price, outcome: t.outcome as "held" | "broke", label: `${t.label} ${Math.round(t.price).toLocaleString("en-US")}: ${t.outcome === "held" ? "closed back" : "closed through"}, ${fullDay(t.date)}` } : null;
   }).filter((x): x is TurnMark => !!x && past.some((c) => c.key === x.candleKey));
-  const cdf = fr?.cdf.state === "ok" ? fr.cdf.value.find((c) => c.horizon === view)?.points ?? null : null;
+  // The middle range's chance comes from this view's own odds distribution (/api/models), or is not read.
+  const a = horizon.audit;
+  const cdf = a.scenarioProbSource === "risk-neutral-implied" ? a.impliedCdfGrid?.points ?? null : null;
   return { view, nowMs, todayIso: etDate(nowMs), segments, ranges, envelopes, past, turns, cdf, notes };
 }
 
@@ -1099,13 +1105,15 @@ function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHo
   const nowMs = useMemo(() => Date.now(), [horizon, fractal, all]);
   const extra = useMemo(() => extraLevelsFor(horizon.horizon, fractal, nowMs), [horizon.horizon, fractal, nowMs]);
   const fr = useMemo(() => buildFractal(horizon.horizon, horizon, all ?? { [horizon.horizon]: horizon }, fractal, touches ?? null, nowMs, extra.notes), [horizon, all, fractal, touches, nowMs, extra.notes]);
+  // One array per model or reply, not per price tick: the chart keeps its routes and envelopes while the tape moves.
+  const levels = useMemo(() => [...horizon.levels, ...extra.levels], [horizon.levels, extra.levels]);
   return (
     <div className="min-w-0 flex-1">
       <ModelPathChart
         fractal={fr}
         horizon={horizon.horizon}
         spot={horizon.spot}
-        levels={[...horizon.levels, ...extra.levels]}
+        levels={levels}
         paths={horizon.paths}
         gammaZone={a.gammaZone}
         move={move}
@@ -2029,6 +2037,8 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
     staleTime: 15 * 60_000,
   });
   const extraNow = useMemo(() => extraLevelsFor(horizon.horizon, fractal, Date.now()).levels, [horizon.horizon, fractal]);
+  // Stable between price ticks, so the chart's drawing is not worked out again on every tick.
+  const touches = useMemo(() => (touchQ.data?.state === "ok" ? touchQ.data.recent ?? [] : null), [touchQ.data]);
   const timeStr = etTime(a.asOf);
   const probs = a.scenarioProb;
 
@@ -2180,11 +2190,11 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
               {horizon.horizon === "weekly" && !years && <EventBand horizon={horizon} />}
               {years
                 ? <ErrorBoundary label="Years chart"><ModelYearsChart symbol={symbol} label={symbol === "^GSPC" ? "SPX" : "SPY"} /><p className="mt-2 text-[12px] text-muted-foreground" data-testid="models-years-below">Below: the 3-month model, its levels and odds.</p></ErrorBoundary>
-                : <ModelChart horizon={horizon} lead={lead} all={all} fractal={fractal} touches={touchQ.data?.state === "ok" ? touchQ.data.recent ?? [] : null} />}
+                : <ModelChart horizon={horizon} lead={lead} all={all} fractal={fractal} touches={touches} />}
               <LevelDerivationPanel
                 readTimes={{ chain: (horizon as any).chainAsOfMs ?? a.asOf * 1000, daily: fractal?.daily.asOfMs ?? null, areas: fractal?.areas.asOfMs ?? null, terms: fractal?.terms.asOfMs ?? null }}
                 areaRecord={fractal?.areas.record ?? null}
-                areaFrom={fractal?.areas.ratio != null ? `On the SPX view the unusual-volume areas are SPY's, converted at the SPX to SPY ratio ${fractal.areas.ratio.toFixed(4)} read with them.` : null}
+                areaFrom={fractal?.areas.state === "ok" && fractal.areas.conversion ? `On the SPX view: ${fractal.areas.conversion}` : null}
               />
               <LevelsStrip horizon={horizon} extra={extraNow} />
               <ScenarioLegend horizon={horizon} />

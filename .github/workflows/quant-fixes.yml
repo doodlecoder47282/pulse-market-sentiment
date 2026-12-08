@@ -709,7 +709,10 @@ jobs:
                       routeLegs: chart.querySelectorAll('[data-testid="batcave-chart-route-leg"]').length, chopBox: chart.querySelectorAll('[data-testid="batcave-chart-chop-box"]').length,
                       head: (chart.querySelector('[data-testid="batcave-chart-head"]')?.parentElement?.textContent || "").includes("projected ranges from option prices, not prices") || /Projected ranges from option prices, not prices\./.test(legend),
                       routeNote: /Routes through the model's levels, not a forecast\./.test(legend),
-                      svgTiny: texts.filter((t) => t.fs < 10).length, routeSmall: texts.filter((t) => t.route && t.fs < 12).length, svgOverlaps, overlapPairs: pairs };
+                      svgTiny: texts.filter((t) => t.fs < 10).length, routeSmall: texts.filter((t) => t.route && t.fs < 12).length, svgOverlaps, overlapPairs: pairs,
+                      // Route arrowheads on top of each other (two leg ends closer than 12 px), and the share of the plot right of NOW.
+                      arrowOverlaps: (() => { const e = Array.from(chart.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => ({ x: +l.getAttribute("x2"), y: +l.getAttribute("y2") })); let n = 0; for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) if (Math.hypot(e[i].x - e[j].x, e[i].y - e[j].y) < 12) n++; return n; })(),
+                      futureShare: (() => { const pl = chart.querySelector('[data-testid="batcave-chart-plot"]'), nw = chart.querySelector('[data-testid="batcave-chart-now"]'); if (!pl || !nw) return null; const x = +pl.getAttribute("x"), w = +pl.getAttribute("width"); return w > 0 ? Number(((x + w - +nw.getAttribute("x1")) / w).toFixed(3)) : null; })() };
                   })(),
                   // The lead banner (owner, 2026-12-07): drawn above the chart, names a level and a read time, every tap
                   // target in it at least 24 px, nothing under 10 px; and exactly one level on the chart carries the
@@ -739,7 +742,8 @@ jobs:
               const okLead = g.lead && g.leadPrice.length > 0 && g.leadPrice === g.chartPrice && g.leadAboveChart && !g.leadOffRight && g.leadSmall === 0 && g.leadTiny === 0 && /\d/.test(g.leadRead) && g.leadHeadline.length > 0
                 && (g.levels === 0 ? g.nearestTags === 0 : g.nearestTags === 1 && g.glow === 1 && (g.tagged[0] || "").split("+").includes(g.leadNearest) && g.leadButtons >= 1 && /\d/.test(g.leadHeadline));
               await mp.locator('[data-testid="models-lead"]').screenshot({ path: `rep/demo/20-models-lead-${name}.png` }).catch(() => {});
-              const okFractal = g.envelopes >= 1 && g.envelopeTags.length >= 1 && g.rangeBoxes >= 1 && g.routeLegs >= 3 && g.head && g.routeNote && g.svgTiny === 0 && g.routeSmall === 0 && g.svgOverlaps === 0;
+              const okFractal = g.envelopes >= 1 && g.envelopeTags.length >= 1 && g.rangeBoxes >= 1 && g.routeLegs >= 3 && g.head && g.routeNote && g.svgTiny === 0 && g.routeSmall === 0 && g.svgOverlaps === 0
+                && g.arrowOverlaps === 0 && ((name !== "phone" && name !== "small") || (g.futureShare != null && g.futureShare >= 0.6 && g.envelopes <= 2));
               const okM = okLead && okFractal && g.ends >= 1 && g.touching === 0 && g.spill === 0 && g.offRight === 0 && g.small === 0 && g.pricedTick === 0 && !g.overflowX && g.legend && ((name !== "phone" && name !== "small") || g.levels <= 5);
               console.log((okM ? "PASS" : "FAIL") + ` models path chart at ${vp.width}px: ` + JSON.stringify(g));
               await mp.close();

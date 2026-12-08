@@ -121,3 +121,23 @@ export function regimeCountsLine(r: PriceRegimes, name: string): string {
   const nb = r.boxes.length, nt = r.turns.filter((t) => t.kind === "top").length;
   return `${name} daily closes from ${longDate(r.first)} to ${longDate(r.last)} (${r.bars.toLocaleString("en-US")} sessions): ${nb} sideways stretch${nb === 1 ? "" : "es"} of ${SIDEWAYS_MIN_YEARS} years or more and ${nt} fall${nt === 1 ? "" : "s"} of ${TURN_MIN_DROP_PCT}% or more from a closing high. Counts of what happened, not a forecast for the current stretch.`;
 }
+
+/**
+ * The line thinned to about `buckets` stretches, keeping each stretch's lowest and highest close in date order
+ * (and the first and last close), so a crash low such as March 23, 2020 stays on the line (review of PR #344:
+ * keeping every n-th close dropped it).
+ */
+export function thinCloses<T extends { date: string; close: number }>(bars: readonly T[], buckets: number): T[] {
+  const step = Math.max(1, Math.floor(bars.length / Math.max(1, buckets)));
+  if (step <= 2) return bars.slice();
+  const out: T[] = [];
+  for (let i = 0; i < bars.length; i += step) {
+    const chunk = bars.slice(i, i + step);
+    let lo = 0, hi = 0;
+    chunk.forEach((b, k) => { if (b.close < chunk[lo].close) lo = k; if (b.close > chunk[hi].close) hi = k; });
+    for (const k of Array.from(new Set([lo, hi])).sort((a, b) => a - b)) out.push(chunk[k]);
+  }
+  if (out[0] !== bars[0]) out.unshift(bars[0]);
+  if (out[out.length - 1] !== bars[bars.length - 1]) out.push(bars[bars.length - 1]);
+  return out;
+}

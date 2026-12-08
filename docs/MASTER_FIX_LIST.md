@@ -27,12 +27,12 @@ Built:
 - Real candles left of NOW: 30-minute today, sessions, weeks or months.
 - Routes as bold faded arrows that turn only at named levels (option levels, floor pivots, recent highs and lows,
   unusual-volume areas) and end at the priced move with the odds already used; the middle range is a shaded box
-  between the nearest level above and below, with the option-implied odds of a close inside it (from the view's
-  SVI fit, sampled as a CDF grid by /api/models/fractal). Labelled "Routes through the model's levels, not a
+  between the nearest level above and below, with the odds of a close inside it that option prices imply (since
+  the review below: from the CDF grid /api/models publishes beside each view's own odds). Labelled "Routes through the model's levels, not a
   forecast." Route rules hand-set: stops a quarter of the move apart, at most three (shared/modelFractal.ts).
 - New levels: classic floor pivots P, R1, S1, R2, S2 of the prior day, week or month (shared/floorPivots.ts; a
   period with a missing session forms none), recent highs and lows, unusual-volume areas (SPY's, converted to SPX
-  by the SPX to SPY ratio read with them; ratio printed).
+  at each day's close ratio since the review below; what was used is printed).
 - Years zoom: Schwab's 20-year daily window, log axis, sideways stretches (closing high not passed for 3 years or
   more) as red boxes, legs as green arrows, falls of 20% or more as markers; counts carry n and the first date;
   no comparison of the current leg with past ones (shared/priceRegimes.ts, rules hand-set, version 1).
@@ -53,6 +53,42 @@ Open / not yet seen live:
 - Week and month pivots, R2 and S2, and the 20-session high and low have no record yet.
 - Stocks and BTC: the chart and shared code take any symbol's bars, chain and levels; not wired.
 - The years view reaches as far back as Schwab's 20-year window; older history is not read.
+
+Independent review of PR #344 (2026-12-07, late evening), fixed on 2026-12-08:
+- MUST 1, wrong prior period after the close and at weekends: "prior" is now counted from the session the chart
+  projects (shared/fractalLevels.ts projectedSession = the day band's daySession), never the calendar date. Prior
+  day = the trading day before that session and it must have its own bar (an older one is never used; the reason
+  names the date); prior week = the Monday-to-Friday week before that session's week; prior month likewise. The
+  daily bars are asked up to this evening's close (server/dailyBarsSettled.ts settledEndDateMs); when they still
+  lack the session that just closed, its high, low and close are built from its 5-minute bars if those cover the
+  whole session, and the chart says so. Tested: Monday 9 PM, Friday 9 PM, Saturday, Sunday, month-end evening,
+  the January 18, 2027 holiday Monday, in-session, a partial session, a 1:00 PM half day.
+- MUST 2, SPX/SPY ratio from a live quote that included SPY's after-hours trades: each area now converts at its
+  own days' ratio from the two regular-session closes (SPX and SPY daily bars); a session not yet in the daily bars
+  uses the two 5-minute bars ending at the same time (printed). An area built across days with different ratios
+  (an ex-dividend day) covers each day's conversion. The line printed says "converted to SPX points at each day's
+  SPX/SPY close ratio" with the range of ratios used. No live quote, no fixed 10.
+- MUST 3, middle-range odds from a second chain read and fit: /api/models now publishes audit.impliedCdfGrid
+  (P(close <= k) from the same accepted distribution its odds are graded from, the bull and bear targets as exact
+  points, only when the odds are option-priced); the box reads its odds from that grid and never above the base
+  odds shown (tested over 2,000 random boxes); with no accepted distribution it says "close odds not read". The
+  fractal route no longer reads a distribution.
+- SHOULD: routes and the middle range use every level drawn (not the ones the gutter has room to name), so they
+  are the same on every screen, and the gutter names their levels first; an unusual-volume area is turned at its
+  edge nearest the price; envelopes are engine-ready (anchor, lo and hi interpolated separately, end bar placed by
+  its date, coverage printed: about 68% for one expected move, 80% for a 10th-90th percentile set; a secondary set
+  is clipped and not fitted into the price axis); words fixed in "How these levels are found" (the legend, not
+  the tag, says "estimate from the VIX"; far levels are the largest by absolute value; max pain tests listed
+  strikes only; a half day counts as a whole session, also said under the chart); full dates in the record line;
+  the years line keeps each stretch's low and high (March 23, 2020 stays on it); the fractal reply is polled with
+  livePoll (60 seconds in the session, 5 minutes outside); phones keep at least 60% of the plot right of NOW, draw
+  only the zoomed envelope and the one inside it (the rest listed), and separate arrowheads where two routes turn
+  at one spot (CI fails on two route arrowheads closer than 12 px, and on a phone plot under 60% right of NOW).
+- Performance (local Chrome harness, synthetic 3-month data, median of 60 ticks): a price tick re-rendered the
+  3-month chart in about 23 ms before and about 2 to 3 ms after; the first drawing with the per-step ranges took
+  about 70 ms before and about 15 ms after. Each date's session times are now worked out once (periodRanges about
+  69 ms to about 5 ms per call in Node; the 52 envelope points about 40 ms to about 3.5 ms), the envelope outlines
+  and routes are kept per reply, and the level list and touches are stable between ticks.
 
 ## ON HOLD from 2026-12-01, 3:41 PM ET: the owner's direction, and the plan that replaces the order below
 

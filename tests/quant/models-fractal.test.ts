@@ -7,12 +7,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import {
-  cdfBetween, chopBox, daySession, envelopeHalfAt, envelopeTag, futureSegments, optionEnvelopes, pastCandles, periodRanges, pickTicks,
-  pivotRoutes, placeLabels, segmentsForView, sessionsBetween, stackTags, stepXs, flowTags, xOfTime, axisNote, MIDDLE_HALF_Z, ROUTE_MAX_STOPS,
+  cdfBetween, cdfGrid, chopBox, coverageWords, daySession, envelopeAt, envelopeDomain, envelopePoints, envelopeTag, futureSegments, middleRangeOdds, optionEnvelopes,
+  pastCandles, periodRanges, phoneEnvelopeSegs, pickTicks, pivotRoutes, placeLabels, routeLevels, segmentsForView, separateTurns, sessionEndMs, sessionsBetween,
+  stackTags, stepXs, flowTags, xOfTime, axisNote, MIDDLE_HALF_Z, ONE_SIGMA_COVERAGE, ROUTE_MAX_STOPS, type EnvelopeSet,
 } from "../../shared/modelFractal";
 import { floorPivots, periodPivots, tradingDaysBetween } from "../../shared/floorPivots";
-import { fractalLevels, fractalTag, recentLevels } from "../../shared/fractalLevels";
-import { priceRegimes, boxLabel, legLabel, regimeCountsLine, SIDEWAYS_MIN_YEARS, TURN_MIN_DROP_PCT } from "../../shared/priceRegimes";
+import { convertAreasByDay, fractalLevels, fractalTag, projectedSession, recentLevels, withLatestSession } from "../../shared/fractalLevels";
+import { pickTiered } from "../../shared/modelChartLayout";
+import { priceRegimes, boxLabel, legLabel, regimeCountsLine, SIDEWAYS_MIN_YEARS, thinCloses, TURN_MIN_DROP_PCT } from "../../shared/priceRegimes";
 import { DERIVATIONS } from "../../shared/levelDerivation";
 import { defineLevel } from "../../shared/levelGlossary";
 import { modelLevelTag } from "../../shared/modelLevelWords";
@@ -81,10 +83,13 @@ test("envelopes come through one interface; the tag reads like the owner's examp
   const wk = set.ranges[1];
   assert.equal(envelopeTag(wk, "2026-12-07").full, "Week to Fri 12/11: 7,140 to 7,260");
   assert.equal(envelopeTag(set.ranges[0], "2026-12-07").full, "Next session Tue 12/8: 7,155 to 7,245");
-  // The half-width opens with the square root of trading time and reaches the move at the end.
-  assert.equal(envelopeHalfAt(wk, NOW, NOW), 0);
-  assert.ok(Math.abs(envelopeHalfAt(wk, etWallToEpochMs("2026-12-11", 16 * 60), NOW) - 60) < 1e-9);
-  assert.ok(Math.abs(envelopeHalfAt(wk, etWallToEpochMs("2026-12-08", 16 * 60), NOW) - 60 * Math.sqrt(1 / 4)) < 1e-9);
+  assert.equal(set.coverage, ONE_SIGMA_COVERAGE);
+  assert.match(coverageWords(set.coverage), /about 68% of outcomes/);
+  // Each edge opens with the square root of trading time and reaches its end value at the end.
+  assert.deepEqual(envelopeAt(wk, NOW, NOW), { lo: 7200, hi: 7200 });
+  const end = envelopeAt(wk, etWallToEpochMs("2026-12-11", 16 * 60), NOW);
+  assert.ok(Math.abs(end.hi - 7260) < 1e-9 && Math.abs(end.lo - 7140) < 1e-9);
+  assert.ok(Math.abs(envelopeAt(wk, etWallToEpochMs("2026-12-08", 16 * 60), NOW).hi - (7200 + 60 * Math.sqrt(1 / 4))) < 1e-9);
 });
 
 test("routes turn only at real levels and end where the odds are; the middle range is the nearest level each side", () => {
@@ -157,7 +162,7 @@ test("floor pivots: P, R1, S1, R2, S2 from the prior period, only from a complet
   assert.equal(periodPivots("day", days, "2026-12-07").pivots?.from, "2026-12-04");
   const gap = days.filter((d) => d.date !== "2026-12-02");
   assert.equal(periodPivots("week", gap, "2026-12-07").pivots, null);
-  assert.match(String(periodPivots("week", gap, "2026-12-07").reason), /missing 1 session \(2026-12-02\)/);
+  assert.match(String(periodPivots("week", gap, "2026-12-07").reason), /missing 1 session \(Wednesday, December 2, 2026\)/);
 });
 
 test("pivots, recent highs and lows and areas are named levels with their own words and definitions", () => {
@@ -172,7 +177,9 @@ test("pivots, recent highs and lows and areas are named levels with their own wo
     assert.doesNotMatch(`${d!.means} ${d!.from}`, /\b(will|guarantee|always)\b/i);
   }
   const days = tradingDaysBetween("2026-10-01", "2026-12-04").map((date, i) => ({ date, open: 100, high: 110 + (i % 7), low: 90 - (i % 5), close: 100 }));
-  const q = fractalLevels("quarterly", { daily: days, todayEt: "2026-12-07", areas: [{ low: 7180, high: 7195 }] });
+  // Sunday evening: the session projected is Monday's, so Friday is the prior session.
+  const q = fractalLevels("quarterly", { daily: days, nowMs: etWallToEpochMs("2026-12-06", 20 * 60), areas: [{ low: 7180, high: 7195 }] });
+  assert.equal(q.sessionIso, "2026-12-07");
   assert.ok(q.levels.some((l) => l.kind === "pivot:month:p"));
   assert.ok(q.levels.some((l) => l.kind === "recent:h20"));
   const area = q.levels.find((l) => l.kind === "area:0")!;
@@ -216,7 +223,11 @@ test("'How these levels are found' is generated from the numbers the code uses, 
   assert.match(t.handSet ?? "", /hand-set/);
   assert.match(DERIVATIONS.find((d) => d.id === "ceiling-floor")!.inputs, new RegExp(`${MODEL_DTE_MAX.quarterly} on 3 months`));
   assert.match(DERIVATIONS.find((d) => d.id === "ceiling-floor")!.rule, new RegExp(`${WALL_BAND_PCT * 100}%`));
-  assert.match(DERIVATIONS.find((d) => d.id === "areas")!.inputs, /converted by the SPX to SPY ratio read at the same time/);
+  assert.match(DERIVATIONS.find((d) => d.id === "areas")!.inputs, /converted at each day's SPX\/SPY close ratio/);
+  assert.match(DERIVATIONS.find((d) => d.id === "max-pain")!.rule, /Only listed strikes are tested/);
+  assert.match(DERIVATIONS.find((d) => d.id === "dealer-map")!.rule, /by size, positive or negative \(its absolute value\)/);
+  assert.match(DERIVATIONS.find((d) => d.id === "envelopes")!.rule, /legend under the chart says "estimate from the VIX"/);
+  assert.match(DERIVATIONS.find((d) => d.id === "candles")!.rule, /a half day \(1:00 PM close\) counts as one whole session/);
   assert.match(DERIVATIONS.find((d) => d.id === "routes")!.rule, /not a forecast/);
   for (const d of DERIVATIONS) {
     for (const s of [d.inputs, d.rule]) assert.doesNotMatch(s, /\b(buy|sell|will)\b/i, d.id);
@@ -247,7 +258,8 @@ test("wiring: the chart draws the nested horizons, the routes and the boxes; the
   assert.match(routes, /app\.get\("\/api\/models\/fractal"/);
   assert.match(routes, /app\.get\("\/api\/models\/history"/);
   const srv = readFileSync(new URL("../../server/modelFractal.ts", import.meta.url), "utf8");
-  assert.match(srv, /ratio = spx \/ spy/, "SPY areas converted by the live ratio, never a fixed 10");
+  assert.match(srv, /convertAreasByDay\(/, "SPY areas converted at each day's close ratio, never a fixed 10");
+  assert.doesNotMatch(srv, /getQuotes|impliedDistributionForExpiry|cdfAt/, "no live quote ratio and no second read of the odds distribution");
 });
 
 test("a level sitting on the price is neither a turn nor an edge of the middle range (CI, 2026-12-07: a 0.0% box)", () => {
@@ -256,4 +268,209 @@ test("a level sitting on the price is neither a turn nor an edge of the middle r
   assert.deepEqual([box.lo, box.hi], [7318, 7350]);
   const [bull] = pivotRoutes(7330, lv, { bull: 7351, base: 7330, bear: 7309 });
   assert.deepEqual(bull.stops.map((s) => s.price), [7330, 7350, 7351]);
+});
+
+// ── Review of PR #344 (2026-12-07) ──────────────────────────────────────────
+
+const ET = etWallToEpochMs;
+/** Daily bars for every trading day in a span, each day's high marked by its date so the test can tell them apart. */
+const barsFor = (from: string, to: string) => tradingDaysBetween(from, to).map((date) => ({ date, open: 7000, high: 7100 + +date.slice(8, 10), low: 6900 - +date.slice(8, 10), close: 7000 + +date.slice(8, 10) }));
+const fullSession = (date: string, close = 960) => { const out: Array<{ t: number; o: number; h: number; l: number; c: number }> = []; for (let m = 570; m < close; m += 5) out.push({ t: ET(date, m), o: 7000, h: 7050, l: 6950, c: 7010 }); return out; };
+
+test("MUST 1: prior periods are counted from the session the chart projects, not the calendar date", () => {
+  const days = barsFor("2026-10-01", "2027-01-15");
+  const cases: Array<[string, number, string, string, [string, string], [string, string]]> = [
+    // [label, now, projected session, prior day, prior week, prior month]
+    ["Monday 9 PM", ET("2026-12-07", 21 * 60), "2026-12-08", "2026-12-07", ["2026-11-30", "2026-12-04"], ["2026-11-02", "2026-11-30"]],
+    ["Friday 9 PM", ET("2026-12-11", 21 * 60), "2026-12-14", "2026-12-11", ["2026-12-07", "2026-12-11"], ["2026-11-02", "2026-11-30"]],
+    ["Saturday", ET("2026-12-12", 12 * 60), "2026-12-14", "2026-12-11", ["2026-12-07", "2026-12-11"], ["2026-11-02", "2026-11-30"]],
+    ["Sunday", ET("2026-12-13", 18 * 60), "2026-12-14", "2026-12-11", ["2026-12-07", "2026-12-11"], ["2026-11-02", "2026-11-30"]],
+    ["month-end evening", ET("2026-11-30", 20 * 60), "2026-12-01", "2026-11-30", ["2026-11-23", "2026-11-27"], ["2026-11-02", "2026-11-30"]],
+    ["holiday Monday", ET("2027-01-18", 11 * 60), "2027-01-19", "2027-01-15", ["2027-01-11", "2027-01-15"], ["2026-12-01", "2026-12-31"]],
+    ["Monday 11 AM, in session", ET("2026-12-07", 11 * 60), "2026-12-07", "2026-12-04", ["2026-11-30", "2026-12-04"], ["2026-11-02", "2026-11-30"]],
+  ];
+  for (const [label, now, session, day, week, month] of cases) {
+    assert.equal(projectedSession(now), session, label);
+    assert.equal(daySession(etDateOf(now), now), session, `${label}: the same session the chart's day band draws`);
+    const d = periodPivots("day", days, session).pivots!, w = periodPivots("week", days, session).pivots!, m = periodPivots("month", days, session).pivots!;
+    assert.deepEqual([d.from, d.to], [day, day], `${label}: day`);
+    assert.deepEqual([w.from, w.to], week, `${label}: week`);
+    assert.deepEqual([m.from, m.to], month, `${label}: month`);
+    const fl = fractalLevels("daily", { daily: days, nowMs: now });
+    const pdh = fl.levels.find((l) => l.kind === "recent:pdh")!;
+    assert.equal(pdh.price, 7100 + +day.slice(8, 10), `${label}: the prior-day high is that day's own`);
+  }
+});
+
+const etDateOf = (ms: number) => new Date(ms - 5 * 3_600_000).toISOString().slice(0, 10);
+
+test("MUST 1: the prior session must have its own bar; built from 5-minute bars when the daily bars lack it, else said", () => {
+  const now = ET("2026-12-07", 21 * 60);
+  const days = barsFor("2026-10-01", "2026-12-04");
+  // No Monday bar and no intraday: no day pivot, and the reason names Monday; Friday's bar is never used instead.
+  const none = periodPivots("day", days, "2026-12-08");
+  assert.equal(none.pivots, null);
+  assert.match(String(none.reason), /no bar for the prior session, Monday, December 7, 2026 \(they end Friday, December 4, 2026\), so no older session is used/);
+  const fl0 = fractalLevels("daily", { daily: days, nowMs: now });
+  assert.ok(!fl0.levels.some((l) => l.kind.startsWith("pivot:day") || l.kind === "recent:pdh"), "no day levels from an older session");
+  assert.ok(fl0.notes.some((n) => /No day pivots for the session of Tuesday, December 8, 2026/.test(n)));
+  // Monday's whole session in 5-minute bars: built, and said.
+  const built = withLatestSession(days, fullSession("2026-12-07"), now);
+  assert.equal(built.bars[built.bars.length - 1].date, "2026-12-07");
+  assert.match(String(built.note), /no bar yet for Monday, December 7, 2026; its high, low and close are built from its 5-minute bars/);
+  const fl = fractalLevels("daily", { daily: days, intraday: fullSession("2026-12-07"), nowMs: now });
+  assert.equal(fl.levels.find((l) => l.kind === "recent:pdh")!.price, 7050);
+  assert.ok(fl.levels.some((l) => l.kind === "pivot:day:p"));
+  // A partial session is not built.
+  const half = withLatestSession(days, fullSession("2026-12-07").filter((b) => b.t < ET("2026-12-07", 13 * 60)), now);
+  assert.equal(half.bars.length, days.length);
+  assert.match(String(half.note), /cover only 9:30 AM to 1:00 PM ET, so that session is not built/);
+  // A half day (1:00 PM close) is a whole session at 1:00 PM.
+  const xmasEve = withLatestSession(barsFor("2026-12-01", "2026-12-23"), fullSession("2026-12-24", 780), ET("2026-12-24", 20 * 60));
+  assert.equal(xmasEve.bars[xmasEve.bars.length - 1].date, "2026-12-24");
+  // While the session is open, today is never a "prior" bar.
+  assert.equal(withLatestSession(days, fullSession("2026-12-07"), ET("2026-12-07", 14 * 60)).note, null);
+});
+
+test("MUST 2: SPY areas convert at each day's own regular-session close ratio, ex-dividend days included", () => {
+  const spx = [{ date: "2026-12-17", close: 7000 }, { date: "2026-12-18", close: 7010 }, { date: "2026-12-21", close: 7020 }];
+  // SPY goes ex-dividend on Monday, December 21: about 1.80 a share comes off its price, not the index's.
+  const spy = [{ date: "2026-12-17", close: 698.0 }, { date: "2026-12-18", close: 699.0 }, { date: "2026-12-21", close: 698.2 }];
+  const areas = [{ low: 697, high: 698, dayList: ["2026-12-17"] }, { low: 698, high: 699, dayList: ["2026-12-18", "2026-12-21"] }, { low: 700, high: 701, dayList: ["2026-12-22"] }];
+  const c = convertAreasByDay(areas, spx, spy);
+  assert.equal(c.areas.length, 2);
+  assert.equal(c.dropped, 1, "a day with no ratio: the area is left out and counted, not converted at another day's ratio");
+  const r17 = 7000 / 698, r18 = 7010 / 699, r21 = 7020 / 698.2;
+  assert.ok(Math.abs(c.areas[0].low - +(697 * r17).toFixed(2)) < 1e-9);
+  assert.ok(Math.abs(c.areas[1].low - +(698 * Math.min(r18, r21)).toFixed(2)) < 1e-9 && Math.abs(c.areas[1].high - +(699 * Math.max(r18, r21)).toFixed(2)) < 1e-9, "across the ex-dividend day the band covers both days' conversions");
+  assert.match(c.line, /at each day's SPX\/SPY close ratio \(regular-session closes from Schwab's daily bars; ratios /);
+  assert.match(c.line, /1 area was left out/);
+  for (const a of c.areas) assert.ok(Math.abs(a.ratioLow - 10) > 0.01, "the ratio is read, not a fixed 10");
+  // A session with no daily close yet: the two 5-minute bars that end at the same time in the regular session.
+  const t = ET("2026-12-22", 14 * 60 + 30), late = ET("2026-12-22", 17 * 60);
+  const live = convertAreasByDay(areas, spx, spy, { spx: [{ t, c: 7030 }, { t: late, c: 7031 }], spy: [{ t, c: 700 }, { t: late, c: 690 }] });
+  assert.equal(live.dropped, 0);
+  assert.ok(Math.abs(live.areas[2].low - +(700 * 7030 / 700).toFixed(2)) < 1e-9, "after-hours SPY bars are not used");
+  assert.match(live.line, /Tuesday, December 22, 2026 has no daily close yet, so its ratio is the two 5-minute bars ending 2:35 PM ET/);
+});
+
+test("MUST 3: the middle range's odds come from the view's own grid and never exceed the base odds of the range holding it", () => {
+  // A skewed made-up distribution: logistic CDF.
+  const cdf = (k: number) => 1 / (1 + Math.exp(-(k - 7290) / 30));
+  const spot = 7300, bull = 7400, bear = 7200;
+  const grid = cdfGrid(cdf, spot, 60, [bull, bear]);
+  assert.ok(grid.some((g) => g.k === bull) && grid.some((g) => g.k === bear), "the targets are exact points");
+  for (let i = 1; i < grid.length; i++) assert.ok(grid[i].p >= grid[i - 1].p && grid[i].k > grid[i - 1].k);
+  const pBull = 1 - cdf(bull), pBear = cdf(bear), base = 1 - pBull - pBear;
+  const baseRounded = Math.round(base * 100) - 1; // largest-remainder rounding can put the base one under
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let n = 0; n < 2000; n++) {
+    const lo = bear + rnd() * (spot - bear), hi = spot + rnd() * (bull - spot);
+    const pct = middleRangeOdds(grid, { lo, hi }, baseRounded)!;
+    assert.ok(pct != null && pct <= baseRounded, `box ${lo.toFixed(1)}-${hi.toFixed(1)}: ${pct} > ${baseRounded}`);
+    assert.ok((cdfBetween(grid, lo, hi) as number) <= cdfBetween(grid, bear, bull)! + 1e-12);
+  }
+  assert.equal(middleRangeOdds(null, { lo: 7250, hi: 7350 }, 40), null, "no accepted distribution: not read");
+  // Wiring: the chart's grid is the view's own odds grid, published by /api/models; the fractal route reads none.
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.points \?\? null : null/);
+  const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
+  assert.match(models, /impliedCdfGrid: scenarioProbSource === "risk-neutral-implied" && extras\.impliedCdf/);
+  assert.match(models, /\[scenarioTargets\.bull, scenarioTargets\.bear\]/);
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /middleRangeOdds\(fractal\?\.cdf, box3, odds\?\.base\)/);
+  assert.match(chart, /" · close odds not read"/);
+});
+
+test("routes and the middle range use every drawn level (the same on every screen); areas are turned at the near edge", () => {
+  const lv = [{ kind: "callWall", price: 7320 }, { kind: "area:0", price: 7365, band: { low: 7350, high: 7380 } }, { kind: "area:1", price: 7250, band: { low: 7240, high: 7260 } }, { kind: "area:2", price: 7300, band: { low: 7290, high: 7310 } }];
+  const rl = routeLevels(lv, 7302);
+  assert.deepEqual(rl.filter((l) => l.kind === "area:0").map((l) => [l.price, l.edge]), [[7350, "low"]]);
+  assert.deepEqual(rl.filter((l) => l.kind === "area:1").map((l) => [l.price, l.edge]), [[7260, "high"]]);
+  assert.deepEqual(rl.filter((l) => l.kind === "area:2").map((l) => l.price), [7290, 7310], "price inside a band: both edges");
+  const [bull] = pivotRoutes(7302, rl, { bull: 7420, base: 7302, bear: 7180 });
+  assert.ok(!bull.stops.some((s) => s.price === 7365), "never the middle of an area");
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /pivotRoutes\(spot, routeSet, e3\)/);
+  assert.match(chart, /chopBox\(spot, routeSet, e3\)/);
+  assert.doesNotMatch(chart, /pivotRoutes\(spot, shown|chopBox\(spot, shown/, "not the levels the gutter has room to name");
+  // The gutter names the route levels first where it has room.
+  const named = pickTiered([{ kind: "callWall", price: 7600 }, { kind: "a", price: 7305 }, { kind: "b", price: 7340 }, { kind: "c", price: 7301 }], 7302, 2, ["callWall"], new Set(["b"]));
+  assert.deepEqual(named.shown.map((l) => l.kind), ["callWall", "b"]);
+});
+
+test("arrowheads of two routes turning at the same spot are kept apart; route ends do not move", () => {
+  const bull = [{ x: 0, y: 100 }, { x: 40, y: 80 }, { x: 80, y: 60 }, { x: 120, y: 40 }];
+  const base = [{ x: 0, y: 100 }, { x: 40, y: 80 }, { x: 80, y: 120 }, { x: 120, y: 100 }];
+  const [b1, b2] = separateTurns([bull, base], 16, 16, 104);
+  assert.deepEqual(b1, bull);
+  assert.equal(b2[1].y, 80, "it stays on its level");
+  assert.ok(Math.hypot(b2[1].x - b1[1].x, b2[1].y - b1[1].y) >= 16);
+  assert.deepEqual(b2[3], base[3]);
+  for (const p of [...b1.slice(1), ...b2.slice(1)]) for (const q of [...b1.slice(1), ...b2.slice(1)]) if (p !== q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 16 || (p.x === q.x && p.y === q.y));
+});
+
+test("envelopes are engine-ready: uneven edges, end at their own date, coverage stated, secondary sets not fitted", () => {
+  // An engine-like range: 10th to 90th percentile at a date, anchored on the settled close, uneven.
+  const r = { seg: "week" as const, endIso: "2026-12-11", anchor: 7300, lo: 7180, hi: 7360, sizeFrom: "physics engine" };
+  const mid = envelopeAt(r, ET("2026-12-08", 16 * 60), NOW);
+  assert.ok(Math.abs((7300 - mid.lo) - 120 * 0.5) < 1e-9 && Math.abs((mid.hi - 7300) - 60 * 0.5) < 1e-9, "lo and hi open separately");
+  const pts = envelopePoints(r, futureSegments("weekly", NOW, ENDS).flatMap((s) => s.steps.map((x) => x.endMs)), NOW);
+  assert.deepEqual(pts[0], { ms: NOW, lo: 7300, hi: 7300 });
+  assert.deepEqual(pts[pts.length - 1], { ms: sessionEndMs("2026-12-11"), lo: 7180, hi: 7360 });
+  const engine: EnvelopeSet = { id: "engine", source: "Physics engine", label: "10th to 90th percentile", coverage: 0.8, secondary: true, inTesting: true, ranges: [{ ...r, lo: 5000, hi: 9000 }] };
+  const opts = optionEnvelopes({ weekly: { horizon: "weekly", spot: 7300, targetIso: "2026-12-11", audit: { scenarioTargets: { horizonEM: 60 } } } }, NOW);
+  assert.deepEqual(envelopeDomain([opts, engine]).sort(), [7240, 7300, 7360].sort(), "the secondary set is clipped, not fitted");
+  assert.match(coverageWords(engine.coverage), /about 80% of outcomes/);
+  // The end bar is placed by time: a range ending mid-band lands inside the band.
+  const ax = stepXs(futureSegments("monthly", NOW, ENDS), 100, 400);
+  const xe = xOfTime(ax.steps, sessionEndMs("2026-12-10"))!;
+  const wk = ax.bands.find((b) => b.key === "week")!;
+  assert.ok(xe > wk.x0 && xe < wk.x1);
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /xOfTime\(axis\.steps, sessionEndMs\(r\.endIso\)\)/);
+  assert.match(chart, /clipPath=\{set\.secondary \? `url\(#plot-/);
+});
+
+test("phones draw the zoomed envelope and the one inside it; the rest are listed", () => {
+  assert.deepEqual(phoneEnvelopeSegs("daily"), ["day"]);
+  assert.deepEqual(phoneEnvelopeSegs("weekly"), ["day", "week"]);
+  assert.deepEqual(phoneEnvelopeSegs("quarterly"), ["month", "quarter"]);
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /listed here, not drawn at this width/);
+  assert.match(chart, /PAST_SHARE_PHONE = 0\.24/, "a phone keeps at least 60% of the plot for the projected side");
+});
+
+test("performance: each date's session is worked out once; the chart keeps its outlines and routes between ticks", () => {
+  const segs = futureSegments("quarterly", ET("2026-12-08", 11 * 60), ENDS);
+  const terms: Array<{ expiry: string; oneSigma: number }> = tradingDaysBetween("2026-12-08", "2027-03-19").map((expiry) => ({ expiry, oneSigma: 40 }));
+  const t0 = performance.now();
+  for (let i = 0; i < 5; i++) periodRanges(segs, terms, 7000, ET("2026-12-08", 11 * 60));
+  const each = (performance.now() - t0) / 5;
+  assert.ok(each < 40, `periodRanges ${each.toFixed(1)} ms (about 69 ms before the cache on the reviewer's machine)`);
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /const envOutline: Map<string, Array<\{ ms: number; lo: number; hi: number \}>> = useMemo\(/);
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /const levels = useMemo\(\(\) => \[\.\.\.horizon\.levels, \.\.\.extra\.levels\]/);
+  assert.match(panel, /refetchInterval: livePoll\(60_000\)/);
+});
+
+test("years line: thinning keeps each stretch's low and high, so a crash low stays on the line", () => {
+  const bars: Array<{ date: string; close: number }> = [];
+  for (let i = 0; i < 5000; i++) bars.push({ date: `d${String(i).padStart(5, "0")}`, close: 3000 + i * 0.1 });
+  bars[3001] = { date: "2020-03-23", close: 2237 };
+  const thin = thinCloses(bars, 300);
+  assert.ok(thin.length < 700);
+  assert.ok(thin.some((b) => b.date === "2020-03-23"));
+  assert.equal(thin[0], bars[0]); assert.equal(thin[thin.length - 1], bars[bars.length - 1]);
+  for (let i = 1; i < thin.length; i++) assert.ok(bars.indexOf(thin[i]) > bars.indexOf(thin[i - 1]), "date order kept");
+});
+
+test("words: full dates in the record line, no repeated 'Schwab', half days stated on the chart", () => {
+  const panel = readFileSync(new URL("../../client/src/components/models/LevelDerivationPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /dateWords\(r\.firstSession\)/);
+  const years = readFileSync(new URL("../../client/src/components/models/ModelYearsChart.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(years, /\(Schwab: \{data\.requested\}\)/);
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /a half day \(1:00 PM close\) counts as one whole session/);
 });

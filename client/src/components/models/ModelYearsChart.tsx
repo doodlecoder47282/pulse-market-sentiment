@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { boxLabel, legLabel, longDate, priceRegimes, regimeCountsLine, regimeYears, SIDEWAYS_MIN_YEARS, TURN_MIN_DROP_PCT } from "@shared/priceRegimes";
+import { boxLabel, legLabel, longDate, priceRegimes, regimeCountsLine, regimeYears, SIDEWAYS_MIN_YEARS, thinCloses, TURN_MIN_DROP_PCT } from "@shared/priceRegimes";
 import { placeLabels, type Rect } from "@shared/modelFractal";
 
 export interface HistoryReply { symbol: string; display: string; state: "ok" | "unavailable"; reason: string | null; asOfMs: number | null; dates: string[]; closes: number[]; requested: string }
@@ -75,9 +75,7 @@ export default function ModelYearsChart({ symbol, label }: { symbol: string; lab
     const lLo = Math.log(lo * 0.9), lHi = Math.log(hi * 1.12);
     const x = (d: string) => plotL + ((ms(d) - t0) / Math.max(1, t1 - t0)) * (plotR - plotL);
     const y = (p: number) => plotB - ((Math.log(p) - lLo) / (lHi - lLo)) * (plotB - plotT);
-    // The line, thinned to about one point per 2 px (the last close of each stretch).
-    const step = Math.max(1, Math.floor(bars.length / Math.max(50, (plotR - plotL) / 2)));
-    const pts = bars.filter((_, i) => i % step === 0 || i === bars.length - 1).map((b) => `${x(b.date).toFixed(1)},${y(b.close).toFixed(1)}`).join(" ");
+    const pts = thinCloses(bars, Math.max(50, (plotR - plotL) / 2)).map((b) => `${x(b.date).toFixed(1)},${y(b.close).toFixed(1)}`).join(" ");
     const yearSpan = (t1 - t0) / (365.25 * 86_400_000);
     const everyYears = yearSpan > 30 ? 10 : yearSpan > 12 ? 5 : yearSpan > 5 ? 2 : 1;
     const firstYear = +bars[0].date.slice(0, 4) + 1;
@@ -113,7 +111,7 @@ export default function ModelYearsChart({ symbol, label }: { symbol: string; lab
     <div className="min-w-0" data-testid="batcave-years-block">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1">
         <h3 className="font-mono text-[12px] font-semibold uppercase tracking-widest text-amber-400">{label} in years and decades</h3>
-        <span className="text-[12px] text-muted-foreground" data-testid="batcave-years-span">{longDate(reg.first!)} to {longDate(reg.last!)}, {reg.bars.toLocaleString("en-US")} daily closes (Schwab: {data.requested})</span>
+        <span className="text-[12px] text-muted-foreground" data-testid="batcave-years-span">{longDate(reg.first!)} to {longDate(reg.last!)}, {reg.bars.toLocaleString("en-US")} daily closes ({data.requested})</span>
       </div>
       <div ref={ref} className="relative w-full" style={{ height: H }} data-testid="batcave-years-chart" data-no-swipe>
         {view && (

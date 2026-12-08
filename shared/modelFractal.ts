@@ -13,15 +13,19 @@
 //                    expected move) and its middle half, centred on the price (no direction assumed). From
 //                    the expiry that ends on the step's date when the chain has one, else scaled from the
 //                    nearest expiry by the square root of trading time ("scaled")
-//   envelopeAt       an envelope's half-width at any step boundary: its move scaled by the square root of time
+//   envelopeAt       an envelope's low and high at any instant: each edge opens from the anchor to its own end
+//                    value by the square root of trading time (an uneven range stays uneven)
 //   EnvelopeSet      the data interface every envelope comes through (option-priced now; a second, secondary
-//                    set, e.g. the physics engine "in testing", can be passed beside it without changes here)
+//                    set, e.g. the physics engine "in testing" with its 10th-90th percentile range, can be passed
+//                    beside it without changes here); each set states the share of outcomes it is built to hold
 //   pastCandles      real candles left of "now": 30-minute bars today, then sessions, weeks, months
 //   pivotRoutes      the bull, base and bear routes: from the price through real levels only, to the edges
 //                    of the priced move (bull, bear) or back to the price (base). A drawn route through the
 //                    model's levels, not a forecast; no price on it is invented
 //   chopBox          the middle range: the nearest level above and below the price, inside the move
-//   cdfBetween       the option-implied chance of a close between two prices, from the server's CDF grid
+//   cdfBetween       the option-implied chance of a close between two prices, from the CDF grid /api/models
+//                    publishes beside each view's odds (the same accepted distribution; middleRangeOdds)
+//   separateTurns    arrowheads of different routes kept apart where they turn at the same level
 //   stackTags        envelope tags in rows so none overlaps another
 //   placeLabels      in-plot labels kept off each other and off obstacles (dropped when no spot is free)
 //   pickTicks        axis labels that do not touch
@@ -62,20 +66,41 @@ const priceText = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleSt
 
 // ── Trading time ─────────────────────────────────────────────────────────────
 
-const openMs = (d: string) => etWallToEpochMs(d, REGULAR_OPEN_MIN);
-const closeMs = (d: string) => etWallToEpochMs(d, sessionCloseMinutes(d) ?? 16 * 60);
+// Each date's session is worked out once (review of PR #344, 2026-12-07: the time-zone conversion ran about 3,000
+// times per drawing). The calendar is fixed, so the answers never go stale.
+interface DayInfo { trading: boolean; open: number; close: number; next: string }
+const dayCache = new Map<string, DayInfo>();
+function dayInfo(d: string): DayInfo {
+  let v = dayCache.get(d);
+  if (!v) {
+    const trading = isTradingDay(d);
+    v = { trading, open: etWallToEpochMs(d, REGULAR_OPEN_MIN), close: etWallToEpochMs(d, sessionCloseMinutes(d) ?? 16 * 60), next: addDays(d, 1) };
+    if (dayCache.size > 4000) dayCache.clear();
+    dayCache.set(d, v);
+  }
+  return v;
+}
+const openMs = (d: string) => dayInfo(d).open;
+const closeMs = (d: string) => dayInfo(d).close;
+/** The regular close of a date (epoch ms), the instant a horizon ending on that date ends. */
+export const sessionEndMs = closeMs;
 
-/** Regular-session time between two instants, in sessions (a full session is 1, a half day's session is 1). */
+/**
+ * Regular-session time between two instants, in sessions. Every session counts as 1, a half day's (1:00 PM
+ * close) included: the range boxes and envelopes are scaled on this clock, and the chart says so.
+ */
 export function sessionsBetween(fromMs: number, toMs: number): number {
   if (!(toMs > fromMs)) return 0;
   let d = etClock(fromMs).date;
   const last = etClock(toMs).date;
   let s = 0;
-  for (let i = 0; i < 400 && d <= last; i++, d = addDays(d, 1)) {
-    if (!isTradingDay(d)) continue;
-    const o = openMs(d), c = closeMs(d);
-    const lo = Math.max(o, fromMs), hi = Math.min(c, toMs);
-    if (hi > lo) s += (hi - lo) / (c - o);
+  for (let i = 0; i < 400 && d <= last; i++) {
+    const info = dayInfo(d);
+    if (info.trading) {
+      const lo = Math.max(info.open, fromMs), hi = Math.min(info.close, toMs);
+      if (hi > lo) s += (hi - lo) / (info.close - info.open);
+    }
+    d = info.next;
   }
   return s;
 }
@@ -222,31 +247,83 @@ export function periodRanges(segments: readonly Segment[], terms: readonly TermM
 /** One horizon's range, from now to its last date. */
 export interface EnvelopeRange {
   seg: SegKey;
+  /** The date the range is for: its end bar is drawn at that date's close on the step axis. */
   endIso: string;
-  centre: number; lo: number; hi: number;
-  /** Where the size came from, in words ("priced by options", "VIX estimate"), shown in the legend. */
+  /**
+   * The price the envelope opens from at now: the model's price for the option-priced set. Another source (the
+   * physics engine, shared/engineTypes.ts) can anchor on the settled close; lo and hi need not be symmetric about it.
+   */
+  anchor: number;
+  lo: number; hi: number;
+  /** Where the size came from, in words ("priced by options", "estimate from the VIX"), shown in the legend. */
   sizeFrom: string;
 }
 /**
  * A set of envelopes from one source. The option-priced set is the main one. A second set (for example the
- * physics engine while it is "in testing") is drawn secondary: thinner, no fill, tagged in the legend.
+ * physics engine while it is "in testing", its 10th to 90th percentile at each date) is drawn secondary: thinner,
+ * no fill, no tag, clipped to the plot and left out of the price axis, and named in the legend.
  */
 export interface EnvelopeSet {
   id: string;
   /** "Option prices", "Physics engine". */
   source: string;
   label: string;
+  /**
+   * The share of outcomes the range is built to hold: one expected move either way is about 0.68 under a normal
+   * spread; a 10th-to-90th percentile range is 0.8. Printed with the set's label, so two sets are not read as alike.
+   */
+  coverage: number;
   inTesting?: boolean;
   secondary?: boolean;
   ranges: EnvelopeRange[];
 }
+/** One standard deviation either side holds this share of a normal spread. */
+export const ONE_SIGMA_COVERAGE = 0.6827;
 
-/** An envelope's half-width at an instant: its move scaled by the square root of trading time to its end. */
-export function envelopeHalfAt(r: EnvelopeRange, atMs: number, nowMs: number): number {
+/** "about 68% of outcomes inside": a set's coverage, in words. */
+export function coverageWords(c: number): string {
+  return fin(c) && c > 0 && c < 1 ? `built to hold about ${Math.round(c * 100)}% of outcomes` : "coverage not stated";
+}
+
+/**
+ * An envelope's edges at an instant: each edge opens from the anchor to its own end value by the square root of
+ * trading time (lo and hi separately, so an uneven range stays uneven).
+ */
+export function envelopeAt(r: EnvelopeRange, atMs: number, nowMs: number): { lo: number; hi: number } {
   const T = sessionsBetween(nowMs, closeMs(r.endIso));
-  const half = (r.hi - r.lo) / 2;
-  if (!(T > 0)) return half;
-  return half * Math.sqrt(Math.min(1, sessionsBetween(nowMs, atMs) / T));
+  const f = T > 0 ? Math.sqrt(Math.min(1, sessionsBetween(nowMs, atMs) / T)) : 1;
+  return { lo: r.anchor - (r.anchor - r.lo) * f, hi: r.anchor + (r.hi - r.anchor) * f };
+}
+
+/**
+ * The outline of an envelope in price and time: at now, at every given instant before its end, and at its end.
+ * Worked out once per reply (the chart keeps it while the price ticks and the screen resizes); only the
+ * pixels are redone per drawing.
+ */
+export function envelopePoints(r: EnvelopeRange, instants: readonly number[], nowMs: number): Array<{ ms: number; lo: number; hi: number }> {
+  const endMs = closeMs(r.endIso);
+  const T = sessionsBetween(nowMs, endMs);
+  const at = (ms: number) => {
+    const f = T > 0 ? Math.sqrt(Math.min(1, sessionsBetween(nowMs, ms) / T)) : 1;
+    return { ms, lo: r.anchor - (r.anchor - r.lo) * f, hi: r.anchor + (r.hi - r.anchor) * f };
+  };
+  const mids = instants.filter((ms) => ms > nowMs && ms < endMs).slice().sort((a, b) => a - b);
+  return [{ ms: nowMs, lo: r.anchor, hi: r.anchor }, ...mids.map(at), { ms: endMs, lo: r.lo, hi: r.hi }];
+}
+
+/** The prices the y axis must hold for a list of sets: the main sets only (a secondary set is clipped, not fitted). */
+export function envelopeDomain(sets: readonly EnvelopeSet[]): number[] {
+  return sets.filter((s) => !s.secondary).flatMap((s) => s.ranges.flatMap((r) => [r.lo, r.hi, r.anchor])).filter(fin);
+}
+
+/**
+ * The envelopes a phone draws: the zoomed horizon's and the one just inside it (on 3 months, the month's; on
+ * Today, only today's). The rest are listed under the chart as text (review of PR #344: four nested envelopes,
+ * range boxes and routes crowded the 390 px chart).
+ */
+export function phoneEnvelopeSegs(view: FractalView): SegKey[] {
+  const segs = segmentsForView(view);
+  return segs.slice(-2);
 }
 
 const SEG_WORD: Record<SegKey, string> = { day: "Today", week: "Week", month: "Month", quarter: "3 months" };
@@ -271,9 +348,9 @@ export function optionEnvelopes(hs: Partial<Record<FractalView, HorizonLike | nu
     const em = h?.audit?.scenarioTargets?.horizonEM ?? h?.audit?.expectedMove?.oneSigma;
     if (!h || !fin(h.spot) || !fin(em) || !(em > 0) || !h.targetIso) continue;
     const endIso = seg === "day" ? daySession(h.targetIso, nowMs) : tradingOnOrBefore(h.targetIso);
-    ranges.push({ seg, endIso, centre: h.spot, lo: h.spot - em, hi: h.spot + em, sizeFrom: SIZE_FROM[h.audit?.expectedMove?.source ?? ""] ?? "priced move" });
+    ranges.push({ seg, endIso, anchor: h.spot, lo: h.spot - em, hi: h.spot + em, sizeFrom: SIZE_FROM[h.audit?.expectedMove?.source ?? ""] ?? "priced move" });
   }
-  return { id: "options", source: "Option prices", label: "Priced range (one expected move)", ranges };
+  return { id: "options", source: "Option prices", label: "Priced range (one expected move either way)", coverage: ONE_SIGMA_COVERAGE, ranges };
 }
 
 // ── Real candles left of "now" ──────────────────────────────────────────────
@@ -346,8 +423,26 @@ export function pastCandles(view: FractalView, daily: readonly DayBar[], intra: 
 
 // ── The routes through the model's levels ───────────────────────────────────
 
-export interface RouteLevel { kind: string; price: number }
-export interface RouteStop { price: number; kind: string | null }
+export interface RouteLevel { kind: string; price: number; /** Set when the route turns at the edge of a band (a volume area), not at a line. */ edge?: "low" | "high" }
+export interface RouteStop { price: number; kind: string | null; edge?: "low" | "high" }
+
+/**
+ * The prices a route may turn at, from the levels drawn on the chart. A line is its own price. A band (an
+ * unusual-volume area) is turned at its edge nearest the price: its low edge when it is above the price, its high
+ * edge when below, both edges when the price is inside it (review of PR #344: the middle of a band is not where
+ * price meets it). Independent of the screen: every drawn level, not only the ones named in the gutter.
+ */
+export function routeLevels(levels: ReadonlyArray<{ kind: string; price: number; band?: { low: number; high: number } }>, spot: number): RouteLevel[] {
+  const out: RouteLevel[] = [];
+  for (const l of levels) {
+    if (l.band && fin(l.band.low) && fin(l.band.high) && l.band.high >= l.band.low) {
+      if (l.band.low > spot) out.push({ kind: l.kind, price: l.band.low, edge: "low" });
+      else if (l.band.high < spot) out.push({ kind: l.kind, price: l.band.high, edge: "high" });
+      else { out.push({ kind: l.kind, price: l.band.low, edge: "low" }); out.push({ kind: l.kind, price: l.band.high, edge: "high" }); }
+    } else if (fin(l.price)) out.push({ kind: l.kind, price: l.price });
+  }
+  return out;
+}
 export interface RouteLeg { from: number; to: number; pct: number; toKind: string | null }
 export interface Route { kind: "bull" | "base" | "bear"; stops: RouteStop[]; legs: RouteLeg[]; end: number; totalPct: number }
 /**
@@ -385,7 +480,7 @@ export function pivotRoutes(spot: number, levels: readonly RouteLevel[], ends: {
       if (out.length >= ROUTE_MAX_STOPS) break;
       if (out.length && (l.price - out[out.length - 1].price) * dir < ROUTE_MIN_GAP_SHARE * move) continue;
       if (out.some((o) => Math.abs(o.price - l.price) < 1e-9)) continue;
-      out.push({ price: l.price, kind: l.kind });
+      out.push({ price: l.price, kind: l.kind, ...(l.edge ? { edge: l.edge } : {}) });
     }
     return out;
   };
@@ -399,7 +494,7 @@ export function pivotRoutes(spot: number, levels: readonly RouteLevel[], ends: {
   return [mk("bull", up, ends.bull), mk("base", baseMid, ends.base), mk("bear", dn, ends.bear)];
 }
 
-export interface ChopBox { lo: number; hi: number; loKind: string; hiKind: string; widthPct: number }
+export interface ChopBox { lo: number; hi: number; loKind: string; hiKind: string; loEdge?: "low" | "high"; hiEdge?: "low" | "high"; widthPct: number }
 /** The middle range: the nearest level above and below the price, both inside the priced move. */
 export function chopBox(spot: number, levels: readonly RouteLevel[], ends: { bull: number; bear: number }): ChopBox | null {
   const move = Math.max(ends.bull - spot, spot - ends.bear);
@@ -407,7 +502,62 @@ export function chopBox(spot: number, levels: readonly RouteLevel[], ends: { bul
   const hi = inside.filter((l) => l.price > spot).sort((a, b) => a.price - b.price)[0];
   const lo = inside.filter((l) => l.price < spot).sort((a, b) => b.price - a.price)[0];
   if (!hi || !lo) return null;
-  return { lo: lo.price, hi: hi.price, loKind: lo.kind, hiKind: hi.kind, widthPct: ((hi.price - lo.price) / spot) * 100 };
+  return { lo: lo.price, hi: hi.price, loKind: lo.kind, hiKind: hi.kind, ...(lo.edge ? { loEdge: lo.edge } : {}), ...(hi.edge ? { hiEdge: hi.edge } : {}), widthPct: ((hi.price - lo.price) / spot) * 100 };
+}
+
+/**
+ * A short CDF grid, P(close <= k), from the distribution the view's odds were read from: `points` steps either side
+ * of the centre, `sd` apart, plus the exact prices given (the bull and bear ends), kept non-decreasing.
+ * server/models.ts publishes it beside the odds, so a chance read from it and the odds are one distribution.
+ */
+export function cdfGrid(cdf: (k: number) => number, centre: number, sd: number, exact: readonly number[] = [], half = 40, per = 10): Array<{ k: number; p: number }> {
+  if (!fin(centre) || !fin(sd) || !(sd > 0)) return [];
+  const ks = new Set<number>();
+  for (let i = -half; i <= half; i++) { const k = centre + (i / per) * sd; if (k > 0) ks.add(+k.toFixed(2)); }
+  for (const k of exact) if (fin(k) && k > 0) ks.add(k);
+  let run = 0;
+  return [...ks].sort((a, b) => a - b).map((k) => {
+    const raw = cdf(k);
+    run = Math.max(run, fin(raw) ? Math.max(0, Math.min(1, raw)) : run);
+    return { k, p: +run.toFixed(6) };
+  });
+}
+
+/**
+ * The option-implied chance, in whole percent, of a close inside the middle range, read from the view's own grid.
+ * Null when the view's odds are not option-priced or the grid does not reach the box. Never above the base odds
+ * shown for the wider range that holds the box (the base route's own odds, which are rounded to sum to 100).
+ */
+export function middleRangeOdds(points: ReadonlyArray<{ k: number; p: number }> | null | undefined, box: { lo: number; hi: number } | null, baseOddsPct: number | null | undefined): number | null {
+  if (!points || !box) return null;
+  const raw = cdfBetween(points, box.lo, box.hi);
+  if (raw == null) return null;
+  const pct = Math.round(raw * 100);
+  return fin(baseOddsPct) ? Math.min(pct, Math.round(baseOddsPct)) : pct;
+}
+
+/**
+ * Arrowheads kept apart: each route's turn points in order, and any turn closer than `gap` px to one already
+ * placed (another route turning at the same level, at the same spot) slides along its level line, right then
+ * left, within xMin..xMax. The route's end (its last point) does not move. Review of PR #344: the bull and
+ * base arrowheads lay on top of each other at the first level.
+ */
+export function separateTurns<T extends { x: number; y: number }>(routes: ReadonlyArray<ReadonlyArray<T>>, gap: number, xMin: number, xMax: number): T[][] {
+  const placed: Array<{ x: number; y: number }> = [];
+  const near = (x: number, y: number) => placed.some((p) => Math.hypot(p.x - x, p.y - y) < gap);
+  return routes.map((pts) => pts.map((p, i) => {
+    if (i === 0) return p;
+    let x = p.x;
+    if (i < pts.length - 1 && near(x, p.y)) {
+      for (let k = 1; k <= 6; k++) {
+        const right = p.x + k * gap, left = p.x - k * gap;
+        if (right <= xMax && !near(right, p.y)) { x = right; break; }
+        if (left >= xMin && !near(left, p.y)) { x = left; break; }
+      }
+    }
+    placed.push({ x, y: p.y });
+    return x === p.x ? p : { ...p, x };
+  }));
 }
 
 /** Option-implied chance of a close between lo and hi, from (strike, P(close below strike)) points; null outside the grid. */

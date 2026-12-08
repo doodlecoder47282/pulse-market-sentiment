@@ -58,6 +58,7 @@ import {
   type StraddleExpectedMove,
 } from "./impliedScenario";
 import { pathEndRule, pathEventText, pathsAtPricedMove, type PathEndRule } from "../shared/modelPathEnds";
+import { cdfGrid } from "../shared/modelFractal";
 import { fetchOHLC } from "./ohlc";
 import {
   CHARM_TARGET_SIGMAS, DOWNSIDE_TARGET_X, FAR_LEVEL_SIGMAS, SEARCH_SIGMAS, SIGMA_DAYS, SIGMA_VIX_CLAMP, SIGMA_VIX_MISSING,
@@ -232,6 +233,11 @@ export interface ModelAudit {
     quotesUsed: number;
     negativeMassClipped: number;
   } | null;
+  // P(close <= k) on a short grid from the same accepted distribution the odds above are read from (only when
+  // scenarioProbSource is "risk-neutral-implied"), with the bull and bear targets as exact points. The Models
+  // chart reads the chance of a close inside its middle range from it, so that chance and the odds are one
+  // distribution, one read (review of PR #344). Null when the odds are not option-priced.
+  impliedCdfGrid?: { expiry: string | null; points: Array<{ k: number; p: number }> } | null;
   // Price targets per scenario for the close at the END of this horizon:
   // bull = spot + EM, base = spot, bear = spot - EM,
   // with EM = expectedMove.oneSigma of this horizon (horizonEM). oneDayEM is
@@ -1099,6 +1105,9 @@ function buildAudit(
     scenarioProbEvent: `bull: close >= ${scenarioTargets.bull}; bear: close <= ${scenarioTargets.bear}; base: neither (${extras.horizon} horizon${extras.impliedDistribution?.expiry ? `, ${extras.impliedDistribution.expiry} close` : ""})`,
     expectedMove,
     impliedDistribution: extras.impliedDistribution ?? null,
+    impliedCdfGrid: scenarioProbSource === "risk-neutral-implied" && extras.impliedCdf
+      ? { expiry: extras.impliedDistribution?.expiry ?? null, points: cdfGrid(extras.impliedCdf, spot, extras.impliedAtmTotalVol != null && extras.impliedAtmTotalVol > 0 ? spot * extras.impliedAtmTotalVol : horizonEM, [scenarioTargets.bull, scenarioTargets.bear]) }
+      : null,
     scenarioTargets,
     closeTargets,
     lastRecal: extras.lastRecal,
