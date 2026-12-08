@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gradeMocPlay, mocRecordLine, moveReadAt, playAheadOfSpot, timeLeftGate, triggerGate, validMocPlay, MOC_RULES_VERSION, type MocBar, type MocPlay } from "../../shared/mocPlay";
-import { briefReadLine, derivedTouchNote, farStrikeInMove, flagPastMove, noSpreadLine, pastMoveText, playWindowLine, spreadFitsMove, spreadGate, spreadInMove, stopText, targetsInMove, NO_LEVEL_BEYOND } from "../../shared/mocBrief";
+import { briefReadLine, derivedTouchNote, farStrikeInMove, flagPastMove, noSpreadLine, pastMoveText, playWindowLine, spreadFitsMove, spreadGate, spreadInMove, spreadStrikes, stopText, targetsInMove, verticalSpread, NO_LEVEL_BEYOND } from "../../shared/mocBrief";
 import { enhancerBrief, EOD_SYSTEM_PROMPT } from "../../server/eodEnhancer";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import { firstTargetBeyond } from "../../shared/mocBrief";
@@ -230,7 +230,7 @@ test("a play's target and spread are held to the move still priced, and a level 
   assert.equal(farStrikeInMove(7200, 7412, 7200, null), 7412, "no move given: unchanged (the play is withheld then anyway)");
   // The brief uses them for every structure and target, and grades the held target.
   const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(src, /const text = spreadInMove\(kind, near, far, side, spx, mv\);/);
+  assert.match(src, /const v = verticalSpread\(kind, near, far, side, spx, mv, strikeStep\);/);
   assert.match(src, /const verticalBuy = \(long: number, short: number, side: "call" \| "put"\) => vertical\("debit"/);
   assert.match(src, /const verticalSell = \(short: number, long: number, side: "call" \| "put"\) => vertical\("credit"/);
   assert.doesNotMatch(src, /target: `HVL \$\{hvl|target: aboveZg \? `call wall|target: `back to HVL|targetsBeyond\(|firstTargetBeyond\(/);
@@ -346,24 +346,24 @@ test("a play whose spread cannot fit inside the move is withheld, primary and al
   const g = timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7205 }, move: 8, nowMs, moveReadMs: nowMs });
   assert.equal(g.state, "play", "the wall itself is in reach");
   // WALL REJECTION 7205/7220 call credit spread and FLIP BREAKOUT 7205/7225 call debit spread: no strike pair fits.
-  assert.equal(spreadFitsMove(7205, 7220, 7200, 8), false);
-  assert.equal(spreadFitsMove(7205, 7225, 7200, 8), false);
+  assert.equal(spreadFitsMove("credit", 7205, 7220, 7200, 8), false);
+  assert.equal(spreadFitsMove("debit", 7205, 7225, 7200, 8), false);
   assert.match(spreadInMove("credit", 7205, 7220, "call", 7200, 8), /^no call spread with both strikes inside the move still priced/);
-  const held = spreadGate(g, spreadFitsMove(7205, 7220, 7200, 8), moveReadAt(nowMs, nowMs));
+  const held = spreadGate(g, spreadFitsMove("credit", 7205, 7220, 7200, 8), moveReadAt(nowMs, nowMs));
   assert.equal(held.state, "no_level");
   assert.equal(held.line, "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern).");
   assert.equal(noSpreadLine(8, moveReadAt(null, nowMs)), "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read time not known).");
   assert.doesNotMatch(held.line, /\b(buy|sell|take|will|should)\b/i);
   // A spread that fits (moved in or as named) leaves the gate alone; an already withheld gate keeps its own reason.
-  assert.equal(spreadFitsMove(7200, 7412, 7200, 12), true);
+  assert.equal(spreadFitsMove("debit", 7200, 7412, 7200, 12), true);
   assert.equal(spreadGate(g, true, "read at 3:40 PM Eastern"), g);
   const late = timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7205 }, move: 8, nowMs: at(MON, 15 * 60 + 50) });
   assert.equal(spreadGate(late, false, "read at 3:50 PM Eastern"), late);
-  assert.equal(spreadFitsMove(7205, 7220, 7200, null), true, "no move read: the time-left gate withholds the play already");
+  assert.equal(spreadFitsMove("credit", 7205, 7220, 7200, null), true, "no move read: the time-left gate withholds the play already");
   // The brief: the primary is gated on its structure before the gate is kept, so it is neither printed nor saved and
   // the enhancers are not asked; an alternate that does not fit prints the reason only.
   const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
-  assert.match(src, /if \(!spreadFitsMove\(near, far, spx, mv\)\) noFit\.add\(text\);/);
+  assert.match(src, /return \{ structure: v\.text, fits: v\.fits \};/);
   assert.match(src, /const verticalBuy = \(long: number, short: number, side: "call" \| "put"\) => vertical\("debit", long, short, side\);/);
   assert.match(src, /const verticalSell = \(short: number, long: number, side: "call" \| "put"\) => vertical\("credit", short, long, side\);/);
   assert.match(src, /gate = spreadGate\(gate, fits\(primary\), readAt\);\s+_lastMocGate = gate;/);
@@ -389,6 +389,88 @@ test("the text check skips counts and still catches strikes and \"7.4k\" prices"
   // Unchanged from before: decimals, dates and times.
   assert.match(flagPastMove("Target 7395.5.", 7200, 12), /- 7,396 mentioned above lies 184 points/);
   assert.equal(flagPastMove("Built 2026-12-07 at 3:44 PM.", 7200, 12), "Built 2026-12-07 at 3:44 PM.");
+});
+
+test("both spread strikes sit on the listed 5-point grid; a credit spread's short strike never rounds through its wall", () => {
+  // The review's case: the call wall at 7,203 printed and saved "SPX 7203/7205 call credit spread"; SPX lists no 7,203.
+  // Rounded down, the short call was 7,200: 3 points in the money at its own trigger, "tag of call wall 7203". A credit
+  // spread's short strike rounds away from the price: 7,205. SPX 7,200 with 8 points priced (edge 7,208): the narrowest
+  // pair, 7205/7210, runs past the edge, so no spread fits and the play is withheld.
+  assert.deepEqual(spreadStrikes("credit", 7203, 7218, 7200, 8), { near: 7205, far: null, fits: false, farOnGrid: 7220 });
+  assert.deepEqual(verticalSpread("credit", 7203, 7218, "call", 7200, 8), { text: "no call spread with both strikes inside the move still priced (about 8 points)", fits: false });
+  const nowMs = at(MON, 15 * 60 + 40);
+  const g = timeLeftGate({ spot: 7200, level: { name: "call wall", price: 7203 }, move: 8, nowMs, moveReadMs: nowMs });
+  assert.equal(g.state, "play", "the wall itself is in reach");
+  const held = spreadGate(g, verticalSpread("credit", 7203, 7218, "call", 7200, 8).fits, moveReadAt(nowMs, nowMs));
+  assert.equal(held.state, "no_level");
+  assert.equal(held.line, "No play for the time left: no spread fits inside the move options price for the time left (about 8 points by the close, read at 3:40 PM Eastern).");
+  // With room in the move the short call sits at 7,205, above the wall, never below it.
+  assert.equal(spreadInMove("credit", 7203, 7218, "call", 7200, 15), "SPX 7205/7215 call credit spread (far strike held inside the move still priced; 7,218, the far strike the picker named, lies 3 points past the move still priced)");
+  assert.equal(spreadInMove("credit", 7203, 7218, "call", 7200, 30), "SPX 7205/7220 call credit spread");
+  // The put wall mirror: 7,197 with SPX 7,200 and 8 points priced (edge 7,192). Rounded up it read "SPX 7200/7195 put
+  // credit spread"; the short put now rounds down to 7,195, and 7195/7190 runs past the edge: withheld.
+  assert.deepEqual(spreadStrikes("credit", 7197, 7182, 7200, 8), { near: 7195, far: null, fits: false, farOnGrid: 7180 });
+  assert.equal(spreadFitsMove("credit", 7197, 7182, 7200, 8), false);
+  assert.equal(spreadInMove("credit", 7197, 7182, "put", 7200, 30), "SPX 7195/7180 put credit spread");
+  assert.equal(spreadInMove("credit", 7192, 7177, "put", 7200, 30), "SPX 7190/7175 put credit spread");
+  // A debit spread's long strike still rounds toward the price: a breakout from 7,201 buys the 7,200 call.
+  assert.equal(spreadInMove("debit", 7201, 7230, "call", 7201, 40), "SPX 7200/7230 call debit spread");
+  assert.equal(spreadInMove("debit", 7199, 7170, "put", 7199, 40), "SPX 7200/7170 put debit spread");
+  // No move read: the strikes are still rounded (the play is withheld then anyway).
+  assert.deepEqual(spreadStrikes("credit", 7203, 7218, 7200, null), { near: 7205, far: 7220, fits: true, farOnGrid: 7220 });
+  // Every strike printed is a multiple of 5; a credit call's short strike is never below the wall, a credit put's never above.
+  for (const [near, far, spot, mv] of [[7203, 7218, 7197, 12], [7207, 7222, 7199, 25], [7193, 7178, 7201, 15], [7211, 7231, 7204, 20]]) {
+    for (const kind of ["debit", "credit"] as const) {
+      const k = spreadStrikes(kind, near, far, spot, mv);
+      assert.equal(k.near % 5, 0, `${kind} ${near}`);
+      if (k.far != null) assert.equal(k.far % 5, 0, `${kind} ${far}`);
+      if (kind === "credit") assert.ok(far > near ? k.near >= near : k.near <= near, `${near}`);
+    }
+  }
+  // The brief rounds with the strike step the code already knows for SPX, and carries the fit with each structure.
+  const src = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.match(src, /const strikeStep = strikeSpacingFor\("SPX", spx\);/);
+  assert.match(src, /const fits = \(p: Setup\) => p\.fits !== false;/);
+  assert.doesNotMatch(src, /noFit|structure: vertical(Buy|Sell)\(/);
+  const policy = readFileSync(new URL("../../server/schwabDataPolicy.ts", import.meta.url), "utf8");
+  assert.match(policy, /if \(b === "SPX" \|\| b === "SPXW" \|\| b === "RUT"\) return 5;/);
+});
+
+test("a spread that fit on unlisted strikes and does not fit on the grid is withheld with the no-spread sentence", () => {
+  // SPX 7,201 with about 3.5 points priced (edge 7,204.5); a breakout from 7,201 to a call wall at 7,204. Before: "SPX
+  // 7201/7204 call debit spread", both strikes inside the move, neither listed. On the grid the narrowest pair is
+  // 7200/7205, and 7,205 lies past the edge: no listed pair fits.
+  assert.equal(farStrikeInMove(7201, 7204, 7201, 3.5), 7204, "the unlisted pair fit");
+  assert.equal(spreadFitsMove("debit", 7201, 7204, 7201, 3.5), false);
+  assert.deepEqual(verticalSpread("debit", 7201, 7204, "call", 7201, 3.5), { text: "no call spread with both strikes inside the move still priced (about 4 points)", fits: false });
+  const g = timeLeftGate({ spot: 7201, level: { name: "gamma flip", price: 7202 }, move: 3.5, nowMs: at(MON, 15 * 60 + 40), moveReadMs: at(MON, 15 * 60 + 40) });
+  assert.equal(g.state, "play");
+  const held = spreadGate(g, verticalSpread("debit", 7201, 7204, "call", 7201, 3.5).fits, moveReadAt(at(MON, 15 * 60 + 40), at(MON, 15 * 60 + 40)));
+  assert.equal(held.state, "no_level");
+  assert.equal(held.line, "No play for the time left: no spread fits inside the move options price for the time left (about 4 points by the close, read at 3:40 PM Eastern).");
+  // The same pair with a little more room fits on the grid.
+  assert.equal(spreadInMove("debit", 7201, 7204, "call", 7201, 4), "SPX 7200/7205 call debit spread");
+  assert.equal(spreadFitsMove("debit", 7201, 7204, 7201, 4), true);
+});
+
+test("the text check skips a count with one word before its unit and a bare \"7k\"", () => {
+  const head = "\n\n**Checked against the move still priced:**\n";
+  // The review's cases: "6,500 0DTE contracts" is a count; "7k" is not read as 7,000.
+  assert.equal(flagPastMove("6,500 0DTE contracts at the 7200 strike.", 7100, 12), `6,500 0DTE contracts at the 7200 strike.${head}- 7,200 mentioned above lies 88 points past the move still priced (about 12 points by the close).`);
+  for (const t of ["6,500 0DTE contracts", "6,500 SPX shares", "6,900 weekly lots", "6,800 trades", "6,900 traded"]) {
+    assert.equal(flagPastMove(`${t} today.`, 7100, 12), `${t} today.`, t);
+  }
+  assert.equal(flagPastMove("About 7k in volume, toward 7K.", 7100, 12), "About 7k in volume, toward 7K.");
+  assert.match(flagPastMove("Upside toward 7.4k.", 7200, 12), /- 7,400 mentioned above lies 188 points past/);
+  // A strike named before a count word is still a price: "7,300 calls traded" names the 7,300 strike.
+  assert.match(flagPastMove("The 7,300 calls traded heavily.", 7100, 12), /- 7,300 mentioned above lies 188 points past/);
+  assert.match(flagPastMove("The 7,300 strike traded heavily.", 7100, 12), /- 7,300 mentioned above lies 188 points past/);
+  // Trades and traded count only directly after the number: with a word between, the number is a price.
+  for (const [t, p] of [["7,260 was traded", "7,260"], ["if 7,260 gets traded through", "7,260"], ["7250 is traded", "7,250"], ["7,260 then trades", "7,260"], ["7,300 level trades", "7,300"], ["7,260 area traded heavily", "7,260"]]) {
+    assert.match(flagPastMove(`${t}.`, 7100, 12), new RegExp(`- ${p} mentioned above lies`), t);
+  }
+  // Two words before the unit are not skipped.
+  assert.match(flagPastMove("7,300 more 0DTE contracts.", 7100, 12), /- 7,300 mentioned above/);
 });
 
 test("KEY LEVELS rows past the move say how far past, as the enhancers are asked to; the copied brief carries its read line", () => {
