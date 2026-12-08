@@ -16,6 +16,9 @@
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
 //                   the step. A tab that could not be opened fails it too.
+//
+// CI runs the parts on parallel runners: SCAN_PARTS picks the parts (default all) and SCAN_TABS the tabs Part B
+// sweeps (default every tab; a feature-branch push sweeps only the tabs its diff touches, .github/ci/tab-plan.mjs).
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
@@ -26,6 +29,10 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,B,C").split(",").map((x) => x.trim()).filter(Boolean));
+const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
+for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
+console.log(`phone scan parts: ${[...PARTS].join(", ")}${PARTS.has("B") ? `; Part B tabs: ${sweepTabs.join(", ")}` : ""}`);
 
 // The owner's row first; then the longest wording each part can take and a call. Every strike within 50% of the
 // price: a farther one gets no tier (shared/tickerFlow.ts FAR_STRIKE_NOTE).
@@ -177,7 +184,7 @@ function collectTexts(rootSel) {
 }
 
 // ── Part A: the unusual-option-activity list ──────────────────────────────
-for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
+if (PARTS.has("A")) for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 768, height: 1024 }], ["laptop", { width: 1232, height: 800 }]]) {
   try {
     const { ctx, p } = await open(vp, true);
     await gotoTab(p, "chart");
@@ -232,7 +239,7 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { w
 // The plot keeps at least 55% of the chart's width, no name runs off the chart or touches another, every
 // name is a 24 px tap target, two levels at one price share one label (and here that label is the NEAREST
 // one), and the note says when the move is priced to an expiry other than the chart's last date.
-try {
+if (PARTS.has("A2")) try {
   const { ctx, p } = await open({ width: 390, height: 844 }, false, true);
   await gotoTab(p, "models");
   await p.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
@@ -282,9 +289,9 @@ try {
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 const sweep = [];
-try {
+if (PARTS.has("B")) try {
   const { ctx, p } = await open({ width: 390, height: 844 }, true);
-  for (const t of tabs) {
+  for (const t of sweepTabs) {
     const entry = { tab: t, opened: 0, details: 0, starved: [], overlaps: [], error: null };
     try {
       await gotoTab(p, t);
@@ -389,6 +396,6 @@ try {
   }
   await ctx.close();
 } catch (e) { failed = true; console.log("FAIL phone sweep stopped: " + String((e && e.message) || e).split("\n")[0]); }
-writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
+if (PARTS.has("B")) writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
 await b.close();
 process.exit(failed ? 1 : 0);

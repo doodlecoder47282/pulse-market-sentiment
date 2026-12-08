@@ -3,6 +3,9 @@
 // layout/readability metrics. Touch viewports emulate a coarse pointer
 // through CDP so the CSS touch rules apply exactly as on a real iPhone/iPad.
 // Run in CI against a production build on BASE_URL. Writes rep/ux/.
+// CI splits it across parallel runners: UX_VIEWPORTS picks viewports by name and UX_TABS the tabs (default all;
+// a feature-branch push audits only the tabs its diff touches, .github/ci/tab-plan.mjs). Each runner's
+// metrics and scorecard carry UX_SHARD in their file names; the report job merges them.
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync, readFileSync as readFileSyncTop } from "node:fs";
 
@@ -20,6 +23,17 @@ const viewports = [
   { name: "laptop", width: 1440, height: 900, mobile: false },
   { name: "wide", width: 1920, height: 1080, mobile: false },
 ];
+const pickList = (env, all, what) => {
+  if (!process.env[env]) return all;
+  const want = process.env[env].split(",").map((x) => x.trim()).filter(Boolean);
+  const unknown = want.filter((w) => !all.some((a) => (a.name ?? a) === w));
+  if (unknown.length) { console.log(`FAIL UX audit: unknown ${what} ${unknown.join(", ")} in ${env}`); process.exit(1); }
+  return all.filter((a) => want.includes(a.name ?? a));
+};
+const runTabs = pickList("UX_TABS", tabs, "tab");
+const runViewports = pickList("UX_VIEWPORTS", viewports, "viewport");
+const SFX = process.env.UX_SHARD ? `-${process.env.UX_SHARD}` : "";
+console.log(`UX audit: ${runViewports.map((v) => v.name).join(", ")} x ${runTabs.join(", ")}`);
 
 // Runs in the page: layout and readability metrics for the current view.
 function measure(isMobile) {
@@ -172,7 +186,7 @@ function measure(isMobile) {
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const report = [];
-for (const vp of viewports) {
+for (const vp of runViewports) {
   mkdirSync(`${OUT}/${vp.name}`, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
@@ -225,7 +239,8 @@ for (const vp of viewports) {
   const gateGone = (await p.locator('[data-testid="tab-signals"]').first().isVisible().catch(() => false))
     || (await p.locator('[data-testid="bottomnav-signals"]').first().isVisible().catch(() => false));
   console.log(vp.name, "tabs visible after gates:", gateGone);
-  for (const [i, t] of tabs.entries()) {
+  for (const t of runTabs) {
+    const i = tabs.indexOf(t); // the file names keep each tab's place in the full list
     // Phones use the bottom nav; tablets and desktops use the tab row.
     const top = p.locator(`[data-testid="tab-${t}"]`);
     const bottom = p.locator(`[data-testid="bottomnav-${t}"]`);
@@ -294,7 +309,7 @@ for (const vp of viewports) {
   await ctx.close();
 }
 await browser.close();
-writeFileSync(`${OUT}/metrics.json`, JSON.stringify(report, null, 1));
+writeFileSync(`${OUT}/metrics${SFX}.json`, JSON.stringify(report, null, 1));
 console.log("ux audit done", report.length);
 
 // ── Scorecard: the user's questions as pass/fail checks ────────────────────
@@ -308,7 +323,7 @@ console.log("ux audit done", report.length);
   const pick = (m, vp) => (typeof m === "number" ? m : (m[vp] ?? m.default));
   const failures = [];
   const scorecard = {};
-  for (const vp of viewports.map((v) => v.name)) {
+  for (const vp of runViewports.map((v) => v.name)) {
     const tabsHere = report.filter((e) => e.viewport === vp && e.tab && !e.missing);
     const meta = report.find((e) => e.viewport === vp && !e.tab) ?? {};
     const sum = (k) => tabsHere.reduce((a, e) => a + (e[k] ?? 0), 0);
@@ -337,9 +352,9 @@ console.log("ux audit done", report.length);
     for (const k of ["offscreen", "tapTargetsUnder24", "overlappingText"]) if (pv[k] != null && s[k] > pick(pv[k], vp)) failures.push(`${vp}: ${k} ${s[k]} > ${pick(pv[k], vp)}`);
     for (const [k, lim] of Object.entries(budget.perTab)) if (s.worstTab[k] > lim) failures.push(`${vp}: worst tab ${k} ${s.worstTab[k]} > ${lim}`);
     if (s.tabsWithoutAnswer.length > 0) failures.push(`${vp}: no answer line within 10 s on ${s.tabsWithoutAnswer.join(", ")} (exempt: ${(budget.answerExempt ?? []).join(", ") || "none"})`);
-    if (s.tabsMeasured < tabs.length) failures.push(`${vp}: only ${s.tabsMeasured} of ${tabs.length} tabs measured`);
+    if (s.tabsMeasured < runTabs.length) failures.push(`${vp}: only ${s.tabsMeasured} of ${runTabs.length} tabs measured`);
   }
-  writeFileSync(`${OUT}/scorecard.json`, JSON.stringify({ scorecard, failures }, null, 1));
+  writeFileSync(`${OUT}/scorecard${SFX}.json`, JSON.stringify({ scorecard, failures }, null, 1));
   console.log("UX scorecard:", JSON.stringify(scorecard));
   if (failures.length) {
     console.log("UX budget exceeded:\n  " + failures.join("\n  "));

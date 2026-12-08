@@ -1,0 +1,172 @@
+// CI plan for "Batcave quant fixes check": which tabs the browser sweeps cover on this run, and the shards
+// (parallel jobs) that run them. Run by the workflow's build job; no dependencies beyond Node and git.
+//
+//   node .github/ci/tab-plan.mjs --full <0|1> --base <sha> --out <dir>
+//
+// Full sweep (every tab) when --full 1 (main, quant-fixes, workflow_dispatch full=true), when the base is
+// missing, or when any changed file is shared or unmapped. Otherwise (feature-branch push) the tab-by-tab
+// sweeps (the phone sweep, the UX audit, the desktop screenshots) cover only the tabs the branch touches.
+// Every other check runs on every push whatever the diff: the type check, the full quant suite, the build,
+// the route regression, the demo API checks, the demo feature checks, the glass checks, the Heatseeker word
+// budget (Part C), the unusual-activity rows and the Models chart (Parts A and A2), and the chart levels.
+//
+// A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
+// relative paths, static and dynamic imports):
+//   - reachable from the shell (main.tsx, App.tsx, dashboard.tsx, index.css) other than through a tab's own
+//     section of dashboard.tsx                                         -> FULL (shared UI, header, nav, theme)
+//   - shared/ code that the server or a CI scan script also imports     -> FULL (its effect can reach any tab)
+//   - in the import closure of one or more tab roots (TAB_ROOTS)        -> those tabs
+//   - docs, Markdown, unit tests (tests/quant, tests/*.test.ts)          -> no tab (they change no screen)
+//   - anything else (server/, script/, tests/ux/, .github/, configs, package files, a file in no closure,
+//     a deleted or renamed file)                                       -> FULL
+// When unsure, full.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, appendFileSync } from "node:fs";
+import path from "node:path";
+
+export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+
+// The components each tab's section of client/src/pages/dashboard.tsx mounts (and, for the widget stacks, the
+// widgets each tab shows by default: CI opens the app with no saved layout). Paths without extension.
+// Take Five is not here: its module also gives the shell's floating button, so a change to it is a full sweep.
+const C = "client/src/components/";
+export const TAB_ROOTS = {
+  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "TickerLookup", "TickerScanCard",
+    "BreadthCard", "Gauge", "GexChart", "GammaBasisStamp", "UnavailablePanel", "RegimeChip", "CollapsibleCard", "WidgetStack",
+    "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel"].map((x) => C + x),
+  outlook: [C + "Outlook"],
+  chart: [C + "ChartPanel", C + "TickerDesk"],
+  models: [C + "ModelsPanel", C + "StockProjectionCard", C + "MLProjectionPanel", C + "DailyPlaybookChart"],
+  heatseeker: [C + "Heatseeker", C + "OdteForward"],
+  tradedesk: [C + "TradeDesk"],
+  regime: [C + "WidgetStack", C + "RegimePanel", C + "CanaryStrip", C + "ThermalHeatmap", C + "OfiHistogram"],
+  cosmos: [C + "CosmosPanel"],
+  news: [C + "NewsPanel"],
+  takefive: [],
+  edgelab: [C + "EdgeLabPanel"],
+  crypto: [C + "CryptoPanel"],
+};
+const SHELL_ROOTS = ["client/src/main.tsx", "client/src/App.tsx", "client/src/pages/dashboard.tsx", "client/src/index.css"];
+const DASHBOARD = "client/src/pages/dashboard.tsx";
+const NEUTRAL = [/^docs\//, /\.md$/i, /^tests\/quant\//, /^tests\/[^/]+\.test\.ts$/];
+
+const EXT = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", "/index.ts", "/index.tsx", "/index.js"];
+function resolve(from, spec) {
+  let base;
+  if (spec.startsWith("@/")) base = "client/src/" + spec.slice(2);
+  else if (spec.startsWith("@shared/")) base = "shared/" + spec.slice(8);
+  else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+  else return null; // a package
+  for (const e of EXT) { const f = base + e; if (existsSync(f) && statSync(f).isFile()) return f; }
+  return null;
+}
+const RE = [
+  /\bimport\s+(?:type\s+)?(?:[^'"();]*?\sfrom\s*)?['"]([^'"]+)['"]/g,
+  /\bexport\s+(?:type\s+)?(?:\*|\{[^}]*\})\s*(?:as\s+\w+\s*)?from\s*['"]([^'"]+)['"]/g,
+  /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+  /@import\s+['"]([^'"]+)['"]/g,
+];
+const edgeCache = new Map();
+function edges(f) {
+  if (edgeCache.has(f)) return edgeCache.get(f);
+  let src = "";
+  try { src = readFileSync(f, "utf8"); } catch { /* unreadable: no edges */ }
+  const out = new Set();
+  for (const re of RE) for (const m of src.matchAll(re)) { const r = resolve(f, m[1]); if (r) out.add(r); }
+  edgeCache.set(f, out);
+  return out;
+}
+function closure(roots, skip = () => false) {
+  const seen = new Set();
+  const stack = roots.filter((r) => existsSync(r));
+  while (stack.length) {
+    const f = stack.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    for (const g of edges(f)) if (!seen.has(g) && !skip(f, g)) stack.push(g);
+  }
+  return seen;
+}
+function files(dir, re) {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = path.posix.join(dir, e.name);
+    if (e.isDirectory()) { if (e.name !== "node_modules") out.push(...files(p, re)); }
+    else if (re.test(e.name)) out.push(p);
+  }
+  return out;
+}
+function withExt(r) { for (const e of EXT) if (existsSync(r + e) && statSync(r + e).isFile()) return r + e; return null; }
+
+export function planFor(changed) {
+  const tabRootFiles = Object.fromEntries(Object.entries(TAB_ROOTS).map(([t, rs]) => [t, rs.map(withExt).filter(Boolean)]));
+  const allRoots = new Set(Object.values(tabRootFiles).flat());
+  // The shell: everything the app loads outside a tab's own section of the dashboard.
+  const shell = closure(SHELL_ROOTS, (from, to) => from === DASHBOARD && allRoots.has(to));
+  const tabSets = Object.fromEntries(Object.entries(tabRootFiles).map(([t, rs]) => [t, closure(rs)]));
+  // Shared code the server or a CI scan also imports: its effect is not limited to one tab's screen.
+  const serverSide = closure([...files("server", /\.(ts|tsx|mjs|js)$/), ...files("api", /\.(ts|js|mjs)$/), ...files("tests/ux", /\.mjs$/)]);
+  const tabs = new Set();
+  const why = [];
+  let full = false;
+  for (const f of changed) {
+    if (NEUTRAL.some((re) => re.test(f))) { why.push(`${f}: no tab (docs or unit tests)`); continue; }
+    if (!existsSync(f)) { full = true; why.push(`${f}: deleted or renamed -> full`); continue; }
+    if (shell.has(f)) { full = true; why.push(`${f}: shell (header, nav, shared UI, styles) -> full`); continue; }
+    if (f.startsWith("shared/") && serverSide.has(f)) { full = true; why.push(`${f}: shared code the server or a scan also uses -> full`); continue; }
+    const hit = TABS.filter((t) => tabSets[t]?.has(f));
+    if (!hit.length) { full = true; why.push(`${f}: not mapped to a tab -> full`); continue; }
+    hit.forEach((t) => tabs.add(t));
+    why.push(`${f}: ${hit.join(", ")}`);
+  }
+  return { full, tabs: full ? [...TABS] : TABS.filter((t) => tabs.has(t)), why };
+}
+
+// The shards. Each runs on its own runner against its own server; the demo ones on the sample edition.
+// Balanced on run 48013074335 (seconds of work): features 278, glass presets 121, bare text 85/90/110 per width,
+// Parts A+A2 77, Part C 110, Part B 209, demo API checks 66, UX audit about 70 per viewport, chart levels 20,
+// desktop screenshots 150.
+export function shardsFor(tabs) {
+  const t = tabs.join(",");
+  const s = [
+    { shard: "demo-features", kind: "demo", demo_parts: "features" },
+    { shard: "demo-glass", kind: "demo", demo_parts: "glass,bare:390" },
+    { shard: "demo-bare", kind: "demo", demo_parts: "bare:768,bare:1232" },
+    { shard: "demo-api-scan", kind: "demo", smoke: "1", scan_parts: "A,A2,C", base_demo: "1" },
+  ];
+  if (tabs.length) {
+    s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
+    s.push({ shard: "ux-phones", kind: "ux", ux_viewports: "phone-se,phone-15", ux_tabs: t, desktop_shots: "1" });
+    s.push({ shard: "ux-tablets", kind: "ux", ux_viewports: "tablet-portrait,tablet-landscape,tablet-13-landscape", ux_tabs: t });
+  }
+  s.push({ shard: "ux-desktop", kind: "ux", ux_viewports: tabs.length ? "laptop,wide" : "", ux_tabs: t, chart_levels: "1" });
+  const keys = ["kind", "demo_parts", "smoke", "scan_parts", "scan_tabs", "base_demo", "ux_viewports", "ux_tabs", "desktop_shots", "chart_levels"];
+  return s.map((x) => Object.fromEntries([["shard", x.shard], ...keys.map((k) => [k, x[k] ?? ""])]));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const arg = (k, d = "") => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
+  const out = arg("out", "rep");
+  mkdirSync(out, { recursive: true });
+  const base = arg("base");
+  let plan, changed = [], mode;
+  if (arg("full") === "1") { mode = "full (requested: main, quant-fixes or workflow_dispatch full=true)"; plan = { full: true, tabs: [...TABS], why: [] }; }
+  else {
+    try { changed = execFileSync("git", ["diff", "--name-only", "--no-renames", `${base}...HEAD`], { encoding: "utf8" }).split("\n").filter(Boolean); }
+    catch (e) { changed = null; }
+    if (!base || changed === null) { mode = "full (no merge base with origin/main)"; plan = { full: true, tabs: [...TABS], why: [] }; }
+    else { plan = planFor(changed); mode = plan.full ? "full (a changed file is shared or unmapped)" : `targeted (${plan.tabs.length ? plan.tabs.join(", ") : "no tab touched"})`; }
+  }
+  const include = shardsFor(plan.tabs);
+  const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232), Heatseeker word budget (Part C), unusual-activity rows and Models chart (Parts A, A2), chart levels`,
+    `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
+    `shards: ${include.map((x) => x.shard).join(", ")}`,
+    `changed files vs origin/main (${changed ? changed.length : "n/a"}):`, ...plan.why.map((w) => "  " + w)].join("\n");
+  writeFileSync(path.join(out, "PLAN.txt"), text + "\n");
+  console.log(text);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `full=${plan.full ? "1" : "0"}\ntabs=${plan.tabs.join(",")}\nmatrix=${JSON.stringify({ include })}\n`);
+  }
+}
