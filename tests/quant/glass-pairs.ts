@@ -16,7 +16,7 @@
 // 0 to 1 by 0.01, and compared with the same box in the same place at Solid (the look before the glass).
 import { readFileSync, readdirSync } from "node:fs";
 import {
-  BACKDROP_POOLS, GLASS_FLOORS, TINT_UNDERLAY_FLOOR, WELL_UNDERLAY_FLOOR, NAVY_ACCENT_LIFT_PCT, GRAPHITE_ACCENT_LIFT_PCT, LIGHT_ACCENT_DROP_PCT,
+  BACKDROP_POOLS, GLASS_FLOORS, TINT_UNDERLAY_FLOOR, WELL_UNDERLAY_FLOOR, NAVY_ACCENT_LIFT_PCT, GRAPHITE_ACCENT_LIFT_PCT,
   hslTokenToRgb, over, type GlassMood, type Rgb,
 } from "../../shared/glass";
 
@@ -37,7 +37,8 @@ const NAVY_SEL = '\n.dark[data-bg="navy"], .dark[data-bg="navy-glow"] {';
 const GRAPHITE_SEL = '\n.dark[data-bg="graphite"] {';
 
 export type ThemeName = "black" | "navy" | "navy-glow" | "graphite" | "light";
-export const THEMES: ThemeName[] = ["black", "navy", "navy-glow", "graphite", "light"];
+/** The themes the glass is drawn in. The light theme stays solid (ThemeContext, index.css), so it is not swept. */
+export const THEMES: ThemeName[] = ["black", "navy", "navy-glow", "graphite"];
 export interface Theme { name: ThemeName; kind: "dark" | "light"; tok: (k: string) => Rgb; page: Rgb; card: Rgb; body: Rgb; muted: Rgb; glow: boolean; primaryAt: (v: number) => Rgb }
 function theme(name: ThemeName): Theme {
   const own = name === "navy" || name === "navy-glow" ? tokenMap(block(NAVY_SEL)) : name === "graphite" ? tokenMap(block(GRAPHITE_SEL)) : new Map<string, string>();
@@ -47,10 +48,10 @@ function theme(name: ThemeName): Theme {
   const primaryAt = (v: number): Rgb =>
     name === "navy" || name === "navy-glow" ? hslTokenToRgb(`217 100% ${68 + NAVY_ACCENT_LIFT_PCT * (1 - v)}%`)
       : name === "graphite" ? hslTokenToRgb(`216 100% ${72 + GRAPHITE_ACCENT_LIFT_PCT * (1 - v)}%`)
-        : name === "light" ? hslTokenToRgb(`38 92% ${50 - LIGHT_ACCENT_DROP_PCT * (1 - v)}%`) : tok("primary");
+        : tok("primary");
   return { name, kind: name === "light" ? "light" : "dark", tok, page: tok("background"), card: tok("card"), body: tok("foreground"), muted: tok("muted-foreground"), glow: name === "navy-glow", primaryAt };
 }
-export const THEME: Record<ThemeName, Theme> = Object.fromEntries(THEMES.map((n) => [n, theme(n)])) as Record<ThemeName, Theme>;
+export const THEME: Record<ThemeName, Theme> = Object.fromEntries([...THEMES, "light" as ThemeName].map((n) => [n, theme(n)])) as Record<ThemeName, Theme>;
 
 // The navy-glow style's two soft blue lights. Under glass they are painted on the backdrop layer, under the pools and
 // every underlay (index.css); at Solid on <body>, as before.
@@ -315,14 +316,12 @@ export function paintsOf(text: string, t: Theme, withDefaults = true): Paint[] {
   const stops = gradient ? pick(act.filter((x) => /^(?:from|via|to)-/.test(x.tok)).map((x) => ({ ...x, col: colourOf(x.tok.replace(/^(?:from|via|to)-/, ""), t) })).filter((x) => x.col && x.col.alpha < 1) as { tok: string; dark: boolean; col: Col }[]) : [];
   const own = pick(act.filter((x) => x.tok.startsWith("text-") && !NOT_TEXT_COLOUR.test(x.tok.slice(5))).map((x) => ({ ...x, col: colourOf(x.tok.slice(5), t) })).filter((x) => x.col && !x.col.current) as { tok: string; dark: boolean; col: Col }[]);
   const texts = [
-    // On glass a text colour class is drawn in its lifted colour where the stylesheet has one (dark themes; in the
-    // light theme the lift stays off boxes with a fill of their own, and every string here has one).
-    ...own.map((x) => { const l = liftedFromCss(`${x.dark ? "dark:" : ""}${x.tok}`, t.name, true); return { name: x.tok, col: x.col, glass: l ? { rgb: l.rgb, alpha: l.alpha ?? x.col.alpha } : undefined }; }),
+    // On glass a text colour class is drawn in its lifted colour where the stylesheet has one.
+    ...own.map((x) => { const l = liftedFromCss(`${x.dark ? "dark:" : ""}${x.tok}`, t.name); return { name: x.tok, col: x.col, glass: l ? { rgb: l.rgb, alpha: l.alpha ?? x.col.alpha } : undefined }; }),
     ...(withDefaults && own.length === 0 ? [{ name: "body text", col: { rgb: t.body, alpha: 1 } }, { name: "grey label text", col: { rgb: t.muted, alpha: 1 } }] : []),
   ];
   // A strip in the page flow (.bc-glass-strip) has a fill of its own: the page colour at the card alpha.
-  // In the light theme the strip is opaque (index.css).
-  const strip: Col[] = tokensOf(text).includes("bc-glass-strip") ? [t.kind === "light" ? { page: true, alpha: 1 } : { page: true, alpha: 1, glassAlpha: "surface" }] : [];
+  const strip: Col[] = tokensOf(text).includes("bc-glass-strip") ? [{ page: true, alpha: 1, glassAlpha: "surface" }] : [];
   const bgCols = bgs.filter((b) => b.col.alpha < 1).map((b) => b.col);
   const out: Paint[] = [];
   for (const b of bgCols) out.push({ layers: [...strip, b], texts });
@@ -403,7 +402,7 @@ function groundUnder(place: Place, t: Theme, peak: Rgb, v: number, lay: Layering
   const out = (under: Rgb) => ({ under, uInside: inside, uA: uA(own) });
   switch (place) {
     case "in a card": return out(over(t.card, surface, base(lay.underlay)));
-    case "in a card inside a card": return out(over(t.kind === "light" ? t.card : t.page, 0.3, over(t.card, surface, base(lay.underlay))));
+    case "in a card inside a card": return out(over(t.page, 0.3, over(t.card, surface, base(lay.underlay))));
     case "loose on the page": return out(base(lay.looseUnderlay));
     case "a card on the page": return out(base(lay.underlay));
     case "a card inside a card": return out(over(t.card, surface, base(lay.underlay)));
@@ -498,25 +497,20 @@ export const required = (r: PairResult) => Math.min(AA, r.solid) - 1e-6;
 // ── Coloured text on glass: the lifted colours the stylesheet writes (see glass-text.ts) ────────────────────
 export const BEGIN = "/* glass text lifts: generated by script/glass-text-lifts.ts from tests/quant/glass-text.ts; do not edit by hand */";
 export const END = "/* end of glass text lifts */";
-/** In the light theme the lift is not applied inside a box with a translucent fill of its own (it reads as at Solid there). */
-export const OUTSIDE_BOXES = ':where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *))';
 export const esc = (cls: string) => cls.replace(/([:/\[\]#.])/g, "\\$1");
-export const scopeOf = (group: "dark" | "light", theme: ThemeName | null) => {
-  const html = group === "light" ? "html:not(.dark)" : theme === "black" ? 'html.dark[data-bg="black"]' : theme === "navy" || theme === "navy-glow" ? 'html.dark:is([data-bg="navy"], [data-bg="navy-glow"])' : theme === "graphite" ? 'html.dark[data-bg="graphite"]' : "html.dark";
+export const scopeOf = (theme: ThemeName | null) => {
+  const html = theme === "black" ? 'html.dark[data-bg="black"]' : theme === "navy" || theme === "navy-glow" ? 'html.dark:is([data-bg="navy"], [data-bg="navy-glow"])' : theme === "graphite" ? 'html.dark[data-bg="graphite"]' : "html.dark";
   return `:where(${html}:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]))`;
 };
 export function currentBlock(): string | null {
   const a0 = css.indexOf(BEGIN), b0 = css.indexOf(END);
   return a0 < 0 || b0 < 0 ? null : css.slice(a0, b0 + END.length);
 }
-/** The glass colour (and opacity) the stylesheet gives a text class in a theme, or null if it has none. In the light theme
- *  the lift is not applied on or inside a box with a translucent fill (inBox). */
-export function liftedFromCss(cls: string, theme: ThemeName, inBox = false): { rgb: Rgb; alpha: number | null } | null {
+/** The glass colour (and opacity) the stylesheet gives a text class in a dark theme, or null if it has none. */
+export function liftedFromCss(cls: string, theme: ThemeName): { rgb: Rgb; alpha: number | null } | null {
+  if (theme === "light") return null;
   const block = currentBlock() ?? "";
-  const group = theme === "light" ? "light" : "dark";
-  if (group === "light" && inBox) return null;
-  const scopes = group === "light" ? [scopeOf("light", null)] : [scopeOf("dark", theme === "navy-glow" ? "navy" : theme), scopeOf("dark", null)];
-  for (const scope of scopes) for (const suffix of ["", ":is(.dark *)", OUTSIDE_BOXES]) {
+  for (const scope of [scopeOf(theme === "navy-glow" ? "navy" : theme), scopeOf(null)]) for (const suffix of ["", ":is(.dark *)"]) {
     const sel = `${scope} .${esc(cls)}${suffix} { color: rgb(`;
     const i = block.indexOf(sel);
     if (i >= 0) { const m = block.slice(i + sel.length).match(/^(\d+) (\d+) (\d+) \/ ([\d.]+|var\(--tw-text-opacity, 1\))/)!; return { rgb: [Number(m[1]), Number(m[2]), Number(m[3])], alpha: m[4].startsWith("var") ? null : Number(m[4]) }; }

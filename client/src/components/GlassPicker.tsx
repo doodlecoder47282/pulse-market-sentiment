@@ -13,6 +13,7 @@ const FORCED_NOTE = {
   "reduced-transparency": "This device is set to reduce transparency, so the panels stay solid. Change it in the device's accessibility settings to use the slider.",
   "more-contrast": "This device is set to increase contrast, so the panels stay solid. Change it in the device's accessibility settings to use the slider.",
   unsupported: "This browser is too old to draw the glass safely, so the panels stay solid.",
+  "light-theme": "Liquid glass applies to the dark themes. The light theme stays solid.",
 } as const;
 
 export default function GlassPicker() {

@@ -37,8 +37,8 @@ function getInitialGlass(): number {
 }
 
 /** Why the panels are held solid whatever is saved: the device asked for it. Null when they are not. */
-export type GlassForcedBy = "reduced-transparency" | "more-contrast" | "unsupported" | null;
-const FORCED_QUERIES: { q: string; by: Exclude<GlassForcedBy, null> }[] = [
+export type GlassForcedBy = "reduced-transparency" | "more-contrast" | "unsupported" | "light-theme" | null;
+const FORCED_QUERIES: { q: string; by: Exclude<GlassForcedBy, null | "light-theme"> }[] = [
   { q: "(prefers-reduced-transparency: reduce)", by: "reduced-transparency" },
   { q: "(prefers-contrast: more)", by: "more-contrast" },
 ];
@@ -91,7 +91,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   };
 
   const [glass, setGlassState] = useState<number>(getInitialGlass);
-  const [glassForcedBy, setGlassForcedBy] = useState<GlassForcedBy>(readGlassForced);
+  const [deviceForced, setGlassForcedBy] = useState<GlassForcedBy>(readGlassForced);
+  // Liquid glass applies to the dark themes; the light theme stays solid (its colours were made for an opaque white).
+  const glassForcedBy: GlassForcedBy = deviceForced ?? (theme === "light" ? "light-theme" : null);
   const setGlass = (v: number) => {
     const c = clampGlass(v);
     setGlassState(c);

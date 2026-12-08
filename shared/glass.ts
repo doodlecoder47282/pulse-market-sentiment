@@ -18,6 +18,8 @@ export const GLASS_PRESETS: ReadonlyArray<{ id: GlassPresetId; label: string; va
   { id: "clear", label: "Clear", value: 0 },
 ];
 
+/** "light" holds the light theme's numbers, which are also the stylesheet's base values. The light theme itself stays solid
+ *  (ThemeContext sets data-glass="solid" there, index.css holds --bc-glass at 1). */
 export type GlassTheme = "dark" | "light";
 
 /**
@@ -147,8 +149,6 @@ export const BACKDROP_POOLS: Record<GlassTheme, Record<GlassMood, readonly [Back
  */
 export const NAVY_ACCENT_LIFT_PCT = 6;
 export const GRAPHITE_ACCENT_LIFT_PCT = 4;
-/** The light theme's amber accent goes the other way: darker on glass, by up to this many points at Clear. */
-export const LIGHT_ACCENT_DROP_PCT = 8;
 
 // ── Contrast, computed ──────────────────────────────────────────────────────────────────────────────────
 // WCAG 2.x relative luminance and contrast ratio; "over" is ordinary source-over blending in sRGB, which is

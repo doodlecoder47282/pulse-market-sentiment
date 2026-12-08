@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import {
   BACKDROP_POOLS, GLASS_BLUR_PX, GLASS_DEFAULT, GLASS_FLOORS, GLASS_PRESETS, GLASS_STORAGE_KEY,
   backdropPeak, chartPlateAlpha, clampGlass, contrastRatio, glassAlphas, glassLevelName, glassMood, glassSeeThroughPct,
-  hslTokenToRgb, over, relLuminance, tintUnderlayAlpha, BACKDROP_POOL_PX, GRAPHITE_ACCENT_LIFT_PCT, MODEL_CHART_GROUND, NAVY_ACCENT_LIFT_PCT, LIGHT_ACCENT_DROP_PCT, TINT_MAX, TINT_UNDERLAY_FLOOR,
+  hslTokenToRgb, over, relLuminance, tintUnderlayAlpha, BACKDROP_POOL_PX, GRAPHITE_ACCENT_LIFT_PCT, MODEL_CHART_GROUND, NAVY_ACCENT_LIFT_PCT, TINT_MAX, TINT_UNDERLAY_FLOOR,
   type GlassMood, type Rgb,
 } from "../../shared/glass";
 
@@ -179,57 +179,18 @@ test("dark themes: body, muted, accent and amber text hold 4.5:1 at every slider
   }
 });
 
-test("light theme: the same cases; grey, body and dark amber text hold 4.5:1, and the amber accent is never worse than it was on a solid white card", () => {
-  let worst = { ratio: Infinity, where: "" };
-  const check = (ratio: number, where: string) => {
-    if (ratio < worst.ratio) worst = { ratio, where };
-    assert.ok(ratio >= AA, `${where}: ${ratio.toFixed(2)}`);
-  };
-  // Light-theme amber text is amber-800 (index.css sets it on the strip; #92400e). The theme's own accent,
-  // hsl(38 92% 50%), is about 2:1 on white before any glass: it cannot be held to 4.5, so it is held to what
-  // it was on an opaque card (no step may lose more than 5% of that).
-  const AMBER_800: Rgb = [146, 64, 14];
-  const accent = hslTokenToRgb(lightTok.get("--primary")!);
-  const accentSolid = contrastRatio(accent, LIGHT.card);
-  assert.ok(accentSolid < AA, "the light accent is under 4.5:1 on an opaque card today");
-  let accentWorst = Infinity;
-  const lightTints: { name: string; tint: Rgb }[] = TINTS.map((t) => ({ name: t.name, tint: t.tint }));
-  for (const mood of MOODS) {
-    const peak = backdropPeak(LIGHT.page, "light", mood);
-    for (const v of STEPS) {
-      const a = glassAlphas(v, "light");
-      const under = over(LIGHT.page, tintUnderlayAlpha(v, "light"), peak);
-      const grounds: [string, Rgb][] = [
-        ["on a card", over(LIGHT.card, a.surface, peak)],
-        ["on a card inside a card", over(LIGHT.page, 0.3, over(LIGHT.card, a.surface, peak))],
-        ["on a plate", over(LIGHT.page, a.surface, peak)],
-        ["on a chart", over(LIGHT.card, a.chart, peak)],
-        ["on the header over the backdrop", over(LIGHT.page, a.chrome, peak)],
-        ["on the header over the near-black Signals card", over(LIGHT.page, a.chrome, SIGNALS_CARD)],
-        ["on a sheet over a dimmed black page", over(LIGHT.page, a.sheet, scrimmed([0, 0, 0]))],
-        ...lightTints.flatMap((tb): [string, Rgb][] => [
-          [`on a ${tb.name}/20 box inside a card`, over(tb.tint, TINT_MAX, over(LIGHT.card, a.surface, under))],
-          [`on a ${tb.name}/20 box loose on the page`, over(tb.tint, TINT_MAX, under)],
-        ]),
-      ];
-      for (const [gn, bg] of grounds) {
-        for (const [tn, text] of [["body", LIGHT.body], ["muted", LIGHT.muted], ["amber-800", AMBER_800]] as [string, Rgb][]) {
-          // Grey text on a /20 tint is under 4.5:1 on an opaque white card already (the tint, not the glass);
-          // there it is held to what it was.
-          const solidRef = gn.includes("/20") ? contrastRatio(text, over(lightTints.find((x) => gn.includes(x.name))!.tint, TINT_MAX, LIGHT.card)) : Infinity;
-          if (solidRef < AA) assert.ok(contrastRatio(text, bg) >= solidRef * 0.95, `${mood} ${tn} ${gn} at ${v}: ${contrastRatio(text, bg).toFixed(2)} against ${solidRef.toFixed(2)} on an opaque card`);
-          else check(contrastRatio(text, bg), `${mood} ${tn} ${gn} at ${v}`);
-        }
-        // The accent is darkened on glass (LIGHT_ACCENT_DROP_PCT at Clear, nothing at Solid).
-        const accentAt = hslTokenToRgb(`38 92% ${50 - LIGHT_ACCENT_DROP_PCT * (1 - v)}%`);
-        if (!gn.includes("/20") && !gn.includes("Signals card") && !gn.includes("dimmed")) accentWorst = Math.min(accentWorst, contrastRatio(accentAt, bg));
-      }
-    }
-  }
+test("the light theme stays solid: no backdrop, no translucency, no lifts, and Settings says so", () => {
+  // Its colours were made for an opaque white and many are under 4.5:1 there already (a follow-up of its own), so the
+  // glass is off in it, the same way the device's own settings turn it off.
+  assert.match(glassCss, /\nhtml:not\(\.dark\) \{ --bc-glass: 1 !important; \}\nhtml:not\(\.dark\) \.bc-backdrop \{ display: none; \}/);
+  const ctx = read("client/src/components/ThemeContext.tsx");
+  assert.match(ctx, /const glassForcedBy: GlassForcedBy = deviceForced \?\? \(theme === "light" \? "light-theme" : null\);/);
+  assert.match(ctx, /if \(glass >= 0\.995 \|\| glassForcedBy\) root\.setAttribute\("data-glass", "solid"\);/);
+  assert.match(read("client/src/components/GlassPicker.tsx"), /"light-theme": "Liquid glass applies to the dark themes\. The light theme stays solid\.",/);
+  // Nothing in the glass block is written for the light theme on glass: no lift, no light-only plate.
+  assert.ok(!/html:not\(\.dark\):not\(\[data-glass="solid"\]\)|:where\(html:not\(\.dark\)\)|html:not\(\[data-glass="solid"\]\):not\(\.dark\)/.test(glassCss), "no light-theme glass rule");
+  assert.ok(!glassCss.includes("html:not(.dark) {\n  --primary:"), "no light accent change");
   assert.equal(lightTok.get("--primary"), "38 92% 50%");
-  assert.ok(glassCss.includes(`html:not(.dark) {\n  --primary: 38 92% calc(50% - ${LIGHT_ACCENT_DROP_PCT}% * (1 - var(--bc-glass)));`), "the light accent drop");
-  assert.ok(accentWorst >= accentSolid * 0.95, `the amber accent: ${accentWorst.toFixed(2)} at worst against ${accentSolid.toFixed(2)} on an opaque card`);
-  assert.equal(`${worst.ratio.toFixed(2)} ${worst.where}`, "4.58 warm muted on a emerald/20 box inside a card at 1");
 });
 
 test("the backdrop follows the read: warm is amber and ember, calm is blue and teal, and red is never used", () => {

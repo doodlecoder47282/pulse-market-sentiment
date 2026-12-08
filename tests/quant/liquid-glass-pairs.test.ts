@@ -1,5 +1,5 @@
 // Liquid glass, the systematic guard: every text colour on every translucent background in client/src, in every
-// place it can sit, at every slider step, over every backdrop the pools can make, in the dark themes and the light
+// place it can sit, at every slider step, over every backdrop the pools can make, in the dark themes (the light theme stays solid)
 // one, against the same box at Solid. The model (what is under what) is in tests/quant/glass-pairs.ts; the layering
 // it uses is parsed from the selectors in client/src/index.css, so a change there is a change here.
 import { test } from "node:test";
@@ -15,21 +15,12 @@ import { contrastRatio, over, type Rgb } from "../../shared/glass";
 const KNOWN: { file: string; cls: string; themes: ThemeName[]; why: string }[] = [
   {
     file: "client/src/components/WhaleFlowPanel.tsx", cls: "bg-card/20 px-3 py-2 text-xs space-y-1 opacity-80",
-    themes: ["black", "navy", "navy-glow", "graphite", "light"],
+    themes: ["black", "navy", "navy-glow", "graphite"],
     why: "a closed position row: drawn only inside its closed-group box (bg-card/20, which has its own plate), never straight on a card or the page; its opacity-80 makes it a stacking context, so it has no plate of its own",
   },
-  {
-    file: "client/src/components/SectorWeb.tsx", cls: "bg-cyan-500/10 px-3 py-1.5 text-[11px] text-cyan-200 backdrop-blur",
-    themes: ["light"], why: "the focus banner over the sector graph: cyan-200 on a light page is 1.1:1 at Solid already (a dark-theme colour)",
-  },
-  {
-    file: "client/src/components/AlphaNewsOverlay.tsx", cls: "bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-sm",
-    themes: ["light"], why: "the news panel floating over the chart (z-30): a near-black panel in every theme; at Solid the light theme's own text on it is 1.0 to 3.2:1 already",
-  },
-  {
-    file: "client/src/components/TradeEnvironmentStrip.tsx", cls: "bg-rose-950/70 text-rose-300 border-rose-800 animate-pulse",
-    themes: ["light"], why: "the STRIKE chip pulses (an animation, so a stacking context, so no underlay): a near-black chip; in the light theme 3.49:1 at Solid, 3.44 at worst on glass",
-  },
+
+
+
 ];
 const known = (r: PairRow) => KNOWN.find((k) => k.themes.includes(r.theme) && r.at.every((a) => a.file === k.file && a.cls.includes(k.cls)));
 
@@ -83,11 +74,9 @@ test("every text colour on every translucent background: never below 4.5:1 where
   for (const k of KNOWN) assert.ok(below.some((r) => known(r) === k), `stale entry in KNOWN: ${k.file} "${k.cls}"`);
   // The worst figures, for the PR and docs/MASTER_FIX_LIST.md.
   const dark = rows.filter((r) => r.theme !== "light" && !known(r) && r.solid >= AA).sort((a, b) => a.glass - b.glass);
-  const light = rows.filter((r) => r.theme === "light" && !known(r) && r.solid >= AA).sort((a, b) => a.glass - b.glass);
   t.diagnostic(`${literals.length} class strings, ${rows.length} distinct pairs, ${below.length - unexplained.length} known exceptions`);
   t.diagnostic(`worst dark (pairs at 4.5+ at Solid): ${fmt(dark[0])}`);
-  t.diagnostic(`worst light (pairs at 4.5+ at Solid): ${fmt(light[0])}`);
-  assert.ok(dark[0].glass >= AA && light[0].glass >= AA);
+  assert.ok(dark[0].glass >= AA);
 });
 
 test("the review's cases: tinted Badges and Buttons read as at Solid; cards with their own background hold 4.5:1", (t) => {
@@ -104,7 +93,6 @@ test("the review's cases: tinted Badges and Buttons read as at Solid; cards with
     ["Heatseeker orange/20 button", "Heatseeker.tsx", "bg-orange-500/20", "text-orange-400", DARK],
     ["AnomalyPanel rose/15 badge", "edgelab/AnomalyPanel.tsx", "bg-rose-500/15 text-rose-500", "text-rose-500", DARK],
     ["Seasonality research card bg-card/40, grey titles", "SeasonalityResearch.tsx", "bg-card/40", "grey label text", DARK],
-    ["Seasonality research card bg-card/40, grey titles (light)", "SeasonalityResearch.tsx", "bg-card/40", "grey label text", ["light"]],
     ["Regime predict card bg-muted/10, grey text", "RegimePredictPanel.tsx", "bg-muted/10", "grey label text", DARK],
   ];
   for (const [name, file, cls, text, themes] of cases) {
@@ -113,7 +101,7 @@ test("the review's cases: tinted Badges and Buttons read as at Solid; cards with
     assert.ok(r.glass >= required(r), name);
   }
   // A tinted box in a card reads exactly as at Solid at every step (its underlay is what was under it).
-  for (const tn of ["black", "navy", "graphite", "light"] as ThemeName[]) {
+  for (const tn of ["black", "navy", "graphite"] as ThemeName[]) {
     const p = paintsOf("bg-red-500/20 text-red-400", THEME[tn])[0];
     const r = worstPair(p, p.texts[0].col, "in a card", THEME[tn], layeringOf(elementFor("Badge", "bg-red-500/20 text-red-400")));
     assert.ok(Math.abs(r.glass - r.solid) < 1e-9, `${tn}: ${r.glass} against ${r.solid}`);

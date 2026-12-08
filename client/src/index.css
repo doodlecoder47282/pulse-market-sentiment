@@ -1569,8 +1569,7 @@ html:not(.dark) .bc-surface {
      That is what lets the pools be strong; the limit is text on a card at its Clear alpha.
    - A box with its own tint (an amber warning, a green chip) adds light under its text, so it gets a
      nearly opaque underlay of the page colour beneath it (see "Tinted boxes"). No backdrop-filter.
-   The light theme has its own glass (white panels over pale pools). The Signals card and the phone
-   pill bar are near-black in every theme, so in the light theme they stay solid. */
+   The light theme stays solid (see below): its colours were made for an opaque white. */
 :root {
   --bc-a-surface: calc(var(--bc-f-surface) + (1 - var(--bc-f-surface)) * var(--bc-glass));
   --bc-a-chart: calc(var(--bc-f-chart) + (1 - var(--bc-f-chart)) * var(--bc-glass));
@@ -1613,6 +1612,11 @@ html:not(.dark) .bc-surface {
   :root { --bc-glass: 1 !important; }
   .bc-backdrop { display: none; }
 }
+/* The light theme stays solid: its colours were made for an opaque white, and many are under 4.5:1 there already
+   (a follow-up of its own). ThemeContext sets data-glass="solid" for it and Settings says so; this holds the alphas at
+   1 as well, whatever is saved. */
+html:not(.dark) { --bc-glass: 1 !important; }
+html:not(.dark) .bc-backdrop { display: none; }
 html[data-glass="solid"] { --bc-chart-plate: 0; }
 html[data-glass="solid"] .bc-backdrop { display: none; }
 
@@ -1642,10 +1646,6 @@ body, #root, .batcave-shell { background-color: transparent; }
   :where(html:not([data-glass="solid"])) .bc-glass-strip {
     transition: background-color 200ms ease-out;
   }
-  /* In the light theme a strip is opaque: the tape draws a black gradient on it, made for the dark themes. */
-  :where(html:not(.dark)) .bc-glass-strip {
-    background-color: hsl(var(--background));
-  }
   /* The shared card (components/ui/card.tsx): fill only. */
   .bc-glass-card {
     background-color: hsl(var(--card) / var(--bc-a-surface));
@@ -1656,11 +1656,6 @@ body, #root, .batcave-shell { background-color: transparent; }
   /* A card inside a card is a quiet fill of the page colour, not a second pane: it never adds light under text. */
   :where(html:not([data-glass="solid"])) .bc-glass-card .bc-glass-card {
     background-color: hsl(var(--background) / 0.3);
-  }
-  /* In the light theme the page colour is lighter than the card, so there the inner card takes the card colour instead:
-     what is under its text is then exactly the card at Solid. */
-  :where(html:not([data-glass="solid"]):not(.dark)) .bc-glass-card .bc-glass-card {
-    background-color: hsl(var(--card) / 0.3);
   }
 }
 
@@ -1738,8 +1733,8 @@ html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-
      selectors are matched against every element in the shell. */
 
 /* The shared card carrying a background class of its own (bg-card/40, bg-muted/10, a gradient): that class replaces the
-   glass card fill, and is too thin over the pools on its own. Under it goes the plate (page colour; card alpha in the
-   dark themes, opaque in the light theme, --bc-a-well, as under the dark surface boxes below). */
+   glass card fill, and is too thin over the pools on its own. Under it goes the plate (page colour at --bc-a-well, the
+   card alpha, as under the dark surface boxes below). */
 :where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) .bc-glass-card:is([class*=" bg-"], [class^="bg-"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"])) {
   position: relative;
 }
@@ -1773,10 +1768,8 @@ html:not([data-glass="solid"]) .batcave-shell :is(main, main > *, main :has(.bc-
   background-color: hsl(var(--card) / var(--bc-a-tint));
 }
 /* A box in a dark surface colour (bg-muted/20, bg-card/40, bg-black/30, a gradient of them) that holds no card: a plate
-   goes under it (the card colour inside a card, the page colour elsewhere), at the card alpha in the dark themes and
-   opaque in the light theme (--bc-a-well), where the pools are darker than the page and these colours were made for
-   the dark themes. (One that holds cards is a wrapper: its own
-   lines are plated by the loose-text rule above.) */
+   goes under it (the card colour inside a card, the page colour elsewhere), at the card alpha (--bc-a-well). (One that
+   holds cards is a wrapper: its own lines are plated by the loose-text rule above.) */
 :where(html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) [class*="bg-"][class*="/"]:is([class*=" bg-card/"], [class^="bg-card/"], [class*=" bg-muted/"], [class^="bg-muted/"], [class*=" bg-muted-foreground/"], [class^="bg-muted-foreground/"], [class*=" bg-black/"], [class^="bg-black/"], [class*=" bg-background/"], [class^="bg-background/"], [class*=" bg-border/"], [class^="bg-border/"], [class*=" bg-popover/"], [class^="bg-popover/"], [class*=" bg-secondary/"], [class^="bg-secondary/"], [class*=" bg-accent/"], [class^="bg-accent/"], [class*=" from-card/"], [class*=" from-muted/"], [class*=" from-black/"], [class*=" from-background/"], [class*=" via-card/"], [class*=" via-muted/"], [class*=" via-black/"], [class*=" via-background/"], [class*=" to-card/"], [class*=" to-muted/"], [class*=" to-black/"], [class*=" to-background/"]):not(.isolate, .sticky, .fixed, .toggle-elevate, .toggle-elevate-2, .bc-glass-strip, :disabled, [class*=" opacity-"], [class^="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"], [class^="z-"], [class*=" animate-"], [class^="animate-"], .bc-glass-card, :has(.bc-glass-card, .bg-card, .bc-surface))) {
   position: relative;
 }
@@ -1822,48 +1815,44 @@ html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image
     radial-gradient(900px 480px at 105% 0%, hsl(205 70% 20% / 0.30), transparent 60%);
   background-repeat: no-repeat;
 }
-/* The light theme's amber accent is darkened on glass by the same idea (8 points at Clear), so it is never
-   harder to read than it was on an opaque white card. */
-html:not(.dark) {
-  --primary: 38 92% calc(50% - 8% * (1 - var(--bc-glass)));
-}
 
-/* Coloured text on glass. A glass surface lets the pools through, so its ground is lighter (dark themes) or darker
-   (light theme) than at Solid. Each text colour class the app uses is drawn on glass a little lighter in the dark themes
-   and a little darker in the light theme, same hue and saturation, by the smallest step (0.5 points of HSL lightness)
-   that keeps every pair at min(4.5, the same pair at Solid) at every slider step over every backdrop: on a plain card, a
-   card inside a card, a plate or strip, a chart plate, the header, the desktop tab row, a sheet, and (dark themes) inside
-   a box in a dark surface colour or a light tint. A colour already at 40-60% opacity that cannot get light enough is made a
-   little more opaque. In the light theme boxes with a fill of their own read as at Solid, so the lift stays outside them.
-   At Solid none of this applies. */
+/* Coloured text on glass (dark themes; the light theme stays solid). A glass surface lets the pools through, so its
+   ground is lighter than at Solid. Each text colour class the app uses is drawn on glass a little lighter, same hue and
+   saturation, by the smallest step (0.5 points of HSL lightness, never past 85%) that keeps every pair at min(4.5, the
+   same pair at Solid) at every slider step over every backdrop (every backdrop for a translucent colour): on a plain card,
+   a card inside a card, a plate or strip, a chart plate, the header, the desktop tab row, a sheet, inside the Signals card,
+   and inside a box in a dark surface colour or a light tint. Where 85% is not enough, a translucent colour is made a
+   little more opaque instead. At Solid none of this applies. */
 /* glass text lifts: generated by script/glass-text-lifts.ts from tests/quant/glass-text.ts; do not edit by hand */
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#9eff2e\]\/55 { color: rgb(241 255 225 / 0.55); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#9eff2e\]\/55 { color: rgb(186 255 107 / 0.6); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#9eff2e\]\/60 { color: rgb(186 255 107 / 0.6); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#adff2f\]\/60 { color: rgb(189 255 88 / 0.6); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#e6d388\]\/60 { color: rgb(243 234 197 / 0.6); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#f7f5ff\]\/40 { color: rgb(253 253 255 / 0.45); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#f7f5ff\]\/50 { color: rgb(251 250 255 / 0.55); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#e6d388\]\/60 { color: rgb(235 220 159 / 0.65); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#f7f5ff\]\/40 { color: rgb(247 245 255 / 0.5); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#f7f5ff\]\/50 { color: rgb(247 245 255 / 0.6); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#ff2d2d\] { color: rgb(255 119 119 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-200\/60 { color: rgb(253 233 151 / 0.6); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-400\/60 { color: rgb(253 227 159 / 0.6); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-400\/70 { color: rgb(252 201 69 / 0.7); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-500\/60 { color: rgb(249 193 99 / 0.6); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-400\/60 { color: rgb(253 229 166 / 0.6); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-400\/70 { color: rgb(252 202 74 / 0.7); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-500\/40 { color: rgb(248 190 92 / 0.4); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-500\/60 { color: rgb(249 197 109 / 0.6); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-500\/80 { color: rgb(247 175 53 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-600 { color: rgb(244 134 7 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-800 { color: rgb(190 83 18 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-cyan-400\/70 { color: rgb(112 227 244 / 0.7); }
 :where(html.dark[data-bg="black"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(237 49 49 / var(--tw-text-opacity, 1)); }
-:where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(232 20 20 / var(--tw-text-opacity, 1)); }
-:where(html.dark:is([data-bg="navy"], [data-bg="navy-glow"]):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(236 42 42 / var(--tw-text-opacity, 1)); }
+:where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(237 49 49 / var(--tw-text-opacity, 1)); }
+:where(html.dark:is([data-bg="navy"], [data-bg="navy-glow"]):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(237 53 53 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-300\/70 { color: rgb(114 232 185 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-400\/70 { color: rgb(134 229 194 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-400\/80 { color: rgb(69 215 161 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-500\/70 { color: rgb(19 223 155 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-500\/80 { color: rgb(19 220 154 / 0.8); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-700 { color: rgb(5 150 108 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-700 { color: rgb(5 152 110 / var(--tw-text-opacity, 1)); }
 :where(html.dark[data-bg="black"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(250 250 250 / 0.55); }
-:where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(249 250 251 / 0.55); }
-:where(html.dark:is([data-bg="navy"], [data-bg="navy-glow"]):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(244 247 251 / 0.55); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-green-300\/60 { color: rgb(195 247 214 / 0.6); }
+:where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(243 244 246 / 0.6); }
+:where(html.dark:is([data-bg="navy"], [data-bg="navy-glow"]):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50 { color: rgb(237 241 248 / 0.6); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-green-300\/60 { color: rgb(150 241 183 / 0.65); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-green-400\/70 { color: rgb(128 232 166 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-indigo-300\/80 { color: rgb(175 188 252 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-indigo-400 { color: rgb(146 155 249 / var(--tw-text-opacity, 1)); }
@@ -1876,44 +1865,33 @@ html:not(.dark) {
 :where(html.dark[data-bg="black"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-muted-foreground\/90 { color: rgb(171 171 171 / 0.9); }
 :where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-muted-foreground\/90 { color: rgb(173 178 187 / 0.9); }
 :where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-muted-foreground { color: rgb(173 178 187 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-neutral-500 { color: rgb(143 143 143 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-neutral-500 { color: rgb(144 144 144 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-orange-500 { color: rgb(250 130 47 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-300\/70 { color: rgb(225 198 254 / 0.7); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-400\/60 { color: rgb(210 167 253 / 0.6); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-300\/70 { color: rgb(216 180 254 / 0.8); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-400\/60 { color: rgb(211 169 253 / 0.6); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-400\/80 { color: rgb(212 172 253 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-purple-400 { color: rgb(195 137 252 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-300\/60 { color: rgb(253 207 207 / 0.6); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-300\/60 { color: rgb(252 175 175 / 0.7); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-300\/80 { color: rgb(252 167 167 / 0.8); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-400\/70 { color: rgb(250 157 157 / 0.7); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-400\/80 { color: rgb(250 159 159 / 0.8); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-400\/70 { color: rgb(250 159 159 / 0.7); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-400\/80 { color: rgb(250 162 162 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-400 { color: rgb(249 125 125 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/70 { color: rgb(241 96 96 / 0.7); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/80 { color: rgb(243 120 120 / 0.8); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/70 { color: rgb(243 120 120 / 0.7); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500\/80 { color: rgb(244 122 122 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500 { color: rgb(244 124 124 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-300\/70 { color: rgb(254 194 201 / 0.7); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/70 { color: rgb(252 158 171 / 0.7); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/80 { color: rgb(252 160 173 / 0.8); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-300\/70 { color: rgb(253 179 188 / 0.75); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/70 { color: rgb(252 160 173 / 0.7); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400\/80 { color: rgb(252 163 176 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-400 { color: rgb(251 123 142 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-500 { color: rgb(247 123 145 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-700 { color: rgb(225 21 71 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-700 { color: rgb(235 40 87 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-slate-400 { color: rgb(150 164 185 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-slate-500 { color: rgb(130 144 165 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/60 { color: rgb(224 216 254 / 0.6); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/70 { color: rgb(214 203 254 / 0.7); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-slate-500 { color: rgb(131 146 166 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/60 { color: rgb(196 181 253 / 0.75); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-300\/70 { color: rgb(196 181 253 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-violet-400 { color: rgb(173 146 250 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-zinc-400 { color: rgb(162 162 171 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-zinc-500 { color: rgb(141 141 150 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-\[\#ff2d2d\]:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(234 0 0 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-600:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(190 104 5 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-emerald-700:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(4 115 83 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-foreground\/50:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(15 15 15 / 0.5); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-muted-foreground\/80:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(88 88 88 / 0.8); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-muted-foreground\/90:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(89 89 89 / 0.9); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-neutral-500:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(102 102 102 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-red-500:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(229 20 20 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-rose-500:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(232 13 51 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-slate-500:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(89 104 124 / var(--tw-text-opacity, 1)); }
-:where(html:not(.dark):not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-zinc-500:where(:not(:is([class*=" bg-"], [class^="bg-"])[class*="/"], :is([class*=" bg-"], [class^="bg-"])[class*="/"] *)) { color: rgb(102 102 110 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-zinc-500 { color: rgb(143 143 151 / var(--tw-text-opacity, 1)); }
 /* end of glass text lifts */
 
 /* Chart plates. Lines, gridlines, labels and numbers are drawn above the plate at full strength. Glass only: at Solid a
