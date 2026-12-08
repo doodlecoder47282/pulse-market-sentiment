@@ -1,6 +1,8 @@
 // RegimeChip.tsx
 // Compact cross-tab regime context chip.
-// Displays the highest-conviction axis (e.g. "Regime: cyclical-led +1.8sigma")
+// Displays the highest-conviction axis in plain words (e.g. "Rotation: risk-off (early)"). Straight alpha
+// (owner, 2026-12-08): the z-score ("-0.7σ") is not on the chip, where it went unexplained; it is in the chip's
+// title and in the tab's Copy for AI text, with what it means.
 // so traders never lose macro context when on Signals / Models / Trade Desk.
 //
 // Reads /api/regime (4w window) — TanStack Query dedupes the call across tabs.
@@ -8,6 +10,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Activity } from "lucide-react";
+import { useAiCard } from "@/components/AiContext";
+import { etTimeLabel } from "@shared/etTime";
 
 interface AxisSummary {
   axis: "risk" | "growth" | "cyclical" | "size";
@@ -54,9 +58,19 @@ export function RegimeChip({ origin }: { origin?: string }) {
     retry: false,
   });
 
+  const measuredAll = data?.axes?.filter((a) => !Array.isArray(a.readings) || a.readings.length > 0) ?? [];
+  const topAll = [...measuredAll].sort((a, b) => Math.abs(b.compositeZ) - Math.abs(a.compositeZ))[0];
+  useAiCard(data && data.axes?.length ? {
+    id: `rotation-chip${origin ? `-${origin}` : ""}`, order: 80, title: "Rotation chip (sector and style rotation, 4-week window)",
+    read: data.dataState === "unavailable" || !measuredAll.length ? "Rotation: unavailable" : !topAll || Math.abs(topAll.compositeZ) < 0.5 ? "Rotation: balanced" : data.headline,
+    readAt: data.capturedAt ? etTimeLabel(data.capturedAt) : null,
+    states: data.dataState && data.dataState !== "ok" ? [data.dataState] : [],
+    figures: measuredAll.map((a) => ({ label: a.label, value: `z ${a.compositeZ > 0 ? "+" : ""}${a.compositeZ.toFixed(2)} (${a.stage})` })),
+    details: ["z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.", ...measuredAll.map((a) => a.narrative)],
+  } : null);
   if (!data || !data.axes?.length) return null;
   const testId = `regime-chip${origin ? `-${origin}` : ""}`;
-  const chipBase = "inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-mono uppercase tracking-wider";
+  const chipBase = "inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px]";
 
   // This is the sector/style ROTATION read, distinct from the dealer-gamma
   // regime in the banner, so it is labelled "Rotation". Axes without readings
@@ -111,10 +125,10 @@ export function RegimeChip({ origin }: { origin?: string }) {
     <span
       className={`${chipBase} ${tone}`}
       data-testid={testId}
-      title={`${top.label} ${dirCopy} · z=${sign}${top.compositeZ.toFixed(2)}${partial ? " · partial: some axes have no readings" : ""} · ${data.headline}`}
+      title={`${top.label} ${dirCopy} · z=${sign}${top.compositeZ.toFixed(2)} · ${top.stage} stage${partial ? " · partial: some axes have no readings" : ""} · ${data.headline}`}
     >
       <Activity className="h-2.5 w-2.5" />
-      Rotation: {dirCopy} {sign}{top.compositeZ.toFixed(1)}σ{partial ? " (partial)" : ""}
+      Rotation: {dirCopy} ({top.stage}{partial ? ", partial" : ""})
     </span>
   );
 }

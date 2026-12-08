@@ -3863,3 +3863,21 @@ Open owner decisions:
   zero, the 5/7/10% window).
 - Risks: not seen on a real phone or with live prices; CI draws the sample edition only.
 - Next step: apply the same pattern to Signals.
+
+## 2026-12-08: straight alpha on Signals (the opening tab)
+
+- Objective: the Heatseeker pattern (#348) on Signals. Each card shows its read, key levels, read time, a compact n
+  and honest state chips; everything else moved, word for word, into one closed Details per card and the tab's
+  "Copy for AI" text. Plan: the clean-screen audit, sections 3.5 and 2.1 to 2.4.
+- Cards: the Today card (heat zone, read line, chips for the level check, fallback and unpriced contracts, SNIPR
+  levels with a signed distance, the morning sheet and record as chips; the plain read, row notes, ladder, full
+  record, counting notes and this week's levels in its one Details), the Into-the-close line and card, the VIX line,
+  today's calendar, the scoreboard, one ticker box with Chart and Scan (the second box is gone), the rotation chip
+  ("Rotation: risk-off (early)"), the alert chips. The SPY turning-point alert is drawn on the Chart tab only. The
+  strips above the tabs show the state, the VIX and the read time; "LOADED" without its hand-set number.
+- Compact forms: shared/signalsCompact.ts and the calendar's `chip` (tests/quant/signals-straight-alpha.test.ts).
+- Evidence: CI Part C2 (tests/ux/phone-layout-scan.mjs): every marked card on its own words at 390 px, a worst live
+  state and a 3:25 PM worst state, base build for the before; SCAN_OUT/26-signals-*. Result in the pull request.
+- Risks: no local build or type check was possible here (node_modules is a skeleton); CI is the check. Not seen on
+  a real phone with live prices.
+- Next step: Outlook, with the same pattern.

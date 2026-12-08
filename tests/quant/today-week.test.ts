@@ -43,7 +43,10 @@ test("wiring: one route option, the same compose rules, shown on the card for th
   assert.match(routes, /composeOdteMap\(b, \{ edition: editionFromEnv\(\) \}\)/);
   const fwd = readFileSync("server/odteForward.ts", "utf8");
   assert.match(fwd, /const takeQuote = isPm \|\| !rowQuotePm\.get\(styleKey\);/, "a row's quote comes from one settlement style");
-  // 2026-12-01 (V26): this week's levels start closed (one tap away), still for the index only.
+  // 2026-12-01 (V26): this week's levels start closed (one tap away), still for the index only. Straight alpha
+  // (2026-12-08): they are in the Today card's one Details, which mounts nothing while closed.
   const card = readFileSync("client/src/components/TodayCard.tsx", "utf8");
-  assert.match(card, /\{priced && symbol === "\$SPX" && \(\s*<QuickDetails id="today-week"[^>]*startClosed>[\s\S]{0,200}<TodayWeek symbol=\{symbol\} active=\{active\} \/>/);
+  assert.match(card, /\{priced && symbol === "\$SPX" && \(\s*<div className="space-y-1" data-testid="today-week-block">[\s\S]{0,200}<TodayWeek symbol=\{symbol\} active=\{active\} \/>/);
+  const d = card.indexOf('<CardDetails id="today-card" lines={detailLines}');
+  assert.ok(d > 0 && card.indexOf("<TodayWeek ") > d && card.indexOf("<TodayWeek ") < card.indexOf("</CardDetails>", d), "inside the closed Details");
 });

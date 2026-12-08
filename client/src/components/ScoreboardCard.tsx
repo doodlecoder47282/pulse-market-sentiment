@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { SCORE_STATE_LABEL, type ScoreRow } from "@shared/scoreboard";
+import { useAiCard } from "@/components/AiContext";
 
 interface View { asOfMs: number; answer: string; rows: ScoreRow[]; unread: Array<{ record: string; reason: string }>; note: string }
 
@@ -23,11 +24,21 @@ export default function ScoreboardCard() {
     staleTime: 60_000,
     retry: false,
   });
-  if (q.isLoading) return <Card data-testid="scoreboard"><CardContent className="p-3 text-[12px] text-muted-foreground">Reading the scoreboard…</CardContent></Card>;
-  if (!q.data) return <Card data-testid="scoreboard-unavailable"><CardContent className="p-3 text-[12px] text-amber-400">Scoreboard not read: the request failed.</CardContent></Card>;
+  // Copy for AI (straight alpha, owner 2026-12-08): the sentence, every row with its n and floor, and the note.
+  const v0 = q.data;
+  useAiCard({
+    id: "scoreboard", order: 60, title: "Scoreboard (every graded record the desk keeps)",
+    read: q.isLoading ? "being read" : v0 ? v0.answer : "not read: the request failed",
+    readAt: v0 ? etTimeLabel(v0.asOfMs) : null,
+    states: [q.isLoading ? "loading" : null, !v0 && !q.isLoading ? "not read" : null, q.isError && v0 ? "the latest refresh failed; last read shown" : null].filter((x): x is string => !!x),
+    figures: (v0?.rows ?? []).map((r) => ({ label: r.what, value: `${r.result} (${SCORE_STATE_LABEL[r.state]}${r.floor != null ? `, floor ${r.floor}` : ""}; graded as: ${r.graded}; full record on ${r.where})`, ...(r.n != null ? { n: r.n } : {}) })),
+    details: v0 ? [...(v0.unread.length ? [`Not read: ${v0.unread.map((u) => `${u.record} (${u.reason})`).join("; ")}.`] : []), v0.note] : [],
+  });
+  if (q.isLoading) return <Card data-testid="scoreboard" data-card="scoreboard"><CardContent className="p-3 text-[12px] text-muted-foreground">Reading the scoreboard…</CardContent></Card>;
+  if (!q.data) return <Card data-testid="scoreboard-unavailable" data-card="scoreboard"><CardContent className="p-3 text-[12px] text-amber-400">Scoreboard not read: the request failed.</CardContent></Card>;
   const v = q.data;
   return (
-    <Card className="border-border/60" data-testid="scoreboard">
+    <Card className="border-border/60" data-testid="scoreboard" data-card="scoreboard">
       <CardContent className="p-3">
         <button type="button" className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left lg:min-h-0" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="scoreboard-toggle">
           <span className="min-w-0 break-words text-[13px] leading-snug">

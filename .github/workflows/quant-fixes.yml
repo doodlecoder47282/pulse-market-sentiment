@@ -1078,10 +1078,11 @@ jobs:
             for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5074/api/health >/dev/null 2>&1 && BASE_DEMO_URL=http://127.0.0.1:5074 && break; sleep 1; done
           fi
           echo "base sample edition for the before count: ${BASE_DEMO_URL:-not served}"
-          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo timeout 1800 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
+          DEMO_BASE="$B" BASE_DEMO="$BASE_DEMO_URL" SCAN_OUT=rep/demo timeout 2100 node --experimental-transform-types --no-warnings tests/ux/phone-layout-scan.mjs 2>&1 | tee rep/demo/phone-scan.log
           grep -q '^FAIL' rep/demo/phone-scan.log && fail=1
           grep -q 'unusual option activity rows at 390px' rep/demo/phone-scan.log || { echo "FAIL phone layout scan did not run"; fail=1; }
           grep -q 'heatseeker card words at 390px, word budget' rep/demo/phone-scan.log || { echo "FAIL heatseeker word budget did not run"; fail=1; }
+          grep -q 'signals card words at 390px, word budget' rep/demo/phone-scan.log || { echo "FAIL signals word budget did not run"; fail=1; }
           pkill -f "dist/index.cjs" || true
           exit $fail
       - name: UX audit (every tab at six screen sizes)

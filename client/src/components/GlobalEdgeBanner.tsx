@@ -12,11 +12,17 @@
  * (review finding 5.3), and the Cosmos "sky" endpoint it called did not exist.
  *
  * No emojis. No localStorage. Touch friendly (≥44px tap targets).
+ *
+ * Straight alpha (owner, 2026-12-08): each alert is its title, as a chip, with the body in its one Details
+ * (shared/edgeAlerts.ts, word for word). `omit` leaves an alert out where another card on the tab already says it:
+ * the SPY turning-point alert is drawn on the Chart tab, beside the SPY chart, and left out on Signals, Models and
+ * the Trade Desk, whose own cards give their turning point.
  */
 import { useState, useMemo } from "react";
 import { AlertTriangle, X, Zap, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { edgeAlerts } from "@shared/edgeAlerts";
+import CardDetails from "@/components/CardDetails";
 
 interface Props {
   vix?: number | null;
@@ -27,6 +33,8 @@ interface Props {
   spot?: number | null;
   /** The SPY chain's turning point (where the model's net gamma changes sign). */
   zeroGamma?: number | null;
+  /** Alerts this mount leaves out (another card on the tab already says it). */
+  omit?: string[];
 }
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -42,15 +50,17 @@ export default function GlobalEdgeBanner({
   ratio9dOver30d,
   spot,
   zeroGamma,
+  omit,
 }: Props) {
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   // Rules and wording live in shared/edgeAlerts.ts (tested).
   const alerts = useMemo(
     () => edgeAlerts({ vix, vix9d, vvix, ratio9dOver30d, spot, zeroGamma })
-      .filter((a) => !dismissed.has(a.id))
+      .filter((a) => !dismissed.has(a.id) && !(omit ?? []).includes(a.id))
       .map((a) => ({ ...a, icon: ICONS[a.id] })),
-    [vix, vix9d, vvix, ratio9dOver30d, spot, zeroGamma, dismissed],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vix, vix9d, vvix, ratio9dOver30d, spot, zeroGamma, dismissed, (omit ?? []).join(",")],
   );
 
   if (alerts.length === 0) return null;
@@ -61,16 +71,17 @@ export default function GlobalEdgeBanner({
         <div
           key={a.id}
           data-testid={`alert-${a.id}`}
+          data-card={`edge-${a.id}`}
           className={cn(
-            "flex items-start gap-3 rounded-md border px-3 py-2 text-sm",
+            "flex items-start gap-2 rounded-md border px-3 py-1.5 text-sm",
             a.tone === "red" && "border-red-500/50 bg-red-500/10 text-red-200",
             a.tone === "amber" && "border-amber-500/50 bg-amber-500/10 text-amber-200"
           )}
         >
           <div className="flex-shrink-0 pt-0.5">{a.icon}</div>
           <div className="min-w-0 flex-1">
-            <div className="font-semibold">{a.title}</div>
-            <div className="mt-0.5 text-[12px] opacity-90 leading-snug">{a.body}</div>
+            <div className="font-semibold leading-snug" data-testid={`alert-title-${a.id}`}>{a.title}</div>
+            <CardDetails id={`edge-${a.id}`} className="mt-1 border-current/20" lines={[a.body]} ai={{ title: `Alert: ${a.title}`, order: 90, read: a.title, states: [a.id === "gex-flip" ? "SPY chain, expiries to 45 days" : "hand-set line, no record"] }} />
           </div>
           <button
             type="button"

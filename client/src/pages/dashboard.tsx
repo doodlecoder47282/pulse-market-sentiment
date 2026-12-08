@@ -3,6 +3,7 @@ import { useSwipeTabs } from "@/hooks/useSwipeTabs";
 import { stockSessionAt } from "@shared/stockSession";
 import { vixLine } from "@shared/vixLine";
 import TodayCalendarLines from "@/components/TodayCalendarLines";
+import VixLineCard from "@/components/VixLineCard";
 import { etTime, etDayTimeLabel } from "@shared/etTime";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Snapshot_Public, Composite, GammaStructure, SocialSentiment } from "@shared/schema";
@@ -10,7 +11,7 @@ import { etDate, isTradingDay, sessionOpenMs, sessionCloseMs } from "@shared/exc
 import { parseUnavailableError } from "@shared/unavailable";
 import { gexDteShares, GEX_DTE_SPLIT_TEXT } from "@shared/gammaBasis";
 import GammaBasisStamp from "@/components/GammaBasisStamp";
-import { AiContextProvider } from "@/components/AiContext";
+import { AiContextButton, AiContextProvider, useAiCard } from "@/components/AiContext";
 import DataStateChip from "@/components/DataStateChip";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +41,6 @@ import { RegimeChip } from "@/components/RegimeChip";
 import TakeFive, { TakeFiveFab } from "@/components/TakeFive";
 import EdgeLabPanel from "@/components/EdgeLabPanel";
 import { MacroTicker } from "@/components/MacroCarousel";
-import TickerLookup from "@/components/TickerLookup";
 import TickerMovesCard from "@/components/TickerMovesCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTickers, type TabKey } from "@/components/TickerContext";
@@ -80,6 +80,19 @@ const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
 const TabHeadline = lazy(() => import("@/components/TabHeadline"));
 import QuickDetails, { openQuickDetails } from "@/components/QuickDetails";
+
+// Signals sections that mount only when opened: named in the copied AI text when not read.
+const SIGNALS_AI_EXPECTED = [
+  { id: "signals-spx-moves", title: "What followed past S&P 500 moves like today's", why: "its section was closed, so its counts were not read on this screen" },
+  { id: "signals-flow", title: "Option flow (largest trades, tracked signals, put/call flow)", why: "its section was closed, so its data was not read on this screen" },
+  { id: "signals-detail", title: "Breadth, sentiment, gamma, term structure, social, Fear & Greed", why: "its section was closed, so its data was not read on this screen" },
+];
+
+/** Inside an opened Signals section: tells the copied AI text the section was open, so it is not listed as unread. */
+function SectionOpenNote({ id, title, order }: { id: string; title: string; order: number }) {
+  useAiCard({ id, title, order, read: "open on screen; its own figures are not copied into this text", states: ["section open"] });
+  return null;
+}
 
 // Heatseeker cards whose panels mount only when their section is open: named in the copied AI text when not read.
 const HEAT_AI_EXPECTED = [
@@ -548,6 +561,9 @@ export default function Dashboard() {
         </div>
       </header>
 
+      {/* Straight alpha (owner, 2026-12-08): "Copy for AI" on Signals copies every card on the opening screen, the
+          two strips above the tabs included, with what each card's Details holds. Heatseeker has its own (nested). */}
+      <AiContextProvider tab="Signals" expected={SIGNALS_AI_EXPECTED}>
       {/* Regime headline — one-sentence read on current market state */}
       <ErrorBoundary compact label="RegimeHeadline">
         <RegimeHeadline />
@@ -617,6 +633,8 @@ export default function Dashboard() {
           </div>
           {/* Today, first thing on the opening tab: the plain read, the levels that matter and the projected path, before search or flow */}
           <div hidden={activeTab !== "signals"} className="mb-4" data-testid="today-block">
+            {/* One "Copy for AI" for the tab: every card's read and Details as text for the owner's own AI (AiContext.tsx). */}
+            <div className="mb-2 flex justify-end"><AiContextButton testId="ai-context-copy-signals" /></div>
             {/* Into the close (shared/intoClose.ts): from 60 minutes before the close the magnet and the priced band lead the tab; before that it is one quiet line under the card. */}
             <ErrorBoundary label="Into the close"><div className="mb-3 empty:hidden"><IntoCloseCard active={activeTab === "signals"} only="card" /></div></ErrorBoundary>
             <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => { openQuickDetails("heat-forward"); setActiveTab("heatseeker"); }} /></ErrorBoundary>
@@ -628,7 +646,7 @@ export default function Dashboard() {
                 vix: vol.vix.value, vvix: vol.vvix.value, stale: vol.vix.stale === true || vol.vvix.stale === true,
                 sessionOpen: o != null && c != null && now >= o && now < c, loading: isLoading, failed: isError && !data,
               });
-              return line.sentence ? <p className="mt-2 px-1 text-xs text-muted-foreground" data-testid="today-vix-line" data-state={line.state}>{line.sentence}</p> : null;
+              return line.sentence ? <div className="mt-2 px-1" data-testid="today-vix-line" data-state={line.state} data-card="today-vix"><VixLineCard line={line} closed={!(o != null && c != null && now >= o && now < c)} stale={vol.vix.stale === true || vol.vvix.stale === true} readAtMs={dataUpdatedAt || null} /></div> : null;
             })()}
             {/* Today's releases and earnings from the week calendar (shared/todayCalendar.ts); fetched only while Signals is open. */}
             <ErrorBoundary label="Today's calendar"><TodayCalendarLines active={activeTab === "signals"} /></ErrorBoundary>
@@ -636,7 +654,8 @@ export default function Dashboard() {
                 counts card the Chart tab shows per ticker, for the S&P 500 itself; closed until asked for, so no request while closed. */}
             {activeTab === "signals" && (
               <div className="mt-2">
-                <QuickDetails id="today-spx-moves" startClosed label="what followed past S&P 500 moves like today's (counts over ten years)">
+                <QuickDetails id="today-spx-moves" startClosed label="what followed past S&P 500 moves like today's (counts, ten years)">
+                  <SectionOpenNote id="signals-spx-moves" title="What followed past S&P 500 moves like today's" order={50} />
                   <ErrorBoundary label="Past S&P 500 moves"><TickerMovesCard symbol="$SPX" /></ErrorBoundary>
                 </QuickDetails>
               </div>
@@ -648,10 +667,6 @@ export default function Dashboard() {
               <ErrorBoundary label="Scoreboard"><ScoreboardCard /></ErrorBoundary>
             </div>
           )}
-          {/* Ticker lookup (was stock research, which overlapped the Chart tab): opens the ticker on the Chart tab. */}
-          <div hidden={activeTab !== "signals"} data-testid="stock-research-workspace" className="mb-4">
-            <ErrorBoundary label="Ticker lookup"><TickerLookup /></ErrorBoundary>
-          </div>
 
           {/* ── Outlook tab (lazy): levels, expiries, implied range and events on one page ── */}
           <TabsContent value="outlook" className="space-y-6">
@@ -693,6 +708,7 @@ export default function Dashboard() {
               ratio9dOver30d={term.ratio9dOver30d}
               spot={spy.price ?? null /* SPY $: same scale as gamma.zeroGamma (Schwab SPY chain); was SPY x10 vs an SPY-scale flip */}
               zeroGamma={gamma?.zeroGamma ?? null}
+              omit={["gex-flip"]}
             />
             <ErrorBoundary label="Models Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
@@ -762,6 +778,7 @@ export default function Dashboard() {
               ratio9dOver30d={term.ratio9dOver30d}
               spot={spy.price ?? null /* SPY $: same scale as gamma.zeroGamma (Schwab SPY chain); was SPY x10 vs an SPY-scale flip */}
               zeroGamma={gamma?.zeroGamma ?? null}
+              omit={["gex-flip"]}
             />
             <ErrorBoundary label="Trade Desk">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
@@ -828,11 +845,14 @@ export default function Dashboard() {
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="option flow data" />
 
 
-            {/* Scan any ticker Schwab serves: instrument, quote, volume read, per-name gamma, most active contracts */}
-            <TickerScanCard />
+            {/* One ticker box, two actions (straight alpha, owner 2026-12-08; it was two boxes, "Look up a ticker" and
+                "Scan any ticker"): Chart opens the ticker on the Chart tab; Scan reads it here (server/tickerScan.ts). */}
+            <div data-testid="stock-research-workspace">
+              <TickerScanCard />
+            </div>
 
             {/* Regime conditioning chip — pulled from /api/regime, shared across tabs */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" data-card="signals-rotation">
               <RegimeChip origin="signals" />
             </div>
 
@@ -844,18 +864,21 @@ export default function Dashboard() {
               ratio9dOver30d={term.ratio9dOver30d}
               spot={spy.price ?? null /* SPY $: same scale as gamma.zeroGamma (Schwab SPY chain); was SPY x10 vs an SPY-scale flip */}
               zeroGamma={gamma?.zeroGamma ?? null}
+              omit={["gex-flip"]}
             />
 
             {/* Option flow (master list V6): measured 2026-11-30, the put/call flow panel alone ran to 4,175 words and
                 the tab to 20.8 screens. The flow widgets start closed, one tap away; the Today card above is the answer. */}
-            <QuickDetails id="signals-flow" startClosed label="option flow: the largest option buys, tracked signals and put/call flow">
+            <QuickDetails id="signals-flow" startClosed label="option flow: largest trades, tracked signals, put/call flow">
+              <SectionOpenNote id="signals-flow" title="Option flow (largest trades, tracked signals, put/call flow)" order={100} />
               {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
               <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} />
             </QuickDetails>
 
             {/* Answer first: everything below opens on tap on phones (QuickDetails). */}
-            <QuickDetails id="signals-detail" startClosed label="breadth, sentiment gauges, gamma and term structure, social and Fear & Greed">
+            <QuickDetails id="signals-detail" startClosed label="breadth, sentiment, gamma, term structure, social, Fear & Greed">
             <>
+            <SectionOpenNote id="signals-detail" title="Breadth, sentiment, gamma, term structure, social, Fear & Greed" order={110} />
             {/* MISSION FIX #6 — sampled participation breadth from cached daily bars */}
             <Suspense fallback={null}><BreadthCard /></Suspense>
 
@@ -1217,6 +1240,7 @@ export default function Dashboard() {
           </TabsContent>
         </Tabs>
       </main>
+      </AiContextProvider>
 
       {/* Mobile bottom-nav — fixed, horizontally scrollable, every tab, swipe left and right */}
       <nav

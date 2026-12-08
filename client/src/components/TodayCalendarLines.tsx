@@ -1,9 +1,13 @@
 // Today's scheduled releases and earnings, under the Signals Today card (shared/todayCalendar.ts).
 // Reads the week calendar the Models tab already uses; the server keeps it for five minutes. No Schwab request.
+// Straight alpha (owner, 2026-12-08): one short line on screen ("Today: 9 releases, first 8:30 AM · no tracked
+// earnings"); the full lines, word for word, are in its Details and in the tab's Copy for AI text.
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { etDate } from "@shared/exchangeCalendar";
+import { etTimeLabel } from "@shared/etTime";
 import { todayCalendar, type CalendarWeek } from "@shared/todayCalendar";
+import CardDetails from "@/components/CardDetails";
 
 export default function TodayCalendarLines({ active }: { active: boolean }) {
   const q = useQuery<CalendarWeek>({
@@ -16,13 +20,17 @@ export default function TodayCalendarLines({ active }: { active: boolean }) {
   });
   const now = Date.now();
   const c = todayCalendar(q.data, etDate(now), now, { loading: q.isLoading || (!q.data && !q.isError), failed: q.isError && !q.data });
-  if (c.state === "loading") return null;
+  const lines = [c.releases, c.earnings, c.missing, c.timesNote, c.timesDetail];
+  if (c.state === "loading") return <CardDetails id="today-calendar" lines={[]} ai={{ title: "Today's calendar", order: 40, read: "not read yet: loading", states: ["loading"] }} />;
   return (
-    <div className="mt-1 space-y-0.5 px-1 text-xs text-muted-foreground" data-testid="today-calendar" data-state={c.state}>
-      {c.releases && <p data-testid="today-calendar-releases">{c.releases}</p>}
-      {c.earnings && <p data-testid="today-calendar-earnings">{c.earnings}</p>}
-      {c.missing && <p className="text-amber-300" data-testid="today-calendar-missing">{c.missing}</p>}
-      {c.timesNote && <p data-testid="today-calendar-times" title={c.timesDetail ?? undefined}>{c.timesNote}</p>}
+    <div className="mt-1 space-y-0.5 px-1 text-xs text-muted-foreground" data-testid="today-calendar" data-state={c.state} data-card="today-calendar">
+      <p className={c.missing ? "text-amber-300" : undefined} data-testid="today-calendar-chip">{c.chip}</p>
+      {/* The full lines, as they were (shared/todayCalendar.ts), one tap away. */}
+      <CardDetails id="today-calendar" lines={lines} ai={{
+        title: "Today's calendar", order: 40, read: c.chip,
+        readAt: q.dataUpdatedAt ? `${etTimeLabel(q.dataUpdatedAt)} on ${etDate(q.dataUpdatedAt)}` : null,
+        states: [c.state === "unavailable" ? "not read" : c.state === "none_today" ? "no release scheduled today" : c.state === "no_day" ? "no calendar for today" : null, c.missing].filter((x): x is string => !!x),
+      }} />
     </div>
   );
 }

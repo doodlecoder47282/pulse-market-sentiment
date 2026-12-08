@@ -12,7 +12,11 @@ test("Today card: what to watch comes right after the levels; counting and timin
   // list right after the levels; the step list is one tap away with the other notes.
   assert.ok(i('data-testid="today-flip"') < i('data-testid="today-level-sheet"') && i('data-testid="today-level-sheet"') < i("<OptionLevelRecordLine />") && i("<OptionLevelRecordLine />") < i('data-testid="today-about"'));
   assert.ok(i('data-testid="today-path-steps"') > i('data-testid="today-about"'), "the step list is inside the notes");
-  assert.match(tc, /\{showCompare && \(\s*<WithVolumeCompare /, "the fallback, or a comparison that moves a level, is shown without a tap");
+  // Straight alpha (owner, 2026-12-08): the fallback, or a comparison that moves a level, is a chip in view
+  // ("blended count", "with-volume levels differ"); the comparison itself is in the Details, every time.
+  assert.match(tc, /const compareChip = showCompare \? \(\(m as any\)\.weightFallback \? "blended count" : "with-volume levels differ"\) : null;/);
+  assert.match(tc, /\{compareChip && <span [^>]*data-testid="today-with-volume-chip">\{compareChip\}<\/span>\}/, "the fallback, or a comparison that moves a level, is shown without a tap");
+  assert.ok(i('data-testid="today-with-volume-chip"') < i('<CardDetails id="today-card" lines={detailLines}'), "the chip is outside the Details");
   assert.match(tc, /const showCompare = !!\(m as any\)\.weightFallback \|\| withVolumeGapMatters\(/);
   const about = tc.slice(i('data-testid="today-about"'), i("{priced && symbol"));
   for (const kept of ["<WithVolumeCompare ", 'testId="today-data-facts"', '<LevelScopeNote panel="today" />']) assert.ok(about.includes(kept), `${kept} is inside the details`);

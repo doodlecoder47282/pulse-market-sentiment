@@ -9,6 +9,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import EdgeInfo from "@/components/EdgeInfo";
+import { useAiCard } from "@/components/AiContext";
+import { etTimeLabel } from "@shared/etTime";
 
 type EnvDriver = {
   key: string;
@@ -62,6 +64,16 @@ export default function TradeEnvironmentStrip() {
     refetchInterval: 60_000,
   });
 
+  // Copy for AI (straight alpha, owner 2026-12-08): the state, the hand-set index and every driver.
+  useAiCard(data ? {
+    id: "shell-trade-environment", order: 2, title: "Trade environment strip (above every tab; heuristic composite)",
+    read: (STATE_STYLE[data.state] ?? STATE_STYLE.UNAVAILABLE).label, readAt: data.asOf ? etTimeLabel(data.asOf) : null,
+    states: data.degraded ? ["degraded: some drivers unavailable, the index is a lower bound"] : [],
+    figures: [{ label: "Heuristic convexity index (hand-set points, not fitted to outcomes)", value: `${data.score}/100${data.degraded ? "+" : ""}`, tag: "rule of thumb" },
+      ...data.drivers.map((d) => ({ label: d.label, value: d.dataState === "unavailable" ? "n/a" : `+${d.points}/${d.max}` }))],
+    details: [data.headline, STATE_MEANING[data.state as TradeEnv["state"]] ?? "", ...data.drivers.map((d) => `${d.label}: ${d.note}`), data.label ?? "", ...data.instructions].filter((x) => !!x),
+  } : null);
+
   if (!data) return null;
   const st = STATE_STYLE[data.state] ?? STATE_STYLE.UNAVAILABLE;
 
@@ -83,12 +95,6 @@ export default function TradeEnvironmentStrip() {
         >
           {st.label}
         </span>
-        <span className="hidden shrink-0 items-center gap-1.5 sm:flex">
-          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-800">
-            <span className={`block h-full ${st.bar}`} style={{ width: `${data.score}%` }} />
-          </span>
-          <span className="font-mono text-[11px] text-muted-foreground">{data.score}{data.degraded ? "+" : ""}</span>
-        </span>
         {data.degraded && (
           <span
             className="shrink-0 rounded border border-amber-700 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-amber-400"
@@ -98,9 +104,9 @@ export default function TradeEnvironmentStrip() {
             degraded
           </span>
         )}
-        <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground sm:text-xs">
-          {data.headline}
-        </span>
+        {/* Straight alpha (owner, 2026-12-08): the state chip alone. The hand-set index (a number from fixed points,
+            not fitted to outcomes) and its sentence are in the Details, with the drivers. */}
+        <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{open ? "Hide details" : "Details"}</span>
         {open ? (
           <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         ) : (
@@ -110,6 +116,12 @@ export default function TradeEnvironmentStrip() {
 
       {open && (
         <div className="border-t border-border/40 px-3 pb-3 pt-2 sm:px-4" data-testid="trade-environment-detail">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-800">
+              <span className={`block h-full ${st.bar}`} style={{ width: `${data.score}%` }} />
+            </span>
+            <span className="text-[11px] text-muted-foreground" data-testid="trade-environment-headline">{data.score}{data.degraded ? "+" : ""} · {data.headline}</span>
+          </div>
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
               heuristic convexity index {data.score}/100
