@@ -1089,6 +1089,37 @@ async function outlookCards(vp, server, tag, fixture = null, checkTable = false)
       await card.evaluate((el) => { const sc = el.querySelector('[data-testid="outlook-expiries-scroll"], .overflow-x-auto'); if (sc) sc.scrollLeft = sc.scrollWidth; }).catch(() => {});
       await shoot(p, card, `${OUT}/27-outlook-${vp.width}${tag}-expiries-scrolled.png`).catch(() => {});
     }
+    // Then every Outlook Details opened (Part B's expander pass opens every other toggle: it marks one button and
+    // clicks the next), so the moved text itself is checked at this width: no card past the screen's edge and no
+    // starved text (shared/phoneLayout.ts isStarvedText), with a full-page picture.
+    for (let k = 0; k < 8; k++) {
+      const closedT = p.locator('[data-testid^="card-details-toggle-outlook-"][aria-expanded="false"]').first();
+      if (!(await closedT.count().catch(() => 0))) break;
+      await closedT.click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(300);
+    }
+    await p.waitForTimeout(800);
+    const open = await p.evaluate(() => {
+      const root = document.querySelector('[data-testid="outlook"]');
+      const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+      const cards = Array.from(root.querySelectorAll("[data-card]")).map((el) => ({ id: el.getAttribute("data-card"), right: Math.round(el.getBoundingClientRect().right) }));
+      const texts = [];
+      for (const el of Array.from(root.querySelectorAll("*"))) {
+        if (el.ownerSVGElement || el.tagName === "svg") continue;
+        const t = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim()).map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim();
+        if (!t || !vis(el)) continue;
+        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80) });
+      }
+      return { vw: innerWidth, open: root.querySelectorAll('[data-testid^="card-details-body-outlook-"]').length, toggles: root.querySelectorAll('[data-testid^="card-details-toggle-outlook-"]').length, cards, texts, overflowX: document.documentElement.scrollWidth - innerWidth };
+    }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
+    if (!open.error) {
+      open.past = open.cards.filter((c) => c.right > open.vw);
+      open.starved = open.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
+      delete open.texts;
+    }
+    table.allOpen = open;
+    await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+    await p.screenshot({ path: `${OUT}/27-outlook-${vp.width}${tag}-all-open.png`, fullPage: true }).catch(() => {});
   }
   await ctx.close();
   const rows = m.cards.map((c) => ({ id: c.id, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
@@ -1141,7 +1172,9 @@ if (PARTS.has("C3")) try {
     if (gate && !ok) failed = true;
     if (r.table) {
       const t = r.table;
-      const okT = t.found && t.cardRight <= t.vw && (t.levelsRight == null || t.levelsRight <= t.vw) && t.boxRight <= t.cardRight && t.lastHeadReachable && t.overflowX <= 0;
+      const ao = t.allOpen || { error: "not run" };
+      const okOpen = isBase || (!ao.error && ao.open === ao.toggles && ao.toggles >= 5 && ao.past.length === 0 && ao.starved.length === 0 && ao.overflowX <= 0);
+      const okT = t.found && t.cardRight <= t.vw && (t.levelsRight == null || t.levelsRight <= t.vw) && t.boxRight <= t.cardRight && t.lastHeadReachable && t.overflowX <= 0 && okOpen;
       console.log(`${isBase ? "INFO" : okT ? "PASS" : "FAIL"} outlook expiry table at ${vp.width}px${tag}${isBase ? " (base, origin/main)" : ""}: inside the card and the screen, last column reachable: ${JSON.stringify(t)}`);
       if (!isBase && !okT) failed = true;
     }
