@@ -1007,7 +1007,9 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
             <Stat label="Vanna" value={vannaValue} positive={totals.netVanna != null ? totals.netVanna >= 0 : null} />
             <Stat label="Charm" value={charmValue} positive={totals.netCharm != null ? totals.netCharm >= 0 : null} />
           </div>
-          <div className="flex flex-wrap items-start gap-2">
+          {/* 16 px between Details and the pencil: an open section's edge reaches 8 px past its box (index.css, "Opened
+              sections"), so 8 px would put the edge on the button. */}
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
             <CardDetails id="heat-header" lines={headerDetails} className="min-w-0 flex-1">
               <GammaBasisStamp oiBasis={(data as any).oiBasis ?? null} weighting={(data as any).weighting ?? null} testId="heatseeker-gamma-basis" />
             </CardDetails>
@@ -1079,9 +1081,11 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
               opens on the row at the price; the header row stays in view. */}
           <div ref={gridBoxRef} className="relative hscroll-contain hscroll-hint max-h-[70vh] overflow-y-auto" data-testid="heatseeker-grid-box" data-word-budget="data">
             <div className="min-w-[640px]">
-              {/* Header row */}
-              <div className="sticky top-0 z-20 grid grid-cols-[92px_repeat(4,1fr)_96px] gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                <div className="sticky left-0 z-10 bg-card pr-1">Strike</div>
+              {/* Header row. Layers, bottom to top: the GEX cell's figures (z-10), the rows' pinned Strike cells (z-20),
+                  this row (z-30) with its Strike corner on top (z-40). Seen in review: scrolled sideways on a phone, the
+                  GEX figures (z-10, later in the page) were drawn over the Strike cells (z-10 too). */}
+              <div className="sticky top-0 z-30 grid grid-cols-[92px_repeat(4,1fr)_96px] gap-px border-b bg-card pb-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                <div className="sticky left-0 z-40 bg-card pr-1">Strike</div>
                 <div className="text-center">
                   <span className="text-emerald-400">call</span>
                   <span className="mx-1">GEX</span>
@@ -1116,7 +1120,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                       isSelectedRow ? "bg-sky-500/15 ring-1 ring-sky-500/40" : isSpotRow ? "bg-primary/10 ring-1 ring-primary/30" : ""
                     }`}
                   >
-                    <div className="sticky left-0 z-10 flex items-center gap-1.5 bg-card pr-1 font-mono text-sm tabular-nums">
+                    <div className="sticky left-0 z-20 flex items-center gap-1.5 bg-card pr-1 font-mono text-sm tabular-nums">
                       <span className={isSpotRow ? "font-bold text-primary" : ""}>{fmtStrike(s.strike)}</span>
                       {lockedHit && (
                         <span
