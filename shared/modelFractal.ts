@@ -523,17 +523,35 @@ export function cdfGrid(cdf: (k: number) => number, centre: number, sd: number, 
   });
 }
 
+/** Above this, a box's raw odds exceeding the raw base odds read from the same grid is a fault, not rounding. */
+export const ODDS_EXCESS_TOLERANCE = 1e-6;
+export interface MiddleRangeOdds {
+  /** Whole percent shown, or null when not read. */
+  pct: number | null;
+  /** P(lo < close < hi) and P(bear < close < bull) read from the same grid; null when not read. */
+  raw: number | null; rawBase: number | null;
+  /** How far the raw box odds exceed the raw base odds beyond ODDS_EXCESS_TOLERANCE; null when they do not. */
+  excess: number | null;
+}
 /**
  * The option-implied chance, in whole percent, of a close inside the middle range, read from the view's own grid.
- * Null when the view's odds are not option-priced or the grid does not reach the box. Never above the base odds
- * shown for the wider range that holds the box (the base route's own odds, which are rounded to sum to 100).
+ * Not read when the view's odds are not option-priced or the grid does not reach the box. Checked against the
+ * unrounded base odds F(bull) - F(bear) from the same grid: a box inside the move cannot hold more. Only the display
+ * rounding is allowed for (the base odds shown are rounded to sum to 100 with the other two, so a box at the full
+ * base can round one point over them; it is then shown at the base's figure). Any excess beyond that is flagged
+ * (`excess`), never hidden.
  */
-export function middleRangeOdds(points: ReadonlyArray<{ k: number; p: number }> | null | undefined, box: { lo: number; hi: number } | null, baseOddsPct: number | null | undefined): number | null {
-  if (!points || !box) return null;
+export function middleRangeOdds(points: ReadonlyArray<{ k: number; p: number }> | null | undefined, box: { lo: number; hi: number } | null, baseOddsPct: number | null | undefined, ends?: { bull: number; bear: number } | null): MiddleRangeOdds {
+  const none: MiddleRangeOdds = { pct: null, raw: null, rawBase: null, excess: null };
+  if (!points || !box) return none;
   const raw = cdfBetween(points, box.lo, box.hi);
-  if (raw == null) return null;
-  const pct = Math.round(raw * 100);
-  return fin(baseOddsPct) ? Math.min(pct, Math.round(baseOddsPct)) : pct;
+  if (raw == null) return none;
+  const rawBase = ends ? cdfBetween(points, ends.bear, ends.bull) : null;
+  const excess = rawBase != null && raw - rawBase > ODDS_EXCESS_TOLERANCE ? raw - rawBase : null;
+  let pct = Math.round(raw * 100);
+  // Display slack only: a box within the base by the raw numbers never prints more than the base figure shown.
+  if (excess == null && fin(baseOddsPct) && pct > Math.round(baseOddsPct) && pct - Math.round(baseOddsPct) <= 1) pct = Math.round(baseOddsPct);
+  return { pct, raw, rawBase, excess };
 }
 
 /**

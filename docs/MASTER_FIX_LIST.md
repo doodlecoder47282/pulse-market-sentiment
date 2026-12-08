@@ -90,6 +90,19 @@ Independent review of PR #344 (2026-12-07, late evening), fixed on 2026-12-08:
   69 ms to about 5 ms per call in Node; the 52 envelope points about 40 ms to about 3.5 ms), the envelope outlines
   and routes are kept per reply, and the level list and touches are stable between ticks.
 
+Re-review of PR #344 at 38d24b2b (2026-12-08): the three must-fixes above verified. Then fixed:
+- MUST: a session built from 5-minute bars needs every bar, from the one starting 9:30 AM to the one ending at the
+  close (1:00 PM on a half day); otherwise the chart says which bars are missing and treats the session as
+  missing (the reviewer's probes, 9:35 AM to 3:50 PM and an 11:00 AM to 1:00 PM gap, are tests).
+- The odds are dated to the expiry they are priced to (audit.impliedCdfGrid / impliedDistribution expiry) when it
+  differs from the chart's last date ("16% implied for Fri 3/12"; the middle range "on Fri 3/12").
+- Every route turn is labelled with its level: wide, "WEEK R1 7,480 · +1.5%"; phone, the level's name at the
+  turn; a label with no room is named in the legend's list of turns.
+- The middle-range odds are checked against the unrounded base F(bull) - F(bear) from the same grid; only the
+  display rounding is allowed for, and any excess above 1e-6 is flagged (console warning, data-odds-excess, legend).
+- The phone scan fails when the tapped view is not the one drawn.
+- Left for the owner: the reviewer's phone-width note (layout unchanged).
+
 ## ON HOLD from 2026-12-01, 3:41 PM ET: the owner's direction, and the plan that replaces the order below
 
 Owner, 3:35 to 3:43 PM ET: a friend asked of the gamma map "show me this information is useful and give me a

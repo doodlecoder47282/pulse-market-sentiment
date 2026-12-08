@@ -352,10 +352,13 @@ for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], [
         await p.waitForTimeout(1500);
         await tap.click({ timeout: 15000 });
       });
-      await p.waitForFunction((v) => document.querySelector('[data-testid="batcave-chart"]')?.getAttribute("data-view") === v, view, { timeout: 45000 }).catch(() => {});
+      // The tapped view must be the one drawn: a missed wait fails here, not as a check of the previous view.
+      const viewDrawn = await p.waitForFunction((v) => document.querySelector('[data-testid="batcave-chart"]')?.getAttribute("data-view") === v, view, { timeout: 45000 }).then(() => true).catch(() => false);
+      if (!viewDrawn) throw new Error(`the chart did not switch to the ${view} view (data-view is ${await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-view").catch(() => "missing")})`);
       await p.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 45000 }).catch(() => {});
       await p.waitForTimeout(1500);
       const g = await p.evaluate(svgTextCheck, '[data-testid="batcave-chart"]');
+      if ((await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-view")) !== view) throw new Error(`data-view changed away from ${view} before the check`);
       const shot = await shoot(p, p.locator('[data-testid="batcave-chart-block"]'), `${OUT}/24-models-${view}-${width}.png`);
       const chartH = Math.round(await p.locator('[data-testid="batcave-chart"]').evaluate((el) => el.getBoundingClientRect().height));
       const px = litShare(shot, 0, chartH);

@@ -317,14 +317,22 @@ test("MUST 1: the prior session must have its own bar; built from 5-minute bars 
   // Monday's whole session in 5-minute bars: built, and said.
   const built = withLatestSession(days, fullSession("2026-12-07"), now);
   assert.equal(built.bars[built.bars.length - 1].date, "2026-12-07");
-  assert.match(String(built.note), /no bar yet for Monday, December 7, 2026; its high, low and close are built from its 5-minute bars/);
+  assert.match(String(built.note), /no bar yet for Monday, December 7, 2026; its high, low and close are built from its 5-minute bars, every one from 9:30 AM to the 4:00 PM close/);
   const fl = fractalLevels("daily", { daily: days, intraday: fullSession("2026-12-07"), nowMs: now });
   assert.equal(fl.levels.find((l) => l.kind === "recent:pdh")!.price, 7050);
   assert.ok(fl.levels.some((l) => l.kind === "pivot:day:p"));
   // A partial session is not built.
   const half = withLatestSession(days, fullSession("2026-12-07").filter((b) => b.t < ET("2026-12-07", 13 * 60)), now);
   assert.equal(half.bars.length, days.length);
-  assert.match(String(half.note), /cover only 9:30 AM to 1:00 PM ET, so that session is not built/);
+  assert.match(String(half.note), /missing 36 of 78 \(1:00 PM to 4:00 PM ET\), so that session is missing/);
+  // Re-review probes: 9:35 to 3:50 PM (no 9:30 bar, no 3:55 bar) and an 11:00 AM to 1:00 PM gap are not built.
+  const clipped = withLatestSession(days, fullSession("2026-12-07").filter((b) => b.t >= ET("2026-12-07", 575) && b.t < ET("2026-12-07", 955)), now);
+  assert.equal(clipped.bars.length, days.length);
+  assert.match(String(clipped.note), /missing 2 of 78 \(9:30 AM to 9:35 AM; 3:55 PM to 4:00 PM ET\)/);
+  const gap = withLatestSession(days, fullSession("2026-12-07").filter((b) => b.t < ET("2026-12-07", 660) || b.t >= ET("2026-12-07", 780)), now);
+  assert.equal(gap.bars.length, days.length);
+  assert.match(String(gap.note), /missing 24 of 78 \(11:00 AM to 1:00 PM ET\)/);
+  assert.equal(fractalLevels("daily", { daily: days, intraday: fullSession("2026-12-07").filter((b) => b.t < ET("2026-12-07", 660) || b.t >= ET("2026-12-07", 780)), nowMs: now }).levels.some((l) => l.kind === "recent:pdh"), false);
   // A half day (1:00 PM close) is a whole session at 1:00 PM.
   const xmasEve = withLatestSession(barsFor("2026-12-01", "2026-12-23"), fullSession("2026-12-24", 780), ET("2026-12-24", 20 * 60));
   assert.equal(xmasEve.bars[xmasEve.bars.length - 1].date, "2026-12-24");
@@ -366,11 +374,22 @@ test("MUST 3: the middle range's odds come from the view's own grid and never ex
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   for (let n = 0; n < 2000; n++) {
     const lo = bear + rnd() * (spot - bear), hi = spot + rnd() * (bull - spot);
-    const pct = middleRangeOdds(grid, { lo, hi }, baseRounded)!;
+    const r = middleRangeOdds(grid, { lo, hi }, baseRounded, { bull, bear });
+    assert.equal(r.excess, null, "never above the unrounded base from the same grid");
+    assert.ok(r.raw! <= r.rawBase! + 1e-12 && Math.abs(r.rawBase! - base) < 1e-5);
+    const pct = r.pct!;
     assert.ok(pct != null && pct <= baseRounded, `box ${lo.toFixed(1)}-${hi.toFixed(1)}: ${pct} > ${baseRounded}`);
     assert.ok((cdfBetween(grid, lo, hi) as number) <= cdfBetween(grid, bear, bull)! + 1e-12);
   }
-  assert.equal(middleRangeOdds(null, { lo: 7250, hi: 7350 }, 40), null, "no accepted distribution: not read");
+  assert.equal(middleRangeOdds(null, { lo: 7250, hi: 7350 }, 40).pct, null, "no accepted distribution: not read");
+  // A faulty grid (falling CDF) that puts more inside the box than inside the move is flagged, not capped quietly.
+  const bad = [{ k: 7200, p: 0.3 }, { k: 7250, p: 0.1 }, { k: 7350, p: 0.9 }, { k: 7400, p: 0.7 }];
+  const flagged = middleRangeOdds(bad, { lo: 7250, hi: 7350 }, 40, { bull: 7400, bear: 7200 });
+  assert.ok(flagged.excess != null && Math.abs(flagged.excess - 0.4) < 1e-9);
+  assert.equal(flagged.pct, 80, "shown as read, with the fault flagged");
+  // Display slack only: raw within the base, rounding one point over the base shown, prints the base's figure.
+  const flat = [{ k: 7200, p: 0.2 }, { k: 7250, p: 0.2 }, { k: 7350, p: 0.6051 }, { k: 7400, p: 0.6051 }];
+  assert.deepEqual([middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 40, { bull: 7400, bear: 7200 }).pct, middleRangeOdds(flat, { lo: 7250, hi: 7350 }, 40, { bull: 7400, bear: 7200 }).excess], [40, null]);
   // Wiring: the chart's grid is the view's own odds grid, published by /api/models; the fractal route reads none.
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.points \?\? null : null/);
@@ -378,7 +397,9 @@ test("MUST 3: the middle range's odds come from the view's own grid and never ex
   assert.match(models, /impliedCdfGrid: scenarioProbSource === "risk-neutral-implied" && extras\.impliedCdf/);
   assert.match(models, /\[scenarioTargets\.bull, scenarioTargets\.bear\]/);
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
-  assert.match(chart, /middleRangeOdds\(fractal\?\.cdf, box3, odds\?\.base\)/);
+  assert.match(chart, /middleRangeOdds\(fractal\?\.cdf, box3, odds\?\.base, bullEnd != null && bearEnd != null \? \{ bull: bullEnd, bear: bearEnd \} : null\)/);
+  assert.match(chart, /console\.warn\(`\[models\] middle-range odds/);
+  assert.match(chart, /data-odds-excess=/);
   assert.match(chart, /" · close odds not read"/);
 });
 
@@ -473,4 +494,18 @@ test("words: full dates in the record line, no repeated 'Schwab', half days stat
   assert.doesNotMatch(years, /\(Schwab: \{data\.requested\}\)/);
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
   assert.match(chart, /a half day \(1:00 PM close\) counts as one whole session/);
+});
+
+test("re-review: odds dated to their expiry; every turn named; the phone scan checks the view it tapped", () => {
+  const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
+  assert.match(chart, /const oddsDate = oddsSource === "risk-neutral-implied" && oddsExpiry && oddsExpiry !== viewEndIso \? oddsExpiry : null;/);
+  assert.match(chart, /odds of a close inside \$\{oddsBy\}/);
+  assert.match(chart, /implied\$\{oddsDate \? ` for \$\{shortDay\(oddsDate\)\}` : ""\}/);
+  assert.match(chart, /`\$\{turnName\(stop\)\} \$\{chartPrice\(stop\.price\)\} · \$\{pctText\(lg\.pct\)\}`/, "wide: level, price and change at each turn");
+  assert.match(chart, /if \(phone\) \{ if \(!first\) return; text = turnName\(stop\); \}/, "phone: the level's name at each turn");
+  assert.match(chart, /Turns: \{turnWords\.join\("; "\)\}/, "every turn named in the legend, labels dropped for room included");
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /oddsExpiry=\{a\.scenarioProbSource === "risk-neutral-implied" \? a\.impliedCdfGrid\?\.expiry \?\? a\.impliedDistribution\?\.expiry \?\? null : null\}/);
+  const scan = readFileSync(new URL("../ux/phone-layout-scan.mjs", import.meta.url), "utf8");
+  assert.match(scan, /if \(!viewDrawn\) throw new Error\(`the chart did not switch to the \$\{view\} view/);
 });

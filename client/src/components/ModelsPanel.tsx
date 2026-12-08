@@ -180,6 +180,8 @@ interface ModelAudit {
   scenarioProb: { bull: number; base: number; bear: number };
   scenarioProbSource?: "risk-neutral-implied" | "hand-set-heuristic";
   scenarioProbNote?: string;
+  /** The option expiry the odds' distribution is for (server/models.ts audit.impliedDistribution). */
+  impliedDistribution?: { expiry: string } | null;
   /** P(close <= k) from the distribution the odds above were read from (server/models.ts); null when they are not option-priced. */
   impliedCdfGrid?: { expiry: string | null; points: Array<{ k: number; p: number }> } | null;
   /** Price thresholds the audit odds refer to: bull = close >= bull, bear = close <= bear, base = neither. */
@@ -1119,6 +1121,7 @@ function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHo
         move={move}
         moveSource={a.expectedMove?.source ?? null}
         moveExpiry={a.expectedMove?.expiry ?? null}
+        oddsExpiry={a.scenarioProbSource === "risk-neutral-implied" ? a.impliedCdfGrid?.expiry ?? a.impliedDistribution?.expiry ?? null : null}
         viewEnd={horizon.targetIso ?? null}
         odds={a.scenarioProb}
         oddsSource={a.scenarioProbSource ?? "hand-set-heuristic"}

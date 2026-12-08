@@ -66,12 +66,24 @@ export function withLatestSession(daily: readonly PivotDayBar[], intra: Readonly
     .filter((b) => { const c = etClock(b.t); return c.date === prior && c.minutes >= REGULAR_OPEN_MIN && c.minutes < closeMin; })
     .sort((a, b) => a.t - b.t);
   if (!day.length) return { bars, note: null };
-  const first = etClock(day[0].t).minutes, last = etClock(day[day.length - 1].t).minutes;
-  if (first > REGULAR_OPEN_MIN + 5 || last < closeMin - 10) {
-    return { bars, note: `Schwab's daily bars hold no bar yet for ${pivotDateWords(prior)}, and its 5-minute bars cover only ${etClockLabel(day[0].t)} to ${etClockLabel(etWallToEpochMs(prior, last + 5))} ET, so that session is not built from them.` };
+  // Every 5-minute bar of the session, from the one starting 9:30 AM to the one ending at the close (1:00 PM on a
+  // half day): a missing bar could hold the high, the low or the close, so the session is then not built.
+  const have = new Set(day.map((b) => etClock(b.t).minutes));
+  const missing: number[] = [];
+  for (let m = REGULAR_OPEN_MIN; m < closeMin; m += 5) if (!have.has(m)) missing.push(m);
+  if (missing.length) {
+    const at = (m: number) => etClockLabel(etWallToEpochMs(prior, m));
+    const runs: string[] = [];
+    for (let i = 0; i < missing.length; i++) {
+      let j = i;
+      while (j + 1 < missing.length && missing[j + 1] === missing[j] + 5) j++;
+      runs.push(`${at(missing[i])} to ${at(missing[j] + 5)}`);
+      i = j;
+    }
+    return { bars, note: `Schwab's daily bars hold no bar yet for ${pivotDateWords(prior)}, and its 5-minute bars are missing ${missing.length} of ${(closeMin - REGULAR_OPEN_MIN) / 5} (${runs.slice(0, 3).join("; ")}${runs.length > 3 ? "; ..." : ""} ET), so that session is missing: it is not built from them.` };
   }
   bars.push({ date: prior, open: day[0].o, high: Math.max(...day.map((b) => b.h)), low: Math.min(...day.map((b) => b.l)), close: day[day.length - 1].c });
-  return { bars, note: `Schwab's daily bars hold no bar yet for ${pivotDateWords(prior)}; its high, low and close are built from its 5-minute bars (9:30 AM to the close).` };
+  return { bars, note: `Schwab's daily bars hold no bar yet for ${pivotDateWords(prior)}; its high, low and close are built from its 5-minute bars, every one from 9:30 AM to the ${etClockLabel(etWallToEpochMs(prior, closeMin))} close.` };
 }
 
 /** Recent highs and lows from complete prior periods before the session being projected (`sessionIso`). */
