@@ -181,15 +181,34 @@ export function neweyWestSeOfMean(xs: ArrayLike<number>, lag: number = neweyWest
   return Math.sqrt(Math.max(lrv, 0) / n);
 }
 
+/** Run a stepped computation straight through (tests, scripts, and the plain forms below). */
+export function drain<T>(it: Generator<void, T>): T {
+  for (;;) { const s = it.next(); if (s.done) return s.value; }
+}
+
+/**
+ * Bootstrap work between pauses in the stepped forms: about this many values summed (2,000 resamples of
+ * 5,000 days are 10 million, 25 to 30 ms on the server in one go; a step holds about 3 ms of it). Hand-set;
+ * it changes when the server pauses, never a number.
+ */
+export const BOOTSTRAP_VALUES_PER_STEP = 1_000_000;
+
 /** Moving-block bootstrap standard error of the mean: runs of `block` consecutive values resampled, seeded. */
 export function blockBootstrapSeOfMean(xs: ArrayLike<number>, block: number, reps: number, seed: number): number {
+  return drain(blockBootstrapSeOfMeanSteps(xs, block, reps, seed, Infinity));
+}
+
+/** The same, pausing every `valuesPerStep` values summed. The numbers are the same as the plain form's. */
+export function* blockBootstrapSeOfMeanSteps(xs: ArrayLike<number>, block: number, reps: number, seed: number, valuesPerStep: number = BOOTSTRAP_VALUES_PER_STEP): Generator<void, number> {
   const n = xs.length;
   if (n < 3) return NaN;
   const b = Math.max(1, Math.min(block, n));
   const starts = n - b + 1;
   const u = rng(seed);
+  const repsPerStep = Number.isFinite(valuesPerStep) ? Math.max(1, Math.floor(valuesPerStep / n)) : Infinity;
   let s = 0, s2 = 0;
   for (let r = 0; r < reps; r++) {
+    if (r > 0 && r % repsPerStep === 0) yield;
     let tot = 0, cnt = 0;
     while (cnt < n) {
       const st = Math.floor(u() * starts);
@@ -218,6 +237,11 @@ export interface SlopeFit {
  * score series (x - mean x)(y - fitted y), so persistence in input and target widens the standard error.
  */
 export function slopeTest(x: ArrayLike<number>, y: ArrayLike<number>, opts?: { lag?: number; block?: number; reps?: number; seed?: number }): SlopeFit | null {
+  return drain(slopeTestSteps(x, y, opts, Infinity));
+}
+
+/** The same, pausing inside the bootstrap (see blockBootstrapSeOfMeanSteps). */
+export function* slopeTestSteps(x: ArrayLike<number>, y: ArrayLike<number>, opts?: { lag?: number; block?: number; reps?: number; seed?: number }, valuesPerStep: number = BOOTSTRAP_VALUES_PER_STEP): Generator<void, SlopeFit | null> {
   const n = Math.min(x.length, y.length);
   if (n < 5) return null;
   let mx = 0, my = 0;
@@ -238,7 +262,7 @@ export function slopeTest(x: ArrayLike<number>, y: ArrayLike<number>, opts?: { l
   const seOls = Math.sqrt(sse / (n - 2) / sxx);
   // slope - true slope = sum(score) / sxx, so its standard error is n x SE(mean score) / sxx.
   const seNw = (n * neweyWestSeOfMean(score, opts?.lag ?? neweyWestLag(n))) / sxx;
-  const seBs = (n * blockBootstrapSeOfMean(score, opts?.block ?? 4, opts?.reps ?? 2000, opts?.seed ?? 12345)) / sxx;
+  const seBs = (n * (yield* blockBootstrapSeOfMeanSteps(score, opts?.block ?? 4, opts?.reps ?? 2000, opts?.seed ?? 12345, valuesPerStep))) / sxx;
   const tNeweyWest = slope / seNw, tBootstrap = slope / seBs;
   const t = Math.abs(tNeweyWest) < Math.abs(tBootstrap) ? tNeweyWest : tBootstrap;
   return { n, slope, tOls: slope / seOls, tNeweyWest, tBootstrap, t };

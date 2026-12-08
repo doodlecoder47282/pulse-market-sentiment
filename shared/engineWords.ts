@@ -100,6 +100,16 @@ export function recordLine(graded: number, in80: number, h: number, minRows = 30
   return `Live record: the 80% range held ${count(in80)} of ${count(graded)} graded (${count(Math.floor(graded / h))} separate ${STRETCH[h] ?? ""} stretches).`;
 }
 
+/**
+ * A horizon whose target close has passed before its bar is stored: "Today's close is in; the next 1-day range
+ * appears once the closing bar is stored." On a later day it names the date instead of "today".
+ */
+export function endedLine(h: number, targetDate: string, todayEt: string): string {
+  const adj: Record<number, string> = { 1: "1-day", 5: "1-week", 21: "1-month", 63: "3-month" };
+  const head = targetDate === todayEt ? "Today's close is in" : `The close of ${fullDate(targetDate)} is in`;
+  return `${head}; the next ${adj[h] ?? `${h}-session`} range appears once the closing bar is stored.`;
+}
+
 /** Which horizons use the alarm's swing size, in words: "the 1-day and 1-week ranges". */
 export function horizonsWords(hs: readonly number[]): string {
   const adj: Record<number, string> = { 1: "1-day", 5: "1-week", 21: "1-month", 63: "3-month" };

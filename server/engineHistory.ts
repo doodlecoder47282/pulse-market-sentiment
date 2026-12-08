@@ -18,6 +18,7 @@ import { cleanBars } from "../shared/engineBars";
 import { historyPlan } from "../shared/engineSchedule";
 import { settledThrough } from "./breadthMath";
 import { settledEndDateMs } from "./dailyBarsSettled";
+import { ensureMarkColumns } from "./engineMarkColumns";
 import type { EngineBar } from "../shared/engineTypes";
 
 export const ENGINE_SYMBOL = "$SPX";
@@ -49,6 +50,9 @@ try {
       note TEXT
     );
   `);
+  // A table made by an earlier build can lack a column markOf reads: add only what is missing.
+  const added = ensureMarkColumns(sqlite);
+  if (added.length) console.log(`[engine] history mark: added ${added.join(", ")}`);
   ready = true;
 } catch (e) {
   console.warn("[engine] history store init failed:", (e as Error).message);

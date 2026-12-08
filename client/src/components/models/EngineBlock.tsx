@@ -4,10 +4,13 @@
 // until a horizon passes its history test. Every sentence comes from the server (shared/engineLive.ts and
 // shared/engineWords.ts, tested); this file only lays them out. The typed answer is shared/engineTypes.ts,
 // which the Models chart can read later to draw the engine's envelopes.
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Badge } from "@/components/ui/badge";
 import { fullDate } from "@shared/fullDate";
+import { etDate, sessionCloseMs } from "@shared/exchangeCalendar";
+import { endedLine } from "@shared/engineWords";
 import type { EngineHorizonView, EngineView } from "@shared/engineTypes";
 
 const HORIZON_DAYS: Record<string, number> = { daily: 1, weekly: 5, monthly: 21, quarterly: 63 };
@@ -25,13 +28,40 @@ function nearest(h: EngineHorizonView) {
   return [above, below].filter((x): x is NonNullable<typeof x> => x != null);
 }
 
+/**
+ * The server's answer with any horizon whose last close has come since it was read marked over, with the
+ * server's own words (shared/engineWords.ts): the block does not show a decided range until the next read.
+ */
+function withEnded(v: EngineView, nowMs: number): EngineView {
+  if (!v.horizons.some((h) => !h.ended && (sessionCloseMs(h.targetDate) ?? Infinity) <= nowMs)) return v;
+  return {
+    ...v,
+    horizons: v.horizons.map((h) => {
+      if (h.ended || (sessionCloseMs(h.targetDate) ?? Infinity) > nowMs) return h;
+      const line = endedLine(h.h, h.targetDate, etDate(nowMs));
+      return { ...h, ended: true, endedLine: line, rangeLine: line, touchLine: line, levels: [] };
+    }),
+  };
+}
+
 export default function EngineBlock({ horizon }: { horizon: string }) {
-  const { data, isLoading, isError } = useQuery<EngineView>({
+  const { data: raw, isLoading, isError } = useQuery<EngineView>({
     queryKey: ["/api/models/engine", "SPX"],
     queryFn: async () => (await apiRequest("GET", "/api/models/engine?symbol=SPX")).json(),
     refetchInterval: 5 * 60_000,
     staleTime: 4 * 60_000,
   });
+  // Draw again at the next horizon's close, so its range is not shown after it.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const next = Math.min(...(raw?.horizons ?? []).filter((h) => !h.ended).map((h) => sessionCloseMs(h.targetDate) ?? Infinity));
+    if (!Number.isFinite(next)) return;
+    const wait = next - Date.now();
+    if (wait > 2 ** 31 - 1) return;
+    const t = setTimeout(() => setNowMs(Date.now()), Math.max(0, wait) + 1000);
+    return () => clearTimeout(t);
+  }, [raw, nowMs]);
+  const data = raw ? withEnded(raw, Math.max(nowMs, Date.now())) : raw;
   const active = data?.horizons.find((h) => h.h === HORIZON_DAYS[horizon]) ?? null;
   const anyPassing = !!data?.horizons.some((h) => h.replay.passes);
   return (
@@ -66,9 +96,16 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
               return (
                 <li key={h.h} className={`flex flex-wrap gap-x-1.5 ${h.h === active?.h ? "text-foreground/90" : ""}`} data-testid={`models-engine-h${h.h}`}>
                   <span className="font-mono">{h.label}</span>
-                  <span>by {fullDate(h.targetDate)}:</span>
-                  <span>{px(h.engine.q10)} to {px(h.engine.q90)}</span>
-                  <span>(middle half {px(h.engine.q25)} to {px(h.engine.q75)})</span>
+                  {h.ended ? (
+                    // Its last close is in and the bar is not stored yet: the outcome is decided, so no range.
+                    <span data-testid={`models-engine-h${h.h}-ended`}>{h.endedLine}</span>
+                  ) : (
+                    <>
+                      <span>by {fullDate(h.targetDate)}:</span>
+                      <span>{px(h.engine.q10)} to {px(h.engine.q90)}</span>
+                      <span>(middle half {px(h.engine.q25)} to {px(h.engine.q75)})</span>
+                    </>
+                  )}
                   <span>· history test <span className={t.cls}>{t.text}</span></span>
                 </li>
               );
@@ -77,14 +114,20 @@ export default function EngineBlock({ horizon }: { horizon: string }) {
           {active && (
             <div className="mt-1.5 space-y-1" data-testid="models-engine-active">
               <p>{active.replay.line}</p>
-              {nearest(active).map((l) => <p key={`${l.kind}-${l.price}`}>{l.words}</p>)}
-              {active.levels.length === 0 && <p>{active.touchLine}</p>}
+              {active.ended ? (
+                <p>{active.endedLine}</p>
+              ) : (
+                <>
+                  {nearest(active).map((l) => <p key={`${l.kind}-${l.price}`}>{l.words}</p>)}
+                  {active.levels.length === 0 && <p>{active.touchLine}</p>}
+                </>
+              )}
             </div>
           )}
           <details className="mt-1.5">
             <summary className="flex min-h-[24px] cursor-pointer items-center text-[11px]">How the engine is tested, and its limits</summary>
             <div className="mt-1 space-y-1">
-              {active && <p>{active.rangeLine}</p>}
+              {active && !active.ended && <p>{active.rangeLine}</p>}
               {active && <p>{active.record.line}</p>}
               {active && active.levels.length > 0 && <p>{active.touchLine}</p>}
               {data.regime && <p>{data.regime.alarmLine}</p>}

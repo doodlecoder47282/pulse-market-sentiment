@@ -35,11 +35,11 @@
 //
 // Pure, no I/O, no clock: the run time and the date are arguments.
 
-import { GrowingSorted, blockBootstrapSeOfMean, gaussian, neweyWestLag, neweyWestSeOfMean, normInv, rng } from "./engineMath";
+import { GrowingSorted, blockBootstrapSeOfMeanSteps, drain, gaussian, neweyWestLag, neweyWestSeOfMean, normInv, rng, BOOTSTRAP_VALUES_PER_STEP } from "./engineMath";
 import { logChanges, e0Sigma, outcomeAt } from "./tailBaseline";
 import { regimeTrackSteps } from "./processControl";
 import { reflectionTouch, finishBeyond } from "./pathDensity";
-import { conditionTest } from "./conditionTest";
+import { conditionTestSteps } from "./conditionTest";
 import { TERRAIN_RULES, terrainAt, terrainTarget, speedAt } from "./volumeTerrain";
 import {
   ENGINE_HORIZONS, ENGINE_RULES_VERSION,
@@ -64,7 +64,7 @@ export const REPLAY_RULES = {
   /** ...nor under this many in either half (the coverage test is run half by half). */
   minSeparatePerHalf: 10,
   /** Forecast days between pauses, so no single step holds the server for long. */
-  yieldEvery: 250,
+  yieldEvery: 50,
   bootstrapReps: 2000,
   seed: 20261207,
 } as const;
@@ -135,6 +135,11 @@ export function scoreVersion(days: Int32Array, y: Float64Array, b: Bands, h: num
 
 /** Paired comparison of per-day interval scores, A minus B (spec 4, "How two versions are compared"). */
 export function pairedComparison(a: ArrayLike<number>, b: ArrayLike<number>, h: number, seed: number = REPLAY_RULES.seed, reps: number = REPLAY_RULES.bootstrapReps): PairedComparison {
+  return drain(pairedComparisonSteps(a, b, h, seed, reps, Infinity));
+}
+
+/** The same comparison, pausing inside its bootstrap (the heaviest work of the replay). Same numbers. */
+export function* pairedComparisonSteps(a: ArrayLike<number>, b: ArrayLike<number>, h: number, seed: number = REPLAY_RULES.seed, reps: number = REPLAY_RULES.bootstrapReps, valuesPerStep: number = BOOTSTRAP_VALUES_PER_STEP): Generator<void, PairedComparison> {
   const n = Math.min(a.length, b.length);
   const d = new Float64Array(n);
   for (let i = 0; i < n; i++) d[i] = a[i] - b[i];
@@ -142,7 +147,8 @@ export function pairedComparison(a: ArrayLike<number>, b: ArrayLike<number>, h: 
   const meanDiff = n ? s / n : NaN;
   // Overlapping h-day outcomes lean on each other for h - 1 days: both corrections reach at least 2h.
   const seNeweyWest = neweyWestSeOfMean(d, Math.max(neweyWestLag(n), 2 * h));
-  const seBootstrap = blockBootstrapSeOfMean(d, Math.max(4, 2 * h), reps, seed);
+  yield;
+  const seBootstrap = yield* blockBootstrapSeOfMeanSteps(d, Math.max(4, 2 * h), reps, seed, valuesPerStep);
   const se = Math.max(seNeweyWest, seBootstrap);
   const half = Math.floor(n / 2);
   let a1 = 0, a2 = 0;
@@ -255,13 +261,13 @@ export function* runHorizon(bars: readonly EngineBar[], sigE0: Float64Array, sig
   yield;
   // The adaptive-or-fixed choice is made on the same history the gate then grades (a small selection
   // effect, held down by the two-standard-error bar the adaptive version must clear).
-  const adaptiveVsFixed = pairedComparison(A.is80, E.is80, h, R.seed + h);
+  const adaptiveVsFixed = yield* pairedComparisonSteps(A.is80, E.is80, h, R.seed + h);
   yield;
   // Not chosen on too few separate stretches either.
   const halvesE = E.summary.halves.length ? Math.min(...E.summary.halves.map((x) => x.separate)) : 0;
   const useAdaptive = adaptiveVsFixed.better && E.summary.separate >= R.minSeparate && halvesE >= R.minSeparatePerHalf;
   const shownScore = useAdaptive ? A : E;
-  const vsBaseline = pairedComparison(shownScore.is80, B.is80, h, R.seed + 100 + h);
+  const vsBaseline = yield* pairedComparisonSteps(shownScore.is80, B.is80, h, R.seed + 100 + h);
   yield;
 
   const sm = shownScore.summary;
@@ -353,7 +359,7 @@ function* terrainReplay(bars: readonly EngineBar[], r: Float64Array, sigE0: Floa
   for (let t = TERRAIN_RULES.windowSessions; t < n; t++) {
     const p = terrainAt(tb, t);
     if (p) { lnRel[t] = p.lnRel; m25[t] = speedAt(p, 0.25); m50[t] = speedAt(p, 0.5); }
-    if (t % 8 === 0) yield;
+    if (t % 2 === 0) yield;
   }
   // Controls: the swing size of the last 5 and the last 20 changes against the E0 figure. Without them the
   // test passes on simulated prices whose volume has no effect at all (seen while building, 2026-12-07):
@@ -368,7 +374,8 @@ function* terrainReplay(bars: readonly EngineBar[], r: Float64Array, sigE0: Floa
     c5.push(Math.log((s5 * s5 + (0.1 * sigE0[t]) ** 2) / sigE0[t] ** 2));
     c20.push(Math.log((s20 * s20) / sigE0[t] ** 2));
   }
-  const ct = conditionTest(xs, ys, { wantSign: -1, seed: REPLAY_RULES.seed, controls: [c5, c20] });
+  yield;
+  const ct = yield* conditionTestSteps(xs, ys, { wantSign: -1, seed: REPLAY_RULES.seed, controls: [c5, c20] });
   yield;
   const slope = {
     state: ct.state, slopeEarly: ct.early?.slope ?? null, tEarly: ct.early?.t ?? null, slopeLate: ct.late?.slope ?? null, tLate: ct.late?.t ?? null,
@@ -408,8 +415,10 @@ function* terrainReplay(bars: readonly EngineBar[], r: Float64Array, sigE0: Floa
         sc[k].push(hi - lo + 10 * (Math.max(0, lo - y) + Math.max(0, y - hi)));
       });
     }
-    candidates.push({ eta: 0.25, h, vsZero: sc[0].length > 100 ? pairedComparison(sc[1], sc[0], h, REPLAY_RULES.seed + 7) : null });
-    candidates.push({ eta: 0.5, h, vsZero: sc[0].length > 100 ? pairedComparison(sc[2], sc[0], h, REPLAY_RULES.seed + 8) : null });
+    yield;
+    candidates.push({ eta: 0.25, h, vsZero: sc[0].length > 100 ? yield* pairedComparisonSteps(sc[1], sc[0], h, REPLAY_RULES.seed + 7) : null });
+    yield;
+    candidates.push({ eta: 0.5, h, vsZero: sc[0].length > 100 ? yield* pairedComparisonSteps(sc[2], sc[0], h, REPLAY_RULES.seed + 8) : null });
     yield;
   }
   // v1 never applies a non-zero exponent: applying it needs the grid solver (spec 3.5), which is not built.
@@ -441,8 +450,7 @@ export function* replaySteps(bars: readonly EngineBar[], opts: { symbol: string;
 
 /** The replay run straight through (tests, scripts). */
 export function runReplay(bars: readonly EngineBar[], opts: { symbol: string; nowMs: number }): ReplaySummary {
-  const it = replaySteps(bars, opts);
-  for (;;) { const s = it.next(); if (s.done) return s.value; }
+  return drain(replaySteps(bars, opts));
 }
 
 /**

@@ -29,7 +29,8 @@ export interface EngineRecordRow {
 /** The rows to save from a live answer: one per horizon. */
 export function engineRowsToSave(v: EngineView): EngineRecordRow[] {
   if (v.state !== "ok" || !v.anchorDate || !(v.anchorClose != null && v.anchorClose > 0)) return [];
-  return v.horizons.map((h) => {
+  // A horizon whose target close has passed is decided: nothing is saved for it.
+  return v.horizons.filter((h) => !h.ended).map((h) => {
     const up = h.levels.filter((l) => l.side === "above" && l.touch != null).sort((a, b) => a.price - b.price)[0] ?? null;
     const dn = h.levels.filter((l) => l.side === "below" && l.touch != null).sort((a, b) => b.price - a.price)[0] ?? null;
     return {

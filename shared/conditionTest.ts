@@ -11,7 +11,7 @@
 // The bar is 3 and not 2 because many candidates are tested (spec 3.7, "Warning on testing many inputs").
 // Pure, no I/O.
 
-import { slopeTest, type SlopeFit } from "./engineMath";
+import { drain, slopeTest, slopeTestSteps, BOOTSTRAP_VALUES_PER_STEP, type SlopeFit } from "./engineMath";
 
 /** Hand-set in the spec (section 3.7), not fitted. */
 export const CONDITION_RULES = { minT: 3, minBlocksPerHalf: 30, bootstrapBlock: 4, bootstrapReps: 2000 } as const;
@@ -68,7 +68,13 @@ export function residualize(v: Float64Array, controls: Float64Array[]): Float64A
  * Run the rule on rows already in date order, one row per non-overlapping block. `seed` fixes the bootstrap.
  * `controls`: columns held fixed in each half (their effect is removed from both input and target first).
  */
-export function conditionTest(x: ArrayLike<number>, y: ArrayLike<number>, opts?: { wantSign?: -1 | 1 | null; seed?: number; reps?: number; minT?: number; minBlocksPerHalf?: number; controls?: ArrayLike<number>[] }): ConditionResult {
+export type ConditionOpts = { wantSign?: -1 | 1 | null; seed?: number; reps?: number; minT?: number; minBlocksPerHalf?: number; controls?: ArrayLike<number>[] };
+export function conditionTest(x: ArrayLike<number>, y: ArrayLike<number>, opts?: ConditionOpts): ConditionResult {
+  return drain(conditionTestSteps(x, y, opts, Infinity));
+}
+
+/** The same rule, pausing inside each half's bootstrap so a server can let other work run. Same numbers. */
+export function* conditionTestSteps(x: ArrayLike<number>, y: ArrayLike<number>, opts?: ConditionOpts, valuesPerStep: number = BOOTSTRAP_VALUES_PER_STEP): Generator<void, ConditionResult> {
   const n = Math.min(x.length, y.length);
   const half = Math.floor(n / 2);
   const wantSign = opts?.wantSign ?? null;
@@ -84,8 +90,9 @@ export function conditionTest(x: ArrayLike<number>, y: ArrayLike<number>, opts?:
     return opts?.controls?.length ? residualize(v, opts.controls.map((c) => slice(c, from, to))) : v;
   };
   const fitOpts = { block: CONDITION_RULES.bootstrapBlock, reps: opts?.reps ?? CONDITION_RULES.bootstrapReps };
-  const early = slopeTest(part(x, 0, half), part(y, 0, half), { ...fitOpts, seed: (opts?.seed ?? 1) * 2 + 1 });
-  const late = slopeTest(part(x, half, n), part(y, half, n), { ...fitOpts, seed: (opts?.seed ?? 1) * 2 + 2 });
+  const early = yield* slopeTestSteps(part(x, 0, half), part(y, 0, half), { ...fitOpts, seed: (opts?.seed ?? 1) * 2 + 1 }, valuesPerStep);
+  yield;
+  const late = yield* slopeTestSteps(part(x, half, n), part(y, half, n), { ...fitOpts, seed: (opts?.seed ?? 1) * 2 + 2 }, valuesPerStep);
   if (!early || !late) return { ...base, state: "failed", early, late, why: "the input does not vary in one half" };
   const sameSign = Math.sign(early.slope) === Math.sign(late.slope);
   const bigEnough = Math.abs(early.t) >= minT && Math.abs(late.t) >= minT;

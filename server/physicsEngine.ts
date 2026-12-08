@@ -18,7 +18,7 @@
 
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
-import { addDays, etDate, isRegularSessionOpen, nextTradingDay, sessionOpenMs } from "../shared/exchangeCalendar";
+import { addDays, etDate, isRegularSessionOpen, nextTradingDay, sessionCloseMs, sessionOpenMs } from "../shared/exchangeCalendar";
 import { inQuietWindow } from "../shared/engineSchedule";
 import { replaySteps } from "../shared/replayGate";
 import { buildEngineView, type LevelsByHorizon, type RecordByHorizon, type ReplayStatus } from "../shared/engineLive";
@@ -193,7 +193,10 @@ export async function getEngineView(nowMs: number = Date.now()): Promise<EngineV
   if (editionFromEnv() === "demo") {
     return { state: "unavailable", reason: "off in the demo edition: its bars are simulated", symbol: "SPX", rules: ENGINE_RULES_VERSION, readAtMs: nowMs, anchorDate: null, anchorClose: null, dataSpan: null, regime: null, horizons: [], terrainLine: null, replay: null, replayStatus: { state: "not_started", reason: "off in the demo edition" }, limits: [] };
   }
-  if (viewCache && nowMs - viewCache.at < VIEW_CACHE_MS) return viewCache.view;
+  // A held answer is dropped early when a horizon's last close has come since it was put together (that
+  // horizon is over from 4:00 PM Eastern, 1:00 PM on an early close, not up to a minute later).
+  const crossed = (c: { at: number; view: EngineView }) => c.view.horizons.some((h) => { const ms = sessionCloseMs(h.targetDate); return !h.ended && ms != null && nowMs >= ms; });
+  if (viewCache && nowMs - viewCache.at < VIEW_CACHE_MS && !crossed(viewCache)) return viewCache.view;
   if (viewInFlight) return viewInFlight;
   viewInFlight = compose(nowMs).then((view) => { viewCache = { at: nowMs, view }; return view; }).finally(() => { viewInFlight = null; });
   return viewInFlight;

@@ -183,6 +183,14 @@ export interface EngineHorizonView {
   touchLine: string;
   replay: { passes: boolean; verdictGiven: boolean; line: string; /** "passing on 2,197 days" and the like, for a compact row. */ short: string };
   record: { graded: number; line: string };
+  /**
+   * True once the target close has passed and the bars do not hold it yet (after 4:00 PM Eastern, 1:00 PM on
+   * an early close, until the closing bar is stored): the outcome is decided, so the range and odds are not
+   * shown (levels empty, rangeLine says so) and no record row is saved for it.
+   */
+  ended: boolean;
+  /** "Today's close is in; the next 1-day range appears once the closing bar is stored." Null while open. */
+  endedLine: string | null;
 }
 
 export interface EngineRegimeView {

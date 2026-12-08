@@ -8,10 +8,10 @@
 import { logChanges, e0Sigma, historyDistribution, historyRange, historyTouch } from "./tailBaseline";
 import { regimeTrack, type RegimeTrack } from "./processControl";
 import { normalRange, reflectionTouch, finishBeyond } from "./pathDensity";
-import { nextTradingDay } from "./exchangeCalendar";
+import { etDate, nextTradingDay, sessionCloseMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import { modelLevelTag } from "./modelLevelWords";
-import { HORIZON_LABEL, horizonsWords, levelOddsWords, pct, rangeLine, recordLine, regimeAlarmLine, replayLine, replayShort, terrainLine, touchLine, count } from "./engineWords";
+import { HORIZON_LABEL, endedLine, horizonsWords, levelOddsWords, pct, rangeLine, recordLine, regimeAlarmLine, replayLine, replayShort, terrainLine, touchLine, count } from "./engineWords";
 import { ENGINE_RECORD_MIN } from "./engineRecord";
 import {
   ENGINE_HORIZONS, ENGINE_RULES_VERSION,
@@ -22,7 +22,7 @@ export const ENGINE_LIMITS: string[] = [
   "In testing. The option-priced ranges above stay the main ranges until this engine beats its baseline on history.",
   "A range is a spread of where the close could be, not a direction: the middle is today's close (zero drift in log price, a stated choice).",
   "Ranges are read from what followed on past days, each divided by the swing size of its time and multiplied by today's. History mixes eras, and it cannot know about a kind of move that has not happened before.",
-  "Touch odds count a level as reached when a daily high or low gets there. They start from the last settled close: while a session trades, the 1-day odds are hidden and a level today's range has already reached is marked as reached.",
+  "Touch odds count a level as reached when a daily high or low gets there. They start from the last settled close: while a session trades, the 1-day odds are hidden and a level today's range has already reached is marked as reached. Once a range's last close is in, its range and odds are hidden until that closing bar is stored.",
   "Neighbouring days overlap, so counts are also given as separate stretches (days divided by the horizon); every rate stands on that count.",
   "Every number in the rules is hand-set before the history test, and a change to any of them starts a new test and a new record.",
 ];
@@ -76,7 +76,9 @@ function regimeView(bars: readonly EngineBar[], tr: RegimeTrack, replay: ReplayS
     line = `Steady: no change in the size of SPX's daily swings found in the ${count(baselineDays)} days from ${fullDate(dateOf(start) ?? "")}. Typical day: ${typical}.`;
   }
   if (adaptiveHorizons == null) {
-    line += status.state === "failed" ? ` History test failed${status.reason ? ` (${status.reason})` : ""}, so no range uses this measure yet.` : " History test not run yet, so no range uses this measure yet.";
+    line += status.state === "failed" ? ` History test failed${status.reason ? ` (${status.reason})` : ""}, so no range uses this measure yet.`
+      : status.state === "running" ? " The history test is running, so no range uses this measure yet."
+      : " History test not run yet, so no range uses this measure yet.";
   } else if (adaptiveHorizons.length === 0) {
     line += " The ranges use the last 60 closes instead: this measure did not score better on history at any horizon.";
   } else if (adaptiveHorizons.length === ENGINE_HORIZONS.length) {
@@ -154,8 +156,13 @@ export function buildEngineView(input: {
     const baseline = normalRange(anchor.close, sigE0[last], h);
     const method = rp.touch.shown;
     const tries = method === "history" ? rp.touch.history.tries : method === "reflection" ? rp.touch.reflection.tries : 0;
+    // The target close has passed but the bars do not hold it yet (after the close, or the next morning
+    // before the bar is stored): the outcome is decided, so no range and no odds are stated for it.
+    const closeMs = sessionCloseMs(target);
+    const ended = closeMs != null && nowMs >= closeMs;
+    const endedWords = ended ? endedLine(h, target, etDate(nowMs)) : null;
     const haveRange = !!sess && sess.dayHigh != null && sess.dayLow != null;
-    const levels: EngineLevelOdds[] = pickLevels(anchor.close, input.levels[h]).map((l) => {
+    const levels: EngineLevelOdds[] = ended ? [] : pickLevels(anchor.close, input.levels[h]).map((l) => {
       const d = Math.log(l.price / anchor.close);
       const side: "above" | "below" = d > 0 ? "above" : "below";
       const distancePct = Math.abs(l.price / anchor.close - 1) * 100;
@@ -182,12 +189,14 @@ export function buildEngineView(input: {
     const recLine = recordLine(rec.graded, rec.in80, h, ENGINE_RECORD_MIN);
     horizons.push({
       h, label: HORIZON_LABEL[h], targetDate: target, engine, baseline, sigmaDaily: sigmaNow, n: distShown.n, separate: distShown.separate,
-      rangeLine: rangeLine(h, target, engine, baseline, distShown.n, distShown.separate),
+      rangeLine: endedWords ?? rangeLine(h, target, engine, baseline, distShown.n, distShown.separate),
       levels,
       touchShown: method,
-      touchLine: input.levels[h] == null && input.levelsNote ? `${touchLine(rp)} ${input.levelsNote}` : touchLine(rp),
+      touchLine: endedWords ?? (input.levels[h] == null && input.levelsNote ? `${touchLine(rp)} ${input.levelsNote}` : touchLine(rp)),
       replay: { passes: rp.gate.passes, verdictGiven: rp.gate.verdictGiven, line: replayLine(rp), short: replayShort(rp) },
       record: { graded: rec.graded, line: recLine },
+      ended,
+      endedLine: endedWords,
     });
   }
   return {

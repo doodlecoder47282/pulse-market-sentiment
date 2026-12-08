@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { normCdfPrecise, normInv, gaussian, GrowingSorted, quantileSorted } from "../../shared/engineMath";
 import { normalRange, touchAbove, touchBelow, finishBeyond, reflectionTouch } from "../../shared/pathDensity";
 import { countCusumSignals, regimeTrack, SQRT_ABS_Z_MEAN, SQRT_ABS_Z_SD, REGIME_RULES } from "../../shared/processControl";
-import { conditionTest, conditionTestOls } from "../../shared/conditionTest";
+import { conditionTest, conditionTestOls, conditionTestSteps } from "../../shared/conditionTest";
 import { e0Sigma, historyDistribution, historyRange, historyTouch, logChanges } from "../../shared/tailBaseline";
-import { rangeGate, runReplay, scoreVersion, simulatedBars, touchScore, pairedComparison, PASS_RULE } from "../../shared/replayGate";
+import { rangeGate, runReplay, scoreVersion, simulatedBars, touchScore, pairedComparison, pairedComparisonSteps, PASS_RULE } from "../../shared/replayGate";
 import { speedAt, speedRaw, terrainAt, terrainTarget } from "../../shared/volumeTerrain";
 import { buildEngineView, sessionsAfter } from "../../shared/engineLive";
 import { engineRowsToSave, gradeEngineRow, ENGINE_RECORD_MIN } from "../../shared/engineRecord";
@@ -298,6 +298,7 @@ import { historyPlan, inQuietWindow, lastWeeklyRefillMs, retryWaitMs } from "../
 import { terrainLine, horizonsWords, ALARM_FALSE_RATE_WORDS } from "../../shared/engineWords";
 import { replaySteps } from "../../shared/replayGate";
 import { ENGINE_MIN_BARS } from "../../shared/engineLive";
+import { prevTradingDay } from "../../shared/exchangeCalendar";
 import { readFileSync } from "node:fs";
 
 /** Bars from daily log changes (high and low a fixed share around the open and close). */
@@ -323,7 +324,8 @@ test("must-fix 1: before the first history test nothing claims a result; the ser
     assert.equal(v.state, "warming");
     assert.equal(v.replayStatus.state, st);
     assert.doesNotMatch(v.regime!.line, /did not score better|use the last 60 closes instead/);
-    assert.match(v.regime!.line, st === "failed" ? /History test failed \(out of memory\)/ : /History test not run yet/);
+    assert.match(v.regime!.line, st === "failed" ? /History test failed \(out of memory\)/ : st === "running" ? /The history test is running, so no range uses this measure yet/ : /History test not run yet/);
+    if (st === "running") assert.doesNotMatch(v.regime!.line, /not run yet/, "the regime line agrees with the block while the test runs");
     assert.match(v.reason!, st === "running" ? /is running/ : st === "failed" ? /failed: out of memory/ : /has not run yet/);
   }
 });
@@ -416,13 +418,23 @@ test("should 6: the regime line names the horizons that use the alarm's swing si
   assert.doesNotMatch(v.regime!.line, /The ranges use this measure\./);
 });
 
-test("should 7: the history test pauses often (no step holds the thread for long)", () => {
-  const it = replaySteps(simulatedBars(2515, 7, { startDate: "2016-12-01" }), { symbol: "SPX", nowMs: 0 });
-  let steps = 0, worst = 0;
-  for (;;) { const t0 = performance.now(); const s = it.next(); worst = Math.max(worst, performance.now() - t0); steps++; if (s.done) break; }
-  console.log(`# history test: ${steps} steps, longest ${worst.toFixed(0)} ms`);
-  assert.ok(steps > 200, `${steps} steps`);
-  assert.ok(worst < 150, `longest step ${worst.toFixed(0)} ms`);
+test("should 7: the history test pauses often (no step holds the thread for long), on twenty years", () => {
+  const it = replaySteps(big().bars, { symbol: "SPX", nowMs: 0 });
+  let steps = 0, worst = 0, over25 = 0;
+  for (;;) { const t0 = performance.now(); const s = it.next(); const dt = performance.now() - t0; worst = Math.max(worst, dt); if (dt > 25) over25++; steps++; if (s.done) break; }
+  console.log(`# history test on 20 years: ${steps} steps, longest ${worst.toFixed(0)} ms, ${over25} over 25 ms`);
+  assert.ok(steps > 1000, `${steps} steps`);
+  // Wall time on a shared test machine includes other work; the bound here is loose, the measure is logged.
+  assert.ok(worst < 100, `longest step ${worst.toFixed(0)} ms`);
+  // The bootstrap (each paired comparison, and each half of the terrain test) pauses inside, with the same numbers.
+  const a = Float64Array.from({ length: 5000 }, (_, i) => Math.sin(i) + 1), b = Float64Array.from({ length: 5000 }, (_, i) => Math.cos(i) + 1);
+  let pauses = 0; const pc = pairedComparisonSteps(a, b, 5);
+  for (;;) { const s = pc.next(); if (s.done) { assert.deepEqual(s.value, pairedComparison(a, b, 5)); break; } pauses++; }
+  assert.ok(pauses >= 5, `${pauses} pauses in one comparison`);
+  const x = Float64Array.from({ length: 4000 }, (_, i) => Math.sin(i / 7)), y = Float64Array.from(x, (v, i) => -0.3 * v + Math.cos(i));
+  let cpauses = 0; const ctIt = conditionTestSteps(x, y, { wantSign: -1, seed: 3 });
+  for (;;) { const s = ctIt.next(); if (s.done) { assert.deepEqual(s.value, conditionTest(x, y, { wantSign: -1, seed: 3 })); break; } cpauses++; }
+  assert.ok(cpauses >= 3, `${cpauses} pauses in the terrain test`);
 });
 
 test("should 8: the engine block sits after the model view; its summary is a 24 px tap target; rows carry their count", () => {
@@ -473,4 +485,80 @@ test("should 10: finish-beyond odds have their own calibration and show only whe
       if (l.touch != null) assert.match(l.words, /checked on [\d,]+ replayed tries/);
     }
   }
+});
+
+test("a horizon whose last close is in is over: no range and no odds until its bar is stored (after the close, early close, next morning)", () => {
+  const { bars: raw, rp } = big();
+  // The same bars, dated so the last stored close is `last` (trading days only); the replay does not read dates.
+  const endOn = (last: string): EngineBar[] => {
+    const out = raw.map((b) => ({ ...b }));
+    let d = last;
+    for (let i = out.length - 1; i >= 0; i--) { out[i].date = d; d = prevTradingDay(d); }
+    return out;
+  };
+  const view = (last: string, nowIso: string, session: { open: boolean; dayHigh: number | null; dayLow: number | null } | null = null) => {
+    const bars = endOn(last);
+    const c = bars[bars.length - 1].close;
+    const lv = [{ kind: "callWall", price: c * 1.01 }, { kind: "putWall", price: c * 0.99 }];
+    return buildEngineView({ bars, replay: rp, levels: { 1: lv, 5: lv, 21: lv, 63: lv }, record: {}, nowMs: ET(nowIso), session });
+  };
+  const words = (v: ReturnType<typeof view>, h: number) => { const x = v.horizons.find((y) => y.h === h)!; return [x.rangeLine, x.touchLine, ...x.levels.map((l) => l.words)].join("\n"); };
+  const ended = (v: ReturnType<typeof view>, h: number, line: RegExp) => {
+    const x = v.horizons.find((y) => y.h === h)!;
+    assert.equal(x.ended, true, `${h} over`);
+    assert.equal(x.levels.length, 0, "no odds");
+    assert.match(x.endedLine!, line);
+    assert.equal(x.rangeLine, x.endedLine, "no range line");
+    assert.doesNotMatch(words(v, h), /By the close of|to trade there at least once|in 100/);
+    assert.ok(!engineRowsToSave(v).some((r) => r.h === h), "nothing saved for it");
+  };
+  const open = (v: ReturnType<typeof view>, h: number) => {
+    const x = v.horizons.find((y) => y.h === h)!;
+    assert.equal(x.ended, false, `${h} open`);
+    assert.equal(x.endedLine, null);
+    assert.match(x.rangeLine, /^By the close of /);
+    assert.ok(x.levels.length > 0);
+  };
+  const TODAY = /^Today's close is in; the next 1-day range appears once the closing bar is stored\.$/;
+  // Monday, December 7, 2026: bars to Friday, December 4. 3:59 PM Eastern is still before the close.
+  open(view("2026-12-04", "2026-12-07T20:59:00Z", { open: true, dayHigh: null, dayLow: null }), 1);
+  const after = view("2026-12-04", "2026-12-07T21:00:00Z");
+  ended(after, 1, TODAY);
+  for (const h of [5, 21, 63]) open(after, h);
+  ended(view("2026-12-04", "2026-12-07T23:30:00Z"), 1, TODAY);
+  // Early close: Friday, November 27, 2026 closes at 1:00 PM Eastern (bars to Wednesday, November 25; Thursday is a holiday).
+  open(view("2026-11-25", "2026-11-27T17:59:00Z", { open: true, dayHigh: null, dayLow: null }), 1);
+  ended(view("2026-11-25", "2026-11-27T18:00:00Z"), 1, TODAY);
+  // Next morning, Tuesday, December 8, 2026 at 8:00 AM Eastern, Monday's bar still not stored: that close is named.
+  const morning = view("2026-12-04", "2026-12-08T13:00:00Z");
+  ended(morning, 1, /^The close of Dec 7, 2026 is in; the next 1-day range appears once the closing bar is stored\.$/);
+  open(morning, 5);
+  // Once Monday's bar is stored, the 1-day range is for Tuesday again.
+  const stored = view("2026-12-07", "2026-12-08T13:00:00Z");
+  open(stored, 1);
+  assert.equal(stored.horizons.find((y) => y.h === 1)!.targetDate, "2026-12-08");
+  const text = [...after.horizons.map((x) => x.endedLine ?? ""), ...morning.horizons.map((x) => x.endedLine ?? ""), ...after.limits].join("\n");
+  assert.ok(!/\bwill\b|\b(buy|sell)\b/i.test(text));
+  const block = readFileSync(new URL("../../client/src/components/models/EngineBlock.tsx", import.meta.url), "utf8");
+  assert.match(block, /h\.ended \? \(/, "the row shows the line instead of the range");
+  assert.match(block, /active\.ended \? \(/, "the open horizon shows the line instead of odds");
+  assert.match(block, /const data = raw \? withEnded\(raw, /, "a read from before the close is marked over at the close, not at the next read");
+  assert.match(block, /const line = endedLine\(h\.h, h\.targetDate, etDate\(nowMs\)\)/, "with the server's own words");
+  const server = readFileSync(new URL("../../server/physicsEngine.ts", import.meta.url), "utf8");
+  assert.match(server, /nowMs - viewCache\.at < VIEW_CACHE_MS && !crossed\(viewCache\)/, "the held answer is dropped at a horizon's close");
+});
+
+test("an older history mark table without fails is brought up to date, once, and reads after", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { ensureMarkColumns } = await import("../../server/engineMarkColumns");
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE engine_history_mark (symbol TEXT PRIMARY KEY, through TEXT, checked_ms INTEGER, note TEXT)");
+  db.prepare("INSERT INTO engine_history_mark (symbol, through, checked_ms, note) VALUES (?,?,?,?)").run("$SPX", "2026-12-04", 1, "old");
+  assert.deepEqual(ensureMarkColumns(db as any), ["full_ms", "years", "fails"]);
+  assert.deepEqual(ensureMarkColumns(db as any), [], "only when missing");
+  const m = db.prepare("SELECT through, checked_ms, full_ms, years, fails, note FROM engine_history_mark WHERE symbol = ?").get("$SPX") as any;
+  assert.equal(m.fails, 0);
+  assert.equal(m.through, "2026-12-04");
+  const hist = readFileSync(new URL("../../server/engineHistory.ts", import.meta.url), "utf8");
+  assert.ok(hist.indexOf("ensureMarkColumns(sqlite)") > hist.indexOf("CREATE TABLE IF NOT EXISTS engine_history_mark") && hist.indexOf("ensureMarkColumns(sqlite)") < hist.indexOf("ready = true"));
 });
