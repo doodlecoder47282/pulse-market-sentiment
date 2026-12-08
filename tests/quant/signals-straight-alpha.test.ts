@@ -81,9 +81,9 @@ test("the VIX line, short; the Into-the-close line as a chip; the long sentences
   assert.equal(vixShortLine(vixLine({ vix: null, vvix: null })), "VIX: no reading just now.");
   const live = { nowMs: at(MON, 10 * 60), price: 7204, pin: 7200, move: 12, current: true };
   const b = intoClose(live);
-  assert.equal(intoCloseLineChip(b), "Into-close read at 3:00 PM");
+  assert.equal(intoCloseLineChip(b), "Into-close read at 3:00 PM ET");
   assert.match(b.read, /^Into the close: the magnet and the priced band appear at 3:00 PM Eastern/);
-  assert.equal(intoCloseLineChip(intoClose({ ...live, nowMs: at("2026-11-27", 9 * 60 + 45) })), "Into-close read at 12:00 PM");
+  assert.equal(intoCloseLineChip(intoClose({ ...live, nowMs: at("2026-11-27", 9 * 60 + 45) })), "Into-close read at 12:00 PM ET");
   assert.equal(intoCloseLineChip(intoClose({ ...live, nowMs: at("2026-12-25", 15 * 60 + 30) })), "Into-close: no session today");
 });
 
@@ -139,10 +139,11 @@ test("cross-tab: the SPY turning-point alert stays on Signals, Chart and Models,
   const b = read("client/src/components/GlobalEdgeBanner.tsx");
   assert.match(b, /<CardDetails id=\{`edge-\$\{a\.id\}`\} className="mt-1 border-current\/20" lines=\{\[a\.body\]\}/, "the body, word for word, in the Details");
   const rc = read("client/src/components/RegimeChip.tsx");
-  assert.match(rc, /const chipText = unavailable \? "Rotation: unavailable" : balanced \? "Rotation: balanced" : `Rotation: \$\{dirCopy\} \(\$\{top!\.stage\}\$\{partial \? ", partial" : ""\}\)`;/);
+  // The z-score stays in view (review of #351: the owner did not ask for it to go), in plain form: "−0.7σ".
+  assert.match(rc, /const chipText = unavailable \? "Rotation: unavailable" : balanced \? "Rotation: balanced" : `Rotation: \$\{dirCopy\} \$\{top!\.compositeZ < 0 \? "−" : "\+"\}\$\{Math\.abs\(top!\.compositeZ\)\.toFixed\(1\)\}σ \(\$\{top!\.stage\}\$\{partial \? ", partial" : ""\}\)`;/);
   assert.match(rc, /read: chipText,/, "the AI text reads what the chip shows");
   assert.match(rc, /readAt: readAtText\(data\.capturedAt\),/);
-  assert.doesNotMatch(rc.slice(rc.indexOf("return (", rc.lastIndexOf("const tone"))), />[^<]*σ/, "no unexplained sigma on the chip");
+  assert.match(rc, /σ is the axis's composite z-score against its own history/, "the title says what the sigma is");
   assert.match(rc, /title=\{`\$\{top!\.label\} \$\{dirCopy\} · z=/, "the z-score is in the title");
   const ic = read("client/src/components/IntoCloseCard.tsx");
   assert.match(ic, /\{intoCloseLineChip\(r\)\}<\/span>/);
@@ -182,6 +183,8 @@ test("review of #351: read times in view, the record and into-close states said 
   const DAY = "2026-12-01", NINE = at(DAY, 9 * 60);
   const wk = (sources: unknown) => ({ days: [{ iso: DAY, events: [] }], sources }) as unknown as CalendarWeek;
   assert.equal(todayCalendar(wk([{ name: "Nasdaq earnings", state: "stale" }]), DAY, NINE).chip, "Today: no release scheduled · tracked earnings not current");
+  const earnWk = { days: [{ iso: DAY, events: [{ kind: "EARN", title: "COST", ticker: "COST", note: "BMO", importance: "HIGH", when: 0, timeLabel: "" }] }], sources: [{ name: "Nasdaq earnings", state: "stale" }] } as unknown as CalendarWeek;
+  assert.equal(todayCalendar(earnWk, DAY, NINE).chip, "Today: no release scheduled · tracked earnings: COST · not current", "listed from a source that is not current");
   assert.equal(todayCalendar(wk([{ name: "Nasdaq earnings", state: "failed" }]), DAY, NINE).chip, "Today: no release scheduled · tracked earnings not read · not read: Nasdaq earnings");
   assert.equal(todayCalendar(wk([{ name: "Nasdaq earnings", state: "ok" }, { name: "Fed calendar", state: "stale" }]), DAY, NINE).chip, "Today: no release scheduled · no tracked earnings · not current: Fed calendar");
   // The Today card's record line says the server's reason as the chip does, and its state chip names the

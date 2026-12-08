@@ -27,7 +27,7 @@ import { morningSheet, recordByKind, recordSummaryLine, MORNING_RECORD_MIN_TOUCH
 import CardDetails from "@/components/CardDetails";
 import { cleanLines } from "@shared/aiContext";
 import { etTimeLabel } from "@shared/etTime";
-import { levelCheckChip, morningHeadingChip, morningRowChip, recordSummaryChip, signedPoints, sniprShortLine } from "@shared/signalsCompact";
+import { levelCheckChip, readAtText, morningHeadingChip, morningRowChip, recordSummaryChip, signedPoints, sniprShortLine } from "@shared/signalsCompact";
 import { levelCheckLine } from "@shared/odteLevelCheck";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -287,7 +287,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
     title: `Today · ${sym} · ${m.expiry} chain`,
     order: 10,
     read: `${head.headline}${head.barLevel ? ` · ${head.barLevel.name} ${num(head.barLevel.price)}, ${head.barPhrase}` : ""}. ${read}`,
-    readAt: chainAt != null ? `${etTimeLabel(chainAt)} on ${etDate(chainAt)}` : null,
+    readAt: readAtText(chainAt),
     states: cleanLines([`state chip: ${stateChip}`, `session: ${m.session.state}`, priced ? `level check: ${check.text}` : "no priced gamma", compareChip, unpricedChip, priced && `SNIPR: ${sniprShortLine(sn)}`, symbol === "$SPX" && morningHeadingChip(morning, takenAt), symbol === "$SPX" && recordChip]),
     figures: [
       { label: "Price", value: lvl(spot) },

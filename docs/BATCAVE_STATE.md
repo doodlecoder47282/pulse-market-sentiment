@@ -3873,7 +3873,7 @@ Open owner decisions:
   levels with a signed distance, the morning sheet and record as chips; the plain read, row notes, ladder, full
   record, counting notes and this week's levels in its one Details), the Into-the-close line and card, the VIX line,
   today's calendar, the scoreboard, one ticker box with Chart and Scan (the second box is gone), the rotation chip
-  ("Rotation: risk-off (early)"), the alert chips. The SPY turning-point alert is drawn on the Chart tab only. The
+  ("Rotation: risk-off −0.7σ (early)", the z-score kept), the alert chips. The SPY turning-point alert stays on Signals, Chart and Models (off the Trade Desk only). The
   strips above the tabs show the state, the VIX and the read time; "LOADED" without its hand-set number.
 - Compact forms: shared/signalsCompact.ts and the calendar's `chip` (tests/quant/signals-straight-alpha.test.ts).
 - Evidence: CI Part C2 (tests/ux/phone-layout-scan.mjs): every marked card on its own words at 390 px, a worst live

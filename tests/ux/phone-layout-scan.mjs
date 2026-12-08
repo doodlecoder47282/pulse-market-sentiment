@@ -895,7 +895,12 @@ if (PARTS.has("C2")) try {
     const over = isBase ? [] : r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
     const openD = r.rows.filter((x) => x.detailsOpen > 0);
     const gate = gated && vp.width === 390;
-    const ok = isBase || (r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && (!tag.startsWith("-worst") || ["map", "record", "calendar", "regime", "snapshot"].every((k) => SIG.applied[k])));
+    // The cards that must be on the tab in every state (review of #351), so a page that drew only some cards fails.
+    const ids = new Set(r.rows.map((x) => x.id));
+    const core = ["today-hero", "today-card", "today-levels", "today-morning", "today-vix", "today-calendar", "scoreboard", "ticker-scan", "signals-rotation", "shell-regime-headline", "shell-trade-environment"];
+    const missingCore = isBase ? [] : [...core.filter((id) => !ids.has(id)), ...(ids.has("into-close-line") || ids.has("into-close-card") ? [] : ["into-close-line or into-close-card"])];
+    if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
+    const ok = isBase || (missingCore.length === 0 && r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && (!tag.startsWith("-worst") || ["map", "record", "calendar", "regime", "snapshot"].every((k) => SIG.applied[k])));
     const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
     const worstHead = tag.startsWith("-worst") ? `, least headroom ${Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words))} words (fixture applied ${JSON.stringify(SIG.applied)})` : "";
     console.log(`${label} signals card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.mainWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);

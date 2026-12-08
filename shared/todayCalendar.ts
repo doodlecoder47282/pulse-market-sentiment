@@ -129,7 +129,7 @@ export function todayCalendar(week: CalendarWeek | null | undefined, todayIso: s
   let earnChip = earnStale ? "tracked earnings not current" : "tracked earnings not read";
   if (earn.length) {
     const tick = earn.map((e) => e.ticker ?? e.title).sort();
-    earnChip = tick.length <= 3 ? `tracked earnings: ${tick.join(", ")}` : `${tick.length} tracked earnings`;
+    earnChip = `${tick.length <= 3 ? `tracked earnings: ${tick.join(", ")}` : `${tick.length} tracked earnings`}${earnStale ? " · not current" : ""}`;
     const names = (tag: string) => earn.filter((e) => (e.note ?? "") === tag).map((e) => e.ticker ?? e.title).sort();
     const parts: string[] = [];
     const bmo = names("BMO"), ac = names("AC");

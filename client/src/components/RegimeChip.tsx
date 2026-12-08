@@ -1,8 +1,8 @@
 // RegimeChip.tsx
 // Compact cross-tab regime context chip.
-// Displays the highest-conviction axis in plain words (e.g. "Rotation: risk-off (early)"). Straight alpha
-// (owner, 2026-12-08): the z-score ("-0.7σ") is not on the chip, where it went unexplained; it is in the chip's
-// title and in the tab's Copy for AI text, with what it means.
+// Displays the highest-conviction axis in plain words with its z-score (e.g. "Rotation: risk-off −0.7σ (early)").
+// The clean-screen audit (2026-12-08, item 2.3) added the stage and the plain wording; the z-score stays on the
+// chip, and its title and the tab's Copy for AI text say what it is.
 // so traders never lose macro context when on Signals / Models / Trade Desk.
 //
 // Reads /api/regime (4w window) — TanStack Query dedupes the call across tabs.
@@ -70,7 +70,7 @@ export function RegimeChip({ origin, showTime = false }: { origin?: string; /** 
   const dirCopy = top ? (top.direction === 1 ? POS_COPY[top.axis] : top.direction === -1 ? NEG_COPY[top.axis] : "neutral") : "";
   // "partial": some axes lack readings, so the top axis is a partial read, not a confident one. Muted, and said.
   const partial = data?.dataState === "partial";
-  const chipText = unavailable ? "Rotation: unavailable" : balanced ? "Rotation: balanced" : `Rotation: ${dirCopy} (${top!.stage}${partial ? ", partial" : ""})`;
+  const chipText = unavailable ? "Rotation: unavailable" : balanced ? "Rotation: balanced" : `Rotation: ${dirCopy} ${top!.compositeZ < 0 ? "−" : "+"}${Math.abs(top!.compositeZ).toFixed(1)}σ (${top!.stage}${partial ? ", partial" : ""})`;
   const readAt = data?.capturedAt ? readAtChip(data.capturedAt) : "";
   useAiCard(data && data.axes?.length ? {
     id: `rotation-chip${origin ? `-${origin}` : ""}`, order: 80, title: "Rotation chip (sector and style rotation, 4-week window)",
@@ -116,7 +116,7 @@ export function RegimeChip({ origin, showTime = false }: { origin?: string; /** 
       <span
         className={`${chipBase} ${tone}`}
         data-testid={testId}
-        title={`${top!.label} ${dirCopy} · z=${sign}${top!.compositeZ.toFixed(2)} · ${top!.stage} stage${partial ? " · partial: some axes have no readings" : ""} · ${data.headline}${readAt ? ` · ${readAt}` : ""}`}
+        title={`${top!.label} ${dirCopy} · z=${sign}${top!.compositeZ.toFixed(2)} · ${top!.stage} stage${partial ? " · partial: some axes have no readings" : ""} · σ is the axis's composite z-score against its own history · ${data.headline}${readAt ? ` · ${readAt}` : ""}`}
       >
         <Activity className="h-2.5 w-2.5" />
         {chipText}

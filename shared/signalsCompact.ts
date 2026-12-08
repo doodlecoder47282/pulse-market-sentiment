@@ -160,9 +160,9 @@ export function intoCloseStateChip(r: Pick<IntoCloseRead, "state" | "read" | "in
   return null;
 }
 
-/** The Into-the-close quiet line, short: "Into-close read at 3:00 PM"; on a day with no session, that. */
+/** The Into-the-close quiet line, short: "Into-close read at 3:00 PM ET"; on a day with no session, that. */
 export function intoCloseLineChip(r: Pick<IntoCloseRead, "state" | "read">): string {
   if (r.state === "no_session") return "Into-close: no session today";
   const m = /appear at (\d{1,2}:\d{2} [AP]M)/.exec(r.read);
-  return m ? `Into-close read at ${m[1]}` : "Into-close read later today";
+  return m ? `Into-close read at ${m[1]} ET` : "Into-close read later today";
 }
