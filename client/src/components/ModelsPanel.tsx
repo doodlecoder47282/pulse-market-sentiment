@@ -62,6 +62,7 @@ import { oddsPlainNote, scenarioLine, touchOddsWords } from "@shared/modelChartW
 import { showFlipRow } from "@shared/modelChartLayout";
 import { LEAD_SKIP_KINDS, modelLead } from "@shared/modelLead";
 import ModelLeadBanner from "@/components/models/ModelLeadBanner";
+import EngineBlock from "@/components/models/EngineBlock";
 import MLAccuracyCard from "@/components/models/MLAccuracyCard";
 import MultiDayCone from "@/components/models/MultiDayCone";
 
@@ -2301,6 +2302,12 @@ export default function ModelsPanel() {
               nowMs: now,
             }}
           />
+        </ErrorBoundary>
+      )}
+      {/* Physics engine, in testing beside the option-priced ranges (SPX only in this first version). */}
+      {symbol === "^GSPC" && (
+        <ErrorBoundary label="Physics engine">
+          <EngineBlock horizon={horizon} />
         </ErrorBoundary>
       )}
       {active && (
