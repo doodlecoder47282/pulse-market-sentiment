@@ -33,3 +33,11 @@ export function etDayTimeLabel(at: number | string | null | undefined): string {
   const t = etTime(at);
   return t && at != null ? `${MD.format(new Date(typeof at === "string" ? Date.parse(at) : at))}, ${t} ET` : "";
 }
+
+const FULL_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", year: "numeric" });
+/** "3:59 PM Eastern, Monday, December 7, 2026": a read's full date and time. Empty string for a missing or bad time. */
+export function etFullLabel(at: number | string | null | undefined): string {
+  const ms = typeof at === "string" ? Date.parse(at) : at;
+  const t = etTime(ms);
+  return t && ms != null ? `${t} Eastern, ${FULL_DAY.format(new Date(ms))}` : "";
+}
