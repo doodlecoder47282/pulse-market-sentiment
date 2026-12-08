@@ -63,6 +63,7 @@ import SchwabRequiredNotice from "@/components/SchwabRequiredNotice";
 import DemoStrip from "@/components/DemoStrip";
 import WhaleFlowPanel from "@/components/WhaleFlowPanel";
 import TodayCard from "@/components/TodayCard";
+import IntoCloseCard from "@/components/IntoCloseCard";
 import ScoreboardCard from "@/components/ScoreboardCard";
 
 import TickerScanCard from "@/components/TickerScanCard";
@@ -608,7 +609,10 @@ export default function Dashboard() {
           </div>
           {/* Today, first thing on the opening tab: the plain read, the levels that matter and the projected path, before search or flow */}
           <div hidden={activeTab !== "signals"} className="mb-4" data-testid="today-block">
+            {/* Into the close (shared/intoClose.ts): from 60 minutes before the close the magnet and the priced band lead the tab; before that it is one quiet line under the card. */}
+            <ErrorBoundary label="Into the close"><div className="mb-3 empty:hidden"><IntoCloseCard active={activeTab === "signals"} only="card" /></div></ErrorBoundary>
             <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => { openQuickDetails("heat-forward"); setActiveTab("heatseeker"); }} /></ErrorBoundary>
+            <ErrorBoundary label="Into the close"><div className="mt-2 empty:hidden"><IntoCloseCard active={activeTab === "signals"} only="line" /></div></ErrorBoundary>
             {/* The VIX and the one-day range its own options price (shared/vixLine.ts): from values this page already has, no extra request. */}
             {(() => {
               const now = Date.now(), day = etDate(now), o = sessionOpenMs(day), c = sessionCloseMs(day);
