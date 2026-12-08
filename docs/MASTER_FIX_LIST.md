@@ -5,6 +5,55 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-07, 9:12 PM ET onward: the Models tab as nested horizons (branch feat/models-fractal)
+
+Owner, Monday, December 7, 2026, 9:12 PM ET: "can we make models tab more into a fractal of each price projection
+using defined areas and pivots to calculate a more precise visual for our path". His answers: nested horizons on
+one chart; a path that goes off pivots to the downside area, middle range and upside area; every level readable on
+any screen; show how each level is found. 9:20 PM: the look of a long-run log chart (sideways boxes, trend arrows,
+turn markers, few large labels), "just bounce them off pivots, make it readable", and a new outermost zoom of years
+and decades. Scope: SPX first (SPY works through the same code; stocks and BTC are not wired).
+
+Built:
+- One chart, zoomed by the view taps (Today, Week, Month, 3M, Years). Right of NOW, one band per horizon in
+  labelled steps (hours, sessions, weeks, months; not to time scale, said on the chart); each horizon's priced range
+  as an envelope opening from the price to its date, tagged "Week to Fri 12/11: 7,140 to 7,260". 3M draws all four.
+  Envelopes come through one data interface (shared/modelFractal.ts EnvelopeSet: source, label, ranges, inTesting,
+  secondary) so the physics engine's ranges (feat/physics-engine) can be drawn beside them as a secondary, "in
+  testing" set without changing the chart.
+- Range boxes (hollow, hatched, dashed) in the zoomed band: each step's own priced swing from the expiry on its
+  date (Schwab chain, at-the-money straddle), else scaled from the nearest expiry by the square root of trading
+  time and marked "scaled". Centred on the price. Labelled "Projected ranges from option prices, not prices."
+- Real candles left of NOW: 30-minute today, sessions, weeks or months.
+- Routes as bold faded arrows that turn only at named levels (option levels, floor pivots, recent highs and lows,
+  unusual-volume areas) and end at the priced move with the odds already used; the middle range is a shaded box
+  between the nearest level above and below, with the option-implied odds of a close inside it (from the view's
+  SVI fit, sampled as a CDF grid by /api/models/fractal). Labelled "Routes through the model's levels, not a
+  forecast." Route rules hand-set: stops a quarter of the move apart, at most three (shared/modelFractal.ts).
+- New levels: classic floor pivots P, R1, S1, R2, S2 of the prior day, week or month (shared/floorPivots.ts; a
+  period with a missing session forms none), recent highs and lows, unusual-volume areas (SPY's, converted to SPX
+  by the SPX to SPY ratio read with them; ratio printed).
+- Years zoom: Schwab's 20-year daily window, log axis, sideways stretches (closing high not passed for 3 years or
+  more) as red boxes, legs as green arrows, falls of 20% or more as markers; counts carry n and the first date;
+  no comparison of the current leg with past ones (shared/priceRegimes.ts, rules hand-set, version 1).
+- "How these levels are found" panel (shared/levelDerivation.ts): inputs, rule, hand-set numbers (read from
+  shared/modelLevelRules.ts, which server/models.ts now builds its levels with; values unchanged), read time, and
+  the record where one is kept (level record for day pivot/R1/S1 and prior highs and lows; option-level record
+  for ceiling, floor, turning point; the volume-area record).
+- Turn markers from the level record's recent touches on the Today and Week candles (none in the demo edition:
+  it keeps no record).
+
+Unchanged: the lead banner, one set of odds, path ends at the priced move (pathEnds version 2), the graded record.
+Nothing new is saved or graded: the routes, boxes and envelopes are drawn from figures the tab already had, plus
+the new read-only /api/models/fractal and /api/models/history.
+
+Open / not yet seen live:
+- Not seen in a browser outside CI's demo-edition screenshots (no local browser in the build session).
+- Turn markers only appear where the level record has touches in the visible candles (Today and Week views).
+- Week and month pivots, R2 and S2, and the 20-session high and low have no record yet.
+- Stocks and BTC: the chart and shared code take any symbol's bars, chain and levels; not wired.
+- The years view reaches as far back as Schwab's 20-year window; older history is not read.
+
 ## ON HOLD from 2026-12-01, 3:41 PM ET: the owner's direction, and the plan that replaces the order below
 
 Owner, 3:35 to 3:43 PM ET: a friend asked of the gamma map "show me this information is useful and give me a

@@ -12,6 +12,13 @@
 //                   price, so one shared label carries NEAREST, and the move priced to an expiry 21 days before
 //                   the chart's last date, so the expiry-gap note is drawn. Both are asserted, and the
 //                   screenshot's chart area is checked for drawn pixels (it came out black on 2026-12-07).
+//   Part A3 (gate)  The nested-horizon Models chart (owner, 2026-12-07) on each view: Today, Week, Month and 3 months
+//                   at 390 and 1232 px (3 months also at 320 and 768), and the years zoom. Each: the envelopes of every
+//                   band drawn (Week two, 3 months four), range boxes, the routes as arrows, no two svg texts over each
+//                   other, nothing under 10 px, arrow and box labels at least 12 px, and drawn pixels in the screenshot.
+//                   The years zoom is checked on the sample server's own history (its span printed) and on a fixed
+//                   36-year fixture passed in its place (YEARS_FIXTURE: made-up closes shaped to hold sideways
+//                   stretches, legs and falls, for layout only), which must show boxes, arrows and markers.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -279,6 +286,91 @@ try {
   if (!ok) failed = true;
   await ctx.close();
 } catch (e) { failed = true; console.log("FAIL models path chart at 390px (3-month view): " + String((e && e.message) || e).split("\n")[0]); }
+
+// ── Part A3: the nested-horizon chart on every view, and the years zoom ──────
+// A made-up 36-year series of daily closes for the layout check only: anchor closes joined in log steps.
+function yearsFixture() {
+  const anchors = [["1990-01-02", 350], ["2000-03-24", 1520], ["2002-10-09", 780], ["2007-10-09", 1560], ["2009-03-09", 680], ["2013-03-28", 1570],
+    ["2020-02-19", 3380], ["2020-03-23", 2240], ["2020-08-18", 3390], ["2022-01-03", 4790], ["2022-10-12", 3580], ["2024-01-19", 4840], ["2026-12-04", 7200]];
+  const dates = [], closes = [];
+  for (let k = 1; k < anchors.length; k++) {
+    const [d0, c0] = anchors[k - 1], [d1, c1] = anchors[k];
+    const t0 = Date.parse(d0 + "T12:00:00Z"), t1 = Date.parse(d1 + "T12:00:00Z");
+    for (let t = t0; t < t1 || (k === anchors.length - 1 && t <= t1); t += 86400000) {
+      const dow = new Date(t).getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      const f = (t - t0) / (t1 - t0);
+      const wobble = 1 + 0.01 * Math.sin(t / 86400000 / 9);
+      dates.push(new Date(t).toISOString().slice(0, 10)); closes.push(+(Math.exp(Math.log(c0) + f * (Math.log(c1) - Math.log(c0))) * wobble).toFixed(2));
+    }
+  }
+  return { symbol: "^GSPC", display: "SPX", state: "ok", reason: null, asOfMs: Date.now(), dates, closes, requested: "FIXTURE for the layout check (made-up closes)" };
+}
+function svgTextCheck(sel) {
+  const root = document.querySelector(sel);
+  if (!root) return { found: false };
+  const texts = Array.from(root.querySelectorAll("svg text")).map((t) => ({ r: t.getBoundingClientRect(), fs: parseFloat(getComputedStyle(t).fontSize), s: (t.textContent || "").trim(), big: !!t.closest('[data-testid="batcave-chart-leg-label"], [data-testid="batcave-chart-chop-label"], [data-testid="batcave-years-label"]') }));
+  let overlaps = 0; const pairs = [];
+  for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+    const a = texts[i].r, c = texts[j].r;
+    if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 2) { overlaps++; if (pairs.length < 4) pairs.push(texts[i].s + " x " + texts[j].s); }
+  }
+  const q = (s) => root.querySelectorAll(s).length;
+  return { found: true, texts: texts.length, overlaps, pairs, tiny: texts.filter((t) => t.fs < 10).length, bigSmall: texts.filter((t) => t.big && t.fs < 12).length,
+    envelopes: q('[data-testid^="batcave-chart-envelope-"]:not([data-testid^="batcave-chart-envelope-tag"])'), tags: Array.from(root.querySelectorAll('[data-testid^="batcave-chart-envelope-tag-"]')).map((t) => (t.textContent || "").replace(/\s+/g, " ").trim()),
+    rangeBoxes: q('[data-testid="batcave-chart-range-candle"]'), realCandles: q('[data-testid="batcave-chart-real-candle"]'), legs: q('[data-testid="batcave-chart-route-leg"]'), chop: q('[data-testid="batcave-chart-chop-box"]'),
+    yBoxes: q('[data-testid="batcave-years-box"]'), yLegs: q('[data-testid="batcave-years-leg"]'), yTurns: q('[data-testid="batcave-years-turn"]'), yLabels: q('[data-testid="batcave-years-label"]'),
+    overflowX: document.documentElement.scrollWidth > innerWidth };
+}
+const VIEW_BANDS = { daily: 1, weekly: 2, monthly: 3, quarterly: 4 };
+for (const [view, widths] of [["daily", [390, 1232]], ["weekly", [390, 1232]], ["monthly", [390, 1232]], ["quarterly", [320, 390, 768, 1232]]]) {
+  for (const width of widths) {
+    try {
+      const { ctx, p } = await open({ width, height: width < 768 ? 844 : 900 }, false);
+      await gotoTab(p, "models");
+      await p.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 });
+      await p.locator(`[data-testid="btn-horizon-${view}"]`).click({ timeout: 8000 });
+      await p.waitForFunction((v) => document.querySelector('[data-testid="batcave-chart"]')?.getAttribute("data-view") === v, view, { timeout: 45000 }).catch(() => {});
+      await p.locator('[data-testid="batcave-chart-range-candle"]').first().waitFor({ timeout: 45000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      const g = await p.evaluate(svgTextCheck, '[data-testid="batcave-chart"]');
+      const shot = await shoot(p, p.locator('[data-testid="batcave-chart-block"]'), `${OUT}/24-models-${view}-${width}.png`);
+      const chartH = Math.round(await p.locator('[data-testid="batcave-chart"]').evaluate((el) => el.getBoundingClientRect().height));
+      const px = litShare(shot, 0, chartH);
+      // Envelope polygons: one per band drawn (Week two, 3 months four), plus a tag for each.
+      const ok = g.found && g.envelopes >= VIEW_BANDS[view] && g.tags.length >= VIEW_BANDS[view] && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02;
+      console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)) }));
+      if (!ok) failed = true;
+      await ctx.close();
+    } catch (e) { failed = true; console.log(`FAIL models nested chart, ${view} view at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+}
+for (const [mode, widths] of [["sample", [390, 1232]], ["fixture", [320, 390, 768, 1232]]]) {
+  for (const width of widths) {
+    try {
+      const ctx0 = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+      if (mode === "fixture") await ctx0.route((u) => new URL(u).pathname === "/api/models/history", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(yearsFixture()) }));
+      const p = await ctx0.newPage();
+      await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+      await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+      await gotoTab(p, "models");
+      await p.locator('[data-testid="btn-horizon-years"]').click({ timeout: 60000 });
+      await p.locator('[data-testid="batcave-years-chart"] svg').waitFor({ timeout: 60000 });
+      await p.waitForTimeout(1200);
+      const g = await p.evaluate(svgTextCheck, '[data-testid="batcave-years-block"]');
+      const span = (await p.locator('[data-testid="batcave-years-span"]').innerText().catch(() => "")).trim();
+      const counts = (await p.locator('[data-testid="batcave-years-counts"]').innerText().catch(() => "")).trim();
+      const shot = await shoot(p, p.locator('[data-testid="batcave-years-block"]'), `${OUT}/25-models-years-${mode}-${width}.png`);
+      const chartH = Math.round(await p.locator('[data-testid="batcave-years-chart"]').evaluate((el) => el.getBoundingClientRect().bottom - el.closest('[data-testid="batcave-years-block"]').getBoundingClientRect().top));
+      const px = litShare(shot, 0, chartH);
+      const base0 = g.found && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && g.yLegs >= 1 && px.share >= 0.02 && /^[A-Z][a-z]+ \d+, \d{4} to [A-Z][a-z]+ \d+, \d{4}, [\d,]+ daily closes/.test(span) && /sideways stretch/.test(counts);
+      const ok = mode === "fixture" ? base0 && g.yBoxes >= 2 && g.yLegs >= 2 && g.yTurns >= 4 && g.yLabels >= 2 : base0;
+      console.log(`${ok ? "PASS" : "FAIL"} models years zoom (${mode}) at ${width}px: ` + JSON.stringify({ ...g, span, counts: counts.slice(0, 220), litShare: Number(px.share.toFixed(4)) }));
+      if (!ok) failed = true;
+      await ctx0.close();
+    } catch (e) { failed = true; console.log(`FAIL models years zoom (${mode}) at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+}
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 const sweep = [];

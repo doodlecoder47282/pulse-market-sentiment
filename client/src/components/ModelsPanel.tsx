@@ -20,7 +20,7 @@
 // Data source: GET /api/models?symbol=^GSPC|SPY
 
 import DefineLevel from "@/components/DefineLevel";
-import { etDate } from "@shared/exchangeCalendar";
+import { etClock, etDate } from "@shared/exchangeCalendar";
 import { MODEL_LEVEL_WORDS, MODEL_OWN_MARK, MODEL_OWN_TAG, modelLevelIsOwn, modelLevelTag, modelLevelTagFor, modelOwnWindowWords } from "@shared/modelLevelWords";
 import { shortDate } from "@shared/barDates";
 import { etDayTimeLabel, etTime as sharedEtTime, etTimeLabel } from "@shared/etTime";
@@ -64,6 +64,11 @@ import { LEAD_SKIP_KINDS, modelLead } from "@shared/modelLead";
 import ModelLeadBanner from "@/components/models/ModelLeadBanner";
 import MLAccuracyCard from "@/components/models/MLAccuracyCard";
 import MultiDayCone from "@/components/models/MultiDayCone";
+import ModelYearsChart from "@/components/models/ModelYearsChart";
+import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
+import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
+import { futureSegments, optionEnvelopes, pastCandles, periodRanges, etClockLabel, fullDay, type HorizonLike } from "@shared/modelFractal";
+import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
 
 import { livePoll } from "@/lib/pollInterval";
 import { FLIP_DISTANCE_STRONG_EM, dexSlopeSignFromAudit, flipDistanceText } from "@shared/gammaRegime";
@@ -403,7 +408,12 @@ function levelColor(kind: string): string {
     case "negGammaEntry": return "#fb7185";
     case "upperVomma":    return "#84cc16";
     case "lowerVomma":    return "#f97316";
-    default: return "#64748b";
+    default:
+      // The nested-horizon chart's own kinds (shared/fractalLevels.ts): pivots, recent highs and lows, areas.
+      if (kind.startsWith("pivot:")) return "#e879f9";
+      if (kind.startsWith("recent:")) return "#93c5fd";
+      if (kind.startsWith("area:")) return "#fb923c";
+      return "#64748b";
   }
 }
 
@@ -1021,17 +1031,81 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
 /** The lead banner's answer, handed down so the chart draws the same price and glows the same level. */
 interface LeadForChart { nearestKind: string | null; price: number; atMs: number }
 
-function ModelChart({ horizon, lead }: { horizon: ModelHorizon; lead?: LeadForChart | null }) {
+/** What /api/models/fractal returns (server/modelFractal.ts). */
+interface FractalPart<T> { state: "ok" | "unavailable"; reason: string | null; asOfMs: number | null; value: T }
+export interface FractalReply {
+  symbol: string; display: string; asOfMs: number;
+  daily: FractalPart<Array<{ date: string; open: number; high: number; low: number; close: number }>>;
+  intraday: FractalPart<Array<{ t: number; o: number; h: number; l: number; c: number }>>;
+  terms: FractalPart<Array<{ expiry: string; oneSigma: number; strike: number; straddleMid: number }>> & { chain: string };
+  cdf: FractalPart<Array<{ horizon: Horizon; expiry: string; points: Array<{ k: number; p: number }> }>>;
+  areas: FractalPart<Array<{ low: number; high: number; dollars: number; days: number; dayList: string[] }>> & { from: string; ratio: number | null; ratioAtMs: number | null; record: string | null; line: string | null };
+}
+interface RecentTouch { date: string; price: number; label: string; touchedAt: number; outcome: string }
+
+function useModelFractal(symbol: string) {
+  return useQuery<FractalReply>({
+    queryKey: ["/api/models/fractal", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/models/fractal?symbol=${encodeURIComponent(symbol)}`)).json(),
+    refetchInterval: 5 * 60_000,
+    staleTime: 60_000,
+  });
+}
+
+/** The pivots, recent highs and lows, and unusual-volume areas this view adds to the option levels. */
+function extraLevelsFor(view: Horizon, fr: FractalReply | null | undefined, nowMs: number) {
+  if (!fr) return { levels: [] as Array<{ kind: string; price: number; band?: { low: number; high: number } }>, notes: [] as string[] };
+  return fractalLevels(view, { daily: fr.daily.value ?? [], todayEt: etDate(nowMs), areas: fr.areas.state === "ok" ? fr.areas.value : [] });
+}
+
+/** The nested-horizon drawing for one view (shared/modelFractal.ts), from all four built horizons and the fractal reply. */
+function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<Horizon, ModelHorizon | null>>, fr: FractalReply | null | undefined, touches: RecentTouch[] | null, nowMs: number, extraNotes: string[]): FractalChartData {
+  const ends = { day: all.daily?.targetIso ?? (view === "daily" ? horizon.targetIso : null), week: all.weekly?.targetIso ?? null, month: all.monthly?.targetIso ?? null, quarter: all.quarterly?.targetIso ?? null };
+  const own = { daily: "day", weekly: "week", monthly: "month", quarterly: "quarter" } as const;
+  (ends as Record<string, string | null | undefined>)[own[view]] = horizon.targetIso ?? null;
+  const segments = futureSegments(view, nowMs, ends);
+  const ranges = fr?.terms.state === "ok" ? periodRanges(segments, fr.terms.value, horizon.spot, nowMs) : [];
+  const envelopes = [optionEnvelopes(all as Partial<Record<Horizon, HorizonLike | null>>, nowMs)];
+  const past = pastCandles(view, fr?.daily.value ?? [], fr?.intraday.value ?? [], nowMs);
+  const notes: string[] = [...extraNotes];
+  if (fr) {
+    if (fr.terms.state !== "ok") notes.push(`Range boxes not drawn: the per-expiry moves could not be read (${fr.terms.reason}).`);
+    if (fr.daily.state !== "ok") notes.push(`Real candles, pivots and recent highs and lows not drawn: the daily bars could not be read (${fr.daily.reason}).`);
+    if (fr.areas.state !== "ok") notes.push(`Unusual-volume areas not drawn: ${fr.areas.reason}.`);
+    else if (fr.areas.ratio != null) notes.push(`Unusual-volume areas are SPY's, converted to SPX points at the SPX to SPY ratio ${fr.areas.ratio.toFixed(4)} read ${fr.areas.ratioAtMs ? `${fullDay(etDate(fr.areas.ratioAtMs))}, ${etClockLabel(fr.areas.ratioAtMs)} ET` : "with them"}.`);
+    if (fr.cdf.state !== "ok") notes.push(`No option-implied odds for the middle range: ${fr.cdf.reason}.`);
+  } else notes.push("The candles, pivots, areas and range boxes are still loading.");
+  // Where real price met a level in the visible candles (the level record's recent touches).
+  const keyOf = (t: RecentTouch): string | null => {
+    const at = t.touchedAt < 1e12 ? t.touchedAt * 1000 : t.touchedAt;
+    if (view === "daily") return `${t.date}-${Math.floor((etClock(at).minutes - 570) / 30)}`;
+    if (view === "weekly") return t.date;
+    return null;
+  };
+  const turns: TurnMark[] = (touches ?? []).filter((t) => t.outcome === "held" || t.outcome === "broke").map((t) => {
+    const k = keyOf(t);
+    return k ? { candleKey: k, price: t.price, outcome: t.outcome as "held" | "broke", label: `${t.label} ${Math.round(t.price).toLocaleString("en-US")}: ${t.outcome === "held" ? "closed back" : "closed through"}, ${fullDay(t.date)}` } : null;
+  }).filter((x): x is TurnMark => !!x && past.some((c) => c.key === x.candleKey));
+  const cdf = fr?.cdf.state === "ok" ? fr.cdf.value.find((c) => c.horizon === view)?.points ?? null : null;
+  return { view, nowMs, todayIso: etDate(nowMs), segments, ranges, envelopes, past, turns, cdf, notes };
+}
+
+function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHorizon; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; fractal?: FractalReply | null; touches?: RecentTouch[] | null }) {
   const a = horizon.audit;
   // The move band is one expected move of THIS view either side of the price: the same figure the
   // BULL / BASE / BEAR targets are built from (server/models.ts scenarioTargets).
   const move = a.scenarioTargets?.horizonEM ?? a.expectedMove?.oneSigma ?? null;
+  // One clock per render of the chart; the chart re-renders when the model or the fractal reply changes.
+  const nowMs = useMemo(() => Date.now(), [horizon, fractal, all]);
+  const extra = useMemo(() => extraLevelsFor(horizon.horizon, fractal, nowMs), [horizon.horizon, fractal, nowMs]);
+  const fr = useMemo(() => buildFractal(horizon.horizon, horizon, all ?? { [horizon.horizon]: horizon }, fractal, touches ?? null, nowMs, extra.notes), [horizon, all, fractal, touches, nowMs, extra.notes]);
   return (
     <div className="min-w-0 flex-1">
       <ModelPathChart
+        fractal={fr}
         horizon={horizon.horizon}
         spot={horizon.spot}
-        levels={horizon.levels}
+        levels={[...horizon.levels, ...extra.levels]}
         paths={horizon.paths}
         gammaZone={a.gammaZone}
         move={move}
@@ -1183,7 +1257,7 @@ function EventBand({ horizon }: { horizon: ModelHorizon }) {
 
 // ─── Levels in play — inline grouped strip (replaces right-edge chart labels) ───
 
-function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
+function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: Array<{ kind: string; price: number; band?: { low: number; high: number } }> }) {
   const spot = horizon.spot;
   // The percentage beside a path end is the odds of a close at or beyond that same price (in between, for the base path).
   const chipOdds = (kind: "bull" | "base" | "bear") => closeOdds(kind, horizon.audit.scenarioProb, horizon.audit.scenarioTargets).chip;
@@ -1228,6 +1302,8 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
   push("downsidePivot", modelLevelTag("downsidePivot"), "#a855f7");
   push("t1Down", modelLevelTag("t1Down"), "#4ade80");
   push("t2Down", modelLevelTag("t2Down"), "#22c55e");
+  // Pivots, recent highs and lows, and unusual-volume areas drawn on the nested-horizon chart.
+  for (const l of extra) rows.push({ kind: l.kind, name: modelLevelTag(l.kind), price: l.price, color: levelColor(l.kind), sub: l.band ? `${fmtK(l.band.low)} to ${fmtK(l.band.high)}` : undefined });
 
   const above = rows.filter(r => r.price > spot).sort((a, b) => b.price - a.price);
   const below = rows.filter(r => r.price <= spot).sort((a, b) => b.price - a.price);
@@ -1274,7 +1350,7 @@ function LevelsStrip({ horizon }: { horizon: ModelHorizon }) {
           {rows.slice().sort((a, b) => b.price - a.price).map((r) => (
             <div key={`${r.kind}-${r.price}`} className="flex gap-1.5 leading-snug">
               <span className="mt-1 inline-block h-1.5 w-1.5 flex-none rounded-full" style={{ background: r.color }} />
-              <span><dt className="inline font-semibold text-foreground">{r.name} {fmtK(r.price)}.</dt>{" "}<dd className="inline text-muted-foreground">{MODEL_LEVEL_WORDS[r.kind]?.means ?? ""}</dd></span>
+              <span><dt className="inline font-semibold text-foreground">{r.name} {fmtK(r.price)}.</dt>{" "}<dd className="inline text-muted-foreground">{MODEL_LEVEL_WORDS[r.kind]?.means ?? fractalMeans(r.kind) ?? ""}</dd></span>
             </div>
           ))}
         </dl>
@@ -1941,8 +2017,18 @@ export function levelSourceLine(ls: LevelSourceView): string {
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
 }
 
-function ModelView({ horizon, session, stale = false, symbol, lead }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; lead?: LeadForChart | null }) {
+function ModelView({ horizon, session, stale = false, symbol, lead, all, years = false }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; years?: boolean }) {
   const a = horizon.audit;
+  const fractalQ = useModelFractal(symbol);
+  const fractal = fractalQ.data ?? null;
+  // Where real price met a level in the visible candles: the level record's recent touches (Today and Week only).
+  const touchQ = useQuery<{ state: string; recent?: RecentTouch[] }>({
+    queryKey: ["/api/desk/level-record"],
+    queryFn: async () => (await apiRequest("GET", "/api/desk/level-record")).json(),
+    enabled: !years && symbol === "^GSPC" && (horizon.horizon === "daily" || horizon.horizon === "weekly"),
+    staleTime: 15 * 60_000,
+  });
+  const extraNow = useMemo(() => extraLevelsFor(horizon.horizon, fractal, Date.now()).levels, [horizon.horizon, fractal]);
   const timeStr = etTime(a.asOf);
   const probs = a.scenarioProb;
 
@@ -2091,9 +2177,16 @@ function ModelView({ horizon, session, stale = false, symbol, lead }: { horizon:
           {/* Chart */}
           <div className="flex gap-0 overflow-hidden">
             <div className="flex-1 min-w-0 p-3">
-              {horizon.horizon === "weekly" && <EventBand horizon={horizon} />}
-              <ModelChart horizon={horizon} lead={lead} />
-              <LevelsStrip horizon={horizon} />
+              {horizon.horizon === "weekly" && !years && <EventBand horizon={horizon} />}
+              {years
+                ? <ErrorBoundary label="Years chart"><ModelYearsChart symbol={symbol} label={symbol === "^GSPC" ? "SPX" : "SPY"} /><p className="mt-2 text-[12px] text-muted-foreground" data-testid="models-years-below">Below: the 3-month model, its levels and odds.</p></ErrorBoundary>
+                : <ModelChart horizon={horizon} lead={lead} all={all} fractal={fractal} touches={touchQ.data?.state === "ok" ? touchQ.data.recent ?? [] : null} />}
+              <LevelDerivationPanel
+                readTimes={{ chain: (horizon as any).chainAsOfMs ?? a.asOf * 1000, daily: fractal?.daily.asOfMs ?? null, areas: fractal?.areas.asOfMs ?? null, terms: fractal?.terms.asOfMs ?? null }}
+                areaRecord={fractal?.areas.record ?? null}
+                areaFrom={fractal?.areas.ratio != null ? `On the SPX view the unusual-volume areas are SPY's, converted at the SPX to SPY ratio ${fractal.areas.ratio.toFixed(4)} read with them.` : null}
+              />
+              <LevelsStrip horizon={horizon} extra={extraNow} />
               <ScenarioLegend horizon={horizon} />
               <MMMatrixHeatmap horizon={horizon} />
             </div>
@@ -2122,6 +2215,8 @@ function ModelView({ horizon, session, stale = false, symbol, lead }: { horizon:
 export default function ModelsPanel() {
   const [symbol, setSymbol] = useState<"^GSPC" | "SPY">("^GSPC");
   const [horizon, setHorizon] = useState<Horizon>("daily");
+  // The outermost zoom (owner, 2026-12-07): years and decades of daily closes, one scale above 3 months.
+  const [years, setYears] = useState(false);
 
   const experimental = useMemo(() => {
     if (typeof window === "undefined") return false;
@@ -2190,15 +2285,24 @@ export default function ModelsPanel() {
           {(["daily", "weekly", "monthly", "quarterly"] as Horizon[]).map((h) => (
             <Button
               key={h}
-              variant={horizon === h ? "default" : "ghost"}
+              variant={horizon === h && !years ? "default" : "ghost"}
               size="sm"
               className="h-11 px-3 text-[11px] uppercase tracking-wider sm:h-6 sm:px-2.5"
-              onClick={() => setHorizon(h)}
+              onClick={() => { setHorizon(h); setYears(false); }}
               data-testid={`btn-horizon-${h}`}
             >
-              {h === "quarterly" ? "3M" : h}
+              {h === "quarterly" ? "3M" : h === "daily" ? "Today" : h === "weekly" ? "Week" : "Month"}
             </Button>
           ))}
+          <Button
+            variant={years ? "default" : "ghost"}
+            size="sm"
+            className="h-11 px-3 text-[11px] uppercase tracking-wider sm:h-6 sm:px-2.5"
+            onClick={() => { setHorizon("quarterly"); setYears(true); }}
+            data-testid="btn-horizon-years"
+          >
+            Years
+          </Button>
         </div>
 
         {/* Symbol toggle */}
@@ -2305,7 +2409,7 @@ export default function ModelsPanel() {
       )}
       {active && (
         <ErrorBoundary label="BATCAVE Model View">
-          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} />
+          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} all={data!.horizons} years={years} />
         </ErrorBoundary>
       )}
 

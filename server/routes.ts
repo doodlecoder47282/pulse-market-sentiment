@@ -1360,6 +1360,30 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // The nested-horizon Models chart (server/modelFractal.ts): daily and intraday bars, every expiry's priced
+  // move, each view's implied CDF grid and the unusual-volume areas. Each part says when it could not be read.
+  app.get("/api/models/fractal", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol ?? "^GSPC").toUpperCase() === "SPY" ? "SPY" : "^GSPC";
+      const { buildModelFractal } = await import("./modelFractal");
+      res.json(await buildModelFractal(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the chart's data" });
+    }
+  });
+  // The Models chart's outermost zoom: daily closes as far back as Schwab's 20-year window reaches.
+  app.get("/api/models/history", async (req, res) => {
+    try {
+      const symbol = String(req.query.symbol ?? "^GSPC").toUpperCase() === "SPY" ? "SPY" : "^GSPC";
+      const { buildModelHistory } = await import("./modelFractal");
+      res.json(await buildModelHistory(symbol));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the daily history" });
+    }
+  });
+
   // Unusual-volume price areas for a ticker (shared/volumeAreas.ts): where volume far above its usual traded.
   app.get("/api/volume-areas", async (req, res) => {
     try {
