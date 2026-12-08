@@ -2056,7 +2056,8 @@ html[data-glass="solid"] .bc-glass--bar {
      card, so it only darkens: text that held 4.5:1 there still does. At Solid what is under it is opaque, so the section
      is opaque; at Clear the wash shows through. A box with a background of its own keeps it and takes the edge only.
    - The edge is 1 px inset lines (they follow the corners) and a soft light 4 px deep inside the edges; the padding keeps
-     text clear of both. Its colour is --bc-rim and its strength --bc-rim-k (0 Off, 1 Subtle, 2 Bold): Settings.
+     text clear of both. A section in the page flow puts its edge out in the gutter instead, so the cards in it keep
+     their width. Its colour is --bc-rim and its strength --bc-rim-k (0 Off, 1 Subtle, 2 Bold): Settings.
    - The section the reader is in (focus inside it) warms: its edge is 1.5 times as strong, eased over 280 ms, and still
      for anyone who asked for reduced motion. Opening a section eases its edge in the same way.
    - A section inside an open section takes a quieter edge, no glow and no plate: open sections never stack into layers.
@@ -2068,6 +2069,13 @@ html.dark :is(.bc-section, .batcave-shell main details) {
 :where(html.dark .bc-section[data-open="1"], html.dark .batcave-shell main details[open]) {
   border-radius: 12px;
   padding: 6px 10px 10px;
+}
+/* A "More detail" section in the page flow (not inside a card) wraps whole cards: its edge sits 8 px outside them, in the
+   page gutter (12 px or more), so the cards inside keep their width. Found by the phone sweep: 20 px of padding starved a
+   label on the Trade Desk gamma map at 390 px. */
+:where(html.dark .bc-section[data-open="1"]:not(:is(.bc-glass-card, .bg-card, .bc-surface) *)) {
+  margin-inline: -8px;
+  padding-inline: 8px;
 }
 html.dark :is(.bc-section[data-open="1"], .batcave-shell main details[open]):not(:is(.bc-section[data-open="1"], details[open]) *) {
   box-shadow:

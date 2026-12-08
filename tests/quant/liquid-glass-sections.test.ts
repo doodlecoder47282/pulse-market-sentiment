@@ -72,6 +72,9 @@ test("the stylesheet carries the numbers in shared/glass.ts: the plate, the edge
   assert.ok(SECTION_EDGE.inner.top < SECTION_EDGE.top && SECTION_EDGE.inner.side < SECTION_EDGE.side, "inner sections are lighter");
   const pad = SECTION_EDGE.padPx;
   assert.match(rule(':where(html.dark .bc-section[data-open="1"], html.dark .batcave-shell main details[open])'), new RegExp(`border-radius: ${SECTION_EDGE.radiusPx}px;\\n  padding: ${pad.top}px ${pad.side}px ${pad.bottom}px;`));
+  // In the page flow the edge goes out into the gutter (main is px-3, 12 px, on a phone), so the cards inside keep their width.
+  assert.match(rule(':where(html.dark .bc-section[data-open="1"]:not(:is(.bc-glass-card, .bg-card, .bc-surface) *))'), /margin-inline: -8px;\n  padding-inline: 8px;/);
+  assert.match(read("client/src/pages/dashboard.tsx"), /<main [^>]*className="[^"]* px-3 /);
   assert.match(rule(`html.dark ${SEC}:focus-within`), new RegExp(`--bc-heat: ${SECTION_EDGE.warm};`));
   // The top is lit: brighter than the sides, the sides brighter than the bottom.
   assert.ok(SECTION_EDGE.top > SECTION_EDGE.side && SECTION_EDGE.side > SECTION_EDGE.bottom);
