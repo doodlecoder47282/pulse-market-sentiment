@@ -1,4 +1,3 @@
-// CI targeted-run proof (throwaway, reverted in the next commit).
 // CosmosPanel.tsx — Cosmos tab for the Pulse Batcave terminal.
 //
 // CONTEXT ONLY, FOR ENTERTAINMENT, NOT A TRADING SIGNAL (review finding 5.3).
