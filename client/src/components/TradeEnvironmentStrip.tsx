@@ -67,7 +67,7 @@ export default function TradeEnvironmentStrip() {
 
   return (
     <div
-      className="border-b border-border/60 bg-background/60"
+      className="border-b border-border/60 bc-glass-strip"
       data-testid="trade-environment-strip"
     >
       <button

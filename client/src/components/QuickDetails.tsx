@@ -66,7 +66,7 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
         aria-expanded={open}
         aria-controls={`quick-details-body-${id}`}
         data-testid={`quick-details-toggle-${id}`}
-        className="flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+        className="bc-quick-toggle flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
       >
         <span className="min-w-0 flex-1 break-words">
           <span className="font-medium text-foreground">{open ? "Hide detail" : "More detail"}</span>
