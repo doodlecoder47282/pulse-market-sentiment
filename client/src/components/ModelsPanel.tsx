@@ -68,7 +68,7 @@ import MultiDayCone from "@/components/models/MultiDayCone";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
-import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, type HorizonLike } from "@shared/modelFractal";
+import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, segmentsForView, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -1072,10 +1072,20 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
   const own = { daily: "day", weekly: "week", monthly: "month", quarterly: "quarter" } as const;
   (ends as Record<string, string | null | undefined>)[own[view]] = horizon.targetIso ?? null;
   const segments = futureSegments(view, nowMs, ends);
+  // A horizon whose end is not after the one inside it gets no band of its own (futureSegments): on a week whose
+  // Friday is the monthly expiry, the month ends with the week. Said in the legend, and passed to the chart, so a
+  // missing band reads as merged, not as lost (CI, Saturday 2026-12-12: month and week both ended Fri 12/18).
+  const SEG_NAME = { day: "today's", week: "the week's", month: "the month's", quarter: "the 3-month" } as const;
+  const drawnKeys = new Set(segments.map((g) => g.key));
+  const merged = segmentsForView(view).filter((k) => !drawnKeys.has(k) && !!ends[k]);
   const ranges = fr?.terms.state === "ok" ? periodRanges(segments, fr.terms.value, horizon.spot, nowMs) : [];
   const envelopes = [optionEnvelopes(all as Partial<Record<Horizon, HorizonLike | null>>, nowMs)];
   const past = pastCandles(view, fr?.daily.value ?? [], fr?.intraday.value ?? [], nowMs);
   const notes: string[] = [...extraNotes];
+  for (const k of merged) {
+    const inner = segments.filter((g) => g.key !== k && segmentsForView(view).indexOf(g.key) < segmentsForView(view).indexOf(k)).pop();
+    notes.push(`No separate band for ${SEG_NAME[k]} range: it ends ${fullDay(ends[k]!)}${inner ? `, not after ${SEG_NAME[inner.key]} band (${fullDay(inner.endIso)})` : ""}, so the two are drawn as one.`);
+  }
   if (fr) {
     if (fr.terms.state !== "ok") notes.push(`Range boxes not drawn: the per-expiry moves could not be read (${fr.terms.reason}).`);
     if (fr.daily.state !== "ok") notes.push(`Real candles, pivots and recent highs and lows not drawn: the daily bars could not be read (${fr.daily.reason}).`);
@@ -1096,7 +1106,7 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
   // The middle range's chance comes from this view's own odds distribution (/api/models), or is not read.
   const a = horizon.audit;
   const cdf = a.scenarioProbSource === "risk-neutral-implied" ? a.impliedCdfGrid?.points ?? null : null;
-  return { view, nowMs, todayIso: etDate(nowMs), segments, ranges, envelopes, past, turns, cdf, notes };
+  return { view, nowMs, todayIso: etDate(nowMs), segments, ranges, envelopes, past, turns, cdf, notes, merged };
 }
 
 function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHorizon; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; fractal?: FractalReply | null; touches?: RecentTouch[] | null }) {

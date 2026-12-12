@@ -41,7 +41,7 @@ import { dimLabelColor, modelLead } from "@shared/modelLead";
 import {
   SEG_OF_VIEW, axisNote, chopBox, coverageWords, envelopeDomain, envelopePoints, envelopeTag, flowTags, middleRangeOdds, phoneEnvelopeSegs, pickTicks, pivotRoutes,
   placeLabels, routeLevels, routeObstacles, separateTurns, sessionEndMs, fullDay, shortDay, stackTags, stepXs, xOfTime,
-  type Candle, type ChopBox, type EnvelopeSet, type FractalView, type PeriodRange, type Route, type RouteLevel, type Segment,
+  type Candle, type ChopBox, type EnvelopeSet, type FractalView, type PeriodRange, type Route, type RouteLevel, type Segment, type SegKey,
 } from "@shared/modelFractal";
 
 export interface ChartLevel { kind: string; price: number; band?: { low: number; high: number } }
@@ -67,6 +67,8 @@ export interface FractalChartData {
   cdf?: Array<{ k: number; p: number }> | null;
   /** Data notes for the legend (where a part could not be read, the SPX/SPY ratio, ...). */
   notes?: string[];
+  /** Horizons of this view drawn as one band with the one inside them (their end is not after it). */
+  merged?: SegKey[];
 }
 export interface ModelPathChartProps {
   horizon: MoveHorizon;
@@ -249,7 +251,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const xEnd = fractal && zoomBand ? zoomBand.x1 : plotL + 10 + (plotR - plotL - 26);
   const primaryEnv = fractal?.envelopes.find((s) => !s.secondary) ?? null;
   // A phone draws the zoomed horizon's envelope and the one just inside it; the others are listed under the chart.
-  const drawnSegs = fractal ? new Set(phone ? phoneEnvelopeSegs(fractal.view) : axis.bands.map((b) => b.key)) : new Set<string>();
+  // When a horizon is merged into the one inside it (its end is not later), the two bands the axis does draw are kept.
+  const drawnSegs = fractal ? new Set(phone ? (fractal.merged?.length ? axis.bands.map((b) => b.key).slice(-2) : phoneEnvelopeSegs(fractal.view)) : axis.bands.map((b) => b.key)) : new Set<string>();
   const envRanges = (fractal?.envelopes ?? []).flatMap((s) => s.ranges.filter((r) => axis.bands.some((b) => b.key === r.seg) && drawnSegs.has(r.seg)).map((r) => {
     const xe = xOfTime(axis.steps, sessionEndMs(r.endIso)) ?? axis.bands.find((b) => b.key === r.seg)!.x1;
     return { set: s, r, band: axis.bands.find((b) => b.key === r.seg)!, xe };
@@ -492,7 +495,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
 
   return (
     <div className="min-w-0" data-testid="batcave-chart-block">
-      <div ref={ref} className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] xl:h-[720px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon}>
+      <div ref={ref} className={`relative w-full ${fractal ? "h-[620px] sm:h-[680px] xl:h-[720px]" : "h-[460px] sm:h-[580px] xl:h-[640px]"}`} data-testid="batcave-chart" data-no-swipe data-view={fractal?.view ?? horizon} data-merged={fractal?.merged?.join(",") || undefined}>
         {empty ? (
           <div className="flex h-full items-center justify-center rounded border border-border/30 px-4 text-center text-[13px] text-muted-foreground" data-testid="batcave-chart-empty">
             No paths to draw. The model sent no price or no path for this view.

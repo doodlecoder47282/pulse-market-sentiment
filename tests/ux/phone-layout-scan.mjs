@@ -492,11 +492,16 @@ if (PARTS.has("A3")) for (const [view, widths] of [["daily", [390, 1232]], ["wee
       // Envelope polygons: one per band drawn (Week two, 3 months four), plus a tag for each. A phone draws the zoomed
       // envelope and the one inside it (the rest listed under the chart), keeps at least 60% of the plot right of NOW,
       // and no two route arrowheads sit on each other at any width.
-      const phoneW = width < 560, want = phoneW ? Math.min(2, VIEW_BANDS[view]) : VIEW_BANDS[view];
+      // A horizon drawn as one band with the one inside it (its end is not later: on a week ending on the monthly
+      // expiry the month ends with the week) is named in data-merged and in the legend; it is not a band lost.
+      const merged = ((await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-merged").catch(() => null)) ?? "").split(",").filter(Boolean);
+      const bands = VIEW_BANDS[view] - merged.length;
+      const mergedNoted = !merged.length || await p.getByText(/^No separate band for /).count().catch(() => 0) >= merged.length;
+      const phoneW = width < 560, want = phoneW ? Math.min(2, bands) : bands;
       const ok = g.found && g.envelopes >= want && (!phoneW || g.envelopes <= 2) && g.tags.length >= want && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02
         && g.arrowOverlaps === 0 && (!phoneW || (g.futureShare != null && g.futureShare >= 0.6))
-        && g.gutterLines > 0 && g.gutterOut === 0 && g.routeHits === 0;
-      console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)) }));
+        && g.gutterLines > 0 && g.gutterOut === 0 && g.routeHits === 0 && bands >= 1 && mergedNoted;
+      console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)), merged, mergedNoted }));
       if (!ok) failed = true;
       await closeCtx(ctx);
     } catch (e) { failed = true; console.log(`FAIL models nested chart, ${view} view at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
