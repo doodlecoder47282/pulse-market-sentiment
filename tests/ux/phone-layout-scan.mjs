@@ -496,7 +496,7 @@ if (PARTS.has("A3")) for (const [view, widths] of [["daily", [390, 1232]], ["wee
       // expiry the month ends with the week) is named in data-merged and in the legend; it is not a band lost.
       const merged = ((await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-merged").catch(() => null)) ?? "").split(",").filter(Boolean);
       const bands = VIEW_BANDS[view] - merged.length;
-      const mergedNoted = !merged.length || await p.getByText(/^No separate band for /).count().catch(() => 0) >= merged.length;
+      const mergedNoted = !merged.length || await p.getByText(/^(No separate band for |(Today's|The week's|The month's|The 3-month) range ended )/).count().catch(() => 0) >= merged.length;
       const phoneW = width < 560, want = phoneW ? Math.min(2, bands) : bands;
       const ok = g.found && g.envelopes >= want && (!phoneW || g.envelopes <= 2) && g.tags.length >= want && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02
         && g.arrowOverlaps === 0 && (!phoneW || (g.futureShare != null && g.futureShare >= 0.6))
@@ -1073,7 +1073,7 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
           const id = `scan-${n++}`;
           el.setAttribute("data-scan-id", id);
           const near = el.closest("[data-testid]");
-          items.push({ id, text: nodes.map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim().slice(0, 140), width: el.getBoundingClientRect().width, boxes, lines: new Set(boxes.map((x) => Math.round(x.top))).size, tid: near ? near.getAttribute("data-testid") : null, tag: el.tagName.toLowerCase() });
+          items.push({ id, text: nodes.map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim().slice(0, 140), width: el.getBoundingClientRect().width, boxes, lines: new Set(boxes.map((x) => Math.round(x.top))).size, clipped: el.scrollWidth > el.clientWidth + 1, tid: near ? near.getAttribute("data-testid") : null, tag: el.tagName.toLowerCase() });
         }
         return { items, overflowX: document.documentElement.scrollWidth - innerWidth, height: document.documentElement.scrollHeight };
       });
@@ -1082,8 +1082,9 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
       entry.pageHeight = found.height;
       // The same rule as Part A and shared/phoneLayout.ts: under 80 px wide with more than 3 words (review,
       // 2026-12-07: it was "on 3 or more lines" and report-only).
-      // On one line a short chip is at its own width, not squeezed ("read 6:10 PM ET" is 79 px): starved means wrapped.
-      entry.starved = found.items.filter((it) => isStarvedText(it.width, it.text) && it.lines > 1).map((it) => ({ id: it.id, in: it.tid, tag: it.tag, width: Math.round(it.width), lines: it.lines, text: it.text }));
+      // On one line a short chip is at its own width, not squeezed ("read 6:10 PM ET" is 79 px): starved means wrapped,
+      // or cut short on one line (truncate / nowrap: its text is wider than its box).
+      entry.starved = found.items.filter((it) => isStarvedText(it.width, it.text) && (it.lines > 1 || it.clipped)).map((it) => ({ id: it.id, in: it.tid, tag: it.tag, width: Math.round(it.width), lines: it.lines, text: it.text }));
       // Overlaps: sort by top, compare neighbours only (as tests/ux/ux-audit.mjs does).
       const sorted = found.items.map((it) => ({ it, top: Math.min(...it.boxes.map((x) => x.top)), bottom: Math.max(...it.boxes.map((x) => x.bottom)) })).sort((a, c) => a.top - c.top);
       const meet = (A, B) => A.boxes.some((a) => B.boxes.some((c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 4 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 4));

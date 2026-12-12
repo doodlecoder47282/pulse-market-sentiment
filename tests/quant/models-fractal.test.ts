@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import {
-  cdfBetween, cdfGrid, chopBox, coverageWords, daySession, envelopeAt, envelopeDomain, envelopePoints, envelopeTag, futureSegments, middleRangeOdds, optionEnvelopes,
+  cdfBetween, cdfGrid, chopBox, coverageWords, daySession, envelopeAt, envelopeDomain, envelopePoints, envelopeTag, futureSegments, mergedHorizons, middleRangeOdds, optionEnvelopes,
   pastCandles, periodRanges, phoneEnvelopeSegs, pickTicks, pivotRoutes, placeLabels, routeLevels, routeObstacles, segmentsForView, separateTurns, sessionEndMs, sessionsBetween,
   stackTags, stepXs, flowTags, xOfTime, axisNote, MIDDLE_HALF_Z, ONE_SIGMA_COVERAGE, ROUTE_MAX_STOPS, type EnvelopeSet,
 } from "../../shared/modelFractal";
@@ -609,4 +609,23 @@ test("review of #344, should-fixes: named turns placed first, the middle range's
   // Plain words: none of the words the site does not use, in the note's new text.
   const note = chart.slice(chart.indexOf('data-testid="batcave-chart-route-note"'), chart.indexOf("</p>", chart.indexOf('data-testid="batcave-chart-route-note"')));
   for (const w of [/\bbuy\b/i, /\bsell\b/i, /\btake\b/i, /\bwill\b/i]) assert.doesNotMatch(note, w);
+});
+
+test("a horizon with no band of its own is said as merged when its end is the same day, as ended when it is earlier", () => {
+  // Saturday 2026-12-12, noon ET: the month (monthly expiry Fri 12/18) ends with the week.
+  const sat = Date.parse("2026-12-12T17:00:00Z");
+  const ends = { day: "2026-12-14", week: "2026-12-18", month: "2026-12-18", quarter: "2027-03-19" };
+  const segs = futureSegments("monthly", sat, ends);
+  const m = mergedHorizons("monthly", segs, ends, sat);
+  assert.deepEqual(m.merged, ["month"]);
+  assert.match(m.notes[0], /^No separate band for the month's range: it ends Friday, December 18, 2026, the same day as the week's band, so the two are drawn as one\.$/);
+  // Friday 2026-12-18, 5 PM ET: the week's end is that Friday, the day band is Monday's session. Ended, not merged.
+  const fri = Date.parse("2026-12-18T22:00:00Z");
+  const ends2 = { day: "2026-12-21", week: "2026-12-18", month: "2027-01-15", quarter: "2027-03-19" };
+  const m2 = mergedHorizons("weekly", futureSegments("weekly", fri, ends2), ends2, fri);
+  assert.deepEqual(m2.merged, ["week"]);
+  assert.match(m2.notes[0], /^The week's range ended Friday, December 18, 2026; the chart shows the next session's band, Monday, December 21, 2026\.$/);
+  assert.doesNotMatch(m2.notes.join(" "), /drawn as one|today's band/);
+  // A horizon with no end read is not listed as merged.
+  assert.deepEqual(mergedHorizons("monthly", futureSegments("monthly", sat, { ...ends, month: null }), { ...ends, month: null }, sat).merged, []);
 });
