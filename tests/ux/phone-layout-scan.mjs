@@ -101,7 +101,7 @@ function injectQuarterly(h) {
 }
 
 // The live 0DTE tracker (Heatseeker) draws its controls only while it streams, in the session. Outside it the sweep
-// saw the idle card and never the controls (the "Size of buy to flag" label squeezed to 70 px showed up only in
+// saw the idle card and never the controls (its size label squeezed to 70 px showed up only in
 // session runs). So when the server's snapshot is not streaming, the sweep is given a streaming one built around its
 // price: the same controls and table at any time of day. A streaming snapshot is passed through as it is.
 async function routeLiveTracker(ctx) {
@@ -134,7 +134,11 @@ async function routeLiveTracker(ctx) {
 async function guardRoute(ctx, match, handler) {
   await ctx.route(match, async (route, request) => {
     try { await handler(route, request); }
-    catch { await route.continue().catch(() => {}); }
+    catch (e) {
+      // Said in the log, so a fixture that did not apply is visible; the check that needed it gates on its own flag.
+      console.log(`NOTE route handler error on ${(() => { try { return new URL(request.url()).pathname; } catch { return request.url(); } })()}: ${String((e && e.message) || e).split("\n")[0]}`);
+      await route.continue().catch(() => {});
+    }
   });
 }
 async function closeCtx(ctx) {
@@ -724,7 +728,7 @@ if (PARTS.has("C")) try {
       const rowsW = want.map((id) => r.rows.find((x) => x.id === id) ?? { id, words: null, text: "" });
       const fwd = r.rows.find((x) => x.id === "odte-forward");
       const fullMap = !!fwd && /Random-walk close 50%:/.test(fwd.text) && /no lean readable/.test(fwd.text) && /heuristic/.test(fwd.text);
-      const okW = st.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (noExpiry || (st.applied.forward && fullMap));
+      const okW = st.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (noExpiry || (st.applied.forward && st.applied.ledger && fullMap));
       console.log(`${okW ? "PASS" : "FAIL"} heatseeker worst live state at ${vp.width}px (${v}), word budget ${CARD_WORD_BUDGET}: ${rowsW.map((x) => `${x.id} ${x.words ?? "missing"} words (headroom ${x.words == null ? "n/a" : CARD_WORD_BUDGET - x.words})`).join(", ")}; Wiener map drawn in full ${fullMap}; fixture applied ${JSON.stringify(st.applied)}, forward ${st.forwardStatus}${noExpiry ? " (no 0DTE expiry today)" : ""}`);
       for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  [${x.id}] ${x.text.slice(0, 240)}`);
       if (!okW) failed = true;
@@ -1000,7 +1004,7 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
       await p.waitForTimeout(5000);
       // "More detail" sections can hold more of them: open until none is left closed (bounded).
       for (let pass = 0; pass < 3; pass++) {
-        const closed = p.locator('[data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible, [data-testid^="toggle-leaders-laggards-"]:visible:not([data-scan-opened])');
+        const closed = p.locator('[data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible:not([data-scan-opened]), [data-testid^="toggle-leaders-laggards-"]:visible:not([data-scan-opened])');
         const n = await closed.count().catch(() => 0);
         if (!n) break;
         // Each toggle is taken as a handle before it is marked: a locator is resolved again at every call, and the

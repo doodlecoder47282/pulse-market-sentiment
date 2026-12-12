@@ -602,7 +602,7 @@ test("review of #344, should-fixes: named turns placed first, the middle range's
   assert.match(chart, /text = first \? `\$\{turnName\(stop\)\} \$\{chartPrice\(stop\.price\)\} · \$\{pctText\(lg\.pct\)\}` : pctText\(lg\.pct\); namesTurn = first;/);
   // (a) The box's own label seldom finds room on the chart, so the note under it carries the bounds and the odds, with
   // the odds' date (their expiry when it differs from the chart's end), written in full.
-  assert.match(chart, / Middle range \$\{chartPrice\(box3!\.lo\)\} to \$\{chartPrice\(box3!\.hi\)\} · \$\{box3!\.widthPct\.toFixed\(1\)\}% wide · \$\{boxOdds != null \? `\$\{boxOdds\}% implied for a close inside it \$\{oddsByFull\}/);
+  assert.match(chart, / Middle range \$\{chartPrice\(box3!\.lo\)\} to \$\{chartPrice\(box3!\.hi\)\} · \$\{box3!\.widthPct\.toFixed\(1\)\}% wide · \$\{boxOdds != null \? `\$\{boxOdds\}% implied for a close inside it\$\{oddsByFull \? ` \$\{oddsByFull\}` : \"\"\}/);
   assert.match(chart, /const oddsByFull = oddsDate \? `on \$\{fullDay\(oddsDate\)\}` : viewEndIso \? `by \$\{fullDay\(viewEndIso\)\}` : "";/);
   // (b) With labels left out for room, the note does not say every turn is labelled.
   assert.match(chart, /\{droppedTurns \? "turns are labelled where they fit, each" : "each turn is labelled"\} with its level/);
