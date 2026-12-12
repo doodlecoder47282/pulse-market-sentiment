@@ -1082,7 +1082,8 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
       entry.pageHeight = found.height;
       // The same rule as Part A and shared/phoneLayout.ts: under 80 px wide with more than 3 words (review,
       // 2026-12-07: it was "on 3 or more lines" and report-only).
-      entry.starved = found.items.filter((it) => isStarvedText(it.width, it.text)).map((it) => ({ id: it.id, in: it.tid, tag: it.tag, width: Math.round(it.width), lines: it.lines, text: it.text }));
+      // On one line a short chip is at its own width, not squeezed ("read 6:10 PM ET" is 79 px): starved means wrapped.
+      entry.starved = found.items.filter((it) => isStarvedText(it.width, it.text) && it.lines > 1).map((it) => ({ id: it.id, in: it.tid, tag: it.tag, width: Math.round(it.width), lines: it.lines, text: it.text }));
       // Overlaps: sort by top, compare neighbours only (as tests/ux/ux-audit.mjs does).
       const sorted = found.items.map((it) => ({ it, top: Math.min(...it.boxes.map((x) => x.top)), bottom: Math.max(...it.boxes.map((x) => x.bottom)) })).sort((a, c) => a.top - c.top);
       const meet = (A, B) => A.boxes.some((a) => B.boxes.some((c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 4 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 4));

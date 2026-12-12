@@ -248,6 +248,8 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const axis: ReturnType<typeof stepXs> = fractal ? stepXs(fractal.segments, xNow + 4, futureR) : { steps: [], bands: [] };
   const zoomSeg = fractal ? SEG_OF_VIEW[fractal.view] : null;
   const zoomBand = axis.bands.find((b) => b.key === zoomSeg) ?? axis.bands[axis.bands.length - 1] ?? null;
+  // The band the zoom draws in detail: the view's own, or, when it is merged into the one inside it, that one.
+  const zoomKey = zoomBand?.key ?? zoomSeg;
   const xEnd = fractal && zoomBand ? zoomBand.x1 : plotL + 10 + (plotR - plotL - 26);
   const primaryEnv = fractal?.envelopes.find((s) => !s.secondary) ?? null;
   // A phone draws the zoomed horizon's envelope and the one just inside it; the others are listed under the chart.
@@ -365,7 +367,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   }, [boxRead.excess, boxRead.raw, boxRead.rawBase, boxRead.overShown, boxRead.pct, odds?.base]);
 
   // The price axis covers the paths, the named levels, the envelopes drawn, the real candles and the move band, on even round numbers.
-  const zoomRanges = (fractal?.ranges ?? []).filter((r) => r.seg === zoomSeg);
+  const zoomRanges = (fractal?.ranges ?? []).filter((r) => r.seg === zoomKey);
   const values = [spot, px, ...usablePaths.flatMap((p) => [p.waypoints[0].price, p.target]), ...shown.map((l) => l.price), ...(hasMove ? [bandLo as number, bandHi as number] : []),
     // A secondary set (an engine "in testing") is clipped to the plot, never fitted into the price axis.
     ...envelopeDomain((fractal?.envelopes ?? []).map((s) => ({ ...s, ranges: s.ranges.filter((r) => envRanges.some((e) => e.set === s && e.r === r)) }))),
@@ -583,7 +585,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
                 const pts = (envOutline.get(`${set.id}:${r.seg}`) ?? []).map((p) => ({ x: xOfTime(axis.steps, p.ms) ?? xNow, lo: p.lo, hi: p.hi }));
                 const up = pts.map((p) => `${p.x.toFixed(1)},${yOf(p.hi).toFixed(1)}`);
                 const dn = pts.map((p) => `${p.x.toFixed(1)},${yOf(p.lo).toFixed(1)}`).reverse();
-                const zoomed = r.seg === zoomSeg;
+                const zoomed = r.seg === zoomKey;
                 const col = set.secondary ? "#facc15" : ENV_COLOR;
                 return (
                   <g key={`env-${set.id}-${r.seg}`} data-testid={set.secondary ? `batcave-chart-envelope-secondary-${r.seg}` : `batcave-chart-envelope-${r.seg}`} clipPath={set.secondary ? `url(#plot-${uid})` : undefined}>
