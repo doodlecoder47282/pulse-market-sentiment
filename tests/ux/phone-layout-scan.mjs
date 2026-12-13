@@ -5436,6 +5436,7 @@ function w6Measure(cards) {
     }
     return out.join(" ").replace(/\s+/g, " ").trim();
   };
+  const endOf = (sel) => { const el = document.querySelector(sel); if (!el) return null; let b = 0; for (const c of Array.from(el.children)) { const r = c.getBoundingClientRect(); if (r.height > 0) b = Math.max(b, r.bottom + scrollY); } return Math.round(b); };
   const drawn = {};
   for (const id of cards) { const el = document.querySelector(`[data-testid="${id}"][data-week-card]`); drawn[id] = el ? el.getAttribute("data-state") : null; }
   const faces = Array.from(document.querySelectorAll("[data-week-face]")).map((el) => ({
@@ -5463,6 +5464,8 @@ function w6Measure(cards) {
     frameExtra: frame && viewEl ? Math.round(frame.getBoundingClientRect().height - viewEl.getBoundingClientRect().height) : -1,
     main: box('[data-testid="models-week-top"] > [data-week-col="main"]'), side: box('[data-testid="models-week-top"] > [data-week-col="side"]'),
     top: box('[data-testid="models-week-top"]'), rest: box('[data-testid="models-week-rest"]'),
+    // Where each column's own content ends (the grid stretches both boxes to the taller one).
+    mainEnd: endOf('[data-testid="models-week-top"] > [data-week-col="main"]'), sideEnd: endOf('[data-testid="models-week-top"] > [data-week-col="side"]'),
     view: box('[data-testid="batcave-model-view"]'), vix: box('[data-testid="models-week-vix"]'), trend: box('[data-testid="models-week-trend"]'),
     odds: box('[data-testid="models-week-dayodds"]'), days: box('[data-testid="models-week-days"]'), score: box('[data-testid="models-plan-scorecard"]'),
     all: Array.from(document.querySelectorAll("[data-week-card]")).map((el) => words(el)).join(" "),
@@ -5517,7 +5520,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
       if (m.score && !(m.score.top >= m.days.bottom)) place.push("the scorecard is not after the day cards");
     }
     // Room left empty beside the shorter column (reported: it is the difference of two real heights, not a rule).
-    const emptyBeside = wide && m.main && m.side ? Math.abs(m.main.bottom - m.side.bottom) : 0;
+    const emptyBeside = wide && m.mainEnd != null && m.sideEnd != null ? Math.abs(m.mainEnd - m.sideEnd) : 0;
     const starved = m.texts.filter((x) => isStarvedText(x.width, x.text) && (x.lines > 1 || x.clipped)).map((x) => `${Math.round(x.width)}px "${x.text.slice(0, 50)}"`);
     const faceWords = m.faces.map((f) => ({ id: f.id, words: wordCount(f.text), text: f.text }));
     const over = faceWords.filter((f) => f.words > CARD_WORD_BUDGET);
@@ -5547,7 +5550,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
     writeFileSync(`${OUT}/36-models-week-ai-${width}.txt`, aiWeek);
     const boardOk = todayOk && missing.length === 0 && unread.length === 0 && m.week === "1" && place.length === 0 && m.overflowX <= 0 && starved.length === 0 && over.length === 0 && oddsBad.length === 0 && oddsFigures > 0 && counted > 0 && !banned && yearOk && aiMissing.length === 0 && !aiBanned;
     Object.assign(row, { drawn: m.drawn, place, starved, faceWords, oddsBad, oddsFigures, banned, aiMissing, today: { drawn: today.drawn, week: today.week, frameExtra: today.frameExtra }, boxes: { view: m.view, main: m.main, side: m.side, rest: m.rest, vix: m.vix, trend: m.trend, days: m.days }, emptyBeside, overflowX: m.overflowX });
-    console.log(`${boardOk ? "PASS" : "FAIL"} models week board at ${width}px: ${W6_CARDS.length - missing.length} of ${W6_CARDS.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the model's top block, lower sections full width" : "side cards stacked under the model's top block"} ${place.length === 0}${wide ? ` (${emptyBeside} px empty beside the shorter column, model ${m.view ? m.view.bottom - m.view.top : 0} px tall)` : ""}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; full dates with the year ${yearOk}; Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}; Today view draws no week card ${todayOk}`);
+    console.log(`${boardOk ? "PASS" : "FAIL"} models week board at ${width}px: ${W6_CARDS.length - missing.length} of ${W6_CARDS.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the model's top block, lower sections full width" : "side cards stacked under the model's top block"} ${place.length === 0}${wide ? ` (${emptyBeside} px empty under the shorter column: the model's top block ends at ${m.mainEnd}, the side cards at ${m.sideEnd}; model ${m.view ? m.view.bottom - m.view.top : 0} px tall)` : ""}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; full dates with the year ${yearOk}; Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}; Today view draws no week card ${todayOk}`);
     for (const f of faceWords) console.log(`  ${f.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(f.words).padStart(3)} words [${f.id}] ${f.text.slice(0, 260)}`);
     for (const x of starved.slice(0, 10)) console.log(`  starved: ${x}`);
     for (const x of oddsBad) console.log(`  odds: ${x}`);
