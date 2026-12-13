@@ -86,9 +86,25 @@ export function shortWhy(w: string | null | undefined, words = 8): string {
   return s.split(" ").slice(0, words).join(" ") || "no reason given";
 }
 
-/** A string with any word the desk keeps off its screens taken out (outside calendar titles only). */
+/** A string with any word the desk keeps off its screens taken out (a calendar's title, a chart tag). */
 export function houseWords(s: string): string {
   return s.split(/\s+/).filter((w) => !BANNED_WORDS_RE.test(w)).join(" ").trim();
+}
+
+/** A level's name in the house's words: the chart's "Downside target" reads "Downside level". */
+export function houseLevelName(s: string): string {
+  return houseWords(s.replace(/\btargets?\b/gi, "level")) || "Level";
+}
+
+/** A calendar's time the normal way: "8:30am et" reads "8:30 AM ET". Anything else is returned trimmed. */
+export function eventTime(s: string | null | undefined): string {
+  const m = /^\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?(?:\s*e[sd]?t)?\s*$/i.exec(String(s ?? ""));
+  return m ? `${+m[1]}:${m[2] ?? "00"} ${m[3].toUpperCase()}M ET` : String(s ?? "").trim();
+}
+
+/** A calendar chip's name without the time it repeats at its end ("Retail Sales 8:30am" reads "Retail Sales"). */
+export function eventName(s: string | null | undefined): string {
+  return String(s ?? "").replace(/\s+\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?\s*(?:e[sd]?t)?\s*$/i, "").trim() || String(s ?? "").trim();
 }
 
 // ── Inputs ──────────────────────────────────────────────────────────────────
@@ -256,8 +272,8 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
   add("Floor", p.floor?.price, "floor");
   const up = p.ladders.up.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
   const dn = p.ladders.down.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
-  if (up) add(up.name, up.price, "ladder");
-  if (dn) add(dn.name, dn.price, "ladder");
+  if (up) add(houseLevelName(up.name), up.price, "ladder");
+  if (dn) add(houseLevelName(dn.name), dn.price, "ladder");
   rows.sort((a, b) => b.price - a.price);
   const levels = { rows, expiry: i.cdf?.expiry ?? null, gridPoints: pts?.length ?? 0, oddsWhy: pts ? null : i.oddsWhy ?? p.bandsWhy ?? "the week's odds are not option-priced right now" };
 
@@ -279,7 +295,7 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
   const moves = fin(spot) && i.terms.state === "ok" ? dayMoves(sessions, i.terms.value, spot, i.nowMs) : new Map();
   const t = i.timing.table && i.timing.table.weeks > 0 ? i.timing.table : null;
   const days: DayCard[] = cal.map((iso) => {
-    const ev = i.events.state === "ok" ? (i.events.value.find((d) => d.iso === iso)?.events ?? []).map((e) => ({ ...e, title: houseWords(e.title) })).filter((e) => e.title) : [];
+    const ev = i.events.state === "ok" ? (i.events.value.find((d) => d.iso === iso)?.events ?? []).map((e) => ({ ...e, time: eventTime(e.time), title: houseWords(eventName(e.title)) })).filter((e) => e.title) : [];
     const wd = weekdayOf(iso);
     const ex = exRows.find((r) => r.iso === iso);
     const base = { iso, events: ev, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, lowShare: t ? t.lowShare[wd] : null, highShare: t ? t.highShare[wd] : null };

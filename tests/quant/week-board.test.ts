@@ -13,7 +13,7 @@ import { buildGamePlan, centralBand } from "../../shared/gamePlan";
 import { fixtureInputs, gamePlanFixture, GAME_PLAN_FIXTURE_STATES } from "../../shared/gamePlanFixture";
 import { dayTable, timingWeeks, type DayBar } from "../../shared/dowTiming";
 import {
-  IMAGE_DISCLAIMER, IMAGE_MARK, WEEK_BOARD_GAPS, WEEK_CARDS, WEEK_FACE_WORDS, WEEK_IMAGE, WEEK_SIDE_CARDS, buildWeekBoard, cdfAt, dayMoves, faceStrings, faceWords, houseWords, imageTexts,
+  IMAGE_DISCLAIMER, IMAGE_MARK, WEEK_BOARD_GAPS, eventName, eventTime, houseLevelName, WEEK_CARDS, WEEK_FACE_WORDS, WEEK_IMAGE, WEEK_SIDE_CARDS, buildWeekBoard, cdfAt, dayMoves, faceStrings, faceWords, houseWords, imageTexts,
   levelOdds, niceStep, notRead, weekAi, weekBannedWord, weekBoardStrings, weekDetails, weekFaces, weekImageSpec, weekTitle, type WeekBoardInputs,
 } from "../../shared/weekBoard";
 import { gatherWeekInputs, getWeekBoard, type WeekBoardDeps } from "../../server/weekBoard";
@@ -222,8 +222,25 @@ test("no banned word and no emoji in any string the cards, their Details, Copy f
   }
   for (const g of WEEK_BOARD_GAPS) assert.ok(!BANNED_WORDS_RE.test(`${g.part} ${g.why}`), g.part);
   assert.equal(houseWords("Target earnings"), "earnings");
+  // The chart's own tag for a stretch level, in the house's words; a calendar's time and name the normal way.
+  assert.equal(houseLevelName("Downside target"), "Downside level");
+  assert.equal(houseLevelName("Week R1"), "Week R1");
+  assert.equal(eventTime("8:30am et"), "8:30 AM ET");
+  assert.equal(eventTime("2pm"), "2:00 PM ET");
+  assert.equal(eventTime("2:00 PM ET"), "2:00 PM ET");
+  assert.equal(eventTime("after the close"), "after the close");
+  assert.equal(eventName("Retail Sales 8:30am"), "Retail Sales");
+  assert.equal(eventName("FOMC 2pm"), "FOMC");
+  assert.equal(eventName("MSFT"), "MSFT");
+  {
+    const gi = fixtureInputs("weekly", MON_1030);
+    gi.fractal.levels = [];
+    gi.model!.levels = gi.model!.levels.filter((l) => l.kind !== "dominantMag" && l.kind !== "extremeVac");
+    const x = buildWeekBoard({ ...inputs(), plan: buildGamePlan(gi) });
+    assert.equal(weekBannedWord(x), null, JSON.stringify(x.levels.rows));
+  }
   const b = buildWeekBoard(inputs(MON_1030, { events: { state: "ok", reason: null, asOfMs: 0, value: [{ iso: "2026-12-14", events: [{ title: "Sell Side Target Survey", time: "10:00 AM ET", estimated: false }, { title: "Bias", time: "11:00 AM ET", estimated: false }] }] } }));
-  assert.deepEqual(b.days[0].events.map((e) => e.title), ["Side Survey"]);
+  assert.deepEqual(b.days[0].events.map((e) => `${e.time} ${e.title}`), ["10:00 AM ET Side Survey"]);
   assert.equal(weekBannedWord(b), null);
 });
 

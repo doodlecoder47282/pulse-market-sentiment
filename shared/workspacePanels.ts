@@ -128,13 +128,13 @@ export const PANELS: readonly PanelMeta[] = [
   // The Models week board (shared/weekBoard.ts): the cards beside and under the model on the Week view, assembled by
   // the server from what the desk already computes (/api/models/week-board; chain: false, no chain of their own). On
   // the Models tab they draw on the Week view only; on a board each shows the week and says it covers SPX.
-  P("models-week-vix", "VIX strip", "market", false, [3, 3], [4, 5], 7, 30, ["models"], "Models", "the VIX's last 30 daily closes"),
-  P("models-week-trend", "Trend by timeframe", "market", false, [3, 3], [4, 5], 7, 45, ["models"], "Models", "week, day, 60 and 15 minutes: up or down, with its line"),
-  P("models-week-levels", "Week levels and odds", "market", false, [3, 4], [4, 6], 8, 50, ["models"], "Models", "the week's levels with option-priced odds of the close"),
-  P("models-week-range", "Week range", "market", false, [3, 3], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of closes are priced"),
-  P("models-week-expiries", "This week's expiries", "market", false, [4, 4], [5, 6], 9, 45, ["models"], "Models", "call wall, put wall and max pain for each day"),
-  P("models-week-dayodds", "Week low and high day odds", "market", false, [3, 3], [4, 5], 8, 35, ["models"], "Models", "which weekday held past weeks' low and high, with n"),
-  P("models-week-days", "Day by day", "market", false, [6, 5], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, walls"),
+  P("models-week-vix", "VIX strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "the VIX's last 30 daily closes"),
+  P("models-week-trend", "Trend by timeframe", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "week, day, 60 and 15 minutes: up or down, with its line"),
+  P("models-week-levels", "Week levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the week's levels with option-priced odds of the close"),
+  P("models-week-range", "Week range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of closes are priced"),
+  P("models-week-expiries", "This week's expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for each day"),
+  P("models-week-dayodds", "Low and high day odds", "market", false, [3, 5], [4, 6], 8, 35, ["models"], "Models", "which weekday held past weeks' low and high, with n"),
+  P("models-week-days", "Day by day", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, walls"),
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),

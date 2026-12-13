@@ -346,7 +346,9 @@ test("Models: its cards are registered once, mounted in the tab's stack in the o
   const data = readFileSync(new URL("../../client/src/components/models/modelsData.tsx", import.meta.url), "utf8");
   assert.match(data, /export const MODELS_CARDS = \["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"\] as const;/);
   const tab = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} bare spacing="space-y-3" head=\{<ModelsHead \/>\} onEditingChange=\{onCustomizingChange\} \/>/);
+  // The week board (shared/weekBoard.ts) adds its frame and the Copy image button on the toolbar; the nine cards keep their order.
+  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\} onEditingChange=\{onCustomizingChange\} \/>/);
+  assert.match(tab, /const DEFAULTS: string\[\] = MODELS_CARDS\.flatMap\(\(id\) => \(id === "models-view" \? \[id, \.\.\.WEEK_CARDS\] : \[id\]\)\);/);
   assert.match(tab, /<ModelsDataProvider drawn=\{drawn\} onTab>/);
   assert.match(tab, /"hidden in Customize on this tab"/);
   assert.match(tab, /"collapsed to its header in Customize on this tab"/);
