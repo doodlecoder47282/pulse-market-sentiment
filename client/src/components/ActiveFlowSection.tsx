@@ -238,7 +238,8 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         <Title tone="amber" testId="flow-whales-title">Whales still open</Title>
         {whales.length > 0 && <p className="text-[12px] leading-snug text-muted-foreground" data-testid="flow-whale-legend">{WHALE_LEGEND_FACE}</p>}
         <div className="flex flex-wrap items-center gap-1.5" data-testid="flow-whale-chips">
-          {at && <span className="text-[11px] text-muted-foreground">{at}</span>}
+          {/* A chip, never squeezed: "read 4:17 AM ET" measured 79 px as bare text at 390 px (a starved line by the phone rule). */}
+          {at && <span className={`${CHIP} ${QUIET} whitespace-nowrap`} data-testid="flow-read-at">{at}</span>}
           {sampleChip}
           {wChips.map((c) => <Chip key={c} warn testId="flow-whale-chip">{c}</Chip>)}
         </div>
