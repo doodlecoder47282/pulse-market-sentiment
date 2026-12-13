@@ -56,7 +56,8 @@ export default function SetupLogCard() {
   const state = q.isError ? "unavailable" : !d ? "loading" : d.dataState;
   // Copy for AI: the log's counts and its graded summary with each n, as shown.
   useAiCard(deskAiCard("desk-setups", q.isError ? "unavailable" : !d ? "loading" : "ok", d ? `${d.counts.total} logged: ${d.counts.open} open, ${d.counts.hit} hit, ${d.counts.invalidated} invalidated, ${d.counts.expired} expired, ${d.counts.ungraded} ungraded` : null, {
-    at: d?.lastTickAt != null ? fmtTime(d.lastTickAt) : null,
+    // The full date with its year and "ET": the copied text is read away from the card.
+    at: d?.lastTickAt != null ? `${new Date(d.lastTickAt).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} ET` : null,
     states: [d ? `rules ${d.rules.version}` : null, d ? (d.running ? "scanning in session" : "not running") : null, d && d.dataState !== "ok" ? d.dataState.replace("_", " ") : null, d?.lastTickError ? `last scan failed: ${d.lastTickError}` : null],
     details: d ? [d.note, ...d.summary.map((s) => `${KIND_TEXT[s.kind] ?? s.kind} (rules ${s.ruleVersion}): n=${s.n}, ${s.positive} positive${s.sampleReady ? "" : `, under the ${d.rules.minSample}-sample gate, not graded`}`)] : [],
   }));
