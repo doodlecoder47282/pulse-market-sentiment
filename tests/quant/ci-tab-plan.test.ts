@@ -34,7 +34,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
   const root = tree((r) => {
     const f = path.join(r, "client/src/pages/dashboard.tsx");
     const s = readFileSync(f, "utf8");
-    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />';
+    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />';
     assert.ok(s.includes(anchor), "the Regime section's widget stack is where the test puts the chart");
     writeFileSync(f, s.replace(anchor, `${anchor}\n            <GexChart />`));
   });
@@ -48,7 +48,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
 
 // The reviewer's adversarial dashboards (2026-12-08): each places a Signals root (GexChart, TodayCard) where the
 // section reading cannot tell which single tab shows it, so a diff to that root must plan the full sweep.
-const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />';
+const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />';
 const SHELL = "          {/* ── Outlook tab (lazy)"; // between the tab sections: the shell
 const inRegime = (snip: string) => (s: string) => s.replace(REGIME, `${REGIME}\n${snip}`);
 const atShell = (snip: string) => (s: string) => s.replace(SHELL, `${snip}\n${SHELL}`);
@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "E"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -186,8 +186,8 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   assert.equal(flag("chart_levels"), 1, "the chart levels run once");
   assert.equal(flag("desktop_shots"), 1, "the desktop screenshots run once");
   // The base build (the before count) is served exactly where a word-budget part runs: Part C (Heatseeker),
-  // Part C2 (Signals, #351) and Part C3 (Outlook).
-  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => x === "C" || x === "C2" || x === "C3"), `${s.shard} base_demo`);
+  // Part C2 (Signals, #351), Part C3 (Outlook) and Part C5 (Regime).
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => x === "C" || x === "C2" || x === "C3" || x === "C5"), `${s.shard} base_demo`);
   // Every part runs in exactly one shard.
   for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
@@ -202,23 +202,41 @@ test("a targeted plan with no tab touched still runs every check that is not a t
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
   for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
-  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D", "E"]) assert.ok(parts("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);
   assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);
   assert.equal(none.filter((s: Record<string, string>) => s.chart_levels === "1").length, 1);
 });
 
-// Part E (Heatseeker in the session, 2026-12-14) measures on a sample server whose clock is moved into the session
+test("Part C6 (the Chart tab's Active Flow section) has its own shard and its workflow guards", () => {
+  const full = plan.shardsFor(plan.TABS);
+  const f = full.filter((s: Record<string, string>) => (s.scan_parts ?? "").split(",").includes("C6"));
+  assert.equal(f.length, 1);
+  assert.equal(f[0].shard, "phone-chart-flow");
+  assert.equal(f[0].scan_parts, "C6", "on its own runner");
+  assert.equal(f[0].base_demo, "", "a new section: no before count");
+  assert.ok(plan.shardsFor([]).some((s: Record<string, string>) => s.shard === "phone-chart-flow"), "runs on every push, whatever the diff");
+  const wf = src(".github/workflows/quant-fixes.yml");
+  assert.match(wf, /case ",\$SCAN_PARTS," in \*,C6,\*\)/);
+  for (const g of ["chart active flow at 390px (", "chart active flow at 1232px (", "chart active flow card chart-flow-", "chart active flow sample rows at 390px", "chart active flow Copy for AI at 390px"]) {
+    assert.ok(wf.includes(g), `workflow guard: ${g}`);
+  }
+  const scan = src("tests/ux/phone-layout-scan.mjs");
+  for (const g of ["chart active flow at ${vp.width}px (${st})", "chart active flow card ${id} at", "chart active flow sample rows at ${vp.width}px", "chart active flow Copy for AI at ${vp.width}px"]) assert.ok(scan.includes(g), `scan prints: ${g}`);
+  assert.match(scan, /const FLOW_CARDS = \["chart-flow-alerts", "chart-flow-whales", "chart-flow-spreads", "chart-flow-darkpool"\];/);
+});
+
+// Part G (Heatseeker in the session, 2026-12-14) measures on a sample server whose clock is moved into the session
 // (BATCAVE_DEMO_CLOCK): it runs on its own runner, alone, and no other shard's server moves its clock.
-test("Part E runs alone on its own shard, the only one whose sample server's clock is moved into the session", () => {
+test("Part G runs alone on its own shard, the only one whose sample server's clock is moved into the session", () => {
   for (const tabs of [plan.TABS, []]) {
     const shards = plan.shardsFor(tabs);
-    const e = shards.filter((s: Record<string, string>) => (s.scan_parts ?? "").split(",").includes("E"));
+    const e = shards.filter((s: Record<string, string>) => (s.scan_parts ?? "").split(",").includes("G"));
     assert.equal(e.length, 1);
     assert.equal(e[0].shard, "phone-heatseeker-perf");
     assert.equal(e[0].kind, "demo");
-    assert.equal(e[0].scan_parts, "E");
+    assert.equal(e[0].scan_parts, "G");
     assert.equal(e[0].demo_parts, "");
     assert.equal(e[0].smoke, "");
     assert.match(e[0].demo_clock, /^(9:3\d|9:[45]\d|1[0-5]:[0-5]\d)$/);
@@ -227,7 +245,7 @@ test("Part E runs alone on its own shard, the only one whose sample server's clo
   const wf = src(".github/workflows/quant-fixes.yml");
   assert.match(wf, /DEMO_CLOCK: \$\{\{ matrix\.demo_clock \}\}/);
   assert.match(wf, /BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist\/index\.cjs > "\$DEMO_LOG"/);
-  assert.match(wf, /case ",\$SCAN_PARTS," in \*,E,\*\)/);
+  assert.match(wf, /case ",\$SCAN_PARTS," in \*,G,\*\)/);
   assert.match(wf, /grep -q 'heatseeker tab click to Trade Desk at 390px in session' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker in session at 390px, every section open' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker in session at 390px, scrolled to the live section' "\$SCAN_LOG"/);
@@ -235,5 +253,14 @@ test("Part E runs alone on its own shard, the only one whose sample server's clo
 
 test("the phone scan refuses a part it does not know", () => {
   const scan = src("tests/ux/phone-layout-scan.mjs");
+  // Part E (the Alerts sheet) has its own shard, and the workflow checks that each of its lines ran.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-alerts" && x.scan_parts === "E"));
+  // Part F (the Models Game plan, the plan scorecard and the paste box) has its own shard too.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-plan" && x.scan_parts === "F"));
+  const wf = src(".github/workflows/quant-fixes.yml");
+  for (const l of ["alerts sheet words at 390px, word budget", "alerts sheet text at 390px:", "alerts sheet layout at 390px:", "alerts picker at 390px:"]) {
+    assert.ok(wf.includes(`grep -q '${l}'`), l);
+    assert.ok(scan.includes(l.replace("390px", "${vp.width}px")), l);
+  }
   assert.match(scan, /for \(const x of PARTS\) if \(!KNOWN_PARTS\.includes\(x\)\) \{ console\.log\(`FAIL phone scan: unknown part/);
 });

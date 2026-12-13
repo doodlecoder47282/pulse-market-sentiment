@@ -16,7 +16,7 @@
 // already sees the moved clock), from the process environment (not from .env files, which load later).
 //
 // The browser keeps its own clock: a test that wants the page in the session too reads the offset from
-// GET /api/demo/clock and moves the page's Date by the same amount (tests/ux/phone-layout-scan.mjs, Part E).
+// GET /api/demo/clock and moves the page's Date by the same amount (tests/ux/phone-layout-scan.mjs, Part G).
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isTradingDay, prevTradingDay, REGULAR_OPEN_MIN, sessionCloseMinutes, etWallToEpochMs, type IsoDate } from "./exchangeCalendar";
 

@@ -598,6 +598,28 @@ jobs:
               const ok = states.includes(j.state) && j.keptIn === "memory" && j.marksTotal === 6 && x.state === "rereading" && x.fixture === "rereading" && x.markIndex === 3 && x.inCharge === true && x.shown && x.shown.levels && x.shown.flags.length >= 1 && process.argv[1] === "404";
               console.log((ok ? "PASS" : "FAIL") + " opening re-read: state now " + j.state + " (" + (j.reason || "no reason") + "), kept in " + j.keptIn + "; example " + x.state + " mark " + x.markIndex + " of " + x.marksTotal + ", ceiling " + (x.shown && x.shown.levels && x.shown.levels.ceiling) + ", flags " + (x.shown ? x.shown.flags.map((f) => f.id).join("/") : "none") + "; unknown example answered " + process.argv[1]);
             ' "$orcode"
+            # The Game plan (server/gamePlan.ts): the Week plan as the sample server builds it now, a fixed example
+            # (demo only), an unknown example refused; the sample scorecard; the paste preview of the owner's example
+            # (a pure read, allowed in the demo) and the save refused (the demo is read-only).
+            curl -s -m 120 "$B/api/models/game-plan?view=weekly" > rep/demo/game-plan-weekly.json
+            curl -s -m 60 "$B/api/models/game-plan?view=weekly&demoState=ok" > rep/demo/game-plan-weekly-ok.json
+            gpcode=$(curl -s -o /dev/null -m 30 -w '%{http_code}' "$B/api/models/game-plan?view=weekly&demoState=bogus")
+            curl -s -m 60 "$B/api/models/plan-scorecard?view=weekly&demoState=sample" > rep/demo/plan-scorecard-sample.json
+            node -e 'const fs=require("fs"); const t=fs.readFileSync(".github/ci/spectr-example.txt","utf8"); fs.writeFileSync("rep/demo/outside-plan-body.json", JSON.stringify({ source: "SPECTR", view: "weekly", text: t }));'
+            curl -s -m 60 -X POST -H 'content-type: application/json' --data-binary @rep/demo/outside-plan-body.json "$B/api/models/outside-plans/preview" > rep/demo/outside-plan-preview.json
+            opcode=$(curl -s -o /dev/null -m 30 -w '%{http_code}' -X POST -H 'content-type: application/json' --data-binary @rep/demo/outside-plan-body.json "$B/api/models/outside-plans")
+            node -e '
+              const fs = require("fs");
+              const j = JSON.parse(fs.readFileSync("rep/demo/game-plan-weekly.json", "utf8"));
+              const x = JSON.parse(fs.readFileSync("rep/demo/game-plan-weekly-ok.json", "utf8"));
+              const sc = JSON.parse(fs.readFileSync("rep/demo/plan-scorecard-sample.json", "utf8"));
+              const pv = JSON.parse(fs.readFileSync("rep/demo/outside-plan-preview.json", "utf8"));
+              const states = ["ok", "partial", "last_session", "closed", "stale", "not_read"];
+              const ok = j.view === "weekly" && states.includes(j.state) && /^week of /.test(j.window && j.window.label) && x.fixture === "ok" && x.state === "ok" && x.hold && x.hold.price === 7023 && x.bands && x.bands.inner && x.bands.outer
+                && process.argv[1] === "404" && sc.fixture === "sample" && sc.names.join(",") === "Ours,SPECTR" && sc.windows.length === 5
+                && pv.ok === true && pv.lines.includes("Hold line 7,023") && pv.lines.includes("Range 6,950 to 7,203 (stated odds 50%)") && process.argv[2] === "403";
+              console.log((ok ? "PASS" : "FAIL") + " game plan: weekly now " + j.state + " (" + (j.window && j.window.label) + ", hold " + (j.hold ? j.hold.price : "none") + ", missing " + (j.missing || []).map((m) => m.part).join("/") + "); example " + x.state + " hold " + (x.hold && x.hold.price) + "; unknown example answered " + process.argv[1] + "; sample scorecard " + (sc.names || []).join("|") + " over " + (sc.windows || []).length + " windows; paste preview " + pv.ok + " (" + (pv.lines || []).length + " lines); save answered " + process.argv[2]);
+            ' "$gpcode" "$opcode"
             wcode=$(curl -s -o /dev/null -m 30 -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{"tokenAddress":"So11111111111111111111111111111111111111112"}' "$B/api/crypto/community")
             # Public hardening: security headers on every response; the scan bucket (10/min in the sample edition) returns 429 with Retry-After
             # once a client bursts past it. Runs last in this block so the refill cannot starve the checks above.
@@ -1424,10 +1446,10 @@ jobs:
           SCAN_LOG=rep/demo/phone-scan.log
           trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*)
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*)
           # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C), the
-          # Signals word count (Part C2) and the Outlook word count (Part C3) are measured before and after in the same
-          # run. Informational: a base that does not serve is skipped.
+          # Signals word count (Part C2), the Outlook word count (Part C3) and the Regime word count (Part C5) are
+          # measured before and after in the same run. Informational: a base that does not serve is skipped.
           BASE_DEMO_URL=""
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
             (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
@@ -1458,6 +1480,14 @@ jobs:
           grep -q 'outlook Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL outlook Copy for AI check did not run"; fail=1; }
           [ "$(grep -c 'outlook Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
           ;; esac
+          case ",$SCAN_PARTS," in *,C5,*)
+          grep -q 'regime card words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL regime word budget did not run"; fail=1; }
+          # The Regime worst-state cases (stale, partial and not read; every read failed) each print one line; both must have run.
+          [ "$(grep -c 'regime card words at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL regime worst states at 390px did not run (2 cases expected)"; fail=1; }
+          grep -q 'regime every Details open at 390px' "$SCAN_LOG" || { echo "FAIL regime every-Details-open check at 390px did not run"; fail=1; }
+          grep -q 'regime Copy for AI at 390px:' "$SCAN_LOG" || { echo "FAIL regime Copy for AI check did not run"; fail=1; }
+          [ "$(grep -c 'regime Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL regime Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
+          ;; esac
           case ",$SCAN_PARTS," in *,D,*)
           # The Models opening re-read card (Part D): the sample reply and the eight fixed states at 390 px, two of them
           # also at 1232 px, and Copy for AI; each prints one line, all must have run.
@@ -1465,6 +1495,20 @@ jobs:
           [ "$(grep -c 'models opening re-read at 390px (' "$SCAN_LOG")" -ge 9 ] || { echo "FAIL models opening re-read states at 390px did not all run (9 expected)"; fail=1; }
           [ "$(grep -c 'models opening re-read at 1232px (' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL models opening re-read at 1232px did not run (2 expected)"; fail=1; }
           grep -q 'models opening re-read Copy for AI at 390px (rereading)' "$SCAN_LOG" || { echo "FAIL models opening re-read Copy for AI did not run"; fail=1; }
+          ;; esac
+          case ",$SCAN_PARTS," in *,F,*)
+          # The Models Game plan, the plan scorecard and the paste box (Part F): the four views' sample replies, the six
+          # fixed states and the 0DTE last-session example at 390 px, the Week example at 1232 px, Copy for AI, the
+          # sample scorecard at 390 and 1232 px with its Details and Edit, and the paste flow; each prints one line.
+          [ "$(grep -c 'models game plan at 390px (' "$SCAN_LOG")" -ge 11 ] || { echo "FAIL models game plan at 390px did not all run (11 expected)"; fail=1; }
+          grep -q 'models game plan at 1232px (weekly, ok)' "$SCAN_LOG" || { echo "FAIL models game plan at 1232px did not run"; fail=1; }
+          grep -q 'models game plan Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL models game plan Copy for AI did not run"; fail=1; }
+          grep -q 'models plan scorecard at 390px (sample)' "$SCAN_LOG" || { echo "FAIL models plan scorecard at 390px did not run"; fail=1; }
+          grep -q 'models plan scorecard at 1232px (sample)' "$SCAN_LOG" || { echo "FAIL models plan scorecard at 1232px did not run"; fail=1; }
+          grep -q 'models plan scorecard Details at 390px' "$SCAN_LOG" || { echo "FAIL models plan scorecard Details did not run"; fail=1; }
+          grep -q 'models outside plan edit at 390px' "$SCAN_LOG" || { echo "FAIL models outside plan edit did not run"; fail=1; }
+          grep -q 'models outside plan paste at 390px' "$SCAN_LOG" || { echo "FAIL models outside plan paste did not run"; fail=1; }
+          grep -q 'models outside plan save at 390px' "$SCAN_LOG" || { echo "FAIL models outside plan save did not run"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,C4,*)
           # The Chart tab's insider filings card (SEC Form 4): every state at 390 px, the table, Copy for AI, the markers.
@@ -1484,8 +1528,24 @@ jobs:
           grep -q 'chart insider dropped labels in Details at 390px' "$SCAN_LOG" || { echo "FAIL chart insider dropped-labels-in-Details check did not run"; fail=1; }
           grep -q 'chart insider face target at 390px-worst-partial' "$SCAN_LOG" || { echo "FAIL chart insider face target (35 words) check did not run"; fail=1; }
           ;; esac
+          case ",$SCAN_PARTS," in *,C6,*)
+          # The Chart tab's Active Flow section (Part C6): seven states at 390 px and two at 1232 px, each card's words,
+          # the tables, the sample's rows and Copy for AI; each prints its line, all must have run.
+          [ "$(grep -c 'chart active flow at 390px (' "$SCAN_LOG")" -ge 7 ] || { echo "FAIL chart active flow states at 390px did not all run (7 expected)"; fail=1; }
+          [ "$(grep -c 'chart active flow at 1232px (' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL chart active flow at 1232px did not run (2 expected)"; fail=1; }
+          [ "$(grep -c 'chart active flow card chart-flow-' "$SCAN_LOG")" -ge 36 ] || { echo "FAIL chart active flow card word budgets did not all run (36 expected)"; fail=1; }
+          grep -q 'chart active flow sample rows at 390px' "$SCAN_LOG" || { echo "FAIL chart active flow sample rows check did not run"; fail=1; }
+          grep -q 'chart active flow Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL chart active flow Copy for AI check did not run"; fail=1; }
+          ;; esac
           case ",$SCAN_PARTS," in *,E,*)
-          # Heatseeker in the session at 390 px with the CPU 4x slower (Part E): the sample server's clock moved into the
+          # The Alerts sheet (Part E): card words, text and push row, layout and the picker at 390 px; each prints one line.
+          grep -q 'alerts sheet words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL alerts sheet word budget did not run"; fail=1; }
+          grep -q 'alerts sheet text at 390px:' "$SCAN_LOG" || { echo "FAIL alerts sheet text check did not run"; fail=1; }
+          grep -q 'alerts sheet layout at 390px:' "$SCAN_LOG" || { echo "FAIL alerts sheet layout check did not run"; fail=1; }
+          grep -q 'alerts picker at 390px:' "$SCAN_LOG" || { echo "FAIL alerts picker check did not run"; fail=1; }
+          ;; esac
+          case ",$SCAN_PARTS," in *,G,*)
+          # Heatseeker in the session at 390 px with the CPU 4x slower (Part G): the sample server's clock moved into the
           # session, the long-task budget with every section open, and the tab click to Trade Desk; each prints one line.
           grep -q 'heatseeker in-session check: sample server clock moved to' "$SCAN_LOG" || { echo "FAIL heatseeker in-session check: the sample server's clock was not moved (BATCAVE_DEMO_CLOCK)"; fail=1; }
           grep -q 'heatseeker in session at 390px, every section open' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget did not run"; fail=1; }

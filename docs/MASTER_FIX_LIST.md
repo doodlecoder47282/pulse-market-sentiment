@@ -5,7 +5,7 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
-## 2026-12-13: Heatseeker slowed down in the session (tab clicks of 11 to 20 s); fixed, with a CI guard (Part E)
+## 2026-12-13: Heatseeker slowed down in the session (tab clicks of 11 to 20 s); fixed, with a CI guard (Part G)
 
 Seen in CI during market hours (2026-12-08): "liquid glass tab heatseeker/tradedesk could not be clicked in 8 s"
 (clicks of 11 to 20 s, the button on top), the 768 px Trade Desk click right after Heatseeker; runs outside the
@@ -25,7 +25,7 @@ the page's clock by it. Measured at 390 x 844 with the CPU 4x slower (CDP), ever
 | components rendered per map poll | 18,404 (Depth 10,732, Greek profile 3,398, grid 1,804, tracker 1,199) | 1,062 (grid 753) |
 | style recalculation in 30 s | 85.7 s | 1.4 to 2.6 s |
 
-The causes, as measured (Part E prints each):
+The causes, as measured (Part G prints each):
 1. recharts measures every axis label it has not seen in a hidden span, writing it with `textContent`, which adds and
    removes a text node. Under the liquid glass "loose text" rules in `client/src/index.css` (a `:has()` in the parent
    position: `main :has(.bc-glass-card, ...) > ...`), Chrome answers any text node added or removed anywhere by
@@ -47,7 +47,7 @@ The causes, as measured (Part E prints each):
    it from its ResizeObserver.
 No reply, figure or label changed: the same data, drawn less often while it cannot be seen.
 
-The guard (CI, own shard `phone-heatseeker-perf`, scan Part E, `.github/ci/tab-plan.mjs`): the sample server on the
+The guard (CI, own shard `phone-heatseeker-perf`, scan Part G, `.github/ci/tab-plan.mjs`): the sample server on the
 moved clock, 390 x 844, CPU 4x slower. Gates: long tasks in 30 s with every section open under 8 s at the top and
 under 20 s scrolled to the live section, each window with at least 3 map polls answered and the main thread busy for
 less than the window (a frozen page reports almost no long tasks); the click to Trade Desk drawn under 2 s in each of
@@ -63,6 +63,312 @@ the same plates (a block after a sibling that holds a card needs one).
 Checkable only live: the tab on the owner's phone in the session, the tracker scrolled into view for a minute, and
 the click to Trade Desk; real Schwab open interest does not move within the day (the sample's does), so the Depth
 chart should redraw less live than in CI.
+
+## 2026-12-13, 1:34 AM ET: Active Flow on the Chart tab (whales still open, inferred spreads, inferred dark pool levels)
+
+The owner, Sunday, December 13, 2026, 1:34 AM ET: "for charts tab i would like it to be more specific and defined visual
+like this, not exact but use this as a guide, make it batcave style". He sent a screenshot of another tool's "GOOGL Active
+Flow" page, used as a layout reference only (header with the date, time and alert count; latest alerts; a "whales still
+open" table with %LEFT and P&L; spreads still open; top 3 dark pool levels). His decisions: on the Chart tab under the
+chart, for whatever ticker is looked up; spreads inferred and labelled "inferred spread" (prints that share the ticker,
+expiry and minute with matched size, paired into verticals); dark pool from "whatever site or sites we can combine that
+offer free data that is most accurate", approved for this section only (AGENTS.md, 2026-12-13).
+
+What is on screen (`client/src/components/ActiveFlowSection.tsx`, rules and words in `shared/activeFlow.ts`, assembled
+once in `shared/activeFlowAssemble.ts`, served by `GET /api/active-flow?symbol=`, `server/activeFlow.ts`). Four glass
+cards under the chart, each at most 40 words on its face, tables counted as data, rows beyond five in Details:
+- Header and latest alerts: the ticker and "Active flow" in Anton, the read date and time in ET with the alert count, the
+  legend "Blue = call · Amber = put · Grey = closed". One row per whale alert of the last 7 days (whale_alerts): strike
+  and C/P large (blue calls, amber puts), expiry large with its year, the time ("Dec 11, 2:31 PM ET") and age, the print
+  side the existing classifier read ("ASK 82%": share of attributed contracts at the ask; "ASK": last print only), the
+  open interest after it ("OI pend", "OI +8,600", "OI no rise", "OI closed", "OI not read") and the premium pill.
+- Whales still open (amber Anton header): whale contracts flagged in the window, not expired. PREM, ENTRY (the whale's
+  average fill: day premium over its contracts), MARK (mid of Schwab's latest quote; "~" when there is no two-sided quote
+  and the last trade is shown), %LEFT and P&L. %LEFT = (posted open interest now less the posted figure on the whale's
+  day) over what opened (the next session's rise, at most the day volume), from posted figures only: a second chain
+  observer (`server/activeFlowOi.ts`, table whale_oi_daily) keeps the posted open interest of every followed whale
+  contract from chains the open-interest hold judged posted, skipping carried figures, plus contract_oi_next. "OI pend"
+  until the session after the whale's has passed; after that a missing figure is "OI not read", never none. P&L only when
+  the side is proven: prints on the ask or bid side and open interest rising by at least half the day volume
+  (`OPENING_SHARE_MIN`); otherwise "—", with the reason in Details. Grey: open interest back to or under the start (closed).
+  The mark is stale (chip) when, in session, the quote is over 10 minutes old. A closed row's P&L is "—" (closed, exit
+  price unknown): today's mark is not its exit. Every rate carries its n in Details and Copy for AI ("ASK 91% of 9,850
+  contracts", "72% of 8,600 opened"); an attributed read under 55% at the ask is "not the ask side", never "bid".
+- Spreads still open (chip "inferred spread"): from the five-minute chain-read steps (contract_vol_5m, which now keeps
+  the last trade's time, `trade_ms`, and the posted open interest, `poi`): two strikes of the same ticker, expiry and
+  type at most 5% of their midpoint apart, both legs' last trades at most 2 seconds apart (Schwab gives the last trade
+  time to the millisecond, but only as of each chain read; the owner asked for "the same minute", this is tighter),
+  each at least 250 contracts in its step, sizes within 10%. Listed as open only after both legs' posted open interest
+  rose the next session; until then "OI pending". A pair whose legs fell, moved opposite ways or did not rise is left
+  off the face and named in Details. Posted figures only (the step's `poi` from a chain judged posted and never a
+  carried figure, and contract_oi_next); contract_oi_next.prev_oi is not used. Never presented as a confirmed order.
+- Top 3 dark pool levels (chip "inferred"): three boxes, price and 30-day dollars, under the line "Off-exchange volume
+  (dark pools and wholesalers), 30 days; inferred, not trade prints." See sources below. States: ok, lagged, none (the
+  files were read and list no volume for the symbol), not read (a file missing or failed), index.
+
+Free dark pool sources (researched 2026-12-13):
+- FINRA daily Reg SHO file, consolidated NMS (`cdn.finra.org/equity/regsho/daily/CNMSshvolYYYYMMDD.txt`): free, no key.
+  Per symbol, the regular-session share volume of every trade reported to a FINRA trade reporting facility (TRFs, ADF,
+  ORF), dark pools and broker internalization together, plus the short and short-exempt parts. Posted by 6:00 PM ET on the
+  trade date. Can show: how much traded off exchange each day. Cannot show: any trade's price, time or size, or which
+  venue. Used: read once per day for all symbols into SQLite (`server/finraOffExchange.ts`, finra_offex_daily).
+- FINRA OTC Transparency weekly summary (api.finra.org, otcMarket/weeklySummary): free, but since June 1, 2022 every
+  request needs credentials (a free FINRA API account: `FINRA_API_CLIENT_ID`, `FINRA_API_CLIENT_SECRET`, set by the owner
+  in Railway). Per symbol per week, share volume in alternative trading systems (ATS, the dark pools) and in other OTC
+  trading. About 2 weeks late for Tier 1 (S&P 500, Russell 1000, selected funds), about 4 weeks for the rest. Can show: the
+  dark pools' share of off-exchange volume. Cannot show: prices or days. Used as a chip ("ATS 38%, week of ...") when the
+  key is set; without it the card says "FINRA weekly: not connected" and nothing is called.
+- What the levels really are: inferred, never prints. Each trade day's off-exchange dollars are FINRA's daily
+  off-exchange shares times that day's typical price ((high + low + close) / 3, Schwab daily bars). Days are taken
+  heaviest first and grouped when their typical prices are within 0.5% (`DARK_GROUP_PCT`); a level's price is the
+  dollar-weighted typical price of its days (a VWAP of the heavy days), its dollars their sum over 30 days. Class shares:
+  FINRA's file layout gives no rule for the separator (BRK.B, BRK/B, BRK-B), so both sides are written with a dot before
+  they are compared; not checked against a live file here. Every FINRA request stops after 30 seconds and reads at most
+  16 MB (daily), 2 MB (weekly), 64 KB (token). Indexes (SPX,
+  NDX, ...) have no share volume: "Not read: ... an index". The chip shows the lag ("daily, through Dec 11, 2026"; "lagged"
+  when the file that should be posted by now is not read yet).
+
+States kept apart on every card: not read (with its reason), none (a real empty: on the scan list, read, nothing in the
+window), not scanned (not on the whale scan list), OI pending, OI not read, stale marks, dark pool not connected (weekly)
+/ lagged / not read, spreads none inferred vs not read (no chain read for the ticker in the window).
+
+Tests: `tests/quant/active-flow.test.ts` (%LEFT, OI pending, proven P&L, spread pairs true and false, dark pool levels,
+FINRA file and weekly formats, no key means nothing called, every state, house words on every string). Sample edition:
+`server/activeFlowSample.ts` (?demoState= sample, none, not_read, not_scanned, pending, stale). Phone scan Part C6 (shard
+phone-chart-flow): each card's words at 390 px in every state and the request failing, the tables in their own box with
+a sticky first column at 390 and 1232 px, large strike and expiry, 44 px controls, no starved text, Copy for AI.
+
+Checkable only live: FINRA's daily files read on Railway (first fill at start-up, then every 30 minutes; the server log
+says `[finra]` on a failure); a whale's posted open interest kept the next morning (whale_oi_daily rows) and %LEFT moving
+off "OI pend" on Monday, December 14; the last-trade time (`trade_ms`) carried by Schwab's chains, which spread pairing
+needs (steps stored before this change have none and are never paired); the FINRA weekly read once a key is set.
+## 2026-12-13, 1:29 AM ET: the Game plan card, the plan scorecard and the day-of-week timing test (Models)
+
+The owner, Sunday, December 13, 2026, 1:29 AM ET, pasted the weekly plan a friend sends him ("SPECTR"), which he calls
+"pretty accurate", and asked for a summary like it on the Models tab for each of 0DTE, Week, Month and 3M, and to
+compare it with ours to see where we can improve. On the scorecard: "do what is best": grade both plans every Friday
+(every session for 0DTE) by the same rules; he pastes his friend's plan each week and the app keeps it beside ours. On
+"low most likely Monday": test it first, show it only if it beats chance, with n. His example (data only) is kept
+verbatim in `shared/gamePlanFixture.ts` (`SPECTR_EXAMPLE`) and `.github/ci/spectr-example.txt`.
+
+Rule set version 1 (2026-12-13), every number and rule in `shared/gamePlanRules.ts`, hand-set, named, written out in
+the cards' Details. No score: nothing weighted, added or turned into odds.
+
+The Game plan (`shared/gamePlan.ts`, `server/gamePlan.ts`, GET /api/models/game-plan?view=), one per view, built only
+from what the tab already computes (no new math):
+
+| His line | Ours |
+|---|---|
+| Header | "Game plan · Dec 14–18, 2026", then "Prior close 7,066 · VIX 23.25 · read 1:29 AM ET" (prior close from Schwab's daily bars, VIX from the view) |
+| Hold | Hold line: the view's turning point (else its pivot P), "held n of m" only on 0DTE, where the option-level record grades the morning map's turning point; Week, Month and 3M say why there is no record |
+| Target, likely high and low | "Priced move: 6,939–7,193" (the end date in the title and in Details): the view's scenario ends (price plus and minus one standard deviation of this view's close); "(VIX estimate)" when it is not option-priced. Never "target" |
+| Expected range with odds | "Option-priced odds: 50% a–b · 80% c–d": the central 50% and 80% of the view's option-implied distribution, both read off the one CDF grid /api/models publishes (`audit.impliedCdfGrid`); none when the odds are not option-priced |
+| Breakout, breakdown | Ceiling and Floor tiles; the next level past each in Details. The level record counts held and broke within 30 minutes, not "went on to the next level", so no such line is shown |
+| Ladders | Every level the view's chart draws (option levels, pivots, recent highs and lows, the near edge of each unusual-volume area), nearest first, up to 7 each way, merged within 0.05% of the price, stretch levels left out; kinds in Details. Its own measured part (at most 20 words) |
+| Friday opex | "Walls 7,000–7,400 · max pain 7,350": Heatseeker's dealer walls for the view's expiry, Outlook's max pain for it (expiries to 60 days; a 3M expiry past that says not read). Details label the two measures: these walls are Heatseeker's for one expiry, the Ceiling and Floor tiles the model's over the view's expiries; they can differ and are not forced to agree |
+| Dealers short | "Short gamma: moves tend to speed up" from the sign of Heatseeker's net gamma at the price for that expiry, read time in Details; "Dealer gamma unknown" when not read or not material |
+| Weekly close if the hold holds | Not built: no tested rule exists. Details say so |
+
+States kept apart: live, partial (a part not read, each part says so on its own line), last session, closed (the copy
+built after the close served on a failed build), stale, not read. The face is at most 40 words in every state of every
+view (tested, including a made-up worst case at exactly 40), the ladders part at most 20.
+
+The plan scorecard (`shared/planGrading.ts`, `shared/planScorecard.ts`, GET /api/models/plan-scorecard?view=):
+- Our plan is saved by itself at the start of each window (SQLite `game_plans`): 0DTE at 9:35 AM ET (to 10:00);
+  Week from Saturday until the week's first open (on Friday evening the Week view still prices the week just ended);
+  Month from 15 minutes after the monthly expiry's close until the next open; 3M after a calendar quarter's last close.
+  A window with no save is not graded.
+- His plan: "Paste a plan" on the card: the source name as he types it (never guessed), the view, the text;
+  "Read it" shows what was read in the app's words, then "Save". Edit and Delete in the card's Details (SQLite
+  `outside_plans`). The parser (`shared/planParser.ts`) is lenient with spacing, case, arrows, dashes and commas and
+  uses only plausible index prices (within 50% of the plan's own prior close); other numbers are listed as left out.
+  The raw text is kept as given but never rendered as HTML, never sent anywhere and never copied for AI. The demo
+  edition parses (POST /api/models/outside-plans/preview is a pure read) but refuses the save, as it refuses all writes.
+- Grading, once the window's last session has closed and every daily bar is in, the same rules for both plans on the
+  same bars (Schwab daily $SPX; 0DTE on the stored 1-minute bars from the minute after the save, else the day's bar,
+  said so):
+  - Hold line held: no daily close beyond it, on the far side from the plan's start price, by more than 0.2% of the
+    level (14 points at 7,000). A plan that started on its line (within 10 points) is not graded.
+  - High, low and close: actual minus stated, in points and %. Ours states the priced move's ends as high and low and
+    no close. His conditional close is graded on the branch his own hold line took.
+  - Close inside each stated range: ours the 50% and 80% bands; his narrowest range is the inner, the widest the outer.
+  - Breakout and breakdown: the level reached (traded at or through), a daily close beyond, and the next level reached
+    (graded only when the level was).
+  - Ladder levels reached, by the level record's touch rule (reached from its side; within 10 points of the start not
+    counted).
+- The card: the latest graded window side by side (Ours, SPECTR), drawn ticks and crosses, "Hold held, all weeks: 5/8 ·
+  6/8" in column order; every total with n and every past window in Details.
+- Our past plans: 0DTE sessions are rebuilt from rows stored by 9:45 AM ET that session only (the morning map in
+  `odte_map_days` and the morning priced move in `pulse_predictions`; ladders from completed daily bars before the day);
+  the odds bands and unusual-volume areas were not stored then, so rebuilt plans state none. Week, Month and 3M start
+  from the first saved plan: no ceiling, floor or priced move of those views was stored before.
+
+The day-of-week timing test (`shared/dowTiming.ts`, `server/dowTiming.ts`, GET /api/models/dow-timing), pre-registered
+before it was run: which weekday held each week's high and low, from Schwab's daily $SPX bars over the 20-year window,
+overall and split by VIX above or at/below its median at the prior close (the median of the fit weeks), prior week up or
+down, monthly expiry week or not. Against two kinds of chance, each week with its own chance (exact binomial tail):
+uniform over that week's trading days (holiday weeks have fewer), and the same days in shuffled order (each day's gap
+and its high, low and close from its open, in every possible order: at most 120, so exact). The second matters: a random walk puts its
+extremes at the ends of a week more often than the middle, so Monday and Friday beat uniform chance with no timing
+effect at all. On the Week plan only when a group's top day, picked on the first two thirds of the weeks (p < 0.01
+against both, n >= 200), beats both again on the last third (p < 0.01 / 14 groups, n >= 100).
+
+Result: not run on Schwab's bars yet. The build environment has no Schwab connection, so the first read after deploy
+computes it (server log line `[dow-timing]`, /api/models/dow-timing, the Week card's Details). Until it passes, the Week
+card shows nothing on the face and "Day-of-week timing: no edge found (n=…)" in Details. On synthetic bars (1,039 weeks):
+a planted Monday low passes (69% of the last 347 weeks against 22% shuffled-order chance, p < 0.001); a plain random walk
+finds no edge; and in the planted set the Friday high beat uniform chance (30% of 692, p = 3.7e-10) but not the
+shuffled order (27.7%, p = 0.058), which is why the shuffled-order chance is in the gate.
+
+Could not be built honestly, and why:
+- The conditional close ("close X if the hold line holds"): no tested rule.
+- "A close above the ceiling has gone on to the next level in n of m": the level record does not count it.
+- A record for the Week, Month and 3M turning points: the option-level record grades the 0DTE morning map only.
+- Past Week, Month and 3M plans: nothing of those views was stored at the time; their record starts now.
+- Rebuilt 0DTE plans carry no odds bands and no areas (not stored then).
+
+CI: phone scan Part F (shard `phone-models-plan`; Part E is the Alerts sheet): the Game plan on every view and in every state at 390 px, the Week
+example at 1232 px, Copy for AI, the sample scorecard at 390 and 1232 px with its Details and Edit, the paste flow; and a
+demo API check. Tests: `tests/quant/game-plan.test.ts`.
+
+Review of #364 (2026-12-13, not clear: 3 must-fix, 6 should-fix), all applied:
+- Parser: a conditional's condition runs past a thousands comma ("6,883 if 7,023 breaks" was read as the hold branch);
+  a branch already read is never overwritten; with no hold line stated, the branch follows the level the condition
+  names. Tested with breaks, fails, loses and below, and his "if it doesn't".
+- Hold line side: the tile says "turning point · above price" or "below price"; Details say what "held" means for a
+  line above the price (no daily close above it by more than 0.2%; a lid, not a floor).
+- Face room: title without "week of", "Hold", "Priced move: a–b" (the date in the title and Details), "Walls a–b ·
+  max pain c", "Short gamma: moves tend to speed up". At most 35 words with the Details toggle in every fixed state
+  (tested), down from 40.
+- Scorecard face: "Close in range", "High miss", "Low miss", "Paste a plan", the title without "week of", totals as
+  "Hold held, all weeks: 4/4 · 4/4" (no names), each source by its first word (at most 12 characters, an ellipsis when
+  cut), ours plus at most two sources (the rest in Details). About 33 words with the button and Details (tested,
+  including "S P E C T R" and a third source).
+- A window with no plan of ours: "Ours: not saved" on the face (the short form, for the word budget), "Ours: not
+  saved (no save in its slot)" in Details. The Week slot now also opens on a holiday Monday (still shut on a holiday
+  Friday).
+- A plan pasted or edited after its window's first session opened is graded and marked "late" on the face, "pasted
+  after the window opened" in Details. Chosen over locking edits: a correction to a typo stays possible and is visible.
+- Grading fallback time is the session's own open (daylight time handled); the shuffled-order chance counts every
+  order of the week's sessions (at most 120: exact, no random numbers); a source name with a word the app keeps off
+  its screens is refused; "so the hold line may matter more".
+
+Checkable only live: the first Week plan saved this weekend (server log `[game-plan] saved weekly:2026-12-14`); the
+0DTE save at 9:35 AM ET Monday; how many past 0DTE sessions rebuild from stored rows; the timing result on Schwab's bars;
+the first grades after the Friday, December 18, 2026 close.
+
+## 2026-12-12, 10:30 PM ET onward: level alerts with iPhone push (branch feat/alerts-push)
+
+**Owner's decision (Saturday, December 12, 2026, 10:30 PM ET):** build the Alerts board from the design canvas
+(Alerts artboard), with **iPhone push from the start**. Gap audit item 7.
+
+**Standing rules for alerts:**
+- An alert says what the price did at a level: "SPX at Ceiling 7,385, 9:47 AM ET", or "SPX closed back below Floor
+  7,285, 1:14 PM ET".
+- No "buy", "sell", "take" or "will", no advice, no urgency, no streaks.
+- A daily limit, and a held-back box. Over the limit, alerts are held, not sent, and are shown in the app.
+- Quiet outside 9:15 AM to 4:15 PM ET on trading days by default.
+- Full dates, Eastern times, plain level names, no emojis.
+- Credentials are typed by the owner into Railway and Xcode only.
+
+**What was built:**
+- **Server.**
+  - `server/levelAlertLoop.ts` runs once a minute in the regular session. It reads the SPX quote (with its own
+    time) and the levels the Signals card names from the same 0DTE option map: ceiling, floor, turning point,
+    magnet (the pin), call wall and put wall. Levels are watched only from a current map.
+  - Moving levels (review of #359): the map is read every 5 minutes and moves its levels (once the price crosses the
+    ceiling, the next map names a strike further up). A level whose 5-minute hold is pending keeps the price it was
+    crossed at until the hold confirms or fails, and after a confirmed cross it keeps that price for 30 minutes so a
+    close back is judged against it. Then the map's price is taken, and the old cross is forgotten, so a cross of the
+    new price is never called a close back of the old one.
+  - Pushes run on a queue after each tick, so a slow APNs answer never holds up the watcher.
+  - The loop runs `shared/levelAlerts.ts`, which now also marks a "close back" (a cross the other way after a cross
+    in the same session) and takes an event filter.
+  - `server/levelAlertStore.ts` adds four SQLite tables: `push_devices`, `level_alert_rules`, `level_alert_log`
+    (sent and held, with their words and what push did) and `level_alert_state`.
+  - `server/apns.ts` is the APNs sender: an ES256 JWT signed with the .p8, sent over HTTP/2 with Node's `http2` and
+    `crypto` and no new server dependency. It retries 429, 500, 503 and network errors three times, and signs the
+    token again once on an expired-token answer. For BadDeviceToken it tries the other environment, and it removes
+    a token on 410 or when both environments refuse it.
+  - With `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` or `APNS_BUNDLE_ID` missing, nothing is sent and the app
+    names what is missing (names only).
+  - Routes, all behind the `/api` gate: `GET /api/level-alerts`, `PUT /api/level-alerts/rules`,
+    `POST /api/level-alerts/devices` (and `/check`, `/remove`) and `POST /api/level-alerts/test`. Device tokens go
+    in request bodies only, never in a logged path. Test pushes are limited to one every 10 seconds and 10 an hour
+    (429 with a plain message). At most 5 iPhones can have push on; a sixth is refused with a message. A forced
+    `APNS_ENV` wins over the environment a device last worked in.
+- **Review of #359 (2026-12-13).** Three must-fixes and the should-fixes were done in the second round:
+  - the moving levels above;
+  - the merge of main (#360), with the sheet kept as the bell's panel and #360's desk-log look carried in;
+  - the test-push limit;
+  - the "Once per level, event and direction" chip;
+  - the call and put wall descriptions;
+  - the push queue and the device cap;
+  - the sheet registering its token again on every open;
+  - a hardened `npm-add.yml` (`--ignore-scripts`, the branch name passed through env, registry names only);
+  - `ios/App/CapApp-SPM/Package.swift` with the push plugin, which the iOS build now checks against `cap sync`.
+- **Confirmation review of #359 (2026-12-13).** Two more fixes to moving levels:
+  - A level keeps an old price only within its own session. Holds and crosses are cleared when the session
+    changes, so a hold open at the close no longer sends "closed above Ceiling 7,385" the next morning when the
+    map says 7,420.
+  - When the price read on a tick is already past the watched price, that price is kept, so a map re-read landing
+    on the crossing tick cannot hide the cross. Tested at all five re-read offsets.
+  - Also: pushes left queued by a restart are sent if they are from today, and otherwise marked "Not pushed
+    (server restarted)". npm-add refuses `.tgz` names.
+- **Client.**
+  - The bell now opens a glass **Alerts sheet** (`client/src/components/AlertsSheet.tsx`). It shows:
+    - ALERTS and "Sent 3 of 6 today";
+    - the rule chips;
+    - "Push on this iPhone" with its state (on, off, not set up, permission denied, or "Push works in the iPhone
+      app" in a browser), with Turn on, Turn off and Send test;
+    - one card per alert sent, at most 40 words, with Details for the rest;
+    - the dashed "Held back" box;
+    - the desk's own log, under "Desk log";
+    - "Choose levels and limits", which opens the picker: levels, events (touch, close through, close back), the
+      daily limit from 1 to 12, and the alert hours.
+  - `client/src/lib/pushNative.ts` reaches the Capacitor PushNotifications plugin through the native bridge. The
+    website bundles no push package.
+- **iOS.**
+  - `ios/App/App/AppDelegate.swift` forwards the APNs token to the plugin.
+  - `capacitor.config.json` sets how a push shows in the foreground.
+  - `@capacitor/push-notifications` is requested through `.github/npm-add.txt`: the dev workspace cannot reach the
+    npm registry, so CI commits the `package.json` and lock change.
+- **Demo and CI.**
+  - The demo edition serves a sample: 3 sent, 4 held back, and push "not set up" with the four names.
+  - Phone scan **Part E** (shard `phone-alerts`) gates the sheet at 390 px: words per card, the text and the house
+    rule, the layout and 44 px controls, and the picker. Screenshots are `30-alerts-*`.
+- **Tests.** `tests/quant/level-alerts-push.test.ts` covers:
+  - JWT signing with a throwaway key;
+  - the payload and headers;
+  - retries and token invalidation;
+  - HTTP/2 against a local server;
+  - "not set up";
+  - storage;
+  - rules;
+  - the loop on fixture quotes (touch, close through, close back, poke and return, not picked, daily limit, quiet
+    hours, stale price, old map);
+  - the wording against the banned words and the 40-word budget;
+  - the push row states;
+  - the demo sample.
+
+**Owner's steps (in full in `docs/PUSH_SETUP.md`):**
+1. Update the iOS project in Downloads ("Batcave-iOS 4"): `git pull` and `npm install`, or
+   `npm install @capacitor/push-notifications@^8.1.3` plus the AppDelegate and config changes.
+2. Run `npx cap sync ios`.
+3. In Xcode, on the App target, open Signing & Capabilities. Add Push Notifications, then add Background Modes and
+   tick Remote notifications. Note the Bundle Identifier.
+4. In the Apple Developer account, go to Keys and create an APNs key. Download the .p8 once, and note the Key ID and
+   the Team ID.
+5. In Railway, add `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_BUNDLE_ID` (and `APNS_ENV=production`
+   only for TestFlight or App Store builds). Change nothing else.
+6. Rebuild, then run on the iPhone. Open Alerts, tap Turn on push, then Allow, then Send test.
+7. Choose levels and limits.
+
+**Only checkable on the owner's iPhone, or in a live session:**
+- the iOS permission prompt and the denied state;
+- the APNs token and a real push;
+- a push in the foreground;
+- the first live alert on Monday, December 14, 2026 (the loop's log in `level_alert_log`, and the card in the sheet).
 
 ## 2026-12-12, 10:17 PM ET: notable insider trades on the chart and an AI summary of insider positioning
 

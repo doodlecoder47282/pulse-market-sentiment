@@ -1,6 +1,6 @@
 # Batcave checkpoint
 
-Updated: 2026-12-12 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
+Updated: 2026-12-13 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
 
 
 
@@ -3940,3 +3940,68 @@ Objective: the owner's five decisions of 10:30 PM ET on the board gap audit (boa
 - Evidence: CI Part C2 adds the Today card whole (60 words, 75 worst) and the heat card's top within 300 px under
   the folded line at 390 x 844. Not seen on a real phone or with live data; no local build here (CI is the check).
 - Next step: the owner looks at the 390 px Signals first screen on the CI shots and on the phone.
+
+## 2026-12-12 (late evening): level alerts with iPhone push (branch feat/alerts-push, #359)
+
+Objective: the owner's decision of 10:30 PM ET, the Alerts board with iPhone push from the start. Detail, the owner's
+steps and what only his iPhone can check: docs/MASTER_FIX_LIST.md (the section dated 2026-12-12, 10:30 PM ET) and
+docs/PUSH_SETUP.md. Evidence: tests/quant/level-alerts-push.test.ts (24 tests, no live APNs: a throwaway key, a fake
+transport and a local HTTP/2 server); CI Part E (shard phone-alerts) on the demo sample at 390 px. npm install does
+not work in this container (the registry is not reachable); `@capacitor/push-notifications` came in through
+.github/npm-add.txt and the CI commit it makes. Not verified: a real push, the iOS prompt, a live alert in session.
+Next step: the owner follows docs/PUSH_SETUP.md and taps Send test.
+
+## 2026-12-13: physics engine, first full replay on real history (recorded from the 2026-12-08 run)
+
+The engine (feat/physics-engine, PR #343; "in testing" on the Models tab) ran its first replay on Schwab's daily
+history at 12:39 AM ET on Tuesday, December 8, 2026. The numbers, as the engine block showed them:
+- History replayed: 4,720 trading days (about 19 years). Pass rule (from the spec): beat the baseline by 2 standard
+  errors over the whole history and in each half.
+- 1 day: price stayed inside the engine's range 81% of the time against 81% for the baseline: not passing.
+- Week and month: not passing.
+- 3 months: no verdict (72 non-overlapping stretches, too few).
+- Touch odds and finish-beyond calibration: passed (the odds it prints mean what they say).
+- Regime alarm: swing size grew on November 4, 2026, from 0.90% to 1.84% a day; the larger size is used until about
+  December 17, 2026.
+- What this means: the ranges are honest but carry no edge over the baseline yet, so the engine stays "in testing"
+  and is not drawn on the main chart. Next check: the replay after the regime alarm clears.
+
+## 2026-12-13: Regime, straight alpha (branch feat/clean-regime)
+
+Objective: the owner's straight-alpha rule (2026-12-08) on the Regime tab; plan section 3.3. Pattern of #351 and #353
+(CardDetails, AiContext, the 40-word budget). No logic change; server/regime.ts wording only ("Wait for a catalyst
+before assuming a new regime." is now a description).
+- Each card shows its read, numbers, read time (full date when not today) and state chips; the rest is in one Details
+  per card and in Copy for AI (beside Customize). "Conviction N/100" left the axis cards (Details, with what it is).
+  An axis with no readings says "Not read", never Balanced. Compact forms: shared/regimeCompact.ts.
+- Board E on the Regime cards (Anton headline and key number, glass rim) in the dark themes on glass only.
+- Evidence: CI Part C5 (shard phone-regime): every card at 390 px at most 40 words, as served and in two worst states;
+  first run 21 to 31 words a card as served, 33 at most in the worst state (base: the axis cards alone 45 to 66).
+- Not decided here: JPM Collar and WEF Themes stay as collapsed cards (plan flags their purpose as unclear; the
+  owner's call); the thermal flip and walls differ from other tabs by basis (now named on a chip, not reconciled).
+- Next step: the owner looks at the 390 px Regime screen on the CI shots and on the phone.
+
+## 2026-12-13 (1:30 to 3:00 AM ET): Game plan, plan scorecard, day-of-week timing (PR #364, not merged)
+
+Built on feat/models-game-plan: a Game plan card per Models view (laid out like the owner's friend's weekly plan from
+the tab's own numbers), "Plans vs outcome" grading ours beside every pasted plan by the same hand-set rules, and the
+pre-registered day-of-week timing test. Detail, rules and what could not be built: docs/MASTER_FIX_LIST.md, the
+2026-12-13 section. CI green on 289038c (phone scan Part F, shard phone-models-plan); the review of #364 (3 must-fix, 6 should-fix) applied after it. Not verified live: the first Week
+save (this weekend), the 0DTE save at 9:35 AM ET Monday, the rebuilt past 0DTE sessions, the timing result on
+Schwab's bars (not run yet), the first grades after the December 18, 2026 close.
+Next step: re-review of #364, then merge outside 9:20 to 10:00 AM ET.
+
+## 2026-12-13 (early morning): Active Flow on the Chart tab (branch feat/chart-active-flow)
+
+Objective: the owner's 1:34 AM ET request, an "Active Flow" section under the chart for the looked-up ticker, Batcave
+style (detail: docs/MASTER_FIX_LIST.md, the 2026-12-13 section). Four glass cards: latest whale alerts, whales still
+open (%LEFT from posted open interest, entry, mark, P&L only when the side is proven), inferred spreads still open,
+inferred dark pool levels (FINRA's free daily off-exchange volume, approved for this section only; weekly ATS data
+needs the owner's FINRA API key in Railway and calls nothing without it).
+- New stores: whale_oi_daily (posted open interest of followed whale contracts, from chains already read),
+  contract_vol_5m.trade_ms (last trade's time per step), finra_offex_daily and finra_files (FINRA daily files).
+- Evidence: tests/quant/active-flow.test.ts; phone scan Part C6 (shard phone-chart-flow; it was Part F until main took F for the Models Game plan) on the sample edition;
+  "Batcave quant fixes check" run 49082837994 green on e5f230e3 (every job). No local build here (CI is the check).
+  Not seen with live data.
+- Next step: Monday, December 14, in session: whale_oi_daily rows written and %LEFT leaving "OI pend"; FINRA files read
+  on Railway; Schwab chains carrying tradeTimeInLong so spreads can pair.

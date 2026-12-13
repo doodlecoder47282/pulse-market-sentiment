@@ -1,0 +1,95 @@
+/**
+ * GamePlanCard.tsx — the Game plan on each Models view (owner, Sunday, December 13, 2026): his friend's weekly plan
+ * layout, filled from what the tab already computes (shared/gamePlan.ts, rules in shared/gamePlanRules.ts).
+ *
+ * Straight alpha: the face is the window and its read time, the state chip, three tiles (hold line, ceiling, floor),
+ * the priced move, the two option-priced odds bands, the expiry's walls and max pain, and the dealer line; at most
+ * 40 words in every state (tested). The ladders (and the timing line when the test passed) are their own measured
+ * part (data-word-budget="ladders"). Everything else, every input with its read time and every rule, is in the one
+ * Details and in Copy for AI. Words come only from shared/gamePlan.ts.
+ */
+import { useMemo } from "react";
+import CardDetails from "@/components/CardDetails";
+import { Card, CardContent } from "@/components/ui/card";
+import { gamePlanAi, gamePlanDetails, gamePlanFace, ladderPart, type GamePlan } from "@shared/gamePlan";
+import { readAtText } from "@shared/signalsCompact";
+
+const CHIP = "inline-flex min-h-[22px] items-center rounded border px-1.5 py-0.5 text-[11px] leading-tight";
+const QUIET = `${CHIP} border-border/50 text-muted-foreground`;
+const WARN = `${CHIP} border-amber-500/40 text-amber-300`;
+
+export default function GamePlanCard({ plan, failed, loading, viewWord }: {
+  plan: GamePlan | null | undefined;
+  failed?: string | null;
+  loading?: boolean;
+  /** "Today", "Week", "Month", "3M": which view, for the loading line. */
+  viewWord: string;
+}) {
+  const face = useMemo(() => (plan ? gamePlanFace(plan) : null), [plan]);
+  const ladders = useMemo(() => (plan ? ladderPart(plan) : null), [plan]);
+  const details = useMemo(() => (plan ? gamePlanDetails(plan) : []), [plan]);
+  const ai = useMemo(() => {
+    if (!plan) return null;
+    const a = gamePlanAi(plan);
+    return { ...a, readAt: readAtText(plan.readAtMs, plan.nowMs) };
+  }, [plan]);
+
+  if (!plan || !face || !ladders) {
+    return (
+      // While it loads, the card keeps about the room it will take, so the chart below does not jump when it arrives.
+      <Card data-card="models-game-plan" data-testid="models-game-plan" data-state={failed ? "unavailable" : "loading"} className={failed ? "" : "min-h-[420px] sm:min-h-[300px] lg:min-h-[250px]"}>
+        <CardContent className="p-3 text-[12px] text-muted-foreground sm:p-4">
+          <span className="font-semibold text-foreground">Game plan</span>{" "}
+          {failed ? `not read: ${failed}` : loading ? `reading the ${viewWord} view…` : "not read"}
+        </CardContent>
+      </Card>
+    );
+  }
+  const ladderOn = !!(ladders.up || ladders.down);
+  return (
+    <Card data-card="models-game-plan" data-testid="models-game-plan" data-state={plan.state} data-view={plan.view} data-window={plan.window.key} data-fixture={(plan as any).fixture ?? undefined}>
+      <CardContent className="space-y-3 p-3 sm:p-4">
+        <div className="space-y-1" data-word-budget="face">
+          <h3 className="text-[15px] font-semibold leading-snug text-foreground" data-testid="game-plan-title">{face.title}</h3>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-[12px] tabular-nums text-muted-foreground" data-testid="game-plan-sub">{face.sub}</span>
+            {face.chips.map((c) => <span key={c} className={c === "partial" || c === "last session" ? QUIET : WARN} data-testid="game-plan-chip">{c}</span>)}
+          </div>
+        </div>
+
+        {face.notRead ? (
+          <p className="text-[13px] text-amber-300" data-testid="game-plan-not-read">{face.notRead}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-2" data-testid="game-plan-tiles">
+              {face.tiles.map((t) => (
+                <div key={t.name} className="min-w-0 rounded-lg border border-border/50 px-2.5 py-2" data-level={t.name}>
+                  <div className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{t.name}</div>
+                  <div className={`font-mono text-lg font-semibold leading-tight tabular-nums ${t.value === "none" ? "text-muted-foreground" : "text-foreground"}`}>{t.value}</div>
+                  {t.note && <div className="text-[11px] leading-snug text-muted-foreground" data-testid="game-plan-tile-note">{t.note}</div>}
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1 text-[13px] leading-snug text-foreground/90">
+              {face.move && <p className="tabular-nums" data-testid="game-plan-move">{face.move}</p>}
+              {face.odds && <p className="tabular-nums" data-testid="game-plan-odds">{face.odds}</p>}
+              {face.expiry && <p className="tabular-nums" data-testid="game-plan-expiry">{face.expiry}</p>}
+              <p className={plan.dealer.sign === -1 ? "text-amber-200" : "text-muted-foreground"} data-testid="game-plan-dealer">{face.dealer}</p>
+            </div>
+          </>
+        )}
+
+        {/* The ladders: their own measured part (as the Signals Today card's sheet). */}
+        {ladderOn && (
+          <div className="space-y-1 rounded-lg border border-border/40 px-2.5 py-2 font-mono text-[12px] tabular-nums leading-snug" data-word-budget="ladders" data-testid="game-plan-ladders">
+            {ladders.up && <p className="break-words text-emerald-200/90" data-testid="game-plan-ladder-up">{ladders.up}</p>}
+            {ladders.down && <p className="break-words text-rose-200/90" data-testid="game-plan-ladder-down">{ladders.down}</p>}
+            {ladders.timing && <p className="font-sans text-foreground/90" data-testid="game-plan-timing">{ladders.timing}</p>}
+          </div>
+        )}
+
+        <CardDetails id={`models-game-plan-${plan.view}`} lines={details} ai={ai ?? undefined} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[24px]" />
+      </CardContent>
+    </Card>
+  );
+}

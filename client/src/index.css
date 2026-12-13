@@ -1904,7 +1904,9 @@ html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-500\/60 { color: rgb(248 184 77 / 0.6); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-500\/80 { color: rgb(246 164 26 / 0.8); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-600 { color: rgb(232 127 6 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-700 { color: rgb(216 100 11 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-800 { color: rgb(181 79 17 / var(--tw-text-opacity, 1)); }
+:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-blue-600 { color: rgb(77 127 239 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-cyan-400\/70 { color: rgb(62 217 240 / 0.7); }
 :where(html.dark[data-bg="black"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(230 20 20 / var(--tw-text-opacity, 1)); }
 :where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(232 20 20 / var(--tw-text-opacity, 1)); }
@@ -2165,4 +2167,31 @@ html.dark:not([data-glass="solid"]):not([data-edge-off]) .bc-section[data-open="
 @keyframes bc-near-halo-pulse { 0%, 100% { opacity: 0.14; } 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) {
   .bc-near-glow, .bc-near-halo { animation: none; }
+}
+
+/* ── Regime, straight alpha ─────────────────────────────────────────────────────────────────────────
+   Board E (owner-approved) on the Regime tab's cards: poster capitals (Anton) for each card's headline (.bc-rg-head)
+   and its key number (.bc-rg-num), tabular figures, and the glass card rim (the shared .bc-glass-card, above). In the
+   dark themes on glass only: Solid and the light theme keep the plain look (the site's sans), as they do for the rim.
+   Phones: the tab's own controls (each card's Details, Copy for AI, Customize) are 44 px tall, and so is signed tick
+   volume's Details on Chart and Trade Desk too, the
+   owner's tap-target rule; from 1024 px they are back to their own size. Text colours are the cards' own (unchanged). */
+html.dark:not([data-glass="solid"]) .bc-rg-head {
+  font-family: 'Anton', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+}
+html.dark:not([data-glass="solid"]) .bc-rg-num {
+  font-family: 'Anton', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.bc-rg-num { font-variant-numeric: tabular-nums; }
+@media (max-width: 1023px) {
+  .bc-regime [data-testid^="card-details-toggle-"],
+  .bc-regime [data-testid="ai-context-copy-regime"],
+  .bc-regime [data-testid^="widgets-"],
+  [data-testid="card-details-toggle-order-flow"] { min-height: 44px; }
 }

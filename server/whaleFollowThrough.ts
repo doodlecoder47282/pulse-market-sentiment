@@ -37,6 +37,7 @@ import { feeForProduct } from "./feeConfig";
 import { daySpread, type DaySpread } from "../shared/whaleDays";
 import { nextVolumeState } from "../shared/volumeSince";
 import { etDate } from "../shared/exchangeCalendar";
+import { trackWhaleOi } from "./activeFlowOi";
 
 // Persistence wrappers — fail-soft, never let DB hiccups break tracking.
 function safePersistFollow(p: FollowPosition): void {
@@ -114,6 +115,9 @@ export interface FollowPosition {
     refireCount?: number;
     /** Highest bid seen while the position was live (scoreboard "burn" test on sellable prices). */
     peakBid?: number | null;
+    /** Latest last-trade price and its time (additive, 2026-12-13): the Active Flow mark when there is no two-sided quote. */
+    last?: number | null;
+    lastAt?: number | null;
   };
   status: FollowStatus;
   /** When status transitioned to its current value */
@@ -206,6 +210,8 @@ export function registerWhale(hit: WhaleHit): void {
     statusAt: hit.detectedAt,
   });
   safePersistFollow(positions.get(hit.occ)!);
+  // Its posted open interest is kept from the next fresh chain on (Active Flow's %LEFT, server/activeFlowOi.ts).
+  try { trackWhaleOi(hit.symbol, hit.occ); } catch { /* tracking is unaffected */ }
 }
 
 /** Re-price every open position from a fresh chain pull. Called by flowAlertEngine after each eval. */
@@ -347,6 +353,7 @@ function recordQuote(p: FollowPosition, live: SchwabFlowContract, quoteAt: numbe
   p.live.bid = bid;
   p.live.ask = ask;
   p.live.quoteAt = quoteAt;
+  if (Number.isFinite(live.last) && live.last > 0) { p.live.last = live.last; p.live.lastAt = live.tradeTimeMs ?? quoteAt; }
   if ((bid != null || ask != null) && quoteAt <= expiryCloseMs(p.expiration)) {
     p.live.preExpiryQuote = { bid, ask, mark, at: quoteAt };
   }
@@ -395,6 +402,8 @@ function applyTick(p: FollowPosition, live: SchwabFlowContract, now: number, quo
     lastFire: p.live.lastFire,
     refireCount: p.live.refireCount,
     peakBid: p.live.peakBid ?? null,
+    last: p.live.last ?? null,
+    lastAt: p.live.lastAt ?? null,
   };
   recordQuote(p, live, quoteAt);
   if (p.live.bid != null && (p.live.peakBid == null || p.live.bid > p.live.peakBid)) p.live.peakBid = p.live.bid;

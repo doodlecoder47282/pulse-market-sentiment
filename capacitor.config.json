@@ -10,5 +10,13 @@
   "server": {
     "url": "https://pulse-market-sentiment-pulse.up.railway.app",
     "cleartext": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "sound",
+        "alert"
+      ]
+    }
   }
 }

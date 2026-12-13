@@ -135,6 +135,8 @@ export async function runThermalQA(browser, base, out) {
     await page.goto(base,{waitUntil:"domcontentloaded"});
     await page.getByTestId("tab-regime").click({timeout:30000});
     await page.getByTestId("thermal-heatmap-canvas").waitFor({timeout:30000});
+    // Straight alpha: the scale switch, the legend and the exact-value table are in the map's one Details.
+    if (await page.getByTestId("card-details-toggle-regime-thermal").getAttribute("aria-expanded") !== "true") await page.getByTestId("card-details-toggle-regime-thermal").click();
     await page.getByTestId("thermal-scale-global").click();
     assert.equal(await page.getByTestId("thermal-scale-global").getAttribute("aria-pressed"),"true");
     await page.getByTestId("thermal-scale-per-date").click();

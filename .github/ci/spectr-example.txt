@@ -1,0 +1,13 @@
+SPECTR SPX WEEKLY GAME PLAN · DEC 14–18
+Friday close 7,066 · VIX 23.25
+Bias: higher into Friday. Low most likely Monday near 7,023, high most likely Friday near 7,212.
+Hold: 7,023
+Target: 7,212
+Weekly close: 7,187 if 7,023 holds, 6,883 if it doesn't
+Breakout: weekly close above 7,195 opens 7,272
+Breakdown: daily close below 6,883 opens 6,821
+Upside: 7,098 → 7,128 → 7,171 → 7,212 → 7,238 → 7,272 → 7,300
+Downside: 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,775 → 6,752
+Expected range: 6,950–7,203 (50% odds) · 6,848–7,291 (25% odds)
+Friday opex: put wall 7,000 · call wall 7,400 · max pain 7,350
+Dealers are short this week. Hedging flows can speed up moves both ways, so respect the hold line.

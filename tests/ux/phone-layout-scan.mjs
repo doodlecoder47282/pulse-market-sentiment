@@ -40,16 +40,42 @@
 //                   notable line, the summary block on its own budget of 70 words, the notable trades table, and the
 //                   notable-trade labels beside their markers at 390 and 1232 px with no two labels overlapping and
 //                   none over the price axis; SCAN_OUT/29-chart-insiders-*.
+//   Part C6 (gate)  Chart: the Active Flow section (owner, 2026-12-13) at 390 px with every Details closed, in every state
+//                   (the sample, none, not read, not scanned, OI pending, stale, and the request failing): each of its four
+//                   cards (latest alerts, whales still open, inferred spreads, dark pool levels) at most CARD_WORD_BUDGET
+//                   words, tables counted as data; each table scrolls in its own box inside its card and the screen with a
+//                   sticky first column and its last column reachable; strike and expiry large; 44 px controls; no starved
+//                   text; at 1232 px the same tables laid out with no sideways page scroll; Copy for AI holds the four
+//                   cards with no buy, sell, take or will; SCAN_OUT/30-chart-flow-*.
+//   Part C5 (gate)  Regime the same way: every card ([data-card]) at 390 px with its Details closed at most CARD_WORD_BUDGET,
+//                   as served and in two worst states (the rotation read stale and partial with an axis not read, the
+//                   canary off-session with canaries not read, the thermal chain stale with open interest held and
+//                   contracts unpriced, signed volume partial; and every read failed), each state's chips kept apart,
+//                   44 px controls on the cards, every Details opened at 390 px, Copy for AI holding every card;
+//                   SCAN_OUT/30-regime-*.
 //   Part D (gate)   The Models opening re-read card (owner, 2026-12-12) at 390 px with its Details closed: at most
 //                   CARD_WORD_BUDGET words in every state (the sample reply as served, then each state from the demo
 //                   edition's fixed examples, /api/models/opening-read?demoState=), the chart showing the re-read's
 //                   ceiling where the re-read is in charge, and Copy for AI holding the card; SCAN_OUT/28-models-reread-*.
-//   Part E (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
+//   Part E (gate)   The Alerts sheet (owner, 2026-12-12: the Alerts board with iPhone push), opened from the bell at
+//                   390 px on the demo edition's sample (3 sent, 4 held back, push not set up): every card face (rules,
+//                   push row, each alert, the held-back box) at most CARD_WORD_BUDGET words with Details closed; the count
+//                   line, the four missing APNs names and "Push works in the iPhone app"; no word the house rule keeps out
+//                   anywhere in the sheet; the sheet inside the screen with no sideways scroll and no starved text; every
+//                   control at least 44 px; then "Choose levels and limits" opens the picker (6 levels, 3 events, the limit,
+//                   the hours) and a Save on the read-only demo says "Not saved". 1232 px is measured for information.
+//                   SCAN_OUT/30-alerts-*.
+//   Part F (gate)   The Models Game plan (owner, 2026-12-13) on every view and in every state at 390 px (face at most
+//                   CARD_WORD_BUDGET words, the ladders part at most 20, no banned word, Copy for AI), the "Plans vs
+//                   outcome" scorecard with the sample at 390 and 1232 px (at most 40 words, marks drawn, Details with
+//                   every past week and Edit and Delete), and the paste box flow (type, read, confirm, the demo's
+//                   read-only refusal on save, Edit opening the form); SCAN_OUT/29-models-plan-*, -scorecard-*, -paste-*.
+//   Part G (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
-//                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top and scrolled to the
-//                   live section, each under HEAT_PERF.longTaskMs; the tab click to Trade Desk drawn under
+//                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
+//                   and scrolled to the live section (HEAT_PERF.liveLongTaskMs); the tab click to Trade Desk drawn under
 //                   HEAT_PERF.clickMs in each of three cycles. Renders per poll, a CPU profile and the cost of the :has()
-//                   rules are printed, not gated; SCAN_OUT/30-heatseeker-perf.json.
+//                   rules are printed, not gated; SCAN_OUT/31-heatseeker-perf.json.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -69,8 +95,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,D,E").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "E"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -1229,13 +1255,17 @@ async function outlookCards(vp, server, tag, fixture = null, checkTable = false)
         if (el.ownerSVGElement || el.tagName === "svg") continue;
         const t = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim()).map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim();
         if (!t || !vis(el)) continue;
-        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80) });
+        const rr = document.createRange(); rr.selectNodeContents(el);
+        const lines = new Set(Array.from(rr.getClientRects()).filter((x) => x.width > 0 && x.height > 0).map((x) => Math.round(x.top))).size;
+        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80), lines, clipped: el.scrollWidth > el.clientWidth + 1 });
       }
       return { vw: innerWidth, open: root.querySelectorAll('[data-testid^="card-details-body-outlook-"]').length, toggles: root.querySelectorAll('[data-testid^="card-details-toggle-outlook-"]').length, cards, texts, overflowX: document.documentElement.scrollWidth - innerWidth };
     }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
     if (!open.error) {
       open.past = open.cards.filter((c) => c.right > open.vw);
-      open.starved = open.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
+      // Same rule as Part B (review of #352): a short chip on one line at its own width is not starved ("read 1:02 AM ET"
+      // at 79 px); wrapped or cut short is.
+      open.starved = open.texts.filter((x) => isStarvedText(x.width, x.text) && (x.lines > 1 || x.clipped)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
       delete open.texts;
     }
     table.allOpen = open;
@@ -1589,6 +1619,440 @@ if (PARTS.has("C4")) try {
 } catch (e) { failed = true; console.log("FAIL chart insider card: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("C4")) writeFileSync(`${OUT}/29-chart-insiders.json`, JSON.stringify(insRows, null, 1));
 
+// ── Part C6: Chart, the Active Flow section (owner, 2026-12-13) ────────────
+// The section under the chart ([data-section="chart-active-flow"]): four glass cards, each on its own words with its
+// Details closed (at most CARD_WORD_BUDGET, tables and the level boxes marked data-word-budget="data"). Each state comes
+// from the sample edition's fixed examples (GET /api/active-flow?demoState=), passed in place of the section's reply;
+// "failed" answers 500 and must read "not read", never "none". At 390 px: tables inside their card and the screen,
+// scrolling in their own box, first column sticky, last column reachable; strike at least 18 px and expiry at least
+// 16 px; every control at least 44 px; no text element under 80 px wide holding more than 3 words. At 1232 px: the
+// same, no sideways page scroll. Copy for AI (sample, 390 px) holds the four cards. Screenshots: SCAN_OUT/30-chart-flow-*.
+const FLOW_STATES = ["sample", "none", "not_read", "not_scanned", "pending", "stale", "failed"];
+const FLOW_CARDS = ["chart-flow-alerts", "chart-flow-whales", "chart-flow-spreads", "chart-flow-darkpool"];
+const FLOW_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taken|taking|took|will)\b/i;
+async function flowSection(vp, state) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
+  const fx = { applied: false };
+  await guardRoute(ctx, (u) => new URL(u).pathname === "/api/active-flow" && !new URL(u).searchParams.has("demoState"), async (route, req) => {
+    if (state === "failed") { fx.applied = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "active flow read failed (fixture)" }) }); }
+    const sym = new URL(req.url()).searchParams.get("symbol") || "SPY";
+    const r = await route.fetch({ url: `${base}/api/active-flow?symbol=${encodeURIComponent(sym)}&demoState=${state}` });
+    fx.applied = r.ok();
+    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+  });
+  const p = await ctx.newPage();
+  const out = { state, width: vp.width };
+  try {
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "chart");
+    const sec = p.locator('[data-section="chart-active-flow"]').first();
+    await sec.waitFor({ timeout: 60000 });
+    await p.waitForTimeout(1200);
+    await sec.scrollIntoViewIfNeeded().catch(() => {});
+    const m = await sec.evaluate((root, ids) => {
+      const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof x.checkVisibility !== "function" || x.checkVisibility({ visibilityProperty: true })); };
+      const cards = {};
+      for (const id of ids) {
+        const el = root.querySelector(`[data-card="${id}"]`);
+        if (!el) { cards[id] = null; continue; }
+        const parts = [];
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          const e = n.parentElement;
+          if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]') || !shown(e)) continue;
+          if (e.closest("[data-card]") !== el) continue;
+          parts.push(n.textContent);
+        }
+        const cr = el.getBoundingClientRect();
+        const tables = Array.from(el.querySelectorAll('[data-testid$="-box"][data-word-budget="data"]')).filter(shown).map((box) => {
+          const br = box.getBoundingClientRect();
+          const th0 = box.querySelector("th"), td0 = box.querySelector("tbody td");
+          const before = { scrollWidth: box.scrollWidth, clientWidth: box.clientWidth };
+          box.scrollLeft = box.scrollWidth;
+          const ths = box.querySelectorAll("th");
+          const last = ths[ths.length - 1].getBoundingClientRect();
+          // The sticky column must stay at the box's left edge after scrolling.
+          const stickLeft = td0 ? Math.round(td0.getBoundingClientRect().left - br.left) : null;
+          box.scrollLeft = 0;
+          return { id: box.getAttribute("data-testid"), left: Math.round(br.left), right: Math.round(br.right), cardRight: Math.round(cr.right), ...before,
+            lastLeft: Math.round(last.left), lastRight: Math.round(last.right), lastText: ths[ths.length - 1].textContent,
+            sticky: !!th0 && getComputedStyle(th0).position === "sticky" && (!td0 || getComputedStyle(td0).position === "sticky"), stickLeft,
+            rows: box.querySelectorAll("tbody tr").length };
+        });
+        cards[id] = { text: parts.join(" ").replace(/\s+/g, " ").trim(), state: el.getAttribute("data-state"), right: Math.round(cr.right), left: Math.round(cr.left), tables,
+          detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length };
+      }
+      const floor = innerWidth < 1024 ? 44 : 24;
+      const small = Array.from(root.querySelectorAll("button, a")).filter(shown).map((x) => ({ t: (x.textContent || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < floor);
+      // Text elements with their own words: width and text, judged by shared/phoneLayout.ts isStarvedText.
+      const texts = [];
+      for (const e of root.querySelectorAll("*")) {
+        if (!shown(e)) continue;
+        const own = Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim();
+        if (own) texts.push({ text: own, width: Math.round(e.getBoundingClientRect().width) });
+      }
+      const px = (sel) => Array.from(root.querySelectorAll(sel)).filter(shown).map((x) => parseFloat(getComputedStyle(x).fontSize));
+      return { cards, small, texts, strikePx: px('[data-testid="flow-strike"]'), expiryPx: px('[data-testid="flow-expiry"]'),
+        closedRows: root.querySelectorAll('[data-testid="flow-whale-row"][data-status="closed"]').length,
+        unproven: Array.from(root.querySelectorAll('[data-testid="flow-whale-row"][data-proven="0"] [data-testid="flow-pnl"]')).map((x) => x.textContent),
+        levels: root.querySelectorAll('[data-testid="flow-dark-level"]').length,
+        sections: { whales: root.getAttribute("data-whales"), spreads: root.getAttribute("data-spreads"), dark: root.getAttribute("data-dark") },
+        overflowX: document.documentElement.scrollWidth - innerWidth, vw: innerWidth };
+    }, FLOW_CARDS);
+    Object.assign(out, m, { applied: fx.applied });
+    await shoot(p, sec, `${OUT}/30-chart-flow-${state}-${vp.width}.png`).catch(() => {});
+    if (state === "sample" && vp.width === 390) {
+      const btn = p.locator('[data-testid="ai-context-copy-chart"]').first();
+      await btn.click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      out.copy = await p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-chart"]'); return { text: el?.getAttribute("data-ai-copied") || "", path: el?.getAttribute("data-ai-path"), label: (el?.textContent || "").trim() }; }).catch(() => ({ text: "", path: null, label: "" }));
+      // The whales' Details: the rows beyond the five on the face.
+      await p.locator('[data-testid="card-details-toggle-chart-flow-whales"]').click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(400);
+      out.moreRows = await p.locator('[data-testid="flow-whales-more"] tbody tr').count().catch(() => 0);
+      await shoot(p, p.locator('[data-card="chart-flow-whales"]').first(), `${OUT}/30-chart-flow-${state}-${vp.width}-whales-details.png`).catch(() => {});
+    }
+  } catch (e) {
+    out.error = String((e && e.message) || e).split("\n")[0];
+    await p.screenshot({ path: `${OUT}/30-chart-flow-${state}-${vp.width}-error.png`, fullPage: true }).catch(() => {});
+  }
+  await closeCtx(ctx);
+  return out;
+}
+const flowRows = [];
+if (PARTS.has("C6")) try {
+  const want = {
+    sample: { whales: "ok", spreads: "ok", dark: "ok" }, none: { whales: "none", spreads: "none", dark: "ok" },
+    not_read: { whales: "not_read", spreads: "not_read", dark: "not_read" }, not_scanned: { whales: "not_scanned", spreads: "not_read", dark: "ok" },
+    pending: { whales: "ok", spreads: "ok", dark: "ok" }, stale: { whales: "ok", spreads: "ok", dark: "lagged" },
+    failed: { whales: "not_read", spreads: "not_read", dark: "not_read" },
+  };
+  const runs = [...FLOW_STATES.map((s) => [{ width: 390, height: 844 }, s]), [{ width: 1232, height: 900 }, "sample"], [{ width: 1232, height: 900 }, "not_read"]];
+  for (const [vp, st] of runs) {
+    const r = await flowSection(vp, st);
+    flowRows.push({ ...r, texts: undefined, copy: r.copy ? { ...r.copy, text: (r.copy.text || "").slice(0, 200) } : undefined });
+    const gate = true;
+    const label = `chart active flow at ${vp.width}px (${st})`;
+    if (r.error) { console.log(`FAIL ${label}: ${r.error}`); failed = true; continue; }
+    const w = want[st];
+    const stateOk = r.sections.whales === w.whales && r.sections.spreads === w.spreads && r.sections.dark === w.dark && r.applied;
+    // Each card on its own words.
+    let cardsOk = true;
+    for (const id of FLOW_CARDS) {
+      const c = r.cards[id];
+      const words = c ? wordCount(c.text) : 99;
+      const ok = !!c && words <= CARD_WORD_BUDGET && c.detailsOpen === 0 && !FLOW_BANNED.test(c.text);
+      if (!ok) cardsOk = false;
+      console.log(`${ok ? "PASS" : "FAIL"} chart active flow card ${id} at ${vp.width}px (${st}), word budget ${CARD_WORD_BUDGET}, Details closed: ${c ? `${words} words, ${tokenCount(c.text)} tokens, headroom ${CARD_WORD_BUDGET - words}` : "missing"}`);
+      if (c) console.log(`  [${id}] ${c.text.slice(0, 300)}`);
+    }
+    // Tables: inside the card and the screen, own scroll, sticky first column, last column reachable.
+    const tables = FLOW_CARDS.flatMap((id) => r.cards[id]?.tables ?? []);
+    const badT = tables.filter((t) => !(t.left >= 0 && t.right <= t.cardRight + 1 && t.cardRight <= r.vw + 1 && t.sticky && t.lastRight <= t.right + 1 && t.lastLeft >= t.left - 1 && (t.stickLeft == null || Math.abs(t.stickLeft) <= 2)));
+    const starved = r.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${x.text.slice(0, 40)} (${x.width}px)`);
+    const bigOk = r.strikePx.every((x) => x >= 18) && r.expiryPx.every((x) => x >= 16);
+    const ok = cardsOk && stateOk && badT.length === 0 && starved.length === 0 && r.small.length === 0 && r.overflowX <= 0 && bigOk;
+    console.log(`${ok ? "PASS" : gate ? "FAIL" : "INFO"} ${label}: states ${JSON.stringify(r.sections)} (want ${JSON.stringify(w)}, fixture applied ${r.applied}), ${tables.length} tables ${JSON.stringify(tables.map((t) => `${t.id} ${t.rows} rows box ${t.left}-${t.right} card to ${t.cardRight} scrolls ${t.scrollWidth}>${t.clientWidth} last "${t.lastText}" ${t.lastLeft}-${t.lastRight} sticky ${t.sticky} ${t.stickLeft}`))}, strike px ${Math.min(...r.strikePx, 99)}, expiry px ${Math.min(...r.expiryPx, 99)}, under 44 px ${JSON.stringify(r.small)}, starved ${JSON.stringify(starved.slice(0, 5))}, overflowX ${r.overflowX}`);
+    if (!ok) failed = true;
+    if (st === "sample") {
+      const okS = r.closedRows >= 1 && r.unproven.length >= 1 && r.unproven.every((x) => x === "—") && r.levels === 3 && tables.some((t) => t.id === "flow-whales-table-box" && t.rows === 5);
+      console.log(`${okS ? "PASS" : "FAIL"} chart active flow sample rows at ${vp.width}px: ${r.closedRows} closed (grey), unproven P&L ${JSON.stringify(r.unproven)}, ${r.levels} dark pool levels${r.moreRows != null ? `, ${r.moreRows} more whale rows in Details` : ""}`);
+      if (!okS || (r.moreRows != null && r.moreRows < 1)) failed = true;
+    }
+    if (r.copy) {
+      const t = r.copy.text || "";
+      const body = t.split("\n").filter((l) => !/calls no AI, places no orders/.test(l)).join("\n");
+      const bad = body.split("\n").filter((l) => FLOW_BANNED.test(l));
+      const okC = /## Active flow · latest whale alerts · SPY/.test(t) && /## Active flow · whales still open · SPY/.test(t) && /## Active flow · inferred spreads still open · SPY/.test(t) && /## Active flow · dark pool levels \(inferred from off-exchange volume\) · SPY/.test(t)
+        && /Whale: /.test(t) && /Spread: .*inferred spread/.test(t) && /Inferred, not trade prints/.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
+      console.log(`${okC ? "PASS" : "FAIL"} chart active flow Copy for AI at ${vp.width}px: ${t.length} characters, copied by ${r.copy.path ?? "nothing"}, lines with a word the house rule keeps out ${JSON.stringify(bad.slice(0, 3))}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/30-chart-flow-ai-context.txt`, t);
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL chart active flow: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("C6")) writeFileSync(`${OUT}/30-chart-flow.json`, JSON.stringify(flowRows, null, 1));
+
+// ── Part C5: Regime, words per card with every Details closed ─────────────
+// The same rule as Parts C, C2 and C3, for the Regime tab (owner, 2026-12-08; plan section 3.3). Each marked card
+// ([data-card]: the tab headline, this week's read, the four axes, the canary, the thermal map and signed tick volume)
+// is measured on its OWN words (every text node counted once, for the nearest [data-card] around it), with the same
+// word rule (shared/aiContext.ts wordCount); text in no card (the stack's toolbar, the section rows) is printed as
+// "outside". Gate: head at 390 px, as served and in two worst states, each card at most CARD_WORD_BUDGET (40); the
+// headroom left in each worst state is printed (the build aims at about 5 words).
+//   worst         the rotation read from the last session (its read time on another day), 2 symbols not read and 3 stale,
+//                 the size axis not read (partial: 3 of 4 axes); the canary off-session with two canaries not read and
+//                 one diverging; the thermal chain stale, open interest held from the last session and 12 contracts
+//                 unpriced (partial); signed tick volume partial with 3 of the last 15 bars missing volume and the
+//                 cumulative line stopped at a gap.
+//   worst-failed  the rotation, canary, thermal and signed-volume requests all failed (each card says unavailable or
+//                 request failed, never quiet or zero).
+// Each worst state must show its states as chips, kept apart. At 390 px on head every Regime Details is then opened:
+// no card past the screen's edge and no starved text. Before and after: every card group is also measured by its test
+// id, on head and on the base build (origin/main), as served and in the worst state. Copy for AI must hold every card on
+// screen, with no buy, sell, take or will in the cards' own text. SCAN_OUT/30-regime-*.
+const REGIME_ST = { applied: {} };
+function regimeWorst(variant) {
+  return async (ctx) => {
+    const failed = variant === "failed";
+    REGIME_ST.applied = { regime: false, canary: false, thermal: false, ofi: false };
+    const paths = { regime: "/api/regime", canary: "/api/canary", thermal: "/api/heatmap/thermal", ofi: "/api/ofi" };
+    const edit = (key, fn) => guardRoute(ctx, (u) => new URL(u).pathname === paths[key], async (route) => {
+      if (failed) { REGIME_ST.applied[key] = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "internal", message: "request failed (fixture)" }) }); }
+      const r = await route.fetch();
+      let body = null;
+      try { body = await r.json(); } catch { body = null; }
+      if (!r.ok() || !body) return route.fulfill({ response: r });
+      fn(body);
+      return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
+    });
+    const prev = new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    await edit("regime", (d) => {
+      if (!Array.isArray(d.axes)) return;
+      d.capturedAt = Math.floor(Date.parse(`${prev}T21:10:00Z`) / 1000);
+      const a = d.axes.find((x) => x.axis === "size") || d.axes[d.axes.length - 1];
+      a.readings = []; a.direction = 0; a.compositeZ = 0; a.conviction = 0; a.narrative = "Insufficient data.";
+      d.dataState = "partial";
+      d.headline = "No dominant rotation on the measured axes";
+      d.narrative = `No measured axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; ${a.label} could not be measured (missing data).`; // server/regime.ts buildNarrative
+      d.warnings = [...(d.warnings || []), "Symbols with no data: IWO, IWN", `Not refreshed this read (older stored bars used, expected ${day}): SPY ${prev}, TLT ${prev}, HYG ${prev} [price history request failed (fixture)]`];
+      d.missingSymbols = ["IWO", "IWN"];
+      REGIME_ST.applied.regime = true;
+    });
+    await edit("canary", (d) => {
+      if (!Array.isArray(d.canaries) || d.canaries.length < 3) return;
+      d.marketSession = false; d.asOf = `${prev}T21:00:00.000Z`; d.read = "divergence";
+      for (const c of d.canaries.slice(0, 2)) Object.assign(c, { status: "no_data", value: null, d1Pct: null, z: null, riskOffZ: null, diverging: false });
+      d.canaries[2].diverging = true;
+      REGIME_ST.applied.canary = true;
+    });
+    await edit("thermal", (d) => {
+      if (!d.chain || !d.method) return;
+      d.chain.stale = true; d.chain.lastSession = false; d.chain.asOfMs = Date.now() - 17 * 60_000; d.chain.staleReason = "the chain refresh failed, so this copy is 17 minutes old (fixture)";
+      d.oiState = { source: "held", sessionDate: prev, contractsWithOi: 1200, note: `No new open interest until the next session posts it; 1,200 contracts use the open interest Schwab carried on ${prev} (fixture).` };
+      d.method.contractsNoSigma = 12;
+      REGIME_ST.applied.thermal = true;
+    });
+    await edit("ofi", (d) => {
+      if (!Array.isArray(d.bars) || d.bars.length < 15) return;
+      d.dataState = "partial"; d.lastSession = false; d.sessionOpen = true; d.trendComplete = false; d.trendWindowMissingBars = 3; d.volumeMissingBars = 3;
+      d.asOfMs = Date.now() - 60_000; d.dataStateReason = "3 minute bars arrived without volume (fixture)"; d.cumulativeNote = "the 2:41 PM bar had no volume (fixture)";
+      REGIME_ST.applied.ofi = true;
+    });
+  };
+}
+const REGIME_GROUPS = {
+  "tab headline": '[data-testid="headline-regime"]',
+  "this week's read": '[data-testid="card-masthead"], [data-testid="regime-unavailable"]',
+  "axis risk": '[data-testid="axis-card-risk"]',
+  "axis growth": '[data-testid="axis-card-growth"]',
+  "axis cyclical": '[data-testid="axis-card-cyclical"]',
+  "axis size": '[data-testid="axis-card-size"]',
+  "canary": '[data-testid="canary-panel"], [data-testid="canary-error"]',
+  "thermal": '[data-testid="thermal-heatmap"]',
+  "order flow": '[data-testid="ofi-histogram"]',
+  "whole tab": '[role="tabpanel"][data-state="active"]',
+};
+async function regimeCards(vp, server, tag, fixture = null, openAll = false) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
+  if (fixture) await fixture(ctx);
+  const p = await ctx.newPage();
+  await p.goto(`${server}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "regime").catch(() => {});
+  await p.locator('[data-testid="card-masthead"], [data-testid="regime-unavailable"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+  await p.locator('[data-testid="ofi-histogram"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+  await p.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  let m;
+  try {
+    m = await p.evaluate((groups) => {
+      const root = document.querySelector('[role="tabpanel"][data-state="active"]');
+      if (!root) throw new Error(`no Regime tab on the page; it reads: ${(document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 200)}`);
+      const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+      const nodes = (r0) => {
+        const out = [];
+        const tw = document.createTreeWalker(r0, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          const el = n.parentElement;
+          if (!el || !n.textContent.trim()) continue;
+          if (el.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]')) continue;
+          if (!shown(el)) continue;
+          out.push([el, n.textContent]);
+        }
+        return out;
+      };
+      const own = new Map(), order = [];
+      const outside = [];
+      for (const [el, t] of nodes(root)) {
+        const c = el.closest("[data-card]");
+        if (!c || !root.contains(c)) { outside.push(t); continue; }
+        const id = c.getAttribute("data-card");
+        if (!own.has(id)) { own.set(id, []); order.push(id); }
+        own.get(id).push(t);
+      }
+      const cards = order.map((id) => {
+        const el = root.querySelector(`[data-card="${id}"]`);
+        return { id, text: own.get(id).join(" ").replace(/\s+/g, " ").trim(),
+          detailsOpen: el ? el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length : 0,
+          hasDetails: el ? el.querySelectorAll('[data-testid^="card-details-toggle-"]').length : 0 };
+      });
+      const grp = {};
+      for (const [name, sel] of Object.entries(groups)) {
+        const els = Array.from(document.querySelectorAll(sel)).filter(shown);
+        if (!els.length) continue;
+        grp[name] = els.map((e) => nodes(e).map((x) => x[1]).join(" ")).join(" ").replace(/\s+/g, " ").trim();
+      }
+      // Controls on the cards under 44 px tall (the owner's rule on a phone; 24 px from 1024 px, index.css).
+      const floor = innerWidth < 1024 ? 44 : 24;
+      const small = Array.from(root.querySelectorAll("[data-card] button, [data-card] [role='button'], [data-card] summary"))
+        .filter((x) => shown(x) && !x.disabled && x.getBoundingClientRect().height < floor)
+        .map((x) => `${(x.getAttribute("data-testid") || x.textContent || "").trim().slice(0, 40)} ${Math.round(x.getBoundingClientRect().height)}px`);
+      return { cards, outside: outside.join(" ").replace(/\s+/g, " ").trim(), groups: grp, rootText: nodes(root).map((x) => x[1]).join(" "), overflowX: document.documentElement.scrollWidth - innerWidth, small };
+    }, REGIME_GROUPS);
+  } catch (e) {
+    await p.screenshot({ path: `${OUT}/30-regime-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
+    await closeCtx(ctx);
+    throw e;
+  }
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: `${OUT}/30-regime-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
+  let copy = null;
+  const btn = p.locator('[data-testid="ai-context-copy-regime"]').first();
+  if (await btn.count().catch(() => 0)) {
+    await btn.click({ timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    copy = await p.evaluate(async () => {
+      const el = document.querySelector('[data-testid="ai-context-copy-regime"]');
+      let clip = null;
+      try { clip = window.isSecureContext && navigator.clipboard ? await navigator.clipboard.readText() : null; } catch { clip = null; }
+      return { dom: el ? el.getAttribute("data-ai-copied") : null, path: el ? el.getAttribute("data-ai-path") : null, label: el ? el.textContent.trim() : null, clip };
+    }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
+  }
+  // Every Regime card's Details opened at a phone's width (Part B's sweep opens them too; this one is the Regime gate):
+  // no card past the screen's edge and no starved text, with a full-page picture.
+  let allOpen = null;
+  if (openAll) {
+    for (let k = 0; k < 12; k++) {
+      const closedT = p.locator('[role="tabpanel"][data-state="active"] [data-testid^="card-details-toggle-"][aria-expanded="false"]').first();
+      if (!(await closedT.count().catch(() => 0))) break;
+      await closedT.click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(300);
+    }
+    await p.waitForTimeout(800);
+    allOpen = await p.evaluate(() => {
+      const root = document.querySelector('[role="tabpanel"][data-state="active"]');
+      const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+      const cards = Array.from(root.querySelectorAll("[data-card]")).map((el) => ({ id: el.getAttribute("data-card"), right: Math.round(el.getBoundingClientRect().right) }));
+      const texts = [];
+      for (const el of Array.from(root.querySelectorAll("[data-testid^='card-details-body-'] *, [data-testid^='card-details-body-']"))) {
+        if (el.ownerSVGElement || el.tagName === "svg") continue;
+        const t = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim()).map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim();
+        if (!t || !vis(el)) continue;
+        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80) });
+      }
+      return { vw: innerWidth, open: root.querySelectorAll('[data-testid^="card-details-body-"]').length, toggles: root.querySelectorAll('[data-testid^="card-details-toggle-"]').length, cards, texts, overflowX: document.documentElement.scrollWidth - innerWidth };
+    }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
+    if (!allOpen.error) {
+      allOpen.past = allOpen.cards.filter((c) => c.right > allOpen.vw);
+      allOpen.starved = allOpen.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
+      delete allOpen.texts;
+    }
+    await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+    await p.screenshot({ path: `${OUT}/30-regime-${vp.width}${tag}-all-open.png`, fullPage: true }).catch(() => {});
+  }
+  await closeCtx(ctx);
+  const rows = m.cards.map((c) => ({ id: c.id, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
+  const groups = Object.fromEntries(Object.entries(m.groups).map(([k, t]) => [k, { words: wordCount(t), text: t.slice(0, 300) }]));
+  return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, tabWords: wordCount(m.rootText), groups, overflowX: m.overflowX, small: m.small, copy, allOpen };
+}
+// The title each card is copied under (RegimePanel.tsx, CanaryStrip.tsx, ThermalHeatmap.tsx, OfiHistogram.tsx,
+// TabHeadline.tsx): a card on screen must be in the copied text.
+const REGIME_TITLES = { "regime-headline": /^## Tab headline$/m, "regime-read": /^## This week's read$/m, "regime-canary": /^## Canary \(cross-asset\)$/m, "regime-thermal": /^## Thermal dealer exposure map$/m, "order-flow": /^## Signed tick volume \(order flow\)$/m };
+const regimeTitle = (id) => REGIME_TITLES[id] ?? (id.startsWith("regime-axis-") ? /^## Axis: /m : null);
+const REGIME_BANNED = /\b(buy|sell|take|will)\b/i;
+const regimeRows = {};
+if (PARTS.has("C5")) try {
+  const runs = [[{ width: 390, height: 844 }, base, "", null, true], [{ width: 1232, height: 800 }, base, ""],
+    [{ width: 390, height: 844 }, base, "-worst", regimeWorst("stale")], [{ width: 390, height: 844 }, base, "-worst-failed", regimeWorst("failed")]];
+  if (process.env.BASE_DEMO) runs.push([{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base"], [{ width: 390, height: 844 }, process.env.BASE_DEMO, "-base-worst", regimeWorst("stale")]);
+  for (const [vp, server, tag, fixture, openAll] of runs) {
+    let r;
+    const isBase = tag.startsWith("-base");
+    try { r = await regimeCards(vp, server, tag, fixture ?? null, !!openAll); }
+    catch (e) { console.log(`${isBase ? "INFO" : "FAIL"} regime card words at ${vp.width}px${tag}: ` + String((e && e.message) || e).split("\n")[0]); if (!isBase) failed = true; continue; }
+    const applied = fixture ? { ...REGIME_ST.applied } : null;
+    regimeRows[`${vp.width}${tag}`] = { ...r, applied };
+    const over = isBase ? [] : r.rows.filter((x) => x.words > CARD_WORD_BUDGET);
+    const openD = r.rows.filter((x) => x.detailsOpen > 0);
+    const gate = !isBase && vp.width === 390;
+    const ids = new Set(r.rows.map((x) => x.id));
+    const core = tag === "-worst-failed" ? ["regime-read", "regime-canary", "regime-thermal", "order-flow"]
+      : ["regime-headline", "regime-read", "regime-axis-risk", "regime-axis-growth", "regime-axis-cyclical", "regime-axis-size", "regime-canary", "regime-thermal", "order-flow"];
+    const missingCore = isBase ? [] : core.filter((id) => !ids.has(id));
+    const text = (id) => (r.rows.find((x) => x.id === id) || { text: "" }).text;
+    // Each worst state shows its states as chips, kept apart (not read, stale, partial, closed, unavailable).
+    const want = isBase ? [] : tag === "-worst" ? [["regime-read", /partial: 3 of 4 axes/], ["regime-read", /stale: 3 symbols/], ["regime-read", /not read: 2 symbols/], ["regime-read", /read 4:10 PM ET on [A-Z][a-z]{2} \d{1,2}, \d{4}/],
+        ["regime-axis-size", /not read/i], ["regime-canary", /not read/], ["regime-canary", /outside regular hours/], ["regime-canary", / on [A-Z][a-z]{2} \d{1,2}, \d{4}/],
+        ["regime-thermal", /stale/i], ["regime-thermal", /OI held from [A-Z][a-z]{2} \d{1,2}, \d{4}/], ["regime-thermal", /partial: 12 unpriced/],
+        ["order-flow", /partial/i], ["order-flow", /trend withheld: 3 of last 15 bars/], ["order-flow", /line stops at a gap/]]
+      : tag === "-worst-failed" ? [["regime-read", /unavailable/], ["regime-canary", /unavailable/], ["regime-thermal", /unavailable/], ["order-flow", /request failed/i]]
+      : [["regime-read", /read \d{1,2}:\d{2} [AP]M ET/], ["regime-thermal", /12 nearest expiries/]]; // shared/regimeCompact.ts THERMAL_BASIS_CHIP
+    const missingState = want.filter(([id, re]) => !re.test(text(id))).map(([id, re]) => `${id} ${re}`);
+    // Never "balanced" for an axis that was not read (worst): the size axis says not read.
+    const balancedNotRead = tag === "-worst" && /Balanced/i.test(text("regime-axis-size"));
+    const banned = isBase ? [] : r.rows.filter((x) => REGIME_BANNED.test(x.text)).map((x) => x.id);
+    const fixtureOk = !fixture || Object.values(REGIME_ST.applied).every(Boolean);
+    const smallOk = isBase || vp.width >= 1024 || r.small.length === 0;
+    const ok = isBase || (missingCore.length === 0 && missingState.length === 0 && !balancedNotRead && banned.length === 0 && r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && fixtureOk && smallOk);
+    const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
+    const least = r.rows.length ? Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words)) : null;
+    const worstHead = tag.startsWith("-worst") ? `, least headroom ${least} words (fixture applied ${JSON.stringify(REGIME_ST.applied)})` : `, least headroom ${least} words`;
+    console.log(`${label} regime card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.tabWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}, under 44 px ${JSON.stringify(r.small)}${worstHead}`);
+    if (!isBase && least != null && least < 5) console.log(`  NOTE least headroom under 5 words at ${vp.width}px${tag}`);
+    if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
+    if (missingState.length) console.log(`  missing state chips at ${vp.width}px${tag}: ${missingState.join("; ")}`);
+    if (balancedNotRead) console.log(`  the size axis was not read but reads Balanced at ${vp.width}px${tag}`);
+    if (banned.length) console.log(`  buy, sell, take or will on screen in: ${banned.join(", ")}`);
+    if (tag.startsWith("-worst")) {
+      const at = r.copy?.dom || "";
+      const bannedW = at.slice(at.indexOf("Tab: Regime.")).match(new RegExp(REGIME_BANNED.source, "gi")) || [];
+      const okW = at.length > 200 && /Tab: Regime\./.test(at) && bannedW.length === 0;
+      console.log(`${okW ? "PASS" : "FAIL"} regime Copy for AI at ${vp.width}px${tag}: ${at.length} characters, ${(at.match(/^## /gm) || []).length} cards, buy/sell/take/will ${JSON.stringify(bannedW)}`);
+      if (!okW) failed = true;
+      writeFileSync(`${OUT}/30-regime-ai-context${tag}.txt`, at);
+    }
+    if (!isBase) for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  headroom ${String(CARD_WORD_BUDGET - x.words).padStart(3)}  ${x.hasDetails ? "Details" : "no Details"}  [${x.id}] ${x.text.slice(0, 220)}`);
+    console.log(`  outside cards: ${r.outside.words} words: ${r.outside.text.slice(0, 240)}`);
+    for (const [k, g] of Object.entries(r.groups)) console.log(`  group ${String(g.words).padStart(4)} words  [${k}] ${g.text.slice(0, 140)}`);
+    if (gate && !ok) failed = true;
+    if (r.allOpen) {
+      const ao = r.allOpen;
+      const okOpen = !ao.error && ao.open === ao.toggles && ao.toggles >= 8 && ao.past.length === 0 && ao.starved.length === 0 && ao.overflowX <= 0;
+      console.log(`${okOpen ? "PASS" : "FAIL"} regime every Details open at ${vp.width}px${tag}: ${JSON.stringify(ao)}`);
+      if (!okOpen) failed = true;
+    }
+    if (!tag && vp.width === 390) {
+      const t = r.copy?.dom || "";
+      const missing = [...new Set(r.rows.map((x) => x.id))].filter((id) => { const re = regimeTitle(id); return !re || !re.test(t); });
+      const axisCards = r.rows.filter((x) => x.id.startsWith("regime-axis-")).length;
+      const axisCopied = (t.match(/^## Axis: /gm) || []).length;
+      const cardsText = t.slice(t.indexOf("Tab: Regime."));
+      const bannedAi = (cardsText.match(new RegExp(REGIME_BANNED.source, "gi")) || []);
+      const c = r.copy || {};
+      const clipOk = c.clip == null || c.clip === t;
+      const okC = t.length > 500 && missing.length === 0 && axisCopied >= axisCards && bannedAi.length === 0 && /Details \(closed on screen\):/.test(t) && /calls no AI/.test(t) && /Tab: Regime\./.test(t) && /## Not read on this screen/.test(t) && (c.path === "clipboard" || c.path === "copy-command") && clipOk;
+      console.log(`${okC ? "PASS" : "FAIL"} regime Copy for AI at 390px: ${t.length} characters, ${(t.match(/^## /gm) || []).length} cards (${axisCopied} axes for ${axisCards} on screen), missing ${JSON.stringify(missing)}, buy/sell/take/will ${JSON.stringify(bannedAi)}, copied by ${c.path ?? "nothing"} (button reads "${c.label ?? ""}"), clipboard ${c.clip == null ? "not readable here" : c.clip === t ? "holds the same text" : "differs"}${c.error ? `, error ${c.error}` : ""}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/30-regime-ai-context.txt`, t);
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL regime card words: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("C5")) writeFileSync(`${OUT}/30-regime-words.json`, JSON.stringify(regimeRows, null, 1));
+
 // ── Part D: the Models opening re-read card (owner, 2026-12-12) ────────────
 // The 0DTE opening re-read on the Models tab's Today view (shared/openingRead.ts). The card's own words at 390 px
 // with its Details closed, at most CARD_WORD_BUDGET (40), in every state: the sample server's own reply at whatever
@@ -1679,7 +2143,314 @@ if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s =
 }
 if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.stringify(readRows, null, 1));
 
-// ── Part E: Heatseeker in the session, 390 px, CPU 4x slower ──────────────
+// ── Part E: the Alerts sheet (owner, 2026-12-12) ───────────────────────────
+// Opened from the bell on the sample edition. Each face marked data-alert-card (the rules card, the push row, each
+// alert card, the held-back box) is counted on its own with Details closed, as Parts C to D count cards. The house
+// rule on alert words (shared/levelAlertWords.ts ALERT_BANNED, kept in step here) is applied to every word in the
+// sheet, open and closed. Screenshots: the sheet at the top and scrolled to the end, and the picker.
+const ALERTS_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taking|took|will|won't|should|hurry|urgent|streaks?|miss|act now|last chance|opportunity|profit|guaranteed?)\b/i;
+async function alertsSheet(vp) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  const out = { width: vp.width };
+  try {
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await p.locator('[data-testid="button-alerts"]').first().click({ timeout: 15000 });
+    const sheet = p.locator('[data-testid="alerts-sheet"]');
+    await sheet.waitFor({ timeout: 15000 });
+    await p.waitForFunction(() => { const t = document.querySelector('[data-testid="alerts-count"]')?.textContent || ""; return /^Sent \d/.test(t) || t === "Not read"; }, null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(900); // the slide-in animation
+    const m = await sheet.evaluate((el) => {
+      const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof x.checkVisibility !== "function" || x.checkVisibility({ visibilityProperty: true })); };
+      const textOf = (root) => {
+        const parts = [];
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          const e = n.parentElement;
+          if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, script, style, [aria-hidden="true"], .sr-only') || !shown(e)) continue;
+          parts.push(n.textContent);
+        }
+        return parts.join(" ").replace(/\s+/g, " ").trim();
+      };
+      const cards = Array.from(el.querySelectorAll("[data-alert-card]")).map((c) => ({ kind: c.getAttribute("data-alert-card"), text: textOf(c), right: Math.round(c.getBoundingClientRect().right) }));
+      // Starved text: an element under 80 px wide holding more than 3 words (shared/phoneLayout.ts isStarvedText).
+      const texts = [];
+      for (const x of Array.from(el.querySelectorAll("*"))) {
+        if (!shown(x) || x.closest("svg")) continue;
+        const own = Array.from(x.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").trim();
+        if (own) texts.push({ width: x.getBoundingClientRect().width, text: own });
+      }
+      const floor = innerWidth < 1024 ? 44 : 24;
+      const small = Array.from(el.querySelectorAll("button, a, select")).filter(shown).map((x) => ({ t: (x.textContent || x.getAttribute("aria-label") || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < floor);
+      const r = el.getBoundingClientRect();
+      return {
+        cards, texts, small, all: textOf(el), left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth,
+        sheetOverflowX: el.scrollWidth - el.clientWidth, docOverflowX: document.documentElement.scrollWidth - innerWidth,
+        count: el.querySelector('[data-testid="alerts-count"]')?.textContent || "",
+        pushState: el.querySelector('[data-testid="alerts-push"]')?.getAttribute("data-push-state") || "",
+        pushLine: el.querySelector('[data-testid="alerts-push-line"]')?.textContent || "",
+        held: el.querySelector('[data-testid="alerts-held"]')?.textContent || "",
+        chips: el.querySelectorAll('[data-testid="alerts-chips"] > span').length,
+        sent: el.querySelectorAll('[data-alert-card="sent"]').length,
+      };
+    });
+    Object.assign(out, m);
+    out.starved = m.texts.filter((t) => isStarvedText(t.width, t.text)).map((t) => `${Math.round(t.width)}px "${t.text.slice(0, 40)}"`);
+    delete out.texts;
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}.png` }).catch(() => {});
+    // Every Details and the held list opened: the words behind them follow the house rule too.
+    for (const sel of ['[data-testid="alert-card-details-toggle"]', '[data-testid="alerts-held-toggle"]', '[data-testid="alerts-desk-toggle"]']) {
+      for (const btn of await sheet.locator(sel).all()) await btn.click({ timeout: 3000 }).catch(() => {});
+    }
+    await p.waitForTimeout(300);
+    out.allOpen = await sheet.evaluate((el) => el.innerText.replace(/\s+/g, " "));
+    await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await p.waitForTimeout(300);
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}-end.png` }).catch(() => {});
+    // The picker.
+    await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await p.locator('[data-testid="alerts-choose"]').click({ timeout: 5000 });
+    await p.locator('[data-testid="alerts-picker"]').waitFor({ timeout: 10000 });
+    await sheet.evaluate((el) => { el.scrollTop = 0; });
+    await p.waitForTimeout(300);
+    out.picker = await sheet.evaluate((el) => ({
+      levels: el.querySelectorAll('[data-testid^="picker-level-"]').length,
+      events: el.querySelectorAll('[data-testid^="picker-event-"]').length,
+      limit: el.querySelector('[data-testid="picker-limit"]')?.textContent || "",
+      from: el.querySelector('[data-testid="picker-from"]')?.selectedOptions?.[0]?.textContent || "",
+      to: el.querySelector('[data-testid="picker-to"]')?.selectedOptions?.[0]?.textContent || "",
+      small: Array.from(el.querySelectorAll('[data-testid="alerts-picker"] button, [data-testid="alerts-picker"] select')).map((x) => Math.round(x.getBoundingClientRect().height)).filter((h) => h < (innerWidth < 1024 ? 44 : 24)).length,
+      overflowX: el.scrollWidth - el.clientWidth,
+      text: el.innerText.replace(/\s+/g, " "),
+    }));
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}-picker.png` }).catch(() => {});
+    // A save on the read-only demo must say it was not saved, never pass silently.
+    await p.locator('[data-testid="picker-level-magnet"]').click({ timeout: 5000 });
+    await p.locator('[data-testid="picker-save"]').click({ timeout: 5000 });
+    await p.locator('[data-testid="picker-error"]').waitFor({ timeout: 10000 }).catch(() => {});
+    out.saveError = await p.locator('[data-testid="picker-error"]').textContent().catch(() => "");
+    await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}-picker-end.png` }).catch(() => {});
+  } catch (e) {
+    out.error = String((e && e.message) || e).split("\n")[0];
+    await p.screenshot({ path: `${OUT}/30-alerts-${vp.width}-error.png`, fullPage: true }).catch(() => {});
+  }
+  await closeCtx(ctx);
+  return out;
+}
+const alertRows = [];
+if (PARTS.has("E")) try {
+  for (const vp of [{ width: 390, height: 844 }, { width: 1232, height: 800 }]) {
+    const r = await alertsSheet(vp);
+    alertRows.push({ ...r, all: (r.all || "").slice(0, 2000), allOpen: (r.allOpen || "").slice(0, 4000) });
+    const gate = vp.width === 390;
+    const over = (r.cards || []).filter((c) => wordCount(c.text) > CARD_WORD_BUDGET);
+    const okWords = !r.error && (r.cards || []).length >= 5 && over.length === 0;
+    console.log(`${okWords ? "PASS" : gate ? "FAIL" : "INFO"} alerts sheet words at ${vp.width}px, word budget ${CARD_WORD_BUDGET}, Details closed: ${(r.cards || []).map((c) => `${c.kind} ${wordCount(c.text)}`).join(", ") || "no cards"}${r.error ? `, error ${r.error}` : ""}`);
+    for (const c of r.cards || []) console.log(`  [alerts ${c.kind}] ${c.text.slice(0, 240)}`);
+    if (gate && !okWords) failed = true;
+    const banned = [...new Set(((r.allOpen || "") + " " + (r.all || "") + " " + (r.picker?.text || "")).match(new RegExp(ALERTS_BANNED.source, "gi")) || [])];
+    const okText = !r.error && /^Sent \d+ of \d+ (today|on [A-Z][a-z]{2} \d{1,2}, \d{4})$/.test(r.count) && r.sent >= 3 && /^Held back · \d+/.test(r.held) && r.chips >= 6
+      && r.pushState === "browser" && r.pushLine.includes("Push works in the iPhone app.") && ["APNS_KEY_P8", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_BUNDLE_ID"].every((n) => r.pushLine.includes(n)) && banned.length === 0;
+    console.log(`${okText ? "PASS" : gate ? "FAIL" : "INFO"} alerts sheet text at ${vp.width}px: count "${r.count}", ${r.sent} sent cards, held "${(r.held || "").slice(0, 60)}", ${r.chips} chips, push ${r.pushState} "${(r.pushLine || "").slice(0, 160)}", words the house rule keeps out ${JSON.stringify(banned)}`);
+    if (gate && !okText) failed = true;
+    const okLayout = !r.error && r.left >= 0 && r.right <= r.vw + 1 && r.sheetOverflowX <= 0 && r.docOverflowX <= 0 && (r.small || []).length === 0 && (r.starved || []).length === 0 && (r.cards || []).every((c) => c.right <= r.vw + 1);
+    console.log(`${okLayout ? "PASS" : gate ? "FAIL" : "INFO"} alerts sheet layout at ${vp.width}px: sheet ${r.left}-${r.right} (screen ${r.vw}), sideways scroll ${r.sheetOverflowX} in the sheet and ${r.docOverflowX} on the page, under ${vp.width < 1024 ? 44 : 24} px ${JSON.stringify(r.small ?? [])}, starved ${JSON.stringify(r.starved ?? [])}`);
+    if (gate && !okLayout) failed = true;
+    const pk = r.picker || {};
+    const okPicker = !r.error && pk.levels === 6 && pk.events === 3 && /^\d+$/.test(pk.limit || "") && /AM|PM/.test(pk.from || "") && /AM|PM/.test(pk.to || "") && pk.small === 0 && pk.overflowX <= 0 && /^Not saved: /.test(r.saveError || "");
+    console.log(`${okPicker ? "PASS" : gate ? "FAIL" : "INFO"} alerts picker at ${vp.width}px: ${pk.levels ?? "?"} levels, ${pk.events ?? "?"} events, limit ${pk.limit ?? "?"}, hours ${pk.from ?? "?"} to ${pk.to ?? "?"}, controls under the floor ${pk.small ?? "?"}, sideways scroll ${pk.overflowX ?? "?"}, save on the read-only demo "${(r.saveError || "").slice(0, 120)}"`);
+    if (gate && !okPicker) failed = true;
+  }
+} catch (e) { failed = true; console.log("FAIL alerts sheet: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("E")) writeFileSync(`${OUT}/30-alerts.json`, JSON.stringify(alertRows, null, 1));
+// ── Part F: the Models Game plan, the plan scorecard and the paste box (owner, 2026-12-13) ──────────────────────
+// The Game plan card on each view (shared/gamePlan.ts) at 390 px with its Details closed: the face at most
+// CARD_WORD_BUDGET (40) words and the ladders part (data-word-budget="ladders") at most 20, in the sample server's
+// own reply for every view and in each state from the demo edition's fixed examples (/api/models/game-plan?demoState=),
+// passed in place of the card's reply; no banned word; Copy for AI holding the card. The "Plans vs outcome" card
+// (shared/planScorecard.ts) with the sample scorecard (/api/models/plan-scorecard?demoState=sample): at most 40 words
+// with the paste box closed, the latest week side by side with its marks drawn. The paste box: his example typed in,
+// "Read it" shows what was read in the app's words, "Save" answers the demo's read-only refusal, and Edit from the
+// Details opens the form with the plan's text. Screenshots: SCAN_OUT/29-models-plan-*, 29-models-scorecard-*,
+// 29-models-paste-*.
+const PLAN_BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|target|targets|bias|respect|respects)\b/i;
+const SPECTR_TEXT = `SPECTR SPX WEEKLY GAME PLAN · DEC 14–18
+Friday close 7,066 · VIX 23.25
+Bias: higher into Friday. Low most likely Monday near 7,023, high most likely Friday near 7,212.
+Hold: 7,023
+Target: 7,212
+Weekly close: 7,187 if 7,023 holds, 6,883 if it doesn't
+Breakout: weekly close above 7,195 opens 7,272
+Breakdown: daily close below 6,883 opens 6,821
+Upside: 7,098 → 7,128 → 7,171 → 7,212 → 7,238 → 7,272 → 7,300
+Downside: 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,775 → 6,752
+Expected range: 6,950–7,203 (50% odds) · 6,848–7,291 (25% odds)
+Friday opex: put wall 7,000 · call wall 7,400 · max pain 7,350
+Dealers are short this week. Hedging flows can speed up moves both ways, so respect the hold line.`;
+const planRows = {};
+async function planPage(vp, { view, planState = null, sample = false }) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  if (planState) await ctx.route((u) => u.pathname === "/api/models/game-plan" && !u.searchParams.has("demoState"), async (route, request) => {
+    const v = new URL(request.url()).searchParams.get("view") || view;
+    const r = await route.fetch({ url: `${base}/api/models/game-plan?view=${v}&demoState=${planState}` });
+    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+  });
+  if (sample) await ctx.route((u) => u.pathname === "/api/models/plan-scorecard" && !u.searchParams.has("demoState"), async (route, request) => {
+    const v = new URL(request.url()).searchParams.get("view") || view;
+    const r = await route.fetch({ url: `${base}/api/models/plan-scorecard?view=${v}&demoState=sample` });
+    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+  });
+  const p = await ctx.newPage();
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "models");
+  await p.locator(`[data-testid="btn-horizon-${view}"]`).first().click({ timeout: 15000 }).catch(() => {});
+  const card = p.locator('[data-testid="models-game-plan"]').first();
+  await card.waitFor({ timeout: 60000 });
+  await p.waitForFunction((v) => { const c = document.querySelector('[data-testid="models-game-plan"]'); return c && c.getAttribute("data-view") === v && !/^(loading)$/.test(c.getAttribute("data-state") || ""); }, view, { timeout: 90000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  return { ctx, p, card };
+}
+async function cardWords(p, testid) {
+  return p.evaluate((tid) => {
+    const c = document.querySelector(`[data-testid="${tid}"]`);
+    if (!c) return null;
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const face = [], ladders = [];
+    const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !n.textContent.trim()) continue;
+      if (el.closest('svg, canvas, script, style, [aria-hidden="true"]')) continue;
+      if (!shown(el)) continue;
+      (el.closest('[data-word-budget="ladders"]') ? ladders : face).push(n.textContent);
+    }
+    return {
+      face: face.join(" ").replace(/\s+/g, " ").trim(), ladders: ladders.join(" ").replace(/\s+/g, " ").trim(),
+      state: c.getAttribute("data-state"), view: c.getAttribute("data-view"), fixture: c.getAttribute("data-fixture"),
+      detailsOpen: c.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length, hasDetails: c.querySelectorAll('[data-testid^="card-details-toggle-"]').length,
+      marks: c.querySelectorAll("svg[data-mark]").length, overflowX: document.documentElement.scrollWidth - innerWidth,
+    };
+  }, testid);
+}
+async function copyForAi(p) {
+  const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
+  if (!(await btn.count().catch(() => 0))) return null;
+  await btn.click({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  return p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-models"]'); return el ? { text: el.getAttribute("data-ai-copied"), path: el.getAttribute("data-ai-path") } : null; }).catch(() => null);
+}
+const PLAN_CASES = [
+  ...["daily", "weekly", "monthly", "quarterly"].map((view) => ({ view, planState: null, widths: [390] })),
+  ...["ok", "partial", "last_session", "closed", "stale", "not_read"].map((s) => ({ view: "weekly", planState: s, widths: s === "ok" ? [390, 1232] : [390] })),
+  { view: "daily", planState: "last_session", widths: [390] },
+];
+if (PARTS.has("F")) for (const c of PLAN_CASES) for (const width of c.widths) {
+  const label = `models game plan at ${width}px (${c.view}, ${c.planState ?? "sample"})`;
+  try {
+    const { ctx, p, card } = await planPage({ width, height: width < 768 ? 844 : 900 }, { view: c.view, planState: c.planState });
+    const m = await cardWords(p, "models-game-plan");
+    const fw = wordCount(m.face), lw = wordCount(m.ladders);
+    const want = c.planState ?? null;
+    const ok = m && fw <= CARD_WORD_BUDGET && lw <= 20 && m.detailsOpen === 0 && m.hasDetails >= 1 && m.overflowX <= 0 && m.view === c.view && (want == null || m.state === want) && !PLAN_BANNED.test(`${m.face} ${m.ladders}`);
+    await shoot(p, card, `${OUT}/29-models-plan-${c.view}-${c.planState ?? "sample"}-${width}.png`).catch(() => {});
+    planRows[`${width}-${c.view}-${c.planState ?? "sample"}`] = { ...m, words: fw, ladderWords: lw };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: face ${fw} words (headroom ${CARD_WORD_BUDGET - fw}), ladders ${lw} words, state ${m.state}${want ? ` (want ${want})` : ""}, view ${m.view}, Details open ${m.detailsOpen}, overflowX ${m.overflowX}`);
+    console.log(`  ${m.face.slice(0, 420)}`);
+    console.log(`  ladders: ${m.ladders.slice(0, 200)}`);
+    if (!ok) failed = true;
+    if (width === 390 && c.view === "weekly" && c.planState === "ok") {
+      const copy = await copyForAi(p);
+      const t = copy?.text || "";
+      // Only the Game plan's own section is checked for the house words (the tab's other cards are not this card).
+      const sec = (t.split(/\n(?=## )/).find((x) => x.startsWith("## Game plan (Week)")) || "");
+      const okC = sec.length > 0 && /Odds bands, option-priced/.test(sec) && /No conditional close/.test(sec) && !PLAN_BANNED.test(sec) && (copy?.path === "clipboard" || copy?.path === "copy-command");
+      console.log(`${okC ? "PASS" : "FAIL"} models game plan Copy for AI at 390px: ${t.length} characters, copied by ${copy?.path ?? "nothing"}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/29-models-plan-ai-context.txt`, t);
+    }
+    await ctx.close();
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+// The scorecard, the sample: the latest week side by side.
+if (PARTS.has("F")) for (const width of [390, 1232]) {
+  const label = `models plan scorecard at ${width}px (sample)`;
+  try {
+    const { ctx, p } = await planPage({ width, height: width < 768 ? 844 : 900 }, { view: "weekly", planState: "ok", sample: true });
+    const card = p.locator('[data-testid="models-plan-scorecard"]').first();
+    await card.waitFor({ timeout: 60000 });
+    await p.waitForFunction(() => { const c = document.querySelector('[data-testid="models-plan-scorecard"]'); return c && c.getAttribute("data-fixture") === "sample"; }, null, { timeout: 45000 }).catch(() => {});
+    const m = await cardWords(p, "models-plan-scorecard");
+    const w = wordCount(m.face);
+    const names = await p.locator('[data-testid="scorecard-name"]').allInnerTexts().catch(() => []);
+    const ok = w <= CARD_WORD_BUDGET && m.detailsOpen === 0 && m.hasDetails >= 1 && m.overflowX <= 0 && m.marks >= 4 && names.join(",").toUpperCase() === "OURS,SPECTR" && /Hold held, all weeks: \d+\/\d+ · \d+\/\d+/.test(m.face) && !PLAN_BANNED.test(m.face);
+    await shoot(p, card, `${OUT}/29-models-scorecard-${width}.png`).catch(() => {});
+    planRows[`${width}-scorecard`] = { ...m, words: w, names };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${w} words (headroom ${CARD_WORD_BUDGET - w}), columns ${names.join(" | ")}, marks drawn ${m.marks}, Details open ${m.detailsOpen}, overflowX ${m.overflowX}`);
+    console.log(`  ${m.face.slice(0, 420)}`);
+    if (!ok) failed = true;
+    if (width === 390) {
+      // The Details: every past week and the pasted plans with Edit and Delete.
+      await p.locator('[data-testid="card-details-toggle-models-plan-scorecard-weekly"]').click({ timeout: 5000 });
+      await p.waitForTimeout(500);
+      const det = await p.evaluate(() => {
+        const d = document.querySelector('[data-testid="card-details-body-models-plan-scorecard-weekly"]');
+        return { text: d ? (d.textContent || "").replace(/\s+/g, " ") : "", edits: document.querySelectorAll('[data-testid^="outside-plan-edit-"]').length, deletes: document.querySelectorAll('[data-testid^="outside-plan-delete-"]').length };
+      });
+      await shoot(p, card, `${OUT}/29-models-scorecard-details-390.png`).catch(() => {});
+      const okD = /Week of Dec 7–11, 2026: high/.test(det.text) && det.edits >= 1 && det.deletes >= 1 && !PLAN_BANNED.test(det.text) && !/respect the hold line/.test(det.text);
+      console.log(`${okD ? "PASS" : "FAIL"} models plan scorecard Details at 390px: ${det.text.length} characters, ${det.edits} Edit and ${det.deletes} Delete buttons`);
+      if (!okD) failed = true;
+      // Edit opens the form with the plan's own text.
+      await p.locator('[data-testid^="outside-plan-edit-"]').first().click({ timeout: 5000 });
+      const ta = p.locator('[data-testid="outside-plan-text"]').first();
+      await ta.waitFor({ timeout: 10000 });
+      const val = await ta.inputValue();
+      const src = await p.locator('[data-testid="outside-plan-source"]').first().inputValue();
+      const okE = /Hold: 7,023/.test(val) && src === "SPECTR";
+      console.log(`${okE ? "PASS" : "FAIL"} models outside plan edit at 390px: the form opened with ${val.length} characters of text, source ${src}`);
+      if (!okE) failed = true;
+      await p.locator('[data-testid="outside-plan-cancel"]').click({ timeout: 5000 }).catch(() => {});
+    }
+    await ctx.close();
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+// The paste box: type, read, confirm, save (the demo refuses the save: read-only).
+if (PARTS.has("F")) try {
+  const label = "models outside plan paste at 390px";
+  const { ctx, p } = await planPage({ width: 390, height: 844 }, { view: "weekly" });
+  const card = p.locator('[data-testid="models-plan-scorecard"]').first();
+  await card.waitFor({ timeout: 60000 });
+  await p.locator('[data-testid="outside-plan-open"]').click({ timeout: 10000 });
+  await p.locator('[data-testid="outside-plan-source"]').fill("SPECTR");
+  await p.locator('[data-testid="outside-plan-text"]').fill(SPECTR_TEXT);
+  await shoot(p, card, `${OUT}/29-models-paste-1-typed-390.png`).catch(() => {});
+  await p.locator('[data-testid="outside-plan-read"]').click({ timeout: 5000 });
+  const parsed = p.locator('[data-testid="outside-plan-parsed"]').first();
+  await parsed.waitFor({ timeout: 20000 });
+  const lines = await parsed.locator("li").allInnerTexts();
+  const head = await parsed.locator("p").first().innerText();
+  const okRead = (await parsed.getAttribute("data-ok")) === "1" && lines.includes("Hold line 7,023") && lines.includes("Range 6,950 to 7,203 (stated odds 50%)") && lines.includes("Breakout 7,195 (weekly close), next 7,272") && /week of Dec 14–18, 2026/.test(head) && !lines.some((l) => PLAN_BANNED.test(l));
+  await shoot(p, card, `${OUT}/29-models-paste-2-read-390.png`).catch(() => {});
+  console.log(`${okRead ? "PASS" : "FAIL"} ${label}: read ${lines.length} lines (${head}); ${lines.slice(0, 6).join(" | ")}`);
+  if (!okRead) failed = true;
+  await p.locator('[data-testid="outside-plan-save"]').click({ timeout: 5000 });
+  const msg = p.locator('[data-testid="outside-plan-message"]').first();
+  await msg.waitFor({ timeout: 15000 });
+  const said = await msg.innerText();
+  const okSave = /^Not saved: .*read-only demo/i.test(said);
+  await shoot(p, card, `${OUT}/29-models-paste-3-save-390.png`).catch(() => {});
+  console.log(`${okSave ? "PASS" : "FAIL"} models outside plan save at 390px (demo refuses writes): "${said}"`);
+  if (!okSave) failed = true;
+  const ow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  console.log(`${ow <= 0 ? "PASS" : "FAIL"} models outside plan form inside the screen at 390px: overflowX ${ow}`);
+  if (ow > 0) failed = true;
+  await ctx.close();
+} catch (e) { failed = true; console.log("FAIL models outside plan paste at 390px: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.stringify(planRows, null, 1));
+// ── Part G: Heatseeker in the session, 390 px, CPU 4x slower ──────────────
 // In the session the sample market moves every poll, so every poll draws the tab again; on 2026-12-08 (CI in market
 // hours) a tab click took 11 to 20 s and "liquid glass tab heatseeker/tradedesk could not be clicked in 8 s" failed
 // the bare-text shard, while runs outside the session passed. This part puts the sample server in the session at any
@@ -1949,7 +2720,7 @@ function heatRenders(w) {
 }
 
 const heatPerfOut = {};
-if (PARTS.has("E")) try {
+if (PARTS.has("G")) try {
   const clk = await fetch(`${base}/api/demo/clock`).then((r) => r.json()).catch(() => null);
   const offsetMs = clk?.shifted ? clk.offsetMs : 0;
   const inSession = isRegularSessionOpen(Date.now() + offsetMs);
@@ -2047,7 +2818,7 @@ if (PARTS.has("E")) try {
     await closeCtx(h.ctx);
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker in-session check stopped: " + String((e && e.message) || e).split("\n")[0]); }
-if (PARTS.has("E")) writeFileSync(`${OUT}/30-heatseeker-perf.json`, JSON.stringify(heatPerfOut, null, 1));
+if (PARTS.has("G")) writeFileSync(`${OUT}/31-heatseeker-perf.json`, JSON.stringify(heatPerfOut, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
@@ -2148,7 +2919,8 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
           if (meet(sorted[i].it, sorted[j].it)) { entry.overlaps.push({ a: sorted[i].it.text.slice(0, 50), b: sorted[j].it.text.slice(0, 50), in: sorted[i].it.tid, ids: [sorted[i].it.id, sorted[j].it.id] }); if (entry.overlaps.length >= 30) break; }
         }
       }
-      if (t === "regime") await p.locator('[data-testid^="toggle-leaders-laggards-"]').first().locator("xpath=ancestor::*[contains(@class,'rounded')][1]").screenshot({ path: `${OUT}/22-regime-leaders-phone.png`, timeout: 8000 }).catch(() => {});
+      // The leaders and laggards are in each axis card's Details (straight alpha): the first axis card, opened above.
+      if (t === "regime") await p.locator('[data-testid^="axis-card-"]').first().screenshot({ path: `${OUT}/22-regime-leaders-phone.png`, timeout: 8000 }).catch(() => {});
       if (t === "signals") await p.locator('[data-testid="stat-net-gex"]').first().locator("xpath=..").screenshot({ path: `${OUT}/23-signals-gamma-tiles-phone.png`, timeout: 8000 }).catch(() => {});
       // A picture of each finding with the screen around it (full width, 60 px above and below), at most ten a tab.
       const byId = new Map(found.items.map((it) => [it.id, it]));

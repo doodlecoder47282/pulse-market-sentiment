@@ -51,6 +51,8 @@ export interface FlatContract {
   iv: number | null;
   gamma: number | null;
   delta: number | null;
+  /** Schwab tradeTimeInLong (epoch ms); null when absent. */
+  tradeTimeMs: number | null;
 }
 
 /** Number or null: drops NaN, non-numbers and Schwab's -999 sentinel. */
@@ -98,6 +100,7 @@ export function flattenSchwabChain(chain: SchwabChainLike): FlatContract[] {
             iv: ivPct != null && ivPct > 0 && ivPct < 500 ? ivPct / 100 : null,
             gamma: schwabNum(c?.gamma),
             delta: schwabNum(c?.delta),
+            tradeTimeMs: typeof c?.tradeTimeInLong === "number" && c.tradeTimeInLong > 0 ? c.tradeTimeInLong : null,
           });
         }
       }
