@@ -152,7 +152,7 @@ export default function PlanScorecardCard({ view, sc, failed, loading }: { view:
             <table className="w-full text-[13px]" data-testid="scorecard-table">
               <thead>
                 <tr className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  <th className="py-1 text-left font-medium"><span className="sr-only">Criterion</span></th>
+                  <th className="py-1 text-left font-medium" aria-label="Criterion" />
                   {face.names.map((n) => <th key={n} className="py-1 text-right font-medium" data-testid="scorecard-name">{n}</th>)}
                 </tr>
               </thead>

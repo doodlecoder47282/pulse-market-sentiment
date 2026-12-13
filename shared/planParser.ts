@@ -23,6 +23,7 @@
 //   expiry       "Friday opex: put wall 7,000 · call wall 7,400 · max pain 7,350"
 //   dealers      "Dealers are short" / "long"
 
+import { fullDate } from "./fullDate";
 import { OUTSIDE_PLAN_MAX_CHARS, OUTSIDE_PRICE_BAND, OUTSIDE_SOURCE_MAX_CHARS, type PlanView } from "./gamePlanRules";
 
 export interface OutsideRange { lo: number; hi: number; odds: number | null }
@@ -297,7 +298,7 @@ const px = (x: number) => (Number.isInteger(x) ? x.toLocaleString("en-US") : x.t
 export function parsedLines(p: OutsidePlanParsed): string[] {
   const out: string[] = [];
   if (p.view) out.push(`View: ${p.view === "daily" ? "Today (0DTE)" : p.view === "weekly" ? "Week" : p.view === "monthly" ? "Month" : "3M"}`);
-  if (p.dates) out.push(`Dates: ${p.dates.from} to ${p.dates.to}`);
+  if (p.dates) out.push(`Dates: ${fullDate(p.dates.from)} to ${fullDate(p.dates.to)}`);
   if (p.priorClose != null) out.push(`Prior close ${px(p.priorClose)}`);
   if (p.vix != null) out.push(`VIX ${px(p.vix)}`);
   if (p.lean) out.push(`Stated lean: ${p.lean} (kept, not graded)`);

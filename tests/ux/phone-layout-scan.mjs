@@ -1927,7 +1927,7 @@ if (PARTS.has("F")) for (const width of [390, 1232]) {
     const m = await cardWords(p, "models-plan-scorecard");
     const w = wordCount(m.face);
     const names = await p.locator('[data-testid="scorecard-name"]').allInnerTexts().catch(() => []);
-    const ok = w <= CARD_WORD_BUDGET && m.detailsOpen === 0 && m.hasDetails >= 1 && m.overflowX <= 0 && m.marks >= 4 && names.join(",") === "Ours,SPECTR" && /Hold held: Ours \d+ of \d+ · SPECTR \d+ of \d+/.test(m.face) && !PLAN_BANNED.test(m.face);
+    const ok = w <= CARD_WORD_BUDGET && m.detailsOpen === 0 && m.hasDetails >= 1 && m.overflowX <= 0 && m.marks >= 4 && names.join(",").toUpperCase() === "OURS,SPECTR" && /Hold held: Ours \d+ of \d+ · SPECTR \d+ of \d+/.test(m.face) && !PLAN_BANNED.test(m.face);
     await shoot(p, card, `${OUT}/29-models-scorecard-${width}.png`).catch(() => {});
     planRows[`${width}-scorecard`] = { ...m, words: w, names };
     console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${w} words (headroom ${CARD_WORD_BUDGET - w}), columns ${names.join(" | ")}, marks drawn ${m.marks}, Details open ${m.detailsOpen}, overflowX ${m.overflowX}`);
