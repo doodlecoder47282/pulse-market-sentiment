@@ -108,23 +108,27 @@ const fmtMoney = (n: number) => {
   return `$${n.toFixed(0)}`;
 };
 
+// No print since the last snapshot (Δvol 0): the badge is not shown. It stays in the page with display none rather
+// than being taken out and put back as Δvol goes to 0 and back on every poll: in the session that added and removed
+// about 22 badges a poll, and each one made the browser restyle the page (Part E, 390 px, CPU 4x slower).
+const HIDDEN = { display: "none" } as const;
 function clsBadge(c: Classification, dv: number) {
-  if (dv === 0) return null;
+  const hide = dv === 0 ? HIDDEN : undefined;
   if (c === "buy") {
     return (
-      <Badge className="h-5 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-400 hover:bg-emerald-500/20">
+      <Badge style={hide} className="h-5 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-400 hover:bg-emerald-500/20">
         <ArrowUp className="mr-0.5 h-2.5 w-2.5" />BUY
       </Badge>
     );
   }
   if (c === "sell") {
     return (
-      <Badge className="h-5 border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-400 hover:bg-rose-500/20">
+      <Badge style={hide} className="h-5 border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-400 hover:bg-rose-500/20">
         <ArrowDown className="mr-0.5 h-2.5 w-2.5" />SELL
       </Badge>
     );
   }
-  return <Badge variant="outline" className="h-5 text-[11px] opacity-60">flat</Badge>;
+  return <Badge style={hide} variant="outline" className="h-5 text-[11px] opacity-60">flat</Badge>;
 }
 
 /** Inline sparkline of recent volume deltas from the contract's event history: its own events of the last 15 minutes

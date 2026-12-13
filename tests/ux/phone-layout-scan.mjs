@@ -44,6 +44,12 @@
 //                   CARD_WORD_BUDGET words in every state (the sample reply as served, then each state from the demo
 //                   edition's fixed examples, /api/models/opening-read?demoState=), the chart showing the re-read's
 //                   ceiling where the re-read is in charge, and Copy for AI holding the card; SCAN_OUT/28-models-reread-*.
+//   Part E (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
+//                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
+//                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top and scrolled to the
+//                   live section, each under HEAT_PERF.longTaskMs; the tab click to Trade Desk drawn under
+//                   HEAT_PERF.clickMs in each of three cycles. Renders per poll, a CPU profile and the cost of the :has()
+//                   rules are printed, not gated; SCAN_OUT/30-heatseeker-perf.json.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
