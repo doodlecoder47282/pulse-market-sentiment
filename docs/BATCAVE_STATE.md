@@ -3965,3 +3965,13 @@ history at 12:39 AM ET on Tuesday, December 8, 2026. The numbers, as the engine 
   December 17, 2026.
 - What this means: the ranges are honest but carry no edge over the baseline yet, so the engine stays "in testing"
   and is not drawn on the main chart. Next check: the replay after the regime alarm clears.
+
+## 2026-12-13 (1:30 to 3:00 AM ET): Game plan, plan scorecard, day-of-week timing (PR #364, not merged)
+
+Built on feat/models-game-plan: a Game plan card per Models view (laid out like the owner's friend's weekly plan from
+the tab's own numbers), "Plans vs outcome" grading ours beside every pasted plan by the same hand-set rules, and the
+pre-registered day-of-week timing test. Detail, rules and what could not be built: docs/MASTER_FIX_LIST.md, the
+2026-12-13 section. CI green on 289038c (phone scan Part F, shard phone-models-plan). Not verified live: the first Week
+save (this weekend), the 0DTE save at 9:35 AM ET Monday, the rebuilt past 0DTE sessions, the timing result on
+Schwab's bars (not run yet), the first grades after the December 18, 2026 close.
+Next step: independent code review of #364, then merge outside 9:20 to 10:00 AM ET.
