@@ -1747,6 +1747,23 @@ function reactCommitHook() {
       if (window.__commitOn) window.__commits.push({ t, walk: performance.now() - t, comps, hosts, counts, names });
     },
   };
+  // Each forced measure (getBoundingClientRect, getTotalLength, getComputedStyle) timed, by the script line that called it.
+  window.__forced = {};
+  for (const [proto, name] of [[Element.prototype, "getBoundingClientRect"], [window.SVGGeometryElement && SVGGeometryElement.prototype, "getTotalLength"], [window, "getComputedStyle"]]) {
+    if (!proto || typeof proto[name] !== "function") continue;
+    const orig = proto[name];
+    proto[name] = function (...a) {
+      if (!window.__commitOn) return orig.apply(this, a);
+      const t0 = performance.now();
+      const r = orig.apply(this, a);
+      const dt = performance.now() - t0;
+      const line = (new Error().stack || "").split("\n").slice(2, 3).join("").trim().replace(/^at /, "").replace(/https?:\/\/[^/]+\/assets\//, "");
+      const k = `${name} <- ${line}`;
+      const e = window.__forced[k] || (window.__forced[k] = { n: 0, ms: 0 });
+      e.n++; e.ms += dt;
+      return r;
+    };
+  }
   // DOM changes by card: nodes added or removed and attributes or text changed.
   window.__mut = {};
   const cardOf = (n) => { const el = n && (n.nodeType === 1 ? n : n.parentElement); const c = el && el.closest && el.closest("[data-card]"); return c ? c.getAttribute("data-card") : "other"; };
@@ -1815,17 +1832,17 @@ const cdpMetrics = async (cdp) => Object.fromEntries(((await cdp.send("Performan
 // Long tasks, CDP main-thread times and polls over `ms` on the open tab.
 async function heatWindow(p, cdp, polls, ms) {
   const m0 = await cdpMetrics(cdp);
-  await p.evaluate(() => { window.__lt = []; if ("__commitOn" in window) { window.__commits = []; window.__mut = {}; window.__commitOn = true; } });
+  await p.evaluate(() => { window.__lt = []; if ("__commitOn" in window) { window.__commits = []; window.__mut = {}; window.__forced = {}; window.__commitOn = true; } });
   polls.on = true; polls.heat = 0; polls.tracker = 0; polls.api = 0;
   await p.waitForTimeout(ms);
   polls.on = false;
-  const r = await p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: (window.__commits || []).slice(), mut: window.__mut || null, rows: { grid: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, tracker: document.querySelectorAll('[data-testid^="row-odte-"]').length }, nodes: document.getElementsByTagName("*").length }; });
+  const r = await p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: (window.__commits || []).slice(), mut: window.__mut || null, forced: window.__forced || null, rows: { grid: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, tracker: document.querySelectorAll('[data-testid^="row-odte-"]').length }, nodes: document.getElementsByTagName("*").length }; });
   const m1 = await cdpMetrics(cdp);
   const d = (k) => Math.round(((m1[k] ?? 0) - (m0[k] ?? 0)) * 1000);
   const lt = r.lt.map(([s, dd]) => dd);
   return {
     longTaskMs: Math.round(lt.reduce((a, x) => a + x, 0)), longTasks: lt.length, maxTaskMs: Math.round(Math.max(0, ...lt)),
-    lt: r.lt, commits: r.commits, mut: r.mut, rows: r.rows, nodes: r.nodes,
+    lt: r.lt, commits: r.commits, mut: r.mut, forced: r.forced, rows: r.rows, nodes: r.nodes,
     polls: { heat: polls.heat, tracker: polls.tracker, api: polls.api },
     cdp: { taskMs: d("TaskDuration"), scriptMs: d("ScriptDuration"), layoutMs: d("LayoutDuration"), styleMs: d("RecalcStyleDuration"), layouts: Math.round((m1.LayoutCount ?? 0) - (m0.LayoutCount ?? 0)), styles: Math.round((m1.RecalcStyleCount ?? 0) - (m0.RecalcStyleCount ?? 0)) },
   };
@@ -1941,6 +1958,11 @@ if (PARTS.has("E")) try {
     console.log(`${okLive ? "PASS" : "FAIL"} heatseeker in session at 390px, scrolled to the live section (Depth, Skew, Flow and the tracker on screen), long-task budget ${HEAT_PERF.longTaskMs} ms per ${HEAT_PERF.windowMs / 1000} s: ${heatLine(liveW)}`);
     if (!okLive) failed = true;
     heatPerfOut.live = { ...liveW, lt: undefined, commits: undefined };
+    const prof = await heatProfile(p, cdp, 10000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
+    console.log(`heatseeker CPU profile, scrolled to the live section, 10 s: ${prof.error ?? prof.files.join(", ")}`);
+    for (const x of prof.top ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
+    console.log("heatseeker forced style and layout, by caller:");
+    for (const x of prof.forced ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(3000);
     const clicks = [];
@@ -1955,11 +1977,6 @@ if (PARTS.has("E")) try {
     const okC = worst < HEAT_PERF.clickMs;
     console.log(`${okC ? "PASS" : "FAIL"} heatseeker tab click to Trade Desk at 390px in session, every section open, under ${HEAT_PERF.clickMs} ms: ${clicks.map((c, i) => `#${i + 1} click ${c.go.clickMs ?? "failed"} ms, drawn ${c.go.shownMs} ms (back: click ${c.back.clickMs ?? "failed"} ms, drawn ${c.back.shownMs} ms)${c.go.error ? " " + c.go.error : ""}`).join("; ")}`);
     if (!okC) failed = true;
-    const prof = await heatProfile(p, cdp, 10000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
-    console.log(`heatseeker CPU profile, every section open, 10 s: ${prof.error ?? prof.files.join(", ")}`);
-    for (const x of prof.top ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
-    console.log("heatseeker forced style and layout, by caller:");
-    for (const x of prof.forced ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
     heatPerfOut.closed = { ...closedW, lt: undefined, commits: undefined };
     heatPerfOut.open = { ...openW, lt: undefined, commits: undefined };
     heatPerfOut.clicks = clicks; heatPerfOut.toHeat = toHeat; heatPerfOut.closedClick = { go: c0, back: c0b }; heatPerfOut.profile = prof; heatPerfOut.tracker = seen;
@@ -1978,6 +1995,20 @@ if (PARTS.has("E")) try {
     console.log(`  DOM changes per heatseeker poll by card (added/removed/attributes/text): ${Object.entries(hw.mut || {}).sort((a, c) => (c[1].added + c[1].removed + c[1].attrs + c[1].text) - (a[1].added + a[1].removed + a[1].attrs + a[1].text)).slice(0, 10).map(([k, v]) => { const n = Math.max(1, hw.polls.heat); return `${k} ${Math.round(v.added / n)}/${Math.round(v.removed / n)}/${Math.round(v.attrs / n)}/${Math.round(v.text / n)}`; }).join(", ")}`);
     console.log(`  hook page: ${heatLine(hw)}`);
     heatPerfOut.renders = rr;
+    const forcedLine = (w) => Object.entries(w.forced || {}).sort((a, c) => c[1].ms - a[1].ms).slice(0, 8).map(([k, v]) => `${Math.round(v.ms)} ms in ${v.n}: ${k.slice(0, 160)}`);
+    for (const x of forcedLine(hw)) console.log(`  forced measure: ${x}`);
+    // The same page scrolled to the live section (Depth · Skew · Flow and the tracker on screen).
+    await h.p.evaluate(() => { const el = document.querySelector('[data-card="heat-depth-skew-flow"]') || document.querySelector('[data-card="heat-tracker"]'); if (el) el.scrollIntoView({ block: "start" }); });
+    await h.p.waitForTimeout(6000);
+    const hw2 = await heatWindow(h.p, h.cdp, h.polls, 20_000);
+    const rr2 = heatRenders(hw2);
+    console.log(`heatseeker renders per poll, scrolled to the live section (20 s, ${hw2.polls.heat} heatseeker polls, ${hw2.polls.tracker} tracker polls, ${rr2.commits} commits): ${rr2.perPoll} components and ${rr2.hostsPerPoll} elements per heatseeker poll`);
+    console.log(`  by card: ${rr2.byCard}`);
+    console.log(`  long-task ms by card: ${heatAttribute(hw2)} (of ${hw2.longTaskMs} ms)`);
+    console.log(`  DOM changes per heatseeker poll by card (added/removed/attributes/text): ${Object.entries(hw2.mut || {}).sort((a, c) => (c[1].added + c[1].removed + c[1].attrs + c[1].text) - (a[1].added + a[1].removed + a[1].attrs + a[1].text)).slice(0, 10).map(([k, v]) => { const n = Math.max(1, hw2.polls.heat); return `${k} ${Math.round(v.added / n)}/${Math.round(v.removed / n)}/${Math.round(v.attrs / n)}/${Math.round(v.text / n)}`; }).join(", ")}`);
+    for (const x of forcedLine(hw2)) console.log(`  forced measure: ${x}`);
+    console.log(`  hook page scrolled: ${heatLine(hw2)}`);
+    heatPerfOut.rendersLive = rr2;
     await closeCtx(h.ctx);
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker in-session check stopped: " + String((e && e.message) || e).split("\n")[0]); }
