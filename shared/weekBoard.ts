@@ -631,7 +631,8 @@ export function weekImageSpec(b: WeekBoard): WeekImageSpec {
       levels: c ? c.levels.map((l) => `${l.name} ${px(l.price)}`) : [],
       prices: ticks,
     },
-    vix: f.vix, side: [f.trend, f.levels, f.range, f.expiries, f.dayodds], days: f.days.cards, plan,
+    // The state chips are said once, in the image's header, not on every face.
+    vix: { ...f.vix, chips: [] }, side: [f.trend, f.levels, f.range, f.expiries, f.dayodds].map((x) => ({ ...x, chips: [] })), days: f.days.cards, plan,
     ladders: dead ? [] : [ladder("Levels above", p.ladders.up), ladder("Levels below", p.ladders.down)],
     source: `Source: Schwab prices and option chains; Batcave model. Option-priced figures are risk-neutral, not forecasts.${b.sample ? " Sample data from a simulated market." : ""}`,
     mark: IMAGE_MARK, disclaimer: IMAGE_DISCLAIMER,
