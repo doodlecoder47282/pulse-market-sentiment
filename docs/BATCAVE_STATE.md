@@ -3965,6 +3965,22 @@ history at 12:39 AM ET on Tuesday, December 8, 2026. The numbers, as the engine 
   December 17, 2026.
 - What this means: the ranges are honest but carry no edge over the baseline yet, so the engine stays "in testing"
   and is not drawn on the main chart. Next check: the replay after the regime alarm clears.
+
+## 2026-12-13: Regime, straight alpha (branch feat/clean-regime)
+
+Objective: the owner's straight-alpha rule (2026-12-08) on the Regime tab; plan section 3.3. Pattern of #351 and #353
+(CardDetails, AiContext, the 40-word budget). No logic change; server/regime.ts wording only ("Wait for a catalyst
+before assuming a new regime." is now a description).
+- Each card shows its read, numbers, read time (full date when not today) and state chips; the rest is in one Details
+  per card and in Copy for AI (beside Customize). "Conviction N/100" left the axis cards (Details, with what it is).
+  An axis with no readings says "Not read", never Balanced. Compact forms: shared/regimeCompact.ts.
+- Board E on the Regime cards (Anton headline and key number, glass rim) in the dark themes on glass only.
+- Evidence: CI Part C5 (shard phone-regime): every card at 390 px at most 40 words, as served and in two worst states;
+  first run 21 to 31 words a card as served, 33 at most in the worst state (base: the axis cards alone 45 to 66).
+- Not decided here: JPM Collar and WEF Themes stay as collapsed cards (plan flags their purpose as unclear; the
+  owner's call); the thermal flip and walls differ from other tabs by basis (now named on a chip, not reconciled).
+- Next step: the owner looks at the 390 px Regime screen on the CI shots and on the phone.
+
 ## 2026-12-13 (early morning): Active Flow on the Chart tab (branch feat/chart-active-flow)
 
 Objective: the owner's 1:34 AM ET request, an "Active Flow" section under the chart for the looked-up ticker, Batcave

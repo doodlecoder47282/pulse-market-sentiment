@@ -9,8 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
   Sparkle, TrendingUp, TrendingDown, Activity, Clock,
-  AlertTriangle, ChevronRight, ChevronDown, Gauge as GaugeIcon,
-  Crown, Target, Zap, BarChart2, Shield, Calendar,
+  AlertTriangle, ChevronRight,
+  Crown, Target, Zap, BarChart2, Shield,
 } from "lucide-react";
 import SectorWeb from "./SectorWeb";
 import UnderperformerWatcher from "./regime/UnderperformerWatcher";
@@ -22,6 +22,9 @@ import SeasonalityResearch from "./SeasonalityResearch";
 import JPMCollarPanel from "./JPMCollarPanel";
 import { friendlyError } from "@/lib/friendlyError";
 import { RSI_CLAUSE, catchUpBadge } from "@shared/regimeCopy";
+import CardDetails from "@/components/CardDetails";
+import { readAtChip, readAtText } from "@shared/signalsCompact";
+import { convictionLine, evidenceShort, fullDatesIn, readingStatsLine, regimeStateChip, regimeWarningChips } from "@shared/regimeCompact";
 
 type WindowKey = "w4" | "w13" | "w52";
 
@@ -111,6 +114,8 @@ type RegimeResponse = {
   warnings: string[];
   universeSize: number;
   missingSymbols: string[];
+  /** ok: every axis measured; partial: some; unavailable: none (server/regime.ts). Older servers omit it. */
+  dataState?: "ok" | "partial" | "unavailable";
 };
 
 const WINDOW_LABELS: Record<WindowKey, string> = {
@@ -118,6 +123,31 @@ const WINDOW_LABELS: Record<WindowKey, string> = {
   w13: "13 weeks",
   w52: "52 weeks",
 };
+
+// The methodology line (it was a closed <details> under the axes; now in the read card's Details, word for word).
+const METHODOLOGY = "For each axis pair (e.g. SPY/TLT), the ratio's log return over the selected window is z-scored with the " +
+  "Newey-West long-run variance of its daily returns (overlapping rolling windows over 2 years hold only a few " +
+  "independent observations, so their own spread is not used). Fresh and durable are tested against a " +
+  "wild bootstrap of daily returns (random signs at fixed dates, so volatility clustering is kept), the \"no regime\" null: " +
+  "fresh = |z| newly beyond the bootstrap 5% critical value; durable = |z|≥1.5 for 30+ sessions and a run that " +
+  "long is unusual under the bootstrap. Both are then corrected for testing 7 pairs × 3 windows at once " +
+  "(Benjamini-Hochberg false discovery rate, q≤0.05). Conviction is a heuristic rank from the q-values, not a probability. " +
+  "Stage: ≤10d early · 11-30d mid · 30+d mature.";
+
+// Board E (owner-approved): poster capitals for a card's headline and its key number, tabular mono figures, the glass
+// card rim (the shared Card). In the dark themes on glass only (index.css, "Regime, straight alpha"); Solid and the
+// light theme keep the plain look.
+const CHIP = "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-tight";
+const CHIP_QUIET = `${CHIP} border-border/60 text-muted-foreground`;
+const CHIP_WARN = `${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-300`;
+const CHIP_BAD = `${CHIP} border-rose-500/40 bg-rose-500/10 text-rose-300`;
+const warnTone = (c: string) => (/^not read|^refresh failed/.test(c) ? CHIP_BAD : CHIP_WARN);
+
+// An axis's composite z as the card prints it: the direction's sign, else the value's, and none for exactly 0.
+function axisZText(a: AxisSummary): string {
+  const sign = a.direction === 1 ? "+" : a.direction === -1 ? "−" : a.compositeZ > 0 ? "+" : a.compositeZ < 0 ? "−" : "";
+  return `${sign}${Math.abs(a.compositeZ).toFixed(2)}σ`;
+}
 
 export default function RegimePanel() {
   const [window, setWindow] = useState<WindowKey>("w4");
@@ -132,62 +162,77 @@ export default function RegimePanel() {
   if (isLoading) return <RegimeSkeleton />;
 
   if (isError || !data) {
+    const why = friendlyError(error, "Could not build the rotation snapshot.");
     return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-2 text-amber-500">
-            <AlertTriangle className="h-4 w-4" />
-            <span className="text-sm font-medium">regime data offline — rotation snapshot failed</span>
+      <Card data-testid="regime-unavailable" data-card="regime-read">
+        <CardContent className="space-y-2 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            <span className="text-sm font-medium text-amber-500">regime data offline — rotation snapshot failed</span>
+            <span className={CHIP_BAD} data-testid="regime-read-state">unavailable</span>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {friendlyError(error, "Could not build the rotation snapshot.")}
-          </p>
+          <CardDetails id="regime-read" lines={[why]} ai={{
+            title: "This week's read", order: 10, read: "Rotation read unavailable: the rotation snapshot failed", readAt: null, states: ["unavailable"],
+          }} />
         </CardContent>
       </Card>
     );
   }
 
+  // ── read time and state chips (shared/regimeCompact.ts, shared/signalsCompact.ts) ──
+  const now = Date.now();
+  const readChip = readAtChip(data.capturedAt, now);
+  const readText = readAtText(data.capturedAt, now);
+  const stateChip = regimeStateChip(data.dataState, data.axes);
+  const warnChips = regimeWarningChips(data.warnings);
+  const states = [stateChip, ...warnChips].filter((x): x is string => !!x);
+  // ── the moved text, word for word (the read card's Details and its AI context) ──
+  const readLines = [
+    `Regime rotation tracker: where capital is flowing · ${data.universeSize} symbols · z-scored vs 2-year baseline.`,
+    data.narrative,
+    "The four axes: leaders show where money is flowing · laggards (relative) show where it is not (each axis's Details lists them).",
+    ...data.warnings.map((w) => `Warning: ${fullDatesIn(w)}`),
+    data.missingSymbols?.length ? `No price history for: ${data.missingSymbols.join(", ")}.` : null,
+    `Methodology: ${METHODOLOGY}`,
+  ];
+  // The closed section's content (fresh, durable, catch-up) is in this read already: it goes to the AI text too.
+  const themeLines = [
+    ...data.freshThemes.map((t) => `Fresh this week: ${t.headline}. ${t.body} Evidence: ${t.evidence.join("; ")}. Conviction ${t.conviction}/100 (a heuristic rank, not a probability).`),
+    ...data.durableThemes.map((t) => `Durable trend: ${t.headline}. ${t.body} Evidence: ${t.evidence.join("; ")}. Conviction ${t.conviction}/100 (a heuristic rank, not a probability).`),
+  ];
+  const axisFigure = (a: AxisSummary) => ({ label: a.label, value: a.readings.length === 0 ? "not read" : `${axisZText(a)}, ${a.direction === 0 ? "balanced" : a.direction > 0 ? axisPositiveCopy(a.axis) : axisNegativeCopy(a.axis)}, ${describeStage(a.stage)}` });
+
   return (
     <div className="space-y-6" data-testid="regime-panel">
-      {/* Window selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Regime Rotation Tracker</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            Where capital is flowing · {data.universeSize} symbols · z-scored vs 2-year baseline
-          </div>
-        </div>
-        <div className="flex items-center gap-1 rounded-md border border-border bg-card/50 p-1">
-          {(["w4", "w13", "w52"] as WindowKey[]).map((w) => (
-            <Button
-              key={w}
-              variant={window === w ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setWindow(w)}
-              data-testid={`button-window-${w}`}
-            >
-              {WINDOW_LABELS[w]}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {/* Masthead narrative card — the "lede" of the research note */}
-      <Card className="relative overflow-hidden border-primary/20" data-testid="card-masthead">
+      {/* This week's read: the headline, the leaning axes, the window and the read time; the rest in its Details */}
+      <Card className="relative overflow-hidden border-primary/20" data-testid="card-masthead" data-card="regime-read">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent pointer-events-none" />
-        <CardContent className="relative p-6 md:p-8">
-          <div className="mb-3 flex items-center gap-2">
-            <Sparkle className="h-4 w-4 text-primary" />
-            <span className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">This week's read</span>
+        <CardContent className="relative space-y-3 p-4 md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkle className="h-4 w-4 text-primary" />
+              <span className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">This week's read</span>
+            </div>
+            <div className="flex items-center gap-1 rounded-md border border-border bg-card/50 p-1" role="group" aria-label="Window">
+              {(["w4", "w13", "w52"] as WindowKey[]).map((w) => (
+                <Button
+                  key={w}
+                  variant={window === w ? "secondary" : "ghost"}
+                  size="sm"
+                  className="h-11 px-2.5 text-xs lg:h-7"
+                  onClick={() => setWindow(w)}
+                  aria-pressed={window === w}
+                  data-testid={`button-window-${w}`}
+                >
+                  {WINDOW_LABELS[w]}
+                </Button>
+              ))}
+            </div>
           </div>
-          <h1 className="text-xl font-semibold leading-tight md:text-[1.5rem]" data-testid="text-headline">
+          <h1 className="bc-rg-head text-xl font-semibold leading-tight md:text-[1.5rem]" data-testid="text-headline">
             {data.headline}
           </h1>
-          <p className="mt-4 max-w-[68ch] text-[15px] leading-relaxed text-foreground/90" data-testid="text-narrative">
-            {data.narrative}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {data.axes
               .filter((a) => a.direction !== 0)
               .sort((a, b) => b.conviction - a.conviction)
@@ -195,25 +240,27 @@ export default function RegimePanel() {
               .map((a) => (
                 <AxisChip key={a.axis} axis={a} />
               ))}
+            {states.map((c) => <span key={c} className={warnTone(c)} data-testid="regime-read-state">{c}</span>)}
+            {readChip && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="regime-read-at" title="when the rotation read was built">{readChip}</span>}
           </div>
+          <CardDetails id="regime-read" lines={readLines} aiExtra={themeLines} ai={{
+            title: "This week's read", order: 10, read: data.headline, readAt: readText,
+            states, figures: data.axes.map(axisFigure),
+            rules: ["Fresh: |z| newly beyond the bootstrap 5% line, BH q≤0.05 across all readings.", "Durable: same-direction |z|≥1.5 for 30+ sessions, longer than a no-regime bootstrap allows (BH q≤0.05).", "Stage: ≤10d early · 11-30d mid · 30+d mature."],
+          }} />
         </CardContent>
       </Card>
 
-      {/* Four-axis detail grid — each card expands to full Leaders/Laggards breakdown */}
+      {/* Four-axis grid: each card its read, its readings and its stage; leaders and laggards in its Details */}
       <div>
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold">The four axes</h3>
-            <p className="text-xs text-muted-foreground">
-              Click any axis to expand. Leaders show where money is flowing · laggards (relative) show where it is not.
-            </p>
-          </div>
-        </div>
+        <h3 className="mb-3 text-sm font-semibold">The four axes</h3>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {data.axes.map((a) => (
+          {data.axes.map((a, i) => (
             <AxisCard
               key={a.axis}
               axis={a}
+              order={20 + i}
+              readText={readText}
               leadersLaggards={data.leadersLaggards[a.axis]}
             />
           ))}
@@ -256,37 +303,6 @@ export default function RegimePanel() {
           <UnderperformerWatcher />
         </ErrorBoundary>
       </QuickDetails>
-
-      {/* Warnings only (methodology collapsed into help link) */}
-      {data.warnings.length > 0 && (
-        <Card>
-          <CardContent className="p-3">
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
-              <div className="mb-1 flex items-center gap-1.5 text-amber-500">
-                <AlertTriangle className="h-3 w-3" />
-                <span className="text-[11px] uppercase tracking-wider">Warnings</span>
-              </div>
-              <ul className="space-y-0.5 text-[11px] text-muted-foreground">
-                {data.warnings.map((w, i) => <li key={i}>{w}</li>)}
-              </ul>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      <details className="rounded-md border border-border/40 bg-card/30 px-3 py-2 text-[11px] text-muted-foreground">
-        <summary className="cursor-pointer select-none text-[11px] uppercase tracking-wider">Methodology</summary>
-        <p className="mt-2 leading-relaxed">
-          For each axis pair (e.g. SPY/TLT), the ratio's log return over the selected window is z-scored with the
-          Newey-West long-run variance of its daily returns (overlapping rolling windows over 2 years hold only a few
-          independent observations, so their own spread is not used). Fresh and durable are tested against a
-          wild bootstrap of daily returns (random signs at fixed dates, so volatility clustering is kept), the "no regime" null:
-          fresh = |z| newly beyond the bootstrap 5% critical value; durable = |z|≥1.5 for 30+ sessions and a run that
-          long is unusual under the bootstrap. Both are then corrected for testing 7 pairs × 3 windows at once
-          (Benjamini-Hochberg false discovery rate, q≤0.05). Conviction is a heuristic rank from the q-values, not a probability.
-          Stage: ≤10d early · 11-30d mid · 30+d mature.
-        </p>
-      </details>
 
       {/* ================================================================
           NEW SECTIONS: Seasonality, JPM Collar, Vol Event Calendar
@@ -354,11 +370,16 @@ function AxisChip({ axis }: { axis: AxisSummary }) {
 function AxisCard({
   axis,
   leadersLaggards,
+  order,
+  readText,
 }: {
   axis: AxisSummary;
   leadersLaggards?: LeadersLaggards;
+  order: number;
+  readText: string | null;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  // An axis with no readings has no data: "not read", never "Balanced" with a +0.00σ (server/regime.ts summarizeAxis).
+  const notRead = axis.readings.length === 0;
   // A balanced axis still has a signed reading: it printed "00.21σ" (a "0" where the sign goes; seen in CI's phone screenshot, 2026-12-07).
   const dirSign = axis.direction === 1 ? "+" : axis.direction === -1 ? "−" : axis.compositeZ > 0 ? "+" : axis.compositeZ < 0 ? "−" : "";
   const dirColor =
@@ -370,119 +391,95 @@ function AxisCard({
     : axis.stage === "mid" ? "text-amber-400"
     : "text-fuchsia-400";
   const catchupCount = leadersLaggards?.catchupPicks.length ?? 0;
+  const headline = notRead ? "Not read"
+    : axis.direction === 0
+      ? "Balanced"
+      : axis.direction > 0
+        ? titleCaseFromCopy(axisPositiveCopy(axis.axis))
+        : titleCaseFromCopy(axisNegativeCopy(axis.axis));
+  const zText = `${dirSign}${Math.abs(axis.compositeZ).toFixed(2)}σ`;
+  // ── the moved text (this card's Details and its AI context): the narrative, the conviction with what it is, each
+  // reading's whole evidence line and the statistics its tooltip held ──
+  const lines = [
+    notRead ? "No reading: this axis's price history could not be loaded, so it is not read (not balanced)." : axis.narrative,
+    notRead ? null : convictionLine(axis.conviction),
+    ...axis.readings.map((r) => `${r.label}: ${r.evidence}`),
+    ...axis.readings.map((r) => readingStatsLine(r.label, r.stats)),
+  ];
+  const llLines = leadersLaggards ? [
+    leadersLaggards.cohortDescription,
+    ...leadersLaggards.leaders.map((c) => `Leader ${c.symbol} #${c.rank}: ${c.note}`),
+    ...leadersLaggards.laggards.map((c) => `Laggard ${c.symbol} #${c.rank}: ${c.note}`),
+  ] : [];
   return (
-    <Card data-testid={`axis-card-${axis.axis}`} className="overflow-hidden">
+    <Card data-testid={`axis-card-${axis.axis}`} data-card={`regime-axis-${axis.axis}`} className="overflow-hidden">
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{axis.label}</div>
-            <CardTitle className={`mt-0.5 text-base font-semibold ${dirColor}`}>
-              {axis.direction === 0
-                ? "Balanced"
-                : axis.direction > 0
-                  ? titleCaseFromCopy(axisPositiveCopy(axis.axis))
-                  : titleCaseFromCopy(axisNegativeCopy(axis.axis))
-              }
-            </CardTitle>
+            <CardTitle className={`bc-rg-head mt-0.5 text-base font-semibold ${dirColor}`}>{headline}</CardTitle>
           </div>
-          <div className="text-right">
-            <div className="font-mono text-sm">
-              <span className={dirColor}>{dirSign}{Math.abs(axis.compositeZ).toFixed(2)}σ</span>
-            </div>
-            <div className={`text-[11px] uppercase tracking-wider ${stageColor}`}>{describeStage(axis.stage)}</div>
+          <div className="shrink-0 text-right">
+            {notRead ? (
+              <span className={CHIP_BAD} data-testid={`axis-state-${axis.axis}`}>no price history</span>
+            ) : (
+              <>
+                <div className={`bc-rg-num font-mono text-lg tabular-nums ${dirColor}`}>{zText}</div>
+                <div className={`text-[11px] uppercase tracking-wider ${stageColor}`}>{describeStage(axis.stage)}</div>
+              </>
+            )}
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-3 pt-0">
-        <p className="text-xs leading-relaxed text-foreground/85">{axis.narrative}</p>
-
-        {/* conviction bar */}
-        <div>
-          <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <GaugeIcon className="h-3 w-3" />
-              Conviction
+      <CardContent className="space-y-2 pt-0">
+        {/* One line per reading: the pair's move over the window and its z; p, q and the sample are in the Details */}
+        {axis.readings.map((r) => (
+          <div key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[12px]" data-testid={`axis-reading-${r.id}`}>
+            <span className="min-w-0 break-words font-mono tabular-nums text-foreground/85">{evidenceShort(r.evidence)}</span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {r.fresh && (
+                <Badge variant="outline" className="border-primary/50 bg-primary/10 text-[11px] text-primary">
+                  fresh
+                </Badge>
+              )}
+              {r.durable && (
+                <Badge variant="outline" className="border-fuchsia-500/50 bg-fuchsia-500/10 text-[11px] text-fuchsia-400">
+                  durable
+                </Badge>
+              )}
+              <span className={`font-mono tabular-nums ${r.z >= 0 ? "text-emerald-500" : "text-red-500"}`}>
+                {r.z >= 0 ? "+" : ""}{r.z.toFixed(2)}σ
+              </span>
             </span>
-            <span className="font-mono">{axis.conviction}/100</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className={`h-full transition-all ${convictionBg(axis.conviction, axis.direction)}`}
-              style={{ width: `${axis.conviction}%` }}
-            />
+        ))}
+        {catchupCount > 0 && (
+          <div>
+            <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-[11px] font-mono text-amber-400" data-testid={`axis-catchup-${axis.axis}`}>
+              <Zap className="mr-0.5 h-2.5 w-2.5" />
+              {catchUpBadge(catchupCount)}
+            </Badge>
           </div>
-        </div>
-
-        {/* underlying readings */}
-        <Separator />
-        <div className="space-y-2">
-          {axis.readings.map((r) => (
-            <div key={r.id} className="rounded-md border border-border/60 bg-card/40 p-2.5">
-              <div className="flex items-center justify-between">
-                <div className="font-mono text-[11px] text-foreground/80">{r.label}</div>
-                <div className="flex items-center gap-1.5">
-                  {r.fresh && (
-                    <Badge variant="outline" className="border-primary/50 bg-primary/10 text-[11px] text-primary">
-                      fresh
-                    </Badge>
-                  )}
-                  {r.durable && (
-                    <Badge variant="outline" className="border-fuchsia-500/50 bg-fuchsia-500/10 text-[11px] text-fuchsia-400">
-                      durable
-                    </Badge>
-                  )}
-                  <span className={`font-mono text-[11px] ${r.z >= 0 ? "text-emerald-500" : "text-red-500"}`}>
-                    {r.z >= 0 ? "+" : ""}{r.z.toFixed(2)}σ
-                  </span>
-                  {r.stats && (
-                    <span
-                      className="font-mono text-[11px] text-muted-foreground"
-                      title={`bootstrap null: |z| 5% line ${r.stats.zCrit95.toFixed(2)}, ${r.stats.independentWindows} non-overlapping windows in ${r.stats.sampleDays} days, wild-bootstrap null`}
-                    >
-                      p {r.stats.pZ.toFixed(3)}{r.stats.qZ != null && Number.isFinite(r.stats.qZ) ? ` · q ${r.stats.qZ.toFixed(3)}` : ""}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{r.evidence}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Leaders/Laggards expander */}
-        {leadersLaggards && (
-          <>
-            <Separator />
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="group flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-border/60 bg-card/30 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-card/60"
-              aria-expanded={expanded}
-              data-testid={`toggle-leaders-laggards-${axis.axis}`}
-            >
-              <div className="flex items-center gap-2">
-                {expanded
-                  ? <ChevronDown className="h-3.5 w-3.5 text-primary" />
-                  : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />}
-                <span className="text-[11px] font-medium uppercase tracking-wider">
-                  Leaders · Laggards · Catch-up
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {catchupCount > 0 && (
-                  <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-[11px] font-mono text-amber-400">
-                    <Zap className="mr-0.5 h-2.5 w-2.5" />
-                    {catchUpBadge(catchupCount)}
-                  </Badge>
-                )}
-                <span className="text-[11px] text-muted-foreground">
-                  {leadersLaggards.all.length} names
-                </span>
-              </div>
-            </button>
-            {expanded && <LeadersLaggardsTable ll={leadersLaggards} />}
-          </>
         )}
+        {/* Leaders · laggards · catch-up: in this card's one Details (it was a second expander on the card) */}
+        <CardDetails
+          id={`regime-axis-${axis.axis}`}
+          label={leadersLaggards ? `Details · ${leadersLaggards.all.length} names` : "Details"}
+          lines={lines}
+          aiExtra={llLines}
+          ai={{
+            title: `Axis: ${axis.label}`, order, readAt: readText,
+            read: notRead ? `${axis.label}: not read (no price history)` : `${headline}, ${zText} composite z, ${describeStage(axis.stage)}`,
+            states: notRead ? ["not read"] : [],
+            figures: notRead ? [] : [
+              { label: "composite z", value: zText },
+              ...axis.readings.map((r) => ({ label: `${r.label} z`, value: `${r.z >= 0 ? "+" : ""}${r.z.toFixed(2)}σ`, tag: r.stats ? `p ${r.stats.pZ.toFixed(3)}${r.stats.qZ != null && Number.isFinite(r.stats.qZ) ? `, q ${r.stats.qZ.toFixed(3)}` : ""}, n=${r.stats.independentWindows} windows${r.fresh ? ", fresh" : ""}${r.durable ? ", durable" : ""}` : null })),
+              ...(catchupCount > 0 ? [{ label: "catch-up candidates", value: String(catchupCount) }] : []),
+            ],
+          }}
+        >
+          {leadersLaggards && <LeadersLaggardsTable ll={leadersLaggards} />}
+        </CardDetails>
       </CardContent>
     </Card>
   );
@@ -801,10 +798,4 @@ function axisBadgeProps(a: AxisSummary): { tone: string; Icon: typeof TrendingUp
       ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
       : "border-red-500/40 bg-red-500/10 text-red-400";
   return { tone, Icon: pos ? TrendingUp : zero ? Activity : TrendingDown, label: zero ? a.label.toLowerCase() : copy };
-}
-
-function convictionBg(c: number, dir: 1 | -1 | 0): string {
-  if (dir === 0) return "bg-muted-foreground/40";
-  if (dir > 0) return c >= 60 ? "bg-emerald-500" : c >= 30 ? "bg-emerald-500/70" : "bg-emerald-500/40";
-  return c >= 60 ? "bg-red-500" : c >= 30 ? "bg-red-500/70" : "bg-red-500/40";
 }
