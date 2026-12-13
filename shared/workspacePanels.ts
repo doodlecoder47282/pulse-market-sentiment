@@ -1,0 +1,332 @@
+// shared/workspacePanels.ts
+//
+// The panel contract's data half (docs/HMDI_FRAMEWORK.md section 5.3), shared by the client registry
+// (client/src/workspace/registry.tsx adds the lazy component to each entry), the server's body checks
+// (server/workspaceBoards.ts, the /api/layout PUT) and the tests. One list: a key missing here cannot be saved.
+//
+//   key       stable id; the WidgetStack keys are kept so saved stacks still load
+//   title     the Anton header text
+//   ticker    "board" follows the board ticker and can be pinned; "fixed" keeps its own list; "market" has none
+//   chain     reads an option chain for its ticker (counted against MAX_CHAIN_TICKERS per board)
+//   min/def   width and height in grid units per screen class (shared/workspaceLayout.ts)
+//   priority  auto-arrange order, high first
+//   tabs      the fixed tabs whose Customize stack may hold it (empty: Workspace only)
+//   home      where the panel lives outside the Workspace (the Customize list says "from <home>")
+//   slot      true: the panel's component has not merged yet (HMDI-2); the board draws a labelled slot
+import { CLASS_COLS, layoutFor, type ClassSizes, type Item, type Rect, type ScreenClass, type Size, SCREEN_CLASSES, MAX_H, MAX_Y } from "./workspaceLayout";
+
+/** The dashboard's tabs, in the desktop strip's order. TickerContext's TabKey is this list. */
+export const TAB_KEYS = ["signals", "workspace", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"] as const;
+export type TabKey = (typeof TAB_KEYS)[number];
+export function isTabKey(v: unknown): v is TabKey {
+  return typeof v === "string" && (TAB_KEYS as readonly string[]).includes(v);
+}
+
+export type TickerMode = "board" | "fixed" | "market";
+
+export interface PanelMeta {
+  key: string;
+  title: string;
+  ticker: TickerMode;
+  chain: boolean;
+  min: ClassSizes;
+  def: ClassSizes;
+  priority: number;
+  tabs: readonly TabKey[];
+  home: string;
+  /** One line for the Add panel list (a few words). */
+  blurb: string;
+  slot?: boolean;
+}
+
+/** Sizes for every class from the desktop (12-column) sizes and the phone height: tablet halves the width, wide
+ *  doubles it, the phone is one column. */
+function sizes(minDesk: [number, number], defDesk: [number, number], phoneH: number): { min: ClassSizes; def: ClassSizes } {
+  const tab = (w: number) => Math.min(CLASS_COLS.tablet, Math.max(2, Math.ceil(w / 2)));
+  const mk = (d: [number, number], ph: number): ClassSizes => ({
+    phone: { w: 1, h: ph },
+    tablet: { w: tab(d[0]), h: d[1] },
+    desktop: { w: d[0], h: d[1] },
+    wide: { w: Math.min(CLASS_COLS.wide, d[0] * 2), h: d[1] },
+  });
+  return { min: mk(minDesk, Math.max(4, Math.min(phoneH, minDesk[1]))), def: mk(defDesk, phoneH) };
+}
+
+const P = (key: string, title: string, ticker: TickerMode, chain: boolean, minD: [number, number], defD: [number, number], phoneH: number, priority: number, tabs: TabKey[], home: string, blurb: string, slot?: boolean): PanelMeta =>
+  ({ key, title, ticker, chain, ...sizes(minD, defD, phoneH), priority, tabs, home, blurb, ...(slot ? { slot: true } : {}) });
+
+export const PANELS: readonly PanelMeta[] = [
+  // The WidgetStack panels (Signals and Regime Customize): keys and labels unchanged, so saved stacks still load.
+  P("whale-flow", "Whale Flow", "market", false, [4, 6], [8, 12], 14, 60, ["signals"], "Signals", "largest option trades, tracked"),
+  P("tracked-signals", "Tracked Signals", "market", false, [4, 6], [6, 10], 12, 40, ["signals"], "Signals", "signals followed to their close"),
+  P("pc-flow", "Put/Call Flow", "market", false, [4, 6], [6, 12], 14, 50, ["signals"], "Signals", "SPY, QQQ and IWM call and put volume"),
+  P("mag7", "Mag 7 Basket", "market", false, [4, 5], [6, 8], 10, 55, ["chart"], "Chart", "the seven largest names, one line each"),
+  P("canary", "Canary Strip", "market", false, [4, 3], [12, 4], 6, 30, ["regime"], "Regime", "early-warning groups"),
+  P("thermal-heatmap", "Thermal Gamma Map", "market", false, [6, 8], [6, 12], 14, 30, ["regime"], "Regime", "calls and puts per strike and expiry"),
+  P("order-flow", "Order Flow", "market", false, [4, 6], [6, 8], 10, 25, ["regime"], "Regime", "signed volume through the day"),
+  P("regime-panel", "Regime Engine", "market", false, [6, 8], [12, 14], 16, 35, ["regime"], "Regime", "what kind of market this is"),
+  P("depth-skew-flow", "Depth \u00b7 Skew \u00b7 Flow", "market", false, [4, 6], [6, 10], 12, 25, ["heatseeker"], "Heatseeker", "book depth, skew and flow"),
+  P("odte-tracker", "Live 0DTE tracker", "market", false, [4, 6], [6, 10], 12, 45, ["heatseeker"], "Heatseeker", "same-day contracts as they trade"),
+  P("ml-accuracy", "ML Scorecard", "market", false, [4, 5], [6, 8], 10, 20, ["models"], "Models", "the model's graded record"),
+  // Workspace panels built from components already on main.
+  P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
+  P("gex-heatmap", "GEX heat map", "board", true, [3, 6], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
+  P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 14], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
+  P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
+  P("options-flow", "Options flow", "board", true, [4, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
+  P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
+  P("flow-alerts", "Flow alerts", "board", true, [4, 5], [6, 8], 10, 65, [], "Signals", "alerts from the chain reads"),
+  P("off-exchange", "Off-exchange levels", "board", false, [3, 5], [4, 8], 9, 50, [], "Chart", "sampled dark pool prices"),
+  // Slots: their panels arrive with HMDI-2 and drop in here (client/src/workspace/registry.tsx).
+  P("net-premium", "Net premium", "board", true, [3, 4], [6, 6], 7, 75, [], "Workspace", "call and put premium through the day", true),
+  P("flow-tide", "Flow Tide", "market", false, [3, 4], [6, 6], 7, 70, [], "Workspace", "market-wide call and put premium", true),
+  P("contract-chart", "Contract chart", "board", true, [3, 4], [6, 6], 7, 60, [], "Workspace", "one contract at ask, at bid and between", true),
+  P("watchlist", "Watchlist", "fixed", false, [2, 4], [3, 6], 7, 40, [], "Workspace", "symbols with last price and change", true),
+];
+
+const BY_KEY = new Map(PANELS.map((p) => [p.key, p]));
+export const PANEL_KEYS: readonly string[] = PANELS.map((p) => p.key);
+export function panelMeta(key: string): PanelMeta | undefined {
+  return BY_KEY.get(key);
+}
+export function isPanelKey(v: unknown): v is string {
+  return typeof v === "string" && BY_KEY.has(v);
+}
+
+// \u2500\u2500 Boards \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+
+export const MAX_BOARDS = 30;
+export const MAX_PANELS = 40;
+export const MAX_NAME = 40;
+export const MAX_CHAIN_TICKERS = 8;
+export const DEFAULT_TICKER = "SPY";
+
+export interface BoardPanel { id: string; key: string; pin: string | null; pos: Partial<Record<ScreenClass, Rect>> }
+export interface Board { id: string; name: string; preset: string | null; ticker: string; panels: BoardPanel[]; version: number; updatedAt: number }
+
+const TICKER_RE = /^[$^]?[A-Z][A-Z0-9.\-]{0,9}$/;
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/** A ticker as typed: trimmed and upper-cased; null when it is not a ticker. */
+export function normalizeTicker(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim().toUpperCase();
+  return TICKER_RE.test(s) ? s : null;
+}
+
+/** A board name: control characters removed, spaces collapsed, trimmed. Null when empty or over MAX_NAME. */
+export function cleanName(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  // eslint-disable-next-line no-control-regex
+  const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
+  return s.length > 0 && s.length <= MAX_NAME ? s : null;
+}
+
+export function isBoardId(v: unknown): v is string {
+  return typeof v === "string" && ID_RE.test(v);
+}
+
+/** The ticker a panel shows: its pin, else the board's. Market panels have none; fixed panels keep their own. */
+export function panelTicker(board: Pick<Board, "ticker">, p: Pick<BoardPanel, "key" | "pin">): string | null {
+  const m = panelMeta(p.key);
+  if (!m || m.ticker === "market") return null;
+  if (m.ticker === "fixed") return p.pin;
+  return p.pin ?? board.ticker;
+}
+
+/** The distinct tickers the board's chain-reading panels read (the Schwab budget: at most MAX_CHAIN_TICKERS). */
+export function chainTickers(board: Pick<Board, "ticker" | "panels">): string[] {
+  const out = new Set<string>();
+  for (const p of board.panels) {
+    const m = panelMeta(p.key);
+    if (!m?.chain) continue;
+    const t = panelTicker(board, p);
+    if (t) out.add(t);
+  }
+  return [...out].sort();
+}
+
+/** Why a change would break the Schwab budget, or null when it fits. */
+export function chainBudgetProblem(next: Pick<Board, "ticker" | "panels">): string | null {
+  const t = chainTickers(next);
+  if (t.length <= MAX_CHAIN_TICKERS) return null;
+  return `A board reads at most ${MAX_CHAIN_TICKERS} option chains; this change would make ${t.length} (${t.join(", ")}). Remove a panel or unpin a ticker first.`;
+}
+
+export type CheckResult = { ok: true; board: Board } | { ok: false; error: string };
+
+function checkRect(v: unknown, cls: ScreenClass): Rect | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>;
+  const n = (k: string) => (typeof r[k] === "number" && Number.isInteger(r[k]) ? (r[k] as number) : NaN);
+  const x = n("x"), y = n("y"), w = n("w"), h = n("h");
+  const cols = CLASS_COLS[cls];
+  if (![x, y, w, h].every(Number.isFinite)) return null;
+  if (x < 0 || y < 0 || y > MAX_Y || w < 1 || w > cols || x + w > cols || h < 1 || h > MAX_H) return null;
+  return { x, y, w, h };
+}
+
+/**
+ * Checks a board body from the network: every field typed and bounded, unknown fields dropped. Known panel keys
+ * only, at most MAX_PANELS panels with unique ids, a name of at most MAX_NAME characters (control characters
+ * removed first), tickers that look like tickers, rectangles on the grid, and the chain budget.
+ */
+export function checkBoard(body: unknown, id: string): CheckResult {
+  if (!isBoardId(id)) return { ok: false, error: "board id must be 1 to 40 lower-case letters, digits or dashes" };
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, error: "body must be an object" };
+  const b = body as Record<string, unknown>;
+  const name = cleanName(b.name);
+  if (!name) return { ok: false, error: `name must be 1 to ${MAX_NAME} characters` };
+  const ticker = normalizeTicker(b.ticker);
+  if (!ticker) return { ok: false, error: "ticker is not a ticker" };
+  const preset = b.preset == null ? null : typeof b.preset === "string" && PRESET_KEYS.includes(b.preset) ? b.preset : undefined;
+  if (preset === undefined) return { ok: false, error: "unknown preset" };
+  if (!Array.isArray(b.panels)) return { ok: false, error: "panels must be a list" };
+  if (b.panels.length > MAX_PANELS) return { ok: false, error: `a board holds at most ${MAX_PANELS} panels` };
+  const seen = new Set<string>();
+  const panels: BoardPanel[] = [];
+  for (const raw of b.panels) {
+    if (!raw || typeof raw !== "object") return { ok: false, error: "each panel must be an object" };
+    const p = raw as Record<string, unknown>;
+    if (!isBoardId(p.id) || seen.has(p.id)) return { ok: false, error: "each panel needs its own id" };
+    if (!isPanelKey(p.key)) return { ok: false, error: `unknown panel ${JSON.stringify(String(p.key)).slice(0, 50)}` };
+    const pin = p.pin == null ? null : normalizeTicker(p.pin);
+    if (p.pin != null && !pin) return { ok: false, error: "a pinned ticker is not a ticker" };
+    const pos: Partial<Record<ScreenClass, Rect>> = {};
+    const rawPos = p.pos && typeof p.pos === "object" && !Array.isArray(p.pos) ? (p.pos as Record<string, unknown>) : {};
+    for (const cls of SCREEN_CLASSES) {
+      if (rawPos[cls] == null) continue;
+      const r = checkRect(rawPos[cls], cls);
+      if (!r) return { ok: false, error: `panel ${p.id}: the ${cls} position is off the grid` };
+      pos[cls] = r;
+    }
+    seen.add(p.id);
+    panels.push({ id: p.id, key: p.key, pin, pos });
+  }
+  const version = typeof b.version === "number" && Number.isInteger(b.version) && b.version >= 0 ? b.version : 0;
+  const board: Board = { id, name, preset, ticker, panels, version, updatedAt: 0 };
+  const budget = chainBudgetProblem(board);
+  if (budget) return { ok: false, error: budget };
+  return { ok: true, board };
+}
+
+/** The layout sizing callback for a board's panels. */
+export function boardSizing(board: Pick<Board, "panels">) {
+  const byId = new Map(board.panels.map((p) => [p.id, p.key]));
+  return (id: string) => {
+    const m = panelMeta(byId.get(id) ?? "");
+    const one: Size = { w: 1, h: 4 };
+    const flat = { phone: one, tablet: one, desktop: one, wide: one };
+    return m ? { min: m.min, def: m.def } : { min: flat, def: flat };
+  };
+}
+
+/** The board's rectangles for a class (shared/workspaceLayout.ts layoutFor). */
+export function boardLayout(board: Pick<Board, "panels">, cls: ScreenClass): Item[] {
+  return layoutFor(board.panels, cls, boardSizing(board));
+}
+
+// \u2500\u2500 Presets (section 8) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+
+export interface PresetPanel { key: string; pin?: string; desktop: [number, number, number, number]; phone: number }
+export interface Preset { key: string; name: string; ticker: string; panels: PresetPanel[] }
+
+/** The seven, largest market value first as last ranked when this was written (Mag7Panel lists the same seven). */
+export const MAG7_BY_CAP = ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA"] as const;
+
+export const PRESETS: readonly Preset[] = [
+  {
+    key: "gex-sniper", name: "GEX Sniper", ticker: "$SPX",
+    panels: [
+      { key: "price-chart", desktop: [0, 0, 7, 9], phone: 0 },
+      { key: "price-chart", pin: "SPY", desktop: [0, 9, 7, 9], phone: 2 },
+      { key: "gex-heatmap", desktop: [7, 0, 5, 9], phone: 1 },
+      { key: "gex-heatmap", pin: "SPY", desktop: [7, 9, 5, 9], phone: 3 },
+      { key: "greek-map", desktop: [0, 18, 12, 14], phone: 4 },
+    ],
+  },
+  {
+    key: "confluence", name: "Confluence", ticker: "SPY",
+    panels: [
+      { key: "game-plan", desktop: [0, 0, 5, 9], phone: 0 },
+      { key: "price-chart", desktop: [5, 0, 7, 9], phone: 1 },
+      { key: "gex-heatmap", desktop: [0, 9, 5, 10], phone: 2 },
+      { key: "options-flow", desktop: [5, 9, 7, 10], phone: 3 },
+      { key: "flow-alerts", desktop: [0, 19, 6, 8], phone: 4 },
+      { key: "flow-tide", desktop: [6, 19, 6, 8], phone: 5 },
+    ],
+  },
+  {
+    key: "flow", name: "Flow", ticker: "SPY",
+    panels: [
+      { key: "options-flow", desktop: [0, 0, 8, 12], phone: 0 },
+      { key: "off-exchange", desktop: [8, 0, 4, 12], phone: 2 },
+      { key: "contract-chart", desktop: [0, 12, 4, 7], phone: 3 },
+      { key: "net-premium", desktop: [4, 12, 4, 7], phone: 1 },
+      { key: "flow-alerts", desktop: [8, 12, 4, 7], phone: 4 },
+    ],
+  },
+  {
+    key: "mag7-premium", name: "Mag 7 premium", ticker: "SPY",
+    panels: [
+      { key: "mag7", desktop: [0, 0, 6, 8], phone: 0 },
+      { key: "pc-flow", desktop: [6, 0, 6, 8], phone: 1 },
+      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 8 + Math.floor(i / 4) * 6, 3, 6], phone: 2 + i })),
+      { key: "flow-tide", desktop: [9, 14, 3, 6], phone: 9 },
+    ],
+  },
+];
+export const PRESET_KEYS: readonly string[] = PRESETS.map((p) => p.key);
+
+/** A preset as a board: desktop and phone positions as set out; tablet and wide are built from them. */
+export function presetBoard(key: string, id = `preset-${key}`, name?: string): Board | null {
+  const p = PRESETS.find((x) => x.key === key);
+  if (!p) return null;
+  const order = [...p.panels.keys()].sort((a, b) => p.panels[a].phone - p.panels[b].phone);
+  const phoneY = new Map<number, number>();
+  let y = 0;
+  for (const i of order) {
+    phoneY.set(i, y);
+    y += panelMeta(p.panels[i].key)!.def.phone.h;
+  }
+  const short = key.split("-").map((s) => s[0]).join("");
+  const panels: BoardPanel[] = p.panels.map((pp, i) => {
+    const [x, yy, w, h] = pp.desktop;
+    const m = panelMeta(pp.key)!;
+    return {
+      id: `${short}-${i + 1}`, key: pp.key, pin: pp.pin ?? null,
+      pos: { desktop: { x, y: yy, w, h }, phone: { x: 0, y: phoneY.get(i)!, w: 1, h: m.def.phone.h } },
+    };
+  });
+  return { id, name: name ?? p.name, preset: key, ticker: p.ticker, panels, version: 0, updatedAt: 0 };
+}
+
+/** A new instance id on the board: the key's initials and the next free number. */
+export function newPanelId(board: Pick<Board, "panels">, key: string): string {
+  const base = key.split("-").map((s) => s[0]).join("") || "p";
+  const used = new Set(board.panels.map((p) => p.id));
+  for (let n = 1; n <= MAX_PANELS * 4; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
+  return `${base}-${Date.now().toString(36)}`.slice(0, 40);
+}
+
+// ── The fixed tabs' Customize stacks (/api/layout/:tab) ─────────────────────
+
+/** Keys a fixed tab's Customize stack may hold: the registry panels offered on a fixed tab. */
+export const STACK_KEYS: readonly string[] = PANELS.filter((p) => p.tabs.length > 0).map((p) => p.key);
+
+export type LayoutCheck = { ok: true; layout: { order: string[]; hidden: string[] } } | { ok: false; error: string };
+
+/** The PUT /api/layout/:tab body: a known tab, and order and hidden lists of stack keys (each at most once). */
+export function checkWidgetLayout(tab: unknown, body: unknown): LayoutCheck {
+  if (!isTabKey(tab)) return { ok: false, error: "unknown tab" };
+  const b = (body && typeof body === "object" ? body : {}) as { order?: unknown; hidden?: unknown };
+  if (!Array.isArray(b.order)) return { ok: false, error: "order must be a list of widget keys" };
+  if (b.hidden != null && !Array.isArray(b.hidden)) return { ok: false, error: "hidden must be a list of widget keys" };
+  const hidden = (b.hidden ?? []) as unknown[];
+  if (b.order.length > MAX_PANELS || hidden.length > MAX_PANELS) return { ok: false, error: `at most ${MAX_PANELS} widgets` };
+  const all = [...b.order, ...hidden];
+  const bad = all.find((k) => typeof k !== "string" || !STACK_KEYS.includes(k));
+  if (bad !== undefined) return { ok: false, error: `unknown widget ${JSON.stringify(String(bad)).slice(0, 50)}` };
+  const uniq = (xs: unknown[]) => [...new Set(xs as string[])];
+  return { ok: true, layout: { order: uniq(b.order), hidden: uniq(hidden).filter((k) => !(b.order as string[]).includes(k)) } };
+}

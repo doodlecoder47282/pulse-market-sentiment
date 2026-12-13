@@ -69,8 +69,8 @@ import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import OpeningReadCard from "@/components/models/OpeningReadCard";
 import GamePlanCard from "@/components/models/GamePlanCard";
+import { useGamePlanQuery } from "@/components/models/useGamePlan";
 import PlanScorecardCard from "@/components/models/PlanScorecardCard";
-import type { GamePlan } from "@shared/gamePlan";
 import type { ScorecardView } from "@shared/planScorecard";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
 import { applyOpeningRead, openingLevelSource, type OpeningView } from "@shared/openingRead";
@@ -2299,14 +2299,8 @@ export default function ModelsPanel() {
   });
   // The Game plan and the plan scorecard (server/gamePlan.ts): one per view, SPX only, not on the years zoom.
   const planShown = symbol === "^GSPC" && !years;
-  const planQ = useQuery<GamePlan>({
-    queryKey: ["/api/models/game-plan", horizon],
-    queryFn: async () => (await apiRequest("GET", `/api/models/game-plan?view=${horizon}`)).json(),
-    enabled: planShown,
-    refetchInterval: livePoll(5 * 60_000),
-    staleTime: 60_000,
-    retry: false,
-  });
+  // One query for the plan, shared with the Workspace's Game plan panel (models/useGamePlan.ts).
+  const planQ = useGamePlanQuery(horizon, planShown);
   const scoreQ = useQuery<ScorecardView>({
     queryKey: ["/api/models/plan-scorecard", horizon],
     queryFn: async () => (await apiRequest("GET", `/api/models/plan-scorecard?view=${horizon}`)).json(),

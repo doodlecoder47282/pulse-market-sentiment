@@ -1,0 +1,58 @@
+// A price chart panel: one ticker's candles for today (5-minute) with the ceiling, floor and turning point drawn when
+// they were computed for this ticker. Candles and levels come from useChartData, the hook the Chart tab reads
+// through, so a chart here and on the Chart tab share one fetch. The Chart tab's own ticker is never changed.
+import { useMemo } from "react";
+import LightweightCandlestick from "@/components/LightweightCandlestick";
+import DataStateChip from "@/components/DataStateChip";
+import CardDetails from "@/components/CardDetails";
+import { useChartData } from "@/components/useChartData";
+import { INDEX_NOT_WIRED_REASON } from "@shared/chartLevels";
+import { chartPriceNote } from "@shared/chartPriceNote";
+import { fullStamp } from "../stamp";
+import type { PanelProps } from "../registry";
+
+const px = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps) {
+  const symbol = ticker ?? "SPY";
+  const { ohlcQuery, gammaQuery, ohlc, gamma, gammaSupported } = useChartData(symbol, "1D", "5m");
+  // The chart takes the panel's height less the line above it; in 20 px steps so a resize does not rebuild it each pixel.
+  const chartH = Math.max(160, Math.floor(((size?.heightPx ?? 360) - 64) / 20) * 20);
+  const candles = ohlc?.candles ?? [];
+  const lastBar = candles[candles.length - 1]?.t ?? null;
+  const readMs = ohlc?.dataAsOfMs ?? (ohlc?.asOf ? ohlc.asOf * (ohlc.asOf < 1e12 ? 1000 : 1) : null);
+  const state = ohlcQuery.isError ? "unavailable" : !ohlc ? "loading" : ohlc.dataState === "unavailable" ? "unavailable" : candles.length === 0 ? "no_data" : ohlc.stale ? "stale" : "ok";
+  const levelsNote = gamma && !gammaSupported ? (gamma.reason ?? (/SPX/.test(symbol) ? INDEX_NOT_WIRED_REASON : `levels were computed for ${gamma.symbol}, not ${symbol}`)) : null;
+  const lines = useMemo(() => [
+    `Today's 5-minute candles for ${symbol} from Schwab price history${readMs ? `, read ${fullStamp(readMs)}` : ""}.`,
+    gammaSupported ? "Ceiling, floor and turning point come from the same dealer-levels read the Chart tab draws (open interest of the nearest expiries)." : levelsNote ? `Levels not drawn: ${levelsNote}` : gammaQuery.isError ? "Levels not read: the dealer-levels request failed." : null,
+    chartPriceNote(lastBar, ohlc?.interval ?? "5m", Date.now()),
+    "This panel follows the board ticker unless it is pinned; it never changes the Chart tab's ticker.",
+  ], [symbol, readMs, gammaSupported, levelsNote, gammaQuery.isError, lastBar, ohlc?.interval]);
+  const up = (ohlc?.changePct ?? 0) > 0, down = (ohlc?.changePct ?? 0) < 0;
+  return (
+    <div className="flex h-full flex-col gap-1 p-2" data-card={`${instanceId}-chart`} data-state={state}>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-1" data-testid="ws-chart-head">
+        <span className="font-mono text-[15px] font-semibold tabular-nums text-foreground">{symbol}{ohlc?.price != null ? ` ${px(ohlc.price)}` : ""}</span>
+        {ohlc?.changePct != null && <span className={`font-mono text-[13px] tabular-nums ${up ? "text-emerald-400" : down ? "text-rose-400" : "text-muted-foreground"}`}>{ohlc.changePct >= 0 ? "+" : ""}{ohlc.changePct.toFixed(2)}%</span>}
+        {state !== "loading" && <DataStateChip state={state} reason={ohlc?.dataReason ?? null} asOf={readMs} stale={ohlc?.stale ?? null} lastSession={ohlc?.lastSession ?? null} source="Schwab" testId={`ws-chart-state-${instanceId}`} />}
+      </div>
+      <div className="min-h-0 flex-1">
+        {state === "loading" ? (
+          <p className="p-2 text-[13px] text-muted-foreground">Reading candles…</p>
+        ) : state === "unavailable" ? (
+          <p className="p-2 text-[13px] text-amber-300">Candles not read{ohlc?.dataReason ? `: ${ohlc.dataReason}` : ""}.</p>
+        ) : state === "no_data" ? (
+          <p className="p-2 text-[13px] text-muted-foreground">No candles for {symbol} in this window.</p>
+        ) : (
+          <LightweightCandlestick candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume />
+        )}
+      </div>
+      <CardDetails
+        id={`${instanceId}-chart`}
+        lines={lines}
+        ai={{ title: `Price chart, ${symbol}`, read: ohlc?.price != null ? `${symbol} ${px(ohlc.price)}${ohlc.changePct != null ? ` (${ohlc.changePct >= 0 ? "+" : ""}${ohlc.changePct.toFixed(2)}%)` : ""}` : `${symbol}: ${state}`, readAt: readMs ? fullStamp(readMs) : null, states: [state] }}
+      />
+    </div>
+  );
+}

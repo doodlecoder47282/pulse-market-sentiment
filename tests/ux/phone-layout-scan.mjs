@@ -63,6 +63,19 @@
 //                   outcome" scorecard with the sample at 390 and 1232 px (at most 40 words, marks drawn, Details with
 //                   every past week and Edit and Delete), and the paste box flow (type, read, confirm, the demo's
 //                   read-only refusal on save, Edit opening the form); SCAN_OUT/29-models-plan-*, -scorecard-*, -paste-*.
+//   Part W (gate)   The Workspace (docs/HMDI_FRAMEWORK.md): each of the four presets at 390, 1024 and 1920 px with the
+//                   window grown to the whole board (every panel mounted): no sideways page scroll, no text clipped
+//                   in its own box, every Workspace control at least 44 px under 1024 px (hosted cards' at least 24, as
+//                   the UX audit), the Workspace's own faces (board header, panel headers, slots, the price chart
+//                   panel) at most CARD_WORD_BUDGET words with no banned word (the hosted cards' words are printed for
+//                   information: their budgets come with each tab's Customize split, HMDI-3; the Game plan's are Part
+//                   F's), the Workspace's text at least 13 px from 1024 px, and every panel at or
+//                   above its minimum size, in grid units and in pixels, none overlapping. Then: a board ticker change
+//                   moves the unpinned panels (and what they draw) and not the pinned ones or the Chart tab; the demo
+//                   says "demo: not saved" and sends no write; with saving on (the edition and the boards route stubbed)
+//                   the presets save, a failed save says "not saved, retrying" and recovers to "saved"; keyboard pick
+//                   up, move, resize, drop and Escape at 1024 px; the phone's Arrange buttons at 390 px with the tab
+//                   swipe off; Fit height at 1920 px. SCAN_OUT/31-workspace-*.png (each preset at each width).
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -80,9 +93,9 @@ const base = process.env.DEMO_BASE;
 const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
-const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,D,E,F").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "D", "E", "F"];
+const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,D,E,F,W").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "D", "E", "F", "W"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -2276,6 +2289,411 @@ if (PARTS.has("F")) try {
   await ctx.close();
 } catch (e) { failed = true; console.log("FAIL models outside plan paste at 390px: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.stringify(planRows, null, 1));
+
+// ── Part W: the Workspace (docs/HMDI_FRAMEWORK.md) ─────────────────────────
+// The four presets at 390, 1024 and 1920 px, then the board's behaviour: ticker linking, saving states, keyboard
+// move, the phone's Arrange buttons, Add panel, the Schwab budget, board actions and Fit height. Every line below is
+// grepped by the workflow, so a step that did not run fails the shard.
+const WS_PRESETS = [["preset-gex-sniper", "gex-sniper"], ["preset-confluence", "confluence"], ["preset-flow", "flow"], ["preset-mag7-premium", "mag7-premium"]];
+const WS_BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|target|targets|bias)\b/i;
+// The Workspace's own faces (gated on the word budget and the 13 px floor); every other panel hosts a card from a
+// fixed tab, whose own budget comes with that tab's Customize split (HMDI-3): printed for information here. The Game
+// plan is hosted: its face and ladders budgets are Part F's.
+const WS_OWN = new Set(["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist"]);
+const wsRows = {};
+async function wsOpen(vp, setup = null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  if (setup) await setup(ctx);
+  const p = await ctx.newPage();
+  const writes = [];
+  p.on("request", (r) => { if (/\/api\/workspace\//.test(r.url()) && r.method() !== "GET") writes.push({ method: r.method(), url: r.url(), at: Date.now() }); });
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "workspace");
+  await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 60000 });
+  return { ctx, p, writes };
+}
+async function wsPick(p, id) {
+  await p.selectOption('[data-testid="ws-board-select"]', id);
+  await p.waitForFunction((x) => document.querySelector('[data-testid="ws-root"]')?.getAttribute("data-board-id") === x, id, { timeout: 15000 });
+  await p.waitForTimeout(500);
+}
+/** The window grown to the whole board, so every panel is on screen and mounted; `fn` runs; the window goes back. */
+async function wsWhole(p, fn, settleMs = 6000) {
+  const vp = p.viewportSize();
+  await p.evaluate(() => window.scrollTo(0, 0));
+  const h = await p.evaluate(() => document.documentElement.scrollHeight);
+  if (h > vp.height) { await p.setViewportSize({ width: vp.width, height: Math.min(h + 200, 14000) }); }
+  await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+  await p.waitForTimeout(settleMs);
+  try { return await fn(); } finally { await p.setViewportSize(vp); await p.waitForTimeout(600); }
+}
+function wsMeasure(own) {
+  const ownSet = new Set(own);
+  const root = document.querySelector('[data-testid="ws-root"]');
+  const grid = document.querySelector('[data-testid="ws-grid"]');
+  const vw = innerWidth;
+  const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+  const shownText = (el) => {
+    if (!el) return "";
+    const out = [];
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const pe = n.parentElement;
+      if (!pe || !n.textContent.trim()) continue;
+      if (pe.closest('svg, canvas, script, style, select, option, [aria-hidden="true"], .sr-only, [data-word-budget="data"]')) continue;
+      if (!vis(pe)) continue;
+      out.push(n.textContent);
+    }
+    return out.join(" ").replace(/\s+/g, " ").trim();
+  };
+  const inXScroller = (el) => { for (let q = el.parentElement; q && q !== root; q = q.parentElement) { const cs = getComputedStyle(q); if ((cs.overflowX === "auto" || cs.overflowX === "scroll") && q.scrollWidth > q.clientWidth + 1) return true; } return false; };
+  const chromeOf = (el) => !!el.closest('[data-testid="ws-header"], [data-testid="ws-panel"] > header') || (() => { const s = el.closest('[data-testid="ws-panel"]'); return !!s && ownSet.has(s.getAttribute("data-panel-key")); })();
+  const clipped = [], beyond = [], small = [], smallHosted = [], tiny = [], tinyHosted = [];
+  for (const el of Array.from(root.querySelectorAll("*"))) {
+    if (el.ownerSVGElement || el.tagName === "svg" || el.tagName === "OPTION") continue;
+    const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (own && vis(el)) {
+      const cs = getComputedStyle(el);
+      const t = el.textContent.trim().slice(0, 50);
+      if ((cs.overflowX === "hidden" || cs.overflow === "hidden") && el.scrollWidth > el.clientWidth + 2 && cs.textOverflow !== "ellipsis") clipped.push(t);
+      const r = el.getBoundingClientRect();
+      if (r.right > vw + 1 && !inXScroller(el)) beyond.push(t);
+      const fs = parseFloat(cs.fontSize);
+      if (vw >= 1024 && fs < 12.95 && !el.closest('[aria-hidden="true"], .sr-only')) (chromeOf(el) ? tiny : tinyHosted).push(`${fs}px "${t}"`);
+    }
+    if (vw < 1024 && el.matches('button, [role="button"], [role="tab"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select, a[href], summary') && !el.matches('[data-tap-exempt], [role="switch"], [role="checkbox"], [role="radio"]') && vis(el)) {
+      const r = el.getBoundingClientRect();
+      const label = `${el.tagName.toLowerCase()}${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}]` : ""} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`;
+      if (chromeOf(el)) { if (r.width < 43.5 || r.height < 43.5) small.push(label); }
+      else if (r.width < 24 || r.height < 24) small.push(label); else if (r.width < 43.5 || r.height < 43.5) smallHosted.push(label);
+    }
+  }
+  const cols = Number(root.getAttribute("data-cols")), gridW = grid.getBoundingClientRect().width;
+  const panels = Array.from(root.querySelectorAll('[data-testid="ws-panel"]')).map((s) => {
+    const r = s.getBoundingClientRect();
+    const d = (k) => Number(s.getAttribute(`data-${k}`));
+    const gap = d("gap"), rowPx = d("row-px"), minW = Math.min(d("min-w"), cols), minH = d("min-h");
+    const colW = (gridW - gap * (cols - 1)) / cols;
+    const minPxW = cols === 1 ? gridW : colW * minW + gap * (minW - 1), minPxH = rowPx * minH + gap * (minH - 1);
+    const body = s.querySelector('[data-testid^="ws-panel-body-"]');
+    return {
+      id: s.getAttribute("data-panel-id"), key: s.getAttribute("data-panel-key"), ticker: s.getAttribute("data-ticker"), pinned: s.getAttribute("data-pinned") === "1",
+      x: d("x"), y: d("y"), w: d("w"), h: d("h"), minW, minH, pxW: Math.round(r.width), pxH: Math.round(r.height), minPxW: Math.round(minPxW), minPxH: Math.round(minPxH),
+      top: r.top + scrollY, left: r.left, bottom: r.bottom + scrollY, right: r.right,
+      sizeOk: d("w") >= minW && d("h") >= minH && r.width >= minPxW - 1.5 && r.height >= minPxH - 1.5,
+      onScreen: s.getAttribute("data-on-screen") === "1", paused: !!s.querySelector('[data-testid="ws-panel-paused"]'),
+      head: shownText(s.querySelector("header")), body: shownText(body), bodyOverflowX: body ? body.scrollWidth - body.clientWidth : 0,
+      slot: !!s.querySelector('[data-testid="ws-slot"]'),
+    };
+  });
+  let overlap = 0;
+  for (let i = 0; i < panels.length; i++) for (let j = i + 1; j < panels.length; j++) {
+    const a = panels[i], c = panels[j];
+    if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) overlap++;
+  }
+  return {
+    overflowX: document.documentElement.scrollWidth - innerWidth, cls: root.getAttribute("data-cls"), cols, board: root.getAttribute("data-board-id"),
+    save: root.getAttribute("data-save-state"), header: shownText(document.querySelector('[data-testid="ws-header"]')),
+    answer: (document.querySelector('[data-testid="ws-answer"]') || {}).textContent || "",
+    panels, overlap, clipped: clipped.slice(0, 12), clippedN: clipped.length, beyond: beyond.slice(0, 12), beyondN: beyond.length,
+    small: small.slice(0, 12), smallN: small.length, smallHosted: smallHosted.slice(0, 8), smallHostedN: smallHosted.length,
+    tiny: tiny.slice(0, 12), tinyN: tiny.length, tinyHostedN: tinyHosted.length, tinyHosted: tinyHosted.slice(0, 6),
+  };
+}
+const wsPanelState = (p) => p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((s) => ({ id: s.getAttribute("data-panel-id"), key: s.getAttribute("data-panel-key"), ticker: s.getAttribute("data-ticker"), pinned: s.getAttribute("data-pinned") === "1", x: +s.getAttribute("data-x"), y: +s.getAttribute("data-y"), w: +s.getAttribute("data-w"), h: +s.getAttribute("data-h"), grabbed: s.getAttribute("data-grabbed") === "1" })));
+const wsOverlap = (ps) => { for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const a = ps[i], c = ps[j]; if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h) return `${a.id} x ${c.id}`; } return null; };
+const wsSave = (p) => p.evaluate(() => { const el = document.querySelector('[data-testid="ws-save-state"]'); return el ? { state: el.getAttribute("data-state"), text: el.textContent.trim() } : null; });
+const wsWaitSave = (p, want, ms) => p.waitForFunction((w) => document.querySelector('[data-testid="ws-save-state"]')?.getAttribute("data-state") === w, want, { timeout: ms }).then(() => true).catch(() => false);
+async function wsSetTicker(p, t) {
+  await p.fill('[data-testid="ws-ticker-input"]', t);
+  await p.click('[data-testid="ws-ticker-go"]');
+  await p.waitForFunction((x) => document.querySelector('[data-testid="ws-root"]')?.getAttribute("data-ticker") === x, t, { timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(400);
+}
+
+if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
+  let ctx = null;
+  try {
+    const vp = { width, height: width < 768 ? 844 : width < 1920 ? 768 : 1080 };
+    const o = await wsOpen(vp);
+    ctx = o.ctx;
+    const p = o.p;
+    for (const [id, key] of WS_PRESETS) {
+      const label = `workspace preset ${key} at ${width}px`;
+      try {
+        await wsPick(p, id);
+        const ow0 = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        const m = await wsWhole(p, () => p.evaluate(wsMeasure, [...WS_OWN]));
+        const vpNow = p.viewportSize();
+        await p.setViewportSize({ width: vpNow.width, height: Math.min(14000, (await p.evaluate(() => document.documentElement.scrollHeight)) + 40) });
+        await p.waitForTimeout(3500);
+        await p.screenshot({ path: `${OUT}/31-workspace-${key}-${width}.png`, fullPage: true }).catch(() => {});
+        await p.setViewportSize(vpNow);
+        await p.waitForTimeout(500);
+        const headWords = wordCount(m.header);
+        const rows = m.panels.map((x) => {
+          const ownFace = WS_OWN.has(x.key);
+          const words = wordCount(`${x.head} ${x.body}`), headW = wordCount(x.head);
+          return { ...x, own: ownFace, words, headWords: headW, ok: x.sizeOk && headW <= CARD_WORD_BUDGET && (!ownFace || words <= CARD_WORD_BUDGET) && !(ownFace && WS_BANNED.test(`${x.head} ${x.body}`)) && !WS_BANNED.test(x.head) && !x.paused };
+        });
+        const bad = rows.filter((r) => !r.ok);
+        const ok = ow0 <= 0 && m.overflowX <= 0 && m.overlap === 0 && m.clippedN === 0 && m.beyondN === 0 && m.smallN === 0 && m.tinyN === 0 && headWords <= CARD_WORD_BUDGET && !WS_BANNED.test(m.header) && bad.length === 0 && m.board === id && rows.length > 0;
+        wsRows[`${key}-${width}`] = { ...m, headWords, rows };
+        console.log(`${ok ? "PASS" : "FAIL"} ${label}: class ${m.cls} (${m.cols} columns), ${rows.length} panels, header ${headWords} words, overflowX ${Math.max(ow0, m.overflowX)}, overlaps ${m.overlap}, clipped text ${m.clippedN}, text past the screen ${m.beyondN}, controls under 44 px ${m.smallN}${width < 1024 ? ` (hosted cards 24 to 44 px: ${m.smallHostedN})` : ""}, Workspace text under 13 px ${m.tinyN}${width >= 1024 ? ` (hosted cards under 13 px: ${m.tinyHostedN})` : ""}, panels under their minimum ${rows.filter((r) => !r.sizeOk).length}, save state ${m.save}`);
+        console.log(`  header: ${m.header.slice(0, 200)}`);
+        for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} [${r.id}] ${r.key}${r.ticker ? ` ${r.ticker}${r.pinned ? " (pinned)" : ""}` : ""}: ${r.x},${r.y} ${r.w}x${r.h} units (min ${r.minW}x${r.minH}), ${r.pxW}x${r.pxH} px (min ${r.minPxW}x${r.minPxH}), face ${r.words} words${r.own ? ` (Workspace face, budget ${CARD_WORD_BUDGET})` : " (hosted card, for information)"}, header ${r.headWords}${r.paused ? ", PAUSED" : ""}${r.bodyOverflowX > 0 ? `, scrolls sideways in its box by ${r.bodyOverflowX} px` : ""}${r.slot ? ", slot" : ""}`);
+        for (const x of [...m.clipped.map((t) => `clipped "${t}"`), ...m.beyond.map((t) => `past the screen "${t}"`), ...m.small.map((t) => `small control ${t}`), ...m.tiny.map((t) => `small text ${t}`)]) console.log(`  ${x}`);
+        if (m.smallHostedN) console.log(`  hosted controls 24 to 44 px (information): ${m.smallHosted.join("; ")}`);
+        if (m.tinyHostedN) console.log(`  hosted text under 13 px (information): ${m.tinyHosted.join("; ")}`);
+        if (!ok) failed = true;
+      } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+    }
+
+    // Ticker linking on GEX Sniper: unpinned board panels follow the box, pinned ones keep their ticker.
+    try {
+      await wsPick(p, "preset-gex-sniper");
+      const before = await wsPanelState(p);
+      await wsSetTicker(p, "QQQ");
+      const after = await wsPanelState(p);
+      const followers = after.filter((x) => ["price-chart", "gex-heatmap", "greek-map"].includes(x.key) && !x.pinned);
+      const pinned = after.filter((x) => x.pinned);
+      const okT = followers.length === 3 && followers.every((x) => x.ticker === "QQQ") && pinned.length === 2 && pinned.every((x) => x.ticker === (before.find((y) => y.id === x.id) || {}).ticker && x.ticker === "SPY");
+      // What the unpinned chart draws follows too (the prop reaches the card): its head names QQQ.
+      const drawn = await p.waitForFunction(() => /QQQ/.test(document.querySelector('[data-panel-id="gs-1"] [data-testid="ws-chart-head"]')?.textContent || ""), null, { timeout: 30000 }).then(() => true).catch(() => false);
+      const pinnedDrawn = await p.evaluate(() => document.querySelector('[data-panel-id="gs-2"] [data-testid="ws-chart-head"]')?.textContent || "(not on screen)");
+      const okAll = okT && drawn && !/QQQ/.test(pinnedDrawn);
+      console.log(`${okAll ? "PASS" : "FAIL"} workspace ticker linking at ${width}px: board ticker QQQ; unpinned ${followers.map((x) => `${x.id} ${x.ticker}`).join(", ")}; pinned ${pinned.map((x) => `${x.id} ${x.ticker}`).join(", ")}; unpinned chart draws QQQ ${drawn}; pinned chart head "${pinnedDrawn.slice(0, 40)}"`);
+      if (!okAll) failed = true;
+      if (width === 1024) {
+        // Pin one to its ticker, move the board on: the pinned one stays; unpin: it follows again.
+        await p.click('[data-testid="ws-panel-pin-gs-1"]');
+        await wsSetTicker(p, "IWM");
+        const s1 = (await wsPanelState(p)).find((x) => x.id === "gs-1");
+        await p.click('[data-testid="ws-panel-pin-gs-1"]');
+        await p.waitForTimeout(400);
+        const s2 = (await wsPanelState(p)).find((x) => x.id === "gs-1");
+        const okP = s1.pinned && s1.ticker === "QQQ" && !s2.pinned && s2.ticker === "IWM";
+        console.log(`${okP ? "PASS" : "FAIL"} workspace pin toggle at 1024px: pinned ${s1.pinned} on ${s1.ticker} while the board is IWM; unpinned follows ${s2.ticker}`);
+        if (!okP) failed = true;
+        // The Chart tab's own ticker is not moved by the board ticker.
+        await gotoTab(p, "chart");
+        const sym = await p.locator('[data-testid="text-chart-symbol"]').first().textContent({ timeout: 30000 }).catch(() => null);
+        const okC = (sym || "").trim() === "SPY";
+        console.log(`${okC ? "PASS" : "FAIL"} workspace board ticker leaves the Chart tab alone at 1024px: Chart tab shows "${(sym || "").trim()}"`);
+        if (!okC) failed = true;
+        await gotoTab(p, "workspace");
+        await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
+      }
+    } catch (e) { failed = true; console.log(`FAIL workspace ticker linking at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+
+    if (width === 1024) {
+      // Keyboard: Enter picks up, arrows move, Shift+arrows resize, Enter drops; Escape puts back.
+      try {
+        await wsPick(p, "preset-gex-sniper");
+        const s0 = await wsPanelState(p);
+        const h1 = p.locator('[data-testid="ws-panel-handle-gs-1"]');
+        await h1.focus();
+        await p.keyboard.press("Enter");
+        const grabbed = (await wsPanelState(p)).find((x) => x.id === "gs-1").grabbed;
+        await p.keyboard.press("ArrowDown");
+        await p.keyboard.press("Shift+ArrowLeft");
+        await p.keyboard.press("Enter");
+        await p.waitForTimeout(300);
+        const s1 = await wsPanelState(p);
+        const g1 = s1.find((x) => x.id === "gs-1"), g2 = s1.find((x) => x.id === "gs-2");
+        const okMove = grabbed && g1.x === 0 && g1.y === 1 && g1.w === 6 && g1.h === 9 && g2.y >= 10 && !wsOverlap(s1);
+        const h3 = p.locator('[data-testid="ws-panel-handle-gs-3"]');
+        await h3.focus();
+        await p.keyboard.press("Enter");
+        await p.keyboard.press("ArrowLeft");
+        await p.keyboard.press("ArrowLeft");
+        const mid = (await wsPanelState(p)).find((x) => x.id === "gs-3");
+        await p.keyboard.press("Escape");
+        await p.waitForTimeout(300);
+        const s2 = await wsPanelState(p);
+        const g3 = s2.find((x) => x.id === "gs-3"), g3o = s0.find((x) => x.id === "gs-3");
+        const tab = await p.evaluate(() => !!document.querySelector('[data-testid="ws-root"]'));
+        const okEsc = mid.x === g3o.x - 2 && g3.x === g3o.x && g3.y === g3o.y && !g3.grabbed && tab;
+        const ok = okMove && okEsc;
+        console.log(`${ok ? "PASS" : "FAIL"} workspace keyboard move at 1024px: picked up ${grabbed}; after Down and Shift+Left gs-1 at ${g1.x},${g1.y} ${g1.w}x${g1.h} (want 0,1 6x9), gs-2 pushed to row ${g2.y}, overlap ${wsOverlap(s1) ?? "none"}; Escape put gs-3 back to ${g3.x},${g3.y} from ${mid.x} (was ${g3o.x},${g3o.y}); still on the Workspace ${tab}`);
+        if (!ok) failed = true;
+        // Reset to preset puts it back.
+        await p.click('[data-testid="ws-board-menu"]');
+        await p.click('[data-testid="ws-board-reset"]');
+        await p.click('[data-testid="ws-board-reset-confirm"]');
+        await p.waitForTimeout(400);
+        const r = (await wsPanelState(p)).find((x) => x.id === "gs-1");
+        const okR = r.x === 0 && r.y === 0 && r.w === 7 && r.h === 9;
+        console.log(`${okR ? "PASS" : "FAIL"} workspace reset to preset at 1024px: gs-1 at ${r.x},${r.y} ${r.w}x${r.h}`);
+        if (!okR) failed = true;
+      } catch (e) { failed = true; console.log(`FAIL workspace keyboard move at 1024px: ` + String((e && e.message) || e).split("\n")[0]); }
+
+      // Auto-arrange: one layout for one board, every panel at or above its minimum, none overlapping.
+      try {
+        await wsPick(p, "preset-confluence");
+        await p.click('[data-testid="ws-autoarrange"]');
+        await p.waitForTimeout(400);
+        const a1 = await wsPanelState(p);
+        await p.click('[data-testid="ws-autoarrange"]');
+        await p.waitForTimeout(400);
+        const a2 = await wsPanelState(p);
+        const ok = JSON.stringify(a1) === JSON.stringify(a2) && !wsOverlap(a1) && a1[0]?.key === "game-plan";
+        console.log(`${ok ? "PASS" : "FAIL"} workspace auto-arrange at 1024px: ${a1.map((x) => `${x.key} ${x.x},${x.y} ${x.w}x${x.h}`).join("; ")}; same twice ${JSON.stringify(a1) === JSON.stringify(a2)}; overlap ${wsOverlap(a1) ?? "none"}`);
+        if (!ok) failed = true;
+      } catch (e) { failed = true; console.log(`FAIL workspace auto-arrange at 1024px: ` + String((e && e.message) || e).split("\n")[0]); }
+
+      // Add panel: the searchable list; then the Schwab budget refuses a ninth option chain.
+      try {
+        await wsPick(p, "preset-flow");
+        const n0 = (await wsPanelState(p)).length;
+        await p.click('[data-testid="ws-add"]');
+        await p.fill('[data-testid="ws-add-search"]', "heat");
+        const hasHeat = await p.locator('[data-testid="ws-add-gex-heatmap"]').isVisible().catch(() => false);
+        const hasMag = await p.locator('[data-testid="ws-add-mag7"]').count();
+        await p.click('[data-testid="ws-add-gex-heatmap"]');
+        await p.waitForTimeout(500);
+        const s = await wsPanelState(p);
+        const okA = hasHeat && hasMag === 0 && s.length === n0 + 1 && s.some((x) => x.key === "gex-heatmap") && !wsOverlap(s);
+        console.log(`${okA ? "PASS" : "FAIL"} workspace add panel at 1024px: search "heat" lists the heat map ${hasHeat}, hides Mag 7 ${hasMag === 0}; panels ${n0} -> ${s.length}, overlap ${wsOverlap(s) ?? "none"}`);
+        if (!okA) failed = true;
+        await wsPick(p, "preset-mag7-premium");
+        const addKey = async (k) => { await p.click('[data-testid="ws-add"]'); await p.fill('[data-testid="ws-add-search"]', ""); await p.click(`[data-testid="ws-add-${k}"]`); await p.waitForTimeout(400); };
+        await addKey("options-flow");
+        await p.click('[data-testid="ws-panel-pin-of1"]');
+        await wsSetTicker(p, "IWM");
+        const before = (await wsPanelState(p)).length;
+        await addKey("gex-heatmap");
+        const after = (await wsPanelState(p)).length;
+        const notice = (await p.locator('[data-testid="ws-notice"]').textContent({ timeout: 3000 }).catch(() => "")) || "";
+        const okB = after === before && /at most 8 option chains/.test(notice);
+        console.log(`${okB ? "PASS" : "FAIL"} workspace Schwab budget at 1024px: a ninth chain refused (panels ${before} -> ${after}): "${notice.slice(0, 160)}"`);
+        if (!okB) failed = true;
+        await p.click('[data-testid="ws-add-close"]').catch(() => {});
+      } catch (e) { failed = true; console.log(`FAIL workspace add panel at 1024px: ` + String((e && e.message) || e).split("\n")[0]); }
+
+      // Board actions: new (control characters dropped), rename, delete with a confirm.
+      try {
+        const count = () => p.locator('[data-testid="ws-board-select"] option').count();
+        const n0 = await count();
+        await p.click('[data-testid="ws-board-menu"]');
+        await p.click('[data-testid="ws-board-new"]');
+        await p.fill('[data-testid="ws-name-input"]', "Scan\u0007 board");
+        await p.click('[data-testid="ws-name-save"]');
+        await p.waitForTimeout(400);
+        const name1 = await p.locator('[data-testid="ws-board-select"] option:checked').textContent();
+        const empty = await p.locator('[data-testid="ws-empty"]').isVisible().catch(() => false);
+        await p.click('[data-testid="ws-board-menu"]');
+        await p.click('[data-testid="ws-board-rename"]');
+        await p.fill('[data-testid="ws-name-input"]', "x".repeat(41));
+        await p.click('[data-testid="ws-name-save"]');
+        const tooLong = await p.locator('[data-testid="ws-name-bad"]').isVisible().catch(() => false);
+        await p.fill('[data-testid="ws-name-input"]', "Renamed board");
+        await p.click('[data-testid="ws-name-save"]');
+        await p.waitForTimeout(300);
+        const name2 = await p.locator('[data-testid="ws-board-select"] option:checked').textContent();
+        await p.click('[data-testid="ws-board-menu"]');
+        await p.click('[data-testid="ws-board-delete"]');
+        const asked = await p.locator('[data-testid="ws-board-delete-confirm"]').isVisible();
+        await p.click('[data-testid="ws-board-delete-confirm"]');
+        await p.waitForTimeout(400);
+        const n2 = await count();
+        const ok = name1 === "Scan board" && empty && tooLong && name2 === "Renamed board" && asked && n2 === n0;
+        console.log(`${ok ? "PASS" : "FAIL"} workspace board actions at 1024px: new "${name1}" (empty ${empty}), a 41-character name refused ${tooLong}, renamed "${name2}", delete asked first ${asked}, boards ${n0} -> ${n0 + 1} -> ${n2}`);
+        if (!ok) failed = true;
+      } catch (e) { failed = true; console.log(`FAIL workspace board actions at 1024px: ` + String((e && e.message) || e).split("\n")[0]); }
+
+      // The demo: "demo: not saved", and not one write sent in all of the above.
+      const sv = await wsSave(p);
+      const okD = sv?.state === "demo" && /demo: not saved/.test(sv.text) && o.writes.length === 0;
+      console.log(`${okD ? "PASS" : "FAIL"} workspace demo never writes at 1024px: save state "${sv?.text}", writes sent ${o.writes.length}`);
+      if (!okD) failed = true;
+    }
+
+    if (width === 390) {
+      // Phone: Arrange shows 44 px up and down buttons; the tab swipe is off while arranging.
+      try {
+        await wsPick(p, "preset-gex-sniper");
+        await p.evaluate(() => window.scrollTo(0, 0));
+        const order0 = (await wsPanelState(p)).map((x) => x.id);
+        await p.click('[data-testid="ws-arrange-phone"]');
+        await p.waitForTimeout(300);
+        const swipeOff = await p.evaluate(() => document.querySelector("main")?.hasAttribute("data-no-swipe") ?? false);
+        const sizes = await p.evaluate(() => ["up", "down"].map((d) => { const el = document.querySelector(`[data-testid="ws-panel-${d}-gs-1"]`); const r = el?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)] : null; }));
+        await p.click('[data-testid="ws-panel-down-gs-1"]');
+        await p.waitForTimeout(400);
+        const order1 = (await wsPanelState(p)).map((x) => x.id);
+        await p.click('[data-testid="ws-arrange-phone"]');
+        await p.waitForTimeout(300);
+        const swipeBack = await p.evaluate(() => !document.querySelector("main")?.hasAttribute("data-no-swipe"));
+        const ok = swipeOff && swipeBack && sizes[1] && sizes[1][0] >= 44 && sizes[1][1] >= 44 && order1[0] === order0[1] && order1[1] === order0[0];
+        console.log(`${ok ? "PASS" : "FAIL"} workspace phone arrange at 390px: swipe off while arranging ${swipeOff}, back on after ${swipeBack}; up/down buttons ${JSON.stringify(sizes)} px; order ${order0.join(",")} -> ${order1.join(",")}`);
+        if (!ok) failed = true;
+      } catch (e) { failed = true; console.log(`FAIL workspace phone arrange at 390px: ` + String((e && e.message) || e).split("\n")[0]); }
+    }
+
+    if (width === 1920) {
+      // Fit height: rows stretch (or shrink) so the board fills the screen with no page scroll, down to the 12 px floor.
+      try {
+        await wsPick(p, "preset-gex-sniper");
+        await p.click('[data-testid="ws-fit"]');
+        await p.waitForTimeout(800);
+        await p.evaluate(() => window.scrollTo(0, 0));
+        const f = await p.evaluate(() => { const g = document.querySelector('[data-testid="ws-grid"]').getBoundingClientRect(); const r = document.querySelector('[data-testid="ws-root"]'); return { fit: r.getAttribute("data-fit"), row: Number(r.getAttribute("data-row-px")), bottom: Math.round(g.bottom), vh: innerHeight }; });
+        const ok = f.fit === "1" && (f.row <= 12 || f.bottom <= f.vh + 2);
+        console.log(`${ok ? "PASS" : "FAIL"} workspace fit height at 1920px: rows ${f.row} px, board bottom ${f.bottom} px in a ${f.vh} px window${f.row <= 12 ? " (at the 12 px floor)" : ""}`);
+        await p.screenshot({ path: `${OUT}/31-workspace-gex-sniper-1920-fit.png` }).catch(() => {});
+        if (!ok) failed = true;
+        await p.click('[data-testid="ws-fit"]');
+      } catch (e) { failed = true; console.log(`FAIL workspace fit height at 1920px: ` + String((e && e.message) || e).split("\n")[0]); }
+    }
+    await closeCtx(ctx);
+    ctx = null;
+  } catch (e) { failed = true; console.log(`FAIL workspace at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Saving on (the personal edition): the edition and the boards route are stubbed in the browser, so the demo server
+// stays read-only. A new server gets the four presets after the 800 ms wait; a failed save says "not saved, retrying"
+// and recovers to "saved" on its own.
+if (PARTS.has("W")) try {
+  const stub = { fail: false, puts: [], firstPutAt: null };
+  let mountAt = 0;
+  const { ctx, p } = await wsOpen({ width: 1024, height: 768 }, async (c) => {
+    await guardRoute(c, (u) => new URL(u).pathname === "/api/health", async (r) => {
+      const res = await r.fetch();
+      let j = {};
+      try { j = await res.json(); } catch { /* keep {} */ }
+      await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...j, edition: "personal" }) });
+    });
+    await guardRoute(c, (u) => new URL(u).pathname.startsWith("/api/workspace/boards"), async (r, req) => {
+      const path = new URL(req.url()).pathname;
+      if (req.method() === "GET") { if (!mountAt) mountAt = Date.now(); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ boards: [], limits: {} }) }); }
+      stub.puts.push({ path, at: Date.now(), failed: stub.fail });
+      if (!stub.firstPutAt) stub.firstPutAt = Date.now();
+      if (stub.fail) return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "stub failure for the scan" }) });
+      let body = {};
+      try { body = req.postDataJSON() || {}; } catch { body = {}; }
+      return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ board: { ...body, id: path.split("/").pop(), version: stub.puts.length, updatedAt: Date.now() } }) });
+    });
+  });
+  const seeded = await wsWaitSave(p, "saved", 15000);
+  const seedPuts = stub.puts.length;
+  const waited = stub.firstPutAt && mountAt ? stub.firstPutAt - mountAt : null;
+  stub.fail = true;
+  await p.locator('[data-testid="ws-panel-handle-gs-1"]').focus();
+  await p.keyboard.press("Enter"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter");
+  const saving = await wsWaitSave(p, "saving", 2000);
+  const retrying = await wsWaitSave(p, "retrying", 6000);
+  const retryText = (await wsSave(p))?.text || "";
+  const errLine = (await p.locator('[data-testid="ws-save-error"]').textContent({ timeout: 2000 }).catch(() => "")) || "";
+  stub.fail = false;
+  const recovered = await wsWaitSave(p, "saved", 15000);
+  const ok = seeded && seedPuts >= 4 && waited != null && waited >= 600 && saving && retrying && retryText === "not saved, retrying" && /Last save failed/.test(errLine) && recovered;
+  console.log(`${ok ? "PASS" : "FAIL"} workspace saving states at 1024px: presets saved ${seeded} (${seedPuts} writes, first ${waited ?? "?"} ms after the read), then "saving" ${saving}, "${retryText}" ${retrying} ("${errLine.slice(0, 80)}"), back to saved ${recovered}; writes ${stub.puts.length} (${stub.puts.filter((x) => x.failed).length} refused by the stub)`);
+  if (!ok) failed = true;
+  await closeCtx(ctx);
+} catch (e) { failed = true; console.log("FAIL workspace saving states at 1024px: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

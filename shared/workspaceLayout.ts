@@ -1,0 +1,258 @@
+// shared/workspaceLayout.ts
+//
+// The Workspace layout engine (docs/HMDI_FRAMEWORK.md section 5): pure functions on grid units, so the same
+// input always gives the same layout and every edge is pinned by tests (tests/quant/workspace-layout.test.ts).
+// No library: the board draws these rectangles on CSS grid and moves them with pointer and key events.
+//
+//   - Screen classes: phone (under 600 px, 1 column), tablet (600 to 1023, 6), desktop (1024 to 1919, 12),
+//     wide (1920 and up, 24).
+//   - A rectangle is { x, y, w, h } in columns and rows. Rows are ROW_PX tall (or stretched to fit the screen
+//     height on desktop and wide, fitRowPx), with GAP_PX between cells.
+//   - Moving or resizing a panel snaps to the grid, never goes under the panel's minimum size or past the last
+//     column, and pushes every panel it lands on downward (recursively), so panels never overlap. Nothing is
+//     pulled up on its own: gaps stay until the user runs Auto-arrange.
+//   - Auto-arrange packs panels by priority, then reading order, then id, first fit from the top left.
+//   - A class with no saved arrangement is built from the nearest larger saved class (then the nearest smaller),
+//     keeping that class's reading order. Saved positions are never overwritten; a panel missing from a saved
+//     class is placed in the first free spot after the others.
+
+export type ScreenClass = "phone" | "tablet" | "desktop" | "wide";
+export const SCREEN_CLASSES: readonly ScreenClass[] = ["phone", "tablet", "desktop", "wide"];
+export const CLASS_COLS: Readonly<Record<ScreenClass, number>> = { phone: 1, tablet: 6, desktop: 12, wide: 24 };
+/** The narrowest width (CSS px) of each class. */
+export const CLASS_MIN_PX: Readonly<Record<ScreenClass, number>> = { phone: 0, tablet: 600, desktop: 1024, wide: 1920 };
+export const ROW_PX = 40;
+export const GAP_PX = 12;
+/** Fit to screen height never squeezes a row under this, and uses this narrower gap so more rows fit. */
+export const FIT_MIN_ROW_PX = 12;
+export const FIT_GAP_PX = 8;
+/** The tallest a rectangle may be, and the lowest row it may start on (a sanity bound for saved bodies). */
+export const MAX_H = 120;
+export const MAX_Y = 2000;
+
+export interface Size { w: number; h: number }
+export interface Rect extends Size { x: number; y: number }
+export interface Item extends Rect { id: string }
+export type ClassSizes = Readonly<Record<ScreenClass, Size>>;
+
+export function classForWidth(px: number): ScreenClass {
+  if (!(px >= CLASS_MIN_PX.tablet)) return "phone";
+  if (px < CLASS_MIN_PX.desktop) return "tablet";
+  if (px < CLASS_MIN_PX.wide) return "desktop";
+  return "wide";
+}
+
+const int = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
+
+/** The rectangle kept on the grid: whole units, at least `min`, no wider than the grid, inside its columns. */
+export function clampRect(r: Rect, min: Size, cols: number): Rect {
+  const minW = int(min.w, 1, cols);
+  const w = int(r.w, minW, cols);
+  const h = int(r.h, Math.max(1, int(min.h, 1, MAX_H)), MAX_H);
+  return { x: int(r.x, 0, cols - w), y: int(r.y, 0, MAX_Y), w, h };
+}
+
+export function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Reading order: top to bottom, then left to right, then id (so ties never depend on input order). */
+export function readingOrder<T extends Item>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+export function anyOverlap(items: readonly Item[]): boolean {
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (overlaps(items[i], items[j])) return true;
+  return false;
+}
+
+/** The rows the arrangement takes (the bottom edge of its lowest panel). */
+export function totalRows(items: readonly Rect[]): number {
+  return items.reduce((m, r) => Math.max(m, r.y + r.h), 0);
+}
+
+// Push every item that overlaps `moved` to just under it, then do the same for each item pushed. Items only ever
+// move down, so this ends. `fixed` items (the one being placed) are never moved.
+function pushFrom(out: Item[], moved: Item, fixed: Set<string>): void {
+  for (const o of readingOrder(out)) {
+    if (o.id === moved.id || fixed.has(o.id) || !overlaps(o, moved)) continue;
+    o.y = moved.y + moved.h;
+    pushFrom(out, o, fixed);
+  }
+}
+
+/** Put `id` at `target` (clamped) and push what it lands on down. Returns new items; the input is not changed. */
+export function placeItem(items: readonly Item[], id: string, target: Rect, min: Size, cols: number): Item[] {
+  const out = items.map((i) => ({ ...i }));
+  const it = out.find((i) => i.id === id);
+  if (!it) return out;
+  Object.assign(it, clampRect(target, min, cols));
+  pushFrom(out, it, new Set([id]));
+  return out;
+}
+
+export function moveItem(items: readonly Item[], id: string, x: number, y: number, min: Size, cols: number): Item[] {
+  const it = items.find((i) => i.id === id);
+  if (!it) return items.map((i) => ({ ...i }));
+  return placeItem(items, id, { x, y, w: it.w, h: it.h }, min, cols);
+}
+
+export function resizeItem(items: readonly Item[], id: string, w: number, h: number, min: Size, cols: number): Item[] {
+  const it = items.find((i) => i.id === id);
+  if (!it) return items.map((i) => ({ ...i }));
+  // A wider panel that would pass the last column keeps its left edge and stops at the grid's edge.
+  const minW = int(min.w, 1, cols);
+  const cw = int(w, minW, Math.max(minW, cols - it.x));
+  return placeItem(items, id, { x: it.x, y: it.y, w: cw, h }, min, cols);
+}
+
+/** Keyboard: arrows move by one cell, Shift with arrows resizes by one cell. */
+export function nudge(items: readonly Item[], id: string, dx: number, dy: number, resize: boolean, min: Size, cols: number): Item[] {
+  const it = items.find((i) => i.id === id);
+  if (!it) return items.map((i) => ({ ...i }));
+  return resize ? resizeItem(items, id, it.w + dx, it.h + dy, min, cols) : moveItem(items, id, it.x + dx, it.y + dy, min, cols);
+}
+
+/** The top-left free spot for `size`: the lowest row first, then the leftmost column. */
+export function firstFit(occupied: readonly Rect[], size: Size, cols: number): { x: number; y: number } {
+  const w = int(size.w, 1, cols), h = Math.max(1, Math.round(size.h));
+  const bottom = totalRows(occupied);
+  for (let y = 0; y <= bottom; y++) {
+    for (let x = 0; x + w <= cols; x++) {
+      const r = { x, y, w, h };
+      if (!occupied.some((o) => overlaps(o, r))) return { x, y };
+    }
+  }
+  return { x: 0, y: bottom };
+}
+
+export interface ArrangeEntry { id: string; priority: number; size: Size; min: Size; /** Reading-order rank (lower first). */ order: number }
+
+/** Auto-arrange: by priority (high first), then reading order, then id; each panel at its size (never under its
+ *  minimum, never wider than the grid) in the first free spot. */
+export function autoArrange(entries: readonly ArrangeEntry[], cols: number): Item[] {
+  const sorted = [...entries].sort((a, b) => b.priority - a.priority || a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const out: Item[] = [];
+  for (const e of sorted) {
+    const minW = int(e.min.w, 1, cols);
+    const w = int(e.size.w, minW, cols);
+    const h = int(e.size.h, Math.max(1, Math.round(e.min.h)), MAX_H);
+    const at = firstFit(out, { w, h }, cols);
+    out.push({ id: e.id, x: at.x, y: at.y, w, h });
+  }
+  return out;
+}
+
+/** Cells moved for a pointer moved `px` with cells `step` px apart (cell plus gap): snapped to the nearest. */
+export function snapCells(px: number, step: number): number {
+  if (!(step > 0) || !Number.isFinite(px)) return 0;
+  const n = Math.round(px / step);
+  return n === 0 ? 0 : n; // never -0
+}
+
+/** One column's width plus a gap, for a grid `containerPx` wide. */
+export function columnStep(containerPx: number, cols: number, gap = GAP_PX): number {
+  if (!(containerPx > 0) || cols < 1) return 0;
+  return (containerPx - gap * (cols - 1)) / cols + gap;
+}
+
+/** Fit to screen height: the row height that makes `rows` rows fill `availPx`, never under FIT_MIN_ROW_PX. */
+export function fitRowPx(rows: number, availPx: number, gap = FIT_GAP_PX, minRow = FIT_MIN_ROW_PX): number {
+  if (!(rows > 0) || !(availPx > 0)) return ROW_PX;
+  return Math.max(minRow, Math.floor((availPx - gap * (rows - 1)) / rows));
+}
+
+/** Height in px of a panel `h` rows tall. */
+export function rectPx(h: number, rowPx = ROW_PX, gap = GAP_PX): number {
+  return h * rowPx + Math.max(0, h - 1) * gap;
+}
+
+// ── Classes from one another ─────────────────────────────────────────────────
+
+export interface PlacedPanel { id: string; pos: Partial<Record<ScreenClass, Rect>> }
+export interface PanelSizing { min: ClassSizes; def: ClassSizes }
+
+/** The classes to build `target` from, nearest larger first, then nearest smaller. */
+export function sourceOrder(target: ScreenClass): ScreenClass[] {
+  const i = SCREEN_CLASSES.indexOf(target);
+  return [...SCREEN_CLASSES.slice(i + 1), ...SCREEN_CLASSES.slice(0, i).reverse()];
+}
+
+/**
+ * The rectangles for `target`. Panels saved for `target` keep their rectangles (clamped to the grid and their
+ * minimum). The rest are built from the nearest saved class: in that class's reading order, widths scaled to this
+ * grid (phone: one column at the phone default height), each in the first free spot after what is already placed.
+ * A panel saved in no class takes its default size, after the rest, in board order. Overlaps left in saved data
+ * (an older client, a hand-edited body) are pushed apart in reading order.
+ */
+export function layoutFor(panels: readonly PlacedPanel[], target: ScreenClass, sizing: (id: string) => PanelSizing): Item[] {
+  const cols = CLASS_COLS[target];
+  const kept: Item[] = [];
+  for (const p of panels) {
+    const r = p.pos[target];
+    if (r) kept.push({ id: p.id, ...clampRect(r, sizing(p.id).min[target], cols) });
+  }
+  // Saved but overlapping: settle in reading order; a panel that lands on one placed before it moves down under it.
+  const out: Item[] = [];
+  for (const k of readingOrder(kept)) {
+    const r = { ...k };
+    for (let hit = out.find((o) => overlaps(o, r)); hit; hit = out.find((o) => overlaps(o, r))) r.y = hit.y + hit.h;
+    out.push(r);
+  }
+  const missing = panels.filter((p) => !p.pos[target]);
+  if (!missing.length) return out;
+  const src = sourceOrder(target).find((c) => missing.some((p) => p.pos[c]));
+  const rank = new Map<string, number>();
+  if (src) readingOrder(missing.filter((p) => p.pos[src]).map((p) => ({ id: p.id, ...(p.pos[src] as Rect) }))).forEach((it, i) => rank.set(it.id, i));
+  const boardIndex = new Map(panels.map((p, i) => [p.id, i]));
+  const ordered = [...missing].sort((a, b) => {
+    const ra = rank.get(a.id), rb = rank.get(b.id);
+    if (ra != null && rb != null) return ra - rb;
+    if (ra != null) return -1;
+    if (rb != null) return 1;
+    return (boardIndex.get(a.id) ?? 0) - (boardIndex.get(b.id) ?? 0);
+  });
+  for (const p of ordered) {
+    const sz = sizing(p.id);
+    const min = sz.min[target], def = sz.def[target];
+    const from = src ? p.pos[src] : undefined;
+    let size: Size;
+    if (!from || !src) size = def;
+    else if (target === "phone") size = { w: 1, h: Math.max(min.h, def.h) };
+    else size = { w: Math.round((from.w * cols) / CLASS_COLS[src]), h: from.h };
+    const w = int(size.w, int(min.w, 1, cols), cols), h = int(size.h, Math.max(1, min.h), MAX_H);
+    // After everything already placed: never in a hole above a saved panel, so reading order holds.
+    const floor = target === "phone" ? totalRows(out) : 0;
+    const at = firstFit([...out, ...(floor > 0 ? [{ x: 0, y: 0, w: cols, h: floor }] : [])], { w, h }, cols);
+    out.push({ id: p.id, x: at.x, y: at.y, w, h });
+  }
+  return out;
+}
+
+/** Phone: the panels in stack order (reading order of the phone rectangles). */
+export function phoneOrder(items: readonly Item[]): string[] {
+  return readingOrder(items).map((i) => i.id);
+}
+
+/** Phone: the stack rebuilt in `order`, each panel keeping its height, one under another. */
+export function phoneStack(items: readonly Item[], order: readonly string[]): Item[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  let y = 0;
+  const out: Item[] = [];
+  for (const id of order) {
+    const it = byId.get(id);
+    if (!it) continue;
+    out.push({ id, x: 0, y, w: 1, h: it.h });
+    y += it.h;
+  }
+  return out;
+}
+
+/** Phone: move one panel up (-1) or down (+1) in the stack. Out of range: unchanged. */
+export function phoneMove(items: readonly Item[], id: string, dir: -1 | 1): Item[] {
+  const order = phoneOrder(items);
+  const i = order.indexOf(id), j = i + dir;
+  if (i < 0 || j < 0 || j >= order.length) return phoneStack(items, order);
+  [order[i], order[j]] = [order[j], order[i]];
+  return phoneStack(items, order);
+}

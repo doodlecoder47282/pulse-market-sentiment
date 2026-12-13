@@ -12,6 +12,8 @@ import { registerInsiderRoutes } from "./insiderRoute";
 import { registerLevelAlertRoutes } from "./levelAlertRoutes";
 import { spyProjectionRoute } from "./spyProjection";
 import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
+import { registerWorkspaceRoutes } from "./workspaceBoards";
+import { checkWidgetLayout, isTabKey } from "../shared/workspacePanels";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
 import type { Express, Request as ExRequest, Response as ExResponse } from "express";
 import { internalRoute, callInternal, internalJson, internalFetch } from "./internalApi";
@@ -350,8 +352,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Level alerts with iPhone push (owner, 2026-12-12): the Alerts sheet's rules, alerts sent and held back, device
   // tokens and a test push; the loop that watches the Signals card's levels in the session. Behind the /api gate.
   registerLevelAlertRoutes(app);
+  // Workspace boards (docs/HMDI_FRAMEWORK.md section 6): named boards of panels, saved on the server. Behind the /api gate.
+  registerWorkspaceRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──
+  // The tab must be a known tab and every widget a key a fixed tab's stack may hold (shared/workspacePanels.ts);
+  // any other tab string used to be accepted and stored.
   app.get("/api/layout/:tab", (req, res) => {
+    if (!isTabKey(String(req.params.tab))) return res.status(400).json({ message: "unknown tab" });
     try {
       res.json(getWidgetLayout(String(req.params.tab)) ?? null);
     } catch (e: any) {
@@ -360,17 +367,16 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
   app.put("/api/layout/:tab", (req, res) => {
     try {
-      const body = req.body as { order?: unknown; hidden?: unknown };
-      const order = Array.isArray(body?.order) ? body.order.filter((x) => typeof x === "string").slice(0, 40) : null;
-      const hidden = Array.isArray(body?.hidden) ? body.hidden.filter((x) => typeof x === "string").slice(0, 40) : [];
-      if (!order) return res.status(400).json({ message: "order must be a string array" });
-      saveWidgetLayout(String(req.params.tab), { order, hidden: hidden as string[] });
+      const c = checkWidgetLayout(String(req.params.tab), req.body);
+      if (!c.ok) return res.status(400).json({ message: c.error });
+      saveWidgetLayout(String(req.params.tab), c.layout);
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ message: e?.message ?? "layout save failed" });
     }
   });
   app.delete("/api/layout/:tab", (req, res) => {
+    if (!isTabKey(String(req.params.tab))) return res.status(400).json({ message: "unknown tab" });
     try {
       resetWidgetLayout(String(req.params.tab));
       res.json({ ok: true });

@@ -4,13 +4,13 @@
 // Engines: "svg" (our custom), "lightweight" (TV open-source), "tv" (full TV widget).
 
 import { etTimeLabel } from "@shared/etTime";
-import { chartEmptyLines, nextAskMs } from "@shared/retrySoon";
-import { levelsMatchChart } from "@shared/chartLevels";
+import { chartEmptyLines } from "@shared/retrySoon";
 import { chartPriceNote } from "@shared/chartPriceNote";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { CandlestickChart, type Candle, type GammaLevels } from "./CandlestickChart";
+import { CandlestickChart } from "./CandlestickChart";
+import { useChartData, type Timeframe, type Interval } from "./useChartData";
 import LightweightCandlestick from "./LightweightCandlestick";
 import TradingViewWidget from "./TradingViewWidget";
 import Mag7Panel from "./Mag7Panel";
@@ -34,11 +34,8 @@ import { AiContextButton, AiContextProvider } from "./AiContext";
 import { insiderMarkers } from "@shared/insiders";
 import { labelMarkers } from "@shared/insiderNotable";
 
-import { livePoll } from "@/lib/pollInterval";
-type Timeframe = "1D" | "5D" | "1M" | "3M" | "1Y" | "5Y";
 const TIMEFRAMES: Timeframe[] = ["1D", "5D", "1M", "3M", "1Y", "5Y"];
 
-type Interval = "1m" | "5m" | "15m" | "30m" | "60m" | "1d" | "1wk";
 type Engine = "svg" | "lightweight" | "tv";
 type ViewMode = "price" | "greeks" | "flow";
 
@@ -60,39 +57,6 @@ const DEFAULT_INTERVAL: Record<Timeframe, Interval> = {
   "3M": "1d",
   "1Y": "1d",
   "5Y": "1wk",
-};
-
-type OHLCResponse = {
-  symbol: string;
-  displayName: string;
-  timeframe: Timeframe;
-  interval: string;
-  price: number | null;
-  prevClose: number | null;
-  change: number | null;
-  changePct: number | null;
-  sessionHigh: number | null;
-  sessionLow: number | null;
-  candles: Candle[];
-  asOf: number;
-  /** Schwab price-history provenance (server/ohlc.ts). "empty" = Schwab answered with no bars; "unavailable" = feed/API down. */
-  dataAsOfMs?: number | null;
-  servedFromCache?: boolean;
-  stale?: boolean;
-  lastSession?: boolean;
-  dataState?: "ok" | "empty" | "unavailable";
-  dataReason?: string | null;
-};
-
-type GammaResponse = {
-  symbol: string;
-  supported: boolean;
-  spot?: number;
-  levels: (GammaLevels & { totalGex: number; callWallGex: number; putWallGex: number }) | null;
-  /** The chain's data time in epoch seconds; null when unknown (the banner shows no time). */
-  asOf?: number | null;
-  /** Why levels are not supplied for this symbol (e.g. the S&P 500 index). */
-  reason?: string | null;
 };
 
 export default function ChartPanel() {
@@ -131,47 +95,8 @@ export default function ChartPanel() {
     setIntervalState(DEFAULT_INTERVAL[newTf]);
   };
 
-  const ohlcQuery = useQuery<OHLCResponse>({
-    queryKey: ["/api/ohlc", activeChart, tf, interval],
-    queryFn: async () => {
-      const iv = interval;
-      const r = await apiRequest(
-        "GET",
-        `/api/ohlc?symbol=${encodeURIComponent(activeChart)}&tf=${tf}&interval=${iv}`
-      );
-      return r.json();
-    },
-    // An empty answer for a passing reason is asked again soon, whatever the hour (shared/retrySoon.ts).
-    refetchInterval: (q) => {
-      const d = q.state.data as OHLCResponse | undefined;
-      const usual = livePoll(tf === "1D" || tf === "5D" ? 10_000 : 60_000)();
-      if (d && (d.candles?.length ?? 0) === 0 && d.dataState !== "empty") {
-        const soon = nextAskMs({ read: false, reason: d.dataReason ?? null, asks: q.state.dataUpdateCount + q.state.errorUpdateCount, normalMs: 5 * 60_000, spread: Math.random() });
-        return Math.min(usual, soon);
-      }
-      return usual;
-    },
-    staleTime: 8_000,
-    refetchOnWindowFocus: true,
-    enabled: engine !== "tv", // TV widget fetches its own data
-  });
-
-  // Gamma query keyed on (symbol, timeframe) so future backend can return
-  // timeframe-specific expiry buckets (weekly vs monthly vs quarterly)
-  // without client churn. Today backend ignores tf and returns current
-  // snapshot; we pass it anyway so QueryClient refetches when user changes tf.
-  const gammaQuery = useQuery<GammaResponse>({
-    queryKey: ["/api/gamma-levels", activeChart, tf],
-    queryFn: async () => {
-      const r = await apiRequest(
-        "GET",
-        `/api/gamma-levels?symbol=${encodeURIComponent(activeChart)}&tf=${tf}`
-      );
-      return r.json();
-    },
-    refetchInterval: 60_000,
-    staleTime: 50_000,
-  });
+  // Candles and dealer levels from the one hook the Workspace's chart panels use too (same query keys).
+  const { ohlcQuery, gammaQuery, gammaSupported } = useChartData(activeChart, tf, interval, { enabled: engine !== "tv" });
 
   // Lightweight peek at unusual flow contract count — drives the FLOW
   // button badge (C) and the auto-flip decision (B). Keyed by symbol only;
@@ -193,9 +118,6 @@ export default function ChartPanel() {
 
   const ohlc = ohlcQuery.data;
   const gamma = gammaQuery.data;
-  // Draw levels only when they were computed for this chart's own underlying
-  // (shared/chartLevels.ts): never SPY strikes on S&P 500 index candles.
-  const gammaSupported = gamma?.supported && gamma.levels && levelsMatchChart(gamma.symbol, activeChart);
 
   // B: Auto-flip to Flow view when this ticker has no gamma walls but
   // does have flagged unusual contracts — and the user hasn't manually

@@ -122,6 +122,7 @@ const ChartPanelEager = lazy(() => import("@/components/ChartPanel"));
 const TradeDeskPanel = lazy(() => import("@/components/TradeDesk"));
 const RegimePanelLazy = lazy(() => import("@/components/RegimePanel"));
 const CosmosPanelLazy = lazy(() => import("@/components/CosmosPanel"));
+const Workspace = lazy(() => import("@/workspace/Workspace"));
 
 // ── Market status helpers ──────────────────────────────────────────────────
 type MarketStatus = "OPEN" | "PRE-MARKET" | "AFTER-HOURS" | "CLOSED";
@@ -347,6 +348,8 @@ export default function Dashboard() {
   // tab slides in from the side the finger came from and starts at its top.
   const mainRef = useRef<HTMLElement | null>(null);
   const [swipeDir, setSwipeDir] = useState<-1 | 0 | 1>(0);
+  // The Workspace's phone "Arrange" mode turns the tab swipe off (docs/HMDI_FRAMEWORK.md section 5.1).
+  const [wsArranging, setWsArranging] = useState(false);
   useSwipeTabs(mainRef, MOBILE_TAB_KEYS, activeTab, (next, dir) => {
     setSwipeDir(dir);
     setActiveTab(next);
@@ -618,7 +621,7 @@ export default function Dashboard() {
       <MacroTicker />
       </ShellFold>
 
-      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
+      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} className={`mx-auto ${activeTab === "workspace" ? "max-w-none" : "max-w-[1440px]"} space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]`}>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="w-full">
           {/* Desktop tab bar — single inline row. Hidden on mobile (replaced by bottom-nav). */}
@@ -631,6 +634,7 @@ export default function Dashboard() {
               data-testid="tabs-dashboard"
             >
               <TabsTrigger value="signals" data-testid="tab-signals" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Signals</TabsTrigger>
+              <TabsTrigger value="workspace" data-testid="tab-workspace" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Workspace</TabsTrigger>
               <TabsTrigger value="outlook" data-testid="tab-outlook" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Outlook</TabsTrigger>
               <TabsTrigger value="chart" data-testid="tab-chart" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Chart</TabsTrigger>
               <TabsTrigger value="models" data-testid="tab-models" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Models</TabsTrigger>
@@ -711,6 +715,13 @@ export default function Dashboard() {
               <ErrorBoundary label="Scoreboard"><ScoreboardCard /></ErrorBoundary>
             </div>
           )}
+
+          {/* ── Workspace tab (lazy): boards of panels the user builds, saved on the server (docs/HMDI_FRAMEWORK.md).
+              The page's 1440 px cap is lifted on this tab only (main above). Like every tab's content it is mounted only
+              while open, so no panel polls from another tab. ── */}
+          <TabsContent value="workspace" className="space-y-4">
+            <ErrorBoundary label="Workspace"><Suspense fallback={null}><Workspace onArrangingChange={setWsArranging} /></Suspense></ErrorBoundary>
+          </TabsContent>
 
           {/* ── Outlook tab (lazy): levels, expiries, implied range and events on one page ── */}
           <TabsContent value="outlook" className="space-y-6">
@@ -1381,6 +1392,7 @@ function TermBar({ label, value, max, highlight }: { label: string; value: numbe
 // more to either side.
 const MOBILE_TABS: { key: TabKey; label: string }[] = [
   { key: "signals", label: "Signals" },
+  { key: "workspace", label: "Workspace" },
   { key: "outlook", label: "Outlook" },
   { key: "chart", label: "Chart" },
   { key: "models", label: "Models" },
