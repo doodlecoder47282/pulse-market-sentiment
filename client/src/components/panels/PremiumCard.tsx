@@ -78,12 +78,13 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
   const tideSet = kind === "tide" ? r?.symbols ?? [] : [];
   const lines = r ? premiumDetailLines(r, tideSet) : [];
   const state = !r ? "loading" : r.state;
-  const chartH = size && size.h <= 3 ? 150 : 200;
+  // On a board the chart takes what the body leaves after the figures, legend, summary and Details.
+  const chartH = size ? Math.max(120, Math.min(320, size.heightPx - 250)) : 200;
   const before = t ? t.beforeFirstRead.calls + t.beforeFirstRead.puts : 0;
   const readText = r && t ? `${title}${symbol ? ` ${symbol}` : ""}, ${range}: net call ${usdShort(t.netCall, true)}, net put ${usdShort(t.netPut, true)} (estimate).` : r?.state === "not_read" ? `${title}${symbol ? ` ${symbol}` : ""}: not read.` : null;
 
   return (
-    <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · Flow Tide` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef}
+    <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · Flow Tide` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
       sub={symbol ? <span className="font-mono text-[13px] text-muted-foreground" data-word-budget="data">{symbol}</span> : null}
       controls={<Segmented value={range} options={RANGES} onChange={setRange} testId={`${id}-range`} label="Range" />}>
       <div className="flex flex-wrap items-center gap-1.5">

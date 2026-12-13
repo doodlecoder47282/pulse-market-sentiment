@@ -3007,20 +3007,20 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
         const okA = hasHeat && hasMag === 0 && s.length === n0 + 1 && s.some((x) => x.key === "gex-heatmap") && !wsOverlap(s);
         console.log(`${okA ? "PASS" : "FAIL"} workspace add panel at 1024px: search "heat" lists the heat map ${hasHeat}, hides Mag 7 ${hasMag === 0}; panels ${n0} -> ${s.length}, overlap ${wsOverlap(s) ?? "none"}`);
         if (!okA) failed = true;
-        // Eight Net premium slots (chain panels that read nothing yet) pinned to eight tickers on the Flow board, then
-        // a ninth ticker refused.
+        // Seven Unusual activity panels (each reads its ticker's chain) pinned to seven tickers on the Flow board, then
+        // a ninth ticker refused. (Net premium reads the stored record, not a chain, so it no longer counts: HMDI-2.)
         await wsPick(p, "preset-flow");
         const addKey = async (k) => { await p.click('[data-testid="ws-add"]'); await p.fill('[data-testid="ws-add-search"]', ""); await p.click(`[data-testid="ws-add-${k}"]`); await p.waitForTimeout(300); };
         for (const [i, t] of ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA"].entries()) {
           await wsSetTicker(p, t);
-          await addKey("net-premium");
-          await p.click(`[data-testid="ws-panel-pin-np${i + 1}"]`);
+          await addKey("ticker-flow");
+          await p.click(`[data-testid="ws-panel-pin-tf${i + 1}"]`);
           await p.waitForTimeout(200);
         }
         await wsSetTicker(p, "SPY");
-        // Eight chains now (seven pins and SPY). Pin the board's own Net premium to SPY, then move the board to IWM:
-        // the unpinned options flow would make a ninth chain, so the change is refused and the board stays on SPY.
-        await p.click('[data-testid="ws-panel-pin-f-4"]');
+        // Eight chains now (seven pins and SPY). Pin the board's options flow to SPY, then move the board to IWM:
+        // the unpinned flow alerts would make a ninth chain, so the change is refused and the board stays on SPY.
+        await p.click('[data-testid="ws-panel-pin-f-1"]');
         await p.waitForTimeout(200);
         const before = (await wsPanelState(p)).length;
         await p.fill('[data-testid="ws-ticker-input"]', "IWM");

@@ -16,7 +16,7 @@ import { Chip, PanelFrame, usePanelVisible, type ChipTone, type PanelProps } fro
 
 const fmtPrice = watchPrice;
 
-function WatchlistPanelInner({ instanceId, aiTab = "Chart", legacyTestIds = false }: WatchlistProps) {
+function WatchlistPanelInner({ instanceId, size, aiTab = "Chart", legacyTestIds = false }: WatchlistProps) {
   // Row and control test ids carry the instanceId, so two watchlists on one board stay apart. The Chart tab's rail
   // keeps the plain ids ("watchlist-SPY", "input-add-ticker") that existing CI checks use.
   const tid = (x: string) => (legacyTestIds ? x : `${instanceId}-${x}`);
@@ -75,7 +75,7 @@ function WatchlistPanelInner({ instanceId, aiTab = "Chart", legacyTestIds = fals
   ];
 
   return (
-    <PanelFrame instanceId={instanceId} cardId={id} title="Watchlist" aiTab={`${aiTab} · Watchlist`} state={q.data ? "ok" : q.isError ? "not_read" : "loading"} testId={`panel-${id}`} frameRef={frameRef}
+    <PanelFrame instanceId={instanceId} cardId={id} title="Watchlist" aiTab={`${aiTab} · Watchlist`} state={q.data ? "ok" : q.isError ? "not_read" : "loading"} testId={`panel-${id}`} frameRef={frameRef} size={size}
       sub={<span className="rounded border border-border/50 px-1.5 text-[12px] text-muted-foreground" data-word-budget="data">{watchlist.length}</span>}>
       <div className="flex gap-1">
         <input

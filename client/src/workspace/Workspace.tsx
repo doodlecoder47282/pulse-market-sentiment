@@ -308,7 +308,8 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
           {ordered.map((id, idx) => {
             const it = items.find((i) => i.id === id)!;
             const p = board.panels.find((x) => x.id === id);
-            if (!p || !it) return null;
+            // A key this build does not know (saved by another build) is left out rather than breaking the board.
+            if (!p || !it || !REGISTRY[p.key]) return null;
             return (
               <PanelCard
                 key={id} board={board} panel={p} item={it} cls={cls} rowPx={rowPx} gap={gap} grabbed={grab === id} dragging={!!preview && (drag.current?.id === id)}

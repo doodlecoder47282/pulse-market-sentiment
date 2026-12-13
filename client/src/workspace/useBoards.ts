@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiJson, apiRequest, queryClient } from "@/lib/queryClient";
 import { parseEdition, type Edition } from "@shared/edition";
-import { PRESETS, presetBoard, type Board } from "@shared/workspacePanels";
+import { PRESETS, isPanelKey, presetBoard, upgradeSavedPanels, type Board } from "@shared/workspacePanels";
 import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, mergeRead, saveOutcome } from "@shared/workspaceSync";
 
 export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "notread" | "refused";
@@ -168,7 +168,9 @@ export function useBoards() {
   // The server's boards, merged: every board without a change waiting takes the server's copy.
   useEffect(() => {
     if (demo || !read.data) return;
-    const server = Array.isArray(read.data.boards) ? read.data.boards : [];
+    // A panel key this build does not know (a retired slot, a board saved by a newer build) is upgraded or left out,
+    // so one stale panel never breaks a board (shared/workspacePanels.ts upgradeSavedPanels).
+    const server = (Array.isArray(read.data.boards) ? read.data.boards : []).map((b) => ({ ...b, panels: upgradeSavedPanels(b.preset, b.panels).filter((p) => isPanelKey(p.key)) }));
     setServerCount(server.length);
     const merged = mergeRead(boardsRef.current, server, waiting(), deleted.current);
     if (merged.length === 0) {

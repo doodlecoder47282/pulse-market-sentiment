@@ -17,7 +17,7 @@ import { Chip, PanelFrame, usePanelVisible, type PanelProps } from "./panelKit";
 
 const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => `${c.strike}${c.side} ${fullDate(c.expiry)}`;
 
-function ContractChartPanelInner({ ticker, instanceId, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
+function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
   const symbol = (ticker || "SPY").toUpperCase();
   const [frameRef, visible] = usePanelVisible<HTMLElement>();
   const list = useQuery<StoredContractsResponse>({
@@ -62,7 +62,7 @@ function ContractChartPanelInner({ ticker, instanceId, aiTab = "Chart" }: PanelP
   lines.push("Source: the terminal's own five-minute contract record (contract_vol_5m), built from the Schwab option chains the server reads. A contract is kept once it has traded 250 contracts that day.");
 
   return (
-    <PanelFrame instanceId={instanceId} cardId={id} title="Contract chart" aiTab={`${aiTab} · Contract chart ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef}
+    <PanelFrame instanceId={instanceId} cardId={id} title="Contract chart" aiTab={`${aiTab} · Contract chart ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
       sub={<span className="font-mono text-[13px] text-muted-foreground" data-word-budget="data">{symbol}</span>}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone="quiet">estimate</Chip>
@@ -82,7 +82,7 @@ function ContractChartPanelInner({ ticker, instanceId, aiTab = "Chart" }: PanelP
             </select>
           </label>
           {chosen && (
-            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId}
+            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - 470)) : undefined}
               source={{ kind: "stored", occ: chosen.occ, day }}
               meta={{ key: chosen.occ, label: `${chosen.strike}${chosen.side} · ${symbol}`, strike: chosen.strike, side: chosen.side === "C" ? "call" : "put", expiry: chosen.expiry,
                 last: c?.last ?? null, spot: NaN, bid: c?.bid ?? null, ask: c?.ask ?? null, mid: c?.bid != null && c?.ask != null ? (c.bid + c.ask) / 2 : null,

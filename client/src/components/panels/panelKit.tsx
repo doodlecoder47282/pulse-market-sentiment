@@ -1,20 +1,21 @@
 // The panel contract and the frame every HMDI-2 panel shares (docs/HMDI_FRAMEWORK.md sections 3 and 5.3).
 //
-// A panel takes { ticker, instanceId, size }: `ticker` is null for a market panel; `instanceId` prefixes every
-// card id, test id and Copy for AI id, so two copies of one panel on a board never overwrite each other; `size` is
-// the panel's grid size where a board gives one (null on the fixed tabs), used only to pick a shorter chart.
-// Each panel is its own Copy for AI scope (its own provider and button), so it can stand on any tab or board.
+// A panel takes { ticker, instanceId, size } (client/src/workspace/registry.tsx, the one contract): `ticker` is null
+// for a market panel; `instanceId` prefixes every card id and test id, so two copies of one panel on a board never
+// overwrite each other; `size` is the panel's grid size and body height on a Workspace board (null on a fixed tab),
+// used to size its chart. On a fixed tab the panel is its own Copy for AI scope (its own provider and button); on a
+// board the board's Copy for AI holds it (its cards are filed under the panel by AiCardScope) and the board's panel
+// header carries its title.
 // Polling pauses while the panel is off screen or the page is hidden (usePanelVisible).
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
 
-/** Grid units where a board gives them; null or absent on a fixed tab. */
-export type PanelSize = { w: number; h: number } | null;
-export interface PanelProps {
-  ticker: string | null;
-  instanceId: string;
-  size?: PanelSize;
-}
+import type { ScreenClass } from "@shared/workspaceLayout";
+/** The registry's size (client/src/workspace/registry.tsx PanelSize, the same shape; not imported, so a fixed tab
+ *  does not pull the whole registry into its import graph): grid units, the screen class and the body's height in px. */
+export type PanelSize = { w: number; h: number; cls: ScreenClass; heightPx: number };
+/** The registry's panel props (client/src/workspace/registry.tsx PanelProps); `size` may be left out on a fixed tab. */
+export interface PanelProps { ticker: string | null; instanceId: string; size?: PanelSize | null }
 
 /** True while the element is on screen (with a 200 px margin) and the page is visible. */
 export function usePanelVisible<T extends Element>(): [RefObject<T>, boolean] {
@@ -52,12 +53,27 @@ export function Chip({ tone, children, testId }: { tone: ChipTone; children: Rea
  * The card: board E glass, the panel name in Anton capitals, its own Copy for AI. `controls` sit at the right of the
  * header (44 px under 1024 px). `state` is written on the card for tests and screen readers.
  */
-export function PanelFrame({ instanceId, cardId, title, sub, aiTab, state, controls, children, testId, frameRef }: {
+export function PanelFrame({ instanceId, cardId, title, sub, aiTab, state, controls, children, testId, frameRef, size }: {
   instanceId: string; cardId: string; title: string; sub?: ReactNode; aiTab: string; state: string; controls?: ReactNode; children: ReactNode; testId: string; frameRef?: RefObject<HTMLElement>;
+  size?: PanelSize | null;
 }) {
+  if (size) {
+    // On a board: no card of its own (the board's panel is the card), no title (its header has it), no copy button.
+    return (
+      <section ref={frameRef as RefObject<HTMLElement>} className="bc-min13 min-w-0 space-y-2 p-2" data-card={cardId} data-testid={testId} data-state={state} data-instance={instanceId} data-on-board="1">
+        {(sub || controls) && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {sub}
+            <div className="ml-auto flex flex-wrap items-center gap-1">{controls}</div>
+          </div>
+        )}
+        {children}
+      </section>
+    );
+  }
   return (
     <AiContextProvider tab={aiTab}>
-      <section ref={frameRef as RefObject<HTMLElement>} className="bc-glass-card min-w-0 space-y-2 rounded-xl border border-border/60 p-3" data-card={cardId} data-testid={testId} data-state={state} data-instance={instanceId}>
+      <section ref={frameRef as RefObject<HTMLElement>} className="bc-glass-card bc-min13 min-w-0 space-y-2 rounded-xl border border-border/60 p-3" data-card={cardId} data-testid={testId} data-state={state} data-instance={instanceId}>
         <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="bc-poster text-[20px] text-foreground">{title}</h3>
           {sub}

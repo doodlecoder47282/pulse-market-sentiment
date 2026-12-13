@@ -276,7 +276,13 @@ test("the registry keeps every WidgetStack key, and each panel's minimum is with
     assert.ok(p.title.length > 0 && p.title.length <= 24, p.key);
     assert.ok(!/\b(buy|sell|take|will|target|bias)\b/i.test(`${p.title} ${p.blurb}`), `${p.key}: no banned word`);
   }
-  for (const k of ["net-premium", "flow-tide", "contract-chart", "watchlist"]) assert.equal(panelMeta(k)!.slot, true, `${k} is a slot until HMDI-2`);
+  // HMDI-2 merged: the four panels are built, none is a slot, and each reads at its own minimum height.
+  for (const k of ["net-premium", "flow-tide", "contract-chart", "watchlist"]) {
+    assert.equal(panelMeta(k)!.slot, undefined, `${k} is a built panel`);
+    assert.ok(panelMeta(k)!.minPx >= 260, `${k} has a readable minimum height`);
+    assert.ok(rectPx(panelMeta(k)!.min.desktop.h) >= panelMeta(k)!.minPx, `${k}: its minimum rows hold its minimum height`);
+  }
+  assert.equal(panelMeta("mag7-net-premium"), undefined, "the retired Mag 7 slot is gone");
 });
 
 test("presets: none empty, built only from registered panels, no overlap and no panel under its minimum in any class", () => {
@@ -308,10 +314,13 @@ test("preset phone orders follow section 8", () => {
   assert.deepEqual(order("gex-sniper"), ["price-chart", "gex-heatmap", "price-chart:SPY", "gex-heatmap:SPY", "greek-map"]);
   assert.deepEqual(order("confluence"), ["game-plan", "price-chart", "gex-heatmap", "options-flow", "flow-alerts", "flow-tide"]);
   assert.deepEqual(order("flow"), ["options-flow", "net-premium", "off-exchange", "contract-chart", "flow-alerts"]);
-  // Until Net premium merges, Mag 7 premium is compact: one slot for the seven (review of #368: eight of ten panels
-  // were empty slots). Its full form, kept in the same preset, is the seven in market-value order, then Flow Tide.
-  assert.deepEqual(order("mag7-premium"), ["mag7", "pc-flow", "mag7-net-premium", "flow-tide"]);
+  // Net premium is registered (HMDI-2): Mag 7 premium is the seven in market-value order, then Flow Tide.
+  assert.deepEqual(order("mag7-premium"), ["mag7", "pc-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
   const full = presetBoard("mag7-premium", "m", "M", "full")!;
+  // A 4 by 2 grid on the desktop: the seven and Flow Tide, each 3 columns wide.
+  const fd = boardLayout(presetBoard("mag7-premium")!, "desktop");
+  const grid = presetBoard("mag7-premium")!.panels.filter((x) => x.key === "net-premium" || x.key === "flow-tide").map((x) => { const r = byId(fd, x.id); return `${r.x},${r.y},${r.w}`; });
+  assert.deepEqual(grid, ["0,15,3", "3,15,3", "6,15,3", "9,15,3", "0,25,3", "3,25,3", "6,25,3", "9,25,3"]);
   assert.deepEqual(phoneOrder(boardLayout(full, "phone")).map((id) => { const p = full.panels.find((x) => x.id === id)!; return p.pin ? `${p.key}:${p.pin}` : p.key; }),
     ["mag7", "pc-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
   for (const c of SCREEN_CLASSES) assert.equal(anyOverlap(boardLayout(full, c)), false, `full Mag 7 premium ${c}`);
@@ -334,16 +343,19 @@ test("ticker linking: a board panel follows the board unless pinned; market pane
 });
 
 test("the Schwab budget: at most 8 distinct chain tickers on a board", () => {
+  // Net premium reads the stored contract record, not a chain of its own: the Mag 7 premium board reads none for its seven.
   const b = presetBoard("mag7-premium", "m", "M", "full")!;
-  assert.deepEqual(chainTickers(b), ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "NVDA", "TSLA"]);
-  const eight: Board = { ...b, panels: [...b.panels, { id: "oc1", key: "options-flow", pin: null, pos: {} }] };
+  assert.deepEqual(chainTickers(b), []);
+  const seven: Board = { ...b, panels: [...b.panels, ...["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA"].map((t, i) => ({ id: `gh${i + 1}`, key: "gex-heatmap", pin: t, pos: {} }))] };
+  assert.deepEqual(chainTickers(seven), ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "NVDA", "TSLA"]);
+  const eight: Board = { ...seven, panels: [...seven.panels, { id: "oc1", key: "options-flow", pin: null, pos: {} }] };
   assert.equal(chainTickers(eight).length, MAX_CHAIN_TICKERS);
   assert.equal(chainBudgetProblem(eight), null);
-  const nine: Board = { ...eight, panels: [...eight.panels, { id: "gh1", key: "gex-heatmap", pin: "IWM", pos: {} }] };
+  const nine: Board = { ...eight, panels: [...eight.panels, { id: "gh9", key: "gex-heatmap", pin: "IWM", pos: {} }] };
   assert.match(chainBudgetProblem(nine)!, /at most 8 option chains; this change would make 9/);
   assert.equal(checkBoard(nine, "x").ok, false);
   // Market panels and pins on panels that read no chain do not count.
-  const quiet: Board = { ...b, panels: [...b.panels, { id: "oe1", key: "off-exchange", pin: "IWM", pos: {} }, { id: "wf1", key: "whale-flow", pin: null, pos: {} }] };
+  const quiet: Board = { ...seven, panels: [...seven.panels, { id: "oe1", key: "off-exchange", pin: "IWM", pos: {} }, { id: "wf1", key: "whale-flow", pin: null, pos: {} }, { id: "np9", key: "net-premium", pin: "IWM", pos: {} }] };
   assert.equal(chainTickers(quiet).length, 7);
 });
 
@@ -415,7 +427,7 @@ test("one registry: every panel key has its component in client/src/workspace/re
   const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
   const reg = read("client/src/workspace/registry.tsx");
   for (const k of PANEL_KEYS) assert.ok(new RegExp(`(^|\\s)(${k}|"${k}"): panel\\(`, "m").test(reg), `component for ${k}`);
-  for (const k of ["net-premium", "flow-tide", "contract-chart", "watchlist"]) assert.match(reg, new RegExp(`"?${k}"?: panel\\(\\(\\) => import\\("\\./panels/PanelSlot"\\)`), `${k} is a slot until HMDI-2`);
+  for (const k of ["net-premium", "flow-tide", "contract-chart", "watchlist"]) assert.match(reg, new RegExp(`"?${k}"?: panel\\(\\(\\) => import\\("@/components/panels/`), `${k} is the HMDI-2 panel`);
   const ws = read("client/src/components/WidgetStack.tsx");
   assert.match(ws, /import \{ REGISTRY, type PanelEntry \} from "@\/workspace\/registry";/);
   assert.doesNotMatch(ws, /lazy\(\(\) => import/, "no second registry in WidgetStack");
@@ -440,7 +452,8 @@ test("the Chart tab after the merge with Active Flow: the candles and levels com
 
 test("readable heights: every panel's minimum and default size is at least its readable px at the normal row height", () => {
   for (const p of PANELS) {
-    assert.ok(p.minPx >= 120 && p.minPx <= 480, p.key);
+    // The Contract chart holds two chart panes and a picker: up to 640 px (it scrolls inside its box when Fit squeezes the board).
+    assert.ok(p.minPx >= 120 && p.minPx <= (p.key === "contract-chart" ? 640 : 480), p.key);
     for (const c of ["tablet", "desktop", "wide"] as const) {
       assert.ok(rectPx(p.min[c].h, ROW_PX, GAP_PX) >= p.minPx, `${p.key} ${c} min`);
       assert.ok(rectPx(p.def[c].h, ROW_PX, GAP_PX) >= p.minPx, `${p.key} ${c} default`);
@@ -475,4 +488,21 @@ test("bounds: a drop below everything lands at the bottom of the board; data pas
   assert.equal(withinBounds(out), true);
   assert.equal(anyOverlap(out), false);
   // The fuzz's boards stay inside the bounds too (checked there on every step through the server's body check).
+});
+
+test("HMDI-2: a saved Mag 7 premium board holding the retired slot takes the seven Net premium panels; elsewhere it is dropped", async () => {
+  const { upgradeSavedPanels, RETIRED_KEYS } = await import("../../shared/workspacePanels");
+  assert.deepEqual([...RETIRED_KEYS], ["mag7-net-premium"]);
+  const old = [
+    { id: "m-1", key: "mag7", pin: null, pos: {} }, { id: "m-2", key: "pc-flow", pin: null, pos: {} },
+    { id: "m-3", key: "mag7-net-premium", pin: null, pos: {} }, { id: "m-4", key: "flow-tide", pin: null, pos: {} },
+  ];
+  const up = upgradeSavedPanels("mag7-premium", old as any);
+  assert.deepEqual(up.map((p) => (p.pin ? `${p.key}:${p.pin}` : p.key)), presetBoard("mag7-premium")!.panels.map((p) => (p.pin ? `${p.key}:${p.pin}` : p.key)));
+  assert.equal(checkBoard({ name: "Mag 7 premium", ticker: "SPY", preset: "mag7-premium", panels: up }, "preset-mag7-premium").ok, true);
+  assert.deepEqual(upgradeSavedPanels(null, old as any).map((p) => p.key), ["mag7", "pc-flow", "flow-tide"]);
+  assert.equal(upgradeSavedPanels(null, [{ id: "a", key: "mag7", pin: null, pos: {} }] as any).length, 1, "a board without it is unchanged");
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync("server/workspaceBoards.ts", "utf8"), /panels = upgradeSavedPanels\(r\.preset,/);
+  assert.match(readFileSync("client/src/workspace/Workspace.tsx", "utf8"), /if \(!p \|\| !it \|\| !REGISTRY\[p\.key\]\) return null;/);
 });

@@ -134,6 +134,7 @@ export default function OdteContractChart({
   source = { kind: "odte" },
   idPrefix = "",
   embedded = false,
+  priceH,
 }: {
   meta: SelectedMeta;
   onClose?: () => void;
@@ -142,6 +143,8 @@ export default function OdteContractChart({
   idPrefix?: string;
   /** Inside a panel that has its own title: no "Contract" title, no close button. */
   embedded?: boolean;
+  /** The price pane's height in px (a Workspace panel sizes it to its box). */
+  priceH?: number;
 }) {
   const stored = source.kind === "stored";
   // One gradient id per chart: two charts on one page must not share an SVG id (the second would draw the first's fill).
@@ -371,7 +374,7 @@ export default function OdteContractChart({
             )}
 
             {/* Price pane — bigger */}
-            <div className={`${embedded ? "h-[200px]" : "h-[280px]"} w-full rounded-md border border-border/30 bg-background/40 p-1`} data-word-budget="data">
+            <div className={`${priceH ? "" : embedded ? "h-[200px]" : "h-[280px]"} w-full rounded-md border border-border/30 bg-background/40 p-1`} style={priceH ? { height: priceH } : undefined} data-word-budget="data">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={rows} margin={{ top: 10, right: meta.last != null ? 52 : 16, left: 0, bottom: 0 }}>
                   <defs>

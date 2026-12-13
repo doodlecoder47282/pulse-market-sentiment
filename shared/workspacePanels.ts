@@ -64,8 +64,10 @@ const MIN_PX: Record<string, number> = {
   "price-chart": 300, "gex-heatmap": 440, "greek-map": 320, "options-flow": 280, "ticker-flow": 280, "whale-flow": 280,
   "pc-flow": 280, "flow-alerts": 240, "off-exchange": 220, "game-plan": 280, mag7: 200, "thermal-heatmap": 300,
   "regime-panel": 320, "order-flow": 240, "depth-skew-flow": 240, "odte-tracker": 240, "tracked-signals": 240,
-  "ml-accuracy": 220, canary: 140, "net-premium": 140, "flow-tide": 140, "contract-chart": 140, watchlist: 140,
-  "mag7-net-premium": 140,
+  "ml-accuracy": 220, canary: 140,
+  // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
+  // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
+  "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
 };
 
 export const PANELS: readonly PanelMeta[] = [
@@ -90,14 +92,27 @@ export const PANELS: readonly PanelMeta[] = [
   P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
   P("flow-alerts", "Flow alerts", "board", true, [7, 5], [7, 9], 10, 65, [], "Signals", "alerts from the chain reads"),
   P("off-exchange", "Off-exchange levels", "board", false, [3, 5], [4, 8], 9, 50, [], "Chart", "sampled dark pool prices"),
-  // Slots: their panels arrive with HMDI-2 and drop in here (client/src/workspace/registry.tsx).
-  P("net-premium", "Net premium", "board", true, [3, 4], [6, 6], 7, 75, [], "Workspace", "call and put premium through the day", true),
-  P("flow-tide", "Flow Tide", "market", false, [3, 4], [6, 6], 7, 70, [], "Workspace", "market-wide call and put premium", true),
-  P("contract-chart", "Contract chart", "board", true, [3, 4], [6, 6], 7, 60, [], "Workspace", "one contract at ask, at bid and between", true),
-  P("watchlist", "Watchlist", "fixed", false, [2, 4], [3, 6], 7, 40, [], "Workspace", "symbols with last price and change", true),
-  // The Mag 7 premium preset's one slot until Net premium merges: then the preset shows the seven panels instead.
-  P("mag7-net-premium", "Net premium, Mag 7", "market", false, [3, 4], [4, 6], 5, 74, [], "Workspace", "net premium for the seven, one panel each", true),
+  // HMDI-2 panels (client/src/components/panels/). Net premium and the Contract chart read the stored contract
+  // record, not a chain of their own, so they do not count against the board's chain budget (chain: false).
+  // Rows are 40 px with 12 px gaps: 8 rows are 404 px, 13 rows 664 px; phone heights hold the whole face.
+  P("net-premium", "Net premium", "board", false, [3, 8], [6, 10], 11, 75, [], "Chart", "net call and put premium through the day"),
+  P("flow-tide", "Flow Tide", "market", false, [3, 8], [6, 10], 11, 70, [], "Signals", "market-wide net call and put premium"),
+  P("contract-chart", "Contract chart", "board", false, [4, 13], [6, 15], 15, 60, [], "Chart", "one contract at ask, at bid and between"),
+  P("watchlist", "Watchlist", "fixed", false, [2, 6], [3, 9], 10, 40, [], "Chart", "symbols with last price and change"),
 ];
+
+/**
+ * Keys retired from the registry. "mag7-net-premium" was the Mag 7 premium preset's one slot until Net premium
+ * merged (HMDI-2): a saved Mag 7 premium board that still holds it takes the preset's full form (the seven Net
+ * premium panels and Flow Tide, same board id, name and ticker); on any other board it is dropped.
+ */
+export const RETIRED_KEYS: readonly string[] = ["mag7-net-premium"];
+export function upgradeSavedPanels(preset: string | null, panels: readonly BoardPanel[]): BoardPanel[] {
+  const list = Array.isArray(panels) ? panels.filter((p) => p && typeof p === "object") : [];
+  if (!list.some((p) => RETIRED_KEYS.includes(p.key))) return list.slice();
+  if (preset === "mag7-premium") return presetBoard("mag7-premium")!.panels;
+  return list.filter((p) => !RETIRED_KEYS.includes(p.key));
+}
 
 const BY_KEY = new Map(PANELS.map((p) => [p.key, p]));
 export const PANEL_KEYS: readonly string[] = PANELS.map((p) => p.key);
@@ -278,7 +293,7 @@ export const PRESETS: readonly Preset[] = [
       { key: "options-flow", desktop: [0, 9, 12, 10], phone: 3 },
       { key: "gex-heatmap", desktop: [0, 19, 5, 10], phone: 2 },
       { key: "flow-alerts", desktop: [5, 19, 7, 10], phone: 4 },
-      { key: "flow-tide", desktop: [0, 29, 12, 4], phone: 5 },
+      { key: "flow-tide", desktop: [0, 29, 12, 10], phone: 5 },
     ],
   },
   {
@@ -287,30 +302,19 @@ export const PRESETS: readonly Preset[] = [
       { key: "options-flow", desktop: [0, 0, 8, 12], phone: 0 },
       { key: "off-exchange", desktop: [8, 0, 4, 12], phone: 2 },
       { key: "flow-alerts", desktop: [0, 12, 7, 10], phone: 4 },
-      { key: "net-premium", desktop: [7, 12, 5, 5], phone: 1 },
-      { key: "contract-chart", desktop: [7, 17, 5, 5], phone: 3 },
+      { key: "net-premium", desktop: [7, 12, 5, 10], phone: 1 },
+      { key: "contract-chart", desktop: [0, 22, 12, 15], phone: 3 },
     ],
   },
   {
-    // Two forms. Until the Net premium panel merges (HMDI-2) the seven would be seven empty slots, so the preset
-    // shows one compact slot for them; once Net premium is registered (slot no longer set) it shows the seven,
-    // largest first, with Flow Tide in the eighth place.
+    // The seven, largest market value first, in a 4 by 2 grid with Flow Tide in the eighth place.
     key: "mag7-premium", name: "Mag 7 premium", ticker: "SPY",
     panels: [
       { key: "mag7", desktop: [0, 0, 12, 5], phone: 0 },
       { key: "pc-flow", desktop: [0, 5, 12, 10], phone: 1 },
-      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 6, 3, 6], phone: 2 + i })),
-      { key: "flow-tide", desktop: [9, 21, 3, 6], phone: 9 },
+      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 10, 3, 10], phone: 2 + i })),
+      { key: "flow-tide", desktop: [9, 25, 3, 10], phone: 9 },
     ],
-    compact: {
-      until: "net-premium",
-      panels: [
-        { key: "mag7", desktop: [0, 0, 12, 5], phone: 0 },
-        { key: "pc-flow", desktop: [0, 5, 8, 12], phone: 1 },
-        { key: "mag7-net-premium", desktop: [8, 5, 4, 6], phone: 2 },
-        { key: "flow-tide", desktop: [8, 11, 4, 6], phone: 3 },
-      ],
-    },
   },
 ];
 export const PRESET_KEYS: readonly string[] = PRESETS.map((p) => p.key);
