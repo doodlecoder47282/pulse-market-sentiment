@@ -2293,7 +2293,7 @@ if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.strin
 // the Contract chart's side labels and drawn chart, and the Watchlist's add and remove on the read-only demo (not
 // saved, said so). Screenshots: SCAN_OUT/31-panels-*.
 const PANEL_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taking|took|will|target|targets|bias)\b/i;
-const PANEL_IDS = { premium: "panel-desk-premium-net-premium", contract: "panel-desk-contract-contract-chart", watch: "panel-chart-watchlist", tide: "panel-signals-tide-flow-tide" };
+const PANEL_IDS = { premium: "panel-desk-premium-net-premium", contract: "panel-desk-contract-contract-chart", watch: "panel-chart-rail-watchlist", tide: "panel-signals-tide-flow-tide" };
 const gRows = [];
 const zeroSides = { ask: 0, bid: 0, between: 0, noquote: 0 };
 function premiumFixture(kind) {
@@ -2332,8 +2332,10 @@ async function panelPage(vp, tab, routes = async () => null) {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
   const applied = await routes(ctx);
   const p = await ctx.newPage();
-  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  // "load", not "networkidle": the app polls, so the network is rarely idle and each page would wait out the timeout.
+  await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await p.locator(`[data-testid="tab-${tab}"], [data-testid="bottomnav-${tab}"], [data-testid="bottomnav-more"]`).first().waitFor({ timeout: 30000 }).catch(() => {});
   await gotoTab(p, tab);
   if (tab === "signals") await p.locator('[data-testid="quick-details-toggle-signals-flow"]').first().click({ timeout: 15000 }).catch(() => {});
   return { ctx, p, applied };
@@ -2373,7 +2375,7 @@ function judgePanel(label, m, { wantState = null, extra = null } = {}) {
   const words = wordCount(m.face);
   const pctNoN = /\d+% of/.test(m.all) && !/\(n=[\d,]+\)/.test(m.all);
   const notReadZero = m.state === "not_read" && /(^|[^\d.])\$0(?![\d.])/.test(m.all);
-  const badDate = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?!, \d{4})(?! to )/.test(m.all.replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2} \d{1,2}:\d{2}/g, ""));
+  const badDate = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b(?!, \d{4})(?! to )/.test(m.all.replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2} \d{1,2}:\d{2}/g, ""));
   const ex = extra ? extra(m) : { ok: true, note: "" };
   const ok = words <= CARD_WORD_BUDGET && m.detailsOpen === 0 && !PANEL_BANNED.test(m.all) && !pctNoN && !notReadZero && !badDate && m.small.length === 0 && m.escaped.length === 0
     && m.overflowX <= 0 && m.cardLeft >= 0 && m.cardRight <= m.vw + 1 && (wantState == null || m.state === wantState) && ex.ok;
@@ -2476,7 +2478,7 @@ if (PARTS.has("G")) {
         await p.locator('[data-testid="input-add-ticker"]').fill("ZZZT");
         await p.locator('[data-testid="button-add-ticker"]').click({ timeout: 5000 });
         const added = await p.locator('[data-testid="watchlist-ZZZT"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
-        const save = await p.locator('[data-testid="chart-watchlist-save"]').innerText().catch(() => "");
+        const save = await p.locator('[data-testid="chart-rail-watchlist-save"]').innerText().catch(() => "");
         await p.locator('[data-testid="remove-ZZZT"]').click({ timeout: 5000 }).catch(() => {});
         await p.waitForTimeout(500);
         const gone = (await p.locator('[data-testid="watchlist-ZZZT"]').count()) === 0;
