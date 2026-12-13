@@ -1772,21 +1772,29 @@ function reactCommitHook() {
   }
   // DOM changes by card: nodes added or removed and attributes or text changed.
   window.__mut = {};
+  window.__added = {};
   const cardOf = (n) => { const el = n && (n.nodeType === 1 ? n : n.parentElement); const c = el && el.closest && el.closest("[data-card]"); return c ? c.getAttribute("data-card") : "other"; };
   const start = () => new MutationObserver((list) => {
     if (!window.__commitOn) return;
     for (const m of list) {
       const k = cardOf(m.target), e = window.__mut[k] || (window.__mut[k] = { added: 0, removed: 0, attrs: 0, text: 0 });
-      if (m.type === "childList") { e.added += m.addedNodes.length; e.removed += m.removedNodes.length; }
+      if (m.type === "childList") {
+        e.added += m.addedNodes.length; e.removed += m.removedNodes.length;
+        // What was added, by kind: a text node by its parent, an element by its tag and first classes.
+        for (const n of m.addedNodes) {
+          const d = n.nodeType === 3 ? `text in <${(m.target.nodeName || "").toLowerCase()} ${String(m.target.className || "").slice(0, 40)}>` : `<${n.nodeName.toLowerCase()} ${String(n.className && n.className.baseVal != null ? n.className.baseVal : n.className || "").slice(0, 40)}>`;
+          const key = `${k}: ${d}`;
+          window.__added[key] = (window.__added[key] || 0) + 1;
+        }
+      }
       else if (m.type === "attributes") e.attrs++; else e.text++;
     }
   }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   if (document.documentElement) start(); else document.addEventListener("DOMContentLoaded", start);
 }
 
-async function heatPerfContext(offsetMs, { hook = false, open = false, glass = null } = {}) {
+async function heatPerfContext(offsetMs, { hook = false, open = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: HEAT_PERF.width, height: HEAT_PERF.height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
-  if (glass != null) await ctx.addInitScript((v) => { try { localStorage.setItem("batcave:glass", v); } catch { /* storage blocked */ } }, glass);
   if (offsetMs) await ctx.addInitScript(shiftPageClock, offsetMs);
   await ctx.addInitScript(longTaskLog);
   if (hook) await ctx.addInitScript(reactCommitHook);
@@ -1838,17 +1846,17 @@ const cdpMetrics = async (cdp) => Object.fromEntries(((await cdp.send("Performan
 // Long tasks, CDP main-thread times and polls over `ms` on the open tab.
 async function heatWindow(p, cdp, polls, ms) {
   const m0 = await cdpMetrics(cdp);
-  await p.evaluate(() => { window.__lt = []; if ("__commitOn" in window) { window.__commits = []; window.__mut = {}; window.__forced = {}; window.__commitOn = true; } });
+  await p.evaluate(() => { window.__lt = []; if ("__commitOn" in window) { window.__commits = []; window.__mut = {}; window.__added = {}; window.__forced = {}; window.__commitOn = true; } });
   polls.on = true; polls.heat = 0; polls.tracker = 0; polls.api = 0;
   await p.waitForTimeout(ms);
   polls.on = false;
-  const r = await p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: (window.__commits || []).slice(), mut: window.__mut || null, forced: window.__forced || null, rows: { grid: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, tracker: document.querySelectorAll('[data-testid^="row-odte-"]').length }, nodes: document.getElementsByTagName("*").length }; });
+  const r = await p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: (window.__commits || []).slice(), mut: window.__mut || null, added: window.__added || null, forced: window.__forced || null, rows: { grid: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, tracker: document.querySelectorAll('[data-testid^="row-odte-"]').length }, nodes: document.getElementsByTagName("*").length }; });
   const m1 = await cdpMetrics(cdp);
   const d = (k) => Math.round(((m1[k] ?? 0) - (m0[k] ?? 0)) * 1000);
   const lt = r.lt.map(([s, dd]) => dd);
   return {
     longTaskMs: Math.round(lt.reduce((a, x) => a + x, 0)), longTasks: lt.length, maxTaskMs: Math.round(Math.max(0, ...lt)),
-    lt: r.lt, commits: r.commits, mut: r.mut, forced: r.forced, rows: r.rows, nodes: r.nodes,
+    lt: r.lt, commits: r.commits, mut: r.mut, added: r.added, forced: r.forced, rows: r.rows, nodes: r.nodes,
     polls: { heat: polls.heat, tracker: polls.tracker, api: polls.api },
     cdp: { taskMs: d("TaskDuration"), scriptMs: d("ScriptDuration"), layoutMs: d("LayoutDuration"), styleMs: d("RecalcStyleDuration"), layouts: Math.round((m1.LayoutCount ?? 0) - (m0.LayoutCount ?? 0)), styles: Math.round((m1.RecalcStyleCount ?? 0) - (m0.RecalcStyleCount ?? 0)) },
   };
@@ -2013,6 +2021,7 @@ if (PARTS.has("E")) try {
     console.log(`  long-task ms by card: ${heatAttribute(hw2)} (of ${hw2.longTaskMs} ms)`);
     console.log(`  DOM changes per heatseeker poll by card (added/removed/attributes/text): ${Object.entries(hw2.mut || {}).sort((a, c) => (c[1].added + c[1].removed + c[1].attrs + c[1].text) - (a[1].added + a[1].removed + a[1].attrs + a[1].text)).slice(0, 10).map(([k, v]) => { const n = Math.max(1, hw2.polls.heat); return `${k} ${Math.round(v.added / n)}/${Math.round(v.removed / n)}/${Math.round(v.attrs / n)}/${Math.round(v.text / n)}`; }).join(", ")}`);
     for (const x of forcedLine(hw2)) console.log(`  forced measure: ${x}`);
+    for (const [k, v] of Object.entries(hw2.added || {}).sort((a, c) => c[1] - a[1]).slice(0, 12)) console.log(`  added per heatseeker poll: ${(v / Math.max(1, hw2.polls.heat)).toFixed(1)}  ${k}`);
     console.log(`  hook page scrolled: ${heatLine(hw2)}`);
     heatPerfOut.rendersLive = rr2;
     // Diagnostic: the same, with every style rule whose selector holds :has( taken out of the page's style sheets.
