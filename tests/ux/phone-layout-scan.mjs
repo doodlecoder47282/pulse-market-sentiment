@@ -5804,9 +5804,22 @@ const W8_FACES = {
   "desk-sizer": '[data-testid="card-position-sizer"]',
 };
 const w8Rows = {};
-// Runs in the page: each part's box in page coordinates, to the hundredth of a px.
+// The regime read warms up over a server's first minutes ("warming up", then the full read), so on two servers started
+// at different times the same card is in two states (first run: 126 px on the base build, 481 px on head at 1024 px).
+// One reply, the head server's as this part starts, is served to both builds: the card is then the same card on both.
+let w8Regime = null;
+if (PARTS.has("W8")) {
+  w8Regime = await fetch(`${base}/api/regime/predict?symbol=%5EGSPC&horizonMinutes=20`).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+  let state = null;
+  try { state = w8Regime ? JSON.parse(w8Regime).status ?? null : null; } catch { w8Regime = null; }
+  console.log(`customize tradedesk regime read: ${w8Regime ? `the head server's reply (status ${state}) is served to both builds` : "not read from the head server; each build shows its own"}`);
+}
+// Runs in the page: each part's box in page coordinates, to the hundredth of a px; and how far the first card sits
+// under the top of the tab's own block (its parent: the desk's root on the base build, the stack on head).
 function w8Measure(anchors) {
   const boxes = {};
+  const first = document.querySelector('[data-card^="desk-into-close"]');
+  const inner = first && first.parentElement ? Math.round((first.getBoundingClientRect().top - first.parentElement.getBoundingClientRect().top) * 100) / 100 : null;
   for (const [k, sel] of anchors) {
     const el = document.querySelector(sel);
     if (!el) { boxes[k] = null; continue; }
@@ -5814,12 +5827,13 @@ function w8Measure(anchors) {
     const c = (v) => Math.round(v * 100) / 100;
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
   }
-  return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
+  return { boxes, inner, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 async function w8Open(vp, url, { open = false, setup = null } = {}) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
   if (open) await ctx.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, W8_SECTIONS);
+  if (w8Regime) await guardRoute(ctx, (u) => new URL(u).pathname === "/api/regime/predict", (r) => r.fulfill({ status: 200, contentType: "application/json", body: w8Regime }));
   if (setup) await setup(ctx);
   const p = await ctx.newPage();
   p.setDefaultTimeout(45000);
@@ -5980,7 +5994,10 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     // The regime chip is drawn only once its read lands: it is compared when either build draws it.
     const missing = W8_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "chip").map(([k]) => k);
     const cmp = before ? w8Compare(W8_ANCHORS, now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
-    Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift, open: { before: beforeOpen?.boxes ?? null, now: nowOpen.boxes, diffs: cmpOpen.diffs, maxPx: cmpOpen.max, spanPx: cmpOpen.span, shift: cmpOpen.shift }, faceWords, keep: { before: s0, after: s1, bad: keepBad } });
+    // How far the tab's first card moved down inside the tab's own block: the Customize row and the gap under it. (The
+    // parts' page positions also move with the headline above the tab, whose words differ from one server to the next.)
+    const pushDown = before && before.inner != null && now.inner != null ? Math.round((now.inner - before.inner) * 100) / 100 : null;
+    Object.assign(row, { pushDown, order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift, open: { before: beforeOpen?.boxes ?? null, now: nowOpen.boxes, diffs: cmpOpen.diffs, maxPx: cmpOpen.max, spanPx: cmpOpen.span, shift: cmpOpen.shift }, faceWords, keep: { before: s0, after: s1, bad: keepBad } });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = (!!before && !!beforeOpen) || !process.env.CI;
     const openOrderOk = dOpen.order.join(",") === W8_DEFAULTS.join(",");
@@ -6086,7 +6103,7 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     Object.assign(row, { moved, sameOrder, collapsed: boardLeft, zero: { readsCollapsed, readsAfter }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
     w8Rows[`tradedesk-${width}`] = row;
     const cmpLine = (c, n) => `${c.diffs.length} difference(s) from the base build over ${n} parts, largest ${c.max} px, span ${c.span} px`;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before && beforeOpen ? `as it opens ${cmpLine(cmp, W8_ANCHORS.length)}; every section open ${cmpLine(cmpOpen, W8_OPEN_ANCHORS.length)}; the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed desk-board ${collapsedOk} (cards drawn ${boardLeft}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid desk-sizer ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, nowOpen.overflowX, e0.overflowX, midOverflow, done.overflowX, after.overflowX)}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before && beforeOpen ? `as it opens ${cmpLine(cmp, W8_ANCHORS.length)}; every section open ${cmpLine(cmpOpen, W8_OPEN_ANCHORS.length)}; the tab's cards ${pushDown} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed desk-board ${collapsedOk} (cards drawn ${boardLeft}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid desk-sizer ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, nowOpen.overflowX, e0.overflowX, midOverflow, done.overflowX, after.overflowX)}`);
     for (const x of cmp.diffs) console.log(`  differs as it opens: ${x}`);
     for (const x of cmpOpen.diffs) console.log(`  differs with every section open: ${x}`);
     if (before) for (const [k] of W8_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(9)} before ${y ? `${y.left}+${y.width} x ${y.height} at ${y.top}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height} at ${x.top}` : "missing"}`); }

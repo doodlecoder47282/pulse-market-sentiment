@@ -123,7 +123,7 @@ test("sections: the four More detail sections keep their ids and words, and a pa
   // A card moved between two of a section's cards: the first part keeps the id, the second has its own.
   const split = ["desk-playbook", "desk-intraday", "desk-board", "order-flow", "desk-vix", "desk-gamma"];
   assert.deepEqual(stackBlocks(split, [], frames).map((b) => [b.frame, b.rows.flat().join("+")]), [["desk-charts", "desk-playbook+desk-intraday"], [null, "desk-board"], ["desk-charts", "order-flow+desk-vix+desk-gamma"]]);
-  assert.deepEqual(deskSection("charts", ["desk-playbook", "desk-intraday"], split), { id: "desk-charts", label: "the playbook and squeeze and S&P 500 and SPY intraday charts with pivots" });
+  assert.deepEqual(deskSection("charts", ["desk-playbook", "desk-intraday"], split), { id: "desk-charts", label: "the playbook with squeeze and intraday charts with pivots" });
   assert.deepEqual(deskSection("charts", ["order-flow", "desk-vix", "desk-gamma"], split), { id: "desk-charts-order-flow", label: "order flow, the VIX chart and the gamma map" });
   assert.equal(deskSectionIdFor(split, "desk-vix"), "desk-charts-order-flow");
   assert.equal(deskSectionIdFor(split, "desk-intraday"), "desk-charts");

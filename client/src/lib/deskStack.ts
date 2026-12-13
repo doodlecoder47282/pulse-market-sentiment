@@ -34,8 +34,8 @@ export const DESK_SECTIONS: Record<DeskSectionKey, { id: string; label: string; 
 };
 export const DESK_SECTION_KEYS = Object.keys(DESK_SECTIONS) as DeskSectionKey[];
 const SECTION_WORDS: Partial<Record<DeskCard, string>> = {
-  "desk-playbook": "the playbook and squeeze",
-  "desk-intraday": "S&P 500 and SPY intraday charts with pivots",
+  "desk-playbook": "the playbook with squeeze",
+  "desk-intraday": "intraday charts with pivots",
   "order-flow": "order flow",
   "desk-vix": "the VIX chart",
   "desk-gamma": "the gamma map",
