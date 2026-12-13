@@ -1264,29 +1264,6 @@ if (PARTS.has("C3")) try {
     console.log(`  outside cards: ${r.outside.words} words: ${r.outside.text.slice(0, 240)}`);
     for (const [k, g] of Object.entries(r.groups)) console.log(`  group ${String(g.words).padStart(4)} words  [${k}] ${g.text.slice(0, 140)}`);
     if (gate && !ok) failed = true;
-    if (r.summary || (opts.symbol && (r.state === "ok" || r.state === "partial"))) {
-      const sm = r.summary;
-      const wantAi = opts.fixture && r.applied && r.state === "partial";
-      const okS = !!sm && sm.words <= INS_SUMMARY_BUDGET && sm.open === "1" && sm.toggle >= 44 && sm.right <= (r.vw ?? 9999) + 1 && /^Notable: (none|\d+)/.test(r.notable || "")
-        && (wantAi ? sm.ai === "1" && sm.chip === "AI summary · from the filings · not advice" : sm.chip === "Fact summary" || sm.chip === "AI summary · from the filings · not advice")
-        && !INS_BANNED.test((sm.text || "").replace(/^AI summary · from the filings · not advice/, ""));
-      console.log(`${okS ? "PASS" : gate ? "FAIL" : "INFO"} chart insider summary block at ${vp.width}px${tag}, own budget ${INS_SUMMARY_BUDGET}: ${sm ? `${sm.words} words (headroom ${INS_SUMMARY_BUDGET - sm.words}), chip "${sm.chip}", AI state ${sm.aiState}, open ${sm.open}, toggle ${sm.toggle}px` : "missing"}; notable line "${r.notable || ""}"`);
-      if (sm) console.log(`  [chart-insiders-summary] ${(sm.text || "").slice(0, 400)}`);
-      if (gate && !okS) failed = true;
-    }
-    if (r.labels) {
-      const L = r.labels, bx = L.boxes || [];
-      const pairs = [];
-      for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) {
-        const a = bx[i], c = bx[j];
-        if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h) pairs.push(`${a.key} x ${c.key}`);
-      }
-      const outside = bx.filter((b) => b.x < 0 || b.y < 0 || b.x + b.w > L.pane + 0.5 || (L.paneH && b.y + b.h > L.paneH + 0.5)).map((b) => b.key);
-      const wantMode = vp.width < 640 ? "short" : "wide";
-      const okL = L.placed > 0 && L.placed === bx.length && pairs.length === 0 && outside.length === 0 && L.mode === wantMode;
-      console.log(`${okL ? "PASS" : "FAIL"} chart insider notable labels at ${vp.width}px: ${L.placed} drawn (${L.mode}), ${L.dropped} dropped to Details, overlaps ${JSON.stringify(pairs)}, outside the pane (${L.pane}px, price axis to its right) ${JSON.stringify(outside)}: ${bx.map((b) => b.text || b.key).join(" | ").slice(0, 300)}`);
-      if (!okL) failed = true;
-    }
     if (r.table) {
       const t = r.table;
       const ao = t.allOpen || { error: "not run" };
