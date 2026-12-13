@@ -230,6 +230,7 @@ test("Part E runs alone on its own shard, the only one whose sample server's clo
   assert.match(wf, /case ",\$SCAN_PARTS," in \*,E,\*\)/);
   assert.match(wf, /grep -q 'heatseeker tab click to Trade Desk at 390px in session' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker in session at 390px, every section open' "\$SCAN_LOG"/);
+  assert.match(wf, /grep -q 'heatseeker in session at 390px, scrolled to the live section' "\$SCAN_LOG"/);
 });
 
 test("the phone scan refuses a part it does not know", () => {

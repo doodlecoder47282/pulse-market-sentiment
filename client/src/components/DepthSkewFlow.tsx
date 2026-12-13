@@ -287,7 +287,13 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
 
   // The chart, drawn again only when what it plots changes. With the card off screen (useOnScreen) the data above is
   // held, so nothing here changes and the chart is not drawn again.
+  // What the chart in view draws: its own rows, and the price only as the strike nearest it (the dashed "spot" line).
+  // A poll that changes neither (the open interest, on the depth view) does not draw the chart again.
+  const modeData: Array<{ strike: number }> = mode === "depth" ? depthData : mode === "skew" ? skewData : flowData;
+  const refStrike = spot == null || modeData.length === 0 ? null
+    : modeData.reduce((near, d) => (Math.abs(d.strike - spot) < Math.abs(near.strike - spot) ? d : near), modeData[0]).strike;
   // Not drawn at all until the card has come near the screen (the box keeps its height: h-80).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const chartArea = useMemo(() => !seen ? <div className="h-80" data-word-budget="data" /> : (
     <div className="h-80" data-word-budget="data">
       {heatUnavailable && mode !== "flow" && (
@@ -551,7 +557,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
           </ResponsiveContainer>
         ))}
     </div>
-  ), [seen, mode, heatUnavailable, depthData, skewData, flowData, spot]);
+  ), [seen, mode, heatUnavailable, modeData, refStrike]);
 
   if (heat.isLoading) {
     return (
