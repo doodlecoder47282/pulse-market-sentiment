@@ -17,6 +17,8 @@
 //   ok             every filing in the window was read
 //   reading        the read is still running (the page asks again)
 import { fullDate } from "./fullDate";
+import type { NotableRead } from "./insiderNotable";
+import type { InsiderSummaryView } from "./insiderSummary";
 
 export type InsiderState = "ok" | "partial" | "none" | "not_filer" | "not_read" | "not_connected" | "reading";
 
@@ -60,6 +62,8 @@ export interface InsiderTrade {
   /** When the 4/A replaced an original: that original's accession and filing date. */
   amends: { accession: string | null; filedDate: string | null } | null;
   filedDate: string;
+  /** SEC acceptance time of the filing (Eastern wall clock "YYYY-MM-DDTHH:MM:SS", shared/insiderNotable.ts parseAcceptance); not the trade time. */
+  acceptedAt?: string | null;
   tradeDate: string;
   owner: string;
   ownerCik: string | null;
@@ -167,6 +171,10 @@ export interface InsiderResponse {
    * could not be read. The headline then opens "Since <date>:" and the totals are for that span.
    */
   coverage?: { from: string; note: string } | null;
+  /** Notable trades under the hand-set rule set (shared/insiderNotable.ts), for ok and partial reads. */
+  notable?: NotableRead | null;
+  /** The fact summary and the AI summary state (shared/insiderSummary.ts), for ok and partial reads. */
+  summary?: InsiderSummaryView | null;
 }
 
 /** A trade's dollar value: shares x price, or null (n/a) when either is missing or the price is zero. */

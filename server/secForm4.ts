@@ -9,6 +9,7 @@ import {
   codeLabel, countByCode, planShare, sortRows, totalsFor, tradeValue,
   type InsiderAmendment, type InsiderDerivative, type InsiderFootnote, type InsiderResponse, type InsiderTrade,
 } from "../shared/insiders";
+import { parseAcceptance } from "../shared/insiderNotable";
 
 // ── A small XML reader ─────────────────────────────────────────────────────
 
@@ -241,7 +242,11 @@ export function ownerRole(o: Form4Owner): string {
 
 // ── Submissions JSON ───────────────────────────────────────────────────────
 
-export interface Form4Entry { accession: string; form: "4" | "4/A"; filedDate: string; reportDate: string | null; primaryDocument: string }
+export interface Form4Entry {
+  accession: string; form: "4" | "4/A"; filedDate: string; reportDate: string | null; primaryDocument: string;
+  /** SEC acceptance time (acceptanceDateTime), Eastern wall clock; null or absent when the list does not give it. */
+  acceptedAt?: string | null;
+}
 export interface SubmissionsDigest {
   cik: string;
   name: string;
@@ -275,11 +280,11 @@ export function validEntry(accession: unknown, doc: unknown): boolean {
   return ACCESSION_RE.test(a) && DOC_RE.test(d) && !d.includes("..");
 }
 
-interface FilingArrays { accessionNumber?: string[]; filingDate?: string[]; reportDate?: string[]; form?: string[]; primaryDocument?: string[] }
+interface FilingArrays { accessionNumber?: string[]; filingDate?: string[]; reportDate?: string[]; acceptanceDateTime?: string[]; form?: string[]; primaryDocument?: string[] }
 
 /** Form 4 and 4/A entries out of one block of the submissions arrays ("filings.recent" or an older file). */
 export function form4Entries(block: FilingArrays): { entries: Form4Entry[]; forms: string[]; oldest: string | null; dropped: number } {
-  const acc = block.accessionNumber ?? [], dates = block.filingDate ?? [], forms = block.form ?? [], docs = block.primaryDocument ?? [], rep = block.reportDate ?? [];
+  const acc = block.accessionNumber ?? [], dates = block.filingDate ?? [], forms = block.form ?? [], docs = block.primaryDocument ?? [], rep = block.reportDate ?? [], accepted = block.acceptanceDateTime ?? [];
   const entries: Form4Entry[] = [];
   let oldest: string | null = null;
   let dropped = 0;
@@ -290,7 +295,7 @@ export function form4Entries(block: FilingArrays): { entries: Form4Entry[]; form
     if (f !== "4" && f !== "4/A") continue;
     // An accession or document name that is not in SEC's own form never reaches a URL.
     if (!d || !validEntry(acc[i], docs[i])) { dropped++; continue; }
-    entries.push({ accession: acc[i], form: f, filedDate: d, reportDate: isoDate(rep[i] ?? null), primaryDocument: docs[i] });
+    entries.push({ accession: acc[i], form: f, filedDate: d, reportDate: isoDate(rep[i] ?? null), primaryDocument: docs[i], acceptedAt: parseAcceptance(accepted[i]) });
   }
   return { entries, forms: forms.map((f) => String(f).toUpperCase()), oldest, dropped };
 }
@@ -420,7 +425,7 @@ export function buildRows(cik: string, filings: ParsedFiling[], windowStart: str
       used = true;
       trades.push({
         key: `${f.entry.accession}#${i}`, accession: f.entry.accession, formType: f.doc.documentType as "4" | "4/A", amends,
-        filedDate: f.entry.filedDate, tradeDate: date, owner, ownerCik: f.doc.owners[0]?.cik ?? null, role, tenPct,
+        filedDate: f.entry.filedDate, acceptedAt: f.entry.acceptedAt ?? null, tradeDate: date, owner, ownerCik: f.doc.owners[0]?.cik ?? null, role, tenPct,
         security: r.security, code: r.code, codeLabel: codeLabel(r.code), acqDisp: r.acqDisp,
         shares: r.shares, price: r.price, value: tradeValue(r.shares, r.price), ownedAfter: r.ownedAfter,
         direct: r.direct, nature: r.nature, plan10b51: f.doc.plan10b51, footnoteIds: r.footnoteIds, url,

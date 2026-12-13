@@ -39,7 +39,7 @@ const shift = (iso: string | null, days: number) => (iso ? new Date(Date.parse(`
 export function shiftSample(r: InsiderResponse, nowMs: number): InsiderResponse {
   const days = Math.max(0, Math.floor((nowMs - FIXTURE_TODAY_MS) / (7 * 86_400_000)) * 7);
   const windowStart = windowStartFor(etDate(nowMs), r.months);
-  const trades = r.trades.map((t) => ({ ...t, tradeDate: shift(t.tradeDate, days)!, filedDate: shift(t.filedDate, days)!, amends: t.amends ? { ...t.amends, filedDate: shift(t.amends.filedDate, days) } : null })).filter((t) => t.tradeDate >= windowStart);
+  const trades = r.trades.map((t) => ({ ...t, tradeDate: shift(t.tradeDate, days)!, filedDate: shift(t.filedDate, days)!, acceptedAt: t.acceptedAt ? `${shift(t.acceptedAt.slice(0, 10), days)}${t.acceptedAt.slice(10)}` : null, amends: t.amends ? { ...t.amends, filedDate: shift(t.amends.filedDate, days) } : null })).filter((t) => t.tradeDate >= windowStart);
   const keep = new Set(trades.map((t) => t.accession));
   return {
     ...r, windowStart, trades: sortRows(trades),

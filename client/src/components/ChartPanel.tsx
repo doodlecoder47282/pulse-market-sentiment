@@ -32,6 +32,7 @@ import DataStateChip from "./DataStateChip";
 import InsiderFilingsCard, { useInsiderFilings } from "./InsiderFilingsCard";
 import { AiContextButton, AiContextProvider } from "./AiContext";
 import { insiderMarkers } from "@shared/insiders";
+import { labelMarkers } from "@shared/insiderNotable";
 
 import { livePoll } from "@/lib/pollInterval";
 type Timeframe = "1D" | "5D" | "1M" | "3M" | "1Y" | "5Y";
@@ -111,7 +112,10 @@ export default function ChartPanel() {
   // Insider filings (SEC Form 4): one read shared by the card and the chart's markers (same query key).
   const [insiderMonths, setInsiderMonths] = useState<12 | 24>(12);
   const insiderQ = useInsiderFilings(activeChart, insiderMonths);
-  const insiderMarks = useMemo(() => insiderMarkers(insiderQ.data?.trades ?? []), [insiderQ.data]);
+  // Each marker a notable trade sits on carries its label (shared/insiderNotable.ts); the chart reports the labels it
+  // had no room for, and the card lists them in its Details.
+  const insiderMarks = useMemo(() => labelMarkers(insiderMarkers(insiderQ.data?.trades ?? []), insiderQ.data?.notable), [insiderQ.data]);
+  const [insiderDropped, setInsiderDropped] = useState<string[]>([]);
   // Track whether the user has manually picked a view this session.
   // If not, we auto-flip to "flow" when gamma is unsupported and the ticker
   // has flagged unusual contracts (B). Manual pick locks the view per ticker.
@@ -554,7 +558,7 @@ export default function ChartPanel() {
           {activeChart && (
             <div className="space-y-2">
               <div className="ml-auto w-fit"><AiContextButton testId="ai-context-copy-chart" className="!min-h-[44px]" /></div>
-              <InsiderFilingsCard symbol={activeChart} months={insiderMonths} onMonths={setInsiderMonths} />
+              <InsiderFilingsCard symbol={activeChart} months={insiderMonths} onMonths={setInsiderMonths} droppedLabels={engine === "lightweight" ? insiderDropped : undefined} />
             </div>
           )}
         </section>

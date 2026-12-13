@@ -13,6 +13,9 @@ import { windowStartFor, type InsiderResponse } from "../shared/insiders";
 import { editionFromEnv } from "../shared/edition";
 import { createInsiderReader, secContact, type FetchLike } from "./secEdgar";
 import { readSample } from "./insiderSample";
+import { notableRead } from "../shared/insiderNotable";
+import { factSummary, insiderFacts, type AiSummaryView, type InsiderFacts } from "../shared/insiderSummary";
+import { createAiSummarizer, factsHash } from "./insiderSummaryAi";
 
 const SYMBOL_RE = /^[A-Z0-9.$^\/-]{1,15}$/;
 const READ_WAIT_MS = 8_000;
@@ -41,6 +44,30 @@ async function reader() {
   return liveReader;
 }
 
+let liveAi: ReturnType<typeof createAiSummarizer> | null = null;
+async function summarizer() {
+  if (liveAi) return liveAi;
+  const { sqliteAiSummaryStore } = await import("./insiderStore");
+  liveAi = createAiSummarizer({ store: sqliteAiSummaryStore() });
+  return liveAi;
+}
+
+export type AiFor = (symbol: string, facts: InsiderFacts, hash: string) => AiSummaryView;
+const SAMPLE_AI: AiSummaryView = { state: "sample", text: null, reason: "sample filings: the AI is not called on them", provider: null, model: null, atMs: null };
+
+/**
+ * The read with its notable trades (shared/insiderNotable.ts) and its summary (the fact summary, always, and the AI
+ * state) attached. Only a read that holds filings (ok, partial) gets them; not connected, not read, not a filer, none
+ * and reading show their own state and no summary.
+ */
+export function withSummary(r: InsiderResponse, ai: AiFor | "sample"): InsiderResponse {
+  if (r.state !== "ok" && r.state !== "partial") return r;
+  const notable = notableRead(r);
+  const facts = insiderFacts(r, notable);
+  const hash = factsHash(facts);
+  return { ...r, notable, summary: { facts, factText: factSummary(facts), hash, ai: ai === "sample" ? SAMPLE_AI : ai(r.symbol, facts, hash) } };
+}
+
 // ── Route ──────────────────────────────────────────────────────────────────
 
 export function registerInsiderRoutes(app: Express): void {
@@ -49,10 +76,11 @@ export function registerInsiderRoutes(app: Express): void {
     const months: Months = String(req.query.months ?? "12") === "24" ? 24 : 12;
     if (!symbol || !SYMBOL_RE.test(symbol)) return res.status(400).json({ message: "symbol required (letters, digits, . - / $ ^; up to 15)" });
     try {
-      if (editionFromEnv() === "demo") return res.json(await readSample(symbol, months));
+      if (editionFromEnv() === "demo") return res.json(withSummary(await readSample(symbol, months), "sample"));
+      const ai = await summarizer();
       const key = `${symbol}|${months}`;
       const hit = answered.get(key);
-      if (hit && Date.now() - hit.atMs < keepMs(hit.resp)) return res.json(hit.resp);
+      if (hit && Date.now() - hit.atMs < keepMs(hit.resp)) return res.json(withSummary(hit.resp, ai.summary));
       let run = running.get(key);
       if (!run) {
         const rd = await reader();
@@ -64,7 +92,7 @@ export function registerInsiderRoutes(app: Express): void {
         running.set(key, run);
       }
       const r = await Promise.race([run.promise, new Promise<null>((ok) => setTimeout(() => ok(null), READ_WAIT_MS))]);
-      if (r) return res.json(r);
+      if (r) return res.json(withSummary(r, ai.summary));
       const p = run.progress;
       return res.json({
         symbol, state: "reading", reason: null, months, windowStart: windowStartFor(etDate(), months), issuer: null, readAtMs: null,
