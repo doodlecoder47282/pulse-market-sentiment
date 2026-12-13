@@ -1213,7 +1213,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
               <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-400" data-testid="heatseeker-drill-untracked">
                 <span className="font-semibold">no tick history for this strike</span>
                 <CardDetails id="heat-drill" className="mt-1" lines={[trackerCovers
-                  ? `Strike ${selected.strike.toFixed(0)} is outside the tracker’s ATM ±20 window — live tick history will begin collecting once price drifts into range. Quote snapshot still reflects the current chain.`
+                  ? `Strike ${selected.strike.toFixed(0)} is outside the tracker’s ATM ±20 window — live tick history begins collecting once price drifts into range. Quote snapshot still reflects the current chain.`
                   : `Strike ${selected.strike.toFixed(0)} is not in the 0DTE tracker (it covers $SPX nearest expiry only). Quote snapshot still reflects the current chain.`]} />
               </div>
             )}

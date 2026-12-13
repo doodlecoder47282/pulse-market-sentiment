@@ -43,7 +43,7 @@ test("the tracker: with a held snapshot drawn and a newer one fetched, Copy for 
   assert.equal(fig(card, "Spot"), "7412.50");
   assert.equal(card.readAt, "12:30 PM ET");
   assert.deepEqual(card.figures!.slice(1).map((f) => f.label), ["7410C", "7415C", "7420P"], "nearest the price first, as the table");
-  assert.match(card.read!, /^3 contracts tracked near the price; 1 buy-classified at or over the flag size \(\$5\.0K notional\); 1 armed\.$/);
+  assert.match(card.read!, /^3 contracts tracked near the price; 1 at the ask at or over the flag size \(\$5\.0K notional\); 1 armed\.$/);
   assert.equal(trackerMinNotional(live.contracts, 5), 5000);
   assert.deepEqual(trackerShownRows(live.contracts, "put", { key: null, dir: "desc" }).map((r) => r.key), ["b"]);
   assert.deepEqual(trackerShownRows(live.contracts, "all", { key: "strike", dir: "desc" }).map((r) => r.key), ["b", "d", "c"]);

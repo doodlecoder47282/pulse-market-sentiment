@@ -101,7 +101,7 @@ export function dsfDetailLines(heatUnavailable: boolean): string[] {
   return cleanLines([
     "Depth: open interest by strike — where liquidity lives.",
     "Skew: IV smirk across strikes — put vs call volatility pricing. ATM smirk is put IV minus call IV at the strike nearest the price, in percentage points (pp).",
-    "Flow: live buy vs sell notional, tick-rule classified, from the 0DTE tracker ($SPX nearest expiry). Buys fire near ask, sells near bid; mid prints are excluded from net. Net flow is in dollars as of the last poll.",
+    "Flow: live at-ask vs at-bid notional, tick-rule classified, from the 0DTE tracker ($SPX nearest expiry). Prints near the ask count as at-ask, near the bid as at-bid; mid prints are excluded from net. Net flow is in dollars as of the last poll.",
     "PCR (OI) is put open interest over call open interest across the strikes shown; unavailable when the chain did not return strikes or call OI is 0.",
     heatUnavailable && "Heatseeker chain unavailable (Schwab did not return strikes). Nothing is shown in place of the data.",
   ]);
@@ -180,7 +180,7 @@ export function trackerAiCard(data: TrackerSnapshotLite, o: { sizeMultiple: numb
   const buyCount = data.contracts.filter((c) => c.classification === "buy" && c.notional >= minNotional).length;
   return {
     id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · ${data.dte}DTE · exp ${data.expiry ?? "—"}`,
-    read: `${data.contracts.length} contracts tracked near the price; ${buyCount} buy-classified at or over the flag size (${fmtMoney(minNotional)} notional); ${armed} armed.`,
+    read: `${data.contracts.length} contracts tracked near the price; ${buyCount} at the ask at or over the flag size (${fmtMoney(minNotional)} notional); ${armed} armed.`,
     readAt: etTimeLabel(data.asOf),
     figures: [
       { label: "Spot", value: data.spot.toFixed(2) },

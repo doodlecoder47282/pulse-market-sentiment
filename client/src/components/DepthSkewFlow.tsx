@@ -412,8 +412,8 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
                   fontSize: 12,
                 }}
                 formatter={(val: number, name: string) => {
-                  if (name === "Sell notional")
-                    return [fmtDollars(Math.abs(val)), "Sell notional"];
+                  if (name === "At-bid notional")
+                    return [fmtDollars(Math.abs(val)), "At-bid notional"];
                   return [fmtDollars(val), name];
                 }}
               />
@@ -442,7 +442,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
               <ReferenceLine y={0} stroke="hsl(var(--border))" />
               <Bar
                 dataKey="buyNotional"
-                name="Buy notional"
+                name="At-ask notional"
                 fill="hsl(142 76% 45%)"
                 stackId="a"
                 maxBarSize={32}
@@ -450,7 +450,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
               />
               <Bar
                 dataKey="sellNotionalNeg"
-                name="Sell notional"
+                name="At-bid notional"
                 fill="hsl(350 82% 60%)"
                 stackId="a"
                 maxBarSize={32}
@@ -492,7 +492,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
     flow: {
       icon: <Waves className="h-4 w-4" />,
       label: "Flow",
-      blurb: "Live buy vs sell notional, tick-rule classified",
+      blurb: "Live at-ask vs at-bid notional, tick-rule classified",
     },
   };
 

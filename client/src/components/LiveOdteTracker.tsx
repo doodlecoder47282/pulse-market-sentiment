@@ -112,14 +112,14 @@ function clsBadge(c: Classification, dv: number) {
   if (c === "buy") {
     return (
       <Badge style={hide} className="h-5 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-400 hover:bg-emerald-500/20">
-        <ArrowUp className="mr-0.5 h-2.5 w-2.5" />BUY
+        <ArrowUp className="mr-0.5 h-2.5 w-2.5" />ASK
       </Badge>
     );
   }
   if (c === "sell") {
     return (
       <Badge style={hide} className="h-5 border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-400 hover:bg-rose-500/20">
-        <ArrowDown className="mr-0.5 h-2.5 w-2.5" />SELL
+        <ArrowDown className="mr-0.5 h-2.5 w-2.5" />BID
       </Badge>
     );
   }
@@ -285,7 +285,7 @@ export default function LiveOdteTracker() {
   useAiCard(isLoading ? null
     : error || !data ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: "Unable to load 0DTE tracker.", states: ["unavailable"] }
     : !data.connected ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: data.note ?? "Connect Schwab to stream live 0DTE contracts.", states: ["not streaming"] }
-    : collapsed ? { id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · collapsed`, read: `${data.tracked.filter((t) => t.status === "active").length} armed; ${data.contracts.filter((c) => c.buyFlag).length} buy flags.`, readAt: etTimeLabel(data.asOf) }
+    : collapsed ? { id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · collapsed`, read: `${data.tracked.filter((t) => t.status === "active").length} armed; ${data.contracts.filter((c) => c.buyFlag).length} ask-side flags.`, readAt: etTimeLabel(data.asOf) }
     : trackerAiCard(data, { sizeMultiple, side: sideFilter, sort, extraDetails: edgeInfoLines("odte-tracker") }));
 
   // The table is built once the card first comes near the screen, and drawn only while it is there: off screen it keeps
@@ -390,7 +390,7 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
             </span>
           </div>
           <div className="flex flex-col items-end">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Buy flags</span>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Ask-side flags</span>
             <span className="font-mono text-sm font-bold tabular-nums text-orange-400">{buyFlags}</span>
           </div>
           {activeCount > 0 && (
@@ -583,7 +583,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
                   data-testid={`tracked-exited-${t.id}`}
                 >
                   <div className="flex items-center gap-2">
-                    <Badge className="bg-rose-500/20 text-rose-400">SELL INFERRED</Badge>
+                    <Badge className="bg-rose-500/20 text-rose-400">BID-SIDE INFERRED</Badge>
                     <span className="font-mono font-semibold">
                       {t.strike.toFixed(0)}{t.side === "call" ? "C" : "P"}
                     </span>
