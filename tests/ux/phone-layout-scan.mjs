@@ -140,8 +140,8 @@
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
 //                   and scrolled to the live section (HEAT_PERF.liveLongTaskMs); the tab click to Trade Desk drawn under
-//                   HEAT_PERF.clickMs in each of three cycles. Renders per poll, a CPU profile and the cost of the :has()
-//                   rules are printed, not gated. Then two embedded Heatseekers on one Workspace board (two tickers) at
+//                   HEAT_PERF.clickMs in each of three cycles; no :has() rule in the page's style sheets. Renders per poll and
+//                   a CPU profile are printed, not gated. Then two embedded Heatseekers on one Workspace board (two tickers) at
 //                   1024 px: each map fetched by one poller only. SCAN_OUT/32-heatseeker-perf.json.
 //   Part I (gate)   The price chart's overlays and the flow row menus (HMDI-4) at 390 and 1232 px, on fixtures built
 //                   around the sample server's candles: on the Chart tab's chart and a Workspace price chart panel, six
@@ -152,6 +152,15 @@
 //                   menu on the Active Flow alerts (44 px, keyboard with Tab back to its button, isolate contract, Copy for AI, Contract chart on
 //                   the row's contract, Net premium, the chart) and on a Workspace board's options flow (sets the board
 //                   ticker, uses or adds a pinned Contract chart and Net premium); SCAN_OUT/34-overlays-*.
+//   Part X (gate)   The liquid glass without :has() (index.css reads data-bc-holds, lib/glassCardMarks.ts): every tab at
+//                   390, 1024 and 1920 px, as served, every section open, Customize on, a card collapsed, reads not
+//                   answered, reads failed. Gated, on the head alone: data-bc-holds on exactly the elements that hold a
+//                   card, the plate rule picking what the old rule picked, no card wrapper with a background
+//                   transition, the glass on. Printed, not gated, and only when the glass files or this part changed
+//                   (the base build served): every element's box (0 px) and computed background, backdrop-filter,
+//                   border, corner, shadow, padding, margin and colour against the base build, and long tasks on
+//                   Models and Cosmos on both builds.
+//                   SCAN_OUT/38-glass-as-before.json.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -171,8 +180,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,H,I").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "H", "I"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -2550,7 +2559,14 @@ if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.strin
 // and main-thread checks catching a frozen page as before; the click budget is the one asked for (2 s). The click back to Heatseeker was 3.3 to 3.6 s after the first fixes
 // and 1.0 to 2.8 s after the grid's two passes (2026-12-13): its budget, 6 s, is about 2x the worst. What is left scrolled is mostly the liquid glass rules in index.css:
 // with their 14 :has() rules taken out of the page the same window costs 0.8 to 2.1 s (printed as a diagnostic).
-const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, backClickMs: 6_000, longTaskMs: 8_000, liveLongTaskMs: 24_000, cycles: 3 };
+// 2026-12-13, the glass without :has() (index.css reads data-bc-holds, lib/glassCardMarks.ts; feat/glass-has-rewrite).
+// Four runs before it (main and its branches): top 1.2 to 3.1 s, scrolled 5.6 to 14.2 s (style 4.6 to 12.0 s of it),
+// click to Trade Desk 0.44 to 0.79 s, click back 1.45 to 2.92 s. Four runs with it: top 0.9 to 2.0 s, scrolled 1.2 to
+// 4.2 s (style 0.6 to 2.1 s), click to Trade Desk 0.45 to 0.67 s, click back 1.43 to 2.95 s. So the scrolled budget
+// comes down from 24 s to 10 s (about 2.4x the slowest run with it) and the top one from 8 s to 6 s (about 3x). The
+// click back did not change: it is React mounting the tab again, not the style rules, and a slow runner still takes
+// 2.8 to 2.95 s for it, so its budget stays at 6 s. The page's style sheets must hold no :has() rule (gated below).
+const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, backClickMs: 6_000, longTaskMs: 6_000, liveLongTaskMs: 10_000, cycles: 3 };
 const HEAT_SECTIONS = ["heat-levels", "heat-live", "heat-profiles", "heat-forward"];
 
 // In the page, before its scripts: "now" moved by the sample server's offset (Date.now() and new Date() only).
@@ -2902,17 +2918,24 @@ if (PARTS.has("H")) try {
     console.log(`heatseeker click back from Trade Desk, taken apart (hook page): click ${back.clickMs ?? "failed"} ms, drawn ${back.shownMs} ms; ${bw.commits.length} commits, ${bComps} components; long tasks ${Math.round(bLt)} ms in ${bw.lt.length} (longest ${Math.round(Math.max(0, ...bw.lt.map((x) => x[1])))} ms)`);
     console.log(`  components by card: ${Object.entries(bReg).sort((a, c) => c[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${v}`).join(", ")}`);
     console.log(`  long-task ms by card: ${heatAttribute({ lt: bw.lt, commits: bw.commits })}`);
-    // Diagnostic: the same, with every style rule whose selector holds :has( taken out of the page's style sheets.
+    // Every style rule whose selector holds :has( is looked for in the page's style sheets (and taken out).
     const cut = await h.p.evaluate(() => {
       let n = 0;
       const walk = (list, del) => { for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (r.cssRules && !r.selectorText) walk(r.cssRules, (j) => r.deleteRule(j)); else if (r.selectorText && r.selectorText.includes(":has(")) { del(i); n++; } } };
       for (const sh of Array.from(document.styleSheets)) { try { walk(sh.cssRules, (i) => sh.deleteRule(i)); } catch { /* cross-origin sheet */ } }
       return n;
     });
-    await h.p.waitForTimeout(6000);
-    const hw3 = await heatWindow(h.p, h.cdp, h.polls, 20_000);
-    console.log(`  diagnostic, scrolled, ${cut} :has() rules taken out: ${heatLine(hw3)}`);
-    for (const x of forcedLine(hw3)) console.log(`  forced measure: ${x}`);
+    // The glass rules read data-bc-holds now (lib/glassCardMarks.ts): no style rule in the page may hold a :has(). If one
+    // is found, the same window without it is printed, as before.
+    console.log(`${cut === 0 ? "PASS" : "FAIL"} heatseeker page style sheets hold no :has() rule: ${cut} found`);
+    heatPerfOut.hasRules = cut;
+    if (cut !== 0) {
+      failed = true;
+      await h.p.waitForTimeout(6000);
+      const hw3 = await heatWindow(h.p, h.cdp, h.polls, 20_000);
+      console.log(`  diagnostic, scrolled, ${cut} :has() rules taken out: ${heatLine(hw3)}`);
+      for (const x of forcedLine(hw3)) console.log(`  forced measure: ${x}`);
+    }
     await closeCtx(h.ctx);
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker in-session check stopped: " + String((e && e.message) || e).split("\n")[0]); }
@@ -6008,6 +6031,406 @@ for (const [width, key, pick, want] of [[390, "heat-header", "widget-board-new",
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 if (PARTS.has("W7")) writeFileSync(`${OUT}/37-customize-heatseeker.json`, JSON.stringify(w7Rows, null, 1));
+
+// ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
+// The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by
+// client/src/lib/glassCardMarks.ts) where they used :has(.bc-glass-card, .bg-card, .bc-surface). Nothing may look
+// different. On every tab at 390, 1024 and 1920 px, the head build beside the base build (BASE_DEMO, origin/main), both
+// drawing the same replies (each /api GET is read once from the head's sample server and given to both pages):
+//   - every element in the shell and in any open dialog, in document order: the same element, the same box (0 px), and
+//     the same computed background, backdrop-filter, border, corner, shadow, padding, margin, colour, position and
+//     z-index, and the same ::before underlay on a box with a background class;
+//   - on the head: data-bc-holds on exactly the elements that hold a card (what :has() answered), the loose-text
+//     plate rule picking exactly the elements the old rule picked, and no card wrapper with a background transition.
+// The head's checks are the gate, on every branch. The comparison with the base build is printed, not gated: on a branch
+// that adds an element or changes a word the two builds are different apps. The base build is served only when
+// client/src/index.css, client/src/lib/glassCardMarks.ts or this part changed (.github/ci/tab-plan.mjs, glassBaseWanted);
+// on such a branch the printed count is the thing to read, and it should be 0.
+// States: as served; every "More detail", card Details and <details> open; Customize on, a card collapsed, Customize off
+// again (the tabs with a stack); each tab while its reads have not answered (loading), and after they failed.
+// Both pages read one clock that moves in ten-minute steps (xSteppedClock), so "read 8 s ago" says the same on both.
+// Each state waits (bounded) for the page to hold still on both builds, and is measured again up to GLASS_X.tries times
+// before a difference counts. Then, not gated: long tasks on Models and Cosmos at 390 px with the CPU 4x slower, on the
+// base build and on the head. SCAN_OUT/38-glass-as-before.json.
+const GLASS_X = { widths: [390, 1024, 1920], settleMs: 15000, tries: 4, perfMs: 15000, perfTabs: ["models", "cosmos"], t0: Date.now(), clockStepMs: 10 * 60_000 };
+const xOut = { rows: [], speed: {} };
+
+// Each /api GET read once from the head's server, then answered from memory to every page. `pair` is one width's two
+// pages: "pass" answers everything (and notes the path), "hold" leaves a path not seen before unanswered, "fail"
+// answers it 500.
+function xApi(origin) {
+  const store = new Map();
+  const read = (key) => {
+    if (!store.has(key)) store.set(key, fetch(origin + key).then(async (r) => ({ status: r.status, contentType: r.headers.get("content-type") || "application/json", body: Buffer.from(await r.arrayBuffer()) })).catch((e) => { store.delete(key); throw e; }));
+    return store.get(key);
+  };
+  const failBody = { status: 500, contentType: "application/json", body: JSON.stringify({ message: "fixture: the read failed" }) };
+  return async (ctx, pair) => {
+    await guardRoute(ctx, (u) => { try { return new URL(u).pathname.startsWith("/api/"); } catch { return false; } }, async (route, request) => {
+      if (request.method() !== "GET") return route.continue();
+      const u = new URL(request.url());
+      const key = u.pathname + u.search;
+      if (pair.mode === "pass") pair.seen.add(key);
+      else if (!pair.seen.has(key)) {
+        if (pair.mode === "hold") await new Promise((res) => pair.held.push(res));
+        if (pair.closed) return route.abort().catch(() => {});
+        return route.fulfill(failBody);
+      }
+      const r = await read(key);
+      return route.fulfill({ status: r.status, contentType: r.contentType, body: r.body });
+    });
+  };
+}
+// In the page, before its scripts: "now" held on one value for every page of this part, moving only in steps of
+// GLASS_X.clockStepMs from the moment the part began. The two builds are measured a few hundred ms apart; with the real
+// clock a "read 8 s ago" on one was "read 9 s ago" on the other (and the header clock a second on), each a few px wider
+// (the second CI run: 84 such differences, none of them the glass). Timers and animation frames run as usual.
+function xSteppedClock({ t0, step }) {
+  const Real = Date;
+  const now = () => t0 + Math.floor((Real.now() - t0) / step) * step;
+  function D(...a) { if (!new.target) return new Real(now()).toString(); return a.length ? new Real(...a) : new Real(now()); }
+  D.prototype = Real.prototype; D.now = now; D.parse = Real.parse; D.UTC = Real.UTC;
+  window.Date = D;
+}
+async function xOpen(vp, url, attach, pair) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.addInitScript(xSteppedClock, { t0: GLASS_X.t0, step: GLASS_X.clockStepMs });
+  await attach(ctx, pair);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(30000);
+  // "load", not "networkidle": the app polls.
+  await p.goto(`${url}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  // Nothing in flight when a style is read: a colour half way through its 200 ms ease is not the rule's colour.
+  await p.evaluate(() => { const st = document.createElement("style"); st.id = "x-still"; st.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; }"; document.head.appendChild(st); }).catch(() => {});
+  return { ctx, p };
+}
+// Runs in the page: a short print of what is drawn, to tell when it has stopped changing.
+function xPrint() {
+  const m = document.querySelector(".batcave-shell") || document.body;
+  return `${document.getElementsByTagName("*").length}:${document.documentElement.scrollHeight}:${(m.textContent || "").length}:${document.fonts ? document.fonts.status : ""}`;
+}
+// Bounded: two prints the same, 500 ms apart, on every page given.
+async function xSettle(pages, maxMs = GLASS_X.settleMs) {
+  const t0 = Date.now();
+  let prev = null;
+  while (Date.now() - t0 < maxMs) {
+    await pages[0].waitForTimeout(500);
+    const cur = (await Promise.all(pages.map((p) => p.evaluate(xPrint).catch(() => "?")))).join(" / ");
+    if (cur === prev) return true;
+    prev = cur;
+  }
+  return false;
+}
+// Runs in the page: every element of the shell and of any open dialog, in document order (an <svg> and a tab panel
+// that is not the open one are taken whole, not walked; so is a chart's wrapper).
+function xMeasure(isHead) {
+  const CARD = ".bc-glass-card, .bg-card, .bc-surface";
+  const SKIP = `${CARD}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style`;
+  const PLATE_NOW = `.batcave-shell :is(main, main > *, main [data-bc-holds]) > :not(${SKIP}):not([data-bc-holds]):not(:is(${CARD}) *)`;
+  const PROPS = ["background-color", "background-image", "backdrop-filter", "box-shadow", "color", "position", "z-index",
+    "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
+    "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+    "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius",
+    "padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right", "margin-bottom", "margin-left"];
+  const BEFORE = ["content", "position", "background-color", "z-index", "visibility", "border-top-left-radius", "inset"];
+  const html = document.documentElement, main = document.querySelector(".batcave-shell main");
+  const holds = new Set();
+  for (const c of document.querySelectorAll(CARD)) for (let q = c.parentElement; q && !holds.has(q); q = q.parentElement) holds.add(q);
+  const table = [], idx = new Map();
+  const intern = (s) => { let i = idx.get(s); if (i == null) { i = table.length; table.push(s); idx.set(s, i); } return i; };
+  const label = [], parent = [], rect = [], style = [], flag = [], text = [];
+  const badMarks = [], badPlates = [], badFades = [], wrappers = [];
+  const count = { cards: 0, chrome: 0, sections: 0, holders: 0, plates: 0, underlays: 0 };
+  const sy = window.scrollY, sx = window.scrollX;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const name = (el) => `<${el.localName}${el.getAttribute("data-testid") ? ` ${el.getAttribute("data-testid")}` : ""}${el.getAttribute("data-card") ? ` card ${el.getAttribute("data-card")}` : ""} class="${String(el.getAttribute("class") || "").slice(0, 70)}">`;
+  const walk = (el, up) => {
+    const i = label.length;
+    const cls = el.getAttribute("class") || "";
+    // The shared table cell's class was renamed with this change (ui/table.tsx: the checkbox padding asks by attribute);
+    // no cell in the app has a checkbox, so the two names are one element here.
+    label.push(intern(`${el.localName}|${cls.replace("[&:has([role=checkbox])]:pr-0", "[&[data-checkbox-cell]]:pr-0")}|${el.getAttribute("data-testid") || ""}|${el.getAttribute("data-state") || ""}`));
+    let own = "";
+    for (const nd of el.childNodes) if (nd.nodeType === 3) own += nd.data;
+    text.push(intern(own.replace(/\s+/g, " ").trim().slice(0, 60)));
+    parent.push(up);
+    const r = el.getBoundingClientRect();
+    rect.push(r2(r.left + sx), r2(r.top + sy), r2(r.width), r2(r.height));
+    const cs = getComputedStyle(el);
+    let sig = "";
+    for (const pr of PROPS) sig += cs.getPropertyValue(pr) + "¦";
+    let under = false;
+    if (cls.includes("bg-")) {
+      const bs = getComputedStyle(el, "::before");
+      sig += "::before ";
+      for (const pr of BEFORE) sig += bs.getPropertyValue(pr) + "¦";
+      under = bs.getPropertyValue("content") !== "none" && bs.getPropertyValue("z-index") === "-1";
+    }
+    style.push(intern(sig));
+    const isCard = el.matches(CARD), h = holds.has(el);
+    const isChrome = el.matches(".bc-glass, .bc-glass-strip, .bc-glass--sheet, .bc-tabbar, .bc-quick-toggle");
+    const isSection = el.matches('.bc-section, details, section, [data-card], [data-widget], [role="tabpanel"], [role="dialog"], [data-testid^="quick-details-"]');
+    // The loose-text plate as the old rule picked it: a child of <main>, of a child of <main>, or of a block in <main>
+    // that holds a card; not a card, holding none, inside none.
+    const pe = el.parentElement;
+    const placed = !!main && !!pe && (pe === main || pe.parentElement === main || (holds.has(pe) && main.contains(pe) && pe !== main)) && !el.matches(SKIP) && !pe.closest(CARD);
+    const plate = placed && !h;
+    // A block that holds a card and sits where a loose block would: the plate rule passes over it only because of its mark.
+    if (placed && h) wrappers.push(el);
+    if (isHead && el.matches(PLATE_NOW) !== plate && badPlates.length < 8) badPlates.push(`${name(el)} plate before ${plate}, now ${el.matches(PLATE_NOW)}`);
+    if (isCard) count.cards++; if (isChrome) count.chrome++; if (isSection) count.sections++; if (h) count.holders++; if (plate) count.plates++; if (under) count.underlays++;
+    flag.push((isCard ? 1 : 0) | (isChrome ? 2 : 0) | (isSection ? 4 : 0) | (h ? 8 : 0) | (plate ? 16 : 0) | (under ? 32 : 0));
+    // A chart is taken whole: what recharts draws inside its wrapper (the plot, and a tooltip box that follows the
+    // pointer) is the chart's own drawing, not a glass surface. The wrapper is the chart plate and is measured.
+    if (el.localName === "svg" || el.classList.contains("recharts-wrapper")) return;
+    if (el.getAttribute("role") === "tabpanel" && el.getAttribute("data-state") === "inactive") return;
+    for (const c of el.children) walk(c, i);
+  };
+  // The whole document, not only what is walked: the attribute on exactly the elements under <body> that hold a card.
+  const marked = document.querySelectorAll("[data-bc-holds]");
+  let holders = 0;
+  for (const el of holds) { if (el === document.body || el === html) continue; holders++; if (isHead && !el.hasAttribute("data-bc-holds") && badMarks.length < 8) badMarks.push(`${name(el)} holds a card and is not marked`); }
+  if (isHead) for (const el of marked) if (!holds.has(el) && badMarks.length < 8) badMarks.push(`${name(el)} is marked and holds no card`);
+  for (const root of [document.querySelector(".batcave-shell"), ...Array.from(document.querySelectorAll('[role="dialog"]')).filter((d) => !d.closest(".batcave-shell"))]) if (root) walk(root, -1);
+  // A wrapper is marked in the microtask after it is put in the page. If something reads a style inside that same task
+  // (a layout effect), the wrapper is styled as a loose block for that moment; with a transition on its background,
+  // shadow or corner the plate would then fade away on screen instead of never being drawn. So no wrapper may carry
+  // one. Read with this part's own "no transitions" sheet switched off for the reading.
+  const stillSheet = document.getElementById("x-still");
+  if (isHead && stillSheet) {
+    stillSheet.disabled = true;
+    const secs = (v) => (v.endsWith("ms") ? parseFloat(v) / 1000 : parseFloat(v)) || 0;
+    for (const el of wrappers) {
+      const cs = getComputedStyle(el);
+      const props = cs.transitionProperty.split(",").map((x) => x.trim()), durs = cs.transitionDuration.split(",").map((x) => secs(x.trim()));
+      const hit = props.filter((pr, k) => /^(all|background|background-color|box-shadow|border-radius|border-(top|bottom)-(left|right)-radius)$/.test(pr) && durs[k % durs.length] > 0);
+      if (hit.length && badFades.length < 8) badFades.push(`${name(el)} transition ${hit.join(", ")}`);
+    }
+    stillSheet.disabled = false;
+  }
+  return {
+    n: label.length, label, parent, rect, style, flag, text, table, count, badMarks, badPlates, badFades, wrappers: wrappers.length, props: PROPS.concat(BEFORE.map((x) => "::before " + x)),
+    glass: { dark: html.classList.contains("dark"), solid: html.getAttribute("data-glass") === "solid", value: getComputedStyle(html).getPropertyValue("--bc-glass").trim() },
+    marked: marked.length, holders, fonts: document.fonts ? `${document.fonts.status} ${Array.from(document.fonts).filter((f) => f.status === "loaded").length}` : "",
+    overflowX: html.scrollWidth - innerWidth,
+  };
+}
+const xPath = (m, i) => { const out = []; for (let k = i; k >= 0 && out.length < 4; k = m.parent[k]) { const [tag, cls, tid] = m.table[m.label[k]].split("|"); out.unshift(tid ? `${tag}[${tid}]` : `${tag}.${cls.split(/\s+/).slice(0, 2).join(".")}`); } return out.join(" > "); };
+// The head's elements against the base build's: the same elements in the same order, each box and each style.
+function xCompare(bs, hd) {
+  const diffs = [];
+  let total = 0;
+  const n = Math.min(bs.n, hd.n);
+  for (let i = 0; i < n; i++) {
+    if (bs.table[bs.label[i]] !== hd.table[hd.label[i]]) return { total: 1, structural: true, diffs: [`not the same element at ${i} of ${bs.n}/${hd.n}: before ${bs.table[bs.label[i]].slice(0, 120)} (${xPath(bs, i)}), now ${hd.table[hd.label[i]].slice(0, 120)} (${xPath(hd, i)})`] };
+  }
+  if (bs.n !== hd.n) return { total: 1, structural: true, diffs: [`${bs.n} elements before, ${hd.n} now; the first one more: ${bs.n > hd.n ? xPath(bs, n) : xPath(hd, n)}`] };
+  // The words first: two pages that do not say the same thing were not drawn from the same state (a read still loading
+  // on one of them), and their boxes cannot be compared.
+  for (let i = 0; i < n; i++) {
+    const x = bs.table[bs.text[i]], y = hd.table[hd.text[i]];
+    if (x !== y) { total++; if (diffs.length < 6) diffs.push(`words ${xPath(hd, i)}: "${x}" before, "${y}" now`); }
+  }
+  for (let i = 0; i < n; i++) {
+    const a = bs.rect.slice(4 * i, 4 * i + 4), c = hd.rect.slice(4 * i, 4 * i + 4);
+    if (a[0] !== c[0] || a[1] !== c[1] || a[2] !== c[2] || a[3] !== c[3]) { total++; if (diffs.length < 12) diffs.push(`box ${xPath(hd, i)}: ${a[0]},${a[1]} ${a[2]}x${a[3]} before, ${c[0]},${c[1]} ${c[2]}x${c[3]} now`); }
+    const s = bs.table[bs.style[i]], t = hd.table[hd.style[i]];
+    if (s !== t) {
+      total++;
+      if (diffs.length < 12) {
+        const x = s.replace("::before ", "").split("¦"), y = t.replace("::before ", "").split("¦");
+        const which = hd.props.map((pr, k) => (x[k] !== y[k] ? `${pr}: ${String(x[k]).slice(0, 70)} before, ${String(y[k]).slice(0, 70)} now` : null)).filter(Boolean);
+        diffs.push(`style ${xPath(hd, i)}: ${which.slice(0, 4).join("; ")}`);
+      }
+    }
+  }
+  return { total, structural: false, diffs };
+}
+// One state on both builds: settle, measure, compare; measured again (bounded) before a difference counts.
+async function xState(st, name, { open = false } = {}) {
+  const pages = [st.head.p, ...(st.base ? [st.base.p] : [])];
+  let res = null;
+  for (let k = 0; k < GLASS_X.tries; k++) {
+    // Everything that draws only once it has been on screen (charts, Workspace panels) is brought on screen on both
+    // pages, and a section that appeared closed after the last pass is opened, before the pages are compared.
+    if (open) await xOpenEvery(pages);
+    await Promise.all(pages.map((p) => p.evaluate(xSweep).catch(() => {})));
+    if (open) await xOpenEvery(pages);
+    const still = await xSettle(pages, k === 0 ? GLASS_X.settleMs : 5000);
+    const [hd, bs] = await Promise.all([st.head.p.evaluate(xMeasure, true), st.base ? st.base.p.evaluate(xMeasure, false) : null]);
+    const cmp = bs ? xCompare(bs, hd) : { total: 0, structural: false, diffs: [] };
+    const glassOn = hd.glass.dark && !hd.glass.solid && (!bs || (bs.glass.dark && !bs.glass.solid));
+    res = { name, tries: k + 1, still, elements: hd.n, count: hd.count, marked: hd.marked, holders: hd.holders, differences: cmp.total, diffs: cmp.diffs, badMarks: hd.badMarks, badPlates: hd.badPlates, badFades: hd.badFades, wrappers: hd.wrappers, compared: !!bs, glassOn, glass: hd.glass, fonts: hd.fonts, baseCount: bs?.count ?? null };
+    // The gate is what must stay true on every branch from here on: the marks exact, the rule picking what the old one
+    // picked, no wrapper that can fade a plate, the glass on. The base build is a different app on any branch that adds an
+    // element or changes a word, so its differences are printed, not gated (it is served only when the glass itself changed).
+    res.ok = hd.badMarks.length === 0 && hd.badPlates.length === 0 && hd.badFades.length === 0 && glassOn && hd.marked === hd.holders;
+    res.same = cmp.total === 0;
+    if (res.ok && res.same) break;
+    await st.head.p.waitForTimeout(1500);
+  }
+  if (!res.ok || !res.same) {
+    const tag = `${st.width}-${st.tab}-${name.replace(/[^a-z]+/gi, "-").toLowerCase()}`;
+    await st.head.p.screenshot({ path: `${OUT}/38-glass-${tag}-now.png`, fullPage: true }).catch(() => {});
+    if (st.base) await st.base.p.screenshot({ path: `${OUT}/38-glass-${tag}-before.png`, fullPage: true }).catch(() => {});
+  }
+  st.states.push(res);
+  return res;
+}
+// Runs in the page: every closed "More detail", card Details and <details> in the open tab opened.
+function xOpenAll() {
+  const root = document.querySelector('[role="tabpanel"][data-state="active"]') || document.querySelector("main") || document.body;
+  let n = 0;
+  for (const bt of root.querySelectorAll('[data-testid^="quick-details-toggle-"][aria-expanded="false"], [data-testid^="card-details-toggle-"][aria-expanded="false"]')) { bt.click(); n++; }
+  for (const d of root.querySelectorAll("details:not([open])")) { d.open = true; n++; }
+  return n;
+}
+// Runs in the page: the page scrolled through once, a screen at a time, and back to the top.
+async function xSweep() {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
+  const step = Math.max(200, Math.round(innerHeight * 0.8));
+  for (let y = 0, n = 0; y < document.documentElement.scrollHeight && n < 60; y += step, n++) { window.scrollTo(0, y); await frame(); }
+  window.scrollTo(0, 0);
+  await frame();
+}
+// Opened until a pass finds nothing closed on either page (bounded).
+async function xOpenEvery(pages) {
+  for (let pass = 0; pass < 5; pass++) {
+    const n = await Promise.all(pages.map((p) => p.evaluate(xOpenAll).catch(() => 0)));
+    if (!n.some((x) => x > 0)) break;
+    await xSettle(pages, 4000);
+  }
+}
+const xStopped = (what, e) => ({ name: `stopped${what}: ` + String((e && e.message) || e).split("\n")[0].slice(0, 160), ok: false, tries: 0, still: false, elements: 0, count: { cards: 0, chrome: 0, sections: 0, holders: 0, plates: 0, underlays: 0 }, marked: 0, holders: 0, differences: 0, diffs: [], badMarks: [], badPlates: [], badFades: [], wrappers: 0, compared: false, same: true, glassOn: false, glass: { value: "" }, fonts: "" });
+const xBoth = (st, fn) => Promise.all([st.head, st.base].filter(Boolean).map((o) => fn(o.p)));
+const xClick = (st, sel) => xBoth(st, (p) => p.evaluate((s) => { const el = document.querySelector(s); if (el) el.click(); return !!el; }, sel).catch(() => false));
+async function xTab(st, t) {
+  await xBoth(st, async (p) => { await gotoTab(p, t); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), t, { timeout: 20000 }); });
+}
+async function xWidth(width, attach) {
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  const lineOf = (t, states) => {
+    const bad = states.filter((s) => !s.ok), last = states[states.length - 1] ?? null;
+    const sum = (f) => states.reduce((a, s) => a + f(s), 0);
+    const ok = states.length > 0 && bad.length === 0;
+    const compared = states.some((x) => x.compared), diffN = sum((x) => x.differences);
+    console.log(`${ok ? "PASS" : "FAIL"} glass as before ${t} at ${width}px: gated on the head, in ${states.length} states (${states.map((x) => x.name).join(", ")}): ${sum((x) => x.holders)} elements hold a card and ${sum((x) => x.marked)} carry data-bc-holds, ${sum((x) => x.badMarks.length)} wrong marks, ${sum((x) => x.badPlates.length)} plates the old rule would not pick the same, ${sum((x) => x.badFades.length)} of ${sum((x) => x.wrappers)} card wrappers with a background transition, glass ${last ? (last.glassOn ? `on (${last.glass.value})` : "OFF") : "not read"}; ${sum((x) => x.elements)} elements measured, of them ${sum((x) => x.count.cards)} cards, ${sum((x) => x.count.plates)} loose-text plates, ${sum((x) => x.count.underlays)} underlays, ${sum((x) => x.count.chrome)} bars and strips, ${sum((x) => x.count.sections)} sections; not gated: ${compared ? `${diffN} differences from the base build` : "base build not served (the glass files did not change), nothing compared"}`);
+    for (const x of bad) {
+      console.log(`  ${x.name}: after ${x.tries} tries${x.still ? "" : " (the page did not hold still)"}`);
+      for (const d of [...x.badMarks.map((y) => "mark " + y), ...x.badPlates.map((y) => "rule " + y), ...x.badFades.map((y) => "fade " + y)].slice(0, 12)) console.log(`    ${d}`);
+    }
+    for (const x of states.filter((y) => y.differences > 0)) {
+      console.log(`  NOTE ${x.name}: ${x.differences} differences from the base build after ${x.tries} tries${x.still ? "" : " (the page did not hold still)"}; fonts ${x.fonts}`);
+      for (const d of x.diffs.slice(0, 12)) console.log(`    ${d}`);
+    }
+    if (!ok) failed = true;
+    xOut.rows.push({ tab: t, width, ok, states });
+  };
+  // 1. Every tab with its data: as served, everything open, Customize.
+  let st = null;
+  try {
+    const pair = { mode: "pass", seen: new Set(), held: [], closed: false };
+    st = { pair, head: await xOpen(vp, base, attach, pair), base: process.env.BASE_DEMO ? await xOpen(vp, process.env.BASE_DEMO, attach, pair) : null, states: [] };
+    for (const t of tabs) {
+      st.states = []; st.tab = t; st.width = width;
+      try {
+        await xTab(st, t);
+        await xState(st, "as served");
+        await xState(st, "every section open", { open: true });
+        if ((await xClick(st, `[data-testid="widgets-toggle-${t}"]`)).every(Boolean)) {
+          await xState(st, "Customize on", { open: true });
+          const col = await xBoth(st, (p) => p.evaluate(() => { const el = document.querySelector('[role="tabpanel"][data-state="active"] [data-testid^="widget-collapse-"]'); if (el) el.click(); return el ? el.getAttribute("data-testid") : null; }).catch(() => null));
+          if (col.every(Boolean)) await xState(st, "a card collapsed", { open: true });
+          await xClick(st, `[data-testid="widgets-toggle-${t}"]`);
+          await xState(st, "Customize off, the card still collapsed", { open: true });
+        }
+      } catch (e) { st.states.push(xStopped("", e)); }
+      st.byTab = st.byTab || {}; st.byTab[t] = st.states;
+    }
+  } catch (e) { failed = true; console.log(`FAIL glass as before at ${width}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
+  const withData = st?.byTab ?? {};
+  if (st) { st.pair.closed = true; for (const o of [st.head, st.base]) if (o) await closeCtx(o.ctx); }
+  // 2. Every tab before its reads answer (loading), then with them failed. Signals is the tab the page opens on: its
+  //    reads are the ones answered, so it is drawn as served here.
+  const noData = {};
+  st = null;
+  try {
+    const pair = { mode: "pass", seen: new Set(), held: [], closed: false };
+    st = { pair, head: await xOpen(vp, base, attach, pair), base: process.env.BASE_DEMO ? await xOpen(vp, process.env.BASE_DEMO, attach, pair) : null, states: [] };
+    await xSettle([st.head.p, ...(st.base ? [st.base.p] : [])]);
+    pair.mode = "hold";
+    for (const t of tabs) {
+      st.states = []; st.tab = t; st.width = width;
+      try { await xTab(st, t); await xState(st, "reads not answered"); }
+      catch (e) { st.states.push(xStopped(" (loading)", e)); }
+      noData[t] = st.states;
+    }
+    pair.mode = "fail";
+    for (const res of pair.held.splice(0)) res();
+    await st.head.p.waitForTimeout(1500);
+    for (const t of tabs) {
+      st.states = []; st.tab = t; st.width = width;
+      try { await xTab(st, t); await xState(st, "reads failed"); }
+      catch (e) { st.states.push(xStopped(" (failed reads)", e)); }
+      noData[t] = [...(noData[t] ?? []), ...st.states];
+    }
+  } catch (e) { failed = true; console.log(`FAIL glass as before at ${width}px (loading and failed reads) stopped: ` + String((e && e.message) || e).split("\n")[0]); }
+  if (st) { st.pair.closed = true; for (const res of st.pair.held.splice(0)) res(); for (const o of [st.head, st.base]) if (o) await closeCtx(o.ctx); }
+  for (const t of tabs) lineOf(t, [...(withData[t] ?? []), ...(noData[t] ?? [])]);
+}
+// Not gated: long tasks over GLASS_X.perfMs on a tab at 390 px with the CPU 4x slower, at the top and scrolled half way
+// down, and the tab click, on one build.
+async function xSpeed(url) {
+  const out = {};
+  const ctx = await b.newContext({ viewport: { width: HEAT_PERF.width, height: HEAT_PERF.height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    await ctx.addInitScript(longTaskLog);
+    const p = await ctx.newPage();
+    await p.goto(`${url}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(4000);
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: HEAT_PERF.cpu });
+    await cdp.send("Performance.enable").catch(() => {});
+    const polls = { on: false, heat: 0, tracker: 0, api: 0 };
+    p.on("response", (r) => { if (polls.on && /\/api\//.test(r.url())) polls.api++; });
+    for (const t of GLASS_X.perfTabs) {
+      const t0 = Date.now();
+      await gotoTab(p, t);
+      await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), t, { timeout: 25000, polling: 50 });
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+      const shownMs = Date.now() - t0;
+      await p.waitForTimeout(6000);
+      const top = await heatWindow(p, cdp, polls, GLASS_X.perfMs);
+      await p.evaluate(() => window.scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)));
+      await p.waitForTimeout(3000);
+      const mid = await heatWindow(p, cdp, polls, GLASS_X.perfMs);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      const slim = (w) => ({ longTaskMs: w.longTaskMs, longTasks: w.longTasks, maxTaskMs: w.maxTaskMs, cdp: w.cdp, nodes: w.nodes, api: w.polls.api });
+      out[t] = { shownMs, top: slim(top), scrolled: slim(mid) };
+    }
+  } catch (e) { out.error = String((e && e.message) || e).split("\n")[0]; }
+  await closeCtx(ctx);
+  return out;
+}
+if (PARTS.has("X")) {
+  console.log(`glass as before: ${process.env.BASE_DEMO ? "the base build (origin/main) is served, each state is compared with it (printed, not gated)" : "the base build is not served (it is only when index.css, lib/glassCardMarks.ts or this part changed): the head's own checks only"}`);
+  const attach = xApi(base);
+  await Promise.all(GLASS_X.widths.map((w) => xWidth(w, attach).catch((e) => { failed = true; console.log(`FAIL glass as before at ${w}px stopped: ` + String((e && e.message) || e).split("\n")[0]); })));
+  const all = xOut.rows.flatMap((r) => r.states);
+  console.log(`glass as before, all tabs and widths: ${xOut.rows.length} tab-and-width rows, ${all.length} states, ${all.filter((x) => !x.ok).length} states failing the head's checks (gated), ${all.some((x) => x.compared) ? `${all.reduce((a, x) => a + x.differences, 0)} differences from the base build (not gated)` : "base build not compared"}, ${all.reduce((a, x) => a + x.elements, 0)} elements measured`);
+  const before = process.env.BASE_DEMO ? await xSpeed(process.env.BASE_DEMO) : null;
+  const now = await xSpeed(base);
+  xOut.speed = { before, now };
+  const sp = (o, t) => (o && o[t] ? `tab click drawn ${o[t].shownMs} ms; top: long tasks ${o[t].top.longTaskMs} ms in ${o[t].top.longTasks} (longest ${o[t].top.maxTaskMs} ms), style ${o[t].top.cdp.styleMs} ms in ${o[t].top.cdp.styles}, main thread ${o[t].top.cdp.taskMs} ms; scrolled: long tasks ${o[t].scrolled.longTaskMs} ms in ${o[t].scrolled.longTasks} (longest ${o[t].scrolled.maxTaskMs} ms), style ${o[t].scrolled.cdp.styleMs} ms in ${o[t].scrolled.cdp.styles}, main thread ${o[t].scrolled.cdp.taskMs} ms; ${o[t].top.nodes} elements` : `not measured${o?.error ? ` (${o.error})` : ""}`);
+  for (const t of GLASS_X.perfTabs) {
+    console.log(`glass speed ${t} at ${HEAT_PERF.width}px, CPU ${HEAT_PERF.cpu}x slower, ${GLASS_X.perfMs / 1000} s windows (not gated):`);
+    console.log(`  before (base build): ${sp(before, t)}`);
+    console.log(`  now (head): ${sp(now, t)}`);
+  }
+  writeFileSync(`${OUT}/38-glass-as-before.json`, JSON.stringify({ rows: xOut.rows.map((r) => ({ ...r, states: r.states.map((s) => ({ ...s })) })), speed: xOut.speed }, null, 1));
+}
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
