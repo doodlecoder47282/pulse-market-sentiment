@@ -5,6 +5,51 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-13: the liquid glass without `:has()` (branch feat/glass-has-rewrite)
+
+The item left open below ("the `:has()` rules themselves"). Done by owner instruction before Monday's open.
+
+What changed: the glass rules in `client/src/index.css` asked "does this element hold a card" with
+`:has(.bc-glass-card, .bg-card, .bc-surface)` (19 uses in 13 rules). They now read the attribute `data-bc-holds`, kept
+on every element that holds a card by one observer on `<body>` (`client/src/lib/glassCardMarks.ts`, started in
+`main.tsx` before the first draw; it runs before the browser draws, so no frame has a stale answer). Same elements,
+same specificity. The shared table cell (`ui/table.tsx`) asks for its checkbox padding by attribute; no table in the
+app has a checkbox cell. Kept: the feature test `@supports not selector(:has(*))` and the same test in
+`ThemeContext.tsx` and `client/index.html`, so a browser without `:has()` stays Solid as before (a test, not a
+selector matched against the page).
+
+No visual change, measured: scan Part X (shard `phone-glass`, the base build served). Every tab at 390, 1024 and
+1920 px, the head beside the base build on the same replies and one stepped clock: every element's box and computed
+background, backdrop-filter, border, corner, shadow, padding, margin, colour, position and z-index, and each
+`::before` underlay; as served, every section open, Customize on, a card collapsed, Customize off, reads not
+answered, reads failed. Runs 49154818578 and 49157756052: 39 tab-and-width rows, 201 states, about 519,000 elements, 0 differences;
+`data-bc-holds` on exactly the elements that hold a card in every state.
+
+Speed (CI, CPU 4x slower, 390 px). Heatseeker in the session (Part H), four runs before and four after: top 1.2 to
+3.1 s before, 0.9 to 2.0 s after; scrolled to the tracker 5.6 to 14.2 s before, 1.2 to 4.2 s after (style time 4.6 to
+12.0 s before, 0.6 to 2.1 s after); click to Trade Desk 0.44 to 0.79 s before, 0.45 to 0.67 s after. Models scrolled,
+same runner, four runs: 1.6 to 2.8 s of long tasks per 15 s before, 0.4 to 1.1 s after; Cosmos at the top 0.20 to
+0.30 s before, 0.05 to 0.11 s after. Gates now: top under 6 s (was 8), scrolled under 10 s (was 24), no `:has()` rule
+in the page's style sheets.
+
+Not fixed by this: the click back to Heatseeker. It is 1.43 to 2.95 s after, 1.45 to 2.92 s before: React mounting the
+tab again, not the style rules. Its budget stays 6 s. Under 2 s in the worst cycle needs the tab kept mounted or
+mounted in parts, which changes behaviour and is its own piece of work.
+
+After review of #378 (2026-12-13): Part X gates on the head alone (the marks exact, the plate rule as the old one, no
+card wrapper with a background transition, the glass on). Its comparison with the base build is printed, not gated,
+and the base build is served for it only when `index.css`, `glassCardMarks.ts` or Part X's own code changed: a
+zero-difference gate against main would have failed every later pull request that adds an element or changes a word.
+The observer sets every mark again from nothing if a batch throws, walks a tree mounted piece by piece once, and
+splits class names on HTML whitespace only.
+
+Guard: `tests/quant/glass-no-has.test.ts` fails if `:has(` or `has-[` comes back into `client/src` outside a
+two-entry allow-list, and checks the observer's bookkeeping through 3,000 random changes.
+
+Seen while testing, not caused by this: on a page of random elements in Chrome 158, with no style sheet at all, a
+block's height was sometimes left stale after a batch of DOM changes; the old `:has()` rules hid it by restyling
+everything. Part X found no such case in the app.
+
 ## 2026-12-13: Heatseeker slowed down in the session (tab clicks of 11 to 20 s); fixed, with a CI guard (Part H)
 
 Seen in CI during market hours (2026-12-08): "liquid glass tab heatseeker/tradedesk could not be clicked in 8 s"
