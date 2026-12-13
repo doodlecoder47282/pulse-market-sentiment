@@ -1,6 +1,6 @@
 # Batcave checkpoint
 
-Updated: 2026-12-12 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
+Updated: 2026-12-13 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
 
 
 
@@ -3950,3 +3950,18 @@ transport and a local HTTP/2 server); CI Part E (shard phone-alerts) on the demo
 not work in this container (the registry is not reachable); `@capacitor/push-notifications` came in through
 .github/npm-add.txt and the CI commit it makes. Not verified: a real push, the iOS prompt, a live alert in session.
 Next step: the owner follows docs/PUSH_SETUP.md and taps Send test.
+
+## 2026-12-13: physics engine, first full replay on real history (recorded from the 2026-12-08 run)
+
+The engine (feat/physics-engine, PR #343; "in testing" on the Models tab) ran its first replay on Schwab's daily
+history at 12:39 AM ET on Tuesday, December 8, 2026. The numbers, as the engine block showed them:
+- History replayed: 4,720 trading days (about 19 years). Pass rule (from the spec): beat the baseline by 2 standard
+  errors over the whole history and in each half.
+- 1 day: price stayed inside the engine's range 81% of the time against 81% for the baseline: not passing.
+- Week and month: not passing.
+- 3 months: no verdict (72 non-overlapping stretches, too few).
+- Touch odds and finish-beyond calibration: passed (the odds it prints mean what they say).
+- Regime alarm: swing size grew on November 4, 2026, from 0.90% to 1.84% a day; the larger size is used until about
+  December 17, 2026.
+- What this means: the ranges are honest but carry no edge over the baseline yet, so the engine stays "in testing"
+  and is not drawn on the main chart. Next check: the replay after the regime alarm clears.
