@@ -17,6 +17,7 @@ function ensure(): void {
     CREATE TABLE IF NOT EXISTS sec_form4_list (cik TEXT PRIMARY KEY, at_ms INTEGER NOT NULL, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sec_form4_doc (accession TEXT PRIMARY KEY, parsed_at_ms INTEGER NOT NULL, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sec_insider_ai (k TEXT PRIMARY KEY, started_ms INTEGER NOT NULL, at_ms INTEGER NOT NULL, payload TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS sec_insider_ai_calls (at_ms INTEGER NOT NULL);
   `);
   ready = true;
 }
@@ -41,14 +42,14 @@ export function sqliteInsiderStore(): InsiderStore {
       const r = sqlite.prepare("SELECT payload FROM sec_form4_doc WHERE accession = ?").get(accession) as { payload: string } | undefined;
       return r ? (JSON.parse(r.payload) as ParsedFiling) : null;
     }, null),
-    putFiling: (accession, f) => safe(() => { sqlite.prepare("INSERT OR IGNORE INTO sec_form4_doc (accession, parsed_at_ms, payload) VALUES (?, ?, ?)").run(accession, Date.now(), JSON.stringify(f)); }, undefined),
+    putFiling: (accession, f) => safe(() => { sqlite.prepare("INSERT OR REPLACE INTO sec_form4_doc (accession, parsed_at_ms, payload) VALUES (?, ?, ?)").run(accession, Date.now(), JSON.stringify(f)); }, undefined),
   };
 }
 
 /**
  * The AI summary cache (server/insiderSummaryAi.ts), beside the insider cache: one row per ticker and facts hash, kept
- * 24 hours (older rows are dropped on write). `started_ms` is when the call was reserved, for the hourly cap. A failed
- * read here answers "no record", and a failed count answers the cap (so an unreadable cache never spends calls).
+ * 24 hours (older rows are dropped on write), and one row per AI call for the hourly cap. A failed read here answers
+ * "no record", and a failed count answers the cap (so an unreadable cache never spends calls).
  */
 export function sqliteAiSummaryStore(): AiSummaryStore {
   return {
@@ -58,10 +59,12 @@ export function sqliteAiSummaryStore(): AiSummaryStore {
     }, null),
     put: (k, rec) => safe(() => {
       sqlite.prepare("DELETE FROM sec_insider_ai WHERE at_ms < ?").run(Date.now() - 2 * 24 * 60 * 60_000);
-      const prev = sqlite.prepare("SELECT started_ms FROM sec_insider_ai WHERE k = ?").get(k) as { started_ms: number } | undefined;
-      const started = rec.state === "pending" || !prev ? rec.atMs : prev.started_ms;
-      sqlite.prepare("INSERT OR REPLACE INTO sec_insider_ai (k, started_ms, at_ms, payload) VALUES (?, ?, ?, ?)").run(k, started, rec.atMs, JSON.stringify(rec));
+      sqlite.prepare("INSERT OR REPLACE INTO sec_insider_ai (k, started_ms, at_ms, payload) VALUES (?, ?, ?, ?)").run(k, rec.atMs, rec.atMs, JSON.stringify(rec));
     }, undefined),
-    callsSince: (ms) => safe(() => (sqlite.prepare("SELECT COUNT(*) AS n FROM sec_insider_ai WHERE started_ms >= ?").get(ms) as { n: number }).n, Number.MAX_SAFE_INTEGER),
+    noteCall: (ms) => safe(() => {
+      sqlite.prepare("DELETE FROM sec_insider_ai_calls WHERE at_ms < ?").run(ms - 2 * 60 * 60_000);
+      sqlite.prepare("INSERT INTO sec_insider_ai_calls (at_ms) VALUES (?)").run(ms);
+    }, undefined),
+    callsSince: (ms) => safe(() => (sqlite.prepare("SELECT COUNT(*) AS n FROM sec_insider_ai_calls WHERE at_ms >= ?").get(ms) as { n: number }).n, Number.MAX_SAFE_INTEGER),
   };
 }

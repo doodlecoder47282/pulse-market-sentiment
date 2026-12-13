@@ -254,7 +254,8 @@ export function createInsiderReader(deps: ReaderDeps) {
   async function filing(cik: string, e: Form4Entry): Promise<ParsedFiling> {
     // A kept document is read with the list entry as it is now (the acceptance time came later than some kept rows).
     const kept = deps.store.getFiling(e.accession);
-    if (kept) return { entry: { ...kept.entry, ...e }, doc: kept.doc };
+    // A document kept before its holding lines were parsed is read again once (the full holding needs them).
+    if (kept && Array.isArray(kept.doc.holdings)) return { entry: { ...kept.entry, ...e }, doc: kept.doc };
     const xml = await get(xmlUrl(cik, e), "application/xml, text/xml");
     let doc: Form4Doc;
     try { doc = parseForm4(xml); } catch (err) { throw new Error(`not parsed: ${errText(err)}`); }

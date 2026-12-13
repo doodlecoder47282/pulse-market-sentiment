@@ -48,7 +48,8 @@ const INSIDER_FILL = { P: "#60a5fa", S: "#e3b55f" } as const;
 const INSIDER_EDGE = "#0b1220";
 type InsiderLabel = { wide: string; short: string; key: string };
 type InsiderDot = { t: number; code: "P" | "S"; size: number; label?: InsiderLabel };
-type InsiderPoint = { t: number; x: number; y: number; r: number; code: "P" | "S"; label?: InsiderLabel };
+/** A marker where it is drawn now: `extent` is how far it reaches past its bar's high (S) or low (P), in px. */
+type InsiderPoint = { t: number; x: number; y: number; r: number; code: "P" | "S"; label?: InsiderLabel; extent: number };
 
 // Notable-trade labels (owner, 2026-12-12: "label person time and date of each noteable trade"): a small label beside
 // each notable marker, "Rivera D. · CEO · Dec 5 · S" on a wide chart and "DR · Dec 5" on a phone (shared/insiderNotable.ts).
@@ -58,7 +59,7 @@ const LABEL_SHORT_BELOW = 560;
 const LABEL_FONT = "500 11px ui-sans-serif, system-ui, -apple-system, sans-serif";
 const LABEL_H = 17;
 const LABEL_PAD = 5;
-export type InsiderLabelReport = { placed: Array<LabelBox & { text: string }>; dropped: string[]; mode: "wide" | "short"; pane: { width: number; height: number } };
+export type InsiderLabelReport = { placed: Array<LabelBox & { text: string }>; dropped: string[]; mode: "wide" | "short"; pane: { width: number; height: number }; markers: Array<{ x: number; y: number; r: number; code: "P" | "S" }> };
 const insiderRadius = (size: number) => 7 + (Math.max(1, Math.min(3, size)) - 1) * 1.75;
 
 class InsiderLayer implements ISeriesPrimitive<Time> {
@@ -68,7 +69,7 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
   /** Where each marker sits now (px in the pane), for the tooltip; kept by updateAllViews. */
   points: InsiderPoint[] = [];
   /** The notable labels placed now (px in the pane), and who hears about each new layout. */
-  labels: Array<LabelBox & { text: string; code: "P" | "S" }> = [];
+  labels: Array<LabelBox & { text: string; code: "P" | "S"; mx: number; my: number; mr: number }> = [];
   onLabels: ((r: InsiderLabelReport) => void) | null = null;
   private measure: CanvasRenderingContext2D | null = null;
   /** The level lines whose name tags sit at the plot's right edge ("Ceiling 7200"): labels keep clear of them. */
@@ -80,11 +81,11 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
     this.param?.requestUpdate();
   }
 
-  /** The px a candle's marker stack takes beyond its high (S) or low (P): the same offsets updateAllViews uses. */
+  /** The px the markers on a candle reach beyond its high (S) or low (P), as updateAllViews last placed them. */
   private stackPx(t: number, code: "P" | "S"): number {
-    let off = 0;
-    for (const d of this.dots) if (d.t === t && d.code === code) off = (off || 6) + 2 * insiderRadius(d.size) + 3;
-    return off;
+    let ext = 0;
+    for (const pt of this.points) if (pt.t === t && pt.code === code) ext = Math.max(ext, pt.extent);
+    return ext;
   }
 
   /**
@@ -130,19 +131,29 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
     const p = this.param;
     if (!p) { this.points = []; this.labels = []; return; }
     const ts = p.chart.timeScale();
-    const offset = new Map<string, number>();
-    const out: InsiderPoint[] = [];
+    // Stacked by collision, not by candle: in order across the chart, each marker starts 6 px past its bar and is
+    // pushed further away from the bar past any marker of the same code already placed that it would touch
+    // (|dx| and |dy| both under r1 + r2 + 1), so markers on neighbouring candles never overlap either.
+    const cand: Array<{ d: InsiderDot; x: number; edge: number; r: number }> = [];
     for (const d of this.dots) {
       const bar = this.bars.get(d.t);
       const x = ts.timeToCoordinate(d.t as UTCTimestamp);
       if (!bar || x == null) continue;
       const edge = p.series.priceToCoordinate(d.code === "S" ? bar.h : bar.l);
       if (edge == null) continue;
-      const r = insiderRadius(d.size);
-      const key = `${d.t}|${d.code}`;
-      const off = offset.get(key) ?? 6;
-      offset.set(key, off + 2 * r + 3);
-      out.push({ t: d.t, x, y: d.code === "S" ? edge - off - r : edge + off + r, r, code: d.code, label: d.label });
+      cand.push({ d, x, edge, r: insiderRadius(d.size) });
+    }
+    cand.sort((a, b) => a.x - b.x || a.d.t - b.d.t);
+    const out: InsiderPoint[] = [];
+    for (const c of cand) {
+      const up = c.d.code === "S";
+      let y = up ? c.edge - 6 - c.r : c.edge + 6 + c.r;
+      for (let guard = 0; guard < 64; guard++) {
+        const hit = out.find((o) => o.code === c.d.code && Math.abs(o.x - c.x) < o.r + c.r + 1 && Math.abs(o.y - y) < o.r + c.r + 1);
+        if (!hit) break;
+        y = up ? Math.min(y, hit.y - (hit.r + c.r + 1)) : Math.max(y, hit.y + hit.r + c.r + 1);
+      }
+      out.push({ t: c.d.t, x: c.x, y, r: c.r, code: c.d.code, label: c.d.label, extent: up ? c.edge - (y - c.r) : y + c.r - c.edge });
     }
     this.points = out;
     this.placeLabels();
@@ -174,8 +185,11 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
       return { x: width - w, y: y - 10, w, h: 20 };
     }).filter((b): b is { x: number; y: number; w: number; h: number } => !!b);
     const { placed, dropped } = layoutLabels(items, { width, height: height || 10_000 }, { obstacles: this.points.filter((pt) => !pt.label), blocks });
-    this.labels = placed.map((b) => ({ ...b, text: byKey.get(b.key)!.text, code: byKey.get(b.key)!.code }));
-    this.onLabels?.({ placed: this.labels.map(({ code: _c, ...b }) => b), dropped, mode, pane: { width, height } });
+    this.labels = placed.map((b) => { const it = byKey.get(b.key)!; return { ...b, text: it.text, code: it.code, mx: it.x, my: it.y, mr: it.r }; });
+    this.onLabels?.({
+      placed: this.labels.map((b) => ({ key: b.key, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text })), dropped, mode, pane: { width, height },
+      markers: this.points.filter((pt) => pt.x >= 0 && pt.x <= width).map((pt) => ({ x: Math.round(pt.x * 10) / 10, y: Math.round(pt.y * 10) / 10, r: pt.r, code: pt.code })),
+    });
   }
 
   private draw(target: any) {
@@ -206,6 +220,24 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(pt.code, x, y + 0.5);
+      }
+      // A thin leader from a marker to its label whenever the label sits away from it (stepped off its row or across).
+      for (const b of this.labels) {
+        const besideRight = b.x - (b.mx + b.mr) >= 0 && b.x - (b.mx + b.mr) <= 6;
+        const besideLeft = b.mx - b.mr - (b.x + b.w) >= 0 && b.mx - b.mr - (b.x + b.w) <= 6;
+        const level = Math.abs(b.y + b.h / 2 - b.my) <= b.mr;
+        if ((besideRight || besideLeft) && level) continue;
+        const tx = Math.max(b.x, Math.min(b.mx, b.x + b.w)), ty = Math.max(b.y, Math.min(b.my, b.y + b.h));
+        const dx = tx - b.mx, dy = ty - b.my, dist = Math.hypot(dx, dy);
+        if (dist <= b.mr + 1) continue;
+        ctx.beginPath();
+        ctx.moveTo(b.mx + (dx / dist) * (b.mr + 1), b.my + (dy / dist) * (b.mr + 1));
+        ctx.lineTo(tx, ty);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = INSIDER_FILL[b.code];
+        ctx.globalAlpha = 0.8;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
       // The notable labels: dark plate, a thin edge in the marker's colour, light text.
       ctx.font = LABEL_FONT;
@@ -287,6 +319,8 @@ export default function LightweightCandlestick({
   const onInsiderLabelsRef = useRef(onInsiderLabels);
   onInsiderLabelsRef.current = onInsiderLabels;
   const droppedKeyRef = useRef<string | null>(null);
+  // Range changes the page makes itself (new data, fit to content) do not close the tooltip; a pan, zoom or resize does.
+  const ignoreRangeUntilRef = useRef(0);
   const updateInsiderXRef = useRef<() => void>(() => {});
 
   // Init + cleanup
@@ -374,6 +408,7 @@ export default function LightweightCandlestick({
         w.setAttribute("data-insider-pane-width", String(Math.round(rep.pane.width)));
         w.setAttribute("data-insider-pane-height", String(Math.round(rep.pane.height)));
         w.setAttribute("data-insider-label-boxes", JSON.stringify(rep.placed));
+        w.setAttribute("data-insider-marker-boxes", JSON.stringify(rep.markers));
       }
       const key = rep.dropped.join("|");
       if (key !== droppedKeyRef.current) { droppedKeyRef.current = key; onInsiderLabelsRef.current?.(rep.dropped); }
@@ -422,7 +457,7 @@ export default function LightweightCandlestick({
     chart.timeScale().subscribeVisibleLogicalRangeChange(updateInsiderX);
     chart.timeScale().subscribeSizeChange(updateInsiderX);
     // A pan, a zoom or a resize moves the marker away from its tooltip: close it (a hover or tap opens it again).
-    const closeTip = () => setInsiderTip(null);
+    const closeTip = () => { if (performance.now() >= ignoreRangeUntilRef.current) setInsiderTip(null); };
     chart.timeScale().subscribeVisibleLogicalRangeChange(closeTip);
     chart.timeScale().subscribeSizeChange(closeTip);
 
@@ -472,6 +507,7 @@ export default function LightweightCandlestick({
       low: c.l,
       close: c.c,
     }));
+    ignoreRangeUntilRef.current = performance.now() + 500;
     candleRef.current.setData(data);
     if (volRef.current) {
       const vData = deduped.map((c) => ({
@@ -489,7 +525,7 @@ export default function LightweightCandlestick({
   }, [candles]);
 
   // New data or another symbol: the open insider tooltip no longer describes what is drawn.
-  useEffect(() => { setInsiderTip(null); }, [candles, insiderMarkers, symbol]);
+  useEffect(() => { setInsiderTip(null); }, [symbol]);
 
   // Push gamma lines
   useEffect(() => {
@@ -638,6 +674,8 @@ export default function LightweightCandlestick({
     const bars = new Map<number, { h: number; l: number }>();
     for (const c of candles) if (!bars.has(c.t)) bars.set(c.t, { h: c.h, l: c.l });
     insiderLayerRef.current?.set(dots, bars);
+    // An open tooltip stays while its candle still has markers (with the new rows), and closes when they are gone.
+    setInsiderTip((cur) => { if (!cur) return cur; const items = insiderByTimeRef.current.get(cur.t); return items ? { ...cur, items } : null; });
     setInsiderPlaced(placed);
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     markersPluginRef.current.setMarkers(markers);

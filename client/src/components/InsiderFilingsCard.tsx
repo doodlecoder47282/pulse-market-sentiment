@@ -99,10 +99,11 @@ export default function InsiderFilingsCard({ symbol, months, onMonths, droppedLa
           type="button"
           onClick={() => onMonths(months === 12 ? 24 : 12)}
           aria-pressed={months === 24}
+          aria-label={months === 12 ? "Show 24 months" : "Show 12 months"}
           data-testid="insider-months-toggle"
           className="inline-flex min-h-[44px] items-center rounded-lg border border-border/40 px-3 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
         >
-          {months === 12 ? "Show 24 months" : "Show 12 months"}
+          {months === 12 ? "24 months" : "12 months"}
         </button>
       </div>
       <p className="break-words text-[13px] leading-snug text-foreground/90" data-testid="insider-headline">

@@ -18,10 +18,12 @@ export interface InsiderFacts {
   spanRead: { from: string; to: string | null; months: 12 | 24 };
   readState: "ok" | "partial";
   partialNote: string | null;
-  purchases: { rows: number; shares: number; value: number | null; n: number };
-  sales: { rows: number; shares: number; value: number | null; n: number };
+  /** In trades (one filing's same-code rows on one day), the face's unit; n = trades with a price. */
+  purchases: { trades: number; shares: number; value: number | null; n: number };
+  sales: { trades: number; shares: number; value: number | null; n: number };
   /** Sale rows (the headline's unit) and how many were planned (10b5-1) or paired with a same-day exercise. */
-  sales_left_out: { saleRows: number; planned: number; exerciseAndSale: number; discretionary: number; plannedPct: number | null };
+  /** Sale trades, and how many were planned (10b5-1) or paired with a same-day exercise. */
+  sales_left_out: { saleTrades: number; planned: number; exerciseAndSale: number; discretionary: number; plannedPct: number | null };
   net: { shares: number; value: number | null; n: number; what: string };
   notable: {
     purchases: number; officerPurchases: number; directorPurchases: number; sales: number;
@@ -52,9 +54,9 @@ export function insiderFacts(r: InsiderResponse, n: NotableRead): InsiderFacts {
     spanRead: { from: fullDate(n.from), to: lastTrade ? fullDate(lastTrade) : null, months: r.months },
     readState: r.state === "partial" ? "partial" : "ok",
     partialNote: r.state === "partial" ? (r.failed.length ? `${r.failed.length} of ${r.filingsInWindow} filings not parsed` : r.reason ?? "partial read") : null,
-    purchases: { rows: r.totals.P.count, shares: r.totals.P.shares, value: r.totals.P.value, n: r.totals.P.n },
-    sales: { rows: r.totals.S.count, shares: r.totals.S.shares, value: r.totals.S.value, n: r.totals.S.n },
-    sales_left_out: { saleRows: n.saleRows.total, planned: n.saleRows.planned, exerciseAndSale: n.saleRows.exercise, discretionary: n.saleRows.discretionary, plannedPct: n.saleRows.total ? Math.round((n.saleRows.planned / n.saleRows.total) * 100) : null },
+    purchases: { ...n.tradeTotals.P },
+    sales: { ...n.tradeTotals.S },
+    sales_left_out: { saleTrades: n.saleTrades.total, planned: n.saleTrades.planned, exerciseAndSale: n.saleTrades.exercise, discretionary: n.saleTrades.discretionary, plannedPct: n.saleTrades.total ? Math.round((n.saleTrades.planned / n.saleTrades.total) * 100) : null },
     net: { shares: n.net.shares, value: n.net.value, n: n.net.n, what: "open-market purchases minus discretionary sales" },
     notable: {
       purchases: n.counts.purchases, officerPurchases: n.counts.officerPurchases, directorPurchases: n.counts.directorPurchases, sales: n.counts.sales,
@@ -69,6 +71,8 @@ export function insiderFacts(r: InsiderResponse, n: NotableRead): InsiderFacts {
 }
 
 const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+/** "Nov 2 to Nov 24, 2026"; both years when the span crosses a year end ("Dec 20, 2025 to Jan 5, 2026"). */
+const span = (from: string, to: string) => (from.slice(-4) === to.slice(-4) ? `${from.replace(/, \d{4}$/, "")} to ${to}` : `${from} to ${to}`);
 const signed = (x: number) => `${x < 0 ? "-" : "+"}${Math.abs(Math.round(x)).toLocaleString("en-US")}`;
 const signedUsd = (x: number | null) => (x == null ? "value n/a" : `${x < 0 ? "-" : "+"}${compactUsd(Math.abs(x))}`);
 
@@ -87,10 +91,10 @@ export function factSummary(f: InsiderFacts): string {
   s.push(`Open-market purchases minus discretionary sales: ${signed(f.net.shares)} shares, ${signedUsd(f.net.value)} (n=${f.net.n}).`);
   const third: string[] = [];
   const pc = f.clusters.filter((c) => c.code === "P"), sc = f.clusters.filter((c) => c.code === "S");
-  if (pc.length) third.push(`purchase cluster: ${pc[0].insiders} insiders, ${pc[0].from.replace(/, \d{4}$/, "")} to ${pc[0].to}${pc.length > 1 ? ` (and ${pc.length - 1} more)` : ""}`);
-  if (sc.length) third.push(`sale cluster: ${sc[0].insiders} insiders, ${sc[0].from.replace(/, \d{4}$/, "")} to ${sc[0].to}`);
+  if (pc.length) third.push(`purchase cluster: ${pc[0].insiders} insiders, ${span(pc[0].from, pc[0].to)}${pc.length > 1 ? ` (and ${pc.length - 1} more)` : ""}`);
+  if (sc.length) third.push(`sale cluster: ${sc[0].insiders} insiders, ${span(sc[0].from, sc[0].to)}`);
   const so = f.sales_left_out;
-  if (so.saleRows) third.push(`${so.planned} of ${plural(so.saleRows, "sale was", "sales were")} planned (10b5-1)${so.exerciseAndSale ? ` and ${so.exerciseAndSale} paired with a same-day exercise` : ""}`);
+  if (so.saleTrades) third.push(`${so.planned} of ${plural(so.saleTrades, "sale was", "sales were")} planned (10b5-1)${so.exerciseAndSale ? ` and ${so.exerciseAndSale} paired with a same-day exercise` : ""}`);
   if (third.length) { const t = third.join("; "); s.push(`${t[0].toUpperCase()}${t.slice(1)}.`); }
   return s.join(" ");
 }
@@ -102,7 +106,7 @@ export function factLines(f: InsiderFacts): string[] {
     `Net of open-market purchases minus discretionary sales: ${signed(f.net.shares)} shares, ${signedUsd(f.net.value)} over ${f.net.n} priced rows (n=${f.net.n}).`,
   ];
   const so = f.sales_left_out;
-  if (so.saleRows) out.push(`Planned share of sales: ${so.planned} of ${so.saleRows} sale rows${so.plannedPct != null ? ` (${so.plannedPct}%)` : ""} were planned (10b5-1); ${so.exerciseAndSale} more paired with a same-day exercise; ${so.discretionary} discretionary.`);
+  if (so.saleTrades) out.push(`Planned share of sales: ${so.planned} of ${so.saleTrades} sale trades${so.plannedPct != null ? ` (${so.plannedPct}%)` : ""} were planned (10b5-1); ${so.exerciseAndSale} more paired with a same-day exercise; ${so.discretionary} discretionary.`);
   if (f.largestHolderChange) { const l = f.largestHolderChange; out.push(`Largest holder change: ${l.name} (${l.role}), ${l.code === "P" ? "Purchase" : "Sale"} of ${l.shares.toLocaleString("en-US")} shares traded ${l.traded}, ${pctText(l.pctOfHoldings)} of the shares owned before.`); }
   return out;
 }

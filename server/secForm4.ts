@@ -6,7 +6,7 @@
 // Form 4 it amends; the price is unknown (null, value n/a) when missing or zero; the Rule 10b5-1 box (aff10b5One) is
 // true, false or not on the form. The reader (server/secEdgar.ts) fetches; this file only reads text.
 import {
-  codeLabel, countByCode, planShare, sortRows, totalsFor, tradeValue,
+  codeLabel, countByCode, planShare, sortRows, totalsFor, tradeTotalsFor, tradeValue,
   type InsiderAmendment, type InsiderDerivative, type InsiderFootnote, type InsiderResponse, type InsiderTrade,
 } from "../shared/insiders";
 import { parseAcceptance } from "../shared/insiderNotable";
@@ -156,6 +156,12 @@ export interface Form4Doc {
   issuer: { cik: string | null; name: string | null; symbol: string | null };
   owners: Form4Owner[];
   nonDerivative: Form4Row[];
+  /**
+   * Table I holdings with no transaction (nonDerivativeHolding): a line the filer owns and did not trade, e.g. a
+   * direct holding beside a trust that traded. Needed for the full holding before a trade. Absent on documents parsed
+   * before this field existed (they are read again).
+   */
+  holdings?: Array<{ security: string; ownedAfter: number | null; direct: "D" | "I" | null; nature: string | null }>;
   derivative: Form4DerivRow[];
   footnotes: Array<{ id: string; text: string }>;
   remarks: string | null;
@@ -210,6 +216,12 @@ export function parseForm4(xml: string): Form4Doc {
   });
   if (!owners.length) throw new Error("no reporting owner");
   const nonDerivative = kids(kid(doc, "nonDerivativeTable"), "nonDerivativeTransaction").map(row);
+  const holdings = kids(kid(doc, "nonDerivativeTable"), "nonDerivativeHolding").map((h) => ({
+    security: val(kid(h, "securityTitle")) ?? "",
+    ownedAfter: num(at(h, "postTransactionAmounts", "sharesOwnedFollowingTransaction")),
+    direct: di(at(h, "ownershipNature", "directOrIndirectOwnership")),
+    nature: val(at(h, "ownershipNature", "natureOfOwnership")),
+  }));
   const derivative: Form4DerivRow[] = kids(kid(doc, "derivativeTable"), "derivativeTransaction").map((t) => ({
     ...row(t),
     exercisePrice: num(kid(t, "conversionOrExercisePrice")),
@@ -225,6 +237,7 @@ export function parseForm4(xml: string): Form4Doc {
     issuer: { cik: val(at(doc, "issuer", "issuerCik")), name: val(at(doc, "issuer", "issuerName")), symbol: val(at(doc, "issuer", "issuerTradingSymbol")) },
     owners,
     nonDerivative,
+    holdings,
     derivative,
     footnotes: kids(kid(doc, "footnotes"), "footnote").map((f) => ({ id: f.attrs.id ?? "", text: (f.text + f.children.map((c) => c.text).join(" ")).replace(/\s+/g, " ").trim() })),
     remarks: val(kid(doc, "remarks")),
@@ -372,6 +385,28 @@ export function humanUrl(cik: string, e: Pick<Form4Entry, "accession" | "primary
 
 // ── Filings to rows ────────────────────────────────────────────────────────
 
+const secKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * Shares of one security the filer owns after everything in the filing, over every ownership line in Table I: each
+ * line (direct, or indirect by its nature) counts its last row's owned-after, traded lines and holding-only lines
+ * alike. Null when any line does not state it, or the document's holding lines were not read: then the full holding
+ * is not known and no % of holdings is said.
+ */
+export function filingHoldingAfter(doc: Form4Doc, security: string): number | null {
+  if (!Array.isArray(doc.holdings)) return null;
+  const want = secKey(security);
+  const lines = new Map<string, number | null>();
+  const line = (direct: string | null, nature: string | null) => `${direct ?? "?"}|${(nature ?? "").toLowerCase().trim()}`;
+  for (const h of doc.holdings) if (secKey(h.security) === want) lines.set(line(h.direct, h.nature), h.ownedAfter);
+  // Transaction rows in filing order: the last row of a line wins.
+  for (const r of doc.nonDerivative) if (secKey(r.security) === want) lines.set(line(r.direct, r.nature), r.ownedAfter);
+  if (!lines.size) return null;
+  let total = 0;
+  for (const v of lines.values()) { if (v == null || !Number.isFinite(v)) return null; total += v; }
+  return total;
+}
+
 export interface ParsedFiling { entry: Form4Entry; doc: Form4Doc }
 
 /**
@@ -404,7 +439,7 @@ export function resolveAmendments(filings: ParsedFiling[]): { replacedBy: Map<st
 }
 
 /** The response's rows, totals and notes from parsed filings in a window (trade dates from windowStart). */
-export function buildRows(cik: string, filings: ParsedFiling[], windowStart: string): Pick<InsiderResponse, "trades" | "derivatives" | "footnotes" | "amendments" | "totals" | "byCode" | "plan" | "lastFiled"> {
+export function buildRows(cik: string, filings: ParsedFiling[], windowStart: string): Pick<InsiderResponse, "trades" | "derivatives" | "footnotes" | "amendments" | "totals" | "tradeTotals" | "byCode" | "plan" | "lastFiled"> {
   const { replacedBy, amendments } = resolveAmendments(filings);
   const live = filings.filter((f) => !replacedBy.has(f.entry.accession));
   const amendOf = new Map(amendments.map((x) => [x.amendment.entry.accession, x]));
@@ -416,6 +451,8 @@ export function buildRows(cik: string, filings: ParsedFiling[], windowStart: str
     const owner = f.doc.owners.map((o) => o.name).join("; ");
     const role = [...new Set(f.doc.owners.map(ownerRole))].join("; ");
     const tenPct = f.doc.owners.some((o) => o.isTenPct);
+    const isDirector = f.doc.owners.some((o) => o.isDirector);
+    const isOfficer = f.doc.owners.some((o) => o.isOfficer);
     const am = amendOf.get(f.entry.accession);
     const amends = f.doc.documentType === "4/A" ? { accession: am?.original?.entry.accession ?? null, filedDate: am?.original?.entry.filedDate ?? f.doc.dateOfOriginalSubmission } : null;
     let used = false;
@@ -425,7 +462,7 @@ export function buildRows(cik: string, filings: ParsedFiling[], windowStart: str
       used = true;
       trades.push({
         key: `${f.entry.accession}#${i}`, accession: f.entry.accession, formType: f.doc.documentType as "4" | "4/A", amends,
-        filedDate: f.entry.filedDate, acceptedAt: f.entry.acceptedAt ?? null, tradeDate: date, owner, ownerCik: f.doc.owners[0]?.cik ?? null, role, tenPct,
+        filedDate: f.entry.filedDate, acceptedAt: f.entry.acceptedAt ?? null, tradeDate: date, owner, ownerCik: f.doc.owners[0]?.cik ?? null, role, tenPct, isDirector, isOfficer, holdingAfter: filingHoldingAfter(f.doc, r.security),
         security: r.security, code: r.code, codeLabel: codeLabel(r.code), acqDisp: r.acqDisp,
         shares: r.shares, price: r.price, value: tradeValue(r.shares, r.price), ownedAfter: r.ownedAfter,
         direct: r.direct, nature: r.nature, plan10b51: f.doc.plan10b51, footnoteIds: r.footnoteIds, url,
@@ -452,6 +489,6 @@ export function buildRows(cik: string, filings: ParsedFiling[], windowStart: str
   const lastFiled = filings.reduce<string | null>((m, f) => (!m || f.entry.filedDate > m ? f.entry.filedDate : m), null);
   return {
     trades: sortRows(trades), derivatives, footnotes, amendments: amendList,
-    totals: { P: totalsFor(trades, "P"), S: totalsFor(trades, "S") }, byCode: countByCode(trades), plan: planShare(trades), lastFiled,
+    totals: { P: totalsFor(trades, "P"), S: totalsFor(trades, "S") }, tradeTotals: { P: tradeTotalsFor(trades, "P"), S: tradeTotalsFor(trades, "S") }, byCode: countByCode(trades), plan: planShare(trades), lastFiled,
   };
 }

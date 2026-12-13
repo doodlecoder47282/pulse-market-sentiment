@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { etDate } from "../shared/exchangeCalendar";
-import { countByCode, planShare, sortRows, totalsFor, windowStartFor, type InsiderResponse } from "../shared/insiders";
+import { countByCode, planShare, sortRows, totalsFor, tradeTotalsFor, windowStartFor, type InsiderResponse } from "../shared/insiders";
 import { createInsiderReader, memoryStore, SecRateLimiter, type FetchLike } from "./secEdgar";
 
 type Months = 12 | 24;
@@ -46,7 +46,7 @@ export function shiftSample(r: InsiderResponse, nowMs: number): InsiderResponse 
     derivatives: r.derivatives.map((d) => ({ ...d, tradeDate: shift(d.tradeDate, days), filedDate: shift(d.filedDate, days)! })).filter((d) => !d.tradeDate || d.tradeDate >= windowStart),
     footnotes: r.footnotes.filter((f) => keep.has(f.accession)).map((f) => ({ ...f, filedDate: shift(f.filedDate, days)! })),
     amendments: r.amendments.map((a) => ({ ...a, filedDate: shift(a.filedDate, days)!, replacesFiled: shift(a.replacesFiled, days) })).filter((a) => keep.has(a.accession) || a.filedDate >= windowStart),
-    totals: { P: totalsFor(trades, "P"), S: totalsFor(trades, "S") }, byCode: countByCode(trades), plan: planShare(trades),
+    totals: { P: totalsFor(trades, "P"), S: totalsFor(trades, "S") }, tradeTotals: { P: tradeTotalsFor(trades, "P"), S: tradeTotalsFor(trades, "S") }, byCode: countByCode(trades), plan: planShare(trades),
     lastFiled: shift(r.lastFiled, days), readAtMs: nowMs, sample: true,
     issuer: r.issuer ? { ...r.issuer, name: `${r.issuer.name}, a sample fixture` } : null,
   };

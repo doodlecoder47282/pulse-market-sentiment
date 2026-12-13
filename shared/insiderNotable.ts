@@ -5,7 +5,7 @@
 //
 // Words: "Purchase" (P) and "Sale" (S) are the SEC's code words, the one approved exception to the house rule.
 // Nothing here is advice; the rules are set by hand, not fitted.
-import { etClock } from "./exchangeCalendar";
+import { etClock, etDate } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import { CODE_LABELS, compactUsd, shortRole, type InsiderMarker, type InsiderResponse, type InsiderTrade } from "./insiders";
 import { EXERCISE_CODES, RULES, RULES_VERSION } from "./insiderNotableRules";
@@ -35,7 +35,9 @@ export function parseAcceptance(raw: unknown): string | null {
 }
 function wall(y: string, mo: string, d: string, h: string, mi: string, se: string): string | null {
   const n = [y, mo, d, h, mi, se].map(Number);
-  if (n[1] < 1 || n[1] > 12 || n[2] < 1 || n[2] > 31 || n[3] > 23 || n[4] > 59 || n[5] > 59) return null;
+  if (n[1] < 1 || n[1] > 12 || n[2] < 1 || n[3] > 23 || n[4] > 59 || n[5] > 59) return null;
+  // The day must exist in that month (no Feb 30, no Apr 31; Feb 29 only in a leap year).
+  if (n[2] > new Date(Date.UTC(n[0], n[1], 0)).getUTCDate()) return null;
   return `${y}-${mo}-${d}T${h}:${mi}:${se}`;
 }
 
@@ -53,10 +55,16 @@ export function filedLabel(acceptedAt: string | null | undefined, filedDate: str
 
 // ── Roles and names ────────────────────────────────────────────────────────
 
-/** The officer title the rules count (CEO, CFO, COO, President, Chair), or null. "Vice President" and "Vice Chair" are not counted. */
+/**
+ * The officer title the rules count (CEO, CFO, COO, President, Chair), or null. Read per part of the role as filed
+ * ("Director · President and Chief Operating Officer"): "Vice President", "Vice Chair", a former title ("Former CEO")
+ * and a committee chair ("Chair of the Audit Committee") are not counted; "Chief Executive" alone is.
+ */
 export function officerTitle(role: string): (typeof OFFICER_ORDER)[number] | null {
-  const r = ` ${role} `.replace(/\b(executive |senior |group |assistant )*vice[\s-]+president\b|\b(s?e)?vp\b|\bvice[\s-]+chair(man|woman|person)?\b/gi, " ");
-  if (/\bchief executive officer\b|\b(co-)?ceo\b/i.test(r)) return "CEO";
+  const parts = role.split(/\s*(?:[·;,/]|\band\b|&)\s*/i).filter((x) => x && !/\bformer\b|\bex-|\bretired\b|\bemeritus\b/i.test(x));
+  const r = ` ${parts.map((x) => (/committee/i.test(x) ? x.replace(/\bchair(man|woman|person)?\b/gi, " ") : x)).join(" | ")} `
+    .replace(/\b(executive |senior |group |assistant )*vice[\s-]+president\b|\b(s?e)?vp\b|\bvice[\s-]+chair(man|woman|person)?\b/gi, " ");
+  if (/\bchief executive( officer)?\b|\b(co-)?ceo\b/i.test(r)) return "CEO";
   if (/\bchief financial officer\b|\bcfo\b/i.test(r)) return "CFO";
   if (/\bchief operating officer\b|\bcoo\b/i.test(r)) return "COO";
   if (/\bpresident\b/i.test(r)) return "President";
@@ -64,13 +72,14 @@ export function officerTitle(role: string): (typeof OFFICER_ORDER)[number] | nul
   return null;
 }
 const OFFICER_ORDER = ["CEO", "CFO", "COO", "President", "Chair"] as const;
-export const isDirector = (role: string) => /\bdirector\b/i.test(role);
+/** Director by the filing's relationship flag (isDirector); the role text only for a row without the flag. */
+export const isDirector = (role: string, flag?: boolean) => (flag !== undefined ? flag : /\bdirector\b/i.test(role));
 
 /** The role in a few characters for a label: the counted officer title, else the first role as filed (shortened). */
-export function labelRole(role: string): string {
+export function labelRole(role: string, director?: boolean): string {
   const o = officerTitle(role);
   if (o) return o;
-  if (isDirector(role)) return "Director";
+  if (isDirector(role, director)) return "Director";
   if (/10% owner/i.test(role)) return "10% owner";
   const first = shortRole(role.split(/\s*[·;]\s*/)[0] ?? "").trim();
   return first.length > 14 ? `${first.slice(0, 13)}.` : first || "Insider";
@@ -93,9 +102,10 @@ export function nameLabels(owner: string): { wide: string; short: string } {
   return { wide: `${last} ${first[0].toUpperCase()}.${more}`, short: `${first[0]}${last[0]}`.toUpperCase() + (more ? "+" : "") };
 }
 
-/** "Dec 5" from "2026-12-05" (the chart label's short date; the table and Details give the full date). */
-export function monthDay(iso: string): string {
+/** "Dec 5" from "2026-12-05" in the current year, "Dec 5, 2025" in another (the chart label's date; the table and Details give the full date). */
+export function monthDay(iso: string, currentYear?: string): string {
   const f = fullDate(iso);
+  if (currentYear && iso.slice(0, 4) !== currentYear) return f;
   return f.includes(",") ? f.slice(0, f.indexOf(",")) : f;
 }
 
@@ -152,37 +162,40 @@ export interface NotableRead {
   counts: { purchases: number; officerPurchases: number; directorPurchases: number; sales: number };
   /** Sale trades (code S) in the read, and the ones left out as planned or as exercise-and-sale. */
   saleTrades: { total: number; planned: number; exercise: number; discretionary: number };
-  /** The same in rows, the unit of the headline's totals ("4 sales"): the chip and the fact summary use these. */
+  /** The same in rows (Details only: "4 sale rows in 3 trades"). */
   saleRows: { total: number; planned: number; exercise: number; discretionary: number };
+  /** Purchases and sales in trades (the face's unit): n = trades with a price. */
+  tradeTotals: { P: { trades: number; shares: number; value: number | null; n: number }; S: { trades: number; shares: number; value: number | null; n: number } };
+  /** Discretionary sale trades on filings without the 10b5-1 box (filed before April 1, 2023), counted as not planned. */
+  noBoxSales: number;
   leftOut: LeftOutSale[];
   clusters: NotableCluster[];
   /** First trade date the read covers (the window start, or the coverage start when shorter). */
   from: string;
-  /** Open-market purchases minus discretionary sales (shares over every such row; dollars over the priced rows, n of them). */
+  /** Open-market purchases minus discretionary sales (shares over every such trade; dollars over the priced trades, n of them). */
   net: { shares: number; value: number | null; n: number };
 }
 
 interface Group {
-  key: string; accession: string; owner: string; ownerKey: string; role: string; code: "P" | "S";
+  key: string; accession: string; owner: string; ownerKey: string; role: string; director: boolean; code: "P" | "S";
   tradeDate: string; filedDate: string; acceptedAt: string | null; rows: InsiderTrade[];
   shares: number; value: number | null; pricedShares: number; pricedRows: number; plan: boolean | null; url: string;
   holdingsBefore: number | null;
 }
 
-const rowIndex = (t: InsiderTrade) => Number(/#(\d+)$/.exec(t.key)?.[1] ?? 0);
 
-/** Shares owned before a group of same-code rows: per holding line (direct, or indirect by its nature), the last row's owned-after minus the line's purchased shares (plus, for sales). Null when a line does not state it. */
+/**
+ * Shares owned before a trade (one filing's same-code rows on one day): the filer's full holding of the security
+ * after the filing, over every ownership line in Table I, traded or not (server/secForm4.ts filingHoldingAfter), minus
+ * the shares purchased or plus the shares sold. Null when the full holding is not known (a line without its
+ * owned-after, or a reply without it): then no % of holdings and no "first holding" is said.
+ */
 export function holdingsBefore(rows: InsiderTrade[], code: "P" | "S"): number | null {
-  const lines = new Map<string, InsiderTrade[]>();
-  for (const t of rows) { const k = `${t.direct ?? "?"}|${t.nature ?? ""}`; lines.set(k, [...(lines.get(k) ?? []), t]); }
-  let total = 0;
-  for (const list of lines.values()) {
-    const last = [...list].sort((a, b) => rowIndex(a) - rowIndex(b)).pop()!;
-    if (last.ownedAfter == null || !Number.isFinite(last.ownedAfter)) return null;
-    const sh = list.reduce((s, t) => s + (t.shares ?? 0), 0);
-    total += code === "P" ? last.ownedAfter - sh : last.ownedAfter + sh;
-  }
-  return Math.max(0, total);
+  const after = rows[0]?.holdingAfter;
+  if (after == null || !Number.isFinite(after) || rows.some((t) => t.holdingAfter !== after)) return null;
+  const sh = rows.reduce((s, t) => s + (t.shares ?? 0), 0);
+  const before = code === "P" ? after - sh : after + sh;
+  return before < 0 ? null : before;
 }
 
 function groupTrades(trades: InsiderTrade[]): Group[] {
@@ -200,7 +213,7 @@ function groupTrades(trades: InsiderTrade[]): Group[] {
       if (t.value != null && t.shares != null) { value += t.value; pricedShares += t.shares; pricedRows++; }
     }
     return {
-      key, accession: t0.accession, owner: t0.owner, ownerKey: t0.ownerCik ?? t0.owner, role: t0.role, code: t0.code as "P" | "S",
+      key, accession: t0.accession, owner: t0.owner, ownerKey: t0.ownerCik ?? t0.owner, role: t0.role, director: isDirector(t0.role, t0.isDirector), code: t0.code as "P" | "S",
       tradeDate: t0.tradeDate, filedDate: t0.filedDate, acceptedAt: t0.acceptedAt ?? null, rows,
       shares, value: pricedRows ? value : null, pricedShares, pricedRows, plan: t0.plan10b51, url: t0.url,
       holdingsBefore: holdingsBefore(rows, t0.code as "P" | "S"),
@@ -233,8 +246,9 @@ export function findClusters<T extends { key: string; ownerKey: string; owner: s
   const clusters = merged.map(([a, b]) => {
     const part = s.slice(a, b + 1);
     for (const x of part) inCluster.add(x.key);
-    const names: string[] = [];
-    for (const x of part) if (!names.includes(x.owner)) names.push(x.owner);
+    // Insiders counted by CIK (ownerKey), named once each.
+    const names: string[] = [], keys = new Set<string>();
+    for (const x of part) if (!keys.has(x.ownerKey)) { keys.add(x.ownerKey); names.push(x.owner); }
     return { from: part[0].tradeDate, to: part[part.length - 1].tradeDate, insiders: names };
   });
   return { inCluster, clusters };
@@ -270,7 +284,7 @@ function exercisedByOwnerDay(r: Pick<InsiderResponse, "trades" | "derivatives">)
 }
 
 /** The notable trades of a read, with tags, clusters, the sales left out and the net. */
-export function notableRead(r: Pick<InsiderResponse, "trades" | "derivatives" | "windowStart"> & { coverage?: InsiderResponse["coverage"] }): NotableRead {
+export function notableRead(r: Pick<InsiderResponse, "trades" | "derivatives" | "windowStart"> & { coverage?: InsiderResponse["coverage"] }, currentYear: string = etDate().slice(0, 4)): NotableRead {
   const from = r.coverage?.from ?? r.windowStart;
   const groups = groupTrades(r.trades);
   const P = groups.filter((g) => g.code === "P");
@@ -297,7 +311,7 @@ export function notableRead(r: Pick<InsiderResponse, "trades" | "derivatives" | 
   const out: NotableTrade[] = [];
 
   for (const g of P) {
-    const officer = officerTitle(g.role) != null, director = isDirector(g.role);
+    const officer = officerTitle(g.role) != null, director = g.director;
     const tags: string[] = [], reasons = ["P_ALWAYS"];
     if (officer) { tags.push("officer purchase"); reasons.push("P_OFFICER"); } else if (director) tags.push("director purchase");
     if (pc.inCluster.has(g.key)) { tags.push("cluster"); reasons.push("P_CLUSTER"); }
@@ -309,10 +323,10 @@ export function notableRead(r: Pick<InsiderResponse, "trades" | "derivatives" | 
     const covered = Math.min(RULES.P_FIRST_LOOKBACK_MONTHS, monthsBetween(from, g.tradeDate));
     if (!other && covered >= RULES.P_FIRST_MIN_COVERED_MONTHS) { tags.push(`first purchase in ${covered} months`); reasons.push("P_FIRST_LOOKBACK_MONTHS"); }
     if (g.value != null && g.value >= RULES.P_VALUE_TAG_MIN_USD) { tags.push(compactUsd(g.value)); reasons.push("P_VALUE_TAG_MIN_USD"); }
-    out.push(toNotable(g, officer, director, pct, tags, reasons));
+    out.push(toNotable(g, officer, director, pct, tags, reasons, currentYear));
   }
   for (const g of discretionary) {
-    const officer = officerTitle(g.role) != null, director = isDirector(g.role);
+    const officer = officerTitle(g.role) != null, director = g.director;
     const pct = g.holdingsBefore != null && g.holdingsBefore > 0 ? (g.shares / g.holdingsBefore) * 100 : null;
     const reasons: string[] = [];
     if (g.value != null && g.value >= RULES.S_VALUE_MIN_USD) reasons.push("S_VALUE_MIN_USD");
@@ -324,14 +338,16 @@ export function notableRead(r: Pick<InsiderResponse, "trades" | "derivatives" | 
     if (pct != null) tags.push(`sold ${pctText(pct)} of holdings`);
     if (officer) tags.push("officer sale");
     if (sc.inCluster.has(g.key)) tags.push("cluster");
-    out.push(toNotable(g, officer, director, pct, tags, ["S_NOT_PLANNED", "S_NOT_EXERCISE", ...reasons]));
+    // A filing from before the 10b5-1 box (April 1, 2023) cannot say whether the sale was planned: said on the trade.
+    if (g.plan == null) tags.push("10b5-1 box not on filing");
+    out.push(toNotable(g, officer, director, pct, tags, ["S_NOT_PLANNED", "S_NOT_EXERCISE", ...reasons], currentYear));
   }
   out.sort((a, b) => (a.tradeDate < b.tradeDate ? 1 : a.tradeDate > b.tradeDate ? -1 : a.key < b.key ? -1 : 1));
 
-  // Net: every purchase minus every discretionary sale (shares), and over the priced rows (dollars).
+  // Net: every purchase minus every discretionary sale (shares), and over the priced trades (dollars, n of them).
   let netShares = 0, netValue = 0, n = 0;
-  for (const g of P) { netShares += g.shares; if (g.value != null) { netValue += g.value; n += g.pricedRows; } }
-  for (const g of discretionary) { netShares -= g.shares; if (g.value != null) { netValue -= g.value; n += g.pricedRows; } }
+  for (const g of P) { netShares += g.shares; if (g.value != null) { netValue += g.value; n++; } }
+  for (const g of discretionary) { netShares -= g.shares; if (g.value != null) { netValue -= g.value; n++; } }
 
   const nP = out.filter((t) => t.code === "P");
   return {
@@ -345,6 +361,8 @@ export function notableRead(r: Pick<InsiderResponse, "trades" | "derivatives" | 
       exercise: leftOut.filter((x) => x.why === "exercise").reduce((k, x) => k + x.rows, 0),
       discretionary: discretionary.reduce((k, g) => k + g.rows.length, 0),
     },
+    tradeTotals: { P: totalsOf(P), S: totalsOf(S) },
+    noBoxSales: discretionary.filter((g) => g.plan == null).length,
     leftOut,
     clusters: [...pc.clusters.map((c) => ({ code: "P" as const, ...c })), ...sc.clusters.map((c) => ({ code: "S" as const, ...c }))],
     from,
@@ -352,15 +370,20 @@ export function notableRead(r: Pick<InsiderResponse, "trades" | "derivatives" | 
   };
 }
 
-function toNotable(g: Group, officer: boolean, director: boolean, pct: number | null, tags: string[], reasons: string[]): NotableTrade {
+function totalsOf(gs: Group[]): { trades: number; shares: number; value: number | null; n: number } {
+  const priced = gs.filter((g) => g.value != null);
+  return { trades: gs.length, shares: gs.reduce((k, g) => k + g.shares, 0), value: priced.length ? priced.reduce((k, g) => k + (g.value as number), 0) : null, n: priced.length };
+}
+
+function toNotable(g: Group, officer: boolean, director: boolean, pct: number | null, tags: string[], reasons: string[], currentYear?: string): NotableTrade {
   const name = nameLabels(g.owner);
-  const roleShort = labelRole(g.role);
+  const roleShort = labelRole(g.role, director);
   return {
     key: g.key, accession: g.accession, owner: g.owner, role: g.role, roleShort, officer, director,
     code: g.code, codeLabel: CODE_LABELS[g.code], tradeDate: g.tradeDate, filedDate: g.filedDate, acceptedAt: g.acceptedAt,
     filed: filedLabel(g.acceptedAt, g.filedDate), shares: g.shares, price: g.pricedShares > 0 && g.value != null ? g.value / g.pricedShares : null,
     value: g.value, rows: g.rows.length, holdingsBefore: g.holdingsBefore, pctOfHoldings: pct, tags, reasons, url: g.url,
-    label: { wide: `${name.wide} · ${roleShort} · ${monthDay(g.tradeDate)} · ${g.code}`, short: `${name.short} · ${monthDay(g.tradeDate)}` },
+    label: { wide: `${name.wide} · ${roleShort} · ${monthDay(g.tradeDate, currentYear)} · ${g.code}`, short: `${name.short} · ${monthDay(g.tradeDate, currentYear)}` },
   };
 }
 
@@ -378,9 +401,9 @@ export function notableLine(n: NotableRead, months: 12 | 24, coverageFrom?: stri
   return `Notable: ${parts.join(", ")} (n=${c.purchases + c.sales})`;
 }
 
-/** The quiet chip: "left out: 3 planned, 1 exercise (n=5)": sale rows left out as planned (10b5-1) or exercise-and-sale, n being every sale row (the headline's "5 sales"); null when none was left out. */
+/** The quiet chip: "left out: 2 planned, 1 exercise (n=4)": sale trades left out as planned (10b5-1) or exercise-and-sale, n being every sale trade (the headline's "4 sales"); null when none was left out. */
 export function leftOutChip(n: NotableRead): string | null {
-  const s = n.saleRows;
+  const s = n.saleTrades;
   if (!s.planned && !s.exercise) return null;
   return `left out: ${[s.planned ? `${s.planned} planned` : null, s.exercise ? `${s.exercise} exercise` : null].filter(Boolean).join(", ")} (n=${s.total})`;
 }
@@ -397,8 +420,9 @@ export function notableDetailLines(n: NotableRead, months: 12 | 24 = 12): string
   for (const c of n.clusters) out.push(`${c.code === "P" ? "Purchase" : "Sale"} cluster: ${c.insiders.length} insiders, ${fullDate(c.from)} to ${fullDate(c.to)} (${c.insiders.join("; ")}).`);
   if (n.saleTrades.total) {
     const both = (rows: number, trades: number) => `${plural(rows, "row", "rows")} (${plural(trades, "trade", "trades")})`;
-    out.push(`Sales: ${plural(n.saleRows.total, "sale row", "sale rows")} in ${plural(n.saleTrades.total, "trade", "trades")}; left out as planned (10b5-1): ${both(n.saleRows.planned, n.saleTrades.planned)}; as exercise-and-sale: ${both(n.saleRows.exercise, n.saleTrades.exercise)}; discretionary: ${both(n.saleRows.discretionary, n.saleTrades.discretionary)}. Rows left out still count in the totals; the "left out" chip counts rows, like the headline.`);
+    out.push(`Sales: ${plural(n.saleRows.total, "sale row", "sale rows")} in ${plural(n.saleTrades.total, "trade", "trades")}; left out as planned (10b5-1): ${both(n.saleRows.planned, n.saleTrades.planned)}; as exercise-and-sale: ${both(n.saleRows.exercise, n.saleTrades.exercise)}; discretionary: ${both(n.saleRows.discretionary, n.saleTrades.discretionary)}. Left-out sales still count in the totals; the card face counts trades.`);
   }
+  if (n.noBoxSales) out.push(`S_NOT_PLANNED: ${n.noBoxSales} ${n.noBoxSales === 1 ? "sale" : "sales"} on filings without the 10b5-1 box (Form 4 has it from April 1, 2023) ${n.noBoxSales === 1 ? "is" : "are"} counted as not planned (n=${n.noBoxSales}).`);
   for (const x of n.leftOut.slice(0, 12)) out.push(`Left out: ${x.owner}, ${fullDate(x.tradeDate)}, ${x.shares.toLocaleString("en-US")} shares (${compactUsd(x.value)}): ${x.reasons.join("; ")}.`);
   if (n.leftOut.length > 12) out.push(`And ${n.leftOut.length - 12} more sales left out.`);
   return out;

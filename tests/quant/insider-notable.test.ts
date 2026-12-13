@@ -12,7 +12,7 @@ import { AI_CHIP, FACT_CHIP, aiPrompt, aiStateLine, factLines, factSummary, insi
 import { codeLabel, insiderHeadline, insiderMarkers, insiderStateChip, tradeValue, type InsiderDerivative, type InsiderResponse, type InsiderTrade } from "../../shared/insiders";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import {
-  AI_CALLS_PER_HOUR, AI_TTL_MS, aiProvider, checkAiSummary, createAiSummarizer, factNumbers, factsHash, memoryAiStore, numberTokens, type ModelCall,
+  AI_CALLS_PER_HOUR, AI_PENDING_MS, AI_TTL_MS, aiProvider, checkAiSummary, classifyAiError, createAiSummarizer, factNumbers, factsHash, memoryAiStore, numberTokens, retryDelayMs, type ModelCall,
 } from "../../server/insiderSummaryAi";
 import { withSummary } from "../../server/insiderRoute";
 import { FIXTURE_TODAY_MS, readSample } from "../../server/insiderSample";
@@ -32,9 +32,12 @@ function row(p: Partial<InsiderTrade> & { code: string; owner: string; tradeDate
     code: p.code, codeLabel: codeLabel(p.code), acqDisp: p.acqDisp ?? (p.code === "S" || p.code === "F" || p.code === "G" ? "D" : "A"),
     shares, price, value: tradeValue(shares, price), ownedAfter: p.ownedAfter === undefined ? 100_000 : p.ownedAfter,
     direct: p.direct ?? "D", nature: p.nature ?? null, plan10b51: p.plan10b51 === undefined ? false : p.plan10b51, footnoteIds: [], url: "https://www.sec.gov/x",
+    // One ownership line unless a test says otherwise: the filing's full holding is this row's owned-after.
+    holdingAfter: p.holdingAfter !== undefined ? p.holdingAfter : p.ownedAfter === undefined ? 100_000 : p.ownedAfter,
+    isDirector: p.isDirector ?? /\bdirector\b/i.test(p.role ?? "Director"),
   };
 }
-const read = (trades: InsiderTrade[], derivatives: InsiderDerivative[] = [], windowStart = "2025-12-12") => notableRead({ trades, derivatives, windowStart });
+const read = (trades: InsiderTrade[], derivatives: InsiderDerivative[] = [], windowStart = "2025-12-12") => notableRead({ trades, derivatives, windowStart }, "2026");
 const only = (n: NotableRead) => n.trades.map((t) => t.owner);
 
 // ── Purchases ──────────────────────────────────────────────────────────────
@@ -74,17 +77,21 @@ test("P: holdings before = owned after minus shares purchased; the 'adds X%' tag
   // None owned before: "first holding".
   const first = read([row({ code: "P", owner: "A B", tradeDate: "2026-11-02", shares: 1000, ownedAfter: 1000 })]).trades[0];
   assert.ok(first.tags.includes("first holding"));
-  // Not stated: no tag, holdings n/a.
+  // Not stated, or the full holding not known: no % tag and no "first holding".
   const ns = read([row({ code: "P", owner: "A B", tradeDate: "2026-11-02", ownedAfter: null })]).trades[0];
   assert.equal(ns.holdingsBefore, null);
+  const unknown = read([row({ code: "P", owner: "A B", tradeDate: "2026-11-02", shares: 1000, ownedAfter: 1000, holdingAfter: null })]).trades[0];
+  assert.equal(unknown.holdingsBefore, null);
+  assert.ok(!unknown.tags.some((t) => /holding/.test(t)), unknown.tags.join());
   // Two holding lines in one filing (direct and a trust): summed per line, the last row's owned-after each.
   const acc = "0000000000-26-900001";
+  // The filing's full holding after: direct 9,500 + trust 2,000 = 11,500 (server/secForm4.ts filingHoldingAfter).
   const lines = [
-    row({ code: "P", owner: "A B", tradeDate: "2026-11-02", accession: acc, key: `${acc}#0`, shares: 1000, ownedAfter: 9000 }),
-    row({ code: "P", owner: "A B", tradeDate: "2026-11-02", accession: acc, key: `${acc}#1`, shares: 500, ownedAfter: 9500 }),
-    row({ code: "P", owner: "A B", tradeDate: "2026-11-02", accession: acc, key: `${acc}#2`, shares: 2000, ownedAfter: 2000, direct: "I", nature: "By trust" }),
+    row({ code: "P", owner: "A B", tradeDate: "2026-11-02", accession: acc, key: `${acc}#0`, shares: 1000, ownedAfter: 9000, holdingAfter: 11_500 }),
+    row({ code: "P", owner: "A B", tradeDate: "2026-11-02", accession: acc, key: `${acc}#1`, shares: 500, ownedAfter: 9500, holdingAfter: 11_500 }),
+    row({ code: "P", owner: "A B", tradeDate: "2026-11-02", accession: acc, key: `${acc}#2`, shares: 2000, ownedAfter: 2000, direct: "I", nature: "By trust", holdingAfter: 11_500 }),
   ];
-  assert.equal(holdingsBefore(lines, "P"), 8000, "direct 9,500 - 1,500 = 8,000; trust 2,000 - 2,000 = 0");
+  assert.equal(holdingsBefore(lines, "P"), 8000, "11,500 after - 3,500 purchased");
   const g = read(lines).trades;
   assert.equal(g.length, 1, "one filing, one code, one day: one trade");
   assert.equal(g[0].shares, 3500);
@@ -253,7 +260,10 @@ test("demo: an officer purchase, a purchase cluster and a discretionary sale, ea
     "Brandt Tomas | Director | P | 2026-02-13 | filed 4:58 PM ET Feb 18, 2026 | director purchase, adds 11% to holdings, $438K",
   ]);
   assert.equal(notableLine(n, 12), "Notable: 5 purchases (1 officer), 1 discretionary sale (n=6)");
-  assert.equal(leftOutChip(n), "left out: 3 planned (n=4)", "Rivera's two planned rows and Okafor's planned exercise-and-sale row, of 4 sale rows");
+  assert.equal(leftOutChip(n), "left out: 2 planned (n=3)", "Rivera's planned trade and Okafor's planned exercise-and-sale, of 3 sale trades");
+  // The headline and the Notable line count the same unit: trades.
+  assert.match(insiderHeadline(r), /^Last 12 months: 5 purchases \(\$2\.4M, n=5\) · 3 sales \(\$38\.0M, n=3\)$/);
+  assert.equal(n.tradeTotals.P.trades, n.counts.purchases, "every purchase is notable: the headline's 5 purchases are the Notable line's 5");
   assert.deepEqual(n.clusters, [{ code: "P", from: "2026-11-02", to: "2026-11-24", insiders: ["Brandt Tomas", "Whitcombe Jonah", "Castellanos Rui"] }]);
   assert.deepEqual(n.trades.map((t) => t.label.short), ["RC · Nov 24", "JW · Nov 23", "TB · Nov 2", "MH · Sep 11", "NC · May 19", "TB · Feb 13"]);
   assert.equal(n.trades[1].label.wide, "Whitcombe J. · COO · Nov 23 · P");
@@ -266,13 +276,15 @@ test("demo: an officer purchase, a purchase cluster and a discretionary sale, ea
 test("fact summary: 2 or 3 sentences from the facts, by a fixed rule", async () => {
   const r = await sample();
   const text = factSummary(r.summary!.facts);
-  assert.equal(text, "Last 12 months: 5 notable purchases by 4 insiders (1 by an officer), $2.4M, and 1 notable discretionary sale, $29.6M. Open-market purchases minus discretionary sales: -232,000 shares, -$27.3M (n=7). Purchase cluster: 3 insiders, Nov 2 to Nov 24, 2026; 3 of 4 sales were planned (10b5-1).");
+  assert.equal(text, "Last 12 months: 5 notable purchases by 4 insiders (1 by an officer), $2.4M, and 1 notable discretionary sale, $29.6M. Open-market purchases minus discretionary sales: -232,000 shares, -$27.3M (n=6). Purchase cluster: 3 insiders, Nov 2 to Nov 24, 2026; 2 of 3 sales were planned (10b5-1).");
   assert.equal(r.summary!.factText, text);
   const f = r.summary!.facts;
   assert.equal(f.net.shares, 6500 + 3000 + 4000 + 3000 + 1500 - 250_000);
   assert.equal(f.largestHolderChange!.name, "Halvorsen Mia");
   assert.equal(f.spanRead.from, "Dec 12, 2025");
-  assert.deepEqual(f.sales_left_out, { saleRows: 4, planned: 3, exerciseAndSale: 0, discretionary: 1, plannedPct: 75 });
+  assert.deepEqual(f.sales_left_out, { saleTrades: 3, planned: 2, exerciseAndSale: 0, discretionary: 1, plannedPct: 67 });
+  // A cluster across a year end keeps both years.
+  assert.match(factSummary({ ...f, clusters: [{ code: "P", insiders: 3, from: "Dec 20, 2025", to: "Jan 5, 2026" }] }), /Purchase cluster: 3 insiders, Dec 20, 2025 to Jan 5, 2026;/);
   // Quiet: no notable trade.
   const quiet = insiderFacts({ ...r, trades: r.trades.filter((t) => t.code !== "P" && t.code !== "S") }, notableRead({ ...r, trades: r.trades.filter((t) => t.code !== "P" && t.code !== "S") }));
   assert.equal(factSummary(quiet), "Last 12 months: no notable trades under rule set 1 (2026-12-12). Open-market purchases minus discretionary sales: +0 shares, value n/a (n=0).");
@@ -282,7 +294,7 @@ test("fact summary: 2 or 3 sentences from the facts, by a fixed rule", async () 
 // ── The AI's text, checked ─────────────────────────────────────────────────
 
 async function facts(): Promise<InsiderFacts> { return (await sample()).summary!.facts; }
-const GOOD = "Insiders look to be accumulating: 5 notable purchases by 4 insiders, $2.4M, including a purchase cluster of 3 insiders from Nov 2 to Nov 24, 2026. The one notable discretionary sale, $29.6M by a 10% owner, outweighs them in dollars, and 3 of 4 sales were planned under Rule 10b5-1.";
+const GOOD = "Insiders look to be accumulating: 5 notable purchases by 4 insiders, $2.4M, including a purchase cluster of 3 insiders from Nov 2 to Nov 24, 2026. The one notable discretionary sale, $29.6M by a 10% owner, is larger in dollars, and 2 of 3 sales were planned under Rule 10b5-1.";
 
 test("AI check: a text from the facts passes", async () => {
   const chk = checkAiSummary(GOOD, await facts());
@@ -299,16 +311,28 @@ test("AI check: a number not in the facts is rejected; $1.2M and 1,200,000 norma
   assert.equal(checkAiSummary(GOOD.replace("$2.4M", "$2,400,000"), f).ok, false, "a full figure claims every digit");
   assert.equal(checkAiSummary(GOOD.replace("4 insiders", "four insiders"), f).ok, true, "number words count too");
   assert.equal(checkAiSummary(GOOD.replace("4 insiders", "nine insiders"), f).ok, false);
-  assert.equal(checkAiSummary(GOOD.replace("3 of 4 sales", "75% of sales"), f).ok, true, "75% is in the facts");
-  assert.equal(checkAiSummary(GOOD.replace("3 of 4 sales", "80% of sales"), f).ok, false);
-  assert.deepEqual(numberTokens("$1.2M, 1,200,000 and 25%").map((n) => n.value), [1_200_000, 1_200_000, 25]);
-  assert.ok(factNumbers(f).includes(27_263_090));
+  assert.equal(checkAiSummary(GOOD.replace("2 of 3 sales", "67% of sales"), f).ok, true, "67% is in the facts");
+  assert.equal(checkAiSummary(GOOD.replace("2 of 3 sales", "two thirds of sales"), f).ok, true, "two thirds read as 66.7%");
+  assert.equal(checkAiSummary(GOOD.replace("2 of 3 sales", "80% of sales"), f).ok, false);
+  assert.deepEqual(numberTokens("$1.2M, 1,200,000 and 25%").map((n) => [n.value, n.kind]), [[1_200_000, "usd"], [1_200_000, "count"], [25, "pct"]]);
+  assert.deepEqual(numberTokens("$1.2-million").map((n) => [n.value, n.kind]), [[1_200_000, "usd"]]);
+  assert.deepEqual(numberTokens("twenty-five, two hundred, a quarter, ninety").map((n) => n.value), [25, 200, 25, 90]);
+  assert.ok(factNumbers(f).some((k) => k.kind === "usd" && k.value === 27_263_090));
+  // Matched by kind: a count is not a dollar figure, a year is not a count, a percentage is not a count.
+  assert.equal(checkAiSummary(GOOD.replace("$2.4M", "2,386,910 shares"), f).ok, false, "the dollar value written as shares");
+  assert.equal(checkAiSummary(GOOD.replace("4 insiders", "2,026 insiders"), f).ok, false, "a year written as a count");
+  assert.equal(checkAiSummary(GOOD.replace("5 notable", "30% notable"), f).ok, true, "30% is a % fact (adds 30% to holdings)");
+  assert.equal(checkAiSummary(GOOD.replace("5 notable", "6% notable"), f).ok, false, "6 is a count fact, not a % fact");
+  // Number words it cannot read are rejected, never let through.
+  assert.match((checkAiSummary(GOOD.replace("5 notable purchases", "notable purchases doubled"), f) as { reason: string }).reason, /number word "doubled"/);
+  assert.match((checkAiSummary(GOOD.replace("5 notable purchases", "dozens of purchases"), f) as { reason: string }).reason, /number word "dozens"/);
   assert.equal(numberTokens("Rule 10b5-1 on Form 4 and 4/A").length, 0, "names with digits are not figures");
 });
 
 test("AI check: the house words and advice or prediction words are rejected", async () => {
   const f = await facts();
-  for (const [w, re] of [["Insiders buy.", /"buy"/], ["Insiders will add more.", /"will"/], ["Insiders sell into strength.", /"sell"/], ["Holders should take note.", /"should"|"take"/], ["A rally is likely.", /rally|likely/], ["This is bullish.", /bullish/]] as const) {
+  for (const [w, re] of [["Insiders buy.", /"buy"/], ["Insiders will add more.", /"will"/], ["Insiders sell into strength.", /"sell"/], ["Holders should take note.", /"should"|"take"/], ["A rally is likely.", /rally|likely/], ["This is bullish.", /bullish/],
+    ["A buyback is filed.", /"buyback"/], ["The sellers were insiders.", /"sellers"/], ["The sale outweighs them.", /"outweighs"/], ["This is a sign of strength.", /"sign"/], ["It is filed because of a plan.", /"because"/], ["The filings suggest more.", /"suggest"/], ["The rows indicate a plan.", /"indicate"/]] as const) {
     const chk = checkAiSummary(`${GOOD.split(". ")[0]}. ${w}`, f);
     assert.equal(chk.ok, false, w);
     assert.match((chk as { reason: string }).reason, re as RegExp);
@@ -325,7 +349,7 @@ test("AI check: length, sentences, links and markdown are enforced", async () =>
   const long = `${GOOD} ${"Insiders filed 4 notable purchases. ".repeat(10)}`;
   assert.match((checkAiSummary(long, f) as { reason: string }).reason, /words, more than|sentences/);
   const many = Array.from({ length: 70 }, () => "insiders").join(" ");
-  assert.match((checkAiSummary(`${many}. Insiders filed 4 notable purchases.`, f) as { reason: string }).reason, /more than the summary block's 60/);
+  assert.match((checkAiSummary(`${many}. Insiders filed 4 notable purchases.`, f) as { reason: string }).reason, /more than the summary block's 55/);
   assert.match((checkAiSummary("Insiders filed 4 notable purchases.", f) as { reason: string }).reason, /1 sentences, not 2 or 3/);
   assert.match((checkAiSummary("A one. B two. C three. D four.", f) as { reason: string }).reason, /4 sentences/);
   assert.match((checkAiSummary(`${GOOD} See https://www.sec.gov/x for more.`, f) as { reason: string }).reason, /link/);
@@ -409,10 +433,81 @@ test("cache: one AI call per ticker per facts hash, kept 24 hours; a rejected te
   assert.equal(summaryShown({ ...r.summary!, ai: rej }).chip, FACT_CHIP);
   assert.match(aiStateLine({ ...r.summary!, ai: rej }), /^AI summary not shown: the AI text failed a check/);
   assert.equal(summaryShown({ ...r.summary!, ai: ok }).chip, AI_CHIP);
-  // A failed call: kept, not retried.
-  const boom = createAiSummarizer({ store: memoryAiStore(), call: async () => { throw new Error("HTTP 529 overloaded"); }, env: KEY, now: () => now, log: () => {} });
-  boom.summary("NVDA", f); await boom.settle();
-  assert.deepEqual([boom.summary("NVDA", f).state, /529/.test(boom.summary("NVDA", f).reason!)], ["failed", true]);
+});
+
+const httpError = (status: number, message = "provider text with key sk-...abcd") => Object.assign(new Error(message), { status });
+
+test("failures: transient ones (429, 408, 5xx, timeouts, network) are tried again after 15 minutes, then 30, then an hour; 401 and 403 kept 24 hours; raw text never shown", async () => {
+  assert.deepEqual(classifyAiError(httpError(429)), { cls: "rate limited", status: 429, transient: true });
+  assert.deepEqual(classifyAiError(httpError(408)), { cls: "timed out", status: 408, transient: true });
+  assert.deepEqual(classifyAiError(httpError(529)), { cls: "HTTP 5xx", status: 529, transient: true });
+  assert.deepEqual(classifyAiError(httpError(500)), { cls: "HTTP 5xx", status: 500, transient: true });
+  assert.deepEqual(classifyAiError(httpError(401)), { cls: "authentication", status: 401, transient: false });
+  assert.deepEqual(classifyAiError(httpError(403)), { cls: "authentication", status: 403, transient: false });
+  assert.equal(classifyAiError(Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" })).cls, "timed out");
+  assert.equal(classifyAiError(Object.assign(new Error("fetch failed"), { cause: { code: "ECONNRESET" } })).cls, "network error");
+  assert.deepEqual([retryDelayMs(1), retryDelayMs(2), retryDelayMs(3), retryDelayMs(9)], [15 * 60_000, 30 * 60_000, 60 * 60_000, 60 * 60_000]);
+
+  const f = await facts();
+  let now = FIXTURE_TODAY_MS;
+  let fail: unknown = httpError(529);
+  let calls = 0;
+  const logs: string[] = [];
+  const ai = createAiSummarizer({ store: memoryAiStore(), call: async () => { calls++; if (fail) throw fail; return { text: GOOD, model: "m" }; }, env: KEY, now: () => now, log: (m) => logs.push(m) });
+  ai.summary("NVDA", f); await ai.settle();
+  let v = ai.summary("NVDA", f);
+  assert.equal(v.state, "failed");
+  assert.equal(v.reason, "the AI call failed (HTTP 5xx, HTTP 529); tried again after 15 minutes");
+  assert.ok(!/sk-|provider text/.test(`${v.reason} ${logs.join(" ")}`), "the provider's own text is never shown or logged");
+  now += 15 * 60_000 - 1;
+  ai.summary("NVDA", f); await ai.settle();
+  assert.equal(calls, 1, "not before the retry time");
+  now += 1;
+  ai.summary("NVDA", f); await ai.settle();
+  assert.equal(calls, 2, "once past it");
+  assert.match(ai.summary("NVDA", f).reason!, /after 30 minutes/, "the second failure waits longer");
+  now += 30 * 60_000;
+  fail = null;
+  ai.summary("NVDA", f); await ai.settle();
+  assert.equal(ai.summary("NVDA", f).state, "ok");
+  assert.equal(calls, 3);
+
+  // 401: kept the full 24 hours, no retry.
+  let c401 = 0;
+  const auth = createAiSummarizer({ store: memoryAiStore(), call: async () => { c401++; throw httpError(401, "Incorrect API key provided: sk-...wxyz"); }, env: KEY, now: () => now, log: () => {} });
+  auth.summary("NVDA", f); await auth.settle();
+  now += 2 * 60 * 60_000;
+  const a = auth.summary("NVDA", f); await auth.settle();
+  assert.deepEqual([a.state, c401, a.reason], ["failed", 1, "the AI call failed (authentication, HTTP 401)"]);
+
+  // A retry still counts against the hourly cap.
+  let cc = 0;
+  const capped = createAiSummarizer({ store: memoryAiStore(), call: async () => { cc++; throw httpError(429); }, env: KEY, now: () => now, perHour: 1, log: () => {} });
+  capped.summary("NVDA", f); await capped.settle();
+  now += 15 * 60_000;
+  assert.equal(capped.summary("NVDA", f).state, "budget");
+  assert.equal(cc, 1);
+
+  // A call reserved long ago with nothing running (the server restarted mid-call) is made again.
+  const store = memoryAiStore();
+  store.put(`NVDA|${factsHash(f)}`, { state: "pending", atMs: now - AI_PENDING_MS - 1, attempts: 1 });
+  let cp = 0;
+  const after = createAiSummarizer({ store, call: async () => { cp++; return { text: GOOD, model: "m" }; }, env: KEY, now: () => now });
+  assert.equal(after.summary("NVDA", f).state, "writing");
+  await after.settle();
+  assert.deepEqual([cp, after.summary("NVDA", f).state], [1, "ok"]);
+  // A pending one younger than that is left alone.
+  const store2 = memoryAiStore();
+  store2.put(`NVDA|${factsHash(f)}`, { state: "pending", atMs: now - 1000, attempts: 1 });
+  let cy = 0;
+  const young = createAiSummarizer({ store: store2, call: async () => { cy++; return { text: GOOD, model: "m" }; }, env: KEY, now: () => now });
+  assert.deepEqual([young.summary("NVDA", f).state, cy], ["writing", 0]);
+});
+
+test("facts hash: a partial read's count of filings not parsed does not change it", async () => {
+  const f = await facts();
+  assert.equal(factsHash({ ...f, readState: "partial", partialNote: "3 of 148 filings not parsed" }), factsHash({ ...f, readState: "partial", partialNote: "5 of 148 filings not parsed" }));
+  assert.notEqual(factsHash({ ...f, readState: "partial", partialNote: "3 of 148 filings not parsed" }), factsHash(f));
 });
 
 test("budget: at most 30 AI calls an hour, app-wide", async () => {
@@ -483,17 +578,22 @@ test("chart labels: notable markers carry a label, others stay plain; labels nev
 
 const BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|take|takes|taking|will)\b/i;
 
-test("face: the notable line and the left-out chip keep the card at 40 words in the worst state; the summary block at 70", async () => {
+test("face: at most 35 words in the worst state (40 is the shared budget), the normal face fewer; the summary block at 70", async () => {
   const r = await sample();
+  const faceOf = (x: InsiderResponse, n: NotableRead, readAt: string) => ["Insider filings (SEC Form 4)", "24 months", insiderHeadline(x), notableLine(n, 12), readAt, insiderStateChip(x).text, leftOutChip(n) ?? "", "sample filings", "Details"].join(" ");
+  const normal = faceOf(r, r.notable!, "read 11:38 PM ET");
+  assert.ok(wordCount(normal) <= 31, `${wordCount(normal)} words: ${normal}`);
   // The longest face: a partial read of 148 filings, read yesterday, with the longest notable line and chip.
-  const worst = { ...r, state: "partial" as const, filingsInWindow: 148, filingsRead: 145, failed: [1, 2, 3].map((i) => ({ accession: `a${i}`, reason: "x" })), totals: { P: { count: 13, shares: 1, value: 1.23e9, n: 12, unpriced: 1 }, S: { count: 114, shares: 1, value: 4.86e8, n: 114, unpriced: 0 } } };
-  const n = { ...r.notable!, counts: { purchases: 12, officerPurchases: 3, directorPurchases: 9, sales: 9 }, saleRows: { total: 114, planned: 97, exercise: 8, discretionary: 9 } };
-  const face = ["Insider filings (SEC Form 4)", "Show 24 months", insiderHeadline(worst), "read 8:08 PM ET on Dec 11, 2026", insiderStateChip(worst).text, notableLine(n, 12), leftOutChip(n)!, "sample filings", "Details"].join(" ");
-  assert.ok(wordCount(face) <= CARD_WORD_BUDGET, `${wordCount(face)} words: ${face}`);
+  const worstTotals = { P: { count: 13, shares: 1, value: 1.23e9, n: 12, unpriced: 1 }, S: { count: 114, shares: 1, value: 4.86e8, n: 114, unpriced: 0 } };
+  const worst = { ...r, state: "partial" as const, filingsInWindow: 148, filingsRead: 145, failed: [1, 2, 3].map((i) => ({ accession: `a${i}`, reason: "x" })), totals: worstTotals, tradeTotals: worstTotals };
+  const n = { ...r.notable!, counts: { purchases: 12, officerPurchases: 3, directorPurchases: 9, sales: 9 }, saleTrades: { total: 114, planned: 97, exercise: 8, discretionary: 9 } };
+  const face = faceOf(worst, n, "read 8:08 PM ET on Dec 11, 2026");
+  assert.ok(wordCount(face) <= 35, `${wordCount(face)} words: ${face}`);
+  assert.ok(wordCount(face) <= CARD_WORD_BUDGET);
   // The summary block: chip, toggle and text, the fact summary and the longest AI text the check lets through.
   const fact = [FACT_CHIP, "Hide", r.summary!.factText].join(" ");
   assert.ok(wordCount(fact) <= 70, `${wordCount(fact)} words`);
-  const longestAi = Array.from({ length: 60 }, () => "insiders").join(" ");
+  const longestAi = Array.from({ length: 55 }, () => "insiders").join(" ");
   assert.ok(wordCount([AI_CHIP, "Hide", longestAi].join(" ")) <= 70);
 });
 
@@ -510,4 +610,77 @@ test("no 'buy', 'sell', 'take' or 'will' in the rules, the notable lines, labels
   const p = aiPrompt(r.summary!.facts).system.split("\n").filter((l) => !/Never use the words/.test(l));
   assert.deepEqual(p.filter((l) => BANNED.test(l)), []);
   assert.ok(RULES.S_VALUE_MIN_USD === 1_000_000 && RULES.P_ADDS_PCT_MIN === 10 && RULES.S_PCT_OF_HOLDINGS_MIN === 20 && RULES.S_OFFICER_VALUE_MIN_USD === 250_000 && RULES.P_CLUSTER_WINDOW_DAYS === 30);
+});
+
+// ── Review of #361 ─────────────────────────────────────────────────────────
+
+test("holdings: every ownership line counts, traded or not; a director selling a whole 10,000-share trust while holding 2,000,000 direct sold 0.5%, not 100%", () => {
+  const xml = `<?xml version="1.0"?><ownershipDocument><schemaVersion>X0508</schemaVersion><documentType>4</documentType><periodOfReport>2026-11-02</periodOfReport>
+    <issuer><issuerCik>9999999999</issuerCik><issuerName>Sample</issuerName><issuerTradingSymbol>SMPL</issuerTradingSymbol></issuer>
+    <reportingOwner><reportingOwnerId><rptOwnerCik>9999900099</rptOwnerCik><rptOwnerName>Trust Holder</rptOwnerName></reportingOwnerId>
+      <reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>0</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner>
+    <aff10b5One>0</aff10b5One>
+    <nonDerivativeTable>
+      <nonDerivativeTransaction><securityTitle><value>Common Stock</value></securityTitle><transactionDate><value>2026-11-02</value></transactionDate>
+        <transactionCoding><transactionFormType>4</transactionFormType><transactionCode>S</transactionCode><equitySwapInvolved>0</equitySwapInvolved></transactionCoding>
+        <transactionAmounts><transactionShares><value>10000</value></transactionShares><transactionPricePerShare><value>150</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode></transactionAmounts>
+        <postTransactionAmounts><sharesOwnedFollowingTransaction><value>0</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+        <ownershipNature><directOrIndirectOwnership><value>I</value></directOrIndirectOwnership><natureOfOwnership><value>By family trust</value></natureOfOwnership></ownershipNature></nonDerivativeTransaction>
+      <nonDerivativeHolding><securityTitle><value>Common Stock</value></securityTitle>
+        <postTransactionAmounts><sharesOwnedFollowingTransaction><value>2000000</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+        <ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature></nonDerivativeHolding>
+    </nonDerivativeTable><derivativeTable/></ownershipDocument>`;
+  const doc = parseForm4(xml);
+  assert.deepEqual(doc.holdings, [{ security: "Common Stock", ownedAfter: 2_000_000, direct: "D", nature: null }]);
+  const entry = { accession: "0009999999-26-000555", form: "4" as const, filedDate: "2026-11-04", reportDate: "2026-11-02", primaryDocument: "form4.xml", acceptedAt: null };
+  const rows = buildRows("9999999999", [{ entry, doc }], "2025-12-12");
+  assert.equal(rows.trades[0].holdingAfter, 2_000_000);
+  assert.equal(rows.trades[0].isDirector, true);
+  const n = notableRead({ trades: rows.trades, derivatives: [], windowStart: "2025-12-12" }, "2026");
+  const t = n.trades[0];
+  assert.equal(t.holdingsBefore, 2_010_000);
+  assert.ok(t.tags.includes("sold 0.5% of holdings"), t.tags.join());
+  assert.ok(!t.reasons.includes("S_PCT_OF_HOLDINGS_MIN"));
+  // A line without its owned-after: the full holding is not known, so no %.
+  const blind = parseForm4(xml.replace("<value>2000000</value>", ""));
+  const rb = buildRows("9999999999", [{ entry, doc: blind }], "2025-12-12");
+  assert.equal(rb.trades[0].holdingAfter, null);
+  // A document parsed before holding lines were read: not known either.
+  const old = buildRows("9999999999", [{ entry, doc: { ...doc, holdings: undefined } }], "2025-12-12");
+  assert.equal(old.trades[0].holdingAfter, null);
+});
+
+test("roles: the director flag from the filing, not the title; Former titles and committee chairs are not officers; 'Chief Executive' is", () => {
+  const n = read([
+    row({ code: "P", owner: "A", role: "Director of Sales", isDirector: false, tradeDate: "2026-11-02" }),
+    row({ code: "P", owner: "B", role: "Relationship not stated", isDirector: true, tradeDate: "2026-06-02" }),
+  ]);
+  assert.ok(!n.trades.find((t) => t.owner === "A")!.tags.includes("director purchase"));
+  assert.ok(n.trades.find((t) => t.owner === "B")!.tags.includes("director purchase"));
+  assert.equal(officerTitle("Former CEO"), null);
+  assert.equal(officerTitle("Director · Former Chief Financial Officer"), null);
+  assert.equal(officerTitle("Director · Chair of the Audit Committee"), null);
+  assert.equal(officerTitle("Compensation Committee Chairman"), null);
+  assert.equal(officerTitle("Chief Executive"), "CEO");
+  assert.equal(officerTitle("Director · Chairman of the Board"), "Chair");
+});
+
+test("10b5-1 box not on the filing: the sale is counted as not planned, tagged, and said in Details with n", () => {
+  const n = read([row({ code: "S", owner: "A B", tradeDate: "2026-11-02", shares: 20_000, price: 100, ownedAfter: 1_000_000, plan10b51: null })]);
+  assert.ok(n.trades[0].tags.includes("10b5-1 box not on filing"));
+  assert.equal(n.noBoxSales, 1);
+  assert.ok(notableDetailLines(n).includes("S_NOT_PLANNED: 1 sale on filings without the 10b5-1 box (Form 4 has it from April 1, 2023) is counted as not planned (n=1)."));
+});
+
+test("dates and keys: labels add the year outside the current one; clusters count insiders by CIK; impossible acceptance dates are refused", () => {
+  const n = read([row({ code: "P", owner: "Rivera Dana", tradeDate: "2025-12-15" })], [], "2024-12-12");
+  assert.equal(n.trades[0].label.short, "DR · Dec 15, 2025");
+  assert.match(n.trades[0].label.wide, /· Dec 15, 2025 · P$/);
+  const it = (owner: string, key: string, d: string) => ({ key: `${key}${d}`, ownerKey: key, owner, tradeDate: d });
+  assert.equal(findClusters([it("Lee Ana", "1", "2026-11-01"), it("LEE ANA M", "1", "2026-11-02"), it("Moss Kai", "2", "2026-11-03")], 3, 30).clusters.length, 0, "one insider under two spellings is one");
+  assert.equal(findClusters([it("Smith J", "1", "2026-11-01"), it("Smith J", "2", "2026-11-02"), it("Moss Kai", "3", "2026-11-03")], 3, 30).clusters[0].insiders.length, 3, "two insiders with one name are two");
+  assert.equal(parseAcceptance("2026-02-30T10:00:00.000Z"), null);
+  assert.equal(parseAcceptance("2026-04-31T10:00:00Z"), null);
+  assert.equal(parseAcceptance("2024-02-29T10:00:00Z"), "2024-02-29T10:00:00");
+  assert.equal(parseAcceptance("2026-02-29T10:00:00Z"), null);
 });

@@ -181,7 +181,7 @@ test("totals with n, the headline and the 10b5-1 chip (last 12 months on the fix
   assert.equal(r.totals.S.count, 4);
   assert.equal(r.totals.S.n, 4);
   assert.equal(Math.round(r.totals.S.value!), Math.round(30000 * 152.31 + 12500 * 153.02 + 12188 * 149.85 + 250000 * 118.6));
-  assert.equal(insiderHeadline(r), "Last 12 months: 6 purchases ($2.4M, n=6) · 4 sales ($38.0M, n=4) · last filed Dec 9, 2026");
+  assert.equal(insiderHeadline(r), "Last 12 months: 5 purchases ($2.4M, n=5) · 3 sales ($38.0M, n=3)");
   assert.equal(planChip(r.plan), "10b5-1: 3 of 4 sales");
   assert.deepEqual(r.byCode, { S: 4, M: 1, F: 1, P: 6, A: 1, G: 1 });
   // Rows: largest value first, n/a rows last.
@@ -191,7 +191,7 @@ test("totals with n, the headline and the 10b5-1 chip (last 12 months on the fix
   // 24 months adds the October 2025 sale.
   const r24 = await reader().read("SMPL", 24);
   assert.equal(r24.totals.S.count, 5);
-  assert.match(insiderHeadline(r24), /^Last 24 months: 6 purchases \(\$2\.4M, n=6\) · 5 sales \(\$42\.1M, n=5\)/);
+  assert.match(insiderHeadline(r24), /^Last 24 months: 5 purchases \(\$2\.4M, n=5\) · 4 sales \(\$42\.1M, n=4\)$/);
 });
 
 test("totals: a purchase row without a price counts as a row, adds no value, and lowers n", () => {
@@ -283,7 +283,7 @@ test("state partial: filings that fail to parse are counted and named; the rest 
   assert.equal(r.state, "partial");
   assert.equal(r.failed.length, 2);
   assert.equal(r.filingsRead, 8);
-  assert.equal(insiderStateChip(r).text, "partial: 2 of 10 not parsed");
+  assert.equal(insiderStateChip(r).text, "partial: 2 of 10 unparsed");
   assert.match(r.failed.find((f) => f.accession === "0009999999-26-000072")!.reason, /not parsed/);
   assert.match(insiderDetailLines(r).join("\n"), /Not parsed \(2 of 10\)/);
   // A filing that failed is not kept: the next read asks for it again.
@@ -521,12 +521,12 @@ test("a capped read says how far back it covers: 'Since <date>:', never the whol
   assert.deepEqual(r.capped, { read: 5, total: 10, from: "2026-11-05" });
   assert.equal(r.coverage!.from, "2026-11-05");
   assert.ok(r.trades.every((t) => t.tradeDate >= "2026-11-05"));
-  assert.equal(insiderHeadline(r), "Since Nov 5, 2026: 2 purchases ($656K, n=2) · 3 sales ($8.3M, n=3) · last filed Dec 9, 2026");
+  assert.equal(insiderHeadline(r), "Since Nov 5, 2026: 2 purchases ($656K, n=2) · 2 sales ($8.3M, n=2)");
   assert.equal(insiderStateChip(r).text, "newest 5 of 10 filings read");
   assert.match(insiderDetailLines(r).join("\n"), /Coverage: the rows and totals cover trades dated Nov 5, 2026 to today only/);
   assert.equal(f.calls.filter((c) => c.url.includes("/Archives/")).length, 5);
   // The face stays inside the word budget.
-  const face = ["Insider filings (SEC Form 4)", "Show 24 months", insiderHeadline(r), "read 4:54 PM ET on Dec 11, 2026", insiderStateChip(r).text, planChip(r.plan) ?? "", "1 amended (4/A)", "sample filings", "Details"].join(" ");
+  const face = ["Insider filings (SEC Form 4)", "24 months", insiderHeadline(r), "read 4:54 PM ET on Dec 11, 2026", insiderStateChip(r).text, planChip(r.plan) ?? "", "1 amended (4/A)", "sample filings", "Details"].join(" ");
   assert.ok(wordCount(face) <= CARD_WORD_BUDGET, `${wordCount(face)} words`);
 });
 
@@ -553,7 +553,7 @@ test("older submissions files: read only as far back as the window needs; one th
   assert.equal(g.coverage!.from, "2026-02-19");
   assert.match(g.reason!, /older SEC filings list .* was not read: HTTP 503/);
   assert.equal(insiderStateChip(g).text, "partial: older list not read");
-  assert.match(insiderHeadline(g), /^Since Feb 19, 2026: 5 purchases/);
+  assert.match(insiderHeadline(g), /^Since Feb 19, 2026: 4 purchases/);
 });
 
 test("contact: SEC_USER_AGENT, else BATCAVE_SEC_USER_AGENT; the not-connected reason names both", async () => {
