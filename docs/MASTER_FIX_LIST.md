@@ -55,6 +55,14 @@ without a note saying why.
   - the sheet registering its token again on every open;
   - a hardened `npm-add.yml` (`--ignore-scripts`, the branch name passed through env, registry names only);
   - `ios/App/CapApp-SPM/Package.swift` with the push plugin, which the iOS build now checks against `cap sync`.
+- **Confirmation review of #359 (2026-12-13).** Two more fixes to moving levels:
+  - A level keeps an old price only within its own session. Holds and crosses are cleared when the session
+    changes, so a hold open at the close no longer sends "closed above Ceiling 7,385" the next morning when the
+    map says 7,420.
+  - When the price read on a tick is already past the watched price, that price is kept, so a map re-read landing
+    on the crossing tick cannot hide the cross. Tested at all five re-read offsets.
+  - Also: pushes left queued by a restart are sent if they are from today, and otherwise marked "Not pushed
+    (server restarted)". npm-add refuses `.tgz` names.
 - **Client.**
   - The bell now opens a glass **Alerts sheet** (`client/src/components/AlertsSheet.tsx`). It shows:
     - ALERTS and "Sent 3 of 6 today";
@@ -109,6 +117,58 @@ without a note saying why.
 - the APNs token and a real push;
 - a push in the foreground;
 - the first live alert on Monday, December 14, 2026 (the loop's log in `level_alert_log`, and the card in the sheet).
+
+## 2026-12-12, 10:17 PM ET: notable insider trades on the chart and an AI summary of insider positioning
+
+The owner, Saturday, December 12, 2026, 10:17 PM ET: "insider trades should label person time and date of each
+noteable trade to track then give us an AI output summary of what pos looks like by reading the insider info". On the
+first draft of the rules ("every purchase, plus sales of $1M or more or 10% or more of holdings"): "is A the best fine
+tuned output we can scan for? if not make it better and more defined." For the summary he chose "The app's AI,
+facts-first".
+
+Rule set version 1 (2026-12-12), in `shared/insiderNotableRules.ts`. Set by hand, not fitted to data; every threshold
+has a name and is written out in the card's Details. A trade is one filing's rows with the same code and trade date.
+- `P_ALWAYS`: every open-market purchase (code P) is notable. Tags: "officer purchase" (CEO, CFO, COO, President,
+  Chair; not Vice President or Vice Chair) or "director purchase"; `P_CLUSTER` "cluster" (3 or more different insiders
+  with purchases at most 30 calendar days apart); `P_ADDS_PCT_MIN` "adds X% to holdings" (at least 10% of the shares
+  owned before: the filer's full holding after the trade over every ownership line in Table I, traded or not (the
+  filing-end total less the filing's later rows, so a filing with trades on several days gives each its own), minus
+  the shares purchased; no % and no "first holding" when the full holding is not known);
+  `P_FIRST_LOOKBACK_MONTHS` "first purchase in N months" (no other purchase by the insider in the 12 months before,
+  N the months the filings read reach back, at least 3); `P_VALUE_TAG_MIN_USD` "$X" from $100K.
+- A sale (code S) is notable only when `S_NOT_PLANNED` (the filing's 10b5-1 box is not checked; a filing without the
+  box counts as not planned) and `S_NOT_EXERCISE` (no same-day exercise, code M or X, by the same filer covering the
+  shares sold) hold, and at least one of: `S_VALUE_MIN_USD` $1M or more; `S_PCT_OF_HOLDINGS_MIN` 20% or more of the
+  shares owned before; `S_OFFICER_VALUE_MIN_USD` an officer and $250K or more; `S_CLUSTER` 3 or more different insiders
+  with discretionary sales within 30 days. Tags: "discretionary", "sold X% of holdings", "officer sale", "cluster".
+- Planned and exercise-and-sale sales are not notable and still count in the totals; one quiet chip gives the sales left
+  out with n ("left out: 2 planned (n=3)"). A sale on a filing without the 10b5-1 box (before April 1, 2023) counts as
+  not planned and is tagged "10b5-1 box not on filing". Codes A, M, F, G and the rest are never notable.
+- One unit on the face: trades (one filing's rows with the same code and trade date). The headline, the Notable line,
+  the chip and the fact summary all count trades, n being the trades with a price; rows are in Details only.
+- The time shown is the SEC acceptance time of the filing (`acceptanceDateTime`, Eastern), labelled "filed 4:12 PM ET
+  Dec 9, 2026"; Form 4 gives no time of day for the trade.
+
+On the card: "Last 12 months: 5 purchases ($2.4M, n=5) · 3 sales ($38.0M, n=3)" and "Notable: 5 purchases (1 officer),
+1 discretionary sale (n=6)" on the face, at most 35 words in the worst state (the last filing date moved to Details),
+the summary in its own block (`data-card="chart-insiders-summary"`, its own budget of 70 words, open by default),
+a "Notable trades" table in Details. On the chart: a label beside each notable marker ("Rivera D. · CEO · Dec 5 · S";
+on phones "DR · Dec 5"; the year added outside the current one), stacked so none overlap or cover the price axis or the
+level tags, with a thin leader line when a label sits away from its marker; labels with no room are listed in Details.
+Markers are stacked by collision, so markers on neighbouring candles never overlap, and the price scale leaves room for them.
+
+The summary: a fact list and a fixed-rule fact summary first (`shared/insiderSummary.ts`), always shown when there is
+no checked AI text. The AI is the app's own (`server/insiderSummaryAi.ts`: ANTHROPIC_API_KEY with the model Edge Lab
+uses, else OPENAI_API_KEY), given the facts as JSON only; its text is rejected (the fact summary shows, the reason in
+Details and the server log) unless it passes the house-word and no-advice checks, every number is in the facts, it is
+2 or 3 sentences, at most 90 words (55 that hold a letter), and has no links; numbers are matched by kind (dollars,
+percentages, years, counts) and number words it cannot read are rejected. One call per ticker per facts hash, kept 24
+hours in SQLite; a transient failure (rate limited, timed out, HTTP 5xx, network) is tried again after 15 minutes, then
+30, then hourly; an authentication failure or a rejected text is kept 24 hours; failures are shown by class only. At
+most 30 calls an hour app-wide, retries included. No key: "Fact summary". The sample edition never calls the AI.
+
+Checkable only live: the AI summary on a real ticker once the SEC contact is set (Railway has the AI key for Edge Lab);
+whether the acceptance times read from SEC match the filing index pages for a few filings.
 
 ## 2026-12-12, 9:45 PM ET: open items and the order from here
 

@@ -17,6 +17,8 @@
 //   ok             every filing in the window was read
 //   reading        the read is still running (the page asks again)
 import { fullDate } from "./fullDate";
+import type { NotableRead } from "./insiderNotable";
+import type { InsiderSummaryView } from "./insiderSummary";
 
 export type InsiderState = "ok" | "partial" | "none" | "not_filer" | "not_read" | "not_connected" | "reading";
 
@@ -60,12 +62,19 @@ export interface InsiderTrade {
   /** When the 4/A replaced an original: that original's accession and filing date. */
   amends: { accession: string | null; filedDate: string | null } | null;
   filedDate: string;
+  /** SEC acceptance time of the filing (Eastern wall clock "YYYY-MM-DDTHH:MM:SS", shared/insiderNotable.ts parseAcceptance); not the trade time. */
+  acceptedAt?: string | null;
   tradeDate: string;
   owner: string;
   ownerCik: string | null;
   role: string;
   /** True when one of the reporting owners is a 10% owner. */
   tenPct: boolean;
+  /** The filing's relationship flags (reportingOwnerRelationship): any reporting owner a director, an officer. */
+  isDirector?: boolean;
+  isOfficer?: boolean;
+  /** Shares of this security owned after this row, over every ownership line in Table I (the filing-end total less later rows); null when not known. */
+  holdingAfter?: number | null;
   security: string;
   code: string;
   codeLabel: string;
@@ -153,6 +162,11 @@ export interface InsiderResponse {
   footnotes: InsiderFootnote[];
   amendments: InsiderAmendment[];
   totals: { P: InsiderTotals; S: InsiderTotals };
+  /**
+   * The same in trades, the face's unit (one filing's rows with the same code and trade date are one trade: a sale
+   * filled at six prices is one sale): count = trades, n = trades with a price. Rows stay in Details.
+   */
+  tradeTotals?: { P: InsiderTotals; S: InsiderTotals };
   /** Rows per code, every code in the window. */
   byCode: Record<string, number>;
   plan: InsiderPlanShare;
@@ -167,12 +181,29 @@ export interface InsiderResponse {
    * could not be read. The headline then opens "Since <date>:" and the totals are for that span.
    */
   coverage?: { from: string; note: string } | null;
+  /** Notable trades under the hand-set rule set (shared/insiderNotable.ts), for ok and partial reads. */
+  notable?: NotableRead | null;
+  /** The fact summary and the AI summary state (shared/insiderSummary.ts), for ok and partial reads. */
+  summary?: InsiderSummaryView | null;
 }
 
 /** A trade's dollar value: shares x price, or null (n/a) when either is missing or the price is zero. */
 export function tradeValue(shares: number | null | undefined, price: number | null | undefined): number | null {
   if (shares == null || price == null || !Number.isFinite(shares) || !Number.isFinite(price) || price <= 0 || shares <= 0) return null;
   return shares * price;
+}
+
+/** Totals in trades: one filing's rows with the same code and trade date are one trade; n = trades with a price. */
+export function tradeTotalsFor(trades: InsiderTrade[], code: "P" | "S"): InsiderTotals {
+  const by = new Map<string, InsiderTrade[]>();
+  for (const t of trades) if (t.code === code) { const k = `${t.accession}|${t.tradeDate}`; by.set(k, [...(by.get(k) ?? []), t]); }
+  let shares = 0, value = 0, n = 0, unpriced = 0;
+  for (const rows of by.values()) {
+    for (const t of rows) if (t.shares != null && Number.isFinite(t.shares)) shares += t.shares;
+    const priced = rows.filter((t) => t.value != null);
+    if (priced.length) { value += priced.reduce((s, t) => s + (t.value as number), 0); n++; } else unpriced++;
+  }
+  return { count: by.size, shares, value: n > 0 ? value : null, n, unpriced };
 }
 
 export function totalsFor(trades: InsiderTrade[], code: "P" | "S"): InsiderTotals {
@@ -249,8 +280,11 @@ function totalText(t: InsiderTotals, one: string, many: string): string {
 
 // ── The card's text ────────────────────────────────────────────────────────
 
-/** The headline read. "Last 12 months: 3 purchases ($1.2M, n=3) · 14 sales ($48.6M, n=14) · last filed Dec 9, 2026". */
-export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "reason" | "months" | "totals" | "lastFiled" | "progress"> & { coverage?: InsiderResponse["coverage"] }): string {
+/**
+ * The headline read, in trades (the Notable line's unit): "Last 12 months: 3 purchases ($1.2M, n=3) · 14 sales
+ * ($48.6M, n=14)". The last filing date is in Details. Without trade totals (an older reply) the row totals stand in.
+ */
+export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "reason" | "months" | "totals" | "lastFiled" | "progress"> & { coverage?: InsiderResponse["coverage"]; tradeTotals?: InsiderResponse["tradeTotals"] }): string {
   switch (r.state) {
     case "not_connected": return INSIDER_NOT_CONNECTED;
     case "not_filer": return `${r.symbol}: not a US filer, so no insider filings${r.reason ? ` (${shortNotFiler(r.reason)})` : ""}`;
@@ -258,10 +292,10 @@ export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "r
     case "reading": return r.progress && r.progress.total > 0 ? `Reading SEC filings: ${r.progress.done} of ${r.progress.total}` : "Reading SEC filings";
     case "none": return `Last ${r.months} months: no Form 4 filings`;
     default: {
-      const last = r.lastFiled ? ` · last filed ${fullDate(r.lastFiled)}` : "";
       // A read that does not cover the whole window says how far back it does cover, never "Last 12 months".
       const span = r.coverage ? `Since ${fullDate(r.coverage.from)}` : `Last ${r.months} months`;
-      return `${span}: ${totalText(r.totals.P, "purchase", "purchases")} · ${totalText(r.totals.S, "sale", "sales")}${last}`;
+      const t = r.tradeTotals ?? r.totals;
+      return `${span}: ${totalText(t.P, "purchase", "purchases")} · ${totalText(t.S, "sale", "sales")}`;
     }
   }
 }
@@ -291,7 +325,7 @@ function shortNotFiler(reason: string): string {
 export function insiderStateChip(r: Pick<InsiderResponse, "state" | "filingsInWindow" | "filingsRead" | "failed" | "capped"> & { coverage?: InsiderResponse["coverage"] }): { text: string; tone: "quiet" | "warn" } {
   switch (r.state) {
     case "ok": return r.capped ? { text: `newest ${r.capped.read} of ${r.capped.total} filings read`, tone: "warn" } : { text: `${plural(r.filingsRead, "filing", "filings")} read`, tone: "quiet" };
-    case "partial": return r.failed.length ? { text: `partial: ${r.failed.length} of ${r.filingsInWindow} not parsed`, tone: "warn" } : { text: "partial: older list not read", tone: "warn" };
+    case "partial": return r.failed.length ? { text: `partial: ${r.failed.length} of ${r.filingsInWindow} unparsed`, tone: "warn" } : { text: "partial: older list not read", tone: "warn" };
     case "none": return { text: "none in window", tone: "quiet" };
     case "not_filer": return { text: "not a filer", tone: "quiet" };
     case "not_read": return { text: "not read", tone: "warn" };
@@ -341,8 +375,10 @@ export function insiderDetailLines(r: InsiderResponse): string[] {
   if (["ok", "partial", "none"].includes(r.state)) {
     out.push(`Window: trades dated ${fullDate(r.windowStart)} to today (Eastern), last ${r.months} months. Insiders have 2 business days to file, so each row shows the trade date and the filing date.`);
     if (r.coverage) out.push(`Coverage: the rows and totals cover trades dated ${fullDate(r.coverage.from)} to today only, not the whole window: ${r.coverage.note}.`);
+    if (r.lastFiled) out.push(`Last filed: ${fullDate(r.lastFiled)}.`);
     out.push(totalsLine("Purchases", "P", r.totals.P));
     out.push(totalsLine("Sales", "S", r.totals.S));
+    if (r.tradeTotals) out.push(`In trades, the card's unit (one filing's rows with the same code and trade date are one trade): ${plural(r.tradeTotals.P.count, "purchase", "purchases")} (${compactUsd(r.tradeTotals.P.value)}, n=${r.tradeTotals.P.n}) and ${plural(r.tradeTotals.S.count, "sale", "sales")} (${compactUsd(r.tradeTotals.S.value)}, n=${r.tradeTotals.S.n}), n being the trades with a price.`);
     const other = Object.entries(r.byCode).filter(([c]) => c !== "P" && c !== "S").sort((a, b) => b[1] - a[1]);
     if (other.length) out.push(`Other codes in the window: ${other.map(([c, n]) => `${codeLabel(c)} (${c}) ${plural(n, "row", "rows")}`).join("; ")}. These are not purchases or sales and are not in the totals.`);
     if (r.plan.sales) out.push(`Rule 10b5-1: ${r.plan.checked} of ${r.plan.sales} sales on filings with the box checked, ${r.plan.unchecked} not checked, ${r.plan.notStated} on filings without the box (not stated).`);

@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { etDate } from "../shared/exchangeCalendar";
-import { countByCode, planShare, sortRows, totalsFor, windowStartFor, type InsiderResponse } from "../shared/insiders";
+import { countByCode, planShare, sortRows, totalsFor, tradeTotalsFor, windowStartFor, type InsiderResponse } from "../shared/insiders";
 import { createInsiderReader, memoryStore, SecRateLimiter, type FetchLike } from "./secEdgar";
 
 type Months = 12 | 24;
@@ -39,14 +39,14 @@ const shift = (iso: string | null, days: number) => (iso ? new Date(Date.parse(`
 export function shiftSample(r: InsiderResponse, nowMs: number): InsiderResponse {
   const days = Math.max(0, Math.floor((nowMs - FIXTURE_TODAY_MS) / (7 * 86_400_000)) * 7);
   const windowStart = windowStartFor(etDate(nowMs), r.months);
-  const trades = r.trades.map((t) => ({ ...t, tradeDate: shift(t.tradeDate, days)!, filedDate: shift(t.filedDate, days)!, amends: t.amends ? { ...t.amends, filedDate: shift(t.amends.filedDate, days) } : null })).filter((t) => t.tradeDate >= windowStart);
+  const trades = r.trades.map((t) => ({ ...t, tradeDate: shift(t.tradeDate, days)!, filedDate: shift(t.filedDate, days)!, acceptedAt: t.acceptedAt ? `${shift(t.acceptedAt.slice(0, 10), days)}${t.acceptedAt.slice(10)}` : null, amends: t.amends ? { ...t.amends, filedDate: shift(t.amends.filedDate, days) } : null })).filter((t) => t.tradeDate >= windowStart);
   const keep = new Set(trades.map((t) => t.accession));
   return {
     ...r, windowStart, trades: sortRows(trades),
     derivatives: r.derivatives.map((d) => ({ ...d, tradeDate: shift(d.tradeDate, days), filedDate: shift(d.filedDate, days)! })).filter((d) => !d.tradeDate || d.tradeDate >= windowStart),
     footnotes: r.footnotes.filter((f) => keep.has(f.accession)).map((f) => ({ ...f, filedDate: shift(f.filedDate, days)! })),
     amendments: r.amendments.map((a) => ({ ...a, filedDate: shift(a.filedDate, days)!, replacesFiled: shift(a.replacesFiled, days) })).filter((a) => keep.has(a.accession) || a.filedDate >= windowStart),
-    totals: { P: totalsFor(trades, "P"), S: totalsFor(trades, "S") }, byCode: countByCode(trades), plan: planShare(trades),
+    totals: { P: totalsFor(trades, "P"), S: totalsFor(trades, "S") }, tradeTotals: { P: tradeTotalsFor(trades, "P"), S: tradeTotalsFor(trades, "S") }, byCode: countByCode(trades), plan: planShare(trades),
     lastFiled: shift(r.lastFiled, days), readAtMs: nowMs, sample: true,
     issuer: r.issuer ? { ...r.issuer, name: `${r.issuer.name}, a sample fixture` } : null,
   };

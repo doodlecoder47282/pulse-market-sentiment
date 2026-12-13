@@ -36,8 +36,10 @@
 //                   open: inside its card and the screen, its last column reachable; SCAN_OUT/27-outlook-*.
 //   Part C4 (gate)  Chart: the insider filings card (SEC Form 4) at 390 px with its Details closed, in every state
 //                   (not a filer, the sample read, partial, not read, not connected), its rows table inside the card
-//                   and the screen, 44 px controls, Copy for AI, the 1-year chart's markers and their tooltip;
-//                   SCAN_OUT/29-chart-insiders-*.
+//                   and the screen, 44 px controls, Copy for AI, the 1-year chart's markers and their tooltip; the
+//                   notable line, the summary block on its own budget of 70 words, the notable trades table, and the
+//                   notable-trade labels beside their markers at 390 and 1232 px with no two labels overlapping and
+//                   none over the price axis; SCAN_OUT/29-chart-insiders-*.
 //   Part D (gate)   The Models opening re-read card (owner, 2026-12-12) at 390 px with its Details closed: at most
 //                   CARD_WORD_BUDGET words in every state (the sample reply as served, then each state from the demo
 //                   edition's fixed examples, /api/models/opening-read?demoState=), the chart showing the re-read's
@@ -1354,7 +1356,14 @@ function insiderFixture(kind) {
         d.reason = "3 of 148 filings could not be read or parsed";
         d.readAtMs = Date.now() - 26 * 3600_000;
         d.totals = { P: { count: 13, shares: 1840000, value: 1.23e9, n: 12, unpriced: 1 }, S: { count: 114, shares: 2410000, value: 4.86e8, n: 114, unpriced: 0 } };
+        d.tradeTotals = d.totals;
         d.plan = { sales: 114, checked: 97, unchecked: 15, notStated: 2 };
+        // The longest notable line and "left out" chip, and the longest AI text the server's check lets through
+        // (at most 55 words that hold a letter), shown under the AI chip: the summary block's worst case.
+        if (d.notable) {
+          d.notable = { ...d.notable, counts: { purchases: 12, officerPurchases: 3, directorPurchases: 9, sales: 9 }, saleTrades: { total: 114, planned: 97, exercise: 8, discretionary: 9 } };
+        }
+        if (d.summary) d.summary = { ...d.summary, ai: { state: "ok", text: INS_AI_WORST, reason: null, provider: "anthropic", model: "fixture", atMs: Date.now() } };
         INS.applied = true;
       } else if (kind === "not-connected") INS.applied = true;
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
@@ -1362,6 +1371,10 @@ function insiderFixture(kind) {
   };
 }
 const INS_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|take|takes|taking|will)\b/i;
+// A faithful AI summary of the worst fixture's figures, under the 55 letter-words server/insiderSummaryAi.ts lets through.
+const INS_AI_WORST = "Insiders look mixed over a partial read: 12 notable purchases, 3 of them by officers, sit beside 9 notable discretionary sales. Of 114 sales, 97 were planned under Rule 10b5-1 and 8 were paired with a same-day exercise, so most of the sales were not discretionary.";
+const INS_SUMMARY_BUDGET = 70;
+const INS_FACE_TARGET = 35;
 async function insiderCard(vp, tag, { symbol = null, fixture = null, extra = false } = {}) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
@@ -1382,20 +1395,54 @@ async function insiderCard(vp, tag, { symbol = null, fixture = null, extra = fal
       const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof x.checkVisibility !== "function" || x.checkVisibility({ visibilityProperty: true })); };
       const parts = [];
       const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      // Each marked card on its own words: the summary block ([data-card="chart-insiders-summary"]) has its own budget.
+      const sum = el.querySelector('[data-card="chart-insiders-summary"]');
+      const sparts = [];
       for (let n = tw.nextNode(); n; n = tw.nextNode()) {
         const e = n.parentElement;
         if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]') || !shown(e)) continue;
+        if (e.closest("[data-card]") !== el) { if (sum && sum.contains(e)) sparts.push(n.textContent); continue; }
         parts.push(n.textContent);
       }
+      const summary = sum ? { text: sparts.join(" ").replace(/\s+/g, " ").trim(), chip: (sum.querySelector('[data-testid="insider-summary-chip"]')?.textContent || "").trim(), ai: sum.getAttribute("data-ai"), aiState: sum.getAttribute("data-ai-state"), open: sum.getAttribute("data-open"), toggle: Math.round(sum.querySelector('[data-testid="insider-summary-toggle"]')?.getBoundingClientRect().height || 0), right: Math.round(sum.getBoundingClientRect().right) } : null;
+      const notable = (el.querySelector('[data-testid="insider-notable-line"]')?.textContent || "").trim();
       // 44 px on a phone (the owner's rule); from 1024 px the house floor for every control is 24 px (index.css).
       const floor = innerWidth < 1024 ? 44 : 24;
       const small = Array.from(el.querySelectorAll("button, a")).filter(shown).map((x) => ({ t: (x.textContent || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < floor);
       const r = el.getBoundingClientRect();
-      return { text: parts.join(" ").replace(/\s+/g, " ").trim(), state: el.getAttribute("data-state"), detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length, small, right: r.right, vw: innerWidth, overflowX: document.documentElement.scrollWidth - innerWidth };
+      return { text: parts.join(" ").replace(/\s+/g, " ").trim(), summary, notable, state: el.getAttribute("data-state"), detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length, small, right: r.right, vw: innerWidth, overflowX: document.documentElement.scrollWidth - innerWidth };
     });
     Object.assign(out, m, { words: wordCount(m.text), tokens: tokenCount(m.text), applied: fixture ? INS.applied : null });
+    if (m.summary) out.summary = { ...m.summary, words: wordCount(m.summary.text) };
     await card.scrollIntoViewIfNeeded().catch(() => {});
     await card.screenshot({ path: `${OUT}/29-chart-insiders-${vp.width}${tag}.png` }).catch(() => {});
+    if (extra) {
+      // The chart on one year first (so the Details below are read and shot after the labels are laid out): insider
+      // markers drawn, none overlapping; at 1232 px the newest is hovered for its tooltip.
+      await p.locator('[data-testid="tf-1Y"]').click({ timeout: 10000 });
+      const lw = p.locator('[data-chart-engine="lightweight"]').first();
+      await lw.waitFor({ timeout: 30000 });
+      await p.waitForFunction(() => Number(document.querySelector('[data-chart-engine="lightweight"]')?.getAttribute("data-insider-markers") || 0) > 0, null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(1200);
+      out.markers = Number(await lw.getAttribute("data-insider-markers").catch(() => 0)) || 0;
+      await p.waitForFunction(() => Number(document.querySelector('[data-chart-engine="lightweight"]')?.getAttribute("data-insider-labels") || 0) > 0, null, { timeout: 15000 }).catch(() => {});
+      out.labels = await lw.evaluate((el) => {
+        let boxes = [], marks = [];
+        try { boxes = JSON.parse(el.getAttribute("data-insider-label-boxes") || "[]"); } catch { boxes = []; }
+        try { marks = JSON.parse(el.getAttribute("data-insider-marker-boxes") || "[]"); } catch { marks = []; }
+        return { marks, placed: Number(el.getAttribute("data-insider-labels") || 0), dropped: Number(el.getAttribute("data-insider-labels-dropped") || 0), pane: Number(el.getAttribute("data-insider-pane-width") || 0), paneH: Number(el.getAttribute("data-insider-pane-height") || 0), mode: el.getAttribute("data-insider-label-mode"), boxes };
+      }).catch(() => null);
+      out.legend = await p.locator('[data-testid="insider-marker-legend"]').innerText().catch(() => "");
+      await lw.scrollIntoViewIfNeeded().catch(() => {});
+      if (vp.width >= 1024) {
+        await p.waitForFunction(() => (document.querySelector('[data-chart-engine="lightweight"] .bc-chart')?.getAttribute("data-insider-last-x") || "") !== "", null, { timeout: 15000 }).catch(() => {});
+        const pos = await lw.evaluate((el) => { const c = el.querySelector(".bc-chart"); const r = c.getBoundingClientRect(); return { x: r.left + Number(c.getAttribute("data-insider-last-x") || -1), y: r.top + r.height * 0.4, ok: c.getAttribute("data-insider-last-x") !== "" }; });
+        if (pos.ok) { await p.mouse.move(pos.x - 30, pos.y); await p.waitForTimeout(200); await p.mouse.move(pos.x, pos.y, { steps: 4 }); await p.waitForTimeout(800); }
+        out.hoverAt = pos;
+        out.tooltip = await p.locator('[data-testid="insider-marker-tooltip"]').innerText().catch(() => "");
+      }
+      await lw.screenshot({ path: `${OUT}/29-chart-insiders-${vp.width}${tag}-markers.png` }).catch(() => {});
+    }
     if (extra && vp.width === 390) {
       // Copy for AI, before anything is opened.
       const btn = p.locator('[data-testid="ai-context-copy-chart"]').first();
@@ -1415,8 +1462,13 @@ async function insiderCard(vp, tag, { symbol = null, fixture = null, extra = fal
         const toggle = el.querySelector('[data-testid="card-details-toggle-chart-insiders"]').getBoundingClientRect().height;
         const links = Array.from(el.querySelectorAll('[data-testid="insider-row-link"]')).map((a) => Math.round(a.getBoundingClientRect().height));
         const rows = el.querySelectorAll('[data-testid="insider-row"]').length;
-        return { boxLeft: Math.round(b.left), boxRight: Math.round(b.right), cardRight: Math.round(c.right), vw: innerWidth, ...before, lastLeft: Math.round(last.left), lastRight: Math.round(last.right), lastText: ths[ths.length - 1].textContent, toggle: Math.round(toggle), links, rows, overflowX: document.documentElement.scrollWidth - innerWidth };
+        const nb = el.querySelector('[data-testid="insider-notable-box"]');
+        const nr = nb ? nb.getBoundingClientRect() : null;
+        const notableT = nb ? { rows: el.querySelectorAll('[data-testid="insider-notable-row"]').length, left: Math.round(nr.left), right: Math.round(nr.right), heads: Array.from(nb.querySelectorAll("th")).map((x) => x.textContent), filed: (nb.querySelector('[data-testid="insider-notable-row"] td:nth-child(4)')?.textContent || "") } : null;
+        return { notableT, boxLeft: Math.round(b.left), boxRight: Math.round(b.right), cardRight: Math.round(c.right), vw: innerWidth, ...before, lastLeft: Math.round(last.left), lastRight: Math.round(last.right), lastText: ths[ths.length - 1].textContent, toggle: Math.round(toggle), links, rows, overflowX: document.documentElement.scrollWidth - innerWidth };
       });
+      // Labels the chart had no room for are listed in Details.
+      out.droppedLine = await card.evaluate((el) => Array.from(el.querySelectorAll('[data-testid="insider-detail-lines"] li')).map((li) => li.textContent || "").find((t) => /not labelled on the chart for lack of room/.test(t)) || "").catch(() => "");
       await p.evaluate(() => { const box = document.querySelector('[data-testid="insider-table-box"]'); if (box) box.scrollLeft = 0; });
       await card.screenshot({ path: `${OUT}/29-chart-insiders-${vp.width}${tag}-details.png` }).catch(() => {});
       await p.locator('[data-testid="card-details-toggle-chart-insiders"]').click({ timeout: 5000 }).catch(() => {});
@@ -1425,25 +1477,6 @@ async function insiderCard(vp, tag, { symbol = null, fixture = null, extra = fal
       await p.waitForFunction(() => /^Last 24 months/.test(document.querySelector('[data-testid="insider-headline"]')?.textContent || ""), null, { timeout: 20000 }).catch(() => {});
       out.months24 = await p.locator('[data-testid="insider-headline"]').innerText().catch(() => "");
       await p.locator('[data-testid="insider-months-toggle"]').click({ timeout: 5000 }).catch(() => {});
-    }
-    if (extra) {
-      // The chart on one year: insider markers drawn; at 1232 px the newest is hovered for its tooltip.
-      await p.locator('[data-testid="tf-1Y"]').click({ timeout: 10000 });
-      const lw = p.locator('[data-chart-engine="lightweight"]').first();
-      await lw.waitFor({ timeout: 30000 });
-      await p.waitForFunction(() => Number(document.querySelector('[data-chart-engine="lightweight"]')?.getAttribute("data-insider-markers") || 0) > 0, null, { timeout: 30000 }).catch(() => {});
-      await p.waitForTimeout(1200);
-      out.markers = Number(await lw.getAttribute("data-insider-markers").catch(() => 0)) || 0;
-      out.legend = await p.locator('[data-testid="insider-marker-legend"]').innerText().catch(() => "");
-      await lw.scrollIntoViewIfNeeded().catch(() => {});
-      if (vp.width >= 1024) {
-        await p.waitForFunction(() => (document.querySelector('[data-chart-engine="lightweight"] .bc-chart')?.getAttribute("data-insider-last-x") || "") !== "", null, { timeout: 15000 }).catch(() => {});
-        const pos = await lw.evaluate((el) => { const c = el.querySelector(".bc-chart"); const r = c.getBoundingClientRect(); return { x: r.left + Number(c.getAttribute("data-insider-last-x") || -1), y: r.top + r.height * 0.4, ok: c.getAttribute("data-insider-last-x") !== "" }; });
-        if (pos.ok) { await p.mouse.move(pos.x - 30, pos.y); await p.waitForTimeout(200); await p.mouse.move(pos.x, pos.y, { steps: 4 }); await p.waitForTimeout(800); }
-        out.hoverAt = pos;
-        out.tooltip = await p.locator('[data-testid="insider-marker-tooltip"]').innerText().catch(() => "");
-      }
-      await lw.screenshot({ path: `${OUT}/29-chart-insiders-${vp.width}${tag}-markers.png` }).catch(() => {});
     }
   } catch (e) {
     out.error = String((e && e.message) || e).split("\n")[0];
@@ -1457,7 +1490,7 @@ if (PARTS.has("C4")) try {
   const runs = [
     [{ width: 390, height: 844 }, "", {}, (r) => r.state === "not_filer" && /not a US filer/.test(r.text)],
     [{ width: 390, height: 844 }, "-nvda", { symbol: "NVDA", extra: true }, (r) => (r.state === "ok" || r.state === "partial") && /Last 12 months: \d+ purchases? \(.*n=\d+\) · \d+ sales? \(.*n=\d+\)/.test(r.text)],
-    [{ width: 390, height: 844 }, "-worst-partial", { symbol: "NVDA", fixture: insiderFixture("partial") }, (r) => r.state === "partial" && r.applied && /partial: 3 of 148 not parsed/.test(r.text)],
+    [{ width: 390, height: 844 }, "-worst-partial", { symbol: "NVDA", fixture: insiderFixture("partial") }, (r) => r.state === "partial" && r.applied && /partial: 3 of 148 unparsed/.test(r.text)],
     [{ width: 390, height: 844 }, "-worst-failed", { symbol: "NVDA", fixture: insiderFixture("failed") }, (r) => r.state === "not_read" && r.applied && /not read/.test(r.text) && !/no Form 4/.test(r.text)],
     [{ width: 390, height: 844 }, "-not-connected", { symbol: "NVDA", fixture: insiderFixture("not-connected") }, (r) => r.state === "not_connected" && r.applied && r.text.includes("SEC contact not set; insider filings not read")],
     [{ width: 1232, height: 800 }, "-nvda", { symbol: "NVDA", extra: true }, (r) => r.state === "ok" || r.state === "partial"],
@@ -1467,12 +1500,64 @@ if (PARTS.has("C4")) try {
     insRows.push({ ...r, text: (r.text || "").slice(0, 400) });
     const gate = vp.width === 390;
     const ok = !r.error && r.words <= CARD_WORD_BUDGET && r.detailsOpen === 0 && (r.overflowX ?? 1) <= 0 && r.small?.length === 0 && stateOk(r);
+    // The face's own target, under the shared 40 (review of #361): at most INS_FACE_TARGET words in the worst state.
+    if (tag === "-worst-partial") {
+      const okF = (r.words ?? 99) <= INS_FACE_TARGET;
+      console.log(`${okF ? "PASS" : "FAIL"} chart insider face target at ${vp.width}px${tag}: ${r.words ?? "?"} words, target ${INS_FACE_TARGET}`);
+      if (gate && !okF) failed = true;
+    }
     console.log(`${ok ? "PASS" : gate ? "FAIL" : "INFO"} chart insider card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET}, Details closed: ${r.words ?? "?"} words ${r.tokens ?? "?"} tokens, headroom ${CARD_WORD_BUDGET - (r.words ?? 0)}, state ${r.state ?? "?"}${opts.fixture ? `, fixture applied ${r.applied}` : ""}, under 44 px ${JSON.stringify(r.small ?? [])}, overflowX ${r.overflowX ?? "?"}${r.error ? `, error ${r.error}` : ""}`);
     console.log(`  [chart-insiders] ${(r.text || "").slice(0, 300)}`);
     if (gate && !ok) failed = true;
+    if (r.summary || (opts.symbol && (r.state === "ok" || r.state === "partial"))) {
+      const sm = r.summary;
+      const wantAi = opts.fixture && r.applied && r.state === "partial";
+      const okS = !!sm && sm.words <= INS_SUMMARY_BUDGET && sm.open === "1" && sm.toggle >= 44 && sm.right <= (r.vw ?? 9999) + 1 && /^Notable: (none|\d+)/.test(r.notable || "")
+        && (wantAi ? sm.ai === "1" && sm.chip === "AI summary · from the filings · not advice" : sm.chip === "Fact summary" || sm.chip === "AI summary · from the filings · not advice")
+        && !INS_BANNED.test((sm.text || "").replace(/^AI summary · from the filings · not advice/, ""));
+      console.log(`${okS ? "PASS" : gate ? "FAIL" : "INFO"} chart insider summary block at ${vp.width}px${tag}, own budget ${INS_SUMMARY_BUDGET}: ${sm ? `${sm.words} words (headroom ${INS_SUMMARY_BUDGET - sm.words}), chip "${sm.chip}", AI state ${sm.aiState}, open ${sm.open}, toggle ${sm.toggle}px` : "missing"}; notable line "${r.notable || ""}"`);
+      if (sm) console.log(`  [chart-insiders-summary] ${(sm.text || "").slice(0, 400)}`);
+      if (gate && !okS) failed = true;
+    }
+    if (r.labels) {
+      // No two markers overlap (stacked by collision, not by candle).
+      const mk = r.labels.marks || [];
+      const mPairs = [];
+      for (let i = 0; i < mk.length; i++) for (let j = i + 1; j < mk.length; j++) {
+        const a = mk[i], c = mk[j];
+        if (Math.hypot(a.x - c.x, a.y - c.y) < a.r + c.r - 0.5) mPairs.push(`${a.code}@${Math.round(a.x)},${Math.round(a.y)} x ${c.code}@${Math.round(c.x)},${Math.round(c.y)}`);
+      }
+      const okMk = mk.length > 0 && mPairs.length === 0;
+      console.log(`${okMk ? "PASS" : "FAIL"} chart insider markers do not overlap at ${vp.width}px: ${mk.length} markers in the plot, overlapping pairs ${JSON.stringify(mPairs.slice(0, 6))}`);
+      if (!okMk) failed = true;
+    }
+    if (r.labels && r.droppedLine != null && vp.width === 390) {
+      const n = r.labels.dropped;
+      const listed = r.droppedLine ? r.droppedLine.replace(/^.*listed here instead: /, "").replace(/\.$/, "").split("; ").filter(Boolean).length : 0;
+      const okD = listed === n;
+      console.log(`${okD ? "PASS" : "FAIL"} chart insider dropped labels in Details at ${vp.width}px: ${n} dropped on the chart, ${listed} listed in Details${r.droppedLine ? `: "${r.droppedLine.slice(0, 200)}"` : ""}`);
+      if (!okD) failed = true;
+    }
+    if (r.labels) {
+      const L = r.labels, bx = L.boxes || [];
+      const pairs = [];
+      for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) {
+        const a = bx[i], c = bx[j];
+        if (a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h) pairs.push(`${a.key} x ${c.key}`);
+      }
+      const outside = bx.filter((b) => b.x < 0 || b.y < 0 || b.x + b.w > L.pane + 0.5 || (L.paneH && b.y + b.h > L.paneH + 0.5)).map((b) => b.key);
+      const wantMode = vp.width < 640 ? "short" : "wide";
+      const okL = L.placed > 0 && L.placed === bx.length && pairs.length === 0 && outside.length === 0 && L.mode === wantMode;
+      console.log(`${okL ? "PASS" : "FAIL"} chart insider notable labels at ${vp.width}px: ${L.placed} drawn (${L.mode}), ${L.dropped} dropped to Details, overlaps ${JSON.stringify(pairs)}, outside the pane (${L.pane}px, price axis to its right) ${JSON.stringify(outside)}: ${bx.map((b) => b.text || b.key).join(" | ").slice(0, 300)}`);
+      if (!okL) failed = true;
+    }
     if (r.table) {
       const t = r.table;
       const okT = t.rows > 0 && t.boxRight <= t.cardRight + 1 && t.cardRight <= t.vw + 1 && t.boxLeft >= 0 && t.lastRight <= t.boxRight + 1 && t.lastLeft >= t.boxLeft - 1 && t.lastText === "Filing" && t.toggle >= 44 && t.links.every((h) => h >= 44) && t.overflowX <= 0;
+      const nt = t.notableT;
+      const okN = !!nt && nt.rows > 0 && nt.left >= 0 && nt.right <= t.cardRight + 1 && nt.heads.join("|") === "Name|Role|Traded|Filed (SEC acceptance)|Code|Shares|Value|Tags" && /^\d{1,2}:\d{2} (AM|PM) ET [A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(nt.filed);
+      console.log(`${okN ? "PASS" : "FAIL"} chart insider notable trades table at ${vp.width}px: ${nt ? `${nt.rows} rows, box ${nt.left}-${nt.right} in card to ${t.cardRight}, columns ${nt.heads.join(", ")}, first filed "${nt.filed}"` : "missing"}`);
+      if (!okN) failed = true;
       console.log(`${okT ? "PASS" : "FAIL"} chart insider table at ${vp.width}px: ${t.rows} rows, box ${t.boxLeft}-${t.boxRight} in card to ${t.cardRight} (screen ${t.vw}), scrolls ${t.scrollWidth}>${t.clientWidth}, last column "${t.lastText}" at ${t.lastLeft}-${t.lastRight} after scrolling, Details toggle ${t.toggle}px, link heights min ${Math.min(...t.links)}px, overflowX ${t.overflowX}`);
       if (!okT) failed = true;
     }
@@ -1485,7 +1570,7 @@ if (PARTS.has("C4")) try {
       const t = r.copy.text || "";
       const body = t.split("\n").filter((l) => !/calls no AI, places no orders/.test(l)).join("\n");
       const bad = body.split("\n").filter((l) => INS_BANNED.test(l));
-      const okC = t.length > 400 && /Tab: Chart\./.test(t) && /## Insider filings \(SEC Form 4\) · NVDA/.test(t) && /Details \(closed on screen\):/.test(t) && /Row: (Sale \(S\)|Purchase \(P\))/.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
+      const okC = t.length > 400 && /Tab: Chart\./.test(t) && /## Insider filings \(SEC Form 4\) · NVDA/.test(t) && /Details \(closed on screen\):/.test(t) && /Row: (Sale \(S\)|Purchase \(P\))/.test(t) && /Notable: Purchase \(P\): .*filed \d{1,2}:\d{2} (AM|PM) ET/.test(t) && /(Fact summary|AI summary \(from the filings, checked against the facts, not advice\)): /.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
       console.log(`${okC ? "PASS" : "FAIL"} chart insider Copy for AI at ${vp.width}px: ${t.length} characters, copied by ${r.copy.path ?? "nothing"} (button reads "${r.copy.label}"), lines with a word the house rule keeps out: ${JSON.stringify(bad.slice(0, 3))}`);
       if (!okC) failed = true;
       writeFileSync(`${OUT}/29-chart-insiders-ai-context.txt`, t);

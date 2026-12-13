@@ -3,8 +3,9 @@
 // derivative rows and footnotes in its one closed Details and in the tab's Copy for AI text. "Purchase" (code P) and
 // "Sale" (code S) are the SEC's code words, the one approved exception to the house words; the other codes are
 // named by what they are. Missing prices are n/a, never $0. States stay apart (shared/insiders.ts).
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
@@ -13,6 +14,9 @@ import {
   compactUsd, fmtPrice, fmtShares, fullUsd, insiderDetailLines, insiderHeadline, insiderStateChip, planChip, shortRole, tradeLine,
   type InsiderResponse,
 } from "@shared/insiders";
+import { leftOutChip, notableDetailLines, notableLine, notableTradeLine, type NotableRead } from "@shared/insiderNotable";
+import { RULE_LINES, RULES_VERSION } from "@shared/insiderNotableRules";
+import { aiStateLine, factLines, summaryShown } from "@shared/insiderSummary";
 
 export function useInsiderFilings(symbol: string, months: 12 | 24) {
   return useQuery<InsiderResponse>({
@@ -20,8 +24,12 @@ export function useInsiderFilings(symbol: string, months: 12 | 24) {
     queryFn: async () => (await apiRequest("GET", `/api/insiders?symbol=${encodeURIComponent(symbol)}&months=${months}`)).json(),
     enabled: !!symbol,
     staleTime: 5 * 60_000,
-    // A read still running asks again in a few seconds; a finished one every 15 minutes (the list's own cache).
-    refetchInterval: (q) => ((q.state.data as InsiderResponse | undefined)?.state === "reading" ? 3_000 : 15 * 60_000),
+    // A read still running (or an AI summary being written) asks again in a few seconds; a finished one every 15
+    // minutes (the list's own cache).
+    refetchInterval: (q) => {
+      const d = q.state.data as InsiderResponse | undefined;
+      return d?.state === "reading" || d?.summary?.ai.state === "writing" ? 3_000 : 15 * 60_000;
+    },
     refetchOnWindowFocus: false,
     retry: 1,
   });
@@ -42,17 +50,46 @@ export function insiderView(symbol: string, months: 12 | 24, data: InsiderRespon
 
 const CHIP = "inline-flex min-h-[24px] items-center rounded border px-1.5 py-0.5 text-[11px]";
 
-export default function InsiderFilingsCard({ symbol, months, onMonths }: { symbol: string; months: 12 | 24; onMonths: (m: 12 | 24) => void }) {
+/** The notable trades that the chart could not label (no room), by key, as the chart reports them. */
+export type DroppedLabels = string[];
+
+/** The rule set, one sentence per named rule (Details and Copy for AI). */
+export const ruleLines = (): string[] => [
+  `Notable-trade rules, version ${RULES_VERSION}: set by hand, not fitted to data; each threshold is named.`,
+  ...RULE_LINES.map((r) => `${r.name} (${r.value}): ${r.text}`),
+];
+
+function droppedLine(n: NotableRead | null | undefined, dropped: DroppedLabels | undefined): string | null {
+  if (!n || !dropped?.length) return null;
+  const by = new Map(n.trades.map((t) => [t.key, t]));
+  const names = dropped.map((k) => by.get(k)).filter((t): t is NonNullable<typeof t> => !!t).map((t) => `${t.label.wide} (traded ${fullDate(t.tradeDate)})`);
+  return names.length ? `Notable trades: not labelled on the chart for lack of room, listed here instead: ${names.join("; ")}.` : null;
+}
+
+export default function InsiderFilingsCard({ symbol, months, onMonths, droppedLabels }: { symbol: string; months: 12 | 24; onMonths: (m: 12 | 24) => void; droppedLabels?: DroppedLabels }) {
+  const [summaryOpen, setSummaryOpen] = useState(true);
   const q = useInsiderFilings(symbol, months);
   const r = insiderView(symbol, months, q.data, q.error, q.isLoading);
   const headline = r ? insiderHeadline(r) : "Reading SEC filings";
   const state = r ? insiderStateChip(r) : { text: "reading", tone: "quiet" as const };
   const plan = r && (r.state === "ok" || r.state === "partial") ? planChip(r.plan) : null;
+  // Notable trades and the summary: only a read that holds filings (ok, partial) has them.
+  const notable = r && (r.state === "ok" || r.state === "partial") ? r.notable ?? null : null;
+  const noteLine = notable ? notableLine(notable, months, r?.coverage?.from ?? null) : null;
+  const leftOut = notable ? leftOutChip(notable) : null;
+  const summary = notable ? r?.summary ?? null : null;
+  const shown = summary ? summaryShown(summary) : null;
   const at = r ? readAtChip(r.readAtMs) : "";
   const amended = r?.amendments.filter((a) => a.replaces).length ?? 0;
   const unidentified = r?.amendments.filter((a) => a.unidentified).length ?? 0;
-  const states = [state.text, plan, amended ? `${amended} amended (4/A)` : null, unidentified ? `${unidentified} amendment original not identified` : null, r?.coverage ? `covers trades from ${fullDate(r.coverage.from)} only` : null, r?.sample ? "sample filings" : null].filter((x): x is string => !!x);
-  const lines = r ? insiderDetailLines(r) : [];
+  const states = [state.text, plan, leftOut ? `sales ${leftOut}` : null, amended ? `${amended} amended (4/A)` : null, unidentified ? `${unidentified} amendment original not identified` : null, r?.coverage ? `covers trades from ${fullDate(r.coverage.from)} only` : null, r?.sample ? "sample filings" : null].filter((x): x is string => !!x);
+  const notableLines = notable ? [
+    ...notableDetailLines(notable, months),
+    droppedLine(notable, droppedLabels),
+    ...(summary ? [aiStateLine(summary), ...factLines(summary.facts)] : []),
+    ...ruleLines(),
+  ].filter((x): x is string => !!x) : [];
+  const lines = r ? [...notableLines, ...insiderDetailLines(r)] : [];
   const rows = r?.trades ?? [];
   return (
     <section className="space-y-2 rounded-xl border border-border/60 bg-card/40 p-3" data-card="chart-insiders" data-testid="insider-card" data-state={r?.state ?? "loading"}>
@@ -62,20 +99,55 @@ export default function InsiderFilingsCard({ symbol, months, onMonths }: { symbo
           type="button"
           onClick={() => onMonths(months === 12 ? 24 : 12)}
           aria-pressed={months === 24}
+          aria-label={months === 12 ? "Show 24 months" : "Show 12 months"}
           data-testid="insider-months-toggle"
           className="inline-flex min-h-[44px] items-center rounded-lg border border-border/40 px-3 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
         >
-          {months === 12 ? "Show 24 months" : "Show 12 months"}
+          {months === 12 ? "24 months" : "12 months"}
         </button>
       </div>
       <p className="break-words text-[13px] leading-snug text-foreground/90" data-testid="insider-headline">
         {headline}
       </p>
+      {noteLine && (
+        <p className="break-words text-[13px] leading-snug text-foreground/90" data-testid="insider-notable-line">{noteLine}</p>
+      )}
+      {/* The summary: its own block with its own word budget (70, tests/ux/phone-layout-scan.mjs Part C4), open by
+          default, closable. The AI text shows only after it passed every check; otherwise the fact summary. */}
+      {summary && shown && (
+        <div
+          className="rounded-lg border border-border/40 bg-background/30 px-2.5 pb-2"
+          data-card="chart-insiders-summary"
+          data-testid="insider-summary"
+          data-ai={shown.ai ? "1" : "0"}
+          data-ai-state={summary.ai.state}
+          data-open={summaryOpen ? "1" : "0"}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className={`${CHIP} ${shown.ai ? "border-sky-500/40 text-sky-200" : "border-border/50 text-muted-foreground"}`} data-testid="insider-summary-chip">{shown.chip}</span>
+            <button
+              type="button"
+              onClick={() => setSummaryOpen((o) => !o)}
+              aria-expanded={summaryOpen}
+              aria-controls="insider-summary-text"
+              data-testid="insider-summary-toggle"
+              className="inline-flex min-h-[44px] items-center gap-1 px-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {summaryOpen ? "Hide" : "Show"}
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${summaryOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          </div>
+          {summaryOpen && (
+            <p id="insider-summary-text" className="break-words text-[13px] leading-snug text-foreground/90" data-testid="insider-summary-text">{shown.text}</p>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5" data-testid="insider-chips">
         {at && <span className="text-[11px] text-muted-foreground" data-testid="insider-read-at">{at}</span>}
         <span className={`${CHIP} ${state.tone === "warn" ? "border-amber-500/40 text-amber-300" : "border-border/50 text-muted-foreground"}`} data-testid="insider-state-chip">{state.text}</span>
-        {plan && <span className={`${CHIP} border-border/50 text-muted-foreground`} data-testid="insider-plan-chip">{plan}</span>}
-        {amended > 0 && <span className={`${CHIP} border-border/50 text-muted-foreground`} data-testid="insider-amended-chip">{amended} amended (4/A)</span>}
+        {/* The 10b5-1 row count and the 4/A count are in Details and Copy for AI; the face keeps the notable read's
+            "left out" chip (planned and exercise-and-sale sales, with n) within its 40 words. */}
+        {leftOut && <span className={`${CHIP} border-border/50 text-muted-foreground`} data-testid="insider-leftout-chip">{leftOut}</span>}
         {r?.sample && <span className={`${CHIP} border-sky-500/40 text-sky-300`} data-testid="insider-sample-chip">sample filings</span>}
       </div>
       <CardDetails
@@ -90,11 +162,47 @@ export default function InsiderFilingsCard({ symbol, months, onMonths }: { symbo
             { label: `Sales (S), last ${months} months`, value: `${r.totals.S.count} rows, ${fmtShares(r.totals.S.shares)} shares, ${compactUsd(r.totals.S.value)}`, n: r.totals.S.n, tag: "rows with a price" },
             ...(r.plan.sales ? [{ label: "Sales on filings with the Rule 10b5-1 box checked", value: `${r.plan.checked} of ${r.plan.sales}`, n: r.plan.sales }] : []),
             ...(r.lastFiled ? [{ label: "Last filed", value: fullDate(r.lastFiled) }] : []),
+            ...(noteLine ? [{ label: `Notable trades (rule set ${RULES_VERSION})`, value: noteLine.replace(/^Notable: /, ""), n: (notable?.counts.purchases ?? 0) + (notable?.counts.sales ?? 0) }] : []),
           ] : [],
         }}
-        aiExtra={[...lines, ...rows.map((t) => `Row: ${tradeLine(t)}`)]}
+        aiExtra={[
+          ...(summary && shown ? [`${shown.ai ? "AI summary (from the filings, checked against the facts, not advice)" : "Fact summary"}: ${shown.text}`] : []),
+          ...(notable?.trades ?? []).map((t) => `Notable: ${notableTradeLine(t)}`),
+          ...lines,
+          ...rows.map((t) => `Row: ${tradeLine(t)}`),
+        ]}
       >
-        {/* The rows first (what the card is for), then the source, window, amendments, derivative rows and footnotes. */}
+        {/* The notable trades first, then every row, then the rules, the source, window, amendments, derivative rows and footnotes. */}
+        {notable && notable.trades.length > 0 && (
+          <div className="space-y-1">
+            <div className="text-[12px] font-medium text-foreground/90">Notable trades</div>
+            <div className="hscroll-contain -mx-1 max-w-full rounded-md border border-border/40" data-testid="insider-notable-box">
+              <table className="w-max min-w-full border-collapse text-[12px]" data-testid="insider-notable-table">
+                <thead>
+                  <tr className="text-left text-[11px] text-muted-foreground">
+                    {["Name", "Role", "Traded", "Filed (SEC acceptance)", "Code", "Shares", "Value", "Tags"].map((h) => (
+                      <th key={h} className="whitespace-nowrap px-2 py-1.5 font-medium">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {notable.trades.map((t) => (
+                    <tr key={t.key} className="border-t border-border/30 align-top" data-testid="insider-notable-row" data-code={t.code}>
+                      <td className="min-w-[9rem] px-2 py-1.5 font-medium text-foreground/90">{t.owner}</td>
+                      <td className="min-w-[7rem] px-2 py-1.5 text-muted-foreground">{shortRole(t.role)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fullDate(t.tradeDate)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{t.filed.replace(/^filed /, "")}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">{t.codeLabel} ({t.code})</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums">{fmtShares(t.shares)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono tabular-nums" title={fullUsd(t.value)}>{compactUsd(t.value)}</td>
+                      <td className="min-w-[12rem] px-2 py-1.5 text-muted-foreground">{t.tags.join(" · ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         {rows.length > 0 && (
           <div className="hscroll-contain -mx-1 max-w-full rounded-md border border-border/40" data-testid="insider-table-box">
             <table className="w-max min-w-full border-collapse text-[12px]" data-testid="insider-table">
