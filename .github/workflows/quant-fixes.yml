@@ -1525,6 +1525,15 @@ jobs:
           grep -q 'chart insider dropped labels in Details at 390px' "$SCAN_LOG" || { echo "FAIL chart insider dropped-labels-in-Details check did not run"; fail=1; }
           grep -q 'chart insider face target at 390px-worst-partial' "$SCAN_LOG" || { echo "FAIL chart insider face target (35 words) check did not run"; fail=1; }
           ;; esac
+          case ",$SCAN_PARTS," in *,C6,*)
+          # The Chart tab's Active Flow section (Part C6): seven states at 390 px and two at 1232 px, each card's words,
+          # the tables, the sample's rows and Copy for AI; each prints its line, all must have run.
+          [ "$(grep -c 'chart active flow at 390px (' "$SCAN_LOG")" -ge 7 ] || { echo "FAIL chart active flow states at 390px did not all run (7 expected)"; fail=1; }
+          [ "$(grep -c 'chart active flow at 1232px (' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL chart active flow at 1232px did not run (2 expected)"; fail=1; }
+          [ "$(grep -c 'chart active flow card chart-flow-' "$SCAN_LOG")" -ge 36 ] || { echo "FAIL chart active flow card word budgets did not all run (36 expected)"; fail=1; }
+          grep -q 'chart active flow sample rows at 390px' "$SCAN_LOG" || { echo "FAIL chart active flow sample rows check did not run"; fail=1; }
+          grep -q 'chart active flow Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL chart active flow Copy for AI check did not run"; fail=1; }
+          ;; esac
           case ",$SCAN_PARTS," in *,E,*)
           # The Alerts sheet (Part E): card words, text and push row, layout and the picker at 390 px; each prints one line.
           grep -q 'alerts sheet words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL alerts sheet word budget did not run"; fail=1; }

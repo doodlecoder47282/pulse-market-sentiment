@@ -42,7 +42,10 @@ try {
     CREATE INDEX IF NOT EXISTS idx_contract_vol_day_symbol ON contract_vol_5m(day, symbol);
   `);
   // The quote at the last read of each step (added 2026-12-06): where the last trade sat against it.
-  for (const col of ["bid REAL", "ask REAL"]) {
+  // The last trade's time at the step's last read (added 2026-12-13): Active Flow pairs inferred spreads by minute.
+  // poi (2026-12-13): the open interest Schwab posted for the session, only from a chain judged posted and never a
+  // carried-over figure (oiHold.ts), so Active Flow's spread legs are compared on posted figures alone.
+  for (const col of ["bid REAL", "ask REAL", "trade_ms INTEGER", "poi INTEGER"]) {
     try { sqlite.exec(`ALTER TABLE contract_vol_5m ADD COLUMN ${col}`); } catch { /* already there */ }
   }
   // The next session's open interest for every contract that was busy the session before, whether or not it
@@ -149,7 +152,8 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
     const flat = flattenSchwabChain(chain as any);
     const rows = flat.map((c) => ({ occ: c.occ, side: c.side, expiry: c.expiry, strike: c.strike, volume: c.volume, 
       // Open interest of 0 is "not posted" or truly none: either way there is nothing to compare volume with.
-      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask }));
+      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask, tradeMs: c.tradeTimeMs,
+      poi: oiPosted && !c.oiHeld && c.openInterest != null && c.openInterest >= 0 ? Math.round(c.openInterest) : null }));
     noteWatched(symbol, day, rows);
     if (oiPosted) recordOiNext(day, flat, asOfMs);
     steps = applyRead(seen, rows, asOfMs);
@@ -160,17 +164,17 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   if (!steps.length) return 0;
   try {
     const stmt = sqlite.prepare(
-      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask)
-       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask)
+      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask, trade_ms, poi)
+       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask, @trade_ms, @poi)
        ON CONFLICT(day, occ, step) DO UPDATE SET
          vol = vol + excluded.vol, cum = excluded.cum, oi = COALESCE(excluded.oi, oi),
          last = COALESCE(excluded.last, last), prem = prem + excluded.prem,
-         bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask)`,
+         bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask), trade_ms = COALESCE(excluded.trade_ms, trade_ms), poi = COALESCE(excluded.poi, poi)`,
     );
     const tx = sqlite.transaction(() => {
       for (const s of steps) {
         stmt.run({ day, occ: s.occ, step: s.step, symbol, expiry: s.expiry, strike: s.strike, side: s.side, vol: s.volume, cum: s.cum,
-          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0, bid: s.bid, ask: s.ask });
+          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0, bid: s.bid, ask: s.ask, trade_ms: s.tradeMs, poi: s.poi });
       }
     });
     tx();
@@ -307,4 +311,57 @@ export function contractAlerts(symbol: string, nowMs: number = Date.now(), limit
   today.sort((a, b) => b.premium - a.premium || b.volume - a.volume);
   const readMs = lastReadMs.get(symbol);
   return { symbol, day, asOfMs: readMs != null && etDate(readMs) === day ? readMs : asOf || null, oiUnknown, watchingSinceMs: Number.isFinite(since) ? stepStart(since) : null, watched: watchedToday(symbol, day), rule, alerts: alerts.slice(0, limit), todayMostActive: today.slice(0, 8), todayRule, note };
+}
+
+/**
+ * The five-minute steps of `symbol` since `fromDay` whose contracts expire on or after `minExpiry`, with at least
+ * `minVol` contracts added in the step: the prints Active Flow pairs into inferred spreads (shared/activeFlow.ts
+ * pairSpreads). Also how many steps were read for the symbol in that span (so "none inferred" is told apart from
+ * "nothing read"). Null when the read failed.
+ */
+export function spreadStepsFor(symbol: string, fromDay: string, minExpiry: string, minVol: number): { steps: Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null }>; stepsRead: number } | null {
+  if (!ready) return null;
+  try {
+    // Distinct five-minute steps (not contract rows): how many reads of the ticker's chain changed anything.
+    const stepsRead = (sqlite.prepare(`SELECT COUNT(*) AS n FROM (SELECT DISTINCT day, step FROM contract_vol_5m WHERE symbol = ? AND day >= ?)`).get(symbol, fromDay) as { n: number }).n;
+    const steps = sqlite.prepare(
+      `SELECT occ, step, expiry, strike, side, vol, last, bid, ask, trade_ms FROM contract_vol_5m
+       WHERE symbol = ? AND day >= ? AND expiry >= ? AND vol >= ? ORDER BY step DESC LIMIT 5000`,
+    ).all(symbol, fromDay, minExpiry, minVol) as Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null }>;
+    return { steps, stepsRead };
+  } catch (e) {
+    console.warn("[contractVolume] spread steps read failed:", (e as Error).message);
+    return null;
+  }
+}
+
+/**
+ * Posted open interest by session for these contracts: the `poi` of their steps (a chain judged posted, never a
+ * carried-over figure) and the next-session figures of contract_oi_next (also from posted chains only). Its `prev_oi`
+ * is not used: it is what the chain carried during the busy session, which can be a held figure. Null when the read failed.
+ */
+export function postedOiFor(occs: readonly string[]): Map<string, Array<{ day: string; oi: number }>> | null {
+  const out = new Map<string, Array<{ day: string; oi: number }>>();
+  if (!ready) return null;
+  const keys = Array.from(new Set(occs)).filter(Boolean);
+  if (!keys.length) return out;
+  const put = (occ: string, day: string, oi: number | null) => {
+    if (oi == null || !Number.isFinite(oi)) return;
+    const a = out.get(occ) ?? [];
+    const i = a.findIndex((r) => r.day === day);
+    if (i >= 0) a[i] = { day, oi }; else a.push({ day, oi });
+    out.set(occ, a);
+  };
+  try {
+    for (let i = 0; i < keys.length; i += 400) {
+      const part = keys.slice(i, i + 400), qs = part.map(() => "?").join(",");
+      // The latest posted figure read in each session.
+      for (const r of sqlite.prepare(`SELECT occ, day, poi FROM contract_vol_5m WHERE occ IN (${qs}) AND poi IS NOT NULL ORDER BY step ASC`).all(...part) as Array<{ occ: string; day: string; poi: number }>) put(r.occ, r.day, r.poi);
+      for (const r of sqlite.prepare(`SELECT occ, day, oi FROM contract_oi_next WHERE occ IN (${qs})`).all(...part) as Array<{ occ: string; day: string; oi: number }>) put(r.occ, r.day, r.oi);
+    }
+    return out;
+  } catch (e) {
+    console.warn("[contractVolume] posted open interest read failed:", (e as Error).message);
+    return null;
+  }
 }

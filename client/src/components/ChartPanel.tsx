@@ -28,6 +28,7 @@ import TickerOutlookCard from "./TickerOutlookCard";
 import QuickDetails from "./QuickDetails";
 import DataStateChip from "./DataStateChip";
 import InsiderFilingsCard, { useInsiderFilings } from "./InsiderFilingsCard";
+import ActiveFlowSection from "./ActiveFlowSection";
 import { AiContextButton, AiContextProvider } from "./AiContext";
 import { insiderMarkers } from "@shared/insiders";
 import { labelMarkers } from "@shared/insiderNotable";
@@ -495,10 +496,12 @@ export default function ChartPanel() {
           </>
           )}
 
-          {/* Insider filings (SEC Form 4) for this ticker, in every view (owner, 2026-12-12). Copy for AI holds it. */}
+          {/* Active Flow for this ticker (owner, 2026-12-13): latest whale alerts, whales still open, inferred spreads and
+              inferred dark pool levels. Then insider filings (SEC Form 4), in every view (owner, 2026-12-12). Copy for AI holds both. */}
           {activeChart && (
             <div className="space-y-2">
               <div className="ml-auto w-fit"><AiContextButton testId="ai-context-copy-chart" className="!min-h-[44px]" /></div>
+              <ActiveFlowSection symbol={activeChart} />
               <InsiderFilingsCard symbol={activeChart} months={insiderMonths} onMonths={setInsiderMonths} droppedLabels={engine === "lightweight" ? insiderDropped : undefined} />
             </div>
           )}

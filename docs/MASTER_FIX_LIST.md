@@ -5,6 +5,84 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-13, 1:34 AM ET: Active Flow on the Chart tab (whales still open, inferred spreads, inferred dark pool levels)
+
+The owner, Sunday, December 13, 2026, 1:34 AM ET: "for charts tab i would like it to be more specific and defined visual
+like this, not exact but use this as a guide, make it batcave style". He sent a screenshot of another tool's "GOOGL Active
+Flow" page, used as a layout reference only (header with the date, time and alert count; latest alerts; a "whales still
+open" table with %LEFT and P&L; spreads still open; top 3 dark pool levels). His decisions: on the Chart tab under the
+chart, for whatever ticker is looked up; spreads inferred and labelled "inferred spread" (prints that share the ticker,
+expiry and minute with matched size, paired into verticals); dark pool from "whatever site or sites we can combine that
+offer free data that is most accurate", approved for this section only (AGENTS.md, 2026-12-13).
+
+What is on screen (`client/src/components/ActiveFlowSection.tsx`, rules and words in `shared/activeFlow.ts`, assembled
+once in `shared/activeFlowAssemble.ts`, served by `GET /api/active-flow?symbol=`, `server/activeFlow.ts`). Four glass
+cards under the chart, each at most 40 words on its face, tables counted as data, rows beyond five in Details:
+- Header and latest alerts: the ticker and "Active flow" in Anton, the read date and time in ET with the alert count, the
+  legend "Blue = call · Amber = put · Grey = closed". One row per whale alert of the last 7 days (whale_alerts): strike
+  and C/P large (blue calls, amber puts), expiry large with its year, the time ("Dec 11, 2:31 PM ET") and age, the print
+  side the existing classifier read ("ASK 82%": share of attributed contracts at the ask; "ASK": last print only), the
+  open interest after it ("OI pend", "OI +8,600", "OI no rise", "OI closed", "OI not read") and the premium pill.
+- Whales still open (amber Anton header): whale contracts flagged in the window, not expired. PREM, ENTRY (the whale's
+  average fill: day premium over its contracts), MARK (mid of Schwab's latest quote; "~" when there is no two-sided quote
+  and the last trade is shown), %LEFT and P&L. %LEFT = (posted open interest now less the posted figure on the whale's
+  day) over what opened (the next session's rise, at most the day volume), from posted figures only: a second chain
+  observer (`server/activeFlowOi.ts`, table whale_oi_daily) keeps the posted open interest of every followed whale
+  contract from chains the open-interest hold judged posted, skipping carried figures, plus contract_oi_next. "OI pend"
+  until the session after the whale's has passed; after that a missing figure is "OI not read", never none. P&L only when
+  the side is proven: prints on the ask or bid side and open interest rising by at least half the day volume
+  (`OPENING_SHARE_MIN`); otherwise "—", with the reason in Details. Grey: open interest back to or under the start (closed).
+  The mark is stale (chip) when, in session, the quote is over 10 minutes old. A closed row's P&L is "—" (closed, exit
+  price unknown): today's mark is not its exit. Every rate carries its n in Details and Copy for AI ("ASK 91% of 9,850
+  contracts", "72% of 8,600 opened"); an attributed read under 55% at the ask is "not the ask side", never "bid".
+- Spreads still open (chip "inferred spread"): from the five-minute chain-read steps (contract_vol_5m, which now keeps
+  the last trade's time, `trade_ms`, and the posted open interest, `poi`): two strikes of the same ticker, expiry and
+  type at most 5% of their midpoint apart, both legs' last trades at most 2 seconds apart (Schwab gives the last trade
+  time to the millisecond, but only as of each chain read; the owner asked for "the same minute", this is tighter),
+  each at least 250 contracts in its step, sizes within 10%. Listed as open only after both legs' posted open interest
+  rose the next session; until then "OI pending". A pair whose legs fell, moved opposite ways or did not rise is left
+  off the face and named in Details. Posted figures only (the step's `poi` from a chain judged posted and never a
+  carried figure, and contract_oi_next); contract_oi_next.prev_oi is not used. Never presented as a confirmed order.
+- Top 3 dark pool levels (chip "inferred"): three boxes, price and 30-day dollars, under the line "Off-exchange volume
+  (dark pools and wholesalers), 30 days; inferred, not trade prints." See sources below. States: ok, lagged, none (the
+  files were read and list no volume for the symbol), not read (a file missing or failed), index.
+
+Free dark pool sources (researched 2026-12-13):
+- FINRA daily Reg SHO file, consolidated NMS (`cdn.finra.org/equity/regsho/daily/CNMSshvolYYYYMMDD.txt`): free, no key.
+  Per symbol, the regular-session share volume of every trade reported to a FINRA trade reporting facility (TRFs, ADF,
+  ORF), dark pools and broker internalization together, plus the short and short-exempt parts. Posted by 6:00 PM ET on the
+  trade date. Can show: how much traded off exchange each day. Cannot show: any trade's price, time or size, or which
+  venue. Used: read once per day for all symbols into SQLite (`server/finraOffExchange.ts`, finra_offex_daily).
+- FINRA OTC Transparency weekly summary (api.finra.org, otcMarket/weeklySummary): free, but since June 1, 2022 every
+  request needs credentials (a free FINRA API account: `FINRA_API_CLIENT_ID`, `FINRA_API_CLIENT_SECRET`, set by the owner
+  in Railway). Per symbol per week, share volume in alternative trading systems (ATS, the dark pools) and in other OTC
+  trading. About 2 weeks late for Tier 1 (S&P 500, Russell 1000, selected funds), about 4 weeks for the rest. Can show: the
+  dark pools' share of off-exchange volume. Cannot show: prices or days. Used as a chip ("ATS 38%, week of ...") when the
+  key is set; without it the card says "FINRA weekly: not connected" and nothing is called.
+- What the levels really are: inferred, never prints. Each trade day's off-exchange dollars are FINRA's daily
+  off-exchange shares times that day's typical price ((high + low + close) / 3, Schwab daily bars). Days are taken
+  heaviest first and grouped when their typical prices are within 0.5% (`DARK_GROUP_PCT`); a level's price is the
+  dollar-weighted typical price of its days (a VWAP of the heavy days), its dollars their sum over 30 days. Class shares:
+  FINRA's file layout gives no rule for the separator (BRK.B, BRK/B, BRK-B), so both sides are written with a dot before
+  they are compared; not checked against a live file here. Every FINRA request stops after 30 seconds and reads at most
+  16 MB (daily), 2 MB (weekly), 64 KB (token). Indexes (SPX,
+  NDX, ...) have no share volume: "Not read: ... an index". The chip shows the lag ("daily, through Dec 11, 2026"; "lagged"
+  when the file that should be posted by now is not read yet).
+
+States kept apart on every card: not read (with its reason), none (a real empty: on the scan list, read, nothing in the
+window), not scanned (not on the whale scan list), OI pending, OI not read, stale marks, dark pool not connected (weekly)
+/ lagged / not read, spreads none inferred vs not read (no chain read for the ticker in the window).
+
+Tests: `tests/quant/active-flow.test.ts` (%LEFT, OI pending, proven P&L, spread pairs true and false, dark pool levels,
+FINRA file and weekly formats, no key means nothing called, every state, house words on every string). Sample edition:
+`server/activeFlowSample.ts` (?demoState= sample, none, not_read, not_scanned, pending, stale). Phone scan Part C6 (shard
+phone-chart-flow): each card's words at 390 px in every state and the request failing, the tables in their own box with
+a sticky first column at 390 and 1232 px, large strike and expiry, 44 px controls, no starved text, Copy for AI.
+
+Checkable only live: FINRA's daily files read on Railway (first fill at start-up, then every 30 minutes; the server log
+says `[finra]` on a failure); a whale's posted open interest kept the next morning (whale_oi_daily rows) and %LEFT moving
+off "OI pend" on Monday, December 14; the last-trade time (`trade_ms`) carried by Schwab's chains, which spread pairing
+needs (steps stored before this change have none and are never paired); the FINRA weekly read once a key is set.
 ## 2026-12-13, 1:29 AM ET: the Game plan card, the plan scorecard and the day-of-week timing test (Models)
 
 The owner, Sunday, December 13, 2026, 1:29 AM ET, pasted the weekly plan a friend sends him ("SPECTR"), which he calls
