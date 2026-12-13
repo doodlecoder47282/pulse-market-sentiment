@@ -46,7 +46,14 @@ interface Props {
   startClosed?: boolean;
 }
 
-export default function QuickDetails({ id, label, children, startClosed }: Props) {
+export interface QuickOpen { open: boolean; toggle: () => void }
+
+/**
+ * A section's open or closed state on its own: the saved choice, the width default, and the "open it" event. For a
+ * section whose toggle and panels are drawn by different components (the Heatseeker tab's Customize stack, where two
+ * cards share one section while they sit together: QuickDetailsFrame below).
+ */
+export function useQuickOpen(id: string, startClosed?: boolean): QuickOpen {
   const [open, setOpen] = useState(() => initialOpen(id, startClosed));
   useEffect(() => {
     const on = (e: Event) => { if ((e as CustomEvent).detail === id) setOpen(true); };
@@ -58,6 +65,11 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
     setOpen(next);
     try { window.localStorage.setItem(KEY(id), next ? "1" : "0"); } catch { /* per-device convenience only */ }
   };
+  return { open, toggle };
+}
+
+export default function QuickDetails({ id, label, children, startClosed }: Props) {
+  const { open, toggle } = useQuickOpen(id, startClosed);
   return (
     <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className="bc-section space-y-6">
       <button
@@ -75,6 +87,35 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       <div id={`quick-details-body-${id}`} className="space-y-6" hidden={!open}>{open && children}</div>
+    </div>
+  );
+}
+
+/**
+ * The same section with its state held by the caller (useQuickOpen), and its children always given: the caller's
+ * cards decide what to draw while it is closed (the Heatseeker stack keeps each card's Customize marker there, and
+ * mounts no panel). `bodyShown` shows the body while the section is closed (Customize, for those markers).
+ */
+export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, className = "", children }: {
+  id: string; label: string; open: boolean; toggle: () => void; bodyShown?: boolean; className?: string; children: ReactNode;
+}) {
+  return (
+    <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className={`bc-section space-y-6 ${className}`.trim()}>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={`quick-details-body-${id}`}
+        data-testid={`quick-details-toggle-${id}`}
+        className="bc-quick-toggle flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+      >
+        <span className="min-w-0 flex-1 break-words">
+          <span className="font-medium text-foreground">{open ? "Hide detail" : "More detail"}</span>
+          <span className="text-muted-foreground"> · {label}</span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      <div id={`quick-details-body-${id}`} className="space-y-6" hidden={!bodyShown}>{children}</div>
     </div>
   );
 }
