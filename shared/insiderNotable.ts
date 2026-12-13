@@ -391,9 +391,9 @@ export function notableTradeLine(t: NotableTrade): string {
 }
 
 /** Details lines for the notable read: the rule version, what was left out and why, the clusters. */
-export function notableDetailLines(n: NotableRead): string[] {
+export function notableDetailLines(n: NotableRead, months: 12 | 24 = 12): string[] {
   const out: string[] = [];
-  out.push(`Notable trades: rule set ${n.version}, set by hand, not fitted to data. ${notableLine(n, 12).replace(/^Notable: /, "Found: ")}.`);
+  out.push(`Notable trades: rule set ${n.version}, set by hand, not fitted to data. ${notableLine(n, months).replace(/^Notable: /, "Found: ")}.`);
   for (const c of n.clusters) out.push(`${c.code === "P" ? "Purchase" : "Sale"} cluster: ${c.insiders.length} insiders, ${fullDate(c.from)} to ${fullDate(c.to)} (${c.insiders.join("; ")}).`);
   if (n.saleTrades.total) {
     const both = (rows: number, trades: number) => `${plural(rows, "row", "rows")} (${plural(trades, "trade", "trades")})`;

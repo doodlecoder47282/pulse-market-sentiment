@@ -84,7 +84,7 @@ export default function InsiderFilingsCard({ symbol, months, onMonths, droppedLa
   const unidentified = r?.amendments.filter((a) => a.unidentified).length ?? 0;
   const states = [state.text, plan, leftOut ? `sales ${leftOut}` : null, amended ? `${amended} amended (4/A)` : null, unidentified ? `${unidentified} amendment original not identified` : null, r?.coverage ? `covers trades from ${fullDate(r.coverage.from)} only` : null, r?.sample ? "sample filings" : null].filter((x): x is string => !!x);
   const notableLines = notable ? [
-    ...notableDetailLines(notable),
+    ...notableDetailLines(notable, months),
     droppedLine(notable, droppedLabels),
     ...(summary ? [aiStateLine(summary), ...factLines(summary.facts)] : []),
     ...ruleLines(),
