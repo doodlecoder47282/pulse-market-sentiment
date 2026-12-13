@@ -1562,6 +1562,12 @@ jobs:
           grep -q 'heatseeker tab click back from Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session click back check did not run"; fail=1; }
           grep -q 'heatseeker embedded twice on a Workspace board at 1024px in session' "$SCAN_LOG" || { echo "FAIL heatseeker embedded on a Workspace board (one poller per map) did not run"; fail=1; }
           ;; esac
+          case ",$SCAN_PARTS," in *,I,*)
+          # The price chart's overlays and the flow row menus (Part I, HMDI-4): the Chart tab and a Workspace board at 390
+          # and 1232 px, the switches over a reload, Details, the row menu's actions; each prints one line.
+          for w in 390 1232; do for l in "chart overlays at ${w}px:" "chart overlays Details at ${w}px:" "chart overlays toggle at ${w}px:" "flow row menu on the Chart tab at ${w}px:" "workspace price chart overlays at ${w}px:" "workspace overlays and row menu at ${w}px:"; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done; done ;; esac
           case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
           mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log"
           fi

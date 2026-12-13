@@ -96,6 +96,15 @@
 //                   HEAT_PERF.clickMs in each of three cycles. Renders per poll, a CPU profile and the cost of the :has()
 //                   rules are printed, not gated. Then two embedded Heatseekers on one Workspace board (two tickers) at
 //                   1024 px: each map fetched by one poller only. SCAN_OUT/32-heatseeker-perf.json.
+//   Part I (gate)   The price chart's overlays and the flow row menus (HMDI-4) at 390 and 1232 px, on fixtures built
+//                   around the sample server's candles: on the Chart tab's chart and a Workspace price chart panel, six
+//                   large prints of nine (the cap), every marker and label inside the plot and never over the price
+//                   scale, none on another (insider ones included), labels by width and the levels by source ("FINRA
+//                   off-exchange (inferred)", "Schwab sampled off-exchange"), the three switches at 44 px under 1024 px,
+//                   kept over a reload, Details with the rule's n, no house-banned word (nor sweep or block); the row
+//                   menu on the Active Flow alerts (44 px, keyboard, isolate contract, Copy for AI, Contract chart on
+//                   the row's contract, Net premium, the chart) and on a Workspace board's options flow (sets the board
+//                   ticker, uses or adds a pinned Contract chart and Net premium); SCAN_OUT/33-overlays-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -115,8 +124,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,H").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,H,I").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H", "I"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -3671,6 +3680,403 @@ if (PARTS.has("H")) try {
   writeFileSync(`${OUT}/32-heatseeker-perf.json`, JSON.stringify(heatPerfOut, null, 1));
   await closeCtx(ctx);
 } catch (e) { failed = true; console.log("FAIL heatseeker embedded on a Workspace board stopped: " + String((e && e.message) || e).split("\n")[0]); }
+
+// ── Part I: the price chart's overlays and the flow row menus (HMDI-4) ─────────────────────────────────────────
+// The Chart tab's chart and a Workspace price chart panel at 390 and 1232 px, on fixtures built around the sample
+// server's own candles: nine whale alerts on today's candles (two on one candle, so the stack is drawn; six drawn
+// by the cap), FINRA levels inside the price range and one outside it, Schwab sampled levels close to the FINRA ones
+// (so the labels have to make room). Gates: the three switches (44 px under 1024 px, pressed), six markers, every
+// marker and label inside the plot (never over the price scale), no two labels or markers on each other (insider
+// ones included), the label texts by width ("$5.5M call" on a phone, "$5.5M call, large print" from 560 px of plot)
+// and the level labels by source, the Details rule with its n, no house-banned word (nor sweep or block) on the
+// switches, the labels or in Details; a switch off clears its overlay, survives a reload and on again redraws it.
+// Then the row menu on the Active Flow alerts: 44 px button and items inside the screen, the keyboard (Enter opens
+// on the first item, arrows move, Escape closes and gives focus back), isolate contract and back, Copy for AI for
+// the row, the Contract chart showing that contract, Net premium, the chart and the flow section scrolled to.
+// On a Workspace board (the Flow preset): a pinned options-flow row sets the board ticker, opens a Contract chart
+// (the board's own when it shows the ticker, else one added and pinned) showing the row's contract, and Net premium.
+// SCAN_OUT/33-overlays-*.png.
+const OV_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taken|taking|took|will|target|targets|bias|sweep|sweeps|block|blocks)\b/i;
+const OV_SWEEP_NOTE = /nothing here detects a sweep or a block/g;
+const ovRows = [];
+const ovOcc = (root, exp, type, strike) => `${root.padEnd(6, " ")}${exp.slice(2, 4)}${exp.slice(5, 7)}${exp.slice(8, 10)}${type}${String(Math.round(strike * 1000)).padStart(8, "0")}`;
+// The overlay fixtures for one ticker, from the sample server's own 1D candles and Active Flow reply.
+async function ovFixtures(route, sym) {
+  const o = await route.fetch({ url: `${base}/api/ohlc?symbol=${encodeURIComponent(sym)}&tf=1D&interval=5m` });
+  const oj = await o.json();
+  const c = (oj.candles || []).filter((x) => Number.isFinite(x.t) && Number.isFinite(x.h) && Number.isFinite(x.l));
+  if (c.length < 20) throw new Error(`only ${c.length} candles for ${sym}`);
+  const lo = Math.min(...c.map((x) => x.l)), hi = Math.max(...c.map((x) => x.h)), span = hi - lo || 1;
+  const at = (f) => c[Math.min(c.length - 1, Math.max(0, Math.round(f * (c.length - 1))))];
+  const a = await route.fetch({ url: `${base}/api/active-flow?symbol=${encodeURIComponent(sym)}&demoState=sample` });
+  const r = await a.json();
+  const tpl = r.whales.alerts[0];
+  const root = sym.replace(/^[$^]/, "").toUpperCase();
+  const exp = tpl.expiry;
+  const k0 = Math.round(c[c.length - 1].c);
+  // Nine alerts, two on one candle; premiums so the cap leaves three out.
+  const spec = [[0.1, "C", 2.6e6], [0.2, "P", 5.5e6], [0.2, "C", 3.1e6], [0.35, "P", 2.55e6], [0.5, "C", 7.2e6], [0.6, "P", 2.52e6], [0.7, "C", 4.4e6], [0.8, "P", 2.7e6], [0.9, "C", 9.9e6]];
+  const alerts = spec.map(([f, type, premium], i) => {
+    const strike = k0 + (type === "C" ? 1 : -1) * (i + 1);
+    return { ...tpl, id: 900 + i, occ: ovOcc(root, exp, type, strike), type, strike, premium, detectedAt: (at(f).t + 60 + i) * 1000 };
+  });
+  const lvl = (f, dollars) => ({ price: Math.round((lo + f * span) * 100) / 100, dollars, shares: Math.round(dollars / (lo + f * span)), days: [r.darkPool.through || "2026-12-11"] });
+  const darkPool = { ...r.darkPool, state: "ok", levels: [lvl(0.25, 9e8), lvl(0.5, 7e8), lvl(0.75, 5e8), { ...lvl(0.5, 3e8), price: Math.round(hi * 1.3 * 100) / 100 }] };
+  const off = {
+    state: "ok", reason: null, symbol: root, asOfMs: Date.now(), windowDays: 30, basis: "fixture", facilities: { FINN: "FINRA/Nasdaq TRF Carteret" }, watching: true, step: 1,
+    levels: [0.3, 0.505, 0.8].map((f, i) => ({ price: Math.round((lo + f * span) * 100) / 100, notional: 4e7 - i * 1e7, shares: 60000 - i * 9000, trades: 140 - i * 30 })),
+    sample: { prints: 1900, offExchangePrints: 412, offExchangeNotional: 9e7, firstMs: c[0].t * 1000, lastMs: c[c.length - 1].t * 1000, days: 6 }, venues: [],
+  };
+  return { flow: { ...r, whales: { ...r.whales, state: "ok", alerts }, darkPool }, off, candles: c.length, alerts: alerts.map((x) => x.occ) };
+}
+async function ovRoutes(ctx) {
+  const st = { flow: 0, off: 0, unusual: 0, errors: [] };
+  const cache = new Map();
+  const fx = async (route, sym) => { if (!cache.has(sym)) cache.set(sym, ovFixtures(route, sym)); return cache.get(sym); };
+  await guardRoute(ctx, (u) => new URL(u).pathname === "/api/active-flow" && !new URL(u).searchParams.has("demoState"), async (route, req) => {
+    const sym = new URL(req.url()).searchParams.get("symbol") || "SPY";
+    try { const f = await fx(route, sym); st.flow++; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(f.flow) }); }
+    catch (e) { st.errors.push(String(e.message || e)); return route.continue(); }
+  });
+  await guardRoute(ctx, (u) => new URL(u).pathname === "/api/offexchange/levels", async (route, req) => {
+    const sym = new URL(req.url()).searchParams.get("symbol") || "SPY";
+    try { const f = await fx(route, sym); st.off++; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(f.off) }); }
+    catch (e) { st.errors.push(String(e.message || e)); return route.continue(); }
+  });
+  // Unusual option activity with option symbols on every row (the server's own reply when it has them).
+  await guardRoute(ctx, (u) => new URL(u).pathname === "/api/flow/unusual", async (route, req) => {
+    const sym = (new URL(req.url()).searchParams.get("symbol") || "SPY").toUpperCase();
+    let d = null;
+    try { const res = await route.fetch(); d = await res.json(); } catch { d = null; }
+    if (d && Array.isArray(d.contracts) && d.contracts.length && d.contracts.every((x) => typeof x.occ === "string" && x.occ) && d.summary) { st.unusual++; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) }); }
+    const root = sym.replace(/^[$^]/, "");
+    const contracts = FLOW_SAMPLE.contracts.map((x) => ({ ...x, occ: ovOcc(root, x.expiration, x.type, x.strike), bid: 1.2, ask: 1.3, last: 1.25, mid: 1.25, iv: 21, sentiment: "NEUTRAL" }));
+    const callN = contracts.filter((x) => x.type === "C").reduce((s2, x) => s2 + x.notional, 0), putN = contracts.filter((x) => x.type === "P").reduce((s2, x) => s2 + x.notional, 0);
+    st.unusual++;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...FLOW_SAMPLE, symbol: sym, contracts,
+      summary: { flaggedCount: contracts.length, callNotional: callN, putNotional: putN, callPutNotionalRatio: callN ? putN / callN : null, aboveAskNotional: 0, belowBidNotional: 0, netSentimentNotional: 0, topTag: "AT_ASK" } }) });
+  });
+  return st;
+}
+// Runs in the page: the chart's overlay layout as the chart reported it (shared/chartOverlays.ts, LightweightCandlestick).
+function ovMeasure(sel) {
+  const w = document.querySelector(sel);
+  if (!w) return null;
+  const J = (k) => { try { return JSON.parse(w.getAttribute(k) || "[]"); } catch { return []; } };
+  const cont = w.querySelector(".bc-chart");
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  return {
+    markersN: Number(w.getAttribute("data-flow-markers") || "0"), markers: J("data-flow-marker-boxes"), flowLabels: J("data-flow-label-boxes"),
+    flowDropped: Number(w.getAttribute("data-flow-labels-dropped") || "0"), levelLabels: J("data-level-label-boxes"), lines: J("data-level-lines"),
+    levelDropped: Number(w.getAttribute("data-level-labels-dropped") || "0"), insLabels: J("data-insider-label-boxes"), insMarkers: J("data-insider-marker-boxes"),
+    pane: { w: Number(w.getAttribute("data-overlay-pane-width") || "0"), h: Number(w.getAttribute("data-overlay-pane-height") || "0") },
+    contW: cont ? cont.clientWidth : 0, shown: shown(w),
+  };
+}
+// The layout gates on one measure: inside the plot, nothing on anything else, texts by width and source.
+function ovJudge(m, { wantMarkers = null } = {}) {
+  const bad = [];
+  if (!m) return ["chart not found"];
+  if (!(m.pane.w > 50 && m.pane.h > 50)) bad.push(`pane ${m.pane.w}x${m.pane.h}`);
+  if (!(m.contW > m.pane.w)) bad.push(`no price scale right of the plot (container ${m.contW}, plot ${m.pane.w})`);
+  if (wantMarkers != null && m.markersN !== wantMarkers) bad.push(`${m.markersN} markers (want ${wantMarkers})`);
+  const boxes = [...m.flowLabels.map((b) => ({ ...b, kind: "flow label" })), ...m.levelLabels.map((b) => ({ ...b, kind: "level label" })), ...m.insLabels.map((b) => ({ ...b, kind: "insider label" }))];
+  for (const b of boxes) if (b.kind !== "insider label" && !(b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= m.pane.w + 0.5 && b.y + b.h <= m.pane.h + 0.5)) bad.push(`${b.kind} "${b.text}" outside the plot (${b.x},${b.y} ${b.w}x${b.h} in ${m.pane.w}x${m.pane.h})`);
+  for (const p of m.markers) if (!(p.x - p.r >= -1 && p.x + p.r <= m.pane.w + 1 && p.y - p.r >= -1 && p.y + p.r <= m.pane.h + 1)) bad.push(`marker at ${p.x},${p.y} outside the plot`);
+  const hit = (a, c) => a.x < c.x + c.w - 0.5 && c.x < a.x + a.w - 0.5 && a.y < c.y + c.h - 0.5 && c.y < a.y + a.h - 0.5;
+  const dots = [...m.markers, ...m.insMarkers].map((p, i) => ({ text: `marker ${i}`, x: p.x - p.r, y: p.y - p.r, w: 2 * p.r, h: 2 * p.r }));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (hit(boxes[i], boxes[j]) && !(boxes[i].kind === "insider label" && boxes[j].kind === "insider label")) bad.push(`"${boxes[i].text}" on "${boxes[j].text}"`);
+  for (const b of boxes.filter((x) => x.kind !== "insider label")) for (const d of dots) if (hit(b, d)) bad.push(`"${b.text}" on a marker`);
+  for (let i = 0; i < m.markers.length; i++) for (let j = i + 1; j < m.markers.length; j++) { const a = m.markers[i], c = m.markers[j]; if (Math.abs(a.x - c.x) < a.r + c.r && Math.abs(a.y - c.y) < a.r + c.r) bad.push(`markers ${i} and ${j} overlap`); }
+  for (const a of m.markers) for (const c of m.insMarkers) if (Math.abs(a.x - c.x) < a.r + c.r && Math.abs(a.y - c.y) < a.r + c.r) bad.push("a flow marker on an insider marker");
+  const short = m.pane.w < 560;
+  for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] (call|put)$/ : /^\$[\d.]+[KMB] (call|put), large print$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
+  for (const b of m.levelLabels) if (!/^(FINRA off-exchange \(inferred\)|Schwab sampled off-exchange) \d+\.\d{2}$/.test(b.text)) bad.push(`level label "${b.text}"`);
+  for (const t of [...m.flowLabels, ...m.levelLabels].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t.replace(/large print/, ""))) bad.push(`banned or "print" in "${t}"`);
+  return bad;
+}
+async function ovToggles(p, scope) {
+  return p.evaluate((s) => Array.from(document.querySelectorAll(`${s} [data-testid^="overlay-toggle-"]`)).map((x) => { const r = x.getBoundingClientRect(); return { key: x.getAttribute("data-testid").replace("overlay-toggle-", ""), pressed: x.getAttribute("aria-pressed"), state: x.getAttribute("data-state"), text: (x.textContent || "").trim(), h: Math.round(r.height), w: Math.round(r.width), right: Math.round(r.right), vw: innerWidth }; }), scope);
+}
+// Waits for the chart's reported overlay state: "drawn" (markers and level labels), "levels", "none" (no marker),
+// "six" (six markers), "finraOff" and "finraOn" (FINRA lines gone or back).
+const ovWait = (p, sel, kind, ms = 30000) => p.waitForFunction(([s, k]) => {
+  const w = document.querySelector(s);
+  if (!w) return false;
+  const J = (a) => { try { return JSON.parse(w.getAttribute(a) || "[]"); } catch { return []; } };
+  const n = Number(w.getAttribute("data-flow-markers") || 0);
+  if (k === "drawn") return n > 0 && J("data-level-label-boxes").length > 0;
+  if (k === "markers") return n > 0;
+  if (k === "levels") return J("data-level-label-boxes").length > 0;
+  if (k === "none") return w.getAttribute("data-flow-markers") === "0";
+  if (k === "six") return n === 6;
+  if (k === "finraOff") return !J("data-level-lines").some((l) => l.source === "finra");
+  if (k === "finraOn") return J("data-level-lines").some((l) => l.source === "finra");
+  return false;
+}, [sel, kind], { timeout: ms }).then(() => true).catch(() => false);
+const inView = (p, sel) => p.evaluate((s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return r.top > -40 && r.top < innerHeight - 40; }, sel);
+async function ovMenuOpen(p, btnLoc) {
+  await btnLoc.scrollIntoViewIfNeeded().catch(() => {});
+  await btnLoc.click({ timeout: 8000 });
+  await p.locator('[data-testid="flow-row-menu-list"]').waitFor({ timeout: 5000 });
+  await p.waitForTimeout(250);
+}
+async function ovMenuMeasure(p) {
+  return p.evaluate(() => {
+    const m = document.querySelector('[data-testid="flow-row-menu-list"]');
+    if (!m) return null;
+    const r = m.getBoundingClientRect();
+    const items = Array.from(m.querySelectorAll('[role="menuitem"]')).map((x) => { const b = x.getBoundingClientRect(); return { key: x.getAttribute("data-testid").replace("flow-row-action-", ""), text: (x.textContent || "").trim(), h: Math.round(b.height), fs: parseFloat(getComputedStyle(x).fontSize) }; });
+    return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), vw: innerWidth, vh: innerHeight, items, focused: document.activeElement?.getAttribute("data-testid") || null };
+  });
+}
+async function ovAction(p, btnLoc, key) {
+  await ovMenuOpen(p, btnLoc);
+  await p.locator(`[data-testid="flow-row-action-${key}"]`).click({ timeout: 5000 });
+  await p.waitForTimeout(400);
+}
+const ovNorm = (s) => String(s || "").replace(/\s+/g, "").toUpperCase();
+
+// The Chart tab: overlays, switches, Details, the row menu on the Active Flow alerts.
+if (PARTS.has("I")) for (const width of [390, 1232]) {
+  const vp = { width, height: width < 1024 ? 844 : 900 };
+  const label = `chart overlays at ${width}px`;
+  const ctx = await b.newContext({ viewport: vp, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
+  try {
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("ov-init")) { localStorage.removeItem("batcave:chart-overlays"); sessionStorage.setItem("ov-init", "1"); } } catch { /* storage blocked */ } });
+    const st = await ovRoutes(ctx);
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(45000);
+    await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "chart");
+    const W = '[data-testid="lightweight-SPY"]';
+    await p.locator('[data-testid="chart-overlay-toggles"]').waitFor({ timeout: 60000 });
+    const drawn = await ovWait(p, W, "drawn", 45000);
+    await p.waitForTimeout(1500);
+    await p.locator(W).scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(800);
+    const m = await p.evaluate(ovMeasure, W);
+    const tg = await ovToggles(p, '[data-testid="chart-overlay-toggles"]');
+    const floor = width < 1024 ? 44 : 24;
+    const bad = ovJudge(m, { wantMarkers: 6 });
+    const sources = new Set((m?.lines || []).map((l) => l.source));
+    const offPane = (m?.lines || []).filter((l) => l.y == null || l.y < 0 || l.y > m.pane.h).length;
+    if (!drawn) bad.push("overlays not drawn within 45 s");
+    if (!(sources.has("finra") && sources.has("schwab"))) bad.push(`level sources ${[...sources].join(",")}`);
+    if (offPane < 1) bad.push("the off-chart FINRA level is not off the plot");
+    if (tg.length !== 3 || !tg.every((x) => x.pressed === "true" && x.h >= floor && x.right <= x.vw + 1 && !OV_BANNED.test(x.text))) bad.push(`switches ${JSON.stringify(tg)}`);
+    if (st.errors.length || !st.flow || !st.off) bad.push(`fixture flow ${st.flow} off ${st.off} errors ${JSON.stringify(st.errors.slice(0, 2))}`);
+    const ok = bad.length === 0;
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${m?.markersN} large prints drawn (cap 6 of 9), ${m?.flowLabels.length} labels placed, ${m?.flowDropped} dropped; ${m?.levelLabels.length} level labels (${[...sources].join(", ")}), ${m?.levelDropped} dropped, ${offPane} line(s) off the plot; plot ${m?.pane.w}x${m?.pane.h} in a ${m?.contW} px chart; switches ${tg.map((x) => `${x.key} ${x.h}px "${x.text}"`).join("; ")}${bad.length ? `; problems ${JSON.stringify(bad.slice(0, 8))}` : ""}`);
+    if (!ok) failed = true;
+    console.log(`  flow labels: ${(m?.flowLabels || []).map((x) => x.text).join(" | ")}`);
+    console.log(`  level labels: ${(m?.levelLabels || []).map((x) => x.text).join(" | ")}`);
+    ovRows.push({ label, m, tg, bad });
+    await shoot(p, p.locator(W).first(), `${OUT}/33-overlays-chart-${width}.png`).catch(() => {});
+
+    // Details: the rule with its n, both sources, the off-chart level, no banned word, dates with the year.
+    await p.locator('[data-testid="card-details-toggle-chart-overlays"]').click({ timeout: 8000 });
+    await p.waitForTimeout(400);
+    const det = await p.locator('[data-testid="card-details-body-chart-overlays"]').innerText({ timeout: 8000 }).catch(() => "");
+    const detBad = [];
+    if (!/n=9 in this chart's window/.test(det)) detBad.push("the rule's n");
+    if (!/FINRA off-exchange \(inferred\)/.test(det) || !/Schwab sampled off-exchange/.test(det)) detBad.push("a source name");
+    if (!/Outside this chart's price range, not drawn: FINRA off-exchange \(inferred\)/.test(det)) detBad.push("the off-chart level");
+    if (OV_BANNED.test(det.replace(OV_SWEEP_NOTE, ""))) detBad.push(`banned "${det.replace(OV_SWEEP_NOTE, "").match(OV_BANNED)[0]}"`);
+    if (/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b(?!, \d{4})/.test(det)) detBad.push("a date without its year");
+    const detWords = wordCount(det);
+    console.log(`${detBad.length ? "FAIL" : "PASS"} chart overlays Details at ${width}px: ${detWords} words${detBad.length ? `; missing or wrong ${JSON.stringify(detBad)}` : ""}`);
+    if (detBad.length) failed = true;
+    await p.locator('[data-testid="card-details-toggle-chart-overlays"]').click({ timeout: 8000 }).catch(() => {});
+
+    // The switches: off clears, kept over a reload, on redraws.
+    const tBad = [];
+    await p.locator('[data-testid="overlay-toggle-flow"]').click();
+    if (!(await ovWait(p, W, "none", 8000))) tBad.push("markers stayed after switching off");
+    const stored = await p.evaluate(() => { try { return localStorage.getItem("batcave:chart-overlays"); } catch { return null; } });
+    if (!/"flow":false/.test(stored || "")) tBad.push(`stored ${stored}`);
+    await p.reload({ waitUntil: "load" }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "chart");
+    await p.locator('[data-testid="overlay-toggle-flow"]').waitFor({ timeout: 60000 });
+    await ovWait(p, W, "levels", 45000);
+    const after = await p.evaluate(() => document.querySelector('[data-testid="overlay-toggle-flow"]')?.getAttribute("aria-pressed"));
+    const mOff = await p.evaluate(ovMeasure, W);
+    if (after !== "false" || (mOff && mOff.markersN !== 0)) tBad.push(`after a reload: pressed ${after}, ${mOff?.markersN} markers`);
+    await p.locator('[data-testid="overlay-toggle-flow"]').click();
+    if (!(await ovWait(p, W, "six", 15000))) tBad.push("markers not back after switching on");
+    await p.locator('[data-testid="overlay-toggle-finra"]').click();
+    if (!(await ovWait(p, W, "finraOff", 8000))) tBad.push("FINRA lines stayed after switching off");
+    await p.locator('[data-testid="overlay-toggle-finra"]').click();
+    if (!(await ovWait(p, W, "finraOn", 8000))) tBad.push("FINRA lines not back");
+    console.log(`${tBad.length ? "FAIL" : "PASS"} chart overlays toggle at ${width}px: large prints off (stored ${stored}), kept over a reload, on again; FINRA off and on${tBad.length ? `; problems ${JSON.stringify(tBad)}` : ""}`);
+    if (tBad.length) failed = true;
+
+    // The row menu on the Active Flow alerts.
+    const mBad = [];
+    const sec = '[data-section="chart-active-flow"]';
+    await p.locator(sec).waitFor({ timeout: 60000 });
+    const rowSel = '[data-testid="flow-alerts-table"] [data-testid="flow-alert-row"]';
+    const btn = () => p.locator(`${rowSel} [data-testid="flow-row-menu-button"]`).first();
+    await p.locator(rowSel).first().waitFor({ timeout: 30000 });
+    const rowsBefore = await p.locator(rowSel).count();
+    const occ = await btn().getAttribute("data-occ");
+    const bb = await btn().boundingBox();
+    if (!bb || bb.height < floor - 0.5 || bb.width < floor - 0.5) mBad.push(`menu button ${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : "missing"}`);
+    await ovMenuOpen(p, btn());
+    const mm = await ovMenuMeasure(p);
+    if (!mm || mm.items.length !== 6) mBad.push(`items ${mm?.items.length}`);
+    else {
+      if (!(mm.left >= 0 && mm.right <= mm.vw + 1 && mm.top >= 0 && mm.bottom <= mm.vh + 1)) mBad.push(`menu outside the screen ${JSON.stringify(mm)}`);
+      if (!mm.items.every((x) => x.h >= floor - 0.5)) mBad.push(`items under ${floor} px ${JSON.stringify(mm.items.map((x) => x.h))}`);
+      if (width >= 1024 && !mm.items.every((x) => x.fs >= 12.95)) mBad.push("item text under 13 px");
+      if (mm.items.some((x) => OV_BANNED.test(x.text) || /\btrade\b/i.test(x.text))) mBad.push(`a banned word or a trade action in ${JSON.stringify(mm.items.map((x) => x.text))}`);
+      if (mm.focused !== "flow-row-action-isolate-ticker") mBad.push(`focus on open ${mm.focused}`);
+    }
+    await p.keyboard.press("ArrowDown");
+    const f2 = await p.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(200);
+    const fBack = await p.evaluate(() => ({ open: !!document.querySelector('[data-testid="flow-row-menu-list"]'), focus: document.activeElement?.getAttribute("data-testid") }));
+    if (f2 !== "flow-row-action-isolate-contract" || fBack.open || fBack.focus !== "flow-row-menu-button") mBad.push(`keyboard: down to ${f2}, Escape ${JSON.stringify(fBack)}`);
+    // Enter on the button opens it too.
+    await btn().focus();
+    await p.keyboard.press("Enter");
+    const kOpen = await p.locator('[data-testid="flow-row-menu-list"]').isVisible().catch(() => false);
+    await p.keyboard.press("Escape");
+    if (!kOpen) mBad.push("Enter did not open the menu");
+    // Isolate the contract, then every contract again.
+    await ovAction(p, btn(), "isolate-contract");
+    const iso = await p.evaluate((s) => Array.from(document.querySelectorAll(s)).map((x) => x.getAttribute("data-occ")), rowSel);
+    const isoNote = await p.locator('[data-testid="flow-alerts-isolated"]').isVisible().catch(() => false);
+    if (!(iso.length >= 1 && iso.length < rowsBefore && iso.every((x) => x === occ) && isoNote)) mBad.push(`isolate: ${iso.length} rows of ${rowsBefore}, note ${isoNote}`);
+    await p.locator('[data-testid="flow-alerts-isolated-clear"]').click();
+    await p.waitForTimeout(300);
+    const back = await p.locator(rowSel).count();
+    if (back !== rowsBefore) mBad.push(`every contract again: ${back} rows of ${rowsBefore}`);
+    // Copy for AI for the row.
+    await ovAction(p, btn(), "copy");
+    const copied = await btn().getAttribute("data-ai-copied").catch(() => null);
+    const cBody = (copied || "").split("\n").filter((l) => !/calls no AI, places no orders/.test(l)).join("\n");
+    if (!copied || !/one flow row/.test(copied) || !/Active flow · whale alert/.test(copied) || OV_BANNED.test(cBody)) mBad.push(`copy ${JSON.stringify((copied || "").slice(0, 160))}`);
+    if (copied) writeFileSync(`${OUT}/33-overlays-row-ai-${width}.txt`, copied);
+    // The Contract chart under the flow cards, on this contract.
+    await ovAction(p, btn(), "contract-chart");
+    const pick = await p.waitForFunction((o) => { const s = document.querySelector('[data-testid="desk-contract-contract-chart-pick"]'); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, ovNorm(occ), { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
+    await p.waitForTimeout(1200);
+    const ccView = await inView(p, '[data-testid="panel-desk-contract-contract-chart"]');
+    if (!pick || !ccView) mBad.push(`contract chart: picked ${pick}, on screen ${ccView}`);
+    await shoot(p, p.locator('[data-testid="panel-desk-contract-contract-chart"]').first(), `${OUT}/33-overlays-contract-${width}.png`).catch(() => {});
+    // Net premium, the chart, the flow section.
+    await ovAction(p, btn(), "net-premium");
+    await p.waitForTimeout(1500);
+    const npView = await inView(p, '[data-testid="panel-desk-premium-net-premium"]');
+    await ovAction(p, btn(), "open-chart");
+    await p.waitForTimeout(1500);
+    const chView = await inView(p, '[data-testid="chart-panel"]');
+    await ovAction(p, btn(), "isolate-ticker");
+    await p.waitForTimeout(1500);
+    const flView = await inView(p, sec);
+    if (!npView || !chView || !flView) mBad.push(`scrolled to: net premium ${npView}, chart ${chView}, flow ${flView}`);
+    const okM = mBad.length === 0;
+    console.log(`${okM ? "PASS" : "FAIL"} flow row menu on the Chart tab at ${width}px: button ${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : "?"}, ${mm?.items.length} items (${(mm?.items || []).map((x) => `${x.text} ${x.h}px`).join("; ")}), isolate ${iso.length} of ${rowsBefore} rows, copied ${copied ? copied.length : 0} characters, contract chart on ${pick}${mBad.length ? `; problems ${JSON.stringify(mBad)}` : ""}`);
+    if (!okM) failed = true;
+  } catch (e) { failed = true; console.log(`FAIL ${label} stopped: ` + String((e && e.message) || e).split("\n")[0]); }
+  await closeCtx(ctx);
+}
+
+// A Workspace board (the Flow preset): a Price chart panel's overlays, then the row menu of the options-flow panel.
+if (PARTS.has("I")) for (const width of [390, 1232]) {
+  const vp = { width, height: width < 1024 ? 844 : 900 };
+  const label = `workspace overlays and row menu at ${width}px`;
+  let ctx = null;
+  try {
+    let st = null;
+    const o = await wsOpen(vp, async (c) => { st = await ovRoutes(c); });
+    ctx = o.ctx;
+    const p = o.p;
+    const floor = width < 1024 ? 44 : 24;
+    const bad = [];
+    // A price chart on the board, with its overlays.
+    await wsPick(p, "preset-confluence");
+    const pc = '[data-testid="ws-panel"][data-panel-key="price-chart"]';
+    await p.locator(pc).first().scrollIntoViewIfNeeded().catch(() => {});
+    const W = `${pc} [data-testid="lightweight-SPY"]`;
+    const drawn = await ovWait(p, W, "markers", 45000);
+    await p.waitForTimeout(1500);
+    const m = await p.evaluate(ovMeasure, W);
+    const pb = ovJudge(m, { wantMarkers: 6 });
+    if (!drawn) pb.push("overlays not drawn");
+    const tg = await ovToggles(p, pc);
+    if (tg.length !== 3 || !tg.every((x) => x.h >= floor && !OV_BANNED.test(x.text))) pb.push(`switches ${JSON.stringify(tg)}`);
+    const words = await p.evaluate((s) => { const el = document.querySelector(s); if (!el) return ""; const out = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('svg, canvas, [aria-hidden="true"], .sr-only, [data-word-budget="data"], header')) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(n.textContent); } return out.join(" "); }, pc);
+    const wc = wordCount(words);
+    if (wc > CARD_WORD_BUDGET) pb.push(`price chart face ${wc} words`);
+    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} large prints, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
+    if (pb.length) failed = true;
+    await shoot(p, p.locator(pc).first(), `${OUT}/33-overlays-workspace-chart-${width}.png`).catch(() => {});
+
+    // The Flow preset: pin the options-flow panel to IWM, board back on SPY.
+    await wsPick(p, "preset-flow");
+    await wsSetTicker(p, "IWM");
+    await p.click('[data-testid="ws-panel-pin-f-1"]');
+    await p.waitForTimeout(300);
+    await wsSetTicker(p, "SPY");
+    const of = '[data-testid="ws-panel"][data-panel-id="f-1"]';
+    const btn = () => p.locator(`${of} [data-testid="flow-row-menu-button"]`).first();
+    await btn().waitFor({ timeout: 45000 });
+    const occ = await btn().getAttribute("data-occ");
+    const bb = await btn().boundingBox();
+    if (!bb || bb.height < floor - 0.5) bad.push(`menu button ${bb ? Math.round(bb.height) : "missing"} px`);
+    await ovMenuOpen(p, btn());
+    const mm = await ovMenuMeasure(p);
+    const setLabel = (mm?.items || []).find((x) => x.key === "isolate-ticker")?.text;
+    if (!mm || mm.items.length !== 6 || !(mm.left >= 0 && mm.right <= mm.vw + 1 && mm.top >= 0 && mm.bottom <= mm.vh + 1) || !mm.items.every((x) => x.h >= floor - 0.5) || setLabel !== "Set board ticker to IWM") bad.push(`menu ${JSON.stringify(mm)}`);
+    await p.keyboard.press("Escape");
+    // Isolate the contract in the options-flow table.
+    const rows = `${of} tr[data-testid^="flow-row-"]`;
+    const nBefore = await p.locator(rows).count();
+    await ovAction(p, btn(), "isolate-contract");
+    const nIso = await p.locator(rows).count();
+    if (!(nIso === 1 && nBefore > 1)) bad.push(`isolate: ${nIso} of ${nBefore} rows`);
+    await p.locator('[data-testid="unusual-flow-isolated-clear"]').click({ timeout: 5000 }).catch(() => bad.push("no way back from the isolated contract"));
+    await p.waitForTimeout(300);
+    // Net premium for IWM (board on SPY): one added, pinned to IWM.
+    const count = async (k, t) => (await wsPanelState(p)).filter((x) => x.key === k && x.ticker === t).length;
+    const np0 = await count("net-premium", "IWM");
+    await ovAction(p, btn(), "net-premium");
+    await p.waitForTimeout(1500);
+    const np1 = await count("net-premium", "IWM");
+    if (np1 !== np0 + 1) bad.push(`net premium for IWM: ${np0} then ${np1} panels`);
+    // Contract chart for IWM (board on SPY): one added and pinned, showing the row's contract.
+    const cc0 = (await wsPanelState(p)).filter((x) => x.key === "contract-chart").map((x) => x.id);
+    await ovAction(p, btn(), "contract-chart");
+    await p.waitForTimeout(800);
+    const added = (await wsPanelState(p)).find((x) => x.key === "contract-chart" && !cc0.includes(x.id));
+    const pickAdded = added ? await p.waitForFunction(([id, o]) => { const s = document.querySelector(`[data-testid="${id}-contract-chart-pick"]`); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, [added.id, ovNorm(occ)], { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null) : null;
+    if (!added || added.ticker !== "IWM" || !added.pinned || !pickAdded) bad.push(`contract chart added ${JSON.stringify(added)}, picked ${pickAdded}`);
+    // Set the board ticker to IWM from the row: the board's own Contract chart (f-5) now shows IWM and is used.
+    await ovAction(p, btn(), "isolate-ticker");
+    await p.waitForTimeout(600);
+    const tk = await p.evaluate(() => document.querySelector('[data-testid="ws-root"]')?.getAttribute("data-ticker"));
+    if (tk !== "IWM") bad.push(`board ticker ${tk}`);
+    const n0 = (await wsPanelState(p)).length;
+    await ovAction(p, btn(), "contract-chart");
+    await p.waitForTimeout(800);
+    const n1 = (await wsPanelState(p)).length;
+    const firstCc = (await wsPanelState(p)).find((x) => x.key === "contract-chart" && x.ticker === "IWM");
+    const pickOwn = firstCc ? await p.waitForFunction(([id, o]) => { const s = document.querySelector(`[data-testid="${id}-contract-chart-pick"]`); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, [firstCc.id, ovNorm(occ)], { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null) : null;
+    if (n1 !== n0 || !pickOwn) bad.push(`contract chart again: panels ${n0} then ${n1}, ${firstCc?.id} picked ${pickOwn}`);
+    if (st && (st.errors.length || !st.unusual)) bad.push(`fixture unusual ${st.unusual} errors ${JSON.stringify(st.errors.slice(0, 2))}`);
+    console.log(`${bad.length ? "FAIL" : "PASS"} ${label}: menu "${setLabel}", ${mm?.items.length} items at ${Math.min(...(mm?.items || []).map((x) => x.h))} px or more; isolate ${nIso} of ${nBefore}; Net premium IWM panels ${np0} then ${np1}; Contract chart added ${added ? `${added.id} ${added.ticker}${added.pinned ? " (pinned)" : ""}` : "none"} on ${pickAdded}; board ticker ${tk}; then ${firstCc?.id} used (${n0} panels before, ${n1} after) on ${pickOwn}${bad.length ? `; problems ${JSON.stringify(bad)}` : ""}`);
+    if (bad.length) failed = true;
+    await p.screenshot({ path: `${OUT}/33-overlays-workspace-flow-${width}.png`, fullPage: width >= 1024 }).catch(() => {});
+  } catch (e) { failed = true; console.log(`FAIL ${label} stopped: ` + String((e && e.message) || e).split("\n")[0]); }
+  if (ctx) await closeCtx(ctx);
+}
+if (PARTS.has("I")) writeFileSync(`${OUT}/33-overlays.json`, JSON.stringify(ovRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

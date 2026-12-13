@@ -5,13 +5,14 @@
 // Every rule and sentence comes from shared/activeFlow.ts; the server assembles the reply (server/activeFlow.ts).
 // Calls are blue and puts amber (the insider markers' colours), closed rows grey; never red and green alone.
 // No buy, sell, take or will: "closed", "ask side" and "bid side" are the words.
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip } from "@shared/signalsCompact";
 import { fullDate } from "@shared/fullDate";
+import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import {
   ageText, alertLine, compactNum, compactUsd, darkStateChip, detailLines, expiryParts, headerLine, leftCell, legText, markCell,
   oiCell, pnlCell, price2, ruleLine, sideText, spreadKindText, spreadLabel, spreadLine, spreadOiText, spreadOnFace, spreadStateLine, strikeLabel,
@@ -20,11 +21,12 @@ import {
   type ActiveFlowResponse, type AlertRow, type OptType, type SpreadRow, type WhaleRow,
 } from "@shared/activeFlow";
 
-export function useActiveFlow(symbol: string) {
+/** The Active Flow reply for a ticker; the chart's overlays read the same one (same key, one fetch). */
+export function useActiveFlow(symbol: string, opts: { enabled?: boolean } = {}) {
   return useQuery<ActiveFlowResponse>({
     queryKey: ["/api/active-flow", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/active-flow?symbol=${encodeURIComponent(symbol)}`)).json(),
-    enabled: !!symbol,
+    enabled: !!symbol && (opts.enabled ?? true),
     staleTime: 30_000,
     refetchInterval: (q) => ((q.state.data as ActiveFlowResponse | undefined)?.sessionOpen ? 60_000 : 10 * 60_000),
     refetchOnWindowFocus: false,
@@ -54,15 +56,30 @@ function Chip({ children, warn = false, testId }: { children: ReactNode; warn?: 
   return <span className={`${CHIP} ${warn ? WARN : QUIET}`} data-testid={testId}>{children}</span>;
 }
 
-/** Strike drawn large in Anton, coloured by call or put, grey when closed. */
-function StrikeCell({ type, strike, closed = false, sub }: { type: OptType; strike: number; closed?: boolean; sub?: string }) {
+/** Strike drawn large in Anton, coloured by call or put, grey when closed; the row menu (HMDI-4) before it. */
+function StrikeCell({ type, strike, closed = false, sub, menu }: { type: OptType; strike: number; closed?: boolean; sub?: string; menu?: ReactNode }) {
   return (
     <td className={`${TD} ${STICKY}`} data-col="strike">
-      <div className={`bc-poster text-[1.3rem] leading-none ${typeInk(type, closed)}`} data-testid="flow-strike">{strikeLabel(type, strike)}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>}
+      <div className="flex items-center gap-2">
+        {menu}
+        <div>
+          <div className={`bc-poster text-[1.3rem] leading-none ${typeInk(type, closed)}`} data-testid="flow-strike">{strikeLabel(type, strike)}</div>
+          {sub && <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>}
+        </div>
+      </div>
     </td>
   );
 }
+
+/** One table's "show only this contract" (the row menu's isolate contract): the contract's option symbol, or none. */
+function useIsolate(symbol: string) {
+  const [occ, setOcc] = useState<string | null>(null);
+  useEffect(() => { setOcc(null); }, [symbol]);
+  return { occ, toggle: (o: string) => setOcc((cur) => (cur === o ? null : o)), clear: () => setOcc(null) };
+}
+type Isolate = ReturnType<typeof useIsolate>;
+const alertRow = (symbol: string, a: AlertRow, nowMs: number): FlowRow => ({ symbol, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, source: "Active flow · whale alert", read: alertLine(a, nowMs) });
+const whaleRow = (symbol: string, w: WhaleRow): FlowRow => ({ symbol, occ: w.occ, type: w.type, strike: w.strike, expiry: w.expiry, source: "Active flow · whale still open", read: whaleLine(w) });
 function ExpiryCell({ iso, closed = false }: { iso: string; closed?: boolean }) {
   const e = expiryParts(iso);
   return (
@@ -87,12 +104,13 @@ function DataTable({ testId, heads, children }: { testId: string; heads: string[
   );
 }
 
-function AlertRows({ rows, nowMs }: { rows: AlertRow[]; nowMs: number }) {
+function AlertRows({ rows, nowMs, symbol, iso }: { rows: AlertRow[]; nowMs: number; symbol: string; iso: Isolate }) {
   return (
     <>
       {rows.map((a) => (
-        <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state}>
-          <StrikeCell type={a.type} strike={a.strike} closed={a.oi.state === "closed"} />
+        <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state} data-occ={a.occ}>
+          <StrikeCell type={a.type} strike={a.strike} closed={a.oi.state === "closed"}
+            menu={<FlowRowMenu row={alertRow(symbol, a, nowMs)} isolated={iso.occ === a.occ} onIsolate={() => iso.toggle(a.occ)} />} />
           <ExpiryCell iso={a.expiry} closed={a.oi.state === "closed"} />
           <td className={TD}><span className={`inline-flex min-h-[24px] items-center rounded-full border px-2 ${NUM} text-[12px] ${a.type === "C" ? "border-blue-500/40 bg-blue-500/10" : "border-amber-500/40 bg-amber-500/10"}`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</span></td>
           <td className={`${TD} ${NUM} text-[12px]`}>{sideText(a.side, a.sidePct)}</td>
@@ -105,14 +123,15 @@ function AlertRows({ rows, nowMs }: { rows: AlertRow[]; nowMs: number }) {
 }
 const ALERT_HEADS = ["Strike", "Exp", "Prem", "Side", "OI", "Time"];
 
-function WhaleRows({ rows }: { rows: WhaleRow[] }) {
+function WhaleRows({ rows, symbol, iso }: { rows: WhaleRow[]; symbol: string; iso: Isolate }) {
   return (
     <>
       {rows.map((w) => {
         const closed = w.status === "closed";
         return (
-          <tr key={w.occ} className={`border-t border-border/30 ${closed ? "opacity-80" : ""}`} data-testid="flow-whale-row" data-status={w.status} data-proven={w.proven ? "1" : "0"}>
-            <StrikeCell type={w.type} strike={w.strike} closed={closed} sub={fullDate(w.day)} />
+          <tr key={w.occ} className={`border-t border-border/30 ${closed ? "opacity-80" : ""}`} data-testid="flow-whale-row" data-status={w.status} data-proven={w.proven ? "1" : "0"} data-occ={w.occ}>
+            <StrikeCell type={w.type} strike={w.strike} closed={closed} sub={fullDate(w.day)}
+              menu={<FlowRowMenu row={whaleRow(symbol, w)} isolated={iso.occ === w.occ} onIsolate={() => iso.toggle(w.occ)} />} />
             <ExpiryCell iso={w.expiry} closed={closed} />
             <td className={`${TD} ${NUM} ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : closed ? "text-muted-foreground" : ""}`} data-testid="flow-left">{leftCell(w.oi)}</td>
             <td className={`${TD} ${NUM} ${w.proven ? "" : "text-muted-foreground"}`} data-testid="flow-pnl">{pnlCell(w)}</td>
@@ -168,6 +187,8 @@ export function activeFlowView(symbol: string, data: ActiveFlowResponse | undefi
 export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const q = useActiveFlow(symbol);
   const r = activeFlowView(symbol, q.data, q.error, q.isLoading);
+  // The row menus' "show only this contract", one per table.
+  const isoAlerts = useIsolate(symbol), isoWhales = useIsolate(symbol);
   if (!r) {
     return (
       <Card className="p-3" data-card="chart-flow-alerts" data-testid="active-flow" data-state="loading">
@@ -180,7 +201,11 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const lines = detailLines(r);
   const at = readAtChip(r.readAtMs);
   const ws = whaleStateLine(r);
-  const alerts = r.whales.alerts, whales = r.whales.rows;
+  const allAlerts = r.whales.alerts, allWhales = r.whales.rows;
+  // A contract the table was isolated to that is gone from the reply shows every row again.
+  const alerts = isoAlerts.occ && allAlerts.some((a) => a.occ === isoAlerts.occ) ? allAlerts.filter((a) => a.occ === isoAlerts.occ) : allAlerts;
+  const whales = isoWhales.occ && allWhales.some((w) => w.occ === isoWhales.occ) ? allWhales.filter((w) => w.occ === isoWhales.occ) : allWhales;
+  const isoAlertRow = alerts !== allAlerts ? alerts[0] : null, isoWhaleRow = whales !== allWhales ? whales[0] : null;
   // Spreads still open: both legs' open interest rose, or the next session has not posted yet. The rest are in Details.
   const spreads = r.spreads.rows.filter(spreadOnFace);
   const fullAt = `${whenText(r.readAtMs)} (when the flow record was read)`;
@@ -212,7 +237,8 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         ) : (
           <>
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Latest alerts</div>
-            <DataTable testId="flow-alerts-table" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} /></DataTable>
+            <IsolatedNote row={isoAlertRow ? { ...isoAlertRow, symbol: r.symbol } : null} onClear={isoAlerts.clear} testId="flow-alerts-isolated" />
+            <DataTable testId="flow-alerts-table" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} /></DataTable>
           </>
         )}
         <CardDetails
@@ -221,15 +247,15 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           lines={[...lines.alerts, r.whales.reason ? `State: ${r.whales.reason}.` : null]}
           ai={{
             title: `Active flow · latest whale alerts · ${r.symbol}`, order: 40,
-            read: ws.text ?? `${alerts.length} whale alert${alerts.length === 1 ? "" : "s"} on ${r.symbol} in the last ${r.windowDays} days`,
+            read: ws.text ?? `${allAlerts.length} whale alert${allAlerts.length === 1 ? "" : "s"} on ${r.symbol} in the last ${r.windowDays} days`,
             readAt: fullAt,
             states: [r.sample ? "sample data" : null, r.whales.state !== "ok" ? ws.chip : null].filter((x): x is string => !!x),
-            figures: alerts.length ? [{ label: "Alerts in the window", value: String(alerts.length), n: alerts.length }] : [],
+            figures: allAlerts.length ? [{ label: "Alerts in the window", value: String(allAlerts.length), n: allAlerts.length }] : [],
           }}
-          aiExtra={alerts.map((a) => `Alert: ${alertLine(a, nowMs)}`)}
+          aiExtra={allAlerts.map((a) => `Alert: ${alertLine(a, nowMs)}`)}
         >
           {alerts.length > FACE_ROWS && (
-            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} /></DataTable>
+            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} /></DataTable>
           )}
         </CardDetails>
       </Card>
@@ -249,7 +275,10 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         ) : whales.length === 0 ? (
           <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-whales-state-text">None still open: every whale in the window has expired.</p>
         ) : (
-          <DataTable testId="flow-whales-table" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(0, FACE_ROWS)} /></DataTable>
+          <>
+            <IsolatedNote row={isoWhaleRow ? { ...isoWhaleRow, symbol: r.symbol } : null} onClear={isoWhales.clear} testId="flow-whales-isolated" />
+            <DataTable testId="flow-whales-table" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(0, FACE_ROWS)} symbol={r.symbol} iso={isoWhales} /></DataTable>
+          </>
         )}
         <CardDetails
           id="chart-flow-whales"
@@ -257,16 +286,16 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           lines={lines.whales}
           ai={{
             title: `Active flow · whales still open · ${r.symbol}`, order: 41,
-            read: r.whales.state !== "ok" ? ws.text : `${whales.filter((w) => w.status === "open").length} open, ${whales.filter((w) => w.status === "pending").length} with open interest pending, ${whales.filter((w) => w.status === "closed").length} closed`,
+            read: r.whales.state !== "ok" ? ws.text : `${allWhales.filter((w) => w.status === "open").length} open, ${allWhales.filter((w) => w.status === "pending").length} with open interest pending, ${allWhales.filter((w) => w.status === "closed").length} closed`,
             readAt: `${whenText(r.readAtMs)} (marks: Schwab quotes held by the follow-through tracker)`,
             states: [r.sample ? "sample data" : null, ...wChips].filter((x): x is string => !!x),
-            figures: whales.length ? [{ label: "Whales still open or followed", value: String(whales.length), n: whales.length }] : [],
+            figures: allWhales.length ? [{ label: "Whales still open or followed", value: String(allWhales.length), n: allWhales.length }] : [],
             rules: ["WINDOW_DAYS", "OPENING_SHARE_MIN", "STALE_QUOTE_MS"].map(ruleLine).filter((x): x is string => !!x),
           }}
-          aiExtra={whales.map((w) => `Whale: ${whaleLine(w)}`)}
+          aiExtra={allWhales.map((w) => `Whale: ${whaleLine(w)}`)}
         >
           {whales.length > FACE_ROWS && (
-            <DataTable testId="flow-whales-more" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(FACE_ROWS)} /></DataTable>
+            <DataTable testId="flow-whales-more" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(FACE_ROWS)} symbol={r.symbol} iso={isoWhales} /></DataTable>
           )}
         </CardDetails>
       </Card>

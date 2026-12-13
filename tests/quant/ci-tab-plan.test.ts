@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H", "I"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -202,7 +202,7 @@ test("a targeted plan with no tab touched still runs every check that is not a t
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
   for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
-  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H"]) assert.ok(parts("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H", "I"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);
   assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);
@@ -253,6 +253,29 @@ test("Part H runs alone on its own shard, the only one whose sample server's clo
   assert.match(wf, /grep -q 'heatseeker embedded twice on a Workspace board at 1024px in session' "\$SCAN_LOG"/);
   const scan = src("tests/ux/phone-layout-scan.mjs");
   assert.ok(scan.includes("heatseeker embedded twice on a Workspace board at ${HEAT_BOARD.width}px in session"), "the scan prints the line the workflow checks");
+});
+
+// Part I (HMDI-4, the price chart's overlays and the flow row menus) has its own shard on every push, and the workflow
+// checks that each of its lines ran; the scan prints them.
+test("Part I (chart overlays and flow row menus) has its own shard and its workflow guards", () => {
+  for (const tabs of [plan.TABS, []]) {
+    const f = plan.shardsFor(tabs).filter((s: Record<string, string>) => (s.scan_parts ?? "").split(",").includes("I"));
+    assert.equal(f.length, 1);
+    assert.equal(f[0].shard, "phone-overlays");
+    assert.equal(f[0].scan_parts, "I", "on its own runner");
+    assert.equal(f[0].kind, "demo");
+    assert.equal(f[0].base_demo, "", "new: no before count");
+  }
+  const wf = src(".github/workflows/quant-fixes.yml");
+  assert.match(wf, /case ",\$SCAN_PARTS," in \*,I,\*\)/);
+  const scan = src("tests/ux/phone-layout-scan.mjs");
+  assert.ok(wf.includes("for w in 390 1232; do for l in"), "both widths");
+  for (const l of ["chart overlays at ${w}px:", "chart overlays Details at ${w}px:", "chart overlays toggle at ${w}px:", "flow row menu on the Chart tab at ${w}px:", "workspace price chart overlays at ${w}px:", "workspace overlays and row menu at ${w}px:"]) {
+    assert.ok(wf.includes(`"${l}"`), `workflow guard: ${l}`);
+  }
+  for (const l of ["chart overlays at ${width}px", "chart overlays Details at ${width}px:", "chart overlays toggle at ${width}px:", "flow row menu on the Chart tab at ${width}px:", "workspace price chart overlays at ${width}px:", "workspace overlays and row menu at ${width}px"]) {
+    assert.ok(scan.includes(l), `scan prints: ${l}`);
+  }
 });
 
 test("the phone scan refuses a part it does not know", () => {

@@ -1,0 +1,274 @@
+// shared/chartOverlays.ts
+//
+// The price chart's overlays (HMDI-4, docs/HMDI_FRAMEWORK.md section 2, "Chart with overlays" and "Dark pool"): what
+// is drawn on the Chart tab's chart and on the Workspace's price chart panels, and every word said about it. Pure, so
+// the screens and the tests share one copy.
+//
+//   Large prints   The whale alerts the terminal already keeps (server/whalePersistence.ts, read through
+//                  /api/active-flow) placed at the time each fired: "$5.5M call, large print". Calls in the call token
+//                  (blue), puts in the put token (amber). Never "sweep" or "block": nothing here detects either, and an
+//                  alert's premium is the contract's day premium when it fired, so one marker can be many trades.
+//                  At most FLOW_MARKER_CAP are drawn, the largest by premium; the rule and its n are in Details.
+//   Off-exchange   Horizontal lines, each labelled by its source: "FINRA off-exchange (inferred)" (FINRA's free daily
+//                  files, shared/activeFlow.ts darkPoolLevels: no prices, so inferred) and "Schwab sampled off-exchange"
+//                  (the last trade Schwab names in each quote read, shared/offExchange.ts: a sample). Neither is a print
+//                  feed, and nothing here calls a level a print.
+//
+// House words: no buy, sell, take, will, target or bias. Every count with its n. Full dates with the year, Eastern times.
+import { compactUsd, price2, strikeLabel, type DarkPoolView, type OptType } from "./activeFlow";
+import { fullDate } from "./fullDate";
+import { etDate } from "./exchangeCalendar";
+import { etTimeLabel } from "./etTime";
+import { OFF_EXCHANGE_MIN_PRINTS, type OffExchangeLevels } from "./offExchange";
+
+// ── The toggles ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type OverlayKey = "flow" | "finra" | "schwab";
+export const OVERLAY_KEYS: readonly OverlayKey[] = ["flow", "finra", "schwab"];
+/** The name each overlay is shown and labelled by. */
+export const OVERLAY_NAMES: Readonly<Record<OverlayKey, string>> = {
+  flow: "Large prints",
+  finra: "FINRA off-exchange (inferred)",
+  schwab: "Schwab sampled off-exchange",
+};
+export type OverlayPrefs = Record<OverlayKey, boolean>;
+export const DEFAULT_OVERLAY_PREFS: Readonly<OverlayPrefs> = { flow: true, finra: true, schwab: true };
+/** Where the toggles are kept (per browser; a read or write that throws keeps the defaults). */
+export const OVERLAY_PREFS_KEY = "batcave:chart-overlays";
+
+/** Saved toggles from their stored text; anything unreadable or missing takes the default. */
+export function parseOverlayPrefs(raw: string | null | undefined): OverlayPrefs {
+  const out: OverlayPrefs = { ...DEFAULT_OVERLAY_PREFS };
+  if (!raw) return out;
+  try {
+    const j = JSON.parse(raw);
+    if (j && typeof j === "object") for (const k of OVERLAY_KEYS) if (typeof j[k] === "boolean") out[k] = j[k];
+  } catch { /* defaults */ }
+  return out;
+}
+
+// ── Large prints (flow markers) ─────────────────────────────────────────────────────────────────────────────────
+
+/** At most this many flow markers on one chart: the largest by premium among the alerts in the chart's window. */
+export const FLOW_MARKER_CAP = 6;
+/** Plot width (px) under which marker labels take their short form ("$5.5M call"). */
+export const LABEL_SHORT_BELOW = 560;
+
+export interface FlowAlertIn {
+  id: string | number;
+  occ?: string | null;
+  type: OptType;
+  strike: number;
+  /** YYYY-MM-DD */
+  expiry: string;
+  /** When the alert fired, epoch ms. */
+  detectedAt: number;
+  /** The contract's day premium when it fired (an estimate at observed prices). */
+  premium: number;
+}
+
+export interface FlowMarker {
+  key: string;
+  /** The candle it sits on, epoch seconds (the chart's time). */
+  t: number;
+  detectedAt: number;
+  type: OptType;
+  strike: number;
+  expiry: string;
+  premium: number;
+  occ: string | null;
+  label: { wide: string; short: string; key: string };
+}
+
+export interface FlowMarkerSelection {
+  shown: FlowMarker[];
+  /** Alerts whose time falls inside a candle of this chart. */
+  inWindow: number;
+  /** Every alert read (the window of the alert record, not of the chart). */
+  total: number;
+  cap: number;
+}
+
+/**
+ * The span of one candle in seconds: the smallest gap between two neighbouring candles (overnight and weekend gaps
+ * are larger, so the smallest is the bar size). One candle alone: 5 minutes.
+ */
+export function candleSpan(timesSec: readonly number[]): number {
+  let span = Infinity;
+  for (let i = 1; i < timesSec.length; i++) { const d = timesSec[i] - timesSec[i - 1]; if (d > 0 && d < span) span = d; }
+  return Number.isFinite(span) ? span : 300;
+}
+
+/**
+ * The candle a moment falls in: the last candle that starts at or before it, when the moment is before that candle
+ * ends (start + span). A moment between sessions or outside the chart belongs to no candle: null, never pulled onto
+ * an edge candle. `timesSec` ascending.
+ */
+export function candleAt(ms: number, timesSec: readonly number[], span: number): number | null {
+  if (!Number.isFinite(ms) || !timesSec.length) return null;
+  const s = ms / 1000;
+  let lo = 0, hi = timesSec.length - 1, idx = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (timesSec[mid] <= s) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
+  if (idx < 0) return null;
+  return s < timesSec[idx] + span ? timesSec[idx] : null;
+}
+
+/** "$5.5M call, large print" on a wide chart, "$5.5M call" on a phone (the toggle names the kind). */
+export function flowMarkerLabel(type: OptType, premium: number): { wide: string; short: string } {
+  const short = `${compactUsd(premium)} ${type === "C" ? "call" : "put"}`;
+  return { wide: `${short}, large print`, short };
+}
+
+/**
+ * The markers a chart draws: the alerts whose time falls in one of its candles, the FLOW_MARKER_CAP largest by
+ * premium (ties: the later first), each on its candle. The rest are counted, not drawn.
+ */
+export function selectFlowMarkers(alerts: readonly FlowAlertIn[], candleTimesSec: readonly number[], cap: number = FLOW_MARKER_CAP): FlowMarkerSelection {
+  const times = [...new Set(candleTimesSec.filter((t) => Number.isFinite(t)))].sort((a, b) => a - b);
+  const span = candleSpan(times);
+  const placed: FlowMarker[] = [];
+  const seen = new Set<string>();
+  for (const a of alerts) {
+    if (!a || !Number.isFinite(a.premium) || a.premium <= 0 || (a.type !== "C" && a.type !== "P")) continue;
+    const key = `flow:${a.id}:${a.detectedAt}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const t = candleAt(a.detectedAt, times, span);
+    if (t == null) continue;
+    const l = flowMarkerLabel(a.type, a.premium);
+    placed.push({ key, t, detectedAt: a.detectedAt, type: a.type, strike: a.strike, expiry: a.expiry, premium: a.premium, occ: a.occ ?? null, label: { ...l, key } });
+  }
+  const top = [...placed].sort((x, y) => y.premium - x.premium || y.detectedAt - x.detectedAt).slice(0, Math.max(0, cap));
+  top.sort((x, y) => x.detectedAt - y.detectedAt);
+  return { shown: top, inWindow: placed.length, total: alerts.length, cap };
+}
+
+/** The rule with its n, for Details and Copy for AI. */
+export function flowMarkerRule(sel: FlowMarkerSelection, windowDays: number): string {
+  const hidden = sel.inWindow - sel.shown.length;
+  return `Large prints: the ${sel.cap} largest by premium of the whale alerts whose time falls in a candle of this chart (n=${sel.inWindow} in this chart's window, ${sel.total} in the alert record's last ${windowDays} days)${hidden > 0 ? `; ${hidden} smaller not drawn` : ""}. Each marker sits on the candle its alert fired in; markers on one candle, or close together, are stacked.`;
+}
+
+/** What one marker is, for Details: "$4.3M call, large print: 600C expiring Dec 19, 2026, alert at Dec 12, 2026, 2:31 PM ET". */
+export function flowMarkerLine(m: FlowMarker): string {
+  return `${m.label.wide}: ${strikeLabel(m.type, m.strike)} expiring ${fullDate(m.expiry)}, whale alert at ${fullDate(etDate(m.detectedAt))}, ${etTimeLabel(m.detectedAt)}`;
+}
+
+/** What the markers are and are not, for Details. */
+export const FLOW_MARKER_HOW = "A large print marker is one whale alert from the terminal's own record (the whale scan of Schwab option chains): the contract's day premium when the alert fired, an estimate at observed prices. Schwab's chain carries no single trades, so one marker can be many trades added up; nothing here detects a sweep or a block. Blue is a call, amber a put. The marker's height on the chart is the candle's, not the option's price.";
+
+// ── Off-exchange levels ─────────────────────────────────────────────────────────────────────────────────────────
+
+export type LevelSource = "finra" | "schwab";
+export interface LevelLine { key: string; source: LevelSource; price: number; label: string; note: string }
+
+/** "FINRA off-exchange (inferred) 512.30" / "Schwab sampled off-exchange 512.30". */
+export const levelLabel = (source: LevelSource, price: number) => `${OVERLAY_NAMES[source]} ${price2(price)}`;
+
+export type SourceStateKind = "drawn" | "none" | "not_read" | "too_few" | "not_applicable" | "reading" | "not_scanned";
+/** One overlay's state: a short chip for the toggle face, a sentence for Details. */
+export interface SourceState { kind: SourceStateKind; chip: string | null; text: string }
+
+/** The Schwab sampled view as /api/offexchange/levels sends it (server/offExchangeStore.ts). */
+export interface OffExchangeViewLike extends OffExchangeLevels { state: "ok" | "unavailable"; reason: string | null; windowDays: number }
+
+/** FINRA's levels as lines, and the source's state. `d` absent: not answered yet (reading) or failed (`failed`). */
+export function finraLines(d: DarkPoolView | null | undefined, opts: { failed?: boolean } = {}): { lines: LevelLine[]; state: SourceState } {
+  const name = OVERLAY_NAMES.finra;
+  if (!d) return opts.failed ? { lines: [], state: { kind: "not_read", chip: "not read", text: `${name}: not read (the request to this server failed).` } } : { lines: [], state: { kind: "reading", chip: "reading", text: `${name}: reading.` } };
+  if (d.state === "not_applicable") return { lines: [], state: { kind: "not_applicable", chip: "not for an index", text: `${name}: not drawn; an index has no share volume.` } };
+  if (d.state === "not_read") return { lines: [], state: { kind: "not_read", chip: "not read", text: `${name}: not read (${d.reason ?? "no reason given"}).` } };
+  const through = d.through ? fullDate(d.through) : "n/a";
+  if (d.state === "none" || !d.levels.length) return { lines: [], state: { kind: "none", chip: "none", text: `${name}: none; FINRA's daily files list no off-exchange volume for this ticker in the last ${d.windowDays} days (through ${through}).` } };
+  const lines = d.levels.map((l, i): LevelLine => ({
+    key: `finra:${i}:${l.price}`, source: "finra", price: l.price, label: levelLabel("finra", l.price),
+    note: `${levelLabel("finra", l.price)}: ${compactUsd(l.dollars)} of off-exchange volume (${l.shares.toLocaleString("en-US")} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"} (n=${l.days.length}), FINRA daily files through ${through}; inferred from daily volume and Schwab daily bars, not trade prices.`,
+  }));
+  const lagged = d.state === "lagged";
+  return { lines, state: { kind: "drawn", chip: lagged ? "lagged" : null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from FINRA's daily files through ${through}${lagged && d.expected ? ` (${fullDate(d.expected)} should be posted by now)` : ""}, ${d.daysUsed} trade days used.` } };
+}
+
+/** Schwab's sampled levels as lines (only from OFF_EXCHANGE_MIN_PRINTS sampled off-exchange trades up), and the state. */
+export function schwabLines(v: OffExchangeViewLike | null | undefined, opts: { failed?: boolean } = {}): { lines: LevelLine[]; state: SourceState } {
+  const name = OVERLAY_NAMES.schwab;
+  if (!v) return opts.failed ? { lines: [], state: { kind: "not_read", chip: "not read", text: `${name}: not read (the request to this server failed).` } } : { lines: [], state: { kind: "reading", chip: "reading", text: `${name}: reading.` } };
+  if (v.state !== "ok") return { lines: [], state: { kind: "not_read", chip: "not read", text: `${name}: not read (${v.reason ?? "no reason given"}).` } };
+  const n = v.sample.offExchangePrints;
+  if (n === 0 || !v.levels.length) return { lines: [], state: { kind: "none", chip: "none", text: `${name}: none; no sampled trade for this ticker carried a FINRA facility code in the last ${v.windowDays} days (n=${v.sample.prints.toLocaleString("en-US")} trades sampled).` } };
+  if (n < OFF_EXCHANGE_MIN_PRINTS) return { lines: [], state: { kind: "too_few", chip: "too few", text: `${name}: not drawn; ${n} sampled off-exchange trade${n === 1 ? "" : "s"} (n=${n}) is under the ${OFF_EXCHANGE_MIN_PRINTS} needed to call a level.` } };
+  const lines = v.levels.map((l, i): LevelLine => ({
+    key: `schwab:${i}:${l.price}`, source: "schwab", price: l.price, label: levelLabel("schwab", l.price),
+    note: `${levelLabel("schwab", l.price)}: ${compactUsd(l.notional)} over ${l.trades.toLocaleString("en-US")} sampled trade${l.trades === 1 ? "" : "s"} (n=${l.trades}), ${l.shares.toLocaleString("en-US")} shares; a sample of the tape, one trade per quote read.`,
+  }));
+  return { lines, state: { kind: "drawn", chip: null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from ${n.toLocaleString("en-US")} sampled off-exchange trades (n=${n}) on ${v.sample.days} day${v.sample.days === 1 ? "" : "s"}, out of ${v.sample.prints.toLocaleString("en-US")} trades sampled in the last ${v.windowDays} days.` } };
+}
+
+/** What the lines are and are not, for Details. */
+export const LEVEL_HOW = [
+  "FINRA off-exchange (inferred): FINRA's free daily files give each day's off-exchange share volume (dark pools and wholesalers together) and no prices; each level is the dollar-weighted typical price of the heaviest off-exchange days, from Schwab's daily bars. Inferred, never a trade's price.",
+  "Schwab sampled off-exchange: the last trade Schwab names in each quote the desk reads, kept when its venue is a FINRA reporting facility, added up by price. A sample (one trade per read, most trades never seen), not a print feed.",
+  "A level outside the chart's price range is not drawn and is listed here. The lines do not say who traded or why, and are not a forecast.",
+];
+
+// ── Layout (pure: the chart measures, these place) ──────────────────────────────────────────────────────────────
+
+export interface Box { key: string; x: number; y: number; w: number; h: number }
+const hits = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }, gap = 0) =>
+  a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/**
+ * Markers stacked by collision, as the insider markers are: in order across the chart, each starts `pad` px above
+ * its bar's high (`edge`, px) and is pushed further up past any marker already placed, or any obstacle (another
+ * layer's markers), that it would touch (|dx| and |dy| both under r1 + r2 + 1). `extent` is how far it reaches past
+ * the bar, for the price scale's margin.
+ */
+export function stackMarkers(
+  cands: ReadonlyArray<{ key: string; x: number; edge: number; r: number }>,
+  obstacles: ReadonlyArray<{ x: number; y: number; r: number }> = [],
+  pad = 6,
+): Array<{ key: string; x: number; y: number; r: number; extent: number }> {
+  const out: Array<{ key: string; x: number; y: number; r: number; extent: number }> = [];
+  const sorted = [...cands].sort((a, b) => a.x - b.x || a.key.localeCompare(b.key));
+  for (const c of sorted) {
+    let y = c.edge - pad - c.r;
+    for (let guard = 0; guard < 64; guard++) {
+      const hit = [...out, ...obstacles].find((o) => Math.abs(o.x - c.x) < o.r + c.r + 1 && Math.abs(o.y - y) < o.r + c.r + 1);
+      if (!hit) break;
+      y = Math.min(y, hit.y - (hit.r + c.r + 1));
+    }
+    out.push({ key: c.key, x: c.x, y, r: c.r, extent: c.edge - (y - c.r) });
+  }
+  return out;
+}
+
+/**
+ * Level labels at the pane's left edge, each centred on its line, inside the pane (never over the price scale or
+ * the time axis): one that would touch a placed label or a reserved box steps away from its line a label height at a
+ * time, down then up, up to `maxSteps`; one with no free spot is dropped (the page lists it in Details). Lines off the
+ * pane (y outside 0..height) are not labelled and are reported as off chart.
+ */
+export function placeLevelLabels(
+  items: ReadonlyArray<{ key: string; y: number; w: number; h: number }>,
+  pane: { width: number; height: number },
+  blocks: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [],
+  opts: { x?: number; gap?: number; maxSteps?: number } = {},
+): { placed: Box[]; dropped: string[]; offChart: string[] } {
+  const x0 = opts.x ?? 4, gap = opts.gap ?? 2, maxSteps = opts.maxSteps ?? 3;
+  const placed: Box[] = [], dropped: string[] = [], offChart: string[] = [];
+  for (const it of [...items].sort((a, b) => a.y - b.y)) {
+    if (!(it.y >= 0 && it.y <= pane.height)) { offChart.push(it.key); continue; }
+    const w = Math.ceil(Math.min(it.w, Math.max(0, pane.width - x0))), h = Math.ceil(it.h);
+    let done: Box | null = null;
+    for (let step = 0; step <= maxSteps && !done; step++) {
+      for (const dir of step === 0 ? [0] : [1, -1]) {
+        const b: Box = { key: it.key, x: x0, y: Math.round(it.y - h / 2 + dir * step * (h + gap)), w, h };
+        if (b.y < 0 || b.y + b.h > pane.height || b.x + b.w > pane.width) continue;
+        if (placed.some((p) => hits(b, p, gap)) || blocks.some((p) => hits(b, p, gap))) continue;
+        done = b;
+        break;
+      }
+    }
+    if (done) placed.push(done); else dropped.push(it.key);
+  }
+  return { placed, dropped, offChart };
+}

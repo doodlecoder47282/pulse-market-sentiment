@@ -7,6 +7,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { etWallToEpochMs } from "@shared/exchangeCalendar";
 import { CODE_LABELS, markerSize, markerTooltipCompact, type InsiderMarker } from "@shared/insiders";
 import { layoutLabels, type LabelBox, type LabelledMarker } from "@shared/insiderNotable";
+import { placeLevelLabels, stackMarkers, type Box, type LevelSource } from "@shared/chartOverlays";
 import {
   createChart,
   CandlestickSeries,
@@ -264,6 +265,217 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
     });
   }
 }
+// ── Overlays (HMDI-4, shared/chartOverlays.ts): large prints and off-exchange levels ──────────────────────────
+// Large prints are diamonds above their candle, in the call token (blue) or the put token (amber), stacked by
+// collision past each other and past the insider markers, each with its label ("$5.5M call, large print"; "$5.5M
+// call" on a phone) placed by the insider labels' rules (never over another label, a marker, a level tag or the price
+// scale; one with no room is dropped and listed in Details). Off-exchange levels are dashed lines across the plot,
+// under the candles, each labelled by its source at the plot's left edge, stacked so no two labels touch.
+export type OverlayMarker = { key: string; t: number; type: "C" | "P"; label: { wide: string; short: string; key: string } };
+export type OverlayLine = { key: string; source: LevelSource; price: number; label: string };
+export type OverlayReport = { droppedMarkerLabels: string[]; droppedLevelLabels: string[]; offChart: string[] };
+const OVERLAY_FONT = "500 12px ui-sans-serif, system-ui, -apple-system, sans-serif";
+const OVERLAY_LABEL_H = 18;
+const FLOW_R = 7;
+const LEVEL_STYLE: Record<LevelSource, { color: string; dash: number[] }> = {
+  finra: { color: "#cbd5e1", dash: [7, 4] },
+  schwab: { color: "#f0abfc", dash: [2, 3] },
+};
+/** The call and put tokens (client/src/index.css --bc-call, --bc-put) as canvas colours, with the dark theme's as fallback. */
+function tokenRgb(name: string, fallback: string): string {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return /^\d+\s+\d+\s+\d+$/.test(v) ? `rgb(${v.split(/\s+/).join(",")})` : fallback;
+  } catch { return fallback; }
+}
+
+class OverlayLayer implements ISeriesPrimitive<Time> {
+  private markers: OverlayMarker[] = [];
+  private lines: OverlayLine[] = [];
+  private bars = new Map<number, { h: number; l: number }>();
+  private param: SeriesAttachedParameter<Time> | null = null;
+  private measure: CanvasRenderingContext2D | null = null;
+  private gammaLevels: Array<{ price: number; title: string }> = [];
+  /** The insider layer, whose markers and labels these keep clear of. */
+  constructor(private readonly insider: InsiderLayer) {}
+  points: Array<{ key: string; t: number; x: number; y: number; r: number; type: "C" | "P"; extent: number; label: OverlayMarker["label"] }> = [];
+  flowLabels: Array<Box & { text: string; type: "C" | "P"; mx: number; my: number; mr: number }> = [];
+  lineDraw: Array<{ key: string; source: LevelSource; y: number }> = [];
+  lineLabels: Array<Box & { text: string; source: LevelSource }> = [];
+  onReport: ((r: OverlayReport & { pane: { width: number; height: number }; markers: Array<{ x: number; y: number; r: number; type: string }>; flowLabels: Array<Box & { text: string }>; levelLabels: Array<Box & { text: string; source: string }>; lines: Array<{ key: string; source: string; y: number | null }> }) => void) | null = null;
+
+  setLevels(levels: Array<{ price: number; title: string }>) { this.gammaLevels = levels; this.updateAllViews(); this.param?.requestUpdate(); }
+  set(markers: OverlayMarker[], lines: OverlayLine[], bars: Map<number, { h: number; l: number }>) {
+    this.markers = markers; this.lines = lines; this.bars = bars;
+    this.updateAllViews();
+    this.param?.requestUpdate();
+  }
+  attached(param: SeriesAttachedParameter<Time>) { this.param = param; }
+  detached() { this.param = null; this.points = []; this.flowLabels = []; this.lineDraw = []; this.lineLabels = []; }
+
+  /** Room above the candles that carry a marker for the tallest stack and a label, so no marker is clipped. */
+  autoscaleInfo(start: number, end: number) {
+    const p = this.param;
+    if (!p || !this.markers.length) return null;
+    const times = new Set(this.markers.map((m) => m.t));
+    const series = p.series as any;
+    let lo = Infinity, hi = -Infinity, above = 0;
+    for (let i = Math.max(0, Math.ceil(start)); i <= Math.floor(end); i++) {
+      const b = series.dataByIndex?.(i);
+      if (!b || !times.has(b.time as number)) continue;
+      if (Number.isFinite(b.low)) lo = Math.min(lo, b.low);
+      if (Number.isFinite(b.high)) hi = Math.max(hi, b.high);
+      for (const pt of this.points) if (pt.t === b.time) above = Math.max(above, pt.extent);
+    }
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+    return { priceRange: { minValue: lo, maxValue: hi }, margins: { above: Math.max(above, 6 + 2 * FLOW_R) + OVERLAY_LABEL_H + 4, below: 0 } };
+  }
+
+  private readonly lineView: IPrimitivePaneView = { zOrder: () => "bottom", renderer: () => ({ draw: (target: any) => this.drawLines(target) }) };
+  private readonly topView: IPrimitivePaneView = { zOrder: () => "top", renderer: () => ({ draw: (target: any) => this.drawTop(target) }) };
+  paneViews() { return [this.lineView, this.topView]; }
+
+  updateAllViews() {
+    const p = this.param;
+    if (!p) { this.points = []; this.flowLabels = []; this.lineDraw = []; this.lineLabels = []; return; }
+    const ts = p.chart.timeScale();
+    const width = ts.width();
+    const el = (p.chart as any).chartElement?.() as HTMLElement | undefined;
+    const height = Math.max(0, (el?.clientHeight ?? 0) - ts.height());
+    const mode: "wide" | "short" = width < LABEL_SHORT_BELOW ? "short" : "wide";
+    if (!this.measure && typeof document !== "undefined") this.measure = document.createElement("canvas").getContext("2d");
+    const m = this.measure;
+    const textW = (t: string, font: string) => { if (m) { m.font = font; return m.measureText(t).width; } return t.length * 7; };
+    // Large prints: candidates above their bars, stacked past each other and the insider markers.
+    const byKey = new Map(this.markers.map((mk) => [mk.key, mk]));
+    const cands: Array<{ key: string; x: number; edge: number; r: number }> = [];
+    for (const mk of this.markers) {
+      const bar = this.bars.get(mk.t);
+      const x = ts.timeToCoordinate(mk.t as UTCTimestamp);
+      if (!bar || x == null) continue;
+      const edge = p.series.priceToCoordinate(bar.h);
+      if (edge == null) continue;
+      cands.push({ key: mk.key, x, edge, r: FLOW_R });
+    }
+    const insiderDots = this.insider.points.map((pt) => ({ x: pt.x, y: pt.y, r: pt.r }));
+    this.points = stackMarkers(cands, insiderDots).map((s) => { const mk = byKey.get(s.key)!; return { ...s, t: mk.t, type: mk.type, label: mk.label }; });
+    // Reserved boxes: the gamma level tags at the plot's right edge, the insider labels and markers.
+    const gammaBlocks = this.gammaLevels.map((lv) => {
+      const y = p.series.priceToCoordinate(lv.price);
+      if (y == null) return null;
+      const w = textW(lv.title, "11px ui-monospace, monospace") + 16;
+      return { x: width - w, y: y - 10, w, h: 20 };
+    }).filter((b): b is { x: number; y: number; w: number; h: number } => !!b);
+    const insiderBlocks = [
+      ...this.insider.labels.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+      ...this.insider.points.map((pt) => ({ x: pt.x - pt.r, y: pt.y - pt.r, w: 2 * pt.r, h: 2 * pt.r })),
+    ];
+    // Off-exchange lines and their labels at the left edge.
+    this.lineDraw = [];
+    const lineItems: Array<{ key: string; y: number; w: number; h: number }> = [];
+    const lineByKey = new Map(this.lines.map((l) => [l.key, l]));
+    const reportLines: Array<{ key: string; source: string; y: number | null }> = [];
+    for (const l of this.lines) {
+      const y = p.series.priceToCoordinate(l.price);
+      reportLines.push({ key: l.key, source: l.source, y: y == null ? null : Math.round(y * 10) / 10 });
+      if (y == null) { lineItems.push({ key: l.key, y: -1, w: 0, h: OVERLAY_LABEL_H }); continue; }
+      if (y >= 0 && y <= height) this.lineDraw.push({ key: l.key, source: l.source, y });
+      lineItems.push({ key: l.key, y, w: textW(l.label, OVERLAY_FONT) + 2 * LABEL_PAD, h: OVERLAY_LABEL_H });
+    }
+    const markerBlocks = this.points.map((pt) => ({ x: pt.x - pt.r, y: pt.y - pt.r, w: 2 * pt.r, h: 2 * pt.r }));
+    const lv = placeLevelLabels(lineItems, { width, height }, [...gammaBlocks, ...insiderBlocks, ...markerBlocks]);
+    this.lineLabels = lv.placed.map((b) => { const l = lineByKey.get(b.key)!; return { ...b, text: l.label, source: l.source }; });
+    // Large-print labels beside their markers, clear of everything above.
+    const items = this.points.filter((pt) => pt.x >= 0 && pt.x <= width).map((pt) => {
+      const text = pt.label[mode];
+      return { key: pt.key, x: pt.x, y: pt.y, r: pt.r, w: textW(text, OVERLAY_FONT) + 2 * LABEL_PAD, h: OVERLAY_LABEL_H, up: true, text, type: pt.type };
+    });
+    const itemByKey = new Map(items.map((it) => [it.key, it]));
+    const fl = layoutLabels(items, { width, height: height || 10_000 }, { obstacles: insiderDots, blocks: [...gammaBlocks, ...insiderBlocks, ...this.lineLabels] });
+    this.flowLabels = fl.placed.map((b) => { const it = itemByKey.get(b.key)!; return { ...b, text: it.text, type: it.type, mx: it.x, my: it.y, mr: it.r }; });
+    this.onReport?.({
+      droppedMarkerLabels: fl.dropped, droppedLevelLabels: lv.dropped, offChart: lv.offChart, pane: { width, height },
+      markers: this.points.filter((pt) => pt.x >= 0 && pt.x <= width).map((pt) => ({ x: Math.round(pt.x * 10) / 10, y: Math.round(pt.y * 10) / 10, r: pt.r, type: pt.type })),
+      flowLabels: this.flowLabels.map((b) => ({ key: b.key, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text })),
+      levelLabels: this.lineLabels.map((b) => ({ key: b.key, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, source: b.source })),
+      lines: reportLines,
+    });
+  }
+
+  private drawLines(target: any) {
+    if (!this.lineDraw.length) return;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }: { context: CanvasRenderingContext2D; mediaSize: { width: number } }) => {
+      ctx.save();
+      for (const l of this.lineDraw) {
+        const st = LEVEL_STYLE[l.source];
+        ctx.beginPath();
+        ctx.setLineDash(st.dash);
+        ctx.moveTo(0, Math.round(l.y) + 0.5);
+        ctx.lineTo(mediaSize.width, Math.round(l.y) + 0.5);
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = st.color;
+        ctx.globalAlpha = 0.85;
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  private drawTop(target: any) {
+    if (!this.points.length && !this.lineLabels.length) return;
+    const fill = { C: tokenRgb("--bc-call", "#60a5fa"), P: tokenRgb("--bc-put", "#fcd34d") };
+    target.useMediaCoordinateSpace(({ context: ctx }: { context: CanvasRenderingContext2D }) => {
+      ctx.save();
+      const plate = (b: Box, edge: string) => {
+        const rr = 4;
+        ctx.beginPath();
+        ctx.moveTo(b.x + rr, b.y);
+        ctx.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, rr);
+        ctx.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, rr);
+        ctx.arcTo(b.x, b.y + b.h, b.x, b.y, rr);
+        ctx.arcTo(b.x, b.y, b.x + b.w, b.y, rr);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(11, 18, 32, 0.9)";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = edge;
+        ctx.stroke();
+      };
+      // Diamonds with a thin dark edge so they read over candles.
+      for (const pt of this.points) {
+        const k = pt.r + 1;
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y - k); ctx.lineTo(pt.x + k, pt.y); ctx.lineTo(pt.x, pt.y + k); ctx.lineTo(pt.x - k, pt.y); ctx.closePath();
+        ctx.fillStyle = fill[pt.type];
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = INSIDER_EDGE;
+        ctx.stroke();
+      }
+      // A thin leader from a marker to its label when the label sits away from it.
+      for (const b of this.flowLabels) {
+        const tx = Math.max(b.x, Math.min(b.mx, b.x + b.w)), ty = Math.max(b.y, Math.min(b.my, b.y + b.h));
+        const dx = tx - b.mx, dy = ty - b.my, dist = Math.hypot(dx, dy);
+        if (dist <= b.mr + 6) continue;
+        ctx.beginPath();
+        ctx.moveTo(b.mx + (dx / dist) * (b.mr + 1), b.my + (dy / dist) * (b.mr + 1));
+        ctx.lineTo(tx, ty);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = fill[b.type];
+        ctx.globalAlpha = 0.8;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.font = OVERLAY_FONT;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      for (const b of this.lineLabels) { plate(b, LEVEL_STYLE[b.source].color); ctx.fillStyle = "#e5e7eb"; ctx.fillText(b.text, b.x + LABEL_PAD, b.y + b.h / 2 + 0.5); }
+      for (const b of this.flowLabels) { plate(b, fill[b.type]); ctx.fillStyle = "#e5e7eb"; ctx.fillText(b.text, b.x + LABEL_PAD, b.y + b.h / 2 + 0.5); }
+      ctx.restore();
+    });
+  }
+}
+
 type GammaLevels = {
   callWall: number | null;
   putWall: number | null;
@@ -283,6 +495,9 @@ export default function LightweightCandlestick({
   onMarkerClick,
   insiderMarkers,
   onInsiderLabels,
+  flowMarkers,
+  levelLines,
+  onOverlayReport,
 }: {
   candles: Candle[];
   gamma: GammaLevels | null;
@@ -296,6 +511,12 @@ export default function LightweightCandlestick({
   insiderMarkers?: LabelledMarker[];
   /** The notable labels the chart had no room for (their keys), each time that list changes. */
   onInsiderLabels?: (dropped: string[]) => void;
+  /** Large prints (shared/chartOverlays.ts selectFlowMarkers): each on the candle its alert fired in. */
+  flowMarkers?: OverlayMarker[];
+  /** Off-exchange levels, each labelled by its source (shared/chartOverlays.ts finraLines, schwabLines). */
+  levelLines?: OverlayLine[];
+  /** The overlay labels the chart had no room for and the levels outside its price range, each time they change. */
+  onOverlayReport?: (r: OverlayReport) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -322,6 +543,10 @@ export default function LightweightCandlestick({
   // Range changes the page makes itself (new data, fit to content) do not close the tooltip; a pan, zoom or resize does.
   const ignoreRangeUntilRef = useRef(0);
   const updateInsiderXRef = useRef<() => void>(() => {});
+  const overlayLayerRef = useRef<OverlayLayer | null>(null);
+  const onOverlayReportRef = useRef(onOverlayReport);
+  onOverlayReportRef.current = onOverlayReport;
+  const overlayKeyRef = useRef<string | null>(null);
 
   // Init + cleanup
   useEffect(() => {
@@ -415,6 +640,26 @@ export default function LightweightCandlestick({
     };
     candle.attachPrimitive(insiderLayer);
     insiderLayerRef.current = insiderLayer;
+    // Attached after the insider layer, so its views are laid out after the insider markers and labels they keep clear of.
+    const overlayLayer = new OverlayLayer(insiderLayer);
+    overlayLayer.onReport = (rep) => {
+      const w = wrapRef.current;
+      if (w) {
+        w.setAttribute("data-flow-markers", String(rep.markers.length));
+        w.setAttribute("data-flow-marker-boxes", JSON.stringify(rep.markers));
+        w.setAttribute("data-flow-label-boxes", JSON.stringify(rep.flowLabels));
+        w.setAttribute("data-flow-labels-dropped", String(rep.droppedMarkerLabels.length));
+        w.setAttribute("data-level-lines", JSON.stringify(rep.lines));
+        w.setAttribute("data-level-label-boxes", JSON.stringify(rep.levelLabels));
+        w.setAttribute("data-level-labels-dropped", String(rep.droppedLevelLabels.length));
+        w.setAttribute("data-overlay-pane-width", String(Math.round(rep.pane.width)));
+        w.setAttribute("data-overlay-pane-height", String(Math.round(rep.pane.height)));
+      }
+      const key = `${rep.droppedMarkerLabels.join("|")}#${rep.droppedLevelLabels.join("|")}#${rep.offChart.join("|")}`;
+      if (key !== overlayKeyRef.current) { overlayKeyRef.current = key; onOverlayReportRef.current?.({ droppedMarkerLabels: rep.droppedMarkerLabels, droppedLevelLabels: rep.droppedLevelLabels, offChart: rep.offChart }); }
+    };
+    candle.attachPrimitive(overlayLayer);
+    overlayLayerRef.current = overlayLayer;
 
     if (showVolume) {
       const vol = chart.addSeries(HistogramSeries, {
@@ -483,6 +728,8 @@ export default function LightweightCandlestick({
       gammaLinesRef.current = [];
       markersPluginRef.current = null;
       insiderLayerRef.current = null;
+      overlayLayerRef.current = null;
+      overlayKeyRef.current = null;
       markerIdByTimeRef.current.clear();
       insiderByTimeRef.current.clear();
     };
@@ -537,6 +784,7 @@ export default function LightweightCandlestick({
     gammaLinesRef.current = [];
     const levels: Array<{ price: number; title: string }> = [];
     insiderLayerRef.current?.setLevels(levels);
+    overlayLayerRef.current?.setLevels(levels);
     if (!showGamma || !gamma) return;
     const add = (price: number, color: string, title: string, width = 2) => {
       const line = candleRef.current!.createPriceLine({
@@ -556,7 +804,17 @@ export default function LightweightCandlestick({
     if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `Turning point ${gamma.zeroGamma.toFixed(0)}`);
     if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}`, 1);
     insiderLayerRef.current?.setLevels(levels);
+    overlayLayerRef.current?.setLevels(levels);
   }, [gamma, showGamma]);
+
+  // Large prints and off-exchange levels (OverlayLayer, above). A marker whose candle is not in the data is not drawn.
+  useEffect(() => {
+    const layer = overlayLayerRef.current;
+    if (!layer) return;
+    const bars = new Map<number, { h: number; l: number }>();
+    for (const c of candles) if (!bars.has(c.t)) bars.set(c.t, { h: c.h, l: c.l });
+    layer.set(candles.length ? (flowMarkers ?? []).filter((m) => bars.has(m.t)) : [], candles.length ? levelLines ?? [] : [], bars);
+  }, [flowMarkers, levelLines, candles]);
 
   // Push news markers — maps each event to a chart marker color-coded by direction,
   // shaped by tier. Multiple events at the same minute would collide so we snap

@@ -31,6 +31,9 @@ import {
 } from "@shared/workspacePanels";
 import { REGISTRY } from "./registry";
 import { useBoards, type SaveState } from "./useBoards";
+import { FlowActionsProvider, type BoardFlowActions } from "@/components/FlowRowMenu";
+import { requestContract, sameTicker, scrollWhenReady } from "@/lib/contractIntent";
+import { tickerSpelling } from "@shared/tickerFlow";
 
 const ACTIVE_KEY = "batcave:workspace:board";
 const FIT_KEY = "batcave:workspace:fit";
@@ -237,6 +240,38 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     if (tryUpdate((b) => ({ ...b, panels: [...b.panels, p] }))) { setMenu(null); setNotice(`${m.title} added.`); }
   };
   const closePanel = (id: string) => tryUpdate((b) => ({ ...b, panels: b.panels.filter((p) => p.id !== id) }));
+
+  // ── Flow row menus on this board (HMDI-4, docs/HMDI_FRAMEWORK.md section 7) ──
+  // A panel of `key` that shows the ticker already (pinned to it, or following a board ticker that is it), else one
+  // added: pinned to the ticker unless it is the board's. Scrolled to either way; its id, or null when none could be.
+  // "Open on the Chart tab" is the menu's own (it moves the Chart tab only when the reader asks it to); the board
+  // ticker never does.
+  const boardTicker = (raw: string) => normalizeTicker(tickerSpelling(raw));
+  const openPanel = (key: string, raw: string): string | null => {
+    if (!board || readOnly) return null;
+    const t = boardTicker(raw);
+    const m = panelMeta(key);
+    if (!t || !m) { setNotice(`"${raw.slice(0, 12)}" is not a ticker.`); return null; }
+    const have = board.panels.find((p) => p.key === key && sameTicker(panelTicker(board, p), t));
+    if (have) { scrollWhenReady(`[data-panel-id="${have.id}"]`); return have.id; }
+    if (board.panels.length >= MAX_PANELS) { setNotice(`A board holds at most ${MAX_PANELS} panels.`); return null; }
+    const id = newPanelId(board, key);
+    const at = cls === "phone" ? { x: 0, y: totalRows(layout) } : firstFit(layout, m.def[cls], cols);
+    const p: BoardPanel = { id, key, pin: sameTicker(t, board.ticker) ? null : t, pos: { [cls]: { x: at.x, y: at.y, w: Math.min(cols, m.def[cls].w), h: m.def[cls].h } } };
+    if (!tryUpdate((b) => ({ ...b, panels: [...b.panels, p] }))) return null;
+    setNotice(`${m.title} added for ${t}.`);
+    scrollWhenReady(`[data-panel-id="${id}"]`);
+    return id;
+  };
+  const flowHost: BoardFlowActions = {
+    where: "workspace",
+    isolateTicker: (raw) => { const t = boardTicker(raw); if (!t) { setNotice(`"${raw.slice(0, 12)}" is not a ticker.`); return; } if (setTicker(t)) setNotice(`Board ticker set to ${t}.`); },
+    openNetPremium: (raw) => { openPanel("net-premium", raw); },
+    openContractChart: (r) => {
+      const id = openPanel("contract-chart", r.symbol);
+      if (id) requestContract(id, { symbol: boardTicker(r.symbol) ?? r.symbol, occ: r.occ, type: r.type, strike: r.strike, expiry: r.expiry });
+    },
+  };
   const setPin = (id: string, pin: string | null) => tryUpdate((b) => ({ ...b, panels: b.panels.map((p) => (p.id === id ? { ...p, pin } : p)) }));
   const arrange = () => {
     if (!board) return;
@@ -298,6 +333,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
         <p className="sr-only" aria-live="assertive" data-testid="ws-live">{live}</p>
         {board.panels.length === 0 && <p className="text-[13px] text-muted-foreground" data-testid="ws-empty">No panels on this board yet. Add panel puts one here.</p>}
 
+        <FlowActionsProvider host={flowHost}>
         <div
           ref={gridRef}
           data-testid="ws-grid"
@@ -320,6 +356,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
             );
           })}
         </div>
+        </FlowActionsProvider>
       </div>
     </AiContextProvider>
   );

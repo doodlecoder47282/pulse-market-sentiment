@@ -14,6 +14,7 @@ import { fullDate } from "@shared/fullDate";
 import { usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
 import { PRINT_SIDE_RULE } from "@shared/printSide";
 import { Chip, PanelFrame, usePanelVisible, type PanelProps } from "./panelKit";
+import { sameOcc, sameTicker, takeContract, useContractIntent } from "@/lib/contractIntent";
 
 const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => `${c.strike}${c.side} ${fullDate(c.expiry)}`;
 
@@ -29,10 +30,27 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   });
   const contracts = list.data?.contracts ?? [];
   const [occ, setOcc] = useState<string | null>(null);
+  // A contract a flow row asked for (HMDI-4 row menu) that is not in the list: charted from its own latest session.
+  const [extra, setExtra] = useState<StoredContract | null>(null);
   // A new ticker (or a list without the chosen contract) starts on its busiest contract.
-  useEffect(() => { setOcc(null); }, [symbol]);
-  const chosen = useMemo(() => contracts.find((c) => c.occ === occ) ?? contracts[0] ?? null, [contracts, occ]);
-  const day = list.data?.day ?? null;
+  useEffect(() => { setOcc(null); setExtra(null); }, [symbol]);
+  // "Contract chart" from a flow row's menu: this panel shows that contract once its ticker is this panel's.
+  const intent = useContractIntent(instanceId);
+  useEffect(() => {
+    // Once the list has answered (or failed): a contract it does not hold is still charted from its own record.
+    if (!intent || !sameTicker(intent.symbol, symbol) || (!list.data && !list.isError)) return;
+    const hit = intent.occ ? contracts.find((c) => sameOcc(c.occ, intent.occ)) : contracts.find((c) => c.side === intent.type && c.strike === intent.strike && c.expiry === intent.expiry);
+    if (hit) { setExtra(null); setOcc(hit.occ); }
+    else if (intent.occ) {
+      setExtra({ occ: intent.occ.replace(/\s+/g, ""), expiry: intent.expiry, strike: intent.strike, side: intent.type, volume: 0, baseline: 0, premium: 0, lastStepMs: 0 });
+      setOcc(intent.occ.replace(/\s+/g, ""));
+    }
+    takeContract(instanceId, intent.at);
+  }, [intent, symbol, list.data, list.isError, contracts, instanceId]);
+  const chosen = useMemo(() => contracts.find((c) => c.occ === occ) ?? (extra && extra.occ === occ ? extra : null) ?? contracts[0] ?? null, [contracts, occ, extra]);
+  const isExtra = !!chosen && chosen === extra;
+  // The list's session for a listed contract; the contract's own latest session for one asked for from a flow row.
+  const day = isExtra ? null : list.data?.day ?? null;
   // The chosen contract's figures for the card and Details (the chart reads the same reply by its own key).
   const chart = useQuery<StoredChartResponse>({
     queryKey: ["/api/net-premium/contract", chosen?.occ ?? "", day, 5 * 60_000],
@@ -44,14 +62,16 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   });
   const c = chart.data;
   const id = `${instanceId}-contract-chart`;
-  const state = list.isError ? "not_read" : !list.data ? "loading" : list.data.state === "not_read" ? "not_read" : c?.state ?? "loading";
+  // A contract opened from a flow row is drawn from its own record even when the ticker's list was not read.
+  const state = isExtra ? c?.state ?? (chart.isError ? "not_read" : "loading") : list.isError ? "not_read" : !list.data ? "loading" : list.data.state === "not_read" ? "not_read" : c?.state ?? "loading";
   const sample = !!list.data?.sample;
   const total = c ? c.atAsk + c.atBid + c.between + c.noQuote : 0;
   const lines: string[] = [];
   if (sample) lines.push("Sample data: made-up contract steps for the demo edition. Not real trades.");
   if (list.isError) lines.push(`Not read: the request to this server failed (${String((list.error as Error)?.message ?? list.error).slice(0, 120)}).`);
   if (list.data?.state === "not_read") lines.push(`Not read: ${list.data.reason ?? "no record"}. Contracts are recorded only while their chain is read.`);
-  if (list.data && list.data.state === "ok") lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(day!)}; the list shows the ${contracts.length} with the most premium.`);
+  if (list.data && list.data.state === "ok" && list.data.day) lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(list.data.day)}; the list shows the ${contracts.length} with the most premium.`);
+  if (isExtra && chosen) lines.push(`${contractName(chosen)} was opened from a flow row; it is not among the listed contracts, so its own latest session in the record is drawn${c?.state === "none" ? " (none: it is not in the five-minute record, which keeps a contract once it trades 250 contracts in a day while its chain is read)" : ""}.`);
   if (c && chosen) {
     lines.push(`${contractName(chosen)} (${c.occ}), ${c.day ? fullDate(c.day) : "no session"}: ${c.steps} steps with contracts added; at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")}, no quote ${c.noQuote.toLocaleString("en-US")} contracts.`);
     lines.push(`Premium added: ${usdShort(c.premium)}. Before first read: ${c.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
@@ -71,13 +91,14 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
           : day ? <Chip tone="quiet" testId={`${id}-state`}>{fullDate(day)}</Chip> : null}
       </div>
       {state === "not_read" ? (
-        <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>Not read: no {symbol} contract was recorded in the last ten sessions.</p>
-      ) : contracts.length ? (
+        <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>{isExtra ? "Not read: this contract's record could not be read." : `Not read: no ${symbol} contract was recorded in the last ten sessions.`}</p>
+      ) : contracts.length || isExtra ? (
         <>
           <label className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
             <span className="shrink-0">Contract</span>
             <select className="min-h-[44px] min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 font-mono text-[13px] text-foreground lg:min-h-[32px]"
               value={chosen?.occ ?? ""} onChange={(e) => setOcc(e.target.value)} data-testid={`${id}-pick`} aria-label={`Contract of ${symbol}`}>
+              {isExtra && chosen && <option value={chosen.occ}>{`${contractName(chosen)} · from a flow row`}</option>}
               {contracts.map((x) => <option key={x.occ} value={x.occ}>{`${contractName(x)} · ${usdShort(x.premium)}`}</option>)}
             </select>
           </label>

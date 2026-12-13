@@ -37,6 +37,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChevronDown, ChevronRight, Flame, TrendingUp, TrendingDown, Zap, HelpCircle, X, ArrowDown, ArrowUp, ChevronsUpDown, Clock, Activity, Layers } from "lucide-react";
 import TrackButton from "@/components/signals/TrackButton";
 import { etTimeLabel } from "@shared/etTime";
+import { fullDate } from "@shared/fullDate";
+import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -469,7 +471,19 @@ function MathTip({ content, children }: { content: string; children: React.React
 
 // ─── Contract row (shared) ────────────────────────────────────────────────────
 
-function ContractRow({ c, onClick, symbol, trackedIds }: { c: UnusualContract; onClick?: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string> }) {
+const TAG_WORDS: Record<FlowTag, string> = { ABOVE_ASK: "above the ask", AT_ASK: "at the ask", AT_BID: "at the bid", BELOW_BID: "below the bid", MID: "between the bid and the ask" };
+/** The row for its menu (HMDI-4): one line for Copy for AI, in the house words. */
+function flowRowOf(symbol: string, c: UnusualContract, asOf: number | null): FlowRow {
+  return {
+    symbol, occ: c.occ, type: c.type, strike: c.strike, expiry: c.expiration, source: "Unusual option activity",
+    read: `${symbol.toUpperCase()} ${c.strike} ${c.type === "C" ? "call" : "put"} expiring ${fullDate(c.expiration)}: ${c.volume.toLocaleString("en-US")} contracts traded against ${c.openInterest.toLocaleString("en-US")} open interest${c.isNewStrike ? " (a new strike)" : ` (${c.volOiRatio.toFixed(1)}x)`}, last ${c.last > 0 ? c.last.toFixed(2) : "n/a"}, bid ${c.bid.toFixed(2)} by ask ${c.ask.toFixed(2)}, notional about ${fmtMoney(c.notional)}, last trade ${TAG_WORDS[c.tag] ?? "side n/a"}`,
+    details: [asOf ? `Chain read at ${etTimeLabel(asOf * 1000)} (Schwab option chain). Notional is volume x mid x 100; the side compares the last trade with the bid and ask at the read.` : "Schwab option chain."],
+  };
+}
+/** The menu's "show only this contract" for a table: the option symbol, or none. */
+export interface RowIsolate { occ: string | null; toggle: (occ: string) => void }
+
+function ContractRow({ c, onClick, symbol, trackedIds, iso, asOf }: { c: UnusualContract; onClick?: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso?: RowIsolate; asOf?: number | null }) {
   const ts = tagStyle(c.tag);
   // Tracking id matches server signalTracker.makeId format
   const trackId = `unusual-flow:${symbol.toUpperCase()}:${c.type}:${c.strike}:${c.expiration}`;
@@ -482,6 +496,11 @@ function ContractRow({ c, onClick, symbol, trackedIds }: { c: UnusualContract; o
       className={`border-b border-border/20 last:border-b-0 hover:bg-muted/30 ${onClick ? "cursor-pointer" : ""}`}
       data-testid={`flow-row-${c.occ}`}
     >
+      {iso && (
+        <td className="px-1 py-1">
+          <FlowRowMenu row={flowRowOf(symbol, c, asOf ?? null)} isolated={iso.occ === c.occ} onIsolate={() => iso.toggle(c.occ)} />
+        </td>
+      )}
       {/* Time stub — the chain snapshot has no per-trade time; show expiry short */}
       <td className="px-2 py-1.5 text-[11px] text-muted-foreground font-mono">
         {fmtExpiryShort(c.expiration)}
@@ -579,9 +598,11 @@ function SortIcon({ active, asc }: { active: boolean; asc: boolean }) {
 interface FlowTableHeadProps {
   sortKey: SortKey;
   onSort: (k: SortKey) => void;
+  /** A first column for the row menus. */
+  menus?: boolean;
 }
 
-function TableHead({ sortKey, onSort }: FlowTableHeadProps) {
+function TableHead({ sortKey, onSort, menus = false }: FlowTableHeadProps) {
   const clickable = (label: React.ReactNode, asc: SortKey, desc: SortKey, align: "left" | "right" = "left", testId?: string) => {
     const active = sortKey === asc || sortKey === desc;
     const isAsc = sortKey === asc;
@@ -601,6 +622,7 @@ function TableHead({ sortKey, onSort }: FlowTableHeadProps) {
   return (
     <thead className="border-b border-border/40 bg-muted/20 sticky top-0 z-10">
       <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+        {menus && <th className="px-1 py-1.5"><span className="sr-only">Row actions</span></th>}
         <th className="px-2 py-1.5">Time</th>
         <th className="px-2 py-1.5">{clickable("Type", "typeAsc", "typeAsc", "left", "sort-flow-type")}</th>
         <th className="px-2 py-1.5">
@@ -641,7 +663,7 @@ function TableHead({ sortKey, onSort }: FlowTableHeadProps) {
 
 // ─── Grouped view ─────────────────────────────────────────────────────────────
 
-function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds }: { groups: ExpiryGroup[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string> }) {
+function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds, iso, asOf }: { groups: ExpiryGroup[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso: RowIsolate; asOf: number | null }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const toggle = useCallback((exp: string) => {
@@ -656,7 +678,7 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds 
   return (
     <div className="hscroll-contain rounded-md border border-border/40">
       <table className="w-full text-[11px]">
-        <TableHead sortKey={sortKey} onSort={onSort} />
+        <TableHead sortKey={sortKey} onSort={onSort} menus />
         <tbody className="font-mono tabular-nums">
           {groups.map((g) => {
             const isOpen = !collapsed.has(g.expiration);
@@ -670,7 +692,7 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds 
                   onClick={() => toggle(g.expiration)}
                   data-testid={`expiry-group-${g.expiration}`}
                 >
-                  <td colSpan={14} className="px-2 py-2">
+                  <td colSpan={15} className="px-2 py-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         {isOpen ? (
@@ -699,7 +721,7 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds 
                   </td>
                 </tr>
                 {/* Contract rows */}
-                {isOpen && sorted.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} />)}
+                {isOpen && sorted.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={asOf} />)}
               </>
             );
           })}
@@ -711,13 +733,13 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds 
 
 // ─── Flat table view ──────────────────────────────────────────────────────────
 
-function FlatTable({ contracts, sortKey, onSort, onRowClick, symbol, trackedIds }: { contracts: UnusualContract[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string> }) {
+function FlatTable({ contracts, sortKey, onSort, onRowClick, symbol, trackedIds, iso, asOf }: { contracts: UnusualContract[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso: RowIsolate; asOf: number | null }) {
   return (
     <div className="hscroll-contain rounded-md border border-border/40">
       <table className="w-full text-[11px]">
-        <TableHead sortKey={sortKey} onSort={onSort} />
+        <TableHead sortKey={sortKey} onSort={onSort} menus />
         <tbody className="font-mono tabular-nums">
-          {contracts.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} />)}
+          {contracts.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={asOf} />)}
         </tbody>
       </table>
     </div>
@@ -894,12 +916,21 @@ export default function UnusualFlowPanel({ symbol }: Props) {
     staleTime: 50_000,
   });
 
+  // The row menu's "show only this contract" (HMDI-4); a new ticker shows every contract again.
+  const [isoOcc, setIsoOcc] = useState<string | null>(null);
+  const [isoFor, setIsoFor] = useState(sym);
+  if (isoFor !== sym) { setIsoFor(sym); setIsoOcc(null); }
+  const iso: RowIsolate = useMemo(() => ({ occ: isoOcc, toggle: (o: string) => setIsoOcc((cur) => (cur === o ? null : o)) }), [isoOcc]);
+
   // Filtered + sorted contracts
   const processedContracts = useMemo(() => {
     if (!data?.contracts) return [];
+    // Isolated to one contract that is still in the scan: that row only, whatever the expiry filter.
+    if (isoOcc && data.contracts.some((c) => c.occ === isoOcc)) return data.contracts.filter((c) => c.occ === isoOcc);
     const filtered = filterByExpiry(data.contracts, expiryFilter);
     return sortContracts(filtered, sortKey);
-  }, [data, expiryFilter, sortKey]);
+  }, [data, expiryFilter, sortKey, isoOcc]);
+  const isoRow = isoOcc ? data?.contracts?.find((c) => c.occ === isoOcc) ?? null : null;
 
   const expGroups = useMemo(() => groupByExpiry(processedContracts), [processedContracts]);
 
@@ -1188,6 +1219,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
           </div>
         )}
 
+        <IsolatedNote row={isoRow ? { symbol: sym, type: isoRow.type, strike: isoRow.strike, expiry: isoRow.expiration } : null} onClear={() => setIsoOcc(null)} testId="unusual-flow-isolated" />
         {/* Contracts table */}
         {processedContracts.length === 0 ? (
           <div className="rounded-md border border-border/40 bg-muted/10 p-4 text-center text-sm text-muted-foreground">
@@ -1202,9 +1234,9 @@ export default function UnusualFlowPanel({ symbol }: Props) {
             <BuildTable rows={buildRows} onRowClick={handleBuildRowClick} />
           </>
         ) : groupByExp ? (
-          <GroupedTable groups={expGroups} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} />
+          <GroupedTable groups={expGroups} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={data.asOf ?? null} />
         ) : (
-          <FlatTable contracts={processedContracts} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} />
+          <FlatTable contracts={processedContracts} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={data.asOf ?? null} />
         )}
 
         <UnusualFlowModal

@@ -23,7 +23,11 @@ import { Activity, TrendingUp, TrendingDown, Target, ChevronDown, ChevronRight, 
 // Format: `${symbol}-${type}-${strike}-${expiration}`.
 // The convergence is the highest-conviction setup the system can produce.
 import { createContext, useContext } from "react";
+import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
+import { fullDate } from "@shared/fullDate";
 const ConfluxContext = createContext<Set<string>>(new Set());
+// The row menus' "show only this contract" (HMDI-4) for the fresh whales list.
+const IsoContext = createContext<{ occ: string | null; toggle: (occ: string) => void }>({ occ: null, toggle: () => {} });
 const confluxKey = (s: string, t: string, k: number, e: string) => `${s}-${t}-${k}-${e}`;
 
 interface WhaleHit {
@@ -249,9 +253,19 @@ function SectionHeader({ icon, label, count }: { icon: React.ReactNode; label: s
   );
 }
 
+/** A whale for its row menu: one line for Copy for AI, in plain words. */
+function whaleFlowRow(hit: WhaleHit): FlowRow {
+  return {
+    symbol: hit.symbol, occ: hit.occ, type: hit.type, strike: hit.strike, expiry: hit.expiration, source: "Whale flow",
+    read: `${hit.symbol} ${hit.strike} ${hit.type === "C" ? "call" : "put"} expiring ${fullDate(hit.expiration)}: premium ${fmtPrem(hit.premium)}${hit.premiumBasis === "observed-prices" ? " (at observed prices)" : hit.premiumBasis === "volume-x-mid" ? " (day volume x mid)" : ""}, ${hit.volume.toLocaleString("en-US")} contracts against ${hit.openInterest.toLocaleString("en-US")} open interest${hit.isNewStrike ? " (a new strike)" : ` (${hit.volOiRatio.toFixed(1)}x)`}, flagged ${etDayTimeLabel(hit.detectedAt)}`,
+    details: [`Scanner's note: ${hit.reason}`],
+  };
+}
+
 // Whale row — compact summary line + expandable detail
 function WhaleRow({ hit }: { hit: WhaleHit }) {
   const [open, setOpen] = useState(false);
+  const iso = useContext(IsoContext);
   const conflux = useContext(ConfluxContext);
   const isConflux = conflux.has(confluxKey(hit.symbol, hit.type, hit.strike, hit.expiration));
   return (
@@ -260,10 +274,11 @@ function WhaleRow({ hit }: { hit: WhaleHit }) {
       data-testid={`whale-row-${hit.occ}`}
       data-conflux={isConflux ? "true" : "false"}
     >
+      <div className="flex items-center gap-1 pr-1">
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
-        className="w-full flex flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-muted/20 transition-colors"
+        className="min-w-0 flex-1 flex flex-wrap items-center gap-2 px-3 py-2 text-left hover:bg-muted/20 transition-colors"
         data-testid={`whale-toggle-${hit.occ}`}
       >
         {open ? <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />}
@@ -292,6 +307,8 @@ function WhaleRow({ hit }: { hit: WhaleHit }) {
           {fmtPrem(hit.premium)}
         </span>
       </button>
+      <FlowRowMenu row={whaleFlowRow(hit)} isolated={iso.occ === hit.occ} onIsolate={() => iso.toggle(hit.occ)} aiTab="Signals" />
+      </div>
 
       {open && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 border-t border-border/30 px-3 py-2 font-mono text-[11px] text-muted-foreground" data-testid={`whale-detail-${hit.occ}`}>
@@ -990,8 +1007,11 @@ export default function WhaleFlowPanel() {
     staleTime: 15_000,
   });
 
+  // The row menus' "show only this contract": that whale alone while it is in the list.
+  const [isoOcc, setIsoOcc] = useState<string | null>(null);
+  const iso = { occ: isoOcc, toggle: (o: string) => setIsoOcc((cur) => (cur === o ? null : o)) };
   // Build per-ticker whale groups, sorted by ticker total premium DESC
-  const whaleGroups: Array<{ ticker: string; whales: WhaleHit[]; total: number }> = [];
+  let whaleGroups: Array<{ ticker: string; whales: WhaleHit[]; total: number }> = [];
   if (previewQuery.data?.byTicker) {
     for (const [ticker, data] of Object.entries(previewQuery.data.byTicker)) {
       if (!data.whales || data.whales.length === 0) continue;
@@ -1001,6 +1021,8 @@ export default function WhaleFlowPanel() {
     }
     whaleGroups.sort((a, b) => b.total - a.total);
   }
+  const isoHit = isoOcc ? whaleGroups.flatMap((g) => g.whales).find((w) => w.occ === isoOcc) ?? null : null;
+  if (isoHit) whaleGroups = whaleGroups.map((g) => ({ ...g, whales: g.whales.filter((w) => w.occ === isoOcc) })).filter((g) => g.whales.length > 0);
   const totalWhales = whaleGroups.reduce((s, g) => s + g.whales.length, 0);
 
   // UOA groups
@@ -1119,11 +1141,14 @@ export default function WhaleFlowPanel() {
                 : "no whales pass the surgical gate right now — scan runs every 30s"}
             </div>
           ) : (
+            <IsoContext.Provider value={iso}>
             <div className="space-y-2" data-testid="fresh-whales-list">
+              <IsolatedNote row={isoHit ? { symbol: isoHit.symbol, type: isoHit.type, strike: isoHit.strike, expiry: isoHit.expiration } : null} onClear={() => setIsoOcc(null)} testId="whale-flow-isolated" />
               {whaleGroups.map(({ ticker, whales }, idx) => (
-                <TickerGroup key={ticker} ticker={ticker} whales={whales} defaultOpen={idx === 0} />
+                <TickerGroup key={ticker} ticker={ticker} whales={whales} defaultOpen={idx === 0 || !!isoHit} />
               ))}
             </div>
+            </IsoContext.Provider>
           )}
         </section>
         </details>
