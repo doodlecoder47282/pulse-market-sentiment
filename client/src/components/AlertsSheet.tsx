@@ -316,7 +316,7 @@ export default function AlertsSheet({ open, onOpenChange, desk }: { open: boolea
                     <ul className="space-y-2">
                       {desk.items.map((i) => (
                         <li key={i.id} className="rounded-lg border border-border/40 px-2 py-1.5">
-                          <div className="flex items-baseline justify-between gap-2"><span className="font-semibold text-foreground">{i.title}</span><span className="shrink-0 tabular-nums">{desk.when(i.at)}</span></div>
+                          <div className="flex items-baseline justify-between gap-2"><span className="font-semibold text-foreground">{i.title}</span><span className="shrink-0 tabular-nums">{desk.when(i.at)} ET</span></div>
                           <div>{i.text}</div>
                         </li>
                       ))}

@@ -29,7 +29,7 @@ const writeSeen = (s: AlertSeen) => { try { localStorage.setItem(SEEN_KEY, JSON.
 const LEVEL_SEEN_KEY = "batcave.levelAlerts.seen";
 const readLevelSeen = (): number => { try { return Number(localStorage.getItem(LEVEL_SEEN_KEY)) || 0; } catch { return 0; } };
 const writeLevelSeen = (n: number) => { try { localStorage.setItem(LEVEL_SEEN_KEY, String(n)); } catch { /* resets on reload */ } };
-const when = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour12: true, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+const when = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour12: true, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 const canNotify = () => typeof window !== "undefined" && "Notification" in window;
 const permission = (): string => { try { return canNotify() ? Notification.permission : "unsupported"; } catch { return "unsupported"; } };
 
