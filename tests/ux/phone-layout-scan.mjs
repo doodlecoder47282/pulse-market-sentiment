@@ -2485,15 +2485,16 @@ if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.strin
 //     less than the window (a page that froze reported almost no long tasks: the observer itself was starved). With
 //     every section closed it is reported.
 //   - tab clicks Heatseeker -> Trade Desk (gate: click done and Trade Desk drawn under HEAT_PERF.clickMs, every cycle)
-//     and back (reported);
+//     and back to Heatseeker (gate: drawn under HEAT_PERF.backClickMs, every cycle; taken apart in the hook page);
 //   - renders per poll, by card ([data-card]), from React's commit hook in a second, instrumented page (reported).
 // The budgets, from the runs of 2026-12-13 (feat/heatseeker-perf, CI runners): before the fix, every section open,
 // 31.3 s of long tasks in 30 s at the top, the page frozen scrolled to the live section (1 poll answered in 30 s), and
-// tab clicks of 7.8 to 24.0 s; after it, 1.8 to 3.8 s at the top, 4.7 to 11.5 s scrolled, clicks 0.28 to 0.96 s. The
-// top budget (8 s) and the scrolled one (20 s) leave about 2x over the worst run after the fix and catch the run before
-// it; the click budget is the one asked for (2 s). What is left scrolled is mostly the liquid glass rules in index.css:
-// with their 14 :has() rules taken out of the page the same window costs 0.8 to 1.7 s (printed as a diagnostic).
-const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, backClickMs: 8_000, longTaskMs: 8_000, liveLongTaskMs: 20_000, cycles: 3 };
+// tab clicks of 7.8 to 24.0 s; after it, 1.7 to 3.8 s at the top, 4.0 to 14.9 s scrolled, clicks 0.28 to 1.27 s. The
+// top budget (8 s) leaves about 2x over the worst run after the fix; the scrolled one (24 s) about 1.6x, with the polls
+// and main-thread checks catching a frozen page as before; the click budget is the one asked for (2 s). The click back to Heatseeker was 3.3 to 3.6 s after the first fixes
+// and 1.0 to 2.8 s after the grid's two passes (2026-12-13): its budget, 6 s, is about 2x the worst. What is left scrolled is mostly the liquid glass rules in index.css:
+// with their 14 :has() rules taken out of the page the same window costs 0.8 to 2.1 s (printed as a diagnostic).
+const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, backClickMs: 6_000, longTaskMs: 8_000, liveLongTaskMs: 24_000, cycles: 3 };
 const HEAT_SECTIONS = ["heat-levels", "heat-live", "heat-profiles", "heat-forward"];
 
 // In the page, before its scripts: "now" moved by the sample server's offset (Date.now() and new Date() only).

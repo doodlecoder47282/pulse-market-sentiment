@@ -19,9 +19,9 @@ the page's clock by it. Measured at 390 x 844 with the CPU 4x slower (CDP), ever
 | | before | after |
 |---|---|---|
 | long tasks in 30 s, top of the tab | 31.3 s (34 tasks, longest 3.1 s) | 1.8 to 3.8 s |
-| long tasks in 30 s, scrolled to the tracker | page frozen (1 map poll answered in 30 s) | 4.7 to 11.5 s |
-| tab click to Trade Desk, drawn | 7.8 to 24.0 s | 0.28 to 0.96 s |
-| click back to Heatseeker, drawn | 8.8 to 42.3 s | 2.0 to 6.7 s |
+| long tasks in 30 s, scrolled to the tracker | page frozen (1 map poll answered in 30 s) | 4.0 to 14.9 s |
+| tab click to Trade Desk, drawn | 7.8 to 24.0 s | 0.28 to 1.27 s |
+| click back to Heatseeker, drawn | 8.8 to 42.3 s | 1.0 to 2.8 s (still over 2 s at worst: open) |
 | components rendered per map poll | 18,404 (Depth 10,732, Greek profile 3,398, grid 1,804, tracker 1,199) | 1,062 (grid 753) |
 | style recalculation in 30 s | 85.7 s | 1.4 to 2.6 s |
 
@@ -44,21 +44,41 @@ The causes, as measured (Part H prints each):
    the session date once per draw (it built a New York date formatter per cell), the tracker's buy/sell badges stay
    mounted (hidden at no print) instead of mounting and unmounting every poll.
 6. The path-to-the-close chart read its width with `getBoundingClientRect` on every new map (1.2 s in 15 s); it takes
-   it from its ResizeObserver.
-No reply, figure or label changed: the same data, drawn less often while it cannot be seen.
+   it from its ResizeObserver, and draws from the first time it comes near the screen.
+7. The click back to the tab mounted everything at once (3.3 to 3.6 s): the grid now mounts the 31 rows around the price
+   with spacers for the rest, and the rest when the browser is idle (the row at the price kept in place); the tracker's
+   table is built the first time the card nears the screen. Part H takes the click apart in its hook page.
+No reply or figure changed: the same data, drawn less often while it cannot be seen.
+
+"Copy for AI" (review of #370): the Depth · Skew · Flow card and the tracker hold their last reply for drawing while off
+screen, and their AI cards were first built from it, so a copy taken at the top of the tab could carry an older reply
+or another ticker's. The cards are built from the newest reply (`client/src/lib/heatAiCards.ts`,
+`tests/quant/heat-ai-cards.test.ts`); only what is drawn is held.
+
+Wording on screen (house rule): the tracker's badges read "at ask", "at bid", "between" (the contract chart's words,
+#369), "Ask-side flags", "BID-SIDE INFERRED"; Depth · Skew · Flow reads "At-ask notional", "At-bid notional", "Live
+at-ask vs at-bid notional"; "live tick history begins collecting".
+
+In a Workspace board (#368): an embedded Heatseeker has the same fixes; the observer uses the panel body (the nearest
+scroll container) as its root; Part H checks two embedded maps on one board with different tickers, each fetched by one
+poller (5 and 5 requests in 30 s). Two panels on the same ticker still poll it twice (each Heatseeker has its own timer).
 
 The guard (CI, own shard `phone-heatseeker-perf`, scan Part H, `.github/ci/tab-plan.mjs`): the sample server on the
 moved clock, 390 x 844, CPU 4x slower. Gates: long tasks in 30 s with every section open under 8 s at the top and
-under 20 s scrolled to the live section, each window with at least 3 map polls answered and the main thread busy for
+under 24 s scrolled to the live section, each window with at least 3 map polls answered and the main thread busy for
 less than the window (a frozen page reports almost no long tasks); the click to Trade Desk drawn under 2 s in each of
-three cycles. The budgets leave about 2x over the worst run after the fix.
+three cycles, and the click back to Heatseeker drawn under 6 s; two embedded maps on a Workspace board fetched by one
+poller each (at most 8 requests in 30 s). The budgets leave about 2x over the worst run after the fix.
 
-Left open: the `:has()` rules themselves. With them taken out of the page, the scrolled window costs 0.8 to 1.7 s
-instead of 4.7 to 11.5 s; every text node added or removed in the app still restyles all of `<main>`. (Models and
+Left open: the `:has()` rules themselves. With them taken out of the page, the scrolled window costs 0.8 to 2.1 s
+instead of 4.0 to 14.9 s; every text node added or removed in the app still restyles all of `<main>`. (Models and
 Cosmos also show 2 to 9 s of long tasks per tab opened in the bare-text shard, in and out of the session; not measured
 here, possibly the same cause.) Rewriting them
 without a `:has()` in the parent position is a follow-up for the glass checks to verify; no subject-only form keeps
 the same plates (a block after a sibling that holds a card needs one).
+
+Still open: the click back to Heatseeker with every section open is 1.0 to 2.8 s at CPU 4x, over 2 s in its worst
+cycle (the remaining mount: the grid's first 31 rows, the path chart's panel, the bands and sticky cards).
 
 Checkable only live: the tab on the owner's phone in the session, the tracker scrolled into view for a minute, and
 the click to Trade Desk; real Schwab open interest does not move within the day (the sample's does), so the Depth
