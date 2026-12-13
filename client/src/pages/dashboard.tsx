@@ -83,7 +83,7 @@ const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
 const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
 const TabHeadline = lazy(() => import("@/components/TabHeadline"));
-import QuickDetails, { openQuickDetails } from "@/components/QuickDetails";
+import QuickDetails from "@/components/QuickDetails";
 
 // Signals sections that mount only when opened: named in the copied AI text when not read.
 const SIGNALS_AI_EXPECTED = [
@@ -348,14 +348,13 @@ export default function Dashboard() {
   const [wsArranging, setWsArranging] = useState(false);
   // The Signals links into a card on another tab (review of #377). The tab is opened and its Customize stack is asked
   // to show the card (lib/stackReveal.ts): a collapsed card is expanded there and scrolled to; a hidden one stays
-  // hidden and the tab says so in a line. The section's saved choice is set first, so it mounts open.
+  // hidden and the tab says so in a line. The tab's stack decides first, and opens only the section that holds the
+  // card: a hidden card's section is not opened (it would be saved open, and its other cards would start reading).
   const openHeatPath = () => {
-    openQuickDetails("heat-forward");
     requestReveal("heatseeker", "odte-forward", ['[data-testid="quick-details-heat-forward"]', '[data-widget="odte-forward"]:not([hidden])']);
     setActiveTab("heatseeker");
   };
   const openDeskMap = () => {
-    openQuickDetails("desk-map");
     requestReveal("tradedesk", "desk-odte-map", ['[data-testid="odte-map-card"]', '[data-widget="desk-odte-map"]:not([hidden])']);
     setActiveTab("tradedesk");
   };

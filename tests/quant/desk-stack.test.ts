@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  DESK_AI_CARDS, DESK_CARDS, DESK_FEED_CARDS, DESK_SECTIONS, DESK_SECTION_KEYS, deskAiCard, deskAiExpected, deskFeedAi, deskScopeWords, deskSection,
+  DESK_AI_CARDS, DESK_CARDS, DESK_FEED_CARDS, DESK_SECTIONS, DESK_SECTION_KEYS, DESK_ZONE_CODES, DESK_ZONE_LABEL, deskAiCard, deskAiExpected, deskFeedAi, deskScopeWords, deskSection,
   deskSectionIdFor, deskSectionOf, isDeskFeedCard,
 } from "../../client/src/lib/deskStack.ts";
 import { MAX_CHAIN_TICKERS, MAX_PANELS, PANELS, PRESETS, STACK_KEYS, chainTickers, checkBoard, checkWidgetLayout, panelMeta, panelTicker, presetBoard } from "../../shared/workspacePanels.ts";
@@ -160,10 +160,10 @@ test("Copy for AI: a hidden or collapsed card is named, and a drawn card in a cl
   // Each card in a section registers under its own key (Order Flow under the id it always had).
   for (const [f, id] of [["DeskProtocols", "desk-protocols"], ["LevelRecordCard", "desk-level-record"], ["SetupLogCard", "desk-setups"], ["OdteMapCard", "desk-odte-map"], ["ChartLevelsCard", "desk-chart-levels"],
     ["EventReplayCard", "desk-events"], ["RegimePredictPanel", "desk-regime-ahead"], ["EdgeStatsPanel", "desk-edge"], ["PositionSizer", "desk-sizer"], ["DeskBoard", "desk-board"]] as const) {
-    assert.ok(src(`client/src/components/${f}.tsx`).includes(`useAiCard(deskAiCard("${id}", `), `${f} registers ${id}`);
+    assert.ok(src(`client/src/components/${f}.tsx`).includes(`useAiCard(useMemo(() => deskAiCard("${id}", `), `${f} registers ${id}, built once per reply`);
   }
   assert.ok(src("client/src/components/OfiHistogram.tsx").includes('<CardDetails id="order-flow"'));
-  assert.match(src("client/src/components/TradeDesk.tsx"), /useAiCard\(data \? deskFeedAi\(card, data, fmt\.ts\(data\.capturedAt\)\) : deskAiCard\(card, isLoading \? "loading" : "unavailable", null\)\);/);
+  assert.match(src("client/src/components/TradeDesk.tsx"), /const ai = useMemo\(\(\) => \(data \? deskFeedAi\(card, data, fmt\.ts\(data\.capturedAt\)\) : deskAiCard\(card, isLoading \? "loading" : "unavailable", null\)\), \[card, data, isLoading\]\);\s*useAiCard\(ai\);/);
   // The sizer copies no account figure.
   assert.match(src("client/src/components/PositionSizer.tsx"), /its figures stay on the card: they are not copied/);
 });
@@ -191,7 +191,12 @@ test("Copy for AI reads: taken from the reply as it is, with states said and no 
   assert.deepEqual([g.read, g.states, g.details], ["gamma map not read", ["feed partial: Schwab chain not read", "gamma map unavailable"], ["no chain"]]);
   const full = deskFeedAi("desk-gamma", { ...feed, dataState: "ok", quotes: { ...feed.quotes, spy: { price: 724.1 } }, gammaMap: { regime: "negative", zeroGamma: 726, narrative: "Below the flip.", hedgeZones: [{ strike: 720, zone: "put-wall", note: "largest put side" }, { strike: 730, zone: "call-wall", note: "" }] } }, null);
   assert.equal(full.read, "SPY chain: negative gamma; zero-gamma flip 726.00; price 724.10");
-  assert.deepEqual(full.details!.slice(-2), ["Strike 730: call-wall", "Strike 720: put-wall, largest put side"]);
+  // The ladder's rows as the card draws them: the strike and the card's own zone label. A zone's note is not on the
+  // card, so it is not copied (review of #379).
+  assert.deepEqual(full.details!.slice(-3), ["Strike 730: CALL WALL", "Strike 720: PUT WALL", DESK_ZONE_CODES]);
+  assert.ok(!full.details!.some((x) => /largest put side/.test(x)), "no zone note");
+  assert.match(src("client/src/components/TradeDesk.tsx"), /const zoneLabel = DESK_ZONE_LABEL;/, "one set of labels for the card and the copied row");
+  assert.ok(src("client/src/components/TradeDesk.tsx").includes(DESK_ZONE_CODES), "the codes' footnote is the card's own sentence");
   // The squeeze tally is said as a tally, never as odds.
   const pb = deskFeedAi("desk-playbook", { ...feed, playbook: { headline: "Range day", summary: "Inside the walls.", keyLevels: { resistance: [{ level: 7300, label: "ceiling" }], support: [] }, scenarios: [], gameplan: [] }, squeeze: { score: 12, label: "quiet", triggers: [], riskFactors: [] } }, null);
   assert.equal(pb.read, "Range day");
@@ -218,15 +223,18 @@ test("a link from Signals into a card: collapsed, it is expanded and shown; hidd
   assert.equal(hiddenNotice(panelMeta("desk-odte-map")!.title, "Trade Desk"), "0DTE map is hidden on the Trade Desk tab. Turn it on in Customize.");
   for (const t of [hiddenNotice("Path to the close", "Heatseeker"), hiddenNotice("0DTE map", "Trade Desk")]) assert.ok(!BANNED.test(t) && wordCount(t) <= 40, t);
   const dash = src("client/src/pages/dashboard.tsx");
-  assert.match(dash, /const openHeatPath = \(\) => \{\s*openQuickDetails\("heat-forward"\);\s*requestReveal\("heatseeker", "odte-forward", \['\[data-testid="quick-details-heat-forward"\]', '\[data-widget="odte-forward"\]:not\(\[hidden\]\)'\]\);\s*setActiveTab\("heatseeker"\);\s*\};/);
+  assert.match(dash, /const openHeatPath = \(\) => \{\s*requestReveal\("heatseeker", "odte-forward", \['\[data-testid="quick-details-heat-forward"\]', '\[data-widget="odte-forward"\]:not\(\[hidden\]\)'\]\);\s*setActiveTab\("heatseeker"\);\s*\};/);
+  // The stack decides first: the page opens no section itself, so a hidden card's section is not saved open.
+  assert.doesNotMatch(dash, /openQuickDetails/);
   assert.match(dash, /requestReveal\("tradedesk", "desk-odte-map", \['\[data-testid="odte-map-card"\]', '\[data-widget="desk-odte-map"\]:not\(\[hidden\]\)'\]\);/);
   assert.doesNotMatch(dash, /onOpenMap=\{\(\) => \{ openQuickDetails\("heat-forward"\); setActiveTab\("heatseeker"\); \}\}/, "the link no longer only opens the section");
   // Both tabs take the ask the way the Chart tab does: through the layout store once it is read, then a scroll.
   const hook = src("client/src/lib/useStackReveal.ts");
-  assert.match(hook, /if \(!ask \|\| !ready\) return;\s*takeReveal\(tab, ask\.at\);/);
+  assert.match(hook, /if \(!ask \|\| !ready\) return;\s*takeReveal\(tab, ask\.at\);\s*if \(Date\.now\(\) - ask\.at > REVEAL_ASK_MS\) return;/, "an ask older than 10 s is dropped, not acted on");
+  assert.match(hook, /export const REVEAL_ASK_MS = 10_000;/);
   assert.match(hook, /if \(act === "hidden"\) \{ setStackNotice\(tab, hiddenNotice\(panelMeta\(ask\.id\)\?\.title \?\? "That card", tabName\)\); return; \}/);
   assert.match(hook, /if \(act === "expand"\) set\(setCollapsed\(layout, ask\.id, false\)\);\s*onShown\?\.\(ask\.id\);\s*scrollWhenReady\(ask\.targets\);/);
-  assert.match(src("client/src/components/Heatseeker.tsx"), /const notice = useStackReveal\("heatseeker", "Heatseeker", layout, ready, set\);[\s\S]*<StackNoticeLine tab="heatseeker" notice=\{notice\} \/>/);
+  assert.match(src("client/src/components/Heatseeker.tsx"), /const notice = useStackReveal\("heatseeker", "Heatseeker", layout, ready, set, \(id\) => \{ if \(id === "odte-forward"\) openQuickDetails\("heat-forward"\); \}\);[\s\S]*<StackNoticeLine tab="heatseeker" notice=\{notice\} \/>/);
   assert.match(src("client/src/components/TradeDesk.tsx"), /const notice = useStackReveal\("tradedesk", "Trade Desk", layout, ready, set, \(id\) => \{ const sec = deskSectionIdFor\(layout\.order, id\); if \(sec\) openQuickDetails\(sec\); \}\);/);
   const line = src("client/src/components/StackNoticeLine.tsx");
   assert.match(line, /role="status"[^>]*text-\[13px\][^>]*data-testid=\{`\$\{tab\}-stack-notice`\}/);
@@ -243,7 +251,8 @@ test("wiring: shared reads are in the data module under the keys they had, one p
   assert.match(data, /const polls = usePollOwner\(`\/api\/odte\/map\|\$\{symbol\}`, enabled && \(o\.poll \?\? true\)\);/);
   const own = src("client/src/lib/usePollOwner.ts");
   assert.match(own, /joinPoll\(key, me\);\s*return \(\) => leavePoll\(key, me\);/);
-  assert.match(own, /useSyncExternalStore\(subscribePolls, \(\) => active && pollOwns\(key, me\), \(\) => false\)/);
+  assert.match(own, /if \(active\) claimPoll\(key, me\);/, "the place is claimed while drawing, so the first draw already knows who polls");
+  assert.match(own, /useSyncExternalStore\(subscribePolls, \(\) => active && pollOwner\(key\) === me, \(\) => false\)/);
   // Each card that shares a read calls the one hook; none holds a second copy of the request.
   assert.match(src("client/src/components/OdteMapCard.tsx"), /const q = useOdteMapRead<MapResp>\(symbol\);/);
   assert.match(src("client/src/components/ChartLevelsCard.tsx"), /const q = useOdteMapRead<MapResp>\(symbol\);/);
@@ -253,7 +262,7 @@ test("wiring: shared reads are in the data module under the keys they had, one p
   const d = src("client/src/components/TradeDesk.tsx");
   assert.doesNotMatch(d, /useQuery<TradeDeskPayload>/);
   assert.match(d, /const drawn = useMemo\(\(\) => layout\.order\.filter\(\(id\) => !layout\.collapsed\.includes\(id\)\), \[layout\]\);/);
-  assert.match(d, /<DeskTabProvider whole order=\{layout\.order\} drawn=\{drawn\} editing=\{editing\}>\s*<WidgetStack tab="tradedesk" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-4"\s*lead=\{<AiContextButton testId="ai-context-copy-tradedesk" [^>]*\/>\}\s*head=\{<DeskHead \/>\} onEditingChange=\{onEditing\} \/>/);
+  assert.match(d, /<DeskTabProvider whole order=\{layout\.order\} drawn=\{drawn\} editing=\{editing\}>\s*<WidgetStack tab="tradedesk" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-4"\s*lead=\{<AiContextButton testId="ai-context-copy-tradedesk" [^>]*\/>\}\s*head=\{<DeskHead \/>\} local=\{DESK_LOCAL\} onEditingChange=\{onEditing\} \/>/);
   assert.match(d, /const feed = drawnHere\.some\(isDeskFeedCard\);/);
   assert.match(d, /\{s\.open && feed && <DeskFeedHead \/>\}/, "the feed's bar is drawn (and the feed observed) only in an open section that draws a feed card");
   assert.match(d, /if \(!data\) \{\s*if \(tab\.whole\) return null;/, "on the tab a feed card draws nothing until the feed has answered");
@@ -285,4 +294,106 @@ test("the desk never places orders, and this part adds no :has() selector", () =
   // The words this part adds: titles, blurbs, section words, AI titles and the off-tab lines.
   const added = [...DESK_CARDS.map((k) => `${panelMeta(k)!.title} ${panelMeta(k)!.blurb}`), ...Object.values(DESK_AI_CARDS), ...DESK_SECTION_KEYS.map((k) => DESK_SECTIONS[k].label)].join(" ");
   assert.ok(!BANNED.test(added), added.match(BANNED)?.[0]);
+});
+
+test("the first draw knows who polls: a place claimed while drawing, no second draw to learn it (review of #379)", async () => {
+  const { claimPoll, joinPoll, leavePoll, pollOwner, pollWatchers, subscribePolls, CLAIM_MS } = await import("../../client/src/lib/pollOwners.ts");
+  const key = "/api/trade-desk|1d-claims";
+  const head = Symbol("head"), a = Symbol("a"), b = Symbol("b");
+  let told = 0;
+  const off = subscribePolls(() => { told++; });
+  // Three watchers are drawn in one pass: each claims, and each already reads the right answer.
+  claimPoll(key, head); claimPoll(key, a); claimPoll(key, b); claimPoll(key, a);
+  assert.deepEqual([pollOwner(key) === head, pollOwner(key) === a, pollOwner(key) === b], [true, false, false]);
+  assert.equal(told, 0, "a claim tells nobody: it never changes who polls");
+  // Their effects join in another order (children first): the owner is the same, so no card is drawn again for it.
+  joinPoll(key, a); joinPoll(key, b);
+  assert.equal(pollOwner(key), head, "the first to claim still owns the poll while its effect has not run");
+  joinPoll(key, head);
+  assert.equal(pollOwner(key), head);
+  assert.equal(pollWatchers(key), 3);
+  leavePoll(key, head);
+  assert.equal(pollOwner(key), a, "the next in line polls");
+  leavePoll(key, a); leavePoll(key, b);
+  assert.equal(pollOwner(key), null);
+  // A claim never joined (a draw React threw away) stops counting after CLAIM_MS; a watcher that did join owns it.
+  const ghost = Symbol("ghost"), real = Symbol("real");
+  const t0 = 1_000_000;
+  claimPoll(key, ghost, t0); claimPoll(key, real, t0); joinPoll(key, real);
+  assert.equal(pollOwner(key, t0 + 100), ghost);
+  assert.equal(pollOwner(key, t0 + CLAIM_MS + 1), real);
+  leavePoll(key, ghost); leavePoll(key, real);
+  assert.equal(pollOwner(key), null);
+  off();
+  // The cards are not drawn again by the stack, and the stack draws the tab's own cards without a lazy suspension.
+  const d = src("client/src/components/TradeDesk.tsx");
+  assert.match(d, /\.map\(\(\[k, C\]\) => \[k, memo\(C\) as unknown as ComponentType<PanelProps>\]\)\);/);
+  for (const b of ["PlaybookBody", "IntradayBody", "VixBody", "GammaBody"]) assert.ok(d.includes(`const ${b} = memo(function ${b}(`), `${b} is memoised`);
+  for (const k of DESK_CARDS) assert.ok(new RegExp(`"${k}": Desk\\w+Card`).test(d), `${k} is drawn from the loaded module`);
+  assert.match(src("client/src/components/WidgetStack.tsx"), /const Panel = \(local\?\.\[id\] \?\? w\.component\) as ComponentType<PanelProps>;/);
+  // The picks and the stack are two contexts: Customize and a move do not reach the cards.
+  const data = src("client/src/components/tradedesk/deskData.tsx");
+  assert.match(data, /const picks = useMemo<DeskTab>\(\(\) => \(\{ whole, range, setRange, pivotSystem, setPivotSystem \}\), \[whole, range, pivotSystem\]\);/);
+  assert.match(d, /function DeskSection\([^)]*\) \{\s*const tab = useDeskStack\(\)!;/);
+  // A section whose id changes (a split section) reads the new id's own saved choice.
+  assert.match(src("client/src/components/QuickDetails.tsx"), /if \(cur\.id !== id\) \{ cur = \{ id, open: initialOpen\(id, startClosed\) \}; setState\(cur\); \}/);
+});
+
+test("no banned word in any line the desk's Copy for AI can emit (review of #379)", async () => {
+  const pb = await import("../../server/playbook.ts");
+  const { protocolBook } = await import("../../shared/protocols.ts");
+  const { SIGNED_TICK_VOLUME_NOTE } = await import("../../shared/flowLabels.ts");
+  const lines: string[] = [];
+  const take = (c: { title: string; read: string | null; readAt?: string | null; states?: string[]; details?: string[] }) => lines.push(c.title, c.read ?? "", c.readAt ?? "", ...(c.states ?? []), ...(c.details ?? []));
+  // The feed cards, from the server's own builders over fixtures that reach every squeeze line and every zone.
+  const gam = (o: any = {}) => ({ callWall: 720, putWall: 700, callWallGex: 1e9, putWallGex: -1e9, zeroGamma: 712, regime: "negative", totalGex: -1e10, maxPain: 710, pcrOi: 2, profile: [{ strike: 715, gex: 4e8 }, { strike: 705, gex: -5e8 }, { strike: 708, gex: 9e8 }], gammaProfile: [], gexCrossoverStrike: 711, ...o }) as any;
+  const pivots: any = { classic: { pp: 715, r1: 721, r2: 730, r3: 740, s1: 704, s2: 699.6, s3: 690 }, camarilla: { h3: 722.5, h4: 729.2, h5: 736, l3: 709.2, l4: 702.5, l5: 689.2 }, fibonacci: {}, priorOhlc: { open: 0, high: 0, low: 0, close: 0 } };
+  const cases: Array<{ spot: number; gamma: any; term: number | null; vix: [number | null, number | null]; vvix: number; skew: number }> = [
+    { spot: 701, gamma: gam(), term: 1.08, vix: [28, 6], vvix: 130, skew: 160 },
+    { spot: 719, gamma: gam({ totalGex: 2e10, regime: "positive", pcrOi: 0.5, zeroGamma: 705 }), term: 0.8, vix: [13, -6], vvix: 80, skew: 120 },
+    { spot: 712.2, gamma: gam({ pcrOi: 1 }), term: null, vix: [null, null], vvix: 90, skew: 125 },
+    { spot: 716, gamma: gam({ totalGex: 2e10, regime: "positive", zeroGamma: 700 }), term: 1, vix: [18, 0], vvix: 100, skew: 130 },
+  ];
+  let triggers = 0, zones = 0;
+  for (const c of cases) {
+    const squeeze = pb.computeSqueezeIndicator({ spot: c.spot, gamma: c.gamma, term: { ratio9dOver30d: c.term } as any, vix: { value: c.vix[0], changePct: c.vix[1] } as any, vvix: { value: c.vvix } as any, skew: { value: c.skew } as any });
+    const gammaMap = pb.buildGammaMap(c.gamma, c.spot);
+    const playbook = pb.buildDailyPlaybook({ symbol: "SPY", spot: c.spot, pivots, gamma: c.gamma, squeeze, vix: { value: c.vix[0], changePct: c.vix[1] } as any, term: { ratio9dOver30d: c.term } as any, marketScore: 40 } as any);
+    triggers += squeeze.triggers.length + squeeze.riskFactors.length; zones += gammaMap.hedgeZones.length;
+    const feed = { capturedAt: 1, range: "1d", interval: "1m", dataState: "ok", quotes: { spx: { price: c.spot * 10, changePct: 0.2 }, spy: { price: c.spot, changePct: -0.1 }, vix: { price: 18, changePct: null } }, pivots: { spx: pivots, spy: pivots, vix: pivots }, playbook, squeeze, gammaMap, sections: {} };
+    for (const id of DESK_FEED_CARDS) take(deskFeedAi(id, feed, "3:00:00 PM ET"));
+    // The server's own words, whether or not a card copies them today.
+    lines.push(...squeeze.triggers, ...squeeze.riskFactors, squeeze.label, gammaMap.narrative, ...gammaMap.hedgeZones.map((z: any) => z.note));
+  }
+  assert.ok(triggers >= 12 && zones >= 8, `the fixtures reach the squeeze lines (${triggers}) and the zones (${zones})`);
+  assert.ok(lines.some((l) => /put wall 700/.test(l)) && lines.some((l) => /call wall 720/.test(l)), "both wall lines are among them");
+  // Every state line a card can write, and each card's fixed words.
+  for (const id of DESK_CARDS) { take(deskAiCard(id, "loading", null)); take(deskAiCard(id, "unavailable", null)); take(deskFeedAi(id, null, null)); }
+  lines.push(...Object.values(DESK_AI_CARDS), ...Object.values(DESK_ZONE_LABEL), DESK_ZONE_CODES, SIGNED_TICK_VOLUME_NOTE);
+  // The rule book as the Protocols card copies it, the level record's limits and the protocol note.
+  for (const p of protocolBook()) lines.push(p.name, p.trigger, p.expected, p.cancel, p.structure);
+  const limits = src("server/levelRecord.ts").match(/const LIMITS = \[([\s\S]*?)\];/)![1];
+  const note = src("server/protocolEngine.ts").match(/note: `(Each protocol is[^`]*)`/)![1];
+  lines.push(limits, note, src("server/ofiPayload.ts").match(/methodNote: "([^"]*)"/)![1]);
+  assert.match(limits, /It does not say whether a level holds or breaks next time\./);
+  assert.match(note, /^Each protocol is a hand-set rule from the desk owner's description of his own read\./);
+  assert.match(SIGNED_TICK_VOLUME_NOTE, /each bar's whole volume gets the sign of its close-to-close change/);
+  // The words each card's own line adds around its reply (the text of its useAiCard call, values left out).
+  for (const f of ["DeskBoard", "DeskProtocols", "LevelRecordCard", "SetupLogCard", "EventReplayCard", "RegimePredictPanel", "EdgeStatsPanel", "OdteMapCard", "ChartLevelsCard", "PositionSizer"]) {
+    const s = src(`client/src/components/${f}.tsx`);
+    const at = s.indexOf("useAiCard(useMemo(() => deskAiCard(");
+    const call = s.slice(at, s.indexOf("// Built once per reply", at));
+    assert.ok(at > 0 && call.length > 40, f);
+    lines.push(...[...call.matchAll(/"([^"\n]*)"|`([^`]*)`/g)].map((m) => (m[1] ?? m[2] ?? "").replace(/\$\{[^}]*\}/g, " ")));
+  }
+  const bad = lines.filter((l) => BANNED.test(l)).map((l) => `${l.match(BANNED)![0]}: ${l.slice(0, 160)}`);
+  assert.deepEqual(bad, [], `${lines.length} lines checked`);
+  assert.ok(lines.length > 200, `${lines.length} lines checked`);
+  // Only the reader's own typed levels come from this device's storage, and they are labelled as theirs.
+  const lv = src("client/src/components/ChartLevelsCard.tsx");
+  assert.match(lv, /\.\.\.checks\.map\(\(c\) => `Your level \$\{aiRow\(c\)\}`\)/);
+  for (const f of ["TradeDesk", "DeskBoard", "DeskProtocols", "LevelRecordCard", "SetupLogCard", "EventReplayCard", "RegimePredictPanel", "EdgeStatsPanel", "OdteMapCard", "PositionSizer"]) {
+    assert.doesNotMatch(src(`client/src/components/${f}.tsx`), /localStorage/, `${f} reads nothing from this device's storage`);
+  }
+  assert.doesNotMatch(src("client/src/lib/deskStack.ts"), /localStorage/);
 });

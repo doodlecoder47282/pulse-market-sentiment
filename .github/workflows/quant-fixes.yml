@@ -1608,7 +1608,7 @@ jobs:
           # collapse, hide, reset, the controls' sizes, Copy for AI naming the collapsed and hidden cards, no request for a
           # collapsed card's data, and Add to a board onto a Workspace board; each prints one line. Then the Signals links
           # into a card on another tab (review of #377), with that card collapsed and hidden, at 1024 px.
-          for w in 390 1024 1920; do for l in "customize tradedesk at ${w}px:" "customize tradedesk keeps card state at ${w}px:" "customize tradedesk copy for AI at ${w}px:" "customize tradedesk collapsed card reads at ${w}px:" "customize tradedesk add to a board at ${w}px:"; do
+          for w in 390 1024 1920; do for l in "customize tradedesk at ${w}px:" "customize tradedesk keeps card state at ${w}px:" "customize tradedesk copy for AI at ${w}px:" "customize tradedesk copy for AI, every section open at ${w}px:" "customize tradedesk collapsed card reads at ${w}px:" "customize tradedesk add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done
           for l in 'customize heatseeker path link on a collapsed card at 1024px:' 'customize heatseeker path link on a hidden card at 1024px:' 'customize tradedesk ladder link on a collapsed card at 1024px:' 'customize tradedesk ladder link on a hidden card at 1024px:'; do

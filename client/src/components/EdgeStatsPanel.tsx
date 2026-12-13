@@ -3,7 +3,7 @@
 import { etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
 import { readEdgeWhale } from "@shared/plainReads";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useAiCard } from "@/components/AiContext";
 import { deskAiCard } from "@/lib/deskStack";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -400,7 +400,7 @@ export default function EdgeStatsPanel() {
   });
 
   // Copy for AI: the window's counts, each rate with its n, as the card shows them.
-  useAiCard(deskAiCard("desk-edge", isLoading || !data ? "loading" : "ok", data ? `${data.windowDays}-day window: ${data.whaleAlerts.graded} of ${data.whaleAlerts.total} whale alerts graded, ${data.regimeCalls.graded} of ${data.regimeCalls.total} regime calls graded` : null, {
+  useAiCard(useMemo(() => deskAiCard("desk-edge", isLoading || !data ? "loading" : "ok", data ? `${data.windowDays}-day window: ${data.whaleAlerts.graded} of ${data.whaleAlerts.total} whale alerts graded, ${data.regimeCalls.graded} of ${data.regimeCalls.total} regime calls graded` : null, {
     at: data ? new Date(data.asOf).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : null,
     states: ["from the desk's own graded record, not a market feed"],
     details: data ? [
@@ -408,7 +408,10 @@ export default function EdgeStatsPanel() {
       data.regimeCalls.graded > 0 ? `Regime calls, n=${data.regimeCalls.graded} graded: hit rate ${pct(data.regimeCalls.overallHitRate)}` : "Regime calls: none graded in this window, so no rate is shown.",
       `${data.whaleAlerts.pending} whale alerts and ${data.regimeCalls.pending} regime calls not yet graded.`,
     ] : [],
-  }));
+  }),
+    // Built once per reply, not on every draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, isLoading]));
   if (isLoading || !data) {
     return (
       <Card data-testid="card-edge-stats-loading">

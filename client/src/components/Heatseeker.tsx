@@ -70,7 +70,7 @@ import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
 import { useWidgetLayout } from "@/components/widgetLayoutStore";
 import StackNoticeLine from "@/components/StackNoticeLine";
 import { useStackReveal } from "@/lib/useStackReveal";
-import { QuickDetailsFrame } from "@/components/QuickDetails";
+import { QuickDetailsFrame, openQuickDetails } from "@/components/QuickDetails";
 import type { PanelProps } from "@/workspace/registry";
 import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
@@ -1251,7 +1251,7 @@ function HeatseekerTab({ onCustomizingChange }: { onCustomizingChange?: (on: boo
   const { layout, ready, set } = useWidgetLayout("heatseeker", DEFAULTS);
   // A link on another tab asked for a card here (the Signals "path" link asks for the path to the close; review of
   // #377): a collapsed card is expanded and scrolled to; a hidden one stays hidden and a line says how to turn it on.
-  const notice = useStackReveal("heatseeker", "Heatseeker", layout, ready, set);
+  const notice = useStackReveal("heatseeker", "Heatseeker", layout, ready, set, (id) => { if (id === "odte-forward") openQuickDetails("heat-forward"); });
   // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
   const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
   const [editing, setEditing] = useState(false);

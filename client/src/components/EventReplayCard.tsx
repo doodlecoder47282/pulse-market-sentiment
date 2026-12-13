@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 /**
  * EventReplayCard.tsx: tier-1 releases against the record (server/researchStore.ts).
  *
@@ -43,10 +44,13 @@ export default function EventReplayCard({ symbol = "$SPX" }: { symbol?: string }
   const past = d?.rows.filter((r) => r.state !== "future") ?? [];
   const future = d?.rows.filter((r) => r.state === "future").slice().reverse() ?? [];
   // Copy for AI: each release kind's tile with its n, and the card's note, as shown.
-  useAiCard(deskAiCard("desk-events", q.isError ? "unavailable" : !d ? "loading" : "ok", d ? `${d.symbol.replace(/^\$/, "")}: ${d.bars} daily bars${d.earliestBar ? ` from ${d.earliestBar}` : ""}; ${past.length} past release sessions, ${future.length} coming up` : null, {
+  useAiCard(useMemo(() => deskAiCard("desk-events", q.isError ? "unavailable" : !d ? "loading" : "ok", d ? `${d.symbol.replace(/^\$/, "")}: ${d.bars} daily bars${d.earliestBar ? ` from ${d.earliestBar}` : ""}; ${past.length} past release sessions, ${future.length} coming up` : null, {
     states: [d && d.dataState !== "ok" ? `${d.dataState.replace("_", " ")}${d.reason ? `: ${d.reason}` : ""}` : null, d ? `calendar valid through ${d.validThrough}` : null],
     details: d ? [...d.summary.map((s) => `${s.name}: n=${s.n} priced; median absolute close move ${pct(s.medianAbsClosePct)}; ${s.up} of ${s.n} closed up; median range ${pct(s.medianRangePct)}`), d.note] : [],
-  }));
+  }),
+    // Built once per reply, not on every draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [d, q.isError]));
 
   return (
     <Card data-testid="event-replay-card">

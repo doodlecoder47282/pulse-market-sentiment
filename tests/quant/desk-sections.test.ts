@@ -11,7 +11,7 @@ test("a section can start closed at every width, and the reader's own choice sti
   const q = src("client/src/components/QuickDetails.tsx");
   const init = q.slice(q.indexOf("function initialOpen"), q.indexOf("interface Props"));
   assert.ok(init.indexOf('if (saved === "1") return true;') < init.indexOf("if (startClosed) return false;"), "a saved choice is read before the default");
-  assert.match(q, /useState\(\(\) => initialOpen\(id, startClosed\)\)/);
+  assert.match(q, /useState\(\(\) => \(\{ id, open: initialOpen\(id, startClosed\) \}\)\)/);
   assert.match(q, /hidden=\{!open\}>\{open && children\}/, "a closed section does not mount its panels, so it makes no requests");
 });
 
@@ -50,9 +50,9 @@ test("the desk shows the level board and four closed sections holding every othe
 
 test("the Signals link to the full ladder opens the section that holds it", () => {
   const dash = src("client/src/pages/dashboard.tsx");
-  // The section's saved choice is set, the tab's stack is asked to show the 0DTE map card (expanded if it is collapsed,
-  // a line if it is hidden: review of #377), and the tab is opened.
-  assert.match(dash, /const openDeskMap = \(\) => \{\s*openQuickDetails\("desk-map"\);\s*requestReveal\("tradedesk", "desk-odte-map", \[[^\n]*\]\);\s*setActiveTab\("tradedesk"\);\s*\};/);
+  // The tab's stack is asked to show the 0DTE map card (expanded if it is collapsed, a line if it is hidden: review of
+  // #377) and the tab is opened. The stack opens the section block that holds the card, and only when it shows it.
+  assert.match(dash, /const openDeskMap = \(\) => \{\s*requestReveal\("tradedesk", "desk-odte-map", \[[^\n]*\]\);\s*setActiveTab\("tradedesk"\);\s*\};/);
   assert.match(dash, /onOpenDesk=\{openDeskMap\} onOpenMap=\{openHeatPath\}/);
   const q = src("client/src/components/QuickDetails.tsx");
   assert.match(q, /export function openQuickDetails\(id: string\): void/);

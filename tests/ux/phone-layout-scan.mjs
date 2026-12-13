@@ -5773,7 +5773,8 @@ if (PARTS.has("W7")) writeFileSync(`${OUT}/37-customize-heatseeker.json`, JSON.s
 //      and reset, each seen; "demo: not saved"; the stack's own controls 44 px under 1024 px and their text 13 px from
 //      1024 px, words within CARD_WORD_BUDGET and no banned word; one order at every width; no sideways scroll;
 //   4. Copy for AI after Done: the cards drawn read live, the collapsed board and the hidden sizer named under "Not
-//      read on this screen" with the cards in closed sections, no read of the collapsed card copied;
+//      read on this screen" with the cards in closed sections, no read of the collapsed card copied; and with every
+//      section open, all sixteen cards copied with no banned word anywhere in the tab's copied text;
 //   5. a collapsed card reads nothing: with the level board collapsed, 0 /api/desk/board requests over 35 s (it polls
 //      every 30 s while drawn); expanded, it is read again;
 //   6. Add to a board: a Trade Desk card onto a Workspace board (a new one, Confluence, Flow), opened there, showing
@@ -5962,6 +5963,21 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const faces = await q.evaluate((sels) => Object.fromEntries(Object.entries(sels).map(([k, s]) => { const el = document.querySelector(s); return [k, el ? (el.innerText || "").replace(/\s+/g, " ").trim() : null]; })), W8_FACES);
     const faceWords = Object.fromEntries(Object.entries(faces).map(([k, t]) => [k, t == null ? null : wordCount(t)]));
     console.log(`customize tradedesk card faces at ${width}px (words on each card's face as the tab draws it, every section open, card Details closed; reported, the wording is the tab's own): ${Object.entries(faceWords).map(([k, n]) => `${k} ${n ?? "not drawn"}`).join(", ")}`);
+
+    // Copy for AI with every section open: every card on the tab copied from its own read, nothing left "not read",
+    // and no banned word anywhere in the copied text (the shared opening lines, which every tab's copy starts with and
+    // which say what the terminal does not do, are not this tab's and are left out of the check).
+    const copiedOpen = await w8Copy(q);
+    const bodyOpen = copiedOpen.slice(Math.max(0, copiedOpen.indexOf("Tab: Trade Desk.")));
+    const cardsOpen = [...bodyOpen.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    const wantOpen = ["Into the close", "Level board (the index's two cases and the nearest levels by ticker)", "Playbook and squeeze (the model's scenarios, key levels and the squeeze tally)", "Intraday charts (S&P 500 and SPY with pivots)", "Signed tick volume (order flow)", "VIX chart (intraday with pivots)", "Gamma map (dealer hedge zones on the SPY chain)", "Protocols (the if-then rule book and the level-hit log)", "Level record (what the index did at each kind of level, counts only)", "Setup log (the rule book, the log and its graded summary)", "0DTE map (the day's option map by strike)", "Your chart levels (your own levels against the option map)", "Release replay (past scheduled releases against the record)", "Regime now (the regime read and what drives it)", "Edge loop (the graded record of alerts and regime calls)", "Position sizer (your own inputs; nothing is sent to a broker)"];
+    const missingOpen = wantOpen.filter((t) => !cardsOpen.includes(t));
+    const bannedOpen = bodyOpen.split("\n").filter((l) => WS_BANNED.test(l)).map((l) => `${l.match(WS_BANNED)[0]}: ${l.slice(0, 200)}`);
+    const notReadOpen = /^## Not read on this screen/m.test(bodyOpen);
+    const copyOpenOk = copiedOpen.length > 0 && missingOpen.length === 0 && bannedOpen.length === 0 && !notReadOpen;
+    console.log(`${copyOpenOk ? "PASS" : "FAIL"} customize tradedesk copy for AI, every section open at ${width}px: ${wordCount(bodyOpen)} words from ${cardsOpen.length} cards; cards missing ${missingOpen.length}${missingOpen.length ? ` ${JSON.stringify(missingOpen)}` : ""}; a "not read" list ${notReadOpen}; lines with a banned word ${bannedOpen.length} of ${bodyOpen.split("\n").length}`);
+    for (const x of bannedOpen.slice(0, 20)) console.log(`  banned word, ${x}`);
+    if (!copyOpenOk) failed = true;
 
     // 2. State over a Customize round trip.
     const feedOn = (await q.locator('[data-testid="toggle-window-5d"]').count()) > 0;

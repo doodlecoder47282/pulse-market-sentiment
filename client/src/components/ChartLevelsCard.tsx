@@ -80,10 +80,13 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
   const remove = (level: number) => setLevels((prev) => prev.filter((l) => l !== level));
   // Copy for AI: the rows as the card shows them (the level, its tag and its note), nothing worked out again.
   const aiRow = (c: LevelCheck, label = "") => `${fmt(c.level)}${label ? ` ${label}` : ""}: ${TAG[c.tag].text}. ${c.note}${c.insideStraddle === false ? " · outside the straddle range" : ""}`;
-  useAiCard(deskAiCard("desk-chart-levels", q.isError && !m ? "unavailable" : !m ? "loading" : "ok", `${autoChecks.length} board level${autoChecks.length === 1 ? "" : "s"} and ${checks.length} of your own checked against the 0DTE map${tol != null ? `, within ${tol} points` : ""}`, {
+  useAiCard(useMemo(() => deskAiCard("desk-chart-levels", q.isError && !m ? "unavailable" : !m ? "loading" : "ok", `${autoChecks.length} board level${autoChecks.length === 1 ? "" : "s"} and ${checks.length} of your own checked against the 0DTE map${tol != null ? `, within ${tol} points` : ""}`, {
     at: m ? etTimeLabel(m.chainAsOfMs ?? m.asOf) : null, states: [mapState !== "ok" ? `0DTE map ${mapState.replace("_", " ")}` : null],
     details: [src.notice, ...autoChecks.map((c) => `Board level ${aiRow(c, autoLabel(c.level))}`), ...checks.map((c) => `Your level ${aiRow(c)}`), "A tag is a fact about mapped open interest near a price, not a forecast."],
-  }));
+  }),
+    // Built once per reply, not on every draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [m, q.isError, autoChecks, checks, src, auto, tol, mapState]));
 
   return (
     <Card data-testid="chart-levels-card">

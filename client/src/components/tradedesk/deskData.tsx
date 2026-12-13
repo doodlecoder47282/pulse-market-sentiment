@@ -180,29 +180,39 @@ export function useOdteMapRead<T = unknown>(symbol: string, o: { enabled?: boole
 export interface DeskTab {
   /** True on the Trade Desk tab (one provider for every card); false for a card's own, off the tab. */
   whole: boolean;
-  /** The tab's Customize is open: a closed section then shows its cards' controls. */
-  editing: boolean;
-  /** The stack's order, and the cards drawn now (in the order, not collapsed). */
-  order: readonly string[];
-  drawn: ReadonlySet<string>;
   range: DeskRange;
   setRange: (r: DeskRange) => void;
   pivotSystem: PivotSystem;
   setPivotSystem: (p: PivotSystem) => void;
 }
+/** What the tab's sections need to know of the stack. Kept apart from the picks, so a card is not drawn again when
+ *  Customize opens or the order changes: the cards read only the picks. */
+export interface DeskStack {
+  /** The tab's Customize is open: a closed section then shows its cards' controls. */
+  editing: boolean;
+  /** The stack's order, and the cards drawn now (in the order, not collapsed). */
+  order: readonly string[];
+  drawn: ReadonlySet<string>;
+}
 const Ctx = createContext<DeskTab | null>(null);
+const StackCtx = createContext<DeskStack | null>(null);
 
 /** The Window and Pivots picks, held once for every card under it. `drawn`: the tab's order, not collapsed. */
 export function DeskTabProvider({ whole, order, drawn, editing = false, children }: { whole: boolean; order: readonly string[]; drawn: readonly string[]; editing?: boolean; children: ReactNode }) {
   const [range, setRange] = useState<DeskRange>("1d");
   const [pivotSystem, setPivotSystem] = useState<PivotSystem>("classic");
   const set = useMemo(() => new Set(drawn), [drawn.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const v = useMemo<DeskTab>(() => ({ whole, editing, order, drawn: set, range, setRange, pivotSystem, setPivotSystem }), [whole, editing, order, set, range, pivotSystem]);
-  return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
+  const picks = useMemo<DeskTab>(() => ({ whole, range, setRange, pivotSystem, setPivotSystem }), [whole, range, pivotSystem]);
+  const stack = useMemo<DeskStack>(() => ({ editing, order, drawn: set }), [editing, order.join("|"), set]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Ctx.Provider value={picks}><StackCtx.Provider value={stack}>{children}</StackCtx.Provider></Ctx.Provider>;
 }
 /** The tab's picks for the card being drawn, or null with no provider (a card drawn off the tab brings its own). */
 export function useDeskTab(): DeskTab | null {
   return useContext(Ctx);
+}
+/** The stack as the tab's sections need it (under the tab's provider). */
+export function useDeskStack(): DeskStack | null {
+  return useContext(StackCtx);
 }
 
 /**

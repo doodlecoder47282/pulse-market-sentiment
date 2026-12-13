@@ -66,11 +66,14 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
     return m.strikes.filter((r) => keep.has(r.strike));
   }, [m]);
   // Copy for AI: the plan as the card's own text block (shared/odteMap.ts renderOdteMapText), line for line.
-  useAiCard(deskAiCard("desk-odte-map", q.isError && !m ? "unavailable" : !m ? "loading" : "ok", m ? `${m.symbol.replace(/^\$/, "")} ${m.expiry}, spot ${lvl(m.spot)}, ${m.session.state}` : null, {
+  useAiCard(useMemo(() => deskAiCard("desk-odte-map", q.isError && !m ? "unavailable" : !m ? "loading" : "ok", m ? `${m.symbol.replace(/^\$/, "")} ${m.expiry}, spot ${lvl(m.spot)}, ${m.session.state}` : null, {
     at: m ? etTimeLabel(m.chainAsOfMs ?? m.asOf) : null,
     states: [m && m.dataState !== "ok" ? plainLevelName(m.reason) : null, m && q.isError ? "the refresh failed; showing the last map" : null],
     details: text ? text.split("\n") : [],
-  }));
+  }),
+    // Built once per reply, not on every draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [m, text, q.isError]));
   const maxAbs = useMemo(() => shown.reduce((a, r) => Math.max(a, Math.abs(units === "pct" ? r.gexPct : r.gexPt)), 0), [shown, units]);
 
   async function copy() {

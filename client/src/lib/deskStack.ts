@@ -150,6 +150,17 @@ export function deskAiCard(id: DeskCard, state: "loading" | "unavailable" | "ok"
   return { id, title, order: ORDER(id), read, readAt: opts.at ?? null, states: clean(opts.states ?? []), details: clean(opts.details ?? []) };
 }
 
+/** A hedge zone's label as the gamma map's ladder shows it (the card's own short codes; its footnote spells them out). */
+export const DESK_ZONE_LABEL: Record<string, string> = {
+  "call-wall": "CALL WALL",
+  "put-wall": "PUT WALL",
+  "secondary-resistance": "RES",
+  "secondary-support": "SUP",
+  "local-extreme": "EXT",
+};
+/** What the ladder's short codes stand for, as the card's footnote says it. */
+export const DESK_ZONE_CODES = "Zone codes: RES = secondary resistance, SUP = secondary support, EXT = local extreme (largest exposure between the walls).";
+
 /** The feed cards' reads, from one /api/trade-desk reply (the words and levels the cards show, nothing recomputed). */
 export function deskFeedAi(id: DeskCard, d: Loose, at: string | null): DeskAiCard {
   if (!d) return deskAiCard(id, "loading", null);
@@ -184,7 +195,9 @@ export function deskFeedAi(id: DeskCard, d: Loose, at: string | null): DeskAiCar
     details: [
       g.narrative, g.flipInputs?.label ? `Flip inputs: ${g.flipInputs.label}. Heatseeker's flip uses one expiry, so the two can differ.` : null,
       "Tiles are in SPY dollars ($ per 1% move); the 0DTE map is in $SPX points.",
-      ...((g.hedgeZones ?? []) as any[]).slice().sort((a, b) => b.strike - a.strike).map((z) => `Strike ${num(z.strike, 0)}: ${z.zone}${z.note ? `, ${z.note}` : ""}`),
+      // The ladder's rows as drawn: the strike and its zone label. A zone's note is not on the card, so it is not copied.
+      ...((g.hedgeZones ?? []) as any[]).slice().sort((a, b) => b.strike - a.strike).map((z) => `Strike ${num(z.strike, 0)}: ${DESK_ZONE_LABEL[z.zone] ?? z.zone}`),
+      DESK_ZONE_CODES,
     ],
   });
 }

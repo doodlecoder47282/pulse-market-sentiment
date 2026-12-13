@@ -54,7 +54,13 @@ export interface QuickOpen { open: boolean; toggle: () => void }
  * cards share one section while they sit together: QuickDetailsFrame below).
  */
 export function useQuickOpen(id: string, startClosed?: boolean): QuickOpen {
-  const [open, setOpen] = useState(() => initialOpen(id, startClosed));
+  const [state, setState] = useState(() => ({ id, open: initialOpen(id, startClosed) }));
+  // The id can change under a mounted section (a Customize stack's section split in two, HMDI-3 part 5): the state is
+  // then the new id's own saved choice, read again, never the old id's carried over.
+  let cur = state;
+  if (cur.id !== id) { cur = { id, open: initialOpen(id, startClosed) }; setState(cur); }
+  const open = cur.open;
+  const setOpen = (next: boolean) => setState({ id, open: next });
   useEffect(() => {
     const on = (e: Event) => { if ((e as CustomEvent).detail === id) setOpen(true); };
     window.addEventListener("batcave:quick-open", on);

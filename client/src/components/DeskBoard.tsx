@@ -7,7 +7,7 @@ import { plainLevelName } from "@shared/plainLevelName";
 import { levelLabelParts } from "@shared/levelGlossary";
 import DefineLevel from "@/components/DefineLevel";
 import { etTimeLabel } from "@shared/etTime";
-import { Fragment, useState } from "react";
+import { Fragment, useState, useMemo } from "react";
 import { useAiCard } from "@/components/AiContext";
 import { useDeskBoardRead } from "@/components/tradedesk/deskData";
 import { deskAiCard } from "@/lib/deskStack";
@@ -66,7 +66,7 @@ export default function DeskBoard() {
   // Copy for AI: the board's own sentences and each ticker's row, as shown.
   const ai = q.data;
   const aiSpx = ai?.tickers.find((t) => t.symbol === ai.cases.symbol);
-  useAiCard(deskAiCard("desk-board", q.isLoading ? "loading" : q.isError || !ai ? "unavailable" : "ok", ai && aiSpx ? boardAnswer(aiSpx.label, aiSpx.price, aiSpx) : ai ? "no index row in this read" : null, {
+  useAiCard(useMemo(() => deskAiCard("desk-board", q.isLoading ? "loading" : q.isError || !ai ? "unavailable" : "ok", ai && aiSpx ? boardAnswer(aiSpx.label, aiSpx.price, aiSpx) : ai ? "no index row in this read" : null, {
     at: ai ? clock(ai.asOf) : null,
     states: [ai ? `levels for ${ai.forSession}` : null, ai && !ai.sessionOpen ? "market closed, last prices" : null, ai && ai.cases.optionsState !== "ok" ? `option landmarks ${ai.cases.optionsState}` : null],
     details: ai ? [
@@ -74,7 +74,10 @@ export default function DeskBoard() {
       ...ai.tickers.map((t) => `${plainLevelName(t.label)} ${px(t.price)} (${pct(t.changePct) || "change not read"}${t.quoteState !== "ok" ? `, quote ${t.quoteState === "age_unknown" ? "age unknown" : t.quoteState}` : ""}): next level up ${t.above ? `${px(t.above.price)} ${plainLevelName(t.above.label)}` : "none mapped"}; next level down ${t.below ? `${px(t.below.price)} ${plainLevelName(t.below.label)}` : "none mapped"}`),
       boardScopeLine(ai.cases.optionsState),
     ] : [],
-  }));
+  }),
+    // Built once per reply, not on every draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ai, q.isLoading, q.isError]));
   if (q.isLoading) return <Card data-testid="desk-board"><CardContent className="p-4 text-sm text-muted-foreground">Reading the level board…</CardContent></Card>;
   if (q.isError || !q.data) return <UnavailablePanel title="Level board" error={q.error} testId="desk-board-unavailable" />;
   const b = q.data;
