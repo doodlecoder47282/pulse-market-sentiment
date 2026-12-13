@@ -242,6 +242,8 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
   - `W4`: the wide widths.
   - `W5`: Customize on the Models tab (HMDI-3 part 3), measured against the base build at 390, 1024 and 1920 px with
     no px of difference allowed.
+  - `W7`: Customize on the Heatseeker tab (HMDI-3 part 4), measured against the base build at 390, 1024 and 1920 px
+    with every difference under 0.5 px. Its speed stays under Part `H`'s gates, unchanged.
 - **Nav.** The new tab is added to `TabKey` in `TickerContext.tsx` (and the duplicate "cosmos" there is removed),
   and to `TABS` and `TAB_ROOTS`.
 - **CI time.** Pull requests scan 390, 1024 and 1920 px. The full seven widths run on main and on HMDI-5.

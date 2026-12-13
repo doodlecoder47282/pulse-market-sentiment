@@ -13,6 +13,13 @@ import { oiStampText, WEIGHTING_DIFFERS_TEXT } from "@shared/gammaBasis";
 /**
  * Heatseeker.tsx — 0DTE live Greeks heatseeker view.
  *
+ * Customize (HMDI-3 part 4, docs/HMDI_FRAMEWORK.md section 4): every section of the tab is a registered card in the
+ * one registry (client/src/workspace/registry.tsx), drawn by the tab's WidgetStack in the order the tab always drew
+ * them (lib/heatStack.ts HEAT_CARDS), so the tab can move, hide, collapse and reset them and put any of them on a
+ * Workspace board. The reads and what the cards share are in heatseeker/heatData.tsx (one request per key); each
+ * card's own numbers stay with the card, below. The cards draw no box of their own while not customizing ("bare"),
+ * so the tab keeps the elements, and with them the look, it had. A collapsed or hidden card is not mounted.
+ *
  * Layout (stacked):
  *   1. Header: spot price, expiry, DTE, totals strip, sticky-zone rank top-3
  *   2. Heatmap grid: strikes (rows) × metric (cols: GEX, DEX, Vanna, Charm)
@@ -25,7 +32,7 @@ import { oiStampText, WEIGHTING_DIFFERS_TEXT } from "@shared/gammaBasis";
  * unconnected.
  */
 
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -37,7 +44,7 @@ import LivenessBadge, { useLiveness } from "@/components/LivenessBadge";
 import DataAgeChip, { dataAgeChipText } from "@/components/DataAgeChip";
 import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
-import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
 import {
   ComposedChart,
   Line,
@@ -51,8 +58,6 @@ import {
   Legend,
 } from "recharts";
 import { Activity, AlertTriangle, Crosshair, Flame, Pencil, Target, TrendingDown, TrendingUp } from "lucide-react";
-import LiveOdteTracker from "./LiveOdteTracker";
-import DepthSkewFlow from "./DepthSkewFlow";
 import UnavailablePanel from "./UnavailablePanel";
 import OdteContractChart from "./OdteContractChart";
 import { friendlyError } from "@/lib/friendlyError";
@@ -60,113 +65,17 @@ import QuickDetails from "@/components/QuickDetails";
 import DefineLevel from "@/components/DefineLevel";
 import { READ_HEATSEEKER } from "@shared/plainReads";
 
-import { livePoll } from "@/lib/pollInterval";
 import { useHeldWhileHidden, useSeenOnce } from "@/hooks/useOnScreen";
-// Contract snapshot shape from /api/odte-tracker (used to enrich drill-down meta)
-interface OdteContract {
-  key: string;
-  symbol: string;
-  strike: number;
-  side: "call" | "put";
-  expiry: string;
-  bid: number | null;
-  ask: number | null;
-  mid: number | null;
-  last: number | null;
-  volume: number;
-  deltaVol: number;
-  openInterest: number;
-  notional: number;
-  classification: "buy" | "sell" | "neutral";
-  distance: number;
-  lastTradeTime?: number | null;
-}
-
-// ─── User's SPX weekly targets ─────────────────────────────────────────────
-// No hard-coded fallback levels: the user's saved levels (server store) are the
-// only source; with none saved, no reference lines are drawn.
-const LOCKED_LEVELS: Array<{ value: number; label: string; kind: "upside" | "downside" | "pin" | "vomma" }> = [];
-
-// ─── Types matching /api/heatseeker ────────────────────────────────────────
-interface Strike {
-  strike: number;
-  distancePct: number;
-  netGex: number;
-  callGex: number;
-  putGex: number;
-  /** null = no usable delta at this strike (missing, not 0). */
-  netDex: number | null;
-  netVanna: number;
-  netCharm: number;
-  callOI: number;
-  putOI: number;
-  totalOI: number;
-  callVol: number;
-  putVol: number;
-  totalVol: number;
-  callIV: number | null;
-  putIV: number | null;
-}
-
-interface StickyZone {
-  strike: number;
-  distancePct: number;
-  score: number;
-  rank: number;
-  components: { gexContribution: number; oiContribution: number; charmContribution: number };
-  interpretation: string;
-}
-
-interface HeatseekerData {
-  symbol: string;
-  spot: number;
-  expiry: string;
-  dte: number;
-  asOf: number;
-  strikes: Strike[];
-  stickyZones: StickyZone[];
-  pivotBands?: PivotBand[];
-  /** "unavailable": no chain or expiry; totals are null (render "—", never 0). */
-  dataState?: "ok" | "unavailable";
-  reason?: string | null;
-  totals: {
-    netGex: number | null;
-    netDex: number | null;
-    /** Server heatseeker.ts: "partial" = netDex covers only contracts with a delta. */
-    dexState?: "ok" | "partial" | "unavailable";
-    dexCoverage?: { contractsWithDelta: number; contractsMissingDelta: number; oiMissingShare: number | null; basis: string };
-    netVanna: number | null;
-    netCharm: number | null;
-    callWall: number | null;
-    putWall: number | null;
-    zeroGamma: number | null;
-    /** Secondary, legacy: cumulative-by-strike sign change (not a flip level). */
-    zeroGammaCumulative?: number | null;
-    zeroGammaMethod?: "repriced-profile";
-    /** Net GEX over the displayed strike window (netGex is the full expiry). */
-    netGexWindow?: number | null;
-    netGexScope?: "full-expiry-repriced";
-    gexAtSpotRepriced?: number | null;
-    gexSignAtSpot?: 1 | -1 | null;
-    zeroGammaInValley?: boolean;
-    exposureConvention?: string;
-  };
-  /** What the flip was computed from (weight, expiry universe, dealer convention). */
-  flipInputs?: { weight: string; universe: string; expiries: string[]; label: string };
-  /** Net GEX and flip under alternative dealer-positioning assumptions. */
-  dealerSensitivity?: {
-    assumption: string;
-    conventions: { id: string; label: string; gexAtSpot: number | null; gexSign?: 1 | -1 | null; zeroGamma: number | null }[];
-    regimeSignRobust: boolean | null;
-    note: string;
-  };
-  availableExpiries?: { date: string; dte: number }[];
-  /** The Signals card's turning point for this expiry, when this expiry is the one behind "Today" or "This week". */
-  sharedTurningPoint?: { view: "today" | "week"; value: number; readAtMs: number | null } | null;
-  requestedExpiry?: string | null;
-  /** Nearest expiry that has not settled; null when the chain read holds none. */
-  nearestLiveExpiry?: string | null;
-}
+import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
+import { useWidgetLayout } from "@/components/widgetLayoutStore";
+import { QuickDetailsFrame } from "@/components/QuickDetails";
+import type { PanelProps } from "@/workspace/registry";
+import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
+import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
+import {
+  HeatDataProvider, LOCKED_LEVELS, useHeat, useHeatMaybe, useOdteSnapshot,
+  type HeatMap, type LockedLevel, type PivotBand, type ServerLevel, type StickyZone, type Strike,
+} from "@/components/heatseeker/heatData";
 
 // ─── Formatters ────────────────────────────────────────────────────────────
 const fmtM = (n: number) => {
@@ -197,7 +106,7 @@ type OiState = { source: "live" | "held" | "none"; sessionDate: string | null; c
 
 // Where the open interest behind every GEX/OI number came from. Schwab posts 0
 // SPX OI on weekends; the server holds the last trading day's OI instead.
-function OiStateBanner({ oiState, symbol, onSwitch }: { oiState: OiState | null; symbol: string; /** Absent when the ticker is set from outside (a Workspace panel). */ onSwitch?: (s: string) => void }) {
+function OiStateBanner({ oiState, symbol, onSwitch, className = "" }: { oiState: OiState | null; symbol: string; /** Absent when the ticker is set from outside (a Workspace panel). */ onSwitch?: (s: string) => void; className?: string }) {
   const held = oiState?.source === "held";
   // The state stays on screen as a chip; the server's note is the chip's Details and goes into the tab's AI text.
   useAiCard(oiState && oiState.source !== "live" ? {
@@ -212,7 +121,7 @@ function OiStateBanner({ oiState, symbol, onSwitch }: { oiState: OiState | null;
       role="status"
       data-testid="heatseeker-oi-state"
       data-card="heat-oi-state"
-      className={`rounded-md border px-3 py-2 text-xs ${held ? "border-amber-500/40 bg-amber-500/5 text-amber-200" : "border-border/60 bg-muted/20 text-muted-foreground"}`}
+      className={`rounded-md border px-3 py-2 text-xs ${held ? "border-amber-500/40 bg-amber-500/5 text-amber-200" : "border-border/60 bg-muted/20 text-muted-foreground"}${className}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">{held ? `OI held from ${oiState.sessionDate}` : "No open interest from Schwab"}</span>
@@ -232,17 +141,67 @@ function OiStateBanner({ oiState, symbol, onSwitch }: { oiState: OiState | null;
   );
 }
 
+type CardProps = Partial<PanelProps>;
+
 /**
- * `symbol`: when given (a Workspace panel, docs/HMDI_FRAMEWORK.md section 7), the map shows that ticker and has no
- * picker of its own. `embedded`: drawn inside a Workspace board, whose header holds the one "Copy for AI".
+ * The map read where it is not drawn: waiting, failed, or no chain (the tab's own early returns, as they were).
+ * `gap`: in the tab's stack, the 16 px each always had under the row before it (the stack's own gap is 20 px).
  */
-export default function Heatseeker({ symbol: controlled, embedded = false }: { symbol?: string; embedded?: boolean } = {}) {
-  const [own, setSymbol] = useState("$SPX");
-  const symbol = controlled ?? own;
+function HeatStatusBlock({ gap = "" }: { gap?: string }) {
+  const { status, data, error, symbol } = useHeat();
+  if (status === "loading") {
+    return (
+      <>
+        <div className={`empty:hidden${gap}`}><SlowNote waitingOn="the Schwab option chain" /></div>
+        <Skeleton className={`h-24 w-full${gap}`} />
+        <Skeleton className={`h-96 w-full${gap}`} />
+        <Skeleton className={`h-64 w-full${gap}`} />
+      </>
+    );
+  }
+
+  if (status === "error") {
+    const msg = friendlyError((data as any)?.message ?? error, "Heatseeker needs the Schwab option chain. Connect Schwab in Settings.");
+    return (
+        <Card className={`border-amber-500/30 bg-amber-500/5${gap}`}>
+          <CardContent className="flex items-center gap-3 pt-6">
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <div>
+              <div className="font-semibold text-amber-400">Schwab connection needed</div>
+              <div className="text-sm text-muted-foreground">{msg}</div>
+            </div>
+          </CardContent>
+        </Card>
+    );
+  }
+
+  // Server heatseeker.ts: dataState "unavailable" (no chain / no expiry) ships
+  // empty strikes and null totals with a reason. Say why instead of drawing an
+  // empty grid.
+  if (status === "unavailable" && data) {
+    const panel = (
+        <UnavailablePanel
+          title={`Heatseeker · ${symbol}`}
+          state={data.dataState ?? "no_data"}
+          reason={data.reason ?? `no strikes returned for ${symbol}${data.expiry ? ` ${data.expiry}` : ""}`}
+          testId="heatseeker-unavailable"
+        />
+    );
+    return gap ? <div className={gap.trim()}>{panel}</div> : panel;
+  }
+  return null;
+}
+
+/**
+ * The tab's head, above the cards: the ticker and expiry pickers, "Copy for AI" and the Live or Killbox switch, then
+ * the map read's state (or the Killbox view) and the open-interest state. Every map card below follows these picks.
+ * `symbol` given from outside (a Workspace panel): no ticker picker. `embedded`: the board's header holds the one
+ * "Copy for AI". `inStack`: drawn as the stack's head, where each row keeps the 16 px the tab always had.
+ */
+function HeatHead({ embedded = false, inStack = false }: { embedded?: boolean; inStack?: boolean }) {
+  const h = useHeat();
+  const { symbol, setSymbol, controlled, pickedExpiry, setPickedExpiry, view, setView, data, status } = h;
   const [draft, setDraft] = useState("");
-  // null = nearest expiry (0DTE behavior). Otherwise YYYY-MM-DD.
-  const [pickedExpiry, setPickedExpiry] = useState<string | null>(null);
-  const [view, setView] = useState<"live" | "killbox">("live");
 
   const commitDraft = () => {
     const cleaned = draft.trim().toUpperCase();
@@ -253,19 +212,6 @@ export default function Heatseeker({ symbol: controlled, embedded = false }: { s
 
   // The exchange's day (Eastern), not the browser's, and aware of days the exchange is closed (shared/opexDay.ts).
   const quickPicks = useMemo(() => expiryQuickPicks(etDate()), []);
-
-  const { data, isLoading, error } = useQuery<HeatseekerData>({
-    queryKey: ["/api/heatseeker", symbol, pickedExpiry ?? "nearest"],
-    queryFn: async () => {
-      const qs = new URLSearchParams({ symbol });
-      if (pickedExpiry) qs.set("expiry", pickedExpiry);
-      const res = await apiRequest("GET", `/api/heatseeker?${qs.toString()}`);
-      return res.json();
-    },
-    refetchInterval: livePoll(5_000), // 5-second live tick in the session; 5 min when the market is closed
-    refetchIntervalInBackground: false,
-    staleTime: 4_000,
-  });
 
   const picker = (
     <div
@@ -385,9 +331,16 @@ export default function Heatseeker({ symbol: controlled, embedded = false }: { s
     </div>
   );
 
+  const oiState: OiState | null = h.map ? (h.map.data as any).oiState ?? null : null;
+  const banner = oiState != null && oiState.source !== "live";
+  // In the stack: 16 px between the head's rows, and 16 px (not the stack's 20) from its last row to the first card.
+  // Both are marked important: the stack's own spacing rule sets a row's top and bottom margins and is the more specific.
+  const gap = inStack ? " !mt-4" : "";
+  const tail = inStack && h.map ? " !-mb-1" : "";
+
   const header = (
-    <div className="flex flex-wrap items-center gap-2">
-      {controlled == null && picker}
+    <div className={`flex flex-wrap items-center gap-2${banner ? "" : tail}`}>
+      {!controlled && picker}
       {view === "live" && expiryPicker}
       {/* One "Copy for AI" per tab: every card's read and Details as text for the owner's own AI (AiContext.tsx). */}
       <div className="ml-auto flex items-center gap-2">
@@ -397,84 +350,41 @@ export default function Heatseeker({ symbol: controlled, embedded = false }: { s
     </div>
   );
 
-  if (view === "killbox") {
-    return (
-      <div className="space-y-4">
-        {header}
-        <Killbox symbol={symbol} />
-      </div>
-    );
-  }
-
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        {header}
-        <SlowNote waitingOn="the Schwab option chain" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-96 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
-
-  if (error || !data || (data as any).error) {
-    const msg = friendlyError((data as any)?.message ?? error, "Heatseeker needs the Schwab option chain. Connect Schwab in Settings.");
-    return (
-      <div className="space-y-4">
-        {header}
-        <Card className="border-amber-500/30 bg-amber-500/5">
-          <CardContent className="flex items-center gap-3 pt-6">
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
-            <div>
-              <div className="font-semibold text-amber-400">Schwab connection needed</div>
-              <div className="text-sm text-muted-foreground">{msg}</div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  // Server heatseeker.ts: dataState "unavailable" (no chain / no expiry) ships
-  // empty strikes and null totals with a reason. Say why instead of drawing an
-  // empty grid.
-  if (data.dataState === "unavailable" || (data.strikes?.length ?? 0) === 0) {
-    return (
-      <div className="space-y-4">
-        {header}
-        <UnavailablePanel
-          title={`Heatseeker · ${symbol}`}
-          state={data.dataState ?? "no_data"}
-          reason={data.reason ?? `no strikes returned for ${symbol}${data.expiry ? ` ${data.expiry}` : ""}`}
-          testId="heatseeker-unavailable"
-        />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-4">
+    <>
       {header}
-      <OiStateBanner oiState={(data as any).oiState ?? null} symbol={symbol} onSwitch={controlled == null ? (sym) => setSymbol(sym) : undefined} />
-      <HeatseekerView data={data} />
+      {status !== "killbox" ? <HeatStatusBlock gap={gap} /> : inStack ? <div className="!mt-4"><Killbox symbol={symbol} /></div> : <Killbox symbol={symbol} />}
+      {h.map && <OiStateBanner oiState={oiState} symbol={symbol} onSwitch={!controlled ? (sym) => setSymbol(sym) : undefined} className={`${gap}${tail}`} />}
+    </>
+  );
+}
+
+/**
+ * A map card's frame. Under the tab's provider (or the whole map's on a board): the card as the tab draws it.
+ * Elsewhere (a Workspace board, another tab's stack): its own reads for this card alone, on the board's ticker or
+ * $SPX, the nearest expiry; a line says so, and the read's state is shown here since no head is drawn.
+ */
+function HeatCardShell({ card, ticker, onBoard, children }: { card: HeatCard; ticker: string | null; onBoard: boolean; children: ReactNode }) {
+  const shared = useHeatMaybe();
+  if (shared?.whole) return <>{children}</>;
+  return (
+    <HeatDataProvider symbol={ticker ?? "$SPX"} drawn={[card]} whole={false}>
+      <HeatOffTab card={card} onBoard={onBoard}>{children}</HeatOffTab>
+    </HeatDataProvider>
+  );
+}
+function HeatOffTab({ card, onBoard, children }: { card: HeatCard; onBoard: boolean; children: ReactNode }) {
+  const h = useHeat();
+  return (
+    <div className="space-y-3" data-testid={`heat-card-off-tab-${card}`}>
+      <p className="px-1 text-[13px] text-muted-foreground" data-testid="heat-card-scope">{heatScopeWords(h.symbol, onBoard)}</p>
+      <HeatStatusBlock />
+      {h.map && <OiStateBanner oiState={(h.map.data as any).oiState ?? null} symbol={h.symbol} />}
+      {children}
     </div>
   );
 }
 
-// ─── View (data guaranteed) ────────────────────────────────────────────────
-interface ServerLevel {
-  id: string;
-  value: number;
-  label: string;
-  kind: "upside" | "downside" | "pin" | "vomma";
-  updatedAt: number;
-}
-interface ServerLevelsResp {
-  version: number;
-  updatedAt: number;
-  levels: ServerLevel[];
-}
 
 // ─── Edit dialog: add/edit/delete sticky levels (server-persisted) ─────────
 function LevelsEditor({
@@ -616,18 +526,6 @@ function LevelsEditor({
   );
 }
 
-type PivotBand = {
-  center: number;
-  low: number;
-  high: number;
-  role: "pin" | "exhaust-high" | "exhaust-low" | "accelerant" | "flip";
-  strength: number;
-  freshness: number;
-  side: "above" | "below" | "at";
-  distancePct: number;
-  read: string;
-};
-
 const BAND_STYLE: Record<PivotBand["role"], { chip: string; label: string; bar: string }> = {
   "pin":          { chip: "bg-amber-950/60 text-amber-400 border-amber-900",   label: "PIN",       bar: "bg-amber-500" },
   "exhaust-high": { chip: "bg-rose-950/60 text-rose-400 border-rose-900",      label: "EXHAUST",   bar: "bg-rose-500" },
@@ -711,233 +609,12 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
   );
 }
 
-function HeatseekerView({ data }: { data: HeatseekerData }) {
-  const { strikes, stickyZones, totals, spot, expiry, dte, symbol, asOf } = data;
-  const pivotBands = data.pivotBands ?? [];
-  // The live 0DTE tracker covers $SPX's nearest expiry only (ATM ±20 strikes).
-  const isNearestExpiry = (data.nearestLiveExpiry ?? data.availableExpiries?.[0]?.date ?? expiry) === expiry;
-  const dsfExpiry = isNearestExpiry ? null : expiry;
+// ─── The cards (data guaranteed inside each body) ──────────────────────────
 
-  // Dead-chain guard: overnight (or feed-down) the fresh 0DTE expiry has zero
-  // OI and zero volume everywhere, so every exposure and sticky score is 0.
-  // Ranking #1-#5 off all-zero inputs is noise dressed as edge — flag it.
-  const chainDead = strikes.length > 0 && strikes.every(
-    (s) => !s.netGex && !s.totalOI && !s.netCharm && !s.netDex,
-  );
-
-  // Drill-down selection: which strike + which side are we viewing as a contract chart?
-  const [selected, setSelected] = useState<{ strike: number; side: "call" | "put" } | null>(null);
-  // A row tap toggles: the same row again closes the drill-down, another row opens it on its default side (above
-  // the price the call, below it the put). One function for every row, so a memoized row keeps its props.
-  const pickRow = useCallback((strike: number, side: "call" | "put") => {
-    setSelected((cur) => (cur && cur.strike === strike ? null : { strike, side }));
-  }, []);
-  // The session date for the GEX cells' "since first view" baselines: read once per draw, not once per cell (each
-  // read builds a New York date formatter; 4 to 8 ms a poll over the grid on a phone).
-  const dayKey = sessionDateKey();
-
-  // Hide strikes with zero session volume by default — keeps the heatmap focused
-  // on strikes that actually traded today. Toggle lets user bring them back.
-  const [hideZeroVol, setHideZeroVol] = useState(true);
-
-  // Server-persisted user-editable sticky levels; none saved = none drawn.
+/** The header strip: the price, the three levels, the four net totals and the read time. */
+function HeaderBody({ m }: { m: HeatMap }) {
+  const { data, totals, spot, expiry, dte, symbol, tickTime, serverLevels } = m;
   const [editOpen, setEditOpen] = useState(false);
-  const { data: serverLevels } = useQuery<ServerLevelsResp>({
-    queryKey: ["/api/heatseeker/levels"],
-    queryFn: async () => {
-      const r = await apiRequest("GET", "/api/heatseeker/levels");
-      return r.json();
-    },
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-  });
-  const effectiveLevels = useMemo(() => {
-    if (serverLevels?.levels?.length) {
-      return serverLevels.levels.map((l) => ({ value: l.value, label: l.label, kind: l.kind }));
-    }
-    return LOCKED_LEVELS;
-  }, [serverLevels]);
-
-  // Snapshot of the live odte-tracker — provides bid/ask/volume/OI/notional per contract key.
-  // Separate 4s poll (matches tracker poll cadence). Paused while nothing is selected.
-  const { data: odteSnap } = useQuery<{ contracts: OdteContract[]; expiry?: string | null }>({
-    queryKey: ["/api/odte-tracker"],
-    queryFn: async () => {
-      const r = await apiRequest("GET", "/api/odte-tracker");
-      return r.json();
-    },
-    refetchInterval: selected ? 4_000 : false,
-    enabled: !!selected,
-    staleTime: 3_500,
-  });
-  // The tracker holds one expiry (today's, in session). After the close the nearest unsettled expiry is a later one it has no ticks for.
-  const trackerCovers = symbol === "$SPX" && isNearestExpiry && odteSnap?.expiry === expiry;
-
-  // Max absolute values for heatmap normalization
-  const maxAbsGex = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netGex)), 1), [strikes]);
-  const maxAbsDex = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netDex ?? 0)), 1), [strikes]);
-  const maxAbsVanna = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netVanna)), 1), [strikes]);
-  const maxAbsCharm = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netCharm)), 1), [strikes]);
-
-  // Strikes sorted descending so higher strikes appear at top of heatmap (price chart convention).
-  // The single ATM strike — closest row to spot. Used for spot-row highlight
-  // across every ticker (SPX has 5-wide strikes, TSLA/AAPL have 1-wide, so a
-  // fixed dollar window over-matches on dollar-wide chains).
-  const atmStrike = useMemo(() => {
-    if (strikes.length === 0) return spot;
-    return strikes.reduce((best, s) =>
-      Math.abs(s.strike - spot) < Math.abs(best - spot) ? s.strike : best,
-      strikes[0].strike,
-    );
-  }, [strikes, spot]);
-
-  // Optionally drop rows with zero session volume on both sides (no activity today).
-  // We always keep the spot row + any locked-level row so the spatial reference stays intact.
-  const rows = useMemo(() => {
-    const base = [...strikes].sort((a, b) => b.strike - a.strike);
-    if (!hideZeroVol) return base;
-    return base.filter((s) => {
-      const hasVolume = (s.callVol ?? 0) + (s.putVol ?? 0) > 0 || (s.totalVol ?? 0) > 0;
-      const isSpotRow = s.strike === atmStrike;
-      const isLockedLevel = effectiveLevels.some((l) => Math.abs(l.value - s.strike) < 2.5);
-      return hasVolume || isSpotRow || isLockedLevel;
-    });
-  }, [strikes, hideZeroVol, atmStrike, effectiveLevels]);
-
-  // Open the strike box on the row at the price: once per symbol and expiry, never fighting the reader's scroll.
-  const gridBoxRef = useRef<HTMLDivElement | null>(null);
-  const centredFor = useRef<string | null>(null);
-  useEffect(() => {
-    const box = gridBoxRef.current;
-    const key = `${symbol}|${expiry}|${rows.length > 0 ? 1 : 0}`;
-    if (!box || rows.length === 0 || centredFor.current === key) return;
-    const row = box.querySelector<HTMLElement>('[data-spot-row="1"]');
-    if (!row) return;
-    box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2);
-    centredFor.current = key;
-  }, [symbol, expiry, rows]);
-  const hiddenCount = strikes.length - rows.length;
-
-  // Two passes when the tab opens (the click back to Heatseeker, Part H: mounting all 150 rows at once kept the click
-  // waiting 3.3 to 3.6 s at CPU 4x). First the rows around the price, the screenful the box opens on, with spacers of
-  // the rest's height; the rest when the browser is next idle. The row at the price stays where it was when they come.
-  const [allRows, setAllRows] = useState(false);
-  useEffect(() => {
-    if (allRows) return;
-    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (w.requestIdleCallback) { const id = w.requestIdleCallback(() => setAllRows(true), { timeout: 1500 }); return () => w.cancelIdleCallback?.(id); }
-    const id = window.setTimeout(() => setAllRows(true), 200);
-    return () => window.clearTimeout(id);
-  }, [allRows]);
-  const atmIdx = Math.max(0, rows.findIndex((r) => r.strike === atmStrike));
-  const firstLo = allRows ? 0 : Math.max(0, atmIdx - FIRST_PASS_ROWS);
-  const firstHi = allRows ? rows.length : Math.min(rows.length, atmIdx + FIRST_PASS_ROWS + 1);
-  const spotTopBefore = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const row = gridBoxRef.current?.querySelector<HTMLElement>('[data-spot-row="1"]');
-    if (!allRows) { spotTopBefore.current = row ? row.offsetTop : null; return; }
-    const box = gridBoxRef.current;
-    if (box && row && spotTopBefore.current != null) box.scrollTop += row.offsetTop - spotTopBefore.current;
-    spotTopBefore.current = null;
-  }, [allRows]);
-
-  // Chart data — ascending for x-axis
-  const chartData = useMemo(
-    () => [...strikes].sort((a, b) => a.strike - b.strike).map((s) => ({
-      strike: s.strike,
-      gex: s.netGex,
-      dex: s.netDex,
-      vanna: s.netVanna,
-      charm: s.netCharm,
-    })),
-    [strikes],
-  );
-
-  const tickTime = etTimeLabel(asOf);
-
-  // Filter locked levels to those visible in the strike window.
-  // Locked weekly targets are SPX-specific — skip them for any other symbol.
-  const minStrike = Math.min(...strikes.map((s) => s.strike));
-  const maxStrike = Math.max(...strikes.map((s) => s.strike));
-  const upper = symbol.toUpperCase();
-  const isSpx = upper === "$SPX" || upper === "SPX" || upper === "SPXW";
-  const visibleLevels = isSpx
-    ? effectiveLevels.filter((l) => l.value >= minStrike && l.value <= maxStrike)
-    : [];
-  // Level names along the top of the Greek profile: names closer than about a label's width share no lane,
-  // so "DOWNSIDE" and "DN VOMMA" are stacked instead of printed over each other. The price label is one of them.
-  const topLanes = (() => {
-    const span = maxStrike - minStrike;
-    // The gap is a label's width in strike points: about 80px of text over the plot's width in pixels. The
-    // plot is roughly the window less the page gutters and the two axes, so a phone gets a wider gap than a desk.
-    const plotPx = Math.max(240, Math.min(typeof window !== "undefined" ? window.innerWidth : 1200, 1500) - 150);
-    const lanes = labelLanes([spot, ...visibleLevels.map((l) => l.value)], span > 0 ? span * (80 / plotPx) : 1);
-    return { spot: lanes[0] ?? 0, levels: lanes.slice(1), rows: Math.max(0, ...lanes) };
-  })();
-
-  // The Greek profile is drawn from the first time its box comes near the screen, and only while it is there; off
-  // screen it keeps its last drawing (useSeenOnce). The box keeps its height either way.
-  const [profileRef, profileSeen, profileOnScreen] = useSeenOnce<HTMLDivElement>();
-  const profileShown = useHeldWhileHidden<ProfileProps>({ chartData, spot, visibleLevels, topLanes }, profileOnScreen);
-
-  // The cards in the closed sections below register from here, so the AI text has them even while closed.
-  const bandDetails = pivotBands.length ? pivotBandDetails(pivotBands, expiry, dte, chainDead) : [];
-  // The ladder lists bands from the highest down (it puts the price marker at the first band under the price).
-  const bandName = (b: PivotBand | undefined) => (b ? `${BAND_STYLE[b.role].label} ${b.center.toFixed(1)}` : "none");
-  useAiCard(pivotBands.length ? {
-    id: "heat-bands", order: 40, title: `Level bands · ${symbol} · exp ${fullDate(expiry)}`,
-    read: `${pivotBands.length} bands; nearest at or above the price ${bandName(pivotBands.filter((b) => b.center >= spot).pop())}, nearest below ${bandName(pivotBands.find((b) => b.center < spot))}.`,
-    readAt: tickTime,
-    states: chainDead ? ["volume-only (greeks and OI offline)"] : [],
-    details: [...bandDetails, ...edgeInfoLines("pivot-bands"), ...definitionLines(pivotBands.map((b) => `${BAND_STYLE[b.role].label} band`))],
-  } : null);
-  const profileDetails = cleanLines([
-    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = locked targets · solid = spot.",
-    chainDead && "exposures populate once today's session prints · nothing to read overnight",
-    visibleLevels.length > 0 && `Saved levels drawn as dashed lines: ${visibleLevels.map((l) => `${l.label} ${l.value}`).join(", ")}.`,
-  ]);
-  useAiCard({
-    id: "heat-profile", order: 50, title: `Greek profile · ${symbol} · exp ${fullDate(expiry)}`,
-    read: chainDead ? `chain empty — no OI or volume posted for ${expiry} yet` : `Exposure curves across ${strikes.length} strikes, price ${spot.toFixed(0)}.`,
-    readAt: tickTime,
-    states: chainDead ? ["chain empty"] : [],
-    details: [...profileDetails, ...edgeInfoLines("greek-profile")],
-  });
-  const stickyDetails = cleanLines([
-    "Score = 50% |GEX| + 30% OI density + 20% charm acceleration. Higher rank = largest exposure concentration.",
-    "Each zone: its rank, strike, side of the price and distance, its score, and the three parts of the score (GEX, OI, charm, each out of 100).",
-    chainDead && `scores return when ${expiry} posts OI (morning) or live volume · a rank built on zeros is not edge`,
-    ...(chainDead ? [] : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)}: ${z.interpretation}`)),
-  ]);
-  useAiCard({
-    id: "heat-sticky", order: 60, title: `Sticky zones · top 5 · ${symbol} · exp ${fullDate(expiry)}`,
-    read: chainDead ? "no rankable zones — chain has zero GEX, OI, and charm right now" : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)} (score ${z.score.toFixed(0)})`).join(", "),
-    readAt: tickTime,
-    states: chainDead ? ["chain empty"] : [],
-    figures: chainDead ? [] : stickyZones.map((z) => ({ label: `#${z.rank} ${z.strike.toFixed(0)}`, value: `${z.strike > spot ? "above" : "below"} the price ${z.distancePct >= 0 ? "+" : ""}${z.distancePct.toFixed(2)}%, score ${z.score.toFixed(0)} (GEX ${z.components.gexContribution.toFixed(0)}, OI ${z.components.oiContribution.toFixed(0)}, charm ${z.components.charmContribution.toFixed(0)})` })),
-    rules: ["Score = 50% |GEX| + 30% OI density + 20% charm acceleration."],
-    details: [...stickyDetails, ...edgeInfoLines("sticky-zones")],
-  });
-
-  // The strike grid: its plain-words read and how to use it are its Details; the AI text carries every row shown.
-  const gridDetails = cleanLines([
-    `In plain words: ${READ_HEATSEEKER.answer}`,
-    READ_HEATSEEKER.detail,
-    "Tap any strike to open the contract chart. Hover GEX cells for call/put split.",
-    "A small arrow and number in a GEX cell is the change in that strike's net GEX since this browser first saw it this session (since first view, not since the open); under 5% is not marked.",
-    hideZeroVol ? `Traded only: strikes with no session volume are hidden (${hiddenCount} now); the row at the price and any saved level are always kept.` : "All strikes shown, including those with no session volume.",
-    "Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume.",
-  ]);
-  useAiCard({
-    id: "heat-grid", order: 20, title: `Greek heatmap · ${symbol} · exp ${fullDate(expiry)}`,
-    read: `${rows.length} strikes shown${hiddenCount > 0 ? `, ${hiddenCount} hidden (no session volume)` : ""}; the row at ${atmStrike.toFixed(0)} is nearest the price.`,
-    readAt: tickTime,
-    figures: rows.map((r) => ({
-      label: `Strike ${fmtStrike(r.strike)}${r.strike === atmStrike ? " (at the price)" : ""}`,
-      value: `net GEX ${fmtM(r.netGex)} (calls ${fmtM(r.callGex)}, puts ${fmtM(r.putGex)}) · DEX ${r.netDex != null ? fmtM(r.netDex) : "n/a, no usable delta"} · Vanna ${fmtM(r.netVanna)} · Charm ${fmtM(r.netCharm)} · OI ${fmtM(r.totalOI)} · Vol ${fmtM(r.totalVol)}`,
-    })),
-    details: gridDetails,
-  });
 
   // ── Straight alpha (owner, 2026-12-08). The header shows the price, the three levels, the four totals and the read
   //    time; every explanation that was printed here is in its Details and in the tab's "Copy for AI" text. Same
@@ -1011,7 +688,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
   });
 
   return (
-    <div className="space-y-5">
+    <>
       {/* ── Header strip: the straight read ───────────────────────────── */}
       <Card className="border-primary/20 bg-gradient-to-br from-background to-primary/5" data-card="heat-header" data-testid="heatseeker-header">
         <CardContent className="space-y-4 pt-6">
@@ -1088,8 +765,132 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
               }))
         }
       />
+    </>
+  );
+}
+export function HeatHeaderCard({ ticker = null, size = null }: CardProps) {
+  return <HeatCardShell card="heat-header" ticker={ticker} onBoard={size != null}><HeatGate Body={HeaderBody} /></HeatCardShell>;
+}
 
+/** A card's body once the map is read (hooks run only then, as in the tab's one view before the split). */
+function HeatGate({ Body }: { Body: ComponentType<{ m: HeatMap }> }) {
+  const { map } = useHeat();
+  return map ? <Body m={map} /> : null;
+}
 
+/** The Greek heatmap: one row per strike, and the contract drill-down a row opens. */
+function GridBody({ m }: { m: HeatMap }) {
+  const { strikes, spot, expiry, dte, symbol, tickTime, isNearestExpiry, effectiveLevels, visibleLevels } = m;
+  // Drill-down selection: which strike + which side are we viewing as a contract chart?
+  const [selected, setSelected] = useState<{ strike: number; side: "call" | "put" } | null>(null);
+  // A row tap toggles: the same row again closes the drill-down, another row opens it on its default side (above
+  // the price the call, below it the put). One function for every row, so a memoized row keeps its props.
+  const pickRow = useCallback((strike: number, side: "call" | "put") => {
+    setSelected((cur) => (cur && cur.strike === strike ? null : { strike, side }));
+  }, []);
+  // The session date for the GEX cells' "since first view" baselines: read once per draw, not once per cell (each
+  // read builds a New York date formatter; 4 to 8 ms a poll over the grid on a phone).
+  const dayKey = sessionDateKey();
+
+  // Hide strikes with zero session volume by default — keeps the heatmap focused
+  // on strikes that actually traded today. Toggle lets user bring them back.
+  const [hideZeroVol, setHideZeroVol] = useState(true);
+
+  // Snapshot of the live odte-tracker — provides bid/ask/volume/OI/notional per contract key (heatData.tsx).
+  const { data: odteSnap } = useOdteSnapshot(!!selected);
+  // The tracker holds one expiry (today's, in session). After the close the nearest unsettled expiry is a later one it has no ticks for.
+  const trackerCovers = symbol === "$SPX" && isNearestExpiry && odteSnap?.expiry === expiry;
+
+  // Max absolute values for heatmap normalization
+  const maxAbsGex = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netGex)), 1), [strikes]);
+  const maxAbsDex = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netDex ?? 0)), 1), [strikes]);
+  const maxAbsVanna = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netVanna)), 1), [strikes]);
+  const maxAbsCharm = useMemo(() => Math.max(...strikes.map((s) => Math.abs(s.netCharm)), 1), [strikes]);
+
+  // Strikes sorted descending so higher strikes appear at top of heatmap (price chart convention).
+  // The single ATM strike — closest row to spot. Used for spot-row highlight
+  // across every ticker (SPX has 5-wide strikes, TSLA/AAPL have 1-wide, so a
+  // fixed dollar window over-matches on dollar-wide chains).
+  const atmStrike = useMemo(() => {
+    if (strikes.length === 0) return spot;
+    return strikes.reduce((best, s) =>
+      Math.abs(s.strike - spot) < Math.abs(best - spot) ? s.strike : best,
+      strikes[0].strike,
+    );
+  }, [strikes, spot]);
+
+  // Optionally drop rows with zero session volume on both sides (no activity today).
+  // We always keep the spot row + any locked-level row so the spatial reference stays intact.
+  const rows = useMemo(() => {
+    const base = [...strikes].sort((a, b) => b.strike - a.strike);
+    if (!hideZeroVol) return base;
+    return base.filter((s) => {
+      const hasVolume = (s.callVol ?? 0) + (s.putVol ?? 0) > 0 || (s.totalVol ?? 0) > 0;
+      const isSpotRow = s.strike === atmStrike;
+      const isLockedLevel = effectiveLevels.some((l) => Math.abs(l.value - s.strike) < 2.5);
+      return hasVolume || isSpotRow || isLockedLevel;
+    });
+  }, [strikes, hideZeroVol, atmStrike, effectiveLevels]);
+
+  // Open the strike box on the row at the price: once per symbol and expiry, never fighting the reader's scroll.
+  const gridBoxRef = useRef<HTMLDivElement | null>(null);
+  const centredFor = useRef<string | null>(null);
+  useEffect(() => {
+    const box = gridBoxRef.current;
+    const key = `${symbol}|${expiry}|${rows.length > 0 ? 1 : 0}`;
+    if (!box || rows.length === 0 || centredFor.current === key) return;
+    const row = box.querySelector<HTMLElement>('[data-spot-row="1"]');
+    if (!row) return;
+    box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2);
+    centredFor.current = key;
+  }, [symbol, expiry, rows]);
+  const hiddenCount = strikes.length - rows.length;
+
+  // Two passes when the tab opens (the click back to Heatseeker, Part H: mounting all 150 rows at once kept the click
+  // waiting 3.3 to 3.6 s at CPU 4x). First the rows around the price, the screenful the box opens on, with spacers of
+  // the rest's height; the rest when the browser is next idle. The row at the price stays where it was when they come.
+  const [allRows, setAllRows] = useState(false);
+  useEffect(() => {
+    if (allRows) return;
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(() => setAllRows(true), { timeout: 1500 }); return () => w.cancelIdleCallback?.(id); }
+    const id = window.setTimeout(() => setAllRows(true), 200);
+    return () => window.clearTimeout(id);
+  }, [allRows]);
+  const atmIdx = Math.max(0, rows.findIndex((r) => r.strike === atmStrike));
+  const firstLo = allRows ? 0 : Math.max(0, atmIdx - FIRST_PASS_ROWS);
+  const firstHi = allRows ? rows.length : Math.min(rows.length, atmIdx + FIRST_PASS_ROWS + 1);
+  const spotTopBefore = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const row = gridBoxRef.current?.querySelector<HTMLElement>('[data-spot-row="1"]');
+    if (!allRows) { spotTopBefore.current = row ? row.offsetTop : null; return; }
+    const box = gridBoxRef.current;
+    if (box && row && spotTopBefore.current != null) box.scrollTop += row.offsetTop - spotTopBefore.current;
+    spotTopBefore.current = null;
+  }, [allRows]);
+
+  // The strike grid: its plain-words read and how to use it are its Details; the AI text carries every row shown.
+  const gridDetails = cleanLines([
+    `In plain words: ${READ_HEATSEEKER.answer}`,
+    READ_HEATSEEKER.detail,
+    "Tap any strike to open the contract chart. Hover GEX cells for call/put split.",
+    "A small arrow and number in a GEX cell is the change in that strike's net GEX since this browser first saw it this session (since first view, not since the open); under 5% is not marked.",
+    hideZeroVol ? `Traded only: strikes with no session volume are hidden (${hiddenCount} now); the row at the price and any saved level are always kept.` : "All strikes shown, including those with no session volume.",
+    "Columns: GEX (calls left in green, puts right in red, net printed), DEX, Vanna, Charm, open interest and volume.",
+  ]);
+  useAiCard({
+    id: "heat-grid", order: 20, title: `Greek heatmap · ${symbol} · exp ${fullDate(expiry)}`,
+    read: `${rows.length} strikes shown${hiddenCount > 0 ? `, ${hiddenCount} hidden (no session volume)` : ""}; the row at ${atmStrike.toFixed(0)} is nearest the price.`,
+    readAt: tickTime,
+    figures: rows.map((r) => ({
+      label: `Strike ${fmtStrike(r.strike)}${r.strike === atmStrike ? " (at the price)" : ""}`,
+      value: `net GEX ${fmtM(r.netGex)} (calls ${fmtM(r.callGex)}, puts ${fmtM(r.putGex)}) · DEX ${r.netDex != null ? fmtM(r.netDex) : "n/a, no usable delta"} · Vanna ${fmtM(r.netVanna)} · Charm ${fmtM(r.netCharm)} · OI ${fmtM(r.totalOI)} · Vol ${fmtM(r.totalVol)}`,
+    })),
+    details: gridDetails,
+  });
+
+  return (
+    <>
       {/* ── Heatmap grid ─────────────────────────────────────────────── */}
       {/* What the grid is, in ordinary words (READ_HEATSEEKER), is the first thing in its Details. */}
       <Card data-card="heat-grid" data-testid="heatseeker-grid-card">
@@ -1245,26 +1046,96 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
           </div>
         );
       })()}
+    </>
+  );
+}
+export function HeatGridCard({ ticker = null, size = null }: CardProps) {
+  return <HeatCardShell card="heat-grid" ticker={ticker} onBoard={size != null}><HeatGate Body={GridBody} /></HeatCardShell>;
+}
 
-      {/* Below the strike map everything is one tap away (closed sections do not mount, so their own requests
-          wait until opened). */}
+/** The level bands. On the tab they are one tap away (a closed section does not mount); its AI card registers either way. */
+function BandsBody({ m }: { m: HeatMap }) {
+  const { pivotBands, spot, expiry, dte, symbol, tickTime, chainDead } = m;
+  const { whole } = useHeat();
+  // The cards in the closed sections register from their own bodies, so the AI text has them even while closed.
+  const bandDetails = pivotBands.length ? pivotBandDetails(pivotBands, expiry, dte, chainDead) : [];
+  // The ladder lists bands from the highest down (it puts the price marker at the first band under the price).
+  const bandName = (b: PivotBand | undefined) => (b ? `${BAND_STYLE[b.role].label} ${b.center.toFixed(1)}` : "none");
+  useAiCard(pivotBands.length ? {
+    id: "heat-bands", order: 40, title: `Level bands · ${symbol} · exp ${fullDate(expiry)}`,
+    read: `${pivotBands.length} bands; nearest at or above the price ${bandName(pivotBands.filter((b) => b.center >= spot).pop())}, nearest below ${bandName(pivotBands.find((b) => b.center < spot))}.`,
+    readAt: tickTime,
+    states: chainDead ? ["volume-only (greeks and OI offline)"] : [],
+    details: [...bandDetails, ...edgeInfoLines("pivot-bands"), ...definitionLines(pivotBands.map((b) => `${BAND_STYLE[b.role].label} band`))],
+  } : null);
+
+  if (!whole) {
+    return pivotBands.length > 0
+      ? <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
+      : <p className="px-1 text-[13px] text-muted-foreground" data-testid="heat-bands-none">No level bands on this read.</p>;
+  }
+  return (
+    <>
       {pivotBands.length > 0 && (
         <QuickDetails id="heat-levels" startClosed label="level bands">
           <PivotBandsLadder bands={pivotBands} spot={spot} expiry={expiry} dte={dte} degraded={chainDead} />
         </QuickDetails>
       )}
+    </>
+  );
+}
+export function HeatBandsCard({ ticker = null, size = null }: CardProps) {
+  return <HeatCardShell card="heat-bands" ticker={ticker} onBoard={size != null}><HeatGate Body={BandsBody} /></HeatCardShell>;
+}
 
-      <QuickDetails id="heat-live" startClosed label="depth, skew, flow and the tracker">
-        {/* ── Depth · Skew · Flow — 3 synchronized real-time views ─────── */}
-        {/* Same query key as the tab's own map query when the expiry asked for is the one shown: then only the tab polls it. */}
-        <DepthSkewFlow symbol={symbol} expiry={dsfExpiry} parentPolls={dsfExpiry === (data.requestedExpiry ?? null)} />
+/** The Greek profile curves. On the tab it sits in the "exposure curves and sticky zones" section. */
+function ProfileBody({ m }: { m: HeatMap }) {
+  const { strikes, spot, expiry, symbol, tickTime, chainDead, minStrike, maxStrike, visibleLevels } = m;
+  const h = useHeat();
+  // Chart data — ascending for x-axis
+  const chartData = useMemo(
+    () => [...strikes].sort((a, b) => a.strike - b.strike).map((s) => ({
+      strike: s.strike,
+      gex: s.netGex,
+      dex: s.netDex,
+      vanna: s.netVanna,
+      charm: s.netCharm,
+    })),
+    [strikes],
+  );
 
-        {/* ── Live 0DTE tracker ───────── */}
-        <LiveOdteTracker />
-      </QuickDetails>
+  // Level names along the top of the Greek profile: names closer than about a label's width share no lane,
+  // so "DOWNSIDE" and "DN VOMMA" are stacked instead of printed over each other. The price label is one of them.
+  const topLanes = (() => {
+    const span = maxStrike - minStrike;
+    // The gap is a label's width in strike points: about 80px of text over the plot's width in pixels. The
+    // plot is roughly the window less the page gutters and the two axes, so a phone gets a wider gap than a desk.
+    const plotPx = Math.max(240, Math.min(typeof window !== "undefined" ? window.innerWidth : 1200, 1500) - 150);
+    const lanes = labelLanes([spot, ...visibleLevels.map((l) => l.value)], span > 0 ? span * (80 / plotPx) : 1);
+    return { spot: lanes[0] ?? 0, levels: lanes.slice(1), rows: Math.max(0, ...lanes) };
+  })();
 
-      <QuickDetails id="heat-profiles" startClosed label="exposure curves and sticky zones">
-      {/* ── Greek profile curves ──────────────────────────────────────── */}
+  // The Greek profile is drawn from the first time its box comes near the screen, and only while it is there; off
+  // screen it keeps its last drawing (useSeenOnce). The box keeps its height either way.
+  const [profileRef, profileSeen, profileOnScreen] = useSeenOnce<HTMLDivElement>();
+  const profileShown = useHeldWhileHidden<ProfileProps>({ chartData, spot, visibleLevels, topLanes }, profileOnScreen);
+
+  const profileDetails = cleanLines([
+    "GEX bars (left, $ per 1% move) · DEX/Vanna/Charm (right). Dashed = locked targets · solid = spot.",
+    chainDead && "exposures populate once today's session prints · nothing to read overnight",
+    visibleLevels.length > 0 && `Saved levels drawn as dashed lines: ${visibleLevels.map((l) => `${l.label} ${l.value}`).join(", ")}.`,
+  ]);
+  useAiCard({
+    id: "heat-profile", order: 50, title: `Greek profile · ${symbol} · exp ${fullDate(expiry)}`,
+    read: chainDead ? `chain empty — no OI or volume posted for ${expiry} yet` : `Exposure curves across ${strikes.length} strikes, price ${spot.toFixed(0)}.`,
+    readAt: tickTime,
+    states: chainDead ? ["chain empty"] : [],
+    details: [...profileDetails, ...edgeInfoLines("greek-profile")],
+  });
+
+  // ── Greek profile curves ────────────────────────────────────────
+  if (h.whole && !h.sections.profiles.open) return null;
+  return (
       <Card data-card="heat-profile" data-testid="greek-profile-card">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -1288,8 +1159,35 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
           <CardDetails id="heat-profile" lines={profileDetails} className="mt-3" />
         </CardContent>
       </Card>
+  );
+}
+export function HeatProfileCard({ ticker = null, size = null }: CardProps) {
+  return <HeatCardShell card="heat-profile" ticker={ticker} onBoard={size != null}><HeatGate Body={ProfileBody} /></HeatCardShell>;
+}
 
-      {/* ── Sticky zone leaderboard ───────────────────────────────────── */}
+/** The sticky zone leaderboard, in the same section on the tab. */
+function StickyBody({ m }: { m: HeatMap }) {
+  const { stickyZones, spot, expiry, symbol, tickTime, chainDead } = m;
+  const h = useHeat();
+  const stickyDetails = cleanLines([
+    "Score = 50% |GEX| + 30% OI density + 20% charm acceleration. Higher rank = largest exposure concentration.",
+    "Each zone: its rank, strike, side of the price and distance, its score, and the three parts of the score (GEX, OI, charm, each out of 100).",
+    chainDead && `scores return when ${expiry} posts OI (morning) or live volume · a rank built on zeros is not edge`,
+    ...(chainDead ? [] : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)}: ${z.interpretation}`)),
+  ]);
+  useAiCard({
+    id: "heat-sticky", order: 60, title: `Sticky zones · top 5 · ${symbol} · exp ${fullDate(expiry)}`,
+    read: chainDead ? "no rankable zones — chain has zero GEX, OI, and charm right now" : stickyZones.map((z) => `#${z.rank} ${z.strike.toFixed(0)} (score ${z.score.toFixed(0)})`).join(", "),
+    readAt: tickTime,
+    states: chainDead ? ["chain empty"] : [],
+    figures: chainDead ? [] : stickyZones.map((z) => ({ label: `#${z.rank} ${z.strike.toFixed(0)}`, value: `${z.strike > spot ? "above" : "below"} the price ${z.distancePct >= 0 ? "+" : ""}${z.distancePct.toFixed(2)}%, score ${z.score.toFixed(0)} (GEX ${z.components.gexContribution.toFixed(0)}, OI ${z.components.oiContribution.toFixed(0)}, charm ${z.components.charmContribution.toFixed(0)})` })),
+    rules: ["Score = 50% |GEX| + 30% OI density + 20% charm acceleration."],
+    details: [...stickyDetails, ...edgeInfoLines("sticky-zones")],
+  });
+
+  // ── Sticky zone leaderboard ─────────────────────────────────────
+  if (h.whole && !h.sections.profiles.open) return null;
+  return (
       <Card data-card="heat-sticky" data-testid="sticky-zones-card">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -1314,10 +1212,95 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
           <CardDetails id="heat-sticky" lines={stickyDetails} className="mt-3" />
         </CardContent>
       </Card>
-      </QuickDetails>
+  );
+}
+export function HeatStickyCard({ ticker = null, size = null }: CardProps) {
+  return <HeatCardShell card="heat-sticky" ticker={ticker} onBoard={size != null}><HeatGate Body={StickyBody} /></HeatCardShell>;
+}
+
+// ─── Sections, the stack and the tab ───────────────────────────────────────
+
+/**
+ * A "More detail" section that holds two cards while they sit together (Depth · Skew · Flow with the tracker; the
+ * Greek profile with the sticky zones), as the tab always had them. Below the strike map everything is one tap away:
+ * while the section is closed its cards' panels are not mounted, so their own requests wait until it is opened. The
+ * cards' places stay under it in every mode, so opening Customize never draws a panel again; while customizing, or
+ * while one of its cards is collapsed to its header, the body shows so those controls can be reached.
+ */
+function HeatSection({ group, ids, children }: { group: HeatSectionKey; ids: readonly string[]; children: ReactNode }) {
+  const h = useHeat();
+  const s = h.sections[group];
+  const { id, label } = heatSection(group, ids);
+  const reach = h.editing || ids.some((x) => !h.drawn.has(x));
+  if (!ids.some(h.shows)) return <div className={reach ? "space-y-6" : undefined} hidden={!reach}>{children}</div>;
+  return <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach}>{children}</QuickDetailsFrame>;
+}
+
+const DEFAULTS: string[] = [...HEAT_CARDS];
+const FRAMES: ReadonlyArray<StackFrameView> = (Object.keys(HEAT_SECTIONS) as HeatSectionKey[]).map((group): StackFrameView => ({
+  id: HEAT_SECTIONS[group].id, ids: HEAT_SECTIONS[group].cards,
+  render: ({ rows }) => <HeatSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</HeatSection>,
+}));
+/** The whole map on a Workspace board ("greek-map"): every map card, in the tab's order. */
+const WHOLE: string[] = DEFAULTS.filter((id) => id !== "odte-forward");
+
+/** The tab: the head, then every card in the Customize stack. */
+function HeatseekerTab({ onCustomizingChange }: { onCustomizingChange?: (on: boolean) => void }) {
+  const { layout } = useWidgetLayout("heatseeker", DEFAULTS);
+  // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
+  const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
+  const [editing, setEditing] = useState(false);
+  const onEditing = useCallback((on: boolean) => { setEditing(on); onCustomizingChange?.(on); }, [onCustomizingChange]);
+  return (
+    <HeatDataProvider drawn={drawn} whole editing={editing}>
+      <WidgetStack tab="heatseeker" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-5" head={<HeatHead inStack />} onEditingChange={onEditing} />
+    </HeatDataProvider>
+  );
+}
+
+/** The whole map as one panel, in the tab's order with no stack (a Workspace board's "0DTE Greek map"). */
+function HeatWhole({ embedded }: { embedded: boolean }) {
+  const { map } = useHeat();
+  return (
+    <div className="space-y-4">
+      <HeatHead embedded={embedded} />
+      {map && (
+        <div className="space-y-5">
+          <HeatHeaderCard />
+          <HeatGridCard />
+          <HeatBandsCard />
+          <HeatSection group="live" ids={HEAT_SECTIONS.live.cards}>
+            <HeatDsfCard />
+            <HeatTrackerCard />
+          </HeatSection>
+          <HeatSection group="profiles" ids={HEAT_SECTIONS.profiles.cards}>
+            <HeatProfileCard />
+            <HeatStickyCard />
+          </HeatSection>
+        </div>
+      )}
     </div>
   );
 }
+
+/**
+ * `symbol`: when given (a Workspace panel, docs/HMDI_FRAMEWORK.md section 7), the map shows that ticker and has no
+ * picker of its own. `embedded`: drawn inside a Workspace board, whose header holds the one "Copy for AI". With
+ * neither, this is the Heatseeker tab: its cards in the Customize stack.
+ */
+export default function Heatseeker({ symbol: controlled, embedded = false, onCustomizingChange }: {
+  symbol?: string; embedded?: boolean;
+  /** The page turns the tab swipe off while customizing. */
+  onCustomizingChange?: (on: boolean) => void;
+} = {}) {
+  if (controlled == null && !embedded) return <HeatseekerTab onCustomizingChange={onCustomizingChange} />;
+  return (
+    <HeatDataProvider symbol={controlled} drawn={WHOLE} whole>
+      <HeatWhole embedded={embedded} />
+    </HeatDataProvider>
+  );
+}
+
 
 // ─── Sub-components ────────────────────────────────────────────────────────
 /** Net DEX label: says when the total covers only part of the open interest. */
@@ -1369,7 +1352,6 @@ function LevelTile({ tone, value, tag, testId, children }: { tone: "emerald" | "
 // spacers for the rest are a row's height each (py-1 around a 28 px cell, and a 1 px rule).
 const FIRST_PASS_ROWS = 15;
 const HEAT_ROW_PX = 37;
-type LockedLevel = { value: number; label: string; kind: "upside" | "downside" | "pin" | "vomma" };
 // The Greek profile chart (GEX bars, DEX, Vanna and Charm lines across strikes). Memoized: while its card is off
 // screen it is handed the same props and is not drawn again.
 type ProfileProps = { chartData: Array<{ strike: number; gex: number; dex: number | null | undefined; vanna: number; charm: number }>; spot: number; visibleLevels: LockedLevel[]; topLanes: { spot: number; levels: number[]; rows: number } };
