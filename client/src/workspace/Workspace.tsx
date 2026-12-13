@@ -16,13 +16,13 @@
 // The board ticker never changes the Chart tab's ticker (TickerContext's activeChart): panels get it as a prop.
 // Panels off screen are not mounted (their polling stops; react-query keeps their last answer), and react-query does
 // not poll while the browser tab is hidden. A board reads at most 8 option chains (shared/workspacePanels.ts).
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from "react";
 import { ArrowDown, ArrowUp, Check, LayoutGrid, Maximize2, MoreHorizontal, Pin, PinOff, Plus, RotateCcw, Search, X } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import CardDetails from "@/components/CardDetails";
 import { AiCardScope, AiContextButton, AiContextProvider } from "@/components/AiContext";
 import {
-  CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRowPx, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
+  CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
   rectPx, resizeItem, snapCells, totalRows, type Item, type ScreenClass,
 } from "@shared/workspaceLayout";
 import {
@@ -49,6 +49,7 @@ const SAVE_TEXT: Record<SaveState, string> = {
   retrying: "not saved, retrying",
   demo: "demo: not saved",
   notread: "boards not read, retrying",
+  refused: "not saved",
 };
 const SAVE_TONE: Record<SaveState, string> = {
   loading: "border-border/60 text-muted-foreground",
@@ -57,6 +58,7 @@ const SAVE_TONE: Record<SaveState, string> = {
   retrying: "border-amber-500/50 text-amber-300",
   demo: "border-border/60 text-muted-foreground",
   notread: "border-amber-500/50 text-amber-300",
+  refused: "border-rose-500/50 text-rose-300",
 };
 
 function useViewport() {
@@ -84,7 +86,7 @@ function useOnScreen(ref: RefObject<HTMLElement | null>): boolean | null {
 }
 
 export default function Workspace({ onArrangingChange }: { /** Phone: the tab swipe is off while arranging. */ onArrangingChange?: (on: boolean) => void }) {
-  const { boards, state, error, demo, readOnly, update, create, remove } = useBoards();
+  const { boards, state: syncState, error: syncError, notice: syncNotice, clearNotice, refused, demo, readOnly, canCreate, update, create, remove } = useBoards();
   const vp = useViewport();
   const cls: ScreenClass = classForWidth(vp.w);
   const cols = CLASS_COLS[cls];
@@ -92,6 +94,10 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   const board = useMemo(() => boards?.find((b) => b.id === activeId) ?? boards?.[0] ?? null, [boards, activeId]);
   useEffect(() => { if (board && board.id !== activeId) setActiveId(board.id); }, [board, activeId]);
   const pick = (id: string) => { setActiveId(id); writePref(ACTIVE_KEY, id); };
+  // A save the server refused for good (a 4xx) is this board's state until the board changes again.
+  const refusedWhy = board ? refused[board.id] ?? null : null;
+  const state: SaveState = refusedWhy && syncState !== "demo" ? "refused" : syncState;
+  const error = refusedWhy ?? syncError;
 
   const [fit, setFit] = useState(() => readPref(FIT_KEY) === "1");
   const [arranging, setArranging] = useState(false);
@@ -117,10 +123,23 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     ro.observe(el);
     return () => ro.disconnect();
   }, [board?.id, cls]);
+  // The grid's top moves when the header wraps (a chip, a notice): measured again after every render, kept only when it changed.
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const top = Math.round(r.top + window.scrollY), w = Math.round(r.width);
+    setGridBox((cur) => (Math.abs(cur.top - top) > 1 || Math.abs(cur.w - w) > 1 ? { w: r.width, top } : cur));
+  });
   const fitOn = fit && (cls === "desktop" || cls === "wide");
   const rows = totalRows(items);
   const gap = fitOn ? FIT_GAP_PX : GAP_PX;
-  const rowPx = fitOn ? fitRowPx(rows, vp.h - gridBox.top - 24, gap) : ROW_PX;
+  // Fit never squeezes a panel under its readable height (shared/workspacePanels.ts minPx); when the board cannot fit
+  // at those heights the page scrolls and the header says so.
+  const fitted = useMemo(() => fitOn && board
+    ? fitRows(items.map((it) => ({ ...it, minPx: panelMeta(board.panels.find((p) => p.id === it.id)?.key ?? "")?.minPx ?? 140 })), vp.h - gridBox.top - 24, gap)
+    : null, [fitOn, board, items, vp.h, gridBox.top, gap]);
+  const rowPx = fitted ? fitted.rowPx : ROW_PX;
 
   const commit = useCallback((next: Item[]) => {
     if (!board) return;
@@ -257,12 +276,12 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
     <AiContextProvider tab="Workspace">
       <div
         data-testid="ws-root" data-cls={cls} data-cols={cols} data-board-id={board.id} data-preset={board.preset ?? ""} data-ticker={board.ticker}
-        data-save-state={state} data-arranging={arranging ? "1" : "0"} data-fit={fitOn ? "1" : "0"} data-row-px={rowPx}
+        data-save-state={state} data-arranging={arranging ? "1" : "0"} data-fit={fitOn ? "1" : "0"} data-fit-taller={fitted?.taller ? "1" : "0"} data-row-px={rowPx}
         data-no-swipe={cls === "phone" && arranging ? "" : undefined}
         className="min-w-0 space-y-3"
       >
         <BoardHeader
-          boards={boards} board={board} state={state} error={error} demo={demo} readOnly={readOnly} cls={cls} fitOn={fitOn} arranging={arranging}
+          boards={boards} board={board} state={state} error={error} demo={demo} readOnly={readOnly} canCreate={canCreate} cls={cls} fitOn={fitOn} fitTaller={!!fitted?.taller} arranging={arranging}
           answer={answer} menu={menu} setMenu={setMenu} pick={pick} onTicker={setTicker} onArrange={arrange}
           onFit={() => { const v = !fit; setFit(v); writePref(FIT_KEY, v ? "1" : "0"); }}
           onArranging={() => setArranging((v) => !v)}
@@ -273,6 +292,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
           onAdd={addPanel}
           details={<CardDetails id={`ws-board-${board.id}`} lines={detailsLines} ai={{ title: `Workspace board ${board.name}`, read: answer, states: [SAVE_TEXT[state]] }} />}
         />
+        {syncNotice && <p role="status" className="flex items-center gap-2 rounded-md border border-amber-500/40 px-3 py-2 text-[13px] text-amber-200" data-testid="ws-sync-notice"><span className="flex-1">{syncNotice}</span><button type="button" className={ICON_BTN} aria-label="Dismiss" onClick={clearNotice}><X className="h-4 w-4" aria-hidden="true" /></button></p>}
         {notice && <p role="status" className="rounded-md border border-amber-500/40 px-3 py-2 text-[13px] text-amber-200" data-testid="ws-notice">{notice}</p>}
         {/* Screen-reader announcements for the keyboard move (visually hidden; empty until a panel is picked up). */}
         <p className="sr-only" aria-live="assertive" data-testid="ws-live">{live}</p>
@@ -305,7 +325,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
 }
 
 function BoardHeader(props: {
-  boards: Board[]; board: Board; state: SaveState; error: string | null; demo: boolean; readOnly: boolean; cls: ScreenClass; fitOn: boolean; arranging: boolean;
+  boards: Board[]; board: Board; state: SaveState; error: string | null; demo: boolean; readOnly: boolean; canCreate: boolean; cls: ScreenClass; fitOn: boolean; fitTaller: boolean; arranging: boolean;
   answer: string; menu: null | "board" | "add"; setMenu: (m: null | "board" | "add") => void; pick: (id: string) => void;
   onTicker: (t: string) => boolean; onArrange: () => void; onFit: () => void; onArranging: () => void;
   onCreate: (name: string) => void; onRename: (name: string) => void; onDelete: () => void; onReset: () => void; onAdd: (key: string) => void;
@@ -352,13 +372,14 @@ function BoardHeader(props: {
             <Maximize2 className="h-4 w-4" aria-hidden="true" /> Fit height
           </button>
         )}
+        {props.fitOn && props.fitTaller && <span className="inline-flex min-h-[28px] items-center rounded border border-border/60 px-2 text-[13px] text-muted-foreground" data-testid="ws-fit-taller">Fit: board taller than screen</span>}
         <span className="ml-auto flex items-center gap-2">
           <span className={`inline-flex min-h-[28px] items-center rounded border px-2 text-[13px] ${SAVE_TONE[state]}`} data-testid="ws-save-state" data-state={state} title={error ?? undefined}>{SAVE_TEXT[state]}</span>
           <AiContextButton testId="ai-context-copy-workspace" className="min-h-[44px] lg:min-h-[34px]" />
         </span>
       </div>
       <p className="text-[13px] text-muted-foreground" data-answer-tab="workspace" data-ready="1" data-testid="ws-answer">{props.answer}</p>
-      {(state === "retrying" || state === "notread") && error && <p className="text-[13px] text-amber-300" data-testid="ws-save-error">{state === "notread" ? "Read-only until the boards are read" : "Last save failed"}: {error}</p>}
+      {(state === "retrying" || state === "notread" || state === "refused") && error && <p className={`text-[13px] ${state === "refused" ? "text-rose-300" : "text-amber-300"}`} data-testid="ws-save-error">{state === "notread" ? "Read-only until the boards are read" : state === "refused" ? "Not saved, the server refused it" : "Last save failed"}: {error}</p>}
       {menu === "board" && <BoardMenu {...props} />}
       {menu === "add" && <AddPanel board={board} onAdd={props.onAdd} onClose={() => setMenu(null)} />}
       {props.details}
@@ -366,7 +387,7 @@ function BoardHeader(props: {
   );
 }
 
-function BoardMenu(props: { boards: Board[]; board: Board; readOnly: boolean; onCreate: (n: string) => void; onRename: (n: string) => void; onDelete: () => void; onReset: () => void; setMenu: (m: null) => void }) {
+function BoardMenu(props: { boards: Board[]; board: Board; readOnly: boolean; canCreate: boolean; onCreate: (n: string) => void; onRename: (n: string) => void; onDelete: () => void; onReset: () => void; setMenu: (m: null) => void }) {
   const { boards, board, readOnly } = props;
   const [mode, setMode] = useState<null | "new" | "rename" | "delete" | "reset">(null);
   const [name, setName] = useState("");
@@ -380,11 +401,11 @@ function BoardMenu(props: { boards: Board[]; board: Board; readOnly: boolean; on
     <div className="space-y-2 rounded-md border border-border/50 p-2" data-testid="ws-board-actions">
       {mode == null && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={BTN} disabled={readOnly || boards.length >= MAX_BOARDS} onClick={() => { setMode("new"); setName(""); }} data-testid="ws-board-new"><Plus className="h-4 w-4" aria-hidden="true" /> New board</button>
+          <button type="button" className={BTN} disabled={readOnly || !props.canCreate} onClick={() => { setMode("new"); setName(""); }} data-testid="ws-board-new"><Plus className="h-4 w-4" aria-hidden="true" /> New board</button>
           <button type="button" className={BTN} disabled={readOnly} onClick={() => { setMode("rename"); setName(board.name); }} data-testid="ws-board-rename">Rename</button>
           {board.preset && <button type="button" className={BTN} disabled={readOnly} onClick={() => setMode("reset")} data-testid="ws-board-reset"><RotateCcw className="h-4 w-4" aria-hidden="true" /> Reset to preset</button>}
           <button type="button" className={BTN} disabled={readOnly || boards.length <= 1} onClick={() => setMode("delete")} data-testid="ws-board-delete">Delete</button>
-          {boards.length >= MAX_BOARDS && <span className="self-center text-[13px] text-muted-foreground">{MAX_BOARDS} boards is the most.</span>}
+          {!props.canCreate && <span className="self-center text-[13px] text-muted-foreground">{MAX_BOARDS} boards is the most.</span>}
         </div>
       )}
       {(mode === "new" || mode === "rename") && (
@@ -464,14 +485,26 @@ function PanelCard(props: {
   const [editPin, setEditPin] = useState(false);
   const [pinText, setPinText] = useState(panel.pin ?? "");
   const Panel = entry.component;
+  // Phone: the panel is as tall as what it holds (a long table stops at 80% of the screen and scrolls inside), so a
+  // short card leaves no empty box. Off screen it keeps the height it last had, so nothing above the reader jumps.
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [lastH, setLastH] = useState<number | null>(null);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!phone || !onScreen || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { const h = el.getBoundingClientRect().height; if (h > 60) setLastH(h); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [phone, onScreen]);
   const style = phone
-    ? { height: heightPx }
+    ? { maxHeight: "80vh", ...(onScreen ? {} : { height: lastH ?? Math.min(heightPx, 480) }) }
     : { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` };
   const min = meta.min[cls];
   return (
     <section
+      ref={sectionRef}
       data-testid="ws-panel" data-panel-id={panel.id} data-panel-key={panel.key} data-ticker={ticker ?? ""} data-pinned={panel.pin ? "1" : "0"}
-      data-x={item.x} data-y={item.y} data-w={item.w} data-h={item.h} data-min-w={min.w} data-min-h={min.h} data-row-px={rowPx} data-gap={props.gap}
+      data-x={item.x} data-y={item.y} data-w={item.w} data-h={item.h} data-min-w={min.w} data-min-h={min.h} data-min-px={meta.minPx} data-row-px={rowPx} data-gap={props.gap}
       data-on-screen={onScreen ? "1" : "0"} data-grabbed={props.grabbed ? "1" : "0"}
       aria-label={`${meta.title}${ticker ? `, ${ticker}` : ""}`}
       className={`bc-glass-card relative flex min-w-0 flex-col overflow-hidden rounded-xl border ${props.grabbed || props.dragging ? "border-emerald-400/70 ring-2 ring-emerald-400/40" : "border-border/60"}`}
@@ -497,7 +530,7 @@ function PanelCard(props: {
           ) : (
             <>
               <button type="button" disabled={readOnly || !panel.pin} onClick={() => { setPinText(panel.pin ?? ticker ?? ""); setEditPin(true); }}
-                className={`inline-flex min-h-[44px] items-center rounded px-1.5 font-mono text-[13px] tabular-nums lg:min-h-[28px] ${panel.pin ? "border border-amber-400/60 text-amber-200" : "text-muted-foreground"}`}
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded px-1.5 font-mono text-[13px] tabular-nums lg:min-h-[28px] ${panel.pin ? "border border-amber-400/60 text-amber-200" : "text-muted-foreground"}`}
                 aria-label={panel.pin ? `Pinned to ${panel.pin}; change the pinned ticker` : `Follows the board ticker, ${ticker}`}
                 data-testid={`ws-panel-chip-${panel.id}`}>
                 {ticker}

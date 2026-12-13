@@ -22,7 +22,7 @@ test("boards save, list in creation order, version up on each save, and delete",
   assert.equal(a.ok && a.board.version, 1);
   const f = presetBoard("flow")!;
   st.save(f.id, f, 2000);
-  const again = st.save(g.id, { ...g, ticker: "qqq", name: "GEX Sniper QQQ" }, 3000);
+  const again = st.save(g.id, { ...g, version: 1, ticker: "qqq", name: "GEX Sniper QQQ" }, 3000);
   assert.equal(again.ok && again.board.version, 2);
   const list = st.list();
   assert.deepEqual(list.map((b) => [b.id, b.ticker, b.version, b.updatedAt]), [["preset-gex-sniper", "QQQ", 2, 3000], ["preset-flow", "SPY", 1, 2000]]);
@@ -47,8 +47,8 @@ test("at most 30 boards: the 31st new board is refused, saving an existing one s
   for (let i = 0; i < MAX_BOARDS; i++) assert.equal(st.save(`b${i}`, body, i).ok, true);
   const over = st.save("one-more", body, 99);
   assert.equal(over.ok, false);
-  assert.equal(!over.ok && over.status, 409);
-  assert.equal(st.save("b3", { ...body, name: "renamed" }, 100).ok, true);
+  assert.equal(!over.ok && over.status, 422);
+  assert.equal(st.save("b3", { ...body, name: "renamed", version: 1 }, 100).ok, true);
   assert.equal(st.list().length, MAX_BOARDS);
 });
 
@@ -94,4 +94,45 @@ test("the routes check the tab, are registered under /api, and every statement i
   const src = readFileSync(new URL("../../server/workspaceBoards.ts", import.meta.url), "utf8");
   for (const m of src.matchAll(/prepare\(("|`)([^"`]+)\1\)/g)) assert.ok(!/\$\{/.test(m[2]), `no string building in ${m[2]}`);
   assert.ok(/app\.(get|put|delete)\("\/api\/workspace\/boards/.test(src));
+});
+
+test("a save made from an older version is refused with the stored copy, never written over (two devices)", async () => {
+  const st = sqliteWorkspaceStore(await memoryDb());
+  const g = presetBoard("flow")!;
+  assert.equal(st.save(g.id, g, 1).ok, true); // version 1 stored
+  const mac = st.save(g.id, { ...g, version: 1, ticker: "QQQ" }, 2); // the Mac moves on from version 1 to 2
+  assert.equal(mac.ok && mac.board.version, 2);
+  const phone = st.save(g.id, { ...g, version: 1, ticker: "IWM" }, 3); // the iPhone still holds version 1
+  assert.equal(phone.ok, false);
+  if (!phone.ok) {
+    assert.equal(phone.status, 409);
+    assert.equal(phone.conflict, true);
+    assert.equal(phone.current?.ticker, "QQQ", "the stored copy comes back so the client can adopt it");
+    assert.equal(phone.current?.version, 2);
+  }
+  assert.equal(st.list()[0].ticker, "QQQ", "nothing was overwritten");
+  // A save that names a version newer than the stored one is refused too.
+  assert.equal(st.save(g.id, { ...g, version: 9 }, 4).ok, false);
+});
+
+test("the preset seeding race: two devices both seed on first view; the second is refused with the first's boards", async () => {
+  const st = sqliteWorkspaceStore(await memoryDb());
+  const a = presetBoard("gex-sniper")!, b = { ...presetBoard("gex-sniper")!, ticker: "QQQ" };
+  assert.equal(st.save(a.id, a, 1).ok, true);
+  const r = st.save(b.id, b, 2); // version 0: a create, but the row exists
+  assert.equal(r.ok, false);
+  if (!r.ok) { assert.equal(r.status, 409); assert.equal(r.current?.ticker, "$SPX"); }
+  assert.equal(st.list().length, 1);
+  assert.equal(st.list()[0].ticker, "$SPX");
+});
+
+test("a save to a board deleted on another device is refused (409, no stored copy), not recreated", async () => {
+  const st = sqliteWorkspaceStore(await memoryDb());
+  const g = presetBoard("flow")!;
+  st.save(g.id, g, 1);
+  st.remove(g.id);
+  const r = st.save(g.id, { ...g, version: 1 }, 2);
+  assert.equal(r.ok, false);
+  if (!r.ok) { assert.equal(r.status, 409); assert.equal(r.current, null); }
+  assert.deepEqual(st.list(), []);
 });

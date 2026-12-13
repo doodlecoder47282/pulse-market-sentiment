@@ -36,13 +36,17 @@ export interface PanelMeta {
   home: string;
   /** One line for the Add panel list (a few words). */
   blurb: string;
+  /** The smallest height in px (header included) at which the panel still reads; Fit to screen height never goes
+   *  under it, and every default and minimum size is at least this tall at the normal row height. */
+  minPx: number;
   slot?: boolean;
 }
 
-/** Sizes for every class from the desktop (12-column) sizes and the phone height: tablet halves the width, wide
- *  doubles it, the phone is one column. */
+/** Sizes for every class from the desktop (12-column) sizes and the phone height: tablet halves the width (a panel
+ *  7 or more columns wide on desktop takes the tablet's full 6, so a wide table is not squeezed), wide doubles it,
+ *  the phone is one column. */
 function sizes(minDesk: [number, number], defDesk: [number, number], phoneH: number): { min: ClassSizes; def: ClassSizes } {
-  const tab = (w: number) => Math.min(CLASS_COLS.tablet, Math.max(2, Math.ceil(w / 2)));
+  const tab = (w: number) => (w >= 7 ? CLASS_COLS.tablet : Math.min(CLASS_COLS.tablet, Math.max(2, Math.ceil(w / 2))));
   const mk = (d: [number, number], ph: number): ClassSizes => ({
     phone: { w: 1, h: ph },
     tablet: { w: tab(d[0]), h: d[1] },
@@ -53,14 +57,23 @@ function sizes(minDesk: [number, number], defDesk: [number, number], phoneH: num
 }
 
 const P = (key: string, title: string, ticker: TickerMode, chain: boolean, minD: [number, number], defD: [number, number], phoneH: number, priority: number, tabs: TabKey[], home: string, blurb: string, slot?: boolean): PanelMeta =>
-  ({ key, title, ticker, chain, ...sizes(minD, defD, phoneH), priority, tabs, home, blurb, ...(slot ? { slot: true } : {}) });
+  ({ key, title, ticker, chain, ...sizes(minD, defD, phoneH), priority, tabs, home, blurb, minPx: MIN_PX[key] ?? 200, ...(slot ? { slot: true } : {}) });
+
+/** Readable minimum heights in px, header included (review of #368: at Fit height the charts were empty strips). */
+const MIN_PX: Record<string, number> = {
+  "price-chart": 260, "gex-heatmap": 300, "greek-map": 320, "options-flow": 280, "ticker-flow": 280, "whale-flow": 280,
+  "pc-flow": 280, "flow-alerts": 240, "off-exchange": 220, "game-plan": 280, mag7: 200, "thermal-heatmap": 300,
+  "regime-panel": 320, "order-flow": 240, "depth-skew-flow": 240, "odte-tracker": 240, "tracked-signals": 240,
+  "ml-accuracy": 220, canary: 140, "net-premium": 140, "flow-tide": 140, "contract-chart": 140, watchlist: 140,
+  "mag7-net-premium": 140,
+};
 
 export const PANELS: readonly PanelMeta[] = [
   // The WidgetStack panels (Signals and Regime Customize): keys and labels unchanged, so saved stacks still load.
   P("whale-flow", "Whale Flow", "market", false, [4, 6], [8, 12], 14, 60, ["signals"], "Signals", "largest option trades, tracked"),
   P("tracked-signals", "Tracked Signals", "market", false, [4, 6], [6, 10], 12, 40, ["signals"], "Signals", "signals followed to their close"),
-  P("pc-flow", "Put/Call Flow", "market", false, [4, 6], [6, 12], 14, 50, ["signals"], "Signals", "SPY, QQQ and IWM call and put volume"),
-  P("mag7", "Mag 7 Basket", "market", false, [4, 5], [6, 8], 10, 55, ["chart"], "Chart", "the seven largest names, one line each"),
+  P("pc-flow", "Put/Call Flow", "market", false, [7, 6], [8, 12], 14, 50, ["signals"], "Signals", "SPY, QQQ and IWM call and put volume"),
+  P("mag7", "Mag 7 Basket", "market", false, [12, 5], [12, 7], 10, 55, ["chart"], "Chart", "the seven largest names, one line each"),
   P("canary", "Canary Strip", "market", false, [4, 3], [12, 4], 6, 30, ["regime"], "Regime", "early-warning groups"),
   P("thermal-heatmap", "Thermal Gamma Map", "market", false, [6, 8], [6, 12], 14, 30, ["regime"], "Regime", "calls and puts per strike and expiry"),
   P("order-flow", "Order Flow", "market", false, [4, 6], [6, 8], 10, 25, ["regime"], "Regime", "signed volume through the day"),
@@ -73,15 +86,17 @@ export const PANELS: readonly PanelMeta[] = [
   P("gex-heatmap", "GEX heat map", "board", true, [3, 6], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
   P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 14], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
-  P("options-flow", "Options flow", "board", true, [4, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
+  P("options-flow", "Options flow", "board", true, [8, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
   P("ticker-flow", "Unusual activity rows", "board", true, [4, 6], [6, 12], 14, 60, [], "Chart", "volume past open interest, largest first"),
-  P("flow-alerts", "Flow alerts", "board", true, [4, 5], [6, 8], 10, 65, [], "Signals", "alerts from the chain reads"),
+  P("flow-alerts", "Flow alerts", "board", true, [7, 5], [7, 9], 10, 65, [], "Signals", "alerts from the chain reads"),
   P("off-exchange", "Off-exchange levels", "board", false, [3, 5], [4, 8], 9, 50, [], "Chart", "sampled dark pool prices"),
   // Slots: their panels arrive with HMDI-2 and drop in here (client/src/workspace/registry.tsx).
   P("net-premium", "Net premium", "board", true, [3, 4], [6, 6], 7, 75, [], "Workspace", "call and put premium through the day", true),
   P("flow-tide", "Flow Tide", "market", false, [3, 4], [6, 6], 7, 70, [], "Workspace", "market-wide call and put premium", true),
   P("contract-chart", "Contract chart", "board", true, [3, 4], [6, 6], 7, 60, [], "Workspace", "one contract at ask, at bid and between", true),
   P("watchlist", "Watchlist", "fixed", false, [2, 4], [3, 6], 7, 40, [], "Workspace", "symbols with last price and change", true),
+  // The Mag 7 premium preset's one slot until Net premium merges: then the preset shows the seven panels instead.
+  P("mag7-net-premium", "Net premium, Mag 7", "market", false, [3, 4], [4, 6], 5, 74, [], "Workspace", "net premium for the seven, one panel each", true),
 ];
 
 const BY_KEY = new Map(PANELS.map((p) => [p.key, p]));
@@ -229,7 +244,15 @@ export function boardLayout(board: Pick<Board, "panels">, cls: ScreenClass): Ite
 // \u2500\u2500 Presets (section 8) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
 
 export interface PresetPanel { key: string; pin?: string; desktop: [number, number, number, number]; phone: number }
-export interface Preset { key: string; name: string; ticker: string; panels: PresetPanel[] }
+export interface Preset {
+  key: string; name: string; ticker: string; panels: PresetPanel[];
+  /** Shown instead of `panels` while the panel `until` is still a slot (its component not merged yet). */
+  compact?: { until: string; panels: PresetPanel[] };
+}
+/** The panels a preset shows now: its compact form while the panel it waits for is still a slot. */
+export function presetPanels(p: Preset): PresetPanel[] {
+  return p.compact && panelMeta(p.compact.until)?.slot ? p.compact.panels : p.panels;
+}
 
 /** The seven, largest market value first as last ranked when this was written (Mag7Panel lists the same seven). */
 export const MAG7_BY_CAP = ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA"] as const;
@@ -246,14 +269,16 @@ export const PRESETS: readonly Preset[] = [
     ],
   },
   {
+    // Options flow takes the full width and Flow alerts 7 columns: narrower, their hosted cards' tiles and badges
+    // collide (review of #368 at 1024 px).
     key: "confluence", name: "Confluence", ticker: "SPY",
     panels: [
       { key: "game-plan", desktop: [0, 0, 5, 9], phone: 0 },
       { key: "price-chart", desktop: [5, 0, 7, 9], phone: 1 },
-      { key: "gex-heatmap", desktop: [0, 9, 5, 10], phone: 2 },
-      { key: "options-flow", desktop: [5, 9, 7, 10], phone: 3 },
-      { key: "flow-alerts", desktop: [0, 19, 6, 8], phone: 4 },
-      { key: "flow-tide", desktop: [6, 19, 6, 8], phone: 5 },
+      { key: "options-flow", desktop: [0, 9, 12, 10], phone: 3 },
+      { key: "gex-heatmap", desktop: [0, 19, 5, 10], phone: 2 },
+      { key: "flow-alerts", desktop: [5, 19, 7, 10], phone: 4 },
+      { key: "flow-tide", desktop: [0, 29, 12, 4], phone: 5 },
     ],
   },
   {
@@ -261,36 +286,49 @@ export const PRESETS: readonly Preset[] = [
     panels: [
       { key: "options-flow", desktop: [0, 0, 8, 12], phone: 0 },
       { key: "off-exchange", desktop: [8, 0, 4, 12], phone: 2 },
-      { key: "contract-chart", desktop: [0, 12, 4, 7], phone: 3 },
-      { key: "net-premium", desktop: [4, 12, 4, 7], phone: 1 },
-      { key: "flow-alerts", desktop: [8, 12, 4, 7], phone: 4 },
+      { key: "flow-alerts", desktop: [0, 12, 7, 10], phone: 4 },
+      { key: "net-premium", desktop: [7, 12, 5, 5], phone: 1 },
+      { key: "contract-chart", desktop: [7, 17, 5, 5], phone: 3 },
     ],
   },
   {
+    // Two forms. Until the Net premium panel merges (HMDI-2) the seven would be seven empty slots, so the preset
+    // shows one compact slot for them; once Net premium is registered (slot no longer set) it shows the seven,
+    // largest first, with Flow Tide in the eighth place.
     key: "mag7-premium", name: "Mag 7 premium", ticker: "SPY",
     panels: [
-      { key: "mag7", desktop: [0, 0, 6, 8], phone: 0 },
-      { key: "pc-flow", desktop: [6, 0, 6, 8], phone: 1 },
-      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 8 + Math.floor(i / 4) * 6, 3, 6], phone: 2 + i })),
-      { key: "flow-tide", desktop: [9, 14, 3, 6], phone: 9 },
+      { key: "mag7", desktop: [0, 0, 12, 7], phone: 0 },
+      { key: "pc-flow", desktop: [0, 7, 12, 10], phone: 1 },
+      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 17 + Math.floor(i / 4) * 6, 3, 6], phone: 2 + i })),
+      { key: "flow-tide", desktop: [9, 23, 3, 6], phone: 9 },
     ],
+    compact: {
+      until: "net-premium",
+      panels: [
+        { key: "mag7", desktop: [0, 0, 12, 7], phone: 0 },
+        { key: "pc-flow", desktop: [0, 7, 8, 12], phone: 1 },
+        { key: "mag7-net-premium", desktop: [8, 7, 4, 6], phone: 2 },
+        { key: "flow-tide", desktop: [8, 13, 4, 6], phone: 3 },
+      ],
+    },
   },
 ];
 export const PRESET_KEYS: readonly string[] = PRESETS.map((p) => p.key);
 
 /** A preset as a board: desktop and phone positions as set out; tablet and wide are built from them. */
-export function presetBoard(key: string, id = `preset-${key}`, name?: string): Board | null {
+export function presetBoard(key: string, id = `preset-${key}`, name?: string, form: "now" | "full" = "now"): Board | null {
   const p = PRESETS.find((x) => x.key === key);
   if (!p) return null;
-  const order = [...p.panels.keys()].sort((a, b) => p.panels[a].phone - p.panels[b].phone);
+  const list = form === "full" ? p.panels : presetPanels(p);
+  const order = [...list.keys()].sort((a, b) => list[a].phone - list[b].phone);
   const phoneY = new Map<number, number>();
   let y = 0;
   for (const i of order) {
     phoneY.set(i, y);
-    y += panelMeta(p.panels[i].key)!.def.phone.h;
+    y += panelMeta(list[i].key)!.def.phone.h;
   }
   const short = key.split("-").map((s) => s[0]).join("");
-  const panels: BoardPanel[] = p.panels.map((pp, i) => {
+  const panels: BoardPanel[] = list.map((pp, i) => {
     const [x, yy, w, h] = pp.desktop;
     const m = panelMeta(pp.key)!;
     return {

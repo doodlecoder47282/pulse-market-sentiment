@@ -1,31 +1,31 @@
 // client/src/workspace/useBoards.ts
 //
-// The Workspace boards and their saving (docs/HMDI_FRAMEWORK.md section 6):
-//   - Read from GET /api/workspace/boards. A server with no boards yet gets the four presets, saved once.
-//   - Every change saves after 800 ms of stillness (PUT one board, DELETE a deleted one). A failed save shows
-//     "not saved, retrying" and tries again (2, 5, 10, 20, then every 30 seconds); nothing is dropped silently, and
-//     leaving the page with a change not yet saved asks first.
-//   - Demo edition: the presets come from the shared seed (shared/workspacePanels.ts) and nothing is ever written.
-//   - Boards not read (the read failed): the presets are shown, read-only, until the read succeeds, so a board on the
-//     server is never overwritten by a copy that was never read.
-// A read that lands while nothing is waiting to be saved replaces the boards on screen (the iPhone and the Mac
-// show the same boards); while a change is waiting, the change wins and is saved.
+// The Workspace boards and their saving (docs/HMDI_FRAMEWORK.md section 6; the rules in shared/workspaceSync.ts):
+//   - Read from GET /api/workspace/boards. A server with no boards yet gets the four presets, saved once (as creates,
+//     version 0: a second device seeding at the same moment is refused and adopts the first one's boards).
+//   - Every change saves after 800 ms of stillness, naming the version it was made from. The server refuses a save
+//     from an older version with 409 and its stored copy: the copy is adopted, the boards are read again, and a
+//     notice says the last change was not saved. A refused save is never retried.
+//   - Network failures, 408, 429 and 5xx retry (2, 5, 10, 20, then every 30 seconds) with "not saved, retrying".
+//     Any other refusal (a 4xx) is final for that board: its reason stays on screen and the other boards save on.
+//   - A read that lands takes the server's copy of every board without a change waiting to be saved; the iPhone and
+//     the Mac show the same boards. Leaving the page asks first only while a change is waiting to be retried.
+//   - Demo edition: the presets come from the shared seed and nothing is ever written.
+//   - The edition read retries with backoff; if the server has not answered in 5 seconds, or the boards read fails,
+//     the presets are shown read-only with a line saying why, until the read lands. A board on the server is never
+//     overwritten by a copy that was never read.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { apiJson } from "@/lib/queryClient";
-import { useEdition } from "@/lib/useEdition";
+import { apiJson, apiRequest, queryClient } from "@/lib/queryClient";
+import { parseEdition, type Edition } from "@shared/edition";
 import { PRESETS, presetBoard, type Board } from "@shared/workspacePanels";
+import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, mergeRead, saveOutcome } from "@shared/workspaceSync";
 
-export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "notread";
+export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "notread" | "refused";
 export const SAVE_DEBOUNCE_MS = 800;
 const RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
-
-/** A request error as words: "500: {"message":"..."}" becomes the message. */
-function errorWords(e: unknown): string {
-  const raw = String((e as any)?.message ?? e ?? "the request failed").replace(/^\d{3}:\s*/, "");
-  try { const j = JSON.parse(raw); if (j && typeof j.message === "string") return j.message.slice(0, 160); } catch { /* not JSON */ }
-  return raw.slice(0, 160);
-}
+const EDITION_WAIT_MS = 5_000;
+const BOARDS_KEY = ["/api/workspace/boards"];
 
 export function seedBoards(): Board[] {
   return PRESETS.map((p) => presetBoard(p.key)!).filter(Boolean);
@@ -36,23 +36,48 @@ function bodyOf(b: Board) {
   return { name: b.name, preset: b.preset, ticker: b.ticker, panels: b.panels, version: b.version };
 }
 
+/** The edition, read with retries (a failed /api/health is not cached as "unknown" for long). */
+function useWorkspaceEdition(): Edition | null {
+  const { data } = useQuery<Edition>({
+    queryKey: ["/api/health", "edition", "workspace"],
+    queryFn: async () => {
+      const r = await apiRequest("GET", "/api/health");
+      const e = parseEdition((await r.json())?.edition);
+      if (!e) throw new Error("no edition in /api/health");
+      return e;
+    },
+    staleTime: 10 * 60_000,
+    retry: 6,
+    retryDelay: (n) => Math.min(15_000, 1_000 * 2 ** n),
+    refetchInterval: (q) => (q.state.status === "error" ? 20_000 : false),
+  });
+  return data ?? null;
+}
+
 export function useBoards() {
-  const edition = useEdition();
+  const edition = useWorkspaceEdition();
   const demo = edition === "demo";
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [state, setState] = useState<SaveState>("loading");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [refused, setRefused] = useState<Record<string, string>>({});
+  const [serverCount, setServerCount] = useState<number | null>(null);
+  const [late, setLate] = useState(false);
   const boardsRef = useRef<Board[] | null>(null);
   boardsRef.current = boards;
   // Ids changed since their last save, with a change counter so a save that lands after a newer change keeps it dirty.
   const dirty = useRef(new Map<string, number>());
   const deleted = useRef(new Set<string>());
+  const flying = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inflight = useRef(false);
   const attempt = useRef(0);
 
+  useEffect(() => { const t = setTimeout(() => setLate(true), EDITION_WAIT_MS); return () => clearTimeout(t); }, []);
+
   const read = useQuery<{ boards: Board[] }>({
-    queryKey: ["/api/workspace/boards"],
+    queryKey: BOARDS_KEY,
     queryFn: () => apiJson("GET", "/api/workspace/boards"),
     enabled: edition != null && !demo,
     retry: 2,
@@ -63,38 +88,69 @@ export function useBoards() {
     staleTime: 30_000,
   });
 
-  const pending = () => dirty.current.size > 0 || deleted.current.size > 0 || inflight.current;
+  const waiting = () => new Set<string>([...dirty.current.keys(), ...flying.current]);
+  const retryable = () => dirty.current.size > 0 || deleted.current.size > 0;
 
   const flush = useCallback(async () => {
     if (demo || inflight.current) return;
-    if (!pending()) { setState("saved"); return; }
+    if (!retryable()) { setState("saved"); return; }
     inflight.current = true;
     setState(attempt.current > 0 ? "retrying" : "saving");
-    try {
-      for (const id of [...deleted.current]) {
+    let retry: unknown = null;
+    let reread = false;
+    for (const id of [...deleted.current]) {
+      try {
         await apiJson("DELETE", `/api/workspace/boards/${encodeURIComponent(id)}`);
         deleted.current.delete(id);
+      } catch (e) {
+        if (saveOutcome(errorStatus(e)) === "retry") retry = e;
+        else deleted.current.delete(id);
       }
-      for (const [id, seq] of [...dirty.current]) {
-        const b = boardsRef.current?.find((x) => x.id === id);
-        if (!b) { dirty.current.delete(id); continue; }
+    }
+    for (const [id, seq] of [...dirty.current]) {
+      const b = boardsRef.current?.find((x) => x.id === id);
+      if (!b) { dirty.current.delete(id); continue; }
+      flying.current.add(id);
+      try {
         const r = await apiJson<{ board: Board }>("PUT", `/api/workspace/boards/${encodeURIComponent(id)}`, bodyOf(b));
         setBoards((cur) => cur?.map((x) => (x.id === id ? { ...x, version: r.board.version, updatedAt: r.board.updatedAt } : x)) ?? cur);
+        // The next save of this board names the version just stored.
+        if (boardsRef.current) boardsRef.current = boardsRef.current.map((x) => (x.id === id ? { ...x, version: r.board.version } : x));
         if (dirty.current.get(id) === seq) dirty.current.delete(id);
+        setRefused((cur) => { if (!(id in cur)) return cur; const n = { ...cur }; delete n[id]; return n; });
+      } catch (e) {
+        const outcome = saveOutcome(errorStatus(e));
+        if (outcome === "retry") retry = e;
+        else if (outcome === "conflict") {
+          // Changed, created or deleted on another device: adopt the stored copy, say so, never retry this save.
+          dirty.current.delete(id);
+          const stored = (errorBody(e)?.board ?? null) as Board | null;
+          setBoards((cur) => (cur ? (stored ? cur.map((x) => (x.id === id ? stored : x)) : cur.filter((x) => x.id !== id)) : cur));
+          setNotice(conflictNotice(b.name, !stored));
+          reread = true;
+        } else {
+          // Refused for good (a 4xx): keep the board as it is on screen, keep the reason on screen, save the others.
+          dirty.current.delete(id);
+          setRefused((cur) => ({ ...cur, [id]: errorWords(e) }));
+        }
+      } finally {
+        flying.current.delete(id);
       }
-      attempt.current = 0;
-      setError(null);
-      inflight.current = false;
-      if (pending()) { schedule(); } else setState("saved");
-    } catch (e: any) {
-      inflight.current = false;
+    }
+    inflight.current = false;
+    if (reread) void queryClient.invalidateQueries({ queryKey: BOARDS_KEY });
+    if (retry) {
       const wait = RETRY_MS[Math.min(attempt.current, RETRY_MS.length - 1)];
       attempt.current += 1;
-      setError(errorWords(e));
+      setError(errorWords(retry));
       setState("retrying");
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => { void flush(); }, wait);
+      return;
     }
+    attempt.current = 0;
+    setError(null);
+    if (retryable()) schedule(); else setState("saved");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
 
@@ -106,37 +162,41 @@ export function useBoards() {
 
   // Demo: the presets from the shared seed, never written.
   useEffect(() => {
-    if (demo) { setBoards((cur) => cur ?? seedBoards()); setState("demo"); }
+    if (demo) { setBoards((cur) => cur ?? seedBoards()); setState("demo"); setError(null); }
   }, [demo]);
 
-  // The server's boards: adopted whenever nothing is waiting to be saved.
+  // The server's boards, merged: every board without a change waiting takes the server's copy.
   useEffect(() => {
-    if (demo || !read.data || pending()) return;
+    if (demo || !read.data) return;
     const server = Array.isArray(read.data.boards) ? read.data.boards : [];
-    if (server.length === 0) {
-      // A new server: the four presets, saved once.
+    setServerCount(server.length);
+    const merged = mergeRead(boardsRef.current, server, waiting(), deleted.current);
+    if (merged.length === 0) {
+      // A new server (or every board deleted elsewhere): the four presets, saved once as creates.
       const seed = seedBoards();
       setBoards(seed);
-      seed.forEach((b) => dirty.current.set(b.id, 1));
+      seed.forEach((b) => dirty.current.set(b.id, (dirty.current.get(b.id) ?? 0) + 1));
       schedule();
     } else {
-      setBoards(server);
-      setState("saved");
+      setBoards(merged);
+      boardsRef.current = merged;
+      if (!retryable() && !inflight.current) { setState("saved"); setError(null); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [read.data, demo]);
 
-  // The read failed before any boards were read: show the presets, read-only.
+  // Not read: the boards read failed, or the server has not said what it is after 5 seconds. Read-only presets.
+  const unread = !demo && !read.data && (read.isError || (edition == null && late));
   useEffect(() => {
-    if (demo || read.data || !read.isError) return;
+    if (!unread) return;
     setBoards((cur) => cur ?? seedBoards());
     setState("notread");
-    setError(errorWords(read.error));
-  }, [demo, read.data, read.isError, read.error]);
+    setError(read.isError ? errorWords(read.error) : "the server has not answered yet");
+  }, [unread, read.isError, read.error]);
 
-  // Leaving with a change not yet saved asks first.
+  // Leaving with a change waiting to be retried asks first.
   useEffect(() => {
-    const onLeave = (e: BeforeUnloadEvent) => { if (!demo && pending()) { e.preventDefault(); e.returnValue = ""; } };
+    const onLeave = (e: BeforeUnloadEvent) => { if (!demo && retryable()) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", onLeave);
     return () => { window.removeEventListener("beforeunload", onLeave); if (timer.current) clearTimeout(timer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -147,6 +207,7 @@ export function useBoards() {
   const touch = useCallback((id: string) => {
     if (demo) return;
     dirty.current.set(id, (dirty.current.get(id) ?? 0) + 1);
+    setRefused((cur) => { if (!(id in cur)) return cur; const n = { ...cur }; delete n[id]; return n; });
     schedule();
   }, [demo, schedule]);
 
@@ -170,5 +231,7 @@ export function useBoards() {
     if (!demo) { deleted.current.add(id); schedule(); }
   }, [readOnly, demo, schedule]);
 
-  return { boards, state, error, demo, readOnly, update, create, remove };
+  const canCreate = canCreateBoard(boards?.length ?? 0, demo ? null : serverCount);
+
+  return { boards, state, error, notice, clearNotice: () => setNotice(null), refused, demo, readOnly, canCreate, update, create, remove };
 }

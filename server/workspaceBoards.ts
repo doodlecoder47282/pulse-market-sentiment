@@ -8,7 +8,9 @@
 //
 // Routes, all under /api and so behind the /api access gate (server/accessGate.ts):
 //   GET    /api/workspace/boards        { boards, limits }
-//   PUT    /api/workspace/boards/:id    save one board (create or replace); { board } with its new version
+//   PUT    /api/workspace/boards/:id    save one board (create with version 0, or replace the stored version it names);
+//                                       { board } with its new version; 409 { board: stored copy or null } when the
+//                                       board changed or was created or deleted on another device; 422 past 30 boards
 //   DELETE /api/workspace/boards/:id    delete one board
 // The demo edition's /api is read-only (makeDemoReadOnly refuses the PUT and DELETE before they get here); its
 // client builds the presets from shared/workspacePanels.ts and never writes. The GET answers there with no boards.
@@ -36,7 +38,7 @@ export interface Db { exec: (sql: string) => unknown; prepare: (sql: string) => 
 
 interface Row { id: string; name: string; preset: string | null; ticker: string; panels_json: string; version: number; updated_at: number }
 
-export type SaveResult = { ok: true; board: Board } | { ok: false; status: number; error: string };
+export type SaveResult = { ok: true; board: Board } | { ok: false; status: number; error: string; conflict?: boolean; current?: Board | null };
 
 export interface WorkspaceStore {
   list(): Board[];
@@ -62,7 +64,7 @@ export function sqliteWorkspaceStore(db: Db): WorkspaceStore {
   const getQ = db.prepare("SELECT version FROM workspace_boards WHERE id = ?");
   const countQ = db.prepare("SELECT COUNT(*) AS n FROM workspace_boards");
   const insertQ = db.prepare("INSERT INTO workspace_boards (id, name, preset, ticker, panels_json, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-  const updateQ = db.prepare("UPDATE workspace_boards SET name = ?, preset = ?, ticker = ?, panels_json = ?, version = ?, updated_at = ? WHERE id = ?");
+  const updateQ = db.prepare("UPDATE workspace_boards SET name = ?, preset = ?, ticker = ?, panels_json = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?");
   const deleteQ = db.prepare("DELETE FROM workspace_boards WHERE id = ?");
   return {
     list() {
@@ -74,14 +76,22 @@ export function sqliteWorkspaceStore(db: Db): WorkspaceStore {
       const prev = getQ.get(id) as { version: number } | undefined;
       const b = c.board;
       const panels = JSON.stringify(b.panels);
+      // Optimistic versions: a save names the version it was made from. A board changed (or created) on another
+      // device since then is refused with 409 and the stored copy, never overwritten silently; so is a create
+      // (version 0) of an id that exists, which is how two devices seeding the presets at once meet.
+      const current = () => (listQ.all() as Row[]).filter((r) => r.id === id).map(rowToBoard)[0] ?? null;
       if (!prev) {
+        if (b.version !== 0) return { ok: false, status: 409, conflict: true, current: null, error: "This board was deleted on another device." };
         const n = (countQ.get() as { n: number }).n;
-        if (n >= MAX_BOARDS) return { ok: false, status: 409, error: `You have ${MAX_BOARDS} boards, the most allowed. Delete one first.` };
+        if (n >= MAX_BOARDS) return { ok: false, status: 422, error: `You have ${MAX_BOARDS} boards, the most allowed. Delete one first.` };
         insertQ.run(id, b.name, b.preset, b.ticker, panels, 1, nowMs, nowMs);
         return { ok: true, board: { ...b, version: 1, updatedAt: nowMs } };
       }
+      if (b.version !== prev.version) return { ok: false, status: 409, conflict: true, current: current(), error: "This board was changed on another device." };
       const version = prev.version + 1;
-      updateQ.run(b.name, b.preset, b.ticker, panels, version, nowMs, id);
+      // The version in the WHERE clause makes the check and the write one step: a second writer in between changes nothing.
+      const r = updateQ.run(b.name, b.preset, b.ticker, panels, version, nowMs, id, prev.version) as { changes?: number };
+      if (r && typeof r.changes === "number" && r.changes === 0) return { ok: false, status: 409, conflict: true, current: current(), error: "This board was changed on another device." };
       return { ok: true, board: { ...b, version, updatedAt: nowMs } };
     },
     remove(id) {
@@ -118,7 +128,7 @@ export function registerWorkspaceRoutes(app: Express): void {
     if (!isBoardId(id)) return res.status(400).json({ error: "bad_id", message: "board id must be 1 to 40 lower-case letters, digits or dashes" });
     try {
       const r = (await liveStore()).save(id, req.body, Date.now());
-      if (!r.ok) return res.status(r.status).json({ error: "bad_board", message: r.error });
+      if (!r.ok) return res.status(r.status).json(r.conflict ? { error: "version_conflict", message: r.error, board: r.current ?? null } : { error: r.status === 422 ? "too_many_boards" : "bad_board", message: r.error });
       res.json({ board: r.board });
     } catch (e: any) {
       res.status(500).json({ error: "workspace_save_failed", message: String(e?.message ?? e).slice(0, 200) });

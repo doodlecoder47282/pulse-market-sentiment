@@ -28,7 +28,10 @@ export const FIT_MIN_ROW_PX = 12;
 export const FIT_GAP_PX = 6;
 /** The tallest a rectangle may be, and the lowest row it may start on (a sanity bound for saved bodies). */
 export const MAX_H = 120;
-export const MAX_Y = 2000;
+/** 40 panels (the most a board holds) of MAX_H rows stacked one under another end at 4,800 rows: every arrangement
+ *  the engine makes stays inside it (a drop is never lower than the bottom of the others, and a push lands a panel
+ *  right under another), so a board the engine made is never refused by the server's body check. */
+export const MAX_Y = 40 * MAX_H;
 
 export interface Size { w: number; h: number }
 export interface Rect extends Size { x: number; y: number }
@@ -86,9 +89,17 @@ export function placeItem(items: readonly Item[], id: string, target: Rect, min:
   const out = items.map((i) => ({ ...i }));
   const it = out.find((i) => i.id === id);
   if (!it) return out;
-  Object.assign(it, clampRect(target, min, cols));
+  const others = out.filter((o) => o.id !== id);
+  const r = clampRect(target, min, cols);
+  // Never dropped below the bottom of everything else: rows under the board's last panel hold nothing.
+  Object.assign(it, { ...r, y: Math.min(r.y, totalRows(others)) });
   pushFrom(out, it, new Set([id]));
   return out;
+}
+
+/** True when every rectangle is inside the server's bounds (shared/workspacePanels.ts checkBoard). */
+export function withinBounds(items: readonly Rect[]): boolean {
+  return items.every((r) => r.y >= 0 && r.y <= MAX_Y && r.h >= 1 && r.h <= MAX_H);
 }
 
 export function moveItem(items: readonly Item[], id: string, x: number, y: number, min: Size, cols: number): Item[] {
@@ -162,6 +173,20 @@ export function fitRowPx(rows: number, availPx: number, gap = FIT_GAP_PX, minRow
   return Math.max(minRow, Math.floor((availPx - gap * (rows - 1)) / rows));
 }
 
+/**
+ * Fit to screen height with readable panels: the row height that fills `availPx`, but never so small that a panel
+ * drops under its readable minimum (`minPx`, header included). When the minimums need more room than the screen
+ * has, the minimums win and `taller` is true (the page scrolls, and the board says so).
+ */
+export function fitRows(items: readonly (Rect & { minPx: number })[], availPx: number, gap = FIT_GAP_PX): { rowPx: number; taller: boolean } {
+  const rows = totalRows(items);
+  const fitted = fitRowPx(rows, availPx, gap);
+  let need = FIT_MIN_ROW_PX;
+  for (const it of items) need = Math.max(need, Math.ceil((it.minPx - (it.h - 1) * gap) / it.h));
+  const rowPx = Math.max(fitted, need);
+  return { rowPx, taller: rows > 0 && rowPx * rows + gap * (rows - 1) > availPx };
+}
+
 /** Height in px of a panel `h` rows tall. */
 export function rectPx(h: number, rowPx = ROW_PX, gap = GAP_PX): number {
   return h * rowPx + Math.max(0, h - 1) * gap;
@@ -186,6 +211,13 @@ export function sourceOrder(target: ScreenClass): ScreenClass[] {
  * (an older client, a hand-edited body) are pushed apart in reading order.
  */
 export function layoutFor(panels: readonly PlacedPanel[], target: ScreenClass, sizing: (id: string) => PanelSizing): Item[] {
+  const out = layoutForRaw(panels, target, sizing);
+  if (withinBounds(out)) return out;
+  // Saved data that would settle past the bounds (hand-edited, an older client): auto-arranged instead.
+  return autoArrange(readingOrder(out).map((it, i) => ({ id: it.id, priority: 0, size: { w: it.w, h: Math.min(it.h, MAX_H) }, min: sizing(it.id).min[target], order: i })), CLASS_COLS[target]);
+}
+
+function layoutForRaw(panels: readonly PlacedPanel[], target: ScreenClass, sizing: (id: string) => PanelSizing): Item[] {
   const cols = CLASS_COLS[target];
   const kept: Item[] = [];
   for (const p of panels) {

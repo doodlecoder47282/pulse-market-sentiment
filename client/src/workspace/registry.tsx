@@ -60,6 +60,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "flow-tide": panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "flow-tide" })),
   "contract-chart": panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "contract-chart" })),
   watchlist: panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "watchlist" })),
+  // The Mag 7 premium preset's single slot until Net premium merges (shared/workspacePanels.ts presetPanels).
+  "mag7-net-premium": panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "mag7-net-premium" })),
 };
 
 export const REGISTRY: Readonly<Record<string, PanelEntry>> = Object.fromEntries(

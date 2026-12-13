@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CLASS_COLS, SCREEN_CLASSES, anyOverlap, autoArrange, clampRect, classForWidth, columnStep, firstFit, fitRowPx, layoutFor,
+  CLASS_COLS, MAX_H, MAX_Y, ROW_PX, GAP_PX, SCREEN_CLASSES, fitRows, withinBounds, anyOverlap, autoArrange, clampRect, classForWidth, columnStep, firstFit, fitRowPx, layoutFor,
   moveItem, nudge, overlaps, phoneMove, phoneOrder, placeItem, readingOrder, rectPx, resizeItem, snapCells, sourceOrder, totalRows,
   type Item, type ScreenClass, type PanelSizing,
 } from "../../shared/workspaceLayout";
@@ -308,7 +308,14 @@ test("preset phone orders follow section 8", () => {
   assert.deepEqual(order("gex-sniper"), ["price-chart", "gex-heatmap", "price-chart:SPY", "gex-heatmap:SPY", "greek-map"]);
   assert.deepEqual(order("confluence"), ["game-plan", "price-chart", "gex-heatmap", "options-flow", "flow-alerts", "flow-tide"]);
   assert.deepEqual(order("flow"), ["options-flow", "net-premium", "off-exchange", "contract-chart", "flow-alerts"]);
-  assert.deepEqual(order("mag7-premium"), ["mag7", "pc-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
+  // Until Net premium merges, Mag 7 premium is compact: one slot for the seven (review of #368: eight of ten panels
+  // were empty slots). Its full form, kept in the same preset, is the seven in market-value order, then Flow Tide.
+  assert.deepEqual(order("mag7-premium"), ["mag7", "pc-flow", "mag7-net-premium", "flow-tide"]);
+  const full = presetBoard("mag7-premium", "m", "M", "full")!;
+  assert.deepEqual(phoneOrder(boardLayout(full, "phone")).map((id) => { const p = full.panels.find((x) => x.id === id)!; return p.pin ? `${p.key}:${p.pin}` : p.key; }),
+    ["mag7", "pc-flow", "net-premium:NVDA", "net-premium:AAPL", "net-premium:MSFT", "net-premium:GOOGL", "net-premium:AMZN", "net-premium:META", "net-premium:TSLA", "flow-tide"]);
+  for (const c of SCREEN_CLASSES) assert.equal(anyOverlap(boardLayout(full, c)), false, `full Mag 7 premium ${c}`);
+  assert.equal(chainBudgetProblem(full), null);
   // GEX Sniper desktop: the two charts on the left 7 wide, the two maps on the right 5 wide, the Greek map below.
   const g = presetBoard("gex-sniper")!;
   const d = boardLayout(g, "desktop");
@@ -327,7 +334,7 @@ test("ticker linking: a board panel follows the board unless pinned; market pane
 });
 
 test("the Schwab budget: at most 8 distinct chain tickers on a board", () => {
-  const b = presetBoard("mag7-premium")!;
+  const b = presetBoard("mag7-premium", "m", "M", "full")!;
   assert.deepEqual(chainTickers(b), ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "NVDA", "TSLA"]);
   const eight: Board = { ...b, panels: [...b.panels, { id: "oc1", key: "options-flow", pin: null, pos: {} }] };
   assert.equal(chainTickers(eight).length, MAX_CHAIN_TICKERS);
@@ -429,4 +436,43 @@ test("the Chart tab after the merge with Active Flow: the candles and levels com
   // No second copy of the candle or levels query in the Chart tab.
   assert.doesNotMatch(chart, /queryKey: \["\/api\/ohlc"/);
   assert.doesNotMatch(chart, /queryKey: \["\/api\/gamma-levels"/);
+});
+
+test("readable heights: every panel's minimum and default size is at least its readable px at the normal row height", () => {
+  for (const p of PANELS) {
+    assert.ok(p.minPx >= 120 && p.minPx <= 400, p.key);
+    for (const c of ["tablet", "desktop", "wide"] as const) {
+      assert.ok(rectPx(p.min[c].h, ROW_PX, GAP_PX) >= p.minPx, `${p.key} ${c} min`);
+      assert.ok(rectPx(p.def[c].h, ROW_PX, GAP_PX) >= p.minPx, `${p.key} ${c} default`);
+    }
+  }
+  for (const [k, px] of [["price-chart", 260], ["gex-heatmap", 300], ["greek-map", 320], ["options-flow", 280]] as const) assert.equal(panelMeta(k)!.minPx, px, k);
+});
+
+test("Fit to screen height never squeezes a panel under its readable px; a board that cannot fit says so", () => {
+  // GEX Sniper at 1920 x 1080: 589 px under the header. The charts (9 rows, 260 px) need rows of 24 px.
+  const g = presetBoard("gex-sniper")!;
+  const items = boardLayout(g, "wide").map((it) => ({ ...it, minPx: panelMeta(g.panels.find((p) => p.id === it.id)!.key)!.minPx }));
+  const f = fitRows(items, 589);
+  for (const it of items) assert.ok(rectPx(it.h, f.rowPx, 6) >= it.minPx, `${it.id} ${rectPx(it.h, f.rowPx, 6)} px`);
+  assert.equal(f.taller, true);
+  // A small board on a tall screen fills it and fits.
+  const small = [{ id: "a", x: 0, y: 0, w: 12, h: 6, minPx: 200 }, { id: "b", x: 0, y: 6, w: 12, h: 6, minPx: 200 }];
+  const s = fitRows(small, 900);
+  assert.equal(s.taller, false);
+  assert.ok(12 * s.rowPx + 11 * 6 <= 900 && 12 * (s.rowPx + 1) + 11 * 6 > 900, "fills the screen");
+});
+
+test("bounds: a drop below everything lands at the bottom of the board; data past the bounds is auto-arranged", () => {
+  const items: Item[] = [{ id: "a", x: 0, y: 0, w: 6, h: 4 }, { id: "b", x: 6, y: 0, w: 6, h: 4 }];
+  assert.equal(byId(moveItem(items, "a", 0, 100000, sz(1, 1), 12), "a").y, 4, "never below the bottom of the others");
+  assert.equal(MAX_Y, 40 * MAX_H);
+  assert.equal(withinBounds([{ x: 0, y: MAX_Y, w: 1, h: 1 }]), true);
+  assert.equal(withinBounds([{ x: 0, y: MAX_Y + 1, w: 1, h: 1 }]), false);
+  // Two saved at the last row: settling would push one past the bounds, so the class is auto-arranged.
+  const sizing = () => flat(sz(2, 2));
+  const out = layoutFor([{ id: "a", pos: { desktop: { x: 0, y: MAX_Y, w: 6, h: 100 } } }, { id: "b", pos: { desktop: { x: 0, y: MAX_Y, w: 6, h: 100 } } }], "desktop", sizing);
+  assert.equal(withinBounds(out), true);
+  assert.equal(anyOverlap(out), false);
+  // The fuzz's boards stay inside the bounds too (checked there on every step through the server's body check).
 });

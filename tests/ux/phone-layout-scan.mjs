@@ -2482,14 +2482,27 @@ async function wsPick(p, id) {
   await p.waitForTimeout(500);
 }
 /** The window grown to the whole board, so every panel is on screen and mounted; `fn` runs; the window goes back. */
+// On a phone a panel stops at 80% of the screen (80vh). The window is grown to the whole board to mount every panel,
+// so the cap is held at 80% of the real phone screen for the measure and the picture.
+const WS_PHONE_CAP = Math.round(0.8 * 844);
+const WS_EMPTY_MAX = 120;
+async function wsPhoneCap(p, on) {
+  await p.evaluate(([on, cap]) => {
+    let st = document.getElementById("ws-scan-cap");
+    if (!on) { st?.remove(); return; }
+    if (!st) { st = document.createElement("style"); st.id = "ws-scan-cap"; document.head.appendChild(st); }
+    st.textContent = `[data-testid="ws-panel"] { max-height: ${cap}px !important; }`;
+  }, [on, WS_PHONE_CAP]);
+}
 async function wsWhole(p, fn, settleMs = 6000) {
   const vp = p.viewportSize();
+  if (vp.width < 600) await wsPhoneCap(p, true);
   await p.evaluate(() => window.scrollTo(0, 0));
   const h = await p.evaluate(() => document.documentElement.scrollHeight);
   if (h > vp.height) { await p.setViewportSize({ width: vp.width, height: Math.min(h + 200, 14000) }); }
   await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
   await p.waitForTimeout(settleMs);
-  try { return await fn(); } finally { await p.setViewportSize(vp); await p.waitForTimeout(600); }
+  try { return await fn(); } finally { await p.setViewportSize(vp); await p.waitForTimeout(600); if (vp.width < 600) await wsPhoneCap(p, false); }
 }
 function wsMeasure(own) {
   const ownSet = new Set(own);
@@ -2544,7 +2557,46 @@ function wsMeasure(own) {
     const colW = (gridW - gap * (cols - 1)) / cols;
     const minPxW = cols === 1 ? gridW : colW * minW + gap * (minW - 1), minPxH = rowPx * minH + gap * (minH - 1);
     const body = s.querySelector('[data-testid^="ws-panel-body-"]');
+    // Empty room: the body's height under its lowest drawn content (0 when the body scrolls: it is full).
+    let emptyPx = 0;
+    if (body) {
+      const br = body.getBoundingClientRect();
+      let low = br.top;
+      for (const d of Array.from(body.querySelectorAll("*"))) { const r = d.getBoundingClientRect(); if (r.width > 0 && r.height > 0) low = Math.max(low, r.bottom); }
+      emptyPx = body.scrollHeight > body.clientHeight + 2 ? 0 : Math.max(0, Math.round(br.bottom - low));
+    }
+    // Text drawn over other text inside the panel (each line box clipped to the boxes that cut it, as Part B does).
+    const leaves = [];
+    for (const el of Array.from(s.querySelectorAll("*"))) {
+      if (el.ownerSVGElement || el.tagName === "svg" || el.tagName === "OPTION" || el.closest(".sr-only")) continue;
+      const nodes = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim());
+      if (!nodes.length || !vis(el)) continue;
+      let abs = false;
+      const clips = [];
+      for (let q = el; q && q !== s.parentElement; q = q.parentElement) { const cs = getComputedStyle(q); if (cs.position === "absolute" || cs.position === "fixed") abs = true; if (q !== el && (cs.overflowX !== "visible" || cs.overflowY !== "visible")) clips.push(q.getBoundingClientRect()); }
+      if (abs) continue;
+      const boxes = [];
+      for (const x of nodes) {
+        const range = document.createRange();
+        range.selectNodeContents(x);
+        for (const r of Array.from(range.getClientRects())) {
+          let bx = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+          for (const c of clips) bx = { left: Math.max(bx.left, c.left), top: Math.max(bx.top, c.top), right: Math.min(bx.right, c.right), bottom: Math.min(bx.bottom, c.bottom) };
+          if (bx.right - bx.left <= 2 || bx.bottom - bx.top <= 2) continue;
+          const trim = (bx.bottom - bx.top) * 0.18;
+          boxes.push({ left: bx.left, top: bx.top + trim, right: bx.right, bottom: bx.bottom - trim });
+        }
+      }
+      if (boxes.length) leaves.push({ el, boxes, text: el.textContent.trim().slice(0, 30) });
+    }
+    const overlaps = [];
+    for (let i = 0; i < leaves.length && overlaps.length < 6; i++) for (let j = i + 1; j < leaves.length; j++) {
+      const A = leaves[i], B = leaves[j];
+      if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
+      if (A.boxes.some((a) => B.boxes.some((c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 2))) { overlaps.push(`"${A.text}" x "${B.text}"`); if (overlaps.length >= 6) break; }
+    }
     return {
+      emptyPx, overlaps, minPx: d("min-px"),
       id: s.getAttribute("data-panel-id"), key: s.getAttribute("data-panel-key"), ticker: s.getAttribute("data-ticker"), pinned: s.getAttribute("data-pinned") === "1",
       x: d("x"), y: d("y"), w: d("w"), h: d("h"), minW, minH, pxW: Math.round(r.width), pxH: Math.round(r.height), minPxW: Math.round(minPxW), minPxH: Math.round(minPxH),
       top: r.top + scrollY, left: r.left, bottom: r.bottom + scrollY, right: r.right,
@@ -2593,23 +2645,26 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
         const ow0 = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         const m = await wsWhole(p, () => p.evaluate(wsMeasure, [...WS_OWN]));
         const vpNow = p.viewportSize();
+        if (width < 600) await wsPhoneCap(p, true);
         await p.setViewportSize({ width: vpNow.width, height: Math.min(14000, (await p.evaluate(() => document.documentElement.scrollHeight)) + 40) });
         await p.waitForTimeout(3500);
         await p.screenshot({ path: `${OUT}/31-workspace-${key}-${width}.png`, fullPage: true }).catch(() => {});
         await p.setViewportSize(vpNow);
+        if (width < 600) await wsPhoneCap(p, false);
         await p.waitForTimeout(500);
         const headWords = wordCount(m.header);
         const rows = m.panels.map((x) => {
           const ownFace = WS_OWN.has(x.key);
           const words = wordCount(`${x.head} ${x.body}`), headW = wordCount(x.head);
-          return { ...x, own: ownFace, words, headWords: headW, ok: x.sizeOk && headW <= CARD_WORD_BUDGET && (!ownFace || words <= CARD_WORD_BUDGET) && !(ownFace && WS_BANNED.test(`${x.head} ${x.body}`)) && !WS_BANNED.test(x.head) && !x.paused };
+          const phoneOk = width >= 600 || (x.emptyPx <= WS_EMPTY_MAX && x.pxH <= WS_PHONE_CAP + 2);
+          return { ...x, own: ownFace, words, headWords: headW, phoneOk, ok: x.sizeOk && phoneOk && x.overlaps.length === 0 && headW <= CARD_WORD_BUDGET && (!ownFace || words <= CARD_WORD_BUDGET) && !(ownFace && WS_BANNED.test(`${x.head} ${x.body}`)) && !WS_BANNED.test(x.head) && !x.paused };
         });
         const bad = rows.filter((r) => !r.ok);
         const ok = ow0 <= 0 && m.overflowX <= 0 && m.overlap === 0 && m.clippedN === 0 && m.beyondN === 0 && m.smallN === 0 && m.tinyN === 0 && headWords <= CARD_WORD_BUDGET && !WS_BANNED.test(m.header) && bad.length === 0 && m.board === id && rows.length > 0;
         wsRows[`${key}-${width}`] = { ...m, headWords, rows };
-        console.log(`${ok ? "PASS" : "FAIL"} ${label}: class ${m.cls} (${m.cols} columns), ${rows.length} panels, header ${headWords} words, overflowX ${Math.max(ow0, m.overflowX)}, overlaps ${m.overlap}, clipped text ${m.clippedN}, text past the screen ${m.beyondN}, controls under 44 px ${m.smallN}${width < 1024 ? ` (hosted cards 24 to 44 px: ${m.smallHostedN})` : ""}, Workspace text under 13 px ${m.tinyN}${width >= 1024 ? ` (hosted cards under 13 px: ${m.tinyHostedN})` : ""}, panels under their minimum ${rows.filter((r) => !r.sizeOk).length}, save state ${m.save}`);
+        console.log(`${ok ? "PASS" : "FAIL"} ${label}: class ${m.cls} (${m.cols} columns), ${rows.length} panels, header ${headWords} words, overflowX ${Math.max(ow0, m.overflowX)}, overlaps ${m.overlap}, clipped text ${m.clippedN}, text past the screen ${m.beyondN}, text overlaps ${rows.reduce((n, r) => n + r.overlaps.length, 0)}, ${width < 600 ? `phone panels with over ${WS_EMPTY_MAX} px empty or past the 80% cap ${rows.filter((r) => !r.phoneOk).length}, ` : ""}controls under 44 px ${m.smallN}${width < 1024 ? ` (hosted cards 24 to 44 px: ${m.smallHostedN})` : ""}, Workspace text under 13 px ${m.tinyN}${width >= 1024 ? ` (hosted cards under 13 px: ${m.tinyHostedN})` : ""}, panels under their minimum ${rows.filter((r) => !r.sizeOk).length}, save state ${m.save}`);
         console.log(`  header: ${m.header.slice(0, 200)}`);
-        for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} [${r.id}] ${r.key}${r.ticker ? ` ${r.ticker}${r.pinned ? " (pinned)" : ""}` : ""}: ${r.x},${r.y} ${r.w}x${r.h} units (min ${r.minW}x${r.minH}), ${r.pxW}x${r.pxH} px (min ${r.minPxW}x${r.minPxH}), face ${r.words} words${r.own ? ` (Workspace face, budget ${CARD_WORD_BUDGET})` : " (hosted card, for information)"}, header ${r.headWords}${r.paused ? ", PAUSED" : ""}${r.bodyOverflowX > 0 ? `, scrolls sideways in its box by ${r.bodyOverflowX} px` : ""}${r.slot ? ", slot" : ""}`);
+        for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} [${r.id}] ${r.key}${width < 600 ? ` (phone: ${r.pxH} px tall, empty ${r.emptyPx} px)` : ""}${r.overlaps.length ? ` OVERLAPS ${r.overlaps.join("; ")}` : ""}${r.ticker ? ` ${r.ticker}${r.pinned ? " (pinned)" : ""}` : ""}: ${r.x},${r.y} ${r.w}x${r.h} units (min ${r.minW}x${r.minH}), ${r.pxW}x${r.pxH} px (min ${r.minPxW}x${r.minPxH}), face ${r.words} words${r.own ? ` (Workspace face, budget ${CARD_WORD_BUDGET})` : " (hosted card, for information)"}, header ${r.headWords}${r.paused ? ", PAUSED" : ""}${r.bodyOverflowX > 0 ? `, scrolls sideways in its box by ${r.bodyOverflowX} px` : ""}${r.slot ? ", slot" : ""}`);
         for (const x of [...m.clipped.map((t) => `clipped "${t}"`), ...m.beyond.map((t) => `past the screen "${t}"`), ...m.small.map((t) => `small control ${t}`), ...m.tiny.map((t) => `small text ${t}`)]) console.log(`  ${x}`);
         if (m.smallHostedN) console.log(`  hosted controls 24 to 44 px (information): ${m.smallHosted.join("; ")}`);
         if (m.tinyHostedN) console.log(`  hosted text under 13 px (information): ${m.tinyHosted.join("; ")}`);
@@ -2724,17 +2779,30 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
         const okA = hasHeat && hasMag === 0 && s.length === n0 + 1 && s.some((x) => x.key === "gex-heatmap") && !wsOverlap(s);
         console.log(`${okA ? "PASS" : "FAIL"} workspace add panel at 1024px: search "heat" lists the heat map ${hasHeat}, hides Mag 7 ${hasMag === 0}; panels ${n0} -> ${s.length}, overlap ${wsOverlap(s) ?? "none"}`);
         if (!okA) failed = true;
-        await wsPick(p, "preset-mag7-premium");
-        const addKey = async (k) => { await p.click('[data-testid="ws-add"]'); await p.fill('[data-testid="ws-add-search"]', ""); await p.click(`[data-testid="ws-add-${k}"]`); await p.waitForTimeout(400); };
-        await addKey("options-flow");
-        await p.click('[data-testid="ws-panel-pin-of1"]');
-        await wsSetTicker(p, "IWM");
+        // Eight Net premium slots (chain panels that read nothing yet) pinned to eight tickers on the Flow board, then
+        // a ninth ticker refused.
+        await wsPick(p, "preset-flow");
+        const addKey = async (k) => { await p.click('[data-testid="ws-add"]'); await p.fill('[data-testid="ws-add-search"]', ""); await p.click(`[data-testid="ws-add-${k}"]`); await p.waitForTimeout(300); };
+        for (const [i, t] of ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA"].entries()) {
+          await wsSetTicker(p, t);
+          await addKey("net-premium");
+          await p.click(`[data-testid="ws-panel-pin-np${i + 1}"]`);
+          await p.waitForTimeout(200);
+        }
+        await wsSetTicker(p, "SPY");
+        // Eight chains now (seven pins and SPY). Pin the board's own Net premium to SPY, then move the board to IWM:
+        // the unpinned options flow would make a ninth chain, so the change is refused and the board stays on SPY.
+        await p.click('[data-testid="ws-panel-pin-f-4"]');
+        await p.waitForTimeout(200);
         const before = (await wsPanelState(p)).length;
-        await addKey("gex-heatmap");
+        await p.fill('[data-testid="ws-ticker-input"]', "IWM");
+        await p.click('[data-testid="ws-ticker-go"]');
+        await p.waitForTimeout(500);
         const after = (await wsPanelState(p)).length;
         const notice = (await p.locator('[data-testid="ws-notice"]').textContent({ timeout: 3000 }).catch(() => "")) || "";
-        const okB = after === before && /at most 8 option chains/.test(notice);
-        console.log(`${okB ? "PASS" : "FAIL"} workspace Schwab budget at 1024px: a ninth chain refused (panels ${before} -> ${after}): "${notice.slice(0, 160)}"`);
+        const tick = await p.evaluate(() => document.querySelector('[data-testid="ws-root"]')?.getAttribute("data-ticker"));
+        const okB = after === before && tick === "SPY" && /at most 8 option chains/.test(notice);
+        console.log(`${okB ? "PASS" : "FAIL"} workspace Schwab budget at 1024px: a ninth chain refused (board ticker stays ${tick}, panels ${before} -> ${after}): "${notice.slice(0, 160)}"`);
         if (!okB) failed = true;
         await p.click('[data-testid="ws-add-close"]').catch(() => {});
       } catch (e) { failed = true; console.log(`FAIL workspace add panel at 1024px: ` + String((e && e.message) || e).split("\n")[0]); }
@@ -2799,24 +2867,68 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
       } catch (e) { failed = true; console.log(`FAIL workspace phone arrange at 390px: ` + String((e && e.message) || e).split("\n")[0]); }
     }
 
-    if (width === 1920) {
-      // Fit height: rows stretch (or shrink) so the board fills the screen with no page scroll, down to the 12 px floor.
-      try {
-        await wsPick(p, "preset-gex-sniper");
-        await p.click('[data-testid="ws-fit"]');
-        await p.waitForTimeout(800);
-        await p.evaluate(() => window.scrollTo(0, 0));
-        const f = await p.evaluate(() => { const g = document.querySelector('[data-testid="ws-grid"]').getBoundingClientRect(); const r = document.querySelector('[data-testid="ws-root"]'); return { fit: r.getAttribute("data-fit"), row: Number(r.getAttribute("data-row-px")), bottom: Math.round(g.bottom), vh: innerHeight }; });
-        const ok = f.fit === "1" && (f.row <= 12 || f.bottom <= f.vh + 2);
-        console.log(`${ok ? "PASS" : "FAIL"} workspace fit height at 1920px: rows ${f.row} px, board bottom ${f.bottom} px in a ${f.vh} px window${f.row <= 12 ? " (at the 12 px floor)" : ""}`);
-        await p.screenshot({ path: `${OUT}/31-workspace-gex-sniper-1920-fit.png` }).catch(() => {});
-        if (!ok) failed = true;
-        await p.click('[data-testid="ws-fit"]');
-      } catch (e) { failed = true; console.log(`FAIL workspace fit height at 1920px: ` + String((e && e.message) || e).split("\n")[0]); }
-    }
     await closeCtx(ctx);
     ctx = null;
   } catch (e) { failed = true; console.log(`FAIL workspace at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Fit height at 1920 x 1080 and 1440 x 900: every panel at least its readable height (data-min-px, header included);
+// a board that cannot fit at those heights scrolls and says "Fit: board taller than screen"; one that fits does not.
+if (PARTS.has("W")) for (const vp of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 }]) {
+  let ctx = null;
+  try {
+    const o = await wsOpen(vp);
+    ctx = o.ctx;
+    const p = o.p;
+    await p.click('[data-testid="ws-fit"]');
+    for (const [id, key] of WS_PRESETS) {
+      await wsPick(p, id);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.waitForTimeout(800);
+      const f = await p.evaluate(() => {
+        const r = document.querySelector('[data-testid="ws-root"]'), g = document.querySelector('[data-testid="ws-grid"]').getBoundingClientRect();
+        const panels = Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((x) => ({ id: x.getAttribute("data-panel-id"), key: x.getAttribute("data-panel-key"), h: Math.round(x.getBoundingClientRect().height), min: Number(x.getAttribute("data-min-px")) }));
+        return { fit: r.getAttribute("data-fit"), taller: r.getAttribute("data-fit-taller") === "1", chip: !!document.querySelector('[data-testid="ws-fit-taller"]'), row: Number(r.getAttribute("data-row-px")), bottom: Math.round(g.bottom), vh: innerHeight, panels, overflowX: document.documentElement.scrollWidth - innerWidth };
+      });
+      const short = f.panels.filter((x) => x.h < x.min - 1);
+      const ok = f.fit === "1" && short.length === 0 && f.overflowX <= 0 && f.chip === f.taller && (f.taller ? f.bottom > f.vh - 26 : f.bottom <= f.vh + 2);
+      console.log(`${ok ? "PASS" : "FAIL"} workspace fit height ${key} at ${vp.width}x${vp.height}: rows ${f.row} px, board bottom ${f.bottom} px in a ${f.vh} px window, ${f.taller ? "taller than the screen (chip shown " + f.chip + ")" : "fits"}; panels under their readable height ${short.length}${short.length ? ` (${short.map((x) => `${x.key} ${x.h}/${x.min}`).join(", ")})` : ""}; tallest minimum ${Math.max(...f.panels.map((x) => x.min))} px`);
+      if (!ok) failed = true;
+      if (key === "gex-sniper") {
+        await p.setViewportSize({ width: vp.width, height: Math.max(vp.height, f.bottom + 60) });
+        await p.waitForTimeout(4000);
+        await p.screenshot({ path: `${OUT}/31-workspace-gex-sniper-${vp.width}-fit.png`, fullPage: true }).catch(() => {});
+        await p.setViewportSize(vp);
+        await p.waitForTimeout(500);
+      }
+    }
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL workspace fit height at ${vp.width}x${vp.height}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// The desktop tab strip with the Workspace in it (13 tabs) at 1024, 1232 and 1440 px: every label keeps its padding
+// and a gap to the next (the strip scrolls sideways instead), and the page does not scroll sideways.
+if (PARTS.has("W")) for (const width of [1024, 1232, 1440]) {
+  let ctx = null;
+  try {
+    const o = await wsOpen({ width, height: 800 });
+    ctx = o.ctx;
+    const t = await o.p.evaluate(() => {
+      const tabs = Array.from(document.querySelectorAll('[data-testid="tabs-dashboard"] [role="tab"]'));
+      const label = (el) => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right }; };
+      const rows = tabs.map((el) => { const b = el.getBoundingClientRect(), l = label(el); return { id: el.getAttribute("data-testid"), left: b.left, right: b.right, padL: l.left - b.left, padR: b.right - l.right, l }; });
+      let minGap = Infinity, minPad = Infinity;
+      for (let i = 0; i < rows.length; i++) { minPad = Math.min(minPad, rows[i].padL, rows[i].padR); if (i) minGap = Math.min(minGap, rows[i].l.left - rows[i - 1].l.right); }
+      const strip = document.querySelector(".tabs-scroll-container");
+      const ws = document.querySelector('[data-testid="tab-workspace"]').getBoundingClientRect(), sr = strip.getBoundingClientRect();
+      return { n: rows.length, minGap: Math.round(minGap), minPad: Math.round(minPad), scrolls: strip.scrollWidth > strip.clientWidth + 1, wsInView: ws.left >= sr.left - 1 && ws.right <= sr.right + 1, overflowX: document.documentElement.scrollWidth - innerWidth };
+    });
+    const ok = t.n === 13 && t.minGap >= 16 && t.minPad >= 10 && t.wsInView && t.overflowX <= 0;
+    console.log(`${ok ? "PASS" : "FAIL"} workspace tab strip at ${width}px: ${t.n} tabs, smallest gap between labels ${t.minGap} px, smallest padding ${t.minPad} px, strip scrolls ${t.scrolls}, Workspace tab in view ${t.wsInView}, page overflowX ${t.overflowX}`);
+    if (!ok) failed = true;
+    await o.p.locator('[data-testid="tabs-dashboard"]').screenshot({ path: `${OUT}/31-workspace-tabstrip-${width}.png` }).catch(() => {});
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL workspace tab strip at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 
 // Saving on (the personal edition): the edition and the boards route are stubbed in the browser, so the demo server

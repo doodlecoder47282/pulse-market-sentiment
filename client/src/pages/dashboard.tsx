@@ -625,54 +625,54 @@ export default function Dashboard() {
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="w-full">
           {/* Desktop tab bar — single inline row. Hidden on mobile (replaced by bottom-nav). */}
-          {/* Eleven tabs in one row from 1024 px; the strip scrolls sideways
-              (active tab kept in view, see the effect above) rather than wrap
-              or overflow the page when the labels do not all fit. */}
+          {/* Thirteen tabs in one row from 1024 px, each with its own padding and a gap (review of #368: at 1024 px
+              "Heatseeker" and "Trade Desk" touched); the strip scrolls sideways (active tab kept in view, see the
+              effect above) rather than crush the labels, wrap or overflow the page. */}
           <div className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">
             <TabsList
-              className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-0.5 bg-[hsl(var(--muted)/var(--bc-a-chrome))] p-1 transition-colors duration-200 xl:h-12 xl:gap-1 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
+              className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-1.5 bg-[hsl(var(--muted)/var(--bc-a-chrome))] p-1 transition-colors duration-200 xl:h-12 xl:gap-1.5 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
               data-testid="tabs-dashboard"
             >
-              <TabsTrigger value="signals" data-testid="tab-signals" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Signals</TabsTrigger>
-              <TabsTrigger value="workspace" data-testid="tab-workspace" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Workspace</TabsTrigger>
-              <TabsTrigger value="outlook" data-testid="tab-outlook" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Outlook</TabsTrigger>
-              <TabsTrigger value="chart" data-testid="tab-chart" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Chart</TabsTrigger>
-              <TabsTrigger value="models" data-testid="tab-models" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Models</TabsTrigger>
+              <TabsTrigger value="signals" data-testid="tab-signals" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Signals</TabsTrigger>
+              <TabsTrigger value="workspace" data-testid="tab-workspace" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Workspace</TabsTrigger>
+              <TabsTrigger value="outlook" data-testid="tab-outlook" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Outlook</TabsTrigger>
+              <TabsTrigger value="chart" data-testid="tab-chart" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Chart</TabsTrigger>
+              <TabsTrigger value="models" data-testid="tab-models" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Models</TabsTrigger>
               <TabsTrigger
                 value="heatseeker"
                 data-testid="tab-heatseeker"
-                className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
+                className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
               >
                 Heatseeker
               </TabsTrigger>
-              <TabsTrigger value="tradedesk" data-testid="tab-tradedesk" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Trade Desk</TabsTrigger>
-              <TabsTrigger value="regime" data-testid="tab-regime" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Regime</TabsTrigger>
+              <TabsTrigger value="tradedesk" data-testid="tab-tradedesk" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Trade Desk</TabsTrigger>
+              <TabsTrigger value="regime" data-testid="tab-regime" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">Regime</TabsTrigger>
               <TabsTrigger
                 value="cosmos"
                 data-testid="tab-cosmos"
-                className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
+                className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
               >
                 Cosmos
               </TabsTrigger>
-              <TabsTrigger value="news" data-testid="tab-news" className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">News</TabsTrigger>
+              <TabsTrigger value="news" data-testid="tab-news" className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold">News</TabsTrigger>
               <TabsTrigger
                 value="takefive"
                 data-testid="tab-takefive"
-                className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
+                className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
               >
                 Take Five
               </TabsTrigger>
               <TabsTrigger
                 value="edgelab"
                 data-testid="tab-edgelab"
-                className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
+                className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
               >
                 Edge Lab
               </TabsTrigger>
               <TabsTrigger
                 value="crypto"
                 data-testid="tab-crypto"
-                className="min-h-[44px] shrink-0 px-2.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
+                className="min-h-[44px] shrink-0 px-3.5 text-[13px] lg:min-h-0 lg:flex-1 xl:px-4 xl:text-[15px] xl:font-semibold"
               >
                 Crypto
               </TabsTrigger>
