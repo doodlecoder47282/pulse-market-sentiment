@@ -61,6 +61,7 @@ import DefineLevel from "@/components/DefineLevel";
 import { READ_HEATSEEKER } from "@shared/plainReads";
 
 import { livePoll } from "@/lib/pollInterval";
+import { useHeldWhileHidden, useSeenOnce } from "@/hooks/useOnScreen";
 // Contract snapshot shape from /api/odte-tracker (used to enrich drill-down meta)
 interface OdteContract {
   key: string;
@@ -846,6 +847,11 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
     return { spot: lanes[0] ?? 0, levels: lanes.slice(1), rows: Math.max(0, ...lanes) };
   })();
 
+  // The Greek profile is drawn from the first time its box comes near the screen, and only while it is there; off
+  // screen it keeps its last drawing (useSeenOnce). The box keeps its height either way.
+  const [profileRef, profileSeen, profileOnScreen] = useSeenOnce<HTMLDivElement>();
+  const profileShown = useHeldWhileHidden<ProfileProps>({ chartData, spot, visibleLevels, topLanes }, profileOnScreen);
+
   // The cards in the closed sections below register from here, so the AI text has them even while closed.
   const bandDetails = pivotBands.length ? pivotBandDetails(pivotBands, expiry, dte, chainDead) : [];
   // The ladder lists bands from the highest down (it puts the price marker at the first band under the price).
@@ -1244,104 +1250,9 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
               <div className="font-mono text-amber-400/90">chain empty — no OI or volume posted for {expiry} yet</div>
             </div>
           ) : (
-          <div className="h-[300px] w-full sm:h-[380px]" data-word-budget="data">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData} margin={{ top: 14 + topLanes.rows * 13, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-                <XAxis
-                  dataKey="strike"
-                  type="number"
-                  domain={["dataMin", "dataMax"]}
-                  tick={{ fontSize: 11 }}
-                  tickFormatter={(v) => v.toFixed(0)}
-                />
-                <YAxis
-                  yAxisId="left"
-                  tick={{ fontSize: 10 }}
-                  tickFormatter={(v) => fmtM(v)}
-                />
-                <YAxis
-                  yAxisId="right"
-                  orientation="right"
-                  tick={{ fontSize: 10 }}
-                  tickFormatter={(v) => fmtM(v)}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "rgba(15,23,42,0.95)",
-                    border: "1px solid rgba(148,163,184,0.3)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  formatter={(value: any, name) => [fmtM(Number(value)), String(name).toUpperCase()]}
-                  labelFormatter={(v) => `Strike ${v}`}
-                />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
-                <ReferenceLine
-                  x={spot}
-                  yAxisId="left"
-                  stroke="hsl(var(--primary))"
-                  strokeWidth={2}
-                  label={{ value: `SPOT ${spot.toFixed(0)}`, fill: "hsl(var(--primary))", fontSize: 11, fontWeight: 600, position: "top", offset: 4 + topLanes.spot * 13 }}
-                />
-                {visibleLevels.map((l, li) => (
-                  <ReferenceLine
-                    key={l.value}
-                    x={l.value}
-                    yAxisId="left"
-                    stroke={
-                      l.kind === "upside"
-                        ? "rgba(16,185,129,0.45)"
-                        : l.kind === "downside"
-                          ? "rgba(244,63,94,0.45)"
-                          : l.kind === "vomma"
-                            ? "rgba(139,92,246,0.45)"
-                            : "rgba(245,158,11,0.45)"
-                    }
-                    strokeDasharray="4 3"
-                    label={{ value: l.label, fontSize: 11, fill: "rgba(203,213,225,0.95)", position: "top", offset: 4 + (topLanes.levels[li] ?? 0) * 13 }}
-                  />
-                ))}
-                <Bar
-                  yAxisId="left"
-                  dataKey="gex"
-                  name="GEX"
-                  fill="rgba(16,185,129,0.5)"
-                  radius={[2, 2, 0, 0]}
-                  isAnimationActive={false}
-                />
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="dex"
-                  name="DEX"
-                  stroke="#38bdf8"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="vanna"
-                  name="Vanna"
-                  stroke="#c084fc"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="charm"
-                  name="Charm"
-                  stroke="#fbbf24"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
+          <div ref={profileRef} className="h-[300px] w-full sm:h-[380px]" data-word-budget="data">
+            {/* Drawn once its box has come near the screen; off screen it keeps the last map drawn (useSeenOnce). */}
+            {profileSeen && <GreekProfileChart p={profileShown} />}
           </div>
           )}
           <CardDetails id="heat-profile" lines={profileDetails} className="mt-3" />
@@ -1425,6 +1336,112 @@ function LevelTile({ tone, value, tag, testId, children }: { tone: "emerald" | "
 }
 
 type LockedLevel = { value: number; label: string; kind: "upside" | "downside" | "pin" | "vomma" };
+// The Greek profile chart (GEX bars, DEX, Vanna and Charm lines across strikes). Memoized: while its card is off
+// screen it is handed the same props and is not drawn again.
+type ProfileProps = { chartData: Array<{ strike: number; gex: number; dex: number | null | undefined; vanna: number; charm: number }>; spot: number; visibleLevels: LockedLevel[]; topLanes: { spot: number; levels: number[]; rows: number } };
+const GreekProfileChart = memo(function GreekProfileChart({ p }: { p: ProfileProps }) {
+  const { chartData, spot, visibleLevels, topLanes } = p;
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={chartData} margin={{ top: 14 + topLanes.rows * 13, right: 20, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+        <XAxis
+          dataKey="strike"
+          type="number"
+          domain={["dataMin", "dataMax"]}
+          tick={{ fontSize: 11 }}
+          tickFormatter={(v) => v.toFixed(0)}
+        />
+        <YAxis
+          yAxisId="left"
+          tick={{ fontSize: 10 }}
+          tickFormatter={(v) => fmtM(v)}
+        />
+        <YAxis
+          yAxisId="right"
+          orientation="right"
+          tick={{ fontSize: 10 }}
+          tickFormatter={(v) => fmtM(v)}
+        />
+        <Tooltip
+          contentStyle={{
+            background: "rgba(15,23,42,0.95)",
+            border: "1px solid rgba(148,163,184,0.3)",
+            borderRadius: 8,
+            fontSize: 12,
+          }}
+          formatter={(value: any, name) => [fmtM(Number(value)), String(name).toUpperCase()]}
+          labelFormatter={(v) => `Strike ${v}`}
+        />
+        <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
+        <ReferenceLine
+          x={spot}
+          yAxisId="left"
+          stroke="hsl(var(--primary))"
+          strokeWidth={2}
+          label={{ value: `SPOT ${spot.toFixed(0)}`, fill: "hsl(var(--primary))", fontSize: 11, fontWeight: 600, position: "top", offset: 4 + topLanes.spot * 13 }}
+        />
+        {visibleLevels.map((l, li) => (
+          <ReferenceLine
+            key={l.value}
+            x={l.value}
+            yAxisId="left"
+            stroke={
+              l.kind === "upside"
+                ? "rgba(16,185,129,0.45)"
+                : l.kind === "downside"
+                  ? "rgba(244,63,94,0.45)"
+                  : l.kind === "vomma"
+                    ? "rgba(139,92,246,0.45)"
+                    : "rgba(245,158,11,0.45)"
+            }
+            strokeDasharray="4 3"
+            label={{ value: l.label, fontSize: 11, fill: "rgba(203,213,225,0.95)", position: "top", offset: 4 + (topLanes.levels[li] ?? 0) * 13 }}
+          />
+        ))}
+        <Bar
+          yAxisId="left"
+          dataKey="gex"
+          name="GEX"
+          fill="rgba(16,185,129,0.5)"
+          radius={[2, 2, 0, 0]}
+          isAnimationActive={false}
+        />
+        <Line
+          yAxisId="right"
+          type="monotone"
+          dataKey="dex"
+          name="DEX"
+          stroke="#38bdf8"
+          strokeWidth={2}
+          dot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          yAxisId="right"
+          type="monotone"
+          dataKey="vanna"
+          name="Vanna"
+          stroke="#c084fc"
+          strokeWidth={2}
+          dot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          yAxisId="right"
+          type="monotone"
+          dataKey="charm"
+          name="Charm"
+          stroke="#fbbf24"
+          strokeWidth={2}
+          dot={false}
+          isAnimationActive={false}
+        />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+});
+
 // One strike's row of the Greek heatmap. Memoized: every prop is a value or an object react-query keeps the same
 // while it is unchanged (the strike, the saved level), so a draw that changes nothing for this strike skips it.
 const HeatRow = memo(function HeatRow({

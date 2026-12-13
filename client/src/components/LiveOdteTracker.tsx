@@ -16,6 +16,7 @@ import EdgeInfo from "@/components/EdgeInfo";
  */
 
 import { etTimeLabel } from "@shared/etTime";
+import { useHeldWhileHidden, useOnScreen } from "@/hooks/useOnScreen";
 import CardDetails from "@/components/CardDetails";
 import { useAiCard } from "@/components/AiContext";
 import { edgeInfoLines } from "@/components/EdgeInfo";
@@ -286,6 +287,11 @@ export default function LiveOdteTracker() {
     : collapsed ? { id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · collapsed`, read: `${data.tracked.filter((t) => t.status === "active").length} armed; ${data.contracts.filter((c) => c.buyFlag).length} buy flags.`, readAt: etTimeLabel(data.asOf) }
     : null);
 
+  // The table is drawn only while it can be seen: off screen it keeps the snapshot it last showed (useOnScreen).
+  const [cardRef, onScreen] = useOnScreen<HTMLDivElement>();
+  const shown = useHeldWhileHidden(data, onScreen);
+  const onCollapse = useCallback(() => setCollapsed(true), []);
+
   if (isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
@@ -320,7 +326,8 @@ export default function LiveOdteTracker() {
   }
 
   return <LiveTrackerView
-    data={data}
+    data={shown?.connected ? shown : data}
+    cardRef={cardRef}
     sizeMultiple={sizeMultiple}
     setSizeMultiple={setSizeMultiple}
     sideFilter={sideFilter}
@@ -330,7 +337,7 @@ export default function LiveOdteTracker() {
     onArm={onArm}
     onDisarm={onDisarm}
     armPending={armMut.isPending}
-    onCollapse={() => setCollapsed(true)}
+    onCollapse={onCollapse}
   />;
 }
 
@@ -401,12 +408,14 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
   );
 }
 
-function LiveTrackerView({
-  data, sizeMultiple, setSizeMultiple, sideFilter, setSideFilter,
+// Memoized: every prop is a state value, a stable function or the snapshot, which is held while the card is off screen.
+const LiveTrackerView = memo(function LiveTrackerView({
+  data, cardRef, sizeMultiple, setSizeMultiple, sideFilter, setSideFilter,
   selectedKey, setSelectedKey,
   onArm, onDisarm, armPending, onCollapse,
 }: {
   data: TrackerSnapshot;
+  cardRef: (el: HTMLDivElement | null) => void;
   sizeMultiple: number;
   setSizeMultiple: (n: number) => void;
   sideFilter: "all" | "call" | "put";
@@ -467,7 +476,7 @@ function LiveTrackerView({
   });
 
   return (
-    <Card className="border-orange-500/20" data-card="heat-tracker">
+    <Card ref={cardRef} className="border-orange-500/20" data-card="heat-tracker">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -685,4 +694,4 @@ function LiveTrackerView({
       </CardContent>
     </Card>
   );
-}
+});

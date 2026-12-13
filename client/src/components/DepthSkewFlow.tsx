@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMemo, useState } from "react";
+import { useHeldWhileHidden, useSeenOnce } from "@/hooks/useOnScreen";
 import {
   BarChart,
   Bar,
@@ -143,10 +144,15 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
     enabled: mode === "flow",
   });
 
-  const spot = heat.data?.spot ?? null;
-  const strikes = heat.data?.strikes ?? [];
+  // Off screen (useSeenOnce) the card keeps drawing the replies it last showed; on screen, the newest.
+  const [cardRef, seen, onScreen] = useSeenOnce<HTMLDivElement>();
+  const heatData = useHeldWhileHidden(heat.data, onScreen);
+  const trackerData = useHeldWhileHidden(tracker.data, onScreen);
+
+  const spot = heatData?.spot ?? null;
+  const strikes = heatData?.strikes ?? [];
   // "0DTE" only when the payload says so; otherwise print the real DTE.
-  const dteLabel = heat.data?.dte == null ? "" : heat.data.dte === 0 ? "0DTE" : `${heat.data.dte}DTE`;
+  const dteLabel = heatData?.dte == null ? "" : heatData.dte === 0 ? "0DTE" : `${heatData.dte}DTE`;
 
   // ─── Depth data: bipolar OI per strike (calls positive, puts negative) ──
   const depthData = useMemo(() => {
@@ -179,12 +185,12 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
 
   // ─── Flow data: aggregate tracker contracts by strike ──────────────────
   const flowData = useMemo(() => {
-    if (!tracker.data?.contracts?.length) return [];
+    if (!trackerData?.contracts?.length) return [];
     const byStrike = new Map<
       number,
       { buyNotional: number; sellNotional: number; netNotional: number }
     >();
-    for (const c of tracker.data.contracts) {
+    for (const c of trackerData.contracts) {
       const cur = byStrike.get(c.strike) ?? {
         buyNotional: 0,
         sellNotional: 0,
@@ -208,7 +214,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
         netNotional: f.netNotional,
       }))
       .sort((a, b) => a.strike - b.strike);
-  }, [tracker.data]);
+  }, [trackerData]);
 
   // ─── Header stat summaries ────────────────────────────────────────────
   const totalCallOI = useMemo(
@@ -255,11 +261,11 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
   // takes no symbol), so the flow title names $SPX whatever ticker the depth and skew views are on.
   const shownTitle = mode === "flow"
     ? "Flow · $SPX 0DTE tracker"
-    : `${mode === "depth" ? "Depth" : "Skew"} · ${heat.data?.symbol ?? symbol ?? ""} ${dteLabel}`.replace(/\s+/g, " ").trim();
+    : `${mode === "depth" ? "Depth" : "Skew"} · ${heatData?.symbol ?? symbol ?? ""} ${dteLabel}`.replace(/\s+/g, " ").trim();
   useAiCard(heat.isLoading ? null : {
     id: "heat-depth-skew-flow", order: 70, title: `Depth · Skew · Flow (on screen: ${shownTitle})`,
     read: heatUnavailable ? "chain unavailable" : `Call OI ${fmtK(totalCallOI)}, put OI ${fmtK(totalPutOI)}, PCR (OI) ${pcrOI == null ? "unavailable" : pcrOI.toFixed(2)}.`,
-    readAt: heat.data?.asOf ? etTimeLabel(heat.data.asOf) : null,
+    readAt: heatData?.asOf ? etTimeLabel(heatData.asOf) : null,
     states: cleanLines([heatUnavailable ? "chain unavailable" : null, mode === "flow" && flowData.length === 0 ? "no classified tick prints yet" : null]),
     figures: [
       { label: "Call OI", value: heatUnavailable ? "unavailable" : fmtK(totalCallOI) },
@@ -268,11 +274,279 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
       { label: "ATM call IV", value: fmtPct(atmStrike?.callIV) },
       { label: "ATM put IV", value: fmtPct(atmStrike?.putIV) },
       { label: "ATM smirk (P−C, pp = percentage points)", value: atmSkew != null ? `${atmSkew.toFixed(2)}pp` : "—" },
-      ...(tracker.data ? [{ label: "Net flow, $SPX 0DTE tracker ($, last poll)", value: fmtDollars(flowNet) }, { label: "Active strikes, $SPX 0DTE tracker", value: String(flowData.length) }] : []),
+      ...(trackerData ? [{ label: "Net flow, $SPX 0DTE tracker ($, last poll)", value: fmtDollars(flowNet) }, { label: "Active strikes, $SPX 0DTE tracker", value: String(flowData.length) }] : []),
       { label: "Spot", value: spot != null ? spot.toFixed(2) : "—" },
     ],
     details: [...dsfDetails, ...edgeInfoLines("depth-skew-flow")],
   });
+
+  // The chart, drawn again only when what it plots changes. With the card off screen (useOnScreen) the data above is
+  // held, so nothing here changes and the chart is not drawn again.
+  // Not drawn at all until the card has come near the screen (the box keeps its height: h-80).
+  const chartArea = useMemo(() => !seen ? <div className="h-80" data-word-budget="data" /> : (
+    <div className="h-80" data-word-budget="data">
+      {heatUnavailable && mode !== "flow" && (
+        <div
+          className="flex h-full items-center justify-center rounded-md border border-border/60 bg-muted/10 text-xs text-muted-foreground"
+          data-testid="depth-skew-flow-unavailable"
+        >
+          chain unavailable
+        </div>
+      )}
+      {mode === "depth" && !heatUnavailable && (
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={depthData}
+            layout="vertical"
+            stackOffset="sign"
+            margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
+          >
+            <CartesianGrid
+              strokeDasharray="2 4"
+              stroke="hsl(var(--border))"
+              opacity={0.3}
+            />
+            <XAxis
+              type="number"
+              tickFormatter={(v) => fmtK(Math.abs(v))}
+              tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+            />
+            <YAxis
+              type="category"
+              dataKey="strike"
+              tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+              width={56}
+              reversed
+            />
+            <Tooltip
+              contentStyle={{
+                background: "hsl(var(--background))",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+              formatter={(val: number, name: string) => {
+                if (name === "Put OI")
+                  return [fmtK(Math.abs(val)), "Put OI"];
+                return [fmtK(val), name];
+              }}
+            />
+            <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
+            {spot != null && depthData.length > 0 && (
+              <ReferenceLine
+                y={
+                  depthData.reduce((best, d) =>
+                    Math.abs(d.strike - spot) < Math.abs(best.strike - spot)
+                      ? d
+                      : best,
+                    depthData[0],
+                  ).strike
+                }
+                stroke="hsl(var(--primary))"
+                strokeDasharray="3 3"
+                label={{
+                  value: "spot",
+                  position: "right",
+                  fill: "hsl(var(--primary))",
+                  fontSize: 10,
+                }}
+              />
+            )}
+            <Bar
+              dataKey="putOINeg"
+              name="Put OI"
+              fill="hsl(350 82% 60%)"
+              stackId="a"
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="callOI"
+              name="Call OI"
+              fill="hsl(142 76% 45%)"
+              stackId="a"
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      )}
+
+      {mode === "skew" && !heatUnavailable && (
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={skewData}
+            margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
+          >
+            <CartesianGrid
+              strokeDasharray="2 4"
+              stroke="hsl(var(--border))"
+              opacity={0.3}
+            />
+            <XAxis
+              dataKey="strike"
+              tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+            />
+            <YAxis
+              tickFormatter={(v) => `${v.toFixed(0)}%`}
+              tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+              width={44}
+            />
+            <Tooltip
+              contentStyle={{
+                background: "hsl(var(--background))",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+              formatter={(v: number) => `${v.toFixed(2)}%`}
+            />
+            <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
+            {spot != null && skewData.length > 0 && (
+              <ReferenceLine
+                x={
+                  skewData.reduce((best, d) =>
+                    Math.abs(d.strike - spot) < Math.abs(best.strike - spot)
+                      ? d
+                      : best,
+                    skewData[0],
+                  ).strike
+                }
+                stroke="hsl(var(--primary))"
+                strokeDasharray="3 3"
+                label={{
+                  value: "ATM",
+                  position: "top",
+                  fill: "hsl(var(--primary))",
+                  fontSize: 10,
+                }}
+              />
+            )}
+            <Line
+              type="monotone"
+              dataKey="callIV"
+              name="Call IV"
+              stroke="hsl(350 82% 60%)"
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="putIV"
+              name="Put IV"
+              stroke="hsl(142 76% 45%)"
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="smirk"
+              name="Smirk (P−C)"
+              stroke="hsl(45 93% 58%)"
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      )}
+
+      {mode === "flow" &&
+        (flowData.length === 0 ? (
+          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+            <div className="text-center">
+              <Waves className="mx-auto mb-2 h-8 w-8 opacity-40" />
+              <p>no classified tick prints yet</p>
+            </div>
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={flowData}
+              stackOffset="sign"
+              margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
+            >
+              <CartesianGrid
+                strokeDasharray="2 4"
+                stroke="hsl(var(--border))"
+                opacity={0.3}
+              />
+              <XAxis
+                dataKey="strike"
+                tick={{
+                  fill: "hsl(var(--muted-foreground))",
+                  fontSize: 10,
+                }}
+              />
+              <YAxis
+                tickFormatter={(v) => fmtDollars(Math.abs(v))}
+                tick={{
+                  fill: "hsl(var(--muted-foreground))",
+                  fontSize: 10,
+                }}
+                width={56}
+              />
+              <Tooltip
+                contentStyle={{
+                  background: "hsl(var(--background))",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: 8,
+                  fontSize: 12,
+                }}
+                formatter={(val: number, name: string) => {
+                  if (name === "Sell notional")
+                    return [fmtDollars(Math.abs(val)), "Sell notional"];
+                  return [fmtDollars(val), name];
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
+              {spot != null && flowData.length > 0 && (
+                <ReferenceLine
+                  x={
+                    flowData.reduce((best, d) =>
+                      Math.abs(d.strike - spot) <
+                      Math.abs(best.strike - spot)
+                        ? d
+                        : best,
+                      flowData[0],
+                    ).strike
+                  }
+                  stroke="hsl(var(--primary))"
+                  strokeDasharray="3 3"
+                  label={{
+                    value: "spot",
+                    position: "top",
+                    fill: "hsl(var(--primary))",
+                    fontSize: 10,
+                  }}
+                />
+              )}
+              <ReferenceLine y={0} stroke="hsl(var(--border))" />
+              <Bar
+                dataKey="buyNotional"
+                name="Buy notional"
+                fill="hsl(142 76% 45%)"
+                stackId="a"
+                maxBarSize={32}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="sellNotionalNeg"
+                name="Sell notional"
+                fill="hsl(350 82% 60%)"
+                stackId="a"
+                maxBarSize={32}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        ))}
+    </div>
+  ), [seen, mode, heatUnavailable, depthData, skewData, flowData, spot]);
 
   if (heat.isLoading) {
     return (
@@ -309,15 +583,15 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
   };
 
   return (
-    <Card data-testid="depth-skew-flow" data-card="heat-depth-skew-flow">
+    <Card ref={cardRef} data-testid="depth-skew-flow" data-card="heat-depth-skew-flow">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               {modeMeta[mode].icon}
-              {mode === "flow" ? "Flow · $SPX 0DTE tracker" : <>{modeMeta[mode].label} · {heat.data?.symbol} {dteLabel}</>}
+              {mode === "flow" ? "Flow · $SPX 0DTE tracker" : <>{modeMeta[mode].label} · {heatData?.symbol} {dteLabel}</>}
               <EdgeInfo id="depth-skew-flow" />
-              <AsOfNote asOf={mode === "flow" ? tracker.data?.asOf : heat.data?.asOf} />
+              <AsOfNote asOf={mode === "flow" ? trackerData?.asOf : heatData?.asOf} />
             </CardTitle>
           </div>
 
@@ -400,7 +674,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
               />
               <Stat
                 label="Poll"
-                value={tracker.isFetching ? "refreshing…" : `${Math.round(pacedInterval(4_000) / 1000)}s`}
+                value={onScreen && tracker.isFetching ? "refreshing…" : `${Math.round(pacedInterval(4_000) / 1000)}s`}
                 tone="muted"
               />
             </>
@@ -415,268 +689,7 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
       </CardHeader>
 
       <CardContent>
-        <div className="h-80" data-word-budget="data">
-          {heatUnavailable && mode !== "flow" && (
-            <div
-              className="flex h-full items-center justify-center rounded-md border border-border/60 bg-muted/10 text-xs text-muted-foreground"
-              data-testid="depth-skew-flow-unavailable"
-            >
-              chain unavailable
-            </div>
-          )}
-          {mode === "depth" && !heatUnavailable && (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={depthData}
-                layout="vertical"
-                stackOffset="sign"
-                margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="2 4"
-                  stroke="hsl(var(--border))"
-                  opacity={0.3}
-                />
-                <XAxis
-                  type="number"
-                  tickFormatter={(v) => fmtK(Math.abs(v))}
-                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="strike"
-                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
-                  width={56}
-                  reversed
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "hsl(var(--background))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  formatter={(val: number, name: string) => {
-                    if (name === "Put OI")
-                      return [fmtK(Math.abs(val)), "Put OI"];
-                    return [fmtK(val), name];
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
-                {spot != null && depthData.length > 0 && (
-                  <ReferenceLine
-                    y={
-                      depthData.reduce((best, d) =>
-                        Math.abs(d.strike - spot) < Math.abs(best.strike - spot)
-                          ? d
-                          : best,
-                        depthData[0],
-                      ).strike
-                    }
-                    stroke="hsl(var(--primary))"
-                    strokeDasharray="3 3"
-                    label={{
-                      value: "spot",
-                      position: "right",
-                      fill: "hsl(var(--primary))",
-                      fontSize: 10,
-                    }}
-                  />
-                )}
-                <Bar
-                  dataKey="putOINeg"
-                  name="Put OI"
-                  fill="hsl(350 82% 60%)"
-                  stackId="a"
-                  isAnimationActive={false}
-                />
-                <Bar
-                  dataKey="callOI"
-                  name="Call OI"
-                  fill="hsl(142 76% 45%)"
-                  stackId="a"
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-
-          {mode === "skew" && !heatUnavailable && (
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={skewData}
-                margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="2 4"
-                  stroke="hsl(var(--border))"
-                  opacity={0.3}
-                />
-                <XAxis
-                  dataKey="strike"
-                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
-                />
-                <YAxis
-                  tickFormatter={(v) => `${v.toFixed(0)}%`}
-                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
-                  width={44}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "hsl(var(--background))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  formatter={(v: number) => `${v.toFixed(2)}%`}
-                />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
-                {spot != null && skewData.length > 0 && (
-                  <ReferenceLine
-                    x={
-                      skewData.reduce((best, d) =>
-                        Math.abs(d.strike - spot) < Math.abs(best.strike - spot)
-                          ? d
-                          : best,
-                        skewData[0],
-                      ).strike
-                    }
-                    stroke="hsl(var(--primary))"
-                    strokeDasharray="3 3"
-                    label={{
-                      value: "ATM",
-                      position: "top",
-                      fill: "hsl(var(--primary))",
-                      fontSize: 10,
-                    }}
-                  />
-                )}
-                <Line
-                  type="monotone"
-                  dataKey="callIV"
-                  name="Call IV"
-                  stroke="hsl(350 82% 60%)"
-                  strokeWidth={2}
-                  dot={false}
-                  connectNulls
-                  isAnimationActive={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="putIV"
-                  name="Put IV"
-                  stroke="hsl(142 76% 45%)"
-                  strokeWidth={2}
-                  dot={false}
-                  connectNulls
-                  isAnimationActive={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="smirk"
-                  name="Smirk (P−C)"
-                  stroke="hsl(45 93% 58%)"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 3"
-                  dot={false}
-                  connectNulls
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          )}
-
-          {mode === "flow" &&
-            (flowData.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                <div className="text-center">
-                  <Waves className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                  <p>no classified tick prints yet</p>
-                </div>
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={flowData}
-                  stackOffset="sign"
-                  margin={{ top: 8, right: 16, left: 8, bottom: 8 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="2 4"
-                    stroke="hsl(var(--border))"
-                    opacity={0.3}
-                  />
-                  <XAxis
-                    dataKey="strike"
-                    tick={{
-                      fill: "hsl(var(--muted-foreground))",
-                      fontSize: 10,
-                    }}
-                  />
-                  <YAxis
-                    tickFormatter={(v) => fmtDollars(Math.abs(v))}
-                    tick={{
-                      fill: "hsl(var(--muted-foreground))",
-                      fontSize: 10,
-                    }}
-                    width={56}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      background: "hsl(var(--background))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                    formatter={(val: number, name: string) => {
-                      if (name === "Sell notional")
-                        return [fmtDollars(Math.abs(val)), "Sell notional"];
-                      return [fmtDollars(val), name];
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
-                  {spot != null && flowData.length > 0 && (
-                    <ReferenceLine
-                      x={
-                        flowData.reduce((best, d) =>
-                          Math.abs(d.strike - spot) <
-                          Math.abs(best.strike - spot)
-                            ? d
-                            : best,
-                          flowData[0],
-                        ).strike
-                      }
-                      stroke="hsl(var(--primary))"
-                      strokeDasharray="3 3"
-                      label={{
-                        value: "spot",
-                        position: "top",
-                        fill: "hsl(var(--primary))",
-                        fontSize: 10,
-                      }}
-                    />
-                  )}
-                  <ReferenceLine y={0} stroke="hsl(var(--border))" />
-                  <Bar
-                    dataKey="buyNotional"
-                    name="Buy notional"
-                    fill="hsl(142 76% 45%)"
-                    stackId="a"
-                    maxBarSize={32}
-                    isAnimationActive={false}
-                  />
-                  <Bar
-                    dataKey="sellNotionalNeg"
-                    name="Sell notional"
-                    fill="hsl(350 82% 60%)"
-                    stackId="a"
-                    maxBarSize={32}
-                    isAnimationActive={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            ))}
-        </div>
+        {chartArea}
         <CardDetails id="heat-depth-skew-flow" lines={dsfDetails} className="mt-3" />
       </CardContent>
     </Card>

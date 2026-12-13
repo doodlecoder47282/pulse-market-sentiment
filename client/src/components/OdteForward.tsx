@@ -204,7 +204,8 @@ export default function OdteForward() {
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    setWrapW(el.getBoundingClientRect().width);
+    // The width comes from the observer's first report (it reports on observe), not from getBoundingClientRect: that
+    // made the browser restyle and lay out the whole page on every new map (1.2 s in 15 s at 390 px, CPU 4x slower).
     const ro = new ResizeObserver((es) => setWrapW(es[0].contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();

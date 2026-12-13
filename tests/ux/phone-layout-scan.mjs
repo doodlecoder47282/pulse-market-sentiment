@@ -1883,31 +1883,6 @@ async function heatProfile(p, cdp, ms) {
   return { forced, files: [...files.entries()].sort((a, c) => c[1] - a[1]).slice(0, 12).map(([f, us]) => `${f} ${Math.round(us / 1000)} ms`), top: out };
 }
 
-// Chrome's selector statistics (a trace with the blink.debug category): time and match attempts per selector.
-async function heatSelectorStats(p, ms) {
-  const br = p.context().browser();
-  await br.startTracing(p, { categories: ["disabled-by-default-blink.debug", "blink", "devtools.timeline"] });
-  await p.waitForTimeout(ms);
-  const buf = await br.stopTracing();
-  const tr = JSON.parse(buf.toString("utf8"));
-  const evs = Array.isArray(tr) ? tr : tr.traceEvents || [];
-  const by = new Map();
-  let recalcs = 0;
-  for (const e of evs) {
-    const st = e?.args?.selector_stats?.selector_timings;
-    if (!Array.isArray(st)) continue;
-    recalcs++;
-    for (const x of st) {
-      const k = x.selector || "?";
-      const o = by.get(k) || { us: 0, attempts: 0 };
-      o.us += Number(x["elapsed (us)"] ?? x.elapsed_us ?? x.elapsed ?? 0); o.attempts += Number(x.match_attempts ?? 0);
-      by.set(k, o);
-    }
-  }
-  const top = [...by.entries()].sort((a, c) => c[1].us - a[1].us).slice(0, 8).map(([selector, o]) => ({ selector, ms: Math.round(o.us / 1000), attempts: o.attempts }));
-  return { recalcs, top };
-}
-
 // Long tasks laid against the commits inside them: each task's time shared among the cards whose components rendered
 // in it, by how many rendered; a task with no commit in it is "no React commit" (timers, style and layout, paint).
 function heatAttribute(w) {
@@ -1958,6 +1933,16 @@ if (PARTS.has("E")) try {
     const okLt = openW.longTaskMs < HEAT_PERF.longTaskMs && openW.polls.heat >= 3;
     console.log(`${okLt ? "PASS" : "FAIL"} heatseeker in session at 390px, every section open (${opened} opened), long-task budget ${HEAT_PERF.longTaskMs} ms per ${HEAT_PERF.windowMs / 1000} s: ${heatLine(openW)}; tracker answered by ${seen.server ? `the server (${seen.server})` : ""}${seen.server && seen.fixture ? " and " : ""}${seen.fixture ? `the fixture (${seen.fixture})` : ""}`);
     if (!okLt) failed = true;
+    // The same, scrolled down to the live section (Depth · Skew · Flow and the tracker on screen).
+    await p.evaluate(() => { const el = document.querySelector('[data-card="heat-depth-skew-flow"]') || document.querySelector('[data-card="heat-tracker"]'); if (el) el.scrollIntoView({ block: "start" }); });
+    await p.waitForTimeout(6000);
+    const liveW = await heatWindow(p, cdp, polls, HEAT_PERF.windowMs);
+    const okLive = liveW.longTaskMs < HEAT_PERF.longTaskMs && liveW.polls.heat >= 3;
+    console.log(`${okLive ? "PASS" : "FAIL"} heatseeker in session at 390px, scrolled to the live section (Depth, Skew, Flow and the tracker on screen), long-task budget ${HEAT_PERF.longTaskMs} ms per ${HEAT_PERF.windowMs / 1000} s: ${heatLine(liveW)}`);
+    if (!okLive) failed = true;
+    heatPerfOut.live = { ...liveW, lt: undefined, commits: undefined };
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(3000);
     const clicks = [];
     for (let i = 0; i < HEAT_PERF.cycles; i++) {
       const go = await heatTabClick(p, "tradedesk");
@@ -1970,15 +1955,11 @@ if (PARTS.has("E")) try {
     const okC = worst < HEAT_PERF.clickMs;
     console.log(`${okC ? "PASS" : "FAIL"} heatseeker tab click to Trade Desk at 390px in session, every section open, under ${HEAT_PERF.clickMs} ms: ${clicks.map((c, i) => `#${i + 1} click ${c.go.clickMs ?? "failed"} ms, drawn ${c.go.shownMs} ms (back: click ${c.back.clickMs ?? "failed"} ms, drawn ${c.back.shownMs} ms)${c.go.error ? " " + c.go.error : ""}`).join("; ")}`);
     if (!okC) failed = true;
-    const prof = await heatProfile(p, cdp, 15000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
-    console.log(`heatseeker CPU profile, every section open, 15 s: ${prof.error ?? prof.files.join(", ")}`);
+    const prof = await heatProfile(p, cdp, 10000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
+    console.log(`heatseeker CPU profile, every section open, 10 s: ${prof.error ?? prof.files.join(", ")}`);
     for (const x of prof.top ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
     console.log("heatseeker forced style and layout, by caller:");
     for (const x of prof.forced ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
-    // Which style rules the time goes to: Chrome's selector statistics over 8 s of the open tab.
-    const sel = await heatSelectorStats(p, 8000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
-    console.log(`heatseeker selector cost, every section open, 8 s: ${sel.error ?? `${sel.recalcs} style recalculations with statistics`}`);
-    for (const x of sel.top ?? []) console.log(`  ${String(x.ms).padStart(6)} ms  ${String(x.attempts).padStart(9)} tries  ${x.selector.slice(0, 300)}`);
     heatPerfOut.closed = { ...closedW, lt: undefined, commits: undefined };
     heatPerfOut.open = { ...openW, lt: undefined, commits: undefined };
     heatPerfOut.clicks = clicks; heatPerfOut.toHeat = toHeat; heatPerfOut.closedClick = { go: c0, back: c0b }; heatPerfOut.profile = prof; heatPerfOut.tracker = seen;
@@ -1998,14 +1979,6 @@ if (PARTS.has("E")) try {
     console.log(`  hook page: ${heatLine(hw)}`);
     heatPerfOut.renders = rr;
     await closeCtx(h.ctx);
-    // Control (reported): the same open tab at the Solid glass preset (html[data-glass="solid"]: the glass rules off).
-    const sc = await heatPerfContext(offsetMs, { open: true, glass: "1" });
-    await heatTabClick(sc.p, "heatseeker");
-    await sc.p.waitForTimeout(10000);
-    const sw = await heatWindow(sc.p, sc.cdp, sc.polls, HEAT_PERF.windowMs);
-    console.log(`heatseeker in session at 390px, every section open, glass Solid (control), ${HEAT_PERF.windowMs / 1000} s: ${heatLine(sw)}`);
-    heatPerfOut.solid = { ...sw, lt: undefined, commits: undefined };
-    await closeCtx(sc.ctx);
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker in-session check stopped: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("E")) writeFileSync(`${OUT}/30-heatseeker-perf.json`, JSON.stringify(heatPerfOut, null, 1));
