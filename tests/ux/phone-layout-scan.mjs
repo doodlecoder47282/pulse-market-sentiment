@@ -58,6 +58,11 @@
 //                   control at least 44 px; then "Choose levels and limits" opens the picker (6 levels, 3 events, the limit,
 //                   the hours) and a Save on the read-only demo says "Not saved". 1232 px is measured for information.
 //                   SCAN_OUT/30-alerts-*.
+//   Part F (gate)   The Models Game plan (owner, 2026-12-13) on every view and in every state at 390 px (face at most
+//                   CARD_WORD_BUDGET words, the ladders part at most 20, no banned word, Copy for AI), the "Plans vs
+//                   outcome" scorecard with the sample at 390 and 1232 px (at most 40 words, marks drawn, Details with
+//                   every past week and Edit and Delete), and the paste box flow (type, read, confirm, the demo's
+//                   read-only refusal on save, Edit opening the form); SCAN_OUT/29-models-plan-*, -scorecard-*, -paste-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -76,8 +81,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,D,E").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "D", "E"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,D,E,F").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "D", "E", "F"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -2086,6 +2091,191 @@ if (PARTS.has("E")) try {
   }
 } catch (e) { failed = true; console.log("FAIL alerts sheet: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("E")) writeFileSync(`${OUT}/30-alerts.json`, JSON.stringify(alertRows, null, 1));
+// ── Part F: the Models Game plan, the plan scorecard and the paste box (owner, 2026-12-13) ──────────────────────
+// The Game plan card on each view (shared/gamePlan.ts) at 390 px with its Details closed: the face at most
+// CARD_WORD_BUDGET (40) words and the ladders part (data-word-budget="ladders") at most 20, in the sample server's
+// own reply for every view and in each state from the demo edition's fixed examples (/api/models/game-plan?demoState=),
+// passed in place of the card's reply; no banned word; Copy for AI holding the card. The "Plans vs outcome" card
+// (shared/planScorecard.ts) with the sample scorecard (/api/models/plan-scorecard?demoState=sample): at most 40 words
+// with the paste box closed, the latest week side by side with its marks drawn. The paste box: his example typed in,
+// "Read it" shows what was read in the app's words, "Save" answers the demo's read-only refusal, and Edit from the
+// Details opens the form with the plan's text. Screenshots: SCAN_OUT/29-models-plan-*, 29-models-scorecard-*,
+// 29-models-paste-*.
+const PLAN_BANNED = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|target|targets|bias|respect|respects)\b/i;
+const SPECTR_TEXT = `SPECTR SPX WEEKLY GAME PLAN · DEC 14–18
+Friday close 7,066 · VIX 23.25
+Bias: higher into Friday. Low most likely Monday near 7,023, high most likely Friday near 7,212.
+Hold: 7,023
+Target: 7,212
+Weekly close: 7,187 if 7,023 holds, 6,883 if it doesn't
+Breakout: weekly close above 7,195 opens 7,272
+Breakdown: daily close below 6,883 opens 6,821
+Upside: 7,098 → 7,128 → 7,171 → 7,212 → 7,238 → 7,272 → 7,300
+Downside: 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,775 → 6,752
+Expected range: 6,950–7,203 (50% odds) · 6,848–7,291 (25% odds)
+Friday opex: put wall 7,000 · call wall 7,400 · max pain 7,350
+Dealers are short this week. Hedging flows can speed up moves both ways, so respect the hold line.`;
+const planRows = {};
+async function planPage(vp, { view, planState = null, sample = false }) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  if (planState) await ctx.route((u) => u.pathname === "/api/models/game-plan" && !u.searchParams.has("demoState"), async (route, request) => {
+    const v = new URL(request.url()).searchParams.get("view") || view;
+    const r = await route.fetch({ url: `${base}/api/models/game-plan?view=${v}&demoState=${planState}` });
+    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+  });
+  if (sample) await ctx.route((u) => u.pathname === "/api/models/plan-scorecard" && !u.searchParams.has("demoState"), async (route, request) => {
+    const v = new URL(request.url()).searchParams.get("view") || view;
+    const r = await route.fetch({ url: `${base}/api/models/plan-scorecard?view=${v}&demoState=sample` });
+    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+  });
+  const p = await ctx.newPage();
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "models");
+  await p.locator(`[data-testid="btn-horizon-${view}"]`).first().click({ timeout: 15000 }).catch(() => {});
+  const card = p.locator('[data-testid="models-game-plan"]').first();
+  await card.waitFor({ timeout: 60000 });
+  await p.waitForFunction((v) => { const c = document.querySelector('[data-testid="models-game-plan"]'); return c && c.getAttribute("data-view") === v && !/^(loading)$/.test(c.getAttribute("data-state") || ""); }, view, { timeout: 90000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  return { ctx, p, card };
+}
+async function cardWords(p, testid) {
+  return p.evaluate((tid) => {
+    const c = document.querySelector(`[data-testid="${tid}"]`);
+    if (!c) return null;
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const face = [], ladders = [];
+    const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !n.textContent.trim()) continue;
+      if (el.closest('svg, canvas, script, style, [aria-hidden="true"]')) continue;
+      if (!shown(el)) continue;
+      (el.closest('[data-word-budget="ladders"]') ? ladders : face).push(n.textContent);
+    }
+    return {
+      face: face.join(" ").replace(/\s+/g, " ").trim(), ladders: ladders.join(" ").replace(/\s+/g, " ").trim(),
+      state: c.getAttribute("data-state"), view: c.getAttribute("data-view"), fixture: c.getAttribute("data-fixture"),
+      detailsOpen: c.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length, hasDetails: c.querySelectorAll('[data-testid^="card-details-toggle-"]').length,
+      marks: c.querySelectorAll("svg[data-mark]").length, overflowX: document.documentElement.scrollWidth - innerWidth,
+    };
+  }, testid);
+}
+async function copyForAi(p) {
+  const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
+  if (!(await btn.count().catch(() => 0))) return null;
+  await btn.click({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  return p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-models"]'); return el ? { text: el.getAttribute("data-ai-copied"), path: el.getAttribute("data-ai-path") } : null; }).catch(() => null);
+}
+const PLAN_CASES = [
+  ...["daily", "weekly", "monthly", "quarterly"].map((view) => ({ view, planState: null, widths: [390] })),
+  ...["ok", "partial", "last_session", "closed", "stale", "not_read"].map((s) => ({ view: "weekly", planState: s, widths: s === "ok" ? [390, 1232] : [390] })),
+  { view: "daily", planState: "last_session", widths: [390] },
+];
+if (PARTS.has("F")) for (const c of PLAN_CASES) for (const width of c.widths) {
+  const label = `models game plan at ${width}px (${c.view}, ${c.planState ?? "sample"})`;
+  try {
+    const { ctx, p, card } = await planPage({ width, height: width < 768 ? 844 : 900 }, { view: c.view, planState: c.planState });
+    const m = await cardWords(p, "models-game-plan");
+    const fw = wordCount(m.face), lw = wordCount(m.ladders);
+    const want = c.planState ?? null;
+    const ok = m && fw <= CARD_WORD_BUDGET && lw <= 20 && m.detailsOpen === 0 && m.hasDetails >= 1 && m.overflowX <= 0 && m.view === c.view && (want == null || m.state === want) && !PLAN_BANNED.test(`${m.face} ${m.ladders}`);
+    await shoot(p, card, `${OUT}/29-models-plan-${c.view}-${c.planState ?? "sample"}-${width}.png`).catch(() => {});
+    planRows[`${width}-${c.view}-${c.planState ?? "sample"}`] = { ...m, words: fw, ladderWords: lw };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: face ${fw} words (headroom ${CARD_WORD_BUDGET - fw}), ladders ${lw} words, state ${m.state}${want ? ` (want ${want})` : ""}, view ${m.view}, Details open ${m.detailsOpen}, overflowX ${m.overflowX}`);
+    console.log(`  ${m.face.slice(0, 420)}`);
+    console.log(`  ladders: ${m.ladders.slice(0, 200)}`);
+    if (!ok) failed = true;
+    if (width === 390 && c.view === "weekly" && c.planState === "ok") {
+      const copy = await copyForAi(p);
+      const t = copy?.text || "";
+      // Only the Game plan's own section is checked for the house words (the tab's other cards are not this card).
+      const sec = (t.split(/\n(?=## )/).find((x) => x.startsWith("## Game plan (Week)")) || "");
+      const okC = sec.length > 0 && /Odds bands, option-priced/.test(sec) && /No conditional close/.test(sec) && !PLAN_BANNED.test(sec) && (copy?.path === "clipboard" || copy?.path === "copy-command");
+      console.log(`${okC ? "PASS" : "FAIL"} models game plan Copy for AI at 390px: ${t.length} characters, copied by ${copy?.path ?? "nothing"}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/29-models-plan-ai-context.txt`, t);
+    }
+    await ctx.close();
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+// The scorecard, the sample: the latest week side by side.
+if (PARTS.has("F")) for (const width of [390, 1232]) {
+  const label = `models plan scorecard at ${width}px (sample)`;
+  try {
+    const { ctx, p } = await planPage({ width, height: width < 768 ? 844 : 900 }, { view: "weekly", planState: "ok", sample: true });
+    const card = p.locator('[data-testid="models-plan-scorecard"]').first();
+    await card.waitFor({ timeout: 60000 });
+    await p.waitForFunction(() => { const c = document.querySelector('[data-testid="models-plan-scorecard"]'); return c && c.getAttribute("data-fixture") === "sample"; }, null, { timeout: 45000 }).catch(() => {});
+    const m = await cardWords(p, "models-plan-scorecard");
+    const w = wordCount(m.face);
+    const names = await p.locator('[data-testid="scorecard-name"]').allInnerTexts().catch(() => []);
+    const ok = w <= CARD_WORD_BUDGET && m.detailsOpen === 0 && m.hasDetails >= 1 && m.overflowX <= 0 && m.marks >= 4 && names.join(",").toUpperCase() === "OURS,SPECTR" && /Hold held, all weeks: \d+\/\d+ · \d+\/\d+/.test(m.face) && !PLAN_BANNED.test(m.face);
+    await shoot(p, card, `${OUT}/29-models-scorecard-${width}.png`).catch(() => {});
+    planRows[`${width}-scorecard`] = { ...m, words: w, names };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${w} words (headroom ${CARD_WORD_BUDGET - w}), columns ${names.join(" | ")}, marks drawn ${m.marks}, Details open ${m.detailsOpen}, overflowX ${m.overflowX}`);
+    console.log(`  ${m.face.slice(0, 420)}`);
+    if (!ok) failed = true;
+    if (width === 390) {
+      // The Details: every past week and the pasted plans with Edit and Delete.
+      await p.locator('[data-testid="card-details-toggle-models-plan-scorecard-weekly"]').click({ timeout: 5000 });
+      await p.waitForTimeout(500);
+      const det = await p.evaluate(() => {
+        const d = document.querySelector('[data-testid="card-details-body-models-plan-scorecard-weekly"]');
+        return { text: d ? (d.textContent || "").replace(/\s+/g, " ") : "", edits: document.querySelectorAll('[data-testid^="outside-plan-edit-"]').length, deletes: document.querySelectorAll('[data-testid^="outside-plan-delete-"]').length };
+      });
+      await shoot(p, card, `${OUT}/29-models-scorecard-details-390.png`).catch(() => {});
+      const okD = /Week of Dec 7–11, 2026: high/.test(det.text) && det.edits >= 1 && det.deletes >= 1 && !PLAN_BANNED.test(det.text) && !/respect the hold line/.test(det.text);
+      console.log(`${okD ? "PASS" : "FAIL"} models plan scorecard Details at 390px: ${det.text.length} characters, ${det.edits} Edit and ${det.deletes} Delete buttons`);
+      if (!okD) failed = true;
+      // Edit opens the form with the plan's own text.
+      await p.locator('[data-testid^="outside-plan-edit-"]').first().click({ timeout: 5000 });
+      const ta = p.locator('[data-testid="outside-plan-text"]').first();
+      await ta.waitFor({ timeout: 10000 });
+      const val = await ta.inputValue();
+      const src = await p.locator('[data-testid="outside-plan-source"]').first().inputValue();
+      const okE = /Hold: 7,023/.test(val) && src === "SPECTR";
+      console.log(`${okE ? "PASS" : "FAIL"} models outside plan edit at 390px: the form opened with ${val.length} characters of text, source ${src}`);
+      if (!okE) failed = true;
+      await p.locator('[data-testid="outside-plan-cancel"]').click({ timeout: 5000 }).catch(() => {});
+    }
+    await ctx.close();
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+}
+// The paste box: type, read, confirm, save (the demo refuses the save: read-only).
+if (PARTS.has("F")) try {
+  const label = "models outside plan paste at 390px";
+  const { ctx, p } = await planPage({ width: 390, height: 844 }, { view: "weekly" });
+  const card = p.locator('[data-testid="models-plan-scorecard"]').first();
+  await card.waitFor({ timeout: 60000 });
+  await p.locator('[data-testid="outside-plan-open"]').click({ timeout: 10000 });
+  await p.locator('[data-testid="outside-plan-source"]').fill("SPECTR");
+  await p.locator('[data-testid="outside-plan-text"]').fill(SPECTR_TEXT);
+  await shoot(p, card, `${OUT}/29-models-paste-1-typed-390.png`).catch(() => {});
+  await p.locator('[data-testid="outside-plan-read"]').click({ timeout: 5000 });
+  const parsed = p.locator('[data-testid="outside-plan-parsed"]').first();
+  await parsed.waitFor({ timeout: 20000 });
+  const lines = await parsed.locator("li").allInnerTexts();
+  const head = await parsed.locator("p").first().innerText();
+  const okRead = (await parsed.getAttribute("data-ok")) === "1" && lines.includes("Hold line 7,023") && lines.includes("Range 6,950 to 7,203 (stated odds 50%)") && lines.includes("Breakout 7,195 (weekly close), next 7,272") && /week of Dec 14–18, 2026/.test(head) && !lines.some((l) => PLAN_BANNED.test(l));
+  await shoot(p, card, `${OUT}/29-models-paste-2-read-390.png`).catch(() => {});
+  console.log(`${okRead ? "PASS" : "FAIL"} ${label}: read ${lines.length} lines (${head}); ${lines.slice(0, 6).join(" | ")}`);
+  if (!okRead) failed = true;
+  await p.locator('[data-testid="outside-plan-save"]').click({ timeout: 5000 });
+  const msg = p.locator('[data-testid="outside-plan-message"]').first();
+  await msg.waitFor({ timeout: 15000 });
+  const said = await msg.innerText();
+  const okSave = /^Not saved: .*read-only demo/i.test(said);
+  await shoot(p, card, `${OUT}/29-models-paste-3-save-390.png`).catch(() => {});
+  console.log(`${okSave ? "PASS" : "FAIL"} models outside plan save at 390px (demo refuses writes): "${said}"`);
+  if (!okSave) failed = true;
+  const ow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  console.log(`${ow <= 0 ? "PASS" : "FAIL"} models outside plan form inside the screen at 390px: overflowX ${ow}`);
+  if (ow > 0) failed = true;
+  await ctx.close();
+} catch (e) { failed = true; console.log("FAIL models outside plan paste at 390px: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.stringify(planRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
