@@ -1589,6 +1589,15 @@ jobs:
           # the collapsed and hidden cards, and Add to a board onto a Workspace board; each prints one line.
           for w in 390 1024 1920; do for l in "customize models at ${w}px:" "customize models keeps card state at ${w}px:" "customize models copy for AI at ${w}px:" "customize models add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done; done
+          # Review of #374: a card with a cover of its own (the Model record) on a board says its own cover.
+          grep -q "customize models own-cover card on a board at 1024px:" "$SCAN_LOG" || { echo "FAIL customize models own-cover card on a board at 1024px: did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,W6,*)
+          # The Models week board and its share image (Part W6) at 390, 1024 and 1920 px: the cards and where they sit, the
+          # word budget, odds with their n, Copy image read back from the canvas, Customize with the week cards; each
+          # prints one line.
+          for w in 390 1024 1920; do for l in "models week board at ${w}px:" "models week image at ${w}px:" "models week customize at ${w}px:"; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done ;; esac
           case ",$SCAN_PARTS," in *,I,*)
           # The price chart's overlays and the flow row menus (Part I, HMDI-4): the Chart tab and a Workspace board at 390

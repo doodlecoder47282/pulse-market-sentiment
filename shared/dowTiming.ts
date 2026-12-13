@@ -263,3 +263,37 @@ export function timingLine(r: TimingResult | null, why: string | null = null): {
   const face = `Weekly ${c.extreme} most often ${DAY_SHORT[c.day ?? 0]}: ${pc(c.checkShare)} vs ${pc(c.checkShuffled)} chance (n=${c.nCheck}, ${pWords(Math.max(c.checkPU ?? 1, c.checkPS ?? 1))})`;
   return { show: true, face, detail: `Day-of-week timing (n=${r.weeks} weeks: ${span}): in ${c.groupName}, the week's ${c.extreme} fell on ${DAY[c.day ?? 0]} in ${pc(c.checkShare)} of the last ${c.nCheck} weeks against ${pc(c.checkUniform)} uniform and ${pc(c.checkShuffled)} shuffled-order chance (${pWords(c.checkPU)} and ${pWords(c.checkPS)}); first two thirds ${pc(c.fitShare)} of ${c.nFit}. A count of what happened, not a forecast. Every week: ${ref}.` };
 }
+
+// ── The plain count by weekday (the Models week board, shared/weekBoard.ts) ───────────────────
+
+/**
+ * How many of the weeks put the week's high, and its low, on each weekday, with the shuffled-order chance beside each
+ * share. A count of what happened over the same weeks the test above reads; it adds no test of its own and is never a
+ * forecast. Index 1 (Monday) to 5 (Friday); index 0 is unused.
+ */
+export interface DayTable {
+  weeks: number;
+  firstWeek: string | null;
+  lastWeek: string | null;
+  highCount: number[]; lowCount: number[];
+  highShare: number[]; lowShare: number[];
+  /** The mean share of all orders of each week's days that put the extreme on that weekday. */
+  highChance: number[]; lowChance: number[];
+}
+
+export function dayTable(weeks: readonly TimingWeek[]): DayTable {
+  const ws = weeks.slice().sort((a, b) => (a.monday < b.monday ? -1 : 1));
+  const zero = () => [0, 0, 0, 0, 0, 0];
+  const highCount = zero(), lowCount = zero(), hc = zero(), lc = zero();
+  for (const w of ws) {
+    if (w.highDay >= 1 && w.highDay <= 5) highCount[w.highDay]++;
+    if (w.lowDay >= 1 && w.lowDay <= 5) lowCount[w.lowDay]++;
+    for (let d = 1; d <= 5; d++) { hc[d] += w.shuffledHigh[d] ?? 0; lc[d] += w.shuffledLow[d] ?? 0; }
+  }
+  const n = ws.length;
+  const share = (xs: number[]) => xs.map((x) => (n ? x / n : 0));
+  return {
+    weeks: n, firstWeek: ws[0]?.monday ?? null, lastWeek: ws[n - 1]?.monday ?? null,
+    highCount, lowCount, highShare: share(highCount), lowShare: share(lowCount), highChance: share(hc), lowChance: share(lc),
+  };
+}

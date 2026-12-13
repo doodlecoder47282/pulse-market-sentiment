@@ -1448,6 +1448,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(500).json({ message: e?.message ?? "Failed to build the game plan" });
     }
   });
+  // The week board (server/weekBoard.ts, shared/weekBoard.ts): the cards beside and under the model on the Week view
+  // and the share image's content, assembled from what the desk already computes. Each part says when it was not read.
+  app.get("/api/models/week-board", async (_req, res) => {
+    try {
+      const { getWeekBoard } = await import("./weekBoard");
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await getWeekBoard());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to build the week board" });
+    }
+  });
   // The plan scorecard (server/gamePlan.ts, shared/planScorecard.ts): ours beside every pasted plan, graded by the
   // same rules once each window has closed. ?demoState=sample (demo edition only): the sample scorecard.
   app.get("/api/models/plan-scorecard", async (req, res) => {

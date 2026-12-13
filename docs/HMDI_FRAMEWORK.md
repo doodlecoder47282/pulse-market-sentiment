@@ -241,7 +241,9 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
   - `W3`: Customize on the Chart tab (HMDI-3 part 2), measured against the base build at 390, 1024 and 1920 px.
   - `W4`: the wide widths.
   - `W5`: Customize on the Models tab (HMDI-3 part 3), measured against the base build at 390, 1024 and 1920 px with
-    no px of difference allowed.
+    under 0.5 px of difference allowed for each section, and for the whole span from the first section to the last.
+  - `W6`: the Models week board (the week cards beside and under the model on the Week view) and its share image, at
+    390, 1024 and 1920 px.
 - **Nav.** The new tab is added to `TabKey` in `TickerContext.tsx` (and the duplicate "cosmos" there is removed),
   and to `TABS` and `TAB_ROOTS`.
 - **CI time.** Pull requests scan 390, 1024 and 1920 px. The full seven widths run on main and on HMDI-5.

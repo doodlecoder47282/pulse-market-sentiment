@@ -29,7 +29,7 @@ import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_MM_MATRIX, readModel, readVixTerm } from "@shared/plainReads";
 import { ONE_ODDS_NOTE, closeOdds } from "@shared/scenarioRegions";
 import { labelNudges } from "@shared/chartLabels";
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RegimeChip } from "@/components/RegimeChip";
 import {
@@ -60,7 +60,9 @@ import { LEAD_SKIP_KINDS } from "@shared/modelLead";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
-import WidgetStack from "@/components/WidgetStack";
+import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
+import WeekImageButton from "@/components/models/WeekImageButton";
+import { WEEK_CARDS, type WeekCard } from "@shared/weekBoard";
 import { useWidgetLayout } from "@/components/widgetLayoutStore";
 import { MODELS_CARDS, ModelsCardShell, ModelsDataProvider, tapeShown, useIntradayTape, useModels, type ModelsCard } from "@/components/models/modelsData";
 import type { PanelProps } from "@/workspace/registry";
@@ -2354,7 +2356,46 @@ const MODELS_AI_CARDS: Record<ModelsCard, string> = {
   "models-longer": "Longer range (the 10-session range and the monthly and quarterly levels)",
   "models-chain-audit": "Full chain audit (exposure by strike, skew, term structure and volatility premium)",
 };
-const DEFAULTS: string[] = [...MODELS_CARDS];
+/** The week board's cards for the copied text when hidden or collapsed (shared/weekBoard.ts; drawn on the Week view). */
+const WEEK_AI_CARDS: Record<WeekCard, string> = {
+  "models-week-vix": "VIX strip (the VIX's last 30 daily closes; Week view)",
+  "models-week-trend": "Trend by timeframe (week, day, 60 and 15 minutes; Week view)",
+  "models-week-levels": "Week levels and odds (the week's levels with option-priced odds of the close; Week view)",
+  "models-week-range": "Week range (where 50%, 75% and 90% of closes are priced; Week view)",
+  "models-week-expiries": "This week's expiries (call wall, put wall and max pain for each day; Week view)",
+  "models-week-dayodds": "Week low and high day odds (which weekday held past weeks' low and high, with n; Week view)",
+  "models-week-days": "Day by day (one card per weekday; Week view)",
+};
+const AI_CARDS: Record<string, string> = { ...MODELS_AI_CARDS, ...WEEK_AI_CARDS };
+// The tab's order: the nine cards as always, with the week board after the model view (the VIX strip under it, the
+// side cards beside it from 1024 px, the day cards beneath). On every view but the Week view the week cards draw
+// nothing, so the tab is as it was.
+const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS] : [id]));
+
+/**
+ * The model view with the week board around it (a WidgetStack frame): the model and the VIX strip in the main column,
+ * the week's side cards in a right-hand column from 1024 px on the Week view, one column under it on a phone. On any
+ * other view the frame is two plain blocks and the side one is empty, so nothing moves. The same elements in every
+ * mode, so Customize and a view change never draw a card again.
+ */
+const WEEK_MAIN: readonly string[] = ["models-view", "models-week-vix"];
+function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }) {
+  const { horizon, symbol, years } = useModels();
+  const week = horizon === "weekly" && symbol === "^GSPC" && !years;
+  const main = rows.filter((r) => r.ids.some((id) => WEEK_MAIN.includes(id)));
+  const side = rows.filter((r) => !main.includes(r));
+  const beside = week && main.length > 0 && side.length > 0;
+  return (
+    <div data-testid="models-week-frame" data-week={week ? "1" : "0"} className={beside ? "grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start" : undefined}>
+      <div className="min-w-0 space-y-3" data-week-col="main">{main.map((r) => r.node)}</div>
+      {/* Off the Week view the side cards draw nothing; while customizing there, their control rows sit under the model. */}
+      <div className={`min-w-0 space-y-3${beside ? "" : " [&>[data-widget]:not([hidden]):first-child]:mt-3"}`} data-week-col="side">{side.map((r) => r.node)}</div>
+    </div>
+  );
+}
+const FRAMES: StackFrameView[] = [
+  { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days")], render: ({ rows }) => <WeekFrame rows={rows} /> },
+];
 
 /** The tab's head: the rotation chip and Copy for AI, the control bar and the build's state, above the cards. */
 function ModelsHead() {
@@ -2385,7 +2426,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
   // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
   const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
   // A card hidden or collapsed in Customize is said so in the copied text; every card drawn adds its own live read.
-  const expected = useMemo(() => Object.entries(MODELS_AI_CARDS).flatMap(([id, title]) => (
+  const expected = useMemo(() => Object.entries(AI_CARDS).flatMap(([id, title]) => (
     !layout.order.includes(id) ? (DEFAULTS.includes(id) ? [{ id: `stack:${id}`, title, why: "hidden in Customize on this tab" }] : [])
       : layout.collapsed.includes(id) ? [{ id: `stack:${id}`, title, why: "collapsed to its header in Customize on this tab" }] : []
   )), [layout]);
@@ -2393,7 +2434,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} bare spacing="space-y-3" head={<ModelsHead />} onEditingChange={onCustomizingChange} />
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} onEditingChange={onCustomizingChange} />
         </div>
       </ModelsDataProvider>
     </AiContextProvider>

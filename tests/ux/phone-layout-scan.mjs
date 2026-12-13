@@ -111,12 +111,22 @@
 //                   collapsed Contract chart onto its contract and says when Net premium is hidden. SCAN_OUT/35-customize-chart-*.
 //   Part W5 (gate)  Customize on the Models tab (HMDI-3 part 3) at 390, 1024 and 1920 px (W4 is kept for the wide widths):
 //                   the default measured against the base build as W3 does, once every card has loaded and the sizes hold
-//                   still, with 0 px of difference allowed; the Week view, an opened section and the chain audit's tables
+//                   still, with under 0.5 px of difference allowed for each (and for the whole span from the first section
+//                   to the last); the Week view, an opened section and the chain audit's tables
 //                   kept over a Customize round trip, with the same card elements; move, collapse (the Game plan not
 //                   mounted, and its read not asked on a view change), hide and reset; "demo: not saved"; the stack's
 //                   controls 44 px under 1024 px and 13 px text from 1024 px; no sideways scroll; Copy for AI naming the
 //                   collapsed and the hidden card; Add to a board onto a Workspace board, drawn there and saying it covers
-//                   the S&P 500 only. SCAN_OUT/36-customize-models-*.
+//                   the S&P 500 only (and a card with a cover of its own, the Model record, saying its own). SCAN_OUT/36-customize-models-*.
+//   Part W6 (gate)  The Models week board and its share image (owner, 2026-12-13) at 390, 1024 and 1920 px on the Week view:
+//                   the seven week cards drawn; the side cards in a column beside the model from 1024 px and stacked under
+//                   it at 390 px, the VIX strip under the model, the day cards beneath (one row from 1024 px); no sideways
+//                   scroll; no starved text; every face at most 40 words; every odds figure backed (counted with n=, or
+//                   option-priced with its expiry's full date); no banned word on the cards, in their Copy for AI blocks
+//                   or in the image's text; "Copy image" makes a 4000 by 2600 px PNG (2000 by 1300 at 2x) with drawn
+//                   pixels and no text under 22 px, and says which way it was handed over; move, collapse, hide and reset
+//                   with the week cards, Customize keeping the cards mounted; the Today view draws no week card.
+//                   SCAN_OUT/36-models-week-<width>.png, 36-models-week-image-<width>.png, 36-models-week.json.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -152,8 +162,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,H,I").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "H", "I"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,H,I").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "H", "I"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -5020,8 +5030,8 @@ if (PARTS.has("W3")) writeFileSync(`${OUT}/35-customize-chart.json`, JSON.string
 // The Models tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:
 //   1. the default as before: the card order; the tab's sections measured against the base build (BASE_DEMO, origin/main)
 //      at the same width once every card has loaded and the sizes hold still, as Part W3 does: each section's left and
-//      width, its gap to the section before and the structural sections' heights, with no difference allowed (0 px);
-//      no sideways scroll;
+//      width, its gap to the section before and the structural sections' heights, and the whole span from the first
+//      section's top to the last one's, each with under 0.5 px of difference allowed; no sideways scroll;
 //   2. state kept over a Customize round trip: the Week view, the record section opened, the chain audit's tables opened,
 //      and the same card elements after Customize on and Done;
 //   3. Customize: the tab swipe off; move, collapse (the Game plan not mounted anywhere, and its read not asked when the
@@ -5031,9 +5041,12 @@ if (PARTS.has("W3")) writeFileSync(`${OUT}/35-customize-chart.json`, JSON.string
 //   4. Copy for AI after Done: the cards drawn read live, the collapsed Game plan and the hidden chain audit named under
 //      "Not read on this screen", no read of the collapsed card copied;
 //   5. Add to a board: a Models card onto a Workspace board (a new one, Confluence, Flow), opened there, drawn, and saying
-//      it covers the S&P 500 only and does not follow the board ticker.
+//      it covers the S&P 500 only and does not follow the board ticker; and the Model record, a card with a cover of its
+//      own, saying its own (SPX) there.
 // SCAN_OUT/36-customize-models-*.
-const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+// The week board's cards (shared/weekBoard.ts WEEK_CARDS) sit after the model view; on the Today view they draw nothing.
+const W6_CARDS = ["models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-days"];
+const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS, "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
 // The tab's sections in reading order (the base build has no stack). "^" measures the element's parent (the control bar
 // holds the Refresh button and has no id of its own). Structural: its height is compared too (the others hold live words).
 const W5_ANCHORS = [
@@ -5092,8 +5105,9 @@ async function w5Open(vp, url, setup = null) {
   }
   return { ctx, p };
 }
-// The head's sections against the base build's (W3's measure, w3Compare), with no px of difference allowed: each
-// difference is taken on the unrounded boxes and must round to 0 px.
+// The head's sections against the base build's (W3's measure, w3Compare), with under 0.5 px of difference allowed for
+// each: every difference is taken on the unrounded boxes. The whole span (the last section's top less the first one's)
+// is held to the same 0.5 px, so small differences cannot add up down the tab.
 function w5Compare(h, bs) {
   const diffs = [];
   let max = 0;
@@ -5115,9 +5129,17 @@ function w5Compare(h, bs) {
     }
     ph = x; pb = y;
   }
+  // The whole span, first section drawn on both to the last one drawn on both.
+  const both = W5_ANCHORS.map(([k]) => k).filter((k) => h[k] && bs[k]);
+  let span = null;
+  if (both.length >= 2) {
+    const a = both[0], z = both[both.length - 1];
+    span = (h[z].top - h[a].top) - (bs[z].top - bs[a].top);
+    if (!(Math.abs(span) < 0.5)) diffs.push(`span ${a} to ${z}: ${f(bs[z].top - bs[a].top)} before, ${f(h[z].top - h[a].top)} now`);
+  }
   // Not compared (the Customize row sits above the tab, as on the Chart tab): how far the whole tab moved down.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
-  return { diffs, max, shift };
+  return { diffs, max, shift, span: span == null ? null : f(span) };
 }
 async function w5Copy(p) {
   const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
@@ -5287,7 +5309,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0 && done.overflowX <= 0;
     Object.assign(row, { keep: { kept, bad: keepBad }, moved, sameOrder, collapsed: { planCards, planReads, scoreReads }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
     w5Rows[`models-${width}`] = row;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build, largest ${cmp.max} px, the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build (under 0.5 px each allowed), largest ${cmp.max} px, whole span ${cmp.span} px, the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
     for (const x of cmp.diffs) console.log(`  differs: ${x}`);
     if (before) for (const [k] of W5_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(8)} before ${y ? `${y.left}+${y.width} x ${y.height}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height}` : "missing"}`); }
     for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
@@ -5299,10 +5321,12 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
 }
 
 // Add to a board: a Models card onto a Workspace board, opened there, drawn, and saying it covers the S&P 500 only.
-const W5_DRAWN = { "models-game-plan": '[data-testid="models-game-plan"]', "models-view": '[data-testid="batcave-model-view"]', "models-scorecard": '[data-testid="models-plan-scorecard"]' };
-for (const [width, key, pick, want] of [[390, "models-game-plan", "widget-board-new", null], [1024, "models-view", "widget-board-pick-preset-confluence", "preset-confluence"], [1920, "models-scorecard", "widget-board-pick-preset-flow", "preset-flow"]]) {
+const W5_DRAWN = { "models-game-plan": '[data-testid="models-game-plan"]', "models-view": '[data-testid="batcave-model-view"]', "models-scorecard": '[data-testid="models-plan-scorecard"]', "models-record": '[data-testid="quick-details-models-record"]' };
+// The last case is a card with a cover of its own (review of #374): the Model record has no index switch, so its line
+// says SPX, not "picks its own index".
+for (const [width, key, pick, want, own] of [[390, "models-game-plan", "widget-board-new", null], [1024, "models-view", "widget-board-pick-preset-confluence", "preset-confluence"], [1920, "models-scorecard", "widget-board-pick-preset-flow", "preset-flow"], [1024, "models-record", "widget-board-new", null, true]]) {
   if (!PARTS.has("W5")) break;
-  const label = `customize models add to a board at ${width}px`;
+  const label = own ? `customize models own-cover card on a board at ${width}px` : `customize models add to a board at ${width}px`;
   let ctx;
   try {
     const o = await w5Open({ width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 }, base);
@@ -5319,7 +5343,7 @@ for (const [width, key, pick, want] of [[390, "models-game-plan", "widget-board-
     await res.waitFor({ timeout: 10000 });
     const resText = ((await res.textContent()) || "").replace(/\s+/g, " ").trim();
     const resOk = (await res.getAttribute("data-ok")) === "1";
-    await shoot(p, p.locator(`[data-testid="widget-controls-${key}"]`).first(), `${OUT}/36-customize-models-board-${width}.png`).catch(() => {});
+    await shoot(p, p.locator(`[data-testid="widget-controls-${key}"]`).first(), `${OUT}/36-customize-models-board-${width}${own ? "-own" : ""}.png`).catch(() => {});
     await w2Click(p, "widget-board-open");
     await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
     await p.waitForTimeout(1500);
@@ -5332,13 +5356,13 @@ for (const [width, key, pick, want] of [[390, "models-game-plan", "widget-board-
       const panels = document.querySelectorAll(`[data-testid="ws-panel"][data-panel-key="${key}"]`);
       return { board: root?.getAttribute("data-board-id") ?? null, has: panels.length, overflowX: document.documentElement.scrollWidth - innerWidth };
     }, key);
-    await shoot(p, panel, `${OUT}/36-customize-models-board-${width}-workspace.png`).catch(() => {});
+    await shoot(p, panel, `${OUT}/36-customize-models-board-${width}${own ? "-own" : ""}-workspace.png`).catch(() => {});
     const boardOk = want ? ws.board === want : /^b[0-9a-z]+/.test(ws.board || "") && !/^preset-/.test(ws.board || "");
     const small = width < 1024 ? menu.small : [];
     const bannedM = WS_BANNED.test(`${menuText} ${resText} ${scope}`);
-    const scopeOk = /^The Models tab covers the S&P 500 only \(.+\)\. It does not follow the board ticker\.$/.test(scope) && wordCount(scope) <= CARD_WORD_BUDGET;
+    const scopeOk = (own ? scope === "The Models tab covers the S&P 500 only (SPX). It does not follow the board ticker." : /^The Models tab covers the S&P 500 only \(.+\)\. It does not follow the board ticker\.$/.test(scope)) && wordCount(scope) <= CARD_WORD_BUDGET;
     const ok = resOk && /demo: boards are not saved/i.test(resText) && boardOk && ws.has >= 1 && drawn && scopeOk && small.length === 0 && !bannedM && ws.overflowX <= 0;
-    w5Rows[`board-${width}`] = { key, resText, ws, drawn, scope, small, menuWords: wordCount(menuText), resultWords: wordCount(resText), ok };
+    w5Rows[own ? `board-${width}-own` : `board-${width}`] = { key, resText, ws, drawn, scope, small, menuWords: wordCount(menuText), resultWords: wordCount(resText), ok };
     console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${key}: "${resText}" (${wordCount(resText)} words; menu ${wordCount(menuText)} words), the Workspace opened on ${ws.board} with ${ws.has} ${key} panel(s), drawn there ${drawn}, its line "${scope}" (${wordCount(scope)} words), controls under 44 px ${small.length}, banned ${bannedM}, overflowX ${ws.overflowX}`);
     for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
     if (!ok) failed = true;
@@ -5346,6 +5370,247 @@ for (const [width, key, pick, want] of [[390, "models-game-plan", "widget-board-
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 if (PARTS.has("W5")) writeFileSync(`${OUT}/36-customize-models.json`, JSON.stringify(w5Rows, null, 1));
+
+// ── Part W6: the Models week board and its share image (owner, Sunday, December 13, 2026) ────────────────────────
+// On the sample edition's Week view at 390, 1024 and 1920 px (shared/weekBoard.ts, models/WeekBoardCards.tsx,
+// lib/weekBoardImage.ts). Three lines per width, each grepped by the workflow:
+//   "models week board at <w>px"      the seven cards drawn; the side column beside the model from 1024 px, stacked under it
+//                                     at 390 px; the VIX strip under the model; the day cards beneath, in one row from 1024 px;
+//                                     no sideways scroll; no starved text that wraps or clips; each face at most 40 words;
+//                                     every odds figure backed (n=, or option-priced with the expiry's full date); no banned
+//                                     word; Copy for AI holding each card's block; the Today view draws no week card.
+//   "models week image at <w>px"      Copy image: the status line says which way it went; the canvas is 4000 by 2600 px
+//                                     with drawn pixels; no text under 22 px; no banned word in the text drawn; the title's
+//                                     full dates with the year, the Eastern as-of time, the mark and the notice are on it.
+//   "models week customize at <w>px"  Customize keeps the cards mounted; move, collapse (not mounted), hide (offered again)
+//                                     and reset with the week cards; controls 44 px under 1024 px.
+const w6Rows = {};
+const W6_SAID = ["Image copied", "Image ready to share", "Image saved"];
+// Runs in the page: the board as drawn.
+function w6Measure(cards) {
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+  const box = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) }; };
+  const words = (root) => {
+    const out = [];
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !n.textContent.trim() || el.closest('svg, canvas, script, style, [aria-hidden="true"]') || !shown(el)) continue;
+      out.push(n.textContent);
+    }
+    return out.join(" ").replace(/\s+/g, " ").trim();
+  };
+  const drawn = {};
+  for (const id of cards) { const el = document.querySelector(`[data-testid="${id}"][data-week-card]`); drawn[id] = el ? el.getAttribute("data-state") : null; }
+  const faces = Array.from(document.querySelectorAll("[data-week-face]")).map((el) => ({
+    id: el.getAttribute("data-week-face"), text: words(el), basis: el.getAttribute("data-odds-basis"), n: el.getAttribute("data-odds-n"), odds: el.querySelectorAll('[data-odds="1"]').length,
+  }));
+  // Every odds figure sits in a face that says how it is backed.
+  const loose = Array.from(document.querySelectorAll('[data-week-card] [data-odds="1"]')).filter((el) => !el.closest("[data-week-face][data-odds-basis]")).length;
+  const texts = [];
+  for (const root of Array.from(document.querySelectorAll("[data-week-card]"))) for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    if (el.ownerSVGElement || el.tagName === "svg") continue;
+    const nodes = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!nodes.length || !shown(el)) continue;
+    const tops = new Set();
+    for (const n of nodes) { const range = document.createRange(); range.selectNodeContents(n); for (const r of Array.from(range.getClientRects())) if (r.width > 1 && r.height > 1) tops.add(Math.round(r.top)); }
+    texts.push({ text: nodes.map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim(), width: el.getBoundingClientRect().width, lines: tops.size, clipped: el.scrollWidth > el.clientWidth + 1 });
+  }
+  const dayTops = Array.from(document.querySelectorAll('[data-testid="week-day-card"]')).map((el) => Math.round(el.getBoundingClientRect().top + scrollY));
+  const frame = document.querySelector('[data-testid="models-week-frame"]');
+  return {
+    drawn, faces, loose, texts, dayTops,
+    week: frame?.getAttribute("data-week") ?? null,
+    sideHeight: Math.round(frame?.querySelector('[data-week-col="side"]')?.getBoundingClientRect().height ?? -1),
+    view: box('[data-testid="batcave-model-view"]'), vix: box('[data-testid="models-week-vix"]'), trend: box('[data-testid="models-week-trend"]'),
+    odds: box('[data-testid="models-week-dayodds"]'), days: box('[data-testid="models-week-days"]'), score: box('[data-testid="models-plan-scorecard"]'),
+    all: Array.from(document.querySelectorAll("[data-week-card]")).map((el) => words(el)).join(" "),
+    overflowX: document.documentElement.scrollWidth - innerWidth,
+  };
+}
+async function w6Week(p) {
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await w2Click(p, "btn-horizon-weekly");
+  // The board's first build reads the week's chains, the daily history and the calendars.
+  await p.waitForFunction((cards) => cards.every((id) => { const el = document.querySelector(`[data-testid="${id}"][data-week-card]`); return !!el && el.getAttribute("data-state") !== "loading"; }), W6_CARDS, { timeout: 180000 }).catch(() => {});
+  await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+}
+if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  let ctx;
+  try {
+    const o = await w5Open(vp, base);
+    ctx = o.ctx;
+    const p = o.p;
+    const row = { width };
+    // The Today view first: no week card, and the side column takes no room.
+    const today = await p.evaluate(w6Measure, W6_CARDS);
+    const todayOk = Object.values(today.drawn).every((x) => x == null) && today.week === "0" && today.sideHeight === 0;
+    await w6Week(p);
+    const m = await p.evaluate(w6Measure, W6_CARDS);
+    const missing = W6_CARDS.filter((id) => m.drawn[id] == null);
+    const unread = W6_CARDS.filter((id) => m.drawn[id] === "loading" || m.drawn[id] === "unavailable");
+    // Where the cards sit.
+    const wide = width >= 1024;
+    const place = [];
+    if (!m.view || !m.trend || !m.vix || !m.days || !m.odds) place.push("a card's box is missing");
+    else {
+      if (wide) {
+        if (!(m.trend.left >= m.view.right - 1)) place.push(`the side column is not beside the model (trend left ${m.trend.left}, model right ${m.view.right})`);
+        if (!(Math.abs(m.trend.top - m.view.top) <= 2)) place.push(`the side column does not start level with the model (${m.trend.top} against ${m.view.top})`);
+        if (new Set(m.dayTops).size !== 1 || m.dayTops.length !== 5) place.push(`the day cards are not one row of five (tops ${m.dayTops.join(", ")})`);
+      } else {
+        if (!(m.trend.top >= m.view.bottom)) place.push(`the side cards are not under the model (trend top ${m.trend.top}, model bottom ${m.view.bottom})`);
+        if (!(m.trend.left === m.view.left && m.trend.width === m.view.width)) place.push("the side cards are not one column the model's width");
+        if (new Set(m.dayTops).size !== 5) place.push(`the day cards are not stacked (tops ${m.dayTops.join(", ")})`);
+      }
+      if (!(m.vix.top >= m.view.bottom && m.vix.left === m.view.left)) place.push("the VIX strip is not under the model");
+      if (!(m.days.top >= Math.max(m.view.bottom, m.vix.bottom, m.odds.bottom))) place.push("the day cards are not beneath the model and the side column");
+      if (m.score && !(m.score.top >= m.days.bottom)) place.push("the scorecard is not after the day cards");
+    }
+    const starved = m.texts.filter((x) => isStarvedText(x.width, x.text) && (x.lines > 1 || x.clipped)).map((x) => `${Math.round(x.width)}px "${x.text.slice(0, 50)}"`);
+    const faceWords = m.faces.map((f) => ({ id: f.id, words: wordCount(f.text), text: f.text }));
+    const over = faceWords.filter((f) => f.words > CARD_WORD_BUDGET);
+    const oddsBad = [];
+    if (m.loose) oddsBad.push(`${m.loose} odds figure(s) outside a face that says how they are backed`);
+    for (const f of m.faces.filter((x) => x.odds > 0)) {
+      if (f.basis === "counted") { if (!/\bn=\d[\d,]*\b/.test(f.text) || !(Number(f.n) > 0)) oddsBad.push(`${f.id}: counted odds with no n on the face`); }
+      else if (f.basis === "option-priced") { if (!/option-priced/.test(f.text) || !/\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/.test(f.text)) oddsBad.push(`${f.id}: option-priced odds with no expiry date on the face`); }
+      else oddsBad.push(`${f.id}: odds with no backing named`);
+    }
+    const oddsFigures = m.faces.reduce((n, f) => n + f.odds, 0);
+    const counted = m.faces.filter((f) => f.basis === "counted").length;
+    const banned = PLAN_BANNED.test(m.all) ? m.all.match(PLAN_BANNED)[0] : null;
+    // The year on screen: the dates the cards show carry it.
+    const yearOk = /\b20\d{2}\b/.test(m.faces.find((f) => f.id === "models-week-days")?.text || "") && m.faces.filter((f) => /^models-week-day-/.test(f.id)).every((f) => /\b20\d{2}\b/.test(f.text));
+    // Copy for AI: each week card's block.
+    const copied = await w5Copy(p);
+    const aiTitles = ["VIX (week board)", "Trend by timeframe (week board)", "Week levels and odds (week board)", "Week range (week board)", "This week's expiries (week board)", "Week low and high day odds (week board)", "Day by day (week board)"];
+    const aiMissing = aiTitles.filter((t) => !copied.includes(`## ${t}`));
+    const aiWeek = copied.split(/\n(?=## )/).filter((x) => aiTitles.some((t) => x.startsWith(`## ${t}`))).join("\n");
+    const aiBanned = PLAN_BANNED.test(aiWeek) ? aiWeek.match(PLAN_BANNED)[0] : null;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/36-models-week-${width}.png`, fullPage: true }).catch(() => {});
+    writeFileSync(`${OUT}/36-models-week-ai-${width}.txt`, aiWeek);
+    const boardOk = todayOk && missing.length === 0 && unread.length === 0 && m.week === "1" && place.length === 0 && m.overflowX <= 0 && starved.length === 0 && over.length === 0 && oddsBad.length === 0 && oddsFigures > 0 && counted > 0 && !banned && yearOk && aiMissing.length === 0 && !aiBanned;
+    Object.assign(row, { drawn: m.drawn, place, starved, faceWords, oddsBad, oddsFigures, banned, aiMissing, today: { drawn: today.drawn, week: today.week, sideHeight: today.sideHeight }, boxes: { view: m.view, vix: m.vix, trend: m.trend, days: m.days }, overflowX: m.overflowX });
+    console.log(`${boardOk ? "PASS" : "FAIL"} models week board at ${width}px: ${W6_CARDS.length - missing.length} of ${W6_CARDS.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the model" : "side cards stacked under the model"} ${place.length === 0}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; full dates with the year ${yearOk}; Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}; Today view draws no week card ${todayOk}`);
+    for (const f of faceWords) console.log(`  ${f.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(f.words).padStart(3)} words [${f.id}] ${f.text.slice(0, 260)}`);
+    for (const x of starved.slice(0, 10)) console.log(`  starved: ${x}`);
+    for (const x of oddsBad) console.log(`  odds: ${x}`);
+    if (!boardOk) failed = true;
+
+    // Copy image.
+    const btn = p.locator('[data-testid="models-week-image-copy"]').first();
+    await btn.scrollIntoViewIfNeeded().catch(() => {});
+    const btnBox = await btn.boundingBox().catch(() => null);
+    await btn.click({ timeout: 8000 });
+    await p.waitForFunction(() => !!document.querySelector('[data-testid="models-week-image-said"]')?.getAttribute("data-outcome"), null, { timeout: 60000 }).catch(() => {});
+    const said = await p.evaluate(() => { const el = document.querySelector('[data-testid="models-week-image-said"]'); return el ? { text: el.textContent.trim(), outcome: el.getAttribute("data-outcome"), shown: el.getBoundingClientRect().width > 1 && !el.classList.contains("sr-only") } : null; });
+    const img = await p.evaluate(() => {
+      const h = window.__bcWeekImage;
+      if (!h || !h.last) return null;
+      const c = h.last.canvas, g = c.getContext("2d");
+      // Read the picture back: a grid of pixels, and how many differ from the corner (the background).
+      const bg = g.getImageData(3, c.height - 3, 1, 1).data;
+      let n = 0, lit = 0;
+      const colors = new Set();
+      for (let y = 20; y < c.height; y += 37) {
+        const line = g.getImageData(0, y, c.width, 1).data;
+        for (let x = 0; x < c.width; x += 11) {
+          const i = x * 4; n++;
+          if (Math.abs(line[i] - bg[0]) + Math.abs(line[i + 1] - bg[1]) + Math.abs(line[i + 2] - bg[2]) > 24) lit++;
+          colors.add(`${line[i] >> 4},${line[i + 1] >> 4},${line[i + 2] >> 4}`);
+        }
+      }
+      return { width: c.width, height: c.height, file: h.last.file, texts: h.last.texts, minTextPx: h.minTextPx, outcome: h.outcome, share: n ? lit / n : 0, colors: colors.size, bg: Array.from(bg), url: c.toDataURL("image/png") };
+    });
+    let png = null;
+    if (img?.url) { png = Buffer.from(img.url.split(",")[1], "base64"); writeFileSync(`${OUT}/36-models-week-image-${width}.png`, png); }
+    const pngSize = png && png.length > 24 && png.toString("ascii", 1, 4) === "PNG" ? { w: png.readUInt32BE(16), h: png.readUInt32BE(20) } : null;
+    const drawnText = (img?.texts ?? []).map((t) => t.text);
+    const smallText = (img?.texts ?? []).filter((t) => t.px < 22);
+    const imgBanned = drawnText.filter((t) => PLAN_BANNED.test(t));
+    const all = drawnText.join(" \n ");
+    const has = {
+      title: /SPX WEEK OF [A-Z]+, [A-Z]+ \d{1,2}(, \d{4})? TO [A-Z]+, [A-Z]+ \d{1,2}, \d{4}/.test(all),
+      asOf: /As of \d{1,2}:\d{2} (AM|PM) Eastern, [A-Z][a-z]+, [A-Z][a-z]+ \d{1,2}, \d{4}/.test(all),
+      source: /Source: Schwab prices and option chains/.test(all),
+      mark: drawnText.includes("BATCAVE"),
+      notice: drawnText.includes("Not financial advice. For education only."),
+      sample: /Sample data/i.test(all) || drawnText.includes("sample data"),
+      levels: drawnText.some((t) => /^(Ceiling|Floor|Hold line) [\d,]+$/.test(t)),
+      days: drawnText.filter((t) => /^(MON|TUE|WED|THU|FRI), [A-Z]{3} \d{1,2}, \d{4}$/.test(t)).length === 5,
+    };
+    const privateText = drawnText.filter((t) => /@|api[_ -]?key|token|password|account/i.test(t));
+    const dark = img ? img.bg[0] + img.bg[1] + img.bg[2] < 120 : false;
+    const imgOk = !!said && W6_SAID.includes(said.text) && said.shown && !!img && img.width === 4000 && img.height === 2600 && !!pngSize && pngSize.w === 4000 && pngSize.h === 2600
+      && img.share > 0.03 && img.colors >= 12 && dark && smallText.length === 0 && img.minTextPx === 22 && imgBanned.length === 0 && privateText.length === 0 && Object.values(has).every(Boolean)
+      && (width >= 1024 || !btnBox || (btnBox.height >= 44 && btnBox.width >= 44));
+    Object.assign(row, { image: img ? { width: img.width, height: img.height, file: img.file, share: img.share, colors: img.colors, bytes: png?.length ?? 0, said, has, texts: img.texts } : null });
+    console.log(`${imgOk ? "PASS" : "FAIL"} models week image at ${width}px: status "${said?.text ?? "none"}" (${said?.outcome ?? "no outcome"}), shown ${said?.shown ?? false}; canvas ${img ? `${img.width} by ${img.height}` : "missing"}, PNG ${pngSize ? `${pngSize.w} by ${pngSize.h}` : "not read"}, ${png ? Math.round(png.length / 1024) : 0} KB; drawn pixels ${img ? (img.share * 100).toFixed(1) : 0}% of a ${img ? img.colors : 0}-colour sample, dark background ${dark}; ${drawnText.length} texts, under 22 px ${smallText.length}, banned ${imgBanned.length}, private ${privateText.length}; on it ${JSON.stringify(has)}; button ${btnBox ? `${Math.round(btnBox.width)}x${Math.round(btnBox.height)}` : "not measured"}`);
+    for (const t of imgBanned.slice(0, 6)) console.log(`  banned: ${t}`);
+    for (const t of smallText.slice(0, 6)) console.log(`  under 22 px: ${t.px}px "${t.text}"`);
+    if (!imgOk) failed = true;
+
+    // Customize with the week cards: the same card elements after on and Done; move, collapse, hide, reset.
+    const MARKS = ['[data-testid="batcave-model-view"]', '[data-testid="models-week-trend"]', '[data-testid="models-week-days"]', '[data-testid="models-week-vix"]'];
+    const marked = await p.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); if (el) el.__w6mark = 1; return !!el; }), MARKS);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-models");
+    const e0 = await w2State(p, "models");
+    const c0 = await w2Controls(p, "models");
+    const midOverflow = e0.overflowX;
+    await p.screenshot({ path: `${OUT}/36-models-week-${width}-editing.png`, fullPage: true }).catch(() => {});
+    await w2Click(p, "widgets-toggle-models");
+    const kept = await p.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); return !!el && el.__w6mark === 1; }), MARKS);
+    const keepOk = marked.every(Boolean) && kept.every(Boolean) && e0.editing;
+    await w2Click(p, "widgets-toggle-models");
+    await p.locator('[data-testid="widget-down-models-week-trend"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widget-down-models-week-trend");
+    const mv = await w2State(p, "models");
+    const moved = mv.order.indexOf("models-week-levels") + 1 === mv.order.indexOf("models-week-trend") && mv.order.length === W5_DEFAULTS.length;
+    await p.locator('[data-testid="widget-collapse-models-week-range"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widget-collapse-models-week-range");
+    const col = await w2State(p, "models");
+    const rangeCards = await p.evaluate(() => document.querySelectorAll('[data-testid="models-week-range"][data-week-card]').length);
+    const collapsedOk = col.collapsed.includes("models-week-range") && rangeCards === 0;
+    await p.locator('[data-testid="widget-hide-models-week-dayodds"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widget-hide-models-week-dayodds");
+    const hid = await w2State(p, "models");
+    await p.locator('[data-testid="widgets-add-models"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widgets-add-models");
+    const offered = await p.locator('[data-testid="widget-add-models-week-dayodds"]').count();
+    const c1 = await w2Controls(p, "models");
+    const hidOk = !hid.order.includes("models-week-dayodds") && hid.order.length === W5_DEFAULTS.length - 1 && offered === 1 && (await p.evaluate(() => !document.querySelector('[data-testid="models-week-dayodds"][data-week-card]')));
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-models");
+    const done = await w2State(p, "models");
+    const head = await p.locator('[data-testid="widget-collapsed-models-week-range"]').count();
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-models");
+    await w2Click(p, "widgets-reset-models");
+    await p.waitForTimeout(600);
+    await w2Click(p, "widgets-toggle-models");
+    await p.waitForFunction((cards) => cards.every((id) => !!document.querySelector(`[data-testid="${id}"][data-week-card]`)), W6_CARDS, { timeout: 30000 }).catch(() => {});
+    const after = await w2State(p, "models");
+    const back = await p.evaluate(w6Measure, W6_CARDS);
+    const resetOk = after.order.join(",") === W5_DEFAULTS.join(",") && after.collapsed.length === 0 && !after.editing && !after.mainNoSwipe && W6_CARDS.every((id) => back.drawn[id] != null);
+    const small = width < 1024 ? [...new Set([...c0.small, ...c1.small])] : [];
+    const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny])] : [];
+    const ctlBanned = [...c0.words, ...c1.words].filter((x) => PLAN_BANNED.test(x.text)).map((x) => x.id);
+    const custOk = keepOk && moved && collapsedOk && hidOk && head === 1 && resetOk && small.length === 0 && tiny.length === 0 && ctlBanned.length === 0 && midOverflow <= 0 && done.overflowX <= 0 && after.overflowX <= 0 && e0.save !== null;
+    Object.assign(row, { customize: { kept, moved, collapsedOk, hidOk, resetOrder: after.order, small, tiny } });
+    console.log(`${custOk ? "PASS" : "FAIL"} models week customize at ${width}px: Customize on and Done keeps ${kept.filter(Boolean).length} of ${MARKS.length} card elements; moved models-week-trend down ${moved}; collapsed models-week-range ${collapsedOk} (cards drawn ${rangeCards}, header ${head}); hid models-week-dayodds ${hidOk} (offered ${offered}); reset ${resetOk}; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, banned ${ctlBanned.length}; overflowX ${Math.max(midOverflow, done.overflowX, after.overflowX)}`);
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
+    if (!custOk) failed = true;
+    w6Rows[`week-${width}`] = row;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL models week board at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("W6")) writeFileSync(`${OUT}/36-models-week.json`, JSON.stringify(w6Rows, (k, v) => (k === "url" ? undefined : v), 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
