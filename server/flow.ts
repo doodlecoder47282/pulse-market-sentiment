@@ -19,6 +19,7 @@
 
 import { etTime } from "../shared/etTime";
 import { LAST_PRINT_SIDE_NOTE } from "@shared/flowLabels";
+import { printSide } from "../shared/printSide";
 import { etDate, isRegularSessionOpen, isTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { pcrReadAtClock, type PcrRead, type PcrZone } from "./pcrHistory";
 import { loadPcrSessions, recordPcrSnapshot, sessionMinuteOf } from "./pcrHistoryStore";
@@ -100,6 +101,10 @@ const MAG7_SYMBOLS: { symbol: string; label: string; chainSymbol: string }[] = [
   { symbol: "AMZN", label: "AMZN", chainSymbol: "AMZN" },
   { symbol: "TSLA", label: "TSLA", chainSymbol: "TSLA" },
 ];
+
+/** The chains the P/C recorder below reads every 10 minutes of the session, VIX left out as in the aggregates:
+ *  the Flow Tide panel sums premium over exactly these (server/netPremium.ts). Wire symbols, as stored. */
+export const FLOW_TIDE_SYMBOLS: readonly string[] = [...INDEX_SYMBOLS, ...MAG7_SYMBOLS].filter((s) => s.symbol !== "^VIX").map((s) => s.chainSymbol);
 
 /** Schwab chain for flow (0-FLOW_DTE). null when Schwab cannot answer. */
 async function flowChain(chainSymbol: string) {
@@ -323,21 +328,11 @@ export function classifyAggressor(options: ReadonlyArray<Pick<FlatContract, "sid
     if (side !== "C" && side !== "P") continue;
     const vol = Number(o.volume ?? 0);
     if (!vol || vol <= 0) continue;
-    const bid = o.bid ?? NaN;
-    const ask = o.ask ?? NaN;
     const last = o.last ?? NaN;
     const prem = Number.isFinite(last) && last > 0 ? vol * last * 100 : 0;
-    let tag: "buy" | "sell" | "unknown" = "unknown";
-    if (Number.isFinite(bid) && Number.isFinite(ask) && ask > 0 && ask >= bid && Number.isFinite(last) && last > 0) {
-      const spread = Math.max(0, ask - bid);
-      const eps = Math.max(0.01, 0.02 * spread);
-      const mid = (bid + ask) / 2;
-      if (last >= ask - eps) tag = "buy";
-      else if (last <= bid + eps) tag = "sell";
-      else if (last > mid + eps) tag = "buy";
-      else if (last < mid - eps) tag = "sell";
-      else tag = "unknown";
-    }
+    // The one side rule (shared/printSide.ts), shared with the premium panels (shared/netPremium.ts).
+    const ps = printSide(o);
+    const tag: "buy" | "sell" | "unknown" = ps === "ask" ? "buy" : ps === "bid" ? "sell" : "unknown";
     if (side === "C") {
       if (tag === "buy")   { out.boughtCallVol += vol; out.boughtCallPrem += prem; }
       else if (tag === "sell") { out.soldCallVol += vol; out.soldCallPrem += prem; }

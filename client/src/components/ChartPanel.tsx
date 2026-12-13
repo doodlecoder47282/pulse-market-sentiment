@@ -18,10 +18,8 @@ import { FlowStrip } from "./FlowPanel";
 import ExposurePanel from "./ExposurePanel";
 import UnusualFlowPanel from "./UnusualFlowPanel";
 import { useTickers } from "./TickerContext";
-import { Plus, X, Zap, CandlestickChart as CsIcon, Activity, Layers, Sigma, Flame } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import WatchlistPanel from "./panels/WatchlistPanel";
+import { Zap, CandlestickChart as CsIcon, Activity, Layers, Sigma, Flame } from "lucide-react";
 import GammaContextBanner from "./GammaContextBanner";
 import UnavailablePanel from "./UnavailablePanel";
 import OfiHistogram from "./OfiHistogram";
@@ -61,12 +59,11 @@ const DEFAULT_INTERVAL: Record<Timeframe, Interval> = {
 };
 
 export default function ChartPanel() {
-  const { watchlist, activeChart, setActiveChart, addTicker, removeTicker, recents, focusChart } = useTickers();
+  const { activeChart, recents, focusChart } = useTickers();
   const [tf, setTf] = useState<Timeframe>("1D");
   const [interval, setIntervalState] = useState<Interval>(DEFAULT_INTERVAL["1D"]);
   const [engine, setEngine] = useState<Engine>("lightweight");
   const [showGamma, setShowGamma] = useState(true);
-  const [newSymbol, setNewSymbol] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("price");
   // Alpha News indicator state — toggle, selected event, scoped to active ticker.
   const [showAlphaNews, setShowAlphaNews] = useState(true);
@@ -138,12 +135,6 @@ export default function ChartPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeChart, gammaSupported, unusualCount, gammaQuery.isLoading, unusualPeek.isLoading]);
 
-  const handleAdd = () => {
-    if (!newSymbol.trim()) return;
-    addTicker(newSymbol);
-    setNewSymbol("");
-  };
-
   const priceDisplay = useMemo(() => {
     if (!ohlc || ohlc.price == null) return null;
     const up = (ohlc.changePct ?? 0) > 0;
@@ -161,60 +152,9 @@ export default function ChartPanel() {
       {/* The chart first (seen live 2026-12-01: three market-wide panels, 600 px, sat above it on a tab that is
           about one ticker). They follow the chart in a closed section; closed, they make no requests. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]" data-testid="chart-panel">
-        {/* Watchlist sidebar */}
-        <aside className="min-w-0 space-y-2 rounded-xl border border-border/60 bg-card/40 p-3">
-          <div className="mb-1 flex items-center justify-between">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Watchlist</div>
-            <Badge variant="outline" className="text-[11px]">{watchlist.length}</Badge>
-          </div>
-
-          <div className="flex gap-1">
-            <Input
-              placeholder="Add ticker"
-              value={newSymbol}
-              onChange={(e) => setNewSymbol(e.target.value.toUpperCase())}
-              onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-              className="h-7 px-2 text-xs"
-              data-testid="input-add-ticker"
-            />
-            <Button size="sm" variant="outline" onClick={handleAdd} className="h-7 px-2" data-testid="button-add-ticker">
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-
-          {/* Phone/tablet: a two- or three-up grid keeps the list short above the chart; desktop: the rail. */}
-          <div className="grid grid-cols-2 gap-1 pt-1 sm:grid-cols-3 lg:grid-cols-1">
-            {watchlist.map((w) => {
-              const isActive = w.symbol === activeChart;
-              return (
-                <div
-                  key={w.symbol}
-                  className={[
-                    "group flex min-w-0 items-center gap-1 rounded-md border px-2 py-1.5 transition cursor-pointer",
-                    isActive ? "border-cyan-500/50 bg-cyan-500/10" : "border-border/40 hover:border-border",
-                  ].join(" ")}
-                  onClick={() => setActiveChart(w.symbol)}
-                  data-testid={`watchlist-${w.symbol}`}
-                >
-                  <span className={`truncate text-xs font-semibold ${isActive ? "text-cyan-300" : ""}`}>{w.label}</span>
-                  <div className="ml-auto flex items-center gap-1">
-                    {w.symbol === "SPY" && (
-                      <Zap className="h-2.5 w-2.5 text-amber-400" aria-label="Gamma available" />
-                    )}
-                    <button
-                      onClick={(e) => { e.stopPropagation(); removeTicker(w.symbol); }}
-                      aria-label={`Remove ${w.label}`}
-                      className="flex h-11 w-11 items-center justify-center text-muted-foreground opacity-100 hover:text-rose-400 sm:h-auto sm:w-auto sm:opacity-0 sm:group-hover:opacity-100"
-                      data-testid={`remove-${w.symbol}`}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
+        {/* Watchlist rail: saved on the server, with last price, change and quote state (HMDI-2 panel). */}
+        <aside className="min-w-0" data-testid="chart-watchlist-rail">
+          <WatchlistPanel ticker={null} instanceId="chart-rail" aiTab="Chart" legacyTestIds />
         </aside>
 
         {/* Main chart area */}

@@ -7,9 +7,12 @@
 //   1. Switch the top-level Dashboard tab to "chart"
 //   2. Set it as the active chart ticker
 //   3. Push to the recents list (most-recent-first, deduped, capped at 10)
-//   4. Add to the watchlist if not already present
+// It does not add the ticker to the watchlist (HMDI-2): the watchlist is saved on the server (useSavedWatchlist),
+// and every ticker clicked anywhere would fill it to its cap; the recents list holds it.
 
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
+import { useSavedWatchlist, type WatchSaveState } from "./useSavedWatchlist";
+export type { WatchSaveState } from "./useSavedWatchlist";
 
 export type WatchlistEntry = {
   symbol: string;
@@ -42,6 +45,10 @@ type TickerContextValue = {
   setActiveChart: (sym: string) => void;
   addTicker: (sym: string, label?: string) => void;
   removeTicker: (sym: string) => void;
+  /** The watchlist's save state against the server (HMDI-2). */
+  watchSave: WatchSaveState;
+  /** Try the watchlist's read or save again now. */
+  retryWatchSave: () => void;
   /**
    * One-call bridge: route any ticker click on any tab → Chart tab with that
    * symbol loaded + remembered in recents. This is the primary API callers
@@ -50,49 +57,32 @@ type TickerContextValue = {
   focusChart: (sym: string, label?: string) => void;
 };
 
-const DEFAULTS: WatchlistEntry[] = [
-  { symbol: "SPY", label: "SPY" },
-  { symbol: "QQQ", label: "QQQ" },
-  { symbol: "IWM", label: "IWM" },
-  { symbol: "NVDA", label: "NVDA" },
-  { symbol: "AAPL", label: "AAPL" },
-  { symbol: "TSLA", label: "TSLA" },
-  { symbol: "BTC-USD", label: "BTC" },
-];
 
 const MAX_RECENTS = 10;
 
 const Ctx = createContext<TickerContextValue | null>(null);
 
 export function TickerProvider({ children }: { children: ReactNode }) {
-  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>(DEFAULTS);
+  const saved = useSavedWatchlist();
+  const watchlist: WatchlistEntry[] = saved.list;
   const [activeChart, setActiveChart] = useState("SPY");
   const [recents, setRecents] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<TabKey>("signals");
 
   const addTicker = useCallback((sym: string, label?: string) => {
-    const s = sym.trim().toUpperCase();
-    if (!s) return;
-    setWatchlist((cur) => {
-      if (cur.find((e) => e.symbol === s)) return cur;
-      return [...cur, { symbol: s, label: label?.trim() || s }];
-    });
-    setActiveChart(s);
-  }, []);
+    const s = saved.add(sym, label);
+    if (s) setActiveChart(s);
+  }, [saved.add]);
 
   const removeTicker = useCallback((sym: string) => {
-    setWatchlist((cur) => cur.filter((e) => e.symbol !== sym));
+    saved.remove(sym);
     setActiveChart((cur) => (cur === sym ? "SPY" : cur));
-  }, []);
+  }, [saved.remove]);
 
-  const focusChart = useCallback((sym: string, label?: string) => {
+  const focusChart = useCallback((sym: string, _label?: string) => {
     const s = sym.trim().toUpperCase();
     if (!s) return;
-    // 1. Add to watchlist if missing (doesn't duplicate — addTicker guards)
-    setWatchlist((cur) => {
-      if (cur.find((e) => e.symbol === s)) return cur;
-      return [...cur, { symbol: s, label: label?.trim() || s }];
-    });
+    // 1. (No longer added to the saved watchlist: see the note at the top.)
     // 2. Set active chart
     setActiveChart(s);
     // 3. Push to recents (most-recent-first, deduped, capped)
@@ -112,6 +102,8 @@ export function TickerProvider({ children }: { children: ReactNode }) {
         setActiveChart,
         addTicker,
         removeTicker,
+        watchSave: saved.save,
+        retryWatchSave: saved.retry,
         focusChart,
       }}
     >

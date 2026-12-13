@@ -1,0 +1,111 @@
+// Contract chart for any stored contract (HMDI-2, docs/HMDI_FRAMEWORK.md section 9). Panel contract: { ticker,
+// instanceId, size }. Lists the ticker's contracts in the five-minute record (latest session, busiest by premium)
+// and draws the chosen one with OdteContractChart's stored source: volume per step at the ask, at the bid and
+// between, the price line, open interest and premium. Reuses the chart; nothing is forked.
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { livePoll } from "@/lib/pollInterval";
+import CardDetails from "@/components/CardDetails";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import OdteContractChart from "@/components/OdteContractChart";
+import { etTimeLabel } from "@shared/etTime";
+import { fullDate } from "@shared/fullDate";
+import { usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
+import { PRINT_SIDE_RULE } from "@shared/printSide";
+import { Chip, PanelFrame, usePanelVisible, type PanelProps } from "./panelKit";
+
+const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => `${c.strike}${c.side} ${fullDate(c.expiry)}`;
+
+function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
+  const symbol = (ticker || "SPY").toUpperCase();
+  const [frameRef, visible] = usePanelVisible<HTMLElement>();
+  const list = useQuery<StoredContractsResponse>({
+    queryKey: ["/api/net-premium/contracts", symbol],
+    queryFn: async () => (await apiRequest("GET", `/api/net-premium/contracts?symbol=${encodeURIComponent(symbol)}`)).json(),
+    refetchInterval: visible ? livePoll(60_000) : false,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const contracts = list.data?.contracts ?? [];
+  const [occ, setOcc] = useState<string | null>(null);
+  // A new ticker (or a list without the chosen contract) starts on its busiest contract.
+  useEffect(() => { setOcc(null); }, [symbol]);
+  const chosen = useMemo(() => contracts.find((c) => c.occ === occ) ?? contracts[0] ?? null, [contracts, occ]);
+  const day = list.data?.day ?? null;
+  // The chosen contract's figures for the card and Details (the chart reads the same reply by its own key).
+  const chart = useQuery<StoredChartResponse>({
+    queryKey: ["/api/net-premium/contract", chosen?.occ ?? "", day, 5 * 60_000],
+    queryFn: async () => (await apiRequest("GET", `/api/net-premium/contract?occ=${encodeURIComponent(chosen!.occ)}&bucketMs=${5 * 60_000}${day ? `&day=${day}` : ""}`)).json(),
+    enabled: !!chosen,
+    refetchInterval: visible ? livePoll(60_000) : false,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const c = chart.data;
+  const id = `${instanceId}-contract-chart`;
+  const state = list.isError ? "not_read" : !list.data ? "loading" : list.data.state === "not_read" ? "not_read" : c?.state ?? "loading";
+  const sample = !!list.data?.sample;
+  const total = c ? c.atAsk + c.atBid + c.between + c.noQuote : 0;
+  const lines: string[] = [];
+  if (sample) lines.push("Sample data: made-up contract steps for the demo edition. Not real trades.");
+  if (list.isError) lines.push(`Not read: the request to this server failed (${String((list.error as Error)?.message ?? list.error).slice(0, 120)}).`);
+  if (list.data?.state === "not_read") lines.push(`Not read: ${list.data.reason ?? "no record"}. Contracts are recorded only while their chain is read.`);
+  if (list.data && list.data.state === "ok") lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(day!)}; the list shows the ${contracts.length} with the most premium.`);
+  if (c && chosen) {
+    lines.push(`${contractName(chosen)} (${c.occ}), ${c.day ? fullDate(c.day) : "no session"}: ${c.steps} steps with contracts added; at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")}, no quote ${c.noQuote.toLocaleString("en-US")} contracts.`);
+    lines.push(`Premium added: ${usdShort(c.premium)}. Before first read: ${c.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
+    lines.push(`Open interest at the last read that carried it: ${c.oi != null ? c.oi.toLocaleString("en-US") : "not read"}. Last price ${c.last != null ? `$${c.last.toFixed(2)}` : "not read"}, quote ${c.bid != null && c.ask != null ? `$${c.bid.toFixed(2)} by $${c.ask.toFixed(2)}` : "not read"}${c.lastTs != null ? `, last step ${etTimeLabel(c.lastTs)}` : ""}.`);
+  }
+  lines.push("Price line: the last price at each step's last read (one price per five minutes, so the high and low of a step are not known).");
+  lines.push(PRINT_SIDE_RULE);
+  lines.push("Source: the terminal's own five-minute contract record (contract_vol_5m), built from the Schwab option chains the server reads. A contract is kept once it has traded 250 contracts that day.");
+
+  return (
+    <PanelFrame instanceId={instanceId} cardId={id} title="Contract chart" aiTab={`${aiTab} · Contract chart ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef} size={size}
+      sub={<span className="font-mono text-[13px] text-muted-foreground" data-word-budget="data">{symbol}</span>}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Chip tone="quiet">estimate</Chip>
+        {sample ? <Chip tone="sample" testId={`${id}-state`}>sample data</Chip>
+          : state === "not_read" ? <Chip tone="bad" testId={`${id}-state`}>not read</Chip>
+          : day ? <Chip tone="quiet" testId={`${id}-state`}>{fullDate(day)}</Chip> : null}
+      </div>
+      {state === "not_read" ? (
+        <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>Not read: no {symbol} contract was recorded in the last ten sessions.</p>
+      ) : contracts.length ? (
+        <>
+          <label className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+            <span className="shrink-0">Contract</span>
+            <select className="min-h-[44px] min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 font-mono text-[13px] text-foreground lg:min-h-[32px]"
+              value={chosen?.occ ?? ""} onChange={(e) => setOcc(e.target.value)} data-testid={`${id}-pick`} aria-label={`Contract of ${symbol}`}>
+              {contracts.map((x) => <option key={x.occ} value={x.occ}>{`${contractName(x)} · ${usdShort(x.premium)}`}</option>)}
+            </select>
+          </label>
+          {chosen && (
+            <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - 470)) : undefined}
+              source={{ kind: "stored", occ: chosen.occ, day }}
+              meta={{ key: chosen.occ, label: `${chosen.strike}${chosen.side} · ${symbol}`, strike: chosen.strike, side: chosen.side === "C" ? "call" : "put", expiry: chosen.expiry,
+                last: c?.last ?? null, spot: NaN, bid: c?.bid ?? null, ask: c?.ask ?? null, mid: c?.bid != null && c?.ask != null ? (c.bid + c.ask) / 2 : null,
+                volume: chosen.volume + chosen.baseline, openInterest: c?.oi ?? undefined, notional: c?.premium }} />
+          )}
+          {c && total > 0 && (
+            <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-summary`}>
+              premium <span data-word-budget="data">{usdShort(c.premium)}</span> · OI <span data-word-budget="data">{c.oi != null ? c.oi.toLocaleString("en-US") : "not read"}</span>
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="h-[120px] animate-pulse rounded-md bg-muted/20" aria-hidden="true" />
+      )}
+      <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
+        ai={{ title: `Contract chart · ${symbol}${chosen ? ` · ${contractName(chosen)}` : ""}`, read: c && chosen ? `${contractName(chosen)}: at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")} contracts; premium ${usdShort(c.premium)} (estimate).` : state === "not_read" ? "not read" : null,
+          readAt: c?.lastTs != null ? etTimeLabel(c.lastTs) : null, states: [sample ? "sample data" : state, "estimate"],
+          figures: c ? [{ label: "At ask (contracts)", value: c.atAsk.toLocaleString("en-US"), n: c.steps }, { label: "At bid (contracts)", value: c.atBid.toLocaleString("en-US"), n: c.steps }, { label: "Premium added", value: usdShort(c.premium) }, { label: "Open interest", value: c.oi != null ? c.oi.toLocaleString("en-US") : "not read" }] : [] }} />
+    </PanelFrame>
+  );
+}
+
+/** The panel in its own error boundary: a fault in it shows a small error card here and never takes down the tab. */
+export default function ContractChartPanel(props: PanelProps & { aiTab?: string }) {
+  return <ErrorBoundary compact label="Contract chart"><ContractChartPanelInner {...props} /></ErrorBoundary>;
+}

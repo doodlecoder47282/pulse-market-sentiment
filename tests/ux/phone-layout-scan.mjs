@@ -70,6 +70,12 @@
 //                   outcome" scorecard with the sample at 390 and 1232 px (at most 40 words, marks drawn, Details with
 //                   every past week and Edit and Delete), and the paste box flow (type, read, confirm, the demo's
 //                   read-only refusal on save, Edit opening the form); SCAN_OUT/29-models-plan-*, -scorecard-*, -paste-*.
+//   Part G (gate)   The HMDI-2 panels (Net premium and the Contract chart under the Chart tab's flow cards, the Watchlist
+//                   rail, Flow Tide in Signals' option flow section) at 390 px in every state and at 1232 px as served and
+//                   worst: each face at most CARD_WORD_BUDGET words with Details closed, no house-banned word, every
+//                   percentage with its n, full dates with the year, 44 px controls, nothing outside its card, "not read"
+//                   never $0; Net premium's 5D view, Copy for AI and Details; the Contract chart's side labels and marks;
+//                   the Watchlist's add and remove on the read-only demo; SCAN_OUT/31-panels-*.
 //   Part W (gate)   The Workspace (docs/HMDI_FRAMEWORK.md): each of the four presets at 390, 1024 and 1920 px with the
 //                   window grown to the whole board (every panel mounted): no sideways page scroll, no text clipped
 //                   in its own box, every Workspace control at least 44 px under 1024 px (hosted cards' at least 24, as
@@ -101,8 +107,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,W").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "W"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -2453,6 +2459,222 @@ if (PARTS.has("F")) try {
 } catch (e) { failed = true; console.log("FAIL models outside plan paste at 390px: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.stringify(planRows, null, 1));
 
+// ── Part G: the HMDI-2 panels (Net premium, Flow Tide, Contract chart, Watchlist) ──
+// Each panel ([data-testid="panel-<instanceId>-<kind>"]) at 390 px with its Details closed, in every state, and at 1232 px
+// as served and in its worst state: at most CARD_WORD_BUDGET words (data marks excluded), no house-banned word on the
+// face, every percentage beside its n, full dates with the year, controls at least 44 px under 1024 px, nothing out of
+// its card or the screen, no sideways page scroll, "not read" never shown as $0. States come from the sample server
+// (sample data) and from its own reply edited in the route (live, stale, today not read, closed, nothing added, not
+// read, the request failed; Flow Tide partial; Watchlist quotes mixed and failed). Then Copy for AI on Net premium,
+// the Contract chart's side labels and drawn chart, and the Watchlist's add and remove on the read-only demo (not
+// saved, said so). Screenshots: SCAN_OUT/31-panels-*.
+const PANEL_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taking|took|will|target|targets|bias)\b/i;
+const PANEL_IDS = { premium: "panel-desk-premium-net-premium", contract: "panel-desk-contract-contract-chart", watch: "panel-chart-rail-watchlist", tide: "panel-signals-tide-flow-tide" };
+const gRows = [];
+const zeroSides = { ask: 0, bid: 0, between: 0, noquote: 0 };
+function premiumFixture(kind) {
+  return (d) => {
+    if (kind === "notread") return { ...d, state: "not_read", rollup: null, freshness: null, sample: false, lastReadMs: null, reason: "no contract record (fixture)" };
+    const base = { ...d, sample: false };
+    if (kind === "live") return { ...base, freshness: "live", lastReadMs: Date.now() - 2 * 60_000, lastReadKind: "read" };
+    // Stale after a restart: only the newest step's start is known, and the chip says "step from", not "read".
+    if (kind === "stale") return { ...base, freshness: "stale", lastReadMs: Date.now() - 40 * 60_000, lastReadKind: "step_start" };
+    if (kind === "earlier") return { ...base, freshness: "earlier_session" };
+    if (kind === "closed") return { ...base, freshness: "closed" };
+    if (kind === "partial") return { ...base, freshness: "earlier_session", missing: ["IWM", "AAPL", "TSLA"] };
+    if (kind === "none" && d.rollup) {
+      const s0 = { steps: 0, classifiedSteps: 0, total: 0, classified: 0, unclassified: 0, classifiedPct: null, netCall: 0, netPut: 0, call: zeroSides, put: zeroSides, unpricedContracts: 0, points: [] };
+      return { ...base, state: "none", freshness: "closed", reason: "contracts were recorded, but no volume was added after their first read",
+        rollup: { ...d.rollup, ...s0, beforeFirstRead: { calls: 48200, puts: 21950 }, sessions: d.rollup.sessions.map((s) => ({ ...s, ...s0 })) } };
+    }
+    return d;
+  };
+}
+// Route a JSON reply through an edit (or answer 500 for "failed").
+async function routeEdit(ctx, pathname, kind, edit) {
+  const st = { applied: false };
+  await guardRoute(ctx, (u) => new URL(u).pathname === pathname, async (route) => {
+    if (kind === "failed") { st.applied = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "fixture: the read failed" }) }); }
+    const r = await route.fetch();
+    let d = null;
+    try { d = await r.json(); } catch { d = null; }
+    if (!r.ok() || !d) return route.fulfill({ response: r });
+    st.applied = true;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(edit(d)) });
+  });
+  return st;
+}
+async function panelPage(vp, tab, routes = async () => null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
+  const applied = await routes(ctx);
+  const p = await ctx.newPage();
+  // Every wait bounded: a panel that fails to draw fails its line instead of holding the shard to its timeout.
+  p.setDefaultTimeout(45000);
+  // "load", not "networkidle": the app polls, so the network is rarely idle and each page would wait out the timeout.
+  await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await p.locator(`[data-testid="tab-${tab}"], [data-testid="bottomnav-${tab}"], [data-testid="bottomnav-more"]`).first().waitFor({ timeout: 30000 }).catch(() => {});
+  await gotoTab(p, tab);
+  if (tab === "signals") await p.locator('[data-testid="quick-details-toggle-signals-flow"]').first().click({ timeout: 15000 }).catch(() => {});
+  return { ctx, p, applied };
+}
+async function panelMeasure(p, tid) {
+  const card = p.locator(`[data-testid="${tid}"]`).first();
+  await card.waitFor({ timeout: 60000 });
+  await card.scrollIntoViewIfNeeded().catch(() => {});
+  for (let i = 0; i < 60; i++) { const st = await card.getAttribute("data-state").catch(() => null); if (st && st !== "loading") break; await p.waitForTimeout(500); }
+  await p.waitForTimeout(1500);
+  const m = await card.evaluate((c) => {
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const face = [];
+    const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !n.textContent.trim() || el.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]') || !shown(el)) continue;
+      face.push(n.textContent);
+    }
+    // Every text on the face, data included, for the banned-word, $0 and date checks.
+    const all = [];
+    const tw2 = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    for (let n = tw2.nextNode(); n; n = tw2.nextNode()) { const el = n.parentElement; if (el && n.textContent.trim() && !el.closest("svg, script, style") && shown(el)) all.push(n.textContent); }
+    const floor = innerWidth < 1024 ? 44 : 24;
+    const small = Array.from(c.querySelectorAll("button, a[href], select, input, [role=button]")).filter(shown).map((x) => ({ t: ((x.textContent || "").trim() || x.getAttribute("aria-label") || x.getAttribute("data-testid") || "").slice(0, 30), h: Math.round(x.getBoundingClientRect().height), w: Math.round(x.getBoundingClientRect().width) })).filter((x) => x.h < floor || x.w < Math.min(floor, 24));
+    const cr = c.getBoundingClientRect();
+    // Anything drawn outside the card, other than inside a box that clips or scrolls (the chart's two panes, a table).
+    const clips = (el) => { for (let q = el.parentElement; q && q !== c; q = q.parentElement) { const cs = getComputedStyle(q); if (cs.overflowX !== "visible" || cs.overflow !== "visible") return true; } return false; };
+    const escaped = Array.from(c.querySelectorAll("*")).filter((el) => !el.closest("svg") && shown(el) && !clips(el)).filter((el) => { const r = el.getBoundingClientRect(); return r.right > cr.right + 1 || r.left < cr.left - 1; }).slice(0, 5).map((el) => `${el.tagName.toLowerCase()}${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}]` : ""}`);
+    return { face: face.join(" ").replace(/\s+/g, " ").trim(), all: all.join(" ").replace(/\s+/g, " ").trim(), state: c.getAttribute("data-state"), detailsOpen: c.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length,
+      small, escaped, cardLeft: Math.round(cr.left), cardRight: Math.round(cr.right), vw: innerWidth, overflowX: document.documentElement.scrollWidth - innerWidth };
+  });
+  return { card, m };
+}
+// The checks every panel face passes, and the line printed.
+function judgePanel(label, m, { wantState = null, extra = null } = {}) {
+  const words = wordCount(m.face);
+  const pctNoN = /\d+% of/.test(m.all) && !/\(n=[\d,]+\)/.test(m.all);
+  const notReadZero = m.state === "not_read" && /(^|[^\d.])\$0(?![\d.])/.test(m.all);
+  const badDate = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b(?!, \d{4})(?! to )/.test(m.all.replace(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2} \d{1,2}:\d{2}/g, ""));
+  const ex = extra ? extra(m) : { ok: true, note: "" };
+  const ok = words <= CARD_WORD_BUDGET && m.detailsOpen === 0 && !PANEL_BANNED.test(m.all) && !pctNoN && !notReadZero && !badDate && m.small.length === 0 && m.escaped.length === 0
+    && m.overflowX <= 0 && m.cardLeft >= 0 && m.cardRight <= m.vw + 1 && (wantState == null || m.state === wantState) && ex.ok;
+  console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${words} words (headroom ${CARD_WORD_BUDGET - words}), state ${m.state}${wantState ? ` (want ${wantState})` : ""}, banned ${PANEL_BANNED.test(m.all) ? JSON.stringify(m.all.match(PANEL_BANNED)[0]) : "none"}, % without n ${pctNoN}, not read as $0 ${notReadZero}, date without year ${badDate}, under 44 px ${JSON.stringify(m.small)}, outside the card ${JSON.stringify(m.escaped)}, overflowX ${m.overflowX}${ex.note ? `, ${ex.note}` : ""}`);
+  console.log(`  [face] ${m.face.slice(0, 360)}`);
+  if (!ok) failed = true;
+  gRows.push({ label, words, ...m });
+  return ok;
+}
+let gLines = 0;
+async function gCase({ tab, tid, name, width, routes, wantState, extra, after }) {
+  const label = `panels ${name} at ${width}px`;
+  gLines++;
+  try {
+    const { ctx, p, applied } = await panelPage({ width, height: width < 768 ? 844 : 900 }, tab, routes);
+    const { card, m } = await panelMeasure(p, tid);
+    const ok = judgePanel(label + (applied && !applied.applied ? " (fixture NOT applied)" : ""), m, { wantState, extra });
+    if (applied && !applied.applied) { failed = true; console.log(`FAIL ${label}: the fixture was not applied`); }
+    await shoot(p, card, `${OUT}/31-panels-${name.replace(/[^a-z0-9]+/gi, "-")}-${width}.png`).catch(() => {});
+    if (after) await after(p, card, width);
+    await closeCtx(ctx);
+    return ok;
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); return false; }
+}
+const PREMIUM_STATES = [["sample", "ok"], ["live", "ok"], ["stale", "ok"], ["earlier", "ok"], ["closed", "ok"], ["none", "none"], ["notread", "not_read"], ["failed", "not_read"]];
+if (PARTS.has("G")) {
+  // Net premium (Chart tab, under the flow cards), every state at 390 px; sample and today-not-read at 1232 px.
+  for (const [kind, want] of PREMIUM_STATES) for (const width of kind === "sample" || kind === "earlier" ? [390, 1232] : [390]) {
+    await gCase({ tab: "chart", tid: PANEL_IDS.premium, name: `net premium ${kind}`, width, wantState: want,
+      routes: kind === "sample" ? undefined : (ctx) => routeEdit(ctx, "/api/net-premium", kind, premiumFixture(kind)),
+      extra: (m) => {
+        const t = m.all;
+        if (want === "not_read") return { ok: /Not read/.test(t) && !/classified/.test(t), note: "says not read, no figures" };
+        if (want === "none") return { ok: /none added since their first read/.test(t) && /before first read/.test(t), note: "nothing added, before first read shown" };
+        const chip = { sample: /sample data/, live: /live · read \d{1,2}:\d{2} (AM|PM) ET/, stale: /stale · last step from \d{1,2}:\d{2} (AM|PM) ET/, earlier: /today not read · [A-Z][a-z]{2} \d{1,2}, \d{4}/, closed: /closed · [A-Z][a-z]{2} \d{1,2}, \d{4}/ }[kind];
+        return { ok: /estimate/.test(t) && /Net call/.test(t) && /Net put/.test(t) && /classified \d+% of \$[\d.]+[KMB]? \(n=[\d,]+\)/.test(t) && /unclassified/.test(t) && chip.test(t), note: `chip ${chip}` };
+      },
+      after: kind === "sample" && width === 390 ? async (p, card) => {
+        // 5D: five sessions, the chip names them with the year.
+        await p.locator('[data-testid="desk-premium-net-premium-range-5D"]').click({ timeout: 5000 });
+        await p.waitForFunction(() => /sessions, .* to [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(document.querySelector('[data-testid="desk-premium-net-premium-state"]')?.textContent || ""), null, { timeout: 20000 }).catch(() => {});
+        await p.waitForTimeout(800);
+        const m5 = (await panelMeasure(p, PANEL_IDS.premium)).m;
+        gLines++;
+        judgePanel("panels net premium sample 5D at 390px", m5, { wantState: "ok", extra: (m) => ({ ok: /sample data · 5 sessions, [A-Z][a-z]{2} \d{1,2} to [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(m.all), note: "5D chip names five sessions" }) });
+        await shoot(p, card, `${OUT}/31-panels-net-premium-sample-5D-390.png`).catch(() => {});
+        // Copy for AI: the panel's own button holds its card with the n and the before-first-read line, no banned word.
+        const btn = p.locator('[data-testid="ai-context-copy-desk-premium"]').first();
+        await btn.click({ timeout: 5000 }).catch(() => {});
+        await p.waitForTimeout(800);
+        const copy = await p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-desk-premium"]'); return { text: el?.getAttribute("data-ai-copied") || "", path: el?.getAttribute("data-ai-path") }; }).catch(() => ({ text: "", path: null }));
+        const body = copy.text.split("\n").filter((l) => !/calls no AI, places no orders/.test(l));
+        const bad = body.filter((l) => PANEL_BANNED.test(l));
+        const okC = /## Net premium · SPY/.test(copy.text) && /Classified share of premium: \d+% · n=[\d,]+/.test(copy.text) && /Before first read: [\d,]+ contracts/.test(copy.text) && /Sample data/.test(copy.text) && bad.length === 0 && (copy.path === "clipboard" || copy.path === "copy-command");
+        gLines++;
+        console.log(`${okC ? "PASS" : "FAIL"} panels net premium Copy for AI at 390px: ${copy.text.length} characters by ${copy.path ?? "nothing"}, lines with a banned word ${JSON.stringify(bad.slice(0, 3))}`);
+        if (!okC) failed = true;
+        writeFileSync(`${OUT}/31-panels-net-premium-ai-context.txt`, copy.text);
+        // The Details, opened: every line in the screen, no banned word.
+        await p.locator('[data-testid="card-details-toggle-desk-premium-net-premium"]').click({ timeout: 5000 });
+        await p.waitForTimeout(500);
+        const det = await p.evaluate(() => { const d = document.querySelector('[data-testid="card-details-body-desk-premium-net-premium"]'); const r = d?.getBoundingClientRect(); return { text: (d?.textContent || "").replace(/\s+/g, " "), right: r ? Math.round(r.right) : 9999, vw: innerWidth, ox: document.documentElement.scrollWidth - innerWidth }; });
+        const okD = /Coverage: [\d,]+ contracts, \d+ expiries from [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(det.text) && /first step \(starts \d{1,2}:\d{2} (AM|PM) ET\)/.test(det.text) && /Sessions in the record: \d+ of at most 10/.test(det.text) && !PANEL_BANNED.test(det.text) && det.right <= det.vw + 1 && det.ox <= 0;
+        gLines++;
+        console.log(`${okD ? "PASS" : "FAIL"} panels net premium Details at 390px: ${det.text.length} characters, right edge ${det.right} of ${det.vw}, overflowX ${det.ox}`);
+        if (!okD) failed = true;
+        await shoot(p, card, `${OUT}/31-panels-net-premium-details-390.png`).catch(() => {});
+      } : undefined });
+  }
+  // Flow Tide (Signals, option flow section): sample at 390 and 1232; partial (3 of 10 not read, today not read) at 390 and 1232; not read at 390.
+  for (const [kind, want, widths] of [["sample", "ok", [390, 1232]], ["partial", "ok", [390, 1232]], ["notread", "not_read", [390]]]) for (const width of widths) {
+    await gCase({ tab: "signals", tid: PANEL_IDS.tide, name: `flow tide ${kind}`, width, wantState: want,
+      routes: kind === "sample" ? undefined : (ctx) => routeEdit(ctx, "/api/flow-tide", kind, premiumFixture(kind)),
+      extra: (m) => kind === "partial" ? { ok: /3 of 10 not read/.test(m.all), note: "partial chip" } : kind === "notread" ? { ok: /Not read/.test(m.all), note: "not read" } : { ok: /Net call/.test(m.all) && /sample data/.test(m.all), note: "sample" } });
+  }
+  // Contract chart (Chart tab): sample at 390 and 1232 (side labels, the chart drawn), not read at 390.
+  for (const [kind, want, widths] of [["sample", null, [390, 1232]], ["notread", "not_read", [390]]]) for (const width of widths) {
+    await gCase({ tab: "chart", tid: PANEL_IDS.contract, name: `contract chart ${kind}`, width, wantState: want,
+      routes: kind === "notread" ? (ctx) => routeEdit(ctx, "/api/net-premium/contracts", kind, (d) => ({ ...d, state: "not_read", contracts: [], day: null, total: 0, sample: false, reason: "no record (fixture)" })) : undefined,
+      extra: (m) => kind === "notread" ? { ok: /Not read/.test(m.all), note: "not read" }
+        : { ok: (m.state === "ok" || m.state === "none") && /at ask/i.test(m.all) && /at bid/i.test(m.all) && /between/.test(m.all) && !/buy-side|sell-side|BUY|SELL/.test(m.all), note: "at ask / at bid / between labels" },
+      after: kind === "sample" ? async (p) => {
+        const lines = await p.evaluate((tid) => document.querySelectorAll(`[data-testid="${tid}"] .recharts-line path, [data-testid="${tid}"] .recharts-bar-rectangle`).length, PANEL_IDS.contract);
+        const opts = await p.locator('[data-testid="desk-contract-contract-chart-pick"] option').count().catch(() => 0);
+        gLines++;
+        console.log(`${lines > 0 && opts > 1 ? "PASS" : "FAIL"} panels contract chart drawn at ${width}px: ${lines} line and bar marks, ${opts} contracts to pick from`);
+        if (!(lines > 0 && opts > 1)) failed = true;
+      } : undefined });
+  }
+  // Watchlist (Chart tab rail): sample at 390 and 1232; quotes mixed (live, stale, not read, closed) and failed at 390.
+  // Rows with a price become live or stale in turn, every third one not read; a row with no price stays not read.
+  const mixed = (d) => ({ ...d, sample: false, marketOpen: true, rows: d.rows.map((r, i) => (r.last != null && i % 3 === 0 ? { ...r, state: "live", ageSec: 3 } : r.last != null && i % 3 === 1 ? { ...r, state: "stale", ageSec: 400 } : { ...r, state: "not_read", last: null, change: null, changePct: null, reason: "no quote from Schwab (fixture)" })) });
+  for (const [kind, widths] of [["sample", [390, 1232]], ["mixed", [390]], ["failed", [390]]]) for (const width of widths) {
+    await gCase({ tab: "chart", tid: PANEL_IDS.watch, name: `watchlist ${kind}`, width,
+      routes: kind === "sample" ? undefined : (ctx) => routeEdit(ctx, "/api/watchlist/quotes", kind, mixed),
+      extra: (m) => kind === "mixed" ? { ok: /\d+ live · \d+ stale · \d+ not read/.test(m.all) && /not read/.test(m.all), note: "mixed states apart" }
+        : kind === "failed" ? { ok: /quotes not read/.test(m.all) && !/\$0/.test(m.all), note: "quotes not read" }
+        : { ok: /sample prices/.test(m.all) && /demo: not saved/.test(m.all), note: "sample and demo save state" },
+      after: kind === "sample" && width === 390 ? async (p) => {
+        // Add a ticker and remove it on the read-only demo: the row comes and goes, the save state says not saved.
+        await p.locator('[data-testid="input-add-ticker"]').fill("ZZZT");
+        await p.locator('[data-testid="button-add-ticker"]').click({ timeout: 5000 });
+        const added = await p.locator('[data-testid="watchlist-ZZZT"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+        const save = await p.locator('[data-testid="chart-rail-watchlist-save"]').innerText().catch(() => "");
+        await p.locator('[data-testid="remove-ZZZT"]').click({ timeout: 5000 }).catch(() => {});
+        await p.waitForTimeout(500);
+        const gone = (await p.locator('[data-testid="watchlist-ZZZT"]').count()) === 0;
+        const rows = await p.locator('[data-testid^="watchlist-"][data-quote-state]').count();
+        gLines++;
+        const okW = added && gone && /demo: not saved/.test(save) && rows === 7;
+        console.log(`${okW ? "PASS" : "FAIL"} panels watchlist add and remove at 390px: added ${added}, removed ${gone}, save state "${save}", ${rows} rows`);
+        if (!okW) failed = true;
+      } : undefined });
+  }
+  const want = PREMIUM_STATES.length + 2 + 5 + 3 + 4 + 3 + 3;
+  console.log(`${gLines >= want ? "PASS" : "FAIL"} panels part G ran ${gLines} checks (want at least ${want})`);
+  if (gLines < want) failed = true;
+  writeFileSync(`${OUT}/31-panels.json`, JSON.stringify(gRows.map((r) => ({ ...r, all: undefined })), null, 1));
+}
+
 // ── Part W: the Workspace (docs/HMDI_FRAMEWORK.md) ─────────────────────────
 // The four presets at 390, 1024 and 1920 px, then the board's behaviour: ticker linking, saving states, keyboard
 // move, the phone's Arrange buttons, Add panel, the Schwab budget, board actions and Fit height. Every line below is
@@ -2786,20 +3008,20 @@ if (PARTS.has("W")) for (const width of [390, 1024, 1920]) {
         const okA = hasHeat && hasMag === 0 && s.length === n0 + 1 && s.some((x) => x.key === "gex-heatmap") && !wsOverlap(s);
         console.log(`${okA ? "PASS" : "FAIL"} workspace add panel at 1024px: search "heat" lists the heat map ${hasHeat}, hides Mag 7 ${hasMag === 0}; panels ${n0} -> ${s.length}, overlap ${wsOverlap(s) ?? "none"}`);
         if (!okA) failed = true;
-        // Eight Net premium slots (chain panels that read nothing yet) pinned to eight tickers on the Flow board, then
-        // a ninth ticker refused.
+        // Seven Unusual activity panels (each reads its ticker's chain) pinned to seven tickers on the Flow board, then
+        // a ninth ticker refused. (Net premium reads the stored record, not a chain, so it no longer counts: HMDI-2.)
         await wsPick(p, "preset-flow");
         const addKey = async (k) => { await p.click('[data-testid="ws-add"]'); await p.fill('[data-testid="ws-add-search"]', ""); await p.click(`[data-testid="ws-add-${k}"]`); await p.waitForTimeout(300); };
         for (const [i, t] of ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA"].entries()) {
           await wsSetTicker(p, t);
-          await addKey("net-premium");
-          await p.click(`[data-testid="ws-panel-pin-np${i + 1}"]`);
+          await addKey("ticker-flow");
+          await p.click(`[data-testid="ws-panel-pin-tf${i + 1}"]`);
           await p.waitForTimeout(200);
         }
         await wsSetTicker(p, "SPY");
-        // Eight chains now (seven pins and SPY). Pin the board's own Net premium to SPY, then move the board to IWM:
-        // the unpinned options flow would make a ninth chain, so the change is refused and the board stays on SPY.
-        await p.click('[data-testid="ws-panel-pin-f-4"]');
+        // Eight chains now (seven pins and SPY). Pin the board's options flow to SPY, then move the board to IWM:
+        // the unpinned flow alerts would make a ninth chain, so the change is refused and the board stays on SPY.
+        await p.click('[data-testid="ws-panel-pin-f-1"]');
         await p.waitForTimeout(200);
         const before = (await wsPanelState(p)).length;
         await p.fill('[data-testid="ws-ticker-input"]', "IWM");

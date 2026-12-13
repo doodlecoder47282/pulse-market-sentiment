@@ -11,6 +11,8 @@ import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
 import { registerInsiderRoutes } from "./insiderRoute";
 import { registerActiveFlowRoutes } from "./activeFlow";
 import { registerLevelAlertRoutes } from "./levelAlertRoutes";
+import { registerNetPremiumRoutes } from "./netPremium";
+import { registerWatchlistRoutes } from "./watchlistStore";
 import { spyProjectionRoute } from "./spyProjection";
 import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
 import { registerWorkspaceRoutes } from "./workspaceBoards";
@@ -357,6 +359,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   registerLevelAlertRoutes(app);
   // Workspace boards (docs/HMDI_FRAMEWORK.md section 6): named boards of panels, saved on the server. Behind the /api gate.
   registerWorkspaceRoutes(app);
+  // Net premium, Flow Tide and the Contract chart (HMDI-2): sums over the stored five-minute contract record only.
+  registerNetPremiumRoutes(app);
+  // The Chart tab's watchlist, saved on the server, with Schwab quotes per symbol (HMDI-2).
+  registerWatchlistRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──
   // The tab must be a known tab and every widget a key a fixed tab's stack may hold (shared/workspacePanels.ts);
   // any other tab string used to be accepted and stored.

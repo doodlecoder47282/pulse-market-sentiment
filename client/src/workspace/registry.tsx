@@ -5,8 +5,8 @@
 // taking { ticker, instanceId, size }. The Signals and Regime "Customize" stacks (WidgetStack) and the Workspace
 // boards both draw from here; there is no second registry.
 //
-// Components are the ones already on main, taking the ticker as a prop where they read one. A slot entry
-// (slot: true) draws a labelled "arrives in the next update" face until its HMDI-2 component is dropped in here.
+// Components are the ones already on main, taking the ticker as a prop where they read one, and the HMDI-2 panels
+// (Net premium, Flow Tide, Contract chart, Watchlist), which take the panel props as they are.
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import { PANELS, type PanelMeta } from "@shared/workspacePanels";
 import type { ScreenClass } from "@shared/workspaceLayout";
@@ -55,13 +55,11 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "ticker-flow": panel(() => import("@/components/TickerFlowCard"), sym),
   "flow-alerts": panel(() => import("@/components/FlowAlertsPanel"), sym, "FlowAlertsPanel"),
   "off-exchange": panel(() => import("@/components/OffExchangeCard"), sym),
-  // Slots until HMDI-2: replace the line with the panel's own component when it merges.
-  "net-premium": panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "net-premium" })),
-  "flow-tide": panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "flow-tide" })),
-  "contract-chart": panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "contract-chart" })),
-  watchlist: panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "watchlist" })),
-  // The Mag 7 premium preset's single slot until Net premium merges (shared/workspacePanels.ts presetPanels).
-  "mag7-net-premium": panel(() => import("./panels/PanelSlot"), (p) => ({ ...p, slotKey: "mag7-net-premium" })),
+  // HMDI-2 panels (client/src/components/panels/): they take the panel props as they are.
+  "net-premium": panel(() => import("@/components/panels/NetPremiumPanel"), (p) => ({ ...p, aiTab: "Workspace" })),
+  "flow-tide": panel(() => import("@/components/panels/FlowTidePanel"), (p) => ({ ...p, aiTab: "Workspace" })),
+  "contract-chart": panel(() => import("@/components/panels/ContractChartPanel"), (p) => ({ ...p, aiTab: "Workspace" })),
+  watchlist: panel(() => import("@/components/panels/WatchlistPanel"), (p) => ({ ...p, aiTab: "Workspace" })),
 };
 
 export const REGISTRY: Readonly<Record<string, PanelEntry>> = Object.fromEntries(

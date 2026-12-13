@@ -247,7 +247,7 @@ test("the Workspace is a tab of its own: its root plans only that tab, and every
   assert.ok(plan.TABS.includes("workspace"));
   assert.deepEqual(plan.planFor(["client/src/workspace/Workspace.tsx"], repo).tabs, ["workspace"]);
   // A panel of the one registry reaches the stacks on Signals and Regime too (WidgetStack draws from it).
-  assert.deepEqual(plan.planFor(["client/src/workspace/panels/PanelSlot.tsx"], repo).tabs, ["signals", "regime", "workspace"]);
+  assert.deepEqual(plan.planFor(["client/src/workspace/panels/GamePlanPanel.tsx"], repo).tabs, ["signals", "regime", "workspace"]);
   const scanTabs = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   const uxTabs = JSON.parse(src("tests/ux/ux-audit.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...scanTabs].sort(), [...plan.TABS].sort());
