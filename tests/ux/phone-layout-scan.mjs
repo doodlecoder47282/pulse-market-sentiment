@@ -1761,8 +1761,9 @@ function reactCommitHook() {
   if (document.documentElement) start(); else document.addEventListener("DOMContentLoaded", start);
 }
 
-async function heatPerfContext(offsetMs, { hook = false, open = false } = {}) {
+async function heatPerfContext(offsetMs, { hook = false, open = false, glass = null } = {}) {
   const ctx = await b.newContext({ viewport: { width: HEAT_PERF.width, height: HEAT_PERF.height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  if (glass != null) await ctx.addInitScript((v) => { try { localStorage.setItem("batcave:glass", v); } catch { /* storage blocked */ } }, glass);
   if (offsetMs) await ctx.addInitScript(shiftPageClock, offsetMs);
   await ctx.addInitScript(longTaskLog);
   if (hook) await ctx.addInitScript(reactCommitHook);
@@ -1859,10 +1860,52 @@ async function heatProfile(p, cdp, ms) {
     const l = (src.get(url) || "").split("\n")[line] || "";
     return l.slice(Math.max(0, col - 30), col + 110).replace(/\s+/g, " ");
   };
+  // Who called the native functions that force style and layout (getBoundingClientRect, getTotalLength, ...).
+  const parent = new Map();
+  for (const nd of profile.nodes) for (const c of nd.children || []) parent.set(c, nd.id);
+  const callers = new Map();
+  for (const [id, us] of self) {
+    const cf = byId.get(id)?.callFrame;
+    if (!cf || cf.url || !/^(getBoundingClientRect|getTotalLength|getComputedStyle|offset|getBBox|scroll)/.test(cf.functionName)) continue;
+    const chain = [];
+    for (let q = parent.get(id); q != null && chain.length < 4; q = parent.get(q)) { const f = byId.get(q)?.callFrame; if (f) chain.push(f); }
+    const pf = chain.find((f) => f.url) || chain[0];
+    if (!pf) continue;
+    const k = `${cf.functionName} <- ${pf.functionName || "(anon)"} ${pf.url.replace(/^.*\//, "")}:${pf.lineNumber + 1}:${pf.columnNumber + 1}`;
+    const e = callers.get(k) || { us: 0, url: pf.url, line: pf.lineNumber, col: pf.columnNumber };
+    e.us += us; callers.set(k, e);
+  }
   const top = [...fn.entries()].sort((a, c) => c[1].us - a[1].us).slice(0, 25);
   const out = [];
   for (const [k, e] of top) out.push({ ms: Math.round(e.us / 1000), fn: k, code: await around(e.url, e.line, e.col) });
-  return { files: [...files.entries()].sort((a, c) => c[1] - a[1]).slice(0, 12).map(([f, us]) => `${f} ${Math.round(us / 1000)} ms`), top: out };
+  const forced = [];
+  for (const [k, e] of [...callers.entries()].sort((a, c) => c[1].us - a[1].us).slice(0, 10)) forced.push({ ms: Math.round(e.us / 1000), fn: k, code: await around(e.url, e.line, e.col) });
+  return { forced, files: [...files.entries()].sort((a, c) => c[1] - a[1]).slice(0, 12).map(([f, us]) => `${f} ${Math.round(us / 1000)} ms`), top: out };
+}
+
+// Chrome's selector statistics (a trace with the blink.debug category): time and match attempts per selector.
+async function heatSelectorStats(p, ms) {
+  const br = p.context().browser();
+  await br.startTracing(p, { categories: ["disabled-by-default-blink.debug", "blink", "devtools.timeline"] });
+  await p.waitForTimeout(ms);
+  const buf = await br.stopTracing();
+  const tr = JSON.parse(buf.toString("utf8"));
+  const evs = Array.isArray(tr) ? tr : tr.traceEvents || [];
+  const by = new Map();
+  let recalcs = 0;
+  for (const e of evs) {
+    const st = e?.args?.selector_stats?.selector_timings;
+    if (!Array.isArray(st)) continue;
+    recalcs++;
+    for (const x of st) {
+      const k = x.selector || "?";
+      const o = by.get(k) || { us: 0, attempts: 0 };
+      o.us += Number(x["elapsed (us)"] ?? x.elapsed_us ?? x.elapsed ?? 0); o.attempts += Number(x.match_attempts ?? 0);
+      by.set(k, o);
+    }
+  }
+  const top = [...by.entries()].sort((a, c) => c[1].us - a[1].us).slice(0, 8).map(([selector, o]) => ({ selector, ms: Math.round(o.us / 1000), attempts: o.attempts }));
+  return { recalcs, top };
 }
 
 // Long tasks laid against the commits inside them: each task's time shared among the cards whose components rendered
@@ -1930,6 +1973,12 @@ if (PARTS.has("E")) try {
     const prof = await heatProfile(p, cdp, 15000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
     console.log(`heatseeker CPU profile, every section open, 15 s: ${prof.error ?? prof.files.join(", ")}`);
     for (const x of prof.top ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
+    console.log("heatseeker forced style and layout, by caller:");
+    for (const x of prof.forced ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
+    // Which style rules the time goes to: Chrome's selector statistics over 8 s of the open tab.
+    const sel = await heatSelectorStats(p, 8000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
+    console.log(`heatseeker selector cost, every section open, 8 s: ${sel.error ?? `${sel.recalcs} style recalculations with statistics`}`);
+    for (const x of sel.top ?? []) console.log(`  ${String(x.ms).padStart(6)} ms  ${String(x.attempts).padStart(9)} tries  ${x.selector.slice(0, 300)}`);
     heatPerfOut.closed = { ...closedW, lt: undefined, commits: undefined };
     heatPerfOut.open = { ...openW, lt: undefined, commits: undefined };
     heatPerfOut.clicks = clicks; heatPerfOut.toHeat = toHeat; heatPerfOut.closedClick = { go: c0, back: c0b }; heatPerfOut.profile = prof; heatPerfOut.tracker = seen;
@@ -1949,6 +1998,14 @@ if (PARTS.has("E")) try {
     console.log(`  hook page: ${heatLine(hw)}`);
     heatPerfOut.renders = rr;
     await closeCtx(h.ctx);
+    // Control (reported): the same open tab at the Solid glass preset (html[data-glass="solid"]: the glass rules off).
+    const sc = await heatPerfContext(offsetMs, { open: true, glass: "1" });
+    await heatTabClick(sc.p, "heatseeker");
+    await sc.p.waitForTimeout(10000);
+    const sw = await heatWindow(sc.p, sc.cdp, sc.polls, HEAT_PERF.windowMs);
+    console.log(`heatseeker in session at 390px, every section open, glass Solid (control), ${HEAT_PERF.windowMs / 1000} s: ${heatLine(sw)}`);
+    heatPerfOut.solid = { ...sw, lt: undefined, commits: undefined };
+    await closeCtx(sc.ctx);
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker in-session check stopped: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("E")) writeFileSync(`${OUT}/30-heatseeker-perf.json`, JSON.stringify(heatPerfOut, null, 1));

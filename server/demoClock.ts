@@ -65,14 +65,14 @@ export function installDemoClock(env: Record<string, string | undefined> = proce
   }
   const offsetMs = target.at - realNow;
   const Real = Date;
-  const shifted = function Date(this: unknown, ...args: unknown[]) {
+  const shifted: any = function Date(this: unknown, ...args: unknown[]) {
     if (!new.target) return new Real(Real.now() + offsetMs).toString();
     return args.length ? new (Real as any)(...args) : new Real(Real.now() + offsetMs);
-  } as unknown as DateConstructor;
+  };
   shifted.prototype = Real.prototype;
-  (shifted as any).now = () => Real.now() + offsetMs;
-  (shifted as any).parse = Real.parse;
-  (shifted as any).UTC = Real.UTC;
+  shifted.now = () => Real.now() + offsetMs;
+  shifted.parse = Real.parse;
+  shifted.UTC = Real.UTC;
   (globalThis as any).Date = shifted;
   installed = { offsetMs, wall: target.wall, date: target.date, startedAt: target.at };
   console.log(`[demoClock] demo clock moved to ${target.date} ${target.wall} ET (offset ${Math.round(offsetMs / 1000)} s); sample data only`);
