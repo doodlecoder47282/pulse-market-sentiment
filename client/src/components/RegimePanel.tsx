@@ -415,7 +415,7 @@ function AxisCard({
           </div>
           <div className="shrink-0 text-right">
             {notRead ? (
-              <span className={CHIP_BAD} data-testid={`axis-state-${axis.axis}`}>not read</span>
+              <span className={CHIP_BAD} data-testid={`axis-state-${axis.axis}`}>no price history</span>
             ) : (
               <>
                 <div className={`bc-rg-num font-mono text-lg tabular-nums ${dirColor}`}>{zText}</div>

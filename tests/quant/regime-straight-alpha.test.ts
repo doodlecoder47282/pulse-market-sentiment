@@ -152,6 +152,8 @@ test("Board E on the Regime cards: poster capitals and the glass rim in the dark
   assert.match(css, /html\.dark:not\(\[data-glass="solid"\]\) \.bc-rg-num \{\s*font-family: 'Anton'/);
   assert.doesNotMatch(css, /^\.bc-rg-head \{/m, "no unscoped poster rule: Solid and the light theme stay plain");
   assert.match(css, /@media \(max-width: 1023px\) \{\s*\.bc-regime \[data-testid\^="card-details-toggle-"\],/);
+  // Signed tick volume is a glass card only in the Regime stack; inside Chart's and Trade Desk's sections it keeps its fill.
+  assert.match(read("client/src/components/WidgetStack.tsx"), /node: <OfiHistogram glass \/>/);
   for (const f of ["CanaryStrip", "ThermalHeatmap", "OfiHistogram"]) assert.match(read(`client/src/components/${f}.tsx`), /bc-glass-card rounded-xl border border-card-border/, f);
 });
 

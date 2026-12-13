@@ -41,7 +41,7 @@ export const WIDGET_REGISTRY: Record<string, { label: string; home: string; node
   mag7: { label: "Mag 7 Basket", home: "Chart", node: <Mag7Panel /> },
   canary: { label: "Canary Strip", home: "Regime", node: <CanaryStrip /> },
   "thermal-heatmap": { label: "Thermal Gamma Map", home: "Regime", node: <ThermalHeatmap /> },
-  "order-flow": { label: "Order Flow", home: "Regime", node: <OfiHistogram /> },
+  "order-flow": { label: "Order Flow", home: "Regime", node: <OfiHistogram glass /> },
   "regime-panel": { label: "Regime Engine", home: "Regime", node: <RegimePanel /> },
   "depth-skew-flow": { label: "Depth \u00b7 Skew \u00b7 Flow", home: "Heatseeker", node: <DepthSkewFlow /> },
   "odte-tracker": { label: "Live 0DTE Tracker", home: "Heatseeker", node: <LiveOdteTracker /> },

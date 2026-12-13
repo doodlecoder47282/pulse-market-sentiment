@@ -88,11 +88,14 @@ function fmtTime(ts: number): string {
 
 const TITLE = "Signed tick volume · 1m (SPY proxy)";
 
+// As a card of its own (the Regime widget stack: glass card rim) or as a panel inside another tab's section (Chart,
+// Trade Desk: the quiet fill it always had, so the section's other loose blocks keep their plates; index.css).
 const CARD = "bc-glass-card rounded-xl border border-card-border p-2.5";
+const PANEL = "rounded-md border border-border/60 bg-card/40 p-2.5";
 
-function StatusLine({ chip, note, state, readAt }: { chip: ReactNode; note: string; state: string; readAt?: string | null }) {
+function StatusLine({ chip, note, state, readAt, glass }: { chip: ReactNode; note: string; state: string; readAt?: string | null; glass: boolean }) {
   return (
-    <div className={CARD} data-testid="ofi-histogram" data-card="order-flow">
+    <div className={glass ? CARD : PANEL} data-testid="ofi-histogram" data-card="order-flow">
       <div className="flex flex-wrap items-center gap-2">
         <span className="bc-rg-head text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" title={SIGNED_TICK_VOLUME_NOTE}>
           {TITLE}
@@ -107,7 +110,7 @@ function StatusLine({ chip, note, state, readAt }: { chip: ReactNode; note: stri
   );
 }
 
-export default function OfiHistogram({ compact = false }: { compact?: boolean } = {}) {
+export default function OfiHistogram({ compact = false, glass = false }: { compact?: boolean; /** A card of its own (the Regime widget stack). */ glass?: boolean } = {}) {
   const { data, isLoading, isError, error } = useQuery<OfiResponse>({
     queryKey: ["/api/ofi"],
     queryFn: async () => {
@@ -121,7 +124,7 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
   if (isLoading) return null;
   if (isError || !data) {
     const msg = (error as any)?.message ?? "no response";
-    return <StatusLine chip={<DataStateChip state="failed" reason={msg} />} note="request failed; nothing shown in place of flow" state="request failed" />;
+    return <StatusLine chip={<DataStateChip state="failed" reason={msg} />} note="request failed; nothing shown in place of flow" state="request failed" glass={glass} />;
   }
 
   const state = data.dataState ?? "unavailable";
@@ -131,6 +134,7 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
         chip={<DataStateChip state="unavailable" reason={data.dataStateReason} asOf={data.asOfMs ?? null} source="Schwab" />}
         note={data.dataStateReason ?? "signed volume unavailable"}
         state="unavailable"
+        glass={glass}
         readAt={readAtText(data.asOfMs ?? null)}
       />
     );
@@ -141,6 +145,7 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
         chip={<DataStateChip state={state} reason={data.dataStateReason} asOf={data.asOfMs ?? null} maxAgeMs={OFI_MAX_AGE_MS} source="Schwab" />}
         note={`warming up: ${data.bars.length} of ${MIN_BARS} minute bars`}
         state={`warming up (${state})`}
+        glass={glass}
         readAt={readAtText(data.asOfMs ?? null)}
       />
     );
@@ -210,7 +215,7 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
   ];
 
   return (
-    <div className={CARD} data-testid="ofi-histogram" data-card="order-flow">
+    <div className={glass ? CARD : PANEL} data-testid="ofi-histogram" data-card="order-flow">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="bc-rg-head text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" data-testid="ofi-method-label">
           {data.methodLabel ?? "Signed tick volume · 1m (SPY proxy)"}

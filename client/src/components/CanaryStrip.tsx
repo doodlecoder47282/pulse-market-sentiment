@@ -100,7 +100,11 @@ export default function CanaryStrip() {
   const readWords = CANARY_READ_WORDS[data.read] ?? rs.label;
   const composite = data.composite != null ? signed(data.composite) : null;
   const spy = data.spy.d1Pct != null ? `${signed(data.spy.d1Pct)}%` : null;
-  const notRead = data.canaries.filter((c) => c.status === "no_data").map((c) => c.label);
+  // Not read: no price came back at all. A canary with a price but no z yet (status no_data: its 20-day volatility is
+  // missing) keeps its price and move on screen, with a dash for the z, and says so in the Details.
+  const unread = (c: CanaryRow) => c.value == null && c.d1Pct == null;
+  const notRead = data.canaries.filter(unread).map((c) => c.label);
+  const noZ = data.canaries.filter((c) => !unread(c) && c.riskOffZ == null).map((c) => c.label);
   // ── the moved text, word for word ──
   const compositeLine = `composite ${composite ?? "—"}${data.compositeEffectiveN != null ? ` (≈${data.compositeEffectiveN} independent)` : ""}` +
     `${data.thresholds ? ` · lines ${data.thresholds.method} ${data.thresholds.watch}/${data.thresholds.alarm} (normal ${data.thresholds.normalWatch}/${data.thresholds.normalAlarm}${data.thresholds.realizedSd != null ? `, realized sd ${data.thresholds.realizedSd}` : ""})` : ""}` +
@@ -112,6 +116,7 @@ export default function CanaryStrip() {
     data.compositeMethod ?? null,
     data.thresholds?.note ? `Lines: ${data.thresholds.note}` : null,
     notRead.length ? `Not read this time (no data): ${notRead.join(", ")}.` : null,
+    noZ.length ? `Price read but no z this time (its move or its 20-day volatility is missing): ${noZ.join(", ")}.` : null,
     ...data.canaries.map((c) => `${c.label}: ${c.note}`),
     CANARY_RULE,
     ...edgeInfoLines("canary"),
@@ -136,7 +141,7 @@ export default function CanaryStrip() {
         {data.canaries.map((c) => {
           const mag = c.riskOffZ != null ? Math.min(Math.abs(c.riskOffZ) / 2.5, 1) : 0;
           const off = (c.riskOffZ ?? 0) > 0;
-          const missing = c.status === "no_data";
+          const missing = unread(c);
           return (
             <div
               key={c.id}
@@ -181,7 +186,7 @@ export default function CanaryStrip() {
         figures: [
           { label: "composite z", value: composite ?? "n/a", tag: data.compositeEffectiveN != null ? `≈${data.compositeEffectiveN} independent` : null },
           { label: "SPY today", value: spy ?? "n/a" },
-          ...data.canaries.map((c) => ({ label: c.label, value: c.status === "no_data" ? "not read" : `${c.value ?? "n/a"} · ${c.d1Pct != null ? `${signed(c.d1Pct)}%` : "n/a"} · risk-off ${c.riskOffZ != null ? `${signed(c.riskOffZ)}σ` : "n/a"}`, tag: c.diverging ? "diverging" : c.status })),
+          ...data.canaries.map((c) => ({ label: c.label, value: unread(c) ? "not read" : `${c.value ?? "n/a"} · ${c.d1Pct != null ? `${signed(c.d1Pct)}%` : "n/a"} · risk-off ${c.riskOffZ != null ? `${signed(c.riskOffZ)}σ` : "n/a"}`, tag: c.diverging ? "diverging" : c.status })),
         ],
         rules: data.thresholds ? [`Watch line ${data.thresholds.watch}, alarm line ${data.thresholds.alarm}, risk-on line ${data.thresholds.riskOn} (${data.thresholds.method}, ${data.thresholds.historyDays} days of history).`] : [],
       }} />

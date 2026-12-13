@@ -396,6 +396,7 @@ export default function ThermalHeatmap() {
   const DEALER_LINE = "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.";
   const symbolReason = symbol !== "$SPX" ? (autoSwitched ? "Schwab has no $SPX open interest until the next session posts it, so the $SPX map would be flat." : "Chosen by you.") : null;
   const details = [
+    error ? `Heatmap unavailable: ${String((error as Error).message)}` : null,
     symbolReason ? `Showing ${symbol}: ${symbolReason}` : null,
     data?.oiState && data.oiState.source === "held" ? `Open interest held from ${data.oiState.sessionDate ? fullDatesIn(data.oiState.sessionDate) : "a past session"}${data.oiState.note ? `: ${fullDatesIn(data.oiState.note)}` : ""}` : null,
     allZero ? (data?.oiState?.note ? fullDatesIn(data.oiState.note) : "Exposure is open-interest weighted; with zero open interest there is nothing to draw.") : null,
@@ -489,7 +490,7 @@ export default function ThermalHeatmap() {
       )}
       {error && (
         <div data-testid="thermal-heatmap-error" className="text-rose-300 text-xs py-4 flex items-center gap-2">
-          <AlertTriangle className="w-3.5 h-3.5" /> heatmap unavailable — {String((error as Error).message)}
+          <AlertTriangle className="w-3.5 h-3.5" /> heatmap unavailable <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[11px]">unavailable</span>
         </div>
       )}
       {symbol !== "$SPX" ? (

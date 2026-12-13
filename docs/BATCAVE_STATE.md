@@ -3940,3 +3940,18 @@ Objective: the owner's five decisions of 10:30 PM ET on the board gap audit (boa
 - Evidence: CI Part C2 adds the Today card whole (60 words, 75 worst) and the heat card's top within 300 px under
   the folded line at 390 x 844. Not seen on a real phone or with live data; no local build here (CI is the check).
 - Next step: the owner looks at the 390 px Signals first screen on the CI shots and on the phone.
+
+## 2026-12-13: Regime, straight alpha (branch feat/clean-regime)
+
+Objective: the owner's straight-alpha rule (2026-12-08) on the Regime tab; plan section 3.3. Pattern of #351 and #353
+(CardDetails, AiContext, the 40-word budget). No logic change; server/regime.ts wording only ("Wait for a catalyst
+before assuming a new regime." is now a description).
+- Each card shows its read, numbers, read time (full date when not today) and state chips; the rest is in one Details
+  per card and in Copy for AI (beside Customize). "Conviction N/100" left the axis cards (Details, with what it is).
+  An axis with no readings says "Not read", never Balanced. Compact forms: shared/regimeCompact.ts.
+- Board E on the Regime cards (Anton headline and key number, glass rim) in the dark themes on glass only.
+- Evidence: CI Part C5 (shard phone-regime): every card at 390 px at most 40 words, as served and in two worst states;
+  first run 21 to 31 words a card as served, 33 at most in the worst state (base: the axis cards alone 45 to 66).
+- Not decided here: JPM Collar and WEF Themes stay as collapsed cards (plan flags their purpose as unclear; the
+  owner's call); the thermal flip and walls differ from other tabs by basis (now named on a chip, not reconciled).
+- Next step: the owner looks at the 390 px Regime screen on the CI shots and on the phone.
