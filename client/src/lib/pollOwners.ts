@@ -31,6 +31,11 @@ export function leavePoll(key: string, who: symbol): void {
 export function pollOwner(key: string): symbol | null {
   return holders.get(key)?.[0] ?? null;
 }
+/** Whether `who` polls `key`: it is the owner, or nobody watches the request yet (the first to ask takes it). */
+export function pollOwns(key: string, who: symbol): boolean {
+  const owner = pollOwner(key);
+  return owner === null || owner === who;
+}
 /** How many watch `key` (for the tests). */
 export function pollWatchers(key: string): number {
   return holders.get(key)?.length ?? 0;

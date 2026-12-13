@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { HEAT_AI_CARDS, HEAT_CARDS, HEAT_LEVEL_CARDS, HEAT_MAP_CARDS, HEAT_SECTIONS, heatAiExpected, heatScopeWords, heatSection } from "../../client/src/lib/heatStack.ts";
-import { joinPoll, leavePoll, pollOwner, pollWatchers, subscribePolls } from "../../client/src/lib/pollOwners.ts";
+import { joinPoll, leavePoll, pollOwner, pollOwns, pollWatchers, subscribePolls } from "../../client/src/lib/pollOwners.ts";
 import { MAX_CHAIN_TICKERS, MAX_PANELS, PANELS, STACK_KEYS, chainTickers, checkBoard, checkWidgetLayout, panelMeta } from "../../shared/workspacePanels.ts";
 import { addPanelToBoard, effectiveLayout, hideWidget, setCollapsed, stackBlocks } from "../../shared/widgetStack.ts";
 
@@ -112,7 +112,10 @@ test("one poll per request: the first watcher polls, the next takes over when it
   let told = 0;
   const off = subscribePolls(() => { told++; });
   assert.equal(pollOwner(key), null);
+  // Nobody watches yet: the first to ask polls from its first draw (no second draw to learn it).
+  assert.ok(pollOwns(key, a) && pollOwns(key, b));
   joinPoll(key, a); joinPoll(key, b); joinPoll(key, a);
+  assert.deepEqual([pollOwns(key, a), pollOwns(key, b)], [true, false], "two watchers, one poller");
   assert.equal(pollWatchers(key), 2, "a second join by the same watcher changes nothing");
   assert.equal(pollOwner(key), a);
   assert.equal(told, 2);
@@ -122,6 +125,7 @@ test("one poll per request: the first watcher polls, the next takes over when it
   assert.equal(pollOwner(key), a);
   leavePoll(key, a);
   assert.equal(pollOwner(key), b, "the next in line polls");
+  assert.ok(pollOwns(key, b) && !pollOwns(key, a));
   leavePoll(key, a);
   leavePoll(key, b);
   assert.equal(pollOwner(key), null);

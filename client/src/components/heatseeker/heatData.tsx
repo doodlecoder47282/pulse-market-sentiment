@@ -21,7 +21,7 @@ import { livePoll } from "@/lib/pollInterval";
 import { etTimeLabel } from "@shared/etTime";
 import { useQuickOpen, type QuickOpen } from "@/components/QuickDetails";
 import { HEAT_LEVEL_CARDS, HEAT_MAP_CARDS, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
-import { joinPoll, leavePoll, pollOwner, subscribePolls } from "@/lib/pollOwners";
+import { joinPoll, leavePoll, pollOwns, subscribePolls } from "@/lib/pollOwners";
 
 // Contract snapshot shape from /api/odte-tracker (used to enrich drill-down meta)
 export interface OdteContract {
@@ -157,7 +157,11 @@ export interface ServerLevelsResp {
 
 // ─── One poll per request ────────────────────────────────────────────────────
 
-/** Whether this watcher is the one that polls `key` (lib/pollOwners.ts): the first to join; false while not `active`. */
+/**
+ * Whether this watcher is the one that polls `key` (lib/pollOwners.ts): the first to join; false while not `active`.
+ * A request nobody watches yet counts as this watcher's from its first draw (it joins right after), so the tab's own
+ * provider, the only watcher there, is never drawn a second time just to learn that it polls.
+ */
 function usePollOwner(key: string, active: boolean): boolean {
   const who = useRef<symbol | null>(null);
   if (who.current === null) who.current = Symbol(key);
@@ -167,7 +171,7 @@ function usePollOwner(key: string, active: boolean): boolean {
     joinPoll(key, me);
     return () => leavePoll(key, me);
   }, [key, active, me]);
-  return useSyncExternalStore(subscribePolls, () => active && pollOwner(key) === me, () => false);
+  return useSyncExternalStore(subscribePolls, () => active && pollOwns(key, me), () => false);
 }
 
 /**

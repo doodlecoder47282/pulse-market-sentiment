@@ -5519,6 +5519,8 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
       const okNow = await p.waitForFunction((was) => { const t = document.querySelector('[data-testid="heatseeker-expiry"]')?.getAttribute("title"); return !!t && t !== was && document.querySelectorAll('[data-testid^="row-heatmap-"]').length > 0; }, firstExpiry, { timeout: 15000 }).then(() => true).catch(() => false);
       if (okNow) { picked = v; break; }
     }
+    // None of them drew a map (the sample chain holds one usable expiry): back to the nearest, and said so below.
+    if (!picked && other.length > 1) { await w2Click(p, "btn-expiry-auto").catch(() => {}); await p.waitForFunction(() => document.querySelectorAll('[data-testid^="row-heatmap-"]').length > 0, null, { timeout: 20000 }).catch(() => {}); }
     await p.waitForTimeout(1500);
     await w7Click(p, "toggle-hide-zero-vol");
     await p.evaluate(() => { const g = document.querySelector('[data-testid="heatseeker-grid-box"]'); if (g) g.scrollTop = Math.min(140, g.scrollHeight - g.clientHeight); });
