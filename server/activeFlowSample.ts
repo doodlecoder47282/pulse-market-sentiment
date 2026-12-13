@@ -63,9 +63,10 @@ export function sampleActiveFlow(rawSymbol: string, state: SampleState = "sample
     { type: "C", strike: k(0.02), exp: exp3, day: w2, hh: 10, mm: 12, premium: 2_520_000, vol: 9_100, avg: 2.77, tag: "AT_ASK", reason: "$2.52M premium (volume x mid, first scan) • AT_ASK last print (sample)", oi: [{ day: w2, oi: 3_000 }, { day: w1, oi: 2_900 }, { day: lastSession, oi: 2_880 }], scanOi: 3_000, bid: 2.1, ask: 2.2, last: 2.15 },
     // Closed: opened 6,000 and open interest is back under the whale-day start (grey).
     { type: "C", strike: k(0.005), exp: exp1, day: w2, hh: 13, mm: 40, premium: 2_700_000, vol: 6_500, avg: 4.15, tag: "AT_ASK", reason: "$2.70M premium (at observed prices) • ask side: 77% of 6,400 attributed contracts printed at the ask (sample)", oi: [{ day: w2, oi: 500 }, { day: w1, oi: 6_500 }, { day: lastSession, oi: 400 }], scanOi: 500, bid: 1.9, ask: 2.0, last: 1.95 },
-    // Two more in Details (beyond the five on the face).
+    // Two more in Details (beyond the five on the face): one open, one more closed. The face holds three open, the
+    // pending one and the larger closed one (grey).
     { type: "P", strike: k(-0.03), exp: exp2, day: w1, hh: 9, mm: 48, premium: 2_510_000, vol: 7_300, avg: 3.44, tag: "AT_ASK", reason: "$2.51M premium (at observed prices) • ask side: 68% of 7,000 attributed contracts printed at the ask (sample)", oi: [{ day: w1, oi: 300 }, { day: lastSession, oi: 7_000 }], scanOi: 300, bid: 2.9, ask: 3.0, last: 2.95 },
-    { type: "C", strike: k(0.03), exp: exp2, day: w1, hh: 12, mm: 15, premium: 2_500_000, vol: 12_000, avg: 2.08, tag: "AT_ASK", reason: "$2.50M premium (at observed prices) • ask side: 88% of 11,800 attributed contracts printed at the ask (sample)", oi: [{ day: w1, oi: 0 }, { day: lastSession, oi: 11_100 }], scanOi: 0, bid: 2.5, ask: 2.6, last: 2.55 },
+    { type: "C", strike: k(0.03), exp: exp2, day: w2, hh: 12, mm: 15, premium: 2_500_000, vol: 12_000, avg: 2.08, tag: "AT_ASK", reason: "$2.50M premium (at observed prices) • ask side: 88% of 11,800 attributed contracts printed at the ask (sample)", oi: [{ day: w2, oi: 0 }, { day: w1, oi: 11_100 }, { day: lastSession, oi: 0 }], scanOi: 0, bid: 2.5, ask: 2.6, last: 2.55 },
   ];
   const oiMap = new Map<string, OiRecord[]>();
   const follows: RawFollow[] = [];
