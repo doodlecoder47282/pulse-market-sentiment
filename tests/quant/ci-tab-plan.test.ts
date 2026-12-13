@@ -247,6 +247,7 @@ test("Part H runs alone on its own shard, the only one whose sample server's clo
   assert.match(wf, /BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist\/index\.cjs > "\$DEMO_LOG"/);
   assert.match(wf, /case ",\$SCAN_PARTS," in \*,H,\*\)/);
   assert.match(wf, /grep -q 'heatseeker tab click to Trade Desk at 390px in session' "\$SCAN_LOG"/);
+  assert.match(wf, /grep -q 'heatseeker tab click back from Trade Desk at 390px in session' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker in session at 390px, every section open' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker in session at 390px, scrolled to the live section' "\$SCAN_LOG"/);
   assert.match(wf, /grep -q 'heatseeker embedded twice on a Workspace board at 1024px in session' "\$SCAN_LOG"/);

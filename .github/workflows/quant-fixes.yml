@@ -1559,6 +1559,7 @@ jobs:
           grep -q 'heatseeker in session at 390px, every section open' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget did not run"; fail=1; }
           grep -q 'heatseeker in session at 390px, scrolled to the live section' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget (live section on screen) did not run"; fail=1; }
           grep -q 'heatseeker tab click to Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session tab click check did not run"; fail=1; }
+          grep -q 'heatseeker tab click back from Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session click back check did not run"; fail=1; }
           grep -q 'heatseeker embedded twice on a Workspace board at 1024px in session' "$SCAN_LOG" || { echo "FAIL heatseeker embedded on a Workspace board (one poller per map) did not run"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac

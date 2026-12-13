@@ -37,7 +37,7 @@ import LivenessBadge, { useLiveness } from "@/components/LivenessBadge";
 import DataAgeChip, { dataAgeChipText } from "@/components/DataAgeChip";
 import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
-import { memo, useCallback, useMemo, useState, useEffect, useRef, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   ComposedChart,
   Line,
@@ -818,6 +818,29 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
   }, [symbol, expiry, rows]);
   const hiddenCount = strikes.length - rows.length;
 
+  // Two passes when the tab opens (the click back to Heatseeker, Part H: mounting all 150 rows at once kept the click
+  // waiting 3.3 to 3.6 s at CPU 4x). First the rows around the price, the screenful the box opens on, with spacers of
+  // the rest's height; the rest when the browser is next idle. The row at the price stays where it was when they come.
+  const [allRows, setAllRows] = useState(false);
+  useEffect(() => {
+    if (allRows) return;
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) { const id = w.requestIdleCallback(() => setAllRows(true), { timeout: 1500 }); return () => w.cancelIdleCallback?.(id); }
+    const id = window.setTimeout(() => setAllRows(true), 200);
+    return () => window.clearTimeout(id);
+  }, [allRows]);
+  const atmIdx = Math.max(0, rows.findIndex((r) => r.strike === atmStrike));
+  const firstLo = allRows ? 0 : Math.max(0, atmIdx - FIRST_PASS_ROWS);
+  const firstHi = allRows ? rows.length : Math.min(rows.length, atmIdx + FIRST_PASS_ROWS + 1);
+  const spotTopBefore = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const row = gridBoxRef.current?.querySelector<HTMLElement>('[data-spot-row="1"]');
+    if (!allRows) { spotTopBefore.current = row ? row.offsetTop : null; return; }
+    const box = gridBoxRef.current;
+    if (box && row && spotTopBefore.current != null) box.scrollTop += row.offsetTop - spotTopBefore.current;
+    spotTopBefore.current = null;
+  }, [allRows]);
+
   // Chart data — ascending for x-axis
   const chartData = useMemo(
     () => [...strikes].sort((a, b) => a.strike - b.strike).map((s) => ({
@@ -1118,7 +1141,8 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
               </div>
               {/* One memoized row per strike (HeatRow): a poll that leaves a strike's figures, the column scales and its
                   marks as they were does not draw that row again (react-query keeps unchanged rows the same objects). */}
-              {rows.map((s) => (
+              {firstLo > 0 && <div style={{ height: firstLo * HEAT_ROW_PX }} aria-hidden="true" data-testid="heatseeker-rows-pending" />}
+              {rows.slice(firstLo, firstHi).map((s) => (
                 <HeatRow
                   key={s.strike}
                   s={s}
@@ -1136,6 +1160,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   onPick={pickRow}
                 />
               ))}
+              {firstHi < rows.length && <div style={{ height: (rows.length - firstHi) * HEAT_ROW_PX }} aria-hidden="true" data-testid="heatseeker-rows-pending" />}
             </div>
           </div>
           <CardDetails id="heat-grid" lines={gridDetails} className="mt-3" />
@@ -1340,6 +1365,10 @@ function LevelTile({ tone, value, tag, testId, children }: { tone: "emerald" | "
   );
 }
 
+// The grid's first pass: this many rows either side of the row at the price (the box shows about 16 on a phone); the
+// spacers for the rest are a row's height each (py-1 around a 28 px cell, and a 1 px rule).
+const FIRST_PASS_ROWS = 15;
+const HEAT_ROW_PX = 37;
 type LockedLevel = { value: number; label: string; kind: "upside" | "downside" | "pin" | "vomma" };
 // The Greek profile chart (GEX bars, DEX, Vanna and Charm lines across strikes). Memoized: while its card is off
 // screen it is handed the same props and is not drawn again.

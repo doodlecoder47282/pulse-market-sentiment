@@ -2493,7 +2493,7 @@ if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.strin
 // top budget (8 s) and the scrolled one (20 s) leave about 2x over the worst run after the fix and catch the run before
 // it; the click budget is the one asked for (2 s). What is left scrolled is mostly the liquid glass rules in index.css:
 // with their 14 :has() rules taken out of the page the same window costs 0.8 to 1.7 s (printed as a diagnostic).
-const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, longTaskMs: 8_000, liveLongTaskMs: 20_000, cycles: 3 };
+const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, backClickMs: 8_000, longTaskMs: 8_000, liveLongTaskMs: 20_000, cycles: 3 };
 const HEAT_SECTIONS = ["heat-levels", "heat-live", "heat-profiles", "heat-forward"];
 
 // In the page, before its scripts: "now" moved by the sample server's offset (Date.now() and new Date() only).
@@ -2791,6 +2791,11 @@ if (PARTS.has("H")) try {
     const okC = worst < HEAT_PERF.clickMs;
     console.log(`${okC ? "PASS" : "FAIL"} heatseeker tab click to Trade Desk at 390px in session, every section open, under ${HEAT_PERF.clickMs} ms: ${clicks.map((c, i) => `#${i + 1} click ${c.go.clickMs ?? "failed"} ms, drawn ${c.go.shownMs} ms (back: click ${c.back.clickMs ?? "failed"} ms, drawn ${c.back.shownMs} ms)${c.go.error ? " " + c.go.error : ""}`).join("; ")}`);
     if (!okC) failed = true;
+    // The click back to Heatseeker (the tab mounts again with every section open): gated at HEAT_PERF.backClickMs.
+    const worstBack = Math.max(...clicks.map((c) => (c.back.error ? Infinity : c.back.shownMs)));
+    const okB = worstBack < HEAT_PERF.backClickMs;
+    console.log(`${okB ? "PASS" : "FAIL"} heatseeker tab click back from Trade Desk at 390px in session, every section open, under ${HEAT_PERF.backClickMs} ms: ${clicks.map((c, i) => `#${i + 1} click ${c.back.clickMs ?? "failed"} ms, drawn ${c.back.shownMs} ms${c.back.error ? " " + c.back.error : ""}`).join("; ")}`);
+    if (!okB) failed = true;
     heatPerfOut.closed = { ...closedW, lt: undefined, commits: undefined };
     heatPerfOut.open = { ...openW, lt: undefined, commits: undefined };
     heatPerfOut.clicks = clicks; heatPerfOut.toHeat = toHeat; heatPerfOut.closedClick = { go: c0, back: c0b }; heatPerfOut.profile = prof; heatPerfOut.tracker = seen;
