@@ -315,9 +315,16 @@ export default function AlertsSheet({ open, onOpenChange, desk }: { open: boolea
                   {desk.items.length === 0 ? <p data-testid="alerts-empty">{desk.empty}</p> : (
                     <ul className="space-y-2">
                       {desk.items.map((i) => (
-                        <li key={i.id} className="rounded-lg border border-border/40 px-2 py-1.5">
-                          <div className="flex items-baseline justify-between gap-2"><span className="font-semibold text-foreground">{i.title}</span><span className="shrink-0 tabular-nums">{desk.when(i.at)} ET</span></div>
-                          <div>{i.text}</div>
+                        <li key={i.id} className="flex gap-3 rounded-xl border border-border/40 py-2 pl-2 pr-3 leading-relaxed" data-kind={i.kind}>
+                          {/* Board E's colour bar per item (#360): amber for a rule that armed, the board's quiet grey for a level crossing. */}
+                          <span className="w-1 shrink-0 self-stretch rounded-full" style={{ backgroundColor: i.kind === "rule_armed" ? "#FFB300" : "#A8A59C" }} aria-hidden="true" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                              <span className="text-[14px] font-semibold text-foreground">{i.title}</span>
+                              <span className="shrink-0 font-mono text-[12px] text-muted-foreground">{desk.when(i.at)} ET</span>
+                            </div>
+                            <div className="text-[13px] text-muted-foreground">{i.text}</div>
+                          </div>
                         </li>
                       ))}
                     </ul>

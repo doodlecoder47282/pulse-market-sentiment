@@ -16,6 +16,11 @@
  * (shared/snipr.ts), which lists a level only when it is inside the move
  * options are priced for. The levels SNIPR leaves out stay on the card, in a
  * quieter list that leads to the full ladder. Everything below that is as it was.
+ *
+ * Board E's density (owner, 2026-12-12: "whatever presents itself cleaner"): one state chip in the heat zone
+ * (the session is the header's pill; the session and the chain's expiry are in the Details), the level check in
+ * view only when it failed or did not run (the fallback and with-volume chips stay), and the morning sheet and the
+ * two links in the card's one Details.
  */
 import DefineLevel from "@/components/DefineLevel";
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
@@ -242,6 +247,8 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   // its full sentence is in the Details.
   const check = levelCheckChip(m.levelCheck);
   const compareChip = showCompare ? ((m as any).weightFallback ? "blended count" : "with-volume levels differ") : null;
+  // In view: a level check that failed or did not run (owner, 2026-12-12); the compare chip as before.
+  const checkInView = m.levelCheck?.state !== "match";
   const unpricedChip = unpriced && df ? `${Number(df.contractsUnpriced ?? 0).toLocaleString("en-US")} unpriced` : null;
   const limitChip = sn.limit ? `${/(\d+ in \d+)/.exec(sn.limit)?.[1] ?? "some"} outside · priced, not counted` : null;
   // A record the server keeps off by design (the sample edition) is said with the server's own reason, in the
@@ -262,6 +269,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   const detailLines = cleanLines([
     `In plain words: ${plan.headline}`,
     plain.detail,
+    `Session ${m.session.state} · ${m.expiry} chain.`,
     priced && `SNIPR: ${sn.line}`,
     priced && sn.limit,
     ...(priced ? [...sn.shown, ...rest].map(rowNote) : []),
@@ -312,10 +320,12 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           <div className="bc-heat-fade" aria-hidden="true" />
           <div className="bc-head">
             <div className="bc-head-main">
-              <span className="bc-poster bc-spot" data-testid="today-spot">{sym} {lvl(spot)}</span>
+              {/* Board E names the index "S&P 500"; any other symbol keeps its ticker. */}
+              <span className="bc-poster bc-spot" data-testid="today-spot">{sym === "SPX" ? "S&P 500" : sym} {lvl(spot)}</span>
               {m.gap.pct != null && <span className={`bc-pill ${m.gap.pct >= 0 ? "bc-pill--up" : "bc-pill--down"}`}>gap {m.gap.pct >= 0 ? "+" : ""}{m.gap.pct.toFixed(2)}%</span>}
-              <span className="bc-plate bc-plate--text">{m.session.state} · {m.expiry} chain</span>
             </div>
+            {/* One state chip (owner, 2026-12-12): the data's state, source and age. The session it overlapped is the
+                header's pill; the session and the chain's expiry are a line in the Details. */}
             <span className="bc-plate">
               <DataStateChip state={state} reason={m.reason} asOf={m.chainAsOfMs ?? m.asOf} stale={m.chainStale} lastSession={(m as any).chainLastSession ?? null} source="Schwab" testId="today-state" />
             </span>
@@ -323,9 +333,11 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           <h2 className="bc-poster bc-fire bc-headline" data-testid="signal-headline" data-state={head.state}>{head.headline}</h2>
           {head.barLevel && (
             <div className="bc-bar" data-testid="signal-bar">
+              {/* As on board E: the number and the distance. The level's name is drawn only when the headline does not
+                  already say it ("Between floor and ceiling" names two). */}
               <span className="bc-bar-level">
                 <span className="bc-poster bc-bar-price">{num(head.barLevel.price)}</span>
-                <span className="bc-poster bc-bar-name">{head.barLevel.name}</span>
+                {!head.headline.toLowerCase().includes(head.barLevel.name) && <span className="bc-poster bc-bar-name">{head.barLevel.name}</span>}
               </span>
               <span className="bc-bar-phrase">{head.barPhrase}</span>
             </div>
@@ -338,19 +350,20 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{read}</p>}
         </div>
 
-        {priced && (
+        {priced && (checkInView || compareChip || unpricedChip) && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="today-chips">
-            {/* The levels compared with a second, separate calculation (shared/odteLevelCheck.ts): agreed, failed
-                (amber, in view) and not run are three different chips, never one. */}
-            <span
+            {/* The levels compared with a second, separate calculation (shared/odteLevelCheck.ts): failed (amber) and
+                not run stay in view as one short chip; a check that agreed is in the Details (owner, 2026-12-12). */}
+            {checkInView && <span
               className={`rounded border px-1.5 py-0.5 ${check.tone === "warn" ? "border-amber-500/50 bg-amber-500/10 font-medium text-amber-200" : "border-border/50 text-muted-foreground"}`}
               data-testid="today-level-check"
               data-state={m.levelCheck?.state ?? "none"}
               title={levelCheckLine(m.levelCheck)}
             >
               {check.text}
-            </span>
-            {/* A fallback to the blended count is a state of the levels themselves, so it stays in view. */}
+            </span>}
+            {/* A fallback to the blended count is a state of the levels themselves, so it stays in view; so does a
+                with-volume reading that moves a level 10 points or more (2026-12-08). */}
             {compareChip && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-amber-300" data-testid="today-with-volume-chip">{compareChip}</span>}
             {unpricedChip && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-amber-300" data-testid="today-unpriced" title={unpriced ?? undefined}>{unpricedChip}</span>}
           </div>
@@ -408,11 +421,19 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                 </button>
               </div>
             </div>
+          </>
+        )}
 
+        {/* The card's one Details (straight alpha): first the morning sheet and the two links (owner, 2026-12-12: board
+            E's density; kept mounted, so their ids stay in the page, and shown only while open), then the plain read,
+            the full SNIPR and level sentences, the morning sheet in full, the ladder, the full record, how the levels
+            are counted and this week's levels. Apart from the kept blocks, nothing in it is mounted while closed, so
+            the record and the week's map are not requested until it opens. */}
+        <CardDetails id="today-card" lines={detailLines} ai={ai} aiExtra={aiExtra} kept={<>
             {/* The morning sheet: today's first levels, which do not move, each with what happened at it since, and
                 one chip of the record with its counts (owner 2026-12-01: levels that stay put and mean something).
-                The sentences, each level's record and how to read them are in the Details. */}
-            {symbol === "$SPX" && (
+                The sentences, each level's record and how to read them are the Details' lines under it. */}
+            {symbol === "$SPX" && priced && (
               <div className="space-y-1 rounded-md border border-amber-500/30 bg-background/40 p-2" data-testid="today-morning-sheet" data-state={morning.state} data-card="today-morning">
                 <div className="text-xs font-semibold text-foreground/90" data-testid="today-morning-heading" title={morning.heading}>{morningHeadingChip(morning, takenAt)}</div>
                 {morning.rows.length > 0 && (
@@ -422,25 +443,18 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                     ))}
                   </ul>
                 )}
-                {/* One chip of the record in view, today's measure with its counts; the full line is in the Details. */}
+                {/* One chip of the record, today's measure with its counts; the full line is in the lines under it. */}
                 <p className="text-xs text-muted-foreground" data-testid="today-record-summary" title={recordLine}>{recordChip}</p>
               </div>
             )}
-          </>
-        )}
-
-        {/* Two links, as small chips: the full ladder on the Trade Desk, the full option map on Heatseeker. */}
-        {((priced && onOpenDesk) || (symbol === "$SPX" && onOpenMap)) && (
-          <div className="flex flex-wrap gap-2 text-xs">
-            {priced && onOpenDesk && <button type="button" onClick={onOpenDesk} className="inline-flex min-h-[44px] items-center text-amber-300 underline-offset-2 hover:underline sm:min-h-0" data-testid="today-open-desk">Trade Desk ladder</button>}
-            {symbol === "$SPX" && onOpenMap && <button type="button" onClick={onOpenMap} className="inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0" data-testid="today-open-map">Heatseeker map</button>}
-          </div>
-        )}
-
-        {/* The card's one Details (straight alpha): the plain read, the full SNIPR and level sentences, the morning
-            sheet in full, then the ladder, the full record, how the levels are counted and this week's levels.
-            Closed, nothing in it is mounted, so the record and the week's map are not requested until it opens. */}
-        <CardDetails id="today-card" lines={detailLines} ai={ai} aiExtra={aiExtra}>
+            {/* Two links, as small chips: the full ladder on the Trade Desk, the full option map on Heatseeker. */}
+            {((priced && onOpenDesk) || (symbol === "$SPX" && onOpenMap)) && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {priced && onOpenDesk && <button type="button" onClick={onOpenDesk} className="inline-flex min-h-[44px] items-center text-amber-300 underline-offset-2 hover:underline sm:min-h-0" data-testid="today-open-desk">Trade Desk ladder</button>}
+                {symbol === "$SPX" && onOpenMap && <button type="button" onClick={onOpenMap} className="inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0" data-testid="today-open-map">Heatseeker map</button>}
+              </div>
+            )}
+          </>}>
           {priced && (
             <>
               {/* The level sheet (shared/levelSheet.ts; owner 2026-12-01): what sits above the price and what sits

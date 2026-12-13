@@ -13,12 +13,17 @@ const i = (x: string) => tc.indexOf(x);
 // default and mounts nothing while closed. The ids that must stay in view are still outside it.
 const details = i('<CardDetails id="today-card" lines={detailLines}');
 
-test("in view: the if-then sentence, the morning sheet, and one chip of the record with its counts", () => {
+test("in view: the if-then sentence; the morning sheet and its record chip first in the Details, mounted while it is closed", () => {
   // The turning-point sentence is outside the closed Details.
   assert.ok(details > 0);
   assert.ok(i('data-testid="today-sheet-why"') > 0 && i('data-testid="today-sheet-why"') < details);
-  assert.ok(i('data-testid="today-morning-sheet"') > 0 && i('data-testid="today-morning-sheet"') < details);
-  assert.ok(i('data-testid="today-record-summary"') > 0 && i('data-testid="today-record-summary"') < details);
+  // Board E's density (owner, 2026-12-12): the morning sheet, with its one chip of the record, and the two links are
+  // the Details' kept blocks: always in the page (their ids too), shown only while the Details is open.
+  const kept = tc.slice(details, tc.indexOf("</>}>", details));
+  assert.match(tc.slice(details, details + 200), /kept=\{<>/);
+  for (const id of ['data-testid="today-morning-sheet"', 'data-testid="today-record-summary"', 'data-testid="today-open-desk"', 'data-testid="today-open-map"']) assert.ok(kept.includes(id), id);
+  const cd = read("client/src/components/CardDetails.tsx");
+  assert.match(cd, /\{kept != null && <div hidden=\{!open\} className="space-y-1\.5 pt-1" data-testid=\{`card-details-kept-\$\{id\}`\}>\{kept\}<\/div>\}/, "mounted always, hidden while closed");
   // The record chip in view is today's measure with its n; the full line (both measures, never added) is in the Details.
   assert.match(tc, /data-testid="today-record-summary" title=\{recordLine\}>\{recordChip\}<\/p>/);
   assert.match(tc, /symbol === "\$SPX" && recordLine,/);

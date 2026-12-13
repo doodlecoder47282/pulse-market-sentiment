@@ -127,7 +127,7 @@ export default function AlertBell() {
           notify: (
             <>
               {perm === "default" && (
-                <button type="button" onClick={allow} className="mt-1 block min-h-[32px] rounded border border-border/60 px-2 py-1 text-foreground hover:border-border" data-testid="alerts-allow">
+                <button type="button" onClick={allow} className="mt-2 block min-h-[44px] w-full rounded-xl border border-border/60 px-3 py-2 text-left text-[13px] text-foreground hover:border-border" data-testid="alerts-allow">
                   Also notify on this device when the tab is in the background
                 </button>
               )}
