@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { etWallToEpochMs, etDate, addDays } from "../../shared/exchangeCalendar";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
 import {
-  applyOpeningRead, buildOpeningView, compareLine, contextLine, dueRead, faceText, flagsFor, flowInputsOf, levelFlags,
+  applyOpeningRead, buildOpeningView, compareLine, contextLine, contextParts, dueRead, faceText, flagsFor, flowInputsOf, levelFlags,
   markIndexOf, marksFor, openingDetails, openingFace, quoteInputOf, regimeFlags, staleAtRead, strikeFlowOf, strikeStepOf,
   wallMoveThreshold, wallMoved,
   type FlowInputs, type OpeningLevels, type OpeningRead, type OpeningState, type QuoteInput, type RegimeInputs, type StrikeFlow,
@@ -230,7 +230,8 @@ test("states: VIX or the 10-year not read keeps the levels and says the context 
   assert.deepEqual(v.contextMissing, ["VIX", "10-year yield"]);
   const f = openingFace(v);
   assert.equal(f.levels[0].value, "7,050", "levels still shown");
-  assert.equal(f.context[0], "VIX not read · 10-year not read");
+  assert.equal(f.context[0], "VIX not read · 10Y not read");
+  assert.deepEqual(f.contextRow, { line: "VIX not read · 10Y not read", flags: [] });
   assert.ok(openingDetails(v).some((l) => /^VIX not read: Schwab returned no \$VIX quote\. The levels are still shown; this context flag is missing\./.test(l)));
 });
 
@@ -253,8 +254,10 @@ test("the pre-market comparison line and the context line", () => {
   assert.equal(compareLine({ ceiling: 7350, floor: 7250, turningPoint: null, magnet: null }, { ceiling: 7375, floor: 7250, turningPoint: null, magnet: null }), "Since pre-market: ceiling 7,350 → 7,375, floor unchanged");
   assert.equal(compareLine(null, { ceiling: 1, floor: 1, turningPoint: null, magnet: null }), null);
   const t = at(MON, 585, 10);
-  assert.equal(contextLine(REG({ vix: Q({ readAtMs: t }), tenYear: Q({ value: 4.21, change: 6, readAtMs: t }) }), [{ id: "vix-up", text: "wider ranges" }]), "VIX 17.20 +1.20 · 10-year 4.21% +6 bp · 9:45 AM ET · wider ranges");
-  assert.equal(contextLine(REG({ vix: Q({ readAtMs: t - 60_000 }), tenYear: Q({ value: 4.21, change: -6, readAtMs: t }) }), []), "VIX 17.20 +1.20 9:44 · 10-year 4.21% -6 bp 9:45 AM ET");
+  assert.equal(contextLine(REG({ vix: Q({ readAtMs: t }), tenYear: Q({ value: 4.21, change: 6, readAtMs: t }) }), [{ id: "vix-up", text: "wider ranges" }]), "VIX 17.20 +1.20 · 10Y 4.21% +6 bp · 9:45 AM ET · wider ranges");
+  // The card draws the quote row and its context flags apart (flags as quiet chips); the words are the same.
+  assert.deepEqual(contextParts(REG({ vix: Q({ readAtMs: t }), tenYear: Q({ value: 4.21, change: 6, readAtMs: t }) }), [{ id: "vix-up", text: "wider ranges" }, { id: "contested-ceiling", text: "Ceiling contested" }]), { line: "VIX 17.20 +1.20 · 10Y 4.21% +6 bp · 9:45 AM ET", flags: ["wider ranges"] });
+  assert.equal(contextLine(REG({ vix: Q({ readAtMs: t - 60_000 }), tenYear: Q({ value: 4.21, change: -6, readAtMs: t }) }), []), "VIX 17.20 +1.20 9:44 · 10Y 4.21% -6 bp 9:45 AM ET");
   const v = view([read("premarket", 565, { levels: LV({ ceiling: 7040 }) }), ...marks(585)], 586);
   assert.equal(openingFace(v).compare, "Since pre-market: ceiling 7,040 → 7,050, floor unchanged");
 });
@@ -555,7 +558,7 @@ test("review should-fixes 2 to 6: the appear/disappear rule written, no-time quo
   const nt = quoteInputOf({ last: 18.5, prevClose: 16, quoteTimeMs: null }, now, "vix", "x");
   assert.equal(nt.state, "no_time");
   assert.ok(!regimeFlags(REG({ vix: nt })).some((f) => f.id.startsWith("vix")), "no VIX flag from a quote with no time");
-  assert.match(contextLine(REG({ vix: nt, tenYear: Q({ value: 4.21, change: 1, readAtMs: now }) }), []), /^VIX 18\.50 \+2\.50 \(time not stated\) · 10-year 4\.21% \+1 bp/);
+  assert.match(contextLine(REG({ vix: nt, tenYear: Q({ value: 4.21, change: 1, readAtMs: now }) }), []), /^VIX 18\.50 \+2\.50 \(time not stated\) · 10Y 4\.21% \+1 bp/);
   // 4: $TNX by range.
   const tnx = (last: number, prev: number) => quoteInputOf({ last, prevClose: prev, quoteTimeMs: now }, now, "tnx", "x");
   assert.deepEqual([tnx(4.21, 4.15).value, tnx(4.21, 4.15).change], [4.21, 6]);
