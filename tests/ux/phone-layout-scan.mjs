@@ -5435,7 +5435,7 @@ async function xSettle(pages, maxMs = GLASS_X.settleMs) {
   return false;
 }
 // Runs in the page: every element of the shell and of any open dialog, in document order (an <svg> and a tab panel
-// that is not the open one are taken whole, not walked).
+// that is not the open one are taken whole, not walked; so is a chart's wrapper).
 function xMeasure(isHead) {
   const CARD = ".bc-glass-card, .bg-card, .bc-surface";
   const SKIP = `${CARD}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style`;
@@ -5451,7 +5451,7 @@ function xMeasure(isHead) {
   for (const c of document.querySelectorAll(CARD)) for (let q = c.parentElement; q && !holds.has(q); q = q.parentElement) holds.add(q);
   const table = [], idx = new Map();
   const intern = (s) => { let i = idx.get(s); if (i == null) { i = table.length; table.push(s); idx.set(s, i); } return i; };
-  const label = [], parent = [], rect = [], style = [], flag = [];
+  const label = [], parent = [], rect = [], style = [], flag = [], text = [];
   const badMarks = [], badPlates = [];
   const count = { cards: 0, chrome: 0, sections: 0, holders: 0, plates: 0, underlays: 0 };
   const sy = window.scrollY, sx = window.scrollX;
@@ -5460,7 +5460,12 @@ function xMeasure(isHead) {
   const walk = (el, up) => {
     const i = label.length;
     const cls = el.getAttribute("class") || "";
-    label.push(intern(`${el.localName}|${cls}|${el.getAttribute("data-testid") || ""}|${el.getAttribute("data-state") || ""}`));
+    // The shared table cell's class was renamed with this change (ui/table.tsx: the checkbox padding asks by attribute);
+    // no cell in the app has a checkbox, so the two names are one element here.
+    label.push(intern(`${el.localName}|${cls.replace("[&:has([role=checkbox])]:pr-0", "[&[data-checkbox-cell]]:pr-0")}|${el.getAttribute("data-testid") || ""}|${el.getAttribute("data-state") || ""}`));
+    let own = "";
+    for (const nd of el.childNodes) if (nd.nodeType === 3) own += nd.data;
+    text.push(intern(own.replace(/\s+/g, " ").trim().slice(0, 60)));
     parent.push(up);
     const r = el.getBoundingClientRect();
     rect.push(r2(r.left + sx), r2(r.top + sy), r2(r.width), r2(r.height));
@@ -5485,7 +5490,9 @@ function xMeasure(isHead) {
     if (isHead && el.matches(PLATE_NOW) !== plate && badPlates.length < 8) badPlates.push(`${name(el)} plate before ${plate}, now ${el.matches(PLATE_NOW)}`);
     if (isCard) count.cards++; if (isChrome) count.chrome++; if (isSection) count.sections++; if (h) count.holders++; if (plate) count.plates++; if (under) count.underlays++;
     flag.push((isCard ? 1 : 0) | (isChrome ? 2 : 0) | (isSection ? 4 : 0) | (h ? 8 : 0) | (plate ? 16 : 0) | (under ? 32 : 0));
-    if (el.localName === "svg") return;
+    // A chart is taken whole: what recharts draws inside its wrapper (the plot, and a tooltip box that follows the
+    // pointer) is the chart's own drawing, not a glass surface. The wrapper is the chart plate and is measured.
+    if (el.localName === "svg" || el.classList.contains("recharts-wrapper")) return;
     if (el.getAttribute("role") === "tabpanel" && el.getAttribute("data-state") === "inactive") return;
     for (const c of el.children) walk(c, i);
   };
@@ -5496,7 +5503,7 @@ function xMeasure(isHead) {
   if (isHead) for (const el of marked) if (!holds.has(el) && badMarks.length < 8) badMarks.push(`${name(el)} is marked and holds no card`);
   for (const root of [document.querySelector(".batcave-shell"), ...Array.from(document.querySelectorAll('[role="dialog"]')).filter((d) => !d.closest(".batcave-shell"))]) if (root) walk(root, -1);
   return {
-    n: label.length, label, parent, rect, style, flag, table, count, badMarks, badPlates, props: PROPS.concat(BEFORE.map((x) => "::before " + x)),
+    n: label.length, label, parent, rect, style, flag, text, table, count, badMarks, badPlates, props: PROPS.concat(BEFORE.map((x) => "::before " + x)),
     glass: { dark: html.classList.contains("dark"), solid: html.getAttribute("data-glass") === "solid", value: getComputedStyle(html).getPropertyValue("--bc-glass").trim() },
     marked: marked.length, holders, fonts: document.fonts ? `${document.fonts.status} ${Array.from(document.fonts).filter((f) => f.status === "loaded").length}` : "",
     overflowX: html.scrollWidth - innerWidth,
@@ -5512,13 +5519,19 @@ function xCompare(bs, hd) {
     if (bs.table[bs.label[i]] !== hd.table[hd.label[i]]) return { total: 1, structural: true, diffs: [`not the same element at ${i} of ${bs.n}/${hd.n}: before ${bs.table[bs.label[i]].slice(0, 120)} (${xPath(bs, i)}), now ${hd.table[hd.label[i]].slice(0, 120)} (${xPath(hd, i)})`] };
   }
   if (bs.n !== hd.n) return { total: 1, structural: true, diffs: [`${bs.n} elements before, ${hd.n} now; the first one more: ${bs.n > hd.n ? xPath(bs, n) : xPath(hd, n)}`] };
+  // The words first: two pages that do not say the same thing were not drawn from the same state (a read still loading
+  // on one of them), and their boxes cannot be compared.
+  for (let i = 0; i < n; i++) {
+    const x = bs.table[bs.text[i]], y = hd.table[hd.text[i]];
+    if (x !== y) { total++; if (diffs.length < 6) diffs.push(`words ${xPath(hd, i)}: "${x}" before, "${y}" now`); }
+  }
   for (let i = 0; i < n; i++) {
     const a = bs.rect.slice(4 * i, 4 * i + 4), c = hd.rect.slice(4 * i, 4 * i + 4);
-    if (a[0] !== c[0] || a[1] !== c[1] || a[2] !== c[2] || a[3] !== c[3]) { total++; if (diffs.length < 10) diffs.push(`box ${xPath(hd, i)}: ${a[0]},${a[1]} ${a[2]}x${a[3]} before, ${c[0]},${c[1]} ${c[2]}x${c[3]} now`); }
+    if (a[0] !== c[0] || a[1] !== c[1] || a[2] !== c[2] || a[3] !== c[3]) { total++; if (diffs.length < 12) diffs.push(`box ${xPath(hd, i)}: ${a[0]},${a[1]} ${a[2]}x${a[3]} before, ${c[0]},${c[1]} ${c[2]}x${c[3]} now`); }
     const s = bs.table[bs.style[i]], t = hd.table[hd.style[i]];
     if (s !== t) {
       total++;
-      if (diffs.length < 10) {
+      if (diffs.length < 12) {
         const x = s.replace("::before ", "").split("¦"), y = t.replace("::before ", "").split("¦");
         const which = hd.props.map((pr, k) => (x[k] !== y[k] ? `${pr}: ${String(x[k]).slice(0, 70)} before, ${String(y[k]).slice(0, 70)} now` : null)).filter(Boolean);
         diffs.push(`style ${xPath(hd, i)}: ${which.slice(0, 4).join("; ")}`);
@@ -5528,12 +5541,16 @@ function xCompare(bs, hd) {
   return { total, structural: false, diffs };
 }
 // One state on both builds: settle, measure, compare; measured again (bounded) before a difference counts.
-async function xState(st, name) {
+async function xState(st, name, { open = false } = {}) {
   const pages = [st.head.p, ...(st.base ? [st.base.p] : [])];
   let res = null;
   for (let k = 0; k < GLASS_X.tries; k++) {
-    await Promise.all(pages.map((p) => p.evaluate(() => window.scrollTo(0, 0)).catch(() => {})));
-    const still = await xSettle(pages, k === 0 ? GLASS_X.settleMs : 4000);
+    // Everything that draws only once it has been on screen (charts, Workspace panels) is brought on screen on both
+    // pages, and a section that appeared closed after the last pass is opened, before the pages are compared.
+    if (open) await xOpenEvery(pages);
+    await Promise.all(pages.map((p) => p.evaluate(xSweep).catch(() => {})));
+    if (open) await xOpenEvery(pages);
+    const still = await xSettle(pages, k === 0 ? GLASS_X.settleMs : 5000);
     const [hd, bs] = await Promise.all([st.head.p.evaluate(xMeasure, true), st.base ? st.base.p.evaluate(xMeasure, false) : null]);
     const cmp = bs ? xCompare(bs, hd) : { total: 0, structural: false, diffs: [] };
     const glassOn = hd.glass.dark && !hd.glass.solid && (!bs || (bs.glass.dark && !bs.glass.solid));
@@ -5541,6 +5558,11 @@ async function xState(st, name) {
     res.ok = cmp.total === 0 && hd.badMarks.length === 0 && hd.badPlates.length === 0 && glassOn && hd.marked === hd.holders;
     if (res.ok) break;
     await st.head.p.waitForTimeout(1500);
+  }
+  if (!res.ok) {
+    const tag = `${st.width}-${st.tab}-${name.replace(/[^a-z]+/gi, "-").toLowerCase()}`;
+    await st.head.p.screenshot({ path: `${OUT}/37-glass-${tag}-now.png`, fullPage: true }).catch(() => {});
+    if (st.base) await st.base.p.screenshot({ path: `${OUT}/37-glass-${tag}-before.png`, fullPage: true }).catch(() => {});
   }
   st.states.push(res);
   return res;
@@ -5552,6 +5574,22 @@ function xOpenAll() {
   for (const bt of root.querySelectorAll('[data-testid^="quick-details-toggle-"][aria-expanded="false"], [data-testid^="card-details-toggle-"][aria-expanded="false"]')) { bt.click(); n++; }
   for (const d of root.querySelectorAll("details:not([open])")) { d.open = true; n++; }
   return n;
+}
+// Runs in the page: the page scrolled through once, a screen at a time, and back to the top.
+async function xSweep() {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
+  const step = Math.max(200, Math.round(innerHeight * 0.8));
+  for (let y = 0, n = 0; y < document.documentElement.scrollHeight && n < 60; y += step, n++) { window.scrollTo(0, y); await frame(); }
+  window.scrollTo(0, 0);
+  await frame();
+}
+// Opened until a pass finds nothing closed on either page (bounded).
+async function xOpenEvery(pages) {
+  for (let pass = 0; pass < 5; pass++) {
+    const n = await Promise.all(pages.map((p) => p.evaluate(xOpenAll).catch(() => 0)));
+    if (!n.some((x) => x > 0)) break;
+    await xSettle(pages, 4000);
+  }
 }
 const xStopped = (what, e) => ({ name: `stopped${what}: ` + String((e && e.message) || e).split("\n")[0].slice(0, 160), ok: false, tries: 0, still: false, elements: 0, count: { cards: 0, chrome: 0, sections: 0, holders: 0, plates: 0, underlays: 0 }, marked: 0, holders: 0, differences: 0, diffs: [], badMarks: [], badPlates: [], glassOn: false, glass: { value: "" }, fonts: "" });
 const xBoth = (st, fn) => Promise.all([st.head, st.base].filter(Boolean).map((o) => fn(o.p)));
@@ -5579,18 +5617,17 @@ async function xWidth(width, attach) {
     const pair = { mode: "pass", seen: new Set(), held: [], closed: false };
     st = { pair, head: await xOpen(vp, base, attach, pair), base: process.env.BASE_DEMO ? await xOpen(vp, process.env.BASE_DEMO, attach, pair) : null, states: [] };
     for (const t of tabs) {
-      st.states = [];
+      st.states = []; st.tab = t; st.width = width;
       try {
         await xTab(st, t);
         await xState(st, "as served");
-        for (let pass = 0; pass < 3; pass++) { const n = await xBoth(st, (p) => p.evaluate(xOpenAll).catch(() => 0)); if (!n.some((x) => x > 0)) break; await st.head.p.waitForTimeout(700); }
-        await xState(st, "every section open");
+        await xState(st, "every section open", { open: true });
         if ((await xClick(st, `[data-testid="widgets-toggle-${t}"]`)).every(Boolean)) {
-          await xState(st, "Customize on");
+          await xState(st, "Customize on", { open: true });
           const col = await xBoth(st, (p) => p.evaluate(() => { const el = document.querySelector('[role="tabpanel"][data-state="active"] [data-testid^="widget-collapse-"]'); if (el) el.click(); return el ? el.getAttribute("data-testid") : null; }).catch(() => null));
-          if (col.every(Boolean)) await xState(st, "a card collapsed");
+          if (col.every(Boolean)) await xState(st, "a card collapsed", { open: true });
           await xClick(st, `[data-testid="widgets-toggle-${t}"]`);
-          await xState(st, "Customize off, the card still collapsed");
+          await xState(st, "Customize off, the card still collapsed", { open: true });
         }
       } catch (e) { st.states.push(xStopped("", e)); }
       st.byTab = st.byTab || {}; st.byTab[t] = st.states;
@@ -5608,7 +5645,7 @@ async function xWidth(width, attach) {
     await xSettle([st.head.p, ...(st.base ? [st.base.p] : [])]);
     pair.mode = "hold";
     for (const t of tabs) {
-      st.states = [];
+      st.states = []; st.tab = t; st.width = width;
       try { await xTab(st, t); await xState(st, "reads not answered"); }
       catch (e) { st.states.push(xStopped(" (loading)", e)); }
       noData[t] = st.states;
@@ -5617,7 +5654,7 @@ async function xWidth(width, attach) {
     for (const res of pair.held.splice(0)) res();
     await st.head.p.waitForTimeout(1500);
     for (const t of tabs) {
-      st.states = [];
+      st.states = []; st.tab = t; st.width = width;
       try { await xTab(st, t); await xState(st, "reads failed"); }
       catch (e) { st.states.push(xStopped(" (failed reads)", e)); }
       noData[t] = [...(noData[t] ?? []), ...st.states];
