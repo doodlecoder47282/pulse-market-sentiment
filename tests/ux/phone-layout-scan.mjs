@@ -2476,8 +2476,9 @@ function premiumFixture(kind) {
   return (d) => {
     if (kind === "notread") return { ...d, state: "not_read", rollup: null, freshness: null, sample: false, lastReadMs: null, reason: "no contract record (fixture)" };
     const base = { ...d, sample: false };
-    if (kind === "live") return { ...base, freshness: "live", lastReadMs: Date.now() - 2 * 60_000 };
-    if (kind === "stale") return { ...base, freshness: "stale", lastReadMs: Date.now() - 40 * 60_000 };
+    if (kind === "live") return { ...base, freshness: "live", lastReadMs: Date.now() - 2 * 60_000, lastReadKind: "read" };
+    // Stale after a restart: only the newest step's start is known, and the chip says "step from", not "read".
+    if (kind === "stale") return { ...base, freshness: "stale", lastReadMs: Date.now() - 40 * 60_000, lastReadKind: "step_start" };
     if (kind === "earlier") return { ...base, freshness: "earlier_session" };
     if (kind === "closed") return { ...base, freshness: "closed" };
     if (kind === "partial") return { ...base, freshness: "earlier_session", missing: ["IWM", "AAPL", "TSLA"] };
@@ -2588,7 +2589,7 @@ if (PARTS.has("G")) {
         const t = m.all;
         if (want === "not_read") return { ok: /Not read/.test(t) && !/classified/.test(t), note: "says not read, no figures" };
         if (want === "none") return { ok: /none added since their first read/.test(t) && /before first read/.test(t), note: "nothing added, before first read shown" };
-        const chip = { sample: /sample data/, live: /live · read \d{1,2}:\d{2} (AM|PM) ET/, stale: /stale · last read \d{1,2}:\d{2} (AM|PM) ET/, earlier: /today not read · [A-Z][a-z]{2} \d{1,2}, \d{4}/, closed: /closed · [A-Z][a-z]{2} \d{1,2}, \d{4}/ }[kind];
+        const chip = { sample: /sample data/, live: /live · read \d{1,2}:\d{2} (AM|PM) ET/, stale: /stale · last step from \d{1,2}:\d{2} (AM|PM) ET/, earlier: /today not read · [A-Z][a-z]{2} \d{1,2}, \d{4}/, closed: /closed · [A-Z][a-z]{2} \d{1,2}, \d{4}/ }[kind];
         return { ok: /estimate/.test(t) && /Net call/.test(t) && /Net put/.test(t) && /classified \d+% of \$[\d.]+[KMB]? \(n=[\d,]+\)/.test(t) && /unclassified/.test(t) && chip.test(t), note: `chip ${chip}` };
       },
       after: kind === "sample" && width === 390 ? async (p, card) => {
