@@ -1405,9 +1405,10 @@ jobs:
           SCAN_LOG=rep/demo/phone-scan.log
           trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          case ",$SCAN_PARTS," in *,C,*|*,C2,*)
-          # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C) and
-          # the Signals word count (Part C2) are measured before and after in the same run. Informational: a base that does not serve is skipped.
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*)
+          # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C), the
+          # Signals word count (Part C2) and the Outlook word count (Part C3) are measured before and after in the same
+          # run. Informational: a base that does not serve is skipped.
           BASE_DEMO_URL=""
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
             (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
@@ -1429,6 +1430,14 @@ jobs:
           grep -q 'signals card words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL signals word budget did not run"; fail=1; }
           # The Signals worst-state cases (fixtures as read, and the page clock at 3:25 PM) each print one line; both must have run.
           [ "$(grep -c 'signals card words at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL signals worst live state at 390px did not run (2 cases expected)"; fail=1; }
+          ;; esac
+          case ",$SCAN_PARTS," in *,C3,*)
+          grep -q 'outlook card words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL outlook word budget did not run"; fail=1; }
+          # The Outlook worst-state cases (last session with a shorter expiry read and no event; the reads failed) each print one line; both must have run.
+          [ "$(grep -c 'outlook card words at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook worst states at 390px did not run (2 cases expected)"; fail=1; }
+          grep -q 'outlook expiry table at 390px:' "$SCAN_LOG" || { echo "FAIL outlook expiry table check at 390px did not run"; fail=1; }
+          grep -q 'outlook Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL outlook Copy for AI check did not run"; fail=1; }
+          [ "$(grep -c 'outlook Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
           mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log"
