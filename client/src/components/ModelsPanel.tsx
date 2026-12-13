@@ -69,7 +69,7 @@ import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import OpeningReadCard from "@/components/models/OpeningReadCard";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
-import { applyOpeningRead, type OpeningView } from "@shared/openingRead";
+import { applyOpeningRead, openingLevelSource, type OpeningView } from "@shared/openingRead";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
@@ -250,7 +250,11 @@ interface MMMatrix {
   probabilityNote?: string;
 }
 
-export interface LevelSourceView { view: "today" | "week"; expiry: string | null; shared: string[]; own: string[]; readAtMs?: number | null }
+export interface LevelSourceView {
+  view: "today" | "week"; expiry: string | null; shared: string[]; own: string[]; readAtMs?: number | null;
+  /** Set while the 0DTE opening re-read supplies the Today levels (shared/openingRead.ts openingLevelSource): the header says so instead. */
+  openingLine?: string;
+}
 
 interface ModelHorizon {
   levelSource?: LevelSourceView | null;
@@ -2019,6 +2023,7 @@ const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(
 
 /** One sentence on where ceiling, floor and turning point come from (server/sharedLevels.ts). */
 export function levelSourceLine(ls: LevelSourceView): string {
+  if (ls.openingLine) return ls.openingLine;
   // From the expiry the levels were read for, not the viewer's clock (a build can be half an hour old):
   // an expiry dated today is "Today", before the open as well, the way the Signals card says it; a later
   // one is the next session's.
@@ -2288,10 +2293,13 @@ export default function ModelsPanel() {
     staleTime: 20_000,
     retry: false,
   });
-  const active = useMemo(
-    () => (served && openingShown && openingQ.data?.inCharge ? { ...served, levels: applyOpeningRead(served.levels, openingQ.data, served.spot) } : served),
-    [served, openingShown, openingQ.data],
-  );
+  const active = useMemo(() => {
+    if (!served || !openingShown || !openingQ.data?.inCharge) return served;
+    // The header line, the "model's own count" tags and the read time follow the levels shown, not the served build.
+    const levelSource = openingLevelSource(served.levelSource ?? null, openingQ.data) ?? served.levelSource;
+    return { ...served, levels: applyOpeningRead(served.levels, openingQ.data, served.spot), levelSource };
+  }, [served, openingShown, openingQ.data]);
+  const openingReadAtMs = active !== served ? openingQ.data?.shown?.readAtMs ?? null : null;
   const premarketLevels = useMemo(() => {
     if (!served || !openingShown) return null;
     const p = (k: string) => served.levels.find((l) => l.kind === k)?.price ?? null;
@@ -2442,7 +2450,7 @@ export default function ModelsPanel() {
             levelSource={active.levelSource ?? null}
             status={{
               session: data!.session, stale: (data as any).stale === true, chainStale: (active as any).chainStale ?? null,
-              levelsAtMs: (active as any).chainAsOfMs ?? active.audit.asOf * 1000, priceAtMs: livePrice.atMs, priceFrom: livePrice.from,
+              levelsAtMs: openingReadAtMs ?? (active as any).chainAsOfMs ?? active.audit.asOf * 1000, priceAtMs: livePrice.atMs, priceFrom: livePrice.from,
               // The 30-second clock that already drives "UPDATED Xm ago": the pill stops saying LIVE when the price goes old.
               nowMs: now,
             }}

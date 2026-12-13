@@ -54,8 +54,13 @@ export const FLOW_LEVEL = { withinPct: 0.02, minPremiumUsd: 1_000_000, minShare:
 export const VIX_MOVE_POINTS = 1;
 /** 10-year yield context flags: a move of at least this many basis points since the prior close. Hand-set. */
 export const YIELD_MOVE_BP = 5;
-/** Schwab's $TNX: a figure above this is read as ten times the yield (the exchange's quoting) and divided by 10. */
-export const TNX_TIMES_TEN_ABOVE = 20;
+/**
+ * Schwab's $TNX, by range (its units are not confirmed live): a figure above 0 and at most TNX_YIELD_MAX is the yield
+ * in percent; above that and at most TNX_TIMES_TEN_MAX it is ten times the yield (the exchange's quoting) and is
+ * divided by 10; anything else is not read.
+ */
+export const TNX_YIELD_MAX = 15;
+export const TNX_TIMES_TEN_MAX = 150;
 /** A VIX or 10-year quote older than this when read is "not current": shown with its time, no flag raised from it. */
 export const QUOTE_CURRENT_MS = 15 * 60_000;
 
@@ -74,7 +79,7 @@ export const OPENING_READ_RULES: readonly OpeningRule[] = [
   { id: "levels", name: "Levels", text: "Ceiling (the call wall), floor (the put wall), turning point and magnet are the 0DTE map's own, from the same SPX chain gamma Heatseeker and the Signals card read. The re-read uses them as they are; it never moves or recomputes them." },
   { id: "marks", name: "Marks", text: `The map is read at 9:35, 9:40, 9:45, 9:50, 9:55 and 10:00 AM Eastern on trading days (half days too). A mark not read within ${MARK_GRACE_MIN} minutes is missed and said so.` },
   { id: "lock", name: "Lock", text: "The 10:00 AM read is locked as the day's map. When 10:00 was not read, the last good read before it is locked and the card says which." },
-  { id: "after-lock", name: "Wall-move threshold", text: `After the lock the map is read every ${WATCH_EVERY_MIN} minutes and is shown as moved only when the ceiling or the floor moves at least the wall-move threshold: the larger of ${WALL_MOVE_AFTER_LOCK.strikes} strikes and ${pct(WALL_MOVE_AFTER_LOCK.pctOfPrice)} of the price at the lock. Hand-set. The moved read is then the map later reads are compared with.` },
+  { id: "after-lock", name: "Wall-move threshold", text: `After the lock the map is read every ${WATCH_EVERY_MIN} minutes and is shown as moved only when the ceiling or the floor moves at least the wall-move threshold: the larger of ${WALL_MOVE_AFTER_LOCK.strikes} strikes and ${pct(WALL_MOVE_AFTER_LOCK.pctOfPrice)} of the price at the lock. Hand-set. A wall that appears or disappears also counts as moved. The moved read is then the map later reads are compared with.` },
   { id: "contested-ceiling", name: "Ceiling contested", text: `Ceiling contested: put volume since the open at the ceiling's strike is at least ${CONTESTED.oppositeOverSame} times its call volume there and at least ${CONTESTED.minOppositeVolume.toLocaleString("en-US")} contracts. Hand-set.` },
   { id: "contested-floor", name: "Floor contested", text: `Floor contested: call volume since the open at the floor's strike is at least ${CONTESTED.oppositeOverSame} times its put volume there and at least ${CONTESTED.minOppositeVolume.toLocaleString("en-US")} contracts. Hand-set.` },
   { id: "flow-level", name: "Flow level", text: `Flow level: the strike within ${pct(FLOW_LEVEL.withinPct)} of the price with the most option premium since the open in today's expiry (calls plus puts, volume times last price times 100, the flow code's measure), named when it holds at least ${usd(FLOW_LEVEL.minPremiumUsd)} and at least ${pct(FLOW_LEVEL.minShare)} of the premium within that band. Hand-set.` },
@@ -82,7 +87,7 @@ export const OPENING_READ_RULES: readonly OpeningRule[] = [
   { id: "vix-down", name: "VIX down", text: `VIX down ${VIX_MOVE_POINTS} point or more since the prior close: narrower ranges. Context only.` },
   { id: "yield-up", name: "10-year up", text: `10-year yield up ${YIELD_MOVE_BP} basis points or more since the prior close: rates rising. Context only.` },
   { id: "yield-down", name: "10-year down", text: `10-year yield down ${YIELD_MOVE_BP} basis points or more since the prior close: rates falling. Context only.` },
-  { id: "quotes", name: "VIX and 10-year", text: `VIX is Schwab's $VIX quote and the 10-year yield Schwab's $TNX quote (a figure above ${TNX_TIMES_TEN_ABOVE} is read as ten times the yield and divided by 10). Each is shown with its read time; a quote older than ${QUOTE_CURRENT_MS / 60_000} minutes is shown as not current and raises no flag. Schwab is the only source.` },
+  { id: "quotes", name: "VIX and 10-year", text: `VIX is Schwab's $VIX quote and the 10-year yield Schwab's $TNX quote read by range: above 0 and up to ${TNX_YIELD_MAX} it is the yield in percent, above ${TNX_YIELD_MAX} and up to ${TNX_TIMES_TEN_MAX} it is ten times the yield and is divided by 10, and any other figure is not read. Each is shown with its quote time; a quote older than ${QUOTE_CURRENT_MS / 60_000} minutes is shown as not current, and a quote with no time is shown as "time not stated"; neither raises a flag. Schwab is the only source.` },
   { id: "stale", name: "Stale", text: `A read is stale when its chain was more than ${STALE_CHAIN_MS / 60_000} minutes old when read or Schwab re-served it after a failed refresh. In the re-read window the card is stale when the newest read is more than ${STALE_VIEW_MS / 60_000} minutes old.` },
   { id: "no-score", name: "No score", text: "No score: the flags are context beside the map's levels. Nothing is weighted, added together or turned into odds, and none of it says where the price goes." },
   { id: "record", name: "Record", text: "Every read is kept with its time, levels, flags and inputs. The locked 10:00 levels are graded by the option-level record's touch rule against stored 1-minute bars; the re-read is in testing until that record has touches, and n is always shown." },

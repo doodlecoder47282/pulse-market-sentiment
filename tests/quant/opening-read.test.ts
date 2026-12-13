@@ -385,7 +385,7 @@ test("persistence: one row per (day, symbol, kind, mark) holding time, levels, f
   db.close();
 });
 
-test("the tick keeps the read due, once, and flags a check after the lock that moves a wall", async () => {
+test("the tick keeps the read due and says why a chain was not read", async () => {
   const st = memoryOpeningStore();
   let calls = 0;
   const deps: OpeningReadDeps = {
@@ -396,8 +396,13 @@ test("the tick keeps the read due, once, and flags a check after the lock that m
   };
   const r1 = await openingTick(at(MON, 585, 10), deps, st);
   assert.deepEqual([r1!.kind, r1!.markMin, r1!.state, r1!.reason], ["mark", 585, "chain_not_read", "Option chain unavailable"]);
-  assert.equal(await openingTick(at(MON, 586), deps, st), null, "already kept");
-  assert.equal(calls, 1);
+  // A failed mark is tried again within its grace (review of #355), and its row is replaced, not added to.
+  const r2 = await openingTick(at(MON, 586), deps, st);
+  assert.deepEqual([r2!.markMin, r2!.state], [585, "chain_not_read"]);
+  assert.equal(calls, 2);
+  assert.equal(st.day(MON, "$SPX").length, 1);
+  assert.equal(await openingTick(at(MON, 589), deps, st), null, "the grace is over: the mark is missed");
+  assert.equal(calls, 2);
   assert.equal(r1!.inputs.regime.vix.reason, "Schwab returned no quotes (not connected or refused)");
 });
 
@@ -470,4 +475,112 @@ test("the demo examples: one per state, each the state it names, within the word
   // Served only in the demo edition.
   const src = readFileSync("server/openingRead.ts", "utf8");
   assert.match(src, /export async function getOpeningFixture[\s\S]{0,200}if \(editionFromEnv\(\) !== "demo"\) return null;/);
+});
+
+// ── Review of PR #355 ───────────────────────────────────────────────────────
+
+test("review must-fix: the Models header line and level tags follow the re-read (re-reading, locked, moved), not the served build", async () => {
+  const { openingSourceLine, openingLevelSource, openingReplaced } = await import("../../shared/openingRead");
+  const { modelLevelTagFor, modelLevelIsOwn } = await import("../../shared/modelLevelWords");
+  const re = view(marks(585), 586);
+  assert.equal(openingSourceLine(re), "Ceiling, floor and turning point are the 0DTE opening re-read's, read at 9:45 AM ET.");
+  const locked = view(marks(600), 601);
+  assert.equal(openingSourceLine(locked), "Ceiling, floor and turning point are the 0DTE opening re-read's, locked at 10:00 AM ET; the Signals card shows the live map and can differ.");
+  const fb = view([...marks(595), fail(600)], 605);
+  assert.equal(openingSourceLine(fb), "Ceiling, floor and turning point are the 0DTE opening re-read's, locked at 9:55 AM ET (10:00 AM not read); the Signals card shows the live map and can differ.");
+  const big = read("watch", 640, { levels: LV({ ceiling: 7075, chainAsOfMs: at(MON, 640) }) });
+  const mv = view([...marks(600), big], 641);
+  assert.equal(openingSourceLine(mv), "Ceiling, floor and turning point are the 0DTE opening re-read's, read at 10:40 AM ET, after a wall moved past the threshold from the 10:00 AM ET lock; the Signals card shows the live map and can differ.");
+  const noFloor = view(marks(600, () => ({ levels: LV({ floor: null, chainAsOfMs: at(MON, 600) }) })), 601);
+  assert.deepEqual(openingReplaced(noFloor), ["ceiling", "turning point"]);
+  assert.match(openingSourceLine(noFloor)!, /^Ceiling and turning point are the 0DTE opening re-read's, locked at 10:00 AM ET; .* The floor is this model's own: the re-read did not read it\.$/);
+  assert.equal(openingSourceLine(view([], 9 * 60)), null, "before 9:35: the served line stands");
+  // The served build had no Signals ceiling or floor (both the model's own): with the re-read they are not tagged.
+  const served = { view: "today" as const, expiry: MON, shared: ["turning point"], own: ["ceiling", "floor"], readAtMs: 1 };
+  const ls = openingLevelSource(served, locked)!;
+  assert.deepEqual([ls.own, ls.shared.sort(), ls.readAtMs], [[], ["ceiling", "floor", "turning point"], locked.shown!.readAtMs]);
+  assert.equal(ls.openingLine, openingSourceLine(locked));
+  assert.equal(modelLevelTagFor("callWall", served), "CEILING · model's own count");
+  assert.equal(modelLevelTagFor("callWall", ls), "CEILING");
+  assert.equal(modelLevelTagFor("putWall", ls), "FLOOR");
+  assert.equal(modelLevelIsOwn("putWall", ls), false);
+  // A wall the re-read did not read stays the model's own and keeps its tag.
+  const ls2 = openingLevelSource(served, noFloor)!;
+  assert.deepEqual(ls2.own, ["floor"]);
+  assert.equal(modelLevelTagFor("putWall", ls2), "FLOOR · model's own count");
+  assert.equal(openingLevelSource(served, view([], 9 * 60)), null);
+  assert.equal(openingLevelSource(null, locked)!.view, "today");
+  // The panel uses it: the header line, the tags and the lead banner's read time.
+  const panel = readFileSync("client/src/components/ModelsPanel.tsx", "utf8");
+  assert.match(panel, /if \(ls\.openingLine\) return ls\.openingLine;/);
+  assert.match(panel, /openingLevelSource\(served\.levelSource \?\? null, openingQ\.data\)/);
+  assert.match(panel, /levelsAtMs: openingReadAtMs \?\?/);
+});
+
+test("review should-fix 1: a failed attempt does not lose the mark: a 429 at 9:35:00, then a good read at 9:36 replaces it", async () => {
+  const T1 = at("2026-10-12", 575, 0), T2 = at("2026-10-12", 576, 0);
+  const chainOf = async (symbol: string, dte: number) => {
+    const from = etDate(T2);
+    const ch = demoChain({ symbol, contractType: "ALL", strikeCount: 120, includeUnderlyingQuote: "true", fromDate: from, toDate: addDays(from, Math.max(dte, 1)) }, T2);
+    return { ...ch, source: "demo", asOfMs: T2, ageMs: 0, servedFromCache: false, stale: false };
+  };
+  const fwd = await buildOdteForward("$SPX", T2, { getOptionChain: chainOf, getPriceHistory: async (symbol: string, periodType: string, period: number, frequencyType: string, frequency: number) => demoPriceHistory({ symbol, periodType, period, frequencyType, frequency, endDate: T2 }, T2) } as any);
+  let n = 0;
+  const deps: OpeningReadDeps = {
+    edition: "personal",
+    forward: async () => (++n === 1 ? { status: 429, body: { reason: "Schwab answered 429 (rate limited)" } } : fwd),
+    chain: chainOf, quotes: async () => [],
+  };
+  for (const st of [memoryOpeningStore(), sqliteOpeningStore(await memoryDb())]) {
+    n = 0;
+    const r1 = await openingTick(T1, deps, st);
+    assert.deepEqual([r1!.markMin, r1!.state, r1!.reason], [575, "chain_not_read", "Schwab answered 429 (rate limited)"]);
+    assert.equal(st.has("2026-10-12", "$SPX", "mark", 575), true);
+    assert.equal(st.has("2026-10-12", "$SPX", "mark", 575, true), false, "a failed read does not count as the mark taken");
+    const r2 = await openingTick(T2, deps, st);
+    assert.deepEqual([r2!.markMin, r2!.state], [575, "ok"]);
+    const day = st.day("2026-10-12", "$SPX");
+    assert.equal(day.length, 1, "the good read replaced the failed one");
+    assert.equal(day[0].state, "ok");
+    assert.equal(await openingTick(at("2026-10-12", 577), deps, st), null, "a good read stands");
+    const v = buildOpeningView(day, at("2026-10-12", 577));
+    assert.deepEqual([v.state, v.markIndex], ["rereading", 1]);
+  }
+});
+
+test("review should-fixes 2 to 6: the appear/disappear rule written, no-time quotes, $TNX ranges, the record's real reason, the flow chip", () => {
+  assert.match(ruleText("after-lock"), /A wall that appears or disappears also counts as moved\./);
+  const now = at(MON, 585);
+  // 3: no quote time and no stale mark: "time not stated", no flag.
+  const nt = quoteInputOf({ last: 18.5, prevClose: 16, quoteTimeMs: null }, now, "vix", "x");
+  assert.equal(nt.state, "no_time");
+  assert.ok(!regimeFlags(REG({ vix: nt })).some((f) => f.id.startsWith("vix")), "no VIX flag from a quote with no time");
+  assert.match(contextLine(REG({ vix: nt, tenYear: Q({ value: 4.21, change: 1, readAtMs: now }) }), []), /^VIX 18\.50 \+2\.50 \(time not stated\) · 10-year 4\.21% \+1 bp/);
+  // 4: $TNX by range.
+  const tnx = (last: number, prev: number) => quoteInputOf({ last, prevClose: prev, quoteTimeMs: now }, now, "tnx", "x");
+  assert.deepEqual([tnx(4.21, 4.15).value, tnx(4.21, 4.15).change], [4.21, 6]);
+  assert.deepEqual([tnx(15, 14.9).value, tnx(15, 14.9).state], [15, "ok"], "15 is still the yield");
+  assert.deepEqual([+tnx(42.1, 41.5).value!.toFixed(2), tnx(42.1, 41.5).change], [4.21, 6]);
+  assert.equal(+tnx(150, 149).value!.toFixed(1), 15, "150 is ten times the yield");
+  assert.equal(tnx(150.5, 150).state, "not_read");
+  assert.match(tnx(151, 150).reason!, /outside the yield's range/);
+  assert.match(ruleText("quotes"), /above 0 and up to 15 it is the yield in percent, above 15 and up to 150 it is ten times the yield/);
+  // 5: the record's own reason in the Details.
+  const failedRec = buildOpeningView(marks(600), at(MON, 601), { record: null, recordNote: "the record could not be read (SQLITE_BUSY: database is locked)" });
+  assert.ok(openingDetails(failedRec).some((l) => l === "How the locked levels held is not graded here: the record could not be read (SQLITE_BUSY: database is locked). In testing."));
+  assert.ok(!openingDetails(failedRec).some((l) => /demo edition keeps no bars/.test(l)));
+  const demoRec = buildOpeningView(marks(600), at(MON, 601), { record: null, recordNote: "the demo edition keeps no bars or record", keptIn: "memory" });
+  assert.ok(openingDetails(demoRec).some((l) => /not graded here: the demo edition keeps no bars or record/.test(l)));
+  // 6: supply and demand not read: a chip on the face, within the budget in every state that can carry it.
+  const noFlow = (m: number): Partial<OpeningRead> => ({ inputs: { flow: { ...FLOW_OK, state: "not_read", reason: "the chain for volume and premium was not read" }, regime: REG({ vix: Q({ readAtMs: at(MON, m) }), tenYear: Q({ value: 4.21, change: 6, readAtMs: at(MON, m) - 60_000 }) }), rulesVersion: OPENING_READ_RULES_VERSION }, flags: [{ id: "vix-up", text: "wider ranges" }, { id: "yield-up", text: "rates rising" }] });
+  const pre = read("premarket", 565, { levels: LV({ ceiling: 7025, floor: 6925 }) });
+  for (const [rows, m] of [[[pre, read("mark", 575), fail(580), ...[585, 590].map((x) => read("mark", x, noFlow(x)))], 591], [[pre, ...marks(595, noFlow), fail(600)], 605], [[pre, ...marks(600, noFlow), read("watch", 640, { ...noFlow(640), stale: true, staleWhy: "x", levels: LV({ ceiling: 7100, floor: 6900, chainAsOfMs: at(MON, 640) - 9 * 60_000 }) })], 641]] as Array<[OpeningRead[], number]>) {
+    const v = buildOpeningView(rows, at(MON, m), { record: { sessions: 3, touches: 12, held: 6, broke: 5, rows: [], firstSession: null } });
+    const f = openingFace(v);
+    assert.ok(f.chips.includes("flow not read"), `${v.state}: ${f.chips.join(" | ")}`);
+    const text = faceText(f) + " Details";
+    assert.ok(wordCount(text) <= CARD_WORD_BUDGET, `${v.state}: ${wordCount(text)}: ${text}`);
+  }
+  assert.ok(!openingFace(view(marks(585), 586)).chips.includes("flow not read"), "flow read: no chip");
+  assert.ok(!openingFace(view([read("premarket", 565, { inputs: { flow: { ...FLOW_OK, state: "not_read", reason: "before the open" }, regime: REG(), rulesVersion: OPENING_READ_RULES_VERSION } })], 9 * 60 + 31)).chips.includes("flow not read"), "before the open there is no flow to read");
 });

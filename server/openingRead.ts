@@ -126,7 +126,8 @@ export async function openingTick(nowMs: number = Date.now(), depsIn?: OpeningRe
   ticking = (async () => {
     const st = store ?? (await openingStore());
     const date = etDate(nowMs);
-    const due = dueRead(nowMs, (k, m) => st.has(date, OPENING_SYMBOL, k, m));
+    // A mark counts as taken only once it was read; a failed attempt is tried again within the mark's grace.
+    const due = dueRead(nowMs, (k, m) => st.has(date, OPENING_SYMBOL, k, m, k === "mark"));
     if (!due) return null;
     const deps = depsIn ?? (await defaultDeps());
     const read = await takeOpeningRead(due.kind, due.markMin, nowMs, deps);
@@ -156,16 +157,18 @@ export function startOpeningReads(): void {
 
 // ── The record: how the locked levels held ──────────────────────────────────
 
-let recordCache: { at: number; summary: OpeningRecordSummary | null } | null = null;
+let recordCache: { at: number; summary: OpeningRecordSummary | null; note: string | null } | null = null;
 const RECORD_CACHE_MS = 30 * 60_000;
+const RECORD_FAIL_CACHE_MS = 60_000;
 
 /**
  * The locked map of each kept day (the 10:00 read, else the last good mark), graded by the option-level record's
- * touch rule against the stored 1-minute bars. Null in the demo edition (no bars, no record).
+ * touch rule against the stored 1-minute bars. With no summary, `note` says why: the demo edition keeps no bars, or
+ * the record could not be read (and the error).
  */
-export async function openingRecord(nowMs: number = Date.now()): Promise<OpeningRecordSummary | null> {
-  if (editionFromEnv() === "demo") return null;
-  if (recordCache && nowMs - recordCache.at < RECORD_CACHE_MS) return recordCache.summary;
+export async function openingRecord(nowMs: number = Date.now()): Promise<{ summary: OpeningRecordSummary | null; note: string | null }> {
+  if (editionFromEnv() === "demo") return { summary: null, note: "the demo edition keeps no bars or record" };
+  if (recordCache && nowMs - recordCache.at < (recordCache.summary ? RECORD_CACHE_MS : RECORD_FAIL_CACHE_MS)) return { summary: recordCache.summary, note: recordCache.note };
   try {
     const st = await openingStore();
     const { sqlite } = await import("./storage");
@@ -181,11 +184,13 @@ export async function openingRecord(nowMs: number = Date.now()): Promise<Opening
     const part = optionLevelPart("opening re-read, locked map", plans, sessionsOf(minute), nowMs);
     const r: any = part.record;
     const summary: OpeningRecordSummary = { sessions: Number(r?.sessions ?? 0), touches: Number(r?.total?.touches ?? 0), held: Number(r?.total?.held ?? 0), broke: Number(r?.total?.broke ?? 0), rows: part.rows ?? [], firstSession: r?.firstSession ?? null };
-    recordCache = { at: nowMs, summary };
-    return summary;
+    recordCache = { at: nowMs, summary, note: null };
+    return { summary, note: null };
   } catch (e: any) {
-    console.warn(`[opening-read] record not read: ${e?.message ?? e}`);
-    return null;
+    const note = `the record could not be read (${String(e?.message ?? e).slice(0, 120)})`;
+    console.warn(`[opening-read] ${note}`);
+    recordCache = { at: nowMs, summary: null, note };
+    return { summary: null, note };
   }
 }
 
@@ -208,8 +213,8 @@ export async function getOpeningFixture(state: string, nowMs: number = Date.now(
 export async function getOpeningView(nowMs: number = Date.now()): Promise<OpeningView> {
   const st = await openingStore();
   void openingTick(nowMs);
-  const record = await openingRecord(nowMs);
-  const v = buildOpeningView(st.day(etDate(nowMs), OPENING_SYMBOL), nowMs, { symbol: OPENING_SYMBOL, record, keptIn: st.keptIn });
+  const rec = await openingRecord(nowMs);
+  const v = buildOpeningView(st.day(etDate(nowMs), OPENING_SYMBOL), nowMs, { symbol: OPENING_SYMBOL, record: rec.summary, recordNote: rec.note, keptIn: st.keptIn });
   if (v.state !== "closed" && v.state !== "before" && !(v.state === "chain_not_read" && !v.shown)) return v;
   if (!mapNowCache || nowMs - mapNowCache.at > MAP_NOW_CACHE_MS) {
     const got = await mapLevelsNow(nowMs, await defaultDeps()).catch((e: any) => ({ error: String(e?.message ?? e) }));

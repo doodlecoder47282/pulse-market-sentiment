@@ -19,7 +19,7 @@ import { etTime, etTimeLabel } from "./etTime";
 import { fullDate } from "./fullDate";
 import {
   CONTESTED, DEFAULT_STRIKE_STEP, FLOW_LEVEL, LOCK_MIN, MARK_GRACE_MIN, OPENING_READ_RULES, OPENING_READ_RULES_VERSION,
-  PREMARKET_FROM_MIN, PREMARKET_TO_MIN, QUOTE_CURRENT_MS, READ_MARKS_MIN, STALE_CHAIN_MS, STALE_VIEW_MS, TNX_TIMES_TEN_ABOVE,
+  PREMARKET_FROM_MIN, PREMARKET_TO_MIN, QUOTE_CURRENT_MS, READ_MARKS_MIN, STALE_CHAIN_MS, STALE_VIEW_MS, TNX_TIMES_TEN_MAX, TNX_YIELD_MAX,
   VIX_MOVE_POINTS, WALL_MOVE_AFTER_LOCK, WATCH_EVERY_MIN, YIELD_MOVE_BP, ruleText,
 } from "./openingReadRules";
 
@@ -61,7 +61,8 @@ export interface FlowInputs {
 }
 
 export interface QuoteInput {
-  state: "ok" | "not_current" | "not_read";
+  /** ok; not_current (older than QUOTE_CURRENT_MS, or Schwab marked it stale); no_time (no quote time given); not_read. */
+  state: "ok" | "not_current" | "no_time" | "not_read";
   /** VIX in points; the 10-year in percent. */
   value: number | null;
   prevClose: number | null;
@@ -130,8 +131,10 @@ export interface OpeningView {
   nextSession: string | null;
   /** The chart's ceiling, floor and turning point are the re-read's. */
   inCharge: boolean;
-  /** How the locked levels held (option-level record's rule); null when not graded here (demo edition). */
+  /** How the locked levels held (option-level record's rule); null when not graded here. */
   record: OpeningRecordSummary | null;
+  /** Why `record` is null: the demo edition keeps no bars, or the record could not be read (with the reason). */
+  recordNote: string | null;
   /** The demo edition keeps reads in memory only. */
   keptIn: "database" | "memory";
   /** The map as the Models tab and the Signals card read it now (closed, before 9:35, nothing read yet): the pre-market map. */
@@ -163,7 +166,8 @@ export function clockOf(min: number): string {
 }
 
 /**
- * The read due now, if any. `has(kind, markMin)` says whether that read is already kept. Pre-market: one per
+ * The read due now, if any. `has(kind, markMin)` says whether that read is already kept; for a mark the caller counts
+ * only a good read, so a failed attempt is tried again within the grace (and replaced by the first good one). Pre-market: one per
  * 5-minute slot from 9:00 to 9:29. Marks: within MARK_GRACE_MIN of each. After the lock: one per 5-minute slot
  * from 10:05 to the close, within the same grace.
  */
@@ -229,23 +233,32 @@ export function flowInputsOf(rows: readonly StrikeFlow[] | null, levels: Pick<Op
 }
 
 /**
- * One quote as the re-read keeps it. `tnx`: Schwab's $TNX, read as a yield in percent (a figure above
- * TNX_TIMES_TEN_ABOVE is ten times the yield) with its change in basis points.
+ * One quote as the re-read keeps it. `tnx`: Schwab's $TNX, read by range (shared/openingReadRules.ts): above 0 and
+ * up to TNX_YIELD_MAX the yield in percent, up to TNX_TIMES_TEN_MAX ten times the yield, anything else not read; its
+ * change is in basis points. A quote with no time is "time not stated" and, like one not current, raises no flag.
  */
 export function quoteInputOf(
   q: { last: number | null; prevClose?: number | null; quoteTimeMs?: number | null; stale?: boolean | null } | null,
   nowMs: number, kind: "vix" | "tnx", missingReason: string,
 ): QuoteInput {
-  if (!q || !fin(q.last) || q.last <= 0) return { state: "not_read", value: null, prevClose: null, change: null, readAtMs: null, reason: missingReason, note: null };
-  const x10 = kind === "tnx" && q.last > TNX_TIMES_TEN_ABOVE;
-  const scale = x10 ? 0.1 : 1;
+  const none = (reason: string): QuoteInput => ({ state: "not_read", value: null, prevClose: null, change: null, readAtMs: null, reason, note: null });
+  if (!q || !fin(q.last) || q.last <= 0) return none(missingReason);
+  let scale = 1;
+  let note: string | null = null;
+  if (kind === "tnx") {
+    if (q.last <= TNX_YIELD_MAX) note = "Schwab's $TNX read as the yield in percent";
+    else if (q.last <= TNX_TIMES_TEN_MAX) { scale = 0.1; note = "Schwab's $TNX quoted at ten times the yield, divided by 10"; }
+    else return none(`Schwab's $TNX figure ${q.last} is outside the yield's range (0 to ${TNX_YIELD_MAX}, or ${TNX_YIELD_MAX} to ${TNX_TIMES_TEN_MAX} as ten times the yield)`);
+  }
   const value = q.last * scale;
   const prev = fin(q.prevClose) && q.prevClose > 0 ? q.prevClose * scale : null;
   const change = prev == null ? null : kind === "tnx" ? Math.round((value - prev) * 100 * 10) / 10 : Math.round((value - prev) * 100) / 100;
   const at = fin(q.quoteTimeMs) ? q.quoteTimeMs : null;
-  const old = q.stale === true || (at != null && nowMs - at > QUOTE_CURRENT_MS);
-  const note = kind === "tnx" ? (x10 ? "Schwab's $TNX quoted at ten times the yield, divided by 10" : "Schwab's $TNX read as the yield in percent") : null;
-  return { state: old ? "not_current" : "ok", value, prevClose: prev, change, readAtMs: at, reason: old ? (at == null ? "Schwab marked the quote stale" : `quote from ${etTimeLabel(at)}, older than ${QUOTE_CURRENT_MS / 60_000} minutes`) : prev == null ? "no prior close in the quote" : null, note };
+  const base = { value, prevClose: prev, change, readAtMs: at, note };
+  if (q.stale === true) return { ...base, state: "not_current", reason: "Schwab marked the quote stale" };
+  if (at == null) return { ...base, state: "no_time", reason: "time not stated: the quote carried no time" };
+  if (nowMs - at > QUOTE_CURRENT_MS) return { ...base, state: "not_current", reason: `quote from ${etTimeLabel(at)}, older than ${QUOTE_CURRENT_MS / 60_000} minutes` };
+  return { ...base, state: "ok", reason: prev == null ? "no prior close in the quote" : null };
 }
 
 // ── Flags (hand-set rules; no score) ────────────────────────────────────────
@@ -333,7 +346,7 @@ export function contextMissingOf(r: OpeningRead | null): string[] {
  * The card's state at `nowMs` from today's kept reads. Order: closed (weekend, holiday, after the close) > before
  * 9:35 > chain not read > stale > moved after lock > locked > re-reading.
  */
-export function buildOpeningView(rowsIn: readonly OpeningRead[], nowMs: number, opts: { symbol?: string; record?: OpeningRecordSummary | null; keptIn?: "database" | "memory" } = {}): OpeningView {
+export function buildOpeningView(rowsIn: readonly OpeningRead[], nowMs: number, opts: { symbol?: string; record?: OpeningRecordSummary | null; recordNote?: string | null; keptIn?: "database" | "memory" } = {}): OpeningView {
   const date = etDate(nowMs);
   const m = minutesOf(nowMs);
   const close = sessionCloseMinutes(date);
@@ -346,7 +359,8 @@ export function buildOpeningView(rowsIn: readonly OpeningRead[], nowMs: number, 
     version: OPENING_READ_RULES_VERSION, symbol: opts.symbol ?? "$SPX", dateEt: date, nowMs, state: "closed", reason: null,
     markIndex: null, marksTotal: READ_MARKS_MIN.length, shown: null, premarket, lock: null, moved: null, missed: [],
     attempts: rows.map((r) => ({ kind: r.kind, markMin: r.markMin, readAtMs: r.readAtMs, state: r.state, reason: r.reason, stale: r.stale })),
-    contextMissing: [], nextSession: null, inCharge: false, record: opts.record ?? null, keptIn: opts.keptIn ?? "database",
+    contextMissing: [], nextSession: null, inCharge: false, record: opts.record ?? null,
+    recordNote: opts.record ? null : opts.recordNote ?? "the record was not read", keptIn: opts.keptIn ?? "database",
   };
   if (!isTradingDay(date) || close == null) {
     return { ...base, state: "closed", reason: "no session today", nextSession: nextTradingDay(date), attempts: [] };
@@ -440,7 +454,7 @@ export function contextLine(r: RegimeInputs | null, flags: readonly OpeningFlag[
   if (!r) return "VIX and 10-year not read";
   const v = r.vix, t = r.tenYear;
   const readV = v.state !== "not_read" && v.value != null, readT = t.state !== "not_read" && t.value != null;
-  const old = (q: QuoteInput) => (q.state === "not_current" ? " (not current)" : "");
+  const old = (q: QuoteInput) => (q.state === "not_current" ? " (not current)" : q.state === "no_time" ? " (time not stated)" : "");
   const vTxt = readV ? `VIX ${v.value!.toFixed(2)}${v.change != null ? ` ${signed(v.change)}` : ""}` : "VIX not read";
   const tTxt = readT ? `10-year ${t.value!.toFixed(2)}%${t.change != null ? ` ${signed(t.change, 0)} bp` : ""}` : "10-year not read";
   const tv = readV ? v.readAtMs : null, tt = readT ? t.readAtMs : null;
@@ -515,6 +529,7 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
     chips.push(`threshold ${n0(v.lock.thresholdPts)} pts`);
     if (v.lock.fallback) chips.push("10:00 not read");
   }
+  if (v.shown && v.shown.kind !== "premarket" && v.shown.inputs.flow.state === "not_read") chips.push("flow not read");
   if (v.state === "stale") {
     const last = v.attempts.filter((a) => a.kind !== "premarket").slice(-1)[0];
     chips.unshift(v.shown?.stale ? `stale: ${staleShort(v.shown)}` : `stale: no read since ${last ? etTimeLabel(last.readAtMs) : "9:35 AM ET"}`);
@@ -589,12 +604,65 @@ export function openingDetails(v: OpeningView): string[] {
   if (checks.length) out.push(`Checks after the lock: ${checks.length}, the last at ${etTimeLabel(checks[checks.length - 1].readAtMs)}${checks.some((a) => a.state !== "ok") ? `; ${checks.filter((a) => a.state !== "ok").length} not read` : ""}.`);
   out.push(v.record
     ? `How the locked levels held (in testing): ${v.record.touches} touches over ${v.record.sessions} sessions${v.record.firstSession ? ` since ${fullDate(v.record.firstSession)}` : ""}; ${v.record.held} held, ${v.record.broke} broke. ${v.record.rows.join(" ")}`
-    : "How the locked levels held is not graded here (the demo edition keeps no bars or record). In testing.");
+    : `How the locked levels held is not graded here: ${v.recordNote ?? "the record was not read"}. In testing.`);
   if (v.fixture) out.push(`Demo edition: a fixed example of the "${v.fixture.replace(/_/g, " ")}" state on sample data, for the layout check; not a read.`);
   out.push(v.keptIn === "memory" ? "Demo edition: reads are kept in memory only, on sample data, and lost on restart." : "Every read is kept in the database with its time, levels, flags and inputs.");
   for (const r of OPENING_READ_RULES) out.push(`Rule, ${r.name.toLowerCase()}: ${r.text}`);
   out.push(`Rules version ${OPENING_READ_RULES_VERSION}.`);
   return out;
+}
+
+// ── Where the Models levels come from while the re-read is in charge ───────
+
+type ThreeName = "ceiling" | "floor" | "turning point";
+
+/** Which of ceiling, floor and turning point the re-read supplies on screen now (those it read; the rest stay the model's). */
+export function openingReplaced(v: OpeningView | null | undefined): ThreeName[] {
+  const l = v?.inCharge ? v.shown?.levels ?? null : null;
+  if (!l) return [];
+  const out: ThreeName[] = [];
+  if (l.ceiling != null) out.push("ceiling");
+  if (l.floor != null) out.push("floor");
+  if (l.turningPoint != null) out.push("turning point");
+  return out;
+}
+
+const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * The Models header line while the re-read is in charge, in place of the served build's "the levels the Signals
+ * card shows" (which stops being true after the lock). Null when the re-read is not in charge.
+ *   re-reading  "Ceiling, floor and turning point are the 0DTE opening re-read's, read at 9:45 AM ET."
+ *   locked      "Ceiling, floor and turning point are the 0DTE opening re-read's, locked at 10:00 AM ET; the Signals
+ *               card shows the live map and can differ."
+ *   moved       "... read at 10:40 AM ET, after a wall moved past the threshold from the 10:00 AM ET lock; the Signals
+ *               card shows the live map and can differ."
+ */
+export function openingSourceLine(v: OpeningView | null | undefined): string | null {
+  const names = openingReplaced(v);
+  if (!v || !names.length || !v.shown) return null;
+  const head = listOf(names);
+  const lead = `${head.charAt(0).toUpperCase()}${head.slice(1)} ${names.length > 1 ? "are" : "is"} the 0DTE opening re-read's`;
+  const rest = names.length < 3 ? ` The ${listOf((["ceiling", "floor", "turning point"] as ThreeName[]).filter((x) => !names.includes(x)))} ${names.length === 2 ? "is" : "are"} this model's own: the re-read did not read ${names.length === 2 ? "it" : "them"}.` : "";
+  const live = "; the Signals card shows the live map and can differ.";
+  if (v.lock && v.moved) return `${lead}, read at ${etTimeLabel(v.moved.atMs)}, after a wall moved past the threshold from the ${clockOf(v.lock.markMin)} ET lock${live}${rest}`;
+  if (v.lock) return `${lead}, locked at ${clockOf(v.lock.markMin)} ET${v.lock.fallback ? " (10:00 AM not read)" : ""}${live}${rest}`;
+  return `${lead}, read at ${etTimeLabel(v.shown.readAtMs)}.${rest}`;
+}
+
+/**
+ * The served level source with the re-read laid over it: the three it supplies are no longer the model's own
+ * (so no row is tagged "model's own count" for them), the read time is the re-read's, and the header line is
+ * openingSourceLine. Null when the re-read is not in charge.
+ */
+export function openingLevelSource<L extends { view: "today" | "week"; expiry: string | null; shared: string[]; own: string[]; readAtMs?: number | null }>(
+  ls: L | null | undefined, v: OpeningView | null | undefined,
+): (L & { openingLine: string }) | null {
+  const line = openingSourceLine(v);
+  if (!line || !v?.shown?.levels) return null;
+  const names = openingReplaced(v) as string[];
+  const base = (ls ?? ({ view: "today", expiry: v.shown.levels.expiry, shared: [], own: [] } as unknown as L));
+  return { ...base, shared: [...new Set([...base.shared, ...names])], own: base.own.filter((x) => !names.includes(x)), readAtMs: v.shown.readAtMs, openingLine: line };
 }
 
 // ── Chart ───────────────────────────────────────────────────────────────────

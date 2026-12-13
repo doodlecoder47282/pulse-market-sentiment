@@ -53,8 +53,12 @@ export function readOfRow(row: any): OpeningRead {
 
 export interface OpeningStore {
   keptIn: "database" | "memory";
-  has(dateEt: string, symbol: string, kind: OpeningRead["kind"], markMin: number): boolean;
-  /** Keep a read. The first read of a (day, kind, mark) stands: a second one for the same slot is ignored. */
+  /** A read is kept for this slot; with `okOnly`, only a good read counts (a failed attempt does not). */
+  has(dateEt: string, symbol: string, kind: OpeningRead["kind"], markMin: number, okOnly?: boolean): boolean;
+  /**
+   * Keep a read. A good read of a slot stands: a later one for the same slot is ignored. A failed read (chain not
+   * read) is replaced by the next attempt for its slot, so one failure inside a mark's grace does not lose the mark.
+   */
   put(r: OpeningRead): void;
   day(dateEt: string, symbol: string): OpeningRead[];
   /** The days with a locked (10:00) or fallback mark read, newest first. */
@@ -66,10 +70,11 @@ interface DbLike { exec(sql: string): unknown; prepare(sql: string): { run(...a:
 export function sqliteOpeningStore(db: DbLike): OpeningStore {
   db.exec(OPENING_READ_DDL);
   const ins = db.prepare(`INSERT INTO odte_opening_reads (${OPENING_READ_COLUMNS.join(", ")}) VALUES (${OPENING_READ_COLUMNS.map((c) => "@" + c).join(", ")})
-    ON CONFLICT(date_et, symbol, kind, mark_min) DO NOTHING`);
+    ON CONFLICT(date_et, symbol, kind, mark_min) DO UPDATE SET ${OPENING_READ_COLUMNS.filter((c) => !["date_et", "symbol", "kind", "mark_min"].includes(c)).map((c) => `${c} = excluded.${c}`).join(", ")}
+    WHERE odte_opening_reads.state != 'ok'`);
   return {
     keptIn: "database",
-    has: (d, s, k, m) => !!db.prepare("SELECT 1 FROM odte_opening_reads WHERE date_et = ? AND symbol = ? AND kind = ? AND mark_min = ?").get(d, s, k, m),
+    has: (d, s, k, m, okOnly = false) => !!db.prepare(`SELECT 1 FROM odte_opening_reads WHERE date_et = ? AND symbol = ? AND kind = ? AND mark_min = ?${okOnly ? " AND state = 'ok'" : ""}`).get(d, s, k, m),
     put: (r) => { ins.run(rowOfRead(r)); },
     day: (d, s) => (db.prepare("SELECT * FROM odte_opening_reads WHERE date_et = ? AND symbol = ? ORDER BY read_at ASC").all(d, s) as any[]).map(readOfRow),
     lockedDays: (s, limit = 250) => {
@@ -85,8 +90,8 @@ export function memoryOpeningStore(): OpeningStore {
   const key = (d: string, s: string, k: string, m: number) => `${d}|${s}|${k}|${m}`;
   return {
     keptIn: "memory",
-    has: (d, s, k, m) => rows.has(key(d, s, k, m)),
-    put: (r) => { const k = key(r.dateEt, r.symbol, r.kind, r.markMin); if (!rows.has(k)) rows.set(k, readOfRow(rowOfRead(r))); },
+    has: (d, s, k, m, okOnly = false) => { const r = rows.get(key(d, s, k, m)); return !!r && (!okOnly || r.state === "ok"); },
+    put: (r) => { const k = key(r.dateEt, r.symbol, r.kind, r.markMin); const old = rows.get(k); if (!old || old.state !== "ok") rows.set(k, readOfRow(rowOfRead(r))); },
     day: (d, s) => [...rows.values()].filter((r) => r.dateEt === d && r.symbol === s).sort((a, b) => a.readAtMs - b.readAtMs),
     lockedDays: () => [],
   };

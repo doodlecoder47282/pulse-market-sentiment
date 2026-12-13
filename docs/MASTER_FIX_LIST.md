@@ -35,7 +35,7 @@ Built:
     the premium within that band.
   - VIX up or down 1 point or more since the prior close: "wider ranges" / "narrower ranges". 10-year up or down 5 bp
     or more: "rates rising" / "rates falling". Context only; a quote older than 15 minutes is "not current" and raises
-    no flag. $TNX above 20 is read as ten times the yield and divided by 10 (the units are not confirmed live).
+    no flag. $TNX is read by range (see the review below; the units are not confirmed live).
   - Stale: the chain older than 5 minutes when read, or re-served after a failed refresh; in the window, no read for 11
     minutes.
   - No score: flags are context beside the levels; nothing is weighted, added or turned into odds.
@@ -62,6 +62,25 @@ Built:
 Tests: tests/quant/opening-read.test.ts (schedule with the December 24 half day, Christmas and weekends; each rule at
 its edges; the threshold; every state; the persistence shape on an in-memory database; no hidden score; the words;
 the chart; a read built from the demo chain gives the map's own levels). Full quant suite: the 4 known failures only.
+
+Independent review of PR #355 (2026-12-12, evening): NOT CLEAR, one must-fix. Fixed the same evening:
+- MUST: the Models header line, the "model's own count" tags and the lead banner's read time still described the
+  served build after the re-read took over. While the re-read is in charge the header now reads "Ceiling, floor and
+  turning point are the 0DTE opening re-read's, read at 9:45 AM ET." (re-reading), "..., locked at 10:00 AM ET; the
+  Signals card shows the live map and can differ." (locked; "locked at 9:55 AM ET (10:00 AM not read)" on the
+  fallback) and "..., read at 10:40 AM ET, after a wall moved past the threshold from the 10:00 AM ET lock; the Signals
+  card shows the live map and can differ." (moved). The three replaced levels are no longer tagged as the model's own
+  (shared/openingRead.ts openingLevelSource); a level the re-read did not read keeps its tag and is named in the line.
+  The lead banner's levels time is the re-read's.
+- A failed attempt no longer loses the mark: a mark counts as taken only when read, a later good read within the
+  4-minute grace replaces the failed row (tested: a 429 at 9:35:00, then a good read at 9:36).
+- The after-lock rule says a wall that appears or disappears counts as moved.
+- A VIX or 10-year quote with no time shows "time not stated" and raises no flag.
+- $TNX by range: above 0 to 15 the yield, above 15 to 150 ten times the yield, anything else not read (written in the
+  rule; still unconfirmed live, confirmed: false).
+- The record's Details give the real reason when it cannot be read on the personal edition.
+- Supply and demand not read shows a "flow not read" chip on the card.
+- Merged main with #353 (Outlook, Part C3): the re-read's screenshots are now SCAN_OUT/28-models-reread-*.
 
 Can only be checked in session (first: Monday, December 14, 2026, 9:35 to 10:00 AM ET, and the hour after):
 - The six reads are taken on time and kept (the server log prints "[opening-read] mark 575 ..." and so on), and the
