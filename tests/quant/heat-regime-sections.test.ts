@@ -17,7 +17,9 @@ test("Heatseeker: the strike map comes first; the path chart and the lower panel
   assert.match(path, /<QuickDetailsFrame id="heat-forward" label="path to the close" open=\{open\} toggle=\{toggle\} className="!mt-6">\s*\{open && \(/, "the path chart is inside its section, mounted only while open");
   assert.ok(path.indexOf("<OdteForward />") > path.indexOf('<QuickDetailsFrame id="heat-forward"'), "the path chart is inside its section");
   // The Signals links that promise the map open the section they land on.
-  assert.match(d, /onOpenMap=\{\(\) => \{ openQuickDetails\("heat-forward"\); setActiveTab\("heatseeker"\); \}\}/);
+  // The link opens the section, asks the tab's stack to show the card (review of #377) and opens the tab.
+  assert.match(d, /const openHeatPath = \(\) => \{\s*openQuickDetails\("heat-forward"\);\s*requestReveal\("heatseeker", "odte-forward", [^\n]*\);\s*setActiveTab\("heatseeker"\);\s*\};/);
+  assert.match(d, /onOpenMap=\{openHeatPath\}/);
   const h = src("client/src/components/Heatseeker.tsx");
   const view = h.slice(h.indexOf("// ─── The cards (data guaranteed inside each body)"), h.indexOf("// ─── Sub-components"));
   // Three closed sections under the strike map, as before: the level bands' own, and the two that hold two cards each.

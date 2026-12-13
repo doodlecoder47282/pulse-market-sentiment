@@ -163,7 +163,9 @@ test("the magnet's name opens a definition that says what it is not; the card an
   assert.doesNotMatch(d.means, /often drawn|tend to/, "no uncounted claim in the definition");
   assert.match(d.means, /This desk is counting how often the close ends near it; no rate is given until 30 sessions are counted\./);
   const card = readFileSync(new URL("../../client/src/components/IntoCloseCard.tsx", import.meta.url), "utf8");
-  assert.match(card, /queryKey: \["\/api\/odte\/map", symbol\]/, "the live numbers come from the map the Signals card already fetches");
+  // The map's read is one hook (tradedesk/deskData.tsx, HMDI-3 part 5) under the key the Signals card uses.
+  assert.match(card, /const q = useOdteMapRead<MapResp>\(symbol, \{ enabled: active && needsMap, poll: active && phase === "live" \}\);/);
+  assert.match(readFileSync(new URL("../../client/src/components/tradedesk/deskData.tsx", import.meta.url), "utf8"), /queryKey: \["\/api\/odte\/map", symbol\]/, "the live numbers come from the map the Signals card already fetches");
   assert.match(card, /<DefineLevel wrap label=\{CLOSE_MAGNET_NAME\}/);
   assert.match(card, /move: m\?\.range\?\.straddle \?\? null/, "the priced move is the SNIPR card's number");
   assert.doesNotMatch(card, /\* ?10\b|\/ ?10\b/, "no fixed SPX/SPY conversion");

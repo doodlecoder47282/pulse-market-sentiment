@@ -10,6 +10,8 @@
 import { clock12 } from "@shared/etTime";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { deskAiCard } from "@/lib/deskStack";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DataStateChip from "@/components/DataStateChip";
 import { CalendarClock, ChevronRight } from "lucide-react";
@@ -40,6 +42,11 @@ export default function EventReplayCard({ symbol = "$SPX" }: { symbol?: string }
   const d = q.data;
   const past = d?.rows.filter((r) => r.state !== "future") ?? [];
   const future = d?.rows.filter((r) => r.state === "future").slice().reverse() ?? [];
+  // Copy for AI: each release kind's tile with its n, and the card's note, as shown.
+  useAiCard(deskAiCard("desk-events", q.isError ? "unavailable" : !d ? "loading" : "ok", d ? `${d.symbol.replace(/^\$/, "")}: ${d.bars} daily bars${d.earliestBar ? ` from ${d.earliestBar}` : ""}; ${past.length} past release sessions, ${future.length} coming up` : null, {
+    states: [d && d.dataState !== "ok" ? `${d.dataState.replace("_", " ")}${d.reason ? `: ${d.reason}` : ""}` : null, d ? `calendar valid through ${d.validThrough}` : null],
+    details: d ? [...d.summary.map((s) => `${s.name}: n=${s.n} priced; median absolute close move ${pct(s.medianAbsClosePct)}; ${s.up} of ${s.n} closed up; median range ${pct(s.medianRangePct)}`), d.note] : [],
+  }));
 
   return (
     <Card data-testid="event-replay-card">

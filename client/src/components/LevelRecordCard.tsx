@@ -7,6 +7,8 @@ import { etTimeLabel, etTime } from "@shared/etTime";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { deskAiCard } from "@/lib/deskStack";
 import { Card, CardContent } from "@/components/ui/card";
 import type { LevelRecord, LevelTouch } from "@shared/levelRecord";
 
@@ -25,6 +27,16 @@ export default function LevelRecordCard() {
     staleTime: 10 * 60_000,
     retry: false,
   });
+  // Copy for AI: the card's sentence, the counts by level and the limits, as shown.
+  const ai = q.data;
+  useAiCard(deskAiCard("desk-level-record", q.isLoading ? "loading" : !ai ? "unavailable" : "ok", ai ? (ai.state === "ok" && ai.record ? ai.answer : `Level record unavailable: ${ai.reason ?? "no reason given"}`) : null, {
+    at: ai?.barsThroughMs != null ? `bars through ${dayEt(ai.barsThroughMs)} ${hhmm(ai.barsThroughMs)} ET` : null,
+    states: [ai && ai.state !== "ok" ? "unavailable" : null, "SPX, past sessions, counts only"],
+    details: ai?.record ? [
+      ai.dataNote, ...ai.record.byLevel.map((l) => `${plainLevelName(l.label)}: ${l.touches} touches; closed back first ${l.held}, closed through first ${l.broke}, neither ${l.neither}, not graded ${l.ungraded}`),
+      ...ai.limits,
+    ] : [],
+  }));
   if (q.isLoading) return <Card data-testid="level-record"><CardContent className="p-3 text-[12px] text-muted-foreground">Reading the level record…</CardContent></Card>;
   if (!q.data) return <Card data-testid="level-record-unavailable"><CardContent className="p-3 text-[12px] text-amber-400">Level record not read: the request failed.</CardContent></Card>;
   const v = q.data;

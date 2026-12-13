@@ -11,6 +11,9 @@ import { etTimeLabel } from "@shared/etTime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { useOdteMapRead } from "@/components/tradedesk/deskData";
+import { deskAiCard } from "@/lib/deskStack";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import { Map as MapIcon, Copy, Check, AlertTriangle, ChevronRight } from "lucide-react";
@@ -45,16 +48,8 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
   const [copied, setCopied] = useState<"no" | "yes" | "unavailable">("no");
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
-  const q = useQuery<MapResp>({
-    queryKey: ["/api/odte/map", symbol],
-    queryFn: async () => {
-      const r = await apiRequest("GET", `/api/odte/map?symbol=${encodeURIComponent(symbol)}`);
-      return r.json();
-    },
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-    retry: false,
-  });
+  // The map's one read (tradedesk/deskData.tsx), shared with Into the close and the chart-levels card: one poll.
+  const q = useOdteMapRead<MapResp>(symbol);
   const ledger = useQuery<LedgerResp>({
     queryKey: ["/api/odte/map/ledger", symbol],
     queryFn: async () => (await apiRequest("GET", `/api/odte/map/ledger?symbol=${encodeURIComponent(symbol)}`)).json(),
@@ -70,6 +65,12 @@ export default function OdteMapCard({ symbol = "$SPX" }: { symbol?: string }) {
     for (const r of [...m.strikes].sort((a, b) => b.share - a.share)) { if (keep.size >= 14) break; keep.add(r.strike); }
     return m.strikes.filter((r) => keep.has(r.strike));
   }, [m]);
+  // Copy for AI: the plan as the card's own text block (shared/odteMap.ts renderOdteMapText), line for line.
+  useAiCard(deskAiCard("desk-odte-map", q.isError && !m ? "unavailable" : !m ? "loading" : "ok", m ? `${m.symbol.replace(/^\$/, "")} ${m.expiry}, spot ${lvl(m.spot)}, ${m.session.state}` : null, {
+    at: m ? etTimeLabel(m.chainAsOfMs ?? m.asOf) : null,
+    states: [m && m.dataState !== "ok" ? plainLevelName(m.reason) : null, m && q.isError ? "the refresh failed; showing the last map" : null],
+    details: text ? text.split("\n") : [],
+  }));
   const maxAbs = useMemo(() => shown.reduce((a, r) => Math.max(a, Math.abs(units === "pct" ? r.gexPct : r.gexPt)), 0), [shown, units]);
 
   async function copy() {

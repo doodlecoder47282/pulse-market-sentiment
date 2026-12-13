@@ -244,6 +244,10 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
     no px of difference allowed.
   - `W7`: Customize on the Heatseeker tab (HMDI-3 part 4), measured against the base build at 390, 1024 and 1920 px
     with every difference under 0.5 px. Its speed stays under Part `H`'s gates, unchanged.
+  - `W8`: Customize on the Trade Desk tab (HMDI-3 part 5), measured against the base build at 390, 1024 and 1920 px
+    with every difference under 0.5 px, as the tab opens and with its four sections open. It also checks the links
+    from Signals into a card on Heatseeker and on the Trade Desk: a collapsed card is expanded and shown, and a hidden
+    one is said in a line.
 - **Nav.** The new tab is added to `TabKey` in `TickerContext.tsx` (and the duplicate "cosmos" there is removed),
   and to `TABS` and `TAB_ROOTS`.
 - **CI time.** Pull requests scan 390, 1024 and 1920 px. The full seven widths run on main and on HMDI-5.

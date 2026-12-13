@@ -9,6 +9,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { deskAiCard } from "@/lib/deskStack";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import UnavailablePanel from "@/components/UnavailablePanel";
@@ -162,6 +164,11 @@ export default function RegimePredictPanel() {
     staleTime: 15_000,
   });
 
+  // Copy for AI: the regime named as the card names it, its headline and what drives it, as shown.
+  useAiCard(deskAiCard("desk-regime-ahead", isLoading ? "loading" : isError || !data ? "unavailable" : "ok", data ? `Regime now: ${(REGIME_META[data.currentRegime] ?? REGIME_META.GAMMA_UNKNOWN).plain}. ${data.headline}` : null, {
+    states: [data && data.status !== "ready" ? data.status : null, "S&P 500 index, a current read, not a forecast"],
+    details: data ? [...data.candidates.slice(0, 3).map((c) => `${(REGIME_META[c.regime] ?? REGIME_META.GAMMA_UNKNOWN).plain}: score ${Math.round(c.score ?? c.probability * 100)} of 100, a hand-set weight, not a measured rate${c.isCurrent ? " (the current read)" : ""}`), ...data.driverNotes] : [],
+  }));
   if (isLoading) {
     return (
       <Card className="border-border" data-testid="card-regime-predict-loading">

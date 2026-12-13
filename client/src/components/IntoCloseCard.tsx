@@ -6,13 +6,15 @@
  * 30 minutes before it. Before the card's hour, and on a day with no session: one quiet line.
  *
  * The words and every state are shared/intoClose.ts. The live numbers come from the map the Signals card
- * already fetches (same react-query key, no second request); the saved row and the record come from
+ * already fetches (same react-query key, no second request: the one read in tradedesk/deskData.tsx, which on the
+ * Trade Desk also keeps this card, the 0DTE map and the chart-levels card on one poll); the saved row and the record come from
  * /api/odte/into-close. The card never says where the close is: it shows the magnet and the priced band.
  * Used on the Signals tab and on the Trade Desk.
  */
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useOdteMapRead } from "@/components/tradedesk/deskData";
 import DefineLevel from "@/components/DefineLevel";
 import type { OdteMap } from "@shared/odteMap";
 import { etDate } from "@shared/exchangeCalendar";
@@ -47,14 +49,7 @@ export default function IntoCloseCard({ symbol = "$SPX", active = true, only, te
 
   const phase = closeClock(nowMs).phase;
   const needsMap = phase === "live" || phase === "closed";
-  const q = useQuery<MapResp>({
-    queryKey: ["/api/odte/map", symbol],
-    queryFn: async () => (await apiRequest("GET", `/api/odte/map?symbol=${encodeURIComponent(symbol)}`)).json(),
-    enabled: active && needsMap,
-    refetchInterval: active && phase === "live" ? 60_000 : false,
-    staleTime: 30_000,
-    retry: false,
-  });
+  const q = useOdteMapRead<MapResp>(symbol, { enabled: active && needsMap, poll: active && phase === "live" });
   const v = useQuery<View>({
     queryKey: ["/api/odte/into-close"],
     queryFn: async () => (await apiRequest("GET", "/api/odte/into-close")).json(),

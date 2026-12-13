@@ -4,15 +4,17 @@
  *
  * The reader types the levels they drew on their charts; each one is tagged
  * landmark / chain / weak / chart only from the map the Trade Desk already
- * holds (same react-query key as OdteMapCard, so no second fetch). Levels
+ * holds (the one read in tradedesk/deskData.tsx, shared with OdteMapCard: no second fetch, one poll). Levels
  * are kept per symbol in localStorage (a per-viewer convenience; a blocked
  * store just means they are retyped). Descriptive only: a tag says what open
  * interest sits near a price, never what to do at it.
  */
 import { preopenIsLastSession } from "@shared/todayPlan";
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { useDeskBoardRead, useOdteMapRead } from "@/components/tradedesk/deskData";
+import { deskAiCard } from "@/lib/deskStack";
+import { etTimeLabel } from "@shared/etTime";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DataStateChip from "@/components/DataStateChip";
 import { Layers, X } from "lucide-react";
@@ -49,21 +51,11 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
   useEffect(() => { setLevels(loadLevels(symbol)); }, [symbol]);
   useEffect(() => { saveLevels(symbol, levels); }, [symbol, levels]);
 
-  const q = useQuery<MapResp>({
-    queryKey: ["/api/odte/map", symbol],
-    queryFn: async () => (await apiRequest("GET", `/api/odte/map?symbol=${encodeURIComponent(symbol)}`)).json(),
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-    retry: false,
-  });
+  const q = useOdteMapRead<MapResp>(symbol);
   const m = q.data;
-  // The board's own bar levels for the same index. Same key and timing as the level board on this tab
-  // (DeskBoard.tsx), so the two share one read; mounted without it, this card reads the board itself.
-  const board = useQuery<BoardSourceInput["board"]>({
-    queryKey: ["/api/desk/board"],
-    queryFn: async () => (await apiRequest("GET", "/api/desk/board")).json(),
-    refetchInterval: 30_000, staleTime: 15_000, retry: false,
-  });
+  // The board's own bar levels for the same index. The level board's own read (tradedesk/deskData.tsx: same key and
+  // timing), so the two share one request and one poll; mounted without the board, this card reads it itself.
+  const board = useDeskBoardRead<BoardSourceInput["board"]>();
   // The list merged without option landmarks, and the state of the read it came from.
   const src = useMemo(() => boardSource({ failed: board.isError, board: board.data, symbol }), [board.isError, board.data, symbol]);
   const auto = useMemo(() => boardChartLevels(src.levels, m?.spot ?? null), [src, m?.spot]);
@@ -86,6 +78,12 @@ export default function ChartLevelsCard({ symbol = "$SPX" }: { symbol?: string }
     setDraft("");
   };
   const remove = (level: number) => setLevels((prev) => prev.filter((l) => l !== level));
+  // Copy for AI: the rows as the card shows them (the level, its tag and its note), nothing worked out again.
+  const aiRow = (c: LevelCheck, label = "") => `${fmt(c.level)}${label ? ` ${label}` : ""}: ${TAG[c.tag].text}. ${c.note}${c.insideStraddle === false ? " · outside the straddle range" : ""}`;
+  useAiCard(deskAiCard("desk-chart-levels", q.isError && !m ? "unavailable" : !m ? "loading" : "ok", `${autoChecks.length} board level${autoChecks.length === 1 ? "" : "s"} and ${checks.length} of your own checked against the 0DTE map${tol != null ? `, within ${tol} points` : ""}`, {
+    at: m ? etTimeLabel(m.chainAsOfMs ?? m.asOf) : null, states: [mapState !== "ok" ? `0DTE map ${mapState.replace("_", " ")}` : null],
+    details: [src.notice, ...autoChecks.map((c) => `Board level ${aiRow(c, autoLabel(c.level))}`), ...checks.map((c) => `Your level ${aiRow(c)}`), "A tag is a fact about mapped open interest near a price, not a forecast."],
+  }));
 
   return (
     <Card data-testid="chart-levels-card">

@@ -4,6 +4,8 @@ import { etTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
 import { readEdgeWhale } from "@shared/plainReads";
 import { useState } from "react";
+import { useAiCard } from "@/components/AiContext";
+import { deskAiCard } from "@/lib/deskStack";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -397,6 +399,16 @@ export default function EdgeStatsPanel() {
     },
   });
 
+  // Copy for AI: the window's counts, each rate with its n, as the card shows them.
+  useAiCard(deskAiCard("desk-edge", isLoading || !data ? "loading" : "ok", data ? `${data.windowDays}-day window: ${data.whaleAlerts.graded} of ${data.whaleAlerts.total} whale alerts graded, ${data.regimeCalls.graded} of ${data.regimeCalls.total} regime calls graded` : null, {
+    at: data ? new Date(data.asOf).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : null,
+    states: ["from the desk's own graded record, not a market feed"],
+    details: data ? [
+      data.whaleAlerts.graded > 0 ? `Whale alerts, n=${data.whaleAlerts.graded} graded: reached +30% ${pct(data.whaleAlerts.hit30Rate)}, +50% ${pct(data.whaleAlerts.hit50Rate)}, +100% ${pct(data.whaleAlerts.hit100Rate)}; average return ${pctSigned(data.whaleAlerts.avgPctReturn)}` : "Whale alerts: none graded in this window, so no rate is shown.",
+      data.regimeCalls.graded > 0 ? `Regime calls, n=${data.regimeCalls.graded} graded: hit rate ${pct(data.regimeCalls.overallHitRate)}` : "Regime calls: none graded in this window, so no rate is shown.",
+      `${data.whaleAlerts.pending} whale alerts and ${data.regimeCalls.pending} regime calls not yet graded.`,
+    ] : [],
+  }));
   if (isLoading || !data) {
     return (
       <Card data-testid="card-edge-stats-loading">

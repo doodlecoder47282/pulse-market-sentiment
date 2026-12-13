@@ -48,6 +48,8 @@ import { useTickers, type TabKey } from "@/components/TickerContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import WidgetStack from "@/components/WidgetStack";
 import HeatAiProvider from "@/components/heatseeker/HeatAiProvider";
+import DeskAiProvider from "@/components/tradedesk/DeskAiProvider";
+import { requestReveal } from "@/lib/stackReveal";
 import FlowTidePanel from "@/components/panels/FlowTidePanel";
 import LiveQuoteStrip from "@/components/LiveQuoteStrip";
 import ShortcutsModal from "@/components/ShortcutsModal";
@@ -344,6 +346,19 @@ export default function Dashboard() {
   const [swipeDir, setSwipeDir] = useState<-1 | 0 | 1>(0);
   // The Workspace's phone "Arrange" mode and a fixed tab's Customize turn the tab swipe off (docs/HMDI_FRAMEWORK.md section 5.1).
   const [wsArranging, setWsArranging] = useState(false);
+  // The Signals links into a card on another tab (review of #377). The tab is opened and its Customize stack is asked
+  // to show the card (lib/stackReveal.ts): a collapsed card is expanded there and scrolled to; a hidden one stays
+  // hidden and the tab says so in a line. The section's saved choice is set first, so it mounts open.
+  const openHeatPath = () => {
+    openQuickDetails("heat-forward");
+    requestReveal("heatseeker", "odte-forward", ['[data-testid="quick-details-heat-forward"]', '[data-widget="odte-forward"]:not([hidden])']);
+    setActiveTab("heatseeker");
+  };
+  const openDeskMap = () => {
+    openQuickDetails("desk-map");
+    requestReveal("tradedesk", "desk-odte-map", ['[data-testid="odte-map-card"]', '[data-widget="desk-odte-map"]:not([hidden])']);
+    setActiveTab("tradedesk");
+  };
   useSwipeTabs(mainRef, MOBILE_TAB_KEYS, activeTab, (next, dir) => {
     setSwipeDir(dir);
     setActiveTab(next);
@@ -679,7 +694,7 @@ export default function Dashboard() {
             {!isPhone && <div className="mb-2 ml-auto w-fit"><AiContextButton testId="ai-context-copy-signals" /></div>}
             {/* Into the close (shared/intoClose.ts): from 60 minutes before the close the magnet and the priced band lead the tab; before that it is one quiet line under the card. */}
             <ErrorBoundary label="Into the close"><div className="mb-3 empty:hidden"><IntoCloseCard active={activeTab === "signals"} only="card" /></div></ErrorBoundary>
-            <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => { openQuickDetails("heat-forward"); setActiveTab("heatseeker"); }} /></ErrorBoundary>
+            <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={openDeskMap} onOpenMap={openHeatPath} /></ErrorBoundary>
             <ErrorBoundary label="Into the close"><div className="mt-2 empty:hidden"><IntoCloseCard active={activeTab === "signals"} only="line" /></div></ErrorBoundary>
             {/* The VIX and the one-day range its own options price (shared/vixLine.ts): from values this page already has, no extra request. */}
             {(() => {
@@ -809,6 +824,9 @@ export default function Dashboard() {
 
           {/* ── Trade Desk tab (lazy) ── */}
           <TabsContent value="tradedesk" className="space-y-6">
+            {/* Each card on the tab is a card of its Customize stack (HMDI-3 part 5); "Copy for AI" (beside Customize)
+                copies every card drawn and names a card that is hidden, collapsed or in a closed section. */}
+            <DeskAiProvider>
             <Suspense fallback={null}><TabHeadline tab="tradedesk" /></Suspense>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="live quotes and option marks" />
             <GlobalEdgeBanner
@@ -822,9 +840,10 @@ export default function Dashboard() {
             />
             <ErrorBoundary label="Trade Desk">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <TradeDeskPanel />
+                <TradeDeskPanel onCustomizingChange={setWsArranging} />
               </Suspense>
             </ErrorBoundary>
+            </DeskAiProvider>
           </TabsContent>
 
           {/* ── Regime tab (lazy) ── */}

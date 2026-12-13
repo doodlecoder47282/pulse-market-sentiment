@@ -10,6 +10,8 @@
 import { SETUP_KIND_TEXT } from "@shared/scoreboard";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { deskAiCard } from "@/lib/deskStack";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DataStateChip from "@/components/DataStateChip";
 import { ClipboardList, ChevronRight } from "lucide-react";
@@ -52,6 +54,12 @@ export default function SetupLogCard() {
   });
   const d = q.data;
   const state = q.isError ? "unavailable" : !d ? "loading" : d.dataState;
+  // Copy for AI: the log's counts and its graded summary with each n, as shown.
+  useAiCard(deskAiCard("desk-setups", q.isError ? "unavailable" : !d ? "loading" : "ok", d ? `${d.counts.total} logged: ${d.counts.open} open, ${d.counts.hit} hit, ${d.counts.invalidated} invalidated, ${d.counts.expired} expired, ${d.counts.ungraded} ungraded` : null, {
+    at: d?.lastTickAt != null ? fmtTime(d.lastTickAt) : null,
+    states: [d ? `rules ${d.rules.version}` : null, d ? (d.running ? "scanning in session" : "not running") : null, d && d.dataState !== "ok" ? d.dataState.replace("_", " ") : null, d?.lastTickError ? `last scan failed: ${d.lastTickError}` : null],
+    details: d ? [d.note, ...d.summary.map((s) => `${KIND_TEXT[s.kind] ?? s.kind} (rules ${s.ruleVersion}): n=${s.n}, ${s.positive} positive${s.sampleReady ? "" : `, under the ${d.rules.minSample}-sample gate, not graded`}`)] : [],
+  }));
 
   return (
     <Card data-testid="setup-log-card">
