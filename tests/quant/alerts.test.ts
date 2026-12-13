@@ -125,8 +125,8 @@ test("wiring: the route builds from the desk's own log, the bell is in the heade
   assert.match(bell, /refetchIntervalInBackground: true/);
   assert.match(bell, /Not read, so this is not a list of no alerts\./);
   assert.match(bell, /prev\.current = prev\.current \? laterSeen\(prev\.current, now\) : now;/, "the mark only moves forward");
-  assert.match(bell, /createPortal\(/, "the panel is drawn outside the header's layer");
-  assert.match(bell, /setPlace\(alertPanelPlace\(r, window\.innerWidth\)\)/, "and placed so it stays on the screen");
+  // Since 2026-12-12 the bell opens the Alerts sheet (a bottom sheet drawn in its own portal); the desk's log is its "Desk log".
+  assert.match(bell, /<AlertsSheet\b/, "the bell opens the Alerts sheet");
   assert.match(bell, /the level watch is not running, so nothing is being logged/);
   const dash = readFileSync("client/src/pages/dashboard.tsx", "utf8");
   assert.match(dash, /className="hidden sm:flex shrink-0[^"]*"\s+data-testid="link-method"/, "the method link gives way on phones so every header control keeps its full tap size");

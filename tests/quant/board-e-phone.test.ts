@@ -81,11 +81,13 @@ test("the definition sheet in board E's look: Anton name, the price in the role 
   for (const c of ["#FFB300", "#FF7A5C", "#6BF08A"]) assert.ok(contrastRatio(hex(c), [7, 7, 8]) >= 4.5, c);
 });
 
-test("the bell panel: the sheets' glass, sentence-size text and a colour bar per item; restyle only", () => {
+test("the bell opens the Alerts sheet (#359): glass bottom sheet, and the desk log keeps #360's colour bar per item, sentence-size text and 44 px button", () => {
   const b = read("client/src/components/AlertBell.tsx");
-  assert.match(b, /className="fixed z-\[60\] rounded-2xl border bc-glass bc-glass--sheet p-4 shadow-xl"/);
+  assert.match(b, /<AlertsSheet\b/);
   assert.doesNotMatch(b, /bg-background p-3/);
-  assert.match(b, /style=\{\{ backgroundColor: i\.kind === "rule_armed" \? "#FFB300" : "#A8A59C" \}\}/);
-  assert.match(b, /text-\[14px\] font-semibold text-foreground">\{i\.title\}/);
   assert.match(b, /min-h-\[44px\][^"]*" data-testid="alerts-allow"/);
+  const s = read("client/src/components/AlertsSheet.tsx");
+  assert.match(s, /<SheetContent side="bottom"/, "the shared sheet: bc-glass bc-glass--sheet (components/ui/sheet.tsx)");
+  assert.match(s, /style=\{\{ backgroundColor: i\.kind === "rule_armed" \? "#FFB300" : "#A8A59C" \}\}/);
+  assert.match(s, /text-\[14px\] font-semibold text-foreground">\{i\.title\}/);
 });

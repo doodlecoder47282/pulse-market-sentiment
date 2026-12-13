@@ -5,6 +5,119 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-12, 10:30 PM ET onward: level alerts with iPhone push (branch feat/alerts-push)
+
+**Owner's decision (Saturday, December 12, 2026, 10:30 PM ET):** build the Alerts board from the design canvas
+(Alerts artboard), with **iPhone push from the start**. Gap audit item 7.
+
+**Standing rules for alerts:**
+- An alert says what the price did at a level: "SPX at Ceiling 7,385, 9:47 AM ET", or "SPX closed back below Floor
+  7,285, 1:14 PM ET".
+- No "buy", "sell", "take" or "will", no advice, no urgency, no streaks.
+- A daily limit, and a held-back box. Over the limit, alerts are held, not sent, and are shown in the app.
+- Quiet outside 9:15 AM to 4:15 PM ET on trading days by default.
+- Full dates, Eastern times, plain level names, no emojis.
+- Credentials are typed by the owner into Railway and Xcode only.
+
+**What was built:**
+- **Server.**
+  - `server/levelAlertLoop.ts` runs once a minute in the regular session. It reads the SPX quote (with its own
+    time) and the levels the Signals card names from the same 0DTE option map: ceiling, floor, turning point,
+    magnet (the pin), call wall and put wall. Levels are watched only from a current map.
+  - Moving levels (review of #359): the map is read every 5 minutes and moves its levels (once the price crosses the
+    ceiling, the next map names a strike further up). A level whose 5-minute hold is pending keeps the price it was
+    crossed at until the hold confirms or fails, and after a confirmed cross it keeps that price for 30 minutes so a
+    close back is judged against it. Then the map's price is taken, and the old cross is forgotten, so a cross of the
+    new price is never called a close back of the old one.
+  - Pushes run on a queue after each tick, so a slow APNs answer never holds up the watcher.
+  - The loop runs `shared/levelAlerts.ts`, which now also marks a "close back" (a cross the other way after a cross
+    in the same session) and takes an event filter.
+  - `server/levelAlertStore.ts` adds four SQLite tables: `push_devices`, `level_alert_rules`, `level_alert_log`
+    (sent and held, with their words and what push did) and `level_alert_state`.
+  - `server/apns.ts` is the APNs sender: an ES256 JWT signed with the .p8, sent over HTTP/2 with Node's `http2` and
+    `crypto` and no new server dependency. It retries 429, 500, 503 and network errors three times, and signs the
+    token again once on an expired-token answer. For BadDeviceToken it tries the other environment, and it removes
+    a token on 410 or when both environments refuse it.
+  - With `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` or `APNS_BUNDLE_ID` missing, nothing is sent and the app
+    names what is missing (names only).
+  - Routes, all behind the `/api` gate: `GET /api/level-alerts`, `PUT /api/level-alerts/rules`,
+    `POST /api/level-alerts/devices` (and `/check`, `/remove`) and `POST /api/level-alerts/test`. Device tokens go
+    in request bodies only, never in a logged path. Test pushes are limited to one every 10 seconds and 10 an hour
+    (429 with a plain message). At most 5 iPhones can have push on; a sixth is refused with a message. A forced
+    `APNS_ENV` wins over the environment a device last worked in.
+- **Review of #359 (2026-12-13).** Three must-fixes and the should-fixes were done in the second round:
+  - the moving levels above;
+  - the merge of main (#360), with the sheet kept as the bell's panel and #360's desk-log look carried in;
+  - the test-push limit;
+  - the "Once per level, event and direction" chip;
+  - the call and put wall descriptions;
+  - the push queue and the device cap;
+  - the sheet registering its token again on every open;
+  - a hardened `npm-add.yml` (`--ignore-scripts`, the branch name passed through env, registry names only);
+  - `ios/App/CapApp-SPM/Package.swift` with the push plugin, which the iOS build now checks against `cap sync`.
+- **Confirmation review of #359 (2026-12-13).** Two more fixes to moving levels:
+  - A level keeps an old price only within its own session. Holds and crosses are cleared when the session
+    changes, so a hold open at the close no longer sends "closed above Ceiling 7,385" the next morning when the
+    map says 7,420.
+  - When the price read on a tick is already past the watched price, that price is kept, so a map re-read landing
+    on the crossing tick cannot hide the cross. Tested at all five re-read offsets.
+  - Also: pushes left queued by a restart are sent if they are from today, and otherwise marked "Not pushed
+    (server restarted)". npm-add refuses `.tgz` names.
+- **Client.**
+  - The bell now opens a glass **Alerts sheet** (`client/src/components/AlertsSheet.tsx`). It shows:
+    - ALERTS and "Sent 3 of 6 today";
+    - the rule chips;
+    - "Push on this iPhone" with its state (on, off, not set up, permission denied, or "Push works in the iPhone
+      app" in a browser), with Turn on, Turn off and Send test;
+    - one card per alert sent, at most 40 words, with Details for the rest;
+    - the dashed "Held back" box;
+    - the desk's own log, under "Desk log";
+    - "Choose levels and limits", which opens the picker: levels, events (touch, close through, close back), the
+      daily limit from 1 to 12, and the alert hours.
+  - `client/src/lib/pushNative.ts` reaches the Capacitor PushNotifications plugin through the native bridge. The
+    website bundles no push package.
+- **iOS.**
+  - `ios/App/App/AppDelegate.swift` forwards the APNs token to the plugin.
+  - `capacitor.config.json` sets how a push shows in the foreground.
+  - `@capacitor/push-notifications` is requested through `.github/npm-add.txt`: the dev workspace cannot reach the
+    npm registry, so CI commits the `package.json` and lock change.
+- **Demo and CI.**
+  - The demo edition serves a sample: 3 sent, 4 held back, and push "not set up" with the four names.
+  - Phone scan **Part E** (shard `phone-alerts`) gates the sheet at 390 px: words per card, the text and the house
+    rule, the layout and 44 px controls, and the picker. Screenshots are `30-alerts-*`.
+- **Tests.** `tests/quant/level-alerts-push.test.ts` covers:
+  - JWT signing with a throwaway key;
+  - the payload and headers;
+  - retries and token invalidation;
+  - HTTP/2 against a local server;
+  - "not set up";
+  - storage;
+  - rules;
+  - the loop on fixture quotes (touch, close through, close back, poke and return, not picked, daily limit, quiet
+    hours, stale price, old map);
+  - the wording against the banned words and the 40-word budget;
+  - the push row states;
+  - the demo sample.
+
+**Owner's steps (in full in `docs/PUSH_SETUP.md`):**
+1. Update the iOS project in Downloads ("Batcave-iOS 4"): `git pull` and `npm install`, or
+   `npm install @capacitor/push-notifications@^8.1.3` plus the AppDelegate and config changes.
+2. Run `npx cap sync ios`.
+3. In Xcode, on the App target, open Signing & Capabilities. Add Push Notifications, then add Background Modes and
+   tick Remote notifications. Note the Bundle Identifier.
+4. In the Apple Developer account, go to Keys and create an APNs key. Download the .p8 once, and note the Key ID and
+   the Team ID.
+5. In Railway, add `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_BUNDLE_ID` (and `APNS_ENV=production`
+   only for TestFlight or App Store builds). Change nothing else.
+6. Rebuild, then run on the iPhone. Open Alerts, tap Turn on push, then Allow, then Send test.
+7. Choose levels and limits.
+
+**Only checkable on the owner's iPhone, or in a live session:**
+- the iOS permission prompt and the denied state;
+- the APNs token and a real push;
+- a push in the foreground;
+- the first live alert on Monday, December 14, 2026 (the loop's log in `level_alert_log`, and the card in the sheet).
+
 ## 2026-12-12, 10:17 PM ET: notable insider trades on the chart and an AI summary of insider positioning
 
 The owner, Saturday, December 12, 2026, 10:17 PM ET: "insider trades should label person time and date of each

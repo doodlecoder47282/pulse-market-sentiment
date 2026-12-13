@@ -44,6 +44,14 @@
 //                   CARD_WORD_BUDGET words in every state (the sample reply as served, then each state from the demo
 //                   edition's fixed examples, /api/models/opening-read?demoState=), the chart showing the re-read's
 //                   ceiling where the re-read is in charge, and Copy for AI holding the card; SCAN_OUT/28-models-reread-*.
+//   Part E (gate)   The Alerts sheet (owner, 2026-12-12: the Alerts board with iPhone push), opened from the bell at
+//                   390 px on the demo edition's sample (3 sent, 4 held back, push not set up): every card face (rules,
+//                   push row, each alert, the held-back box) at most CARD_WORD_BUDGET words with Details closed; the count
+//                   line, the four missing APNs names and "Push works in the iPhone app"; no word the house rule keeps out
+//                   anywhere in the sheet; the sheet inside the screen with no sideways scroll and no starved text; every
+//                   control at least 44 px; then "Choose levels and limits" opens the picker (6 levels, 3 events, the limit,
+//                   the hours) and a Save on the read-only demo says "Not saved". 1232 px is measured for information.
+//                   SCAN_OUT/30-alerts-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -62,8 +70,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,D").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,D,E").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "E"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -1218,13 +1226,17 @@ async function outlookCards(vp, server, tag, fixture = null, checkTable = false)
         if (el.ownerSVGElement || el.tagName === "svg") continue;
         const t = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim()).map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim();
         if (!t || !vis(el)) continue;
-        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80) });
+        const rr = document.createRange(); rr.selectNodeContents(el);
+        const lines = new Set(Array.from(rr.getClientRects()).filter((x) => x.width > 0 && x.height > 0).map((x) => Math.round(x.top))).size;
+        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80), lines, clipped: el.scrollWidth > el.clientWidth + 1 });
       }
       return { vw: innerWidth, open: root.querySelectorAll('[data-testid^="card-details-body-outlook-"]').length, toggles: root.querySelectorAll('[data-testid^="card-details-toggle-outlook-"]').length, cards, texts, overflowX: document.documentElement.scrollWidth - innerWidth };
     }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
     if (!open.error) {
       open.past = open.cards.filter((c) => c.right > open.vw);
-      open.starved = open.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
+      // Same rule as Part B (review of #352): a short chip on one line at its own width is not starved ("read 1:02 AM ET"
+      // at 79 px); wrapped or cut short is.
+      open.starved = open.texts.filter((x) => isStarvedText(x.width, x.text) && (x.lines > 1 || x.clipped)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
       delete open.texts;
     }
     table.allOpen = open;
@@ -1667,6 +1679,129 @@ if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s =
   }
 }
 if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.stringify(readRows, null, 1));
+
+// ── Part E: the Alerts sheet (owner, 2026-12-12) ───────────────────────────
+// Opened from the bell on the sample edition. Each face marked data-alert-card (the rules card, the push row, each
+// alert card, the held-back box) is counted on its own with Details closed, as Parts C to D count cards. The house
+// rule on alert words (shared/levelAlertWords.ts ALERT_BANNED, kept in step here) is applied to every word in the
+// sheet, open and closed. Screenshots: the sheet at the top and scrolled to the end, and the picker.
+const ALERTS_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taking|took|will|won't|should|hurry|urgent|streaks?|miss|act now|last chance|opportunity|profit|guaranteed?)\b/i;
+async function alertsSheet(vp) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  const out = { width: vp.width };
+  try {
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await p.locator('[data-testid="button-alerts"]').first().click({ timeout: 15000 });
+    const sheet = p.locator('[data-testid="alerts-sheet"]');
+    await sheet.waitFor({ timeout: 15000 });
+    await p.waitForFunction(() => { const t = document.querySelector('[data-testid="alerts-count"]')?.textContent || ""; return /^Sent \d/.test(t) || t === "Not read"; }, null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(900); // the slide-in animation
+    const m = await sheet.evaluate((el) => {
+      const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof x.checkVisibility !== "function" || x.checkVisibility({ visibilityProperty: true })); };
+      const textOf = (root) => {
+        const parts = [];
+        const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          const e = n.parentElement;
+          if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, script, style, [aria-hidden="true"], .sr-only') || !shown(e)) continue;
+          parts.push(n.textContent);
+        }
+        return parts.join(" ").replace(/\s+/g, " ").trim();
+      };
+      const cards = Array.from(el.querySelectorAll("[data-alert-card]")).map((c) => ({ kind: c.getAttribute("data-alert-card"), text: textOf(c), right: Math.round(c.getBoundingClientRect().right) }));
+      // Starved text: an element under 80 px wide holding more than 3 words (shared/phoneLayout.ts isStarvedText).
+      const texts = [];
+      for (const x of Array.from(el.querySelectorAll("*"))) {
+        if (!shown(x) || x.closest("svg")) continue;
+        const own = Array.from(x.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").trim();
+        if (own) texts.push({ width: x.getBoundingClientRect().width, text: own });
+      }
+      const floor = innerWidth < 1024 ? 44 : 24;
+      const small = Array.from(el.querySelectorAll("button, a, select")).filter(shown).map((x) => ({ t: (x.textContent || x.getAttribute("aria-label") || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < floor);
+      const r = el.getBoundingClientRect();
+      return {
+        cards, texts, small, all: textOf(el), left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth,
+        sheetOverflowX: el.scrollWidth - el.clientWidth, docOverflowX: document.documentElement.scrollWidth - innerWidth,
+        count: el.querySelector('[data-testid="alerts-count"]')?.textContent || "",
+        pushState: el.querySelector('[data-testid="alerts-push"]')?.getAttribute("data-push-state") || "",
+        pushLine: el.querySelector('[data-testid="alerts-push-line"]')?.textContent || "",
+        held: el.querySelector('[data-testid="alerts-held"]')?.textContent || "",
+        chips: el.querySelectorAll('[data-testid="alerts-chips"] > span').length,
+        sent: el.querySelectorAll('[data-alert-card="sent"]').length,
+      };
+    });
+    Object.assign(out, m);
+    out.starved = m.texts.filter((t) => isStarvedText(t.width, t.text)).map((t) => `${Math.round(t.width)}px "${t.text.slice(0, 40)}"`);
+    delete out.texts;
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}.png` }).catch(() => {});
+    // Every Details and the held list opened: the words behind them follow the house rule too.
+    for (const sel of ['[data-testid="alert-card-details-toggle"]', '[data-testid="alerts-held-toggle"]', '[data-testid="alerts-desk-toggle"]']) {
+      for (const btn of await sheet.locator(sel).all()) await btn.click({ timeout: 3000 }).catch(() => {});
+    }
+    await p.waitForTimeout(300);
+    out.allOpen = await sheet.evaluate((el) => el.innerText.replace(/\s+/g, " "));
+    await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await p.waitForTimeout(300);
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}-end.png` }).catch(() => {});
+    // The picker.
+    await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await p.locator('[data-testid="alerts-choose"]').click({ timeout: 5000 });
+    await p.locator('[data-testid="alerts-picker"]').waitFor({ timeout: 10000 });
+    await sheet.evaluate((el) => { el.scrollTop = 0; });
+    await p.waitForTimeout(300);
+    out.picker = await sheet.evaluate((el) => ({
+      levels: el.querySelectorAll('[data-testid^="picker-level-"]').length,
+      events: el.querySelectorAll('[data-testid^="picker-event-"]').length,
+      limit: el.querySelector('[data-testid="picker-limit"]')?.textContent || "",
+      from: el.querySelector('[data-testid="picker-from"]')?.selectedOptions?.[0]?.textContent || "",
+      to: el.querySelector('[data-testid="picker-to"]')?.selectedOptions?.[0]?.textContent || "",
+      small: Array.from(el.querySelectorAll('[data-testid="alerts-picker"] button, [data-testid="alerts-picker"] select')).map((x) => Math.round(x.getBoundingClientRect().height)).filter((h) => h < (innerWidth < 1024 ? 44 : 24)).length,
+      overflowX: el.scrollWidth - el.clientWidth,
+      text: el.innerText.replace(/\s+/g, " "),
+    }));
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}-picker.png` }).catch(() => {});
+    // A save on the read-only demo must say it was not saved, never pass silently.
+    await p.locator('[data-testid="picker-level-magnet"]').click({ timeout: 5000 });
+    await p.locator('[data-testid="picker-save"]').click({ timeout: 5000 });
+    await p.locator('[data-testid="picker-error"]').waitFor({ timeout: 10000 }).catch(() => {});
+    out.saveError = await p.locator('[data-testid="picker-error"]').textContent().catch(() => "");
+    await sheet.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await sheet.screenshot({ path: `${OUT}/30-alerts-${vp.width}-picker-end.png` }).catch(() => {});
+  } catch (e) {
+    out.error = String((e && e.message) || e).split("\n")[0];
+    await p.screenshot({ path: `${OUT}/30-alerts-${vp.width}-error.png`, fullPage: true }).catch(() => {});
+  }
+  await closeCtx(ctx);
+  return out;
+}
+const alertRows = [];
+if (PARTS.has("E")) try {
+  for (const vp of [{ width: 390, height: 844 }, { width: 1232, height: 800 }]) {
+    const r = await alertsSheet(vp);
+    alertRows.push({ ...r, all: (r.all || "").slice(0, 2000), allOpen: (r.allOpen || "").slice(0, 4000) });
+    const gate = vp.width === 390;
+    const over = (r.cards || []).filter((c) => wordCount(c.text) > CARD_WORD_BUDGET);
+    const okWords = !r.error && (r.cards || []).length >= 5 && over.length === 0;
+    console.log(`${okWords ? "PASS" : gate ? "FAIL" : "INFO"} alerts sheet words at ${vp.width}px, word budget ${CARD_WORD_BUDGET}, Details closed: ${(r.cards || []).map((c) => `${c.kind} ${wordCount(c.text)}`).join(", ") || "no cards"}${r.error ? `, error ${r.error}` : ""}`);
+    for (const c of r.cards || []) console.log(`  [alerts ${c.kind}] ${c.text.slice(0, 240)}`);
+    if (gate && !okWords) failed = true;
+    const banned = [...new Set(((r.allOpen || "") + " " + (r.all || "") + " " + (r.picker?.text || "")).match(new RegExp(ALERTS_BANNED.source, "gi")) || [])];
+    const okText = !r.error && /^Sent \d+ of \d+ (today|on [A-Z][a-z]{2} \d{1,2}, \d{4})$/.test(r.count) && r.sent >= 3 && /^Held back · \d+/.test(r.held) && r.chips >= 6
+      && r.pushState === "browser" && r.pushLine.includes("Push works in the iPhone app.") && ["APNS_KEY_P8", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_BUNDLE_ID"].every((n) => r.pushLine.includes(n)) && banned.length === 0;
+    console.log(`${okText ? "PASS" : gate ? "FAIL" : "INFO"} alerts sheet text at ${vp.width}px: count "${r.count}", ${r.sent} sent cards, held "${(r.held || "").slice(0, 60)}", ${r.chips} chips, push ${r.pushState} "${(r.pushLine || "").slice(0, 160)}", words the house rule keeps out ${JSON.stringify(banned)}`);
+    if (gate && !okText) failed = true;
+    const okLayout = !r.error && r.left >= 0 && r.right <= r.vw + 1 && r.sheetOverflowX <= 0 && r.docOverflowX <= 0 && (r.small || []).length === 0 && (r.starved || []).length === 0 && (r.cards || []).every((c) => c.right <= r.vw + 1);
+    console.log(`${okLayout ? "PASS" : gate ? "FAIL" : "INFO"} alerts sheet layout at ${vp.width}px: sheet ${r.left}-${r.right} (screen ${r.vw}), sideways scroll ${r.sheetOverflowX} in the sheet and ${r.docOverflowX} on the page, under ${vp.width < 1024 ? 44 : 24} px ${JSON.stringify(r.small ?? [])}, starved ${JSON.stringify(r.starved ?? [])}`);
+    if (gate && !okLayout) failed = true;
+    const pk = r.picker || {};
+    const okPicker = !r.error && pk.levels === 6 && pk.events === 3 && /^\d+$/.test(pk.limit || "") && /AM|PM/.test(pk.from || "") && /AM|PM/.test(pk.to || "") && pk.small === 0 && pk.overflowX <= 0 && /^Not saved: /.test(r.saveError || "");
+    console.log(`${okPicker ? "PASS" : gate ? "FAIL" : "INFO"} alerts picker at ${vp.width}px: ${pk.levels ?? "?"} levels, ${pk.events ?? "?"} events, limit ${pk.limit ?? "?"}, hours ${pk.from ?? "?"} to ${pk.to ?? "?"}, controls under the floor ${pk.small ?? "?"}, sideways scroll ${pk.overflowX ?? "?"}, save on the read-only demo "${(r.saveError || "").slice(0, 120)}"`);
+    if (gate && !okPicker) failed = true;
+  }
+} catch (e) { failed = true; console.log("FAIL alerts sheet: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("E")) writeFileSync(`${OUT}/30-alerts.json`, JSON.stringify(alertRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

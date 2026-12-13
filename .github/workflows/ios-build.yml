@@ -81,6 +81,12 @@ jobs:
           # bundled UI, never the owner's live server. `server.url` is restored for the zip.
           node -e 'const f="capacitor.config.json";const c=JSON.parse(require("fs").readFileSync(f,"utf8"));delete c.server;require("fs").writeFileSync(f,JSON.stringify(c,null,2)+"\n")'
           npx cap sync ios 2>&1 | tee reports/03-cap.log
+          # The committed CapApp-SPM/Package.swift must be the file cap sync writes (it lists every Capacitor plugin,
+          # e.g. @capacitor/push-notifications): a hand edit or a missed sync fails here instead of on the owner's Mac.
+          if ! git diff --exit-code -- ios/App/CapApp-SPM/Package.swift 2>&1 | tee -a reports/03-cap.log; then
+            echo "FAIL ios/App/CapApp-SPM/Package.swift differs from what cap sync writes: commit the synced file" | tee -a reports/03-cap.log; exit 1
+          fi
+          echo "CapApp-SPM/Package.swift matches cap sync" | tee -a reports/03-cap.log
           find ios -maxdepth 3 -not -path '*/public/*' | sort | tee -a reports/03-cap.log
       - name: Compile for iOS Simulator (no signing)
         run: |
