@@ -36,7 +36,7 @@ import {
 const WIDGET_REGISTRY: Record<string, PanelEntry> = Object.fromEntries(Object.values(REGISTRY).filter((e) => e.tabs.length > 0).map((e) => [e.key, e]));
 
 /** Toolbar buttons: 44 px under 1024 px, 13 px text from 1024 px. */
-const TOOL = "inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition lg:min-h-[36px] lg:text-[13px]";
+const TOOL = "inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition disabled:opacity-50 lg:min-h-[36px] lg:text-[13px]";
 const ICON = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition enabled:hover:text-foreground disabled:opacity-30 lg:h-9 lg:w-9";
 const SAVE_TONE: Record<string, string> = {
   saving: "border-sky-500/40 text-sky-300",
@@ -60,7 +60,10 @@ export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "spa
   const [editing, setEditing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [boardFor, setBoardFor] = useState<string | null>(null);
-  const { layout, state, error, changed, set, reset } = useWidgetLayout(tab, defaults);
+  const { layout, state, error, changed, ready, readFailed, retryRead, set, reset } = useWidgetLayout(tab, defaults);
+  // Customize opens only once the saved layout has been read: a change built on the defaults would overwrite the
+  // layout saved on another device.
+  useEffect(() => { if (!ready) setEditing(false); }, [ready]);
 
   useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
   useEffect(() => () => onEditingChange?.(false), [onEditingChange]);
@@ -154,7 +157,9 @@ export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "spa
         )}
         <button
           type="button"
-          onClick={() => { setEditing((v) => !v); setAddOpen(false); setBoardFor(null); }}
+          onClick={() => { if (!ready) return; setEditing((v) => !v); setAddOpen(false); setBoardFor(null); }}
+          disabled={!ready}
+          title={ready ? undefined : readFailed ? "The saved layout has not been read yet" : "Reading the saved layout"}
           aria-pressed={editing}
           data-testid={`widgets-toggle-${tab}`}
           className={`${TOOL} ${
@@ -167,6 +172,15 @@ export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "spa
           {editing ? "Done" : "Customize"}
         </button>
       </div>
+      {readFailed && (
+        <p role="status" className="flex flex-wrap items-center justify-end gap-2 text-[13px] text-amber-200" data-testid={`widgets-read-${tab}`}>
+          <span>Layout not loaded, retrying.</span>
+          <button type="button" onClick={retryRead} data-testid={`widgets-read-retry-${tab}`}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-amber-500/50 px-3 text-[13px] text-amber-200 transition hover:text-foreground lg:min-h-[36px]">
+            Try again
+          </button>
+        </p>
+      )}
       {error && (state === "retrying" || state === "refused") && (
         <p className="text-[13px] text-amber-200" data-testid={`widgets-save-error-${tab}`}>Last save failed: {error}</p>
       )}

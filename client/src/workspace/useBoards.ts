@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiJson, apiRequest, queryClient } from "@/lib/queryClient";
 import { parseEdition, type Edition } from "@shared/edition";
 import { PRESETS, isPanelKey, presetBoard, upgradeSavedPanels, type Board } from "@shared/workspacePanels";
-import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, mergeRead, saveOutcome } from "@shared/workspaceSync";
+import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, leaveAction, mergeRead, saveOutcome } from "@shared/workspaceSync";
 import { withDemoChanges } from "./handoff";
 
 export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "notread" | "refused";
@@ -38,8 +38,9 @@ function bodyOf(b: Board) {
   return { name: b.name, preset: b.preset, ticker: b.ticker, panels: b.panels, version: b.version };
 }
 
-/** The edition, read with retries (a failed /api/health is not cached as "unknown" for long). */
-function useWorkspaceEdition(): Edition | null {
+/** The edition, read with retries (a failed /api/health is not cached as "unknown" for long). Also used by the fixed
+ *  tabs' Customize stacks (widgetLayoutStore.ts), which send nothing until it is known. */
+export function useWorkspaceEdition(): Edition | null {
   const { data } = useQuery<Edition>({
     queryKey: ["/api/health", "edition", "workspace"],
     queryFn: async () => {
@@ -75,6 +76,8 @@ export function useBoards() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inflight = useRef(false);
   const attempt = useRef(0);
+  // The tab was left (unmounted) with a change still to send: when it lands, the boards are read again.
+  const left = useRef(false);
 
   useEffect(() => { const t = setTimeout(() => setLate(true), EDITION_WAIT_MS); return () => clearTimeout(t); }, []);
 
@@ -153,6 +156,7 @@ export function useBoards() {
     attempt.current = 0;
     setError(null);
     if (retryable()) schedule(); else setState("saved");
+    if (left.current && !retryable()) { left.current = false; void queryClient.invalidateQueries({ queryKey: BOARDS_KEY }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
 
@@ -201,11 +205,20 @@ export function useBoards() {
     setError(read.isError ? errorWords(read.error) : "the server has not answered yet");
   }, [unread, read.isError, read.error]);
 
-  // Leaving with a change waiting to be retried asks first.
+  // Leaving the page with a change waiting to be retried asks first. Leaving the tab (unmount) sends a change still
+  // waiting for its 800 ms now, rather than dropping it with the timer (shared/workspaceSync.ts leaveAction); once
+  // it lands the boards are read again, so the Workspace shows it when it opens next.
   useEffect(() => {
     const onLeave = (e: BeforeUnloadEvent) => { if (!demo && retryable()) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", onLeave);
-    return () => { window.removeEventListener("beforeunload", onLeave); if (timer.current) clearTimeout(timer.current); };
+    return () => {
+      window.removeEventListener("beforeunload", onLeave);
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      if (leaveAction({ demo, waiting: dirty.current.size + deleted.current.size }) === "flush") {
+        left.current = true;
+        void flush();
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
 

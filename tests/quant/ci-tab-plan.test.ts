@@ -268,7 +268,8 @@ test("the phone scan refuses a part it does not know", () => {
   const wf = src(".github/workflows/quant-fixes.yml");
   assert.ok(scan.includes("customize ${tab} at ${width}px") && scan.includes('for (const tab of ["signals", "regime", "outlook"])'), "the scan prints one line per tab and width");
   assert.ok(wf.includes("for w in 390 1024 1920; do for t in signals regime outlook; do grep -q \"customize $t at ${w}px:\""), "the workflow checks each tab at each width");
-  for (const l of ["customize add to a board outlook at 1024px:", "customize add to a board regime at 390px:", "customize saving and the board version at 1024px:"]) assert.ok(wf.includes(`'${l}'`), l);
+  for (const l of ["customize add to a board outlook at 1024px:", "customize add to a board regime at 390px:", "customize saving and the board version at 1024px:", "customize workspace change kept on a tab switch at 1024px:", "customize layout not loaded at 390px:"]) assert.ok(wf.includes(`'${l}'`), l);
+  assert.ok(scan.includes("customize workspace change kept on a tab switch at 1024px:") && scan.includes('"customize layout not loaded at 390px"'));
   assert.ok(scan.includes("customize add to a board ${tab} at ${width}px") && scan.includes('"customize saving and the board version at 1024px"'));
   for (const l of ["alerts sheet words at 390px, word budget", "alerts sheet text at 390px:", "alerts sheet layout at 390px:", "alerts picker at 390px:"]) {
     assert.ok(wf.includes(`grep -q '${l}'`), l);

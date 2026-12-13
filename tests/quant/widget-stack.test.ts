@@ -1,6 +1,7 @@
 // The fixed tabs' Customize stacks (HMDI-3, docs/HMDI_FRAMEWORK.md sections 4 and 6): the collapsed set's migration on
 // the server table (server/widgetLayouts.ts), the PUT body check (shared/workspacePanels.ts checkWidgetLayout), the
-// layout operations and "Add to a board" (shared/widgetStack.ts), and the Outlook cards in the one registry.
+// layout operations and "Add to a board" (shared/widgetStack.ts), the Outlook cards in the one registry, saving a
+// layout (shared/stackSaver.ts) and leaving the Workspace tab with a change waiting (shared/workspaceSync.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -9,6 +10,8 @@ import { migrateWidgetLayouts, sqliteWidgetLayoutStore } from "../../server/widg
 import { MAX_CHAIN_TICKERS, MAX_PANELS, STACK_KEYS, boardLayout, chainTickers, checkBoard, checkWidgetLayout, panelMeta, presetBoard, type Board } from "../../shared/workspacePanels";
 import { addPanelToBoard, addWidget, effectiveLayout, hideWidget, moveWidget, newBoardWith, sameLayout, setCollapsed, stackRows } from "../../shared/widgetStack";
 import { anyOverlap } from "../../shared/workspaceLayout";
+import { STACK_SAVE_DEBOUNCE_MS, createStackSaver, type StackPending } from "../../shared/stackSaver";
+import { leaveAction } from "../../shared/workspaceSync";
 
 async function memoryDb(): Promise<any> {
   try { const D = createRequire(import.meta.url)("better-sqlite3"); return new D(":memory:"); }
@@ -213,4 +216,164 @@ test("Outlook: its cards are registered once, mounted in the tab's stack in the 
   for (const k of ['["/api/chain-audit", SYMBOL]', '["/api/desk/board"]', '["/api/vol-calendar"]', '["/api/jpm-collar"]']) assert.equal(data.split(k).length - 1, 1, k);
   assert.doesNotMatch(cards, /useQuery|apiRequest/);
   assert.doesNotMatch(tab, /useQuery\(|apiRequest/);
+});
+
+// ── Saving a layout (shared/stackSaver.ts), with the review of #372 ──────────
+
+
+/** A saver on fake timers and a scripted server: each send waits until the test answers it. */
+function rig() {
+  let now = 0;
+  const timers: Array<{ at: number; fn: () => void; id: number }> = [];
+  let nextId = 1;
+  const sends: Array<{ tab: string; p: StackPending; answer: (err?: string) => void }> = [];
+  const savedCalls: Array<{ tab: string; p: StackPending }> = [];
+  const saver = createStackSaver({
+    send: (tab, p) => new Promise<void>((res, rej) => sends.push({ tab, p, answer: (err) => (err ? rej(new Error(err)) : res()) })),
+    saved: (tab, p) => { savedCalls.push({ tab, p }); },
+    setTimer: (fn, ms) => { const id = nextId++; timers.push({ at: now + ms, fn, id }); return id; },
+    clearTimer: (h) => { const i = timers.findIndex((t) => t.id === h); if (i >= 0) timers.splice(i, 1); },
+  });
+  const tick = async (ms: number) => {
+    now += ms;
+    for (;;) {
+      const due = timers.filter((t) => t.at <= now).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      timers.splice(timers.indexOf(due), 1);
+      due.fn();
+      await Promise.resolve();
+    }
+    for (let k = 0; k < 5; k++) await Promise.resolve();
+  };
+  const settle = async () => { for (let k = 0; k < 10; k++) await Promise.resolve(); };
+  return { saver, sends, savedCalls, tick, settle, timers };
+}
+const L = (order: string[], collapsed: string[] = []): StackPending => ({ kind: "put", layout: { order, hidden: [], collapsed } });
+
+test("saver: nothing is sent while the edition is unknown; once it is known the change goes after 800 ms", async () => {
+  const r = rig();
+  r.saver.change("outlook", L(["outlook-chart"]));
+  await r.tick(5_000);
+  assert.equal(r.sends.length, 0, "edition unknown: nothing sent");
+  r.saver.setEdition("personal");
+  await r.tick(STACK_SAVE_DEBOUNCE_MS - 1);
+  assert.equal(r.sends.length, 0);
+  await r.tick(1);
+  assert.equal(r.sends.length, 1);
+  r.sends[0].answer();
+  await r.settle();
+  assert.equal(r.saver.get("outlook")!.state, "saved");
+  assert.equal(r.saver.get("outlook")!.pending, null);
+  assert.equal(r.savedCalls.length, 1, "the landed layout is written to the shared read");
+});
+
+test("saver: the demo never sends and its state is always 'demo', never a plain 'not saved'", async () => {
+  const r = rig();
+  r.saver.change("regime", L(["canary"]));
+  r.saver.setEdition("demo");
+  assert.equal(r.saver.get("regime")!.state, "demo");
+  r.saver.change("regime", L(["canary", "order-flow"]));
+  await r.tick(60_000);
+  assert.equal(r.sends.length, 0);
+  assert.equal(r.saver.get("regime")!.state, "demo");
+  assert.equal(r.saver.unsaved(), false, "leaving the demo page never asks");
+});
+
+test("saver: a newer change made while a refused send was in flight is still sent (review of #372)", async () => {
+  const r = rig();
+  r.saver.setEdition("personal");
+  r.saver.change("signals", L(["whale-flow"]));
+  await r.tick(STACK_SAVE_DEBOUNCE_MS);
+  assert.equal(r.sends.length, 1);
+  // A newer change while the first is in flight: its own flush finds one in flight and returns.
+  r.saver.change("signals", L(["pc-flow", "whale-flow"]));
+  await r.tick(STACK_SAVE_DEBOUNCE_MS);
+  assert.equal(r.sends.length, 1, "one send at a time");
+  r.sends[0].answer('400: {"message":"unknown widget"}');
+  await r.settle();
+  assert.equal(r.saver.get("signals")!.state, "refused");
+  assert.equal(r.saver.get("signals")!.error, "unknown widget");
+  await r.tick(STACK_SAVE_DEBOUNCE_MS);
+  assert.equal(r.sends.length, 2, "the newer change is sent after the refusal");
+  assert.deepEqual((r.sends[1].p as any).layout.order, ["pc-flow", "whale-flow"]);
+  r.sends[1].answer();
+  await r.settle();
+  assert.equal(r.saver.get("signals")!.state, "saved");
+  assert.equal(r.saver.get("signals")!.pending, null);
+});
+
+test("saver: a refusal with nothing newer waits for the next change; the change stays on screen", async () => {
+  const r = rig();
+  r.saver.setEdition("personal");
+  r.saver.change("signals", L(["whale-flow"]));
+  await r.tick(STACK_SAVE_DEBOUNCE_MS);
+  r.sends[0].answer('400: {"message":"bad"}');
+  await r.settle();
+  await r.tick(60_000);
+  assert.equal(r.sends.length, 1, "a refusal is not retried");
+  assert.equal(r.saver.get("signals")!.state, "refused");
+  assert.ok(r.saver.get("signals")!.pending, "kept on screen");
+  assert.equal(r.saver.unsaved(), true);
+});
+
+test("saver: a failed send retries (2 s, then 5 s) with 'retrying' and lands", async () => {
+  const r = rig();
+  r.saver.setEdition("personal");
+  r.saver.change("outlook", L(["outlook-header"], ["outlook-header"]));
+  await r.tick(STACK_SAVE_DEBOUNCE_MS);
+  r.sends[0].answer("503: {\"message\":\"busy\"}");
+  await r.settle();
+  assert.equal(r.saver.get("outlook")!.state, "retrying");
+  await r.tick(1_999);
+  assert.equal(r.sends.length, 1);
+  await r.tick(1);
+  assert.equal(r.sends.length, 2);
+  r.sends[1].answer("network down");
+  await r.settle();
+  await r.tick(5_000);
+  assert.equal(r.sends.length, 3);
+  r.sends[2].answer();
+  await r.settle();
+  assert.equal(r.saver.get("outlook")!.state, "saved");
+});
+
+test("saver: a change made while a send is in flight is held and sent next, not lost when the first lands", async () => {
+  const r = rig();
+  r.saver.setEdition("personal");
+  r.saver.change("regime", L(["canary"]));
+  await r.tick(STACK_SAVE_DEBOUNCE_MS);
+  r.saver.change("regime", { kind: "reset" });
+  r.sends[0].answer();
+  await r.settle();
+  assert.equal(r.saver.get("regime")!.state, "saving");
+  assert.equal(r.saver.get("regime")!.pending?.kind, "reset");
+  await r.tick(STACK_SAVE_DEBOUNCE_MS);
+  assert.equal(r.sends.length, 2);
+  assert.equal(r.sends[1].p.kind, "reset");
+});
+
+test("client store: a landed save stops a read still in flight before it writes the cache; Customize waits for the read", () => {
+  const src = readFileSync(new URL("../../client/src/components/widgetLayoutStore.ts", import.meta.url), "utf8");
+  assert.match(src, /await queryClient\.cancelQueries\(\{ queryKey: layoutKey\(tab\) \}\);\s*queryClient\.setQueryData\(layoutKey\(tab\)/);
+  assert.match(src, /const edition = useWorkspaceEdition\(\);/, "the retrying edition read the boards use");
+  assert.match(src, /const ready = loaded && edition != null;/);
+  assert.match(src, /set: \(next: StackLayout\) => \{ if \(ready\) saver\.change\(/);
+  assert.match(src, /reset: \(\) => \{ if \(ready\) saver\.change\(/);
+  const stack = readFileSync(new URL("../../client/src/components/WidgetStack.tsx", import.meta.url), "utf8");
+  assert.match(stack, /disabled=\{!ready\}/);
+  assert.match(stack, /Layout not loaded, retrying\./);
+  assert.match(stack, /data-testid=\{`widgets-read-retry-\$\{tab\}`\}[\s\S]{0,120}min-h-\[44px\] min-w-\[44px\]/);
+});
+
+// ── Leaving the Workspace tab (review of #372) ───────────────────────────────
+
+test("Workspace: leaving the tab with a change still waiting sends it, not drops it; the demo never sends", () => {
+  assert.equal(leaveAction({ demo: false, waiting: 1 }), "flush");
+  assert.equal(leaveAction({ demo: false, waiting: 3 }), "flush");
+  assert.equal(leaveAction({ demo: false, waiting: 0 }), "none");
+  assert.equal(leaveAction({ demo: true, waiting: 2 }), "none");
+  const src = readFileSync(new URL("../../client/src/workspace/useBoards.ts", import.meta.url), "utf8");
+  // The unmount cleanup clears the 800 ms timer and then sends what was waiting.
+  assert.match(src, /if \(timer\.current\) \{ clearTimeout\(timer\.current\); timer\.current = null; \}\s*if \(leaveAction\(\{ demo, waiting: dirty\.current\.size \+ deleted\.current\.size \}\) === "flush"\) \{\s*left\.current = true;\s*void flush\(\);/);
+  assert.match(src, /if \(left\.current && !retryable\(\)\) \{ left\.current = false; void queryClient\.invalidateQueries\(\{ queryKey: BOARDS_KEY \}\); \}/);
 });

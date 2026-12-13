@@ -96,7 +96,9 @@
 //                   13 px from 1024 px, words within CARD_WORD_BUDGET with no banned word; no sideways scroll; one order
 //                   at every width. "Add to a board" lands on the Workspace (demo: GEX Sniper and a new board); with
 //                   saving on (stubbed) a collapse saves after 800 ms with its collapsed set, and a board save names its
-//                   version, says a 409 in words and lands on the second try. SCAN_OUT/33-customize-*.
+//                   version, says a 409 in words and lands on the second try; a Workspace change made under 800 ms
+//                   before a tab switch is still sent; a layout read that fails keeps Customize off and says
+//                   "Layout not loaded, retrying" with a 44 px Try again. SCAN_OUT/33-customize-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -3638,6 +3640,8 @@ const W2_TABS = {
   outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"] },
 };
 // The Outlook tab's card ids in the order the tab drew them before the split (Part C3's core list).
+// Leaving the Workspace this soon after a change is inside its 800 ms wait (the change would have been dropped).
+const STACK_LEAVE_MS = 800;
 const W2_OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"];
 const w2Rows = {};
 async function w2Open(vp, tab, setup = null) {
@@ -3896,13 +3900,15 @@ if (PARTS.has("W2")) {
         if (req.method() === "GET") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ boards: [cur], limits: {} }) });
         let body = {};
         try { body = req.postDataJSON() || {}; } catch { body = {}; }
-        stub.boardPuts.push({ version: body.version, keys: (body.panels || []).map((x) => x.key) });
+        stub.boardPuts.push({ version: body.version, keys: (body.panels || []).map((x) => x.key), at: Date.now(), status: 0 });
         if (stub.boardPuts.length === 1) {
           stub.version = 5;
           return r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "version_conflict", message: "This board was changed on another device.", board: { ...board0, version: 5 } }) });
         }
         if (body.version !== stub.version) return r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "version_conflict", message: "This board was changed on another device.", board: cur }) });
-        stub.stored = { ...body, id: "preset-gex-sniper", version: stub.version + 1, updatedAt: Date.now() };
+        stub.version += 1;
+        stub.boardPuts[stub.boardPuts.length - 1].status = 200;
+        stub.stored = { ...body, id: "preset-gex-sniper", version: stub.version, updatedAt: Date.now() };
         return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ board: stub.stored }) });
       });
     });
@@ -3936,7 +3942,54 @@ if (PARTS.has("W2")) {
     const boardOk = first.ok === "0" && /changed on another device/.test(first.text) && second.ok === "1" && /Saved/.test(second.text) && versions[0] === 4 && versions[1] === 5 && stub.boardPuts.every((x) => x.keys.includes("outlook-chart")) && ws.board === "preset-gex-sniper" && ws.has >= 1;
     const ok = layoutOk && boardOk;
     w2Rows.saving = { savingSeen, savedText, waited, put, first, second, versions, ws, ok };
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: layout "${savingSeen}" then "${savedText}", PUT ${waited ?? "none"} ms after the click with collapsed ${JSON.stringify(put?.body?.collapsed ?? null)}; board saves named versions ${JSON.stringify(versions)}: first "${first.text}", then "${second.text}"; the Workspace opened on ${ws.board} with ${ws.has} outlook-chart panel(s)`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: layout "${savingSeen}" then "${savedText}", PUT ${waited ?? "none"} ms after the click with collapsed ${JSON.stringify(put?.body?.collapsed ?? null)}; board saves named versions ${JSON.stringify(versions.slice(0, 2))}: first "${first.text}", then "${second.text}"; the Workspace opened on ${ws.board} with ${ws.has} outlook-chart panel(s)`);
+    if (!ok) failed = true;
+    // Leaving the Workspace less than 800 ms after a change (review of #372): the change is sent on the way out, not
+    // dropped with its timer. A keyboard move on the board, then straight to the Outlook tab.
+    const before = stub.boardPuts.length;
+    const handle = p.locator('[data-testid^="ws-panel-handle-"]').first();
+    await handle.focus();
+    await p.keyboard.press("Enter"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter");
+    const movedAt = Date.now();
+    await gotoTab(p, "outlook");
+    const leftAt = Date.now();
+    await p.waitForFunction(() => !!document.querySelector('[data-testid="widgets-outlook"]'), null, { timeout: 15000 }).catch(() => {});
+    for (let k = 0; k < 20 && stub.boardPuts.length === before; k++) await p.waitForTimeout(250);
+    const sent = stub.boardPuts.slice(before);
+    const okLeave = sent.length >= 1 && sent[0].status === 200 && sent[0].version === stub.version - 1 && leftAt - movedAt < STACK_LEAVE_MS && sent[0].keys.includes("outlook-chart");
+    w2Rows.leave = { switchedAfterMs: leftAt - movedAt, sent };
+    console.log(`${okLeave ? "PASS" : "FAIL"} customize workspace change kept on a tab switch at 1024px: left the Workspace ${leftAt - movedAt} ms after a move; ${sent.length} save(s) sent after leaving${sent[0] ? ` (version ${sent[0].version}, answered ${sent[0].status}, ${sent[0].at - leftAt} ms after the switch)` : ""}`);
+    if (!okLeave) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+// The saved layout not read (the request fails): the stack shows its defaults, Customize stays off (a change built on
+// the defaults would overwrite the layout saved on another device), and a line says so with a 44 px Try again.
+if (PARTS.has("W2")) {
+  const label = "customize layout not loaded at 390px";
+  let ctx;
+  try {
+    const o = await w2Open({ width: 390, height: 844 }, "regime", async (c) => {
+      await guardRoute(c, (u) => new URL(u).pathname === "/api/layout/regime", (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "layout read failed (fixture)" }) }));
+    });
+    ctx = o.ctx;
+    const p = o.p;
+    await p.locator('[data-testid="widgets-read-regime"]').waitFor({ timeout: 30000 }).catch(() => {});
+    const m = await p.evaluate(() => {
+      const line = document.querySelector('[data-testid="widgets-read-regime"]');
+      const btn = document.querySelector('[data-testid="widgets-read-retry-regime"]');
+      const tog = document.querySelector('[data-testid="widgets-toggle-regime"]');
+      const r = btn ? btn.getBoundingClientRect() : null;
+      const order = Array.from(document.querySelectorAll('[data-testid="widgets-regime"] [data-widget]')).map((el) => el.getAttribute("data-widget"));
+      return { text: line ? line.textContent.replace(/\s+/g, " ").trim() : null, btn: r ? [Math.round(r.width), Math.round(r.height)] : null, disabled: !!tog && tog.disabled, order, overflowX: document.documentElement.scrollWidth - innerWidth };
+    });
+    await p.locator('[data-testid="widgets-toggle-regime"]').click({ timeout: 1500, force: true }).catch(() => {});
+    await p.waitForTimeout(400);
+    const editing = await p.evaluate(() => document.querySelector('[data-testid="widgets-regime"]')?.getAttribute("data-editing") === "1");
+    await shoot(p, p.locator('[data-testid="widgets-toolbar-regime"]').first().locator("xpath=.."), `${OUT}/33-customize-regime-390-not-loaded.png`).catch(() => {});
+    const ok = !!m.text && /Layout not loaded, retrying/.test(m.text) && !!m.btn && m.btn[0] >= 44 && m.btn[1] >= 44 && m.disabled && !editing && m.order.join(",") === W2_TABS.regime.defaults.join(",") && !WS_BANNED.test(m.text) && m.overflowX <= 0;
+    w2Rows.notLoaded = { ...m, editing, ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: "${m.text}" (${wordCount(m.text || "")} words), Try again ${m.btn ? m.btn.join("x") : "missing"}, Customize off ${m.disabled} (a tap opened it: ${editing}), defaults shown ${m.order.join(",") === W2_TABS.regime.defaults.join(",")}, overflowX ${m.overflowX}`);
     if (!ok) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
