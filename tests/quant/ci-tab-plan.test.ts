@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "E"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -202,11 +202,34 @@ test("a targeted plan with no tab touched still runs every check that is not a t
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
   for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
-  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D"]) assert.ok(parts("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D", "E"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);
   assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);
   assert.equal(none.filter((s: Record<string, string>) => s.chart_levels === "1").length, 1);
+});
+
+// Part E (Heatseeker in the session, 2026-12-14) measures on a sample server whose clock is moved into the session
+// (BATCAVE_DEMO_CLOCK): it runs on its own runner, alone, and no other shard's server moves its clock.
+test("Part E runs alone on its own shard, the only one whose sample server's clock is moved into the session", () => {
+  for (const tabs of [plan.TABS, []]) {
+    const shards = plan.shardsFor(tabs);
+    const e = shards.filter((s: Record<string, string>) => (s.scan_parts ?? "").split(",").includes("E"));
+    assert.equal(e.length, 1);
+    assert.equal(e[0].shard, "phone-heatseeker-perf");
+    assert.equal(e[0].kind, "demo");
+    assert.equal(e[0].scan_parts, "E");
+    assert.equal(e[0].demo_parts, "");
+    assert.equal(e[0].smoke, "");
+    assert.match(e[0].demo_clock, /^(9:3\d|9:[45]\d|1[0-5]:[0-5]\d)$/);
+    for (const s of shards) if (s !== e[0]) assert.equal(s.demo_clock, "", `${s.shard} demo_clock`);
+  }
+  const wf = src(".github/workflows/quant-fixes.yml");
+  assert.match(wf, /DEMO_CLOCK: \$\{\{ matrix\.demo_clock \}\}/);
+  assert.match(wf, /BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="\$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist\/index\.cjs > "\$DEMO_LOG"/);
+  assert.match(wf, /case ",\$SCAN_PARTS," in \*,E,\*\)/);
+  assert.match(wf, /grep -q 'heatseeker tab click to Trade Desk at 390px in session' "\$SCAN_LOG"/);
+  assert.match(wf, /grep -q 'heatseeker in session at 390px, every section open' "\$SCAN_LOG"/);
 });
 
 test("the phone scan refuses a part it does not know", () => {

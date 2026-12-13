@@ -1,3 +1,5 @@
+// First: the demo edition's clock (BATCAVE_DEMO_CLOCK, demo only) is moved before any other module reads the time.
+import { demoClockInfo } from "./demoClock";
 import dotenv from "dotenv";
 // Load .env.local first (takes precedence), then fall back to .env.
 dotenv.config({ path: ".env.local" });
@@ -164,6 +166,14 @@ app.use("/api", makeAccessGate(ACCESS_KEY, { failClosed: GATE_MODE === "closed",
 // Public hardening (server/publicGuard.ts): per-client rate limits, tighter on routes that read upstream on demand; the engines' self-calls are exempt.
 app.use("/api", makeRateLimit({ edition: editionFromEnv(), internalKey: INTERNAL_KEY || SELF_CALL_KEY || undefined }));
 if (editionFromEnv() === "demo") app.use("/api", makeDemoReadOnly(INTERNAL_KEY));
+// The demo clock in force (server/demoClock.ts), so a browser test can move the page's clock by the same amount.
+// Demo edition only; every other edition answers 404.
+app.get("/api/demo/clock", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (editionFromEnv() !== "demo") return res.status(404).json({ error: "not_found" });
+  const c = demoClockInfo();
+  res.json({ shifted: !!c, offsetMs: c?.offsetMs ?? 0, wall: c?.wall ?? null, date: c?.date ?? null, now: Date.now() });
+});
 app.get("/api/health/auth", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ ok: true });

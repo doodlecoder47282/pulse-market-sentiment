@@ -56,14 +56,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
+import { isRegularSessionOpen } from "../../shared/exchangeCalendar.ts";
 
 const base = process.env.DEMO_BASE;
 const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,D").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,D,E").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "E"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -119,15 +120,19 @@ function injectQuarterly(h) {
 // saw the idle card and never the controls (its size label squeezed to 70 px showed up only in
 // session runs). So when the server's snapshot is not streaming, the sweep is given a streaming one built around its
 // price: the same controls and table at any time of day. A streaming snapshot is passed through as it is.
-async function routeLiveTracker(ctx) {
+// Part E asks for the tracker's full width in the session (`radius` 20: ATM +-20 strikes, 80 rows, as
+// server/odteTracker.ts STRIKE_RADIUS) and counts which source answered (`seen`: server or fixture).
+async function routeLiveTracker(ctx, { radius = 0, seen = null } = {}) {
   await guardRoute(ctx, (u) => new URL(u).pathname === "/api/odte-tracker", async (r) => {
     let d = null;
     try { const res = await r.fetch(); d = await res.json(); } catch { d = null; }
-    if (d && d.connected && Array.isArray(d.contracts) && d.contracts.length) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
+    if (d && d.connected && Array.isArray(d.contracts) && d.contracts.length) { if (seen) seen.server++; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) }); }
+    if (seen) seen.fixture++;
     const spot = Number.isFinite(d?.spot) && d.spot > 0 ? d.spot : 7330;
     const now = Date.now(), expiry = new Date(now).toISOString().slice(0, 10), atm = Math.round(spot / 5) * 5;
     const contracts = [];
-    for (const k of [-10, -5, 0, 5, 10]) for (const side of ["call", "put"]) {
+    const steps = radius > 0 ? Array.from({ length: 2 * radius }, (_, i) => (i - radius) * 5) : [-10, -5, 0, 5, 10];
+    for (const k of steps) for (const side of ["call", "put"]) {
       const strike = atm + k, last = Math.max(0.5, 6 - Math.abs(k) * 0.3 + (side === "put" ? 0.4 : 0));
       const volume = 400 + Math.abs(k) * 37, deltaVol = 20 + Math.abs(k);
       contracts.push({ key: `SPXW_${strike}${side === "call" ? "C" : "P"}_${expiry}`, symbol: "$SPX", strike, side, expiry, bid: last - 0.1, ask: last + 0.1, mid: last, last, prevLast: last - 0.05,
@@ -1667,6 +1672,272 @@ if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s =
   }
 }
 if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.stringify(readRows, null, 1));
+
+// ── Part E: Heatseeker in the session, 390 px, CPU 4x slower ──────────────
+// In the session the sample market moves every poll, so every poll draws the tab again; on 2026-12-08 (CI in market
+// hours) a tab click took 11 to 20 s and "liquid glass tab heatseeker/tradedesk could not be clicked in 8 s" failed
+// the bare-text shard, while runs outside the session passed. This part puts the sample server in the session at any
+// hour (BATCAVE_DEMO_CLOCK, server/demoClock.ts; this shard's server is started with it) and moves the page's clock
+// by the same offset (GET /api/demo/clock), so the page polls at the session's pace. The tracker goes through
+// routeLiveTracker at its full width (80 rows): the server's own stream when it streams, else the fixture.
+// At 390 x 844 with the CPU 4x slower (CDP Emulation.setCPUThrottlingRate), Heatseeker with every section closed and
+// then every section open (as an owner who opened them once sees it; QuickDetails remembers):
+//   - long-task time (PerformanceObserver "longtask") over HEAT_PERF.windowMs on the tab: gate, under HEAT_PERF.longTaskMs
+//     with every section open;
+//   - tab clicks Heatseeker -> Trade Desk (gate: click done and Trade Desk drawn under HEAT_PERF.clickMs, every cycle)
+//     and back (reported);
+//   - renders per poll, by card ([data-card]), from React's commit hook in a second, instrumented page (reported).
+const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, longTaskMs: 6_000, cycles: 3 };
+const HEAT_SECTIONS = ["heat-levels", "heat-live", "heat-profiles", "heat-forward"];
+
+// In the page, before its scripts: "now" moved by the sample server's offset (Date.now() and new Date() only).
+function shiftPageClock(off) {
+  const Real = Date;
+  function D(...a) { if (!new.target) return new Real(Real.now() + off).toString(); return a.length ? new Real(...a) : new Real(Real.now() + off); }
+  D.prototype = Real.prototype; D.now = () => Real.now() + off; D.parse = Real.parse; D.UTC = Real.UTC;
+  window.Date = D;
+}
+function longTaskLog() {
+  window.__lt = [];
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true }); } catch { /* no longtask entries in this browser */ }
+}
+// React's commit hook (the one React DevTools uses; react-dom calls it in production builds too). For each commit, the
+// components that rendered, by the card ([data-card]) or section they sit in. Only fibers React worked on this commit
+// are walked: a fiber is new this commit when its other copy was current more recently than it (stamps by commit).
+function reactCommitHook() {
+  const stamp = new WeakMap();
+  let n = 0;
+  window.__commits = [];
+  window.__commitOn = false;
+  const COMP = new Set([0, 1, 2, 11, 14, 15]);
+  const regionOf = (f, cur) => {
+    if (f.tag !== 5) return cur;
+    const pr = f.memoizedProps || {};
+    if (pr["data-card"]) return pr["data-card"];
+    const id = pr["data-testid"];
+    if (typeof id === "string" && /^(quick-details-heat|heatseeker-(header|ticker-picker|expiry-picker)|odte-forward)/.test(id)) return id;
+    if (pr.role === "tabpanel" && typeof pr.id === "string") return "tab:" + pr.id.replace(/^.*-content-/, "");
+    return cur;
+  };
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    isDisabled: false, supportsFiber: true, renderers: new Map(),
+    inject(r) { const id = this.renderers.size + 1; this.renderers.set(id, r); return id; },
+    onScheduleFiberRoot() {}, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, checkDCE() {},
+    onCommitFiberRoot(_id, root) {
+      n++;
+      const t = performance.now();
+      const counts = {}, names = {};
+      let comps = 0, hosts = 0;
+      const stack = [[root.current, "shell"]];
+      while (stack.length) {
+        const [f, reg0] = stack.pop();
+        const s = stamp.get(f), sa = f.alternate ? stamp.get(f.alternate) : undefined;
+        const fresh = s === undefined || (sa !== undefined && sa > s);
+        if (!fresh) continue;
+        stamp.set(f, n);
+        const reg = regionOf(f, reg0);
+        if (COMP.has(f.tag) && (!f.alternate || (f.flags & 1))) {
+          comps++; counts[reg] = (counts[reg] || 0) + 1;
+          const ty = f.type && (f.type.type || f.type.render || f.type);
+          const nm = (f.type && f.type.displayName) || (ty && (ty.displayName || ty.name)) || "?";
+          names[nm] = (names[nm] || 0) + 1;
+        } else if (f.tag === 5 || f.tag === 6) hosts++;
+        for (let c = f.child; c; c = c.sibling) stack.push([c, reg]);
+      }
+      if (window.__commitOn) window.__commits.push({ t, walk: performance.now() - t, comps, hosts, counts, names });
+    },
+  };
+}
+
+async function heatPerfContext(offsetMs, { hook = false, open = false } = {}) {
+  const ctx = await b.newContext({ viewport: { width: HEAT_PERF.width, height: HEAT_PERF.height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  if (offsetMs) await ctx.addInitScript(shiftPageClock, offsetMs);
+  await ctx.addInitScript(longTaskLog);
+  if (hook) await ctx.addInitScript(reactCommitHook);
+  if (open) await ctx.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, HEAT_SECTIONS);
+  const seen = { server: 0, fixture: 0 };
+  await routeLiveTracker(ctx, { radius: 20, seen });
+  const polls = { on: false, heat: 0, tracker: 0, api: 0 };
+  const p = await ctx.newPage();
+  p.on("response", (r) => {
+    if (!polls.on) return;
+    let path = ""; try { path = new URL(r.url()).pathname; } catch { return; }
+    if (!path.startsWith("/api/")) return;
+    polls.api++;
+    if (path === "/api/heatseeker") polls.heat++;
+    if (path === "/api/odte-tracker") polls.tracker++;
+  });
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(2000);
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: HEAT_PERF.cpu });
+  await cdp.send("Performance.enable").catch(() => {});
+  return { ctx, p, cdp, seen, polls };
+}
+// A tab click: how long Playwright's click took (it waits for the page to take the click) and how long until the
+// tab's panel is the active one and two frames have been drawn after it.
+async function heatTabClick(p, t) {
+  const top = p.locator(`[data-testid="tab-${t}"]`).first(), bottom = p.locator(`[data-testid="bottomnav-${t}"]`).first();
+  const btn = (await top.isVisible().catch(() => false)) ? top : bottom;
+  const t0 = Date.now();
+  let clickMs = null, error = null;
+  try { await btn.click({ timeout: 25000 }); clickMs = Date.now() - t0; } catch (e) { error = String((e && e.message) || e).split("\n")[0].slice(0, 160); }
+  await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), t, { timeout: 25000, polling: 50 }).catch((e) => { error = error ?? "panel not shown: " + String(e.message).split("\n")[0].slice(0, 120); });
+  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+  return { clickMs, shownMs: Date.now() - t0, error };
+}
+async function heatOpenSections(p) {
+  let opened = 0;
+  for (let pass = 0; pass < 4; pass++) {
+    const closed = p.locator('[role="tabpanel"][data-state="active"] [data-testid^="quick-details-toggle-"][aria-expanded="false"]');
+    const handles = await closed.elementHandles().catch(() => []);
+    if (!handles.length) break;
+    for (const h of handles) { await h.evaluate((x) => x.click()).catch(() => {}); await h.dispose().catch(() => {}); opened++; }
+    await p.waitForTimeout(2500);
+  }
+  return opened;
+}
+const cdpMetrics = async (cdp) => Object.fromEntries(((await cdp.send("Performance.getMetrics").catch(() => ({ metrics: [] }))).metrics || []).map((m) => [m.name, m.value]));
+// Long tasks, CDP main-thread times and polls over `ms` on the open tab.
+async function heatWindow(p, cdp, polls, ms) {
+  const m0 = await cdpMetrics(cdp);
+  await p.evaluate(() => { window.__lt = []; if ("__commitOn" in window) { window.__commits = []; window.__commitOn = true; } });
+  polls.on = true; polls.heat = 0; polls.tracker = 0; polls.api = 0;
+  await p.waitForTimeout(ms);
+  polls.on = false;
+  const r = await p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: (window.__commits || []).slice(), rows: { grid: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, tracker: document.querySelectorAll('[data-testid^="row-odte-"]').length }, nodes: document.getElementsByTagName("*").length }; });
+  const m1 = await cdpMetrics(cdp);
+  const d = (k) => Math.round(((m1[k] ?? 0) - (m0[k] ?? 0)) * 1000);
+  const lt = r.lt.map(([s, dd]) => dd);
+  return {
+    longTaskMs: Math.round(lt.reduce((a, x) => a + x, 0)), longTasks: lt.length, maxTaskMs: Math.round(Math.max(0, ...lt)),
+    lt: r.lt, commits: r.commits, rows: r.rows, nodes: r.nodes,
+    polls: { heat: polls.heat, tracker: polls.tracker, api: polls.api },
+    cdp: { taskMs: d("TaskDuration"), scriptMs: d("ScriptDuration"), layoutMs: d("LayoutDuration"), styleMs: d("RecalcStyleDuration"), layouts: Math.round((m1.LayoutCount ?? 0) - (m0.LayoutCount ?? 0)), styles: Math.round((m1.RecalcStyleCount ?? 0) - (m0.RecalcStyleCount ?? 0)) },
+  };
+}
+const heatLine = (w) => `long tasks ${w.longTaskMs} ms in ${w.longTasks} (longest ${w.maxTaskMs} ms); main thread ${w.cdp.taskMs} ms (script ${w.cdp.scriptMs}, layout ${w.cdp.layoutMs} in ${w.cdp.layouts}, style ${w.cdp.styleMs} in ${w.cdp.styles}); polls heatseeker ${w.polls.heat}, tracker ${w.polls.tracker}, all /api ${w.polls.api}; rows grid ${w.rows.grid}, tracker ${w.rows.tracker}; ${w.nodes} elements`;
+
+// Diagnostic: a CPU profile of the open tab, the functions with the most self time (with the code around each, the
+// build being minified) and the time per script file.
+async function heatProfile(p, cdp, ms) {
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 500 }).catch(() => {});
+  await cdp.send("Profiler.start");
+  await p.waitForTimeout(ms);
+  const { profile } = await cdp.send("Profiler.stop");
+  const self = new Map();
+  const byId = new Map(profile.nodes.map((nd) => [nd.id, nd]));
+  const dt = profile.timeDeltas || [];
+  (profile.samples || []).forEach((id, i) => { self.set(id, (self.get(id) || 0) + (dt[i + 1] ?? dt[i] ?? 0)); });
+  const fn = new Map(), files = new Map();
+  for (const [id, us] of self) {
+    const cf = byId.get(id)?.callFrame; if (!cf) continue;
+    const file = cf.url ? cf.url.replace(/^.*\//, "") : `(${cf.functionName || "program"})`;
+    files.set(file, (files.get(file) || 0) + us);
+    const k = `${cf.functionName || "(anon)"} ${file}:${cf.lineNumber + 1}:${cf.columnNumber + 1}`;
+    const e = fn.get(k) || { us: 0, url: cf.url, line: cf.lineNumber, col: cf.columnNumber };
+    e.us += us; fn.set(k, e);
+  }
+  const src = new Map();
+  const around = async (url, line, col) => {
+    if (!url || !/^https?:/.test(url)) return "";
+    if (!src.has(url)) src.set(url, await fetch(url).then((r) => r.text()).catch(() => ""));
+    const l = (src.get(url) || "").split("\n")[line] || "";
+    return l.slice(Math.max(0, col - 30), col + 110).replace(/\s+/g, " ");
+  };
+  const top = [...fn.entries()].sort((a, c) => c[1].us - a[1].us).slice(0, 25);
+  const out = [];
+  for (const [k, e] of top) out.push({ ms: Math.round(e.us / 1000), fn: k, code: await around(e.url, e.line, e.col) });
+  return { files: [...files.entries()].sort((a, c) => c[1] - a[1]).slice(0, 12).map(([f, us]) => `${f} ${Math.round(us / 1000)} ms`), top: out };
+}
+
+// Long tasks laid against the commits inside them: each task's time shared among the cards whose components rendered
+// in it, by how many rendered; a task with no commit in it is "no React commit" (timers, style and layout, paint).
+function heatAttribute(w) {
+  const by = {};
+  for (const [s, d] of w.lt) {
+    const cs = w.commits.filter((c) => c.t >= s - 1 && c.t <= s + d + 1);
+    const tot = cs.reduce((a, c) => a + c.comps, 0);
+    if (!tot) { by["(no React commit)"] = (by["(no React commit)"] || 0) + d; continue; }
+    for (const c of cs) for (const [reg, k] of Object.entries(c.counts)) by[reg] = (by[reg] || 0) + d * (k / tot);
+  }
+  return Object.entries(by).sort((a, c) => c[1] - a[1]).map(([r, ms]) => `${r} ${Math.round(ms)}`).join(", ");
+}
+function heatRenders(w) {
+  const per = Math.max(1, w.polls.heat);
+  const reg = {}, names = {};
+  let comps = 0, hosts = 0, walk = 0;
+  for (const c of w.commits) {
+    comps += c.comps; hosts += c.hosts; walk += c.walk;
+    for (const [r, k] of Object.entries(c.counts)) reg[r] = (reg[r] || 0) + k;
+    for (const [nm, k] of Object.entries(c.names)) names[nm] = (names[nm] || 0) + k;
+  }
+  const fmt = (o, n) => Object.entries(o).sort((a, c) => c[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${Math.round(v / per)}`).join(", ");
+  return { commits: w.commits.length, perPoll: Math.round(comps / per), hostsPerPoll: Math.round(hosts / per), walkMs: Math.round(walk), byCard: fmt(reg, 14), byName: fmt(names, 18) };
+}
+
+const heatPerfOut = {};
+if (PARTS.has("E")) try {
+  const clk = await fetch(`${base}/api/demo/clock`).then((r) => r.json()).catch(() => null);
+  const offsetMs = clk?.shifted ? clk.offsetMs : 0;
+  const inSession = isRegularSessionOpen(Date.now() + offsetMs);
+  console.log(`heatseeker in-session check: sample server clock ${clk?.shifted ? `moved to ${clk.date} ${clk.wall} ET (offset ${Math.round(offsetMs / 1000)} s)` : "not moved"}; in the session ${inSession}; CPU ${HEAT_PERF.cpu}x slower; ${HEAT_PERF.width}x${HEAT_PERF.height}`);
+  if (!inSession) { failed = true; console.log("FAIL heatseeker in-session check: the sample server is not in the session (start it with BATCAVE_DEMO_CLOCK, e.g. 10:30)"); }
+  else {
+    const { ctx, p, cdp, seen, polls } = await heatPerfContext(offsetMs);
+    const toHeat = await heatTabClick(p, "heatseeker");
+    console.log(`heatseeker tab click from Signals: click ${toHeat.clickMs ?? "failed"} ms, drawn ${toHeat.shownMs} ms${toHeat.error ? ", " + toHeat.error : ""}`);
+    await p.waitForTimeout(8000);
+    const closedW = await heatWindow(p, cdp, polls, HEAT_PERF.windowMs);
+    console.log(`heatseeker in session at 390px, every section closed, ${HEAT_PERF.windowMs / 1000} s: ${heatLine(closedW)}`);
+    const c0 = await heatTabClick(p, "tradedesk");
+    await p.waitForTimeout(3000);
+    const c0b = await heatTabClick(p, "heatseeker");
+    console.log(`heatseeker tab click to Trade Desk, sections closed: click ${c0.clickMs ?? "failed"} ms, drawn ${c0.shownMs} ms; back to Heatseeker: click ${c0b.clickMs ?? "failed"} ms, drawn ${c0b.shownMs} ms${c0.error || c0b.error ? ", " + (c0.error || c0b.error) : ""}`);
+    await p.waitForTimeout(4000);
+    const opened = await heatOpenSections(p);
+    await p.waitForTimeout(8000);
+    const openW = await heatWindow(p, cdp, polls, HEAT_PERF.windowMs);
+    const okLt = openW.longTaskMs < HEAT_PERF.longTaskMs && openW.polls.heat >= 3;
+    console.log(`${okLt ? "PASS" : "FAIL"} heatseeker in session at 390px, every section open (${opened} opened), long-task budget ${HEAT_PERF.longTaskMs} ms per ${HEAT_PERF.windowMs / 1000} s: ${heatLine(openW)}; tracker answered by ${seen.server ? `the server (${seen.server})` : ""}${seen.server && seen.fixture ? " and " : ""}${seen.fixture ? `the fixture (${seen.fixture})` : ""}`);
+    if (!okLt) failed = true;
+    const clicks = [];
+    for (let i = 0; i < HEAT_PERF.cycles; i++) {
+      const go = await heatTabClick(p, "tradedesk");
+      await p.waitForTimeout(3000);
+      const back = await heatTabClick(p, "heatseeker");
+      clicks.push({ go, back });
+      await p.waitForTimeout(10000);
+    }
+    const worst = Math.max(...clicks.map((c) => (c.go.error ? Infinity : c.go.shownMs)));
+    const okC = worst < HEAT_PERF.clickMs;
+    console.log(`${okC ? "PASS" : "FAIL"} heatseeker tab click to Trade Desk at 390px in session, every section open, under ${HEAT_PERF.clickMs} ms: ${clicks.map((c, i) => `#${i + 1} click ${c.go.clickMs ?? "failed"} ms, drawn ${c.go.shownMs} ms (back: click ${c.back.clickMs ?? "failed"} ms, drawn ${c.back.shownMs} ms)${c.go.error ? " " + c.go.error : ""}`).join("; ")}`);
+    if (!okC) failed = true;
+    const prof = await heatProfile(p, cdp, 15000).catch((e) => ({ error: String(e.message).split("\n")[0] }));
+    console.log(`heatseeker CPU profile, every section open, 15 s: ${prof.error ?? prof.files.join(", ")}`);
+    for (const x of prof.top ?? []) console.log(`  ${String(x.ms).padStart(5)} ms  ${x.fn}  | ${x.code}`);
+    heatPerfOut.closed = { ...closedW, lt: undefined, commits: undefined };
+    heatPerfOut.open = { ...openW, lt: undefined, commits: undefined };
+    heatPerfOut.clicks = clicks; heatPerfOut.toHeat = toHeat; heatPerfOut.closedClick = { go: c0, back: c0b }; heatPerfOut.profile = prof; heatPerfOut.tracker = seen;
+    await closeCtx(ctx);
+    // Renders per poll, by card, in a second page with React's commit hook (it adds work of its own, so the timings
+    // above come from the page without it).
+    const h = await heatPerfContext(offsetMs, { hook: true, open: true });
+    await heatTabClick(h.p, "heatseeker");
+    await h.p.waitForTimeout(10000);
+    const hw = await heatWindow(h.p, h.cdp, h.polls, 20_000);
+    const rr = heatRenders(hw);
+    console.log(`heatseeker renders per poll (every section open, 20 s, ${hw.polls.heat} heatseeker polls, ${hw.polls.tracker} tracker polls, ${rr.commits} commits, hook walk ${rr.walkMs} ms): ${rr.perPoll} components and ${rr.hostsPerPoll} elements per heatseeker poll`);
+    console.log(`  by card: ${rr.byCard}`);
+    console.log(`  by component: ${rr.byName}`);
+    console.log(`  long-task ms by card: ${heatAttribute(hw)} (of ${hw.longTaskMs} ms)`);
+    heatPerfOut.renders = rr;
+    await closeCtx(h.ctx);
+  }
+} catch (e) { failed = true; console.log("FAIL heatseeker in-session check stopped: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("E")) writeFileSync(`${OUT}/30-heatseeker-perf.json`, JSON.stringify(heatPerfOut, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

@@ -9,7 +9,7 @@
 // Every other check runs on every push whatever the diff: the type check, the full quant suite, the build,
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the word budgets
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4), the unusual-activity rows and the Models chart (Parts A and A2),
-// the Models opening re-read card (Part D), and the chart levels.
+// the Models opening re-read card (Part D), Heatseeker in the session (Part E), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
 // relative paths, static and dynamic imports):
@@ -246,6 +246,10 @@ export function shardsFor(tabs) {
     { shard: "phone-models", kind: "demo", scan_parts: "A3" },
     // Part D (the Models opening re-read card: the sample reply and each state's fixed example, eleven page loads).
     { shard: "phone-models-reread", kind: "demo", scan_parts: "D" },
+    // Part E (Heatseeker in the session at 390 px, CPU 4x slower: the long-task budget and the tab click to Trade Desk).
+    // Its sample server runs on a clock moved into the session (BATCAVE_DEMO_CLOCK, server/demoClock.ts), so it is the
+    // only part on this runner: every other part reads the real clock.
+    { shard: "phone-heatseeker-perf", kind: "demo", scan_parts: "E", demo_clock: "10:30" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
@@ -253,7 +257,7 @@ export function shardsFor(tabs) {
     s.push({ shard: "ux-tablets", kind: "ux", ux_viewports: "tablet-portrait,tablet-landscape,tablet-13-landscape", ux_tabs: t });
   }
   s.push({ shard: "ux-desktop", kind: "ux", ux_viewports: tabs.length ? "laptop,wide" : "", ux_tabs: t, chart_levels: "1" });
-  const keys = ["kind", "demo_parts", "smoke", "scan_parts", "scan_tabs", "base_demo", "ux_viewports", "ux_tabs", "desktop_shots", "chart_levels"];
+  const keys = ["kind", "demo_parts", "smoke", "scan_parts", "scan_tabs", "base_demo", "demo_clock", "ux_viewports", "ux_tabs", "desktop_shots", "chart_levels"];
   return s.map((x) => Object.fromEntries([["shard", x.shard], ...keys.map((k) => [k, x[k] ?? ""])]));
 }
 
@@ -272,7 +276,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const include = shardsFor(plan.tabs);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Heatseeker in the session (Part E), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,
