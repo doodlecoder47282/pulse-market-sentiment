@@ -2332,6 +2332,8 @@ async function panelPage(vp, tab, routes = async () => null) {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
   const applied = await routes(ctx);
   const p = await ctx.newPage();
+  // Every wait bounded: a panel that fails to draw fails its line instead of holding the shard to its timeout.
+  p.setDefaultTimeout(45000);
   // "load", not "networkidle": the app polls, so the network is rarely idle and each page would wait out the timeout.
   await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
@@ -2466,7 +2468,8 @@ if (PARTS.has("G")) {
       } : undefined });
   }
   // Watchlist (Chart tab rail): sample at 390 and 1232; quotes mixed (live, stale, not read, closed) and failed at 390.
-  const mixed = (d) => ({ ...d, sample: false, marketOpen: true, rows: d.rows.map((r, i) => (i % 3 === 0 ? { ...r, state: "live", ageSec: 3 } : i % 3 === 1 ? { ...r, state: "stale", ageSec: 400 } : { ...r, state: "not_read", last: null, change: null, changePct: null, reason: "no quote from Schwab (fixture)" })) });
+  // Rows with a price become live or stale in turn, every third one not read; a row with no price stays not read.
+  const mixed = (d) => ({ ...d, sample: false, marketOpen: true, rows: d.rows.map((r, i) => (r.last != null && i % 3 === 0 ? { ...r, state: "live", ageSec: 3 } : r.last != null && i % 3 === 1 ? { ...r, state: "stale", ageSec: 400 } : { ...r, state: "not_read", last: null, change: null, changePct: null, reason: "no quote from Schwab (fixture)" })) });
   for (const [kind, widths] of [["sample", [390, 1232]], ["mixed", [390]], ["failed", [390]]]) for (const width of widths) {
     await gCase({ tab: "chart", tid: PANEL_IDS.watch, name: `watchlist ${kind}`, width,
       routes: kind === "sample" ? undefined : (ctx) => routeEdit(ctx, "/api/watchlist/quotes", kind, mixed),

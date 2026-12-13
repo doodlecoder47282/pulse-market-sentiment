@@ -64,7 +64,7 @@ export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelPro
     ...rows.map((r, i) => {
       const w = watchlist[i];
       if (!r) return `${w.symbol}: not read (no quote reply yet).`;
-      return r.state === "not_read" ? `${w.symbol}: not read (${r.reason ?? "no quote"}).`
+      return r.state === "not_read" || r.last == null ? `${w.symbol}: not read (${r.reason ?? "no quote"}).`
         : `${w.symbol}: ${fmtPrice(r.last!)}${r.changePct != null ? `, ${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}% on the day` : ""}, ${QUOTE_STATE_WORD[r.state]}${r.ageSec != null ? `, quote ${r.ageSec} s old` : ""}.`;
     }),
   ];
