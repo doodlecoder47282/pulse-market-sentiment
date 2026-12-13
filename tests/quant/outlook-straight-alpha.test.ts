@@ -163,7 +163,7 @@ test("the phone scan budgets words per Outlook card (Part C3), in its own shard,
   assert.match(scan, /outlook Copy for AI at 390px/);
   const wf = read(".github/workflows/quant-fixes.yml");
   // Later word-budget parts (Regime Part C5) join the same case: Part C3 is still in it.
-  assert.match(wf, /case ",\$SCAN_PARTS," in \*,C,\*\|\*,C2,\*\|\*,C3,\*(\|\*,C\d,\*)*\)/, "the base build is served for the before count");
+  assert.match(wf, /case ",\$SCAN_PARTS," in \*,C,\*\|\*,C2,\*\|\*,C3,\*(\|\*,(C\d|W3),\*)*\)/, "the base build is served for the before count");
   assert.match(wf, /grep -q 'outlook card words at 390px, word budget' "\$SCAN_LOG"/);
   assert.match(wf, /grep -c 'outlook card words at 390px-worst' "\$SCAN_LOG"\)" -ge 2 \]/);
   assert.match(wf, /grep -q 'outlook expiry table at 390px:' "\$SCAN_LOG"/);
