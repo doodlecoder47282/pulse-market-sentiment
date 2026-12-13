@@ -170,7 +170,9 @@ export function useBoards() {
 
   // The server's boards, merged: every board without a change waiting takes the server's copy.
   useEffect(() => {
-    if (demo || !read.data) return;
+    // Only once the edition is known and not the demo: the boards reply can already be in the cache (another tab's
+    // "Add to a board" reads the same key), and the demo's reply (no boards, demo: true) is never merged or seeded.
+    if (demo || edition == null || !read.data || (read.data as { demo?: boolean }).demo === true) return;
     // A panel key this build does not know (a retired slot, a board saved by a newer build) is upgraded or left out,
     // so one stale panel never breaks a board (shared/workspacePanels.ts upgradeSavedPanels).
     const server = (Array.isArray(read.data.boards) ? read.data.boards : []).map((b) => ({ ...b, panels: upgradeSavedPanels(b.preset, b.panels).filter((p) => isPanelKey(p.key)) }));
@@ -188,7 +190,7 @@ export function useBoards() {
       if (!retryable() && !inflight.current) { setState("saved"); setError(null); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [read.data, demo]);
+  }, [read.data, demo, edition]);
 
   // Not read: the boards read failed, or the server has not said what it is after 5 seconds. Read-only presets.
   const unread = !demo && !read.data && (read.isError || (edition == null && late));
