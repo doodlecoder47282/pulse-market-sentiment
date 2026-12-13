@@ -34,7 +34,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
   const root = tree((r) => {
     const f = path.join(r, "client/src/pages/dashboard.tsx");
     const s = readFileSync(f, "utf8");
-    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />';
+    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />';
     assert.ok(s.includes(anchor), "the Regime section's widget stack is where the test puts the chart");
     writeFileSync(f, s.replace(anchor, `${anchor}\n            <GexChart />`));
   });
@@ -48,7 +48,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
 
 // The reviewer's adversarial dashboards (2026-12-08): each places a Signals root (GexChart, TodayCard) where the
 // section reading cannot tell which single tab shows it, so a diff to that root must plan the full sweep.
-const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />';
+const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />';
 const SHELL = "          {/* ── Outlook tab (lazy)"; // between the tab sections: the shell
 const inRegime = (snip: string) => (s: string) => s.replace(REGIME, `${REGIME}\n${snip}`);
 const atShell = (snip: string) => (s: string) => s.replace(SHELL, `${snip}\n${SHELL}`);
@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "E"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "D", "E"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -186,8 +186,8 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   assert.equal(flag("chart_levels"), 1, "the chart levels run once");
   assert.equal(flag("desktop_shots"), 1, "the desktop screenshots run once");
   // The base build (the before count) is served exactly where a word-budget part runs: Part C (Heatseeker),
-  // Part C2 (Signals, #351) and Part C3 (Outlook).
-  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => x === "C" || x === "C2" || x === "C3"), `${s.shard} base_demo`);
+  // Part C2 (Signals, #351), Part C3 (Outlook) and Part C5 (Regime).
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => x === "C" || x === "C2" || x === "C3" || x === "C5"), `${s.shard} base_demo`);
   // Every part runs in exactly one shard.
   for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
@@ -202,7 +202,7 @@ test("a targeted plan with no tab touched still runs every check that is not a t
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
   for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
-  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D", "E"]) assert.ok(parts("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "C5", "D", "E"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);
   assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);
