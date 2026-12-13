@@ -240,6 +240,12 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
   - `W2`: Customize on fixed tabs.
   - `W3`: Customize on the Chart tab (HMDI-3 part 2), measured against the base build at 390, 1024 and 1920 px.
   - `W4`: the wide widths.
+  - `W5`: Customize on the Models tab (HMDI-3 part 3), measured against the base build at 390, 1024 and 1920 px with
+    no px of difference allowed.
+  - `X` (not a Workspace part): the liquid glass as before, without `:has()`. Every tab at 390, 1024 and 1920 px is
+    measured against the base build, element by element, with no px and no style difference allowed. A card that draws
+    no box of its own (`bare`) needs no class for the glass: `data-bc-holds` is kept on every element that holds a card
+    by `client/src/lib/glassCardMarks.ts`.
 - **Nav.** The new tab is added to `TabKey` in `TickerContext.tsx` (and the duplicate "cosmos" there is removed),
   and to `TABS` and `TAB_ROOTS`.
 - **CI time.** Pull requests scan 390, 1024 and 1920 px. The full seven widths run on main and on HMDI-5.

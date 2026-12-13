@@ -438,8 +438,11 @@ test("should 7: the history test pauses often (no step holds the thread for long
 });
 
 test("should 8: the engine block sits after the model view; its summary is a 24 px tap target; rows carry their count", () => {
-  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.ok(panel.indexOf("<EngineBlock") > panel.indexOf("<ModelView horizon={active}"), "after the model view");
+  // HMDI-3 part 3: the engine is its own card (models/ModelsCards.tsx), after the model view card in the tab's order.
+  const data = readFileSync(new URL("../../client/src/components/models/modelsData.tsx", import.meta.url), "utf8");
+  const order = JSON.parse(data.match(/export const MODELS_CARDS = (\[[^\]]+\]) as const;/)![1]);
+  assert.ok(order.indexOf("models-engine") > order.indexOf("models-view"), "after the model view");
+  assert.match(readFileSync(new URL("../../client/src/components/models/ModelsCards.tsx", import.meta.url), "utf8"), /<EngineBlock horizon=\{horizon\} \/>/);
   const block = readFileSync(new URL("../../client/src/components/models/EngineBlock.tsx", import.meta.url), "utf8");
   assert.match(block, /<summary className="[^"]*min-h-\[24px\]/);
   assert.match(block, /text: h\.replay\.short/);

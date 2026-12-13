@@ -117,10 +117,14 @@ test("a price more than two minutes old in the session is not called LIVE", () =
   assert.equal(leadStatus({ ...base }).pill, "LIVE");
   assert.equal(leadStatus({ ...base, priceAtMs: null, nowMs: at(14, 48) }).pill, "LIVE", "no price time: said in the line, not guessed in the pill");
   clean(old.line); clean(model.line);
-  // Wiring: the clock is the tab's existing 30-second tick, not a new loop.
+  // Wiring: the clock is the tab's existing 30-second tick, not a new loop (HMDI-3 part 3: the tab's reads moved to
+  // models/modelsData.tsx, the banner to its card in models/ModelsCards.tsx).
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /nowMs: now,/);
-  assert.equal(panel.split("setInterval(").length - 1, 1, "one clock on the tab, as before");
+  const data = readFileSync(new URL("../../client/src/components/models/modelsData.tsx", import.meta.url), "utf8");
+  const cards = readFileSync(new URL("../../client/src/components/models/ModelsCards.tsx", import.meta.url), "utf8");
+  assert.match(cards, /nowMs: now,/);
+  assert.equal(data.split("setInterval(").length - 1, 1, "one clock on the tab, as before");
+  assert.equal(panel.split("setInterval(").length - 1 + cards.split("setInterval(").length - 1, 0, "and none in the cards");
 });
 
 test("every level the banner can name has a definition to tap and a hedged line", () => {
@@ -145,19 +149,31 @@ test("dimmed level names stay readable: about 60% of the colour, never under 4.7
 });
 
 test("wiring: one banner above the model, fed by the page's own tape; the same answer picks the level that glows", () => {
+  // HMDI-3 part 3: the banner is the first card of the tab's stack (models/ModelsCards.tsx), under the tab's head (the
+  // control bar), and the model view a later card; the reads are models/modelsData.tsx.
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
-  assert.ok(panel.indexOf("<ModelLeadBanner") > panel.indexOf('data-testid={`btn-horizon-${h}`}'), "below the view selector");
-  assert.ok(panel.indexOf("<ModelLeadBanner") < panel.indexOf("<ModelView horizon={active}"), "above the model view and its chart");
-  assert.match(panel, /const lead = useMemo\(\(\) => modelLead\(livePrice\?\.price \?\? null, active\?\.levels \?\? \[\]\)/);
+  const data = readFileSync(new URL("../../client/src/components/models/modelsData.tsx", import.meta.url), "utf8");
+  const cards = readFileSync(new URL("../../client/src/components/models/ModelsCards.tsx", import.meta.url), "utf8");
+  assert.ok(cards.includes("<ModelLeadBanner") && !panel.includes("<ModelLeadBanner"), "the banner is its own card");
+  assert.match(panel, /<WidgetStack tab="models" defaults=\{DEFAULTS\} bare spacing="space-y-3" head=\{<ModelsHead \/>\}/, "below the view selector (the stack's head)");
+  assert.ok(panel.indexOf("<ModelsControlBar />", panel.indexOf("function ModelsHead")) > 0);
+  const order = JSON.parse(data.match(/export const MODELS_CARDS = (\[[^\]]+\]) as const;/)![1]);
+  assert.equal(order[0], "models-lead", "the banner leads the cards");
+  assert.ok(order.indexOf("models-lead") < order.indexOf("models-view"), "above the model view and its chart");
+  assert.match(data, /const lead = useMemo\(\(\) => modelLead\(livePrice\?\.price \?\? null, active\?\.levels \?\? \[\]\)/);
   assert.match(panel, /lead=\{livePrice \? \{ nearestKind: lead\.nearest\?\.kind \?\? null, price: livePrice\.price, atMs: livePrice\.atMs \} : null\}/, "the chart glows the banner's level and draws the banner's price");
   const chart = readFileSync(new URL("../../client/src/components/models/ModelPathChart.tsx", import.meta.url), "utf8");
   assert.match(chart, /const px = typeof livePrice === "number" && Number\.isFinite\(livePrice\) && livePrice > 0 \? livePrice : spot;/);
   assert.match(chart, /d = l\.price - px,/, "a level's distance is from the price line, as in the banner");
   assert.match(chart, /const bandLo = hasMove \? spot - \(move as number\) : null;/, "the band and the paths stay on the price the odds were built at");
   // One query key for the tape chart and the banner: react-query shares the request and the poll.
-  assert.equal(panel.split('queryKey: ["/api/ohlc", symbol, "1D", "5m"]').length - 1, 1);
-  assert.match(panel, /const tape = useIntradayTape\(symbol, !!active && tapeShown\(horizon, symbol\)\);/, "no tape on this view: no request");
-  assert.equal(panel.split("refetchInterval: livePoll(15_000)").length - 1, 1, "no second polling loop");
+  assert.equal(data.split('queryKey: ["/api/ohlc", symbol, "1D", "5m"]').length - 1, 1);
+  assert.equal(panel.split('queryKey: ["/api/ohlc"').length - 1, 0, "the tape chart reads through the same hook");
+  assert.match(panel, /const \{ data, isLoading \} = useIntradayTape\(symbol\);/);
+  // No tape on this view, or neither the banner nor the model view drawn (hidden or collapsed in Customize): no request.
+  assert.match(data, /const tape = useIntradayTape\(symbol, !!active && tapeShown\(horizon, symbol\) && need\("models-lead", "models-view"\)\);/, "no tape on this view: no request");
+  assert.equal(data.split("refetchInterval: livePoll(15_000)").length - 1, 1, "no second polling loop");
+  assert.equal(panel.split("refetchInterval: livePoll(15_000)").length - 1, 0);
   const banner = readFileSync(new URL("../../client/src/components/models/ModelLeadBanner.tsx", import.meta.url), "utf8");
   assert.match(banner, /data-testid="models-lead"/);
   assert.match(banner, /<h2 className="bc-poster bc-lead-headline" data-testid="models-lead-headline">/);

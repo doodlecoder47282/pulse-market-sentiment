@@ -16,6 +16,8 @@
  * - `bare`: while not customizing, a card that is not collapsed is drawn with no box of its own; a hidden marker keeps its
  *   id and place (data-widget). The page's glass plates are given by structure (client/src/index.css, "Loose text"), so
  *   a tab split into cards keeps the elements it had, and with them the look it had (the Chart tab).
+ * - `head`: drawn under the toolbar and above the cards, in the stack's own spacing; never moved or hidden (the Models
+ *   tab's rotation chip and Copy for AI, its control bar and the build's state, which every card below follows).
  */
 import { Fragment, Suspense, useEffect, useState, type ReactNode } from "react";
 import { REGISTRY, type PanelEntry } from "@/workspace/registry";
@@ -55,11 +57,13 @@ const SAVE_TONE: Record<string, string> = {
 /** A frame as a tab draws it: `rail` is the rail card (or null), `rows` each row of the frame's run as drawn. */
 export type StackFrameView = StackFrame & { render: (p: { rail: ReactNode | null; rows: Array<{ ids: string[]; node: ReactNode }> }) => ReactNode };
 
-export default function WidgetStack({ tab, defaults, lead, pairs, frames, bare = false, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
+export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, bare = false, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
   tab: string;
   defaults: string[];
   /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */
   lead?: ReactNode;
+  /** Drawn under the toolbar, above the cards: the tab's own controls that every card follows (not a card). */
+  head?: ReactNode;
   /** Cards that share a row from 1024 px while they sit next to each other, first then second (and the row's classes). */
   pairs?: ReadonlyArray<StackPair>;
   /** Cards drawn inside one box while they sit together (shared/widgetStack.ts stackBlocks). */
@@ -224,6 +228,7 @@ export default function WidgetStack({ tab, defaults, lead, pairs, frames, bare =
       {error && (state === "retrying" || state === "refused") && (
         <p className="text-[13px] text-amber-200" data-testid={`widgets-save-error-${tab}`}>Last save failed: {error}</p>
       )}
+      {head}
 
       {/* Widgets, one row each, or two side by side for a pair; a frame's cards inside its box */}
       {stackBlocks(layout.order, pairs, frames).map((block, i, all) => {
