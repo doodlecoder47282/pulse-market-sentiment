@@ -4951,7 +4951,8 @@ if (PARTS.has("W3")) {
       copied: document.querySelector('[data-testid="ai-context-copy-net-premium"]')?.getAttribute("data-ai-copied") || "",
     }));
     const tabLine = (off.copied.match(/Tab: [^.]*\./) || [""])[0];
-    const ok3 = off.own && off.desk === 0 && tabLine === "Tab: Outlook.";
+    // The panel names the tab it sits on, then itself (panels/PremiumCard.tsx: "<tab> · Net premium <ticker>").
+    const ok3 = off.own && off.desk === 0 && /^Tab: Outlook · Net premium [A-Z$]+\.$/.test(tabLine);
     console.log(`${ok3 ? "PASS" : "FAIL"} ${label3}: Net premium on Outlook's stack drawn as its own panel ${off.own} (the Chart tab's desk-premium card ${off.desk}), its Copy for AI says "${tabLine || `none in ${off.copied.length} characters`}"`);
     if (!ok3) failed = true;
     await closeCtx(ctx);
