@@ -3817,7 +3817,16 @@ const ovWait = (p, sel, kind, ms = 30000) => p.waitForFunction(([s, k]) => {
 const inView = (p, sel) => p.evaluate((s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return r.top > -40 && r.top < innerHeight - 40; }, sel);
 async function ovMenuOpen(p, btnLoc) {
   await btnLoc.scrollIntoViewIfNeeded().catch(() => {});
-  await btnLoc.click({ timeout: 8000 });
+  try { await btnLoc.click({ timeout: 8000 }); }
+  catch (e) {
+    // What sits on the button, for the log line.
+    const at = await btnLoc.evaluate((el) => {
+      const r = el.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const d = (x) => x ? `${x.tagName.toLowerCase()}${x.getAttribute("data-testid") ? `[${x.getAttribute("data-testid")}]` : ""}.${String(x.className || "").slice(0, 60)}` : "none";
+      return `button at ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} in ${innerWidth}x${innerHeight}, on top ${d(top)}, connected ${el.isConnected}`;
+    }).catch((x) => `not found: ${String(x.message || x).split("\n")[0]}`);
+    throw new Error(`menu button click failed (${at}): ${String(e.message || e).split("\n").filter((l) => /intercept|visible|stable|enabled|outside|retrying|detached|resolved/i.test(l)).slice(-4).join(" | ")}`);
+  }
   await p.locator('[data-testid="flow-row-menu-list"]').waitFor({ timeout: 5000 });
   await p.waitForTimeout(250);
 }

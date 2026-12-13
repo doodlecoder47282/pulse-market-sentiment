@@ -38,6 +38,7 @@ import { ChevronDown, ChevronRight, Flame, TrendingUp, TrendingDown, Zap, HelpCi
 import TrackButton from "@/components/signals/TrackButton";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
+import { whenText } from "@shared/activeFlow";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -477,7 +478,8 @@ function flowRowOf(symbol: string, c: UnusualContract, asOf: number | null): Flo
   return {
     symbol, occ: c.occ, type: c.type, strike: c.strike, expiry: c.expiration, source: "Unusual option activity",
     read: `${symbol.toUpperCase()} ${c.strike} ${c.type === "C" ? "call" : "put"} expiring ${fullDate(c.expiration)}: ${c.volume.toLocaleString("en-US")} contracts traded against ${c.openInterest.toLocaleString("en-US")} open interest${c.isNewStrike ? " (a new strike)" : ` (${c.volOiRatio.toFixed(1)}x)`}, last ${c.last > 0 ? c.last.toFixed(2) : "n/a"}, bid ${c.bid.toFixed(2)} by ask ${c.ask.toFixed(2)}, notional about ${fmtMoney(c.notional)}, last trade ${TAG_WORDS[c.tag] ?? "side n/a"}`,
-    details: [asOf ? `Chain read at ${etTimeLabel(asOf * 1000)} (Schwab option chain). Notional is volume x mid x 100; the side compares the last trade with the bid and ask at the read.` : "Schwab option chain."],
+    readAt: asOf ? `${whenText(asOf * 1000)} (Schwab option chain read)` : null,
+    details: ["Notional is volume x mid x 100; the side compares the last trade with the bid and ask at the read. Flagged at volume 100 or more, volume at least twice open interest (or a new strike), notional $25K or more, 90 days or less to expiry."],
   };
 }
 /** The menu's "show only this contract" for a table: the option symbol, or none. */

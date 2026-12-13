@@ -37,6 +37,8 @@ export interface FlowRow {
   source: string;
   /** The row in one line, as shown, for Copy for AI. */
   read: string;
+  /** When the row's data was read, with its full date ("Dec 11, 2026, 3:55 PM ET"). */
+  readAt?: string | null;
   details?: string[];
 }
 
@@ -100,6 +102,7 @@ export function flowRowAiText(row: FlowRow, tab: string, nowMs = Date.now()): st
       id: `flow-row-${row.occ ?? contractName(row)}`,
       title: `${row.source} · ${displayTicker(row.symbol)} ${contractName(row)}`,
       read: row.read,
+      readAt: row.readAt ?? null,
       details: [
         `Contract: ${displayTicker(row.symbol)} ${row.strike} ${row.type === "C" ? "call" : "put"} expiring ${fullDate(row.expiry)}${row.occ ? ` (${row.occ.replace(/\s+/g, " ")})` : ""}.`,
         ...(row.details ?? []),

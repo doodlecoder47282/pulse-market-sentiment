@@ -78,8 +78,8 @@ function useIsolate(symbol: string) {
   return { occ, toggle: (o: string) => setOcc((cur) => (cur === o ? null : o)), clear: () => setOcc(null) };
 }
 type Isolate = ReturnType<typeof useIsolate>;
-const alertRow = (symbol: string, a: AlertRow, nowMs: number): FlowRow => ({ symbol, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, source: "Active flow · whale alert", read: alertLine(a, nowMs) });
-const whaleRow = (symbol: string, w: WhaleRow): FlowRow => ({ symbol, occ: w.occ, type: w.type, strike: w.strike, expiry: w.expiry, source: "Active flow · whale still open", read: whaleLine(w) });
+const alertRow = (symbol: string, a: AlertRow, nowMs: number): FlowRow => ({ symbol, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, source: "Active flow · whale alert", read: alertLine(a, nowMs), readAt: `${whenText(nowMs)} (when the flow record was read)` });
+const whaleRow = (symbol: string, w: WhaleRow, nowMs: number): FlowRow => ({ symbol, occ: w.occ, type: w.type, strike: w.strike, expiry: w.expiry, source: "Active flow · whale still open", read: whaleLine(w), readAt: `${whenText(nowMs)} (when the flow record was read)` });
 function ExpiryCell({ iso, closed = false }: { iso: string; closed?: boolean }) {
   const e = expiryParts(iso);
   return (
@@ -123,7 +123,7 @@ function AlertRows({ rows, nowMs, symbol, iso }: { rows: AlertRow[]; nowMs: numb
 }
 const ALERT_HEADS = ["Strike", "Exp", "Prem", "Side", "OI", "Time"];
 
-function WhaleRows({ rows, symbol, iso }: { rows: WhaleRow[]; symbol: string; iso: Isolate }) {
+function WhaleRows({ rows, symbol, iso, nowMs }: { rows: WhaleRow[]; symbol: string; iso: Isolate; nowMs: number }) {
   return (
     <>
       {rows.map((w) => {
@@ -131,7 +131,7 @@ function WhaleRows({ rows, symbol, iso }: { rows: WhaleRow[]; symbol: string; is
         return (
           <tr key={w.occ} className={`border-t border-border/30 ${closed ? "opacity-80" : ""}`} data-testid="flow-whale-row" data-status={w.status} data-proven={w.proven ? "1" : "0"} data-occ={w.occ}>
             <StrikeCell type={w.type} strike={w.strike} closed={closed} sub={fullDate(w.day)}
-              menu={<FlowRowMenu row={whaleRow(symbol, w)} isolated={iso.occ === w.occ} onIsolate={() => iso.toggle(w.occ)} />} />
+              menu={<FlowRowMenu row={whaleRow(symbol, w, nowMs)} isolated={iso.occ === w.occ} onIsolate={() => iso.toggle(w.occ)} />} />
             <ExpiryCell iso={w.expiry} closed={closed} />
             <td className={`${TD} ${NUM} ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : closed ? "text-muted-foreground" : ""}`} data-testid="flow-left">{leftCell(w.oi)}</td>
             <td className={`${TD} ${NUM} ${w.proven ? "" : "text-muted-foreground"}`} data-testid="flow-pnl">{pnlCell(w)}</td>
@@ -277,7 +277,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         ) : (
           <>
             <IsolatedNote row={isoWhaleRow ? { ...isoWhaleRow, symbol: r.symbol } : null} onClear={isoWhales.clear} testId="flow-whales-isolated" />
-            <DataTable testId="flow-whales-table" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(0, FACE_ROWS)} symbol={r.symbol} iso={isoWhales} /></DataTable>
+            <DataTable testId="flow-whales-table" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(0, FACE_ROWS)} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
           </>
         )}
         <CardDetails
@@ -295,7 +295,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           aiExtra={allWhales.map((w) => `Whale: ${whaleLine(w)}`)}
         >
           {whales.length > FACE_ROWS && (
-            <DataTable testId="flow-whales-more" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(FACE_ROWS)} symbol={r.symbol} iso={isoWhales} /></DataTable>
+            <DataTable testId="flow-whales-more" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(FACE_ROWS)} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
           )}
         </CardDetails>
       </Card>

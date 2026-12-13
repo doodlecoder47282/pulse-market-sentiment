@@ -25,6 +25,7 @@ import { Activity, TrendingUp, TrendingDown, Target, ChevronDown, ChevronRight, 
 import { createContext, useContext } from "react";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import { fullDate } from "@shared/fullDate";
+import { whenText } from "@shared/activeFlow";
 const ConfluxContext = createContext<Set<string>>(new Set());
 // The row menus' "show only this contract" (HMDI-4) for the fresh whales list.
 const IsoContext = createContext<{ occ: string | null; toggle: (occ: string) => void }>({ occ: null, toggle: () => {} });
@@ -257,7 +258,7 @@ function SectionHeader({ icon, label, count }: { icon: React.ReactNode; label: s
 function whaleFlowRow(hit: WhaleHit): FlowRow {
   return {
     symbol: hit.symbol, occ: hit.occ, type: hit.type, strike: hit.strike, expiry: hit.expiration, source: "Whale flow",
-    read: `${hit.symbol} ${hit.strike} ${hit.type === "C" ? "call" : "put"} expiring ${fullDate(hit.expiration)}: premium ${fmtPrem(hit.premium)}${hit.premiumBasis === "observed-prices" ? " (at observed prices)" : hit.premiumBasis === "volume-x-mid" ? " (day volume x mid)" : ""}, ${hit.volume.toLocaleString("en-US")} contracts against ${hit.openInterest.toLocaleString("en-US")} open interest${hit.isNewStrike ? " (a new strike)" : ` (${hit.volOiRatio.toFixed(1)}x)`}, flagged ${etDayTimeLabel(hit.detectedAt)}`,
+    read: `${hit.symbol} ${hit.strike} ${hit.type === "C" ? "call" : "put"} expiring ${fullDate(hit.expiration)}: premium ${fmtPrem(hit.premium)}${hit.premiumBasis === "observed-prices" ? " (at observed prices)" : hit.premiumBasis === "volume-x-mid" ? " (day volume x mid)" : ""}, ${hit.volume.toLocaleString("en-US")} contracts against ${hit.openInterest.toLocaleString("en-US")} open interest${hit.isNewStrike ? " (a new strike)" : ` (${hit.volOiRatio.toFixed(1)}x)`}, flagged ${Number.isFinite(Date.parse(hit.detectedAt)) ? whenText(Date.parse(hit.detectedAt)) : "at a time not given"}`,
     details: [`Scanner's note: ${hit.reason}`],
   };
 }
