@@ -10,7 +10,8 @@
 //     Any other refusal (a 4xx) is final for that board: its reason stays on screen and the other boards save on.
 //   - A read that lands takes the server's copy of every board without a change waiting to be saved; the iPhone and
 //     the Mac show the same boards. Leaving the page asks first only while a change is waiting to be retried.
-//   - Demo edition: the presets come from the shared seed and nothing is ever written.
+//   - Demo edition: the presets come from the shared seed and nothing is ever written (a card added from another tab's
+//     Customize during the visit is on its board: handoff.ts).
 //   - The edition read retries with backoff; if the server has not answered in 5 seconds, or the boards read fails,
 //     the presets are shown read-only with a line saying why, until the read lands. A board on the server is never
 //     overwritten by a copy that was never read.
@@ -20,6 +21,7 @@ import { apiJson, apiRequest, queryClient } from "@/lib/queryClient";
 import { parseEdition, type Edition } from "@shared/edition";
 import { PRESETS, isPanelKey, presetBoard, upgradeSavedPanels, type Board } from "@shared/workspacePanels";
 import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, mergeRead, saveOutcome } from "@shared/workspaceSync";
+import { withDemoChanges } from "./handoff";
 
 export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "notread" | "refused";
 export const SAVE_DEBOUNCE_MS = 800;
@@ -162,7 +164,8 @@ export function useBoards() {
 
   // Demo: the presets from the shared seed, never written.
   useEffect(() => {
-    if (demo) { setBoards((cur) => cur ?? seedBoards()); setState("demo"); setError(null); }
+    // A card added from another tab's Customize during this visit is on its board (handoff.ts); nothing is written.
+    if (demo) { setBoards((cur) => cur ?? withDemoChanges(seedBoards())); setState("demo"); setError(null); }
   }, [demo]);
 
   // The server's boards, merged: every board without a change waiting takes the server's copy.

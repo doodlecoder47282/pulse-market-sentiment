@@ -14,7 +14,7 @@ import { registerLevelAlertRoutes } from "./levelAlertRoutes";
 import { registerNetPremiumRoutes } from "./netPremium";
 import { registerWatchlistRoutes } from "./watchlistStore";
 import { spyProjectionRoute } from "./spyProjection";
-import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
+import { widgetLayoutStore } from "./widgetLayouts";
 import { registerWorkspaceRoutes } from "./workspaceBoards";
 import { checkWidgetLayout, isTabKey } from "../shared/workspacePanels";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
@@ -366,28 +366,29 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // ── Widget layout persistence (customizable dashboard stacks) ──
   // The tab must be a known tab and every widget a key a fixed tab's stack may hold (shared/workspacePanels.ts);
   // any other tab string used to be accepted and stored.
-  app.get("/api/layout/:tab", (req, res) => {
+  // The stored set also holds the collapsed cards (server/widgetLayouts.ts adds the column to an older table).
+  app.get("/api/layout/:tab", async (req, res) => {
     if (!isTabKey(String(req.params.tab))) return res.status(400).json({ message: "unknown tab" });
     try {
-      res.json(getWidgetLayout(String(req.params.tab)) ?? null);
+      res.json((await widgetLayoutStore()).get(String(req.params.tab)) ?? null);
     } catch (e: any) {
       res.status(500).json({ message: e?.message ?? "layout read failed" });
     }
   });
-  app.put("/api/layout/:tab", (req, res) => {
+  app.put("/api/layout/:tab", async (req, res) => {
     try {
       const c = checkWidgetLayout(String(req.params.tab), req.body);
       if (!c.ok) return res.status(400).json({ message: c.error });
-      saveWidgetLayout(String(req.params.tab), c.layout);
+      (await widgetLayoutStore()).save(String(req.params.tab), c.layout);
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ message: e?.message ?? "layout save failed" });
     }
   });
-  app.delete("/api/layout/:tab", (req, res) => {
+  app.delete("/api/layout/:tab", async (req, res) => {
     if (!isTabKey(String(req.params.tab))) return res.status(400).json({ message: "unknown tab" });
     try {
-      resetWidgetLayout(String(req.params.tab));
+      (await widgetLayoutStore()).reset(String(req.params.tab));
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ message: e?.message ?? "layout reset failed" });

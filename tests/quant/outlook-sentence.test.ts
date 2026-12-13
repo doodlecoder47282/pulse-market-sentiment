@@ -20,7 +20,7 @@ test("the sentence names the nearest line each way, in whole points, and nothing
 });
 
 test("the page prints the sentence above the picture and the names beside it, not on it", () => {
-  const p = readFileSync(new URL("../../client/src/components/Outlook.tsx", import.meta.url), "utf8");
+  const p = ["Outlook.tsx", "outlook/outlookData.tsx", "outlook/OutlookCards.tsx"].map((f) => readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8")).join("\n");
   assert.ok(p.indexOf('data-testid="outlook-sentence"') < p.indexOf('data-testid="outlook-chart"'));
   const chart = p.slice(p.indexOf('data-testid="outlook-chart"'), p.indexOf('data-testid="outlook-nearest"'));
   assert.ok(!/more here|plainLevelName\(l\.short\)|nearestRow\(/.test(chart), "no level name is drawn on the picture");

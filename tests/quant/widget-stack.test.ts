@@ -1,0 +1,216 @@
+// The fixed tabs' Customize stacks (HMDI-3, docs/HMDI_FRAMEWORK.md sections 4 and 6): the collapsed set's migration on
+// the server table (server/widgetLayouts.ts), the PUT body check (shared/workspacePanels.ts checkWidgetLayout), the
+// layout operations and "Add to a board" (shared/widgetStack.ts), and the Outlook cards in the one registry.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { migrateWidgetLayouts, sqliteWidgetLayoutStore } from "../../server/widgetLayouts";
+import { MAX_CHAIN_TICKERS, MAX_PANELS, STACK_KEYS, boardLayout, chainTickers, checkBoard, checkWidgetLayout, panelMeta, presetBoard, type Board } from "../../shared/workspacePanels";
+import { addPanelToBoard, addWidget, effectiveLayout, hideWidget, moveWidget, newBoardWith, sameLayout, setCollapsed, stackRows } from "../../shared/widgetStack";
+import { anyOverlap } from "../../shared/workspaceLayout";
+
+async function memoryDb(): Promise<any> {
+  try { const D = createRequire(import.meta.url)("better-sqlite3"); return new D(":memory:"); }
+  catch { const { DatabaseSync } = await import("node:sqlite" as string); return new DatabaseSync(":memory:"); }
+}
+
+const OLD_DDL = `CREATE TABLE widget_layouts (tab TEXT PRIMARY KEY, order_json TEXT NOT NULL, hidden_json TEXT NOT NULL, updated_at INTEGER NOT NULL);`;
+const cols = (db: any) => (db.prepare("PRAGMA table_info(widget_layouts)").all() as Array<{ name: string }>).map((c) => c.name);
+
+// ── The migration ────────────────────────────────────────────────────────────
+
+test("migration: a table from before the collapsed set gets the column, and every saved stack loads with nothing collapsed", async () => {
+  const db = await memoryDb();
+  db.exec(OLD_DDL);
+  db.prepare("INSERT INTO widget_layouts (tab, order_json, hidden_json, updated_at) VALUES (?, ?, ?, ?)").run("regime", JSON.stringify(["canary", "regime-panel"]), JSON.stringify(["order-flow"]), 1000);
+  db.prepare("INSERT INTO widget_layouts (tab, order_json, hidden_json, updated_at) VALUES (?, ?, ?, ?)").run("signals", JSON.stringify(["pc-flow"]), JSON.stringify([]), 2000);
+  assert.ok(!cols(db).includes("collapsed_json"));
+  assert.deepEqual(migrateWidgetLayouts(db), { addedCollapsed: true });
+  assert.ok(cols(db).includes("collapsed_json"));
+  const st = sqliteWidgetLayoutStore(db);
+  assert.deepEqual(st.get("regime"), { order: ["canary", "regime-panel"], hidden: ["order-flow"], collapsed: [] });
+  assert.deepEqual(st.get("signals"), { order: ["pc-flow"], hidden: [], collapsed: [] });
+  assert.equal(st.get("outlook"), null, "a tab never saved has no layout (it shows its defaults)");
+});
+
+test("migration: safe to run again, and on a new database it makes the table with the column", async () => {
+  const db = await memoryDb();
+  assert.deepEqual(migrateWidgetLayouts(db), { addedCollapsed: false }, "a new table is made with the column");
+  assert.deepEqual(migrateWidgetLayouts(db), { addedCollapsed: false });
+  const old = await memoryDb();
+  old.exec(OLD_DDL);
+  assert.deepEqual(migrateWidgetLayouts(old), { addedCollapsed: true });
+  assert.deepEqual(migrateWidgetLayouts(old), { addedCollapsed: false }, "the second run changes nothing");
+  sqliteWidgetLayoutStore(old);
+  sqliteWidgetLayoutStore(old);
+  assert.equal(cols(old).filter((c) => c === "collapsed_json").length, 1);
+});
+
+test("store: save, read back, replace and reset, with the collapsed set", async () => {
+  const st = sqliteWidgetLayoutStore(await memoryDb());
+  st.save("outlook", { order: ["outlook-chart", "outlook-header"], hidden: ["outlook-windows"], collapsed: ["outlook-header"] }, 10);
+  assert.deepEqual(st.get("outlook"), { order: ["outlook-chart", "outlook-header"], hidden: ["outlook-windows"], collapsed: ["outlook-header"] });
+  st.save("outlook", { order: ["outlook-header"], hidden: [], collapsed: [] }, 20);
+  assert.deepEqual(st.get("outlook"), { order: ["outlook-header"], hidden: [], collapsed: [] });
+  st.reset("outlook");
+  assert.equal(st.get("outlook"), null);
+});
+
+test("store: a damaged row reads as no layout (unreadable order) or with the damaged list empty", async () => {
+  const db = await memoryDb();
+  const st = sqliteWidgetLayoutStore(db);
+  db.prepare("INSERT INTO widget_layouts (tab, order_json, hidden_json, collapsed_json, updated_at) VALUES (?, ?, ?, ?, ?)").run("regime", "not json", "[]", "[]", 1);
+  assert.equal(st.get("regime"), null);
+  db.prepare("INSERT INTO widget_layouts (tab, order_json, hidden_json, collapsed_json, updated_at) VALUES (?, ?, ?, ?, ?)").run("signals", JSON.stringify(["pc-flow", 5]), "{", JSON.stringify("x"), 1);
+  assert.deepEqual(st.get("signals"), { order: ["pc-flow"], hidden: [], collapsed: [] });
+});
+
+test("store: every statement is parameterized", () => {
+  const src = readFileSync(new URL("../../server/widgetLayouts.ts", import.meta.url), "utf8");
+  const stmts = [...src.matchAll(/prepare\(\s*("|`)([\s\S]*?)\1\s*,?\s*\)/g)];
+  assert.ok(stmts.length >= 4);
+  for (const m of stmts) assert.ok(!/\$\{/.test(m[2]), `no string building in ${m[2]}`);
+});
+
+// ── The PUT body check ───────────────────────────────────────────────────────
+
+test("layout check: the collapsed set takes stack keys only, each once, and only cards in the order", () => {
+  const ok = checkWidgetLayout("outlook", { order: ["outlook-chart", "outlook-header"], hidden: ["outlook-windows"], collapsed: ["outlook-header", "outlook-header", "outlook-windows"] });
+  assert.deepEqual(ok, { ok: true, layout: { order: ["outlook-chart", "outlook-header"], hidden: ["outlook-windows"], collapsed: ["outlook-header"] } });
+  // A client from before the collapsed set sends none: nothing collapsed.
+  assert.deepEqual(checkWidgetLayout("regime", { order: ["canary"] }), { ok: true, layout: { order: ["canary"], hidden: [], collapsed: [] } });
+  assert.match((checkWidgetLayout("regime", { order: ["canary"], collapsed: "canary" }) as any).error, /collapsed must be a list/);
+  assert.match((checkWidgetLayout("regime", { order: ["canary"], collapsed: ["<script>"] }) as any).error, /unknown widget/);
+  assert.match((checkWidgetLayout("regime", { order: ["canary"], collapsed: ["price-chart"] }) as any).error, /unknown widget/, "a Workspace-only panel is not a stack widget");
+  assert.match((checkWidgetLayout("regime", { order: ["canary"], collapsed: Array.from({ length: MAX_PANELS + 1 }, () => "canary") }) as any).error, /at most 40/);
+  assert.match((checkWidgetLayout("nope", { order: [], collapsed: [] }) as any).error, /unknown tab/);
+  assert.match((checkWidgetLayout("outlook", null) as any).error, /order/);
+});
+
+test("layout check: the Outlook cards are stack keys; the Workspace-only panels are not", () => {
+  for (const k of ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"]) {
+    assert.ok(STACK_KEYS.includes(k), k);
+    assert.deepEqual(panelMeta(k)!.tabs, ["outlook"]);
+    assert.equal(panelMeta(k)!.ticker, "market");
+    assert.equal(panelMeta(k)!.home, "Outlook");
+  }
+  for (const k of ["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist", "gex-heatmap"]) assert.ok(!STACK_KEYS.includes(k), k);
+});
+
+// ── The layout a tab shows, and its operations ───────────────────────────────
+
+const OUT = ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"];
+
+test("effective layout: no save is the defaults; a save keeps its order, drops unknown keys and shows a default shipped after it", () => {
+  assert.deepEqual(effectiveLayout(null, OUT), { order: OUT, hidden: [], collapsed: [] });
+  assert.deepEqual(effectiveLayout(undefined, OUT), { order: OUT, hidden: [], collapsed: [] });
+  const saved = { order: ["outlook-chart", "gone-key", "outlook-header"], hidden: ["outlook-windows", "other-gone"], collapsed: ["outlook-header", "outlook-windows", "gone-key"] };
+  assert.deepEqual(effectiveLayout(saved, OUT), {
+    order: ["outlook-chart", "outlook-header", "outlook-levels", "outlook-expiries"], hidden: ["outlook-windows"], collapsed: ["outlook-header"],
+  });
+  // A save from before the collapsed set.
+  assert.deepEqual(effectiveLayout({ order: ["canary"], hidden: [] } as any, ["canary"]).collapsed, []);
+  // Not a layout at all: the defaults.
+  assert.deepEqual(effectiveLayout({ order: "x" } as any, OUT).order, OUT);
+});
+
+test("move, hide, add, collapse and expand", () => {
+  const l = effectiveLayout(null, OUT);
+  assert.deepEqual(moveWidget(l, "outlook-chart", -1).order.slice(0, 2), ["outlook-chart", "outlook-header"]);
+  assert.deepEqual(moveWidget(l, "outlook-header", -1).order, OUT, "the first card cannot move up");
+  assert.deepEqual(moveWidget(l, "outlook-windows", 1).order, OUT, "the last card cannot move down");
+  assert.deepEqual(moveWidget(l, "not-here", 1).order, OUT);
+  const c = setCollapsed(l, "outlook-levels", true);
+  assert.deepEqual(c.collapsed, ["outlook-levels"]);
+  assert.deepEqual(setCollapsed(c, "outlook-levels", true).collapsed, ["outlook-levels"], "collapsing twice keeps one entry");
+  assert.deepEqual(setCollapsed(c, "outlook-levels", false).collapsed, []);
+  assert.deepEqual(setCollapsed(l, "not-here", true).collapsed, [], "only a card in the order collapses");
+  const h = hideWidget(c, "outlook-levels");
+  assert.deepEqual(h, { order: ["outlook-header", "outlook-chart", "outlook-expiries", "outlook-windows"], hidden: ["outlook-levels"], collapsed: [] }, "a hidden card is no longer collapsed");
+  const back = addWidget(h, "outlook-levels");
+  assert.deepEqual(back.order.at(-1), "outlook-levels");
+  assert.deepEqual(back.hidden, []);
+  assert.ok(sameLayout(addWidget(back, "outlook-levels"), back), "adding a card already there changes nothing");
+  // The operations never change the layout they are given.
+  assert.deepEqual(l, effectiveLayout(null, OUT));
+  // Reset is the defaults again: the same as a layout never saved.
+  assert.ok(sameLayout(effectiveLayout(null, OUT), { order: OUT, hidden: [], collapsed: [] }));
+});
+
+test("rows: Outlook's levels and expiries share a row while they sit together, first then second", () => {
+  const pairs = [["outlook-levels", "outlook-expiries"]] as const;
+  assert.deepEqual(stackRows(OUT, pairs), [["outlook-header"], ["outlook-chart"], ["outlook-levels", "outlook-expiries"], ["outlook-windows"]]);
+  assert.deepEqual(stackRows(["outlook-expiries", "outlook-levels"], pairs), [["outlook-expiries"], ["outlook-levels"]], "the other way round: a row each");
+  assert.deepEqual(stackRows(["outlook-levels", "outlook-chart", "outlook-expiries"], pairs), [["outlook-levels"], ["outlook-chart"], ["outlook-expiries"]]);
+  assert.deepEqual(stackRows(["whale-flow", "tracked-signals", "pc-flow"]), [["whale-flow"], ["tracked-signals"], ["pc-flow"]], "no pairs: one card a row");
+});
+
+// ── Add to a board ───────────────────────────────────────────────────────────
+
+test("add to a board: the card lands at a free desktop place and the bottom of the phone stack, and the board stays valid", () => {
+  for (const key of ["outlook-levels", "whale-flow", "canary", "outlook-chart"]) {
+    const g = presetBoard("gex-sniper")!;
+    const r = addPanelToBoard({ ...g, version: 3 }, key);
+    assert.equal(r.ok, true, key);
+    if (!r.ok) continue;
+    assert.equal(r.board.version, 3, "the version is kept: the save names it");
+    assert.equal(r.board.panels.length, g.panels.length + 1);
+    const p = r.board.panels.at(-1)!;
+    assert.equal(p.key, key);
+    assert.equal(p.id, r.panelId);
+    assert.ok(!g.panels.some((x) => x.id === p.id), "a new instance id");
+    for (const cls of ["phone", "tablet", "desktop", "wide"] as const) assert.equal(anyOverlap(boardLayout(r.board, cls)), false, `${key} ${cls}: no overlap`);
+    const phone = boardLayout(r.board, "phone");
+    assert.equal(Math.max(...phone.map((it) => it.y)), phone.find((it) => it.id === p.id)!.y, "last on the phone");
+    assert.equal(checkBoard({ ...r.board }, r.board.id).ok, true, "the server takes it");
+  }
+});
+
+test("add to a board: refused past 40 panels, for an unknown key, and when it would break the 8-chain budget", () => {
+  const full: Board = { id: "b1", name: "Full", preset: null, ticker: "SPY", panels: Array.from({ length: MAX_PANELS }, (_, i) => ({ id: `m${i}`, key: "mag7", pin: null, pos: {} })), version: 1, updatedAt: 0 };
+  assert.match((addPanelToBoard(full, "canary") as any).error, /40 panels/);
+  assert.match((addPanelToBoard(presetBoard("flow")!, "nope") as any).error, /not a panel/);
+  // Eight pinned chain panels: one more chain (a ninth ticker) is refused; a market card still fits.
+  const pins = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "QQQ"];
+  const eight: Board = { id: "b2", name: "Eight", preset: null, ticker: "SPY", panels: pins.map((t, i) => ({ id: `g${i}`, key: "gex-heatmap", pin: t, pos: {} })), version: 1, updatedAt: 0 };
+  assert.equal(chainTickers(eight).length, MAX_CHAIN_TICKERS);
+  assert.match((addPanelToBoard(eight, "gex-heatmap") as any).error, /at most 8 option chains/);
+  assert.equal(addPanelToBoard(eight, "outlook-levels").ok, true, "a market card reads no board chain");
+});
+
+test("a new board for one card: named apart from the boards there, a fresh id, version 0 (a create), at most 30 boards", () => {
+  const boards = [presetBoard("gex-sniper")!, { ...presetBoard("flow")!, id: "x", name: "New board" }];
+  const r = newBoardWith(boards, "outlook-chart", 1_700_000_000_000);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.board.name, "New board 2");
+    assert.equal(r.board.version, 0);
+    assert.equal(r.board.preset, null);
+    assert.deepEqual(r.board.panels.map((p) => p.key), ["outlook-chart"]);
+    assert.ok(!boards.some((b) => b.id === r.board.id));
+    assert.equal(checkBoard(r.board, r.board.id).ok, true);
+  }
+  const thirty = Array.from({ length: 30 }, (_, i) => ({ ...presetBoard("flow")!, id: `b${i}`, name: `B${i}` }));
+  assert.match((newBoardWith(thirty, "canary", 1) as any).error, /30 boards/);
+});
+
+// ── Outlook in the registry ──────────────────────────────────────────────────
+
+test("Outlook: its cards are registered once, mounted in the tab's stack in the order the tab drew them, ids unchanged", () => {
+  const reg = readFileSync(new URL("../../client/src/workspace/registry.tsx", import.meta.url), "utf8");
+  for (const [k, name] of [["outlook-header", "OutlookHeaderCard"], ["outlook-chart", "OutlookChartCard"], ["outlook-levels", "OutlookLevelsCard"], ["outlook-expiries", "OutlookExpiriesCard"], ["outlook-windows", "OutlookWindowsCard"]]) {
+    assert.ok(reg.includes(`"${k}": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "${name}")`), k);
+  }
+  const cards = readFileSync(new URL("../../client/src/components/outlook/OutlookCards.tsx", import.meta.url), "utf8");
+  assert.match(cards, /export const OUTLOOK_CARDS = \["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"\] as const;/);
+  for (const id of ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"]) assert.ok(cards.includes(`data-card="${id}"`), id);
+  const tab = readFileSync(new URL("../../client/src/components/Outlook.tsx", import.meta.url), "utf8");
+  assert.match(tab, /<WidgetStack tab="outlook" defaults=\{DEFAULTS\} pairs=\{PAIRS\}/);
+  assert.match(tab, /const PAIRS = \[\["outlook-levels", "outlook-expiries"\]\] as const;/);
+  // One place computes: the four reads appear once, in outlookData.tsx, and the cards fetch nothing themselves.
+  const data = readFileSync(new URL("../../client/src/components/outlook/outlookData.tsx", import.meta.url), "utf8");
+  for (const k of ['["/api/chain-audit", SYMBOL]', '["/api/desk/board"]', '["/api/vol-calendar"]', '["/api/jpm-collar"]']) assert.equal(data.split(k).length - 1, 1, k);
+  assert.doesNotMatch(cards, /useQuery|apiRequest/);
+  assert.doesNotMatch(tab, /useQuery\(|apiRequest/);
+});

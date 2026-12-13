@@ -34,7 +34,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
   const root = tree((r) => {
     const f = path.join(r, "client/src/pages/dashboard.tsx");
     const s = readFileSync(f, "utf8");
-    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />';
+    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
     assert.ok(s.includes(anchor), "the Regime section's widget stack is where the test puts the chart");
     writeFileSync(f, s.replace(anchor, `${anchor}\n            <GexChart />`));
   });
@@ -48,7 +48,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
 
 // The reviewer's adversarial dashboards (2026-12-08): each places a Signals root (GexChart, TodayCard) where the
 // section reading cannot tell which single tab shows it, so a diff to that root must plan the full sweep.
-const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />';
+const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
 const SHELL = "          {/* ── Outlook tab (lazy)"; // between the tab sections: the shell
 const inRegime = (snip: string) => (s: string) => s.replace(REGIME, `${REGIME}\n${snip}`);
 const atShell = (snip: string) => (s: string) => s.replace(SHELL, `${snip}\n${SHELL}`);
@@ -263,7 +263,13 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-plan" && x.scan_parts === "F"));
   // Part W (the Workspace presets) has its own shard, and the workflow checks that each of its lines ran.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-workspace" && x.scan_parts === "W"));
+  // Part W2 (Customize on the fixed tabs, HMDI-3) has its own shard, and the workflow checks that each of its lines ran.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   const wf = src(".github/workflows/quant-fixes.yml");
+  assert.ok(scan.includes("customize ${tab} at ${width}px") && scan.includes('for (const tab of ["signals", "regime", "outlook"])'), "the scan prints one line per tab and width");
+  assert.ok(wf.includes("for w in 390 1024 1920; do for t in signals regime outlook; do grep -q \"customize $t at ${w}px:\""), "the workflow checks each tab at each width");
+  for (const l of ["customize add to a board outlook at 1024px:", "customize add to a board regime at 390px:", "customize saving and the board version at 1024px:"]) assert.ok(wf.includes(`'${l}'`), l);
+  assert.ok(scan.includes("customize add to a board ${tab} at ${width}px") && scan.includes('"customize saving and the board version at 1024px"'));
   for (const l of ["alerts sheet words at 390px, word budget", "alerts sheet text at 390px:", "alerts sheet layout at 390px:", "alerts picker at 390px:"]) {
     assert.ok(wf.includes(`grep -q '${l}'`), l);
     assert.ok(scan.includes(l.replace("390px", "${vp.width}px")), l);
@@ -274,8 +280,8 @@ test("the phone scan refuses a part it does not know", () => {
 test("the Workspace is a tab of its own: its root plans only that tab, and every sweep's tab list carries it", () => {
   assert.ok(plan.TABS.includes("workspace"));
   assert.deepEqual(plan.planFor(["client/src/workspace/Workspace.tsx"], repo).tabs, ["workspace"]);
-  // A panel of the one registry reaches the stacks on Signals and Regime too (WidgetStack draws from it).
-  assert.deepEqual(plan.planFor(["client/src/workspace/panels/GamePlanPanel.tsx"], repo).tabs, ["signals", "regime", "workspace"]);
+  // A panel of the one registry reaches the stacks on Signals, Outlook and Regime too (WidgetStack draws from it).
+  assert.deepEqual(plan.planFor(["client/src/workspace/panels/GamePlanPanel.tsx"], repo).tabs, ["signals", "outlook", "regime", "workspace"]);
   const scanTabs = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   const uxTabs = JSON.parse(src("tests/ux/ux-audit.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...scanTabs].sort(), [...plan.TABS].sort());
