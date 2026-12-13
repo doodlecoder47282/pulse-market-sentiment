@@ -89,6 +89,16 @@
 //                   the presets save, a failed save says "not saved, retrying" and recovers to "saved"; keyboard pick
 //                   up, move, resize, drop and Escape at 1024 px; the phone's Arrange buttons at 390 px with the tab
 //                   swipe off; Fit height at 1920 px. SCAN_OUT/31-workspace-*.png (each preset at each width).
+//   Part W2 (gate)  Customize on the fixed tabs (HMDI-3): Signals, Regime and Outlook at 390, 1024 and 1920 px. The default
+//                   stack is the tab as before (order; Outlook's card ids in sequence, levels and expiries side by side
+//                   from 1024 px, Copy for AI in the header); Customize turns the tab swipe off; move, collapse (header
+//                   only, Expand button), hide and reset each seen; the stack's own controls 44 px under 1024 px, text
+//                   13 px from 1024 px, words within CARD_WORD_BUDGET with no banned word; no sideways scroll; one order
+//                   at every width. "Add to a board" lands on the Workspace (demo: GEX Sniper and a new board); with
+//                   saving on (stubbed) a collapse saves after 800 ms with its collapsed set, and a board save names its
+//                   version, says a 409 in words and lands on the second try; a Workspace change made under 800 ms
+//                   before a tab switch is still sent; a layout read that fails keeps Customize off and says
+//                   "Layout not loaded, retrying" with a 44 px Try again. SCAN_OUT/33-customize-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -115,8 +125,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,H").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,H").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "H"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -1153,7 +1163,7 @@ function outlookWorst(variant) {
   };
 }
 const OUTLOOK_GROUPS = {
-  "header": '[data-testid="outlook"] > :first-child',
+  "header": '[data-testid="outlook-header"]',
   "price and time": '[data-testid="outlook-chart-card"]',
   "every mapped level": '[data-testid="outlook-levels"]',
   "option expiries": '[data-testid="outlook-expiries"]',
@@ -3612,6 +3622,379 @@ if (PARTS.has("W")) try {
   await closeCtx(ctx);
 } catch (e) { failed = true; console.log("FAIL workspace saving states at 1024px: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("W")) writeFileSync(`${OUT}/31-workspace.json`, JSON.stringify(wsRows, null, 1));
+
+// ── Part W2: Customize on the fixed tabs (HMDI-3, docs/HMDI_FRAMEWORK.md section 4) ───────────────────────────
+// Signals, Regime and Outlook at 390, 1024 and 1920 px on the sample edition: the default stack is the tab as it was
+// (the order, and on Outlook the card ids in the same sequence, levels and expiries side by side from 1024 px, Copy
+// for AI in the header); then Customize: move, collapse, hide and reset, each seen in the stack; the stack's own
+// controls at least 44 px under 1024 px and their text at least 13 px from 1024 px; the controls' own words at most
+// CARD_WORD_BUDGET with no banned word; no sideways page scroll; the tab swipe off while customizing; the demo's
+// "demo: not saved". At 1024 px the order is the same at 390 and 1920 px (one order for every class). Then "Add to a
+// board": on the demo, a card onto GEX Sniper (1024 px) and onto a new board (390 px), each opened on the Workspace
+// with the card on it; with saving on (the edition and the routes stubbed in the browser), a collapse saved after the
+// 800 ms wait with its collapsed set, and a board save that names its version, is refused with 409 once (said in
+// words) and lands on the second try. SCAN_OUT/33-customize-*.
+const W2_TABS = {
+  signals: { defaults: ["whale-flow", "tracked-signals", "pc-flow"], quick: "signals-flow" },
+  regime: { defaults: ["regime-panel", "canary", "thermal-heatmap", "order-flow"] },
+  outlook: { defaults: ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"] },
+};
+// The Outlook tab's card ids in the order the tab drew them before the split (Part C3's core list).
+// Leaving the Workspace this soon after a change is inside its 800 ms wait (the change would have been dropped).
+const STACK_LEAVE_MS = 800;
+const W2_OUTLOOK_CARDS = ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"];
+const w2Rows = {};
+async function w2Open(vp, tab, setup = null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
+  const quick = W2_TABS[tab]?.quick;
+  if (quick) await ctx.addInitScript((id) => { try { localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, quick);
+  if (setup) await setup(ctx);
+  const p = await ctx.newPage();
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, tab);
+  await p.locator(`[data-testid="widgets-${tab}"]`).first().waitFor({ timeout: 30000 });
+  if (tab === "outlook") await p.locator('[data-testid="outlook-spot"][data-ready="1"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+  await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  return { ctx, p };
+}
+// The stack as drawn: its order, collapsed cards, editing flag, save chip, the page's sideways scroll and the swipe flag.
+async function w2State(p, tab) {
+  return p.evaluate((tab) => {
+    const root = document.querySelector(`[data-testid="widgets-${tab}"]`);
+    const items = root ? Array.from(root.querySelectorAll("[data-widget]")).filter((el) => el.closest(`[data-testid="widgets-${tab}"]`) === root) : [];
+    return {
+      order: items.map((el) => el.getAttribute("data-widget")),
+      collapsed: items.filter((el) => el.getAttribute("data-collapsed") === "1").map((el) => el.getAttribute("data-widget")),
+      editing: root?.getAttribute("data-editing") === "1",
+      save: document.querySelector(`[data-testid="widgets-save-${tab}"]`)?.textContent?.trim() ?? null,
+      overflowX: document.documentElement.scrollWidth - innerWidth,
+      mainNoSwipe: document.querySelector("main")?.hasAttribute("data-no-swipe") ?? false,
+      rootNoSwipe: root?.hasAttribute("data-no-swipe") ?? false,
+    };
+  }, tab);
+}
+// The stack's own controls (toolbar, each card's control row, collapsed headers, the add list, the board menu; not the
+// lead, which is the tab's Copy for AI, nor the cards): buttons under 44 px, text under 13 px, and the words of each part.
+async function w2Controls(p, tab) {
+  return p.evaluate((tab) => {
+    const root = document.querySelector(`[data-testid="widgets-${tab}"]`);
+    const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const parts = [
+      root.querySelector(`[data-testid="widgets-toolbar-${tab}"]`),
+      ...root.querySelectorAll('[data-testid^="widget-controls-"]'),
+      ...root.querySelectorAll('[data-testid^="widget-collapsed-"]'),
+      root.querySelector(`[data-testid="widgets-addbox-${tab}"]`),
+    ].filter(Boolean);
+    const inLead = (el) => !!el.closest("[data-widgets-lead]");
+    const small = [], tiny = [], words = [];
+    for (const part of parts) {
+      for (const bt of part.querySelectorAll("button")) {
+        if (inLead(bt) || !vis(bt)) continue;
+        const r = bt.getBoundingClientRect();
+        if (r.height < 44 || r.width < 44) small.push(`${bt.getAttribute("data-testid") || bt.getAttribute("aria-label") || bt.textContent.trim().slice(0, 30)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+      let text = "";
+      for (const el of part.querySelectorAll("*")) {
+        if (inLead(el) || el.closest("svg")) continue;
+        const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => n.textContent).join(" ").trim();
+        if (!own || !vis(el)) continue;
+        text += " " + own;
+        const fs = parseFloat(getComputedStyle(el).fontSize);
+        if (fs < 13) tiny.push(`${fs}px "${own.slice(0, 30)}"`);
+      }
+      words.push({ id: part.getAttribute("data-testid") || "add-list", text: text.replace(/\s+/g, " ").trim() });
+    }
+    return { small, tiny, words };
+  }, tab);
+}
+async function w2Click(p, testid) {
+  await p.locator(`[data-testid="${testid}"]`).first().click({ timeout: 8000 });
+  await p.waitForTimeout(500);
+}
+// Outlook as drawn: the card ids in sequence, where the levels and expiries cards sit, and where Copy for AI is.
+async function w2OutlookShape(p) {
+  return p.evaluate(() => {
+    const root = document.querySelector('[data-testid="outlook"]');
+    const ids = Array.from(root.querySelectorAll("[data-card]")).map((el) => el.getAttribute("data-card"));
+    const box = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: Math.round(r.left), right: Math.round(r.right) }; };
+    return { ids, levels: box('[data-testid="outlook-levels"]'), expiries: box('[data-testid="outlook-expiries"]'), copyInHeader: !!document.querySelector('[data-testid="outlook-header"] [data-testid="ai-context-copy-outlook"]'), copies: document.querySelectorAll('[data-testid="ai-context-copy-outlook"]').length };
+  });
+}
+const w2Words = (parts) => parts.map((x) => ({ id: x.id, words: wordCount(x.text), text: x.text.slice(0, 160) }));
+if (PARTS.has("W2")) for (const width of [390, 1024, 1920]) {
+  for (const tab of ["signals", "regime", "outlook"]) {
+    const conf = W2_TABS[tab];
+    const label = `customize ${tab} at ${width}px`;
+    let ctx;
+    try {
+      const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+      const o = await w2Open(vp, tab);
+      ctx = o.ctx;
+      const p = o.p;
+      const row = { width, tab };
+      // 1. The default stack: the tab as it was.
+      const d = await w2State(p, tab);
+      row.defaultOrder = d.order;
+      const defOk = d.order.join(",") === conf.defaults.join(",") && d.collapsed.length === 0 && !d.editing && d.overflowX <= 0 && !d.mainNoSwipe;
+      let shapeOk = true;
+      if (tab === "outlook") {
+        const s = await w2OutlookShape(p);
+        row.outlook = s;
+        const pairOk = !!s.levels && !!s.expiries && (width >= 1024 ? Math.abs(s.levels.top - s.expiries.top) <= 2 && s.expiries.left >= s.levels.right - 1 : s.expiries.top >= s.levels.bottom - 1);
+        shapeOk = s.ids.join(",") === W2_OUTLOOK_CARDS.join(",") && pairOk && s.copyInHeader && s.copies === 1;
+      }
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.screenshot({ path: `${OUT}/33-customize-${tab}-${width}-default.png`, fullPage: true }).catch(() => {});
+      // 2. Customize: the swipe off, the controls' sizes and words.
+      await w2Click(p, `widgets-toggle-${tab}`);
+      const e0 = await w2State(p, tab);
+      const c0 = await w2Controls(p, tab);
+      const swipeOff = e0.editing && e0.rootNoSwipe && e0.mainNoSwipe;
+      // 3. Move the first card down.
+      const first = e0.order[0], second = e0.order[1];
+      await w2Click(p, `widget-down-${first}`);
+      const m = await w2State(p, tab);
+      const moved = m.order[0] === second && m.order[1] === first && m.order.length === conf.defaults.length;
+      // One order for every screen class (checked once a tab, at 1024 px): the same order at 390 and 1920 px.
+      let sameOrder = null;
+      if (width === 1024) {
+        const at = {};
+        for (const w of [390, 1920]) { await p.setViewportSize({ width: w, height: w < 1024 ? 844 : 1080 }); await p.waitForTimeout(900); at[w] = (await w2State(p, tab)).order.join(","); }
+        await p.setViewportSize(vp); await p.waitForTimeout(700);
+        sameOrder = at[390] === m.order.join(",") && at[1920] === m.order.join(",");
+        row.orderAcrossClasses = at;
+      }
+      // 4. Collapse the card now second (the first default): its panel is not drawn, only the control row.
+      const toCollapse = m.order[1];
+      await w2Click(p, `widget-collapse-${toCollapse}`);
+      const c = await w2State(p, tab);
+      const collapsedEmpty = await p.evaluate((id) => { const el = document.querySelector(`[data-widget="${id}"]`); return el ? { cards: el.querySelectorAll("[data-card]").length, h: Math.round(el.getBoundingClientRect().height) } : null; }, toCollapse);
+      const collapsedOk = c.collapsed.includes(toCollapse) && !!collapsedEmpty && collapsedEmpty.cards === 0 && collapsedEmpty.h < 260;
+      // 5. Hide the last card: off the stack, offered in the add list.
+      const last = c.order[c.order.length - 1];
+      await w2Click(p, `widget-hide-${last}`);
+      const h = await w2State(p, tab);
+      await w2Click(p, `widgets-add-${tab}`);
+      const offered = await p.locator(`[data-testid="widget-add-${last}"]`).count();
+      const c1 = await w2Controls(p, tab);
+      const hidOk = !h.order.includes(last) && h.order.length === conf.defaults.length - 1 && offered === 1;
+      const saveText = h.save;
+      const midOverflow = (await w2State(p, tab)).overflowX;
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.screenshot({ path: `${OUT}/33-customize-${tab}-${width}-editing.png`, fullPage: true }).catch(() => {});
+      // 6. Done: the collapsed card is its header with an Expand button; the swipe is back.
+      await w2Click(p, `widgets-toggle-${tab}`);
+      const done = await w2State(p, tab);
+      const head = await p.evaluate((id) => {
+        const el = document.querySelector(`[data-testid="widget-collapsed-${id}"]`);
+        const btn = document.querySelector(`[data-testid="widget-expand-${id}"]`);
+        if (!el || !btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { text: el.textContent.replace(/\s+/g, " ").trim(), btnW: Math.round(r.width), btnH: Math.round(r.height), font: getComputedStyle(el.querySelector(".bc-poster") || el).fontFamily };
+      }, toCollapse);
+      const c2 = await w2Controls(p, tab);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.screenshot({ path: `${OUT}/33-customize-${tab}-${width}-collapsed.png`, fullPage: false }).catch(() => {});
+      const headOk = !!head && (width >= 1024 || (head.btnH >= 44 && head.btnW >= 44)) && !done.editing && !done.mainNoSwipe && !done.rootNoSwipe;
+      // 7. Reset: the defaults again (order, nothing collapsed, nothing hidden).
+      await w2Click(p, `widgets-toggle-${tab}`);
+      await w2Click(p, `widgets-reset-${tab}`);
+      await p.waitForTimeout(600);
+      const r = await w2State(p, tab);
+      await w2Click(p, `widgets-toggle-${tab}`);
+      const after = await w2State(p, tab);
+      const resetOk = r.order.join(",") === conf.defaults.join(",") && r.collapsed.length === 0 && after.order.join(",") === conf.defaults.join(",") && !after.mainNoSwipe;
+      let shapeBack = true;
+      if (tab === "outlook") { const s2 = await w2OutlookShape(p); shapeBack = s2.ids.join(",") === W2_OUTLOOK_CARDS.join(",") && s2.copyInHeader; }
+      // The controls in every state seen: sizes, text and words.
+      const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
+      const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
+      const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
+      // The add list is a menu of every panel's name, not a face: its words are printed, not gated.
+      const over = words.filter((x) => !x.id.startsWith("widgets-addbox-") && x.words > CARD_WORD_BUDGET);
+      const banned = words.filter((x) => WS_BANNED.test(x.text)).map((x) => x.id);
+      const maxWords = Math.max(0, ...words.filter((x) => !x.id.startsWith("widgets-addbox-")).map((x) => x.words));
+      const demoOk = saveText === "demo: not saved";
+      const ok = defOk && shapeOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && shapeBack && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0;
+      Object.assign(row, { moved, sameOrder, collapsed: toCollapse, collapsedEmpty, hidden: last, saveText, head, resetOrder: r.order, small, tiny, words, ok });
+      w2Rows[`${tab}-${width}`] = row;
+      console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : `differs (${d.order.join(", ")})`}${tab === "outlook" ? `, Outlook cards ${shapeOk ? "in sequence, levels and expiries " + (width >= 1024 ? "side by side" : "stacked") + ", Copy for AI in the header" : `differ ${JSON.stringify(row.outlook)}`}` : ""}; swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed ${toCollapse} ${collapsedOk} (${collapsedEmpty ? `${collapsedEmpty.h} px` : "missing"}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid ${last} ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(e0.overflowX, midOverflow)}`);
+      for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+      for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
+      for (const x of words) console.log(`  ${x.id.startsWith("widgets-addbox-") ? "list" : x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words [${x.id}] ${x.text}`);
+      if (!ok) failed = true;
+      await closeCtx(ctx);
+    } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+  }
+}
+
+// "Add to a board" on the demo: the card goes onto a board and the Workspace opens on that board with the card on it.
+for (const [width, tab, key, pick, want] of [[1024, "outlook", "outlook-levels", "widget-board-pick-preset-gex-sniper", "preset-gex-sniper"], [390, "regime", "canary", "widget-board-new", null]]) {
+  if (!PARTS.has("W2")) break;
+  const label = `customize add to a board ${tab} at ${width}px`;
+  let ctx;
+  try {
+    const o = await w2Open({ width, height: width < 1024 ? 844 : 768 }, tab);
+    ctx = o.ctx;
+    const p = o.p;
+    await w2Click(p, `widgets-toggle-${tab}`);
+    await w2Click(p, `widget-board-${key}`);
+    await p.locator(`[data-testid="widget-board-menu-${key}"] [data-testid="widget-board-new"]`).waitFor({ timeout: 15000 });
+    const menu = await w2Controls(p, tab);
+    const menuText = (await p.locator(`[data-testid="widget-board-menu-${key}"]`).textContent()) || "";
+    await w2Click(p, pick);
+    const res = p.locator(`[data-testid="widget-board-result-${key}"]`);
+    await res.waitFor({ timeout: 10000 });
+    const resText = ((await res.textContent()) || "").replace(/\s+/g, " ").trim();
+    const resOk = (await res.getAttribute("data-ok")) === "1";
+    await shoot(p, p.locator(`[data-testid="widget-controls-${key}"]`).first(), `${OUT}/33-customize-board-${tab}-${width}.png`).catch(() => {});
+    await w2Click(p, "widget-board-open");
+    await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+    const ws = await p.evaluate((key) => {
+      const root = document.querySelector('[data-testid="ws-root"]');
+      return { board: root?.getAttribute("data-board-id") ?? null, has: document.querySelectorAll(`[data-testid="ws-panel"][data-panel-key="${key}"]`).length, tab: document.querySelector('[role="tabpanel"][data-state="active"]')?.getAttribute("id") ?? null, overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, key);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/33-customize-board-${tab}-${width}-workspace.png`, fullPage: false }).catch(() => {});
+    const boardOk = want ? ws.board === want : /^b[0-9a-z]+/.test(ws.board || "") && !/^preset-/.test(ws.board || "");
+    const small = width < 1024 ? menu.small : [];
+    const bannedM = WS_BANNED.test(`${menuText} ${resText}`);
+    const ok = resOk && /demo: boards are not saved/i.test(resText) && boardOk && ws.has >= 1 && small.length === 0 && !bannedM && ws.overflowX <= 0;
+    w2Rows[`board-${tab}-${width}`] = { resText, ws, small, menuWords: wordCount(menuText), resultWords: wordCount(resText), ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: "${resText}" (${wordCount(resText)} words; menu ${wordCount(menuText)} words), the Workspace opened on ${ws.board} with ${ws.has} ${key} panel(s), controls under 44 px ${small.length}, banned ${bannedM}, overflowX ${ws.overflowX}`);
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Saving on (the personal edition), stubbed in the browser so the demo server stays read-only: a collapse is saved
+// after the 800 ms wait with its collapsed set; a board save names the version it was made from, a 409 is said in words
+// and the boards are read again, and the second try lands; the Workspace then shows the card on that board.
+if (PARTS.has("W2")) {
+  const label = "customize saving and the board version at 1024px";
+  let ctx;
+  try {
+    const stub = { layoutPuts: [], boardPuts: [], version: 4, stored: null, clickAt: 0 };
+    const board0 = { id: "preset-gex-sniper", name: "GEX Sniper", preset: "gex-sniper", ticker: "$SPX", panels: [], version: 4, updatedAt: 1 };
+    const o = await w2Open({ width: 1024, height: 768 }, "outlook", async (c) => {
+      await guardRoute(c, (u) => new URL(u).pathname === "/api/health", async (r) => {
+        const res = await r.fetch();
+        let j = {};
+        try { j = await res.json(); } catch { /* keep {} */ }
+        await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...j, edition: "personal" }) });
+      });
+      await guardRoute(c, (u) => new URL(u).pathname === "/api/layout/outlook", async (r, req) => {
+        if (req.method() === "GET") return r.fulfill({ status: 200, contentType: "application/json", body: "null" });
+        let body = null;
+        try { body = req.postDataJSON(); } catch { body = null; }
+        stub.layoutPuts.push({ method: req.method(), body, at: Date.now() });
+        return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+      });
+      await guardRoute(c, (u) => new URL(u).pathname.startsWith("/api/workspace/boards"), async (r, req) => {
+        const cur = stub.stored ?? { ...board0, version: stub.version };
+        if (req.method() === "GET") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ boards: [cur], limits: {} }) });
+        let body = {};
+        try { body = req.postDataJSON() || {}; } catch { body = {}; }
+        stub.boardPuts.push({ version: body.version, keys: (body.panels || []).map((x) => x.key), at: Date.now(), status: 0 });
+        if (stub.boardPuts.length === 1) {
+          stub.version = 5;
+          return r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "version_conflict", message: "This board was changed on another device.", board: { ...board0, version: 5 } }) });
+        }
+        if (body.version !== stub.version) return r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "version_conflict", message: "This board was changed on another device.", board: cur }) });
+        stub.version += 1;
+        stub.boardPuts[stub.boardPuts.length - 1].status = 200;
+        stub.stored = { ...body, id: "preset-gex-sniper", version: stub.version, updatedAt: Date.now() };
+        return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ board: stub.stored }) });
+      });
+    });
+    ctx = o.ctx;
+    const p = o.p;
+    await w2Click(p, "widgets-toggle-outlook");
+    stub.clickAt = Date.now();
+    await w2Click(p, "widget-collapse-outlook-windows");
+    const savingSeen = (await w2State(p, "outlook")).save;
+    await p.waitForFunction(() => document.querySelector('[data-testid="widgets-save-outlook"]')?.textContent?.trim() === "saved", null, { timeout: 10000 }).catch(() => {});
+    const savedText = (await w2State(p, "outlook")).save;
+    const put = stub.layoutPuts.find((x) => x.method === "PUT");
+    const waited = put ? put.at - stub.clickAt : null;
+    const layoutOk = !!put && Array.isArray(put.body?.collapsed) && put.body.collapsed.includes("outlook-windows") && put.body.order?.length === 5 && waited >= 600 && savedText === "saved" && savingSeen === "saving";
+    // The board: refused once (409), said in words, read again; the second try names the new version and lands.
+    await w2Click(p, "widget-board-outlook-chart");
+    await p.locator('[data-testid="widget-board-pick-preset-gex-sniper"]').waitFor({ timeout: 15000 });
+    await w2Click(p, "widget-board-pick-preset-gex-sniper");
+    const res = p.locator('[data-testid="widget-board-result-outlook-chart"]');
+    await res.waitFor({ timeout: 10000 });
+    const first = { ok: await res.getAttribute("data-ok"), text: ((await res.textContent()) || "").replace(/\s+/g, " ").trim() };
+    await p.waitForTimeout(1500);
+    await w2Click(p, "widget-board-pick-preset-gex-sniper");
+    await p.waitForFunction(() => document.querySelector('[data-testid="widget-board-result-outlook-chart"]')?.getAttribute("data-ok") === "1", null, { timeout: 10000 }).catch(() => {});
+    const second = { ok: await res.getAttribute("data-ok"), text: ((await res.textContent()) || "").replace(/\s+/g, " ").trim() };
+    await w2Click(p, "widget-board-open");
+    await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+    const ws = await p.evaluate(() => ({ board: document.querySelector('[data-testid="ws-root"]')?.getAttribute("data-board-id") ?? null, has: document.querySelectorAll('[data-testid="ws-panel"][data-panel-key="outlook-chart"]').length }));
+    const versions = stub.boardPuts.map((x) => x.version);
+    const boardOk = first.ok === "0" && /changed on another device/.test(first.text) && second.ok === "1" && /Saved/.test(second.text) && versions[0] === 4 && versions[1] === 5 && stub.boardPuts.every((x) => x.keys.includes("outlook-chart")) && ws.board === "preset-gex-sniper" && ws.has >= 1;
+    const ok = layoutOk && boardOk;
+    w2Rows.saving = { savingSeen, savedText, waited, put, first, second, versions, ws, ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: layout "${savingSeen}" then "${savedText}", PUT ${waited ?? "none"} ms after the click with collapsed ${JSON.stringify(put?.body?.collapsed ?? null)}; board saves named versions ${JSON.stringify(versions.slice(0, 2))}: first "${first.text}", then "${second.text}"; the Workspace opened on ${ws.board} with ${ws.has} outlook-chart panel(s)`);
+    if (!ok) failed = true;
+    // Leaving the Workspace less than 800 ms after a change (review of #372): the change is sent on the way out, not
+    // dropped with its timer. A keyboard move on the board, then straight to the Outlook tab.
+    const before = stub.boardPuts.length;
+    const handle = p.locator('[data-testid^="ws-panel-handle-"]').first();
+    await handle.focus();
+    await p.keyboard.press("Enter"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter");
+    const movedAt = Date.now();
+    await gotoTab(p, "outlook");
+    const leftAt = Date.now();
+    await p.waitForFunction(() => !!document.querySelector('[data-testid="widgets-outlook"]'), null, { timeout: 15000 }).catch(() => {});
+    for (let k = 0; k < 20 && stub.boardPuts.length === before; k++) await p.waitForTimeout(250);
+    const sent = stub.boardPuts.slice(before);
+    const okLeave = sent.length >= 1 && sent[0].status === 200 && sent[0].version === stub.version - 1 && leftAt - movedAt < STACK_LEAVE_MS && sent[0].keys.includes("outlook-chart");
+    w2Rows.leave = { switchedAfterMs: leftAt - movedAt, sent };
+    console.log(`${okLeave ? "PASS" : "FAIL"} customize workspace change kept on a tab switch at 1024px: left the Workspace ${leftAt - movedAt} ms after a move; ${sent.length} save(s) sent after leaving${sent[0] ? ` (version ${sent[0].version}, answered ${sent[0].status}, ${sent[0].at - leftAt} ms after the switch)` : ""}`);
+    if (!okLeave) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+// The saved layout not read (the request fails): the stack shows its defaults, Customize stays off (a change built on
+// the defaults would overwrite the layout saved on another device), and a line says so with a 44 px Try again.
+if (PARTS.has("W2")) {
+  const label = "customize layout not loaded at 390px";
+  let ctx;
+  try {
+    const o = await w2Open({ width: 390, height: 844 }, "regime", async (c) => {
+      await guardRoute(c, (u) => new URL(u).pathname === "/api/layout/regime", (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "layout read failed (fixture)" }) }));
+    });
+    ctx = o.ctx;
+    const p = o.p;
+    await p.locator('[data-testid="widgets-read-regime"]').waitFor({ timeout: 30000 }).catch(() => {});
+    const m = await p.evaluate(() => {
+      const line = document.querySelector('[data-testid="widgets-read-regime"]');
+      const btn = document.querySelector('[data-testid="widgets-read-retry-regime"]');
+      const tog = document.querySelector('[data-testid="widgets-toggle-regime"]');
+      const r = btn ? btn.getBoundingClientRect() : null;
+      const order = Array.from(document.querySelectorAll('[data-testid="widgets-regime"] [data-widget]')).map((el) => el.getAttribute("data-widget"));
+      return { text: line ? line.textContent.replace(/\s+/g, " ").trim() : null, btn: r ? [Math.round(r.width), Math.round(r.height)] : null, disabled: !!tog && tog.disabled, order, overflowX: document.documentElement.scrollWidth - innerWidth };
+    });
+    await p.locator('[data-testid="widgets-toggle-regime"]').click({ timeout: 1500, force: true }).catch(() => {});
+    await p.waitForTimeout(400);
+    const editing = await p.evaluate(() => document.querySelector('[data-testid="widgets-regime"]')?.getAttribute("data-editing") === "1");
+    await shoot(p, p.locator('[data-testid="widgets-toolbar-regime"]').first().locator("xpath=.."), `${OUT}/33-customize-regime-390-not-loaded.png`).catch(() => {});
+    const ok = !!m.text && /Layout not loaded, retrying/.test(m.text) && !!m.btn && m.btn[0] >= 44 && m.btn[1] >= 44 && m.disabled && !editing && m.order.join(",") === W2_TABS.regime.defaults.join(",") && !WS_BANNED.test(m.text) && m.overflowX <= 0;
+    w2Rows.notLoaded = { ...m, editing, ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: "${m.text}" (${wordCount(m.text || "")} words), Try again ${m.btn ? m.btn.join("x") : "missing"}, Customize off ${m.disabled} (a tap opened it: ${editing}), defaults shown ${m.order.join(",") === W2_TABS.regime.defaults.join(",")}, overflowX ${m.overflowX}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("W2")) writeFileSync(`${OUT}/33-customize.json`, JSON.stringify(w2Rows, null, 1));
 
 // ── Part H, continued: Heatseeker embedded in a Workspace board (HMDI-1), in the session ───────────────────────
 // Two "0DTE Greek map" panels (Heatseeker, embedded) on one board with different tickers: the GEX Sniper preset's

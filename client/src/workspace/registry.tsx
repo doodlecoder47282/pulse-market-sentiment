@@ -2,7 +2,7 @@
 //
 // The one panel registry (docs/HMDI_FRAMEWORK.md section 5.3). Each entry is the shared contract
 // (shared/workspacePanels.ts: key, title, ticker mode, sizes per screen class, priority, tabs) plus a lazy component
-// taking { ticker, instanceId, size }. The Signals and Regime "Customize" stacks (WidgetStack) and the Workspace
+// taking { ticker, instanceId, size }. The Signals, Regime and Outlook "Customize" stacks (WidgetStack) and the Workspace
 // boards both draw from here; there is no second registry.
 //
 // Components are the ones already on main, taking the ticker as a prop where they read one, and the HMDI-2 panels
@@ -47,6 +47,12 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "depth-skew-flow": panel(() => import("@/components/DepthSkewFlow")),
   "odte-tracker": panel(() => import("@/components/LiveOdteTracker")),
   "ml-accuracy": panel(() => import("@/components/models/MLAccuracyCard")),
+  // The Outlook tab's cards (HMDI-3): each brings the tab's shared reads when drawn off the tab.
+  "outlook-header": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookHeaderCard"),
+  "outlook-chart": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookChartCard"),
+  "outlook-levels": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookLevelsCard"),
+  "outlook-expiries": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookExpiriesCard"),
+  "outlook-windows": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookWindowsCard"),
   "price-chart": panel(() => import("./panels/PriceChartPanel"), (p) => ({ ...p })),
   "gex-heatmap": panel(() => import("@/components/TickerHeatmapCard"), sym),
   "greek-map": panel(() => import("@/components/Heatseeker"), (p) => ({ symbol: p.ticker ?? "$SPX", embedded: true })),

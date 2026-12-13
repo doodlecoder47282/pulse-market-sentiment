@@ -100,7 +100,7 @@ test("the stretch ahead is cut into this week, the next two weeks, then month pi
   const flat = [{ oiShare: 0.01 }, { oiShare: 0.012 }, { oiShare: 0.011 }];
   assert.deepEqual(mainExpiryRows(flat), [flat[0], flat[1]]);
   // The partial strike read is still said, and only then.
-  const tsx = readFileSync("client/src/components/Outlook.tsx", "utf8");
+  const tsx = ["Outlook.tsx", "outlook/outlookData.tsx", "outlook/OutlookCards.tsx"].map((f) => readFileSync(`client/src/components/${f}`, "utf8")).join("\n");
   assert.match(tsx, /chainCoverage && !audit\.data\.audit\.chainCoverage\.complete \? " \(the strike range read is not complete/);
   assert.match(tsx, /windows\.some\(\(w\) => w\.range\) &&/);
   assert.deepEqual(mainExpiryRows([{ oiShare: null }, { oiShare: null }]).length, 2, "no open interest read: nothing to rank by");
@@ -192,14 +192,14 @@ test("wiring: the chain audit carries the per-expiry rows", () => {
 });
 
 test("wiring: the page reads four existing endpoints, shares the audit and board reads, and never shows a failed read as an empty one", () => {
-  const ui = readFileSync("client/src/components/Outlook.tsx", "utf8");
+  const ui = ["Outlook.tsx", "outlook/outlookData.tsx", "outlook/OutlookCards.tsx"].map((f) => readFileSync(`client/src/components/${f}`, "utf8")).join("\n");
   for (const k of ['queryKey: ["/api/chain-audit", SYMBOL]', 'queryKey: ["/api/desk/board"]', 'queryKey: ["/api/vol-calendar"]', 'queryKey: ["/api/jpm-collar"]']) assert.ok(ui.includes(k), k);
   assert.ok(ui.includes("&dte=60"), "the same request the Chain Audit panel makes, so they share one read");
   assert.match(ui, /enabled: active/);
   assert.match(ui, /This is not a list of no expiries\./);
   assert.match(ui, /This is not a calendar with nothing on it\./);
   assert.match(ui, /its levels are missing from this list/);
-  assert.match(ui, /data-answer-tab="outlook" data-ready=\{settled \? "1" : "0"\}/, "the layout audit waits for this line on every tab");
+  assert.match(ui, /data-answer-tab=\{d\.onTab \? "outlook" : undefined\} data-ready=\{settled \? "1" : "0"\}/, "the layout audit waits for this line on every tab");
   assert.match(ui, /boardOutlookLevels\(\{ all: spx\.levels, withoutOptions: cases\?\.levelsWithoutOptions \?\? null, optionsState: cases\?\.optionsState \?\? null/);
   assert.match(ui, /lastSession=\{audit\.data\?\.chainLastSession \?\? null\}/);
   assert.match(ui, /data-testid="outlook-oi-note"/);
@@ -210,7 +210,7 @@ test("wiring: the page reads four existing endpoints, shares the audit and board
   assert.doesNotMatch(ui, /<text /, "labels are ordinary text over the drawing, so they keep their size on a phone");
   const dash = readFileSync("client/src/pages/dashboard.tsx", "utf8");
   assert.match(dash, /<TabsTrigger value="outlook" data-testid="tab-outlook"/);
-  assert.match(dash, /<Outlook active=\{activeTab === "outlook"\} \/>/);
+  assert.match(dash, /<Outlook active=\{activeTab === "outlook"\} onCustomizingChange=\{setWsArranging\} \/>/);
   assert.match(dash, /\{ key: "outlook", label: "Outlook" \},/);
   assert.match(readFileSync("tests/ux/ux-audit.mjs", "utf8"), /const tabs = \["signals", "outlook", "chart",/);
 });

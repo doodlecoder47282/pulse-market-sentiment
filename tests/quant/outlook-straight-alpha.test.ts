@@ -14,6 +14,8 @@ import { plainLevelName } from "../../shared/plainLevelName";
 import { wordCount } from "../../shared/aiContext";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+// Outlook split into registered cards (HMDI-3): the tab, its one data module and its cards, read as one source.
+const outlookSrc = () => ["Outlook.tsx", "outlook/outlookData.tsx", "outlook/OutlookCards.tsx"].map((f) => read(`client/src/components/${f}`)).join("\n");
 const ev = (date: string, label: string, type: string): OutlookEvent => ({ date, label, type });
 const c = (expiry: string, dte: number, side: "call" | "put", strike: number, oi: number, iv: number) => ({ expiry, dte, tYears: dte / 365, side, strike, oi, iv });
 
@@ -76,10 +78,15 @@ test("the compact forms are short, and none says buy, sell, take or will", () =>
 });
 
 test("wiring: every Outlook card is marked, has one Details and registers its context; Copy for AI on the tab", () => {
-  const o = read("client/src/components/Outlook.tsx");
-  assert.match(o, /<AiContextProvider tab="Outlook" expected=\{OUTLOOK_AI_EXPECTED\}>/);
-  assert.equal(o.split("<AiContextButton ").length - 1, 1, "one Copy for AI button");
-  assert.match(o, /<AiContextButton testId="ai-context-copy-outlook" \/>/);
+  const o = outlookSrc();
+  // The expected cards, each said "hidden" or "collapsed" when Customize (HMDI-3) took it off the screen.
+  assert.match(o, /<AiContextProvider tab="Outlook" expected=\{expected\}>/);
+  assert.match(o, /const expected = useMemo\(\(\) => OUTLOOK_AI_EXPECTED\.map\(/);
+  // One Copy for AI drawn at a time: in the header card on the tab, or in the stack's toolbar while the header is hidden
+  // or collapsed.
+  assert.equal(o.split("<AiContextButton ").length - 1, 2, "the header's button and the toolbar's, never both");
+  assert.match(o, /\{d\.onTab && <AiContextButton testId="ai-context-copy-outlook" \/>\}/);
+  assert.match(o, /lead=\{headerShown \? undefined : <AiContextButton testId="ai-context-copy-outlook" \/>\}/);
   for (const id of ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"]) {
     assert.match(o, new RegExp(`data-card="${id}"`), `${id} marked for the phone scan`);
     assert.equal(o.split(`<CardDetails id="${id}"`).length - 1, 1, `${id}: one Details`);
@@ -93,7 +100,7 @@ test("wiring: every Outlook card is marked, has one Details and registers its co
 });
 
 test("moved, not deleted: the subtitle, legend, list, table, notes and window lines are in the Details; states stay as chips", () => {
-  const o = read("client/src/components/Outlook.tsx");
+  const o = outlookSrc();
   for (const s of [
     "Mapped levels, option expiries, the range option prices imply and scheduled events, from now to the last expiry read. Not a forecast.",
     "range option prices imply (one standard deviation; not a forecast)",
@@ -138,7 +145,7 @@ test("moved, not deleted: the subtitle, legend, list, table, notes and window li
 });
 
 test("the expiry table scrolls sideways inside its own box at 390 px (the implied-move column was cut off)", () => {
-  const o = read("client/src/components/Outlook.tsx");
+  const o = outlookSrc();
   // A grid item is as wide as its widest content unless told otherwise: both cards in the row take min-w-0.
   assert.match(o, /<div className=\{`\$\{CARD\} min-w-0`\} data-testid="outlook-levels"/);
   assert.match(o, /<div className=\{`\$\{CARD\} min-w-0`\} data-testid="outlook-expiries"/);
@@ -203,7 +210,7 @@ test("review of #353: the worst real level names keep the picture's card and its
 
 test("review of #353: the calendar read in part, the range's own date, the collar and strike-range chips, full dates", () => {
   // The picture's chip is the calendar's own state when no event is named: in part is never folded into none.
-  const o = read("client/src/components/Outlook.tsx");
+  const o = outlookSrc();
   assert.match(o, /const chartEventsChip = nextChip \? null : eventsChip;/);
   assert.match(o, /className=\{cal\.isError \|\| calWarnings\.length \? CHIP_WARN : CHIP_QUIET\} data-testid="outlook-chart-events-state"/);
   assert.match(o, /data-testid="outlook-collar-chip"[^>]*>collar not on file</);

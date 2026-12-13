@@ -108,7 +108,7 @@ test("wiring: every Regime card is marked, has one Details and registers its con
   assert.match(tab, /lead=\{<AiContextButton testId="ai-context-copy-regime" \/>\}/);
   assert.match(tab, /className="bc-regime space-y-6"/);
   for (const id of ["regime-read", "regime-canary", "regime-thermal", "order-flow", "regime-sections"]) assert.match(d, new RegExp(`\\{ id: "${id}", title: `), id);
-  assert.match(read("client/src/components/WidgetStack.tsx"), /\{lead \? <div className="mr-auto">\{lead\}<\/div> : null\}/);
+  assert.match(read("client/src/components/WidgetStack.tsx"), /\{lead \? <div className="mr-auto" data-widgets-lead="">\{lead\}<\/div> : null\}/);
 
   const p = read("client/src/components/RegimePanel.tsx");
   assert.match(p, /data-testid="card-masthead" data-card="regime-read"/);

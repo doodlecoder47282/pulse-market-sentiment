@@ -65,6 +65,9 @@ const MIN_PX: Record<string, number> = {
   "pc-flow": 280, "flow-alerts": 240, "off-exchange": 220, "game-plan": 280, mag7: 200, "thermal-heatmap": 300,
   "regime-panel": 320, "order-flow": 240, "depth-skew-flow": 240, "odte-tracker": 240, "tracked-signals": 240,
   "ml-accuracy": 220, canary: 140,
+  // The Outlook cards: the header's two chip rows; the picture (300 px) with its sentence and title; a list card's
+  // chips and its Details line.
+  "outlook-header": 150, "outlook-chart": 440, "outlook-levels": 200, "outlook-expiries": 200, "outlook-windows": 160,
   // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
   // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
   "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
@@ -83,6 +86,13 @@ export const PANELS: readonly PanelMeta[] = [
   P("depth-skew-flow", "Depth \u00b7 Skew \u00b7 Flow", "market", false, [4, 6], [6, 10], 12, 25, ["heatseeker"], "Heatseeker", "book depth, skew and flow"),
   P("odte-tracker", "Live 0DTE tracker", "market", false, [4, 6], [6, 10], 12, 45, ["heatseeker"], "Heatseeker", "same-day contracts as they trade"),
   P("ml-accuracy", "ML Scorecard", "market", false, [4, 5], [6, 8], 10, 20, ["models"], "Models", "the model's graded record"),
+  // The Outlook tab's cards (HMDI-3): split from the one Outlook component, ids unchanged (the card ids on the tab).
+  // They read the S&P 500 index ($SPX) on its own, not the board ticker ("market"), through the shared queries.
+  P("outlook-header", "Outlook header", "market", false, [4, 4], [12, 4], 5, 45, ["outlook"], "Outlook", "the S&P 500 price and the chain's state"),
+  P("outlook-chart", "Price and time", "market", false, [6, 10], [12, 11], 18, 50, ["outlook"], "Outlook", "implied range to each expiry, nearest levels"),
+  P("outlook-levels", "Every mapped level", "market", false, [4, 5], [6, 8], 8, 35, ["outlook"], "Outlook", "every mapped level, highest first"),
+  P("outlook-expiries", "Option expiries ahead", "market", false, [4, 5], [6, 8], 8, 35, ["outlook"], "Outlook", "each expiry's open interest and max pain"),
+  P("outlook-windows", "Windows ahead", "market", false, [4, 4], [12, 6], 8, 30, ["outlook"], "Outlook", "dated windows with events and ranges"),
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
@@ -356,19 +366,26 @@ export function newPanelId(board: Pick<Board, "panels">, key: string): string {
 /** Keys a fixed tab's Customize stack may hold: the registry panels offered on a fixed tab. */
 export const STACK_KEYS: readonly string[] = PANELS.filter((p) => p.tabs.length > 0).map((p) => p.key);
 
-export type LayoutCheck = { ok: true; layout: { order: string[]; hidden: string[] } } | { ok: false; error: string };
+export type LayoutCheck = { ok: true; layout: { order: string[]; hidden: string[]; collapsed: string[] } } | { ok: false; error: string };
 
-/** The PUT /api/layout/:tab body: a known tab, and order and hidden lists of stack keys (each at most once). */
+/**
+ * The PUT /api/layout/:tab body: a known tab, and order, hidden and collapsed lists of stack keys (each at most once).
+ * `collapsed` (cards drawn as their header only) is optional, for a client from before it existed; a collapsed key
+ * must also be in the order (a hidden card is not drawn at all), and any other is left out.
+ */
 export function checkWidgetLayout(tab: unknown, body: unknown): LayoutCheck {
   if (!isTabKey(tab)) return { ok: false, error: "unknown tab" };
-  const b = (body && typeof body === "object" ? body : {}) as { order?: unknown; hidden?: unknown };
+  const b = (body && typeof body === "object" ? body : {}) as { order?: unknown; hidden?: unknown; collapsed?: unknown };
   if (!Array.isArray(b.order)) return { ok: false, error: "order must be a list of widget keys" };
   if (b.hidden != null && !Array.isArray(b.hidden)) return { ok: false, error: "hidden must be a list of widget keys" };
+  if (b.collapsed != null && !Array.isArray(b.collapsed)) return { ok: false, error: "collapsed must be a list of widget keys" };
   const hidden = (b.hidden ?? []) as unknown[];
-  if (b.order.length > MAX_PANELS || hidden.length > MAX_PANELS) return { ok: false, error: `at most ${MAX_PANELS} widgets` };
-  const all = [...b.order, ...hidden];
+  const collapsed = (b.collapsed ?? []) as unknown[];
+  if (b.order.length > MAX_PANELS || hidden.length > MAX_PANELS || collapsed.length > MAX_PANELS) return { ok: false, error: `at most ${MAX_PANELS} widgets` };
+  const all = [...b.order, ...hidden, ...collapsed];
   const bad = all.find((k) => typeof k !== "string" || !STACK_KEYS.includes(k));
   if (bad !== undefined) return { ok: false, error: `unknown widget ${JSON.stringify(String(bad)).slice(0, 50)}` };
   const uniq = (xs: unknown[]) => [...new Set(xs as string[])];
-  return { ok: true, layout: { order: uniq(b.order), hidden: uniq(hidden).filter((k) => !(b.order as string[]).includes(k)) } };
+  const order = uniq(b.order);
+  return { ok: true, layout: { order, hidden: uniq(hidden).filter((k) => !order.includes(k)), collapsed: uniq(collapsed).filter((k) => order.includes(k)) } };
 }
