@@ -129,7 +129,14 @@ function footnoteIds(n: XNode): string[] {
   walk(n);
   return [...new Set(out)];
 }
-const isoDate = (s: string | null): string | null => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null);
+/** "YYYY-MM-DD" when the text starts with a calendar date that exists (no Feb 30, no month 13); null otherwise. */
+const isoDate = (s: string | null): string | null => {
+  const m = s ? /^(\d{4})-(\d{2})-(\d{2})/.exec(s) : null;
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) return null;
+  return m[0];
+};
 
 // ── Form 4 ─────────────────────────────────────────────────────────────────
 
@@ -389,22 +396,50 @@ const secKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
 
 /**
  * Shares of one security the filer owns after everything in the filing, over every ownership line in Table I: each
- * line (direct, or indirect by its nature) counts its last row's owned-after, traded lines and holding-only lines
- * alike. Null when any line does not state it, or the document's holding lines were not read: then the full holding
- * is not known and no % of holdings is said.
+ * traded line (direct, or indirect by its nature) counts its last row's owned-after, and every holding-only row counts
+ * as its own line (two separate "By Trust" holdings are two lines, summed). Null when any line does not state it, or
+ * the document's holding lines were not read: then the full holding is not known and no % of holdings is said.
  */
-export function filingHoldingAfter(doc: Form4Doc, security: string): number | null {
+export function filingHoldingAfter(doc: Pick<Form4Doc, "holdings" | "nonDerivative">, security: string): number | null {
   if (!Array.isArray(doc.holdings)) return null;
   const want = secKey(security);
+  let total = 0, any = false;
+  for (const h of doc.holdings) {
+    if (secKey(h.security) !== want) continue;
+    if (h.ownedAfter == null || !Number.isFinite(h.ownedAfter)) return null;
+    total += h.ownedAfter; any = true;
+  }
+  // Transaction rows in filing order: the last row of a line wins.
   const lines = new Map<string, number | null>();
   const line = (direct: string | null, nature: string | null) => `${direct ?? "?"}|${(nature ?? "").toLowerCase().trim()}`;
-  for (const h of doc.holdings) if (secKey(h.security) === want) lines.set(line(h.direct, h.nature), h.ownedAfter);
-  // Transaction rows in filing order: the last row of a line wins.
   for (const r of doc.nonDerivative) if (secKey(r.security) === want) lines.set(line(r.direct, r.nature), r.ownedAfter);
-  if (!lines.size) return null;
-  let total = 0;
-  for (const v of lines.values()) { if (v == null || !Number.isFinite(v)) return null; total += v; }
-  return total;
+  for (const v of lines.values()) { if (v == null || !Number.isFinite(v)) return null; total += v; any = true; }
+  return any ? total : null;
+}
+
+/**
+ * The full holding after each Table I transaction row (by index): the filing-end total of that row's security minus
+ * the signed shares of every later row of the same security (acquired +, disposed -). A filing that reports trades on
+ * several days then gives each day its own holding. Null for a row when the total is not known or a later row of that
+ * security states no shares or no acquired/disposed code.
+ */
+export function rowHoldingsAfter(doc: Pick<Form4Doc, "holdings" | "nonDerivative">): Array<number | null> {
+  const rows = doc.nonDerivative;
+  const end = new Map<string, number | null>();
+  return rows.map((r, i) => {
+    const k = secKey(r.security);
+    if (!end.has(k)) end.set(k, filingHoldingAfter(doc, r.security));
+    const total = end.get(k);
+    if (total == null) return null;
+    let later = 0;
+    for (let j = i + 1; j < rows.length; j++) {
+      const x = rows[j];
+      if (secKey(x.security) !== k) continue;
+      if (x.shares == null || !Number.isFinite(x.shares) || (x.acqDisp !== "A" && x.acqDisp !== "D")) return null;
+      later += x.acqDisp === "A" ? x.shares : -x.shares;
+    }
+    return total - later;
+  });
 }
 
 export interface ParsedFiling { entry: Form4Entry; doc: Form4Doc }
@@ -456,13 +491,14 @@ export function buildRows(cik: string, filings: ParsedFiling[], windowStart: str
     const am = amendOf.get(f.entry.accession);
     const amends = f.doc.documentType === "4/A" ? { accession: am?.original?.entry.accession ?? null, filedDate: am?.original?.entry.filedDate ?? f.doc.dateOfOriginalSubmission } : null;
     let used = false;
+    const heldAfter = rowHoldingsAfter(f.doc);
     f.doc.nonDerivative.forEach((r, i) => {
       const date = r.date ?? f.doc.periodOfReport;
       if (!date || date < windowStart) return;
       used = true;
       trades.push({
         key: `${f.entry.accession}#${i}`, accession: f.entry.accession, formType: f.doc.documentType as "4" | "4/A", amends,
-        filedDate: f.entry.filedDate, acceptedAt: f.entry.acceptedAt ?? null, tradeDate: date, owner, ownerCik: f.doc.owners[0]?.cik ?? null, role, tenPct, isDirector, isOfficer, holdingAfter: filingHoldingAfter(f.doc, r.security),
+        filedDate: f.entry.filedDate, acceptedAt: f.entry.acceptedAt ?? null, tradeDate: date, owner, ownerCik: f.doc.owners[0]?.cik ?? null, role, tenPct, isDirector, isOfficer, holdingAfter: heldAfter[i],
         security: r.security, code: r.code, codeLabel: codeLabel(r.code), acqDisp: r.acqDisp,
         shares: r.shares, price: r.price, value: tradeValue(r.shares, r.price), ownedAfter: r.ownedAfter,
         direct: r.direct, nature: r.nature, plan10b51: f.doc.plan10b51, footnoteIds: r.footnoteIds, url,

@@ -73,7 +73,7 @@ export interface InsiderTrade {
   /** The filing's relationship flags (reportingOwnerRelationship): any reporting owner a director, an officer. */
   isDirector?: boolean;
   isOfficer?: boolean;
-  /** Shares of this security owned after the whole filing, over every ownership line in Table I; null when not known. */
+  /** Shares of this security owned after this row, over every ownership line in Table I (the filing-end total less later rows); null when not known. */
   holdingAfter?: number | null;
   security: string;
   code: string;

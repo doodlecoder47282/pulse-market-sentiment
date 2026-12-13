@@ -18,7 +18,8 @@ has a name and is written out in the card's Details. A trade is one filing's row
 - `P_ALWAYS`: every open-market purchase (code P) is notable. Tags: "officer purchase" (CEO, CFO, COO, President,
   Chair; not Vice President or Vice Chair) or "director purchase"; `P_CLUSTER` "cluster" (3 or more different insiders
   with purchases at most 30 calendar days apart); `P_ADDS_PCT_MIN` "adds X% to holdings" (at least 10% of the shares
-  owned before: the filer's full holding after the filing over every ownership line in Table I, traded or not, minus
+  owned before: the filer's full holding after the trade over every ownership line in Table I, traded or not (the
+  filing-end total less the filing's later rows, so a filing with trades on several days gives each its own), minus
   the shares purchased; no % and no "first holding" when the full holding is not known);
   `P_FIRST_LOOKBACK_MONTHS` "first purchase in N months" (no other purchase by the insider in the 12 months before,
   N the months the filings read reach back, at least 3); `P_VALUE_TAG_MIN_USD` "$X" from $100K.

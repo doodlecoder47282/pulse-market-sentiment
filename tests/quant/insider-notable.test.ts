@@ -16,7 +16,7 @@ import {
 } from "../../server/insiderSummaryAi";
 import { withSummary } from "../../server/insiderRoute";
 import { FIXTURE_TODAY_MS, readSample } from "../../server/insiderSample";
-import { digestSubmissions, buildRows, parseForm4 } from "../../server/secForm4";
+import { digestSubmissions, buildRows, filingHoldingAfter, parseForm4, rowHoldingsAfter } from "../../server/secForm4";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -683,4 +683,49 @@ test("dates and keys: labels add the year outside the current one; clusters coun
   assert.equal(parseAcceptance("2026-04-31T10:00:00Z"), null);
   assert.equal(parseAcceptance("2024-02-29T10:00:00Z"), "2024-02-29T10:00:00");
   assert.equal(parseAcceptance("2026-02-29T10:00:00Z"), null);
+});
+
+test("holdings, per row: a filing with trades on several days gives each its own holding before; holding-only lines are summed", () => {
+  const tx = (d: string, code: string, sh: number, after: number, ad = "D") => `<nonDerivativeTransaction><securityTitle><value>Common Stock</value></securityTitle><transactionDate><value>${d}</value></transactionDate>
+    <transactionCoding><transactionFormType>4</transactionFormType><transactionCode>${code}</transactionCode><equitySwapInvolved>0</equitySwapInvolved></transactionCoding>
+    <transactionAmounts><transactionShares><value>${sh}</value></transactionShares><transactionPricePerShare><value>10</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>${ad}</value></transactionAcquiredDisposedCode></transactionAmounts>
+    <postTransactionAmounts><sharesOwnedFollowingTransaction><value>${after}</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+    <ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature></nonDerivativeTransaction>`;
+  const xml = (rows: string) => `<?xml version="1.0"?><ownershipDocument><schemaVersion>X0508</schemaVersion><documentType>4</documentType><periodOfReport>2026-11-02</periodOfReport>
+    <issuer><issuerCik>9999999999</issuerCik><issuerName>Sample</issuerName><issuerTradingSymbol>SMPL</issuerTradingSymbol></issuer>
+    <reportingOwner><reportingOwnerId><rptOwnerCik>9999900099</rptOwnerCik><rptOwnerName>Doe Jane</rptOwnerName></reportingOwnerId>
+    <reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>0</isTenPercentOwner><isOther>0</isOther></reportingOwnerRelationship></reportingOwner>
+    <aff10b5One>0</aff10b5One><nonDerivativeTable>${rows}</nonDerivativeTable><derivativeTable/></ownershipDocument>`;
+  const entry = { accession: "0009999999-26-000777", form: "4" as const, filedDate: "2026-11-05", reportDate: "2026-11-02", primaryDocument: "f.xml", acceptedAt: null };
+  const notable = (rows: string) => {
+    const r = buildRows("9999999999", [{ entry, doc: parseForm4(xml(rows)) }], "2025-12-12");
+    return notableRead({ trades: r.trades, derivatives: [], windowStart: "2025-12-12" }, "2026");
+  };
+  // Repro 1: 1,800 sold on each of Nov 2, 3 and 4 from 10,000: 18%, 22%, 28% (only Nov 4 reaches 20% with Nov 3).
+  const multi = notable(tx("2026-11-02", "S", 1800, 8200) + tx("2026-11-03", "S", 1800, 6400) + tx("2026-11-04", "S", 1800, 4600));
+  const byDay = Object.fromEntries(multi.trades.map((t) => [t.tradeDate, t]));
+  assert.deepEqual(multi.trades.map((t) => t.tradeDate).sort(), ["2026-11-03", "2026-11-04"], "Nov 2 (18%) is not notable");
+  assert.equal(byDay["2026-11-03"].holdingsBefore, 8200);
+  assert.equal(Math.round(byDay["2026-11-03"].pctOfHoldings!), 22);
+  assert.equal(byDay["2026-11-04"].holdingsBefore, 6400);
+  assert.equal(Math.round(byDay["2026-11-04"].pctOfHoldings!), 28);
+  const all = buildRows("9999999999", [{ entry, doc: parseForm4(xml(tx("2026-11-02", "S", 1800, 8200) + tx("2026-11-03", "S", 1800, 6400) + tx("2026-11-04", "S", 1800, 4600))) }], "2025-12-12");
+  assert.deepEqual(all.trades.map((t) => [t.tradeDate, t.holdingAfter]).sort(), [["2026-11-02", 8200], ["2026-11-03", 6400], ["2026-11-04", 4600]]);
+  // Repro 2: 1,000 purchased from 10,000, then 9,000 sold: the purchase adds 10%, not 100%, and is no "first holding".
+  const ps = notable(tx("2026-11-02", "P", 1000, 11000, "A") + tx("2026-11-02", "S", 9000, 2000));
+  const p = ps.trades.find((t) => t.code === "P")!;
+  assert.equal(p.holdingsBefore, 10_000);
+  assert.ok(p.tags.includes("adds 10% to holdings") && !p.tags.includes("first holding"), p.tags.join());
+  const sale = ps.trades.find((t) => t.code === "S")!;
+  assert.equal(sale.holdingsBefore, 11_000);
+  // Two separate "By Trust" holdings are two lines: 1,000 + 50,000 + 70,000.
+  const doc = { holdings: [{ security: "Common Stock", ownedAfter: 50_000, direct: "I" as const, nature: "By Trust" }, { security: "Common Stock", ownedAfter: 70_000, direct: "I" as const, nature: "By Trust" }], nonDerivative: [{ security: "Common Stock", date: "2026-11-02", code: "S", swap: false, shares: 10, price: 1, acqDisp: "D" as const, ownedAfter: 1000, direct: "D" as const, nature: null, footnoteIds: [] }] };
+  assert.equal(filingHoldingAfter(doc, "Common Stock"), 121_000);
+  // A later row without its acquired/disposed code: the earlier rows' holding is not known.
+  assert.deepEqual(rowHoldingsAfter({ holdings: [], nonDerivative: [{ ...doc.nonDerivative[0], ownedAfter: 900 }, { ...doc.nonDerivative[0], acqDisp: null, ownedAfter: 890 }] }), [null, 890]);
+});
+
+test("transaction dates: an impossible date is not read as one", () => {
+  const d = parseForm4(readFileSync(path.resolve("server/fixtures/sec/form4-000999999926000012.xml"), "utf8").replace("<transactionDate><value>2026-02-13", "<transactionDate><value>2026-02-30"));
+  assert.equal(d.nonDerivative[0].date, null);
 });

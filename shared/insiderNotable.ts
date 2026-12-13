@@ -186,17 +186,21 @@ interface Group {
 
 /**
  * Shares owned before a trade (one filing's same-code rows on one day): the filer's full holding of the security
- * after the filing, over every ownership line in Table I, traded or not (server/secForm4.ts filingHoldingAfter), minus
- * the shares purchased or plus the shares sold. Null when the full holding is not known (a line without its
- * owned-after, or a reply without it): then no % of holdings and no "first holding" is said.
+ * after the trade's last row (server/secForm4.ts rowHoldingsAfter: the filing-end total over every ownership line in
+ * Table I, less every later row of the filing), minus the shares purchased or plus the shares sold. Null when the
+ * full holding is not known (a line without its owned-after, or a reply without it): then no % of holdings and no
+ * "first holding" is said.
  */
 export function holdingsBefore(rows: InsiderTrade[], code: "P" | "S"): number | null {
-  const after = rows[0]?.holdingAfter;
-  if (after == null || !Number.isFinite(after) || rows.some((t) => t.holdingAfter !== after)) return null;
+  const last = [...rows].sort((a, b) => rowIndex(a) - rowIndex(b)).pop();
+  const after = last?.holdingAfter;
+  if (after == null || !Number.isFinite(after)) return null;
   const sh = rows.reduce((s, t) => s + (t.shares ?? 0), 0);
   const before = code === "P" ? after - sh : after + sh;
   return before < 0 ? null : before;
 }
+
+const rowIndex = (t: InsiderTrade) => Number(/#(\d+)$/.exec(t.key)?.[1] ?? 0);
 
 function groupTrades(trades: InsiderTrade[]): Group[] {
   const by = new Map<string, InsiderTrade[]>();
