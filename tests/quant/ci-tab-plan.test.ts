@@ -301,6 +301,7 @@ test("the phone scan refuses a part it does not know", () => {
   // W3: one line per width for the Chart stack, and the Add to a board, overlays and Copy for AI lines.
   assert.ok(scan.includes("customize chart at ${width}px") && scan.includes("customize chart overlays after collapse at ${width}px") && scan.includes("customize chart add to a board at ${width}px"), "the W3 lines");
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W3,*)"), "the workflow checks the W3 lines");
+  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*)'), "the base build is served for W3");
   for (const l of ["customize chart at ${w}px:", "customize chart overlays after collapse at ${w}px:", "customize chart add to a board at ${w}px:", "customize chart copy for AI at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   assert.ok(wf.includes('for w in 390 1024 1920; do for l in "customize chart at ${w}px:"'), "each width");
   for (const l of ["alerts sheet words at 390px, word budget", "alerts sheet text at 390px:", "alerts sheet layout at 390px:", "alerts picker at 390px:"]) {
