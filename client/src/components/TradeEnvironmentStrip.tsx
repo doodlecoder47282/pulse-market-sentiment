@@ -21,7 +21,7 @@ type EnvDriver = {
   dataState?: "ok" | "unavailable";
 };
 
-type TradeEnv = {
+export type TradeEnv = {
   state: "STAND_DOWN" | "CHOP" | "NORMAL" | "LOADED" | "STRIKE" | "PARTIAL" | "UNAVAILABLE";
   score: number;
   headline: string;
@@ -34,7 +34,8 @@ type TradeEnv = {
   calibration?: { status: string; sessions: number; windows: number; minSessions: number; minWindows: number; note: string };
 };
 
-const STATE_STYLE: Record<TradeEnv["state"], { chip: string; bar: string; label: string }> = {
+// Also read by the phone's folded strip line (ShellFold.tsx), so its chip is the strip's own.
+export const STATE_STYLE: Record<TradeEnv["state"], { chip: string; bar: string; label: string }> = {
   STAND_DOWN: { chip: "bg-slate-800 text-slate-400 border-slate-700", bar: "bg-slate-600", label: "STAND DOWN" },
   CHOP:       { chip: "bg-amber-950/60 text-amber-400 border-amber-900", bar: "bg-amber-500", label: "CHOP" },
   NORMAL:     { chip: "bg-sky-950/60 text-sky-400 border-sky-900", bar: "bg-sky-500", label: "NORMAL" },
@@ -47,7 +48,7 @@ const STATE_STYLE: Record<TradeEnv["state"], { chip: string; bar: string; label:
 // What each state asserts (server/tradeEnvState.ts). STRIKE needs short
 // gamma, expanding range and directional tick volume all observed; a high
 // index without them is LOADED.
-const STATE_MEANING: Record<TradeEnv["state"], string> = {
+export const STATE_MEANING: Record<TradeEnv["state"], string> = {
   STAND_DOWN: "few drivers active",
   CHOP: "long gamma, quiet tick volume, calm vol curve",
   NORMAL: "no unusual combination of drivers",

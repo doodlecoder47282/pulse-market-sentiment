@@ -862,6 +862,10 @@ jobs:
             const tp = await b.newPage({ viewport: { width: 402, height: 874 } });
             await tp.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
             await tp.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+            // On a phone the strips above the tabs are folded into one line (ShellFold.tsx): open it as a reader would.
+            const fold = tp.locator('[data-testid="shell-fold-toggle"]');
+            await fold.waitFor({ timeout: 15000 }).catch(() => {});
+            if (await fold.isVisible().catch(() => false) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click({ timeout: 5000 });
             const tg = tp.locator('[data-testid="macro-tape-details-toggle"]');
             await tg.waitFor({ timeout: 30000 });
             // The tape sits under the header at the top of every tab: measure it there, where a reader meets it.
