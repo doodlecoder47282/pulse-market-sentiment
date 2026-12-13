@@ -421,6 +421,8 @@ export interface OpeningFace {
   flags: string[];
   /** VIX and 10-year, each with its read time; or "not read". */
   context: string[];
+  /** The same context split for the card: the quote row, then its context flags (drawn as quiet chips). */
+  contextRow: { line: string; flags: string[] } | null;
   testing: string;
 }
 
@@ -446,17 +448,23 @@ export function compareLine(pre: LevelsLike | null, now: LevelsLike | null): str
 }
 
 /**
- * VIX and the 10-year on one line, each with its read time: "VIX 17.20 +1.30 · 10-year 4.21% +6 bp · 9:45 AM ET"
- * when both were read in the same minute, else "VIX 17.20 +1.30 9:44 · 10-year 4.21% +6 bp 9:45 AM ET" (each time
+ * VIX and the 10-year on one line, each with its read time: "VIX 17.20 +1.30 · 10Y 4.21% +6 bp · 9:45 AM ET"
+ * when both were read in the same minute, else "VIX 17.20 +1.30 9:44 · 10Y 4.21% -6 bp 9:45 AM ET" (each time
  * written in full when the two differ in AM and PM). The context flags follow: "· wider ranges, rates rising".
  */
 export function contextLine(r: RegimeInputs | null, flags: readonly OpeningFlag[]): string {
-  if (!r) return "VIX and 10-year not read";
+  const p = contextParts(r, flags);
+  return p.flags.length ? `${p.line} · ${p.flags.join(", ")}` : p.line;
+}
+
+/** contextLine in two parts: the quote row, and its context flags (the card draws them as chips). */
+export function contextParts(r: RegimeInputs | null, flags: readonly OpeningFlag[]): { line: string; flags: string[] } {
+  if (!r) return { line: "VIX and 10Y not read", flags: [] };
   const v = r.vix, t = r.tenYear;
   const readV = v.state !== "not_read" && v.value != null, readT = t.state !== "not_read" && t.value != null;
   const old = (q: QuoteInput) => (q.state === "not_current" ? " (not current)" : q.state === "no_time" ? " (time not stated)" : "");
   const vTxt = readV ? `VIX ${v.value!.toFixed(2)}${v.change != null ? ` ${signed(v.change)}` : ""}` : "VIX not read";
-  const tTxt = readT ? `10-year ${t.value!.toFixed(2)}%${t.change != null ? ` ${signed(t.change, 0)} bp` : ""}` : "10-year not read";
+  const tTxt = readT ? `10Y ${t.value!.toFixed(2)}%${t.change != null ? ` ${signed(t.change, 0)} bp` : ""}` : "10Y not read";
   const tv = readV ? v.readAtMs : null, tt = readT ? t.readAtMs : null;
   let body: string;
   if (tv != null && tt != null && etTime(tv) === etTime(tt)) body = `${vTxt}${old(v)} · ${tTxt}${old(t)} · ${etTimeLabel(tv)}`;
@@ -468,8 +476,7 @@ export function contextLine(r: RegimeInputs | null, flags: readonly OpeningFlag[
     const tt2 = tt == null ? "" : ` ${etTimeLabel(tt)}`;
     body = `${vTxt}${vt}${old(v)} · ${tTxt}${tt2}${old(t)}`;
   }
-  const ctx = flags.filter((f) => ["vix-up", "vix-down", "yield-up", "yield-down"].includes(f.id)).map((f) => f.text);
-  return ctx.length ? `${body} · ${ctx.join(", ")}` : body;
+  return { line: body, flags: flags.filter((f) => ["vix-up", "vix-down", "yield-up", "yield-down"].includes(f.id)).map((f) => f.text) };
 }
 
 function testingChip(rec: OpeningRecordSummary | null): string {
@@ -488,6 +495,7 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
   const regime = v.shown?.inputs.regime ?? v.premarket?.inputs.regime ?? null;
   const testing = testingChip(v.record);
   const ctx = contextLine(regime, flags);
+  const ctxRow = contextParts(regime, flags);
   const levelFlagsText = flags.filter((f) => !["vix-up", "vix-down", "yield-up", "yield-down"].includes(f.id)).map((f) => f.text);
   if (v.state === "closed" || v.state === "before") {
     const when = v.state === "closed" ? `Re-read starts 9:35 AM ET ${v.nextSession ? fullDate(v.nextSession) : ""}`.trim() : "Re-read starts 9:35 AM ET";
@@ -499,6 +507,7 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
       compare: null,
       flags: v.state === "before" ? levelFlagsText : [],
       context: v.state === "before" && v.premarket ? [ctx] : [],
+      contextRow: v.state === "before" && v.premarket ? ctxRow : null,
       testing,
     };
   }
@@ -513,6 +522,7 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
       compare: v.shown ? compare : null,
       flags: [],
       context: [],
+      contextRow: null,
       testing,
     };
   }
@@ -534,7 +544,7 @@ export function openingFace(v: OpeningView, premarketLevels: LevelsLike | null =
     const last = v.attempts.filter((a) => a.kind !== "premarket").slice(-1)[0];
     chips.unshift(v.shown?.stale ? `stale: ${staleShort(v.shown)}` : `stale: no read since ${last ? etTimeLabel(last.readAtMs) : "9:35 AM ET"}`);
   }
-  return { title, chips, levels: levelsList(shown), compare, flags: levelFlagsText, context: [ctx], testing };
+  return { title, chips, levels: levelsList(shown), compare, flags: levelFlagsText, context: [ctx], contextRow: ctxRow, testing };
 }
 
 /** A long reason cut to its first clause for a chip; the whole reason is in the Details. */

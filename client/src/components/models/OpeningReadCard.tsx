@@ -7,21 +7,94 @@
  * the inputs and every rule in plain words are in the one Details (openingDetails) and in Copy for AI.
  * The levels on the chart move with it: ModelsPanel lays the re-read's ceiling, floor and turning point over the
  * Today levels (applyOpeningRead).
+ *
+ * Look (owner, 2026-12-12 polish): the shared glass Card; the state as a title with six small steps filled as the
+ * marks are read (a lock once the map is locked); the four levels as tiles like Heatseeker's header (2 by 2 on a
+ * phone, 4 across from 640 px); the flags as state chips (contested in amber, the flow level quiet); the VIX and
+ * 10-year as one quiet row with its context flags as quiet chips. Words are the face's own, never added to.
  */
 import { useMemo } from "react";
 import CardDetails from "@/components/CardDetails";
-import { faceText, openingDetails, openingFace, type LevelsLike, type OpeningView } from "@shared/openingRead";
+import { Card, CardContent } from "@/components/ui/card";
+import { faceText, markIndexOf, openingDetails, openingFace, type LevelsLike, type OpeningView } from "@shared/openingRead";
 import { readAtText } from "@shared/signalsCompact";
 
 const TONE: Record<OpeningView["state"], string> = {
-  closed: "text-muted-foreground",
-  before: "text-muted-foreground",
+  closed: "text-foreground",
+  before: "text-foreground",
   rereading: "text-sky-300",
   locked: "text-emerald-300",
   moved: "text-amber-300",
   chain_not_read: "text-rose-300",
   stale: "text-amber-300",
 };
+
+/** The filled step's colour per state (solid fills: no translucent class, so no glass underlay on a 4 px bar). */
+const STEP_FILL: Record<OpeningView["state"], string> = {
+  closed: "bg-slate-500",
+  before: "bg-slate-500",
+  rereading: "bg-sky-400",
+  locked: "bg-emerald-400",
+  moved: "bg-amber-400",
+  chain_not_read: "bg-sky-400",
+  stale: "bg-amber-400",
+};
+
+const CHIP = "inline-flex min-h-[22px] items-center rounded border px-1.5 py-0.5 text-[11px] leading-tight";
+const QUIET = `${CHIP} border-border/50 text-muted-foreground`;
+const WARN = `${CHIP} border-amber-500/40 text-amber-300`;
+
+/** A small padlock, stroked (no emoji, no icon font). */
+function LockIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <rect x="3" y="7" width="10" height="7" rx="1.5" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
+  );
+}
+
+type Step = "read" | "missed" | "open";
+
+/** Six steps, one per mark: read (filled), passed with no good read (amber outline), or still to come. */
+function stepsOf(v: OpeningView): Step[] {
+  const total = v.marksTotal || 6;
+  const out: Step[] = Array.from({ length: total }, () => "open");
+  const missed = new Set(v.missed.map((m) => markIndexOf(m)).filter((i): i is number => i != null));
+  for (const a of v.attempts) {
+    if (a.kind !== "mark") continue;
+    const i = markIndexOf(a.markMin);
+    if (i == null || i > total) continue;
+    if (a.state === "ok") out[i - 1] = "read";
+    else if (out[i - 1] !== "read") out[i - 1] = "missed";
+  }
+  for (const i of missed) if (i <= total && out[i - 1] !== "read") out[i - 1] = "missed";
+  return out;
+}
+
+function Progress({ v }: { v: OpeningView }) {
+  const steps = stepsOf(v);
+  const read = steps.filter((s) => s === "read").length;
+  const missed = steps.filter((s) => s === "missed").length;
+  return (
+    <div
+      className="flex items-center gap-1"
+      role="img"
+      aria-label={`${read} of ${steps.length} marks read${missed ? `, ${missed} missed` : ""}`}
+      data-testid="opening-read-progress"
+      data-read={read}
+      data-missed={missed}
+    >
+      {steps.map((s, i) => (
+        <span
+          key={i}
+          className={`h-1.5 w-4 rounded-full ${s === "read" ? STEP_FILL[v.state] : s === "missed" ? "border border-amber-400" : "bg-slate-700"}`}
+          data-step={s}
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function OpeningReadCard({ view, failed, loading, premarketLevels }: {
   view: OpeningView | null | undefined;
@@ -48,15 +121,19 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
 
   if (!view || !face) {
     return (
-      <div className="rounded-lg border border-border bg-card/40 px-3 py-2 text-[12px] text-muted-foreground" data-card="models-opening-read" data-testid="models-opening-read" data-state={failed ? "unavailable" : "loading"}>
-        <span className="font-semibold text-foreground">Opening re-read</span>{" "}
-        {failed ? `not read: ${failed}` : loading ? "reading…" : "not read"}
-      </div>
+      <Card data-card="models-opening-read" data-testid="models-opening-read" data-state={failed ? "unavailable" : "loading"}>
+        <CardContent className="p-3 text-[12px] text-muted-foreground sm:p-4">
+          <span className="font-semibold text-foreground">Opening re-read</span>{" "}
+          {failed ? `not read: ${failed}` : loading ? "reading…" : "not read"}
+        </CardContent>
+      </Card>
     );
   }
+  const locked = !!view.lock && (view.state === "locked" || view.state === "moved");
+  const showSteps = view.state !== "closed";
+  const ctxRow = face.contextRow ?? (face.context[0] ? { line: face.context[0], flags: [] } : null);
   return (
-    <div
-      className="space-y-1 rounded-lg border border-border bg-card/40 px-3 py-2 text-[12px]"
+    <Card
       data-card="models-opening-read"
       data-testid="models-opening-read"
       data-state={view.state}
@@ -64,24 +141,53 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
       data-in-charge={view.inCharge ? "1" : "0"}
       data-context-missing={view.contextMissing.join(",") || undefined}
     >
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className={`text-[13px] font-semibold ${TONE[view.state]}`} data-testid="opening-read-title">{face.title}</span>
-        {face.chips.map((c) => (
-          <span key={c} className="rounded border border-border/50 px-1.5 text-[11px] text-muted-foreground" data-testid="opening-read-chip">{c}</span>
-        ))}
-      </div>
-      {face.levels.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[12px]" data-testid="opening-read-levels">
-          {face.levels.map((l) => (
-            <span key={l.name} data-level={l.name}><span className="text-muted-foreground">{l.name}</span> <span className="font-semibold text-foreground">{l.value}</span></span>
-          ))}
+      <CardContent className="space-y-3 p-3 sm:p-4">
+        {/* The state: a title (a lock once the map is locked), then the six marks as steps, the state chips and the
+            record's n on the right. */}
+        <div className="space-y-1.5">
+          <h3 className={`flex min-w-0 items-center gap-1.5 text-[15px] font-semibold leading-snug ${TONE[view.state]}`} data-testid="opening-read-title">
+            {locked && <LockIcon className="shrink-0" />}
+            <span className="min-w-0">{face.title}</span>
+          </h3>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            {showSteps && <Progress v={view} />}
+            {face.chips.map((c) => (
+              <span key={c} className={/^stale\b/.test(c) ? WARN : QUIET} data-testid="opening-read-chip">{c}</span>
+            ))}
+            <span className={`${QUIET} ml-auto`} data-testid="opening-read-testing">{face.testing}</span>
+          </div>
         </div>
-      )}
-      {face.compare && <p className="text-foreground/90" data-testid="opening-read-compare">{face.compare}</p>}
-      {face.flags.length > 0 && <p className="text-amber-200/90" data-testid="opening-read-flags">{face.flags.join(" · ")}</p>}
-      {face.context.map((c) => <p key={c} className="font-mono text-[11px] text-muted-foreground" data-testid="opening-read-context">{c}</p>)}
-      <p className="text-[11px] text-muted-foreground" data-testid="opening-read-testing">{face.testing}</p>
-      <CardDetails id="models-opening-read" lines={details} ai={ai ?? undefined} />
-    </div>
+
+        {face.levels.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="opening-read-levels">
+            {face.levels.map((l) => (
+              <div key={l.name} className="min-w-0 rounded-lg border border-border/50 px-2.5 py-2" data-level={l.name}>
+                <div className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{l.name}</div>
+                <div className={`font-mono text-xl font-semibold leading-tight tabular-nums ${l.value === "none" ? "text-muted-foreground" : "text-foreground"}`}>{l.value}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {face.compare && <p className="text-[13px] leading-snug text-foreground/90" data-testid="opening-read-compare">{face.compare}</p>}
+
+        {face.flags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" data-testid="opening-read-flags">
+            {face.flags.map((f) => (
+              <span key={f} className={/contested/i.test(f) ? WARN : QUIET} data-testid="opening-read-flag">{f}</span>
+            ))}
+          </div>
+        )}
+
+        {ctxRow && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="opening-read-context">
+            <span className="text-[12px] tabular-nums text-muted-foreground">{ctxRow.line}</span>
+            {ctxRow.flags.map((f) => <span key={f} className={QUIET} data-testid="opening-read-context-flag">{f}</span>)}
+          </div>
+        )}
+
+        <CardDetails id="models-opening-read" lines={details} ai={ai ?? undefined} className="[&>button]:min-h-[44px]" />
+      </CardContent>
+    </Card>
   );
 }
