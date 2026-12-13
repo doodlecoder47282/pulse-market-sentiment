@@ -3941,6 +3941,16 @@ Objective: the owner's five decisions of 10:30 PM ET on the board gap audit (boa
   the folded line at 390 x 844. Not seen on a real phone or with live data; no local build here (CI is the check).
 - Next step: the owner looks at the 390 px Signals first screen on the CI shots and on the phone.
 
+## 2026-12-12 (late evening): level alerts with iPhone push (branch feat/alerts-push, #359)
+
+Objective: the owner's decision of 10:30 PM ET, the Alerts board with iPhone push from the start. Detail, the owner's
+steps and what only his iPhone can check: docs/MASTER_FIX_LIST.md (the section dated 2026-12-12, 10:30 PM ET) and
+docs/PUSH_SETUP.md. Evidence: tests/quant/level-alerts-push.test.ts (24 tests, no live APNs: a throwaway key, a fake
+transport and a local HTTP/2 server); CI Part E (shard phone-alerts) on the demo sample at 390 px. npm install does
+not work in this container (the registry is not reachable); `@capacitor/push-notifications` came in through
+.github/npm-add.txt and the CI commit it makes. Not verified: a real push, the iOS prompt, a live alert in session.
+Next step: the owner follows docs/PUSH_SETUP.md and taps Send test.
+
 ## 2026-12-13: physics engine, first full replay on real history (recorded from the 2026-12-08 run)
 
 The engine (feat/physics-engine, PR #343; "in testing" on the Models tab) ran its first replay on Schwab's daily
