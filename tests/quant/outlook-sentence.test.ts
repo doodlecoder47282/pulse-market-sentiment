@@ -23,9 +23,10 @@ test("the page prints the sentence above the picture and the names beside it, no
   const p = readFileSync(new URL("../../client/src/components/Outlook.tsx", import.meta.url), "utf8");
   assert.ok(p.indexOf('data-testid="outlook-sentence"') < p.indexOf('data-testid="outlook-chart"'));
   const chart = p.slice(p.indexOf('data-testid="outlook-chart"'), p.indexOf('data-testid="outlook-nearest"'));
-  assert.ok(!/more here|plainLevelName\(l\.short\)/.test(chart), "no level name is drawn on the picture");
+  assert.ok(!/more here|plainLevelName\(l\.short\)|nearestRow\(/.test(chart), "no level name is drawn on the picture");
   assert.match(chart, />now \{px\(spot!\)\}</, "the picture still carries the price");
   const list = p.slice(p.indexOf('data-testid="outlook-nearest"'), p.indexOf("range option prices imply (one standard deviation"));
   assert.match(list, /filter\(\(l\) => l\.side === "above"\)\.map\(nearRow\)[\s\S]*Price now[\s\S]*filter\(\(l\) => l\.side === "below"\)\.map\(nearRow\)/);
-  assert.match(p, /\{l\.also > 0 \? <span className="text-muted-foreground"> · \{l\.also\} more here<\/span> : null\}/);
+  // Straight alpha (review of #353): a row's extra levels read "+2 more" (shared/outlookCompact.ts nearestRow).
+  assert.match(p, /\{l\.also > 0 \? <span className="text-muted-foreground"> \{nearestRow\(l\)\.more\}<\/span> : null\}/);
 });

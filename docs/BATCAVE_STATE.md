@@ -3881,3 +3881,33 @@ Open owner decisions:
 - Risks: no local build or type check was possible here (node_modules is a skeleton); CI is the check. Not seen on
   a real phone with live prices.
 - Next step: Outlook, with the same pattern.
+
+## 2026-12-08: straight alpha on Outlook
+
+- Objective: the Heatseeker and Signals pattern (#348, #351) on Outlook. Each card shows its read, key numbers and
+  levels, read time and honest state chips; everything else moved, word for word, into one closed Details per card
+  and the tab's "Copy for AI" text. Plan: the clean-screen audit, section 3.2 (with 2.6 and 6). No logic or server
+  change.
+- Cards: the header (title, SPX price, the chain's "last session" chip, "not a forecast", the read time; the subtitle
+  and the price's source in Details); Price and time (the sentence, the picture, the five nearest rows, "Next: FOMC
+  Dec 9 · CPI Dec 10" as a chip; legend, axis line, not-drawn note and the events list in Details); every mapped level
+  (the whole list and its notes in Details, labelled with the count; board, levels, option-map and collar states as
+  chips); option expiries (the whole table, show-all and the share note in Details; open interest held, the shorter
+  read and no open interest as chips); windows (one row each, "Dec 14–20 · 7,215–7,445 (±115) · Quad witching Dec 18
+  +1 more"; each window's lines and the range note in Details; the calendar's state as a chip).
+- Fix: the expiry table was cut off at 390 px (the implied-move column): the two cards in its grid row now take
+  min-w-0, and the table scrolls sideways inside its own box (hscroll-contain).
+- Compact forms: shared/outlookCompact.ts (tests/quant/outlook-straight-alpha.test.ts).
+- Evidence: CI Part C3 (tests/ux/phone-layout-scan.mjs, shard phone-outlook): every marked card on its own words at
+  390 px, two worst states (last session with a shorter expiry read, no event listed and the collar not read; the
+  chain and calendar reads failed), the expiry table inside its card with its last column reachable, Copy for AI
+  holding every card, the base build for the before; SCAN_OUT/27-outlook-*. Result in the pull request.
+- Risks: no local build or type check was possible here (node_modules is a skeleton); CI is the check. The window
+  row picks one event by the calendar's importance (FOMC, quad witching, CPI, jobs report, OPEX, VIX expiry); the
+  others are counted on the row and listed in Details. Not seen on a real phone with live prices.
+- Review of #353: the picture's chip keeps "calendar in part" apart from "none listed"; the card's sentence drops the
+  at-the-price clause (the "Price now" row says it; the full sentence is the AI read), rows read "+N more" and the
+  pivot's bracketed definition is in Details (worst real names: 41 and 42 words before, 27 and 31 after, pinned in
+  tests/quant/outlook-straight-alpha.test.ts); "by <date>" on a window row whose range ends before its last weekday;
+  chips for "collar not on file" and "strike range read in part"; ISO dates written out in the moved lines.
+- Next step: Chart, with the same pattern.
