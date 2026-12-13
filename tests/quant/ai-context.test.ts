@@ -125,7 +125,7 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   assert.match(o, /title=\{`expiry \$\{fullDate\(data\.expiry\)\}`\} data-testid="odte-expiry">\{`\$\{data\.symbol\} · exp \$\{shortDate\(data\.expiry\)\} · \$\{sessionChip\}`\}/);
   // Review, 2026-12-08: the dealer centre's "heuristic" tag is drawn whether the line is on or off (dimmed when off),
   // and an options centre under half a strike from the price says no lean is readable.
-  const centres = o.slice(o.indexOf('data-testid="odte-projected-close"'), o.indexOf("ref={wrapRef}"));
+  const centres = o.slice(o.indexOf('data-testid="odte-projected-close"'), o.indexOf("ref={setWrap}"));
   assert.match(centres, /\{" "\}<span className="font-sans text-\[11px\] text-pink-300\/90" data-testid="odte-overlay-note">heuristic<\/span><\/span>/);
   assert.doesNotMatch(centres, /showOverlay && <> <span[^>]*odte-overlay-note/);
   assert.match(centres, /proj\.implied\.withinGrid && <>[^\n]*data-testid="odte-proj-no-lean"[^\n]*>no lean readable</);
