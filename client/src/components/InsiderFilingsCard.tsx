@@ -80,7 +80,6 @@ export default function InsiderFilingsCard({ symbol, months, onMonths }: { symbo
       <CardDetails
         id="chart-insiders"
         className="[&>button]:min-h-[44px]"
-        lines={lines}
         ai={{
           title: `Insider filings (SEC Form 4) · ${symbol}`, order: 50, read: headline,
           readAt: r && readAtText(r.readAtMs) ? `${readAtText(r.readAtMs)} (when the filings list was read from SEC)` : null,
@@ -92,8 +91,9 @@ export default function InsiderFilingsCard({ symbol, months, onMonths }: { symbo
             ...(r.lastFiled ? [{ label: "Last filed", value: fullDate(r.lastFiled) }] : []),
           ] : [],
         }}
-        aiExtra={rows.map((t) => `Row: ${tradeLine(t)}`)}
+        aiExtra={[...lines, ...rows.map((t) => `Row: ${tradeLine(t)}`)]}
       >
+        {/* The rows first (what the card is for), then the source, window, amendments, derivative rows and footnotes. */}
         {rows.length > 0 && (
           <div className="hscroll-contain -mx-1 max-w-full rounded-md border border-border/40" data-testid="insider-table-box">
             <table className="w-max min-w-full border-collapse text-[12px]" data-testid="insider-table">
@@ -126,6 +126,11 @@ export default function InsiderFilingsCard({ symbol, months, onMonths }: { symbo
               </tbody>
             </table>
           </div>
+        )}
+        {lines.length > 0 && (
+          <ul className="space-y-1" data-testid="insider-detail-lines">
+            {lines.map((l, i) => <li key={i} className="break-words">{l}</li>)}
+          </ul>
         )}
       </CardDetails>
     </section>
