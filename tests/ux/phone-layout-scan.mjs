@@ -109,6 +109,14 @@
 //                   card mounted (the chart's view, timeframe and granularity, the Contract chart's pick, the typed ticker;
 //                   Outlook's cards too); Net premium on another tab's stack is the plain panel; a flow row's action expands a
 //                   collapsed Contract chart onto its contract and says when Net premium is hidden. SCAN_OUT/35-customize-chart-*.
+//   Part W5 (gate)  Customize on the Models tab (HMDI-3 part 3) at 390, 1024 and 1920 px (W4 is kept for the wide widths):
+//                   the default measured against the base build as W3 does, once every card has loaded and the sizes hold
+//                   still, with 0 px of difference allowed; the Week view, an opened section and the chain audit's tables
+//                   kept over a Customize round trip, with the same card elements; move, collapse (the Game plan not
+//                   mounted, and its read not asked on a view change), hide and reset; "demo: not saved"; the stack's
+//                   controls 44 px under 1024 px and 13 px text from 1024 px; no sideways scroll; Copy for AI naming the
+//                   collapsed and the hidden card; Add to a board onto a Workspace board, drawn there and saying it covers
+//                   the S&P 500 only. SCAN_OUT/36-customize-models-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -144,8 +152,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,H,I").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "H", "I"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,H,I").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "H", "I"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -5007,6 +5015,337 @@ if (PARTS.has("W3")) {
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 if (PARTS.has("W3")) writeFileSync(`${OUT}/35-customize-chart.json`, JSON.stringify(w3Rows, null, 1));
+
+// ── Part W5: Customize on the Models tab (HMDI-3 part 3, docs/HMDI_FRAMEWORK.md section 4) ───────────────────────
+// The Models tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:
+//   1. the default as before: the card order; the tab's sections measured against the base build (BASE_DEMO, origin/main)
+//      at the same width once every card has loaded and the sizes hold still, as Part W3 does: each section's left and
+//      width, its gap to the section before and the structural sections' heights, with no difference allowed (0 px);
+//      no sideways scroll;
+//   2. state kept over a Customize round trip: the Week view, the record section opened, the chain audit's tables opened,
+//      and the same card elements after Customize on and Done;
+//   3. Customize: the tab swipe off; move, collapse (the Game plan not mounted anywhere, and its read not asked when the
+//      view changes while the scorecard's is), hide (offered again in the add list) and reset, each seen; "demo: not saved";
+//      the stack's own controls 44 px under 1024 px and their text 13 px from 1024 px, words within CARD_WORD_BUDGET and
+//      no banned word; one order at every width; no sideways scroll;
+//   4. Copy for AI after Done: the cards drawn read live, the collapsed Game plan and the hidden chain audit named under
+//      "Not read on this screen", no read of the collapsed card copied;
+//   5. Add to a board: a Models card onto a Workspace board (a new one, Confluence, Flow), opened there, drawn, and saying
+//      it covers the S&P 500 only and does not follow the board ticker.
+// SCAN_OUT/36-customize-models-*.
+const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+// The tab's sections in reading order (the base build has no stack). "^" measures the element's parent (the control bar
+// holds the Refresh button and has no id of its own). Structural: its height is compared too (the others hold live words).
+const W5_ANCHORS = [
+  ["copy", '[data-testid="ai-context-copy-models"]', true],
+  ["bar", '^[data-testid="btn-models-refresh"]', false],
+  ["lead", '[data-testid="models-lead"]', false],
+  ["opening", '[data-testid="models-opening-read"]', false],
+  ["plan", '[data-testid="models-game-plan"]', false],
+  ["view", '[data-testid="batcave-model-view"]', false],
+  ["score", '[data-testid="models-plan-scorecard"]', false],
+  ["engine", '[data-testid="models-engine"]', false],
+  ["record", '[data-testid="quick-details-models-record"]', true],
+  ["longer", '[data-testid="quick-details-models-longer"]', true],
+  ["audit", '[data-testid="chain-audit-section"]', true],
+  ["after", '[data-testid="stock-projection"]', false],
+];
+const w5Rows = {};
+// Runs in the page: each section's box in page coordinates, to the hundredth of a px (the whole tab sits a fraction of a
+// px lower under the Customize row, so coordinates rounded one by one would differ by 1 px where nothing moved).
+function w5Measure(anchors) {
+  const boxes = {};
+  for (const [k, sel] of anchors) {
+    const el = sel.startsWith("^") ? document.querySelector(sel.slice(1))?.parentElement : document.querySelector(sel);
+    if (!el) { boxes[k] = null; continue; }
+    const r = el.getBoundingClientRect();
+    const c = (v) => Math.round(v * 100) / 100;
+    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+  }
+  return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
+}
+async function w5Open(vp, url, setup = null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
+  if (setup) await setup(ctx);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(45000);
+  await p.goto(`${url}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "models");
+  await p.locator('[data-testid="models-panel"]').first().waitFor({ timeout: 45000 });
+  // Settled: the model view drawn, the re-read, the Game plan and the scorecard past "loading", the engine and the banner drawn.
+  await p.waitForFunction(() => {
+    const past = (s) => { const el = document.querySelector(s); return !!el && el.getAttribute("data-state") !== "loading"; };
+    return !!document.querySelector('[data-testid="batcave-model-view"]') && !!document.querySelector('[data-testid="models-lead"]') && !!document.querySelector('[data-testid="models-engine"]')
+      && past('[data-testid="models-opening-read"]') && past('[data-testid="models-game-plan"]') && past('[data-testid="models-plan-scorecard"]') && !!document.querySelector('[data-testid="stock-projection"]');
+  }, null, { timeout: 60000 }).catch(() => {});
+  await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  // The sections' sizes still for two reads in a row.
+  let prev = "";
+  for (let k = 0; k < 15; k++) {
+    const cur = JSON.stringify((await p.evaluate(w5Measure, W5_ANCHORS).catch(() => ({ boxes: {} }))).boxes);
+    if (cur === prev) break;
+    prev = cur;
+    await p.waitForTimeout(1000);
+  }
+  return { ctx, p };
+}
+// The head's sections against the base build's (W3's measure, w3Compare), with no px of difference allowed: each
+// difference is taken on the unrounded boxes and must round to 0 px.
+function w5Compare(h, bs) {
+  const diffs = [];
+  let max = 0;
+  let ph = null, pb = null;
+  const px = (v) => Math.round(Math.abs(v));
+  const f = (v) => Math.round(v * 100) / 100;
+  for (const [k, , structural] of W5_ANCHORS) {
+    const x = h[k], y = bs[k];
+    if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
+    const dl = px(x.left - y.left), dw = px(x.width - y.width);
+    max = Math.max(max, dl, dw);
+    if (dl > 0 || dw > 0) diffs.push(`${k}: left+width ${y.left}+${y.width} before, ${x.left}+${x.width} now`);
+    if (structural) { const dh = px(x.height - y.height); max = Math.max(max, dh); if (dh > 0) diffs.push(`${k}: height ${y.height} before, ${x.height} now`); }
+    if (ph && pb) {
+      const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
+      const dg = px(gh - gb);
+      max = Math.max(max, dg);
+      if (dg > 0) diffs.push(`${k}: gap to the section before ${f(gb)} before, ${f(gh)} now`);
+    }
+    ph = x; pb = y;
+  }
+  // Not compared (the Customize row sits above the tab, as on the Chart tab): how far the whole tab moved down.
+  const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
+  return { diffs, max, shift };
+}
+async function w5Copy(p) {
+  const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
+  await btn.scrollIntoViewIfNeeded().catch(() => {});
+  await btn.click({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  return p.evaluate(() => document.querySelector('[data-testid="ai-context-copy-models"]')?.getAttribute("data-ai-copied") || "").catch(() => "");
+}
+if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
+  const label = `customize models at ${width}px`;
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  let ctx;
+  try {
+    // 1. The default: the base build's Models tab at this width first (before), then the head's (now).
+    let before = null;
+    if (process.env.BASE_DEMO) {
+      const o = await w5Open(vp, process.env.BASE_DEMO);
+      before = await o.p.evaluate(w5Measure, W5_ANCHORS).catch(() => null);
+      await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      await o.p.screenshot({ path: `${OUT}/36-customize-models-${width}-before.png`, fullPage: true }).catch(() => {});
+      await closeCtx(o.ctx);
+    }
+    const reqs = [];
+    const o = await w5Open(vp, base, async (c) => {
+      c.on("request", (q) => { try { const u = new URL(q.url()); if (u.pathname === "/api/models/game-plan" || u.pathname === "/api/models/plan-scorecard") reqs.push({ path: u.pathname, view: u.searchParams.get("view"), at: Date.now() }); } catch { /* not a URL */ } });
+    });
+    ctx = o.ctx;
+    const p = o.p;
+    const row = { width };
+    const now = await p.evaluate(w5Measure, W5_ANCHORS);
+    const d = await w2State(p, "models");
+    const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
+    const cmp = before ? w5Compare(now.boxes, before.boxes) : { diffs: [], max: null };
+    Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
+    // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
+    const baseOk = !!before || !process.env.CI;
+    const defOk = d.order.join(",") === W5_DEFAULTS.join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/36-customize-models-${width}-default.png`, fullPage: true }).catch(() => {});
+    // 2. State over a Customize round trip: the Week view, the record opened, the chain audit's tables opened.
+    await w2Click(p, "btn-horizon-weekly");
+    await p.waitForFunction(() => { const c = document.querySelector('[data-testid="models-game-plan"]'); return c && c.getAttribute("data-view") === "weekly" && c.getAttribute("data-state") !== "loading"; }, null, { timeout: 30000 }).catch(() => {});
+    await p.locator('[data-testid="quick-details-toggle-models-record"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "quick-details-toggle-models-record");
+    await p.evaluate(() => { const el = document.querySelector('[data-testid="chain-audit-details"]'); if (el) el.open = true; });
+    await p.waitForTimeout(800);
+    // (The opening re-read is drawn on the Today view only, so it is not on screen in the Week view.)
+    const MARKS = ['[data-testid="models-lead"]', '[data-testid="models-game-plan"]', '[data-testid="batcave-model-view"]', '[data-testid="models-plan-scorecard"]', '[data-testid="models-engine"]', '[data-testid="quick-details-models-record"]', '[data-testid="chain-audit-details"]'];
+    const marked = await p.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); if (el) el.__w5mark = 1; return !!el; }), MARKS);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-models");
+    await p.waitForTimeout(800);
+    const midEditing = (await w2State(p, "models")).editing;
+    await w2Click(p, "widgets-toggle-models");
+    await p.waitForTimeout(800);
+    const kept = await p.evaluate((sels) => ({
+      kept: sels.map((s) => { const el = document.querySelector(s); return !!el && el.__w5mark === 1; }),
+      view: document.querySelector('[data-testid="models-game-plan"]')?.getAttribute("data-view") ?? null,
+      record: document.querySelector('[data-testid="quick-details-models-record"]')?.getAttribute("data-open") ?? null,
+      audit: document.querySelector('[data-testid="chain-audit-details"]')?.open ?? null,
+    }), MARKS);
+    const keepBad = [];
+    MARKS.forEach((s, i) => { if (!marked[i]) keepBad.push(`not found before: ${s}`); else if (!kept.kept[i]) keepBad.push(`drawn again: ${s}`); });
+    if (!midEditing) keepBad.push("Customize did not open");
+    if (kept.view !== "weekly") keepBad.push(`view ${kept.view}`);
+    if (kept.record !== "1") keepBad.push("the record section closed");
+    if (kept.audit !== true) keepBad.push("the chain audit's tables closed");
+    const keepOk = keepBad.length === 0;
+    console.log(`${keepOk ? "PASS" : "FAIL"} customize models keeps card state at ${width}px: after Customize on and Done, the same ${kept.kept.filter(Boolean).length} of ${MARKS.length} card elements; Week view ${kept.view === "weekly"}, record open ${kept.record === "1"}, chain audit tables open ${kept.audit === true}${keepBad.length ? `; problems ${JSON.stringify(keepBad)}` : ""}`);
+    if (!keepOk) failed = true;
+    // Back to the default view, the record and the tables closed again.
+    await w2Click(p, "quick-details-toggle-models-record");
+    await p.evaluate(() => { const el = document.querySelector('[data-testid="chain-audit-details"]'); if (el) el.open = false; });
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "btn-horizon-daily");
+    await p.waitForFunction(() => { const c = document.querySelector('[data-testid="models-game-plan"]'); return c && c.getAttribute("data-view") === "daily" && c.getAttribute("data-state") !== "loading"; }, null, { timeout: 30000 }).catch(() => {});
+    // 3. Customize: the swipe off, the controls' sizes and words.
+    await w2Click(p, "widgets-toggle-models");
+    const e0 = await w2State(p, "models");
+    const c0 = await w2Controls(p, "models");
+    const swipeOff = e0.editing && e0.rootNoSwipe && e0.mainNoSwipe;
+    // Move the banner down: the opening re-read leads, the banner after it.
+    await w2Click(p, "widget-down-models-lead");
+    const m = await w2State(p, "models");
+    const moved = m.order[0] === "models-opening" && m.order[1] === "models-lead" && m.order.length === W5_DEFAULTS.length;
+    let sameOrder = null;
+    if (width === 1024) {
+      const at = {};
+      for (const w of [390, 1920]) { await p.setViewportSize({ width: w, height: w < 1024 ? 844 : 1080 }); await p.waitForTimeout(900); at[w] = (await w2State(p, "models")).order.join(","); }
+      await p.setViewportSize(vp); await p.waitForTimeout(700);
+      sameOrder = at[390] === m.order.join(",") && at[1920] === m.order.join(",");
+      row.orderAcrossClasses = at;
+    }
+    // Collapse the Game plan: its card is not mounted anywhere on the tab, and its read is not asked when the view changes
+    // (the scorecard's, drawn, is).
+    await p.locator('[data-testid="widget-collapse-models-game-plan"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widget-collapse-models-game-plan");
+    const c = await w2State(p, "models");
+    const planCards = await p.evaluate(() => document.querySelectorAll('[data-testid="models-game-plan"]').length);
+    const mark = Date.now();
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "btn-horizon-monthly");
+    await p.waitForTimeout(3000);
+    const planReads = reqs.filter((r) => r.at >= mark && r.path === "/api/models/game-plan").length;
+    const scoreReads = reqs.filter((r) => r.at >= mark && r.path === "/api/models/plan-scorecard" && r.view === "monthly").length;
+    await w2Click(p, "btn-horizon-daily");
+    await p.waitForTimeout(1200);
+    const collapsedOk = c.collapsed.includes("models-game-plan") && planCards === 0 && planReads === 0 && scoreReads >= 1;
+    // Hide the chain audit: off the stack, offered in the add list.
+    await p.locator('[data-testid="widget-hide-models-chain-audit"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widget-hide-models-chain-audit");
+    const h = await w2State(p, "models");
+    const auditGone = await p.evaluate(() => !document.querySelector('[data-testid="chain-audit-section"]'));
+    await w2Click(p, "widgets-add-models");
+    const offered = await p.locator('[data-testid="widget-add-models-chain-audit"]').count();
+    const c1 = await w2Controls(p, "models");
+    const hidOk = !h.order.includes("models-chain-audit") && h.order.length === W5_DEFAULTS.length - 1 && offered === 1 && auditGone;
+    const saveText = h.save;
+    const midOverflow = (await w2State(p, "models")).overflowX;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/36-customize-models-${width}-editing.png`, fullPage: true }).catch(() => {});
+    // Done: the collapsed card is its header with an Expand button; the swipe is back.
+    await w2Click(p, "widgets-toggle-models");
+    const done = await w2State(p, "models");
+    const head = await p.evaluate(() => {
+      const el = document.querySelector('[data-testid="widget-collapsed-models-game-plan"]'), btn = document.querySelector('[data-testid="widget-expand-models-game-plan"]');
+      if (!el || !btn) return null;
+      const r = btn.getBoundingClientRect();
+      return { text: el.textContent.replace(/\s+/g, " ").trim(), btnW: Math.round(r.width), btnH: Math.round(r.height) };
+    });
+    const c2 = await w2Controls(p, "models");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/36-customize-models-${width}-collapsed.png`, fullPage: false }).catch(() => {});
+    const headOk = !!head && (width >= 1024 || (head.btnH >= 44 && head.btnW >= 44)) && !done.editing && !done.mainNoSwipe && !done.rootNoSwipe;
+    // 4. Copy for AI now: the cards drawn, read live, and the collapsed and hidden cards named.
+    const copied = await w5Copy(p);
+    const notRead = (copied.split("## Not read on this screen")[1] || "");
+    const aiBad = [];
+    if (!/- Game plan \(Hold line, ceiling, floor, the priced move, the odds, the ladders and the Week's timing line\): collapsed to its header in Customize on this tab/.test(notRead)) aiBad.push("the collapsed Game plan not named");
+    if (!/- Full chain audit \(exposure by strike, skew, term structure and volatility premium\): hidden in Customize on this tab/.test(notRead)) aiBad.push("the hidden chain audit not named");
+    if (/^## Game plan \(/m.test(copied)) aiBad.push("a collapsed card's read was copied");
+    if (!/^## Plans vs outcome/m.test(copied)) aiBad.push("the scorecard's live read is missing");
+    if (!/^## Opening re-read/m.test(copied)) aiBad.push("the opening re-read's live read is missing");
+    if (WS_BANNED.test(notRead)) aiBad.push(`banned word in the lines this part adds: ${notRead.match(WS_BANNED)[0]}`);
+    const aiOk = aiBad.length === 0;
+    row.copy = { words: wordCount(copied), notRead: notRead.trim().slice(0, 600), bad: aiBad };
+    console.log(`${aiOk ? "PASS" : "FAIL"} customize models copy for AI at ${width}px: ${wordCount(copied)} words copied from the cards drawn; ${aiBad.length ? `problems ${JSON.stringify(aiBad)}` : "the collapsed Game plan and the hidden chain audit named, no read of either copied"}`);
+    for (const l of notRead.trim().split("\n").filter(Boolean)) console.log(`  not read: ${l}`);
+    if (!aiOk) failed = true;
+    // Reset: the defaults again (order, nothing collapsed or hidden), the Game plan drawn again.
+    await w2Click(p, "widgets-toggle-models");
+    await w2Click(p, "widgets-reset-models");
+    await p.waitForTimeout(600);
+    const r = await w2State(p, "models");
+    await w2Click(p, "widgets-toggle-models");
+    await p.locator('[data-testid="models-game-plan"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+    const after = await w2State(p, "models");
+    const back = await p.evaluate(() => ({ plan: document.querySelectorAll('[data-testid="models-game-plan"]').length, audit: document.querySelectorAll('[data-testid="chain-audit-section"]').length }));
+    const resetOk = r.order.join(",") === W5_DEFAULTS.join(",") && r.collapsed.length === 0 && after.order.join(",") === W5_DEFAULTS.join(",") && !after.mainNoSwipe && back.plan === 1 && back.audit === 1;
+    const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
+    const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
+    const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
+    const over = words.filter((x) => !x.id.startsWith("widgets-addbox-") && x.words > CARD_WORD_BUDGET);
+    const banned = words.filter((x) => WS_BANNED.test(x.text)).map((x) => x.id);
+    const maxWords = Math.max(0, ...words.filter((x) => !x.id.startsWith("widgets-addbox-")).map((x) => x.words));
+    const demoOk = saveText === "demo: not saved";
+    const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0 && done.overflowX <= 0;
+    Object.assign(row, { keep: { kept, bad: keepBad }, moved, sameOrder, collapsed: { planCards, planReads, scoreReads }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
+    w5Rows[`models-${width}`] = row;
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build, largest ${cmp.max} px, the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
+    for (const x of cmp.diffs) console.log(`  differs: ${x}`);
+    if (before) for (const [k] of W5_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(8)} before ${y ? `${y.left}+${y.width} x ${y.height}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height}` : "missing"}`); }
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
+    for (const x of words) console.log(`  ${x.id.startsWith("widgets-addbox-") ? "list" : x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words [${x.id}] ${x.text}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Add to a board: a Models card onto a Workspace board, opened there, drawn, and saying it covers the S&P 500 only.
+const W5_DRAWN = { "models-game-plan": '[data-testid="models-game-plan"]', "models-view": '[data-testid="batcave-model-view"]', "models-scorecard": '[data-testid="models-plan-scorecard"]' };
+for (const [width, key, pick, want] of [[390, "models-game-plan", "widget-board-new", null], [1024, "models-view", "widget-board-pick-preset-confluence", "preset-confluence"], [1920, "models-scorecard", "widget-board-pick-preset-flow", "preset-flow"]]) {
+  if (!PARTS.has("W5")) break;
+  const label = `customize models add to a board at ${width}px`;
+  let ctx;
+  try {
+    const o = await w5Open({ width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 }, base);
+    ctx = o.ctx;
+    const p = o.p;
+    await w2Click(p, "widgets-toggle-models");
+    await p.locator(`[data-testid="widget-board-${key}"]`).scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, `widget-board-${key}`);
+    await p.locator(`[data-testid="widget-board-menu-${key}"] [data-testid="widget-board-new"]`).waitFor({ timeout: 15000 });
+    const menu = await w2Controls(p, "models");
+    const menuText = (await p.locator(`[data-testid="widget-board-menu-${key}"]`).textContent()) || "";
+    await w2Click(p, pick);
+    const res = p.locator(`[data-testid="widget-board-result-${key}"]`);
+    await res.waitFor({ timeout: 10000 });
+    const resText = ((await res.textContent()) || "").replace(/\s+/g, " ").trim();
+    const resOk = (await res.getAttribute("data-ok")) === "1";
+    await shoot(p, p.locator(`[data-testid="widget-controls-${key}"]`).first(), `${OUT}/36-customize-models-board-${width}.png`).catch(() => {});
+    await w2Click(p, "widget-board-open");
+    await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+    const panel = p.locator(`[data-testid="ws-panel"][data-panel-key="${key}"]`).last();
+    await panel.scrollIntoViewIfNeeded().catch(() => {});
+    const drawn = await panel.locator(W5_DRAWN[key]).first().waitFor({ timeout: 45000 }).then(() => true).catch(() => false);
+    const scope = ((await panel.locator('[data-testid="models-card-scope"]').first().textContent({ timeout: 5000 }).catch(() => "")) || "").replace(/\s+/g, " ").trim();
+    const ws = await p.evaluate((key) => {
+      const root = document.querySelector('[data-testid="ws-root"]');
+      const panels = document.querySelectorAll(`[data-testid="ws-panel"][data-panel-key="${key}"]`);
+      return { board: root?.getAttribute("data-board-id") ?? null, has: panels.length, overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, key);
+    await shoot(p, panel, `${OUT}/36-customize-models-board-${width}-workspace.png`).catch(() => {});
+    const boardOk = want ? ws.board === want : /^b[0-9a-z]+/.test(ws.board || "") && !/^preset-/.test(ws.board || "");
+    const small = width < 1024 ? menu.small : [];
+    const bannedM = WS_BANNED.test(`${menuText} ${resText} ${scope}`);
+    const scopeOk = /^The Models tab covers the S&P 500 only \(.+\)\. It does not follow the board ticker\.$/.test(scope) && wordCount(scope) <= CARD_WORD_BUDGET;
+    const ok = resOk && /demo: boards are not saved/i.test(resText) && boardOk && ws.has >= 1 && drawn && scopeOk && small.length === 0 && !bannedM && ws.overflowX <= 0;
+    w5Rows[`board-${width}`] = { key, resText, ws, drawn, scope, small, menuWords: wordCount(menuText), resultWords: wordCount(resText), ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${key}: "${resText}" (${wordCount(resText)} words; menu ${wordCount(menuText)} words), the Workspace opened on ${ws.board} with ${ws.has} ${key} panel(s), drawn there ${drawn}, its line "${scope}" (${wordCount(scope)} words), controls under 44 px ${small.length}, banned ${bannedM}, overflowX ${ws.overflowX}`);
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("W5")) writeFileSync(`${OUT}/36-customize-models.json`, JSON.stringify(w5Rows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "H", "I"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "H", "I"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -187,8 +187,8 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   assert.equal(flag("desktop_shots"), 1, "the desktop screenshots run once");
   // The base build (the before count) is served exactly where a word-budget part runs: Part C (Heatseeker),
   // Part C2 (Signals, #351), Part C3 (Outlook) and Part C5 (Regime); and for Part W3, which measures the Chart tab's
-  // default against it (HMDI-3 part 2: the default as before).
-  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => ["C", "C2", "C3", "C5", "W3"].includes(x)), `${s.shard} base_demo`);
+  // default against it (HMDI-3 part 2: the default as before), and Part W5, which measures the Models tab's (part 3).
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => ["C", "C2", "C3", "C5", "W3", "W5"].includes(x)), `${s.shard} base_demo`);
   // Every part runs in exactly one shard.
   for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
@@ -291,7 +291,11 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "H", "I"];'), "W3 is a known part");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "H", "I"];'), "W3 and W5 are known parts");
+  // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3; W4 stays free
+  // for the wide widths (HMDI-5).
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
+  assert.ok(!scan.includes('"W4"'), "W4 is kept for the wide widths");
   const wf = src(".github/workflows/quant-fixes.yml");
   assert.ok(scan.includes("customize ${tab} at ${width}px") && scan.includes('for (const tab of ["signals", "regime", "outlook"])'), "the scan prints one line per tab and width");
   assert.ok(wf.includes("for w in 390 1024 1920; do for t in signals regime outlook; do grep -q \"customize $t at ${w}px:\""), "the workflow checks each tab at each width");
@@ -301,8 +305,13 @@ test("the phone scan refuses a part it does not know", () => {
   // W3: one line per width for the Chart stack, and the Add to a board, overlays and Copy for AI lines.
   assert.ok(scan.includes("customize chart at ${width}px") && scan.includes("customize chart overlays after collapse at ${width}px") && scan.includes("customize chart add to a board at ${width}px"), "the W3 lines");
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W3,*)"), "the workflow checks the W3 lines");
-  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*)'), "the base build is served for W3");
+  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|'), "the base build is served for W3");
   for (const l of ["customize chart at ${w}px:", "customize chart overlays after collapse at ${w}px:", "customize chart add to a board at ${w}px:", "customize chart copy for AI at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
+  // W5: four lines per width, each checked by the workflow, and the base build served for it.
+  assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*)'), "the base build is served for W5");
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W5,*)"), "the workflow checks the W5 lines");
+  for (const l of ["customize models at ${w}px:", "customize models keeps card state at ${w}px:", "customize models copy for AI at ${w}px:", "customize models add to a board at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
+  for (const l of ["customize models at ${width}px", "customize models keeps card state at ${width}px:", "customize models copy for AI at ${width}px:", "customize models add to a board at ${width}px"]) assert.ok(scan.includes(l), l);
   assert.ok(wf.includes('for w in 390 1024 1920; do for l in "customize chart at ${w}px:"'), "each width");
   // Review of #373: the state-kept, off-tab and flow-row lines.
   for (const l of ["customize chart keeps card state at 1024px", "customize outlook keeps card state at 1024px", "customize chart panels off the tab at 1024px", "customize chart flow row on a collapsed card at 1024px", "customize chart flow row on a hidden card at 1024px"]) {
@@ -319,8 +328,8 @@ test("the phone scan refuses a part it does not know", () => {
 test("the Workspace is a tab of its own: its root plans only that tab, and every sweep's tab list carries it", () => {
   assert.ok(plan.TABS.includes("workspace"));
   assert.deepEqual(plan.planFor(["client/src/workspace/Workspace.tsx"], repo).tabs, ["workspace"]);
-  // A panel of the one registry reaches the stacks on Signals, Outlook, Chart and Regime too (WidgetStack draws from it).
-  assert.deepEqual(plan.planFor(["client/src/workspace/panels/GamePlanPanel.tsx"], repo).tabs, ["signals", "outlook", "chart", "regime", "workspace"]);
+  // A panel of the one registry reaches the stacks on Signals, Outlook, Chart, Models and Regime too (WidgetStack draws from it).
+  assert.deepEqual(plan.planFor(["client/src/workspace/panels/GamePlanPanel.tsx"], repo).tabs, ["signals", "outlook", "chart", "models", "regime", "workspace"]);
   const scanTabs = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   const uxTabs = JSON.parse(src("tests/ux/ux-audit.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...scanTabs].sort(), [...plan.TABS].sort());

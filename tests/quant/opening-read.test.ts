@@ -514,10 +514,11 @@ test("review must-fix: the Models header line and level tags follow the re-read 
   assert.equal(openingLevelSource(served, view([], 9 * 60)), null);
   assert.equal(openingLevelSource(null, locked)!.view, "today");
   // The panel uses it: the header line, the tags and the lead banner's read time.
+  // HMDI-3 part 3: the reads are models/modelsData.tsx, the banner its card in models/ModelsCards.tsx.
   const panel = readFileSync("client/src/components/ModelsPanel.tsx", "utf8");
   assert.match(panel, /if \(ls\.openingLine\) return ls\.openingLine;/);
-  assert.match(panel, /openingLevelSource\(served\.levelSource \?\? null, openingQ\.data\)/);
-  assert.match(panel, /levelsAtMs: openingReadAtMs \?\?/);
+  assert.match(readFileSync("client/src/components/models/modelsData.tsx", "utf8"), /openingLevelSource\(served\.levelSource \?\? null, openingQ\.data\)/);
+  assert.match(readFileSync("client/src/components/models/ModelsCards.tsx", "utf8"), /levelsAtMs: openingReadAtMs \?\?/);
 });
 
 test("review should-fix 1: a failed attempt does not lose the mark: a 429 at 9:35:00, then a good read at 9:36 replaces it", async () => {

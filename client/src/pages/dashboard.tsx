@@ -764,7 +764,7 @@ export default function Dashboard() {
             />
             <ErrorBoundary label="Models Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <ModelsPanel />
+                <ModelsPanel onCustomizingChange={setWsArranging} />
               </Suspense>
             </ErrorBoundary>
             {/* The same kind of projection for any ticker (docs/MASTER_FIX_LIST.md, "Stock projections on the Models tab"). */}

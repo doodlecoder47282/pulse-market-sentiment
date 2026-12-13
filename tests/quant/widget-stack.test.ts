@@ -118,6 +118,31 @@ test("layout check: the Chart tab's cards are stack keys on the Chart tab; the H
   assert.match((checkWidgetLayout("chart", { order: ["price-chart"] }) as any).error, /unknown widget/, "the Workspace-only chart panel is not a stack key");
 });
 
+test("layout check: the Models tab's cards are stack keys on the Models tab, S&P 500 panels with no chain of their own", () => {
+  const MODELS = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+  for (const k of MODELS) {
+    assert.ok(STACK_KEYS.includes(k), k);
+    assert.deepEqual(panelMeta(k)!.tabs, ["models"], k);
+    assert.equal(panelMeta(k)!.home, "Models", k);
+    // The model covers the S&P 500 only: no card follows a board ticker, and none reads an option chain for one.
+    assert.equal(panelMeta(k)!.ticker, "market", k);
+    assert.equal(panelMeta(k)!.chain, false, k);
+    for (const w of [panelMeta(k)!.title, panelMeta(k)!.blurb]) assert.doesNotMatch(w, /\b(buy|sell|take|will|target|bias)\b/i, `${k}: ${w}`);
+  }
+  // The server's checks take the new keys and still refuse an unknown one.
+  const ok = checkWidgetLayout("models", { order: ["models-view", "models-lead"], hidden: ["models-engine"], collapsed: ["models-view"] });
+  assert.deepEqual(ok, { ok: true, layout: { order: ["models-view", "models-lead"], hidden: ["models-engine"], collapsed: ["models-view"] } });
+  assert.match((checkWidgetLayout("models", { order: ["models-nope"] }) as any).error, /unknown widget/);
+  assert.match((checkWidgetLayout("models", { order: ["models-lead"], collapsed: ["models-gone"] }) as any).error, /unknown widget/);
+  assert.match((checkWidgetLayout("models", { order: ["game-plan"] }) as any).error, /unknown widget/, "the Workspace's Today Game plan is not a stack key");
+  // A board holding every Models card twice (18 panels) reads no option chain for them: the 8-ticker budget is untouched.
+  const two = [...MODELS, ...MODELS].map((key, i) => ({ id: `m${i}`, key, pin: null, pos: {} }));
+  const b = checkBoard({ name: "Models", ticker: "QQQ", preset: null, panels: two, version: 0 }, "models-board");
+  assert.ok(b.ok, (b as any).error);
+  if (b.ok) assert.deepEqual(chainTickers(b.board), []);
+  assert.match((checkBoard({ name: "Models", ticker: "SPY", preset: null, panels: [{ id: "x1", key: "models-unknown", pin: null, pos: {} }], version: 0 }, "models-board") as any).error, /unknown panel/);
+});
+
 // ── The layout a tab shows, and its operations ───────────────────────────────
 
 const OUT = ["outlook-header", "outlook-chart", "outlook-levels", "outlook-expiries", "outlook-windows"];
@@ -310,6 +335,39 @@ test("Chart: its cards are registered once, mounted in the tab's stack in the or
     const src = readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
     assert.doesNotMatch(src, /useQuery|apiRequest|useChartData\(|useInsiderFilings\(|useChartOverlays\(/, f);
   }
+});
+
+test("Models: its cards are registered once, mounted in the tab's stack in the order the tab drew them, every read in one place", () => {
+  const reg = readFileSync(new URL("../../client/src/workspace/registry.tsx", import.meta.url), "utf8");
+  for (const [k, mod, name] of [["models-lead", "models/ModelsCards", "ModelsLeadCard"], ["models-opening", "models/ModelsCards", "ModelsOpeningCard"], ["models-game-plan", "models/ModelsCards", "ModelsGamePlanCard"], ["models-view", "ModelsPanel", "ModelsViewCard"], ["models-scorecard", "models/ModelsCards", "ModelsScorecardCard"], ["models-engine", "models/ModelsCards", "ModelsEngineCard"], ["models-record", "models/ModelsCards", "ModelsRecordCard"], ["models-longer", "models/ModelsCards", "ModelsLongerCard"], ["models-chain-audit", "models/ModelsCards", "ModelsChainAuditCard"]] as const) {
+    const line = reg.split("\n").find((l) => l.includes(`"${k}": panel(`));
+    assert.ok(line && line.includes(`import("@/components/${mod}")`) && line.includes(`"${name}")`), k);
+  }
+  const data = readFileSync(new URL("../../client/src/components/models/modelsData.tsx", import.meta.url), "utf8");
+  assert.match(data, /export const MODELS_CARDS = \["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"\] as const;/);
+  const tab = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} bare spacing="space-y-3" head=\{<ModelsHead \/>\} onEditingChange=\{onCustomizingChange\} \/>/);
+  assert.match(tab, /<ModelsDataProvider drawn=\{drawn\} onTab>/);
+  assert.match(tab, /"hidden in Customize on this tab"/);
+  assert.match(tab, /"collapsed to its header in Customize on this tab"/);
+  assert.match(tab, /<AiContextButton testId="ai-context-copy-models" className="ml-auto" \/>/, "Copy for AI stays where it was");
+  const dash = readFileSync(new URL("../../client/src/pages/dashboard.tsx", import.meta.url), "utf8");
+  assert.match(dash, /<ModelsPanel onCustomizingChange=\{setWsArranging\} \/>/, "the tab swipe is off while customizing");
+  // One place reads: the model build, the re-read, the scorecard and the tape appear once, in models/modelsData.tsx, each
+  // asked only while a card that needs it is drawn; the cards fetch nothing themselves.
+  for (const k of ['queryKey: ["/api/models", symbol, experimental]', 'queryKey: ["/api/models/opening-read"]', 'queryKey: ["/api/models/plan-scorecard", horizon]', 'queryKey: ["/api/ohlc", symbol, "1D", "5m"]', "useGamePlanQuery(horizon, "]) assert.equal(data.split(k).length - 1, 1, k);
+  assert.match(data, /enabled: symbol === "\^GSPC" && need\("models-lead", "models-opening", "models-view"\),/);
+  assert.match(data, /const planQ = useGamePlanQuery\(horizon, planShown && need\("models-game-plan"\)\);/);
+  assert.match(data, /enabled: planShown && need\("models-scorecard"\),/);
+  assert.match(data, /enabled: onTab \|\| need\("models-lead", "models-opening", "models-view"\),/);
+  const cards = readFileSync(new URL("../../client/src/components/models/ModelsCards.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(cards, /useQuery|apiRequest|useGamePlanQuery\(|useIntradayTape\(/);
+  assert.doesNotMatch(tab.slice(tab.indexOf("// ─── The tab: its control bar")), /useQuery|apiRequest/, "the tab's own part reads nothing itself");
+  // Off the tab every card says it covers the S&P 500 only, and on a board that it does not follow the board ticker.
+  assert.match(data, /The Models tab covers the S&P 500 only/);
+  assert.match(data, /It does not follow the board ticker\./);
+  for (const k of ["models-lead", "models-opening", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"]) assert.ok(cards.includes(`card="${k}" onBoard={size != null}`), k);
+  assert.ok(tab.includes('card="models-view" onBoard={size != null} scope="switches"'));
 });
 
 // ── Review of #373: state kept over Customize, flow rows on collapsed or hidden cards, the HMDI-2 panels off the tab ──
