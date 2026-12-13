@@ -1916,7 +1916,6 @@ html:not([data-glass="solid"]).dark[data-bg="navy-glow"] body { background-image
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-600 { color: rgb(232 127 6 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-700 { color: rgb(216 100 11 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-amber-800 { color: rgb(181 79 17 / var(--tw-text-opacity, 1)); }
-:where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-blue-600 { color: rgb(77 127 239 / var(--tw-text-opacity, 1)); }
 :where(html.dark:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-cyan-400\/70 { color: rgb(62 217 240 / 0.7); }
 :where(html.dark[data-bg="black"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(230 20 20 / var(--tw-text-opacity, 1)); }
 :where(html.dark[data-bg="graphite"]:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"])) .text-destructive { color: rgb(232 20 20 / var(--tw-text-opacity, 1)); }
