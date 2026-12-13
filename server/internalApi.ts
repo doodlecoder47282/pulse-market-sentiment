@@ -58,6 +58,8 @@ export const INTERNAL_ROUTES = [
   "/api/econ-week",
   "/api/gamma-curve",
   "/api/heatseeker/levels",
+  // The Game plan reads Outlook's max pain per expiry (server/gamePlan.ts).
+  "/api/chain-audit",
   "/api/playbook/daily",
 ] as const;
 export type InternalRoutePath = (typeof INTERNAL_ROUTES)[number];
