@@ -91,9 +91,11 @@ export const MAX_FILINGS_PER_READ = 600;
 
 // ── Symbols that are not Form 4 issuers, known without a request ──────────
 
-const KNOWN_ETFS = new Set(("SPY QQQ IWM DIA VOO VTI IVV EEM EFA GLD SLV TLT HYG LQD XLF XLE XLK XLV XLY XLP XLI XLU XLB XLRE XLC " +
-  "SMH SOXX ARKK UVXY VXX VIXY SQQQ TQQQ SPXL SPXS SOXL SOXS KRE XBI GDX GDXJ USO UNG IBIT FBTC ETHA GBTC SPLG RSP " +
-  "IEF SHY AGG BND VEA VWO VNQ SCHD JEPI JEPQ SVXY TNA TZA LABU UPRO SPXU QLD SSO TMF IJR IJH MDY EWZ EWJ FXI KWEB").split(/\s+/));
+// Funds registered under the Investment Company Act only. Commodity and crypto trusts (GLD, SLV, USO, IBIT, GBTC and
+// the like) file 10-K reports and can have Section 16 filers, so they are left to SEC's own list to answer.
+const KNOWN_ETFS = new Set(("SPY QQQ IWM DIA VOO VTI IVV EEM EFA TLT HYG LQD XLF XLE XLK XLV XLY XLP XLI XLU XLB XLRE XLC " +
+  "SMH SOXX ARKK SQQQ TQQQ SPXL SPXS SOXL SOXS KRE XBI GDX GDXJ SPLG RSP " +
+  "IEF SHY AGG BND VEA VWO VNQ SCHD JEPI JEPQ TNA TZA LABU UPRO SPXU QLD SSO TMF IJR IJH MDY EWZ EWJ FXI KWEB").split(/\s+/));
 
 /** Why a symbol is not a US Form 4 issuer, when that is known from the symbol alone; null otherwise. */
 export function nonIssuerReason(symbol: string): string | null {
