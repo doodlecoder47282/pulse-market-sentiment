@@ -1,0 +1,449 @@
+++ find build/dd/Build/Products -name App.app -maxdepth 3
+++ head -1
++ APP=build/dd/Build/Products/Debug-iphonesimulator/App.app
++ t 60 xcrun simctl shutdown all
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl shutdown all
++ for want in '"iPad Pro 13-inch"' '"iPad Air 11-inch"' '"iPad mini"'
+++ xcrun simctl list devices available -j
+++ python3 -c '
+import json,sys
+w=sys.argv[1]
+d=json.load(sys.stdin)['\''devices'\'']
+c=[x for k,v in d.items() if '\''iOS'\'' in k for x in v if x['\''name'\''].startswith(w)]
+print(c[-1]['\''udid'\''] if c else '\'''\'')' 'iPad Pro 13-inch'
++ UDID=9D391801-41F5-45F2-A4F4-61F445309470
++ '[' -z 9D391801-41F5-45F2-A4F4-61F445309470 ']'
+++ echo 'iPad Pro 13-inch'
+++ tr -c A-Za-z0-9 -
+++ sed 's/-*$//'
++ tag=iPad-Pro-13-inch
++ echo '--- iPad Pro 13-inch (9D391801-41F5-45F2-A4F4-61F445309470)'
+--- iPad Pro 13-inch (9D391801-41F5-45F2-A4F4-61F445309470)
++ t 180 xcrun simctl boot 9D391801-41F5-45F2-A4F4-61F445309470
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl boot 9D391801-41F5-45F2-A4F4-61F445309470
++ t 180 xcrun simctl bootstatus 9D391801-41F5-45F2-A4F4-61F445309470 -b
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl bootstatus 9D391801-41F5-45F2-A4F4-61F445309470 -b
+Monitoring boot status for iPad Pro 13-inch (M4) (9D391801-41F5-45F2-A4F4-61F445309470).
+[2026-12-13 07:21:32 +0000] Status=2, isTerminal=NO, Elapsed=00:40.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:36 seconds
+
+[2026-12-13 07:21:32 +0000] Status=2, isTerminal=NO, Elapsed=00:41.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:36 seconds
+
+[2026-12-13 07:21:33 +0000] Status=2, isTerminal=NO, Elapsed=00:42.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:37 seconds
+
+[2026-12-13 07:21:34 +0000] Status=2, isTerminal=NO, Elapsed=00:43.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:38 seconds
+
+[2026-12-13 07:21:35 +0000] Status=2, isTerminal=NO, Elapsed=00:44.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:39 seconds
+
+[2026-12-13 07:21:36 +0000] Status=2, isTerminal=NO, Elapsed=00:45.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:40 seconds
+
+[2026-12-13 07:21:37 +0000] Status=2, isTerminal=NO, Elapsed=00:46.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:41 seconds
+
+[2026-12-13 07:21:39 +0000] Status=2, isTerminal=NO, Elapsed=00:47.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:42 seconds
+
+[2026-12-13 07:21:39 +0000] Status=2, isTerminal=NO, Elapsed=00:48.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:43 seconds
+
+[2026-12-13 07:21:40 +0000] Status=2, isTerminal=NO, Elapsed=00:49.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:44 seconds
+
+[2026-12-13 07:21:41 +0000] Status=2, isTerminal=NO, Elapsed=00:50.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:45 seconds
+
+[2026-12-13 07:21:42 +0000] Status=2, isTerminal=NO, Elapsed=00:51.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:46 seconds
+
+[2026-12-13 07:21:43 +0000] Status=2, isTerminal=NO, Elapsed=00:52.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:47 seconds
+
+[2026-12-13 07:21:44 +0000] Status=2, isTerminal=NO, Elapsed=00:53.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:48 seconds
+
+[2026-12-13 07:21:45 +0000] Status=2, isTerminal=NO, Elapsed=00:54.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:49 seconds
+
+[2026-12-13 07:21:46 +0000] Status=2, isTerminal=NO, Elapsed=00:55.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:50 seconds
+
+[2026-12-13 07:21:47 +0000] Status=2, isTerminal=NO, Elapsed=00:56.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:51 seconds
+
+[2026-12-13 07:21:48 +0000] Status=2, isTerminal=NO, Elapsed=00:57.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:52 seconds
+
+[2026-12-13 07:21:49 +0000] Status=2, isTerminal=NO, Elapsed=00:58.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:53 seconds
+
+[2026-12-13 07:21:50 +0000] Status=2, isTerminal=NO, Elapsed=00:59.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:54 seconds
+
+[2026-12-13 07:21:51 +0000] Status=2, isTerminal=NO, Elapsed=01:00.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:55 seconds
+
+[2026-12-13 07:21:52 +0000] Status=2, isTerminal=NO, Elapsed=01:01.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:56 seconds
+
+[2026-12-13 07:21:53 +0000] Status=2, isTerminal=NO, Elapsed=01:02.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:57 seconds
+
+[2026-12-13 07:21:54 +0000] Status=2, isTerminal=NO, Elapsed=01:03.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:58 seconds
+
+[2026-12-13 07:22:03 +0000] Status=2, isTerminal=NO, Elapsed=01:11.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:00 seconds
+
+[2026-12-13 07:22:07 +0000] Status=2, isTerminal=NO, Elapsed=01:16.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.languageasset.migrator (LanguageAssetMigrator.migrator)
+		Migration Elapsed:01:07 seconds
+
+[2026-12-13 07:22:10 +0000] Status=4, isTerminal=NO, Elapsed=01:19.
+	Waiting on System App
+
+[2026-12-13 07:22:12 +0000] Status=4, isTerminal=NO, Elapsed=01:21.
+	Waiting on System App
+
+[2026-12-13 07:22:13 +0000] Status=4, isTerminal=NO, Elapsed=01:22.
+	Waiting on System App
+
+[2026-12-13 07:22:14 +0000] Status=4, isTerminal=NO, Elapsed=01:22.
+	Waiting on System App
+
+[2026-12-13 07:22:15 +0000] Status=4, isTerminal=NO, Elapsed=01:23.
+	Waiting on System App
+
+[2026-12-13 07:22:15 +0000] Status=4, isTerminal=NO, Elapsed=01:24.
+	Waiting on System App
+
+[2026-12-13 07:22:16 +0000] Status=4, isTerminal=NO, Elapsed=01:25.
+	Waiting on System App
+
+[2026-12-13 07:22:16 +0000] Status=4, isTerminal=NO, Elapsed=01:25.
+	Waiting on System App
+
+[2026-12-13 07:22:18 +0000] Status=4, isTerminal=NO, Elapsed=01:26.
+	Waiting on System App
+
+[2026-12-13 07:22:19 +0000] Status=4, isTerminal=NO, Elapsed=01:28.
+	Waiting on System App
+
+[2026-12-13 07:22:29 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:38.
+	Finished
+
++ t 30 xcrun simctl status_bar 9D391801-41F5-45F2-A4F4-61F445309470 override --time 9:41 --batteryState charged --batteryLevel 100
++ perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl status_bar 9D391801-41F5-45F2-A4F4-61F445309470 override --time 9:41 --batteryState charged --batteryLevel 100
+/Users/runner/work/_temp/a2fe8aee-6685-48a0-9e06-4faa9e7465fe.sh: line 6: 35172 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"
++ true
++ t 30 xcrun simctl ui 9D391801-41F5-45F2-A4F4-61F445309470 appearance dark
++ perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl ui 9D391801-41F5-45F2-A4F4-61F445309470 appearance dark
+/Users/runner/work/_temp/a2fe8aee-6685-48a0-9e06-4faa9e7465fe.sh: line 6: 35571 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"
++ true
++ t 180 xcrun simctl install 9D391801-41F5-45F2-A4F4-61F445309470 build/dd/Build/Products/Debug-iphonesimulator/App.app
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl install 9D391801-41F5-45F2-A4F4-61F445309470 build/dd/Build/Products/Debug-iphonesimulator/App.app
++ t 60 xcrun simctl launch 9D391801-41F5-45F2-A4F4-61F445309470 com.batcave.terminal
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl launch 9D391801-41F5-45F2-A4F4-61F445309470 com.batcave.terminal
+com.batcave.terminal: 36755
++ sleep 45
++ t 60 xcrun simctl io 9D391801-41F5-45F2-A4F4-61F445309470 screenshot reports/ipad-iPad-Pro-13-inch.png
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl io 9D391801-41F5-45F2-A4F4-61F445309470 screenshot reports/ipad-iPad-Pro-13-inch.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: reports/ipad-iPad-Pro-13-inch.png
++ t 60 xcrun simctl shutdown 9D391801-41F5-45F2-A4F4-61F445309470
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl shutdown 9D391801-41F5-45F2-A4F4-61F445309470
++ for want in '"iPad Pro 13-inch"' '"iPad Air 11-inch"' '"iPad mini"'
+++ xcrun simctl list devices available -j
+++ python3 -c '
+import json,sys
+w=sys.argv[1]
+d=json.load(sys.stdin)['\''devices'\'']
+c=[x for k,v in d.items() if '\''iOS'\'' in k for x in v if x['\''name'\''].startswith(w)]
+print(c[-1]['\''udid'\''] if c else '\'''\'')' 'iPad Air 11-inch'
++ UDID=FC337F07-A00E-4473-9D0F-7E577BFE369C
++ '[' -z FC337F07-A00E-4473-9D0F-7E577BFE369C ']'
+++ echo 'iPad Air 11-inch'
+++ tr -c A-Za-z0-9 -
+++ sed 's/-*$//'
++ tag=iPad-Air-11-inch
++ echo '--- iPad Air 11-inch (FC337F07-A00E-4473-9D0F-7E577BFE369C)'
+--- iPad Air 11-inch (FC337F07-A00E-4473-9D0F-7E577BFE369C)
++ t 180 xcrun simctl boot FC337F07-A00E-4473-9D0F-7E577BFE369C
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl boot FC337F07-A00E-4473-9D0F-7E577BFE369C
++ t 180 xcrun simctl bootstatus FC337F07-A00E-4473-9D0F-7E577BFE369C -b
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl bootstatus FC337F07-A00E-4473-9D0F-7E577BFE369C -b
+Monitoring boot status for iPad Air 11-inch (M2) (FC337F07-A00E-4473-9D0F-7E577BFE369C).
+[2026-12-13 07:28:09 +0000] Status=2, isTerminal=NO, Elapsed=01:29.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:17 seconds
+
+[2026-12-13 07:28:12 +0000] Status=2, isTerminal=NO, Elapsed=01:32.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.PreferencesMigrator (PreferencesMigrator.migrator)
+		Migration Elapsed:01:24 seconds
+
+[2026-12-13 07:28:15 +0000] Status=4, isTerminal=NO, Elapsed=01:35.
+	Waiting on System App
+
+[2026-12-13 07:28:17 +0000] Status=4, isTerminal=NO, Elapsed=01:37.
+	Waiting on System App
+
+[2026-12-13 07:28:18 +0000] Status=4, isTerminal=NO, Elapsed=01:38.
+	Waiting on System App
+
+[2026-12-13 07:28:19 +0000] Status=4, isTerminal=NO, Elapsed=01:39.
+	Waiting on System App
+
+[2026-12-13 07:28:21 +0000] Status=4, isTerminal=NO, Elapsed=01:41.
+	Waiting on System App
+
+[2026-12-13 07:28:21 +0000] Status=4, isTerminal=NO, Elapsed=01:42.
+	Waiting on System App
+
+[2026-12-13 07:28:23 +0000] Status=4, isTerminal=NO, Elapsed=01:43.
+	Waiting on System App
+
+[2026-12-13 07:28:23 +0000] Status=4, isTerminal=NO, Elapsed=01:43.
+	Waiting on System App
+
+[2026-12-13 07:28:24 +0000] Status=4, isTerminal=NO, Elapsed=01:44.
+	Waiting on System App
+
+[2026-12-13 07:28:24 +0000] Status=4, isTerminal=NO, Elapsed=01:44.
+	Waiting on System App
+
+[2026-12-13 07:28:25 +0000] Status=4, isTerminal=NO, Elapsed=01:45.
+	Waiting on System App
+
+[2026-12-13 07:28:27 +0000] Status=4, isTerminal=NO, Elapsed=01:47.
+	Waiting on System App
+
+[2026-12-13 07:28:36 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:56.
+	Finished
+
++ t 30 xcrun simctl status_bar FC337F07-A00E-4473-9D0F-7E577BFE369C override --time 9:41 --batteryState charged --batteryLevel 100
++ perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl status_bar FC337F07-A00E-4473-9D0F-7E577BFE369C override --time 9:41 --batteryState charged --batteryLevel 100
+/Users/runner/work/_temp/a2fe8aee-6685-48a0-9e06-4faa9e7465fe.sh: line 6: 40272 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"
++ true
++ t 30 xcrun simctl ui FC337F07-A00E-4473-9D0F-7E577BFE369C appearance dark
++ perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl ui FC337F07-A00E-4473-9D0F-7E577BFE369C appearance dark
+/Users/runner/work/_temp/a2fe8aee-6685-48a0-9e06-4faa9e7465fe.sh: line 6: 40580 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"
++ true
++ t 180 xcrun simctl install FC337F07-A00E-4473-9D0F-7E577BFE369C build/dd/Build/Products/Debug-iphonesimulator/App.app
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl install FC337F07-A00E-4473-9D0F-7E577BFE369C build/dd/Build/Products/Debug-iphonesimulator/App.app
++ t 60 xcrun simctl launch FC337F07-A00E-4473-9D0F-7E577BFE369C com.batcave.terminal
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl launch FC337F07-A00E-4473-9D0F-7E577BFE369C com.batcave.terminal
+com.batcave.terminal: 41981
++ sleep 45
++ t 60 xcrun simctl io FC337F07-A00E-4473-9D0F-7E577BFE369C screenshot reports/ipad-iPad-Air-11-inch.png
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl io FC337F07-A00E-4473-9D0F-7E577BFE369C screenshot reports/ipad-iPad-Air-11-inch.png
+Detected file type 'PNG' from extension
+/Users/runner/work/_temp/a2fe8aee-6685-48a0-9e06-4faa9e7465fe.sh: line 6: 42256 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"
++ true
++ t 60 xcrun simctl shutdown FC337F07-A00E-4473-9D0F-7E577BFE369C
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl shutdown FC337F07-A00E-4473-9D0F-7E577BFE369C
++ for want in '"iPad Pro 13-inch"' '"iPad Air 11-inch"' '"iPad mini"'
+++ xcrun simctl list devices available -j
+++ python3 -c '
+import json,sys
+w=sys.argv[1]
+d=json.load(sys.stdin)['\''devices'\'']
+c=[x for k,v in d.items() if '\''iOS'\'' in k for x in v if x['\''name'\''].startswith(w)]
+print(c[-1]['\''udid'\''] if c else '\'''\'')' 'iPad mini'
++ UDID=9E0FDA0B-111E-4416-B7D5-56C7C221A81A
++ '[' -z 9E0FDA0B-111E-4416-B7D5-56C7C221A81A ']'
+++ tr -c A-Za-z0-9 -
+++ echo 'iPad mini'
+++ sed 's/-*$//'
++ tag=iPad-mini
++ echo '--- iPad mini (9E0FDA0B-111E-4416-B7D5-56C7C221A81A)'
+--- iPad mini (9E0FDA0B-111E-4416-B7D5-56C7C221A81A)
++ t 180 xcrun simctl boot 9E0FDA0B-111E-4416-B7D5-56C7C221A81A
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl boot 9E0FDA0B-111E-4416-B7D5-56C7C221A81A
++ t 180 xcrun simctl bootstatus 9E0FDA0B-111E-4416-B7D5-56C7C221A81A -b
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl bootstatus 9E0FDA0B-111E-4416-B7D5-56C7C221A81A -b
+Monitoring boot status for iPad mini (A17 Pro) (9E0FDA0B-111E-4416-B7D5-56C7C221A81A).
+[2026-12-13 07:36:31 +0000] Status=2, isTerminal=NO, Elapsed=01:31.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:25 seconds
+
+[2026-12-13 07:36:32 +0000] Status=2, isTerminal=NO, Elapsed=01:32.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:26 seconds
+
+[2026-12-13 07:36:33 +0000] Status=2, isTerminal=NO, Elapsed=01:33.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:27 seconds
+
+[2026-12-13 07:36:34 +0000] Status=2, isTerminal=NO, Elapsed=01:34.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:28 seconds
+
+[2026-12-13 07:36:35 +0000] Status=2, isTerminal=NO, Elapsed=01:35.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:29 seconds
+
+[2026-12-13 07:36:36 +0000] Status=2, isTerminal=NO, Elapsed=01:36.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:30 seconds
+
+[2026-12-13 07:36:37 +0000] Status=2, isTerminal=NO, Elapsed=01:37.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:31 seconds
+
+[2026-12-13 07:36:38 +0000] Status=2, isTerminal=NO, Elapsed=01:38.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:32 seconds
+
+[2026-12-13 07:36:47 +0000] Status=2, isTerminal=NO, Elapsed=01:47.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:01:33 seconds
+
+[2026-12-13 07:36:50 +0000] Status=2, isTerminal=NO, Elapsed=01:50.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:01:41 seconds
+
+[2026-12-13 07:36:52 +0000] Status=2, isTerminal=NO, Elapsed=01:52.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.MobileSafari.migrator (MobileSafari.migrator)
+		Migration Elapsed:01:44 seconds
+
+[2026-12-13 07:36:57 +0000] Status=2, isTerminal=NO, Elapsed=01:57.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.VideosMigrator (TVMigrator.migrator)
+		Migration Elapsed:01:46 seconds
+
+[2026-12-13 07:36:59 +0000] Status=4, isTerminal=NO, Elapsed=01:59.
+	Waiting on System App
+
+[2026-12-13 07:37:00 +0000] Status=4, isTerminal=NO, Elapsed=02:00.
+	Waiting on System App
+
+[2026-12-13 07:37:00 +0000] Status=4, isTerminal=NO, Elapsed=02:00.
+	Waiting on System App
+
+[2026-12-13 07:37:02 +0000] Status=4, isTerminal=NO, Elapsed=02:02.
+	Waiting on System App
+
+[2026-12-13 07:37:03 +0000] Status=4, isTerminal=NO, Elapsed=02:03.
+	Waiting on System App
+
+[2026-12-13 07:37:04 +0000] Status=4, isTerminal=NO, Elapsed=02:03.
+	Waiting on System App
+
+[2026-12-13 07:37:05 +0000] Status=4, isTerminal=NO, Elapsed=02:05.
+	Waiting on System App
+
+[2026-12-13 07:37:06 +0000] Status=4, isTerminal=NO, Elapsed=02:06.
+	Waiting on System App
+
+[2026-12-13 07:37:15 +0000] Status=4, isTerminal=NO, Elapsed=02:15.
+	Waiting on System App
+
+[2026-12-13 07:37:17 +0000] Status=4, isTerminal=NO, Elapsed=02:17.
+	Waiting on System App
+
+[2026-12-13 07:37:18 +0000] Status=4, isTerminal=NO, Elapsed=02:18.
+	Waiting on System App
+
+[2026-12-13 07:37:19 +0000] Status=4, isTerminal=NO, Elapsed=02:19.
+	Waiting on System App
+
+[2026-12-13 07:37:21 +0000] Status=4, isTerminal=NO, Elapsed=02:21.
+	Waiting on System App
+
+[2026-12-13 07:37:21 +0000] Status=4, isTerminal=NO, Elapsed=02:21.
+	Waiting on System App
+
+[2026-12-13 07:37:22 +0000] Status=4, isTerminal=NO, Elapsed=02:22.
+	Waiting on System App
+
+[2026-12-13 07:37:23 +0000] Status=4, isTerminal=NO, Elapsed=02:22.
+	Waiting on System App
+
+[2026-12-13 07:37:26 +0000] Status=4, isTerminal=NO, Elapsed=02:26.
+	Waiting on System App
+
+[2026-12-13 07:37:30 +0000] Status=4294967295, isTerminal=YES, Elapsed=02:30.
+	Finished
+
++ t 30 xcrun simctl status_bar 9E0FDA0B-111E-4416-B7D5-56C7C221A81A override --time 9:41 --batteryState charged --batteryLevel 100
++ perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl status_bar 9E0FDA0B-111E-4416-B7D5-56C7C221A81A override --time 9:41 --batteryState charged --batteryLevel 100
+/Users/runner/work/_temp/a2fe8aee-6685-48a0-9e06-4faa9e7465fe.sh: line 6: 44828 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"
++ true
++ t 30 xcrun simctl ui 9E0FDA0B-111E-4416-B7D5-56C7C221A81A appearance dark
++ perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl ui 9E0FDA0B-111E-4416-B7D5-56C7C221A81A appearance dark
+/Users/runner/work/_temp/a2fe8aee-6685-48a0-9e06-4faa9e7465fe.sh: line 6: 44983 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"
++ true
++ t 180 xcrun simctl install 9E0FDA0B-111E-4416-B7D5-56C7C221A81A build/dd/Build/Products/Debug-iphonesimulator/App.app
++ perl -e 'alarm shift; exec @ARGV' 180 xcrun simctl install 9E0FDA0B-111E-4416-B7D5-56C7C221A81A build/dd/Build/Products/Debug-iphonesimulator/App.app
++ t 60 xcrun simctl launch 9E0FDA0B-111E-4416-B7D5-56C7C221A81A com.batcave.terminal
++ perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl launch 9E0FDA0B-111E-4416-B7D5-56C7C221A81A com.batcave.terminal
+com.batcave.terminal: 46836
++ sleep 45

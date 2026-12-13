@@ -1,0 +1,19 @@
+    iPhone 17 (2B2AB0C6-4DFA-4D1B-B93A-4C922F24AB2E) (Shutdown) 
+	Finished
+
+com.batcave.terminal: 29406
+Detected file type 'PNG' from extension
+Wrote screenshot to: reports/ios-launch.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: reports/ios-sim.png
+/api/snapshot -> 200 in 2.220772s
+/api/regime -> 200 in 0.011879s
+/api/macro -> 200 in 0.003821s
+Detected file type 'PNG' from extension
+Wrote screenshot to: reports/ios-sim-later.png
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=60):
+Simulator device failed to open http://127.0.0.1:5080/#/.
+Operation timed out
+Underlying error (domain=NSPOSIXErrorDomain, code=60):
+	The operation couldn’t be completed. Operation timed out
+	Operation timed out

@@ -1,0 +1,30 @@
+[2m../dist/public/[22m[2massets/[22m[36mvendor-radix-NnMIYCO2.js         [39m[1m[2m 99.97 kB[22m[1m[22m[2m │ gzip:  29.40 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mRegimePanel-D6bqyqCO.js          [39m[1m[2m126.90 kB[22m[1m[22m[2m │ gzip:  30.57 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-markdown-YOnpXpeo.js      [39m[1m[2m141.60 kB[22m[1m[22m[2m │ gzip:  41.66 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mChartPanel-Fs8kAkFH.js           [39m[1m[2m150.61 kB[22m[1m[22m[2m │ gzip:  43.12 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mCryptoPanel-DDqE1MaQ.js          [39m[1m[2m160.15 kB[22m[1m[22m[2m │ gzip:  46.81 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mTradeDesk-CZBvLxBy.js            [39m[1m[2m162.87 kB[22m[1m[22m[2m │ gzip:  40.90 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mModelsPanel-97qcJbM5.js          [39m[1m[2m229.83 kB[22m[1m[22m[2m │ gzip:  68.17 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-charts-DBrfvqX7.js        [39m[1m[2m272.92 kB[22m[1m[22m[2m │ gzip:  62.76 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-three-D3dLVpBC.js         [39m[1m[2m493.34 kB[22m[1m[22m[2m │ gzip: 123.93 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mindex-DP3hj3sA.js                [39m[1m[2m598.43 kB[22m[1m[22m[2m │ gzip: 174.96 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-BkpnGere.js               [39m[1m[2m598.73 kB[22m[1m[22m[2m │ gzip: 198.52 kB[22m
+[32m✓ built in 13.41s[39m
+building server...
+▲ [WARNING] Duplicate key "target" in object literal [duplicate-object-key]
+
+    tsconfig.json:11:4:
+      11 │     "target": "ES2022",
+         ╵     ~~~~~~~~
+
+  The original key "target" is here:
+
+    tsconfig.json:8:4:
+      8 │     "target": "ES2022",
+        ╵     ~~~~~~~~
+
+1 warning
+
+  dist/index.cjs  3.2mb ⚠️
+
+⚡ Done in 736ms

@@ -1,0 +1,10 @@
+[2m../dist/public/[22m[2massets/[22m[36mvendor-charts-DBrfvqX7.js        [39m[1m[2m272.92 kB[22m[1m[22m[2m │ gzip:  62.76 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-three-D3dLVpBC.js         [39m[1m[2m493.34 kB[22m[1m[22m[2m │ gzip: 123.93 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mindex-BdAC_sdv.js                [39m[1m[2m598.44 kB[22m[1m[22m[2m │ gzip: 174.93 kB[22m
+[2m../dist/public/[22m[2massets/[22m[36mvendor-BkpnGere.js               [39m[1m[2m598.73 kB[22m[1m[22m[2m │ gzip: 198.52 kB[22m
+[32m✓ built in 4m 5s[39m
+✔ Copying web assets from public to ios/App/App/public in 275.13ms
+✔ Creating capacitor.config.json in ios/App/App in 22.76ms
+✔ copy ios in 1.37s
+live UI server.url present in the zip
+zip bundle clean

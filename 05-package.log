@@ -1,0 +1,8 @@
+bundled @capacitor/app
+bundled @capacitor/browser
+bundled @capacitor/push-notifications
+total 4408
+drwxr-xr-x   4 runner  staff      128 Dec 13 07:46 .
+drwxr-xr-x  51 runner  staff     1632 Dec 13 07:46 ..
+drwxr-xr-x   6 runner  staff      192 Dec 13 07:46 Batcave-iOS
+-rw-r--r--   1 runner  staff  1224800 Dec 13 07:46 Batcave-iOS-Xcode.zip
