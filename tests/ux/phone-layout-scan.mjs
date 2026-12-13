@@ -121,8 +121,8 @@
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
 //                   and scrolled to the live section (HEAT_PERF.liveLongTaskMs); the tab click to Trade Desk drawn under
-//                   HEAT_PERF.clickMs in each of three cycles. Renders per poll, a CPU profile and the cost of the :has()
-//                   rules are printed, not gated. Then two embedded Heatseekers on one Workspace board (two tickers) at
+//                   HEAT_PERF.clickMs in each of three cycles; no :has() rule in the page's style sheets. Renders per poll and
+//                   a CPU profile are printed, not gated. Then two embedded Heatseekers on one Workspace board (two tickers) at
 //                   1024 px: each map fetched by one poller only. SCAN_OUT/32-heatseeker-perf.json.
 //   Part I (gate)   The price chart's overlays and the flow row menus (HMDI-4) at 390 and 1232 px, on fixtures built
 //                   around the sample server's candles: on the Chart tab's chart and a Workspace price chart panel, six
@@ -2538,7 +2538,14 @@ if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.strin
 // and main-thread checks catching a frozen page as before; the click budget is the one asked for (2 s). The click back to Heatseeker was 3.3 to 3.6 s after the first fixes
 // and 1.0 to 2.8 s after the grid's two passes (2026-12-13): its budget, 6 s, is about 2x the worst. What is left scrolled is mostly the liquid glass rules in index.css:
 // with their 14 :has() rules taken out of the page the same window costs 0.8 to 2.1 s (printed as a diagnostic).
-const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, backClickMs: 6_000, longTaskMs: 8_000, liveLongTaskMs: 24_000, cycles: 3 };
+// 2026-12-13, the glass without :has() (index.css reads data-bc-holds, lib/glassCardMarks.ts; feat/glass-has-rewrite).
+// Four runs before it (main and its branches): top 1.2 to 3.1 s, scrolled 5.6 to 14.2 s (style 4.6 to 12.0 s of it),
+// click to Trade Desk 0.44 to 0.79 s, click back 1.45 to 2.92 s. Three runs with it: top 0.9 to 1.8 s, scrolled 1.2 to
+// 4.2 s (style 0.6 to 2.1 s), click to Trade Desk 0.45 to 0.57 s, click back 1.63 to 2.95 s. So the scrolled budget
+// comes down from 24 s to 10 s (about 2.4x the slowest run with it) and the top one from 8 s to 6 s (about 3x). The
+// click back did not change: it is React mounting the tab again, not the style rules, and a slow runner still takes
+// 2.8 to 2.95 s for it, so its budget stays at 6 s. The page's style sheets must hold no :has() rule (gated below).
+const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, backClickMs: 6_000, longTaskMs: 6_000, liveLongTaskMs: 10_000, cycles: 3 };
 const HEAT_SECTIONS = ["heat-levels", "heat-live", "heat-profiles", "heat-forward"];
 
 // In the page, before its scripts: "now" moved by the sample server's offset (Date.now() and new Date() only).

@@ -4005,3 +4005,18 @@ needs the owner's FINRA API key in Railway and calls nothing without it).
   Not seen with live data.
 - Next step: Monday, December 14, in session: whale_oi_daily rows written and %LEFT leaving "OI pend"; FINRA files read
   on Railway; Schwab chains carrying tradeTimeInLong so spreads can pair.
+
+
+## 2026-12-13 (afternoon): the liquid glass without `:has()` (branch feat/glass-has-rewrite)
+
+Objective: take the `:has()` restyle cost out of every tab with no visual change (detail: docs/MASTER_FIX_LIST.md, the
+section of that name).
+- Done: index.css reads `data-bc-holds` (kept by `client/src/lib/glassCardMarks.ts`) where it read `:has()`; scan
+  Part X compares every tab at three widths with the base build; Part H gates tightened (top 6 s, scrolled 10 s);
+  source pin `tests/quant/glass-no-has.test.ts`.
+- Evidence: Part X 0 differences in 201 states (run 49154818578); Heatseeker scrolled long tasks 5.6 to 14.2 s before,
+  1.2 to 4.2 s after. Not seen on the live site or with live data.
+- Known risk: the look now depends on one observer running; if it did not run, loose text would lose its plate
+  (Part X and the demo "no text straight on the backdrop" step would fail).
+- Still open: the click back to Heatseeker, 1.6 to 2.95 s (React mounting the tab, not the style rules).
+- Next step: review and merge outside 9:20 to 10:00 AM ET, then watch Heatseeker in Monday's session.
