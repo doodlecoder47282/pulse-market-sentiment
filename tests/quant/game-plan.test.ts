@@ -50,19 +50,30 @@ test("each line maps from what the tab already has: hold = turning point, priced
   assert.deepEqual([p.expiry.putWall, p.expiry.callWall, p.expiry.maxPain, p.expiry.iso], [7000, 7400, 7350, "2026-12-18"]);
   assert.equal(p.dealer.sign, -1);
   const f = gamePlanFace(p);
-  assert.equal(f.title, "Game plan · week of Dec 14–18, 2026");
+  assert.equal(f.title, "Game plan · Dec 14–18, 2026");
   assert.match(f.sub, /^Prior close 7,066 · VIX 23\.25 · read 10:26 AM ET$/);
-  assert.equal(f.dealer, "Dealers short gamma: moves tend to speed up");
-  assert.equal(f.expiry, "Put wall 7,000 · call wall 7,400 · max pain 7,350");
-  assert.match(f.move!, /^Priced move by Dec 18, 2026: 6,939–7,193$/);
+  assert.equal(f.dealer, "Short gamma: moves tend to speed up");
+  assert.equal(f.expiry, "Walls 7,000–7,400 · max pain 7,350");
+  assert.equal(f.move, "Priced move: 6,939–7,193");
+  assert.deepEqual(f.tiles[0], { name: "Hold", value: "7,023", note: "turning point · below price" });
+  const dt = gamePlanDetails(p);
+  assert.ok(dt.some((l) => /^Priced move by Dec 18, 2026: 6,939 to 7,193/.test(l)), "the date is in Details");
+  assert.ok(dt.some((l) => /^Walls on the expiry line are Heatseeker's dealer walls .* the Ceiling and Floor tiles are the model's levels/.test(l)), "two measures, labelled");
+  assert.ok(dt.some((l) => /^The hold line sits below the price \(7,066\): "held" means no daily close below it/.test(l)));
   assert.match(f.odds!, /^Option-priced odds: 50% [\d,]+–[\d,]+ · 80% [\d,]+–[\d,]+$/);
   // No conditional close is built, and the Details say why.
   assert.ok(gamePlanDetails(p).some((l) => /No conditional close .* no tested rule for it exists/.test(l)));
   // 0DTE carries the record of the morning map's turning point.
   const d = buildGamePlan(fixtureInputs("daily", MON_1030));
   assert.deepEqual(d.hold?.record, { held: 7, of: 12, broke: 4 });
-  assert.equal(gamePlanFace(d).tiles[0].note, "turning point · held 7 of 12");
-  assert.equal(gamePlanFace(d).move?.startsWith("Priced move to close:"), true);
+  assert.equal(gamePlanFace(d).tiles[0].note, "turning point · below price · held 7 of 12");
+  assert.equal(gamePlanFace(d).title, "Game plan · Dec 14, 2026");
+  // A turning point above the price says so on the tile and says what "held" means there.
+  const up = fixtureInputs("weekly", MON_1030);
+  up.model!.levels = up.model!.levels.map((l) => (l.kind === "zeroGamma" ? { ...l, price: 7160 } : l));
+  const pu = buildGamePlan(up);
+  assert.equal(gamePlanFace(pu).tiles[0].note, "turning point · above price");
+  assert.ok(gamePlanDetails(pu).some((l) => /^The hold line sits above the price \(7,066\): "held" means no daily close above it .* so the price stayed under it/.test(l)));
 });
 
 test("hold line falls back to the view's pivot; with neither it is said missing; a VIX-estimated move is labelled", () => {
@@ -83,7 +94,7 @@ test("hold line falls back to the view's pivot; with neither it is said missing;
 test("dealer line: short, long, unknown when not read or not material, with the read time in Details", () => {
   const i = fixtureInputs("weekly", MON_1030);
   i.heat.sign = 1;
-  assert.equal(gamePlanFace(buildGamePlan(i)).dealer, "Dealers long gamma: moves tend to slow");
+  assert.equal(gamePlanFace(buildGamePlan(i)).dealer, "Long gamma: moves tend to slow");
   i.heat.sign = null;
   const p = buildGamePlan(i);
   assert.equal(gamePlanFace(p).dealer, "Dealer gamma unknown");
@@ -93,7 +104,7 @@ test("dealer line: short, long, unknown when not read or not material, with the 
   assert.equal(gamePlanFace(q).dealer, "Dealer gamma unknown");
   assert.equal(gamePlanFace(q).expiry, "Walls not read · max pain 7,350");
   const ok = buildGamePlan(fixtureInputs("weekly", MON_1030));
-  assert.ok(gamePlanDetails(ok).some((l) => /^Dealers short gamma on Heatseeker's map of Dec 18, 2026 \(read 10:27 AM ET\): hedging tends to speed moves both ways/.test(l)));
+  assert.ok(gamePlanDetails(ok).some((l) => /^Dealers short gamma on Heatseeker's map of Dec 18, 2026 \(read 10:27 AM ET\): hedging tends to speed moves both ways, so the hold line may matter more/.test(l)));
 });
 
 test("ladders: every drawn level above and below, nearest first, at most seven, merged within 0.05%, stretch levels left out, kinds in Details", () => {
@@ -161,11 +172,13 @@ test("the face is at most 40 words in every state of every view, the ladders par
     for (const s of GAME_PLAN_FIXTURE_STATES) {
       const p = gamePlanFixture(v, s);
       assert.ok(wordCount(faceText(gamePlanFace(p))) <= FACE_WORD_BUDGET, `${v} ${s}: ${faceText(gamePlanFace(p))}`);
+      // About five words of headroom, counting the closed "Details" toggle as the phone scan does.
+      assert.ok(wordCount(`${faceText(gamePlanFace(p))} Details`) <= FACE_WORD_BUDGET - 5, `${v} ${s}: ${faceText(gamePlanFace(p))}`);
       assert.ok(wordCount(ladderText(ladderPart(p))) <= LADDER_WORD_BUDGET);
     }
     const w = buildGamePlan(worstInputs(v));
     const n = wordCount(faceText(gamePlanFace(w)));
-    assert.ok(n <= FACE_WORD_BUDGET, `${v} worst: ${n} words: ${faceText(gamePlanFace(w))}`);
+    assert.ok(n + 1 <= FACE_WORD_BUDGET - 4, `${v} worst: ${n} words: ${faceText(gamePlanFace(w))}`);
   }
   // The timing line, when it passes, sits in the ladders part and fits its budget.
   const i = fixtureInputs("weekly", MON_1030);
@@ -187,7 +200,8 @@ test("house words: no banned word, no emoji, full dates, Eastern times and every
   for (const s of all) {
     assert.ok(!EMOJI.test(s), s);
     assert.ok(!/\b(1[3-9]|2[0-3]):\d\d\b/.test(s), `24-hour time in: ${s}`);
-    assert.ok(!/\b\d{1,2}\/\d{1,2}\b/.test(s), `short date in: ${s}`);
+    // The scorecard's totals line gives counts as held/graded ("4/4"); anything else like that would read as a date.
+    assert.ok(!/\b\d{1,2}\/\d{1,2}\b/.test(s.replace(/Hold held, all [a-z]+: (?:(?:\d+\/\d+|–)(?: · )?)+/g, "")), `short date in: ${s}`);
     for (const m of s.matchAll(/\b(odds|chance)\b/gi)) void m;
   }
   // Each odds figure on the face is labelled option-priced; the AI figures carry the tag.
@@ -212,7 +226,7 @@ test("his example parses verbatim to every field", () => {
   assert.deepEqual(p.statedHigh, { price: 7212, day: "Friday" });
   assert.equal(p.hold, 7023);
   assert.equal(p.upperMark, 7212);
-  assert.deepEqual(p.close, { ifHold: 7187, ifNot: 6883, on: null });
+  assert.deepEqual(p.close, { ifHold: 7187, ifNot: 6883, on: 7023 });
   assert.deepEqual(p.breakout, { level: 7195, next: 7272, trigger: "weekly close" });
   assert.deepEqual(p.breakdown, { level: 6883, next: 6821, trigger: "daily close" });
   assert.deepEqual(p.upside, [7098, 7128, 7171, 7212, 7238, 7272, 7300]);
@@ -320,23 +334,46 @@ test("grading: each rule, the same for every plan", () => {
   assert.equal(GRADE_CRITERIA.length, 11);
 });
 
-test("the scorecard face: latest graded window side by side, marks as icons, totals with n, at most 40 words with the button", () => {
+test("the scorecard face: latest graded window side by side, short names, totals with n, about 33 words with the button and Details", () => {
+  // Counted as the phone scan counts it: the face, the "Paste a plan" button and the closed "Details" toggle.
+  const words = (f: ReturnType<typeof scorecardFace>) => wordCount(`${scorecardFaceText(f)} Paste a plan Details`);
   for (const v of PLAN_VIEWS) {
     const sc = scorecardFixture(v, MON_1030);
     const f = scorecardFace(sc);
     assert.deepEqual(f.names, ["Ours", "SPECTR"]);
-    assert.ok(f.rows.length === 6);
-    assert.match(f.total!, /^Hold held: Ours \d+ of 4 · SPECTR \d+ of 4$/);
-    assert.ok(wordCount(`${scorecardFaceText(f)} Add an outside plan`) <= CARD_WORD_BUDGET, scorecardFaceText(f));
+    assert.deepEqual(f.rows.map((r) => r.label), ["Hold held", "Close in range", "High miss", "Low miss", "Breakout reached", "Ladder reached"]);
+    assert.match(f.total!, new RegExp(`^Hold held, all ${v === "daily" ? "sessions" : v === "weekly" ? "weeks" : v === "monthly" ? "months" : "windows"}: \\d+/4 · \\d+/4$`));
+    assert.ok(words(f) <= 35, `${v}: ${words(f)} words: ${scorecardFaceText(f)}`);
     assert.ok(scorecardDetails(sc).some((l) => /not graded yet/.test(l)), "the pending window is in the Details");
   }
+  // Long and spaced names, and a third source: the face shows ours and two, each by its first word.
+  const o = outcomeOf(WEEK)!;
+  const his = parseOutsidePlan(SPECTR_EXAMPLE, SUN_0129);
+  const out = (name: string, id: number, savedAtMs = SUN_0129) => ({ who: "outside" as const, name, kind: "pasted" as const, id, savedAtMs, spec: specOfOutsidePlan(name, his, null), grade: gradePlan(specOfOutsidePlan(name, his, null), o), outcome: o, gradedAtMs: SUN_0129, note: null, parsed: his });
+  const ours = { who: "ours" as const, name: "Ours", kind: "saved" as const, id: null, savedAtMs: SUN_0129, spec: SPEC(), grade: gradePlan(SPEC(), o), outcome: o, gradedAtMs: SUN_0129, note: null };
+  const many = buildScorecard("weekly", [{ key: "weekly:2026-12-14", startIso: "2026-12-14", endIso: "2026-12-18", plans: [ours, out("S P E C T R", 1), out("Extraordinarilylongname Weekly Letter", 2), out("Third", 3)] }], SUN_0129, "database", "x");
+  const mf = scorecardFace(many);
+  assert.deepEqual(mf.names, ["Ours", "S…", "Extraordina…"]);
+  assert.deepEqual(mf.fullNames, ["Ours", "S P E C T R", "Extraordinarilylongname Weekly Letter"]);
+  assert.ok(words(mf) <= 35, `${words(mf)}: ${scorecardFaceText(mf)}`);
+  assert.ok(scorecardDetails(many).some((l) => /Third \(pasted/.test(l)), "the third source is in the Details");
+  // A window with no plan of ours says so; a plan pasted after the window opened is marked late.
+  const noOurs = buildScorecard("weekly", [{ key: "weekly:2026-12-14", startIso: "2026-12-14", endIso: "2026-12-18", plans: [out("SPECTR", 4, etWallToEpochMs("2026-12-15", 600))] }], SUN_0129, "database", "x");
+  const nf = scorecardFace(noOurs);
+  assert.equal(nf.note, "Ours: not saved");
+  assert.deepEqual(nf.names, ["SPECTR"]);
+  assert.deepEqual(nf.late, [true]);
+  assert.ok(words(nf) <= 35);
+  assert.ok(scorecardDetails(noOurs).some((l) => /Ours: not saved \(no save in its slot\)\. SPECTR \(pasted .*, pasted after the window opened\)/.test(l)));
+  const pend = scorecardFace(buildScorecard("weekly", [{ key: "weekly:2026-12-14", startIso: "2026-12-14", endIso: "2026-12-18", plans: [{ ...out("SPECTR", 5), grade: null, outcome: null }] }], SUN_0129, "database", "x"));
+  assert.equal(pend.pending, "Saved for the week to Dec 18, 2026: SPECTR · Ours: not saved");
   const empty = buildScorecard("weekly", [{ key: "weekly:2026-12-14", startIso: "2026-12-14", endIso: "2026-12-18", plans: [{ who: "ours", name: "Ours", kind: "saved", id: null, savedAtMs: SUN_0129, spec: SPEC(), grade: null, outcome: null, gradedAtMs: null, note: null }] }], SUN_0129, "database", "x");
   const ef = scorecardFace(empty);
   assert.equal(ef.empty, "No week graded yet");
   assert.equal(ef.pending, "Saved for the week to Dec 18, 2026: Ours");
   // The pasted raw text never reaches the card's strings.
   const sc = scorecardFixture("weekly", MON_1030);
-  assert.ok(!scorecardStrings(sc).some((s) => /respect the hold line|Bias:/.test(s)));
+  assert.ok(!scorecardStrings(sc).some((x) => /respect the hold line|Bias:/.test(x)));
 });
 
 // ── No hindsight ────────────────────────────────────────────────────────────
@@ -496,11 +533,11 @@ test("timing math: the exact tail, the shuffled-order chance favours the ends, h
   // A random walk's extremes land on the first and last days more often than the middle.
   const flat = [0, 1, 2, 3, 4].map((i) => ({ date: `2026-01-0${5 + i}`, open: 100, high: 100.5, low: 99.5, close: 100 }));
   const walk = [0, 1, 2, 3, 4].map((i) => ({ date: `2026-01-0${5 + i}`, open: 100 + i, high: 101 + i, low: 99 + i, close: 101 + i }));
-  const sh = shuffledShares(100, walk, 4000, seeded(1));
+  const sh = shuffledShares(100, walk);
   assert.ok(sh.high[0] + sh.high[4] > 0.4 + 1e-9 || sh.high[4] > 0.2, JSON.stringify(sh));
-  assert.ok(Math.abs(shuffledShares(100, flat, 1000, seeded(2)).high.reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  assert.ok(Math.abs(shuffledShares(100, flat).high.reduce((a, b) => a + b, 0) - 1) < 1e-9);
   // A holiday week (four sessions) has a uniform chance of 1/4 per session.
-  const hw = timingWeeks([...synthBars(1, false), ...[0, 1, 2, 3].map((d) => ({ date: `2006-01-${String(9 + d).padStart(2, "0")}`, open: 4000, high: 4010 + d, low: 3990 - d, close: 4000 }))], null, { shuffles: 50 });
+  const hw = timingWeeks([...synthBars(1, false), ...[0, 1, 2, 3].map((d) => ({ date: `2006-01-${String(9 + d).padStart(2, "0")}`, open: 4000, high: 4010 + d, low: 3990 - d, close: 4000 }))], null);
   assert.equal(hw.length, 1);
   assert.deepEqual(hw[0].uniform.slice(1), [0.25, 0.25, 0.25, 0.25, 0]);
   assert.equal(thirdFriday("2026-12-03"), "2026-12-18");
@@ -508,7 +545,7 @@ test("timing math: the exact tail, the shuffled-order chance favours the ends, h
 });
 
 test("timing test: a planted Monday low passes, a plain walk does not, and the line follows", () => {
-  const planted = runTimingTest(timingWeeks(synthBars(900, true), null, { shuffles: 120 }));
+  const planted = runTimingTest(timingWeeks(synthBars(900, true), null));
   const low = planted.cells.find((c) => c.group === "all" && c.extreme === "low")!;
   assert.equal(low.day, 1);
   assert.equal(low.pass, true, JSON.stringify(low));
@@ -516,7 +553,7 @@ test("timing test: a planted Monday low passes, a plain walk does not, and the l
   const line = timingLine(planted);
   assert.equal(line.show, true);
   assert.match(line.face!, /^Weekly low most often Mon: \d+% vs \d+% chance \(n=\d+, p[<=]/);
-  const plain = runTimingTest(timingWeeks(synthBars(900, false, 11), null, { shuffles: 120 }));
+  const plain = runTimingTest(timingWeeks(synthBars(900, false, 11), null));
   assert.equal(plain.passing.length, 0, JSON.stringify(plain.cells.filter((c) => c.pass)));
   const none = timingLine(plain);
   assert.equal(none.show, false);
@@ -526,6 +563,49 @@ test("timing test: a planted Monday low passes, a plain walk does not, and the l
   assert.equal(TIMING_GROUPS.length * 2, plain.cells.length);
   assert.equal(TIMING.fitPMax, 0.01);
   assert.equal(TIMING.fitNMin, 200);
+});
+
+test("conditional close: thousands commas inside the condition, every negation word, no branch overwritten, close.on as the branch level", () => {
+  const cl = (t: string) => parseOutsidePlan(`Friday close 7,066\n${t}`, SUN_0129).close;
+  assert.deepEqual(cl("Weekly close: 7,187 if 7,023 holds, 6,883 if 7,023 breaks"), { ifHold: 7187, ifNot: 6883, on: 7023 });
+  assert.deepEqual(cl("Weekly close: 7,187 if 7,023 holds, 6,883 if 7,023 fails"), { ifHold: 7187, ifNot: 6883, on: 7023 });
+  assert.deepEqual(cl("Weekly close: 7,187 if 7,023 holds; 6,883 if it loses 7,023"), { ifHold: 7187, ifNot: 6883, on: 7023 });
+  assert.deepEqual(cl("Weekly close: 6,883 if below 7,023, 7,187 if 7,023 holds"), { ifHold: 7187, ifNot: 6883, on: 7023 });
+  assert.deepEqual(cl("Weekly close: 7,187 if 7,023 holds, 6,883 if it doesn't"), { ifHold: 7187, ifNot: 6883, on: 7023 });
+  assert.deepEqual(cl("Weekly close: 7,187 if 7,023 holds, 7,200 if 7,023 holds"), { ifHold: 7187, ifNot: null, on: 7023 }, "the first branch read stands");
+  // No hold line stated: the branch follows the level the condition names.
+  const p = parseOutsidePlan("Friday close 7,066\nWeekly close: 7,187 if 7,023 holds, 6,883 if 7,023 breaks", SUN_0129);
+  assert.equal(p.hold, null);
+  const sp = specOfOutsidePlan("X", p, null);
+  const o = outcomeOf(WEEK)!;
+  assert.equal(gradePlan(sp, o).close_err.pts, 7200 - 7187);
+  const broke = outcomeOf(bars([["2026-12-14", 7060, 7070, 6900, 6950]]))!;
+  assert.equal(gradePlan(sp, broke).close_err.pts, 6950 - 6883);
+  assert.equal(gradePlan(sp, o).hold.stated, false, "no hold line is graded when none was stated");
+});
+
+test("the Week slot opens on a holiday Monday (the week opens Tuesday) and stays shut on a holiday Friday", () => {
+  // Monday, January 18, 2027 (Martin Luther King Jr. Day): the week's first session is Tuesday.
+  assert.equal(saveSlotOpen("weekly", etWallToEpochMs("2027-01-18", 12 * 60)), true);
+  assert.equal(saveSlotOpen("weekly", etWallToEpochMs("2027-01-19", 9 * 60)), true);
+  assert.equal(saveSlotOpen("weekly", etWallToEpochMs("2027-01-19", 9 * 60 + 31)), false);
+  // Good Friday, March 26, 2027: the Week view still prices the week just ended.
+  assert.equal(saveSlotOpen("weekly", etWallToEpochMs("2027-03-26", 12 * 60)), false);
+  assert.equal(saveSlotOpen("weekly", etWallToEpochMs("2027-03-27", 12 * 60)), true);
+});
+
+test("a source name with a word the app keeps off its screens is refused; the shuffled-order chance counts every order", async () => {
+  const { previewOutside } = await import("../../server/gamePlan");
+  for (const name of ["Buy signals", "TARGET", "will trade", "bias club"]) {
+    const r = await previewOutside({ source: name, view: "weekly", text: SPECTR_EXAMPLE }, SUN_0129).catch((e) => ({ ok: false, reason: String(e) }));
+    assert.equal(r.ok, false, name);
+    assert.match(String(r.reason), /keeps off its screens/);
+  }
+  const { allOrders } = await import("../../shared/dowTiming");
+  const all = allOrders(5);
+  assert.equal(all.length, 120);
+  assert.equal(new Set(all.map((x) => x.join(""))).size, 120);
+  assert.equal(allOrders(4).length, 24);
 });
 
 // ── CI wiring ───────────────────────────────────────────────────────────────

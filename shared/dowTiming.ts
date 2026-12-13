@@ -6,12 +6,12 @@
 // against two kinds of chance:
 //   - uniform: each of that week's trading days equally likely (a holiday week has fewer days, so more chance each);
 //   - shuffled order: the same week's days (each day's gap from the prior close and its high, low and close from its
-//     own open) put in a random order many times; the share of orders that put the extreme on each day. A random walk
+//     own open) put in every possible order (at most 120); the share of orders that put the extreme on each day. A random walk
 //     puts its high and low at the ends of a stretch more often than in the middle, so Monday and Friday beat uniform
 //     chance with no timing effect at all; the shuffled-order chance keeps that and takes out the order.
 // The test is the exact upper tail of the number of weeks on the top day, each week with its own chance (a binomial
 // with a chance per week). Pre-registered (TIMING): the top day is picked on the first two thirds of the weeks and
-// must beat both kinds of chance there and again on the last third. Pure and seeded: the same bars always give the
+// must beat both kinds of chance there and again on the last third. Pure and exact: the same bars always give the
 // same answer.
 
 import { TIMING, TIMING_GROUPS, type TimingGroupId } from "./gamePlanRules";
@@ -65,29 +65,37 @@ export function seeded(seed: number): () => number {
 /** Index of the first maximum (or minimum). */
 const argBest = (xs: readonly number[], better: (a: number, b: number) => boolean) => xs.reduce((bi, x, i) => (better(x, xs[bi]) ? i : bi), 0);
 
+/** Every order of 0..n-1 (n is at most 5 sessions, so at most 120 orders). */
+export function allOrders(n: number): number[][] {
+  if (n <= 1) return [Array.from({ length: n }, (_, i) => i)];
+  const out: number[][] = [];
+  for (const rest of allOrders(n - 1)) for (let at = 0; at <= rest.length; at++) out.push([...rest.slice(0, at), n - 1, ...rest.slice(at)]);
+  return out;
+}
+
 /**
- * The share of shuffled orders that put the week's high (and low) on each position, from each day's gap and its
- * high, low and close measured from its own open.
+ * The share of all orders of the week's days that put the week's high (and low) on each position, from each day's gap
+ * and its high, low and close measured from its own open. Every order is counted (at most 120), so it is exact and
+ * needs no random numbers.
  */
-export function shuffledShares(prevClose: number, bars: readonly DayBar[], shuffles: number, rnd: () => number): { high: number[]; low: number[] } {
+export function shuffledShares(prevClose: number, bars: readonly DayBar[]): { high: number[]; low: number[] } {
   const n = bars.length;
   const blocks = bars.map((b, i) => ({ gap: b.open - (i === 0 ? prevClose : bars[i - 1].close), h: b.high - b.open, l: b.low - b.open, c: b.close - b.open }));
   const high = new Array(n).fill(0), low = new Array(n).fill(0);
-  const order = blocks.map((_, i) => i);
-  for (let s = 0; s < shuffles; s++) {
-    for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const orders = allOrders(n);
+  for (const order of orders) {
     let prev = prevClose;
     const hs: number[] = [], ls: number[] = [];
     for (const k of order) { const b = blocks[k]; const open = prev + b.gap; hs.push(open + b.h); ls.push(open + b.l); prev = open + b.c; }
     high[argBest(hs, (a, b) => a > b)]++;
     low[argBest(ls, (a, b) => a < b)]++;
   }
-  return { high: high.map((x) => x / shuffles), low: low.map((x) => x / shuffles) };
+  return { high: high.map((x) => x / orders.length), low: low.map((x) => x / orders.length) };
 }
 
 /** The weeks from daily bars (sorted or not), with each week's chances and named conditions. */
-export function timingWeeks(barsIn: readonly DayBar[], vixByDate: ReadonlyMap<string, number> | null, opts: { shuffles?: number; seed?: number; minDays?: number } = {}): TimingWeek[] {
-  const shuffles = opts.shuffles ?? TIMING.shuffles, minDays = opts.minDays ?? TIMING.minDays;
+export function timingWeeks(barsIn: readonly DayBar[], vixByDate: ReadonlyMap<string, number> | null, opts: { minDays?: number } = {}): TimingWeek[] {
+  const minDays = opts.minDays ?? TIMING.minDays;
   const bars = barsIn.filter((b) => /^\d{4}-\d{2}-\d{2}$/.test(b.date) && [b.open, b.high, b.low, b.close].every(fin) && b.high >= b.low && b.open > 0)
     .slice().sort((a, b) => (a.date < b.date ? -1 : 1));
   const byWeek = new Map<string, DayBar[]>();
@@ -100,7 +108,6 @@ export function timingWeeks(barsIn: readonly DayBar[], vixByDate: ReadonlyMap<st
     byWeek.set(k, g);
   }
   const keys = [...byWeek.keys()].sort();
-  const rnd = seeded(opts.seed ?? TIMING.seed);
   const out: TimingWeek[] = [];
   for (let i = 1; i < keys.length; i++) {
     const wk = byWeek.get(keys[i])!;
@@ -111,7 +118,7 @@ export function timingWeeks(barsIn: readonly DayBar[], vixByDate: ReadonlyMap<st
     const prevClose = prev[prev.length - 1].close;
     const days = wk.map((b) => weekdayOf(b.date));
     const hi = argBest(wk.map((b) => b.high), (a, b) => a > b), lo = argBest(wk.map((b) => b.low), (a, b) => a < b);
-    const sh = shuffledShares(prevClose, wk, shuffles, rnd);
+    const sh = shuffledShares(prevClose, wk);
     const per = (xs: number[]) => { const r = [0, 0, 0, 0, 0, 0]; days.forEach((d, j) => { r[d] += xs[j]; }); return r; };
     const uni = [0, 0, 0, 0, 0, 0]; days.forEach((d) => { uni[d] = 1 / days.length; });
     const before = i >= 2 && addDays(keys[i - 2], 7) === keys[i - 1] ? byWeek.get(keys[i - 2])! : null;

@@ -201,9 +201,11 @@ export function saveSlotOpen(view: PlanView, nowMs: number): boolean {
   const prev = lastTradingOnOrBefore(isoShift(next, -1));
   if (!(nowMs >= closeMsOf(prev) + SAVE_AFTER_CLOSE_MIN * 60_000 && nowMs < openMsOf(next))) return false;
   if (view === "weekly") {
-    // From Saturday (on Friday evening the Week view still prices the week just ended) to the week's first open.
+    // From Saturday (on Friday evening the Week view still prices the week just ended) to the week's first open,
+    // including a holiday Monday (the week then opens Tuesday). A holiday Friday stays shut: the Week view still
+    // prices the week just ended that day.
     const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
-    return mondayOfIso(next) !== mondayOfIso(prev) && (dow === 6 || dow === 0 || today === next);
+    return mondayOfIso(next) !== mondayOfIso(prev) && (dow === 6 || dow === 0 || today === next || (!isTradingDay(today) && dow !== 5));
   }
   if (view === "monthly") return prev === lastTradingOnOrBefore(thirdFriday(prev));
   const q = (iso: string) => `${iso.slice(0, 4)}-${Math.floor((+iso.slice(5, 7) - 1) / 3)}`;
@@ -302,7 +304,7 @@ export async function gradeDuePlans(nowMs: number, store: PlanStore, deps: Grade
   }
   for (const r of outside) {
     const mine = store.ourPlan(r.view, r.key);
-    const o = await outcomeFor(r.view, r.key, r.startIso, r.endIso, mine?.savedAtMs ?? Date.parse(`${r.startIso}T13:30:00Z`));
+    const o = await outcomeFor(r.view, r.key, r.startIso, r.endIso, mine?.savedAtMs ?? sessionOpenMs(r.startIso) ?? Date.parse(`${r.startIso}T14:30:00Z`));
     if (!o) continue;
     store.gradeOutside(r.id, gradePlan(specOfOutsidePlan(r.source, r.parsed, mine?.spec.startPrice ?? null), o), o, nowMs); n++;
   }
@@ -449,7 +451,8 @@ export async function previewOutside(body: OutsideIn, nowMs: number = Date.now()
   const parsed = text.trim() ? parseOutsidePlan(text, nowMs, ref) : null;
   const view: PlanView = (PLAN_VIEWS as readonly string[]).includes(String(body.view)) ? (body.view as PlanView) : parsed?.view ?? "weekly";
   const w = await windowFor(view, parsed, nowMs);
-  const reason = !source ? "type the source's name" : !text.trim() ? "paste the plan's text" : !parsed || !parsedHasContent(parsed) ? "no level could be read from the text" : !w ? "the window could not be worked out" : null;
+  const { BANNED_WORDS_RE } = await import("../shared/gamePlanRules");
+  const reason = !source ? "type the source's name" : BANNED_WORDS_RE.test(source) ? "the source's name uses a word the app keeps off its screens; type another name" : !text.trim() ? "paste the plan's text" : !parsed || !parsedHasContent(parsed) ? "no level could be read from the text" : !w ? "the window could not be worked out" : null;
   return { ok: reason == null, reason, source, view, window: w, parsed, lines: parsed ? parsedLines(parsed) : [] };
 }
 

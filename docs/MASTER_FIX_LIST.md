@@ -22,14 +22,14 @@ from what the tab already computes (no new math):
 
 | His line | Ours |
 |---|---|
-| Header | "Game plan · week of Dec 14–18, 2026", then "Prior close 7,066 · VIX 23.25 · read 1:29 AM ET" (prior close from Schwab's daily bars, VIX from the view) |
+| Header | "Game plan · Dec 14–18, 2026", then "Prior close 7,066 · VIX 23.25 · read 1:29 AM ET" (prior close from Schwab's daily bars, VIX from the view) |
 | Hold | Hold line: the view's turning point (else its pivot P), "held n of m" only on 0DTE, where the option-level record grades the morning map's turning point; Week, Month and 3M say why there is no record |
-| Target, likely high and low | "Priced move by Dec 18, 2026: 6,939–7,193": the view's scenario ends (price plus and minus one standard deviation of this view's close); "(VIX estimate)" when it is not option-priced. Never "target" |
+| Target, likely high and low | "Priced move: 6,939–7,193" (the end date in the title and in Details): the view's scenario ends (price plus and minus one standard deviation of this view's close); "(VIX estimate)" when it is not option-priced. Never "target" |
 | Expected range with odds | "Option-priced odds: 50% a–b · 80% c–d": the central 50% and 80% of the view's option-implied distribution, both read off the one CDF grid /api/models publishes (`audit.impliedCdfGrid`); none when the odds are not option-priced |
 | Breakout, breakdown | Ceiling and Floor tiles; the next level past each in Details. The level record counts held and broke within 30 minutes, not "went on to the next level", so no such line is shown |
 | Ladders | Every level the view's chart draws (option levels, pivots, recent highs and lows, the near edge of each unusual-volume area), nearest first, up to 7 each way, merged within 0.05% of the price, stretch levels left out; kinds in Details. Its own measured part (at most 20 words) |
-| Friday opex | "Put wall 7,000 · call wall 7,400 · max pain 7,350": Heatseeker's map of the view's expiry, Outlook's max pain for it (expiries to 60 days; a 3M expiry past that says not read) |
-| Dealers short | "Dealers short gamma: moves tend to speed up" from the sign of Heatseeker's net gamma at the price for that expiry, read time in Details; "Dealer gamma unknown" when not read or not material |
+| Friday opex | "Walls 7,000–7,400 · max pain 7,350": Heatseeker's dealer walls for the view's expiry, Outlook's max pain for it (expiries to 60 days; a 3M expiry past that says not read). Details label the two measures: these walls are Heatseeker's for one expiry, the Ceiling and Floor tiles the model's over the view's expiries; they can differ and are not forced to agree |
+| Dealers short | "Short gamma: moves tend to speed up" from the sign of Heatseeker's net gamma at the price for that expiry, read time in Details; "Dealer gamma unknown" when not read or not material |
 | Weekly close if the hold holds | Not built: no tested rule exists. Details say so |
 
 States kept apart: live, partial (a part not read, each part says so on its own line), last session, closed (the copy
@@ -41,7 +41,7 @@ The plan scorecard (`shared/planGrading.ts`, `shared/planScorecard.ts`, GET /api
   Week from Saturday until the week's first open (on Friday evening the Week view still prices the week just ended);
   Month from 15 minutes after the monthly expiry's close until the next open; 3M after a calendar quarter's last close.
   A window with no save is not graded.
-- His plan: "Add an outside plan" on the card: the source name as he types it (never guessed), the view, the text;
+- His plan: "Paste a plan" on the card: the source name as he types it (never guessed), the view, the text;
   "Read it" shows what was read in the app's words, then "Save". Edit and Delete in the card's Details (SQLite
   `outside_plans`). The parser (`shared/planParser.ts`) is lenient with spacing, case, arrows, dashes and commas and
   uses only plausible index prices (within 50% of the plan's own prior close); other numbers are listed as left out.
@@ -59,8 +59,8 @@ The plan scorecard (`shared/planGrading.ts`, `shared/planScorecard.ts`, GET /api
     (graded only when the level was).
   - Ladder levels reached, by the level record's touch rule (reached from its side; within 10 points of the start not
     counted).
-- The card: the latest graded window side by side (Ours, SPECTR), drawn ticks and crosses, "Hold held: Ours 5 of 8 ·
-  SPECTR 6 of 8"; every total with n and every past window in Details.
+- The card: the latest graded window side by side (Ours, SPECTR), drawn ticks and crosses, "Hold held, all weeks: 5/8 ·
+  6/8" in column order; every total with n and every past window in Details.
 - Our past plans: 0DTE sessions are rebuilt from rows stored by 9:45 AM ET that session only (the morning map in
   `odte_map_days` and the morning priced move in `pulse_predictions`; ladders from completed daily bars before the day);
   the odds bands and unusual-volume areas were not stored then, so rebuilt plans state none. Week, Month and 3M start
@@ -71,7 +71,7 @@ before it was run: which weekday held each week's high and low, from Schwab's da
 overall and split by VIX above or at/below its median at the prior close (the median of the fit weeks), prior week up or
 down, monthly expiry week or not. Against two kinds of chance, each week with its own chance (exact binomial tail):
 uniform over that week's trading days (holiday weeks have fewer), and the same days in shuffled order (each day's gap
-and its high, low and close from its open, reordered 200 times, seeded). The second matters: a random walk puts its
+and its high, low and close from its open, in every possible order: at most 120, so exact). The second matters: a random walk puts its
 extremes at the ends of a week more often than the middle, so Monday and Friday beat uniform chance with no timing
 effect at all. On the Week plan only when a group's top day, picked on the first two thirds of the weeks (p < 0.01
 against both, n >= 200), beats both again on the last third (p < 0.01 / 14 groups, n >= 100).
@@ -93,6 +93,28 @@ Could not be built honestly, and why:
 CI: phone scan Part F (shard `phone-models-plan`; Part E is the Alerts sheet): the Game plan on every view and in every state at 390 px, the Week
 example at 1232 px, Copy for AI, the sample scorecard at 390 and 1232 px with its Details and Edit, the paste flow; and a
 demo API check. Tests: `tests/quant/game-plan.test.ts`.
+
+Review of #364 (2026-12-13, not clear: 3 must-fix, 6 should-fix), all applied:
+- Parser: a conditional's condition runs past a thousands comma ("6,883 if 7,023 breaks" was read as the hold branch);
+  a branch already read is never overwritten; with no hold line stated, the branch follows the level the condition
+  names. Tested with breaks, fails, loses and below, and his "if it doesn't".
+- Hold line side: the tile says "turning point · above price" or "below price"; Details say what "held" means for a
+  line above the price (no daily close above it by more than 0.2%; a lid, not a floor).
+- Face room: title without "week of", "Hold", "Priced move: a–b" (the date in the title and Details), "Walls a–b ·
+  max pain c", "Short gamma: moves tend to speed up". At most 35 words with the Details toggle in every fixed state
+  (tested), down from 40.
+- Scorecard face: "Close in range", "High miss", "Low miss", "Paste a plan", the title without "week of", totals as
+  "Hold held, all weeks: 4/4 · 4/4" (no names), each source by its first word (at most 12 characters, an ellipsis when
+  cut), ours plus at most two sources (the rest in Details). About 33 words with the button and Details (tested,
+  including "S P E C T R" and a third source).
+- A window with no plan of ours: "Ours: not saved" on the face (the short form, for the word budget), "Ours: not
+  saved (no save in its slot)" in Details. The Week slot now also opens on a holiday Monday (still shut on a holiday
+  Friday).
+- A plan pasted or edited after its window's first session opened is graded and marked "late" on the face, "pasted
+  after the window opened" in Details. Chosen over locking edits: a correction to a typo stays possible and is visible.
+- Grading fallback time is the session's own open (daylight time handled); the shuffled-order chance counts every
+  order of the week's sessions (at most 120: exact, no random numbers); a source name with a word the app keeps off
+  its screens is refused; "so the hold line may matter more".
 
 Checkable only live: the first Week plan saved this weekend (server log `[game-plan] saved weekly:2026-12-14`); the
 0DTE save at 9:35 AM ET Monday; how many past 0DTE sessions rebuild from stored rows; the timing result on Schwab's bars;

@@ -98,7 +98,7 @@ export const REBUILD_LATEST_MIN = 9 * 60 + 45;
  * Which weekday held the week's high and the week's low, from Schwab's daily $SPX bars (the 20-year window, the
  * longest Schwab offers), against two kinds of chance: uniform over that week's trading days (holiday weeks have
  * fewer), and the same week's days in shuffled order (each day's gap and its high, low and close from its open,
- * reordered at random; a random walk puts its extremes at the ends of a week more often than in the middle, so a
+ * in every possible order; a random walk puts its extremes at the ends of a week more often than in the middle, so a
  * Monday or Friday "edge" over uniform alone can be that and nothing more). A line goes on the Week game plan only
  * when a group's top day, picked on the first two thirds of the weeks, beats both kinds of chance on the last
  * third too. Set before the test was run.
@@ -112,9 +112,7 @@ export const TIMING = {
   /** Check (last third): the same day's p against each null below checkPMax divided by the number of groups, with at least checkNMin weeks. */
   checkPMax: 0.01,
   checkNMin: 100,
-  /** Shuffles per week for the shuffled-order chance. Seeded, so the same bars always give the same answer. */
-  shuffles: 200,
-  seed: 20261213,
+  /** The shuffled-order chance counts every order of the week's sessions (at most 120), so it is exact. */
   /** A week counts with at least this many sessions. */
   minDays: 3,
 } as const;

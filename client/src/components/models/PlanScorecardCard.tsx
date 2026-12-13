@@ -92,7 +92,7 @@ export function OutsidePlanForm({ view, editing, onDone }: { view: PlanView; edi
       </label>
       {preview && (
         <div className="space-y-1 text-[12px] leading-snug" data-testid="outside-plan-parsed" data-ok={preview.ok ? "1" : "0"}>
-          <p className="text-foreground">Read as {preview.source || "no name"} · {PLAN_VIEW_NAME[preview.view]}{preview.window ? ` · ${preview.window.label}` : ""}</p>
+          <p className="text-foreground">Read as {preview.ok ? preview.source : "(name not accepted)"} · {PLAN_VIEW_NAME[preview.view]}{preview.window ? ` · ${preview.window.label}` : ""}</p>
           <ul className="space-y-0.5 text-muted-foreground">{preview.lines.map((l, i) => <li key={i} className="break-words">{l}</li>)}</ul>
         </div>
       )}
@@ -149,11 +149,17 @@ export default function PlanScorecardCard({ view, sc, failed, loading }: { view:
         ) : (
           <>
             <p className="text-[12px] tabular-nums text-muted-foreground" data-testid="scorecard-outcome">{face.outcome}</p>
+            {face.note && <p className="text-[12px] text-amber-300" title="no save in its slot (the Details say more)" data-testid="scorecard-note">{face.note}</p>}
             <table className="w-full text-[13px]" data-testid="scorecard-table">
               <thead>
                 <tr className="text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="py-1 text-left font-medium" aria-label="Criterion" />
-                  {face.names.map((n) => <th key={n} className="py-1 text-right font-medium" data-testid="scorecard-name">{n}</th>)}
+                  {face.names.map((n, i) => (
+                    <th key={face.fullNames[i] ?? n} className="py-1 text-right font-medium" title={face.fullNames[i]} data-full-name={face.fullNames[i]}>
+                      <span data-testid="scorecard-name">{n}</span>
+                      {face.late[i] && <span className="ml-1 rounded border border-amber-500/40 px-1 text-[11px] normal-case text-amber-300" title="pasted after the window opened" data-testid="scorecard-late">late</span>}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -172,7 +178,7 @@ export default function PlanScorecardCard({ view, sc, failed, loading }: { view:
         {form ? (
           <OutsidePlanForm view={view} editing={form.editing} onDone={(saved) => { setForm(null); if (saved) refresh(); }} />
         ) : (
-          <button type="button" className={BTN} onClick={() => { setNote(null); setForm({ editing: null }); }} data-testid="outside-plan-open">Add an outside plan</button>
+          <button type="button" className={BTN} onClick={() => { setNote(null); setForm({ editing: null }); }} data-testid="outside-plan-open">Paste a plan</button>
         )}
         {note && <p className="text-[12px] text-amber-300" data-testid="outside-plan-note">{note}</p>}
 

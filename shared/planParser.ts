@@ -209,14 +209,16 @@ export function parseOutsidePlan(raw: string, nowMs: number, refPrice: number | 
         case "upper": { const p = prices(seg)[0]; if (p != null) { out.upperMark = p; used = true; } break; }
         case "close": {
           const c = { ifHold: null as number | null, ifNot: null as number | null, on: null as number | null };
-          for (const m of seg.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*\(?\s*if\b([^,;/)]*)/gi)) {
+          // The condition runs to the next separator; a comma inside a number ("7,023") is not one.
+          for (const m of seg.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*\(?\s*if\b((?:[^,;/)]|,(?=\d{3}\b))*)/gi)) {
             const v = price(toNum(m[1]));
             if (v == null) continue;
             const cond = m[2];
-            const neg = /\b(doesn'?t|does not|not|fails?|breaks?|lost|loses|below)\b/i.test(cond);
-            if (neg) c.ifNot = v; else c.ifHold = v;
+            const neg = /\b(doesn'?t|does not|not|fails?|breaks?|lost|loses|below|under)\b/i.test(cond);
+            // A branch already read is never overwritten by a later clause.
+            if (neg) { if (c.ifNot == null) c.ifNot = v; } else if (c.ifHold == null) c.ifHold = v;
             const lv = prices(cond)[0];
-            if (lv != null) c.on = lv;
+            if (lv != null && c.on == null) c.on = lv;
           }
           if (c.ifHold != null || c.ifNot != null) { out.close = c; used = true; }
           break;

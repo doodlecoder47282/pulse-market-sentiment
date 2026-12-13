@@ -20,7 +20,7 @@ import { etTimeLabel } from "./etTime";
 import { addDays, dayOfWeek, etDate, isRegularSessionOpen, isTradingDay, nextTradingDay, sessionCloseMs, weekLastTradingDay } from "./exchangeCalendar";
 import {
   BAND_INNER, BAND_OUTER, BANNED_WORDS_RE, GAME_PLAN_RULES, GAME_PLAN_RULES_VERSION, LADDER_LEFT_OUT_KINDS, LADDER_MAX, LADDER_SAME_SHARE,
-  PART_STALE_MS, PLAN_VIEW_NAME, type PlanView,
+  PART_STALE_MS, PLAN_VIEW_NAME, TOUCH_AWAY_PTS, type PlanView,
 } from "./gamePlanRules";
 
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -349,9 +349,16 @@ export function readWhen(ms: number | null, nowMs: number, verb = "read"): strin
 const STATE_CHIP: Record<GamePlanState, string | null> = { ok: null, partial: "partial", last_session: "last session", closed: "closed", stale: "stale", not_read: "not read" };
 
 export function dealerFace(sign: 1 | -1 | null): string {
-  if (sign === -1) return "Dealers short gamma: moves tend to speed up";
-  if (sign === 1) return "Dealers long gamma: moves tend to slow";
+  if (sign === -1) return "Short gamma: moves tend to speed up";
+  if (sign === 1) return "Long gamma: moves tend to slow";
   return "Dealer gamma unknown";
+}
+
+/** Where the hold line sits against the plan's price: "above" or "below" (null at the price, within 10 points). */
+export function holdSide(p: Pick<GamePlan, "hold" | "spot">): "above" | "below" | null {
+  if (!p.hold || p.spot == null || !fin(p.spot)) return null;
+  if (Math.abs(p.hold.price - p.spot) < TOUCH_AWAY_PTS) return null;
+  return p.hold.price > p.spot ? "above" : "below";
 }
 
 /**
@@ -359,7 +366,8 @@ export function dealerFace(sign: 1 | -1 | null): string {
  * its own line, so the state chip names only the read's state (live, last session, closed, stale, partial).
  */
 export function gamePlanFace(p: GamePlan): GamePlanFace {
-  const title = `Game plan · ${p.window.label}`;
+  // "week of" is dropped on the face: the dates say it is a week (Details keep the full label).
+  const title = `Game plan · ${p.window.label.replace(/^week of /, "")}`;
   if (p.state === "not_read") {
     return { title, sub: readWhen(p.readAtMs, p.nowMs), chips: ["not read"], tiles: [], move: null, odds: null, expiry: null, dealer: dealerFace(null), notRead: `Not read: ${shortWhy(p.notReadWhy)}` };
   }
@@ -372,19 +380,21 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   ].filter(Boolean).join(" · ");
   const chips = chip ? [chip] : [];
   const tiles: GamePlanFace["tiles"] = [];
-  if (p.hold) tiles.push({ name: "Hold line", value: px(p.hold.price), note: `${p.hold.kind}${p.hold.record ? ` · held ${p.hold.record.held} of ${p.hold.record.of}` : ""}` });
-  else tiles.push({ name: "Hold line", value: "none", note: null });
+  if (p.hold) {
+    const side = holdSide(p);
+    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${p.hold.record ? ` · held ${p.hold.record.held} of ${p.hold.record.of}` : ""}` });
+  } else tiles.push({ name: "Hold", value: "none", note: null });
   tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "none", note: null });
   tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "none", note: null });
-  const by = p.view === "daily" ? "to close" : `by ${fullDate(p.window.endIso)}`;
-  const move = p.pricedMove ? `Priced move ${by}: ${px(p.pricedMove.lo)}–${px(p.pricedMove.hi)}${p.pricedMove.optionPriced ? "" : " (VIX estimate)"}` : "Priced move not read";
+  // The move runs to the window's end, which the title already dates (Details give the date again).
+  const move = p.pricedMove ? `Priced move: ${px(p.pricedMove.lo)}–${px(p.pricedMove.hi)}${p.pricedMove.optionPriced ? "" : " (VIX estimate)"}` : "Priced move not read";
   const odds = p.bands
     ? `Option-priced odds: ${Math.round(p.bands.inner.coverage * 100)}% ${px(p.bands.inner.lo)}–${px(p.bands.inner.hi)} · ${Math.round(p.bands.outer.coverage * 100)}% ${px(p.bands.outer.lo)}–${px(p.bands.outer.hi)}`
     : "Odds not read";
   const e = p.expiry;
   const walls = e.putWall != null || e.callWall != null;
   const expiry = walls
-    ? [`Put wall ${e.putWall != null ? px(e.putWall) : "none"}`, `call wall ${e.callWall != null ? px(e.callWall) : "none"}`, ...(e.maxPain != null ? [`max pain ${px(e.maxPain)}`] : [])].join(" · ")
+    ? [`Walls ${e.putWall != null ? px(e.putWall) : "none"}–${e.callWall != null ? px(e.callWall) : "none"}`, ...(e.maxPain != null ? [`max pain ${px(e.maxPain)}`] : [])].join(" · ")
     : e.maxPain != null ? `Walls not read · max pain ${px(e.maxPain)}` : "Expiry walls not read";
   return { title, sub, chips, tiles, move, odds, expiry, dealer: dealerFace(p.dealer.sign), notRead: null };
 }
@@ -427,6 +437,14 @@ export function gamePlanDetails(p: GamePlan): string[] {
       ? `Record: reached ${p.hold.record.of} times, held ${p.hold.record.held}, broke ${p.hold.record.broke} (${p.hold.recordWhy}; a count of what happened, not a forecast).`
       : `No record shown: ${p.hold.recordWhy}.`}`);
   }
+  if (p.hold) {
+    const side = holdSide(p);
+    out.push(side === "above"
+      ? `The hold line sits above the price (${px(p.spot as number)}): "held" means no daily close above it by more than 0.2% of the level in the window, so the price stayed under it; a close above it loses it. A line above the price is a lid, not a floor.`
+      : side === "below"
+        ? `The hold line sits below the price (${px(p.spot as number)}): "held" means no daily close below it by more than 0.2% of the level in the window; a close below it loses it.`
+        : `The hold line sits at the price (within ${TOUCH_AWAY_PTS} points), so "held" is not graded for this plan.`);
+  }
   if (p.pricedMove) out.push(`Priced move ${p.view === "daily" ? "to the close" : `by ${fullDate(p.pricedMove.byIso)}`}: ${px(p.pricedMove.lo)} to ${px(p.pricedMove.hi)}, the price now plus and minus one standard deviation of this view's close (${SOURCE_WORDS[p.pricedMove.source ?? ""] ?? "source not stated"}). Not a forecast of the high or the low.`);
   if (p.bands) out.push(`Odds bands, option-priced (risk-neutral, not a forecast): ${Math.round(p.bands.inner.coverage * 100)}% of the distribution of the close between ${px(p.bands.inner.lo)} and ${px(p.bands.inner.hi)}, ${Math.round(p.bands.outer.coverage * 100)}% between ${px(p.bands.outer.lo)} and ${px(p.bands.outer.hi)}; both read off the same option-implied grid (${p.bands.gridPoints} points${p.bands.expiry ? `, expiry ${fullDate(p.bands.expiry)}` : ""}) the view's odds come from.`);
   else out.push(`Odds bands not read: ${p.bandsWhy}.`);
@@ -437,9 +455,10 @@ export function gamePlanDetails(p: GamePlan): string[] {
   out.push(p.ladders.up.length ? `Ladder up, nearest first: ${p.ladders.up.map(rungLine).join("; ")}.` : "Ladder up: no level above the price read.");
   out.push(p.ladders.down.length ? `Ladder down, nearest first: ${p.ladders.down.map(rungLine).join("; ")}.` : "Ladder down: no level below the price read.");
   const e = p.expiry;
+  out.push("Walls on the expiry line are Heatseeker's dealer walls for that one expiry; the Ceiling and Floor tiles are the model's levels over the view's expiries. Two measures, so they can differ; neither is adjusted to match the other.");
   out.push(`Expiry ${e.iso ? fullDate(e.iso) : "not read"}: put wall ${e.putWall != null ? px(e.putWall) : "n/a"} and call wall ${e.callWall != null ? px(e.callWall) : "n/a"} on Heatseeker's map of that expiry (${e.wallsWhy ? `not read: ${e.wallsWhy}` : when(e.wallsAtMs, p.nowMs)}); max pain ${e.maxPain != null ? px(e.maxPain) : "n/a"} from Outlook's open interest read (${e.maxPainWhy ? `not read: ${e.maxPainWhy}` : when(e.maxPainAtMs, p.nowMs)}).`);
   out.push(p.dealer.sign === -1
-    ? `Dealers short gamma on Heatseeker's map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to speed moves both ways, so the hold line matters more. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
+    ? `Dealers short gamma on Heatseeker's map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to speed moves both ways, so the hold line may matter more. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
     : p.dealer.sign === 1
       ? `Dealers long gamma on Heatseeker's map of ${p.dealer.expiry ? fullDate(p.dealer.expiry) : "the view's expiry"} (${when(p.dealer.atMs, p.nowMs)}): hedging tends to damp moves. A model convention (calls dealer-long, puts dealer-short), not observed positions.`
       : `Dealer gamma unknown: ${p.dealer.why ?? "not read"}.`);

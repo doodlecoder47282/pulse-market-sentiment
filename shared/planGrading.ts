@@ -22,7 +22,8 @@ export interface PlanSpec {
   statedHigh: number | null;
   statedLow: number | null;
   /** A conditional close: graded on the branch its own hold line took. Ours states none. */
-  close: { ifHold: number | null; ifNot: number | null } | null;
+  /** `on`: the level the condition names, used for the branch when the plan states no hold line. */
+  close: { ifHold: number | null; ifNot: number | null; on?: number | null } | null;
   inner: { lo: number; hi: number; odds: number | null } | null;
   outer: { lo: number; hi: number; odds: number | null } | null;
   breakout: { level: number; next: number | null } | null;
@@ -51,7 +52,7 @@ export function specOfOutsidePlan(name: string, p: OutsidePlanParsed, ourStart: 
   return {
     source: "outside", name, startPrice: p.priorClose ?? ourStart, hold: p.hold,
     statedHigh: p.statedHigh?.price ?? p.upperMark ?? null, statedLow: p.statedLow?.price ?? null,
-    close: p.close ? { ifHold: p.close.ifHold, ifNot: p.close.ifNot } : null,
+    close: p.close ? { ifHold: p.close.ifHold, ifNot: p.close.ifNot, on: p.close.on } : null,
     inner: rs[0] ? { ...rs[0] } : null, outer: rs.length > 1 ? { ...rs[rs.length - 1] } : null,
     breakout: p.breakout ? { level: p.breakout.level, next: p.breakout.next } : null,
     breakdown: p.breakdown ? { level: p.breakdown.level, next: p.breakdown.next } : null,
@@ -141,9 +142,12 @@ export function gradePlan(spec: PlanSpec, o: WindowOutcome): PlanGrade {
   dist("high_err", o.high, spec.statedHigh);
   dist("low_err", o.low, spec.statedLow);
   if (spec.close) {
-    const branch = held == null ? null : held ? spec.close.ifHold : spec.close.ifNot;
+    // The branch follows the plan's own hold line; with none stated, the level its condition names.
+    const branchLevel = spec.hold ?? spec.close.on ?? null;
+    const branchHeld = spec.hold != null ? held : branchLevel != null && start != null ? holdHeld(branchLevel, start, o) : null;
+    const branch = branchHeld == null ? null : branchHeld ? spec.close.ifHold : spec.close.ifNot;
     if (branch != null) dist("close_err", o.close, branch);
-    else out.close_err = g("close_err", { stated: true, why: held == null ? "its hold line was not graded, so no branch applies" : "no close stated for the branch its hold line took" });
+    else out.close_err = g("close_err", { stated: true, why: branchHeld == null ? "its hold line was not graded, so no branch applies" : "no close stated for the branch its hold line took" });
   }
   // Breakout and breakdown: reached, a daily close beyond, and the next level reached once it was.
   const brk = (lvl: { level: number; next: number | null } | null, id: "breakout" | "breakdown", nextId: "breakout_next" | "breakdown_next", dir: 1 | -1) => {
