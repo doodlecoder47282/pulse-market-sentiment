@@ -3974,7 +3974,8 @@ inferred dark pool levels (FINRA's free daily off-exchange volume, approved for 
 needs the owner's FINRA API key in Railway and calls nothing without it).
 - New stores: whale_oi_daily (posted open interest of followed whale contracts, from chains already read),
   contract_vol_5m.trade_ms (last trade's time per step), finra_offex_daily and finra_files (FINRA daily files).
-- Evidence: tests/quant/active-flow.test.ts; phone scan Part F (shard phone-chart-flow) on the sample edition.
-  No local build here (CI is the check). Not seen with live data.
+- Evidence: tests/quant/active-flow.test.ts; phone scan Part F (shard phone-chart-flow) on the sample edition;
+  "Batcave quant fixes check" run 49082837994 green on e5f230e3 (every job). No local build here (CI is the check).
+  Not seen with live data.
 - Next step: Monday, December 14, in session: whale_oi_daily rows written and %LEFT leaving "OI pend"; FINRA files read
   on Railway; Schwab chains carrying tradeTimeInLong so spreads can pair.
