@@ -2,8 +2,8 @@
 // straight alpha"). Each card shows its read, its key numbers and levels, the read time and honest state chips; the
 // full lines move, unchanged, into the card's one closed Details and its "Copy for AI" text. These are the compact
 // forms the cards show in place of a long line. Each is built from the same values as the line it stands for (that
-// line is still in the Details), and keeps the states apart: "not read", "stale", "partial", "unavailable", "closed"
-// and "last session" never fold into each other. Pure: no DOM, no clock, no fetch.
+// line is still in the Details), and keeps the states apart: "not read", "stale", "partial", "unavailable",
+// "outside regular hours" and "last session" never fold into each other. Pure: no DOM, no clock, no fetch.
 import { fullDate } from "./fullDate";
 
 const ISO_DAY = /\b(\d{4}-\d{2}-\d{2})\b/g;
@@ -66,7 +66,7 @@ export function regimeStateChip(dataState: string | null | undefined, axes: Read
  * moves to the Details with what it is, in the methodology's own words.
  */
 export function convictionLine(conviction: number): string {
-  return `Conviction ${conviction}/100: a heuristic rank from the q-values (60 points for the z test, 40 for persistence), not a probability.`;
+  return `Conviction ${conviction}/100: a heuristic rank from the q-values (60 points for the z test, 40 for persistence), averaged over the axis's readings, not a probability.`;
 }
 
 /** The axis reading's statistics behind its line (the row's tooltip before): the bootstrap line and the sample. */
@@ -77,12 +77,13 @@ export function readingStatsLine(label: string, s: { pZ: number; qZ?: number | n
 }
 
 /**
- * The thermal map's basis, on its chip: every expiry the server reads (60 days by default, server/routes.ts
- * /api/heatmap/thermal), weighted by open interest. Its walls and flip are on that basis, which is why they can
- * differ from the turning point and ceiling other tabs draw from other expiries and weights.
+ * The thermal map's basis, on its chip (server/thermalHeatmap.ts: THERMAL_MAX_EXPIRIES 12 nearest expiries with a live
+ * cell, of the 60 days the route reads; strikes within THERMAL_STRIKE_BAND_PCT 15% of spot; weighted by open interest).
+ * Its walls and flip are on that basis, which is why they can differ from the turning point and ceiling other tabs
+ * draw from other expiries and weights.
  */
-export const THERMAL_BASIS_CHIP = "60-day, all expiries";
-export const THERMAL_BASIS_LINE = "Basis: call wall, put wall and flip are from every expiry read within 60 days, weighted by open interest. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.";
+export const THERMAL_BASIS_CHIP = "12 nearest expiries";
+export const THERMAL_BASIS_LINE = "Basis: call wall and put wall are from the 12 nearest expiries read (of those within 60 days), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.";
 
 /** Open interest the map is weighted by, when it is not today's: held from a past session, or none posted. */
 export function thermalOiChip(oi: { source?: string | null; sessionDate?: string | null } | null | undefined): string | null {
@@ -107,9 +108,18 @@ export const CANARY_READ_WORDS: Record<string, string> = {
   no_data: "No data yet",
 };
 
-/** The canary's session, on its chip: ETF proxies trade in the regular session only. */
+/**
+ * The canary's session, on its chip: ETF proxies are read in the regular session only, and the server's
+ * marketSession is false in pre-market and after-hours as well as when the market is closed, so the chip says
+ * exactly that.
+ */
 export function canarySessionChip(marketSession: boolean | null | undefined): string | null {
-  return marketSession === false ? "closed" : null;
+  return marketSession === false ? "outside regular hours" : null;
+}
+
+/** The thermal map switched itself to SPY (no $SPX open interest posted yet); a reader's own choice gets no chip. */
+export function thermalSymbolChip(symbol: string, autoSwitched: boolean): string | null {
+  return symbol !== "$SPX" && autoSwitched ? `Showing ${symbol}: no $SPX OI yet` : null;
 }
 
 /** Signed tick volume's cumulative line stops at the first bar without volume: a partial line, as a chip. */

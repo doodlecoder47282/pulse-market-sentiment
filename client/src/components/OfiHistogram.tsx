@@ -97,7 +97,7 @@ function StatusLine({ chip, note, state, readAt, glass }: { chip: ReactNode; not
   return (
     <div className={glass ? CARD : PANEL} data-testid="ofi-histogram" data-card="order-flow">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="bc-rg-head text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" title={SIGNED_TICK_VOLUME_NOTE}>
+        <span className={`${glass ? "bc-rg-head " : ""}text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground`} title={SIGNED_TICK_VOLUME_NOTE}>
           {TITLE}
         </span>
         {chip}
@@ -217,7 +217,7 @@ export default function OfiHistogram({ compact = false, glass = false }: { compa
   return (
     <div className={glass ? CARD : PANEL} data-testid="ofi-histogram" data-card="order-flow">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="bc-rg-head text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" data-testid="ofi-method-label">
+        <span className={`${glass ? "bc-rg-head " : ""}text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground`} data-testid="ofi-method-label">
           {data.methodLabel ?? "Signed tick volume · 1m (SPY proxy)"}
         </span>
         <DataStateChip

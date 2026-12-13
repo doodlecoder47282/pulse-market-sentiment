@@ -1637,7 +1637,7 @@ function regimeWorst(variant) {
       a.readings = []; a.direction = 0; a.compositeZ = 0; a.conviction = 0; a.narrative = "Insufficient data.";
       d.dataState = "partial";
       d.headline = "No dominant rotation on the measured axes";
-      d.narrative = `The measured axes are close to their 2-year baselines; ${a.label} could not be measured (missing data).`;
+      d.narrative = `No measured axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; ${a.label} could not be measured (missing data).`; // server/regime.ts buildNarrative
       d.warnings = [...(d.warnings || []), "Symbols with no data: IWO, IWN", `Not refreshed this read (older stored bars used, expected ${day}): SPY ${prev}, TLT ${prev}, HYG ${prev} [price history request failed (fixture)]`];
       d.missingSymbols = ["IWO", "IWN"];
       REGIME_ST.applied.regime = true;
@@ -1817,11 +1817,11 @@ if (PARTS.has("C5")) try {
     const text = (id) => (r.rows.find((x) => x.id === id) || { text: "" }).text;
     // Each worst state shows its states as chips, kept apart (not read, stale, partial, closed, unavailable).
     const want = isBase ? [] : tag === "-worst" ? [["regime-read", /partial: 3 of 4 axes/], ["regime-read", /stale: 3 symbols/], ["regime-read", /not read: 2 symbols/], ["regime-read", /read 4:10 PM ET on [A-Z][a-z]{2} \d{1,2}, \d{4}/],
-        ["regime-axis-size", /not read/i], ["regime-canary", /not read/], ["regime-canary", /closed/], ["regime-canary", / on [A-Z][a-z]{2} \d{1,2}, \d{4}/],
+        ["regime-axis-size", /not read/i], ["regime-canary", /not read/], ["regime-canary", /outside regular hours/], ["regime-canary", / on [A-Z][a-z]{2} \d{1,2}, \d{4}/],
         ["regime-thermal", /stale/i], ["regime-thermal", /OI held from [A-Z][a-z]{2} \d{1,2}, \d{4}/], ["regime-thermal", /partial: 12 unpriced/],
         ["order-flow", /partial/i], ["order-flow", /trend withheld: 3 of last 15 bars/], ["order-flow", /line stops at a gap/]]
       : tag === "-worst-failed" ? [["regime-read", /unavailable/], ["regime-canary", /unavailable/], ["regime-thermal", /unavailable/], ["order-flow", /request failed/i]]
-      : [["regime-read", /read \d{1,2}:\d{2} [AP]M ET/], ["regime-thermal", /60-day, all expiries/]]; // shared/regimeCompact.ts THERMAL_BASIS_CHIP
+      : [["regime-read", /read \d{1,2}:\d{2} [AP]M ET/], ["regime-thermal", /12 nearest expiries/]]; // shared/regimeCompact.ts THERMAL_BASIS_CHIP
     const missingState = want.filter(([id, re]) => !re.test(text(id))).map(([id, re]) => `${id} ${re}`);
     // Never "balanced" for an axis that was not read (worst): the size axis says not read.
     const balancedNotRead = tag === "-worst" && /Balanced/i.test(text("regime-axis-size"));

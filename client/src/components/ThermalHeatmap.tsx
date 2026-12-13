@@ -1,7 +1,7 @@
 import { edgeInfoLines } from "@/components/EdgeInfo";
 import CardDetails from "@/components/CardDetails";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
-import { THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, fullDatesIn, thermalOiChip, thermalPartialChip } from "@shared/regimeCompact";
+import { THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, fullDatesIn, thermalOiChip, thermalPartialChip, thermalSymbolChip } from "@shared/regimeCompact";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -473,7 +473,7 @@ export default function ThermalHeatmap() {
           {readChip && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="thermal-read-at">{readChip}</span>}
           <span className={`${CHIP} border-border/60 text-muted-foreground`} data-testid="thermal-basis" title={THERMAL_BASIS_LINE}>{THERMAL_BASIS_CHIP}</span>
           <span className={`${CHIP} border-border/60 text-muted-foreground`} title={DEALER_LINE}>model</span>
-          {oiChip && !allZero && <span role="status" className={`${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-200`} data-testid="thermal-oi-state">{oiChip}</span>}
+          {oiChip && (!allZero || data.oiState?.source === "held") && <span role="status" className={`${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-200`} data-testid="thermal-oi-state">{oiChip}</span>}
           {partialChip && <span role="status" className={`${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-200`} data-testid="thermal-partial-coverage">{partialChip}</span>}
         </div>
       )}
@@ -495,7 +495,8 @@ export default function ThermalHeatmap() {
       )}
       {symbol !== "$SPX" ? (
         <div role="status" data-testid="thermal-symbol-note" className="mb-2 flex flex-wrap items-center gap-2 text-xs text-amber-200">
-          <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-semibold" title={symbolReason ?? undefined}>Showing {symbol}</span>
+          {/* A chip only when the map switched itself (no $SPX open interest yet); a reader's own choice gets none. */}
+          {thermalSymbolChip(symbol, autoSwitched) && <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-semibold" title={symbolReason ?? undefined} data-testid="thermal-symbol-chip">{thermalSymbolChip(symbol, autoSwitched)}</span>}
           <button type="button" onClick={() => { setSpxPinned(true); setAutoSwitched(false); setSymbol("$SPX"); }} className="min-h-[44px] rounded-md border border-slate-500 px-3 text-slate-100 hover:bg-slate-700/40 lg:min-h-[36px]" data-testid="thermal-back-spx">Back to $SPX</button>
         </div>
       ) : null}
@@ -571,7 +572,7 @@ export default function ThermalHeatmap() {
         aiExtra={[legendText, methodLine, `Read at ${readText ?? "time not stated"}; chain ${chainChip ?? "state not stated"}.`].filter((x): x is string => !!x)}
         ai={{
           title: "Thermal dealer exposure map", order: 40, read: aiRead, readAt: readText,
-          states: [chainChip, oiChip, partialChip, symbol !== "$SPX" ? `showing ${symbol}` : null, error ? "unavailable" : null].filter((x): x is string => !!x),
+          states: [chainChip, oiChip, partialChip, thermalSymbolChip(symbol, autoSwitched) ?? (symbol !== "$SPX" ? `showing ${symbol} (chosen)` : null), error ? "unavailable" : null].filter((x): x is string => !!x),
           figures: [...(data ? [{ label: `${symbol} spot`, value: String(Math.round(data.spot)) }] : []), ...levelFigures],
           rules: [THERMAL_BASIS_LINE],
         }}

@@ -802,13 +802,13 @@ function buildNarrative(axes: AxisSummary[]): { headline: string; narrative: str
     const missing = axes.filter((a) => a.readings.length === 0).map((a) => a.label).join(", ");
     return {
       headline: "No dominant rotation on the measured axes",
-      narrative: `The measured axes are close to their 2-year baselines; ${missing} could not be measured (missing data).`,
+      narrative: `No measured axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; ${missing} could not be measured (missing data).`,
     };
   }
   if (!active.length) {
     return {
       headline: "No dominant rotation",
-      narrative: "All four axes are sitting close to their 2-year baselines. Leadership is balanced across risk, style, sector cohort, and size. No axis has moved far enough from its baseline to name a new regime.",
+      narrative: "No axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; any lean an axis shows is below that bar.",
     };
   }
   // Lead with the highest-conviction axis, then weave in the rest.

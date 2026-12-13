@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  CANARY_READ_WORDS, THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, canarySessionChip, convictionLine, evidenceShort, fullDatesIn, ofiLineChip,
+  CANARY_READ_WORDS, THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, canarySessionChip, thermalSymbolChip, convictionLine, evidenceShort, fullDatesIn, ofiLineChip,
   readingStatsLine, regimeStateChip, regimeWarningChips, thermalOiChip, thermalPartialChip,
 } from "../../shared/regimeCompact";
 import { CARD_WORD_BUDGET, wordCount } from "../../shared/aiContext";
@@ -47,7 +47,7 @@ test("the rotation read's warnings as chips: not read, stale and refresh failed 
 });
 
 test("Conviction 5/100 leaves the card face: in the Details with what it is (a hand-set rank, not a probability)", () => {
-  assert.equal(convictionLine(5), "Conviction 5/100: a heuristic rank from the q-values (60 points for the z test, 40 for persistence), not a probability.");
+  assert.equal(convictionLine(5), "Conviction 5/100: a heuristic rank from the q-values (60 points for the z test, 40 for persistence), averaged over the axis's readings, not a probability.");
   const p = read("client/src/components/RegimePanel.tsx");
   const axis = p.slice(p.indexOf("function AxisCard("), p.indexOf("function LeadersLaggardsTable("));
   assert.doesNotMatch(axis, /\{axis\.conviction\}\/100/, "no bare score on the card");
@@ -66,10 +66,19 @@ test("thermal, canary and signed-volume chips: each state its own words", () => 
   assert.equal(thermalPartialChip(12), "partial: 12 unpriced");
   assert.equal(thermalPartialChip(0), null);
   assert.equal(thermalPartialChip(undefined), null);
-  assert.equal(THERMAL_BASIS_CHIP, "60-day, all expiries");
-  assert.match(THERMAL_BASIS_LINE, /within 60 days, weighted by open interest/);
+  // The map's own basis (review of #363): the 12 nearest expiries with a live cell, strikes within 15% of spot.
+  assert.equal(THERMAL_BASIS_CHIP, "12 nearest expiries");
+  assert.match(THERMAL_BASIS_LINE, /^Basis: call wall and put wall are from the 12 nearest expiries read \(of those within 60 days\), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries\./);
+  const th = read("server/thermalHeatmap.ts");
+  assert.match(th, /export const THERMAL_MAX_EXPIRIES = 12;/);
+  assert.match(th, /export const THERMAL_STRIKE_BAND_PCT = 0\.15;/);
+  assert.match(th, /expiryKeys: expiryList\.map\(\(e\) => e\.key\)/, "the flip uses the same expiries");
   assert.match(read("server/routes.ts"), /const dte = req\.query\.dte \? Math\.max\(1, parseInt\(String\(req\.query\.dte\), 10\) \|\| 60\) : 60;/, "the map's basis is 60 days by default");
-  assert.equal(canarySessionChip(false), "closed");
+  // marketSession is the regular session (server/canary.ts isRTH): false in pre-market and after-hours too.
+  assert.equal(canarySessionChip(false), "outside regular hours");
+  assert.equal(thermalSymbolChip("SPY", true), "Showing SPY: no $SPX OI yet");
+  assert.equal(thermalSymbolChip("SPY", false), null, "the reader's own choice gets no chip");
+  assert.equal(thermalSymbolChip("$SPX", false), null);
   assert.equal(canarySessionChip(true), null);
   assert.deepEqual(Object.keys(CANARY_READ_WORDS).sort(), ["alarm", "canaries_chirping", "confirming_risk_on", "divergence", "no_data", "quiet"]);
   assert.equal(ofiLineChip("the 2:41 PM bar had no volume"), "line stops at a gap");
@@ -85,7 +94,10 @@ test("the compact forms and the moved server line never say buy, sell, take or w
   for (const w of Object.values(CANARY_READ_WORDS)) assert.doesNotMatch(w, BANNED);
   const r = read("server/regime.ts");
   assert.ok(!r.includes("Wait for a catalyst"), "the audit's instruction line (plan section 4) is a description now");
-  assert.match(r, /No axis has moved far enough from its baseline to name a new regime\./);
+  // True to the branch's gate (conviction 20 or more), not a claim about distance from the baseline (review of #363).
+  assert.match(r, /No axis leans with conviction of 20\/100 or more, the bar this read uses to name a new regime; any lean an axis shows is below that bar\./);
+  assert.match(r, /const active = measured\.filter\(\(a\) => a\.direction !== 0 && a\.conviction >= 20\);/);
+  assert.ok(!r.includes("sitting close to their 2-year baselines") && !r.includes("are close to their 2-year baselines"));
 });
 
 test("wiring: every Regime card is marked, has one Details and registers its context; Copy for AI on the tab", () => {
@@ -140,6 +152,13 @@ test("wiring: every Regime card is marked, has one Details and registers its con
   assert.ok(t.indexOf('data-testid="thermal-basis"') < det, "the basis chip stays on the card");
   assert.match(t, /"Dealer side is assumed \(long every call, short every put\), not observed\. A heuristic read of positioning, not a forecast or advice\."/);
 
+  // Review of #363: the held open-interest date stays when every cell is $0; the automatic SPY switch says why on a chip.
+  assert.match(t, /\{oiChip && \(!allZero \|\| data\.oiState\?\.source === "held"\) && <span/);
+  assert.match(t, /\{thermalSymbolChip\(symbol, autoSwitched\) && <span/);
+  // The AI text prints an axis's z as the card does ("0.00σ" for exactly 0, no sign).
+  assert.match(p, /function axisZText\(a: AxisSummary\): string \{\s*const sign = a\.direction === 1 \? "\+" : a\.direction === -1 \? "−" : a\.compositeZ > 0 \? "\+" : a\.compositeZ < 0 \? "−" : "";/);
+  assert.match(p, /value: a\.readings\.length === 0 \? "not read" : `\$\{axisZText\(a\)\}, /);
+
   const o = read("client/src/components/OfiHistogram.tsx");
   assert.match(o, /data-testid="ofi-histogram" data-card="order-flow"/);
   assert.ok(o.indexOf('data-testid="ofi-cumulative-note"') > o.lastIndexOf('<CardDetails id="order-flow"'), "the gap note is in the Details");
@@ -154,6 +173,11 @@ test("Board E on the Regime cards: poster capitals and the glass rim in the dark
   assert.match(css, /@media \(max-width: 1023px\) \{\s*\.bc-regime \[data-testid\^="card-details-toggle-"\],/);
   // Signed tick volume is a glass card only in the Regime stack; inside Chart's and Trade Desk's sections it keeps its fill.
   assert.match(read("client/src/components/WidgetStack.tsx"), /node: <OfiHistogram glass \/>/);
+  // Poster capitals only where it is a glass card (Regime): on Chart and Trade Desk the title keeps the plain look.
+  const ofi = read("client/src/components/OfiHistogram.tsx");
+  assert.equal((ofi.match(/\$\{glass \? "bc-rg-head " : ""\}/g) || []).length, 2);
+  assert.doesNotMatch(ofi, /className="bc-rg-head /);
+  assert.match(css, /\[data-testid="card-details-toggle-order-flow"\] \{ min-height: 44px; \}/, "its Details toggle is 44 px on phones on every tab");
   for (const f of ["CanaryStrip", "ThermalHeatmap", "OfiHistogram"]) assert.match(read(`client/src/components/${f}.tsx`), /bc-glass-card rounded-xl border border-card-border/, f);
 });
 

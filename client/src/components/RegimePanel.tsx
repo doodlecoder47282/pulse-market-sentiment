@@ -143,6 +143,12 @@ const CHIP_WARN = `${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-300`;
 const CHIP_BAD = `${CHIP} border-rose-500/40 bg-rose-500/10 text-rose-300`;
 const warnTone = (c: string) => (/^not read|^refresh failed/.test(c) ? CHIP_BAD : CHIP_WARN);
 
+// An axis's composite z as the card prints it: the direction's sign, else the value's, and none for exactly 0.
+function axisZText(a: AxisSummary): string {
+  const sign = a.direction === 1 ? "+" : a.direction === -1 ? "−" : a.compositeZ > 0 ? "+" : a.compositeZ < 0 ? "−" : "";
+  return `${sign}${Math.abs(a.compositeZ).toFixed(2)}σ`;
+}
+
 export default function RegimePanel() {
   const [window, setWindow] = useState<WindowKey>("w4");
   const { data, isLoading, isError, error } = useQuery<RegimeResponse>({
@@ -194,7 +200,7 @@ export default function RegimePanel() {
     ...data.freshThemes.map((t) => `Fresh this week: ${t.headline}. ${t.body} Evidence: ${t.evidence.join("; ")}. Conviction ${t.conviction}/100 (a heuristic rank, not a probability).`),
     ...data.durableThemes.map((t) => `Durable trend: ${t.headline}. ${t.body} Evidence: ${t.evidence.join("; ")}. Conviction ${t.conviction}/100 (a heuristic rank, not a probability).`),
   ];
-  const axisFigure = (a: AxisSummary) => ({ label: a.label, value: a.readings.length === 0 ? "not read" : `${a.compositeZ >= 0 ? "+" : "-"}${Math.abs(a.compositeZ).toFixed(2)}σ, ${a.direction === 0 ? "balanced" : a.direction > 0 ? axisPositiveCopy(a.axis) : axisNegativeCopy(a.axis)}, ${describeStage(a.stage)}` });
+  const axisFigure = (a: AxisSummary) => ({ label: a.label, value: a.readings.length === 0 ? "not read" : `${axisZText(a)}, ${a.direction === 0 ? "balanced" : a.direction > 0 ? axisPositiveCopy(a.axis) : axisNegativeCopy(a.axis)}, ${describeStage(a.stage)}` });
 
   return (
     <div className="space-y-6" data-testid="regime-panel">
