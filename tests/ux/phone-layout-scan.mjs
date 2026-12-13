@@ -98,11 +98,11 @@
 //                   1024 px: each map fetched by one poller only. SCAN_OUT/32-heatseeker-perf.json.
 //   Part I (gate)   The price chart's overlays and the flow row menus (HMDI-4) at 390 and 1232 px, on fixtures built
 //                   around the sample server's candles: on the Chart tab's chart and a Workspace price chart panel, six
-//                   large prints of nine (the cap), every marker and label inside the plot and never over the price
+//                   whale alert markers of nine (the cap), every marker and label inside the plot and never over the price
 //                   scale, none on another (insider ones included), labels by width and the levels by source ("FINRA
 //                   off-exchange (inferred)", "Schwab sampled off-exchange"), the three switches at 44 px under 1024 px,
 //                   kept over a reload, Details with the rule's n, no house-banned word (nor sweep or block); the row
-//                   menu on the Active Flow alerts (44 px, keyboard, isolate contract, Copy for AI, Contract chart on
+//                   menu on the Active Flow alerts (44 px, keyboard with Tab back to its button, isolate contract, Copy for AI, Contract chart on
 //                   the row's contract, Net premium, the chart) and on a Workspace board's options flow (sets the board
 //                   ticker, uses or adds a pinned Contract chart and Net premium); SCAN_OUT/34-overlays-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
@@ -3687,7 +3687,8 @@ if (PARTS.has("H")) try {
 // by the cap), FINRA levels inside the price range and one outside it, Schwab sampled levels close to the FINRA ones
 // (so the labels have to make room). Gates: the three switches (44 px under 1024 px, pressed), six markers, every
 // marker and label inside the plot (never over the price scale), no two labels or markers on each other (insider
-// ones included), the label texts by width ("$5.5M call" on a phone, "$5.5M call, large print" from 560 px of plot)
+// ones included), the label texts by width ("$5.5M call flow" on a phone, "$5.5M call flow, whale alert" from 560 px of
+// plot; a whale alert is a day's premium, many trades, so no label says print)
 // and the level labels by source, the Details rule with its n, no house-banned word (nor sweep or block) on the
 // switches, the labels or in Details; a switch off clears its overlay, survives a reload and on again redraws it.
 // Then the row menu on the Active Flow alerts: 44 px button and items inside the screen, the keyboard (Enter opens
@@ -3790,9 +3791,9 @@ function ovJudge(m, { wantMarkers = null } = {}) {
   for (let i = 0; i < m.markers.length; i++) for (let j = i + 1; j < m.markers.length; j++) { const a = m.markers[i], c = m.markers[j]; if (Math.abs(a.x - c.x) < a.r + c.r && Math.abs(a.y - c.y) < a.r + c.r) bad.push(`markers ${i} and ${j} overlap`); }
   for (const a of m.markers) for (const c of m.insMarkers) if (Math.abs(a.x - c.x) < a.r + c.r && Math.abs(a.y - c.y) < a.r + c.r) bad.push("a flow marker on an insider marker");
   const short = m.pane.w < 560;
-  for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] (call|put)$/ : /^\$[\d.]+[KMB] (call|put), large print$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
+  for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] (call|put) flow$/ : /^\$[\d.]+[KMB] (call|put) flow, whale alert$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
   for (const b of m.levelLabels) if (!/^(FINRA off-exchange \(inferred\)|Schwab sampled off-exchange) \d+\.\d{2}$/.test(b.text)) bad.push(`level label "${b.text}"`);
-  for (const t of [...m.flowLabels, ...m.levelLabels].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t.replace(/large print/, ""))) bad.push(`banned or "print" in "${t}"`);
+  for (const t of [...m.flowLabels, ...m.levelLabels].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t)) bad.push(`banned or "print" in "${t}"`);
   return bad;
 }
 async function ovToggles(p, scope) {
@@ -3878,7 +3879,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     if (tg.length !== 3 || !tg.every((x) => x.pressed === "true" && x.h >= floor && x.right <= x.vw + 1 && !OV_BANNED.test(x.text))) bad.push(`switches ${JSON.stringify(tg)}`);
     if (st.errors.length || !st.flow || !st.off) bad.push(`fixture flow ${st.flow} off ${st.off} errors ${JSON.stringify(st.errors.slice(0, 2))}`);
     const ok = bad.length === 0;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${m?.markersN} large prints drawn (cap 6 of 9), ${m?.flowLabels.length} labels placed, ${m?.flowDropped} dropped; ${m?.levelLabels.length} level labels (${[...sources].join(", ")}), ${m?.levelDropped} dropped, ${offPane} line(s) off the plot; plot ${m?.pane.w}x${m?.pane.h} in a ${m?.contW} px chart; switches ${tg.map((x) => `${x.key} ${x.h}px "${x.text}"`).join("; ")}${bad.length ? `; problems ${JSON.stringify(bad.slice(0, 8))}` : ""}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${m?.markersN} whale alert markers drawn (cap 6 of 9), ${m?.flowLabels.length} labels placed, ${m?.flowDropped} dropped; ${m?.levelLabels.length} level labels (${[...sources].join(", ")}), ${m?.levelDropped} dropped, ${offPane} line(s) off the plot; plot ${m?.pane.w}x${m?.pane.h} in a ${m?.contW} px chart; switches ${tg.map((x) => `${x.key} ${x.h}px "${x.text}"`).join("; ")}${bad.length ? `; problems ${JSON.stringify(bad.slice(0, 8))}` : ""}`);
     if (!ok) failed = true;
     console.log(`  flow labels: ${(m?.flowLabels || []).map((x) => x.text).join(" | ")}`);
     console.log(`  level labels: ${(m?.levelLabels || []).map((x) => x.text).join(" | ")}`);
@@ -3920,7 +3921,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     if (!(await ovWait(p, W, "finraOff", 8000))) tBad.push("FINRA lines stayed after switching off");
     await p.locator('[data-testid="overlay-toggle-finra"]').click();
     if (!(await ovWait(p, W, "finraOn", 8000))) tBad.push("FINRA lines not back");
-    console.log(`${tBad.length ? "FAIL" : "PASS"} chart overlays toggle at ${width}px: large prints off (stored ${stored}), kept over a reload, on again; FINRA off and on${tBad.length ? `; problems ${JSON.stringify(tBad)}` : ""}`);
+    console.log(`${tBad.length ? "FAIL" : "PASS"} chart overlays toggle at ${width}px: whale alerts off (stored ${stored}), kept over a reload, on again; FINRA off and on${tBad.length ? `; problems ${JSON.stringify(tBad)}` : ""}`);
     if (tBad.length) failed = true;
 
     // The row menu on the Active Flow alerts.
@@ -3950,6 +3951,12 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     await p.waitForTimeout(200);
     const fBack = await p.evaluate(() => ({ open: !!document.querySelector('[data-testid="flow-row-menu-list"]'), focus: document.activeElement?.getAttribute("data-testid") }));
     if (f2 !== "flow-row-action-isolate-contract" || fBack.open || fBack.focus !== "flow-row-menu-button") mBad.push(`keyboard: down to ${f2}, Escape ${JSON.stringify(fBack)}`);
+    // Tab leaves the menu for the row's button, never the page body.
+    await ovMenuOpen(p, btn());
+    await p.keyboard.press("Tab");
+    await p.waitForTimeout(200);
+    const tBack = await p.evaluate(() => ({ open: !!document.querySelector('[data-testid="flow-row-menu-list"]'), focus: document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName }));
+    if (tBack.open || tBack.focus !== "flow-row-menu-button") mBad.push(`Tab: ${JSON.stringify(tBack)}`);
     // Enter on the button opens it too.
     await btn().focus();
     await p.keyboard.press("Enter");
@@ -4029,7 +4036,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const words = await p.evaluate((s) => { const el = document.querySelector(s); if (!el) return ""; const out = []; const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const e = n.parentElement; if (!e || !n.textContent.trim() || e.closest('svg, canvas, [aria-hidden="true"], .sr-only, [data-word-budget="data"], header')) continue; const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(n.textContent); } return out.join(" "); }, pc);
     const wc = wordCount(words);
     if (wc > CARD_WORD_BUDGET) pb.push(`price chart face ${wc} words`);
-    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} large prints, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
+    console.log(`${pb.length ? "FAIL" : "PASS"} workspace price chart overlays at ${width}px: ${m?.markersN} whale alert markers, ${m?.flowLabels.length} labels (${(m?.flowLabels || []).map((x) => x.text).join(" | ")}), ${m?.levelLabels.length} level labels, plot ${m?.pane.w}x${m?.pane.h} in ${m?.contW} px; face ${wc} words (budget ${CARD_WORD_BUDGET}); switches ${tg.map((x) => `${x.key} ${x.h}px`).join(", ")}${pb.length ? `; problems ${JSON.stringify(pb.slice(0, 8))}` : ""}`);
     if (pb.length) failed = true;
     await shoot(p, p.locator(pc).first(), `${OUT}/34-overlays-workspace-chart-${width}.png`).catch(() => {});
 

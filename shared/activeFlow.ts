@@ -24,6 +24,8 @@ import { etTimeLabel } from "./etTime";
 
 /** Whale alerts and whales are read over this many calendar days. */
 export const WINDOW_DAYS = 7;
+/** At most this many whale alerts are read for a ticker, newest first; a read that hit it is marked capped. */
+export const ALERT_READ_CAP = 300;
 /** Rows on the card face per table; the rest are in Details. */
 export const FACE_ROWS = 5;
 /** Open interest confirms an opening when it rose by at least this share of the whale's day volume. */
@@ -481,6 +483,8 @@ export interface ActiveFlowResponse {
     rows: WhaleRow[];
     /** The scanner's coverage now ("fresh", "closed", "failed", ...); null when not known. */
     scanner: string | null;
+    /** True when the read hit ALERT_READ_CAP: only the newest alerts were read, older ones in the window were not. */
+    capped?: boolean;
   };
   /** stepsRead: distinct five-minute steps of the terminal's chain reads for the ticker in the window. */
   spreads: { state: "ok" | "none" | "not_read"; reason: string | null; detail?: string | null; rows: SpreadRow[]; stepsRead: number };

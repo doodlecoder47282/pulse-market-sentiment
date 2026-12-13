@@ -10,7 +10,8 @@
 //   contract chart       the same, with the Contract chart showing this row's contract;
 //   Copy for AI          this row's text, for the owner's own AI.
 // No trade action, ever. A button opens it (44 px under 1024 px); the menu is a list of 44 px items, opened by a tap,
-// a click, Enter, Space or the down arrow; arrows, Home and End move in it; Escape or Tab closes it and returns focus.
+// a click, Enter, Space or the down arrow; arrows, Home and End move in it; Escape or Tab closes it and returns focus
+// to the row's button.
 // It is drawn over the page (a portal), so a table that scrolls in its own box or a board panel never clips it.
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -194,7 +195,9 @@ export function FlowRowMenu({ row, isolated, onIsolate, aiTab = "Chart", testId 
     else if (e.key === "Home") to(0);
     else if (e.key === "End") to(list.length - 1);
     else if (e.key === "Escape") { e.preventDefault(); close(true); }
-    else if (e.key === "Tab") close(false);
+    // Tab leaves the menu for the row's button (the menu lives in a portal at the end of the page, so the browser's
+    // own next stop would be the page body).
+    else if (e.key === "Tab") { e.preventDefault(); close(true); }
   };
 
   return (

@@ -1,6 +1,6 @@
 // client/src/components/chartOverlays.tsx
 //
-// The price chart's overlays (HMDI-4): large prints from the whale alert record and off-exchange levels by source,
+// The price chart's overlays (HMDI-4): whale alert markers from the whale alert record and off-exchange levels by source,
 // each with its own toggle, for the Chart tab's chart (ChartPanel) and the Workspace's price chart panels. The rules
 // and every sentence are in shared/chartOverlays.ts. The data is what the terminal already reads:
 //   - /api/active-flow (whale alerts and FINRA's inferred levels), the same query the Active Flow section uses, so one
@@ -78,7 +78,7 @@ export function useChartOverlays(symbol: string, candles: ReadonlyArray<{ t: num
   });
   const times = useMemo(() => candles.map((c) => c.t), [candles]);
   const r = af.data;
-  const sel = useMemo(() => selectFlowMarkers((r?.whales.alerts ?? []).map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), times), [r, times]);
+  const sel = useMemo(() => selectFlowMarkers((r?.whales.alerts ?? []).map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), times, undefined, { capped: !!r?.whales.capped }), [r, times]);
 
   const flowState: SourceState = !r
     ? af.isError ? { kind: "not_read", chip: "not read", text: `${OVERLAY_NAMES.flow}: not read (the request to this server failed).` } : { kind: "reading", chip: "reading", text: `${OVERLAY_NAMES.flow}: reading.` }
@@ -108,7 +108,7 @@ export function useChartOverlays(symbol: string, candles: ReadonlyArray<{ t: num
     out.push("Each overlay has its own switch; the switches are kept in this browser.");
     return out;
   };
-  const summary = [p.flow ? `${markers.length} large print${markers.length === 1 ? "" : "s"} drawn of ${sel.inWindow} in the window` : null,
+  const summary = [p.flow ? `${markers.length} whale alert marker${markers.length === 1 ? "" : "s"} drawn of ${sel.inWindow}${sel.complete ? "" : " read"} in the window` : null,
     p.finra ? `${finra.lines.length} FINRA inferred level${finra.lines.length === 1 ? "" : "s"}` : null,
     p.schwab ? `${schwab.lines.length} Schwab sampled level${schwab.lines.length === 1 ? "" : "s"}` : null].filter(Boolean).join("; ") || "every overlay switched off";
   return { prefs: p, toggle, markers, lines, sel, states, sample, details, summary };

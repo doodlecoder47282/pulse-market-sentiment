@@ -87,7 +87,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone="quiet">estimate</Chip>
         {sample ? <Chip tone="sample" testId={`${id}-state`}>sample data</Chip>
-          : state === "not_read" ? <Chip tone="bad" testId={`${id}-state`}>{isExtra ? "not recorded" : "not read"}</Chip>
+          : state === "not_read" || (isExtra && state === "none") ? <Chip tone="bad" testId={`${id}-state`}>{isExtra ? "not recorded" : "not read"}</Chip>
           : day ? <Chip tone="quiet" testId={`${id}-state`}>{fullDate(day)}</Chip> : null}
       </div>
       {state === "not_read" && !isExtra ? (
@@ -102,9 +102,10 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
               {contracts.map((x) => <option key={x.occ} value={x.occ}>{`${contractName(x)} · ${usdShort(x.premium)}`}</option>)}
             </select>
           </label>
-          {/* A contract opened from a flow row that the record does not hold: said so, the picker kept. */}
-          {isExtra && state === "not_read" ? (
-            <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-recorded`}>Not in the record: no five-minute steps for this contract in the last ten sessions.</p>
+          {/* A contract opened from a flow row that the record does not hold, or holds with no step that added
+              contracts: said so, the picker kept, no empty chart drawn. */}
+          {isExtra && (state === "not_read" || state === "none") ? (
+            <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-recorded`}>{state === "none" ? "Not in the record: no five-minute step added contracts for this contract." : "Not in the record: no five-minute steps for this contract in the last ten sessions."}</p>
           ) : chosen && (
             <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - 470)) : undefined}
               source={{ kind: "stored", occ: chosen.occ, day }}

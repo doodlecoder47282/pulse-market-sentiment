@@ -33,7 +33,7 @@ import { REGISTRY } from "./registry";
 import { useBoards, type SaveState } from "./useBoards";
 import { FlowActionsProvider, type BoardFlowActions } from "@/components/FlowRowMenu";
 import { requestContract, sameTicker, scrollWhenReady } from "@/lib/contractIntent";
-import { tickerSpelling } from "@shared/tickerFlow";
+import { boardTickerOf } from "@shared/flowRowTicker";
 
 const ACTIVE_KEY = "batcave:workspace:board";
 const FIT_KEY = "batcave:workspace:fit";
@@ -246,9 +246,11 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   // added: pinned to the ticker unless it is the board's. Scrolled to either way; its id, or null when none could be.
   // "Open on the Chart tab" is the menu's own (it moves the Chart tab only when the reader asks it to); the board
   // ticker never does.
-  const boardTicker = (raw: string) => normalizeTicker(tickerSpelling(raw));
+  const boardTicker = boardTickerOf;
+  const READ_ONLY_NOTE = "This board is read-only right now.";
   const openPanel = (key: string, raw: string): string | null => {
-    if (!board || readOnly) return null;
+    if (!board) return null;
+    if (readOnly) { setNotice(READ_ONLY_NOTE); return null; }
     const t = boardTicker(raw);
     const m = panelMeta(key);
     if (!t || !m) { setNotice(`"${raw.slice(0, 12)}" is not a ticker.`); return null; }
@@ -265,7 +267,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   };
   const flowHost: BoardFlowActions = {
     where: "workspace",
-    isolateTicker: (raw) => { const t = boardTicker(raw); if (!t) { setNotice(`"${raw.slice(0, 12)}" is not a ticker.`); return; } if (setTicker(t)) setNotice(`Board ticker set to ${t}.`); },
+    isolateTicker: (raw) => { if (readOnly) { setNotice(READ_ONLY_NOTE); return; } const t = boardTicker(raw); if (!t) { setNotice(`"${raw.slice(0, 12)}" is not a ticker.`); return; } if (setTicker(t)) setNotice(`Board ticker set to ${t}.`); },
     openNetPremium: (raw) => { openPanel("net-premium", raw); },
     openContractChart: (r) => {
       const id = openPanel("contract-chart", r.symbol);

@@ -4,11 +4,12 @@
 // is drawn on the Chart tab's chart and on the Workspace's price chart panels, and every word said about it. Pure, so
 // the screens and the tests share one copy.
 //
-//   Large prints   The whale alerts the terminal already keeps (server/whalePersistence.ts, read through
-//                  /api/active-flow) placed at the time each fired: "$5.5M call, large print". Calls in the call token
-//                  (blue), puts in the put token (amber). Never "sweep" or "block": nothing here detects either, and an
-//                  alert's premium is the contract's day premium when it fired, so one marker can be many trades.
-//                  At most FLOW_MARKER_CAP are drawn, the largest by premium; the rule and its n are in Details.
+//   Whale alerts   The whale alerts the terminal already keeps (server/whalePersistence.ts, read through
+//                  /api/active-flow) placed at the time each fired: "$5.5M call flow, whale alert". An alert's premium is
+//                  the contract's traded premium for the day when it fired (server/flowAlertEngine.ts: the premium before
+//                  the first scan at its mid plus every attributed increment since), so one marker is many trades added
+//                  up: never called a print, a sweep or a block. Calls in the call token (blue), puts in the put token
+//                  (amber). At most FLOW_MARKER_CAP are drawn, the largest by premium; the rule and its n are in Details.
 //   Off-exchange   Horizontal lines, each labelled by its source: "FINRA off-exchange (inferred)" (FINRA's free daily
 //                  files, shared/activeFlow.ts darkPoolLevels: no prices, so inferred) and "Schwab sampled off-exchange"
 //                  (the last trade Schwab names in each quote read, shared/offExchange.ts: a sample). Neither is a print
@@ -27,7 +28,7 @@ export type OverlayKey = "flow" | "finra" | "schwab";
 export const OVERLAY_KEYS: readonly OverlayKey[] = ["flow", "finra", "schwab"];
 /** The name each overlay is shown and labelled by. */
 export const OVERLAY_NAMES: Readonly<Record<OverlayKey, string>> = {
-  flow: "Large prints",
+  flow: "Whale alerts",
   finra: "FINRA off-exchange (inferred)",
   schwab: "Schwab sampled off-exchange",
 };
@@ -82,11 +83,15 @@ export interface FlowMarker {
 
 export interface FlowMarkerSelection {
   shown: FlowMarker[];
-  /** Alerts whose time falls inside a candle of this chart. */
+  /** Alerts read whose time falls inside a candle of this chart. */
   inWindow: number;
   /** Every alert read (the window of the alert record, not of the chart). */
   total: number;
   cap: number;
+  /** The server's read hit its cap: only the newest `total` alerts were read. */
+  capped: boolean;
+  /** Every alert in this chart's window was read: true unless the read was capped and its oldest alert is inside the window. */
+  complete: boolean;
 }
 
 /**
@@ -113,17 +118,20 @@ export function candleAt(ms: number, timesSec: readonly number[], span: number):
   return s < timesSec[idx] + span ? timesSec[idx] : null;
 }
 
-/** "$5.5M call, large print" on a wide chart, "$5.5M call" on a phone (the toggle names the kind). */
+/**
+ * "$5.5M call flow, whale alert" on a wide chart, "$5.5M call flow" on a phone (the switch names the kind). "Flow":
+ * the day's traded premium on the contract, many trades, never one print.
+ */
 export function flowMarkerLabel(type: OptType, premium: number): { wide: string; short: string } {
-  const short = `${compactUsd(premium)} ${type === "C" ? "call" : "put"}`;
-  return { wide: `${short}, large print`, short };
+  const short = `${compactUsd(premium)} ${type === "C" ? "call" : "put"} flow`;
+  return { wide: `${short}, whale alert`, short };
 }
 
 /**
  * The markers a chart draws: the alerts whose time falls in one of its candles, the FLOW_MARKER_CAP largest by
  * premium (ties: the later first), each on its candle. The rest are counted, not drawn.
  */
-export function selectFlowMarkers(alerts: readonly FlowAlertIn[], candleTimesSec: readonly number[], cap: number = FLOW_MARKER_CAP): FlowMarkerSelection {
+export function selectFlowMarkers(alerts: readonly FlowAlertIn[], candleTimesSec: readonly number[], cap: number = FLOW_MARKER_CAP, opts: { capped?: boolean } = {}): FlowMarkerSelection {
   const times = [...new Set(candleTimesSec.filter((t) => Number.isFinite(t)))].sort((a, b) => a - b);
   const span = candleSpan(times);
   const placed: FlowMarker[] = [];
@@ -140,22 +148,32 @@ export function selectFlowMarkers(alerts: readonly FlowAlertIn[], candleTimesSec
   }
   const top = [...placed].sort((x, y) => y.premium - x.premium || y.detectedAt - x.detectedAt).slice(0, Math.max(0, cap));
   top.sort((x, y) => x.detectedAt - y.detectedAt);
-  return { shown: top, inWindow: placed.length, total: alerts.length, cap };
+  // A capped read holds only the newest alerts: the chart's window is complete only when the oldest alert read is
+  // older than the window's first candle (nothing in the window was cut off).
+  const capped = !!opts.capped;
+  const read = alerts.filter((a) => a && Number.isFinite(a.detectedAt)).map((a) => a.detectedAt);
+  const oldest = read.length ? Math.min(...read) : null;
+  const complete = !capped || (times.length > 0 && oldest != null && oldest <= times[0] * 1000);
+  return { shown: top, inWindow: placed.length, total: alerts.length, cap, capped, complete };
 }
 
-/** The rule with its n, for Details and Copy for AI. */
+/** The rule with its n, for Details and Copy for AI. A capped read says "at least" and never claims the largest overall. */
 export function flowMarkerRule(sel: FlowMarkerSelection, windowDays: number): string {
   const hidden = sel.inWindow - sel.shown.length;
-  return `Large prints: the ${sel.cap} largest by premium of the whale alerts whose time falls in a candle of this chart (n=${sel.inWindow} in this chart's window, ${sel.total} in the alert record's last ${windowDays} days)${hidden > 0 ? `; ${hidden} smaller not drawn` : ""}. Each marker sits on the candle its alert fired in; markers on one candle, or close together, are stacked.`;
+  const record = sel.capped ? `at least ${sel.total} in the alert record's last ${windowDays} days (newest ${sel.total} read)` : `${sel.total} in the alert record's last ${windowDays} days`;
+  const which = sel.complete
+    ? `the ${sel.cap} largest by premium of the whale alerts whose time falls in a candle of this chart (n=${sel.inWindow} in this chart's window, ${record})`
+    : `the ${sel.cap} largest by premium among the alerts read whose time falls in a candle of this chart (n=${sel.inWindow} read in this chart's window, ${record}); older alerts in this window were not read, so a larger one may not be drawn`;
+  return `Whale alerts: ${which}${hidden > 0 ? `; ${hidden} smaller not drawn` : ""}. Each marker sits on the candle its alert fired in; markers on one candle, or close together, are stacked.`;
 }
 
-/** What one marker is, for Details: "$4.3M call, large print: 600C expiring Dec 19, 2026, alert at Dec 12, 2026, 2:31 PM ET". */
+/** What one marker is, for Details: "$4.3M call flow, whale alert: 600C expiring Dec 19, 2026, whale alert at Dec 12, 2026, 2:31 PM ET". */
 export function flowMarkerLine(m: FlowMarker): string {
   return `${m.label.wide}: ${strikeLabel(m.type, m.strike)} expiring ${fullDate(m.expiry)}, whale alert at ${fullDate(etDate(m.detectedAt))}, ${etTimeLabel(m.detectedAt)}`;
 }
 
 /** What the markers are and are not, for Details. */
-export const FLOW_MARKER_HOW = "A large print marker is one whale alert from the terminal's own record (the whale scan of Schwab option chains): the contract's day premium when the alert fired, an estimate at observed prices. Schwab's chain carries no single trades, so one marker can be many trades added up; nothing here detects a sweep or a block. Blue is a call, amber a put. The marker's height on the chart is the candle's, not the option's price.";
+export const FLOW_MARKER_HOW = "A whale alert marker is one alert from the terminal's own record (the whale scan of Schwab option chains). Its premium is the contract's traded premium for the day when the alert fired, an estimate at observed prices: many trades added up, not one print. Schwab's chain carries no single trades, and nothing here detects a sweep or a block. Blue is a call, amber a put. The marker's height on the chart is the candle's, not the option's price.";
 
 // ── Off-exchange levels ─────────────────────────────────────────────────────────────────────────────────────────
 

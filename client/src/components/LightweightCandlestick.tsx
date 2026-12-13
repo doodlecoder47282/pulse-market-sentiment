@@ -265,10 +265,10 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
     });
   }
 }
-// ── Overlays (HMDI-4, shared/chartOverlays.ts): large prints and off-exchange levels ──────────────────────────
-// Large prints are diamonds above their candle, in the call token (blue) or the put token (amber), stacked by
-// collision past each other and past the insider markers, each with its label ("$5.5M call, large print"; "$5.5M
-// call" on a phone) placed by the insider labels' rules (never over another label, a marker, a level tag or the price
+// ── Overlays (HMDI-4, shared/chartOverlays.ts): whale alert markers and off-exchange levels ──────────────────
+// Whale alerts are diamonds above their candle, in the call token (blue) or the put token (amber), stacked by
+// collision past each other and past the insider markers, each with its label ("$5.5M call flow, whale alert";
+// "$5.5M call flow" on a phone) placed by the insider labels' rules (never over another label, a marker, a level tag or the price
 // scale; one with no room is dropped and listed in Details). Off-exchange levels are dashed lines across the plot,
 // under the candles, each labelled by its source at the plot's left edge, stacked so no two labels touch.
 export type OverlayMarker = { key: string; t: number; type: "C" | "P"; label: { wide: string; short: string; key: string } };
@@ -346,7 +346,7 @@ class OverlayLayer implements ISeriesPrimitive<Time> {
     if (!this.measure && typeof document !== "undefined") this.measure = document.createElement("canvas").getContext("2d");
     const m = this.measure;
     const textW = (t: string, font: string) => { if (m) { m.font = font; return m.measureText(t).width; } return t.length * 7; };
-    // Large prints: candidates above their bars, stacked past each other and the insider markers.
+    // Whale alerts: candidates above their bars, stacked past each other and the insider markers.
     const byKey = new Map(this.markers.map((mk) => [mk.key, mk]));
     const cands: Array<{ key: string; x: number; edge: number; r: number }> = [];
     for (const mk of this.markers) {
@@ -511,7 +511,7 @@ export default function LightweightCandlestick({
   insiderMarkers?: LabelledMarker[];
   /** The notable labels the chart had no room for (their keys), each time that list changes. */
   onInsiderLabels?: (dropped: string[]) => void;
-  /** Large prints (shared/chartOverlays.ts selectFlowMarkers): each on the candle its alert fired in. */
+  /** Whale alert markers (shared/chartOverlays.ts selectFlowMarkers): each on the candle its alert fired in. */
   flowMarkers?: OverlayMarker[];
   /** Off-exchange levels, each labelled by its source (shared/chartOverlays.ts finraLines, schwabLines). */
   levelLines?: OverlayLine[];
@@ -773,6 +773,9 @@ export default function LightweightCandlestick({
 
   // New data or another symbol: the open insider tooltip no longer describes what is drawn.
   useEffect(() => { setInsiderTip(null); }, [symbol]);
+  // Another ticker: the overlay report goes up again on the next layout, even when its lists read the same, so the
+  // page's Details never keep the last ticker's "no room" and "off chart" lines (the page holds no reset of its own).
+  useEffect(() => { overlayKeyRef.current = null; overlayLayerRef.current?.updateAllViews(); }, [symbol]);
 
   // Push gamma lines
   useEffect(() => {
@@ -807,7 +810,7 @@ export default function LightweightCandlestick({
     overlayLayerRef.current?.setLevels(levels);
   }, [gamma, showGamma]);
 
-  // Large prints and off-exchange levels (OverlayLayer, above). A marker whose candle is not in the data is not drawn.
+  // Whale alert markers and off-exchange levels (OverlayLayer, above). A marker whose candle is not in the data is not drawn.
   useEffect(() => {
     const layer = overlayLayerRef.current;
     if (!layer) return;

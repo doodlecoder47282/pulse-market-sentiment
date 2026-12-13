@@ -32,10 +32,10 @@ export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps
   }, []);
   const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - 100 - toggleH) / 20) * 20);
   const candles = ohlc?.candles ?? [];
-  // Large prints and off-exchange levels for this panel's ticker (HMDI-4), on the same switches as the Chart tab's.
+  // Whale alert markers and off-exchange levels for this panel's ticker (HMDI-4), on the same switches as the Chart tab's.
   const ov = useChartOverlays(symbol, ohlc?.candles ?? NO_CANDLES, true);
+  // The chart reports again for each new ticker (LightweightCandlestick resets its report key on a symbol change).
   const [ovReport, setOvReport] = useState<OverlayReport | null>(null);
-  useEffect(() => { setOvReport(null); }, [symbol]);
   const lastBar = candles[candles.length - 1]?.t ?? null;
   const readMs = ohlc?.dataAsOfMs ?? (ohlc?.asOf ? ohlc.asOf * (ohlc.asOf < 1e12 ? 1000 : 1) : null);
   const state = ohlcQuery.isError ? "unavailable" : !ohlc ? "loading" : ohlc.dataState === "unavailable" ? "unavailable" : candles.length === 0 ? "no_data" : ohlc.stale ? "stale" : "ok";
@@ -75,7 +75,7 @@ export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps
       <CardDetails
         id={`${instanceId}-chart`}
         lines={lines}
-        ai={{ title: `Price chart, ${symbol}`, read: ohlc?.price != null ? `${symbol} ${px(ohlc.price)}${ohlc.changePct != null ? ` (${ohlc.changePct >= 0 ? "+" : ""}${ohlc.changePct.toFixed(2)}%)` : ""}` : `${symbol}: ${state}`, readAt: readMs ? fullStamp(readMs) : null, states: [state, ov.sample ? "sample data" : null, "large prints are whale alerts, not single trades; off-exchange levels: FINRA inferred, Schwab sampled"].filter((x): x is string => !!x) }}
+        ai={{ title: `Price chart, ${symbol}`, read: ohlc?.price != null ? `${symbol} ${px(ohlc.price)}${ohlc.changePct != null ? ` (${ohlc.changePct >= 0 ? "+" : ""}${ohlc.changePct.toFixed(2)}%)` : ""}` : `${symbol}: ${state}`, readAt: readMs ? fullStamp(readMs) : null, states: [state, ov.sample ? "sample data" : null, "whale alert markers are a day's traded premium on a contract, many trades, not one print; off-exchange levels: FINRA inferred, Schwab sampled"].filter((x): x is string => !!x) }}
       />
     </div>
   );

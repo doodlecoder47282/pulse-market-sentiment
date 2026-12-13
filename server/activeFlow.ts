@@ -14,7 +14,7 @@
 import type { Express } from "express";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
-import { expectedFinraDay, isIndexSymbol, WINDOW_DAYS, SPREAD_MIN_CONTRACTS, type ActiveFlowResponse } from "../shared/activeFlow";
+import { expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, SPREAD_MIN_CONTRACTS, type ActiveFlowResponse } from "../shared/activeFlow";
 import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
 import { gateSentence } from "../shared/whaleWords";
 import { coverage } from "../shared/scanCoverage";
@@ -50,7 +50,10 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
     if (!universe.has(symbol)) { whales.state = "not_scanned"; whales.reason = "not on the whale scan list"; whales.detail = `The whale scan list: ${[...universe].join(", ")}.`; }
     else {
       const { getWhaleAlertHistoryOrNull } = await import("./whalePersistence");
-      const hist = getWhaleAlertHistoryOrNull({ days: WINDOW_DAYS, symbol, limit: 300 });
+      // One more than the cap is asked for, so a capped read is known as capped (the chart's marker rule says so).
+      const raw = getWhaleAlertHistoryOrNull({ days: WINDOW_DAYS, symbol, limit: ALERT_READ_CAP + 1 });
+      const hist = raw ? raw.slice(0, ALERT_READ_CAP) : null;
+      whales.capped = !!raw && raw.length > ALERT_READ_CAP;
       if (hist == null) { whales.state = "not_read"; whales.reason = "database read failed"; whales.detail = "the whale alert history could not be read from the database"; }
       else {
         whales.alerts = hist.map((h): RawAlert => ({ id: h.id, occ: h.occ, type: h.type, strike: h.strike, expiration: h.expiration, detectedAt: h.detectedAt, premium: h.premium, tag: h.tag, reason: h.reason }));

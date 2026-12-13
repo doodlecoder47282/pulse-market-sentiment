@@ -35,6 +35,8 @@ export interface AssembleInput {
     gate?: string | null;
     scanner?: string | null;
     alerts: RawAlert[];
+    /** The alert read hit its cap (ALERT_READ_CAP): the newest were read, older ones were not. */
+    capped?: boolean;
     follows: RawFollow[];
     /** Posted open interest per contract (spaces removed from the OCC symbol); null when the read failed. */
     oi: Map<string, OiRecord[]> | null;
@@ -166,7 +168,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
 
   return {
     symbol: x.symbol, readAtMs: x.nowMs, sample: x.sample || undefined, sessionOpen: x.sessionOpen, windowDays: WINDOW_DAYS,
-    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null },
+    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null, capped: !!w.capped },
     spreads: { state: spreadState, reason: spreadReason, detail: sp.detail ?? null, rows: spreadRows, stepsRead: sp.stepsRead },
     darkPool: dark,
   };

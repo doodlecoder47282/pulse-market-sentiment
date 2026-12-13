@@ -1,4 +1,4 @@
-// The price chart's overlays (HMDI-4): which large prints a chart draws (the window, the cap, the order), how each is
+// The price chart's overlays (HMDI-4): which whale alert markers a chart draws (the window, the cap, the order), how each is
 // labelled, how the levels are labelled by source and when each source draws nothing, the switches' stored form, and
 // the collision layout for markers and level labels. House words on every string.
 import { test } from "node:test";
@@ -10,6 +10,9 @@ import {
   type FlowAlertIn, type OffExchangeViewLike,
 } from "../../shared/chartOverlays";
 import { sampleActiveFlow } from "../../server/activeFlowSample";
+import { boardTickerOf } from "../../shared/flowRowTicker";
+import { assembleActiveFlow } from "../../shared/activeFlowAssemble";
+import { ALERT_READ_CAP } from "../../shared/activeFlow";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 import type { DarkPoolView } from "../../shared/activeFlow";
 
@@ -40,10 +43,13 @@ test("an alert sits on the candle it fired in; one outside every candle sits now
   assert.equal(candleAt(at(18, 0), [...SESSION, ...next], 300), null);
 });
 
-test("labels: \"$5.5M call, large print\" on a wide chart, \"$5.5M call\" on a phone; never sweep or block", () => {
-  assert.deepEqual(flowMarkerLabel("C", 5_500_000), { wide: "$5.5M call, large print", short: "$5.5M call" });
-  assert.deepEqual(flowMarkerLabel("P", 912_000), { wide: "$912K put, large print", short: "$912K put" });
-  for (const s of [flowMarkerLabel("C", 2.6e9).wide, flowMarkerLabel("P", 1).wide]) assert.ok(!BANNED.test(s), s);
+test("labels: \"$5.5M call flow, whale alert\" on a wide chart, \"$5.5M call flow\" on a phone; never a print, sweep or block", () => {
+  assert.deepEqual(flowMarkerLabel("C", 5_500_000), { wide: "$5.5M call flow, whale alert", short: "$5.5M call flow" });
+  assert.deepEqual(flowMarkerLabel("P", 912_000), { wide: "$912K put flow, whale alert", short: "$912K put flow" });
+  // A whale alert's premium is the contract's day total (many trades): no label claims one print.
+  for (const s of [flowMarkerLabel("C", 2.6e9).wide, flowMarkerLabel("P", 1).wide, flowMarkerLabel("C", 3e6).short]) { assert.ok(!BANNED.test(s), s); assert.doesNotMatch(s, /\bprints?\b/i, s); }
+  assert.equal(OVERLAY_NAMES.flow, "Whale alerts");
+  assert.match(FLOW_MARKER_HOW, /many trades added up, not one print/);
 });
 
 test("the cap: the six largest by premium in the chart's window are drawn, in time order; the rule says how many of n", () => {
@@ -87,7 +93,7 @@ test("equal premiums: the later first; a duplicate alert (same id and time) is o
 test("one marker's line for Details: the label, strike, expiry with its year, and the alert's full date and Eastern time", () => {
   const sel = selectFlowMarkers([alert(1, "C", 5_500_000, at(14, 31))], SESSION);
   const line = flowMarkerLine(sel.shown[0]);
-  assert.equal(line, "$5.5M call, large print: 600C expiring Dec 18, 2026, whale alert at Dec 11, 2026, 2:31 PM ET");
+  assert.equal(line, "$5.5M call flow, whale alert: 600C expiring Dec 18, 2026, whale alert at Dec 11, 2026, 2:31 PM ET");
   assert.ok(!BANNED.test(FLOW_MARKER_HOW.replace(/a sweep or a block/, "")), "the how-to names sweep and block only to say neither is detected");
   assert.match(FLOW_MARKER_HOW, /nothing here detects a sweep or a block/);
 });
@@ -168,7 +174,7 @@ test("the sample edition's Active Flow feeds the overlays: alerts on its candles
   const sel = selectFlowMarkers(r.whales.alerts.map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), candles);
   assert.equal(sel.inWindow, r.whales.alerts.length);
   assert.equal(sel.shown.length, Math.min(FLOW_MARKER_CAP, r.whales.alerts.length));
-  assert.ok(sel.shown.every((m) => /^\$\d+(\.\d)?[KM] (call|put), large print$/.test(m.label.wide)), JSON.stringify(sel.shown.map((m) => m.label.wide)));
+  assert.ok(sel.shown.every((m) => /^\$\d+(\.\d)?[KM] (call|put) flow, whale alert$/.test(m.label.wide)), JSON.stringify(sel.shown.map((m) => m.label.wide)));
   const f = finraLines(r.darkPool);
   assert.equal(f.state.kind, "drawn");
   assert.ok(f.lines.length >= 1 && f.lines.every((l) => l.label.startsWith("FINRA off-exchange (inferred) ")));
@@ -230,4 +236,56 @@ test("level labels: at the left edge, inside the pane, never on each other or a 
   // Three labels on lines 4 px apart: one on its line, the others a label height away.
   const near = ["f1", "f2", "s1"].map((k) => boxes.find((b) => b.key === k)).filter(Boolean);
   assert.ok(near.length + r.dropped.filter((k) => ["f1", "f2", "s1"].includes(k)).length === 3);
+});
+
+test("a capped alert read: the rule says \"at least\" and never claims the largest when older alerts in the window were cut", () => {
+  // The newest 300 read: the read reaches back to 11:00 AM, so alerts before it in this chart's window were cut off.
+  const read = Array.from({ length: ALERT_READ_CAP }, (_, i) => alert(i, i % 2 ? "C" : "P", 2.5e6 + i * 1000, at(11, 0) + i * 60_000 % (5 * 3600_000)));
+  const sel = selectFlowMarkers(read, SESSION, FLOW_MARKER_CAP, { capped: true });
+  assert.equal(sel.capped, true);
+  assert.equal(sel.complete, false);
+  const rule = flowMarkerRule(sel, 7);
+  assert.match(rule, /at least 300 in the alert record's last 7 days \(newest 300 read\)/);
+  assert.match(rule, /largest by premium among the alerts read/);
+  assert.match(rule, /older alerts in this window were not read, so a larger one may not be drawn/);
+  assert.match(rule, /n=\d+ read in this chart's window/);
+  assert.doesNotMatch(rule, /the 6 largest by premium of the whale alerts/);
+  assert.ok(!BANNED.test(rule), rule);
+  // Capped, but the oldest alert read is older than the chart's first candle: nothing in the window was cut.
+  const older = [...read.slice(0, -1), alert(999, "C", 2.6e6, at(9, 0) - 86_400_000)];
+  const s2 = selectFlowMarkers(older, SESSION, FLOW_MARKER_CAP, { capped: true });
+  assert.equal(s2.complete, true);
+  assert.match(flowMarkerRule(s2, 7), /the 6 largest by premium of the whale alerts .*at least 300 in the alert record's last 7 days \(newest 300 read\)/);
+  // Not capped: the plain count.
+  const s3 = selectFlowMarkers(read.slice(0, 10), SESSION);
+  assert.equal(s3.capped, false);
+  assert.match(flowMarkerRule(s3, 7), /, 10 in the alert record's last 7 days\)/);
+});
+
+test("the assembler passes the server's capped flag through, false when the read was not capped", () => {
+  const now = etWallToEpochMs("2026-12-11", 16 * 60 + 30);
+  const base = sampleActiveFlow("SPY", "sample", now);
+  assert.equal(base.whales.capped, false);
+  const mk = (capped: boolean) => assembleActiveFlow({
+    symbol: "SPY", nowMs: now, sessionOpen: false,
+    whales: { state: "ok", alerts: [{ id: 1, occ: "SPY   261218C00600000", type: "C", strike: 600, expiration: "2026-12-18", detectedAt: now - 3600_000, premium: 3e6, tag: "AT_ASK", reason: "" }], capped, follows: [], oi: new Map() },
+    spreads: { state: "ok", stepsRead: 0, steps: [], posted: new Map() },
+    dark: { applicable: false, expected: "2026-12-11", offEx: null, bars: null, weekly: { state: "not_read", reason: "index", weekOf: null, atsShares: null, otcShares: null, atsShare: null, tier: null } },
+  } as any);
+  assert.equal(mk(true).whales.capped, true);
+  assert.equal(mk(false).whales.capped, false);
+});
+
+test("a flow row's ticker for a board: index names take their $, share classes keep their dot", () => {
+  assert.equal(boardTickerOf("SPY"), "SPY");
+  assert.equal(boardTickerOf("spx"), "$SPX");
+  assert.equal(boardTickerOf("$SPX"), "$SPX");
+  assert.equal(boardTickerOf("BRK.B"), "BRK.B");
+  assert.equal(boardTickerOf("BRK/B"), "BRK.B");
+  assert.equal(boardTickerOf("BRK-B"), "BRK.B");
+  assert.equal(boardTickerOf(" nvda "), "NVDA");
+  assert.equal(boardTickerOf(""), null);
+  assert.equal(boardTickerOf(null), null);
+  assert.equal(boardTickerOf("!!!"), null);
+  assert.equal(boardTickerOf("123"), null);
 });

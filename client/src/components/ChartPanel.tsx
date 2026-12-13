@@ -121,13 +121,13 @@ export default function ChartPanel() {
   const ohlc = ohlcQuery.data;
   const gamma = gammaQuery.data;
 
-  // Overlays on the lightweight chart (HMDI-4): large prints from the whale alert record and off-exchange levels by
+  // Overlays on the lightweight chart (HMDI-4): whale alert markers from the whale alert record and off-exchange levels by
   // source, each switched on its own (client/src/components/chartOverlays.tsx). Nothing is fetched while the price view
   // or the lightweight engine is not shown.
   const overlayOn = viewMode === "price" && engine === "lightweight";
   const ov = useChartOverlays(activeChart, ohlc?.candles ?? NO_CANDLES, overlayOn);
+  // The chart reports again for each new ticker (LightweightCandlestick resets its report key on a symbol change).
   const [ovReport, setOvReport] = useState<OverlayReport | null>(null);
-  useEffect(() => { setOvReport(null); }, [activeChart]);
 
   // B: Auto-flip to Flow view when this ticker has no gamma walls but
   // does have flagged unusual contracts — and the user hasn't manually
@@ -391,7 +391,7 @@ export default function ChartPanel() {
                 label="Overlay details"
                 className="mt-1 [&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
                 lines={ov.details(activeChart, ovReport)}
-                ai={{ title: `Chart overlays · ${activeChart}`, order: 5, read: ov.summary, states: [ov.sample ? "sample data" : null, "large prints are whale alerts, not single trades", "off-exchange levels: FINRA inferred, Schwab sampled; neither is a print"].filter((x): x is string => !!x) }}
+                ai={{ title: `Chart overlays · ${activeChart}`, order: 5, read: ov.summary, states: [ov.sample ? "sample data" : null, "whale alert markers are a day's traded premium on a contract, many trades, not one print", "off-exchange levels: FINRA inferred, Schwab sampled; neither is a print"].filter((x): x is string => !!x) }}
               />
             </div>
           ) : (
