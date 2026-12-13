@@ -591,7 +591,7 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
   ];
   const whales = [
     "Still open: whale contracts flagged in the window that have not expired, open ones first.",
-    `%LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only posted figures are used (server/oiHold.ts posted), never a held or carried one.`,
+    `%LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only figures Schwab has posted for the session are used, never one carried over from an earlier session.`,
     "ENTRY: the whale's average fill, the day premium over its contracts. MARK: the mid of Schwab's latest quote; ~ when there is no two-sided quote and the last trade is shown instead.",
     `P&L: shown only when the side is proven, the prints on the ask or bid side and open interest rising by at least ${Math.round(OPENING_SHARE_MIN * 100)}% of the day volume. The ask side gains as the option's price rises, the bid side as it falls. Otherwise —.`,
     "Grey: open interest is back to or under the whale-day start: closed.",
