@@ -242,6 +242,8 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
   - `W4`: the wide widths.
   - `W5`: Customize on the Models tab (HMDI-3 part 3), measured against the base build at 390, 1024 and 1920 px with
     no px of difference allowed.
+  - `W7`: Customize on the Heatseeker tab (HMDI-3 part 4), measured against the base build at 390, 1024 and 1920 px
+    with every difference under 0.5 px. Its speed stays under Part `H`'s gates, unchanged.
   - `X` (not a Workspace part): the liquid glass as before, without `:has()`. Every tab at 390, 1024 and 1920 px is
     measured against the base build, element by element, with no px and no style difference allowed. A card that draws
     no box of its own (`bare`) needs no class for the glass: `data-bc-holds` is kept on every element that holds a card

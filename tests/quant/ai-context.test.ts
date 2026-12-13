@@ -102,7 +102,11 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   }
   const d = src("client/src/pages/dashboard.tsx");
   const tab = d.slice(d.indexOf('<TabsContent value="heatseeker"'), d.indexOf('<TabsContent value="tradedesk"'));
-  assert.ok(tab.indexOf("<AiContextProvider") < tab.indexOf("<Heatseeker />") && tab.indexOf("</AiContextProvider>") > tab.indexOf("<OdteForward />"), "the provider holds every card on the tab");
+  // The tab's provider (heatseeker/HeatAiProvider.tsx, HMDI-3 part 4) holds the tab's whole Customize stack, the path
+  // to the close included (its last card, heatseeker/HeatLiveCards.tsx).
+  assert.ok(tab.indexOf("<HeatAiProvider>") >= 0 && tab.indexOf("<HeatAiProvider>") < tab.indexOf("<Heatseeker ") && tab.indexOf("</HeatAiProvider>") > tab.indexOf("<Heatseeker "), "the provider holds every card on the tab");
+  assert.match(src("client/src/components/heatseeker/HeatAiProvider.tsx"), /<AiContextProvider tab="Heatseeker" expected=\{expected\}>/);
+  assert.match(src("client/src/components/heatseeker/HeatLiveCards.tsx"), /<OdteForward \/>/);
   // Moved, not deleted: sentences that used to be on the main surface are in the Details text.
   for (const s of [
     "The dealer gamma structure panel on Signals and the 45-day turning point on the Models pivot chart use every expiry out to 45 days",

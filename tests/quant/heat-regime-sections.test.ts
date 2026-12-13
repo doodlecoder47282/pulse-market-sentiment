@@ -7,19 +7,34 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
 
 test("Heatseeker: the strike map comes first; the path chart and the lower panels are closed sections", () => {
   const d = src("client/src/pages/dashboard.tsx");
-  const tab = d.slice(d.indexOf('<TabsContent value="heatseeker"'), d.indexOf('<TabsContent value="tradedesk"'));
-  assert.ok(tab.indexOf("<Heatseeker />") < tab.indexOf('<QuickDetails id="heat-forward" startClosed '), "the strike map is above the path section");
-  assert.ok(tab.indexOf("<OdteForward />") > tab.indexOf('<QuickDetails id="heat-forward"'), "the path chart is inside its section");
+  // The tab is a Customize stack (HMDI-3 part 4): its cards in the order the tab always drew them, the strike map's
+  // two cards first and the path to the close last.
+  const order = JSON.parse(src("client/src/lib/heatStack.ts").match(/export const HEAT_CARDS = (\[[^\]]+\]) as const;/)![1]);
+  assert.deepEqual(order, ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"], "the strike map is above the path section");
+  const live = src("client/src/components/heatseeker/HeatLiveCards.tsx");
+  const path = live.slice(live.indexOf("function ForwardSection("), live.indexOf("export function HeatForwardCard("));
+  assert.match(path, /useQuickOpen\("heat-forward", true\)/, "the path section starts closed");
+  assert.match(path, /<QuickDetailsFrame id="heat-forward" label="path to the close" open=\{open\} toggle=\{toggle\} className="!mt-6">\s*\{open && \(/, "the path chart is inside its section, mounted only while open");
+  assert.ok(path.indexOf("<OdteForward />") > path.indexOf('<QuickDetailsFrame id="heat-forward"'), "the path chart is inside its section");
   // The Signals links that promise the map open the section they land on.
   assert.match(d, /onOpenMap=\{\(\) => \{ openQuickDetails\("heat-forward"\); setActiveTab\("heatseeker"\); \}\}/);
   const h = src("client/src/components/Heatseeker.tsx");
-  const view = h.slice(h.indexOf("function HeatseekerView("), h.indexOf("// ─── Sub-components"));
-  assert.deepEqual([...view.matchAll(/<QuickDetails id="([a-z-]+)" startClosed /g)].map((m) => m[1]), ["heat-levels", "heat-live", "heat-profiles"]);
+  const view = h.slice(h.indexOf("// ─── The cards (data guaranteed inside each body)"), h.indexOf("// ─── Sub-components"));
+  // Three closed sections under the strike map, as before: the level bands' own, and the two that hold two cards each.
+  assert.deepEqual([...view.matchAll(/<QuickDetails id="([a-z-]+)" startClosed /g)].map((m) => m[1]), ["heat-levels"]);
+  const stack = src("client/src/lib/heatStack.ts");
+  assert.match(stack, /live: \{ id: "heat-live", cards: \["depth-skew-flow", "odte-tracker"\] \},/);
+  assert.match(stack, /profiles: \{ id: "heat-profiles", cards: \["heat-profile", "heat-sticky"\] \},/);
+  assert.match(src("client/src/components/heatseeker/heatData.tsx"), /const liveSection = useQuickOpen\("heat-live", true\);\s*const profileSection = useQuickOpen\("heat-profiles", true\);/, "both start closed");
   const first = view.indexOf("<QuickDetails ");
   assert.ok(view.indexOf("Heatmap grid") < first, "the strike grid is outside and above the sections");
-  for (const panel of ["<PivotBandsLadder ", "<DepthSkewFlow ", "<LiveOdteTracker />", "Greek profile curves", "Sticky zone leaderboard"]) {
-    assert.ok(view.indexOf(panel) > first, `${panel} is inside a section`);
-  }
+  assert.ok(view.indexOf("<PivotBandsLadder ", first) > first, "the level bands are inside their section");
+  // A closed section mounts none of its panels: each card draws nothing until its section is open.
+  assert.match(view, /\/\/ ── Greek profile curves ─+\s*if \(h\.whole && !h\.sections\.profiles\.open\) return null;/);
+  assert.match(view, /\/\/ ── Sticky zone leaderboard ─+\s*if \(h\.whole && !h\.sections\.profiles\.open\) return null;/);
+  assert.match(live, /if \(!h\.map \|\| !h\.sections\.live\.open\) return null;[\s\S]*<DepthSkewFlow symbol=/);
+  assert.match(live, /if \(h\?\.whole && \(!h\.shows\("odte-tracker"\) \|\| !h\.sections\.live\.open\)\) return null;\s*return <Tracker \/>;/);
+  assert.match(live, /const Tracker = memo\(LiveOdteTracker\);/);
   assert.match(view, /pivotBands\.length > 0 && \(\s*<QuickDetails id="heat-levels"/, "no empty section when there are no bands");
 });
 

@@ -1446,11 +1446,11 @@ jobs:
           SCAN_LOG=rep/demo/phone-scan.log
           trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,X,*)
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,X,*)
           # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C), the
           # Signals word count (Part C2), the Outlook word count (Part C3) and the Regime word count (Part C5) are
           # measured before and after in the same run. Informational for those parts: a base that does not serve is
-          # skipped. Parts W3 and W5 measure the Chart and Models tabs' defaults against it, and fail in CI when it is not served.
+          # skipped. Parts W3, W5 and W7 measure the Chart, Models and Heatseeker tabs' defaults against it, and fail in CI when it is not served.
           # Part X measures every tab's glass against it, and fails in CI when it is not served.
           BASE_DEMO_URL=""
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
@@ -1590,6 +1590,14 @@ jobs:
           # base build (0 px), state kept over Customize, move, collapse, hide, reset, the controls' sizes, Copy for AI naming
           # the collapsed and hidden cards, and Add to a board onto a Workspace board; each prints one line.
           for w in 390 1024 1920; do for l in "customize models at ${w}px:" "customize models keeps card state at ${w}px:" "customize models copy for AI at ${w}px:" "customize models add to a board at ${w}px:"; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done; done ;; esac
+          case ",$SCAN_PARTS," in *,W7,*)
+          # Customize on the Heatseeker tab (Part W7, HMDI-3 part 4) at 390, 1024 and 1920 px: the default as before against
+          # the base build (under 0.5 px), state kept over Customize, move, collapse, hide, reset, the controls' sizes, Copy
+          # for AI naming the collapsed and hidden cards, no map request while every map card is collapsed, and Add to a
+          # board onto a Workspace board; each prints one line.
+          for w in 390 1024 1920; do for l in "customize heatseeker at ${w}px:" "customize heatseeker keeps card state at ${w}px:" "customize heatseeker copy for AI at ${w}px:" "customize heatseeker collapsed map reads at ${w}px:" "customize heatseeker add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done ;; esac
           case ",$SCAN_PARTS," in *,X,*)

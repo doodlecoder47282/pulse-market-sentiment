@@ -117,6 +117,15 @@
 //                   controls 44 px under 1024 px and 13 px text from 1024 px; no sideways scroll; Copy for AI naming the
 //                   collapsed and the hidden card; Add to a board onto a Workspace board, drawn there and saying it covers
 //                   the S&P 500 only. SCAN_OUT/36-customize-models-*.
+//   Part W7 (gate)  Customize on the Heatseeker tab (HMDI-3 part 4) at 390, 1024 and 1920 px (W6 is another branch's):
+//                   the default measured against the base build once the map has loaded and the sizes hold still (each
+//                   section's left, width, height and gap, and the whole span, under 0.5 px; the push-down under the
+//                   Customize row reported); the picked expiry, "all strikes", the strike box's scroll, the open live
+//                   section and the tracker's sort and sideways scroll kept over a Customize round trip, with the same
+//                   card elements; move, collapse (the heatmap not mounted), hide and reset; "demo: not saved"; the
+//                   stack's controls 44 px under 1024 px and 13 px text from 1024 px; no sideways scroll; Copy for AI
+//                   naming the collapsed and the hidden card; 0 map requests while every card that reads the map is
+//                   collapsed; Add to a board onto a Workspace board, showing data there. SCAN_OUT/37-customize-heatseeker-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -139,7 +148,7 @@
 //                   margin and colour, and each ::before underlay; data-bc-holds on exactly the elements that hold a
 //                   card. As served, every section open, Customize on, a card collapsed, reads not answered, reads
 //                   failed. Long tasks on Models and Cosmos on both builds are printed, not gated.
-//                   SCAN_OUT/37-glass-as-before.json.
+//                   SCAN_OUT/38-glass-as-before.json.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -159,8 +168,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W7,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W7", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -2540,8 +2549,8 @@ if (PARTS.has("F")) writeFileSync(`${OUT}/29-models-plan-words.json`, JSON.strin
 // with their 14 :has() rules taken out of the page the same window costs 0.8 to 2.1 s (printed as a diagnostic).
 // 2026-12-13, the glass without :has() (index.css reads data-bc-holds, lib/glassCardMarks.ts; feat/glass-has-rewrite).
 // Four runs before it (main and its branches): top 1.2 to 3.1 s, scrolled 5.6 to 14.2 s (style 4.6 to 12.0 s of it),
-// click to Trade Desk 0.44 to 0.79 s, click back 1.45 to 2.92 s. Three runs with it: top 0.9 to 1.8 s, scrolled 1.2 to
-// 4.2 s (style 0.6 to 2.1 s), click to Trade Desk 0.45 to 0.57 s, click back 1.63 to 2.95 s. So the scrolled budget
+// click to Trade Desk 0.44 to 0.79 s, click back 1.45 to 2.92 s. Four runs with it: top 0.9 to 2.0 s, scrolled 1.2 to
+// 4.2 s (style 0.6 to 2.1 s), click to Trade Desk 0.45 to 0.67 s, click back 1.43 to 2.95 s. So the scrolled budget
 // comes down from 24 s to 10 s (about 2.4x the slowest run with it) and the top one from 8 s to 6 s (about 3x). The
 // click back did not change: it is React mounting the tab again, not the style rules, and a slow runner still takes
 // 2.8 to 2.95 s for it, so its budget stays at 6 s. The page's style sheets must hold no :has() rule (gated below).
@@ -5368,6 +5377,375 @@ for (const [width, key, pick, want] of [[390, "models-game-plan", "widget-board-
 }
 if (PARTS.has("W5")) writeFileSync(`${OUT}/36-customize-models.json`, JSON.stringify(w5Rows, null, 1));
 
+// ── Part W7: Customize on the Heatseeker tab (HMDI-3 part 4, docs/HMDI_FRAMEWORK.md section 4) ───────────────────
+// The Heatseeker tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:
+//   1. the default as before: the card order; the tab's sections measured against the base build (BASE_DEMO, origin/main)
+//      at the same width once the map has loaded and the sizes hold still, as Parts W3 and W5 do: each section's left,
+//      width and height, its gap to the section before, and the span from the first to the last, each under 0.5 px of
+//      difference; how far the tab sits lower under the new Customize row is reported; no sideways scroll;
+//   2. state kept over a Customize round trip: the picked expiry, "all strikes" on the heatmap, the strike box's scroll
+//      position, the live section open, the tracker's sort and its sideways scroll, and the same card elements;
+//   3. Customize: the tab swipe off; move, collapse (the heatmap not mounted anywhere), hide (offered again in the add
+//      list) and reset, each seen; "demo: not saved"; the stack's own controls 44 px under 1024 px and their text 13 px
+//      from 1024 px, words within CARD_WORD_BUDGET and no banned word; one order at every width; no sideways scroll;
+//   4. Copy for AI after Done: the cards drawn read live, the collapsed heatmap and the hidden path named under "Not
+//      read on this screen", no read of the collapsed card copied;
+//   5. the map not asked while no map card is drawn: with every card that reads it collapsed, a ticker change makes 0
+//      /api/heatseeker requests; after Reset the same ticker is read;
+//   6. Add to a board: a Heatseeker card onto a Workspace board (a new one, Confluence, Flow), opened there, showing data
+//      for the board's ticker with its one line.
+// SCAN_OUT/37-customize-heatseeker-*.
+const W7_DEFAULTS = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"];
+const W7_MAP = ["heat-header", "heat-grid", "heat-bands", "depth-skew-flow", "heat-profile", "heat-sticky"];
+// The tab's sections in reading order (the base build has no stack).
+const W7_ANCHORS = [
+  ["copy", '[data-testid="ai-context-copy-heatseeker"]'],
+  ["ticker", '[data-testid="heatseeker-ticker-picker"]'],
+  ["expiry", '[data-testid="heatseeker-expiry-picker"]'],
+  ["header", '[data-testid="heatseeker-header"]'],
+  ["grid", '[data-testid="heatseeker-grid-card"]'],
+  ["bands", '[data-testid="quick-details-heat-levels"]'],
+  ["live", '[data-testid="quick-details-heat-live"]'],
+  ["curves", '[data-testid="quick-details-heat-profiles"]'],
+  ["path", '[data-testid="quick-details-heat-forward"]'],
+];
+const w7Rows = {};
+// Runs in the page: each section's box in page coordinates, unrounded to the hundredth of a px.
+function w7Measure(anchors) {
+  const boxes = {};
+  for (const [k, sel] of anchors) {
+    const el = document.querySelector(sel);
+    if (!el) { boxes[k] = null; continue; }
+    const r = el.getBoundingClientRect();
+    const c = (v) => Math.round(v * 100) / 100;
+    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+  }
+  return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth, rows: document.querySelectorAll('[data-testid^="row-heatmap-"]').length };
+}
+async function w7Open(vp, url, setup = null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
+  // The tracker streaming at any time of day (the same sample on the base build and on head).
+  await routeLiveTracker(ctx, { radius: 20 });
+  if (setup) await setup(ctx);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(45000);
+  await p.goto(`${url}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "heatseeker");
+  await p.locator('[data-testid="heatseeker-header"]').first().waitFor({ timeout: 60000 });
+  // Settled: the strike grid's second pass done (every row mounted).
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid^="row-heatmap-"]').length > 0 && !document.querySelector('[data-testid="heatseeker-rows-pending"]'), null, { timeout: 30000 }).catch(() => {});
+  await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  // The sections' sizes still for two reads in a row.
+  let prev = "";
+  for (let k = 0; k < 15; k++) {
+    const cur = JSON.stringify((await p.evaluate(w7Measure, W7_ANCHORS).catch(() => ({ boxes: {} }))).boxes);
+    if (cur === prev) break;
+    prev = cur;
+    await p.waitForTimeout(1000);
+  }
+  return { ctx, p };
+}
+// Head against the base build: each section's left, width and height, its gap to the section before, and the span from
+// the first section's top to the last one's bottom. Differences are taken on the unrounded boxes; each must be under 0.5 px.
+function w7Compare(h, bs) {
+  const diffs = [];
+  let max = 0;
+  let ph = null, pb = null, fh = null, fb = null;
+  const f = (v) => Math.round(v * 100) / 100;
+  const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
+  for (const [k] of W7_ANCHORS) {
+    const x = h[k], y = bs[k];
+    if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
+    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width); note(k, "height", y.height, x.height);
+    if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    if (!fh) { fh = x; fb = y; }
+    ph = x; pb = y;
+  }
+  const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB)) : null;
+  if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now`);
+  // Not compared: how far the whole tab moved down under the Customize row.
+  const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
+  return { diffs, max: f(max), span, shift };
+}
+async function w7Copy(p) {
+  const btn = p.locator('[data-testid="ai-context-copy-heatseeker"]').first();
+  await btn.scrollIntoViewIfNeeded().catch(() => {});
+  await btn.click({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  return p.evaluate(() => document.querySelector('[data-testid="ai-context-copy-heatseeker"]')?.getAttribute("data-ai-copied") || "").catch(() => "");
+}
+// A stack control that may sit below the fold: brought into view, then clicked.
+async function w7Click(p, testid) {
+  await p.locator(`[data-testid="${testid}"]`).first().scrollIntoViewIfNeeded().catch(() => {});
+  await w2Click(p, testid);
+}
+// Runs in the page: the state a Customize round trip must keep.
+function w7State() {
+  const grid = document.querySelector('[data-testid="heatseeker-grid-box"]');
+  const tracker = document.querySelector('[data-card="heat-tracker"] .hscroll-contain');
+  const sort = document.querySelector('[data-testid="sort-odte-strike"] svg');
+  return {
+    expiry: document.querySelector('[data-testid="heatseeker-expiry"]')?.getAttribute("title") ?? null,
+    strikes: document.querySelector('[data-testid="toggle-hide-zero-vol"]')?.textContent?.trim() ?? null,
+    gridTop: grid ? Math.round(grid.scrollTop) : null,
+    live: document.querySelector('[data-testid="quick-details-heat-live"]')?.getAttribute("data-open") ?? null,
+    sort: sort ? String(sort.getAttribute("class") || "").split(/\s+/).filter((c) => /^lucide-(arrow|chevrons)/.test(c)).join(" ") : null,
+    trackerLeft: tracker ? Math.round(tracker.scrollLeft) : null,
+    trackerRows: document.querySelectorAll('[data-testid^="row-odte-"]').length,
+  };
+}
+if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
+  const label = `customize heatseeker at ${width}px`;
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  let ctx;
+  try {
+    // 1. The default: the base build's Heatseeker tab at this width first (before), then the head's (now).
+    let before = null;
+    if (process.env.BASE_DEMO) {
+      const o = await w7Open(vp, process.env.BASE_DEMO);
+      before = await o.p.evaluate(w7Measure, W7_ANCHORS).catch(() => null);
+      await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      await o.p.screenshot({ path: `${OUT}/37-customize-heatseeker-${width}-before.png`, fullPage: true }).catch(() => {});
+      await closeCtx(o.ctx);
+    }
+    const reqs = [];
+    const o = await w7Open(vp, base, async (c) => {
+      c.on("request", (q) => { try { const u = new URL(q.url()); if (u.pathname === "/api/heatseeker") reqs.push({ symbol: u.searchParams.get("symbol"), at: Date.now() }); } catch { /* not a URL */ } });
+    });
+    ctx = o.ctx;
+    const p = o.p;
+    const row = { width };
+    const now = await p.evaluate(w7Measure, W7_ANCHORS);
+    const d = await w2State(p, "heatseeker");
+    // The level bands' section is drawn only when the read has bands: it is compared when either build draws it.
+    const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
+    const cmp = before ? w7Compare(now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
+    // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
+    const baseOk = !!before || !process.env.CI;
+    const defOk = d.order.join(",") === W7_DEFAULTS.join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/37-customize-heatseeker-${width}-default.png`, fullPage: true }).catch(() => {});
+
+    // 2. State over a Customize round trip. The expiry first (a new expiry is a new read, which draws the cards again).
+    const firstExpiry = (await p.evaluate(w7State)).expiry;
+    const other = await p.evaluate(() => { const s = document.querySelector('[data-testid="select-expiry-custom"]'); return s ? Array.from(s.options).map((x) => x.value).filter(Boolean) : []; });
+    let picked = null;
+    for (const v of other.slice(1, 4)) {
+      await p.locator('[data-testid="select-expiry-custom"]').selectOption(v).catch(() => {});
+      const okNow = await p.waitForFunction((was) => { const t = document.querySelector('[data-testid="heatseeker-expiry"]')?.getAttribute("title"); return !!t && t !== was && document.querySelectorAll('[data-testid^="row-heatmap-"]').length > 0; }, firstExpiry, { timeout: 15000 }).then(() => true).catch(() => false);
+      if (okNow) { picked = v; break; }
+    }
+    // None of them drew a map (the sample chain holds one usable expiry): back to the nearest, and said so below.
+    if (!picked && other.length > 1) { await w2Click(p, "btn-expiry-auto").catch(() => {}); await p.waitForFunction(() => document.querySelectorAll('[data-testid^="row-heatmap-"]').length > 0, null, { timeout: 20000 }).catch(() => {}); }
+    await p.waitForTimeout(1500);
+    await w7Click(p, "toggle-hide-zero-vol");
+    await p.evaluate(() => { const g = document.querySelector('[data-testid="heatseeker-grid-box"]'); if (g) g.scrollTop = Math.min(140, g.scrollHeight - g.clientHeight); });
+    await w7Click(p, "quick-details-toggle-heat-live");
+    await p.locator('[data-card="heat-tracker"]').first().scrollIntoViewIfNeeded().catch(() => {});
+    await p.locator('[data-testid^="row-odte-"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+    await p.locator('[data-testid="depth-skew-flow"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+    await w7Click(p, "sort-odte-strike").catch(() => {});
+    await p.evaluate(() => { const t = document.querySelector('[data-card="heat-tracker"] .hscroll-contain'); if (t) t.scrollLeft = Math.min(120, t.scrollWidth - t.clientWidth); });
+    await p.waitForTimeout(800);
+    const MARKS = ['[data-testid="heatseeker-header"]', '[data-testid="heatseeker-grid-card"]', '[data-testid="heatseeker-grid-box"]', '[data-testid="depth-skew-flow"]', '[data-card="heat-tracker"]', '[data-testid="quick-details-heat-live"]', '[data-testid="quick-details-heat-forward"]'];
+    const marked = await p.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); if (el) el.__w7mark = 1; return !!el; }), MARKS);
+    const s0 = await p.evaluate(w7State);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-heatseeker");
+    await p.waitForTimeout(800);
+    const midEditing = (await w2State(p, "heatseeker")).editing;
+    await w2Click(p, "widgets-toggle-heatseeker");
+    await p.waitForTimeout(800);
+    const s1 = await p.evaluate(w7State);
+    const keptMarks = await p.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); return !!el && el.__w7mark === 1; }), MARKS);
+    const keepBad = [];
+    MARKS.forEach((s, i) => { if (!marked[i]) keepBad.push(`not found before: ${s}`); else if (!keptMarks[i]) keepBad.push(`drawn again: ${s}`); });
+    if (!midEditing) keepBad.push("Customize did not open");
+    if (other.length > 1 && !picked) keepBad.push("no other expiry could be picked");
+    if (s1.expiry !== s0.expiry || (picked && s1.expiry === firstExpiry)) keepBad.push(`expiry ${s0.expiry} then ${s1.expiry}`);
+    if (!/^all strikes/.test(s0.strikes || "") || s1.strikes !== s0.strikes) keepBad.push(`strike filter "${s0.strikes}" then "${s1.strikes}"`);
+    if (s0.gridTop == null || Math.abs(s1.gridTop - s0.gridTop) > 1) keepBad.push(`strike box scroll ${s0.gridTop} then ${s1.gridTop}`);
+    if (s0.live !== "1" || s1.live !== "1") keepBad.push("the live section closed");
+    if (!/lucide-arrow/.test(s0.sort || "") || s1.sort !== s0.sort) keepBad.push(`tracker sort "${s0.sort}" then "${s1.sort}"`);
+    if (s0.trackerLeft == null || Math.abs(s1.trackerLeft - s0.trackerLeft) > 1) keepBad.push(`tracker sideways scroll ${s0.trackerLeft} then ${s1.trackerLeft}`);
+    if (s0.trackerRows === 0 || s1.trackerRows !== s0.trackerRows) keepBad.push(`tracker rows ${s0.trackerRows} then ${s1.trackerRows}`);
+    const keepOk = keepBad.length === 0;
+    console.log(`${keepOk ? "PASS" : "FAIL"} customize heatseeker keeps card state at ${width}px: after Customize on and Done, the same ${keptMarks.filter(Boolean).length} of ${MARKS.length} card elements; expiry ${picked ? `picked (${s1.expiry})` : "one in the sample chain"}, "${s1.strikes}", strike box scroll ${s1.gridTop} px, live section open ${s1.live === "1"}, tracker sort ${s1.sort} with ${s1.trackerRows} rows, tracker sideways scroll ${s1.trackerLeft} px${keepBad.length ? `; problems ${JSON.stringify(keepBad)}` : ""}`);
+    if (!keepOk) failed = true;
+    // Back to the default: the live section closed, the nearest expiry.
+    await w7Click(p, "quick-details-toggle-heat-live");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    if (picked) { await w2Click(p, "btn-expiry-auto"); await p.waitForFunction((was) => document.querySelector('[data-testid="heatseeker-expiry"]')?.getAttribute("title") === was && document.querySelectorAll('[data-testid^="row-heatmap-"]').length > 0, firstExpiry, { timeout: 20000 }).catch(() => {}); }
+
+    // 3. Customize: the swipe off, the controls' sizes and words.
+    await w2Click(p, "widgets-toggle-heatseeker");
+    const e0 = await w2State(p, "heatseeker");
+    const c0 = await w2Controls(p, "heatseeker");
+    const swipeOff = e0.editing && e0.rootNoSwipe && e0.mainNoSwipe;
+    // Move the header card down: the heatmap leads, the header after it.
+    await w7Click(p, "widget-down-heat-header");
+    const m = await w2State(p, "heatseeker");
+    const moved = m.order[0] === "heat-grid" && m.order[1] === "heat-header" && m.order.length === W7_DEFAULTS.length;
+    let sameOrder = null;
+    if (width === 1024) {
+      const at = {};
+      for (const w of [390, 1920]) { await p.setViewportSize({ width: w, height: w < 1024 ? 844 : 1080 }); await p.waitForTimeout(900); at[w] = (await w2State(p, "heatseeker")).order.join(","); }
+      await p.setViewportSize(vp); await p.waitForTimeout(700);
+      sameOrder = at[390] === m.order.join(",") && at[1920] === m.order.join(",");
+      row.orderAcrossClasses = at;
+    }
+    // Collapse the heatmap: its card is not mounted anywhere on the tab (no strike row is drawn).
+    await w7Click(p, "widget-collapse-heat-grid");
+    const c = await w2State(p, "heatseeker");
+    const gridLeft = await p.evaluate(() => ({ cards: document.querySelectorAll('[data-testid="heatseeker-grid-card"]').length, rows: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, header: document.querySelectorAll('[data-testid="heatseeker-header"]').length }));
+    const collapsedOk = c.collapsed.includes("heat-grid") && gridLeft.cards === 0 && gridLeft.rows === 0 && gridLeft.header === 1;
+    // Hide the path to the close: off the stack, offered in the add list.
+    await w7Click(p, "widget-hide-odte-forward");
+    const h = await w2State(p, "heatseeker");
+    const pathGone = await p.evaluate(() => !document.querySelector('[data-testid="quick-details-heat-forward"]'));
+    await w7Click(p, "widgets-add-heatseeker");
+    const offered = await p.locator('[data-testid="widget-add-odte-forward"]').count();
+    const c1 = await w2Controls(p, "heatseeker");
+    const hidOk = !h.order.includes("odte-forward") && h.order.length === W7_DEFAULTS.length - 1 && offered === 1 && pathGone;
+    const saveText = h.save;
+    const midOverflow = (await w2State(p, "heatseeker")).overflowX;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/37-customize-heatseeker-${width}-editing.png`, fullPage: true }).catch(() => {});
+    // Done: the collapsed card is its header with an Expand button; the swipe is back.
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-heatseeker");
+    const done = await w2State(p, "heatseeker");
+    const head = await p.evaluate(() => {
+      const el = document.querySelector('[data-testid="widget-collapsed-heat-grid"]'), btn = document.querySelector('[data-testid="widget-expand-heat-grid"]');
+      if (!el || !btn) return null;
+      const r = btn.getBoundingClientRect();
+      return { text: el.textContent.replace(/\s+/g, " ").trim(), btnW: Math.round(r.width), btnH: Math.round(r.height) };
+    });
+    const c2 = await w2Controls(p, "heatseeker");
+    await p.screenshot({ path: `${OUT}/37-customize-heatseeker-${width}-collapsed.png`, fullPage: false }).catch(() => {});
+    const headOk = !!head && (width >= 1024 || (head.btnH >= 44 && head.btnW >= 44)) && !done.editing && !done.mainNoSwipe && !done.rootNoSwipe;
+    // 4. Copy for AI now: the cards drawn, read live, and the collapsed and hidden cards named.
+    const copied = await w7Copy(p);
+    const notRead = (copied.split("## Not read on this screen")[1] || "");
+    const aiBad = [];
+    if (!/- Greek heatmap \(GEX, DEX, Vanna, Charm, open interest and volume for every strike\): collapsed to its header in Customize on this tab/.test(notRead)) aiBad.push("the collapsed heatmap not named");
+    if (!/- Path to the close \(0DTE Wiener map\): hidden in Customize on this tab/.test(notRead)) aiBad.push("the hidden path not named");
+    if (/^## Greek heatmap/m.test(copied)) aiBad.push("a collapsed card's read was copied");
+    if (!/^## Map header/m.test(copied)) aiBad.push("the header's live read is missing");
+    if (!/^## Sticky zones/m.test(copied)) aiBad.push("the sticky zones' live read is missing");
+    if (WS_BANNED.test(notRead)) aiBad.push(`banned word in the lines this part adds: ${notRead.match(WS_BANNED)[0]}`);
+    const aiOk = aiBad.length === 0;
+    row.copy = { words: wordCount(copied), notRead: notRead.trim().slice(0, 800), bad: aiBad };
+    console.log(`${aiOk ? "PASS" : "FAIL"} customize heatseeker copy for AI at ${width}px: ${wordCount(copied)} words copied from the cards drawn; ${aiBad.length ? `problems ${JSON.stringify(aiBad)}` : "the collapsed heatmap and the hidden path named, no read of either copied"}`);
+    for (const l of notRead.trim().split("\n").filter(Boolean)) console.log(`  not read: ${l}`);
+    if (!aiOk) failed = true;
+    // 5. No map card drawn: the map is not asked. Every card that reads it collapsed, then another ticker picked.
+    await w2Click(p, "widgets-toggle-heatseeker");
+    for (const id of W7_MAP.filter((x) => x !== "heat-grid")) await w7Click(p, `widget-collapse-${id}`);
+    const allC = await w2State(p, "heatseeker");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.waitForTimeout(1500);
+    const mark = Date.now();
+    await w2Click(p, "btn-heatseeker-symbol-SPY");
+    await p.waitForTimeout(6500);
+    const readsCollapsed = reqs.filter((r) => r.at >= mark).length;
+    const mapLeft = await p.evaluate(() => document.querySelectorAll('[data-testid="heatseeker-header"], [data-testid="heatseeker-grid-card"], [data-testid="depth-skew-flow"], [data-testid="greek-profile-card"], [data-testid="sticky-zones-card"]').length);
+    // Reset: the defaults again (order, nothing collapsed or hidden), and the ticker picked meanwhile is read.
+    const mark2 = Date.now();
+    await w2Click(p, "widgets-reset-heatseeker");
+    await p.waitForTimeout(600);
+    const r = await w2State(p, "heatseeker");
+    await w2Click(p, "widgets-toggle-heatseeker");
+    await p.locator('[data-testid="heatseeker-grid-card"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    const after = await w2State(p, "heatseeker");
+    const readsAfter = reqs.filter((x) => x.at >= mark2 && x.symbol === "SPY").length;
+    const back = await p.evaluate(() => ({ grid: document.querySelectorAll('[data-testid="heatseeker-grid-card"]').length, header: document.querySelectorAll('[data-testid="heatseeker-header"]').length, path: document.querySelectorAll('[data-testid="quick-details-heat-forward"]').length, shown: document.querySelector('[data-testid="heatseeker-expiry"]')?.textContent ?? "" }));
+    const zeroOk = W7_MAP.every((id) => allC.collapsed.includes(id)) && readsCollapsed === 0 && mapLeft === 0 && readsAfter >= 1 && /^SPY /.test(back.shown);
+    console.log(`${zeroOk ? "PASS" : "FAIL"} customize heatseeker collapsed map reads at ${width}px: with the ${W7_MAP.length} cards that read the map collapsed, picking SPY made ${readsCollapsed} /api/heatseeker request(s) in 6.5 s and left ${mapLeft} map card(s) mounted; after Reset SPY was read ${readsAfter} time(s) and the header shows "${back.shown}"`);
+    if (!zeroOk) failed = true;
+    const resetOk = r.order.join(",") === W7_DEFAULTS.join(",") && r.collapsed.length === 0 && after.order.join(",") === W7_DEFAULTS.join(",") && !after.mainNoSwipe && back.grid === 1 && back.header === 1 && back.path === 1;
+    const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
+    const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
+    const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
+    const over = words.filter((x) => !x.id.startsWith("widgets-addbox-") && x.words > CARD_WORD_BUDGET);
+    const banned = words.filter((x) => WS_BANNED.test(x.text)).map((x) => x.id);
+    const maxWords = Math.max(0, ...words.filter((x) => !x.id.startsWith("widgets-addbox-")).map((x) => x.words));
+    const demoOk = saveText === "demo: not saved";
+    const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0 && done.overflowX <= 0 && after.overflowX <= 0;
+    Object.assign(row, { keep: { before: s0, after: s1, bad: keepBad }, moved, sameOrder, collapsed: gridLeft, zero: { readsCollapsed, mapLeft, readsAfter }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
+    w7Rows[`heatseeker-${width}`] = row;
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build, largest ${cmp.max} px, span ${cmp.span} px, the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed heat-grid ${collapsedOk} (cards drawn ${gridLeft.cards}, strike rows ${gridLeft.rows}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid odte-forward ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX, after.overflowX)}`);
+    for (const x of cmp.diffs) console.log(`  differs: ${x}`);
+    if (before) for (const [k] of W7_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(8)} before ${y ? `${y.left}+${y.width} x ${y.height} at ${y.top}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height} at ${x.top}` : "missing"}`); }
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
+    for (const x of words) console.log(`  ${x.id.startsWith("widgets-addbox-") ? "list" : x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words [${x.id}] ${x.text}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Add to a board: a Heatseeker card onto a Workspace board, opened there, showing data for the board's ticker.
+const W7_DRAWN = { "heat-header": '[data-testid="heatseeker-price"]', "heat-grid": '[data-testid^="row-heatmap-"]', "heat-sticky": '[data-testid="sticky-zones-card"]' };
+for (const [width, key, pick, want] of [[390, "heat-header", "widget-board-new", null], [1024, "heat-grid", "widget-board-pick-preset-confluence", "preset-confluence"], [1920, "heat-sticky", "widget-board-pick-preset-flow", "preset-flow"]]) {
+  if (!PARTS.has("W7")) break;
+  const label = `customize heatseeker add to a board at ${width}px`;
+  let ctx;
+  try {
+    const o = await w7Open({ width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 }, base);
+    ctx = o.ctx;
+    const p = o.p;
+    await w2Click(p, "widgets-toggle-heatseeker");
+    await w7Click(p, `widget-board-${key}`);
+    await p.locator(`[data-testid="widget-board-menu-${key}"] [data-testid="widget-board-new"]`).waitFor({ timeout: 15000 });
+    const menu = await w2Controls(p, "heatseeker");
+    const menuText = (await p.locator(`[data-testid="widget-board-menu-${key}"]`).textContent()) || "";
+    await w2Click(p, pick);
+    const res = p.locator(`[data-testid="widget-board-result-${key}"]`);
+    await res.waitFor({ timeout: 10000 });
+    const resText = ((await res.textContent()) || "").replace(/\s+/g, " ").trim();
+    const resOk = (await res.getAttribute("data-ok")) === "1";
+    await shoot(p, p.locator(`[data-testid="widget-controls-${key}"]`).first(), `${OUT}/37-customize-heatseeker-board-${width}.png`).catch(() => {});
+    await w2Click(p, "widget-board-open");
+    await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+    const panel = p.locator(`[data-testid="ws-panel"][data-panel-key="${key}"]`).last();
+    await panel.scrollIntoViewIfNeeded().catch(() => {});
+    const drawn = await panel.locator(W7_DRAWN[key]).first().waitFor({ timeout: 45000 }).then(() => true).catch(() => false);
+    const scope = ((await panel.locator('[data-testid="heat-card-scope"]').first().textContent({ timeout: 5000 }).catch(() => "")) || "").replace(/\s+/g, " ").trim();
+    // Data, not a frame: a price in the header, strike rows in the heatmap, ranked zones (or the empty-chain line).
+    const data = await panel.evaluate((el, key) => {
+      if (key === "heat-header") return (el.querySelector('[data-testid="heatseeker-price"]')?.textContent || "").trim();
+      if (key === "heat-grid") return String(el.querySelectorAll('[data-testid^="row-heatmap-"]').length);
+      return String(el.querySelectorAll('[data-testid="sticky-zones-card"] .font-mono.text-xl').length || (el.querySelector('[data-testid="sticky-zones-empty"]') ? "empty chain" : ""));
+    }, key).catch(() => "");
+    const dataOk = key === "heat-header" ? /^\d[\d,.]*$/.test(data) : key === "heat-grid" ? Number(data) > 0 : data !== "" && data !== "0";
+    const ws = await p.evaluate((key) => {
+      const root = document.querySelector('[data-testid="ws-root"]');
+      const panels = document.querySelectorAll(`[data-testid="ws-panel"][data-panel-key="${key}"]`);
+      return { board: root?.getAttribute("data-board-id") ?? null, has: panels.length, overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, key);
+    await shoot(p, panel, `${OUT}/37-customize-heatseeker-board-${width}-workspace.png`).catch(() => {});
+    const boardOk = want ? ws.board === want : /^b[0-9a-z]+/.test(ws.board || "") && !/^preset-/.test(ws.board || "");
+    const small = width < 1024 ? menu.small : [];
+    const bannedM = WS_BANNED.test(`${menuText} ${resText} ${scope}`);
+    const scopeOk = /^\S+, the nearest expiry\. Other expiries are on the Heatseeker tab\.$/.test(scope) && wordCount(scope) <= CARD_WORD_BUDGET;
+    const ok = resOk && /demo: boards are not saved/i.test(resText) && boardOk && ws.has >= 1 && drawn && dataOk && scopeOk && small.length === 0 && !bannedM && ws.overflowX <= 0;
+    w7Rows[`board-${width}`] = { key, resText, ws, drawn, data, scope, small, menuWords: wordCount(menuText), resultWords: wordCount(resText), ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${key}: "${resText}" (${wordCount(resText)} words; menu ${wordCount(menuText)} words), the Workspace opened on ${ws.board} with ${ws.has} ${key} panel(s), drawn there ${drawn} with data ${dataOk} (${data || "none"}), its line "${scope}" (${wordCount(scope)} words), controls under 44 px ${small.length}, banned ${bannedM}, overflowX ${ws.overflowX}`);
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("W7")) writeFileSync(`${OUT}/37-customize-heatseeker.json`, JSON.stringify(w7Rows, null, 1));
+
 // ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
 // The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by
 // client/src/lib/glassCardMarks.ts) where they used :has(.bc-glass-card, .bg-card, .bc-surface). Nothing may look
@@ -5383,7 +5761,7 @@ if (PARTS.has("W5")) writeFileSync(`${OUT}/36-customize-models.json`, JSON.strin
 // Both pages read one clock that moves in ten-minute steps (xSteppedClock), so "read 8 s ago" says the same on both.
 // Each state waits (bounded) for the page to hold still on both builds, and is measured again up to GLASS_X.tries times
 // before a difference counts. Then, not gated: long tasks on Models and Cosmos at 390 px with the CPU 4x slower, on the
-// base build and on the head. SCAN_OUT/37-glass-as-before.json.
+// base build and on the head. SCAN_OUT/38-glass-as-before.json.
 const GLASS_X = { widths: [390, 1024, 1920], settleMs: 15000, tries: 4, perfMs: 15000, perfTabs: ["models", "cosmos"], t0: Date.now(), clockStepMs: 10 * 60_000 };
 const xOut = { rows: [], speed: {} };
 
@@ -5581,8 +5959,8 @@ async function xState(st, name, { open = false } = {}) {
   }
   if (!res.ok) {
     const tag = `${st.width}-${st.tab}-${name.replace(/[^a-z]+/gi, "-").toLowerCase()}`;
-    await st.head.p.screenshot({ path: `${OUT}/37-glass-${tag}-now.png`, fullPage: true }).catch(() => {});
-    if (st.base) await st.base.p.screenshot({ path: `${OUT}/37-glass-${tag}-before.png`, fullPage: true }).catch(() => {});
+    await st.head.p.screenshot({ path: `${OUT}/38-glass-${tag}-now.png`, fullPage: true }).catch(() => {});
+    if (st.base) await st.base.p.screenshot({ path: `${OUT}/38-glass-${tag}-before.png`, fullPage: true }).catch(() => {});
   }
   st.states.push(res);
   return res;
@@ -5733,7 +6111,7 @@ if (PARTS.has("X")) {
     console.log(`  before (base build): ${sp(before, t)}`);
     console.log(`  now (head): ${sp(now, t)}`);
   }
-  writeFileSync(`${OUT}/37-glass-as-before.json`, JSON.stringify({ rows: xOut.rows.map((r) => ({ ...r, states: r.states.map((s) => ({ ...s })) })), speed: xOut.speed }, null, 1));
+  writeFileSync(`${OUT}/38-glass-as-before.json`, JSON.stringify({ rows: xOut.rows.map((r) => ({ ...r, states: r.states.map((s) => ({ ...s })) })), speed: xOut.speed }, null, 1));
 }
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────

@@ -22,17 +22,17 @@ No visual change, measured: scan Part X (shard `phone-glass`, the base build ser
 1920 px, the head beside the base build on the same replies and one stepped clock: every element's box and computed
 background, backdrop-filter, border, corner, shadow, padding, margin, colour, position and z-index, and each
 `::before` underlay; as served, every section open, Customize on, a card collapsed, Customize off, reads not
-answered, reads failed. Run 49154818578: 39 tab-and-width rows, 201 states, 518,567 elements, 0 differences;
+answered, reads failed. Runs 49154818578 and 49157756052: 39 tab-and-width rows, 201 states, about 519,000 elements, 0 differences;
 `data-bc-holds` on exactly the elements that hold a card in every state.
 
-Speed (CI, CPU 4x slower, 390 px). Heatseeker in the session (Part H), four runs before and three after: top 1.2 to
-3.1 s before, 0.9 to 1.8 s after; scrolled to the tracker 5.6 to 14.2 s before, 1.2 to 4.2 s after (style time 4.6 to
-12.0 s before, 0.6 to 2.1 s after); click to Trade Desk 0.44 to 0.79 s before, 0.45 to 0.57 s after. Models scrolled,
-same runner, three runs: 1.6 to 2.0 s of long tasks per 15 s before, 0.4 to 0.6 s after; Cosmos at the top 0.20 to
-0.27 s before, 0.05 to 0.07 s after. Gates now: top under 6 s (was 8), scrolled under 10 s (was 24), no `:has()` rule
+Speed (CI, CPU 4x slower, 390 px). Heatseeker in the session (Part H), four runs before and four after: top 1.2 to
+3.1 s before, 0.9 to 2.0 s after; scrolled to the tracker 5.6 to 14.2 s before, 1.2 to 4.2 s after (style time 4.6 to
+12.0 s before, 0.6 to 2.1 s after); click to Trade Desk 0.44 to 0.79 s before, 0.45 to 0.67 s after. Models scrolled,
+same runner, four runs: 1.6 to 2.8 s of long tasks per 15 s before, 0.4 to 1.1 s after; Cosmos at the top 0.20 to
+0.30 s before, 0.05 to 0.11 s after. Gates now: top under 6 s (was 8), scrolled under 10 s (was 24), no `:has()` rule
 in the page's style sheets.
 
-Not fixed by this: the click back to Heatseeker. It is 1.63 to 2.95 s after, 1.45 to 2.92 s before: React mounting the
+Not fixed by this: the click back to Heatseeker. It is 1.43 to 2.95 s after, 1.45 to 2.92 s before: React mounting the
 tab again, not the style rules. Its budget stays 6 s. Under 2 s in the worst cycle needs the tab kept mounted or
 mounted in parts, which changes behaviour and is its own piece of work.
 
