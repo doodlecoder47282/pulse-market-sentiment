@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "H", "I"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "H", "I"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -186,8 +186,9 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   assert.equal(flag("chart_levels"), 1, "the chart levels run once");
   assert.equal(flag("desktop_shots"), 1, "the desktop screenshots run once");
   // The base build (the before count) is served exactly where a word-budget part runs: Part C (Heatseeker),
-  // Part C2 (Signals, #351), Part C3 (Outlook) and Part C5 (Regime).
-  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => x === "C" || x === "C2" || x === "C3" || x === "C5"), `${s.shard} base_demo`);
+  // Part C2 (Signals, #351), Part C3 (Outlook) and Part C5 (Regime); and for Part W3, which measures the Chart tab's
+  // default against it (HMDI-3 part 2: the default as before).
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => ["C", "C2", "C3", "C5", "W3"].includes(x)), `${s.shard} base_demo`);
   // Every part runs in exactly one shard.
   for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
@@ -288,12 +289,20 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-workspace" && x.scan_parts === "W"));
   // Part W2 (Customize on the fixed tabs, HMDI-3) has its own shard, and the workflow checks that each of its lines ran.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
+  // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "H", "I"];'), "W3 is a known part");
   const wf = src(".github/workflows/quant-fixes.yml");
   assert.ok(scan.includes("customize ${tab} at ${width}px") && scan.includes('for (const tab of ["signals", "regime", "outlook"])'), "the scan prints one line per tab and width");
   assert.ok(wf.includes("for w in 390 1024 1920; do for t in signals regime outlook; do grep -q \"customize $t at ${w}px:\""), "the workflow checks each tab at each width");
   for (const l of ["customize add to a board outlook at 1024px:", "customize add to a board regime at 390px:", "customize saving and the board version at 1024px:", "customize workspace change kept on a tab switch at 1024px:", "customize layout not loaded at 390px:"]) assert.ok(wf.includes(`'${l}'`), l);
   assert.ok(scan.includes("customize workspace change kept on a tab switch at 1024px:") && scan.includes('"customize layout not loaded at 390px"'));
   assert.ok(scan.includes("customize add to a board ${tab} at ${width}px") && scan.includes('"customize saving and the board version at 1024px"'));
+  // W3: one line per width for the Chart stack, and the Add to a board, overlays and Copy for AI lines.
+  assert.ok(scan.includes("customize chart at ${width}px") && scan.includes("customize chart overlays after collapse at ${width}px") && scan.includes("customize chart add to a board at ${width}px"), "the W3 lines");
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W3,*)"), "the workflow checks the W3 lines");
+  for (const l of ["customize chart at ${w}px:", "customize chart overlays after collapse at ${w}px:", "customize chart add to a board at ${w}px:", "customize chart copy for AI at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
+  assert.ok(wf.includes('for w in 390 1024 1920; do for l in "customize chart at ${w}px:"'), "each width");
   for (const l of ["alerts sheet words at 390px, word budget", "alerts sheet text at 390px:", "alerts sheet layout at 390px:", "alerts picker at 390px:"]) {
     assert.ok(wf.includes(`grep -q '${l}'`), l);
     assert.ok(scan.includes(l.replace("390px", "${vp.width}px")), l);
@@ -304,8 +313,8 @@ test("the phone scan refuses a part it does not know", () => {
 test("the Workspace is a tab of its own: its root plans only that tab, and every sweep's tab list carries it", () => {
   assert.ok(plan.TABS.includes("workspace"));
   assert.deepEqual(plan.planFor(["client/src/workspace/Workspace.tsx"], repo).tabs, ["workspace"]);
-  // A panel of the one registry reaches the stacks on Signals, Outlook and Regime too (WidgetStack draws from it).
-  assert.deepEqual(plan.planFor(["client/src/workspace/panels/GamePlanPanel.tsx"], repo).tabs, ["signals", "outlook", "regime", "workspace"]);
+  // A panel of the one registry reaches the stacks on Signals, Outlook, Chart and Regime too (WidgetStack draws from it).
+  assert.deepEqual(plan.planFor(["client/src/workspace/panels/GamePlanPanel.tsx"], repo).tabs, ["signals", "outlook", "chart", "regime", "workspace"]);
   const scanTabs = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   const uxTabs = JSON.parse(src("tests/ux/ux-audit.mjs").match(/const tabs = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...scanTabs].sort(), [...plan.TABS].sort());

@@ -75,7 +75,6 @@ import { useEffect, useState, useRef, lazy, Suspense } from "react";
 
 // ── Lazy-loaded heavy components (code splitting) ──────────────────────────
 const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
-const TickerDesk = lazy(() => import("@/components/TickerDesk"));
 const StockProjectionCard = lazy(() => import("@/components/StockProjectionCard"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
@@ -742,14 +741,12 @@ export default function Dashboard() {
               spot={spy.price ?? null /* SPY $: same scale as gamma.zeroGamma (Schwab SPY chain); was SPY x10 vs an SPY-scale flip */}
               zeroGamma={gamma?.zeroGamma ?? null}
             />
+            {/* Every section is a card in the tab's Customize stack (HMDI-3 part 2), the One ticker cards included
+                (one ticker, three views: gamma map, unusual option activity, off-exchange levels; owner, 2026-12-01). */}
             <ErrorBoundary label="Chart Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <ChartPanelEager />
+                <ChartPanelEager onCustomizingChange={setWsArranging} />
               </Suspense>
-            </ErrorBoundary>
-            {/* One ticker, three views: gamma map, unusual option activity, off-exchange levels (owner, 2026-12-01). */}
-            <ErrorBoundary compact label="One ticker">
-              <Suspense fallback={null}><TickerDesk /></Suspense>
             </ErrorBoundary>
           </TabsContent>
 

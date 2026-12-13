@@ -77,7 +77,7 @@ test("the fixed tabs' layout PUT takes only known tabs and stack keys", () => {
   assert.match((checkWidgetLayout("../etc", { order: [] }) as any).error, /unknown tab/);
   assert.match((checkWidgetLayout("Signals", { order: [] }) as any).error, /unknown tab/);
   assert.match((checkWidgetLayout("regime", { order: ["canary", "<img>"] }) as any).error, /unknown widget/);
-  assert.match((checkWidgetLayout("regime", { order: ["net-premium"] }) as any).error, /unknown widget/, "a Workspace-only panel is not a stack widget");
+  assert.match((checkWidgetLayout("regime", { order: ["flow-tide"] }) as any).error, /unknown widget/, "a Workspace-only panel is not a stack widget");
   assert.match((checkWidgetLayout("regime", { order: "canary" }) as any).error, /order/);
   assert.match((checkWidgetLayout("regime", { order: [], hidden: "x" }) as any).error, /hidden/);
   assert.match((checkWidgetLayout("regime", { order: [5] }) as any).error, /unknown widget/);

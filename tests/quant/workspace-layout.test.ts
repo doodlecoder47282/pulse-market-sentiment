@@ -427,7 +427,12 @@ test("one registry: every panel key has its component in client/src/workspace/re
   const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
   const reg = read("client/src/workspace/registry.tsx");
   for (const k of PANEL_KEYS) assert.ok(new RegExp(`(^|\\s)(${k}|"${k}"): panel\\(`, "m").test(reg), `component for ${k}`);
-  for (const k of ["net-premium", "flow-tide", "contract-chart", "watchlist"]) assert.match(reg, new RegExp(`"?${k}"?: panel\\(\\(\\) => import\\("@/components/panels/`), `${k} is the HMDI-2 panel`);
+  // The HMDI-2 panels: Flow Tide straight from panels/; Net premium, the Contract chart and the Watchlist through the
+  // Chart tab's wrappers (HMDI-3 part 2), which draw the same HMDI-2 panel on a board.
+  assert.match(reg, /"flow-tide": panel\(\(\) => import\("@\/components\/panels\/FlowTidePanel"\)/);
+  for (const k of ["net-premium", "contract-chart", "watchlist"]) assert.match(reg, new RegExp(`"?${k}"?: panel\\(\\(\\) => import\\("@/components/chart/ChartDeskPanels"\\)`), `${k} is the HMDI-2 panel`);
+  const deskPanels = read("client/src/components/chart/ChartDeskPanels.tsx");
+  for (const f of ["WatchlistPanel", "NetPremiumPanel", "ContractChartPanel"]) assert.ok(deskPanels.includes(`import ${f} from "@/components/panels/${f}";`), f);
   const ws = read("client/src/components/WidgetStack.tsx");
   assert.match(ws, /import \{ REGISTRY, type PanelEntry \} from "@\/workspace\/registry";/);
   assert.doesNotMatch(ws, /lazy\(\(\) => import/, "no second registry in WidgetStack");
@@ -440,14 +445,19 @@ test("one registry: every panel key has its component in client/src/workspace/re
 
 test("the Chart tab after the merge with Active Flow: the candles and levels come from useChartData and Active Flow stays", async () => {
   const { readFileSync } = await import("node:fs");
-  const chart = readFileSync(new URL("../../client/src/components/ChartPanel.tsx", import.meta.url), "utf8");
-  assert.match(chart, /import \{ useChartData, type Timeframe, type Interval \} from "\.\/useChartData";/);
+  // The Chart tab's cards (HMDI-3 part 2): the price chart's reads in chart/chartData.tsx, Active Flow its own card.
+  const chart = readFileSync(new URL("../../client/src/components/chart/chartData.tsx", import.meta.url), "utf8");
+  assert.match(chart, /import \{ useChartData, type Timeframe, type Interval \} from "@\/components\/useChartData";/);
   assert.match(chart, /useChartData\(activeChart, tf, interval, \{ enabled: engine !== "tv" \}\)/);
-  assert.match(chart, /import ActiveFlowSection from "\.\/ActiveFlowSection";/);
-  assert.match(chart, /<ActiveFlowSection symbol=\{activeChart\} \/>/);
+  const cards = readFileSync(new URL("../../client/src/components/chart/ChartCards.tsx", import.meta.url), "utf8");
+  assert.match(cards, /import ActiveFlowSection from "@\/components\/ActiveFlowSection";/);
+  assert.match(cards, /<ActiveFlowSection symbol=\{activeChart\} \/>/);
   // No second copy of the candle or levels query in the Chart tab.
-  assert.doesNotMatch(chart, /queryKey: \["\/api\/ohlc"/);
-  assert.doesNotMatch(chart, /queryKey: \["\/api\/gamma-levels"/);
+  for (const f of ["ChartPanel.tsx", "chart/chartData.tsx", "chart/ChartPriceCard.tsx", "chart/ChartCards.tsx", "chart/chartTab.tsx"]) {
+    const src = readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /queryKey: \["\/api\/ohlc"/, f);
+    assert.doesNotMatch(src, /queryKey: \["\/api\/gamma-levels"/, f);
+  }
 });
 
 test("readable heights: every panel's minimum and default size is at least its readable px at the normal row height", () => {

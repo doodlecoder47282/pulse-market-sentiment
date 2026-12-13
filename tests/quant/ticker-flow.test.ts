@@ -37,14 +37,21 @@ test("one ticker box drives the three cards; each card still works alone", () =>
   const desk = r("components/TickerDesk.tsx");
   for (const c of ["<TickerHeatmapCard symbol={symbol} />", "<TickerFlowCard symbol={symbol} />", "<OffExchangeCard symbol={symbol} />"]) assert.ok(desk.includes(c), c);
   assert.ok(desk.indexOf("<TickerHeatmapCard") < desk.indexOf("<TickerFlowCard") && desk.indexOf("<TickerFlowCard") < desk.indexOf("<OffExchangeCard"));
-  assert.match(desk, /const clean = tickerSpelling;/, "what is typed is cleaned and spelled one way before it is used or saved");
+  // The One ticker rule lives in chart/chartTab.tsx (HMDI-3 part 2), so Net premium and the Contract chart, cards of
+  // their own, read the same one.
+  const tabSrc = r("components/chart/chartTab.tsx");
+  assert.match(tabSrc, /export const clean = tickerSpelling;/, "what is typed is cleaned and spelled one way before it is used or saved");
   for (const f of ["components/TickerHeatmapCard.tsx", "components/OffExchangeCard.tsx"]) {
     const c = r(f);
     assert.match(c, /const symbol = controlled \?\? own;/);
     assert.match(c, /\{controlled == null && <form /, "no second ticker box when the desk owns the ticker");
   }
   const d = r("pages/dashboard.tsx");
-  assert.equal(d.split("<TickerDesk />").length - 1, 1);
+  // The One ticker card is in the Chart tab's stack once (chart-ticker), not drawn by the page as well.
+  assert.ok(!/<TickerDesk/.test(d), "the page does not draw the desk itself");
+  const order: string[] = JSON.parse(r("components/ChartPanel.tsx").match(/export const CHART_CARDS = (\[[^\]]+\]) as const;/)![1]);
+  assert.equal(order.filter((k) => k === "chart-ticker").length, 1, "in the default order once");
+  assert.match(r("workspace/registry.tsx"), /"chart-ticker": panel\(\(\) => import\("@\/components\/TickerDesk"\)/);
   assert.ok(!/<OffExchangeCard \/>|<TickerHeatmapCard \/>/.test(d), "the cards are not also rendered on their own");
 });
 
@@ -64,15 +71,17 @@ test("the flow card says what the dollars are, when the quote was read, and pass
 
 test("the chart comes first on its tab; the desk follows the chart's ticker but not a crypto pair", async () => {
   const r = (f: string) => readFileSync(new URL(`../../client/src/${f}`, import.meta.url), "utf8");
-  const cp = r("components/ChartPanel.tsx");
+  // The Chart tab's cards (HMDI-3 part 2): the chart's card before the market-wide one in the default order.
+  const ids: string[] = JSON.parse(r("components/ChartPanel.tsx").match(/export const CHART_CARDS = (\[[^\]]+\]) as const;/)![1]);
+  assert.ok(ids.indexOf("chart-price") < ids.indexOf("chart-market"), "the chart is above the market-wide section");
+  const cp = r("components/chart/ChartCards.tsx");
   const i = (x: string) => cp.indexOf(x);
-  assert.ok(i('data-testid="chart-panel"') < i('<QuickDetails id="chart-context" startClosed '), "the chart is above the market-wide section");
-  for (const p of ["<Mag7Panel />", "<FlowStrip />", "<OfiHistogram />"]) assert.ok(i(p) > i('<QuickDetails id="chart-context"'), `${p} is inside the section`);
+  for (const p of ["<Mag7Panel />", "<FlowStrip />", "<OfiHistogram />"]) assert.ok(i(p) > i('<QuickDetails id="chart-context" startClosed '), `${p} is inside the section`);
   const { tickerSpelling, hasListedOptions, deskSymbol } = await import("../../shared/tickerFlow.ts");
   assert.deepEqual(["^GSPC", "^VIX", "^NDX"].map(tickerSpelling), ["$SPX", "$VIX", "$NDX"]);
   assert.deepEqual(["SPY", "NVDA", "^GSPC", "SOL", "BTC", "ETH", "AUSD", "BTC-USD", "ETH/USDT", "EURUSD=X", "ES=F", "CL=F", ""].map(hasListedOptions),
     [true, true, true, true, true, true, true, false, false, false, false, false, false], "by format only: SOL, BTC and ETH are listed tickers too");
-  const desk = r("components/TickerDesk.tsx");
+  const desk = r("components/chart/chartTab.tsx");
   // One ticker for the tab: the cards show the chart's ticker from the first load on, and a pick sets the chart.
   assert.deepEqual(deskSymbol("SPY", "SNDK"), { symbol: "SPY", follows: true }, "the chart's ticker wins over the remembered one");
   assert.deepEqual(deskSymbol("^GSPC", "SNDK"), { symbol: "$SPX", follows: true });

@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { migrateWidgetLayouts, sqliteWidgetLayoutStore } from "../../server/widgetLayouts";
 import { MAX_CHAIN_TICKERS, MAX_PANELS, STACK_KEYS, boardLayout, chainTickers, checkBoard, checkWidgetLayout, panelMeta, presetBoard, type Board } from "../../shared/workspacePanels";
-import { addPanelToBoard, addWidget, effectiveLayout, hideWidget, moveWidget, newBoardWith, sameLayout, setCollapsed, stackRows } from "../../shared/widgetStack";
+import { addPanelToBoard, addWidget, effectiveLayout, hideWidget, moveWidget, newBoardWith, sameLayout, setCollapsed, stackBlocks, stackRows } from "../../shared/widgetStack";
 import { anyOverlap } from "../../shared/workspaceLayout";
 import { STACK_SAVE_DEBOUNCE_MS, createStackSaver, type StackPending } from "../../shared/stackSaver";
 import { leaveAction } from "../../shared/workspaceSync";
@@ -98,7 +98,24 @@ test("layout check: the Outlook cards are stack keys; the Workspace-only panels 
     assert.equal(panelMeta(k)!.ticker, "market");
     assert.equal(panelMeta(k)!.home, "Outlook");
   }
-  for (const k of ["price-chart", "net-premium", "flow-tide", "contract-chart", "watchlist", "gex-heatmap"]) assert.ok(!STACK_KEYS.includes(k), k);
+  for (const k of ["price-chart", "flow-tide", "gex-heatmap", "greek-map", "options-flow"]) assert.ok(!STACK_KEYS.includes(k), k);
+});
+
+test("layout check: the Chart tab's cards are stack keys on the Chart tab; the HMDI-2 panels it draws keep their keys", () => {
+  for (const k of ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"]) {
+    assert.ok(STACK_KEYS.includes(k), k);
+    assert.deepEqual(panelMeta(k)!.tabs, ["chart"], k);
+    assert.equal(panelMeta(k)!.home, "Chart", k);
+  }
+  // On a board the chart's cards follow the board ticker (the market card has none, the rail keeps its own list).
+  assert.deepEqual(["chart-price", "chart-active-flow", "chart-insiders", "chart-ticker", "net-premium", "contract-chart"].map((k) => panelMeta(k)!.ticker), ["board", "board", "board", "board", "board", "board"]);
+  assert.equal(panelMeta("chart-market")!.ticker, "market");
+  assert.equal(panelMeta("watchlist")!.ticker, "fixed");
+  // The chart reads an option chain for its levels and the One ticker workups read one: both count against a board's budget.
+  assert.deepEqual(["chart-price", "chart-ticker", "chart-active-flow", "chart-insiders", "chart-market"].map((k) => panelMeta(k)!.chain), [true, true, false, false, false]);
+  const ok = checkWidgetLayout("chart", { order: ["chart-price", "watchlist"], hidden: ["chart-market"], collapsed: ["chart-price"] });
+  assert.deepEqual(ok, { ok: true, layout: { order: ["chart-price", "watchlist"], hidden: ["chart-market"], collapsed: ["chart-price"] } });
+  assert.match((checkWidgetLayout("chart", { order: ["price-chart"] }) as any).error, /unknown widget/, "the Workspace-only chart panel is not a stack key");
 });
 
 // ── The layout a tab shows, and its operations ───────────────────────────────
@@ -152,7 +169,7 @@ test("rows: Outlook's levels and expiries share a row while they sit together, f
 // ── Add to a board ───────────────────────────────────────────────────────────
 
 test("add to a board: the card lands at a free desktop place and the bottom of the phone stack, and the board stays valid", () => {
-  for (const key of ["outlook-levels", "whale-flow", "canary", "outlook-chart"]) {
+  for (const key of ["outlook-levels", "whale-flow", "canary", "outlook-chart", "chart-price", "chart-active-flow", "chart-market", "watchlist", "net-premium"]) {
     const g = presetBoard("gex-sniper")!;
     const r = addPanelToBoard({ ...g, version: 3 }, key);
     assert.equal(r.ok, true, key);
@@ -216,6 +233,83 @@ test("Outlook: its cards are registered once, mounted in the tab's stack in the 
   for (const k of ['["/api/chain-audit", SYMBOL]', '["/api/desk/board"]', '["/api/vol-calendar"]', '["/api/jpm-collar"]']) assert.equal(data.split(k).length - 1, 1, k);
   assert.doesNotMatch(cards, /useQuery|apiRequest/);
   assert.doesNotMatch(tab, /useQuery\(|apiRequest/);
+});
+
+// ── The Chart tab in the registry (HMDI-3 part 2) ────────────────────────────
+
+const CHART = ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"];
+const CHART_FRAMES = [
+  { id: "chart-column", rail: "watchlist", ids: ["chart-price", "chart-active-flow", "chart-insiders"] },
+  { id: "chart-desk", ids: ["chart-ticker", "net-premium", "contract-chart"] },
+];
+const CHART_PAIRS = [["net-premium", "contract-chart", "grid grid-cols-1 gap-4 xl:grid-cols-2"]] as const;
+
+test("blocks: the Chart tab's default is the rail beside the chart column, the market card, then the One ticker column with its pair", () => {
+  assert.deepEqual(stackBlocks(CHART, CHART_PAIRS, CHART_FRAMES), [
+    { frame: "chart-column", rail: "watchlist", rows: [["chart-price"], ["chart-active-flow"], ["chart-insiders"]] },
+    { frame: null, rail: null, rows: [["chart-market"]] },
+    { frame: "chart-desk", rail: null, rows: [["chart-ticker"], ["net-premium", "contract-chart"]] },
+  ]);
+  // No frames: one block per row, the same rows stackRows draws.
+  assert.deepEqual(stackBlocks(OUT, [["outlook-levels", "outlook-expiries"]]).map((b) => b.rows), stackRows(OUT, [["outlook-levels", "outlook-expiries"]]).map((r) => [r]));
+});
+
+test("blocks: moved, hidden and collapsed cards keep their frames only while they sit together", () => {
+  // The rail moved below the chart: the chart column has no rail, and the rail leads the rest of the column.
+  assert.deepEqual(stackBlocks(["chart-price", "watchlist", "chart-active-flow", "chart-insiders"], CHART_PAIRS, CHART_FRAMES), [
+    { frame: "chart-column", rail: null, rows: [["chart-price"]] },
+    { frame: "chart-column", rail: "watchlist", rows: [["chart-active-flow"], ["chart-insiders"]] },
+  ]);
+  // The rail hidden: the column alone. The rail with none of its column after it: a plain card.
+  assert.deepEqual(stackBlocks(["chart-price", "chart-active-flow"], [], CHART_FRAMES), [{ frame: "chart-column", rail: null, rows: [["chart-price"], ["chart-active-flow"]] }]);
+  assert.deepEqual(stackBlocks(["watchlist", "chart-market", "chart-price"], [], CHART_FRAMES), [
+    { frame: null, rail: null, rows: [["watchlist"]] },
+    { frame: null, rail: null, rows: [["chart-market"]] },
+    { frame: "chart-column", rail: null, rows: [["chart-price"]] },
+  ]);
+  // A card from another tab between two column cards splits the column; the pair only while first then second.
+  assert.deepEqual(stackBlocks(["chart-price", "canary", "chart-insiders", "contract-chart", "net-premium"], CHART_PAIRS, CHART_FRAMES).map((b) => [b.frame, b.rows]), [
+    ["chart-column", [["chart-price"]]], [null, [["canary"]]], ["chart-column", [["chart-insiders"]]], ["chart-desk", [["contract-chart"], ["net-premium"]]],
+  ]);
+  // Collapsing changes no block: a collapsed card keeps its place (drawn as its header).
+  const l = setCollapsed(effectiveLayout(null, CHART), "chart-price", true);
+  assert.deepEqual(stackBlocks(l.order, CHART_PAIRS, CHART_FRAMES), stackBlocks(CHART, CHART_PAIRS, CHART_FRAMES));
+  // Every card is drawn once, whatever the order.
+  for (const order of [CHART, [...CHART].reverse(), ["contract-chart", "watchlist", "chart-ticker", "chart-price", "net-premium"]]) {
+    const ids = stackBlocks(order, CHART_PAIRS, CHART_FRAMES).flatMap((b) => [...(b.rail ? [b.rail] : []), ...b.rows.flat()]);
+    assert.deepEqual([...ids].sort(), [...order].sort());
+    assert.deepEqual(ids, order, "in the stack's order");
+  }
+});
+
+test("Chart: its cards are registered once, mounted in the tab's stack in the order the tab drew them, ids kept", () => {
+  const reg = readFileSync(new URL("../../client/src/workspace/registry.tsx", import.meta.url), "utf8");
+  for (const [k, mod, name] of [["chart-price", "chart/ChartPriceCard", null], ["chart-active-flow", "chart/ChartCards", "ChartActiveFlowCard"], ["chart-insiders", "chart/ChartCards", "ChartInsidersCard"], ["chart-market", "chart/ChartCards", "ChartMarketCard"], ["chart-ticker", "TickerDesk", null], ["net-premium", "chart/ChartDeskPanels", "ChartNetPremiumPanel"], ["contract-chart", "chart/ChartDeskPanels", "ChartContractPanel"], ["watchlist", "chart/ChartDeskPanels", "ChartWatchlistPanel"]] as const) {
+    const line = reg.split("\n").find((l) => l.includes(`${k.includes("-") ? `"${k}"` : k}: panel(`));
+    assert.ok(line && line.includes(`import("@/components/${mod}")`) && (name ? line.includes(`"${name}")`) : true), k);
+  }
+  const tab = readFileSync(new URL("../../client/src/components/ChartPanel.tsx", import.meta.url), "utf8");
+  assert.match(tab, /export const CHART_CARDS = \["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"\] as const;/);
+  assert.match(tab, /<WidgetStack tab="chart" defaults=\{DEFAULTS\} pairs=\{PAIRS\} frames=\{FRAMES\}/);
+  // The tab's old shape: the rail beside the column from 1024 px with the testids the scans and the row menus use.
+  for (const x of ['lg:grid-cols-[220px_1fr]', 'data-testid="chart-panel"', 'data-testid="chart-watchlist-rail"', 'max-w-[1120px]', 'xl:grid-cols-2']) assert.ok(tab.includes(x), x);
+  // Hidden and collapsed cards are named in Copy for AI; the button moves to the toolbar when Active Flow is not drawn.
+  assert.match(tab, /"hidden in Customize on this tab"/);
+  assert.match(tab, /"collapsed to its header in Customize on this tab"/);
+  assert.match(tab, /lead=\{flowShown \? undefined : <AiContextButton testId="ai-context-copy-chart"/);
+  // The Chart tab's ids on the tab: the rail, Net premium and the Contract chart keep theirs (the row menus open them).
+  const desk = readFileSync(new URL("../../client/src/components/chart/ChartDeskPanels.tsx", import.meta.url), "utf8");
+  for (const x of ['instanceId="chart-rail" aiTab="Chart" legacyTestIds', 'instanceId="desk-premium" aiTab="Chart"', 'instanceId="desk-contract" aiTab="Chart"', '{...p} aiTab="Workspace"']) assert.ok(desk.includes(x), x);
+  const menu = readFileSync(new URL("../../client/src/components/FlowRowMenu.tsx", import.meta.url), "utf8");
+  for (const x of ['chart: \'[data-testid="chart-panel"]\'', 'flow: \'[data-section="chart-active-flow"]\'', 'netPremium: \'[data-testid="panel-desk-premium-net-premium"]\'', 'contractInstance: "desk-contract"', "if (go(s)) scrollWhenReady(CHART_TARGETS.flow);"]) assert.ok(menu.includes(x), x);
+  // One place computes the chart's reads: the unusual peek, the candles and levels, the insider read and the overlays
+  // each appear once, in chart/chartData.tsx, and the cards fetch nothing themselves.
+  const data = readFileSync(new URL("../../client/src/components/chart/chartData.tsx", import.meta.url), "utf8");
+  for (const k of ['queryKey: ["/api/flow/unusual", activeChart]', "useChartData(activeChart, tf, interval", "useInsiderFilings(activeChart, insiderMonths)", "useChartOverlays(activeChart,"]) assert.equal(data.split(k).length - 1, 1, k);
+  for (const f of ["chart/ChartPriceCard.tsx", "chart/ChartCards.tsx", "chart/ChartDeskPanels.tsx", "ChartPanel.tsx"]) {
+    const src = readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /useQuery|apiRequest|useChartData\(|useInsiderFilings\(|useChartOverlays\(/, f);
+  }
 });
 
 // ── Saving a layout (shared/stackSaver.ts), with the review of #372 ──────────

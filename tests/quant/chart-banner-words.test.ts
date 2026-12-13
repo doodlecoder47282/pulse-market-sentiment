@@ -41,7 +41,7 @@ test("the strip and the drawn lines no longer use the shorthand", () => {
   assert.doesNotMatch(b, /POS GAMMA|NEG GAMMA|0γ flip|regime pivot|expiry gravity|Net GEX|overlay stripped/);
   assert.match(b, /data-testid="gamma-banner-regime-note"/, "the model sentence is wrapping text, not inside the badge");
   assert.match(b, /data-testid="gamma-banner-about"/);
-  assert.doesNotMatch(read("client/src/components/ChartPanel.tsx"), /Gamma walls \(/);
+  assert.doesNotMatch(read("client/src/components/chart/ChartPriceCard.tsx"), /Gamma walls \(/);
   assert.match(b, /data-testid=\{`gamma-pill-\$\{id\}`\}/, "test ids do not depend on the wording");
   const c = read("client/src/components/CandlestickChart.tsx");
   assert.doesNotMatch(c, /CALL WALL \{|PUT WALL \{|0γ \{|MP \{/);

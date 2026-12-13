@@ -1,508 +1,104 @@
 // ChartPanel.tsx
-// Full Chart tab: watchlist sidebar + multi-engine candlestick chart + gamma
-// overlay + intraday granularity + P/C flow strip.
-// Engines: "svg" (our custom), "lightweight" (TV open-source), "tv" (full TV widget).
-
-import { etTimeLabel } from "@shared/etTime";
-import { chartEmptyLines } from "@shared/retrySoon";
-import { chartPriceNote } from "@shared/chartPriceNote";
-import { useState, useMemo, useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { CandlestickChart } from "./CandlestickChart";
-import { useChartData, type Timeframe, type Interval } from "./useChartData";
-import LightweightCandlestick from "./LightweightCandlestick";
-import TradingViewWidget from "./TradingViewWidget";
-import Mag7Panel from "./Mag7Panel";
-import { FlowStrip } from "./FlowPanel";
-import ExposurePanel from "./ExposurePanel";
-import UnusualFlowPanel from "./UnusualFlowPanel";
-import { useTickers } from "./TickerContext";
-import WatchlistPanel from "./panels/WatchlistPanel";
-import { Zap, CandlestickChart as CsIcon, Activity, Layers, Sigma, Flame } from "lucide-react";
-import GammaContextBanner from "./GammaContextBanner";
-import UnavailablePanel from "./UnavailablePanel";
-import OfiHistogram from "./OfiHistogram";
-import { useAlphaNewsMarkers, AlphaNewsPanel, AlphaNewsToggle } from "./AlphaNewsOverlay";
-import TickerOutlookCard from "./TickerOutlookCard";
-import QuickDetails from "./QuickDetails";
-import DataStateChip from "./DataStateChip";
-import InsiderFilingsCard, { useInsiderFilings } from "./InsiderFilingsCard";
-import ActiveFlowSection from "./ActiveFlowSection";
+// The Chart tab: watchlist rail + multi-engine candlestick chart + gamma overlay + intraday granularity, Active Flow,
+// insider filings, the wider market, and the One ticker cards under it.
+//
+// Customize (HMDI-3 part 2, docs/HMDI_FRAMEWORK.md section 4): every section is a registered card in the one registry
+// (client/src/workspace/registry.tsx) drawn by the tab's WidgetStack, in the order the tab always drew them, so the tab
+// can move, hide, collapse and reset them and put any of them on a Workspace board:
+//   watchlist            the watchlist rail (panels/WatchlistPanel.tsx, through chart/ChartDeskPanels.tsx)
+//   chart-price          the price chart with its overlays (chart/ChartPriceCard.tsx; reads in chart/chartData.tsx)
+//   chart-active-flow    Active Flow: latest alerts, whales still open, spreads still open, top 3 dark pool levels
+//   chart-insiders       insider filings (SEC Form 4)
+//   chart-market         the wider market, in a closed section (chart/ChartCards.tsx)
+//   chart-ticker         One ticker: the bar, the read, the volume areas, the five full workups (TickerDesk.tsx)
+//   net-premium          Net premium on the One ticker
+//   contract-chart       the Contract chart on the One ticker
+// Two frames keep the tab's shape while the cards sit together: the rail beside the chart column (from 1024 px), with
+// the chart, Active Flow and the insider card in the column's one box; and the One ticker reading column (1,120 px),
+// with Net premium and the Contract chart side by side from 1280 px. A collapsed card draws only its header and is not
+// mounted, so it does not poll. "Copy for AI" holds every card drawn and says which are hidden or collapsed.
+import { useMemo, type ReactNode } from "react";
 import { AiContextButton, AiContextProvider } from "./AiContext";
-import { insiderMarkers } from "@shared/insiders";
-import { labelMarkers } from "@shared/insiderNotable";
-import { OverlayToggles, useChartOverlays } from "./chartOverlays";
-import CardDetails from "./CardDetails";
-import type { OverlayReport } from "./LightweightCandlestick";
+import WidgetStack, { type StackFrameView } from "./WidgetStack";
+import { useWidgetLayout } from "./widgetLayoutStore";
+import { ChartTabProvider, useChartTab } from "./chart/chartTab";
+import type { StackPair } from "@shared/widgetStack";
 
-const TIMEFRAMES: Timeframe[] = ["1D", "5D", "1M", "3M", "1Y", "5Y"];
-const NO_CANDLES: Array<{ t: number }> = [];
+/** The card ids, which are also the registry keys: the default order is the order the tab always drew them in. */
+export const CHART_CARDS = ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"] as const;
+const DEFAULTS: string[] = [...CHART_CARDS];
+// Net premium and the Contract chart side by side from 1280 px, as under the flow cards before.
+const PAIRS: ReadonlyArray<StackPair> = [["net-premium", "contract-chart", "grid grid-cols-1 gap-4 xl:grid-cols-2"]];
 
-type Engine = "svg" | "lightweight" | "tv";
-type ViewMode = "price" | "greeks" | "flow";
-
-// Allowed intraday intervals per timeframe (Schwab price-history constraints)
-const INTERVAL_OPTIONS: Record<Timeframe, Interval[]> = {
-  "1D": ["1m", "5m", "15m", "30m", "60m"],
-  "5D": ["5m", "15m", "30m", "60m"],
-  "1M": ["60m", "1d"],
-  "3M": ["1d"],
-  "1Y": ["1d"],
-  "5Y": ["1wk"],
+// What each card holds, for the copied text when it is hidden or collapsed (its own cards are then not read).
+const CHART_AI_CARDS: Record<string, string> = {
+  watchlist: "Watchlist rail",
+  "chart-price": "Price chart with its overlays",
+  "chart-active-flow": "Active flow (latest whale alerts, whales still open, spreads still open, top 3 dark pool levels)",
+  "chart-insiders": "Insider filings (SEC Form 4)",
+  "chart-market": "The wider market (the seven largest stocks, put/call flow, signed tick volume)",
+  "chart-ticker": "One ticker (the read, volume areas and the five full workups)",
+  "net-premium": "Net premium",
+  "contract-chart": "Contract chart",
 };
 
-// Default interval per timeframe
-const DEFAULT_INTERVAL: Record<Timeframe, Interval> = {
-  "1D": "5m",
-  "5D": "30m",
-  "1M": "1d",
-  "3M": "1d",
-  "1Y": "1d",
-  "5Y": "1wk",
-};
-
-export default function ChartPanel() {
-  const { activeChart, recents, focusChart } = useTickers();
-  const [tf, setTf] = useState<Timeframe>("1D");
-  const [interval, setIntervalState] = useState<Interval>(DEFAULT_INTERVAL["1D"]);
-  const [engine, setEngine] = useState<Engine>("lightweight");
-  const [showGamma, setShowGamma] = useState(true);
-  const [viewMode, setViewMode] = useState<ViewMode>("price");
-  // Alpha News indicator state — toggle, selected event, scoped to active ticker.
-  const [showAlphaNews, setShowAlphaNews] = useState(true);
-  const [selectedAlphaId, setSelectedAlphaId] = useState<string | null>(null);
-  const alphaNews = useAlphaNewsMarkers(activeChart, showAlphaNews && viewMode === "price" && engine !== "tv");
-  // Clear selection when ticker changes — events are ticker-scoped.
-  useEffect(() => { setSelectedAlphaId(null); }, [activeChart]);
-  // Insider filings (SEC Form 4): one read shared by the card and the chart's markers (same query key).
-  const [insiderMonths, setInsiderMonths] = useState<12 | 24>(12);
-  const insiderQ = useInsiderFilings(activeChart, insiderMonths);
-  // Each marker a notable trade sits on carries its label (shared/insiderNotable.ts); the chart reports the labels it
-  // had no room for, and the card lists them in its Details.
-  const insiderMarks = useMemo(() => labelMarkers(insiderMarkers(insiderQ.data?.trades ?? []), insiderQ.data?.notable), [insiderQ.data]);
-  const [insiderDropped, setInsiderDropped] = useState<string[]>([]);
-  // Track whether the user has manually picked a view this session.
-  // If not, we auto-flip to "flow" when gamma is unsupported and the ticker
-  // has flagged unusual contracts (B). Manual pick locks the view per ticker.
-  const userTouchedViewRef = useRef<Set<string>>(new Set());
-  const pickView = (mode: ViewMode) => {
-    userTouchedViewRef.current.add(activeChart);
-    setViewMode(mode);
-  };
-
-  const onTfChange = (newTf: Timeframe) => {
-    setTf(newTf);
-    // Reset interval to sensible default for new TF
-    setIntervalState(DEFAULT_INTERVAL[newTf]);
-  };
-
-  // Candles and dealer levels from the one hook the Workspace's chart panels use too (same query keys).
-  const { ohlcQuery, gammaQuery, gammaSupported } = useChartData(activeChart, tf, interval, { enabled: engine !== "tv" });
-
-  // Lightweight peek at unusual flow contract count — drives the FLOW
-  // button badge (C) and the auto-flip decision (B). Keyed by symbol only;
-  // staleTime keeps this cheap when user toggles timeframes.
-  const unusualPeek = useQuery<{ contracts: Array<unknown>; note?: string }>({
-    queryKey: ["/api/flow/unusual", activeChart],
-    queryFn: async () => {
-      const r = await apiRequest(
-        "GET",
-        `/api/flow/unusual?symbol=${encodeURIComponent(activeChart)}`
-      );
-      return r.json();
-    },
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-  });
-  const unusualCount = unusualPeek.data?.contracts?.length ?? 0;
-
-  const ohlc = ohlcQuery.data;
-  const gamma = gammaQuery.data;
-
-  // Overlays on the lightweight chart (HMDI-4): whale alert markers from the whale alert record and off-exchange levels by
-  // source, each switched on its own (client/src/components/chartOverlays.tsx). Nothing is fetched while the price view
-  // or the lightweight engine is not shown.
-  const overlayOn = viewMode === "price" && engine === "lightweight";
-  const ov = useChartOverlays(activeChart, ohlc?.candles ?? NO_CANDLES, overlayOn);
-  // The chart reports again for each new ticker (LightweightCandlestick resets its report key on a symbol change).
-  const [ovReport, setOvReport] = useState<OverlayReport | null>(null);
-
-  // B: Auto-flip to Flow view when this ticker has no gamma walls but
-  // does have flagged unusual contracts — and the user hasn't manually
-  // picked a view for this ticker yet. Fires once gamma response lands.
-  useEffect(() => {
-    if (!activeChart) return;
-    if (userTouchedViewRef.current.has(activeChart)) return;
-    if (gammaQuery.isLoading || unusualPeek.isLoading) return;
-    if (!gammaSupported && unusualCount > 0 && viewMode !== "flow") {
-      setViewMode("flow");
-    }
-    // If gamma IS supported, we want price view by default — reset only if
-    // we previously auto-flipped to flow without user intent.
-    if (gammaSupported && viewMode === "flow") {
-      setViewMode("price");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeChart, gammaSupported, unusualCount, gammaQuery.isLoading, unusualPeek.isLoading]);
-
-  const priceDisplay = useMemo(() => {
-    if (!ohlc || ohlc.price == null) return null;
-    const up = (ohlc.changePct ?? 0) > 0;
-    const down = (ohlc.changePct ?? 0) < 0;
-    const color = up ? "text-emerald-400" : down ? "text-rose-400" : "text-muted-foreground";
-    // The price is the last bar's close. When that bar is not current (before the open, after the close),
-    // say when it is from: the page header shows the latest quote and the two differ.
-    const lastBar = ohlc.candles?.[ohlc.candles.length - 1]?.t ?? null;
-    return { price: ohlc.price, changePct: ohlc.changePct, color, note: chartPriceNote(lastBar, ohlc.interval, Date.now()) };
-  }, [ohlc]);
-
+const box = "min-w-0 space-y-3 rounded-xl border border-border/60 bg-card/40 p-3 sm:p-4";
+// The chart first (seen live 2026-12-01: three market-wide panels, 600 px, sat above it on a tab that is about one
+// ticker). The column's box holds the chart, then Active Flow and the insider filings (owner, 2026-12-12 and -13).
+function chartColumn(rows: Array<{ ids: string[]; node: ReactNode }>): ReactNode {
+  const lead = rows[0]?.ids[0] === "chart-price" ? rows[0] : null;
+  const rest = lead ? rows.slice(1) : rows;
   return (
-    <AiContextProvider tab="Chart">
-    <div className="space-y-4" data-testid="chart-panel-wrapper">
-      {/* The chart first (seen live 2026-12-01: three market-wide panels, 600 px, sat above it on a tab that is
-          about one ticker). They follow the chart in a closed section; closed, they make no requests. */}
+    <>
+      {lead?.node}
+      {rest.length > 0 && <div className="space-y-2">{rest.map((r) => r.node)}</div>}
+    </>
+  );
+}
+const FRAMES: ReadonlyArray<StackFrameView> = [
+  {
+    id: "chart-column", rail: "watchlist", ids: ["chart-price", "chart-active-flow", "chart-insiders"],
+    render: ({ rail, rows }) => (rail ? (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]" data-testid="chart-panel">
         {/* Watchlist rail: saved on the server, with last price, change and quote state (HMDI-2 panel). */}
-        <aside className="min-w-0" data-testid="chart-watchlist-rail">
-          <WatchlistPanel ticker={null} instanceId="chart-rail" aiTab="Chart" legacyTestIds />
-        </aside>
-
+        <aside className="min-w-0" data-testid="chart-watchlist-rail">{rail}</aside>
         {/* Main chart area */}
-        <section className="min-w-0 space-y-3 rounded-xl border border-border/60 bg-card/40 p-3 sm:p-4">
-          {/* Recents strip — quick-flip between tickers you clicked from elsewhere */}
-          {recents.length > 0 && (
-            <div className="flex items-center gap-1.5 hscroll-contain pb-1">
-              <span className="shrink-0 text-[11px] uppercase tracking-wider text-muted-foreground">Recent</span>
-              {recents.map((sym) => (
-                <button
-                  key={sym}
-                  onClick={() => focusChart(sym)}
-                  className={[
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold transition",
-                    sym === activeChart
-                      ? "border-cyan-500/60 bg-cyan-500/15 text-cyan-200"
-                      : "border-border/50 text-muted-foreground hover:border-cyan-500/40 hover:text-cyan-200",
-                  ].join(" ")}
-                  data-testid={`recent-${sym}`}
-                >
-                  {sym}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Chart header */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <div className="text-2xl font-bold tracking-tight" data-testid="text-chart-symbol">{activeChart}</div>
-              {priceDisplay && engine !== "tv" && (
-                <>
-                  <div className="font-mono text-xl tabular-nums">
-                    {priceDisplay.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                  </div>
-                  <div className={`font-mono text-sm tabular-nums ${priceDisplay.color}`}>
-                    {priceDisplay.changePct != null
-                      ? `${priceDisplay.changePct >= 0 ? "+" : ""}${priceDisplay.changePct.toFixed(2)}%`
-                      : "—"}
-                  </div>
-                  {priceDisplay.note && (
-                    <div className="text-[11px] text-muted-foreground" data-testid="text-chart-price-note">{priceDisplay.note}</div>
-                  )}
-                </>
-              )}
-              {ohlc && engine !== "tv" && (
-                <div className="text-[11px] text-muted-foreground">{ohlc.displayName}</div>
-              )}
-            </div>
-
-            {/* View mode + Engine selector */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-md border border-border/40 p-0.5" data-testid="view-selector">
-                <EngineButton active={viewMode === "price"} onClick={() => pickView("price")} icon={<CsIcon className="h-3 w-3" />} label="Price" />
-                <EngineButton active={viewMode === "greeks"} onClick={() => pickView("greeks")} icon={<Sigma className="h-3 w-3" />} label="Greeks" />
-                <EngineButton
-                  active={viewMode === "flow"}
-                  onClick={() => pickView("flow")}
-                  icon={<Flame className="h-3 w-3" />}
-                  label="Flow"
-                  badge={unusualCount > 0 ? unusualCount : undefined}
-                />
-              </div>
-              {viewMode === "price" && (
-              <div className="flex rounded-md border border-border/40 p-0.5" data-testid="engine-selector">
-                <EngineButton active={engine === "svg"} onClick={() => setEngine("svg")} icon={<Activity className="h-3 w-3" />} label="SVG" />
-                <EngineButton active={engine === "lightweight"} onClick={() => setEngine("lightweight")} icon={<CsIcon className="h-3 w-3" />} label="Light" />
-                <EngineButton active={engine === "tv"} onClick={() => setEngine("tv")} icon={<Layers className="h-3 w-3" />} label="TV" />
-              </div>
-              )}
-              {viewMode === "price" && gammaSupported && engine !== "tv" && (
-                <button
-                  onClick={() => setShowGamma((v) => !v)}
-                  className={[
-                    "flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold uppercase tracking-wider transition",
-                    showGamma ? "border-amber-500/50 bg-amber-500/10 text-amber-300" : "border-border/40 text-muted-foreground hover:text-foreground",
-                  ].join(" ")}
-                  data-testid="toggle-gamma"
-                >
-                  <Zap className="h-3 w-3" /> Gamma {showGamma ? "On" : "Off"}
-                </button>
-              )}
-              {viewMode === "price" && engine !== "tv" && (
-                <AlphaNewsToggle
-                  enabled={showAlphaNews}
-                  count={alphaNews.markers.length}
-                  onToggle={() => setShowAlphaNews((v) => !v)}
-                />
-              )}
-              {viewMode === "price" && (
-              <div className="flex rounded-md border border-border/40 p-0.5">
-                {TIMEFRAMES.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => onTfChange(t)}
-                    className={[
-                      "rounded px-2 py-0.5 text-[11px] font-semibold tracking-wider transition",
-                      tf === t ? "bg-cyan-500/20 text-cyan-300" : "text-muted-foreground hover:text-foreground",
-                    ].join(" ")}
-                    data-testid={`tf-${t}`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-              )}
-            </div>
-          </div>
-
-          {/* Interval sub-row */}
-          {viewMode === "price" && INTERVAL_OPTIONS[tf].length > 1 && (
-            <div className="flex flex-wrap items-center gap-1 text-[11px]">
-              <span className="pr-1 uppercase tracking-wider text-muted-foreground">Granularity</span>
-              {INTERVAL_OPTIONS[tf].map((iv) => (
-                <button
-                  key={iv}
-                  onClick={() => setIntervalState(iv)}
-                  className={[
-                    "rounded border px-1.5 py-0.5 font-mono uppercase tracking-wider transition",
-                    interval === iv
-                      ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
-                      : "border-border/40 text-muted-foreground hover:text-foreground",
-                  ].join(" ")}
-                  data-testid={`iv-${iv}`}
-                >
-                  {iv}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {overlayOn && <OverlayToggles ov={ov} testId="chart-overlay-toggles" />}
-
-          {/* Engine-agnostic GEX banner — renders above every engine including
-              TV, so the user always has ceiling / floor / turning point / max pain
-              context with distance-from-spot. */}
-          {/* 503 (Schwab chain unavailable) or failed request: state + reason,
-              not the "chain wired for SPX/SPY only" note meant for other tickers. */}
-          {viewMode === "price" && showGamma && gammaQuery.isError && (
-            <UnavailablePanel compact title={`Ceiling and floor (${activeChart})`} error={gammaQuery.error} testId="gamma-banner-unavailable" />
-          )}
-          {/* Wait for this symbol's levels reply: while it is in flight there is no
-              answer yet, so nothing is said (the CI acceptance test caught a
-              "no levels were returned" note flashing before the reply). */}
-          {viewMode === "price" && showGamma && !gammaQuery.isError && gamma != null && (
-            <GammaContextBanner
-              spot={
-                engine === "tv"
-                  ? gamma?.spot ?? null
-                  : ohlc?.price ?? gamma?.spot ?? null
-              }
-              levels={gamma?.levels ?? null}
-              symbol={activeChart}
-              supported={!!gammaSupported}
-              unsupportedReason={gamma?.reason ?? (gamma?.supported && gamma.levels && !gammaSupported ? `levels were computed for ${gamma.symbol}, not ${activeChart}` : null)}
-              asOf={gamma?.asOf}
-              timeframe={tf}
-              engine={engine}
-            />
-          )}
-
-          {/* Greeks view: exposure profile panel */}
-          {viewMode === "greeks" ? (
-            <ExposurePanel symbol={activeChart} />
-          ) : viewMode === "flow" ? (
-            <UnusualFlowPanel symbol={activeChart} />
-          ) : (
-          <>
-          {/* The chart — engine-specific */}
-          {engine === "tv" ? (
-            <TradingViewWidget symbol={activeChart} interval={interval} height={640} />
-          ) : ohlcQuery.isLoading && !ohlc ? (
-            <div className="flex h-[440px] items-center justify-center rounded-lg border border-border/40 bg-muted/10 text-sm text-muted-foreground">
-              Loading candles…
-            </div>
-          ) : ohlcQuery.isError ? (
-            <div className="flex h-[440px] items-center justify-center rounded-lg border border-rose-500/40 bg-rose-500/5 text-sm text-rose-400">
-              Failed to load candles. Try another ticker.
-            </div>
-          ) : (ohlc?.candles?.length ?? 0) === 0 ? (
-            ohlc?.dataState === "empty" ? (
-              // Schwab answered, but with no bars (closed session, new listing, no history for this window).
-              <div className="flex h-[440px] flex-col items-center justify-center gap-1 rounded-lg border border-border/40 bg-muted/10 text-center" data-testid="chart-empty">
-                <DataStateChip state="no_data" reason={ohlc.dataReason} asOf={ohlc.dataAsOfMs ?? null} source="Schwab" showAge />
-                <span className="text-sm font-medium text-muted-foreground">Schwab returned no bars for {activeChart} in this window</span>
-                <span className="text-xs text-muted-foreground">the feed is up; try another interval or timeframe</span>
-              </div>
-            ) : (
-              <div className="flex h-[440px] flex-col items-center justify-center gap-1 rounded-lg border border-border/40 bg-muted/10 text-center" data-testid="chart-feed-down">
-                <DataStateChip state="unavailable" reason={ohlc?.dataReason} source="Schwab" />
-                <span className="text-sm font-medium text-muted-foreground">{chartEmptyLines(ohlc?.dataReason, activeChart).title}</span>
-                <span className="max-w-md text-xs text-muted-foreground">{chartEmptyLines(ohlc?.dataReason, activeChart).sub}</span>
-              </div>
-            )
-          ) : engine === "lightweight" ? (
-            <div className="relative">
-              <LightweightCandlestick
-                candles={ohlc?.candles ?? []}
-                gamma={gammaSupported && showGamma ? gamma!.levels : null}
-                symbol={activeChart}
-                height={460}
-                showVolume
-                showGamma={showGamma}
-                newsMarkers={showAlphaNews ? alphaNews.markers : []}
-                onMarkerClick={(id) => setSelectedAlphaId(id)}
-                insiderMarkers={insiderMarks}
-                onInsiderLabels={setInsiderDropped}
-                flowMarkers={ov.markers}
-                levelLines={ov.lines}
-                onOverlayReport={setOvReport}
-              />
-              {showAlphaNews && selectedAlphaId && (
-                <AlphaNewsPanel
-                  ticker={activeChart}
-                  selectedEventId={selectedAlphaId}
-                  events={alphaNews.events}
-                  onClose={() => setSelectedAlphaId(null)}
-                />
-              )}
-              <CardDetails
-                id="chart-overlays"
-                label="Overlay details"
-                className="mt-1 [&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
-                lines={ov.details(activeChart, ovReport)}
-                ai={{ title: `Chart overlays · ${activeChart}`, order: 5, read: ov.summary, states: [ov.sample ? "sample data" : null, "whale alert markers are a day's traded premium on a contract, many trades, not one print", "off-exchange levels: FINRA inferred, Schwab sampled; neither is a print"].filter((x): x is string => !!x) }}
-              />
-            </div>
-          ) : (
-            <CandlestickChart
-              candles={ohlc?.candles ?? []}
-              gamma={gammaSupported && showGamma ? gamma!.levels : null}
-              symbol={activeChart}
-              height={460}
-              showVolume
-              showGamma={showGamma}
-            />
-          )}
-
-          {/* Footer stats — operator-relevant only */}
-          {ohlc && ohlc.candles.length > 0 && engine !== "tv" && (
-            <div className="grid grid-cols-2 gap-2 border-t border-border/40 pt-2 text-[11px] md:grid-cols-3">
-              <Stat label="Range" value={`${ohlc.sessionLow?.toFixed(2) ?? "—"} – ${ohlc.sessionHigh?.toFixed(2) ?? "—"}`} />
-              <Stat label="Prev close" value={ohlc.prevClose?.toFixed(2) ?? "—"} />
-              <Stat label="Updated" value={etTimeLabel(ohlc.asOf * 1000)} />
-              <div className="col-span-2 md:col-span-3 flex flex-wrap items-center gap-2" data-testid="chart-data-state">
-                <DataStateChip
-                  state={ohlc.dataState ?? "unknown"}
-                  reason={ohlc.dataReason}
-                  asOf={ohlc.dataAsOfMs ?? null}
-                  stale={ohlc.stale}
-                  lastSession={ohlc.lastSession}
-                  source="Schwab bars"
-                  showAge
-                />
-                {ohlc.servedFromCache && (
-                  <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-amber-300" title="Last good Schwab response re-served from the server cache, with its real as-of time">
-                    cached
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Single-name outlook — news + social + positioning fusion w/ LLM verdict */}
-          {/* One outlook per ticker (owner, 2026-12-01): the read and the play card under the chart are it. This
-              older card (news and social tone, pivot magnets, the projection cone) stays one tap away; its
-              verdict is tone only and is no longer shown beside the read. */}
-          {activeChart && (
-            <QuickDetails id="chart-older-outlook" startClosed label={`${activeChart}: news and social tone, pivot magnets and the projection cone`}>
-              <TickerOutlookCard ticker={activeChart} />
-            </QuickDetails>
-          )}
-          </>
-          )}
-
-          {/* Active Flow for this ticker (owner, 2026-12-13): latest whale alerts, whales still open, inferred spreads and
-              inferred dark pool levels. Then insider filings (SEC Form 4), in every view (owner, 2026-12-12). Copy for AI holds both. */}
-          {activeChart && (
-            <div className="space-y-2">
-              <div className="ml-auto w-fit"><AiContextButton testId="ai-context-copy-chart" className="!min-h-[44px]" /></div>
-              <ActiveFlowSection symbol={activeChart} />
-              <InsiderFilingsCard symbol={activeChart} months={insiderMonths} onMonths={setInsiderMonths} droppedLabels={engine === "lightweight" ? insiderDropped : undefined} />
-            </div>
-          )}
-        </section>
+        <section className={box}>{chartColumn(rows)}</section>
       </div>
+    ) : (
+      <section className={box} data-testid="chart-panel">{chartColumn(rows)}</section>
+    )),
+  },
+  {
+    id: "chart-desk", ids: ["chart-ticker", "net-premium", "contract-chart"],
+    render: ({ rows }) => <DeskColumn>{rows.map((r) => r.node)}</DeskColumn>,
+  },
+];
 
-      <QuickDetails id="chart-context" startClosed label="the wider market: the seven largest stocks, put/call flow and signed tick volume">
-        <Mag7Panel />
+/** One ticker for the cards under the chart, in a reading column (owner, 2026-12-06), as far from the chart as before. */
+function DeskColumn({ children }: { children: ReactNode }) {
+  const symbol = useChartTab()?.desk.symbol ?? "";
+  return <section className="mx-auto w-full max-w-[1120px] space-y-4 !mt-6" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>{children}</section>;
+}
 
-        {/* Flow strip for a quick P/C read */}
-        <FlowStrip />
-
-        {/* Signed tick volume — 1-min SPY bars, tick rule (not Lee-Ready, not book OFI) */}
-        <OfiHistogram />
-      </QuickDetails>
-    </div>
+export default function ChartPanel({ onCustomizingChange }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {
+  const { layout } = useWidgetLayout("chart", DEFAULTS);
+  // A card hidden or collapsed in Customize is said so in the copied text; every card drawn adds its own live read.
+  const expected = useMemo(() => Object.entries(CHART_AI_CARDS).flatMap(([id, title]) => (
+    !layout.order.includes(id) ? (DEFAULTS.includes(id) ? [{ id: `stack:${id}`, title, why: "hidden in Customize on this tab" }] : [])
+      : layout.collapsed.includes(id) ? [{ id: `stack:${id}`, title, why: "collapsed to its header in Customize on this tab" }] : []
+  )), [layout]);
+  // "Copy for AI" sits above Active Flow; with that card hidden or collapsed it moves to the stack's toolbar.
+  const flowShown = layout.order.includes("chart-active-flow") && !layout.collapsed.includes("chart-active-flow");
+  return (
+    <AiContextProvider tab="Chart" expected={expected}>
+      <ChartTabProvider>
+        <div data-testid="chart-panel-wrapper">
+          <WidgetStack tab="chart" defaults={DEFAULTS} pairs={PAIRS} frames={FRAMES} bare spacing="space-y-4"
+            lead={flowShown ? undefined : <AiContextButton testId="ai-context-copy-chart" className="!min-h-[44px] lg:!min-h-[36px]" />}
+            onEditingChange={onCustomizingChange} />
+        </div>
+      </ChartTabProvider>
     </AiContextProvider>
-  );
-}
-
-function EngineButton({
-  active, onClick, icon, label, badge,
-}: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string; badge?: number }) {
-  return (
-    <button
-      onClick={onClick}
-      className={[
-        "flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider transition",
-        active ? "bg-cyan-500/20 text-cyan-300" : "text-muted-foreground hover:text-foreground",
-      ].join(" ")}
-      data-testid={`engine-${label.toLowerCase()}`}
-    >
-      {icon} {label}
-      {badge != null && badge > 0 && (
-        <span
-          className={[
-            "ml-0.5 rounded-full px-1 py-px font-mono text-[11px] tabular-nums leading-none",
-            active
-              ? "bg-amber-500/30 text-amber-200"
-              : "bg-amber-500/20 text-amber-300",
-          ].join(" ")}
-          data-testid={`badge-${label.toLowerCase()}`}
-        >
-          {badge > 99 ? "99+" : badge}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className="font-mono tabular-nums">{value}</div>
-    </div>
   );
 }

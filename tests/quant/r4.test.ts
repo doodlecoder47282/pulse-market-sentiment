@@ -458,7 +458,7 @@ test("flow scan coverage: all failed -> unavailable, some -> partial, none -> ok
   const ui = src("client/src/components/WhaleFlowPanel.tsx");
   assert.match(ui, /previewQuery\.data\?\.dataState \?\? "unknown"/);
   assert.doesNotMatch(ui, /previewQuery\.isLoading \? "loading" : "ok"/);
-  assert.match(src("client/src/components/ChartPanel.tsx"), /ohlc\.dataState \?\? "unknown"/);
+  assert.match(src("client/src/components/chart/ChartPriceCard.tsx"), /ohlc\.dataState \?\? "unknown"/);
   assert.match(src("server/flowAlertEngine.ts"), /scanCoverageState\(universe\.length, failed, "tickers"\)/);
 });
 

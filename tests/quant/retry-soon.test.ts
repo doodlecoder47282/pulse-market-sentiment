@@ -39,7 +39,7 @@ test("an empty chart says to reconnect Schwab only when Schwab is not connected"
   assert.equal(off.title, "Schwab is not connected");
   assert.equal(off.retrying, false);
   assert.equal(chartEmptyLines(null, "SNDK").sub, "The feed gave no reason.");
-  const src = readFileSync(new URL("../../client/src/components/ChartPanel.tsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../../client/src/components/chart/ChartPriceCard.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(src, /reconnect Schwab to see candles/);
   assert.match(src, /chartEmptyLines\(ohlc\?\.dataReason, activeChart\)/);
 });

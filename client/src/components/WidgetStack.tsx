@@ -8,14 +8,21 @@
  *   a failed save says so and retries; the demo keeps changes on screen only (widgetLayoutStore.ts).
  * - Controls are 44 px under 1024 px, text 13 px from 1024 px; the tab swipe is off while customizing.
  * - A collapsed card draws only its header (its panel is not mounted, so it does not poll) with an Expand button.
- * - `pairs`: two cards that share a row from 1024 px while they sit next to each other (Outlook's levels and expiries).
+ * - `pairs`: two cards that share a row from 1024 px while they sit next to each other (Outlook's levels and expiries);
+ *   a third entry gives the row its own grid classes (the Chart tab's Net premium and Contract chart, side by side from
+ *   1280 px as before).
+ * - `frames`: cards drawn inside one box while they sit together, so a tab split into cards keeps its shape (the Chart
+ *   tab's watchlist rail beside its chart column; shared/widgetStack.ts stackBlocks).
+ * - `bare`: while not customizing, a card that is not collapsed is drawn with no box of its own; a hidden marker keeps its
+ *   id and place (data-widget). The page's glass plates are given by structure (client/src/index.css, "Loose text"), so
+ *   a tab split into cards keeps the elements it had, and with them the look it had (the Chart tab).
  */
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useState, type ReactNode } from "react";
 import { REGISTRY, type PanelEntry } from "@/workspace/registry";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/components/ui/panel-skeleton";
 import AddToBoard from "@/workspace/AddToBoard";
-import { addWidget, hideWidget, moveWidget, setCollapsed, stackRows } from "@shared/widgetStack";
+import { addWidget, hideWidget, moveWidget, setCollapsed, stackBlocks, type StackFrame, type StackPair } from "@shared/widgetStack";
 import { STACK_SAVE_TEXT, useWidgetLayout } from "@/components/widgetLayoutStore";
 import {
   SlidersHorizontal,
@@ -45,13 +52,20 @@ const SAVE_TONE: Record<string, string> = {
   demo: "border-border/60 text-muted-foreground",
 };
 
-export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
+/** A frame as a tab draws it: `rail` is the rail card (or null), `rows` each row of the frame's run as drawn. */
+export type StackFrameView = StackFrame & { render: (p: { rail: ReactNode | null; rows: Array<{ ids: string[]; node: ReactNode }> }) => ReactNode };
+
+export default function WidgetStack({ tab, defaults, lead, pairs, frames, bare = false, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
   tab: string;
   defaults: string[];
   /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */
   lead?: ReactNode;
-  /** Cards that share a row from 1024 px while they sit next to each other, first then second. */
-  pairs?: ReadonlyArray<readonly [string, string]>;
+  /** Cards that share a row from 1024 px while they sit next to each other, first then second (and the row's classes). */
+  pairs?: ReadonlyArray<StackPair>;
+  /** Cards drawn inside one box while they sit together (shared/widgetStack.ts stackBlocks). */
+  frames?: ReadonlyArray<StackFrameView>;
+  /** Cards drawn with no box of their own while not customizing (a hidden marker holds the id). */
+  bare?: boolean;
   /** The gap between rows (Outlook keeps its own). */
   spacing?: string;
   /** Told when customizing starts and stops (the page turns the tab swipe off meanwhile). */
@@ -83,12 +97,25 @@ export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "spa
     if (!w) return null;
     const Panel = w.component;
     const collapsed = layout.collapsed.includes(id);
+    const panel = (
+      <ErrorBoundary compact label={w.title}>
+        <Suspense fallback={<PanelSkeleton variant="chart" />}><Panel ticker={null} instanceId={id} size={null} /></Suspense>
+      </ErrorBoundary>
+    );
+    if (bare && !editing && !collapsed) {
+      return (
+        <Fragment key={id}>
+          <span hidden data-widget={id} data-collapsed="0" />
+          {panel}
+        </Fragment>
+      );
+    }
     return (
       <div
         key={id}
         data-widget={id}
         data-collapsed={collapsed ? "1" : "0"}
-        className={`${inPair ? "min-w-0 " : ""}${editing ? "rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2" : ""}`.trim() || undefined}
+        className={`${inPair ? "min-w-0 " : ""}${editing ? `rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2${bare ? " space-y-3" : ""}` : ""}`.trim() || undefined}
       >
         {editing && (
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1" data-testid={`widget-controls-${id}`}>
@@ -126,11 +153,17 @@ export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "spa
               </button>
             </div>
           )
-        ) : (
-          <ErrorBoundary compact label={w.title}>
-            <Suspense fallback={<PanelSkeleton variant="chart" />}><Panel ticker={null} instanceId={id} size={null} /></Suspense>
-          </ErrorBoundary>
-        )}
+        ) : panel}
+      </div>
+    );
+  };
+
+  const row = (ids: string[]) => {
+    if (ids.length !== 2) return item(ids[0], layout.order.indexOf(ids[0]), false);
+    const cls = pairs?.find(([x, y]) => x === ids[0] && y === ids[1])?.[2] ?? "grid gap-4 lg:grid-cols-2";
+    return (
+      <div key={ids.join("+")} className={cls} data-widget-pair={ids.join("+")}>
+        {ids.map((id) => item(id, layout.order.indexOf(id), true))}
       </div>
     );
   };
@@ -185,14 +218,20 @@ export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "spa
         <p className="text-[13px] text-amber-200" data-testid={`widgets-save-error-${tab}`}>Last save failed: {error}</p>
       )}
 
-      {/* Widgets, one row each, or two side by side for a pair */}
-      {stackRows(layout.order, pairs).map((row) => (row.length === 2
-        ? (
-          <div key={row.join("+")} className="grid gap-4 lg:grid-cols-2" data-widget-pair={row.join("+")}>
-            {row.map((id) => item(id, layout.order.indexOf(id), true))}
-          </div>
-        )
-        : item(row[0], layout.order.indexOf(row[0]), false)))}
+      {/* Widgets, one row each, or two side by side for a pair; a frame's cards inside its box */}
+      {stackBlocks(layout.order, pairs, frames).map((block, i, all) => {
+        const rows = block.rows.map((ids) => ({ ids, node: row(ids) }));
+        const f = block.frame ? frames?.find((x) => x.id === block.frame) : null;
+        if (!f) return rows[0].node;
+        // Keyed by the frame and its place among that frame's blocks, so a move inside it reorders its cards rather than
+        // drawing them again.
+        const nth = all.slice(0, i).filter((x) => x.frame === block.frame).length;
+        return (
+          <Fragment key={`frame:${f.id}:${nth}`}>
+            {f.render({ rail: block.rail ? item(block.rail, layout.order.indexOf(block.rail), false) : null, rows })}
+          </Fragment>
+        );
+      })}
 
       {/* Add widget — pull any panel from anywhere on the site */}
       {editing && (

@@ -42,7 +42,7 @@ test("wiring: the flag travels from the policy to every chip and badge", () => {
   for (const f of ["ChainAudit", "ExposurePanel", "Heatseeker", "Killbox", "ModelsPanel", "TodayCard"]) {
     assert.match(src(`client/src/components/${f}.tsx`), /chainLastSession/, f);
   }
-  assert.match(src("client/src/components/ChartPanel.tsx"), /lastSession=\{ohlc\.lastSession\}/);
+  assert.match(src("client/src/components/chart/ChartPriceCard.tsx"), /lastSession=\{ohlc\.lastSession\}/);
   const badge = src("client/src/components/LivenessBadge.tsx");
   assert.match(badge, /: stale\s*\? "STALE"\s*: lastSession\s*\? "CLOSED"\s*: schwabLive\s*\? "LIVE"/);
   assert.match(badge, /CLOSED:\s*\{[^}]*label: "closed"[^}]*pulse: false/);

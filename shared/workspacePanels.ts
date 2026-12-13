@@ -68,6 +68,9 @@ const MIN_PX: Record<string, number> = {
   // The Outlook cards: the header's two chip rows; the picture (300 px) with its sentence and title; a list card's
   // chips and its Details line.
   "outlook-header": 150, "outlook-chart": 440, "outlook-levels": 200, "outlook-expiries": 200, "outlook-windows": 160,
+  // The Chart tab's cards: the chart's header and switches over a chart; Active Flow's first two cards; the insider
+  // card's headline and rows; the wider market's closed row; the One ticker bar and read.
+  "chart-price": 440, "chart-active-flow": 420, "chart-insiders": 300, "chart-market": 120, "chart-ticker": 420,
   // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
   // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
   "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
@@ -93,6 +96,14 @@ export const PANELS: readonly PanelMeta[] = [
   P("outlook-levels", "Every mapped level", "market", false, [4, 5], [6, 8], 8, 35, ["outlook"], "Outlook", "every mapped level, highest first"),
   P("outlook-expiries", "Option expiries ahead", "market", false, [4, 5], [6, 8], 8, 35, ["outlook"], "Outlook", "each expiry's open interest and max pain"),
   P("outlook-windows", "Windows ahead", "market", false, [4, 4], [12, 6], 8, 30, ["outlook"], "Outlook", "dated windows with events and ranges"),
+  // The Chart tab's cards (HMDI-3 part 2): split from the one ChartPanel and TickerDesk, ids unchanged on the tab. On
+  // the Chart tab they show the chart's ticker; on a Workspace board, the board's ("board"). The watchlist rail, Net
+  // premium and the Contract chart are the HMDI-2 panels below, now offered on the Chart tab too.
+  P("chart-price", "Chart with overlays", "board", true, [6, 10], [8, 14], 16, 88, ["chart"], "Chart", "candles, levels, flow and off-exchange marks"),
+  P("chart-active-flow", "Active flow", "board", false, [6, 10], [8, 16], 18, 72, ["chart"], "Chart", "latest whale alerts, whales and spreads open, dark pool levels"),
+  P("chart-insiders", "Insider filings", "board", false, [4, 8], [6, 12], 14, 40, ["chart"], "Chart", "SEC Form 4 trades for one ticker"),
+  P("chart-market", "The wider market", "market", false, [6, 4], [12, 6], 6, 30, ["chart"], "Chart", "the seven largest names, put/call flow, signed volume"),
+  P("chart-ticker", "One ticker", "board", true, [6, 10], [8, 16], 18, 55, ["chart"], "Chart", "the read, volume areas and five full workups"),
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
@@ -105,10 +116,10 @@ export const PANELS: readonly PanelMeta[] = [
   // HMDI-2 panels (client/src/components/panels/). Net premium and the Contract chart read the stored contract
   // record, not a chain of their own, so they do not count against the board's chain budget (chain: false).
   // Rows are 40 px with 12 px gaps: 8 rows are 404 px, 13 rows 664 px; phone heights hold the whole face.
-  P("net-premium", "Net premium", "board", false, [3, 8], [6, 10], 11, 75, [], "Chart", "net call and put premium through the day"),
+  P("net-premium", "Net premium", "board", false, [3, 8], [6, 10], 11, 75, ["chart"], "Chart", "net call and put premium through the day"),
   P("flow-tide", "Flow Tide", "market", false, [3, 8], [6, 10], 11, 70, [], "Signals", "market-wide net call and put premium"),
-  P("contract-chart", "Contract chart", "board", false, [4, 13], [6, 15], 15, 60, [], "Chart", "one contract at ask, at bid and between"),
-  P("watchlist", "Watchlist", "fixed", false, [2, 6], [3, 9], 10, 40, [], "Chart", "symbols with last price and change"),
+  P("contract-chart", "Contract chart", "board", false, [4, 13], [6, 15], 15, 60, ["chart"], "Chart", "one contract at ask, at bid and between"),
+  P("watchlist", "Watchlist", "fixed", false, [2, 6], [3, 9], 10, 40, ["chart"], "Chart", "symbols with last price and change"),
 ];
 
 /**

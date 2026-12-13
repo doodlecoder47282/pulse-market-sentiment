@@ -59,7 +59,8 @@ export function FlowActionsProvider({ host, children }: { host: BoardFlowActions
   return <HostCtx.Provider value={host}>{children}</HostCtx.Provider>;
 }
 
-/** The Chart tab's places the fixed-tab actions open (client/src/components/ChartPanel.tsx and TickerDesk.tsx). */
+/** The Chart tab's places the fixed-tab actions open (its Customize stack, client/src/components/ChartPanel.tsx: the chart
+ *  column's frame, the Active Flow card, and the Net premium and Contract chart cards under the One ticker). */
 export const CHART_TARGETS = {
   chart: '[data-testid="chart-panel"]',
   flow: '[data-section="chart-active-flow"]',

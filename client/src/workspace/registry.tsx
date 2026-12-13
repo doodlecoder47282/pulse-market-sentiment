@@ -2,8 +2,8 @@
 //
 // The one panel registry (docs/HMDI_FRAMEWORK.md section 5.3). Each entry is the shared contract
 // (shared/workspacePanels.ts: key, title, ticker mode, sizes per screen class, priority, tabs) plus a lazy component
-// taking { ticker, instanceId, size }. The Signals, Regime and Outlook "Customize" stacks (WidgetStack) and the Workspace
-// boards both draw from here; there is no second registry.
+// taking { ticker, instanceId, size }. The Signals, Regime, Outlook and Chart "Customize" stacks (WidgetStack) and the
+// Workspace boards both draw from here; there is no second registry.
 //
 // Components are the ones already on main, taking the ticker as a prop where they read one, and the HMDI-2 panels
 // (Net premium, Flow Tide, Contract chart, Watchlist), which take the panel props as they are.
@@ -53,6 +53,12 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "outlook-levels": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookLevelsCard"),
   "outlook-expiries": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookExpiriesCard"),
   "outlook-windows": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookWindowsCard"),
+  // The Chart tab's cards (HMDI-3 part 2): on the tab they show the chart's ticker, on a board the board's.
+  "chart-price": panel(() => import("@/components/chart/ChartPriceCard"), (p) => ({ ...p })),
+  "chart-active-flow": panel(() => import("@/components/chart/ChartCards"), (p) => ({ ...p }), "ChartActiveFlowCard"),
+  "chart-insiders": panel(() => import("@/components/chart/ChartCards"), (p) => ({ ...p }), "ChartInsidersCard"),
+  "chart-market": panel(() => import("@/components/chart/ChartCards"), () => ({}), "ChartMarketCard"),
+  "chart-ticker": panel(() => import("@/components/TickerDesk"), (p) => ({ ...p })),
   "price-chart": panel(() => import("./panels/PriceChartPanel"), (p) => ({ ...p })),
   "gex-heatmap": panel(() => import("@/components/TickerHeatmapCard"), sym),
   "greek-map": panel(() => import("@/components/Heatseeker"), (p) => ({ symbol: p.ticker ?? "$SPX", embedded: true })),
@@ -61,11 +67,13 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "ticker-flow": panel(() => import("@/components/TickerFlowCard"), sym),
   "flow-alerts": panel(() => import("@/components/FlowAlertsPanel"), sym, "FlowAlertsPanel"),
   "off-exchange": panel(() => import("@/components/OffExchangeCard"), sym),
-  // HMDI-2 panels (client/src/components/panels/): they take the panel props as they are.
-  "net-premium": panel(() => import("@/components/panels/NetPremiumPanel"), (p) => ({ ...p, aiTab: "Workspace" })),
+  // HMDI-2 panels (client/src/components/panels/): they take the panel props as they are. Net premium, the Contract
+  // chart and the Watchlist are also the Chart tab's cards: on a board (a size given) each is the board panel it was
+  // (aiTab "Workspace"); in the Chart tab's stack, the tab's own (chart/ChartDeskPanels.tsx).
+  "net-premium": panel(() => import("@/components/chart/ChartDeskPanels"), (p) => ({ ...p }), "ChartNetPremiumPanel"),
   "flow-tide": panel(() => import("@/components/panels/FlowTidePanel"), (p) => ({ ...p, aiTab: "Workspace" })),
-  "contract-chart": panel(() => import("@/components/panels/ContractChartPanel"), (p) => ({ ...p, aiTab: "Workspace" })),
-  watchlist: panel(() => import("@/components/panels/WatchlistPanel"), (p) => ({ ...p, aiTab: "Workspace" })),
+  "contract-chart": panel(() => import("@/components/chart/ChartDeskPanels"), (p) => ({ ...p }), "ChartContractPanel"),
+  watchlist: panel(() => import("@/components/chart/ChartDeskPanels"), (p) => ({ ...p }), "ChartWatchlistPanel"),
 };
 
 export const REGISTRY: Readonly<Record<string, PanelEntry>> = Object.fromEntries(
