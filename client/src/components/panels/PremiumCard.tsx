@@ -1,0 +1,155 @@
+// Net premium (one ticker) and Flow Tide (the put/call recorder's set): one card, two sources of rows, the same
+// sums (shared/netPremium.ts, from the stored five-minute contract record; server/netPremium.ts). Net call and net
+// put premium through the session with the price line, 1D and 5D. An estimate, and the card says so. The face
+// holds the two net figures, the classified share with its n, the unclassified premium and the contracts before
+// the first read; everything else is in Details and Copy for AI.
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { apiRequest } from "@/lib/queryClient";
+import { livePoll } from "@/lib/pollInterval";
+import CardDetails from "@/components/CardDetails";
+import type { Candle } from "@/components/CandlestickChart";
+import { etTime, etTimeLabel } from "@shared/etTime";
+import { fullDate } from "@shared/fullDate";
+import { premiumChip, premiumDetailLines, usdShort, type NetPremiumResponse, type PremiumRange } from "@shared/netPremium";
+import { Chip, PanelFrame, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
+
+const RANGES = ["1D", "5D"] as const;
+const PRICE_INTERVAL: Record<PremiumRange, string> = { "1D": "5m", "5D": "30m" };
+// The Board E call and put colours (client/src/index.css --bc-call, --bc-put).
+const CALL = "rgb(var(--bc-call))";
+const PUT = "rgb(var(--bc-put))";
+const PRICE = "hsl(var(--muted-foreground))";
+
+type OhlcReply = { candles?: Candle[] };
+
+function failedView(kind: "ticker" | "tide", symbol: string | null, range: PremiumRange, err: unknown): NetPremiumResponse {
+  const msg = String((err as Error)?.message ?? err ?? "no reply").replace(/\s+/g, " ").slice(0, 140);
+  return { kind, symbol, symbols: symbol ? [symbol] : [], range, state: "not_read", freshness: null, sample: false, reason: `the request to this server failed (${msg})`,
+    lastReadMs: null, asOfMs: Date.now(), rollup: null, missing: [], maxDte: null, priceSymbol: symbol ?? "SPY" };
+}
+
+export default function PremiumCard({ kind, ticker, instanceId, size, aiTab }: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
+  const [range, setRange] = useState<PremiumRange>("1D");
+  const [frameRef, visible] = usePanelVisible<HTMLElement>();
+  const symbol = kind === "tide" ? null : (ticker || "SPY").toUpperCase();
+  const url = kind === "tide" ? `/api/flow-tide?range=${range}` : `/api/net-premium?symbol=${encodeURIComponent(symbol!)}&range=${range}`;
+  const q = useQuery<NetPremiumResponse>({
+    queryKey: kind === "tide" ? ["/api/flow-tide", range] : ["/api/net-premium", symbol, range],
+    queryFn: async () => (await apiRequest("GET", url)).json(),
+    // The record grows every five minutes at most: a minute's pace in the session, paused off screen.
+    refetchInterval: visible ? livePoll(60_000) : false,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const r: NetPremiumResponse | null = q.data ?? (q.isError ? failedView(kind, symbol, range, q.error) : null);
+  const priceSymbol = r?.priceSymbol ?? symbol ?? "SPY";
+  // The price line from the same Schwab bars the Chart tab draws (shared query key: one fetch).
+  const price = useQuery<OhlcReply>({
+    queryKey: ["/api/ohlc", priceSymbol, range, PRICE_INTERVAL[range]],
+    queryFn: async () => (await apiRequest("GET", `/api/ohlc?symbol=${encodeURIComponent(priceSymbol)}&tf=${range}&interval=${PRICE_INTERVAL[range]}`)).json(),
+    enabled: !!r?.rollup,
+    refetchInterval: visible ? livePoll(60_000) : false,
+    staleTime: 30_000,
+    retry: 1,
+  });
+
+  const rows = useMemo(() => {
+    const pts = r?.rollup?.points ?? [];
+    const bucket = r?.rollup?.bucketMs ?? 5 * 60_000;
+    const px = new Map<number, number>();
+    for (const c of price.data?.candles ?? []) if (Number.isFinite(c.c)) px.set(Math.floor((c.t * 1000) / bucket) * bucket, c.c);
+    return pts.map((p) => ({ t: p.t, label: range === "1D" ? etTime(p.t) : `${fullDate(p.day).replace(/, \d{4}$/, "")} ${etTime(p.t)}`, netCall: p.netCall, netPut: p.netPut, price: px.get(p.t) ?? null }));
+  }, [r, price.data, range]);
+  const hasPrice = rows.some((x) => x.price != null);
+
+  const chip = r ? premiumChip(r) : { text: "reading the record", tone: "quiet" as const };
+  const t = r?.rollup ?? null;
+  const id = `${instanceId}-${kind === "tide" ? "flow-tide" : "net-premium"}`;
+  const title = kind === "tide" ? "Flow Tide" : "Net premium";
+  const tideSet = kind === "tide" ? r?.symbols ?? [] : [];
+  const lines = r ? premiumDetailLines(r, tideSet) : [];
+  const state = !r ? "loading" : r.state;
+  const chartH = size && size.h <= 3 ? 150 : 200;
+  const before = t ? t.beforeFirstRead.calls + t.beforeFirstRead.puts : 0;
+  const readText = r && t ? `${title}${symbol ? ` ${symbol}` : ""}, ${range}: net call ${usdShort(t.netCall, true)}, net put ${usdShort(t.netPut, true)} (estimate).` : r?.state === "not_read" ? `${title}${symbol ? ` ${symbol}` : ""}: not read.` : null;
+
+  return (
+    <PanelFrame instanceId={instanceId} cardId={id} title={title} aiTab={kind === "tide" ? `${aiTab} · Flow Tide` : `${aiTab} · Net premium ${symbol}`} state={state} testId={`panel-${id}`} frameRef={frameRef}
+      sub={symbol ? <span className="font-mono text-[13px] text-muted-foreground" data-word-budget="data">{symbol}</span> : null}
+      controls={<Segmented value={range} options={RANGES} onChange={setRange} testId={`${id}-range`} label="Range" />}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Chip tone="quiet" testId={`${id}-estimate`}>estimate</Chip>
+        <Chip tone={chip.tone} testId={`${id}-state`}>{chip.text}</Chip>
+        {kind === "tide" && r?.missing.length ? <Chip tone="stale" testId={`${id}-missing`}>{`${r.missing.length} of ${r.symbols.length} not read`}</Chip> : null}
+      </div>
+
+      {r?.state === "not_read" ? (
+        <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>{kind === "tide" ? "Not read: the set's option chains were not recorded in the last ten sessions." : `Not read: ${symbol}'s option chain was not recorded in the last ten sessions.`}</p>
+      ) : !t ? (
+        <div className="h-[120px] animate-pulse rounded-md bg-muted/20" aria-hidden="true" />
+      ) : r?.state === "none" ? (
+        // Contracts were recorded, but none were added after their first read: an observed nothing, not "not read".
+        <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-none`}>
+          Contracts recorded; none added since their first read{before > 0 ? <> · <span data-word-budget="data">{before.toLocaleString("en-US")}</span> contracts before first read</> : null}.
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="min-w-0 rounded-md border border-border/40 px-2 py-1.5">
+              <div className="text-[12px] text-muted-foreground">Net call</div>
+              <div className="bc-poster text-[22px] tabular-nums" style={{ color: CALL }} data-word-budget="data" data-testid={`${id}-net-call`}>{usdShort(t.netCall, true)}</div>
+            </div>
+            <div className="min-w-0 rounded-md border border-border/40 px-2 py-1.5">
+              <div className="text-[12px] text-muted-foreground">Net put</div>
+              <div className="bc-poster text-[22px] tabular-nums" style={{ color: PUT }} data-word-budget="data" data-testid={`${id}-net-put`}>{usdShort(t.netPut, true)}</div>
+            </div>
+          </div>
+          {rows.length > 1 ? (
+            <div className="w-full" style={{ height: chartH }} data-word-budget="data" role="img" aria-label={`${title} through ${range}: net call and net put premium${hasPrice ? ` with ${priceSymbol} price` : ""}`} data-testid={`${id}-chart`}>
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={rows} margin={{ top: 6, right: hasPrice ? 4 : 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.25} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={28} />
+                  <YAxis yAxisId="p" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={52} tickFormatter={(v) => usdShort(Number(v))} />
+                  {hasPrice && <YAxis yAxisId="px" orientation="right" domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => Number(v).toFixed(0)} />}
+                  <ReferenceLine yAxisId="p" y={0} stroke="hsl(var(--border))" />
+                  <Tooltip contentStyle={{ background: "hsl(var(--background))", border: "1px solid hsl(var(--border))", borderRadius: 6, fontSize: 12 }}
+                    formatter={(v: any, name: string) => (name === "price" ? [Number(v).toFixed(2), priceSymbol] : [usdShort(Number(v), true), name === "netCall" ? "net call" : "net put"])} />
+                  <Line yAxisId="p" type="monotone" dataKey="netCall" stroke={CALL} strokeWidth={2} dot={false} isAnimationActive={false} name="netCall" />
+                  <Line yAxisId="p" type="monotone" dataKey="netPut" stroke={PUT} strokeWidth={2} dot={false} isAnimationActive={false} name="netPut" />
+                  {hasPrice && <Line yAxisId="px" type="monotone" dataKey="price" stroke={PRICE} strokeDasharray="4 3" strokeWidth={1.25} dot={false} connectNulls isAnimationActive={false} name="price" />}
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="text-[13px] text-muted-foreground" data-testid={`${id}-few-steps`}>Too few steps to draw yet.</p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-foreground" aria-hidden="true">
+            <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3" style={{ background: CALL }} />net call</span>
+            <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3" style={{ background: PUT }} />net put</span>
+            {hasPrice && <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3 border-t border-dashed" style={{ borderColor: PRICE }} /><span data-word-budget="data">{priceSymbol}</span> price</span>}
+          </div>
+          <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-summary`}>
+            {t.classifiedPct == null ? <>nothing added since first read</> : <>classified <span data-word-budget="data">{`${Math.round(t.classifiedPct)}% of ${usdShort(t.total)} (n=${t.steps.toLocaleString("en-US")})`}</span></>}
+            {" · "}unclassified <span data-word-budget="data">{usdShort(t.unclassified)}</span>
+            {before > 0 ? <>{" · "}<span data-word-budget="data">{before.toLocaleString("en-US")}</span> contracts before first read</> : null}
+          </p>
+        </>
+      )}
+
+      <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
+        ai={{ title: kind === "tide" ? "Flow Tide (market-wide net option premium)" : `Net premium · ${symbol}`, read: readText,
+          readAt: r?.lastReadMs != null ? etTimeLabel(r.lastReadMs) : null,
+          states: [chip.text, "estimate", ...(r?.missing.length ? [`not read: ${r.missing.join(", ")}`] : [])],
+          figures: t ? [
+            { label: "Net call", value: usdShort(t.netCall, true) },
+            { label: "Net put", value: usdShort(t.netPut, true) },
+            { label: "Classified share of premium", value: t.classifiedPct == null ? "n/a" : `${Math.round(t.classifiedPct)}%`, n: t.steps },
+            { label: "Unclassified premium", value: usdShort(t.unclassified) },
+            { label: "Contracts before first read", value: before.toLocaleString("en-US") },
+          ] : [] }} />
+    </PanelFrame>
+  );
+}

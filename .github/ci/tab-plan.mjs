@@ -10,7 +10,7 @@
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the word budgets
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4, Regime Part C5), the unusual-activity rows and the Models chart (Parts A and A2),
 // the Models opening re-read card (Part D), the Alerts sheet (Part E), the Models Game plan, plan scorecard and paste box
-// (Part F), and the chart levels.
+// (Part F), the HMDI-2 panels (Part G), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
 // relative paths, static and dynamic imports):
@@ -35,7 +35,7 @@ const C = "client/src/components/";
 export const TAB_ROOTS = {
   signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard", "TickerScanCard",
     "BreadthCard", "Gauge", "GexChart", "GammaBasisStamp", "UnavailablePanel", "RegimeChip", "CollapsibleCard", "WidgetStack",
-    "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel"].map((x) => C + x),
+    "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel", "panels/FlowTidePanel"].map((x) => C + x),
   outlook: [C + "Outlook"],
   chart: [C + "ChartPanel", C + "TickerDesk"],
   models: [C + "ModelsPanel", C + "StockProjectionCard", C + "MLProjectionPanel", C + "DailyPlaybookChart"],
@@ -254,6 +254,8 @@ export function shardsFor(tabs) {
     { shard: "phone-alerts", kind: "demo", scan_parts: "E" },
     // Part F (the Models Game plan on every view and state, the plan scorecard and the paste box, sixteen page loads).
     { shard: "phone-models-plan", kind: "demo", scan_parts: "F" },
+    // Part G (the HMDI-2 panels: Net premium, Flow Tide, Contract chart, Watchlist, every state at 390 and 1232 px).
+    { shard: "phone-panels", kind: "demo", scan_parts: "G" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
@@ -280,7 +282,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const include = shardsFor(plan.tabs);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), HMDI-2 panels (Part G), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,

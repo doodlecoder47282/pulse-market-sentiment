@@ -1,17 +1,20 @@
 /**
  * OdteContractChart.tsx
  *
- * ToS-style intraday chart of a single 0DTE contract.
- *   · Top pane: price (OHLC close line + high/low envelope shaded, bid/ask band)
- *   · Bottom pane: volume bars split by last-print side (each snapshot's volume
- *                  delta tagged by the latest print vs mid; not trade-by-trade)
- *                  (emerald = buy-classified, rose = sell-classified, muted = other)
+ * ToS-style intraday chart of one option contract, from either source:
+ *   · "odte" (default): the live SPX 0DTE tracker, GET /api/odte-tracker/chart?key=<contractKey>&bucketMs=<ms>
+ *   · "stored": any contract in the five-minute contract record (contract_vol_5m), GET /api/net-premium/contract
+ *     (HMDI-2; the Contract chart panel, components/panels/ContractChartPanel.tsx)
+ *   · Top pane: price (close line + high/low envelope shaded, bid/ask band)
+ *   · Bottom pane: volume per step by the side of the read's last trade against its quote: at the ask, at the bid,
+ *                  between (not trade-by-trade). The tracker's side is the last print against the middle of the
+ *                  quote; the stored record's is the one rule of shared/printSide.ts.
  *
- * Data from GET /api/odte-tracker/chart?key=<contractKey>&bucketMs=<ms>
- * Polls every 5 s in the regular session (slower when the market is closed: lib/pollInterval).
+ * Polls every 5 s (tracker) or every minute (record) in the regular session (slower when the market is closed:
+ * lib/pollInterval), and not at all while the chart is off screen.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,11 +43,16 @@ interface ChartBar {
   high: number | null;
   low: number | null;
   close: number | null;
+  /** Contracts at the ask (field name from the tracker). */
   buyVol: number;
+  /** Contracts at the bid. */
   sellVol: number;
   totalVol: number;
   bidLow: number | null;
   askHigh: number | null;
+  /** Stored record only: between the bid and ask, and with no quote or no last price. */
+  betweenVol?: number;
+  noQuoteVol?: number;
 }
 
 interface ChartResponse {
@@ -54,6 +62,9 @@ interface ChartResponse {
   firstTs: number | null;
   lastTs: number | null;
 }
+
+/** Where the bars come from: the live SPX 0DTE tracker, or the stored five-minute record of any contract. */
+export type ContractChartSource = { kind: "odte" } | { kind: "stored"; occ: string; day?: string | null };
 
 interface SelectedMeta {
   key: string;
@@ -70,6 +81,7 @@ interface SelectedMeta {
   openInterest?: number;
   deltaVol?: number;
   notional?: number;
+  /** Side of the tracker's last print: "buy" = at or above the middle of the quote (shown as "at ask"). */
   classification?: "buy" | "sell" | "neutral";
   distance?: number;
   lastTradeTime?: number | null;
@@ -87,16 +99,55 @@ const BUCKETS: Array<{ label: string; ms: number }> = [
   { label: "5m", ms: 5 * 60_000 },
   { label: "15m", ms: 15 * 60_000 },
 ];
+// The stored record's steps are five minutes: nothing finer exists.
+const STORED_BUCKETS: Array<{ label: string; ms: number }> = [
+  { label: "5m", ms: 5 * 60_000 },
+  { label: "15m", ms: 15 * 60_000 },
+  { label: "30m", ms: 30 * 60_000 },
+];
+const SIDE_WORD = { buy: "at ask", sell: "at bid", neutral: "between" } as const;
+
+/** True while the element is on screen (200 px margin) and the page is shown: polling pauses otherwise. */
+function useOnScreen<T extends Element>(): [React.RefObject<T>, boolean] {
+  const ref = useRef<T>(null);
+  const [on, setOn] = useState(true);
+  const [shown, setShown] = useState(() => typeof document === "undefined" || document.visibilityState !== "hidden");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => { for (const e of es) setOn(e.isIntersecting); }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    const f = () => setShown(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  }, []);
+  return [ref, on && shown];
+}
 
 export default function OdteContractChart({
   meta,
   onClose,
+  source = { kind: "odte" },
+  idPrefix = "",
+  embedded = false,
 }: {
   meta: SelectedMeta;
-  onClose: () => void;
+  onClose?: () => void;
+  source?: ContractChartSource;
+  /** Prefixes every test id (a panel's instanceId), so two charts on one page stay apart. */
+  idPrefix?: string;
+  /** Inside a panel that has its own title: no "Contract" title, no close button. */
+  embedded?: boolean;
 }) {
+  const stored = source.kind === "stored";
+  const tid = (x: string) => (idPrefix ? `${idPrefix}-${x}` : x);
+  const buckets = stored ? STORED_BUCKETS : BUCKETS;
   const [bucketMs, setBucketMs] = useState<number>(5 * 60_000);
   const [pane, setPane] = useState<"chart" | "details">("chart");
+  const [boxRef, visible] = useOnScreen<HTMLDivElement>();
   // Simple swipe detector using a window-scoped scratch var
   const onTouchStart = (e: React.TouchEvent) => {
     (window as any).__odteSwipeX = e.touches[0]?.clientX ?? null;
@@ -110,17 +161,17 @@ export default function OdteContractChart({
     if (dx < 0) setPane("details"); else setPane("chart");
   };
 
+  const url = source.kind === "stored"
+    ? `/api/net-premium/contract?occ=${encodeURIComponent(source.occ)}&bucketMs=${bucketMs}${source.day ? `&day=${source.day}` : ""}`
+    : `/api/odte-tracker/chart?key=${encodeURIComponent(meta.key)}&bucketMs=${bucketMs}`;
   const { data, isLoading } = useQuery<ChartResponse>({
-    queryKey: ["/api/odte-tracker/chart", meta.key, bucketMs],
+    queryKey: source.kind === "stored" ? ["/api/net-premium/contract", source.occ, source.day ?? null, bucketMs] : ["/api/odte-tracker/chart", meta.key, bucketMs],
     queryFn: async () => {
-      const r = await apiRequest(
-        "GET",
-        `/api/odte-tracker/chart?key=${encodeURIComponent(meta.key)}&bucketMs=${bucketMs}`,
-      );
+      const r = await apiRequest("GET", url);
       return r.json();
     },
-    refetchInterval: livePoll(5_000),
-    staleTime: 4_500,
+    refetchInterval: visible ? livePoll(stored ? 60_000 : 5_000) : false,
+    staleTime: stored ? 30_000 : 4_500,
   });
 
   // Recharts rows: keep only fully-formed bars, pre-compute envelope + signed vol
@@ -140,7 +191,8 @@ export default function OdteContractChart({
         ask: b.bidLow != null && b.askHigh != null ? [b.bidLow, b.askHigh] : undefined,
         buyVol: b.buyVol,
         sellVol: b.sellVol,
-        otherVol: Math.max(0, b.totalVol - b.buyVol - b.sellVol),
+        // Between the bid and ask (the stored record keeps no-quote steps apart; the tracker has one "other").
+        otherVol: b.betweenVol ?? Math.max(0, b.totalVol - b.buyVol - b.sellVol),
         // signed sell (plotted as a negative bar in volume pane — classic ToS)
         sellVolNeg: -b.sellVol,
       }));
@@ -158,22 +210,25 @@ export default function OdteContractChart({
     const changePct = first !== 0 ? (change / first) * 100 : 0;
     const totalBuy = rows.reduce((s, r) => s + r.buyVol, 0);
     const totalSell = rows.reduce((s, r) => s + r.sellVol, 0);
+    const totalOther = rows.reduce((s, r) => s + r.otherVol, 0);
+    // Contracts at the ask minus at the bid, as a share of the two (n = steps with a side).
+    const sidedSteps = rows.filter((r) => r.buyVol + r.sellVol > 0).length;
     const dominance = totalBuy + totalSell > 0
       ? ((totalBuy - totalSell) / (totalBuy + totalSell)) * 100
-      : 0;
-    return { first, last, high, low, change, changePct, totalBuy, totalSell, dominance };
+      : null;
+    return { first, last, high, low, change, changePct, totalBuy, totalSell, totalOther, dominance, sidedSteps };
   }, [rows]);
 
   const badgeTone = meta.side === "call" ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
                                           : "border-rose-500/40 text-rose-400 bg-rose-500/10";
 
   return (
-    <Card className="border-sky-500/30 bg-gradient-to-br from-background to-sky-500/5">
-      <CardHeader className="pb-2">
+    <Card className={embedded ? "border-border/40 bg-transparent shadow-none" : "border-sky-500/30 bg-gradient-to-br from-background to-sky-500/5"}>
+      <CardHeader className={embedded ? "px-0 pb-2 pt-0" : "pb-2"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <CandlestickChart className="h-3.5 w-3.5 text-sky-400" />
-            <span className="text-foreground/80">Contract</span>
+          <CardTitle className="flex flex-wrap items-center gap-2 text-sm" data-word-budget={embedded ? "data" : undefined}>
+            {!embedded && <CandlestickChart className="h-3.5 w-3.5 text-sky-400" />}
+            {!embedded && <span className="text-foreground/80">Contract</span>}
             <Badge variant="outline" className={`h-5 font-mono text-[11px] ${badgeTone}`}>
               {meta.strike.toFixed(0)}{meta.side === "call" ? "C" : "P"}
             </Badge>
@@ -204,52 +259,55 @@ export default function OdteContractChart({
             )}
           </CardTitle>
 
-          <div className="flex items-center gap-1">
-            {/* Pane toggle */}
+          <div className="flex flex-wrap items-center gap-1">
+            {/* Pane toggle (44 px under 1024 px) */}
             <div className="flex overflow-hidden rounded-md border">
               <Button
                 size="sm"
                 variant={pane === "chart" ? "default" : "ghost"}
-                className="h-6 rounded-none px-2 text-[11px]"
+                className="h-11 min-w-[44px] rounded-none px-2 text-[12px] lg:h-6 lg:min-w-[28px] lg:text-[11px]"
                 onClick={() => setPane("chart")}
-                data-testid="button-pane-chart"
+                data-testid={tid("button-pane-chart")}
               >
                 chart
               </Button>
               <Button
                 size="sm"
                 variant={pane === "details" ? "default" : "ghost"}
-                className="h-6 rounded-none px-2 text-[11px]"
+                className="h-11 min-w-[44px] rounded-none px-2 text-[12px] lg:h-6 lg:min-w-[28px] lg:text-[11px]"
                 onClick={() => setPane("details")}
-                data-testid="button-pane-details"
+                data-testid={tid("button-pane-details")}
               >
                 details
               </Button>
             </div>
             {/* Bucket toggle */}
             <div className="flex overflow-hidden rounded-md border">
-              {BUCKETS.map(b => (
+              {buckets.map(b => (
                 <Button
                   key={b.ms}
                   size="sm"
                   variant={bucketMs === b.ms ? "default" : "ghost"}
-                  className="h-6 rounded-none px-1.5 text-[11px]"
+                  className="h-11 min-w-[44px] rounded-none px-1.5 text-[12px] lg:h-6 lg:min-w-[28px] lg:text-[11px]"
                   onClick={() => setBucketMs(b.ms)}
-                  data-testid={`button-bucket-${b.label}`}
+                  data-testid={tid(`button-bucket-${b.label}`)}
                 >
                   {b.label}
                 </Button>
               ))}
             </div>
+            {!embedded && onClose && (
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 w-6 p-0"
+              className="h-11 w-11 p-0 lg:h-6 lg:w-6"
               onClick={onClose}
-              data-testid="button-close-chart"
+              aria-label="Close the contract chart"
+              data-testid={tid("button-close-chart")}
             >
               <X className="h-3 w-3" />
             </Button>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -257,6 +315,7 @@ export default function OdteContractChart({
       <CardContent className="pt-0">
         {/* Swipeable viewport: chart pane | details pane */}
         <div
+          ref={boxRef}
           className="relative overflow-hidden"
           data-no-swipe
           onTouchStart={onTouchStart}
@@ -266,14 +325,14 @@ export default function OdteContractChart({
             className="flex w-full transition-transform duration-300 ease-out"
             style={{ transform: pane === "chart" ? "translateX(0%)" : "translateX(-100%)" }}
           >
-          {/* ▶ Pane A: compact chart */}
-          <div className="w-full shrink-0">
+          {/* ▶ Pane A: compact chart (hidden from reading while the details pane is shown) */}
+          <div className="w-full shrink-0" style={{ visibility: pane === "chart" ? "visible" : "hidden" }} aria-hidden={pane !== "chart"}>
         {isLoading && rows.length === 0 ? (
           <Skeleton className="h-[220px] w-full" />
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
             <TrendingUp className="h-5 w-5 opacity-60" />
-            Waiting for tick history on {meta.strike.toFixed(0)}{meta.side === "call" ? "C" : "P"}…
+            {stored ? "No steps recorded for this contract yet" : <>Waiting for tick history on {meta.strike.toFixed(0)}{meta.side === "call" ? "C" : "P"}…</>}
           </div>
         ) : (
           <div className="space-y-2">
@@ -282,25 +341,25 @@ export default function OdteContractChart({
               <div className="grid grid-cols-2 gap-2 rounded-md border border-border/40 bg-muted/20 px-3 py-2 text-[11px] sm:grid-cols-4">
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground">High</div>
-                  <div className="font-mono text-[12px] font-semibold text-emerald-400 tabular-nums">${stats.high.toFixed(2)}</div>
+                  <div className="font-mono text-[12px] font-semibold text-emerald-400 tabular-nums" data-word-budget="data">${stats.high.toFixed(2)}</div>
                 </div>
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Low</div>
-                  <div className="font-mono text-[12px] font-semibold text-rose-400 tabular-nums">${stats.low.toFixed(2)}</div>
+                  <div className="font-mono text-[12px] font-semibold text-rose-400 tabular-nums" data-word-budget="data">${stats.low.toFixed(2)}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Buy-side vol</div>
-                  <div className="font-mono text-[12px] font-semibold text-emerald-400 tabular-nums">{stats.totalBuy.toLocaleString()}</div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">At ask</div>
+                  <div className="font-mono text-[12px] font-semibold text-emerald-400 tabular-nums" data-word-budget="data">{stats.totalBuy.toLocaleString()}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Sell-side vol</div>
-                  <div className="font-mono text-[12px] font-semibold text-rose-400 tabular-nums">{stats.totalSell.toLocaleString()}</div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">At bid</div>
+                  <div className="font-mono text-[12px] font-semibold text-rose-400 tabular-nums" data-word-budget="data">{stats.totalSell.toLocaleString()}</div>
                 </div>
               </div>
             )}
 
             {/* Flat-tape banner — marks-only history (no prints, no range) is not a session read */}
-            {stats && stats.high === stats.low && stats.totalBuy + stats.totalSell === 0 && (
+            {!stored && stats && stats.high === stats.low && stats.totalBuy + stats.totalSell === 0 && (
               <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-1.5 text-[11px] text-amber-400" data-testid="text-flat-tape">
                 flat tape — these bars are quote marks only, no trades printed while tracking
                 {meta.lastTradeTime ? ` · last actual trade ${fmtTradeTime(meta.lastTradeTime)}` : ""}
@@ -308,7 +367,7 @@ export default function OdteContractChart({
             )}
 
             {/* Price pane — bigger */}
-            <div className="h-[280px] w-full rounded-md border border-border/30 bg-background/40 p-1">
+            <div className={`${embedded ? "h-[200px]" : "h-[280px]"} w-full rounded-md border border-border/30 bg-background/40 p-1`} data-word-budget="data">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={rows} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
                   <defs>
@@ -416,7 +475,7 @@ export default function OdteContractChart({
                 we swap in an empty-state hint so it doesn't look broken. */}
             <div className="h-[140px] w-full rounded-md border border-border/30 bg-background/40 p-1">
               <div className="flex items-center justify-between px-2 pt-1 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                <span>Volume · buy vs sell (last-print side)</span>
+                <span>Volume by side</span>
                 {stats && stats.totalBuy + stats.totalSell === 0 && meta.volume != null && meta.volume > 0 && (
                   <span className="text-[11px] text-amber-400/80 normal-case tracking-normal" data-testid="text-no-new-prints">
                     no new prints since tracking began · session total {meta.volume.toLocaleString()}
@@ -451,9 +510,9 @@ export default function OdteContractChart({
                     cursor={{ fill: "hsl(var(--muted))", opacity: 0.15 }}
                     formatter={(v: any, name: string) => {
                       const n = Math.abs(Number(v)).toLocaleString();
-                      if (name === "buyVol") return [n, "buy-side vol"];
-                      if (name === "sellVolNeg") return [n, "sell-side vol"];
-                      if (name === "otherVol") return [n, "other"];
+                      if (name === "buyVol") return [n, "at ask"];
+                      if (name === "sellVolNeg") return [n, "at bid"];
+                      if (name === "otherVol") return [n, "between"];
                       return [v, name];
                     }}
                   />
@@ -466,17 +525,17 @@ export default function OdteContractChart({
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground px-1">
-              <div className="flex items-center gap-3">
-                <LegendDot color="#38bdf8" label="close price" />
-                <LegendDot color="#10b981" label="buy-side vol" />
-                <LegendDot color="#ef4444" label="sell-side vol" />
-                <LegendDot color="hsl(var(--muted-foreground))" label="other" />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {!embedded && <LegendDot color="#38bdf8" label="close price" />}
+                <LegendDot color="#10b981" label="at ask" />
+                <LegendDot color="#ef4444" label="at bid" />
+                <LegendDot color="hsl(var(--muted-foreground))" label="between" />
               </div>
               <button
                 type="button"
                 onClick={() => setPane("details")}
-                className="flex items-center gap-0.5 font-mono hover:text-foreground"
-                data-testid="button-swipe-to-details"
+                className="flex min-h-[44px] items-center gap-0.5 font-mono hover:text-foreground lg:min-h-0"
+                data-testid={tid("button-swipe-to-details")}
               >
                 swipe for details <ChevronRight className="h-3 w-3" />
               </button>
@@ -485,9 +544,9 @@ export default function OdteContractChart({
         )}
           </div>
 
-          {/* ▶ Pane B: full details */}
-          <div className="w-full shrink-0 pl-1">
-            <DetailsPane meta={meta} stats={stats} barsCount={rows.length} bucketMs={bucketMs} onBack={() => setPane("chart")} />
+          {/* ▶ Pane B: full details (hidden from reading while the chart pane is shown) */}
+          <div className="w-full shrink-0 pl-1" style={{ visibility: pane === "details" ? "visible" : "hidden" }} aria-hidden={pane !== "details"}>
+            <DetailsPane meta={meta} stats={stats} barsCount={rows.length} bucketMs={bucketMs} onBack={() => setPane("chart")} tid={tid} stored={stored} />
           </div>
           </div>
         </div>
@@ -502,12 +561,16 @@ function DetailsPane({
   barsCount,
   bucketMs,
   onBack,
+  tid,
+  stored,
 }: {
   meta: SelectedMeta;
-  stats: { first: number; last: number; high: number; low: number; change: number; changePct: number; totalBuy: number; totalSell: number; dominance: number } | null;
+  stats: { first: number; last: number; high: number; low: number; change: number; changePct: number; totalBuy: number; totalSell: number; totalOther: number; dominance: number | null; sidedSteps: number } | null;
   barsCount: number;
   bucketMs: number;
   onBack: () => void;
+  tid: (x: string) => string;
+  stored: boolean;
 }) {
   const spread = meta.bid != null && meta.ask != null ? meta.ask - meta.bid : null;
   const spreadPct = spread != null && meta.mid ? (spread / meta.mid) * 100 : null;
@@ -521,8 +584,8 @@ function DetailsPane({
       <button
         type="button"
         onClick={onBack}
-        className="flex items-center gap-0.5 text-[11px] font-mono text-muted-foreground hover:text-foreground"
-        data-testid="button-swipe-to-chart"
+        className="flex min-h-[44px] items-center gap-0.5 text-[11px] font-mono text-muted-foreground hover:text-foreground lg:min-h-0"
+        data-testid={tid("button-swipe-to-chart")}
       >
         <ChevronLeft className="h-3 w-3" /> back to chart
       </button>
@@ -531,11 +594,11 @@ function DetailsPane({
         <DetailRow label="Strike" value={meta.strike.toFixed(0)} />
         <DetailRow label="Side" value={meta.side.toUpperCase()} tone={meta.side === "call" ? "up" : "down"} />
         <DetailRow label="Expiry" value={meta.expiry ?? "—"} />
-        <DetailRow label="Spot" value={`$${meta.spot.toFixed(2)}`} />
+        <DetailRow label="Spot" value={Number.isFinite(meta.spot) ? `$${meta.spot.toFixed(2)}` : "—"} />
         <DetailRow
           label="Moneyness"
-          value={`${itm ? "ITM" : "OTM"} ${Math.abs(moneyness).toFixed(1)}`}
-          tone={itm ? "up" : "down"}
+          value={Number.isFinite(moneyness) ? `${itm ? "ITM" : "OTM"} ${Math.abs(moneyness).toFixed(1)}` : "—"}
+          tone={Number.isFinite(moneyness) ? (itm ? "up" : "down") : undefined}
         />
         <DetailRow label="Dist ATM" value={meta.distance != null ? meta.distance.toFixed(1) : "—"} />
 
@@ -548,8 +611,8 @@ function DetailsPane({
           value={spread != null ? `$${spread.toFixed(2)}${spreadPct != null ? ` (${spreadPct.toFixed(1)}%)` : ""}` : "—"}
         />
         <DetailRow
-          label="Classif"
-          value={(meta.classification ?? "—").toUpperCase()}
+          label="Last trade side"
+          value={meta.classification ? SIDE_WORD[meta.classification] : "—"}
           tone={meta.classification === "buy" ? "up" : meta.classification === "sell" ? "down" : undefined}
         />
 
@@ -578,19 +641,20 @@ function DetailsPane({
               value={`${stats.change >= 0 ? "+" : ""}${stats.change.toFixed(2)} (${stats.changePct >= 0 ? "+" : ""}${stats.changePct.toFixed(1)}%)`}
               tone={stats.change >= 0 ? "up" : "down"}
             />
-            <DetailRow label="Buy-side vol" value={stats.totalBuy.toLocaleString()} tone="up" />
-            <DetailRow label="Sell-side vol" value={stats.totalSell.toLocaleString()} tone="down" />
+            <DetailRow label="At ask" value={stats.totalBuy.toLocaleString()} tone="up" />
+            <DetailRow label="At bid" value={stats.totalSell.toLocaleString()} tone="down" />
+            <DetailRow label="Between" value={stats.totalOther.toLocaleString()} />
             <DetailRow
-              label="Flow bias"
-              value={`${stats.dominance >= 0 ? "+" : ""}${stats.dominance.toFixed(0)}% ${stats.dominance >= 0 ? "BUY" : "SELL"}`}
-              tone={stats.dominance >= 0 ? "up" : "down"}
+              label="Ask minus bid"
+              value={stats.dominance == null ? "n/a" : `${stats.dominance >= 0 ? "+" : ""}${stats.dominance.toFixed(0)}% of sided (n=${stats.sidedSteps})`}
+              tone={stats.dominance == null ? undefined : stats.dominance >= 0 ? "up" : "down"}
             />
           </>
         )}
       </div>
 
       <div className="pt-1 text-[11px] font-mono text-muted-foreground">
-        {barsCount} bars · {(bucketMs / 60_000).toFixed(0)}m buckets · key {meta.key}
+        {barsCount} bars · {(bucketMs / 60_000).toFixed(0)}m buckets · {stored ? "stored five-minute record" : "live tracker"} · key {meta.key}
       </div>
     </div>
   );

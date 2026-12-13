@@ -10,6 +10,8 @@ import { openEvidenceLedger, type EvidenceLedger } from "./evidenceLedger";
 import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
 import { registerInsiderRoutes } from "./insiderRoute";
 import { registerLevelAlertRoutes } from "./levelAlertRoutes";
+import { registerNetPremiumRoutes } from "./netPremium";
+import { registerWatchlistRoutes } from "./watchlistStore";
 import { spyProjectionRoute } from "./spyProjection";
 import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
@@ -350,6 +352,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Level alerts with iPhone push (owner, 2026-12-12): the Alerts sheet's rules, alerts sent and held back, device
   // tokens and a test push; the loop that watches the Signals card's levels in the session. Behind the /api gate.
   registerLevelAlertRoutes(app);
+  // Net premium, Flow Tide and the Contract chart (HMDI-2): sums over the stored five-minute contract record only.
+  registerNetPremiumRoutes(app);
+  // The Chart tab's watchlist, saved on the server, with Schwab quotes per symbol (HMDI-2).
+  registerWatchlistRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──
   app.get("/api/layout/:tab", (req, res) => {
     try {

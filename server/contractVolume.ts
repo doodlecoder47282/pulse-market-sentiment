@@ -17,6 +17,8 @@ export const AFTER_CLOSE_MS = 30 * 60_000;
 const lastReadMs = new Map<string, number>();
 /** Sessions of history kept. */
 export const KEEP_DAYS = 10;
+/** When this process last recorded a fresh chain of `symbol` (epoch ms), or null: a read with no volume added stores no row. */
+export function lastRecordedReadMs(symbol: string): number | null { return lastReadMs.get(symbol) ?? null; }
 
 let ready = false;
 try {

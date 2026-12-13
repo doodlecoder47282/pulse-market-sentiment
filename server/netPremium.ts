@@ -1,0 +1,210 @@
+// Net premium, Flow Tide and the Contract chart for any stored contract (docs/HMDI_FRAMEWORK.md section 9).
+//
+// One source: the contract_vol_5m record (server/contractVolume.ts), read here and summed by shared/netPremium.ts
+// with the one side rule (shared/printSide.ts, also behind server/flow.ts classifyAggressor). No Schwab request
+// is made here: the record is filled by the chain reads the terminal already makes. The demo edition sums made-up
+// rows of the same shape (server/netPremiumSample.ts) and says sample.
+//
+//   GET /api/net-premium?symbol=SPY&range=1D|5D       one ticker
+//   GET /api/flow-tide?range=1D|5D                     the put/call recorder's set (server/flow.ts FLOW_TIDE_SYMBOLS)
+//   GET /api/net-premium/contracts?symbol=SPY          the stored contracts of the latest session, by premium
+//   GET /api/net-premium/contract?occ=...&bucketMs=    one stored contract's chart bars
+// Every query is parameterized; symbols and contract names are checked before any read.
+
+import type { Express } from "express";
+import { sqlite } from "./storage";
+import { editionFromEnv } from "../shared/edition";
+import { etDate, isRegularSessionOpen } from "./exchangeCalendar";
+import { etTime } from "../shared/etTime";
+import { tickerSpelling } from "../shared/tickerFlow";
+import {
+  contractBars, premiumRollup, RANGE_SESSIONS, SESSIONS_KEPT, TIDE_MAX_DTE, withinDte,
+  type NetPremiumResponse, type PremiumFreshness, type PremiumRange, type PremiumRow, type PremiumState, type StoredChartResponse, type StoredContract, type StoredContractsResponse,
+} from "../shared/netPremium";
+import { lastRecordedReadMs } from "./contractVolume";
+import { FLOW_TIDE_SYMBOLS } from "./flow";
+import { sampleRows } from "./netPremiumSample";
+
+/** A read older than this in the session is stale: the put/call recorder reads its set every 10 minutes. */
+export const LIVE_MAX_AGE_MS = 15 * 60_000;
+const SYMBOL_RE = /^\$?[A-Z][A-Z0-9./]{0,9}$/;
+const OCC_RE = /^[A-Z]{1,6}\d{6}[CP]\d{8}$/;
+
+
+
+/** "SPY", "spx", "^GSPC" to the stored spelling ("SPY", "$SPX"); null when it is not a ticker. */
+export function storedSymbol(raw: unknown): string | null {
+  const s = tickerSpelling(String(raw ?? ""));
+  return s && SYMBOL_RE.test(s) ? s : null;
+}
+
+const isDemo = () => editionFromEnv() === "demo";
+
+function readRows(symbols: readonly string[], sessions: number, maxDte: number | null): { rows: PremiumRow[]; held: string[] } {
+  if (!symbols.length) return { rows: [], held: [] };
+  const marks = symbols.map(() => "?").join(",");
+  const held = (sqlite.prepare(`SELECT DISTINCT day FROM contract_vol_5m WHERE symbol IN (${marks}) ORDER BY day DESC LIMIT ?`)
+    .all(...symbols, SESSIONS_KEPT) as Array<{ day: string }>).map((r) => r.day);
+  const days = held.slice(0, sessions);
+  if (!days.length) return { rows: [], held };
+  const dmarks = days.map(() => "?").join(",");
+  // The expiry window is applied again by withinDte (the rule's one home); this only keeps the read small.
+  const dte = maxDte != null ? ` AND expiry >= day AND expiry <= date(day, '+' || ? || ' days')` : "";
+  const rows = sqlite.prepare(
+    `SELECT day, occ, step, symbol, expiry, strike, side, vol, baseline, prem, last, bid, ask FROM contract_vol_5m WHERE symbol IN (${marks}) AND day IN (${dmarks})${dte}`,
+  ).all(...symbols, ...days, ...(maxDte != null ? [maxDte] : [])) as PremiumRow[];
+  return { rows: maxDte != null ? withinDte(rows, maxDte) : rows, held };
+}
+
+function freshnessOf(latestDay: string | null, lastReadMs: number | null, nowMs: number): PremiumFreshness | null {
+  if (!latestDay) return null;
+  if (!isRegularSessionOpen(nowMs)) return "closed";
+  if (latestDay !== etDate(nowMs)) return "earlier_session";
+  return lastReadMs != null && nowMs - lastReadMs <= LIVE_MAX_AGE_MS ? "live" : "stale";
+}
+
+function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly string[], range: PremiumRange, nowMs: number): NetPremiumResponse {
+  const maxDte = kind === "tide" ? TIDE_MAX_DTE : null;
+  const priceSymbol = kind === "tide" ? "SPY" : symbol!;
+  const base = { kind, symbol, symbols: [...symbols], range, asOfMs: nowMs, maxDte, priceSymbol };
+  let rows: PremiumRow[], held: string[];
+  const sample = isDemo();
+  if (sample) {
+    rows = symbols.flatMap((s) => sampleRows(s, nowMs, RANGE_SESSIONS[range]));
+    if (maxDte != null) rows = withinDte(rows, maxDte);
+    held = [...new Set(rows.map((r) => r.day))].sort().reverse();
+  } else {
+    ({ rows, held } = readRows(symbols, RANGE_SESSIONS[range], maxDte));
+  }
+  if (!rows.length) {
+    return { ...base, state: "not_read", freshness: null, sample, lastReadMs: null, rollup: null, missing: kind === "tide" ? [...symbols] : [],
+      reason: kind === "tide"
+        ? "no contract record for any ticker of the set in the last ten sessions: their chains were not read"
+        : `no contract record for ${symbol} in the last ten sessions: its option chain was not read while the market was open` };
+  }
+  const rollup = premiumRollup(rows, range);
+  rollup.sessionsAvailable = sample ? rollup.sessionsAvailable : held.length;
+  const latest = rollup.sessions[rollup.sessions.length - 1];
+  const latestDay = latest?.day ?? null;
+  let lastReadMs: number | null = latest?.lastStepMs ?? null;
+  if (!sample) for (const s of symbols) { const m = lastRecordedReadMs(s); if (m != null && etDate(m) === latestDay && (lastReadMs == null || m > lastReadMs)) lastReadMs = m; }
+  const inLatest = new Set(rows.filter((r) => r.day === latestDay).map((r) => r.symbol));
+  const missing = kind === "tide" ? symbols.filter((s) => !inLatest.has(s)) : [];
+  const state: PremiumState = rollup.steps > 0 ? "ok" : "none";
+  return { ...base, state, freshness: freshnessOf(latestDay, lastReadMs, nowMs), sample, lastReadMs, rollup, missing,
+    reason: state === "none" ? "contracts were recorded, but no volume was added after their first read" : null };
+}
+
+// Replies are kept briefly: in the session the record grows every few minutes; outside it, it does not change.
+const cache = new Map<string, { at: number; data: NetPremiumResponse }>();
+const CACHE_MAX = 200;
+function cached(key: string, nowMs: number, make: () => NetPremiumResponse): NetPremiumResponse {
+  const ttl = isRegularSessionOpen(nowMs) ? 30_000 : 5 * 60_000;
+  const hit = cache.get(key);
+  if (hit && nowMs - hit.at < ttl) return hit.data;
+  const data = make();
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+  cache.set(key, { at: nowMs, data });
+  return data;
+}
+
+export function netPremium(symbol: string, range: PremiumRange, nowMs = Date.now()): NetPremiumResponse {
+  return cached(`t|${symbol}|${range}`, nowMs, () => build("ticker", symbol, [symbol], range, nowMs));
+}
+
+export function flowTide(range: PremiumRange, nowMs = Date.now()): NetPremiumResponse {
+  return cached(`tide|${range}`, nowMs, () => build("tide", null, FLOW_TIDE_SYMBOLS, range, nowMs));
+}
+
+
+/** The stored contracts of `symbol` in the latest session it has, busiest first by premium (at most `limit`). */
+export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40): StoredContractsResponse {
+  const pick = (day: string | null, list: StoredContract[], total: number, sample: boolean): StoredContractsResponse =>
+    ({ symbol, day, state: day ? "ok" : "not_read", sample, contracts: list.slice(0, limit), total, reason: day ? null : `no contract record for ${symbol} in the last ten sessions` });
+  if (isDemo()) {
+    const rows = sampleRows(symbol, nowMs, 1);
+    const day = rows[0]?.day ?? null;
+    const by = new Map<string, StoredContract>();
+    for (const r of rows) {
+      const c = by.get(r.occ) ?? { occ: r.occ, expiry: r.expiry, strike: r.strike, side: r.side, volume: 0, baseline: 0, premium: 0, lastStepMs: 0 };
+      c.volume += r.vol; c.baseline += r.baseline; c.premium += r.prem; c.lastStepMs = Math.max(c.lastStepMs, r.step);
+      by.set(r.occ, c);
+    }
+    const list = [...by.values()].sort((a, b) => b.premium - a.premium || a.occ.localeCompare(b.occ));
+    return pick(day, list, list.length, true);
+  }
+  const day = (sqlite.prepare(`SELECT MAX(day) AS d FROM contract_vol_5m WHERE symbol = ?`).get(symbol) as { d: string | null } | undefined)?.d ?? null;
+  if (!day) return pick(null, [], 0, false);
+  const list = sqlite.prepare(
+    `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
+     FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`,
+  ).all(day, symbol, limit) as StoredContract[];
+  const total = (sqlite.prepare(`SELECT COUNT(DISTINCT occ) AS n FROM contract_vol_5m WHERE day = ? AND symbol = ?`).get(day, symbol) as { n: number }).n;
+  return pick(day, list, total, false);
+}
+
+
+/** One stored contract's bars for its latest session (or `day`), `bucketMs` a multiple of five minutes. */
+export function storedContractChart(occ: string, bucketMs: number, day: string | null, nowMs = Date.now()): StoredChartResponse {
+  let rows: Array<PremiumRow & { oi: number | null }>;
+  const sample = isDemo();
+  if (sample) {
+    const root = occ.replace(/\d{6}[CP]\d{8}$/, "");
+    const sym = root === "SPXW" || root === "SPX" ? "$SPX" : root;
+    const all = sampleRows(sym, nowMs, 5).filter((r) => r.occ === occ);
+    const d = day ?? all.reduce<string | null>((x, r) => (x == null || r.day > x ? r.day : x), null);
+    rows = all.filter((r) => r.day === d) as typeof rows;
+  } else {
+    const d = day ?? ((sqlite.prepare(`SELECT MAX(day) AS d FROM contract_vol_5m WHERE occ = ?`).get(occ) as { d: string | null } | undefined)?.d ?? null);
+    rows = d ? sqlite.prepare(`SELECT day, occ, step, symbol, expiry, strike, side, vol, baseline, prem, last, bid, ask, oi FROM contract_vol_5m WHERE occ = ? AND day = ? ORDER BY step`).all(occ, d) as typeof rows : [];
+  }
+  const b = contractBars(rows, bucketMs, (ms) => etTime(ms));
+  const lastRow = rows[rows.length - 1];
+  const lastWith = <K extends "last" | "bid" | "ask" | "oi">(k: K) => { for (let i = rows.length - 1; i >= 0; i--) if (rows[i][k] != null) return rows[i][k] as number; return null; };
+  return {
+    key: occ, occ, symbol: lastRow?.symbol ?? null, expiry: lastRow?.expiry ?? null, strike: lastRow?.strike ?? null, side: lastRow?.side ?? null,
+    day: lastRow?.day ?? day ?? null, bucketMs, bars: b.bars, firstTs: rows[0]?.step ?? null, lastTs: lastRow?.step ?? null,
+    state: !rows.length ? "not_read" : b.steps > 0 ? "ok" : "none", sample, source: "stored",
+    baseline: b.baseline, premium: b.premium, atAsk: b.atAsk, atBid: b.atBid, between: b.between, noQuote: b.noQuote, steps: b.steps,
+    last: lastWith("last"), bid: lastWith("bid"), ask: lastWith("ask"), oi: lastWith("oi"),
+    reason: !rows.length ? `no record for ${occ} in the last ten sessions` : b.steps > 0 ? null : "recorded, but no volume added after its first read",
+  };
+}
+
+const rangeOf = (v: unknown): PremiumRange | null => (v == null || v === "" ? "1D" : v === "1D" || v === "5D" ? v : null);
+
+export function registerNetPremiumRoutes(app: Express): void {
+  app.get("/api/net-premium", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const symbol = storedSymbol(req.query.symbol);
+    const range = rangeOf(req.query.range);
+    if (!symbol) return res.status(400).json({ error: "bad_symbol", message: "symbol must be a ticker such as SPY or SPX" });
+    if (!range) return res.status(400).json({ error: "bad_range", message: "range must be 1D or 5D" });
+    try { res.json(netPremium(symbol, range)); }
+    catch (e: any) { res.status(500).json({ error: "net_premium_failed", message: String(e?.message ?? e).slice(0, 200) }); }
+  });
+  app.get("/api/flow-tide", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const range = rangeOf(req.query.range);
+    if (!range) return res.status(400).json({ error: "bad_range", message: "range must be 1D or 5D" });
+    try { res.json(flowTide(range)); }
+    catch (e: any) { res.status(500).json({ error: "flow_tide_failed", message: String(e?.message ?? e).slice(0, 200) }); }
+  });
+  app.get("/api/net-premium/contracts", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const symbol = storedSymbol(req.query.symbol);
+    if (!symbol) return res.status(400).json({ error: "bad_symbol", message: "symbol must be a ticker such as SPY or SPX" });
+    try { res.json(storedContracts(symbol)); }
+    catch (e: any) { res.status(500).json({ error: "stored_contracts_failed", message: String(e?.message ?? e).slice(0, 200) }); }
+  });
+  app.get("/api/net-premium/contract", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const occ = String(req.query.occ ?? "").replace(/\s+/g, "").toUpperCase();
+    if (!OCC_RE.test(occ)) return res.status(400).json({ error: "bad_contract", message: "occ must be an option symbol such as SPY261218C00685000" });
+    const day = typeof req.query.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.day) ? req.query.day : null;
+    const raw = Number(req.query.bucketMs);
+    const bucketMs = [5, 15, 30].map((m) => m * 60_000).includes(raw) ? raw : 5 * 60_000;
+    try { res.json(storedContractChart(occ, bucketMs, day)); }
+    catch (e: any) { res.status(500).json({ error: "contract_chart_failed", message: String(e?.message ?? e).slice(0, 200) }); }
+  });
+}
