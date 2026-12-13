@@ -3,7 +3,7 @@
 // Pure helpers for FINRA's free off-exchange data (server/finraOffExchange.ts): the daily Reg SHO file parser, the
 // weekly OTC Transparency summary, and the "no key, nothing called" view. No imports beyond types, so the tests run
 // them without a database or the network.
-import type { DarkWeekly } from "../shared/activeFlow";
+import { finraSymbol, type DarkWeekly } from "../shared/activeFlow";
 
 export interface FinraRow { symbol: string; shortVol: number; shortExemptVol: number; totalVol: number; market: string }
 
@@ -23,7 +23,7 @@ export function parseFinraDaily(text: string): { day: string | null; rows: Finra
     const tot = Number(f[iTot]);
     if (!/^[A-Z0-9.\-/]{1,12}$/.test(sym) || !Number.isFinite(tot) || tot < 0) continue;
     if (iDate >= 0 && !day) { const m = /^(\d{4})(\d{2})(\d{2})$/.exec((f[iDate] ?? "").trim()); if (m) day = `${m[1]}-${m[2]}-${m[3]}`; }
-    rows.push({ symbol: sym, shortVol: Number(f[iShort]) || 0, shortExemptVol: iEx >= 0 ? Number(f[iEx]) || 0 : 0, totalVol: Math.round(tot), market: iMkt >= 0 ? (f[iMkt] ?? "").trim() : "" });
+    rows.push({ symbol: finraSymbol(sym), shortVol: Number(f[iShort]) || 0, shortExemptVol: iEx >= 0 ? Number(f[iEx]) || 0 : 0, totalVol: Math.round(tot), market: iMkt >= 0 ? (f[iMkt] ?? "").trim() : "" });
   }
   return { day, rows };
 }

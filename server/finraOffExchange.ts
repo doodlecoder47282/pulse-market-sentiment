@@ -17,7 +17,9 @@
 // Off in the demo edition (the sample builds its own; server/activeFlowSample.ts).
 import { sqlite } from "./storage";
 import { etDate, isTradingDay, prevTradingDay } from "./exchangeCalendar";
-import { expectedFinraDay, DARK_WINDOW_DAYS, type DarkWeekly } from "../shared/activeFlow";
+import { expectedFinraDay, finraSymbol, DARK_WINDOW_DAYS, type DarkWeekly } from "../shared/activeFlow";
+import { readCapped, type FetchReply } from "./secEdgar";
+import { fullDate } from "../shared/fullDate";
 import { parseFinraDaily, weeklyFromRows, weeklyNotConnected } from "./finraParse";
 export { parseFinraDaily, weeklyFromRows, weeklyNotConnected };
 
@@ -36,6 +38,7 @@ try {
       total_vol INTEGER NOT NULL,
       PRIMARY KEY (day, symbol)
     );
+    CREATE INDEX IF NOT EXISTS idx_finra_offex_symbol_day ON finra_offex_daily(symbol, day);
     CREATE TABLE IF NOT EXISTS finra_files (
       day TEXT PRIMARY KEY,
       status TEXT NOT NULL,       -- 'ok' | 'missing' (404: not posted, or no file that day) | 'error'
@@ -49,7 +52,13 @@ try {
   console.warn("[finra] init failed:", (e as Error).message);
 }
 
-type Fetch = (url: string, init?: any) => Promise<{ ok: boolean; status: number; text: () => Promise<string>; json?: () => Promise<any> }>;
+type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<FetchReply>;
+/** Every FINRA request stops after this long (the abort lands in the caller's catch, so the pass and the weekly read end). */
+export const FETCH_TIMEOUT_MS = 30_000;
+/** Reply size caps: a daily file is a few hundred kilobytes; the weekly reply and the token are small. */
+export const DAILY_MAX_BYTES = 16 * 1024 * 1024;
+export const WEEKLY_MAX_BYTES = 2 * 1024 * 1024;
+export const TOKEN_MAX_BYTES = 64 * 1024;
 let lastError: string | null = null;
 
 /** The trading days of the window, newest first, up to the file that should be posted by now. */
@@ -65,22 +74,22 @@ export function windowDays(nowMs: number): string[] {
 export async function readDay(day: string, fetchFn: Fetch = fetch as unknown as Fetch, nowMs: number = Date.now()): Promise<"ok" | "missing" | "error"> {
   if (!ready) return "error";
   try {
-    const r = await fetchFn(FINRA_DAILY_URL(day), { headers: { "User-Agent": USER_AGENT } });
+    const r = await fetchFn(FINRA_DAILY_URL(day), { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (r.status === 404 || r.status === 403) {
       sqlite.prepare(`INSERT INTO finra_files (day, status, rows, read_ms, note) VALUES (?, 'missing', 0, ?, ?) ON CONFLICT(day) DO UPDATE SET status='missing', read_ms=excluded.read_ms, note=excluded.note`).run(day, nowMs, `HTTP ${r.status}`);
       return "missing";
     }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const { rows } = parseFinraDaily(await r.text());
+    const { rows } = parseFinraDaily(await readCapped(r, DAILY_MAX_BYTES, "cdn.finra.org"));
     if (!rows.length) throw new Error("file had no rows");
     const ins = sqlite.prepare(`INSERT INTO finra_offex_daily (day, symbol, short_vol, short_exempt_vol, total_vol) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(day, symbol) DO UPDATE SET short_vol = excluded.short_vol, short_exempt_vol = excluded.short_exempt_vol, total_vol = excluded.total_vol`);
-    sqlite.transaction(() => { for (const x of rows) ins.run(day, x.symbol, Math.round(x.shortVol), Math.round(x.shortExemptVol), x.totalVol); })();
+    sqlite.transaction(() => { for (const x of rows) ins.run(day, finraSymbol(x.symbol), Math.round(x.shortVol), Math.round(x.shortExemptVol), x.totalVol); })();
     sqlite.prepare(`INSERT INTO finra_files (day, status, rows, read_ms, note) VALUES (?, 'ok', ?, ?, NULL) ON CONFLICT(day) DO UPDATE SET status='ok', rows=excluded.rows, read_ms=excluded.read_ms, note=NULL`).run(day, rows.length, nowMs);
     lastError = null;
     return "ok";
   } catch (e) {
-    lastError = `FINRA daily file for ${day}: ${(e as Error).message}`.slice(0, 200);
+    lastError = `FINRA daily file for ${fullDate(day)}: ${(e as Error).message}`.replace(/\s+/g, " ").slice(0, 160);
     try { sqlite.prepare(`INSERT INTO finra_files (day, status, rows, read_ms, note) VALUES (?, 'error', 0, ?, ?) ON CONFLICT(day) DO UPDATE SET status='error', read_ms=excluded.read_ms, note=excluded.note`).run(day, nowMs, lastError); } catch { /* noted in memory */ }
     return "error";
   }
@@ -123,7 +132,7 @@ export function offExchangeFor(symbol: string, nowMs: number = Date.now()): OffE
   try {
     const days = windowDays(nowMs);
     const from = days[days.length - 1] ?? etDate(nowMs);
-    const rows = sqlite.prepare(`SELECT day, total_vol AS totalVol FROM finra_offex_daily WHERE symbol = ? AND day >= ? ORDER BY day ASC`).all(symbol, from) as Array<{ day: string; totalVol: number }>;
+    const rows = sqlite.prepare(`SELECT day, total_vol AS totalVol FROM finra_offex_daily WHERE symbol = ? AND day >= ? ORDER BY day ASC`).all(finraSymbol(symbol), from) as Array<{ day: string; totalVol: number }>;
     const files = sqlite.prepare(`SELECT day FROM finra_files WHERE status = 'ok' AND day >= ? ORDER BY day DESC`).all(from) as Array<{ day: string }>;
     return { days: rows, through: files[0]?.day ?? null, filesOk: files.length, lastError };
   } catch (e) {
@@ -139,10 +148,10 @@ async function finraToken(fetchFn: Fetch, nowMs: number): Promise<string> {
   if (token && nowMs < token.until) return token.value;
   const id = process.env.FINRA_API_CLIENT_ID ?? "", secret = process.env.FINRA_API_CLIENT_SECRET ?? "";
   const r = await fetchFn("https://ews.fip.finra.org/fip/rest/ews/oauth2/access_token?grant_type=client_credentials", {
-    method: "POST", headers: { Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}` },
+    method: "POST", headers: { Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}` }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!r.ok) throw new Error(`FINRA sign-in answered HTTP ${r.status}`);
-  const j = JSON.parse(await r.text());
+  const j = JSON.parse(await readCapped(r, TOKEN_MAX_BYTES, "ews.fip.finra.org"));
   if (!j?.access_token) throw new Error("FINRA sign-in gave no token");
   token = { value: String(j.access_token), until: nowMs + Math.max(60, Number(j.expires_in) || 3600) * 1000 - 60_000 };
   return token.value;
@@ -161,12 +170,13 @@ async function readWeekly(symbol: string, fetchFn: Fetch, nowMs: number): Promis
         method: "POST",
         headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ limit: 12, sortFields: ["-weekStartDate"], compareFilters: [
-          { compareType: "EQUAL", fieldName: "issueSymbolIdentifier", fieldValue: symbol },
+          { compareType: "EQUAL", fieldName: "issueSymbolIdentifier", fieldValue: finraSymbol(symbol) },
           { compareType: "EQUAL", fieldName: "summaryTypeCode", fieldValue: code },
         ] }),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       if (!r.ok) throw new Error(`FINRA weekly answered HTTP ${r.status}`);
-      const body = await r.text();
+      const body = await readCapped(r, WEEKLY_MAX_BYTES, "api.finra.org");
       const j = body.trim() ? JSON.parse(body) : [];
       if (Array.isArray(j)) rows.push(...j);
     }

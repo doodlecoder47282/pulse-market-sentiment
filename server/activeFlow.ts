@@ -22,6 +22,9 @@ import { coverage } from "../shared/scanCoverage";
 const SYMBOL_RE = /^[A-Z0-9.$^\/-]{1,15}$/;
 export const whaleSymbol = (s: string) => s.replace(/^[$^]/, "").toUpperCase();
 
+/** A raw error for Details only: one line, capped. The face shows a short class. */
+const detailOf = (e: unknown) => String((e as Error)?.message ?? e).replace(/\s+/g, " ").slice(0, 160);
+
 const held = new Map<string, { at: number; r: ActiveFlowResponse }>();
 const HOLD_MS = 20_000;
 
@@ -44,11 +47,11 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
       const c = coverage(snap.scan, snap.running, nowMs);
       whales.scanner = c.state === "fresh" ? "reading" : c.state === "closed" ? "market closed, not reading" : c.state === "not_running" ? "not running" : c.state === "partial" ? "partly reading (some tickers failed)" : c.state === "failed" ? "its last reads failed" : c.state === "stale" ? "no read in the last few minutes" : null;
     } catch { /* the scanner's state is optional */ }
-    if (!universe.has(symbol)) { whales.state = "not_scanned"; whales.reason = `${symbol} is not on the whale scan list (${[...universe].join(", ")})`; }
+    if (!universe.has(symbol)) { whales.state = "not_scanned"; whales.reason = "not on the whale scan list"; whales.detail = `The whale scan list: ${[...universe].join(", ")}.`; }
     else {
       const { getWhaleAlertHistoryOrNull } = await import("./whalePersistence");
       const hist = getWhaleAlertHistoryOrNull({ days: WINDOW_DAYS, symbol, limit: 300 });
-      if (hist == null) { whales.state = "not_read"; whales.reason = "the whale alert history could not be read from the database"; }
+      if (hist == null) { whales.state = "not_read"; whales.reason = "database read failed"; whales.detail = "the whale alert history could not be read from the database"; }
       else {
         whales.alerts = hist.map((h): RawAlert => ({ id: h.id, occ: h.occ, type: h.type, strike: h.strike, expiration: h.expiration, detectedAt: h.detectedAt, premium: h.premium, tag: h.tag, reason: h.reason }));
         const { getFollowSnapshot } = await import("./whaleFollowThrough");
@@ -62,23 +65,23 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
       }
     }
   } catch (e) {
-    whales.state = "not_read"; whales.reason = `the whale record could not be read (${String((e as Error)?.message ?? e).slice(0, 120)})`;
+    whales.state = "not_read"; whales.reason = "read failed"; whales.detail = detailOf(e);
   }
 
   // ── Spreads ──
-  const spreads: AssembleInput["spreads"] = { state: "ok", reason: null, stepsRead: 0, steps: [], oiNext: new Map() };
+  const spreads: AssembleInput["spreads"] = { state: "ok", reason: null, stepsRead: 0, steps: [], posted: new Map() };
   try {
-    const { spreadStepsFor, oiNextFor } = await import("./contractVolume");
+    const { spreadStepsFor, postedOiFor } = await import("./contractVolume");
     const from = new Date(Date.parse(`${today}T12:00:00Z`) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
     const names = isIndex ? [`$${symbol}`, symbol] : [symbol];
     for (const n of names) {
       const r = spreadStepsFor(n, from, today, SPREAD_MIN_CONTRACTS);
-      if (!r) { spreads.state = "not_read"; spreads.reason = "the chain-read record could not be read from the database"; break; }
+      if (!r) { spreads.state = "not_read"; spreads.reason = "database read failed"; spreads.detail = "the chain-read record could not be read from the database"; break; }
       spreads.stepsRead += r.stepsRead; spreads.steps.push(...r.steps);
     }
-    if (spreads.state === "ok") spreads.oiNext = oiNextFor(spreads.steps.map((s) => s.occ));
+    if (spreads.state === "ok") spreads.posted = postedOiFor(spreads.steps.map((s) => s.occ));
   } catch (e) {
-    spreads.state = "not_read"; spreads.reason = `the chain-read record could not be read (${String((e as Error)?.message ?? e).slice(0, 120)})`;
+    spreads.state = "not_read"; spreads.reason = "read failed"; spreads.detail = detailOf(e);
   }
 
   // ── Dark pool ──
@@ -86,14 +89,15 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
   const { weeklyFor, offExchangeFor } = await import("./finraOffExchange");
   const dark: AssembleInput["dark"] = { applicable: !isIndex, expected, offEx: null, bars: null, weekly: isIndex ? { state: "not_read", reason: "an index has no share volume", weekOf: null, atsShares: null, otcShares: null, atsShare: null, tier: null } : weeklyFor(symbol, nowMs) };
   if (!isIndex) {
+    // FINRA writes class shares with its own separator; both sides are compared with a dot (shared/activeFlow.ts finraSymbol).
     dark.offEx = offExchangeFor(symbol, nowMs);
     if (dark.offEx && dark.offEx.days.length) {
       try {
         const { getPriceHistory } = await import("./schwab");
         const h = await getPriceHistory(symbol, "month", 2, "daily", 1);
         if (h.candles?.length) dark.bars = h.candles.map((c) => ({ day: etDate(c.datetime + 12 * 3600_000), high: c.high, low: c.low, close: c.close, volume: Number.isFinite(c.volume) ? c.volume : null }));
-        else dark.barsReason = (h as any).reason ?? h.dataState ?? "no bars";
-      } catch (e) { dark.barsReason = String((e as Error)?.message ?? e).slice(0, 120); }
+        else dark.barsReason = detailOf((h as any).reason ?? h.dataState ?? "no bars");
+      } catch (e) { dark.barsReason = detailOf(e); }
     }
   }
 

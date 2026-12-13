@@ -1743,7 +1743,7 @@ if (PARTS.has("F")) try {
       const t = r.copy.text || "";
       const body = t.split("\n").filter((l) => !/calls no AI, places no orders/.test(l)).join("\n");
       const bad = body.split("\n").filter((l) => FLOW_BANNED.test(l));
-      const okC = /## Active flow · latest whale alerts · SPY/.test(t) && /## Active flow · whales still open · SPY/.test(t) && /## Active flow · inferred spreads still open · SPY/.test(t) && /## Active flow · dark pool levels \(inferred\) · SPY/.test(t)
+      const okC = /## Active flow · latest whale alerts · SPY/.test(t) && /## Active flow · whales still open · SPY/.test(t) && /## Active flow · inferred spreads still open · SPY/.test(t) && /## Active flow · dark pool levels \(inferred from off-exchange volume\) · SPY/.test(t)
         && /Whale: /.test(t) && /Spread: .*inferred spread/.test(t) && /Inferred, not trade prints/.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
       console.log(`${okC ? "PASS" : "FAIL"} chart active flow Copy for AI at ${vp.width}px: ${t.length} characters, copied by ${r.copy.path ?? "nothing"}, lines with a word the house rule keeps out ${JSON.stringify(bad.slice(0, 3))}`);
       if (!okC) failed = true;

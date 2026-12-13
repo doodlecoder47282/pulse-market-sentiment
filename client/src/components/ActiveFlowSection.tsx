@@ -10,12 +10,13 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card } from "@/components/ui/card";
 import CardDetails from "@/components/CardDetails";
-import { readAtChip, readAtText } from "@shared/signalsCompact";
+import { readAtChip } from "@shared/signalsCompact";
 import { fullDate } from "@shared/fullDate";
 import {
   ageText, alertLine, compactNum, compactUsd, darkStateChip, detailLines, expiryParts, headerLine, leftCell, legText, markCell,
-  oiCell, pnlCell, price2, RULE_LINES, sideText, spreadKindText, spreadLabel, spreadLine, spreadOiText, spreadStateLine, strikeLabel,
-  weeklyChip, whaleLine, whaleStateLine, whalesCardChips, whenText, DARK_LEVELS, DARK_WINDOW_DAYS, FACE_ROWS, LEGEND_FACE, WHALE_LEGEND_FACE,
+  oiCell, pnlCell, price2, ruleLine, sideText, spreadKindText, spreadLabel, spreadLine, spreadOiText, spreadOnFace, spreadStateLine, strikeLabel,
+  darkStateText, weeklyChip, whaleLine, whaleStateLine, whalesCardChips, whenText, DARK_AI_TITLE, DARK_FACE_NOTE, DARK_LEVELS, DARK_WINDOW_DAYS,
+  FACE_ROWS, LEGEND_FACE, WHALE_LEGEND_FACE,
   type ActiveFlowResponse, type AlertRow, type OptType, type SpreadRow, type WhaleRow,
 } from "@shared/activeFlow";
 
@@ -129,7 +130,7 @@ function SpreadRows({ rows }: { rows: SpreadRow[] }) {
   return (
     <>
       {rows.map((s) => (
-        <tr key={`${s.lower.occ}|${s.upper.occ}|${s.minuteMs}`} className="border-t border-border/30 align-top" data-testid="flow-spread-row" data-kind={s.kind}>
+        <tr key={`${s.lower.occ}|${s.upper.occ}|${s.tradeMs}`} className="border-t border-border/30 align-top" data-testid="flow-spread-row" data-kind={s.kind}>
           <td className={`${TD} ${STICKY}`} data-col="strike">
             <div className={`bc-poster text-[1.2rem] leading-none ${typeInk(s.type)}`} data-testid="flow-strike">{spreadLabel(s)}</div>
             <div className="mt-1 text-[11px] text-muted-foreground" data-testid="flow-spread-legs">{legText(s.lower, s.type)}</div>
@@ -138,8 +139,8 @@ function SpreadRows({ rows }: { rows: SpreadRow[] }) {
           <ExpiryCell iso={s.expiry} />
           <td className={`${TD} ${NUM}`}>{compactNum(s.size)}</td>
           <td className={`${TD} ${NUM}`}>{s.net != null ? `${price2(Math.abs(s.net))} ${s.kind}` : "n/a"}</td>
-          <td className={`${TD} text-[12px] text-muted-foreground`}>{spreadOiText(s)}</td>
-          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(s.minuteMs)}</div><div className="text-[11px] text-muted-foreground">{spreadKindText(s)}</div></td>
+          <td className={`${TD} text-[12px] ${s.oiState === "pending" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{spreadOiText(s)}</td>
+          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(s.tradeMs)}</div><div className="text-[11px] text-muted-foreground">{spreadKindText(s)}</div></td>
         </tr>
       ))}
     </>
@@ -151,14 +152,15 @@ const SPREAD_HEADS = ["Spread", "Exp", "Size", "Net", "OI", "Time"];
 export function activeFlowView(symbol: string, data: ActiveFlowResponse | undefined, error: unknown, loading: boolean): ActiveFlowResponse | null {
   if (data) return data;
   if (loading) return null;
-  const msg = error ? String((error as Error)?.message ?? error).replace(/\s+/g, " ").slice(0, 120) : "no reply";
-  const reason = `the request to this server failed (${msg})`;
+  // The face says only "request failed"; the raw message, one line and capped, is in Details.
+  const detail = error ? `the request to this server failed: ${String((error as Error)?.message ?? error).replace(/\s+/g, " ").slice(0, 160)}` : "no reply from this server";
+  const reason = "request failed";
   const weekly = { state: "not_read" as const, reason, weekOf: null, atsShares: null, otcShares: null, atsShare: null, tier: null };
   return {
     symbol, readAtMs: Date.now(), sessionOpen: false, windowDays: 7,
-    whales: { state: "not_read", reason, gate: null, alerts: [], rows: [], scanner: null },
-    spreads: { state: "not_read", reason, rows: [], stepsRead: 0 },
-    darkPool: { state: "not_read", reason, levels: [], through: null, expected: null, daysUsed: 0, windowDays: DARK_WINDOW_DAYS, lastShare: null, weekly },
+    whales: { state: "not_read", reason, detail, gate: null, alerts: [], rows: [], scanner: null },
+    spreads: { state: "not_read", reason, detail, rows: [], stepsRead: 0 },
+    darkPool: { state: "not_read", reason, detail, levels: [], through: null, expected: null, daysUsed: 0, windowDays: DARK_WINDOW_DAYS, lastShare: null, weekly },
   };
 }
 
@@ -176,9 +178,11 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const nowMs = r.readAtMs;
   const lines = detailLines(r);
   const at = readAtChip(r.readAtMs);
-  const atText = readAtText(r.readAtMs);
   const ws = whaleStateLine(r);
-  const alerts = r.whales.alerts, whales = r.whales.rows, spreads = r.spreads.rows;
+  const alerts = r.whales.alerts, whales = r.whales.rows;
+  // Spreads still open: both legs' open interest rose, or the next session has not posted yet. The rest are in Details.
+  const spreads = r.spreads.rows.filter(spreadOnFace);
+  const fullAt = `${whenText(r.readAtMs)} (when the flow record was read)`;
   const wChips = whalesCardChips(r);
   const spreadText = spreadStateLine(r);
   const d = r.darkPool;
@@ -217,7 +221,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           ai={{
             title: `Active flow · latest whale alerts · ${r.symbol}`, order: 40,
             read: ws.text ?? `${alerts.length} whale alert${alerts.length === 1 ? "" : "s"} on ${r.symbol} in the last ${r.windowDays} days`,
-            readAt: atText ? `${atText} (when the flow record was read)` : null,
+            readAt: fullAt,
             states: [r.sample ? "sample data" : null, r.whales.state !== "ok" ? ws.chip : null].filter((x): x is string => !!x),
             figures: alerts.length ? [{ label: "Alerts in the window", value: String(alerts.length), n: alerts.length }] : [],
           }}
@@ -252,10 +256,10 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           ai={{
             title: `Active flow · whales still open · ${r.symbol}`, order: 41,
             read: r.whales.state !== "ok" ? ws.text : `${whales.filter((w) => w.status === "open").length} open, ${whales.filter((w) => w.status === "pending").length} with open interest pending, ${whales.filter((w) => w.status === "closed").length} closed`,
-            readAt: atText ? `${atText} (marks: Schwab quotes held by the follow-through tracker)` : null,
+            readAt: `${whenText(r.readAtMs)} (marks: Schwab quotes held by the follow-through tracker)`,
             states: [r.sample ? "sample data" : null, ...wChips].filter((x): x is string => !!x),
             figures: whales.length ? [{ label: "Whales still open or followed", value: String(whales.length), n: whales.length }] : [],
-            rules: RULE_LINES.slice(0, 3).map((x) => `${x.name} (${x.value}): ${x.text}`),
+            rules: ["WINDOW_DAYS", "OPENING_SHARE_MIN", "STALE_QUOTE_MS"].map(ruleLine).filter((x): x is string => !!x),
           }}
           aiExtra={whales.map((w) => `Whale: ${whaleLine(w)}`)}
         >
@@ -286,11 +290,11 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
             ai={{
               title: `Active flow · inferred spreads still open · ${r.symbol}`, order: 42,
               read: spreadText ?? `${spreads.length} inferred spread${spreads.length === 1 ? "" : "s"} still open`,
-              readAt: atText,
+              readAt: fullAt,
               states: [r.sample ? "sample data" : null, "inferred, not confirmed orders", r.spreads.state !== "ok" ? r.spreads.state.replace("_", " ") : null].filter((x): x is string => !!x),
-              rules: RULE_LINES.slice(3, 5).map((x) => `${x.name} (${x.value}): ${x.text}`),
+              rules: ["SPREAD_MIN_CONTRACTS", "SPREAD_SIZE_TOLERANCE", "SPREAD_TIME_TOL_MS", "SPREAD_MAX_WIDTH_PCT"].map(ruleLine).filter((x): x is string => !!x),
             }}
-            aiExtra={spreads.map((s) => `Spread: ${spreadLine(s)}`)}
+            aiExtra={r.spreads.rows.map((s) => `Spread${spreadOnFace(s) ? "" : " (not open)"}: ${spreadLine(s)}`)}
           >
             {spreads.length > FACE_ROWS && (
               <DataTable testId="flow-spreads-more" heads={SPREAD_HEADS}><SpreadRows rows={spreads.slice(FACE_ROWS)} /></DataTable>
@@ -304,12 +308,12 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           <div className="flex flex-wrap items-center gap-1.5" data-testid="flow-dark-chips">
             <Chip testId="flow-dark-inferred">inferred</Chip>
             {sampleChip}
-            <Chip warn={!darkRead || d.state === "lagged"} testId="flow-dark-state">{darkStateChip(d)}</Chip>
+            <Chip warn={(!darkRead && d.state !== "none") || d.state === "lagged"} testId="flow-dark-state">{darkStateChip(d)}</Chip>
             <Chip warn={d.weekly.state === "not_read"} testId="flow-dark-weekly">{weeklyChip(d.weekly)}</Chip>
           </div>
           {darkRead && d.levels.length > 0 ? (
             <>
-              <p className="text-[12px] leading-snug text-muted-foreground" data-testid="flow-dark-note">From FINRA off-exchange volume, {DARK_WINDOW_DAYS}-day total; not trade prints.</p>
+              <p className="text-[12px] leading-snug text-muted-foreground" data-testid="flow-dark-note">{DARK_FACE_NOTE}</p>
               <div className="grid grid-cols-3 gap-2" data-word-budget="data" data-testid="flow-dark-levels">
                 {d.levels.map((l, i) => (
                   <div key={i} className="min-w-0 rounded-lg border border-border/50 bg-background/40 px-2 py-2 text-center" data-testid="flow-dark-level">
@@ -320,18 +324,18 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
               </div>
             </>
           ) : (
-            <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-dark-state-text">Not read: {d.reason ?? "no reason given"}.</p>
+            <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-dark-state-text">{darkStateText(r)}</p>
           )}
           <CardDetails
             id="chart-flow-darkpool"
             className="[&>button]:min-h-[44px]"
             lines={lines.dark}
             ai={{
-              title: `Active flow · dark pool levels (inferred) · ${r.symbol}`, order: 43,
-              read: darkRead && d.levels.length ? d.levels.map((l) => `${price2(l.price)} (${compactUsd(l.dollars)})`).join(", ") : `Not read: ${d.reason ?? "no reason given"}`,
-              readAt: d.through ? `FINRA daily file through ${fullDate(d.through)}` : null,
+              title: `Active flow · ${DARK_AI_TITLE} · ${r.symbol}`, order: 43,
+              read: darkRead && d.levels.length ? d.levels.map((l) => `${price2(l.price)} (${compactUsd(l.dollars)})`).join(", ") : darkStateText(r),
+              readAt: `${whenText(r.readAtMs)}${d.through ? `; FINRA daily file through ${fullDate(d.through)}` : ""}`,
               states: [r.sample ? "sample data" : null, "inferred, not trade prints", darkStateChip(d), weeklyChip(d.weekly)].filter((x): x is string => !!x),
-              rules: RULE_LINES.slice(5).map((x) => `${x.name} (${x.value}): ${x.text}`),
+              rules: ["DARK_GROUP_PCT"].map(ruleLine).filter((x): x is string => !!x),
             }}
           />
         </Card>

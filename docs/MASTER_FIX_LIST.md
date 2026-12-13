@@ -32,12 +32,20 @@ cards under the chart, each at most 40 words on its face, tables counted as data
   until the session after the whale's has passed; after that a missing figure is "OI not read", never none. P&L only when
   the side is proven: prints on the ask or bid side and open interest rising by at least half the day volume
   (`OPENING_SHARE_MIN`); otherwise "—", with the reason in Details. Grey: open interest back to or under the start (closed).
-  The mark is stale (chip) when, in session, the quote is over 10 minutes old.
+  The mark is stale (chip) when, in session, the quote is over 10 minutes old. A closed row's P&L is "—" (closed, exit
+  price unknown): today's mark is not its exit. Every rate carries its n in Details and Copy for AI ("ASK 91% of 9,850
+  contracts", "72% of 8,600 opened"); an attributed read under 55% at the ask is "not the ask side", never "bid".
 - Spreads still open (chip "inferred spread"): from the five-minute chain-read steps (contract_vol_5m, which now keeps
-  the last trade's time, `trade_ms`): two strikes of the same ticker, expiry and type, both legs' last trades in the same
-  minute, each at least 250 contracts in its step, sizes within 10%. Debit or credit from the legs' print sides; legs on
-  a sub-line ("740C ask side 1,200 at 3.40"); OI from contract_oi_next. Never presented as a confirmed order.
-- Top 3 dark pool levels (chip "inferred"): three boxes, price and 30-day dollars. See sources below.
+  the last trade's time, `trade_ms`, and the posted open interest, `poi`): two strikes of the same ticker, expiry and
+  type at most 5% of their midpoint apart, both legs' last trades at most 2 seconds apart (Schwab gives the last trade
+  time to the millisecond, but only as of each chain read; the owner asked for "the same minute", this is tighter),
+  each at least 250 contracts in its step, sizes within 10%. Listed as open only after both legs' posted open interest
+  rose the next session; until then "OI pending". A pair whose legs fell, moved opposite ways or did not rise is left
+  off the face and named in Details. Posted figures only (the step's `poi` from a chain judged posted and never a
+  carried figure, and contract_oi_next); contract_oi_next.prev_oi is not used. Never presented as a confirmed order.
+- Top 3 dark pool levels (chip "inferred"): three boxes, price and 30-day dollars, under the line "Off-exchange volume
+  (dark pools and wholesalers), 30 days; inferred, not trade prints." See sources below. States: ok, lagged, none (the
+  files were read and list no volume for the symbol), not read (a file missing or failed), index.
 
 Free dark pool sources (researched 2026-12-13):
 - FINRA daily Reg SHO file, consolidated NMS (`cdn.finra.org/equity/regsho/daily/CNMSshvolYYYYMMDD.txt`): free, no key.
@@ -54,7 +62,10 @@ Free dark pool sources (researched 2026-12-13):
 - What the levels really are: inferred, never prints. Each trade day's off-exchange dollars are FINRA's daily
   off-exchange shares times that day's typical price ((high + low + close) / 3, Schwab daily bars). Days are taken
   heaviest first and grouped when their typical prices are within 0.5% (`DARK_GROUP_PCT`); a level's price is the
-  dollar-weighted typical price of its days (a VWAP of the heavy days), its dollars their sum over 30 days. Indexes (SPX,
+  dollar-weighted typical price of its days (a VWAP of the heavy days), its dollars their sum over 30 days. Class shares:
+  FINRA's file layout gives no rule for the separator (BRK.B, BRK/B, BRK-B), so both sides are written with a dot before
+  they are compared; not checked against a live file here. Every FINRA request stops after 30 seconds and reads at most
+  16 MB (daily), 2 MB (weekly), 64 KB (token). Indexes (SPX,
   NDX, ...) have no share volume: "Not read: ... an index". The chip shows the lag ("daily, through Dec 11, 2026"; "lagged"
   when the file that should be posted by now is not read yet).
 

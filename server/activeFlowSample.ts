@@ -9,8 +9,9 @@
 // ?demoState= picks a state: sample (every row kind), none, not_read, not_scanned, pending, stale.
 import { etDate, etWallToEpochMs, isTradingDay, nextTradingDay, prevTradingDay } from "./exchangeCalendar";
 import { demoPriceHistory } from "./demoMarket";
+import { fullDate } from "../shared/fullDate";
 import { expectedFinraDay, isIndexSymbol, type ActiveFlowResponse, type OiRecord, type DarkWeekly } from "../shared/activeFlow";
-import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow, type RawOiNext, type RawStep } from "../shared/activeFlowAssemble";
+import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow, type RawStep } from "../shared/activeFlowAssemble";
 import { isRegularSessionOpen } from "../shared/exchangeCalendar";
 
 export const SAMPLE_STATES = ["sample", "none", "not_read", "not_scanned", "pending", "stale"] as const;
@@ -88,23 +89,32 @@ export function sampleActiveFlow(rawSymbol: string, state: SampleState = "sample
     if (i === 0) alerts.push({ id: 100, occ, type: x.type, strike: x.strike, expiration: x.exp, detectedAt: detectedAt + 47 * 60_000, premium: 2_900_000, tag: x.tag, reason: x.reason });
   });
 
-  // ── Spreads: two verticals and a near miss (sizes 21% apart, never paired) ──
-  const sd = lastSession;
-  const m1 = at(sd, 14, 32) + 12_000, m2 = at(sd, 11, 7) + 40_000;
+  // ── Spreads: three verticals and a near miss (sizes 21% apart, never paired) ──
+  // A: a call debit vertical on w1 whose legs' open interest both rose the next session (open, on the face).
+  // B: a put credit vertical in the latest session, next session not posted yet (OI pending, on the face).
+  // C: a call vertical on w2 whose legs' open interest both fell (not open: Details only).
+  const tA = at(w1, 14, 32) + 12_000, tB = at(lastSession, 11, 7) + 40_000, tC = at(w2, 10, 41) + 5_000;
+  const st = (t: number) => Math.floor(t / 300_000) * 300_000;
+  const occN = (exp: string, type: "C" | "P", strike: number) => occOf(symbol, exp, type, strike).replace(/\s+/g, "");
   const steps: RawStep[] = [
-    { occ: occOf(symbol, exp2, "C", k(0.01)).replace(/\s+/g, ""), step: Math.floor(m1 / 300_000) * 300_000, expiry: exp2, strike: k(0.01), side: "C", vol: 1_200, last: 3.4, bid: 3.3, ask: 3.4, trade_ms: m1 },
-    { occ: occOf(symbol, exp2, "C", k(0.025)).replace(/\s+/g, ""), step: Math.floor(m1 / 300_000) * 300_000, expiry: exp2, strike: k(0.025), side: "C", vol: 1_180, last: 1.55, bid: 1.55, ask: 1.65, trade_ms: m1 + 9_000 },
-    { occ: occOf(symbol, exp3, "P", k(-0.01)).replace(/\s+/g, ""), step: Math.floor(m2 / 300_000) * 300_000, expiry: exp3, strike: k(-0.01), side: "P", vol: 800, last: 2.9, bid: 2.9, ask: 3.0, trade_ms: m2 },
-    { occ: occOf(symbol, exp3, "P", k(-0.025)).replace(/\s+/g, ""), step: Math.floor(m2 / 300_000) * 300_000, expiry: exp3, strike: k(-0.025), side: "P", vol: 760, last: 1.4, bid: 1.3, ask: 1.4, trade_ms: m2 + 5_000 },
-    // Same minute as the call pair, sizes too far apart: not a spread.
-    { occ: occOf(symbol, exp2, "C", k(0.04)).replace(/\s+/g, ""), step: Math.floor(m1 / 300_000) * 300_000, expiry: exp2, strike: k(0.04), side: "C", vol: 940, last: 0.7, bid: 0.65, ask: 0.7, trade_ms: m1 + 20_000 },
+    { occ: occN(exp2, "C", k(0.01)), step: st(tA), expiry: exp2, strike: k(0.01), side: "C", vol: 1_200, last: 3.4, bid: 3.3, ask: 3.4, trade_ms: tA },
+    { occ: occN(exp2, "C", k(0.025)), step: st(tA), expiry: exp2, strike: k(0.025), side: "C", vol: 1_180, last: 1.55, bid: 1.55, ask: 1.65, trade_ms: tA + 900 },
+    { occ: occN(exp3, "P", k(-0.01)), step: st(tB), expiry: exp3, strike: k(-0.01), side: "P", vol: 800, last: 2.9, bid: 2.9, ask: 3.0, trade_ms: tB },
+    { occ: occN(exp3, "P", k(-0.025)), step: st(tB), expiry: exp3, strike: k(-0.025), side: "P", vol: 760, last: 1.4, bid: 1.3, ask: 1.4, trade_ms: tB + 1_200 },
+    { occ: occN(exp3, "C", k(0.015)), step: st(tC), expiry: exp3, strike: k(0.015), side: "C", vol: 2_000, last: 2.6, bid: 2.5, ask: 2.6, trade_ms: tC },
+    { occ: occN(exp3, "C", k(0.03)), step: st(tC), expiry: exp3, strike: k(0.03), side: "C", vol: 1_950, last: 1.1, bid: 1.1, ask: 1.2, trade_ms: tC + 400 },
+    // Same moment as pair A, sizes too far apart: not a spread.
+    { occ: occN(exp2, "C", k(0.04)), step: st(tA), expiry: exp2, strike: k(0.04), side: "C", vol: 940, last: 0.7, bid: 0.65, ask: 0.7, trade_ms: tA + 1_500 },
   ];
-  const oiNext = new Map<string, RawOiNext>();
-  const nextAfter = nextTradingDay(sd);
-  if (nextAfter <= today && state !== "pending") {
-    oiNext.set(steps[0].occ, { day: nextAfter, prevDay: sd, prevOi: 3_100, oi: 4_250 });
-    oiNext.set(steps[1].occ, { day: nextAfter, prevDay: sd, prevOi: 2_000, oi: 3_160 });
-  }
+  // Each leg's posted open interest by session (the pending state: nothing after the pair's own day yet).
+  const posted = new Map<string, OiRecord[]>();
+  const leg = (i: number, recs: OiRecord[], day: string) => posted.set(steps[i].occ, state === "pending" ? recs.filter((r) => r.day <= day) : recs);
+  leg(0, [{ day: w1, oi: 3_100 }, { day: lastSession, oi: 4_250 }], w1);
+  leg(1, [{ day: w1, oi: 2_000 }, { day: lastSession, oi: 3_160 }], w1);
+  leg(2, [{ day: lastSession, oi: 1_500 }], lastSession);
+  leg(3, [{ day: lastSession, oi: 900 }], lastSession);
+  leg(4, [{ day: w2, oi: 5_000 }, { day: w1, oi: 4_100 }], w2);
+  leg(5, [{ day: w2, oi: 3_300 }, { day: w1, oi: 2_600 }], w2);
 
   // ── Dark pool: FINRA off-exchange volume (written here), the sample market's own bars ──
   const expected = expectedFinraDay(nowMs);
@@ -118,17 +128,17 @@ export function sampleActiveFlow(rawSymbol: string, state: SampleState = "sample
   const input: AssembleInput = {
     symbol, nowMs, sessionOpen, sample: true,
     whales: { state: "ok", reason: null, gate: SAMPLE_GATE, scanner: sessionOpen ? "reading" : "market closed, not reading", alerts, follows, oi: oiMap },
-    spreads: { state: "ok", reason: null, stepsRead: 4_812, steps, oiNext },
-    dark: { applicable: !isIndexSymbol(rawSymbol), expected, offEx: { days: offDays, through, filesOk: offDays.length, lastError: state === "stale" ? `FINRA daily file for ${expected}: HTTP 503 (sample)` : null }, bars, weekly: NOT_CONNECTED },
+    spreads: { state: "ok", reason: null, stepsRead: 312, steps, posted },
+    dark: { applicable: !isIndexSymbol(rawSymbol), expected, offEx: { days: offDays, through, filesOk: offDays.length, lastError: state === "stale" ? `FINRA daily file for ${fullDate(expected)}: HTTP 503 (sample)` : null }, bars, weekly: NOT_CONNECTED },
   };
   if (state === "none") { input.whales.alerts = []; input.whales.follows = []; input.spreads.steps = []; }
   if (state === "not_read") {
-    input.whales = { ...input.whales, state: "not_read", reason: "the whale alert history could not be read from the database (sample)", alerts: [], follows: [] };
-    input.spreads = { state: "not_read", reason: "the chain-read record could not be read from the database (sample)", stepsRead: 0, steps: [], oiNext: null };
-    input.dark = { ...input.dark, offEx: null, reason: "the stored FINRA files could not be read (sample)" };
+    input.whales = { ...input.whales, state: "not_read", reason: "database read failed", detail: "the whale alert history could not be read from the database (sample)", alerts: [], follows: [] };
+    input.spreads = { state: "not_read", reason: "database read failed", detail: "the chain-read record could not be read from the database (sample)", stepsRead: 0, steps: [], posted: null };
+    input.dark = { ...input.dark, offEx: null, reason: "stored FINRA files not read", detail: "the stored FINRA files could not be read (sample)" };
   }
   if (state === "not_scanned") {
-    input.whales = { ...input.whales, state: "not_scanned", reason: `${symbol} is not on the whale scan list (sample)`, alerts: [], follows: [] };
+    input.whales = { ...input.whales, state: "not_scanned", reason: "not on the whale scan list", detail: "sample edition", alerts: [], follows: [] };
     input.spreads = { ...input.spreads, stepsRead: 0, steps: [] };
   }
   return assembleActiveFlow(input);

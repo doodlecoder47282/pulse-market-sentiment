@@ -31,6 +31,8 @@ export interface ContractRead {
   ask?: number | null;
   /** Time of the last trade as of this read (Schwab tradeTimeInLong), epoch ms; null when the chain had none. */
   tradeMs?: number | null;
+  /** Open interest Schwab has posted for this session (never a carried-over figure); null when not posted. */
+  poi?: number | null;
 }
 
 /**
@@ -65,6 +67,8 @@ export interface StepDelta {
   ask: number | null;
   /** Time of the last trade at this read, epoch ms (null: not carried). */
   tradeMs: number | null;
+  /** Posted open interest for the session at this read (null: not posted, or carried over). */
+  poi: number | null;
 }
 
 /** The start of the five-minute step an instant falls in. */
@@ -89,14 +93,14 @@ export function applyRead(seen: Map<string, number>, rows: readonly ContractRead
       // everything up to that read is baseline, because its timing was not recorded.
       if (r.volume < KEEP_MIN_VOLUME) continue;
       seen.set(r.occ, r.volume);
-      out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: 0, cum: r.volume, baseline: r.volume, openInterest: r.openInterest, last: r.last, bid: r.bid ?? null, ask: r.ask ?? null, tradeMs: r.tradeMs ?? null });
+      out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: 0, cum: r.volume, baseline: r.volume, openInterest: r.openInterest, last: r.last, bid: r.bid ?? null, ask: r.ask ?? null, tradeMs: r.tradeMs ?? null, poi: r.poi ?? null });
       continue;
     }
     // The running total only rises within a day. A lower read is another request's slightly older view of the
     // same contract (several modules read overlapping chains): it is ignored, so the dip is not counted twice.
     if (r.volume <= prev) continue;
     seen.set(r.occ, r.volume);
-    out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: r.volume - prev, cum: r.volume, baseline: 0, openInterest: r.openInterest, last: r.last, bid: r.bid ?? null, ask: r.ask ?? null, tradeMs: r.tradeMs ?? null });
+    out.push({ occ: r.occ, side: r.side, expiry: r.expiry, strike: r.strike, step, volume: r.volume - prev, cum: r.volume, baseline: 0, openInterest: r.openInterest, last: r.last, bid: r.bid ?? null, ask: r.ask ?? null, tradeMs: r.tradeMs ?? null, poi: r.poi ?? null });
   }
   return out;
 }

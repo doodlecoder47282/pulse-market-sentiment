@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import {
   readOi, printSide, markOf, pnlProven, pnlPct, pnlWhy, pairSpreads, darkPoolLevels, typicalPrice, expectedFinraDay, sizesMatch,
   alertLine, whaleLine, spreadLine, headerLine, whaleStateLine, whalesCardChips, spreadStateLine, darkStateChip, weeklyChip,
-  detailLines, leftCell, oiCell, markCell, pnlCell, sideText, legText, spreadKindText, spreadOiText, hasBannedWord,
+  detailLines, leftCell, leftFull, oiCell, markCell, pnlCell, sideText, sideFull, legText, spreadKindText, spreadOiText, hasBannedWord,
+  spreadOi, spreadOnFace, finraSymbol, darkStateText, widthOk, ruleLine, DARK_FACE_NOTE, WHALE_KEY, SPREAD_TIME_TOL_MS,
   LEGEND_FACE, WHALE_LEGEND_FACE, DARK_HOW, DARK_SOURCES, RULE_LINES, OPENING_SHARE_MIN, SPREAD_MIN_CONTRACTS, STALE_QUOTE_MS,
   type SpreadPrint, type ActiveFlowResponse, type OiRead,
 } from "../../shared/activeFlow";
@@ -29,12 +30,16 @@ test("%LEFT: the share of what opened (next session's rise, at most the day volu
   assert.ok(Math.abs((r.pct ?? 0) - 6_200 / 8_600) < 1e-9);
   assert.equal(r.confirmed, true, "8,600 of 10,000 is at least half");
   assert.equal(leftCell(r), "72%");
+  assert.equal(leftFull(r), "72% of 8,600 opened", "the rate carries its base in Details and Copy");
   // The rise is capped at the day volume: others opening the same contract do not raise the whale's share.
   const cap = readOi({ whaleDay: TUE, today: THU, dayVolume: 5_000, records: [{ day: TUE, oi: 0 }, { day: WED, oi: 9_000 }, { day: THU, oi: 9_000 }] });
   assert.equal(cap.opened, 5_000); assert.equal(cap.left, 5_000); assert.equal(cap.pct, 1);
   // Back to or under the start: closed (grey), 0%.
   const closed = readOi({ whaleDay: TUE, today: THU, dayVolume: 6_500, records: [{ day: TUE, oi: 500 }, { day: WED, oi: 6_500 }, { day: THU, oi: 400 }] });
   assert.equal(closed.state, "closed"); assert.equal(closed.left, 0); assert.equal(closed.pct, 0); assert.equal(leftCell(closed), "0%");
+  // A closed position has no P&L: its exit price is not known, and today's mark is not it.
+  assert.equal(pnlProven("ask", closed), false);
+  assert.equal(pnlWhy("ask", closed), "closed, exit price unknown");
   // No rise: the volume did not show as new positions.
   const flat = readOi({ whaleDay: TUE, today: THU, dayVolume: 9_100, records: [{ day: TUE, oi: 3_000 }, { day: WED, oi: 2_900 }] });
   assert.equal(flat.state, "no_rise"); assert.equal(flat.confirmed, false); assert.equal(leftCell(flat), "no rise");
@@ -94,14 +99,18 @@ test("P&L: shown only for the ask or bid side with open interest confirming an o
 });
 
 test("print side from the existing classifier: attributed share first, else the last print", () => {
-  assert.deepEqual(printSide("AT_ASK", "$4.31M premium • ask side: 82% of 9,850 attributed contracts printed at the ask (estimate: ...)"), { side: "ask", pct: 82, basis: "attributed" });
+  assert.deepEqual(printSide("AT_ASK", "$4.31M premium • ask side: 82% of 9,850 attributed contracts printed at the ask (estimate: ...)"), { side: "ask", pct: 82, n: 9850, basis: "attributed" });
   assert.equal(printSide("MID", "50% of 7,700 attributed contracts printed at the ask").side, "mid");
-  assert.equal(printSide("AT_BID", "30% of 7,700 attributed contracts printed at the ask").side, "bid");
-  assert.deepEqual(printSide("ABOVE_ASK", "AT_ASK last print"), { side: "ask", pct: null, basis: "last_print" });
+  // Under 55% at the ask is not the ask side; the rest is bid and mid together, so it is never called the bid side.
+  assert.equal(printSide("AT_BID", "30% of 7,700 attributed contracts printed at the ask").side, "mid");
+  assert.deepEqual(printSide("ABOVE_ASK", "AT_ASK last print"), { side: "ask", pct: null, n: null, basis: "last_print" });
   assert.equal(printSide("BELOW_BID", "").side, "bid");
   assert.equal(printSide("", "").side, "unknown");
   assert.equal(sideText("ask", 82), "ASK 82%");
-  assert.equal(sideText("bid", 30), "BID 70%");
+  assert.equal(sideText("mid", 30), "ASK 30%");
+  assert.equal(sideText("bid", null), "BID (last)");
+  assert.equal(sideFull("ask", 91, 9850), "ASK 91% of 9,850 contracts");
+  assert.equal(sideFull("mid", 30, 7700), "ASK 30% of 7,700 contracts (not the ask side)");
 });
 
 test("mark: the live mid when quoted, else the last trade marked ~; stale only in session after ten minutes", () => {
@@ -122,13 +131,14 @@ test("mark: the live mid when quoted, else the last trade marked ~; stale only i
 const T0 = etWallToEpochMs(WED, 14 * 60 + 32) + 7_000;
 const P = (o: Partial<SpreadPrint>): SpreadPrint => ({ occ: `X${Math.random()}`, symbol: "NVDA", expiry: FRI, type: "C", strike: 180, step: Math.floor(T0 / 300_000) * 300_000, tradeMs: T0, contracts: 1_200, price: 3.4, side: "ask", ...o });
 
-test("spread pairing: same ticker, expiry, type and minute with matched size pair into one vertical (true pairs)", () => {
+test("spread pairing: same ticker, expiry and type, trades within 2 seconds, matched size, at most 5% wide (true pairs)", () => {
   const a = P({ occ: "A", strike: 180, contracts: 1_200, price: 3.4, side: "ask" });
-  const b = P({ occ: "B", strike: 185, contracts: 1_180, price: 1.55, side: "bid", tradeMs: T0 + 40_000 });
+  const b = P({ occ: "B", strike: 185, contracts: 1_180, price: 1.55, side: "bid", tradeMs: T0 + SPREAD_TIME_TOL_MS });
   const out = pairSpreads([a, b]);
   assert.equal(out.length, 1);
   assert.equal(out[0].lower.strike, 180); assert.equal(out[0].upper.strike, 185);
   assert.equal(out[0].size, 1_180);
+  assert.equal(out[0].gapMs, SPREAD_TIME_TOL_MS);
   assert.equal(out[0].kind, "debit", "a call vertical with the ask side on the lower strike");
   assert.equal(out[0].net, 1.85);
   assert.equal(spreadKindText(out[0]), "call debit vertical");
@@ -136,17 +146,18 @@ test("spread pairing: same ticker, expiry, type and minute with matched size pai
   const p = pairSpreads([P({ occ: "C", type: "P", strike: 170, side: "ask", price: 1.4 }), P({ occ: "D", type: "P", strike: 175, side: "bid", price: 2.9, contracts: 1_150 })]);
   assert.equal(p.length, 1); assert.equal(p[0].kind, "credit"); assert.equal(p[0].net, -1.5);
   // Both sides on the ask: still paired, sides unclear, no net.
-  const u = pairSpreads([P({ occ: "E", strike: 180 }), P({ occ: "F", strike: 190 })]);
+  const u = pairSpreads([P({ occ: "E", strike: 180 }), P({ occ: "F", strike: 184 })]);
   assert.equal(u.length, 1); assert.equal(u[0].kind, "unclear"); assert.equal(u[0].net, null);
   // Sizes exactly at the tolerance pair.
   assert.equal(sizesMatch(1_000, 900), true);
   assert.equal(pairSpreads([P({ occ: "G", contracts: 1_000 }), P({ occ: "H", strike: 185, contracts: 900 })]).length, 1);
 });
 
-test("spread pairing: false pairs are refused (minute, expiry, size, strike, type, floor, trade time, ticker)", () => {
+test("spread pairing: false pairs are refused (time gap, width, expiry, size, strike, type, floor, trade time, ticker)", () => {
   const base = P({ occ: "A", strike: 180 });
   const cases: Array<[string, SpreadPrint]> = [
-    ["a different minute", P({ occ: "B", strike: 185, tradeMs: T0 + 75_000 })],
+    ["trades 2.1 seconds apart (same minute)", P({ occ: "B", strike: 185, tradeMs: T0 + SPREAD_TIME_TOL_MS + 100 })],
+    ["strikes over 5% of their midpoint apart", P({ occ: "B", strike: 195 })],
     ["a different expiry", P({ occ: "B", strike: 185, expiry: THU })],
     ["sizes 21% apart", P({ occ: "B", strike: 185, contracts: 940 })],
     ["the same strike", P({ occ: "B", strike: 180 })],
@@ -157,15 +168,37 @@ test("spread pairing: false pairs are refused (minute, expiry, size, strike, typ
   assert.equal(pairSpreads([P({ occ: "A", contracts: SPREAD_MIN_CONTRACTS - 1 }), P({ occ: "B", strike: 185, contracts: SPREAD_MIN_CONTRACTS - 1 })]).length, 0, "under the floor");
   assert.equal(pairSpreads([P({ occ: "A", tradeMs: null }), P({ occ: "B", strike: 185, tradeMs: null })]).length, 0, "no trade time: the minute rule cannot be applied");
   assert.equal(sizesMatch(1_000, 899), false);
+  assert.equal(widthOk(180, 189), true); assert.equal(widthOk(180, 190), false, "10 wide at a 185 midpoint is 5.4%");
 });
 
 test("spread pairing: each print is used once, the closest sizes first", () => {
   const a = P({ occ: "A", strike: 180, contracts: 1_000 });
   const b = P({ occ: "B", strike: 185, contracts: 1_000 });
-  const c = P({ occ: "C", strike: 190, contracts: 950 });
+  const c = P({ occ: "C", strike: 184, contracts: 950 });
   const out = pairSpreads([a, b, c]);
   assert.equal(out.length, 1);
   assert.deepEqual([out[0].lower.occ, out[0].upper.occ], ["A", "B"]);
+});
+
+test("spread open interest: open only when both legs rose; one up one down is mixed; both down is falling; posted figures only", () => {
+  const rec = (b: number | null, n: number | null) => [...(b != null ? [{ day: WED, oi: b }] : []), ...(n != null ? [{ day: THU, oi: n }] : [])];
+  const st = (lo: [number | null, number | null], hi: [number | null, number | null], today = FRI) => spreadOi(WED, today, rec(...lo), rec(...hi)).oiState;
+  assert.equal(st([100, 300], [50, 260]), "rose");
+  assert.equal(st([100, 50], [300, 200]), "falling");
+  assert.equal(st([100, 300], [300, 200]), "mixed");
+  assert.equal(st([100, 100], [300, 400]), "flat", "one flat, one up: not both rose, and not one up one down");
+  assert.equal(st([100, null], [300, null], THU), "pending", "the next session not posted yet");
+  assert.equal(st([100, null], [300, null], FRI), "not_read", "after it, a missing figure is not read");
+  assert.equal(st([null, 300], [300, 400]), "not_read", "no posted figure on the spread's day (a carried one is never kept)");
+  const row = (oiState: any) => ({ oiState } as any);
+  assert.ok(spreadOnFace(row("rose")) && spreadOnFace(row("pending")));
+  for (const x of ["falling", "mixed", "flat", "not_read"]) assert.equal(spreadOnFace(row(x)), false, x);
+  // The leg figures come from posted chains only: the step's poi (oiPosted and not held) and contract_oi_next; never prev_oi.
+  const cv = readFileSync("server/contractVolume.ts", "utf8");
+  assert.match(cv, /poi: oiPosted && !c\.oiHeld && c\.openInterest != null/);
+  const fn = cv.slice(cv.indexOf("export function postedOiFor"));
+  assert.ok(!/prev_oi/.test(fn.slice(fn.indexOf("{"))), "postedOiFor never reads prev_oi");
+  assert.match(cv, /SELECT COUNT\(\*\) AS n FROM \(SELECT DISTINCT day, step FROM contract_vol_5m/, "steps read are distinct five-minute steps, not contract rows");
 });
 
 // ── Dark pool levels ───────────────────────────────────────────────────────────────────────────────────────────
@@ -200,6 +233,9 @@ test("FINRA daily: expected file by 6 PM ET, the file format parsed, the weekly 
   const p = parseFinraDaily(text);
   assert.equal(p.day, FRI);
   assert.deepEqual(p.rows.map((r) => [r.symbol, r.totalVol]), [["NVDA", 41002233], ["SPY", 60000000]]);
+  // Class shares: whichever separator a side uses, both are written with a dot.
+  for (const x of ["BRK.B", "BRK/B", "BRK-B", "brk b"]) assert.equal(finraSymbol(x), "BRK.B", x);
+  assert.equal(parseFinraDaily("Date|Symbol|ShortVolume|ShortExemptVolume|TotalVolume|Market\n20261211|BRK/B|1|0|500|N").rows[0].symbol, "BRK.B");
   assert.equal(parseFinraDaily("Date|Symbol|ShortVolume|Short Exempt Volume|TotalVolume|Market\n20261211|AAPL|1|2|300|Q").rows[0].shortExemptVol, 2);
   assert.deepEqual(parseFinraDaily("").rows, []);
   const w = weeklyFromRows([
@@ -213,6 +249,11 @@ test("FINRA daily: expected file by 6 PM ET, the file format parsed, the weekly 
   assert.equal(weeklyNotConnected({ FINRA_API_CLIENT_ID: "x", FINRA_API_CLIENT_SECRET: "y" }), null);
   // The server's weekly read returns the not-connected view before any request (token or data).
   const src = readFileSync("server/finraOffExchange.ts", "utf8");
+  assert.equal((src.match(/signal: AbortSignal\.timeout\(FETCH_TIMEOUT_MS\)/g) || []).length, 3, "every FINRA request has a timeout");
+  assert.equal((src.match(/readCapped\(r, (DAILY|WEEKLY|TOKEN)_MAX_BYTES/g) || []).length, 3, "every FINRA reply is read through a size cap");
+  assert.match(src, /CREATE INDEX IF NOT EXISTS idx_finra_offex_symbol_day ON finra_offex_daily\(symbol, day\)/);
+  assert.match(src, /filling = false; \}\)/, "the background pass resets after an abort or error");
+  assert.match(src, /\.finally\(\(\) => weeklyRunning\.delete\(symbol\)\)/, "the weekly read resets after an abort or error");
   const fn = src.slice(src.indexOf("export function weeklyFor"));
   assert.ok(fn.indexOf("if (off) return off;") > 0 && fn.indexOf("if (off) return off;") < fn.indexOf("readWeekly("), "no key: return before reading");
   assert.ok(!/FINRA_API_CLIENT_(ID|SECRET)\s*[:=]\s*["'][^"']+["']/.test(src), "no key in code");
@@ -241,7 +282,10 @@ test("each sample state renders its own block states; none is never folded into 
   assert.ok(s.whales.rows.some((w) => w.proven && w.pnl != null), "a proven P&L");
   assert.ok(s.whales.rows.some((w) => !w.proven && pnlCell(w) === "—"), "an unproven —");
   assert.ok(s.whales.rows.some((w) => w.mark.approx), "a last-trade mark ~");
-  assert.equal(s.spreads.rows.length, 2, "two verticals; the near miss (sizes 21% apart) is not paired");
+  assert.equal(s.spreads.rows.length, 3, "three verticals; the near miss (sizes 21% apart) is not paired");
+  assert.equal(s.spreads.rows.filter(spreadOnFace).length, 2, "one rose and one pending on the face; the one whose legs fell is in Details only");
+  assert.ok(s.spreads.rows.some((x) => x.oiState === "falling" && !spreadOnFace(x)));
+  assert.ok(s.whales.rows.filter((w) => w.status === "closed").every((w) => pnlCell(w) === "—" && w.why === "closed, exit price unknown"));
   assert.equal(s.darkPool.levels.length, 3);
   assert.equal(s.darkPool.weekly.state, "not_connected");
   const p = sampleActiveFlow("NVDA", "pending", NOW);
@@ -251,19 +295,22 @@ test("each sample state renders its own block states; none is never folded into 
   assert.ok(stale.whales.rows.every((w) => w.mark.stale));
   assert.match(darkStateChip(stale.darkPool), /^lagged: through /);
   assert.match(whaleStateLine(sampleActiveFlow("NVDA", "none", NOW)).text!, /^No whales on NVDA in the last 7 days\.$/);
-  assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_read", NOW)).text!, /^Whale alerts not read: /);
+  assert.equal(whaleStateLine(sampleActiveFlow("NVDA", "not_read", NOW)).text, "Whales not read (database read failed).", "a short class on the face; the raw detail is in Details");
+  assert.ok(detailLines(sampleActiveFlow("NVDA", "not_read", NOW)).alerts.some((l) => /^Read detail: the whale alert history could not be read/.test(l)));
   assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_scanned", NOW)).text!, /^Not read: NVDA is not on the whale scan list\.$/);
   assert.match(headerLine(sampleActiveFlow("NVDA", "none", NOW)), / · 0 alerts$/, "a real empty is a count of zero");
   for (const st of ["not_read", "not_scanned"] as const) assert.match(headerLine(sampleActiveFlow("NVDA", st, NOW)), / · alerts not read$/, `${st} is never a count of zero`);
-  assert.match(spreadStateLine(sampleActiveFlow("NVDA", "none", NOW))!, /^None inferred from /);
-  assert.match(spreadStateLine(sampleActiveFlow("NVDA", "not_read", NOW))!, /^Not read: /);
+  assert.equal(spreadStateLine(sampleActiveFlow("NVDA", "none", NOW)), "None inferred from 312 five-minute steps read.");
+  assert.equal(spreadStateLine(sampleActiveFlow("NVDA", "not_read", NOW)), "Spreads not read (database read failed).");
+  assert.match(darkStateText(sampleActiveFlow("NVDA", "not_read", NOW)), /^Not read \(stored FINRA files not read\)\.$/);
+  assert.match(darkStateText(sampleActiveFlow("SPX", "sample", NOW)), /^Not read: SPX is an index/);
 });
 
 function baseInput(): AssembleInput {
   return {
     symbol: "NVDA", nowMs: NOW, sessionOpen: true,
     whales: { state: "ok", alerts: [], follows: [], oi: new Map() },
-    spreads: { state: "ok", stepsRead: 10, steps: [], oiNext: new Map() },
+    spreads: { state: "ok", stepsRead: 10, steps: [], posted: new Map() },
     dark: { applicable: true, expected: THU, offEx: { days: [], through: THU, filesOk: 20, lastError: null }, bars: [], weekly: weeklyNotConnected({})! },
   };
 }
@@ -291,16 +338,25 @@ test("assembler states: open interest store failed, no chain read, an index, fil
   const idx = baseInput(); idx.dark.applicable = false;
   assert.equal(assembleActiveFlow(idx).darkPool.state, "not_applicable");
   const nf = baseInput(); nf.dark.offEx = { days: [], through: null, filesOk: 0, lastError: "HTTP 503" };
-  assert.match(assembleActiveFlow(nf).darkPool.reason!, /no FINRA daily file has been read yet \(HTTP 503\)/);
-  const ns = baseInput();
-  assert.match(assembleActiveFlow(ns).darkPool.reason!, /list no off-exchange volume for NVDA/);
-  const nb = baseInput(); nb.dark.offEx = { days: [{ day: THU, totalVol: 1e6 }], through: THU, filesOk: 20, lastError: null }; nb.dark.bars = null;
-  assert.match(assembleActiveFlow(nb).darkPool.reason!, /^Schwab daily bars not read/);
+  const nfR = assembleActiveFlow(nf).darkPool;
+  assert.equal(nfR.state, "not_read"); assert.equal(nfR.reason, "FINRA files not read yet"); assert.equal(nfR.detail, "HTTP 503");
+  // Read, and the symbol has no row: none (a real empty), never not read.
+  const ns = assembleActiveFlow(baseInput());
+  assert.equal(ns.darkPool.state, "none");
+  assert.match(darkStateText(ns), /^None: FINRA's daily files list no off-exchange volume for NVDA/);
+  const nb = baseInput(); nb.dark.offEx = { days: [{ day: THU, totalVol: 1e6 }], through: THU, filesOk: 20, lastError: null }; nb.dark.bars = null; nb.dark.barsReason = "HTTP 502 from Schwab";
+  const nbR = assembleActiveFlow(nb).darkPool;
+  assert.equal(nbR.reason, "Schwab daily bars not read"); assert.equal(nbR.detail, "HTTP 502 from Schwab");
+  const np = baseInput(); np.spreads.posted = null;
+  assert.equal(assembleActiveFlow(np).spreads.state, "not_read");
   const ok = baseInput(); ok.dark.offEx = { days: [{ day: THU, totalVol: 1e6 }], through: THU, filesOk: 20, lastError: null }; ok.dark.bars = [{ day: THU, high: 11, low: 9, close: 10, volume: 4e6 }];
   const okR = assembleActiveFlow(ok);
   assert.equal(okR.darkPool.state, "ok"); assert.equal(okR.darkPool.lastShare, 0.25);
+  assert.ok(detailLines(okR).dark.includes("Last day (Dec 10, 2026): off-exchange 25% of consolidated volume (1,000,000 of 4,000,000 shares)."));
   const lag = baseInput(); lag.dark.expected = FRI; lag.dark.offEx = ok.dark.offEx; lag.dark.bars = ok.dark.bars;
-  assert.equal(assembleActiveFlow(lag).darkPool.state, "lagged");
+  const lagR = assembleActiveFlow(lag).darkPool;
+  assert.equal(lagR.state, "lagged");
+  assert.equal(lagR.reason, "newest file Dec 10, 2026, Dec 11, 2026 not read yet");
 });
 
 // ── House words ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -324,9 +380,22 @@ test("house words: no buy, sell, take or will (any form, Sold included) in any s
       ...r.whales.rows.flatMap((w) => [leftCell(w.oi), markCell(w.mark), pnlCell(w), oiCell(w.oi)]),
       ...r.spreads.rows.flatMap((s) => [legText(s.lower, s.type), legText(s.upper, s.type), spreadKindText(s), spreadOiText(s)]));
   }
+  all.push(WHALE_KEY, DARK_FACE_NOTE);
   for (const w of ["not_connected", "ok", "not_read", "reading"] as const) all.push(weeklyChip({ state: w, reason: null, weekOf: "2026-11-16", atsShares: 1, otcShares: 2, atsShare: 0.3, tier: "T1" }));
   const bad = all.filter(hasBannedWord);
   assert.deepEqual(bad, []);
+  // Dates are written out with their year, never as ISO dates, in every sentence the section shows or copies.
+  const textOnly: string[] = [];
+  for (const st of SAMPLE_STATES) {
+    const r = sampleActiveFlow("NVDA", st, NOW), d = detailLines(r);
+    textOnly.push(headerLine(r), whaleStateLine(r).text ?? "", spreadStateLine(r) ?? "", darkStateChip(r.darkPool), darkStateText(r), ...d.alerts, ...d.whales, ...d.spreads, ...d.dark,
+      ...r.whales.alerts.map((a) => alertLine(a, NOW)), ...r.whales.rows.map(whaleLine), ...r.spreads.rows.map(spreadLine));
+  }
+  assert.deepEqual(textOnly.filter((t) => /\b\d{4}-\d{2}-\d{2}\b/.test(t)), []);
+  assert.match(weeklyChip({ state: "ok", reason: null, weekOf: "2026-11-16", atsShares: 30e6, otcShares: 70e6, atsShare: 0.3, tier: "T1" }), /^ATS 30% of 100\.0M shares, week of Nov 16, 2026$/);
+  assert.match(DARK_FACE_NOTE, /dark pools and wholesalers/); assert.match(DARK_FACE_NOTE, /inferred, not trade prints/);
+  assert.match(ruleLine("DARK_GROUP_PCT")!, /inferred level of off-exchange volume/);
+  assert.match(WHALE_KEY, /~ before a mark/);
   // The component and the server's own sentences, comments stripped.
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
   for (const f of ["client/src/components/ActiveFlowSection.tsx", "server/activeFlow.ts", "server/activeFlowSample.ts", "server/finraOffExchange.ts", "server/finraParse.ts", "shared/activeFlowAssemble.ts"]) {
