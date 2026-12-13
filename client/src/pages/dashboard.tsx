@@ -621,7 +621,7 @@ export default function Dashboard() {
       <MacroTicker />
       </ShellFold>
 
-      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} className={`mx-auto ${activeTab === "workspace" ? "max-w-none" : "max-w-[1440px]"} space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]`}>
+      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} data-wide={activeTab === "workspace" ? "1" : undefined} className="mx-auto max-w-[1440px] data-[wide=1]:max-w-none space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="w-full">
           {/* Desktop tab bar — single inline row. Hidden on mobile (replaced by bottom-nav). */}

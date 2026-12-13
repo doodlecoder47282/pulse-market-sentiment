@@ -20,6 +20,13 @@ export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "
 export const SAVE_DEBOUNCE_MS = 800;
 const RETRY_MS = [2_000, 5_000, 10_000, 20_000, 30_000];
 
+/** A request error as words: "500: {"message":"..."}" becomes the message. */
+function errorWords(e: unknown): string {
+  const raw = String((e as any)?.message ?? e ?? "the request failed").replace(/^\d{3}:\s*/, "");
+  try { const j = JSON.parse(raw); if (j && typeof j.message === "string") return j.message.slice(0, 160); } catch { /* not JSON */ }
+  return raw.slice(0, 160);
+}
+
 export function seedBoards(): Board[] {
   return PRESETS.map((p) => presetBoard(p.key)!).filter(Boolean);
 }
@@ -83,7 +90,7 @@ export function useBoards() {
       inflight.current = false;
       const wait = RETRY_MS[Math.min(attempt.current, RETRY_MS.length - 1)];
       attempt.current += 1;
-      setError(String(e?.message ?? e).replace(/^\d{3}:\s*/, "").slice(0, 160));
+      setError(errorWords(e));
       setState("retrying");
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => { void flush(); }, wait);
@@ -124,7 +131,7 @@ export function useBoards() {
     if (demo || read.data || !read.isError) return;
     setBoards((cur) => cur ?? seedBoards());
     setState("notread");
-    setError(String((read.error as any)?.message ?? read.error ?? "the read failed").replace(/^\d{3}:\s*/, "").slice(0, 160));
+    setError(errorWords(read.error));
   }, [demo, read.data, read.isError, read.error]);
 
   // Leaving with a change not yet saved asks first.

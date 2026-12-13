@@ -25,7 +25,7 @@ export const ROW_PX = 40;
 export const GAP_PX = 12;
 /** Fit to screen height never squeezes a row under this, and uses this narrower gap so more rows fit. */
 export const FIT_MIN_ROW_PX = 12;
-export const FIT_GAP_PX = 8;
+export const FIT_GAP_PX = 6;
 /** The tallest a rectangle may be, and the lowest row it may start on (a sanity bound for saved bodies). */
 export const MAX_H = 120;
 export const MAX_Y = 2000;

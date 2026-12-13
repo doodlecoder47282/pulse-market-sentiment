@@ -2356,6 +2356,7 @@ function wsMeasure(own) {
     if (own && vis(el)) {
       const cs = getComputedStyle(el);
       const t = el.textContent.trim().slice(0, 50);
+      // The same rule as the UX audit's clippedText (tests/ux/ux-audit.mjs), so the two agree.
       if ((cs.overflowX === "hidden" || cs.overflow === "hidden") && el.scrollWidth > el.clientWidth + 2 && cs.textOverflow !== "ellipsis") clipped.push(t);
       const r = el.getBoundingClientRect();
       if (r.right > vw + 1 && !inXScroller(el)) beyond.push(t);
@@ -2365,7 +2366,10 @@ function wsMeasure(own) {
     if (vw < 1024 && el.matches('button, [role="button"], [role="tab"], input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select, a[href], summary') && !el.matches('[data-tap-exempt], [role="switch"], [role="checkbox"], [role="radio"]') && vis(el)) {
       const r = el.getBoundingClientRect();
       const label = `${el.tagName.toLowerCase()}${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}]` : ""} "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`;
-      if (chromeOf(el)) { if (r.width < 43.5 || r.height < 43.5) small.push(label); }
+      // The chart library's own attribution link (TradingView's logo on lightweight-charts, the same on the Chart tab)
+      // is drawn by the library inside the chart: printed for information, not gated.
+      if (el.matches("a#tv-attr-logo")) smallHosted.push(`${label} (chart library attribution)`);
+      else if (chromeOf(el)) { if (r.width < 43.5 || r.height < 43.5) small.push(label); }
       else if (r.width < 24 || r.height < 24) small.push(label); else if (r.width < 43.5 || r.height < 43.5) smallHosted.push(label);
     }
   }

@@ -23,9 +23,9 @@ export interface PanelProps {
 export type PanelComponent = LazyExoticComponent<ComponentType<PanelProps>>;
 export interface PanelEntry extends PanelMeta { component: PanelComponent }
 
-type Mod = { default: ComponentType<any> } | Record<string, unknown>;
 /** A lazy panel from a module's default (or named) export, with the panel props mapped to the component's own. */
-function panel(load: () => Promise<Mod>, map: (p: PanelProps) => Record<string, unknown> = () => ({}), name = "default"): PanelComponent {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function panel(load: () => Promise<any>, map: (p: PanelProps) => Record<string, unknown> = () => ({}), name = "default"): PanelComponent {
   return lazy<ComponentType<PanelProps>>(async () => {
     const m = (await load()) as Record<string, ComponentType<any>>;
     const C = m[name];

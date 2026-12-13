@@ -164,9 +164,10 @@ test("fit to screen height stretches rows to fill, never under the floor", () =>
   assert.equal(fitRowPx(10, 1000, 12), Math.floor((1000 - 108) / 10));
   assert.equal(fitRowPx(100, 500, 12), 12, "never under the floor");
   assert.equal(fitRowPx(0, 500), 40);
-  // The default gap in fit mode is the narrow one: GEX Sniper's 32 rows in 636 px are 12 px rows with 8 px gaps.
-  assert.equal(fitRowPx(32, 636), 12);
-  assert.ok(32 * 12 + 31 * 8 <= 636);
+  // The default gap in fit mode is the narrow one (6 px): GEX Sniper's 32 rows in the 589 px a 1920 x 1080 screen
+  // leaves under the header (measured in CI) are 12 px rows.
+  assert.equal(fitRowPx(32, 589), 12);
+  assert.ok(32 * 12 + 31 * 6 <= 589);
   assert.equal(rectPx(3, 40, 12), 144);
   assert.equal(rectPx(1, 40, 12), 40);
 });
@@ -397,7 +398,7 @@ test("the client's TabKey, the desktop strip and the phone strip carry the same 
   const phone = d.slice(d.indexOf("const MOBILE_TABS"), d.indexOf("const MOBILE_TAB_KEYS"));
   assert.deepEqual([...phone.matchAll(/\{ key: "(\w+)"/g)].map((m) => m[1]), [...TAB_KEYS]);
   // The 1440 px cap is lifted on the Workspace only.
-  assert.match(d, /activeTab === "workspace" \? "max-w-none" : "max-w-\[1440px\]"/);
+  assert.match(d, /data-wide=\{activeTab === "workspace" \? "1" : undefined\} className="mx-auto max-w-\[1440px\] data-\[wide=1\]:max-w-none /);
   // Phone arranging turns the tab swipe off on the page's main column.
   assert.match(d, /data-no-swipe=\{wsArranging \? "" : undefined\}/);
 });

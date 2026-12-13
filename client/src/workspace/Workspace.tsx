@@ -169,6 +169,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   // ── Keyboard: Enter picks up, arrows move, Shift+arrows resize, Enter drops, Escape cancels ──
   const [grab, setGrab] = useState<string | null>(null);
   const [live, setLive] = useState("");
+  useEffect(() => { if (!live) return; const t = setTimeout(() => setLive(""), 6_000); return () => clearTimeout(t); }, [live]);
   const onKey = (e: RKeyboardEvent, id: string, title: string) => {
     if (readOnly) return;
     const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -273,6 +274,7 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
           details={<CardDetails id={`ws-board-${board.id}`} lines={detailsLines} ai={{ title: `Workspace board ${board.name}`, read: answer, states: [SAVE_TEXT[state]] }} />}
         />
         {notice && <p role="status" className="rounded-md border border-amber-500/40 px-3 py-2 text-[13px] text-amber-200" data-testid="ws-notice">{notice}</p>}
+        {/* Screen-reader announcements for the keyboard move (visually hidden; empty until a panel is picked up). */}
         <p className="sr-only" aria-live="assertive" data-testid="ws-live">{live}</p>
         {board.panels.length === 0 && <p className="text-[13px] text-muted-foreground" data-testid="ws-empty">No panels on this board yet. Add panel puts one here.</p>}
 
@@ -315,9 +317,8 @@ function BoardHeader(props: {
   return (
     <div className="bc-glass-card space-y-2 rounded-xl border border-border/60 p-2 sm:p-3" data-testid="ws-header" data-card="ws-header">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor="ws-board-select">Board</label>
         <select
-          id="ws-board-select" data-testid="ws-board-select" value={board.id} onChange={(e) => props.pick(e.target.value)}
+          id="ws-board-select" aria-label="Board" data-testid="ws-board-select" value={board.id} onChange={(e) => props.pick(e.target.value)}
           className="bc-poster min-h-[44px] max-w-[60vw] rounded-md border border-border/60 bg-background px-2 text-[16px] tracking-wide text-foreground lg:min-h-[34px] lg:max-w-[260px]"
         >
           {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -326,9 +327,8 @@ function BoardHeader(props: {
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
         <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); if (!props.onTicker(typed)) setTyped(board.ticker); }}>
-          <label className="sr-only" htmlFor="ws-ticker">Board ticker</label>
           <input
-            id="ws-ticker" data-testid="ws-ticker-input" value={typed} maxLength={11} disabled={readOnly}
+            id="ws-ticker" aria-label="Board ticker" data-testid="ws-ticker-input" value={typed} maxLength={11} disabled={readOnly}
             onChange={(e) => setTyped(e.target.value.toUpperCase())}
             className="h-11 w-24 rounded-md border border-border/60 bg-background px-2 font-mono text-[16px] uppercase text-foreground lg:h-[34px] lg:text-[14px]"
           />
@@ -426,8 +426,7 @@ function AddPanel({ board, onAdd, onClose }: { board: Board; onAdd: (key: string
     <div className="space-y-2 rounded-md border border-border/50 p-2" data-testid="ws-add-list">
       <div className="flex items-center gap-2">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <label className="sr-only" htmlFor="ws-add-search">Search panels</label>
-        <input id="ws-add-search" data-testid="ws-add-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search panels"
+        <input id="ws-add-search" aria-label="Search panels" data-testid="ws-add-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search panels"
           className="h-11 min-w-0 flex-1 rounded-md border border-border/60 bg-background px-2 text-[16px] text-foreground lg:h-[34px] lg:text-[14px]" />
         <button type="button" className={ICON_BTN} aria-label="Close the panel list" onClick={onClose} data-testid="ws-add-close"><X className="h-4 w-4" aria-hidden="true" /></button>
       </div>
@@ -492,8 +491,7 @@ function PanelCard(props: {
         {meta.ticker === "board" && (
           editPin ? (
             <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); const t = normalizeTicker(pinText); if (t) { props.onPin(t); setEditPin(false); } }}>
-              <label className="sr-only" htmlFor={`ws-pin-${panel.id}`}>Pinned ticker</label>
-              <input id={`ws-pin-${panel.id}`} autoFocus value={pinText} maxLength={11} onChange={(e) => setPinText(e.target.value.toUpperCase())} onBlur={() => setEditPin(false)}
+              <input id={`ws-pin-${panel.id}`} aria-label="Pinned ticker" autoFocus value={pinText} maxLength={11} onChange={(e) => setPinText(e.target.value.toUpperCase())} onBlur={() => setEditPin(false)}
                 className="h-11 w-20 rounded border border-border/60 bg-background px-1 font-mono text-[16px] lg:h-8 lg:text-[13px]" data-testid={`ws-panel-pin-input-${panel.id}`} />
             </form>
           ) : (
