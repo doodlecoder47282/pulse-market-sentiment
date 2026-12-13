@@ -124,7 +124,7 @@ function thirdFriday(y: number, m0: number): string {
   return new Date(Date.UTC(y, m0, 1 + off + 14, 12)).toISOString().slice(0, 10);
 }
 /** The last trading day on or before `iso`. */
-function tradingOnOrBefore(iso: string): string {
+export function tradingOnOrBefore(iso: string): string {
   let d = iso;
   for (let i = 0; i < 10 && !isTradingDay(d); i++) d = addDays(d, -1);
   return d;
@@ -193,6 +193,28 @@ export function futureSegments(view: FractalView, nowMs: number, ends: HorizonEn
     prevEnd = closeMs(endIso); prevIso = endIso;
   }
   return out;
+}
+
+/**
+ * The horizons of a view that get no band of their own, and the legend line for each. futureSegments leaves out a
+ * band whose end is not after the one inside it: on a week ending on the monthly expiry the month ends with the
+ * week ("drawn as one"); after a Friday close the week's end is that Friday while the day band is the next session
+ * (the week has ended). A horizon with no end read is not listed here (CI, Saturday 2026-12-12; review of #352).
+ */
+export function mergedHorizons(view: FractalView, segments: readonly Segment[], ends: HorizonEnds, nowMs: number): { merged: SegKey[]; notes: string[] } {
+  const NAME: Record<SegKey, string> = { day: "today's", week: "the week's", month: "the month's", quarter: "the 3-month" };
+  const keys = segmentsForView(view);
+  const drawn = new Set(segments.map((g) => g.key));
+  const merged = keys.filter((k) => !drawn.has(k) && !!ends[k]);
+  const notes = merged.map((k) => {
+    const end = tradingOnOrBefore(ends[k]!);
+    const inner = segments.filter((g) => keys.indexOf(g.key) < keys.indexOf(k)).pop();
+    const innerName = !inner ? null : inner.key === "day" ? (inner.endIso === etClock(nowMs).date ? "today's band" : "the next session's band") : `${NAME[inner.key]} band`;
+    const own = NAME[k].charAt(0).toUpperCase() + NAME[k].slice(1);
+    if (inner && end < inner.endIso) return `${own} range ended ${fullDay(end)}; the chart shows ${innerName}, ${fullDay(inner.endIso)}.`;
+    return `No separate band for ${NAME[k]} range: it ends ${fullDay(end)}${inner ? `, the same day as ${innerName}` : ""}, so the two are drawn as one.`;
+  });
+  return { merged, notes };
 }
 
 // ── Per-step priced ranges (the range candles) ──────────────────────────────

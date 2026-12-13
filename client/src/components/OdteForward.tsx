@@ -587,7 +587,7 @@ export default function OdteForward() {
                       <td className="py-1 pr-2"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full" style={{ background: KIND_COLOR[L.kind] ?? "#94a3b8" }} />{L.label}</td>
                       <td className="py-1 pr-2 tabular-nums">{Math.round(L.price)}</td>
                       <td className="py-1 pr-2 tabular-nums">{L.side === "at" ? "at price" : `${L.distance > 0 ? "+" : ""}${Math.round(L.distance)} (${L.distanceSigma}σ)`}</td>
-                      <td className="py-1 pr-2 tabular-nums">{L.side === "at" ? "at price" : pct(L.pTouch)}{L.touchedToday ? " · traded earlier today" : ""}</td>
+                      <td className="py-1 pr-2 tabular-nums">{L.side === "at" ? "at price" : pct(L.pTouch)}{L.touchedToday ? <span className="block whitespace-nowrap text-muted-foreground">traded today</span> : ""}</td>
                       <td className="py-1 tabular-nums">{pct(L.pCloseAbove)}</td>
                     </tr>
                   ))}

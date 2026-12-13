@@ -100,10 +100,57 @@ function injectQuarterly(h) {
   }
 }
 
+// The live 0DTE tracker (Heatseeker) draws its controls only while it streams, in the session. Outside it the sweep
+// saw the idle card and never the controls (its size label squeezed to 70 px showed up only in
+// session runs). So when the server's snapshot is not streaming, the sweep is given a streaming one built around its
+// price: the same controls and table at any time of day. A streaming snapshot is passed through as it is.
+async function routeLiveTracker(ctx) {
+  await guardRoute(ctx, (u) => new URL(u).pathname === "/api/odte-tracker", async (r) => {
+    let d = null;
+    try { const res = await r.fetch(); d = await res.json(); } catch { d = null; }
+    if (d && d.connected && Array.isArray(d.contracts) && d.contracts.length) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
+    const spot = Number.isFinite(d?.spot) && d.spot > 0 ? d.spot : 7330;
+    const now = Date.now(), expiry = new Date(now).toISOString().slice(0, 10), atm = Math.round(spot / 5) * 5;
+    const contracts = [];
+    for (const k of [-10, -5, 0, 5, 10]) for (const side of ["call", "put"]) {
+      const strike = atm + k, last = Math.max(0.5, 6 - Math.abs(k) * 0.3 + (side === "put" ? 0.4 : 0));
+      const volume = 400 + Math.abs(k) * 37, deltaVol = 20 + Math.abs(k);
+      contracts.push({ key: `SPXW_${strike}${side === "call" ? "C" : "P"}_${expiry}`, symbol: "$SPX", strike, side, expiry, bid: last - 0.1, ask: last + 0.1, mid: last, last, prevLast: last - 0.05,
+        volume, deltaVol, openInterest: 1200 + Math.abs(k) * 50, notional: Math.round(deltaVol * last * 100), classification: k === 0 ? "buy" : k > 0 ? "neutral" : "sell", buyFlag: k === 0, distance: strike - spot, lastTradeTime: now - 30000 });
+    }
+    const body = { asOf: now, symbol: d?.symbol ?? "$SPX", spot, expiry, dte: 0, contracts, events: [], tracked: [], connected: true, note: "sample: streaming state for the layout sweep" };
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+}
+
+// A route handler still awaiting route.fetch() when its context closes throws TargetClosedError, and an error thrown
+// in a route handler is not caught by anything here: it ended the phone-heatseeker shard once, after its 390 and 1232
+// px runs had passed (a worst-state fixture's /api/odte/forward fetch was in flight when heatCards closed the context).
+// So every context is closed with its routes removed first, not waiting for handlers in flight and ignoring their errors.
+// The same for any other error in a handler: a route.fetch() the server reset (ECONNRESET) ended the shard once
+// (run of 2026-12-08, 10:12 AM ET). Every handler here goes through guardRoute: on an error the request goes on to
+// the server untouched (or is dropped quietly if the page is gone), and the check that needed the fixture reports
+// it as not applied instead of the whole scan stopping.
+async function guardRoute(ctx, match, handler) {
+  await ctx.route(match, async (route, request) => {
+    try { await handler(route, request); }
+    catch (e) {
+      // Said in the log, so a fixture that did not apply is visible; the check that needed it gates on its own flag.
+      console.log(`NOTE route handler error on ${(() => { try { return new URL(request.url()).pathname; } catch { return request.url(); } })()}: ${String((e && e.message) || e).split("\n")[0]}`);
+      await route.continue().catch(() => {});
+    }
+  });
+}
+async function closeCtx(ctx) {
+  await ctx.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+  await ctx.close().catch(() => {});
+}
+
 async function open(vp, routeFlow, routeModels = false) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
-  if (routeFlow) await ctx.route("**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FLOW_SAMPLE) }));
-  if (routeModels) await ctx.route((u) => new URL(u).pathname === "/api/models", async (r) => {
+  if (routeFlow) await guardRoute(ctx, "**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(FLOW_SAMPLE) }));
+  if (routeFlow) await routeLiveTracker(ctx);
+  if (routeModels) await guardRoute(ctx, (u) => new URL(u).pathname === "/api/models", async (r) => {
     const res = await r.fetch();
     let body = await res.text();
     try { const j = JSON.parse(body); if (j?.horizons?.quarterly) { injectQuarterly(j.horizons.quarterly); body = JSON.stringify(j); } } catch { /* passed through as sent */ }
@@ -251,7 +298,7 @@ if (PARTS.has("A")) for (const [name, vp] of [["phone", { width: 390, height: 84
     console.log(`${ok ? "PASS" : "FAIL"} unusual option activity rows at ${vp.width}px: ${m.rows.length} rows, heights ${m.rows.map((r) => Math.round(r.height)).join("/")}px, starved ${verdicts.reduce((s, v) => s + v.starved.length, 0)}, overlaps ${verdicts.reduce((s, v) => s + v.overlaps.length, 0)}, too tall ${verdicts.filter((v) => v.tooTall).length}, off right ${offRight}, overflowX ${m.overflowX}, groups ${rowCtx.groups.join(">")}, ticker and price on rows ${ctxOk}, tiers ${tiersOk}${bad.length ? " " + JSON.stringify(bad.slice(0, 3)) : ""}`);
     if (!tiersOk) console.log("  tiers seen: " + JSON.stringify({ summary: rowCtx.summary, rules: rowCtx.rules.slice(0, 60), toggle: rowCtx.toggle, rows: rowCtx.tierLines }));
     if (!ok) failed = true;
-    await ctx.close();
+    await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL unusual option activity rows at ${vp.width}px: ` + String((e && e.message) || e).split("\n")[0]); }
 }
 
@@ -304,7 +351,7 @@ if (PARTS.has("A2")) try {
   console.log(`${ok ? "PASS" : "FAIL"} models path chart at 390px, 3-month view: ` + JSON.stringify({ ...g, built, injected, chartLitShare: Number(px.share.toFixed(4)), shot: `${px.w}x${px.h}`, noteGap }));
   console.log("models note on that view: " + note.slice(0, 900));
   if (!ok) failed = true;
-  await ctx.close();
+  await closeCtx(ctx);
 } catch (e) { failed = true; console.log("FAIL models path chart at 390px (3-month view): " + String((e && e.message) || e).split("\n")[0]); }
 
 // ── Part A3: the nested-horizon chart on every view, and the years zoom ──────
@@ -376,8 +423,9 @@ function svgTextCheck(sel) {
       return { gutterLines: lines, gutterOut: out.length, gutterOutText: out.slice(0, 4) };
     })(),
     // Labels on the routes (re-review of PR #344: a turn label over an arrowhead, another over the base route): each
-    // turn label and the middle-range label, as drawn (its background rect, 1 px around it), against points every
-    // 1 px along every leg and over every arrowhead's triangle, sized from the marker itself. Counted per label and leg.
+    // turn label and the middle-range label, as drawn (its background rect), against points every 1 px along every
+    // leg (half the leg's stroke plus 1 px around them) and over every arrowhead's triangle (1 px around), sized from
+    // the marker itself. Counted per label and leg.
     ...(() => {
       const labels = Array.from(root.querySelectorAll('[data-testid="batcave-chart-leg-label"] > rect, [data-testid="batcave-chart-chop-label"] > rect')).map((r) => ({ x: +r.getAttribute("x"), y: +r.getAttribute("y"), w: +r.getAttribute("width"), h: +r.getAttribute("height"), t: (r.parentElement.textContent || "").trim() }));
       const legs = Array.from(root.querySelectorAll('[data-testid="batcave-chart-route-leg"]')).map((l) => {
@@ -385,16 +433,19 @@ function svgTextCheck(sel) {
         const m = id ? root.querySelector(`marker[id="${id}"]`) : null;
         const vb = m ? (m.getAttribute("viewBox") || "0 0 10 10").split(/\s+/).map(Number) : [0, 0, 10, 10];
         const sc = m ? +m.getAttribute("markerWidth") / vb[2] : 0, refX = m ? +m.getAttribute("refX") : 0;
-        return { r: l.getAttribute("data-route"), x1: +l.getAttribute("x1"), y1: +l.getAttribute("y1"), x2: +l.getAttribute("x2"), y2: +l.getAttribute("y2"), tip: (vb[2] - refX) * sc, back: refX * sc, half: (vb[3] / 2) * sc };
+        // The leg is a stroke (4.2 px), so a point on its centre line paints half the stroke either side of it: the
+        // leg's pad is that half plus 1 px (review of #344); the arrowhead is a filled triangle and keeps 1 px.
+        const sw = +l.getAttribute("stroke-width") || 0;
+        return { r: l.getAttribute("data-route"), x1: +l.getAttribute("x1"), y1: +l.getAttribute("y1"), x2: +l.getAttribute("x2"), y2: +l.getAttribute("y2"), tip: (vb[2] - refX) * sc, back: refX * sc, half: (vb[3] / 2) * sc, pad: sw / 2 + 1 };
       });
-      const inR = (b, x, y) => x > b.x - 1 && x < b.x + b.w + 1 && y > b.y - 1 && y < b.y + b.h + 1;
+      const inR = (b, x, y, pad = 1) => x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad;
       let n = 0; const pairs = [];
       for (const b of labels) for (const g of legs) {
         const L = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
         if (!L) continue;
         const ux = (g.x2 - g.x1) / L, uy = (g.y2 - g.y1) / L;
         let hit = false;
-        for (let d = 0; d <= L && !hit; d += 1) hit = inR(b, g.x1 + ux * d, g.y1 + uy * d);
+        for (let d = 0; d <= L && !hit; d += 1) hit = inR(b, g.x1 + ux * d, g.y1 + uy * d, g.pad);
         for (let back = -g.tip; back <= g.back && !hit; back += 1) {
           const w = (g.half * (back + g.tip)) / (g.back + g.tip);
           for (let side = -w; side <= w && !hit; side += 1) hit = inR(b, g.x2 - ux * back - uy * side, g.y2 - uy * back + ux * side);
@@ -441,13 +492,18 @@ if (PARTS.has("A3")) for (const [view, widths] of [["daily", [390, 1232]], ["wee
       // Envelope polygons: one per band drawn (Week two, 3 months four), plus a tag for each. A phone draws the zoomed
       // envelope and the one inside it (the rest listed under the chart), keeps at least 60% of the plot right of NOW,
       // and no two route arrowheads sit on each other at any width.
-      const phoneW = width < 560, want = phoneW ? Math.min(2, VIEW_BANDS[view]) : VIEW_BANDS[view];
+      // A horizon drawn as one band with the one inside it (its end is not later: on a week ending on the monthly
+      // expiry the month ends with the week) is named in data-merged and in the legend; it is not a band lost.
+      const merged = ((await p.locator('[data-testid="batcave-chart"]').first().getAttribute("data-merged").catch(() => null)) ?? "").split(",").filter(Boolean);
+      const bands = VIEW_BANDS[view] - merged.length;
+      const mergedNoted = !merged.length || await p.getByText(/^(No separate band for |(Today's|The week's|The month's|The 3-month) range ended )/).count().catch(() => 0) >= merged.length;
+      const phoneW = width < 560, want = phoneW ? Math.min(2, bands) : bands;
       const ok = g.found && g.envelopes >= want && (!phoneW || g.envelopes <= 2) && g.tags.length >= want && g.rangeBoxes >= 1 && g.legs >= 3 && g.overlaps === 0 && g.tiny === 0 && g.bigSmall === 0 && !g.overflowX && px.share >= 0.02
         && g.arrowOverlaps === 0 && (!phoneW || (g.futureShare != null && g.futureShare >= 0.6))
-        && g.gutterLines > 0 && g.gutterOut === 0 && g.routeHits === 0;
-      console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)) }));
+        && g.gutterLines > 0 && g.gutterOut === 0 && g.routeHits === 0 && bands >= 1 && mergedNoted;
+      console.log(`${ok ? "PASS" : "FAIL"} models nested chart, ${view} view at ${width}px: ` + JSON.stringify({ ...g, litShare: Number(px.share.toFixed(4)), merged, mergedNoted }));
       if (!ok) failed = true;
-      await ctx.close();
+      await closeCtx(ctx);
     } catch (e) { failed = true; console.log(`FAIL models nested chart, ${view} view at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
   }
 }
@@ -455,7 +511,7 @@ if (PARTS.has("A3")) for (const [mode, widths] of [["sample", [390, 1232]], ["fi
   for (const width of widths) {
     try {
       const ctx0 = await b.newContext({ viewport: { width, height: 900 }, isMobile: width < 1024, hasTouch: width < 1024, deviceScaleFactor: 1 });
-      if (mode === "fixture") await ctx0.route((u) => new URL(u).pathname === "/api/models/history", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(yearsFixture()) }));
+      if (mode === "fixture") await guardRoute(ctx0, (u) => new URL(u).pathname === "/api/models/history", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(yearsFixture()) }));
       const p = await ctx0.newPage();
       await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
       await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
@@ -475,7 +531,7 @@ if (PARTS.has("A3")) for (const [mode, widths] of [["sample", [390, 1232]], ["fi
       const ok = mode === "fixture" ? base0 && g.yBoxes >= 2 && g.yLegs >= 2 && g.yTurns >= 4 && g.yLabels >= 2 : base0;
       console.log(`${ok ? "PASS" : "FAIL"} models years zoom (${mode}) at ${width}px: ` + JSON.stringify({ ...g, priceTicks, span, counts: counts.slice(0, 220), litShare: Number(px.share.toFixed(4)) }));
       if (!ok) failed = true;
-      await ctx0.close();
+      await closeCtx(ctx0);
     } catch (e) { failed = true; console.log(`FAIL models years zoom (${mode}) at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
   }
 }
@@ -518,7 +574,7 @@ function worstFixture(variant) {
       edit(body);
       return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(body) });
     };
-    await ctx.route((u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => /\/api\/heatseeker$/.test(u.pathname) && u.search.length > 0, (route) => json(route, (d) => {
       if (!d.totals) return;
       d.chainStale = !closed; d.chainLastSession = closed; d.chainAsOfMs = now - chainAge;
       d.oiBasis = closed ? { ...(d.oiBasis ?? {}), note: d.oiBasis?.note ?? "", sessionDate: null, postingPending: false }
@@ -534,7 +590,7 @@ function worstFixture(variant) {
       } else if (!d.sharedTurningPoint) d.sharedTurningPoint = { view: "today", value: d.totals.zeroGamma ?? d.spot ?? 7330, readAtMs: now };
       st.applied.header = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/odte/forward", async (route) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/forward", async (route) => {
       const r = await route.fetch();
       st.forwardStatus = r.status();
       let d = null;
@@ -562,7 +618,7 @@ function worstFixture(variant) {
       st.applied.forward = true;
       return route.fulfill({ status: r.status(), contentType: "application/json", body: JSON.stringify(d) });
     });
-    await ctx.route((u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/map/ledger", (route) => json(route, (d) => {
       const bucket = (n) => ({ n, buckets: [], brier: 0.21, brierBaseRate: 0.23 });
       d.wienerScorecard = { days: 60, minDays: 50, tested: true, touch: bucket(600), close: bucket(600) };
       st.applied.ledger = true;
@@ -579,11 +635,19 @@ async function heatCards(vp, server, tag, fixture = null) {
   await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
   await gotoTab(p, "heatseeker");
   await p.waitForTimeout(6000);
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 4; pass++) {
     const closed = p.locator('[role="tabpanel"][data-state="active"] [data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible');
     const n = await closed.count().catch(() => 0);
     if (!n) break;
-    for (let k = 0; k < n; k++) await closed.first().click({ timeout: 5000 }).catch(() => {});
+    // Every toggle of this pass, each held as a handle: with `closed.first()` a toggle that could not be clicked
+    // (covered by the tab bar, say) stayed first and took every later try, so the sections under it stayed shut (in
+    // session at 390 px the Wiener map's section never opened: "odte-forward missing"). A toggle the pointer cannot
+    // reach is opened with a DOM click instead.
+    const handles = await closed.elementHandles().catch(() => []);
+    for (const h of handles) {
+      await h.click({ timeout: 3000 }).catch(() => h.evaluate((x) => x.click()).catch(() => {}));
+      await h.dispose().catch(() => {});
+    }
     await p.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(2500);
   }
@@ -618,6 +682,16 @@ async function heatCards(vp, server, tag, fixture = null) {
   const rows = m.cards.map((c, i) => ({ id: c.id || `card-${i + 1} "${c.text.slice(0, 32)}"`, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.screenshot({ path: `${OUT}/24-heatseeker-${vp.width}${tag}.png`, fullPage: true }).catch(() => {});
+  // The ladder scrolled down and sideways, so a review can see that the rows' pinned Strike cells pass under the
+  // pinned header row (review of #348: they looked to paint over it). Picture only; nothing is gated on it.
+  if (!tag) {
+    const box = p.locator('[data-testid="heatseeker-grid-box"]').first();
+    if (await box.count().catch(() => 0)) {
+      await box.evaluate((el) => { el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, el.scrollTop + 90); el.scrollLeft = Math.min(el.scrollWidth - el.clientWidth, 120); }).catch(() => {});
+      await p.waitForTimeout(300);
+      await box.screenshot({ path: `${OUT}/24-heatseeker-${vp.width}-grid-scrolled.png` }).catch(() => {});
+    }
+  }
   // The sample edition is served on the runner's address over plain http, which is not a secure context: the
   // browser offers no navigator.clipboard there, so the button copies with the older copy command and a script
   // cannot read the clipboard back (run 48000086343 read "0 characters" for that reason). The button keeps the
@@ -636,7 +710,7 @@ async function heatCards(vp, server, tag, fixture = null) {
     }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
     copied = copy.dom ?? null;
   }
-  await ctx.close();
+  await closeCtx(ctx);
   return { rows, outside: Math.max(0, wordCount(m.panelText) - cardWords), panelWords: wordCount(m.panelText), overflowX: m.overflowX, copied, copy };
 }
 const wordRows = {};
@@ -659,7 +733,7 @@ if (PARTS.has("C")) try {
       const rowsW = want.map((id) => r.rows.find((x) => x.id === id) ?? { id, words: null, text: "" });
       const fwd = r.rows.find((x) => x.id === "odte-forward");
       const fullMap = !!fwd && /Random-walk close 50%:/.test(fwd.text) && /no lean readable/.test(fwd.text) && /heuristic/.test(fwd.text);
-      const okW = st.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (noExpiry || (st.applied.forward && fullMap));
+      const okW = st.applied.header && rowsW.every((x) => x.words != null && x.words <= CARD_WORD_BUDGET) && (noExpiry || (st.applied.forward && st.applied.ledger && fullMap));
       console.log(`${okW ? "PASS" : "FAIL"} heatseeker worst live state at ${vp.width}px (${v}), word budget ${CARD_WORD_BUDGET}: ${rowsW.map((x) => `${x.id} ${x.words ?? "missing"} words (headroom ${x.words == null ? "n/a" : CARD_WORD_BUDGET - x.words})`).join(", ")}; Wiener map drawn in full ${fullMap}; fixture applied ${JSON.stringify(st.applied)}, forward ${st.forwardStatus}${noExpiry ? " (no 0DTE expiry today)" : ""}`);
       for (const x of r.rows) console.log(`  ${x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words ${String(x.tokens).padStart(4)} tokens  [${x.id}] ${x.text.slice(0, 240)}`);
       if (!okW) failed = true;
@@ -736,7 +810,7 @@ function signalsWorst({ close = false } = {}) {
       if (ctx.clock && typeof ctx.clock.setFixedTime === "function") await ctx.clock.setFixedTime(t);
       else await ctx.addInitScript((ms) => { const real = Date.now.bind(Date); const off = ms - real(); Date.now = () => real() + off; }, t);
     }
-    await ctx.route((u) => u.pathname === "/api/odte/map" && /SPX/.test(decodeURIComponent(u.search)) && !/expiry=week/.test(u.search), (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/map" && /SPX/.test(decodeURIComponent(u.search)) && !/expiry=week/.test(u.search), (route) => json(route, (d) => {
       if (!d.landmarks || !Number.isFinite(d.spot)) return;
       const spot = d.spot;
       if (close) {
@@ -756,12 +830,12 @@ function signalsWorst({ close = false } = {}) {
       d.todaySoFar = { spot, path: [{ min: 9 * 60 + 35, high: spot + 21, low: spot - 3, close: spot + 2 }, { min: 9 * 60 + 40, high: spot + 3, low: spot - 6, close: spot }] };
       SIG.applied.map = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/odte/level-record", (route) => { SIG.applied.record = true; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+    await guardRoute(ctx, (u) => u.pathname === "/api/odte/level-record", (route) => { SIG.applied.record = true; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
       state: "ok",
       current: { measure: "open interest alone", record: { sessions: 3, firstSession: "2026-12-02", lastSession: "2026-12-04", total: { touches: 5, held: 2, broke: 1, neither: 1, ungraded: 1 }, byLevel: [{ key: "ceiling", touches: 2, held: 1, broke: 1, neither: 0, ungraded: 0 }], kinds: { ceiling: { named: 3, startedNear: 0 } } } },
       earlier: { measure: "open interest plus a quarter of the day's volume", record: { sessions: 8, firstSession: "2026-11-20", lastSession: "2026-12-01", total: { touches: 29, held: 11, broke: 17, neither: 1, ungraded: 0 } } },
     }) }); });
-    await ctx.route((u) => u.pathname === "/api/econ-week", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/econ-week", (route) => json(route, (d) => {
       if (!Array.isArray(d.days)) return;
       let today = d.days.find((x) => x.iso === day);
       if (!today) { today = { iso: day, events: [] }; d.days.push(today); }
@@ -774,12 +848,12 @@ function signalsWorst({ close = false } = {}) {
       d.sources = [...(d.sources ?? []).filter((s) => !/fixture/.test(s.name)), { name: "Nasdaq calendar (fixture)", state: "partial" }];
       SIG.applied.calendar = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/regime" && /w4/.test(u.search), (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/regime" && /w4/.test(u.search), (route) => json(route, (d) => {
       d.dataState = "partial";
       if (Array.isArray(d.axes) && d.axes[0]) { d.axes[0].compositeZ = -0.74; d.axes[0].direction = -1; }
       SIG.applied.regime = true;
     }));
-    await ctx.route((u) => u.pathname === "/api/snapshot", (route) => json(route, (d) => {
+    await guardRoute(ctx, (u) => u.pathname === "/api/snapshot", (route) => json(route, (d) => {
       if (!d.vol) return;
       const v = (x, val) => ({ ...(x ?? {}), value: val, stale: true });
       d.vol.vix = v(d.vol.vix, 18.4); d.vol.vix9d = v(d.vol.vix9d, 20.1); d.vol.vvix = v(d.vol.vvix, 131.2);
@@ -859,7 +933,7 @@ async function signalsCards(vp, server, tag, fixture = null) {
   }, SIG_GROUPS);
   } catch (e) {
     await p.screenshot({ path: `${OUT}/26-signals-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
-    await ctx.close();
+    await closeCtx(ctx);
     throw e;
   }
   await p.evaluate(() => window.scrollTo(0, 0));
@@ -874,7 +948,7 @@ async function signalsCards(vp, server, tag, fixture = null) {
       return { dom: el ? el.getAttribute("data-ai-copied") : null, path: el ? el.getAttribute("data-ai-path") : null, label: el ? el.textContent.trim() : null };
     }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
   }
-  await ctx.close();
+  await closeCtx(ctx);
   const rows = m.cards.map((c) => ({ id: c.id, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
   const groups = Object.fromEntries(Object.entries(m.groups).map(([k, t]) => [k, { words: wordCount(t), text: t.slice(0, 300) }]));
   return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, mainWords: wordCount(m.mainText), groups, overflowX: m.overflowX, copy };
@@ -935,13 +1009,18 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
       await p.waitForTimeout(5000);
       // "More detail" sections can hold more of them: open until none is left closed (bounded).
       for (let pass = 0; pass < 3; pass++) {
-        const closed = p.locator('[data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible, [data-testid^="toggle-leaders-laggards-"]:visible:not([data-scan-opened])');
+        const closed = p.locator('[data-testid^="quick-details-toggle-"][aria-expanded="false"]:visible:not([data-scan-opened]), [data-testid^="toggle-leaders-laggards-"]:visible:not([data-scan-opened])');
         const n = await closed.count().catch(() => 0);
         if (!n) break;
+        // Each toggle is taken as a handle before it is marked: a locator is resolved again at every call, and the
+        // mark takes the toggle out of the locator's set, so marking then clicking `closed.first()` had clicked the
+        // next toggle and left this one shut (every other toggle stayed closed: 2 of 5 on Outlook).
         for (let k = 0; k < n; k++) {
-          const el = closed.first();
-          await el.evaluate((x) => x.setAttribute("data-scan-opened", "1")).catch(() => {});
-          await el.click({ timeout: 5000 }).catch(() => {});
+          const h = await closed.first().elementHandle({ timeout: 2000 }).catch(() => null);
+          if (!h) break;
+          await h.evaluate((x) => x.setAttribute("data-scan-opened", "1")).catch(() => {});
+          await h.click({ timeout: 5000 }).catch(() => h.evaluate((x) => x.click()).catch(() => {}));
+          await h.dispose().catch(() => {});
           entry.opened++;
         }
         await p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
@@ -950,11 +1029,13 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
       // Other collapsibles in the page body (row expanders, "more" lines, the regime headline): one pass, bounded.
       const others = p.locator('main button[aria-expanded="false"]:not([aria-haspopup]):not([data-testid^="quick-details-toggle-"]):visible');
       const nOthers = Math.min(40, await others.count().catch(() => 0));
+      // The same here: the mark takes the button out of `others`, so the button is held as a handle while it is clicked.
       for (let k = 0; k < nOthers; k++) {
-        const el = others.nth(0);
-        if (!(await el.count().catch(() => 0))) break;
-        await el.evaluate((x) => x.setAttribute("aria-haspopup", "scan-tried")).catch(() => {});
-        await el.click({ timeout: 3000 }).catch(() => {});
+        const h = await others.first().elementHandle({ timeout: 2000 }).catch(() => null);
+        if (!h) break;
+        await h.evaluate((x) => x.setAttribute("aria-haspopup", "scan-tried")).catch(() => {});
+        await h.click({ timeout: 3000 }).catch(() => h.evaluate((x) => x.click()).catch(() => {}));
+        await h.dispose().catch(() => {});
         entry.expanders = (entry.expanders ?? 0) + 1;
       }
       if (nOthers) await p.waitForTimeout(1500);
@@ -992,7 +1073,7 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
           const id = `scan-${n++}`;
           el.setAttribute("data-scan-id", id);
           const near = el.closest("[data-testid]");
-          items.push({ id, text: nodes.map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim().slice(0, 140), width: el.getBoundingClientRect().width, boxes, lines: new Set(boxes.map((x) => Math.round(x.top))).size, tid: near ? near.getAttribute("data-testid") : null, tag: el.tagName.toLowerCase() });
+          items.push({ id, text: nodes.map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim().slice(0, 140), width: el.getBoundingClientRect().width, boxes, lines: new Set(boxes.map((x) => Math.round(x.top))).size, clipped: el.scrollWidth > el.clientWidth + 1, tid: near ? near.getAttribute("data-testid") : null, tag: el.tagName.toLowerCase() });
         }
         return { items, overflowX: document.documentElement.scrollWidth - innerWidth, height: document.documentElement.scrollHeight };
       });
@@ -1001,7 +1082,9 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
       entry.pageHeight = found.height;
       // The same rule as Part A and shared/phoneLayout.ts: under 80 px wide with more than 3 words (review,
       // 2026-12-07: it was "on 3 or more lines" and report-only).
-      entry.starved = found.items.filter((it) => isStarvedText(it.width, it.text)).map((it) => ({ id: it.id, in: it.tid, tag: it.tag, width: Math.round(it.width), lines: it.lines, text: it.text }));
+      // On one line a short chip is at its own width, not squeezed ("read 6:10 PM ET" is 79 px): starved means wrapped,
+      // or cut short on one line (truncate / nowrap: its text is wider than its box).
+      entry.starved = found.items.filter((it) => isStarvedText(it.width, it.text) && (it.lines > 1 || it.clipped)).map((it) => ({ id: it.id, in: it.tid, tag: it.tag, width: Math.round(it.width), lines: it.lines, text: it.text }));
       // Overlaps: sort by top, compare neighbours only (as tests/ux/ux-audit.mjs does).
       const sorted = found.items.map((it) => ({ it, top: Math.min(...it.boxes.map((x) => x.top)), bottom: Math.max(...it.boxes.map((x) => x.bottom)) })).sort((a, c) => a.top - c.top);
       const meet = (A, B) => A.boxes.some((a) => B.boxes.some((c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 4 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 4));
@@ -1031,7 +1114,7 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
     for (const s of entry.starved.slice(0, 12)) console.log(`  starved ${s.width}px x ${s.lines} lines in [${s.in}] <${s.tag}> "${s.text.slice(0, 70)}"`);
     for (const o of entry.overlaps.slice(0, 12)) console.log(`  overlap in [${o.in}] "${o.a}" x "${o.b}"`);
   }
-  await ctx.close();
+  await closeCtx(ctx);
 } catch (e) { if (GATE) failed = true; console.log(`${GATE ? "FAIL" : "NOTE"} phone sweep at ${W}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("B")) writeFileSync(`${OUT}/phone-sweep.json`, JSON.stringify(sweep, null, 1));
 await b.close();
