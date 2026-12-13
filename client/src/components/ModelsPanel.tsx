@@ -67,6 +67,9 @@ import MLAccuracyCard from "@/components/models/MLAccuracyCard";
 import MultiDayCone from "@/components/models/MultiDayCone";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
+import OpeningReadCard from "@/components/models/OpeningReadCard";
+import { AiContextButton, AiContextProvider } from "@/components/AiContext";
+import { applyOpeningRead, type OpeningView } from "@shared/openingRead";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
 import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
@@ -2270,7 +2273,28 @@ export default function ModelsPanel() {
     return `${h}h ${m % 60}m ago`;
   }, [data?.asOf, now]);
 
-  const active = data?.horizons[horizon];
+  const served = data?.horizons[horizon];
+
+  // The 0DTE opening re-read (server/openingRead.ts): from 9:35 AM ET the Today view's ceiling, floor and turning
+  // point are the re-read's (every 5 minutes to 10:00, then the locked map). SPX only; Today view only.
+  const openingShown = symbol === "^GSPC" && horizon === "daily" && !years;
+  const openingQ = useQuery<OpeningView>({
+    queryKey: ["/api/models/opening-read"],
+    queryFn: async () => (await apiRequest("GET", "/api/models/opening-read")).json(),
+    enabled: symbol === "^GSPC",
+    refetchInterval: livePoll(60_000),
+    staleTime: 20_000,
+    retry: false,
+  });
+  const active = useMemo(
+    () => (served && openingShown && openingQ.data?.inCharge ? { ...served, levels: applyOpeningRead(served.levels, openingQ.data, served.spot) } : served),
+    [served, openingShown, openingQ.data],
+  );
+  const premarketLevels = useMemo(() => {
+    if (!served || !openingShown) return null;
+    const p = (k: string) => served.levels.find((l) => l.kind === k)?.price ?? null;
+    return { ceiling: p("callWall"), floor: p("putWall"), turningPoint: p("zeroGamma"), magnet: null };
+  }, [served, openingShown]);
 
   // The lead banner: the level nearest the freshest price on the page, and the next one on the other side.
   // The same answer picks the level that glows on the chart.
@@ -2279,10 +2303,12 @@ export default function ModelsPanel() {
   const lead = useMemo(() => modelLead(livePrice?.price ?? null, active?.levels ?? []), [livePrice?.price, active?.levels]);
 
   return (
+    <AiContextProvider tab="Models">
     <div className="space-y-3" data-testid="models-panel">
       {/* Cross-tab regime conditioning chip */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <RegimeChip origin="models" />
+        <AiContextButton testId="ai-context-copy-models" className="ml-auto" />
       </div>
 
       {/* ── Live Chain Audit — at the top, before existing controls ── */}
@@ -2421,9 +2447,14 @@ export default function ModelsPanel() {
           />
         </ErrorBoundary>
       )}
+      {openingShown && (
+        <ErrorBoundary label="Opening re-read">
+          <OpeningReadCard view={openingQ.data} failed={openingQ.isError ? String((openingQ.error as any)?.message ?? "the route failed").slice(0, 80) : null} loading={openingQ.isLoading} premarketLevels={premarketLevels} />
+        </ErrorBoundary>
+      )}
       {active && (
         <ErrorBoundary label="BATCAVE Model View">
-          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} all={data!.horizons} years={years} />
+          <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} all={active !== served && horizon === "daily" ? { ...data!.horizons, daily: active } : data!.horizons} years={years} />
         </ErrorBoundary>
       )}
 
@@ -2476,6 +2507,7 @@ export default function ModelsPanel() {
         </details>
       </div>
     </div>
+    </AiContextProvider>
   );
 }
 

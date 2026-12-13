@@ -1386,6 +1386,24 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(500).json({ message: e?.message ?? "Failed to read the chart's data" });
     }
   });
+  // The 0DTE opening re-read (server/openingRead.ts): SPX's 0DTE map read at 9:35 to 10:00 AM ET every 5 minutes,
+  // locked at 10:00, with supply-and-demand flags and the VIX and 10-year as context. The card's state and reads.
+  // ?demoState=<state> (demo edition only): a fixed example of that state on sample data, for CI's layout check.
+  app.get("/api/models/opening-read", async (req, res) => {
+    try {
+      const { getOpeningView, getOpeningFixture } = await import("./openingRead");
+      res.setHeader("Cache-Control", "no-store");
+      if (req.query.demoState != null) {
+        const fx = await getOpeningFixture(String(req.query.demoState));
+        if (!fx) return res.status(404).json({ message: "demoState is a demo-edition example only, for a known state" });
+        return res.json(fx);
+      }
+      res.json(await getOpeningView());
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the opening re-read" });
+    }
+  });
   // The Models chart's outermost zoom: daily closes as far back as Schwab's 20-year window reaches.
   app.get("/api/models/history", async (req, res) => {
     try {
@@ -5651,6 +5669,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   // Into the close (server/intoCloseRecord.ts): one row a session, 30 minutes before the close, graded after it.
   void import("./intoCloseRecord").then((m) => m.startIntoCloseRecord()).catch((e: any) => console.warn(`[intoClose] not started: ${e?.message ?? e}`));
   try { import("./odteMapLedger").then((m) => m.startOdteMapLedger()).catch((e: any) => console.warn(`[odte-map] failed to start: ${e?.message ?? e}`)); } catch (e: any) { console.warn(`[odte-map] failed to start: ${e?.message ?? e}`); }
+  // The 0DTE opening re-read (server/openingRead.ts): pre-market map, six marks from 9:35 to 10:00 AM ET, the lock.
+  void import("./openingRead").then((m) => m.startOpeningReads()).catch((e: any) => console.warn(`[opening-read] not started: ${e?.message ?? e}`));
 
   // Kick off MM-matrix scheduler (10/13/15:30 ET snapshots, 16:30 grading)
   startMmScheduler();

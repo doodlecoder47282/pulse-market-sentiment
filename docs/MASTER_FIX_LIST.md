@@ -5,6 +5,75 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-12, 6:40 PM ET onward: the 0DTE opening re-read on the Models tab (branch feat/odte-opening-reread)
+
+Owner, Saturday, December 12, 2026, 6:40 PM ET: "make the models tab able to update put and call wall for 0DTE. So
+like when we open up at 9:30, say it's 9:35 to maybe 10 o'clock in the morning Eastern, like our pivots and our levels
+will be readjusted per supply demand and the gamma levels around the map plus the VIX where it's at with yields, bonds,
+and all of that." His answers: cadence, re-read every 5 minutes from 9:35 to 10:00 AM ET, then lock the 10:00 map for
+the day; after 10:00 it moves again only if a wall moves a lot, with that threshold set by hand, named and shown.
+Inputs: the live 0DTE option chain (gamma by strike, call wall, put wall, turning point); supply and demand from flow
+(volume and premium at strikes since the open, from the existing flow and tracker code); VIX; the 10-year yield via
+Schwab ($TNX, read the way the VIX is). Schwab is the only source; no new outside sources.
+
+Built:
+- Rules, one file, versioned: shared/openingReadRules.ts (version "1 (2026-12-12)"). Each rule is written out in plain
+  words and shown in the card's Details and its Copy for AI text. All numbers hand-set, none fitted:
+  - Levels: ceiling (the call wall), floor (the put wall), turning point and magnet are the 0DTE map's own
+    (shared/odteMap.ts from server/odteForward.ts, the same chain gamma as Heatseeker and the Signals card), held the
+    way /api/odte/map holds them. The re-read never moves or recomputes them.
+  - Marks: 9:35, 9:40, 9:45, 9:50, 9:55, 10:00 AM ET on trading days (half days too; none on holidays or weekends); a
+    mark not read within 4 minutes is missed and said so. The pre-market map is kept every 5 minutes from 9:00 to 9:29.
+  - Lock: the 10:00 read is the day's map; when 10:00 was not read the last good read before it is locked, and said.
+  - Wall-move threshold (after the lock): the larger of 2 strikes and 0.3% of the price at the lock (about 21 points at
+    7,000). The map is read every 5 minutes to the close and is shown as moved only past it; the moved read is then
+    the map compared with.
+  - Ceiling contested: put volume since the open at the ceiling's strike at least 1 times its call volume there and at
+    least 1,000 contracts. Floor contested: the same with calls at the floor.
+  - Flow level: the strike within 2% of the price with the most premium since the open in today's expiry (calls plus
+    puts, volume times last price times 100, the flow code's measure), named at $1,000,000 or more and 10% or more of
+    the premium within that band.
+  - VIX up or down 1 point or more since the prior close: "wider ranges" / "narrower ranges". 10-year up or down 5 bp
+    or more: "rates rising" / "rates falling". Context only; a quote older than 15 minutes is "not current" and raises
+    no flag. $TNX above 20 is read as ten times the yield and divided by 10 (the units are not confirmed live).
+  - Stale: the chain older than 5 minutes when read, or re-served after a failed refresh; in the window, no read for 11
+    minutes.
+  - No score: flags are context beside the levels; nothing is weighted, added or turned into odds.
+- Server: server/openingRead.ts takes each read on a 30-second clock (pre-market slots, the six marks, the checks after
+  the lock), from the same forward and the same cached chain (no extra Schwab request for the chain), plus Schwab's
+  $VIX and $TNX quotes with their quote times. Every read is kept in SQLite, table odte_opening_reads (one row per day,
+  symbol, kind, mark: read time, state, reason, stale, levels, flags, inputs, rules version; the first read of a slot
+  stands). The demo edition keeps them in memory only. GET /api/models/opening-read serves the card's state.
+- Record: the locked levels of each kept day are graded by the option-level record's touch rule against the stored
+  1-minute bars (shared/optionLevelRecord.ts optionLevelPart). The card says "In testing · n=<touches>" until that
+  record has touches; no accuracy is claimed.
+- Models tab, Today view (SPX): client/src/components/models/OpeningReadCard.tsx, above the chart, in the straight-alpha
+  pattern (CardDetails, Copy for AI on the Models tab, readAtText). States, kept apart: market closed or no session
+  (pre-market map only), before 9:35, "Opening re-read 9:45 AM ET (3 of 6)", "Locked 10:00 AM ET" (with the threshold),
+  "Wall moved after lock 10:40 AM ET", chain not read (with the reason; the last good read stays on screen), VIX or
+  10-year not read (levels shown, "VIX not read"), stale. One line against the pre-market map ("Since pre-market:
+  ceiling 7,350 → 7,375, floor unchanged"). The chart's ceiling, floor and turning point move to the re-read's
+  (shared/openingRead.ts applyOpeningRead) from 9:35; after 10:00 the Models chart keeps the locked map while the
+  Signals card and Heatseeker show the live map (said in the Details).
+- Words on the card: at most 37 in the worst case of any state (40 allowed), tested per state in
+  tests/quant/opening-read.test.ts and measured in CI (phone scan Part D, shard phone-models-reread) on the sample
+  reply and on the demo edition's fixed example of each state (/api/models/opening-read?demoState=..., demo only).
+
+Tests: tests/quant/opening-read.test.ts (schedule with the December 24 half day, Christmas and weekends; each rule at
+its edges; the threshold; every state; the persistence shape on an in-memory database; no hidden score; the words;
+the chart; a read built from the demo chain gives the map's own levels). Full quant suite: the 4 known failures only.
+
+Can only be checked in session (first: Monday, December 14, 2026, 9:35 to 10:00 AM ET, and the hour after):
+- The six reads are taken on time and kept (the server log prints "[opening-read] mark 575 ..." and so on), and the
+  card counts 1 of 6 to 6 of 6, then locks at 10:00.
+- Whether Schwab answers $TNX at all, and in which units (yield or ten times the yield): the 10-year line says "not
+  read" with the reason when it does not. The VIX and 10-year quote times on the card.
+- Volume and premium since the open at the walls on a live chain (the demo chain's volumes are sample numbers), and
+  how often "contested" and "flow level" fire at the hand-set floors.
+- Whether the walls move past the 21-point threshold after 10:00 on a normal day, or too often to be useful.
+- The chart moving to the re-read's levels while the Signals card shows the live map after the lock.
+- Not seen in a browser outside CI's demo-edition screenshots.
+
 ## 2026-12-07, 9:12 PM ET onward: the Models tab as nested horizons (branch feat/models-fractal)
 
 Owner, Monday, December 7, 2026, 9:12 PM ET: "can we make models tab more into a fractal of each price projection
