@@ -18,6 +18,9 @@
 //   Everything that fires in one evaluation goes out as one alert that lists each event.
 //   Tracking for a level that is no longer listed is dropped once it has no alert from this session or
 //   the one before, so the state does not grow.
+//   CLOSED BACK: a cross that confirms in the direction opposite to the last confirmed cross of the same level, at
+//   the same price, in the same session (sent or held) is marked `back` ("closed back below the floor"). The caller may pass
+//   `allow` to keep only the kinds of event the owner picked; an event it refuses is held back, never sent.
 //
 // What it cannot know: the price between two samples. The hold is judged on the samples it is given; when
 // two samples are further apart than the freshness limit, the hold starts again from the later one.
@@ -102,6 +105,8 @@ export interface LevelTrack {
   latched: boolean;
   /** Alerts sent, by "KIND:direction". */
   fired: Record<string, FiredRecord>;
+  /** The last cross that confirmed (sent or held), and its session: a cross the other way in the same session is a close back. */
+  lastCross?: { session: string; to: Side; atMs?: number } | null;
 }
 
 export interface LevelAlertState {
@@ -118,6 +123,8 @@ export const emptyLevelAlertState = (): LevelAlertState => ({ session: null, pre
 export interface LevelAlertEvent {
   kind: LevelAlertKind;
   direction: LevelAlertDirection;
+  /** A CROSSED that went back over the level the other way after an earlier cross this session. */
+  back: boolean;
   levelId: string;
   levelName: string;
   levelPrice: number;
@@ -145,7 +152,7 @@ export interface LevelAlert {
 export type HeldBackReason =
   | "price_feed_behind" | "price_unreadable" | "sample_out_of_order"
   | "not_picked" | "returned_inside_hold" | "already_sent_this_session" | "not_moved_away"
-  | "session_limit" | "quiet_hours";
+  | "session_limit" | "quiet_hours" | "event_not_picked";
 
 export interface HeldBack {
   reason: HeldBackReason;
@@ -155,7 +162,15 @@ export interface HeldBack {
   direction: LevelAlertDirection | null;
   levelId: string | null;
   levelName: string | null;
+  /** For an event held back: the level's price, the price and the sample time, and whether it was a close back. */
+  levelPrice?: number | null;
+  price?: number | null;
+  atMs?: number | null;
+  back?: boolean;
 }
+
+/** What the caller's event filter sees. */
+export interface LevelAlertCandidateView { kind: LevelAlertKind; direction: LevelAlertDirection; back: boolean; levelId: string }
 
 export interface LevelAlertInput {
   state: LevelAlertState;
@@ -165,6 +180,8 @@ export interface LevelAlertInput {
   /** Optional ticker for the titles ("SPY"). */
   symbol?: string;
   config?: Partial<LevelAlertConfig>;
+  /** Optional: which events may go out (the owner's picked event kinds). A refused event is held back ("event_not_picked"). */
+  allow?: (e: LevelAlertCandidateView) => boolean;
 }
 
 export interface LevelAlertResult { state: LevelAlertState; sent: LevelAlert[]; heldBack: HeldBack[] }
@@ -214,6 +231,7 @@ export function heldBackLine(reason: HeldBackReason, cfg: LevelAlertConfig = LEV
     case "not_moved_away": return "Held back: the price has not moved away from this level since its last alert.";
     case "session_limit": return `Held back: the limit of ${cfg.sessionLimit} alert${cfg.sessionLimit === 1 ? "" : "s"} for this session is used up.`;
     case "quiet_hours": return `Held back: quiet hours, ${clockOfMinutes(cfg.quietStartMin)} to ${clockOfMinutes(cfg.quietEndMin)} ET.`;
+    case "event_not_picked": return "Held back: this kind of event is not picked for alerts.";
   }
 }
 
@@ -242,12 +260,12 @@ function copyState(s: LevelAlertState): LevelAlertState {
   for (const [id, t] of Object.entries(s.levels)) {
     const fired: Record<string, FiredRecord> = {};
     for (const [k, r] of Object.entries(t.fired)) fired[k] = { ...r };
-    levels[id] = { at: t.at, side: t.side, pending: t.pending ? { ...t.pending } : null, latched: t.latched, fired };
+    levels[id] = { at: t.at, side: t.side, pending: t.pending ? { ...t.pending } : null, latched: t.latched, fired, ...(t.lastCross ? { lastCross: { ...t.lastCross } } : {}) };
   }
   return { session: s.session, prevSession: s.prevSession, sentThisSession: s.sentThisSession, lastSampleAtMs: s.lastSampleAtMs, levels };
 }
 
-interface Candidate { level: WatchedLevel; kind: LevelAlertKind; direction: LevelAlertDirection }
+interface Candidate { level: WatchedLevel; kind: LevelAlertKind; direction: LevelAlertDirection; back?: boolean }
 
 /**
  * One step. Given the previous state, the levels, a price sample and the time, returns the next state, the
@@ -269,7 +287,11 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
 
   const state = copyState(input.state);
   const session = alertSessionKey(nowMs);
-  if (state.session !== session) { state.prevSession = state.session; state.session = session; state.sentThisSession = 0; }
+  if (state.session !== session) {
+    state.prevSession = state.session; state.session = session; state.sentThisSession = 0;
+    // A hold left open at the close, or a cross from the session before, says nothing about this one.
+    for (const t of Object.values(state.levels)) { t.pending = null; delete t.lastCross; }
+  }
   // The hold has to be watched: after a gap in the samples it starts again.
   const gap = state.lastSampleAtMs != null && sample.atMs - state.lastSampleAtMs > cfg.freshMs;
   state.lastSampleAtMs = sample.atMs;
@@ -277,7 +299,8 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
   const p = sample.price;
   const candidates: Candidate[] = [];
   const hold = (c: Candidate, reason: HeldBackReason) =>
-    held.push({ reason, line: heldBackLine(reason, cfg), kind: c.kind, direction: c.direction, levelId: c.level.id, levelName: c.level.name });
+    held.push({ reason, line: heldBackLine(reason, cfg), kind: c.kind, direction: c.direction, levelId: c.level.id, levelName: c.level.name,
+      levelPrice: c.level.price, price: p, atMs: sample.atMs, back: !!c.back });
 
   for (const level of input.levels) {
     const okLine = Number.isFinite(level.price) && level.price > 0;
@@ -287,7 +310,12 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
     let t = state.levels[level.id];
     let first = false;
     if (!t) { t = state.levels[level.id] = fresh(at); first = true; }
-    else if (t.at !== at) { t.at = at; t.side = null; t.pending = null; t.latched = false; first = true; } // the level moved: watch it afresh, keep what was sent
+    else if (t.at !== at) {
+      // The level moved: watch it afresh, keep what was sent. A cross of the old price is not one of the new price, so
+      // a cross back over the new one is not a close back. (The caller keeps the old price while a hold is pending;
+      // server/levelAlertLoop.ts watchedPrice.)
+      t.at = at; t.side = null; t.pending = null; t.latched = false; delete t.lastCross; first = true;
+    }
 
     if (level.band) {
       const { low, high } = level.band;
@@ -314,8 +342,9 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
       t.pending = pend;
       if (sample.atMs - pend.sinceMs >= cfg.holdMs) {
         const direction: LevelAlertDirection = cur === "above" ? "up" : "down";
-        t.side = cur; t.pending = null; crossed = true;
-        candidates.push({ level, kind: "CROSSED", direction });
+        const back = !!t.lastCross && t.lastCross.session === session && t.lastCross.to !== cur;
+        t.side = cur; t.pending = null; crossed = true; t.lastCross = { session, to: cur, atMs: sample.atMs };
+        candidates.push({ level, kind: "CROSSED", direction, back });
       }
     } else if (t.pending && cur) {
       // Back on the side it came from. A price exactly on the level (cur is null) is neither side and changes nothing.
@@ -343,6 +372,7 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
   const passing: Candidate[] = [];
   for (const c of candidates) {
     if (!c.level.picked) { hold(c, "not_picked"); continue; }
+    if (input.allow && !input.allow({ kind: c.kind, direction: c.direction, back: !!c.back, levelId: c.level.id })) { hold(c, "event_not_picked"); continue; }
     const rec = state.levels[c.level.id].fired[`${c.kind}:${c.direction}`];
     if (rec && rec.session === session) { hold(c, "already_sent_this_session"); continue; }
     if (rec && !rec.movedAway) { hold(c, "not_moved_away"); continue; }
@@ -357,7 +387,7 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
       const time = etTimeLabel(sample.atMs), dateWords = fullDate(etDate(sample.atMs));
       const events: LevelAlertEvent[] = passing.map((c) => {
         const band = c.level.band ? { low: c.level.band.low, high: c.level.band.high } : null;
-        const base = { kind: c.kind, direction: c.direction, levelId: c.level.id, levelName: c.level.name, levelPrice: c.level.price, band };
+        const base = { kind: c.kind, direction: c.direction, back: !!c.back, levelId: c.level.id, levelName: c.level.name, levelPrice: c.level.price, band };
         return {
           ...base, price: p, atMs: sample.atMs, time,
           title: levelAlertTitle(base, cfg, symbol),
