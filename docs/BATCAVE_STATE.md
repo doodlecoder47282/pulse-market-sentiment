@@ -3990,3 +3990,18 @@ pre-registered day-of-week timing test. Detail, rules and what could not be buil
 save (this weekend), the 0DTE save at 9:35 AM ET Monday, the rebuilt past 0DTE sessions, the timing result on
 Schwab's bars (not run yet), the first grades after the December 18, 2026 close.
 Next step: re-review of #364, then merge outside 9:20 to 10:00 AM ET.
+
+## 2026-12-13 (early morning): Active Flow on the Chart tab (branch feat/chart-active-flow)
+
+Objective: the owner's 1:34 AM ET request, an "Active Flow" section under the chart for the looked-up ticker, Batcave
+style (detail: docs/MASTER_FIX_LIST.md, the 2026-12-13 section). Four glass cards: latest whale alerts, whales still
+open (%LEFT from posted open interest, entry, mark, P&L only when the side is proven), inferred spreads still open,
+inferred dark pool levels (FINRA's free daily off-exchange volume, approved for this section only; weekly ATS data
+needs the owner's FINRA API key in Railway and calls nothing without it).
+- New stores: whale_oi_daily (posted open interest of followed whale contracts, from chains already read),
+  contract_vol_5m.trade_ms (last trade's time per step), finra_offex_daily and finra_files (FINRA daily files).
+- Evidence: tests/quant/active-flow.test.ts; phone scan Part C6 (shard phone-chart-flow; it was Part F until main took F for the Models Game plan) on the sample edition;
+  "Batcave quant fixes check" run 49082837994 green on e5f230e3 (every job). No local build here (CI is the check).
+  Not seen with live data.
+- Next step: Monday, December 14, in session: whale_oi_daily rows written and %LEFT leaving "OI pend"; FINRA files read
+  on Railway; Schwab chains carrying tradeTimeInLong so spreads can pair.

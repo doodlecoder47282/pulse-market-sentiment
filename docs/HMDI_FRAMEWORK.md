@@ -1,0 +1,279 @@
+# High Market Dynamic Intelligence (HMDI) framework
+
+The owner set this framework on 2026-12-13, after watching the Bullflow Terminal walkthrough
+(youtube.com/watch?v=iiPLCBoTBaw, 7:23).
+
+**Goal.** Make the terminal easier to use, let the user customize every tab that needs it, and make every tab
+fit any screen, from a 390 px phone to a 3440 px ultrawide. The Batcave SNPR look (board E liquid glass, Anton
+level names) stays.
+
+This file sits under `docs/OPERATING_FRAMEWORK.md`. Its roles, nine steps and merge rules still apply.
+`AGENTS.md` still decides data sources and security. Where this file and an older layout note disagree, this
+file wins for layout and customizing.
+
+Revised the same day after the independent scope check. That check found a customizing system already on main
+(WidgetStack), and the "Batcave today" column below was corrected against the code.
+
+## 1. Owner decisions (2026-12-13)
+
+| Question | Answer |
+|---|---|
+| Where customizing lives | "Do what is best for UI and users". The decision is set out in section 4. |
+| Where layouts are saved | On the server, so the iPhone app and the Mac show the same boards |
+| Ticker | Both: one ticker box drives the board, and any panel can pin its own |
+| First presets | GEX Sniper, Confluence, Flow, Mag 7 premium |
+
+## 2. What Bullflow offers next to what we have
+
+The rows cover what the video shows and the tool list in its description. The "Batcave today" column was
+checked against main at bca1c9a15.
+
+| Bullflow | What it does | Batcave today | Plan |
+|---|---|---|---|
+| Terminal board | Add tools, drag, resize, close | `WidgetStack` "Customize" on Signals and Regime: move up or down, hide, reset, add a widget from anywhere, saved on the server (`/api/layout/:tab`, table `widget_layouts`). No free drag or resize, and no multi-panel board. | Extend WidgetStack to the other tabs (HMDI-3). Build the Workspace board (HMDI-1). |
+| Auto-arrange | Packs every panel into a grid in one click | None | Build, in the Workspace layout engine |
+| Saved dashboards and presets | Named boards switched from a menu; presets for flow, gamma and confluence | One saved layout per tab (WidgetStack) | Build: named Workspace boards and four presets |
+| Ticker for all panels, or one | Top box changes every panel; any panel can keep its own | On the Chart tab, one ticker drives the chart and its cards. Other tabs keep their own. A ticker click on any tab opens that ticker on the Chart (`focusChart`). | Build: a board ticker with per-panel pins on Workspace boards, kept apart from the Chart tab's ticker |
+| Options flow table | Time, value, ticker, spot, strike, C/P, expiry, side, type, size, score | Signals: Whale Flow (`WhaleFlowPanel`). Chart: unusual option activity (`TickerFlowCard`, `UnusualFlowPanel`). Active Flow is pending in PR #365. | Reuse as panels |
+| Flow row actions | Isolate ticker or contract, net premium, option chart, trade now, agent analysis | None | Build (HMDI-4): isolate ticker, isolate contract, open on chart, net premium, contract chart, Copy for AI. No trade action. |
+| Flow alerts | Named rules, each with a peak return | Alert bell with level alerts and iPhone push. `FlowAlertsPanel` (UNUSUAL_VOL, BLOCK, MAGNET, PC_SHIFT, WALL) inside the Put/Call Flow widget. `server/flowAlertEngine.ts` whale gate. | Extend later (HMDI-6). Any return figure comes from our own ledger with its n. The existing "BLOCK" label comes from chain snapshots and cannot prove a block, so it is reworded to "large print" in HMDI-4. |
+| Net premium chart | Net call and net put premium through the day, with price | `FlowPanel`: intraday call and put volume with the P/C ratio for SPY, QQQ and IWM. `server/flow.ts` estimates bought and sold premium by side for each ticker (`netAggressorPrem`, `classifiedPct`). No premium chart. | Build the chart on the existing `flow.ts` estimate (HMDI-2, section 9) |
+| Market Flow Tide | Market-wide call against put premium, cumulative | None | Build (HMDI-2), from the same estimate |
+| Chart with overlays | GEX bands, dark pool levels, flow markers, Replay, Indicators | Chart tab: walls, insider markers. Trade Desk stacks SPX, SPY and VIX charts. | Extend (HMDI-4): flow markers labelled "large print" (no sweep detection exists), and dark pool levels, each switchable. Replay and Indicators are not planned: the desk reads levels and flow rather than drawing studies. The owner can ask for them. |
+| GEX heat map | Strike by expiry grid with a hover card | `TickerHeatmapCard` (Chart tab, strike by expiry, takes a symbol). `ThermalHeatmap` (Regime, call and put split per cell). Heatseeker is strikes by Greeks for one expiry. | Reuse `TickerHeatmapCard` as the GEX heat map panel. Heatseeker becomes its own 0DTE Greek-map panel. |
+| Two charts at once | SPY and SPX stacked | Trade Desk stacks SPX, SPY and VIX. The Chart tab has one chart. | Chart panel, as many on a board as fit (HMDI-1) |
+| Option contract chart | One contract: volume by bid, mid and ask, price, OI, premium | `OdteContractChart`: one SPX 0DTE contract, with price line, bid and ask band, and volume by the side of the last trade, opened from Heatseeker and the Live 0DTE Tracker | Extend to any contract (HMDI-2). Reword its "Buy-side vol", "Sell-side vol" and "% BUY/SELL" labels to "at ask" and "at bid". |
+| Dark pool | Prints with time, price and size | Off-exchange levels from sampled Schwab last trades, one trade per quote read, with venue code (`server/offExchangeStore.ts`, Chart tab). FINRA daily levels are pending in PR #365. | Keep both and label each by source. The Schwab sample is Schwab data, so it is allowed. FINRA is the approved free official source. Neither is a print feed, and the cards say so. |
+| Watchlist | Symbols with last price | Chart tab watchlist rail (`ChartPanel`, `TickerContext`): symbols only, kept in memory, lost on reload | Extend (HMDI-2): save it on the server, add last price and change, and make it a panel |
+| Agent trade analysis | Agent that tags each point "Bearish" or "Neutral" and gives a conviction grade | Copy for AI, and the app's AI summaries, facts-first | Different by design: no verdict tags, no conviction grades. A "Read this ticker" panel runs the app's AI on the facts the board holds (HMDI-6). |
+| Trade terminal | Places orders | None | Never. The desk never places orders. |
+
+**Where the Batcave is already ahead.** Bullflow is a desktop board, and its own video says small screens get
+less. Ours works on a phone first, and has:
+- iPhone push alerts;
+- plain-language cards with track records and their n;
+- the Models game plan and scorecard;
+- insider filings;
+- Regime;
+- the opening re-read.
+
+Each of these becomes a panel.
+
+## 3. Design rules every panel keeps
+
+- **Look.** Board E liquid glass with Anton level names. Colours come from the tokens in `client/src/index.css`:
+  calls in the call token, puts in the put token, closed rows muted. No emojis.
+- **Words.** At most 40 words on a card face. The rest goes in Details and Copy for AI, through `CardDetails`,
+  `useAiCard` and `AiContextButton`.
+  - Never: buy, sell, take, will, target, bias.
+  - Every rate carries its n.
+  - Full dates with the year. Eastern times.
+- **Size.** Every control is at least 44 px under 1024 px. Text is at least 13 px from 1024 px up.
+- **Width.** No horizontal page scroll. Tables may scroll inside their own box, with the first column held in
+  place.
+- **States.** Live, stale, none, not read, demo and sample are always distinct. "Not read" is never shown as
+  zero.
+- **Sources.** Schwab for equities and options. SEC EDGAR for insider filings. Free official sources for dark
+  pool only.
+- **Schwab budget.**
+  - A Workspace board may hold at most 8 distinct chain tickers.
+  - Panels pause polling when they are off screen or on a hidden tab.
+  - Identical requests share one fetch through react-query keys.
+
+## 4. Decision: where customizing lives
+
+There are two layers, joined by one registry.
+
+1. **Workspace tab (new).** Boards of panels, built and saved by the user, that drag, resize and auto-arrange
+   like Bullflow. For power users and big screens. It ships with four presets. Placed right after Signals in
+   both nav strips.
+2. **Customize on the fixed tabs.** This grows the existing WidgetStack "Customize", which already runs on
+   Signals and Regime. Its button name stays. It adds:
+   - collapse to header;
+   - a per-tab reset;
+   - 44 px controls (today they are 32 and 36 px).
+
+   Then it is rolled out to the tabs that need it (table below), one PR per tab in `OPERATING_FRAMEWORK` §5
+   order.
+3. **The bridge.** Every card's Details menu gets "Add to a board", so a user puts a card on a Workspace board
+   without searching a list.
+
+**Why.** Turning every tab into a free board would break the tested phone layouts and the 40-word pins at once.
+The two layers give everyday users a clean, designed tab they can reorder, and give experts a Bullflow board.
+
+| Tab | Customize? | Why |
+|---|---|---|
+| Signals, Regime | Already on | WidgetStack is shipped |
+| Outlook, Chart, Models, Heatseeker, Trade Desk | Yes | Several cards, and users differ in what they watch |
+| Take Five, News, Edge Lab, Crypto, Cosmos | Not now | Single-purpose tabs, or tabs under their own review (Crypto needs the crypto reviewer). The owner can ask for any of them. |
+
+**The cost to plan for.** Heatseeker (about 1,600 lines), Trade Desk (about 2,200), Models (about 2,240),
+Chart (about 620) and Outlook each mount as one component. Before Customize can reach them, each is split into
+card components registered in the one registry. That split is the main work of HMDI-3. Each split keeps every
+computation where it is.
+
+## 5. The layout engine (Workspace)
+
+### 5.1 Screen classes
+
+| Class | Width | Columns | Behaviour |
+|---|---|---|---|
+| Phone | under 600 px | 1 | Panels stack. Reordered with up and down buttons (44 px). No long-press drag, because it clashes with the tab swipe and page scroll. Tab swipe is off while arranging. |
+| Tablet | 600 to 1023 px | 6 | Drag and resize, snapped to the grid |
+| Desktop | 1024 to 1919 px | 12 | Drag and resize |
+| Wide | 1920 px and up | 24 | Drag and resize |
+
+- **Page width.** The Workspace tab lifts the page's `max-w-[1440px]` cap (`dashboard.tsx`) and uses the full
+  width. The fixed tabs get their wide layout in HMDI-5.
+- **Shared panels, separate positions.** The set of panels on a board is shared by every class. Only positions
+  and sizes differ per class.
+- **Missing classes.** A class with no saved arrangement is built from the next larger saved class by
+  auto-arrange. A user's own arrangement is never overwritten.
+- **Fixed tabs.** On the fixed tabs, the Customize order is one order for every class, so the iPhone and the
+  Mac match.
+- **Fit to screen height.** An option on Desktop and Wide: rows stretch so the board fills the screen with no
+  page scroll, as Bullflow's does.
+
+### 5.2 Moving and sizing
+
+- **Pointer.** Drag the header to move a panel. Drag the corner to resize it. Panels snap, push others aside and
+  never overlap.
+- **Keyboard.** Enter picks a panel up, arrows move it, Shift with arrows resizes it, Enter drops it and Escape
+  cancels.
+- **Auto-arrange.** A pure function in `shared/`. It packs panels by priority, then reading order, never below
+  a panel's minimum size. The same input always gives the same layout, and tests pin this.
+- **Library.** None is installed. The engine is written in-house on CSS grid and pointer events.
+
+### 5.3 One registry, one panel contract
+
+The existing `WIDGET_REGISTRY` in `WidgetStack.tsx` moves to `client/src/workspace/registry.ts`, and both
+WidgetStack and the Workspace import it. No second registry. Each entry has:
+
+| Field | Meaning |
+|---|---|
+| `key` | Stable id. Existing WidgetStack keys are kept so saved layouts still load. |
+| `title` | Anton header text |
+| `ticker` | `board` (follows the board ticker and can be pinned), `fixed` (keeps its own list) or `market` (no ticker) |
+| `min` / `default` | Width and height in grid units per class |
+| `priority` | Used by auto-arrange |
+| `component` | Lazy component taking `{ ticker, instanceId, size }` |
+| `tabs` | Which fixed tabs it may appear on |
+
+- **Panels take the ticker as a prop.** A Workspace board ticker never changes the global `activeChart`, so it
+  never moves the Chart tab.
+- **Card ids are prefixed with the panel's `instanceId`.** Two heat maps on one board then don't overwrite each
+  other in Copy for AI.
+- **Data fetching moves into hooks.** For example, `useChartData(symbol)` feeds `CandlestickChart`, which already
+  takes props. No number is computed twice.
+- **Easy to reuse:** `TickerHeatmapCard`, `TickerFlowCard`, `UnusualFlowPanel`, `CandlestickChart`, `Mag7Panel`,
+  `FlowPanel`.
+- **Needs refactoring:**
+  - `ChartPanel`: global ticker, data fetched inline, fixed height.
+  - `Heatseeker`: internal ticker, fixed card ids.
+  - `WhaleFlowPanel`, `ThermalHeatmap`, `ModelsPanel`: no props.
+
+## 6. Saving
+
+- **Fixed tabs.** Extend the existing `widget_layouts` table and `/api/layout/:tab`; there is no new table. Add
+  the collapsed set. `PUT` now checks the tab against known tab keys and the widgets against known registry keys.
+  Today it accepts any tab string.
+- **Workspace boards.** New table `workspace_boards`: id, name, preset key, ticker, panels JSON (key, instance id,
+  pinned ticker, per-class position and size), version, `updated_at`. API under `/api/workspace/*`, behind the
+  `/api` access gate.
+  - Bodies are checked: known panel keys only, at most 40 panels per board, at most 30 boards, names of at most
+    40 characters with control characters stripped.
+  - Every query is parameterized.
+- **Demo.** Demo mode loads presets from a local seed and never writes.
+- **Saving behaviour.**
+  - Changes save after 800 ms of stillness.
+  - A failed save shows "not saved" in the header and retries.
+  - Nothing is lost silently.
+  - Every preset board can be reset to its preset.
+
+## 7. Ticker linking
+
+- The board header has one ticker box. Every `board` panel follows it.
+- A pin on a panel's header keeps that panel on its own ticker, shown as a chip. Unpinning returns the panel to
+  the board ticker.
+- `market` panels ignore the ticker and say so in Details.
+- A flow row's menu can set the board ticker, or open the contract in a Contract chart panel.
+
+## 8. Presets
+
+| Preset | Desktop, in 12 columns | Phone order |
+|---|---|---|
+| **GEX Sniper** | SPX chart over SPY chart (left, 7 wide). SPX and SPY GEX heat maps (`TickerHeatmapCard`, right, 5 wide). 0DTE Greek map (Heatseeker) below. | SPX chart, SPX heat map, SPY chart, SPY heat map, Greek map |
+| **Confluence** | Game plan 0DTE, chart, GEX heat map, options flow, flow alerts, Flow Tide | Game plan, chart, heat map, flow, alerts, Flow Tide |
+| **Flow** | Options flow (8 wide), dark pool (4 wide), Contract chart, Net premium, flow alerts | Flow, Net premium, dark pool, Contract chart, alerts |
+| **Mag 7 premium** | Net premium for AAPL, MSFT, NVDA, AMZN, GOOGL, META and TSLA, with Flow Tide in the eighth slot | The seven in market-cap order, then Flow Tide |
+
+**Before HMDI-2 lands.** Mag 7 premium is seeded with the existing `Mag7Panel` and `FlowPanel`. Flow Tide,
+Net premium and the Contract chart show a labelled slot until their panels merge. No preset is ever empty.
+
+## 9. New panels and their data
+
+The data is estimated, and the panels say so.
+
+| Panel | What it shows | Data |
+|---|---|---|
+| Net premium | Net call premium and net put premium through the session, with the price line, for 1D and 5D | One source: `server/flow.ts`'s side estimate (`classifyAggressor`) applied to `contract_vol_5m` steps. Premium = contracts added × last × 100. "Net" means premium at the ask minus premium at the bid. The side comes from each step's last trade against the quote at that read: an estimate, not trade by trade. The classified share is shown with its n, and unclassified premium is shown apart. Ten sessions are kept, so there is no 1M view. Coverage (expiries, strikes, first read time) goes in Details. Volume before the first read of the day is shown as "before first read". |
+| Flow Tide | The same, summed over the index and mega-cap set read, with the list in Details | Same source. Market-wide steps are about 10 minutes apart when nobody is viewing (the P/C recorder's pace), and Details says so. |
+| Contract chart | One contract: volume per step at ask, at bid and between, price line, OI, premium | Extends `OdteContractChart` from SPX 0DTE to any stored contract, with its labels reworded |
+| Watchlist | Symbols with last price, change and live or stale | The `TickerContext` watchlist, saved on the server. Schwab quotes. |
+
+**Dependency.** The unmerged branch `feat/flow-collector` reads the full SPY, SPX and QQQ chain every 5 minutes.
+HMDI-2 decides whether it is needed, and if so brings it through review first.
+
+## 10. Fit on every screen
+
+- **Widths.** Every panel and every fixed tab is scanned at 390, 768, 1024, 1232, 1440, 1920 and 2560 px.
+- **Pass rules at each width:**
+  - no horizontal page scroll;
+  - no clipped text outside a scrolling table;
+  - controls at least 44 px under 1024 px;
+  - text at least 13 px from 1024 px up;
+  - faces at 40 words or fewer;
+  - every panel at or above its minimum size.
+- **New scan parts.** In `tests/ux/phone-layout-scan.mjs`, each with a letter in `KNOWN_PARTS` and a shard in
+  `.github/ci/tab-plan.mjs`:
+  - `W`: Workspace and presets.
+  - `W2`: Customize on fixed tabs.
+  - `W3`: the wide widths.
+- **Nav.** The new tab is added to `TabKey` in `TickerContext.tsx` (and the duplicate "cosmos" there is removed),
+  and to `TABS` and `TAB_ROOTS`.
+- **CI time.** Pull requests scan 390, 1024 and 1920 px. The full seven widths run on main and on HMDI-5.
+
+## 11. How the work runs
+
+1. **HMDI-1, Workspace foundation.** Move the registry. Build the layout engine (pure function plus tests), the
+   Workspace tab, the board header with ticker box and pins, and server saving. Lift the page cap on Workspace.
+   Ship the four presets from existing panels, with the labelled slots. Add scan part W.
+2. **HMDI-2, New panels** (in parallel with HMDI-1): Net premium, Flow Tide, Contract chart for any contract,
+   and the saved Watchlist. Standalone components that follow the panel contract, with unit tests for the
+   premium sums. They are registered once HMDI-1 is on main.
+3. **HMDI-3, Customize on the fixed tabs.** First the WidgetStack upgrade (collapse, reset, 44 px, key checks,
+   "Add to a board"). Then one PR per tab, splitting it into registered cards: Outlook, Chart, Models,
+   Heatseeker, Trade Desk. Add scan part W2.
+4. **HMDI-4, Chart overlays and flow row actions.** Flow markers labelled "large print", dark pool levels by
+   source, the row menu, and the "BLOCK" alert reworded.
+5. **HMDI-5, Wide screens for the fixed tabs.** Lift the 1440 px cap, with a multi-column card flow on 1920 px
+   and up. Add scan part W3.
+6. **HMDI-6, later.** Flow-rule alerts with ledger returns, and the "Read this ticker" panel.
+
+HMDI runs beside `OPERATING_FRAMEWORK` §5. A tab's Customize PR counts as part of that tab's work, and doesn't
+reopen a tab the owner has signed off.
+
+Every package goes through:
+- the scope check where it is new;
+- an independent code review;
+- every CI check green before the merge;
+- no merges from 9:20 to 10:00 AM ET on weekdays;
+- a Railway deploy confirmed by its commit status;
+- then the owner looks.
+
+## 12. Done means
+
+- A new user can open any preset on a phone or an ultrawide and read it without scrolling sideways.
+- An expert can build a board of their own in under a minute.
+- The iPhone and the Mac show the same boards.
+- Every number on every panel comes from the one place it is computed, with its n.

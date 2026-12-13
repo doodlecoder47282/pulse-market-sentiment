@@ -418,3 +418,15 @@ test("one registry: every panel key has its component in client/src/workspace/re
   // The board ticker reaches panels as a prop; the Workspace never calls the Chart tab's setters.
   assert.doesNotMatch(read("client/src/workspace/Workspace.tsx"), /useTickers|setActiveChart|focusChart/);
 });
+
+test("the Chart tab after the merge with Active Flow: the candles and levels come from useChartData and Active Flow stays", async () => {
+  const { readFileSync } = await import("node:fs");
+  const chart = readFileSync(new URL("../../client/src/components/ChartPanel.tsx", import.meta.url), "utf8");
+  assert.match(chart, /import \{ useChartData, type Timeframe, type Interval \} from "\.\/useChartData";/);
+  assert.match(chart, /useChartData\(activeChart, tf, interval, \{ enabled: engine !== "tv" \}\)/);
+  assert.match(chart, /import ActiveFlowSection from "\.\/ActiveFlowSection";/);
+  assert.match(chart, /<ActiveFlowSection symbol=\{activeChart\} \/>/);
+  // No second copy of the candle or levels query in the Chart tab.
+  assert.doesNotMatch(chart, /queryKey: \["\/api\/ohlc"/);
+  assert.doesNotMatch(chart, /queryKey: \["\/api\/gamma-levels"/);
+});

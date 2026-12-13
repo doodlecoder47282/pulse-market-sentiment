@@ -32,6 +32,13 @@ User default: conserve Computer credits without skipping necessary correctness o
   in chat, never hard-coded), at most 10 requests a second (`server/secEdgar.ts`). Its transaction labels use the
   SEC's own words, "Purchase" (P) and "Sale" (S), the one approved exception to the rule against the words buy and
   sell; they describe what insiders filed, never advice. Everything else stays Schwab only.
+  Exception approved by the owner on 2026-12-13, for the Chart tab's dark pool section only (Active Flow): FINRA's
+  free, official off-exchange data (`server/finraOffExchange.ts`). The daily Reg SHO file (consolidated NMS,
+  cdn.finra.org/equity/regsho/daily/CNMSshvolYYYYMMDD.txt, keyless, posted by 6 PM ET the trade day) and the weekly
+  OTC Transparency summary (api.finra.org, about 2 to 4 weeks late), which needs a free FINRA API key in env
+  `FINRA_API_CLIENT_ID` and `FINRA_API_CLIENT_SECRET` (set by the owner in Railway; never asked for in chat, never
+  hard-coded; without both nothing is called and the card says "not connected"). Neither gives a trade's price, so
+  the levels are labelled inferred and never shown as prints. Options data stays Schwab only.
 - Crypto: public keyless data unless the user separately approves a keyed service.
 - Crypto desk (standing directive 2026-10-27): the goal is a professional-grade, profitable meme-coin system where "profitable" is a measured label on the graded record, never a claim. Read `docs/CRYPTO_DESK.md` before any change under the Crypto tab; thresholds live only in `shared/cryptoRules.ts` (versioned, pinned); every crypto change gets an independent review briefed with `docs/REVIEWER_BRIEF.md`; the desk never executes.
 - Crypto exit plan and AI prompt (user decision 2026-11-03): every ENTER shows the rule-book exit plan (trims, stop, liquidity and time stops from `shared/cryptoRules.ts` `exitPlan`/`sizing`), sized from one owner-entered bankroll, and graded on the sampled path (`shared/exitPlan.ts`, `server/exitPlanBook.ts`) under the same 50-sample gate. A "Copy AI prompt" button packs the card into a prompt the owner pastes into their own AI; the desk itself calls no LLM and votes no trades. The prompt may use direct trader language; the desk's own copy stays descriptive.
