@@ -1226,13 +1226,17 @@ async function outlookCards(vp, server, tag, fixture = null, checkTable = false)
         if (el.ownerSVGElement || el.tagName === "svg") continue;
         const t = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim()).map((x) => x.textContent).join(" ").replace(/\s+/g, " ").trim();
         if (!t || !vis(el)) continue;
-        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80) });
+        const rr = document.createRange(); rr.selectNodeContents(el);
+        const lines = new Set(Array.from(rr.getClientRects()).filter((x) => x.width > 0 && x.height > 0).map((x) => Math.round(x.top))).size;
+        texts.push({ width: el.getBoundingClientRect().width, text: t.slice(0, 80), lines, clipped: el.scrollWidth > el.clientWidth + 1 });
       }
       return { vw: innerWidth, open: root.querySelectorAll('[data-testid^="card-details-body-outlook-"]').length, toggles: root.querySelectorAll('[data-testid^="card-details-toggle-outlook-"]').length, cards, texts, overflowX: document.documentElement.scrollWidth - innerWidth };
     }).catch((e) => ({ error: String((e && e.message) || e).split("\n")[0] }));
     if (!open.error) {
       open.past = open.cards.filter((c) => c.right > open.vw);
-      open.starved = open.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
+      // Same rule as Part B (review of #352): a short chip on one line at its own width is not starved ("read 1:02 AM ET"
+      // at 79 px); wrapped or cut short is.
+      open.starved = open.texts.filter((x) => isStarvedText(x.width, x.text) && (x.lines > 1 || x.clipped)).map((x) => `${Math.round(x.width)}px "${x.text}"`);
       delete open.texts;
     }
     table.allOpen = open;
