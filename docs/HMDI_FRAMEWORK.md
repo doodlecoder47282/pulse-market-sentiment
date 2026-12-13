@@ -238,7 +238,8 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
   `.github/ci/tab-plan.mjs`:
   - `W`: Workspace and presets.
   - `W2`: Customize on fixed tabs.
-  - `W3`: the wide widths.
+  - `W3`: Customize on the Chart tab (HMDI-3 part 2), measured against the base build at 390, 1024 and 1920 px.
+  - `W4`: the wide widths.
 - **Nav.** The new tab is added to `TabKey` in `TickerContext.tsx` (and the duplicate "cosmos" there is removed),
   and to `TABS` and `TAB_ROOTS`.
 - **CI time.** Pull requests scan 390, 1024 and 1920 px. The full seven widths run on main and on HMDI-5.
@@ -257,7 +258,7 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
 4. **HMDI-4, Chart overlays and flow row actions.** Flow markers labelled "large print", dark pool levels by
    source, the row menu, and the "BLOCK" alert reworded.
 5. **HMDI-5, Wide screens for the fixed tabs.** Lift the 1440 px cap, with a multi-column card flow on 1920 px
-   and up. Add scan part W3.
+   and up. Add scan part W4.
 6. **HMDI-6, later.** Flow-rule alerts with ledger returns, and the "Read this ticker" panel.
 
 HMDI runs beside `OPERATING_FRAMEWORK` §5. A tab's Customize PR counts as part of that tab's work, and doesn't

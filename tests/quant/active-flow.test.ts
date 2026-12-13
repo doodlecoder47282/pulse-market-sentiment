@@ -406,9 +406,16 @@ test("house words: no buy, sell, take or will (any form, Sold included) in any s
 });
 
 test("the section is on the Chart tab under the chart, in glass cards, and AGENTS.md records the dark pool approval", () => {
+  // The Chart tab's cards (HMDI-3 part 2): Active Flow is its own card, after the chart and before the insider card in
+  // the tab's default order, in the chart column's one box.
   const cp = readFileSync("client/src/components/ChartPanel.tsx", "utf8");
-  assert.ok(cp.indexOf("<ActiveFlowSection symbol={activeChart} />") > cp.indexOf("<LightweightCandlestick"), "under the chart");
-  assert.ok(cp.indexOf("<ActiveFlowSection") < cp.indexOf("<InsiderFilingsCard symbol"), "before the insider card");
+  const order = cp.match(/export const CHART_CARDS = (\[[^\]]+\]) as const;/);
+  assert.ok(order, "the default order");
+  const ids: string[] = JSON.parse(order![1]);
+  assert.ok(ids.indexOf("chart-active-flow") === ids.indexOf("chart-price") + 1, "under the chart");
+  assert.ok(ids.indexOf("chart-active-flow") === ids.indexOf("chart-insiders") - 1, "before the insider card");
+  assert.match(cp, /ids: \["chart-price", "chart-active-flow", "chart-insiders"\]/, "in the chart column");
+  assert.ok(readFileSync("client/src/components/chart/ChartCards.tsx", "utf8").includes("<ActiveFlowSection symbol={activeChart} />"));
   const c = readFileSync("client/src/components/ActiveFlowSection.tsx", "utf8");
   for (const id of ["chart-flow-alerts", "chart-flow-whales", "chart-flow-spreads", "chart-flow-darkpool"]) {
     assert.ok(c.includes(`data-card="${id}"`), id);

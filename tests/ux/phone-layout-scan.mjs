@@ -99,6 +99,16 @@
 //                   version, says a 409 in words and lands on the second try; a Workspace change made under 800 ms
 //                   before a tab switch is still sent; a layout read that fails keeps Customize off and says
 //                   "Layout not loaded, retrying" with a 44 px Try again. SCAN_OUT/33-customize-*.
+//   Part W3 (gate)  Customize on the Chart tab (HMDI-3 part 2) at 390, 1024 and 1920 px: the default measured against the base
+//                   build (each section's left, width and gap to the one before; the rail beside the chart column from 1024
+//                   px, Net premium and the Contract chart side by side from 1280 px, Copy for AI above Active Flow); move,
+//                   collapse (not mounted), hide and reset; "demo: not saved"; the stack's controls 44 px under 1024 px and
+//                   13 px text from 1024 px; no sideways scroll; Copy for AI naming the collapsed and hidden cards; Add to a
+//                   board onto a Workspace board, drawn there; the overlays drawn again after a collapse and expand of the
+//                   price chart card, which reads nothing while collapsed. Review of #373: Customize on and Done keeps every
+//                   card mounted (the chart's view, timeframe and granularity, the Contract chart's pick, the typed ticker;
+//                   Outlook's cards too); Net premium on another tab's stack is the plain panel; a flow row's action expands a
+//                   collapsed Contract chart onto its contract and says when Net premium is hidden. SCAN_OUT/35-customize-chart-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -134,8 +144,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,H,I").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "H", "I"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,H,I").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "H", "I"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -4491,6 +4501,512 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
   if (ctx) await closeCtx(ctx);
 }
 if (PARTS.has("I")) writeFileSync(`${OUT}/34-overlays.json`, JSON.stringify(ovRows, null, 1));
+
+// ── Part W3: Customize on the Chart tab (HMDI-3 part 2, docs/HMDI_FRAMEWORK.md section 4) ────────────────────────
+// The Chart tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:
+//   1. the default as before: the card order; the tab's sections measured against the base build (BASE_DEMO, origin/main)
+//      at the same width, each section's left and width within 2 px and its gap to the one before within 3 px (the
+//      structural sections' heights within 6 px too); the rail beside the chart column from 1024 px, Net premium and the
+//      Contract chart side by side from 1280 px; Copy for AI above Active Flow; no sideways scroll;
+//   2. Customize: the tab swipe off; move, collapse (the card not mounted: no Active Flow section inside it), hide (offered
+//      again in the add list) and reset, each seen; "demo: not saved"; the stack's own controls 44 px under 1024 px and
+//      their text 13 px from 1024 px, their words within CARD_WORD_BUDGET with no banned word; one order at every width;
+//   3. Copy for AI after Done: built from the cards drawn now, naming the collapsed and the hidden card, the button moved
+//      to the toolbar while Active Flow is collapsed;
+//   4. Add to a board: a Chart card onto a Workspace board (a preset or a new one), opened there and drawn;
+//   5. the overlays (Part I's fixtures) drawn, then the price chart card collapsed (not mounted: no chart, and no candle
+//      read on a window-focus refetch or a poll), then expanded: the overlays drawn again within the plot.
+// SCAN_OUT/35-customize-chart-*.
+const W3_DEFAULTS = ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"];
+// The tab's sections in reading order: what the before-and-after measure compares (the base build has no stack).
+const W3_ANCHORS = [
+  ["rail", '[data-testid="chart-watchlist-rail"]', false],
+  ["symbol", '[data-testid="text-chart-symbol"]', true],
+  ["chart", '[data-testid="lightweight-SPY"]', true],
+  ["copy", '[data-testid="ai-context-copy-chart"]', true],
+  ["flow", '[data-testid="active-flow"]', false],
+  ["insiders", '[data-card="chart-insiders"]', false],
+  ["market", '[data-testid="quick-details-chart-context"]', true],
+  ["desk", '[data-testid="ticker-desk"]', false],
+  ["premium", '[data-testid="panel-desk-premium-net-premium"]', false],
+  ["contract", '[data-testid="panel-desk-contract-contract-chart"]', false],
+];
+const w3Rows = {};
+async function w3Open(vp, url, setup = null) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
+  if (setup) await setup(ctx);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(45000);
+  await p.goto(`${url}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "chart");
+  await p.locator('[data-testid="chart-panel"]').first().waitFor({ timeout: 45000 });
+  // Settled: the chart drawn, Active Flow and the insider card past "loading", the cards under the desk drawn.
+  await p.waitForFunction(() => {
+    const flow = document.querySelector('[data-testid="active-flow"]'), ins = document.querySelector('[data-card="chart-insiders"]');
+    return !!document.querySelector('[data-testid="lightweight-SPY"]') && !!flow && flow.getAttribute("data-state") !== "loading" && !!ins && ins.getAttribute("data-state") !== "loading" && !!document.querySelector('[data-testid="panel-desk-contract-contract-chart"]') && !!document.querySelector('[data-testid="panel-desk-premium-net-premium"]');
+  }, null, { timeout: 45000 }).catch(() => {});
+  // The panels under the desk past "loading", then the sections' sizes still for two reads in a row (the base build's
+  // Net premium and Contract chart were measured mid-load once: 232 and 287 px against 501 and 920 px a run before).
+  await p.waitForFunction(() => ['[data-testid="panel-desk-premium-net-premium"]', '[data-testid="panel-desk-contract-contract-chart"]'].every((s) => { const el = document.querySelector(s); return !!el && el.getAttribute("data-state") !== "loading"; }), null, { timeout: 30000 }).catch(() => {});
+  await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  let prev = "";
+  for (let k = 0; k < 12; k++) {
+    const cur = JSON.stringify((await p.evaluate(w3Measure, W3_ANCHORS).catch(() => ({ boxes: {} }))).boxes);
+    if (cur === prev) break;
+    prev = cur;
+    await p.waitForTimeout(1000);
+  }
+  return { ctx, p };
+}
+// Runs in the page: each section's box in page coordinates.
+function w3Measure(anchors) {
+  const boxes = {};
+  for (const [k, sel] of anchors) {
+    const el = document.querySelector(sel);
+    if (!el) { boxes[k] = null; continue; }
+    const r = el.getBoundingClientRect();
+    boxes[k] = { top: Math.round(r.top + scrollY), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) };
+  }
+  return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
+}
+// The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
+function w3Compare(h, bs, width) {
+  const diffs = [];
+  let ph = null, pb = null;
+  for (const [k, , structural] of W3_ANCHORS) {
+    const x = h[k], y = bs[k];
+    if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
+    if (Math.abs(x.left - y.left) > 2 || Math.abs(x.width - y.width) > 2) diffs.push(`${k}: left+width ${y.left}+${y.width} before, ${x.left}+${x.width} now`);
+    if (structural && Math.abs(x.height - y.height) > 6) diffs.push(`${k}: height ${y.height} before, ${x.height} now`);
+    if (k === "rail") continue;
+    if (ph && pb) {
+      const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
+      if (Math.abs(gh - gb) > 3) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+    }
+    ph = x; pb = y;
+  }
+  // The rail: beside the chart column from 1024 px (its top level with the column's), above it on a phone.
+  if (h.rail && bs.rail && h.symbol && bs.symbol) {
+    const rh = width >= 1024 ? h.rail.top - h.symbol.top : h.symbol.top - (h.rail.top + h.rail.height);
+    const rb = width >= 1024 ? bs.rail.top - bs.symbol.top : bs.symbol.top - (bs.rail.top + bs.rail.height);
+    if (Math.abs(rh - rb) > 3) diffs.push(`rail: offset to the chart header ${rb} before, ${rh} now`);
+  }
+  return diffs;
+}
+// Runs in the page: the tab's shape without the base build (the rail beside the column, the pair side by side).
+function w3Shape() {
+  const box = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom + scrollY), width: Math.round(r.width) }; };
+  return {
+    rail: box('[data-testid="chart-watchlist-rail"]'), symbol: box('[data-testid="text-chart-symbol"]'), desk: box('[data-testid="ticker-desk"]'),
+    premium: box('[data-testid="panel-desk-premium-net-premium"]'), contract: box('[data-testid="panel-desk-contract-contract-chart"]'),
+    // Copy for AI straight above Active Flow, in the same column (the card draws no box of its own on the tab).
+    copyInFlow: (() => { const f = document.querySelector('[data-testid="active-flow"]'), c = document.querySelector('[data-testid="ai-context-copy-chart"]'); return !!f && !!c && !c.closest("[data-widgets-lead]") && c.parentElement?.nextElementSibling === f; })(),
+    copyInLead: !!document.querySelector('[data-widgets-lead] [data-testid="ai-context-copy-chart"]'),
+    copies: document.querySelectorAll('[data-testid="ai-context-copy-chart"]').length,
+    vw: innerWidth,
+  };
+}
+function w3ShapeOk(s, width) {
+  if (!s.rail || !s.symbol || !s.desk || !s.premium || !s.contract) return false;
+  const railOk = width >= 1024 ? s.rail.right <= s.symbol.left && Math.abs(s.rail.width - 220) <= 2 : s.rail.bottom <= s.symbol.top;
+  const deskOk = s.desk.width <= 1121 && Math.abs((s.desk.left + s.desk.right) / 2 - s.vw / 2) <= 30;
+  const pairOk = width >= 1280 ? Math.abs(s.premium.top - s.contract.top) <= 2 && s.contract.left >= s.premium.right - 1 : s.contract.top >= s.premium.bottom - 1;
+  return railOk && deskOk && pairOk;
+}
+async function w3Copy(p) {
+  const btn = p.locator('[data-testid="ai-context-copy-chart"]').first();
+  await btn.scrollIntoViewIfNeeded().catch(() => {});
+  await btn.click({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  return p.evaluate(() => document.querySelector('[data-testid="ai-context-copy-chart"]')?.getAttribute("data-ai-copied") || "").catch(() => "");
+}
+if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
+  const label = `customize chart at ${width}px`;
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  let ctx;
+  try {
+    // 1. The default: the base build's Chart tab at this width first (before), then the head's (now).
+    let before = null;
+    if (process.env.BASE_DEMO) {
+      const o = await w3Open(vp, process.env.BASE_DEMO);
+      before = await o.p.evaluate(w3Measure, W3_ANCHORS).catch(() => null);
+      await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      await o.p.screenshot({ path: `${OUT}/35-customize-chart-${width}-before.png`, fullPage: true }).catch(() => {});
+      await closeCtx(o.ctx);
+    }
+    const o = await w3Open(vp, base);
+    ctx = o.ctx;
+    const p = o.p;
+    const row = { width };
+    const now = await p.evaluate(w3Measure, W3_ANCHORS);
+    const d = await w2State(p, "chart");
+    const s0 = await p.evaluate(w3Shape);
+    const missing = W3_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
+    const diffs = before ? w3Compare(now.boxes, before.boxes, width) : [];
+    Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs, shape: s0 });
+    const shapeOk = w3ShapeOk(s0, width) && s0.copyInFlow && s0.copies === 1;
+    // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
+    const baseOk = !!before || !process.env.CI;
+    const defOk = d.order.join(",") === W3_DEFAULTS.join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && diffs.length === 0 && shapeOk && baseOk;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/35-customize-chart-${width}-default.png`, fullPage: true }).catch(() => {});
+    // 2. Customize: the swipe off, the controls' sizes and words.
+    await w2Click(p, "widgets-toggle-chart");
+    const e0 = await w2State(p, "chart");
+    const c0 = await w2Controls(p, "chart");
+    const swipeOff = e0.editing && e0.rootNoSwipe && e0.mainNoSwipe;
+    // Move the rail down: the chart leads, the rail after it (drawn beside the rest of the column).
+    await w2Click(p, "widget-down-watchlist");
+    const m = await w2State(p, "chart");
+    const moved = m.order[0] === "chart-price" && m.order[1] === "watchlist" && m.order.length === W3_DEFAULTS.length;
+    let sameOrder = null;
+    if (width === 1024) {
+      const at = {};
+      for (const w of [390, 1920]) { await p.setViewportSize({ width: w, height: w < 1024 ? 844 : 1080 }); await p.waitForTimeout(900); at[w] = (await w2State(p, "chart")).order.join(","); }
+      await p.setViewportSize(vp); await p.waitForTimeout(700);
+      sameOrder = at[390] === m.order.join(",") && at[1920] === m.order.join(",");
+      row.orderAcrossClasses = at;
+    }
+    // Collapse Active Flow: only its control row is drawn, its section is not mounted.
+    await w2Click(p, "widget-collapse-chart-active-flow");
+    const c = await w2State(p, "chart");
+    const collapsedEmpty = await p.evaluate(() => { const el = document.querySelector('[data-widget="chart-active-flow"]'); return el ? { sections: el.querySelectorAll('[data-section="chart-active-flow"], [data-testid="active-flow"]').length, h: Math.round(el.getBoundingClientRect().height) } : null; });
+    const collapsedOk = c.collapsed.includes("chart-active-flow") && !!collapsedEmpty && collapsedEmpty.sections === 0 && collapsedEmpty.h < 260;
+    // Hide the last card: off the stack, offered in the add list.
+    await w2Click(p, "widget-hide-contract-chart");
+    const h = await w2State(p, "chart");
+    await w2Click(p, "widgets-add-chart");
+    const offered = await p.locator('[data-testid="widget-add-contract-chart"]').count();
+    const c1 = await w2Controls(p, "chart");
+    const hidOk = !h.order.includes("contract-chart") && h.order.length === W3_DEFAULTS.length - 1 && offered === 1;
+    const saveText = h.save;
+    const midOverflow = (await w2State(p, "chart")).overflowX;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/35-customize-chart-${width}-editing.png`, fullPage: true }).catch(() => {});
+    // Done: the collapsed card is its header with an Expand button; the swipe is back; Copy for AI moved to the toolbar.
+    await w2Click(p, "widgets-toggle-chart");
+    const done = await w2State(p, "chart");
+    const head = await p.evaluate(() => {
+      const el = document.querySelector('[data-testid="widget-collapsed-chart-active-flow"]'), btn = document.querySelector('[data-testid="widget-expand-chart-active-flow"]');
+      if (!el || !btn) return null;
+      const r = btn.getBoundingClientRect();
+      return { text: el.textContent.replace(/\s+/g, " ").trim(), btnW: Math.round(r.width), btnH: Math.round(r.height) };
+    });
+    const c2 = await w2Controls(p, "chart");
+    const s1 = await p.evaluate(w3Shape);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/35-customize-chart-${width}-collapsed.png`, fullPage: false }).catch(() => {});
+    const headOk = !!head && (width >= 1024 || (head.btnH >= 44 && head.btnW >= 44)) && !done.editing && !done.mainNoSwipe && !done.rootNoSwipe && s1.copyInLead && s1.copies === 1;
+    // 3. Copy for AI now: the cards drawn, read live, and the collapsed and hidden cards named.
+    const copied = await w3Copy(p);
+    const notRead = (copied.split("## Not read on this screen")[1] || "");
+    const aiBad = [];
+    if (!/Active flow \(latest whale alerts, whales still open, spreads still open, top 3 dark pool levels\): collapsed to its header in Customize on this tab/.test(copied)) aiBad.push("the collapsed Active flow not named");
+    if (!/Contract chart: hidden in Customize on this tab/.test(copied)) aiBad.push("the hidden Contract chart not named");
+    if (/Active flow · latest whale alerts/.test(copied)) aiBad.push("a collapsed card's read was copied");
+    if (!/Insider filings \(SEC Form 4\) · /.test(copied)) aiBad.push("the insider card's live read is missing");
+    if (!/Chart overlays · /.test(copied)) aiBad.push("the chart's overlay read is missing");
+    if (WS_BANNED.test(notRead)) aiBad.push(`banned word in the lines this part adds: ${notRead.match(WS_BANNED)[0]}`);
+    const aiOk = aiBad.length === 0;
+    row.copy = { words: wordCount(copied), notRead: notRead.trim().slice(0, 600), bad: aiBad };
+    console.log(`${aiOk ? "PASS" : "FAIL"} customize chart copy for AI at ${width}px: ${wordCount(copied)} words copied from the cards drawn; button in the toolbar while Active Flow is collapsed ${s1.copyInLead}; ${aiBad.length ? `problems ${JSON.stringify(aiBad)}` : "the collapsed and the hidden card named, no read of either copied"}`);
+    for (const l of notRead.trim().split("\n").filter(Boolean)) console.log(`  not read: ${l}`);
+    if (!aiOk) failed = true;
+    // 4. Reset: the defaults again (order, nothing collapsed or hidden), Copy for AI back above Active Flow.
+    await w2Click(p, "widgets-toggle-chart");
+    await w2Click(p, "widgets-reset-chart");
+    await p.waitForTimeout(600);
+    const r = await w2State(p, "chart");
+    await w2Click(p, "widgets-toggle-chart");
+    await p.locator('[data-testid="active-flow"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+    const after = await w2State(p, "chart");
+    const s2 = await p.evaluate(w3Shape);
+    const resetOk = r.order.join(",") === W3_DEFAULTS.join(",") && r.collapsed.length === 0 && after.order.join(",") === W3_DEFAULTS.join(",") && !after.mainNoSwipe && s2.copyInFlow && s2.copies === 1 && w3ShapeOk(s2, width);
+    const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
+    const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
+    const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
+    const over = words.filter((x) => !x.id.startsWith("widgets-addbox-") && x.words > CARD_WORD_BUDGET);
+    const banned = words.filter((x) => WS_BANNED.test(x.text)).map((x) => x.id);
+    const maxWords = Math.max(0, ...words.filter((x) => !x.id.startsWith("widgets-addbox-")).map((x) => x.words));
+    const demoOk = saveText === "demo: not saved";
+    const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0;
+    Object.assign(row, { moved, sameOrder, collapsedEmpty, saveText, head, resetOrder: r.order, small, tiny, words, ok });
+    w3Rows[`chart-${width}`] = row;
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${diffs.length} difference(s) from the base build` : `base build not served${process.env.CI ? " (required in CI)" : ""}: shape checked alone`}; rail ${width >= 1024 ? "beside the column" : "above it"}, Net premium and the Contract chart ${width >= 1280 ? "side by side" : "stacked"} ${w3ShapeOk(s0, width)}; Copy for AI above Active Flow ${s0.copyInFlow}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed chart-active-flow ${collapsedOk} (${collapsedEmpty ? `${collapsedEmpty.h} px` : "missing"}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid contract-chart ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow)}`);
+    for (const x of diffs) console.log(`  differs: ${x}`);
+    if (before) for (const [k] of W3_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(8)} before ${y ? `${y.left}+${y.width} x ${y.height}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height}` : "missing"}`); }
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
+    for (const x of words) console.log(`  ${x.id.startsWith("widgets-addbox-") ? "list" : x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words [${x.id}] ${x.text}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Add to a board: a Chart card onto a Workspace board, opened there and drawn (the demo keeps it for the visit).
+const W3_DRAWN = { "chart-active-flow": '[data-testid="active-flow"]', "chart-price": '[data-chart-card="price"]', "chart-insiders": '[data-card="chart-insiders"]' };
+for (const [width, key, pick, want] of [[390, "chart-active-flow", "widget-board-new", null], [1024, "chart-price", "widget-board-pick-preset-gex-sniper", "preset-gex-sniper"], [1920, "chart-insiders", "widget-board-pick-preset-flow", "preset-flow"]]) {
+  if (!PARTS.has("W3")) break;
+  const label = `customize chart add to a board at ${width}px`;
+  let ctx;
+  try {
+    const o = await w3Open({ width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 }, base);
+    ctx = o.ctx;
+    const p = o.p;
+    await w2Click(p, "widgets-toggle-chart");
+    await p.locator(`[data-testid="widget-board-${key}"]`).scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, `widget-board-${key}`);
+    await p.locator(`[data-testid="widget-board-menu-${key}"] [data-testid="widget-board-new"]`).waitFor({ timeout: 15000 });
+    const menu = await w2Controls(p, "chart");
+    const menuText = (await p.locator(`[data-testid="widget-board-menu-${key}"]`).textContent()) || "";
+    await w2Click(p, pick);
+    const res = p.locator(`[data-testid="widget-board-result-${key}"]`);
+    await res.waitFor({ timeout: 10000 });
+    const resText = ((await res.textContent()) || "").replace(/\s+/g, " ").trim();
+    const resOk = (await res.getAttribute("data-ok")) === "1";
+    await shoot(p, p.locator(`[data-testid="widget-controls-${key}"]`).first(), `${OUT}/35-customize-chart-board-${width}.png`).catch(() => {});
+    await w2Click(p, "widget-board-open");
+    await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+    const panel = p.locator(`[data-testid="ws-panel"][data-panel-key="${key}"]`).last();
+    await panel.scrollIntoViewIfNeeded().catch(() => {});
+    const drawn = await panel.locator(W3_DRAWN[key]).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+    const ws = await p.evaluate((key) => {
+      const root = document.querySelector('[data-testid="ws-root"]');
+      const panels = document.querySelectorAll(`[data-testid="ws-panel"][data-panel-key="${key}"]`);
+      return { board: root?.getAttribute("data-board-id") ?? null, has: panels.length, overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, key);
+    await shoot(p, panel, `${OUT}/35-customize-chart-board-${width}-workspace.png`).catch(() => {});
+    const boardOk = want ? ws.board === want : /^b[0-9a-z]+/.test(ws.board || "") && !/^preset-/.test(ws.board || "");
+    const small = width < 1024 ? menu.small : [];
+    const bannedM = WS_BANNED.test(`${menuText} ${resText}`);
+    const ok = resOk && /demo: boards are not saved/i.test(resText) && boardOk && ws.has >= 1 && drawn && small.length === 0 && !bannedM && ws.overflowX <= 0;
+    w3Rows[`board-${width}`] = { key, resText, ws, drawn, small, menuWords: wordCount(menuText), resultWords: wordCount(resText), ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${key}: "${resText}" (${wordCount(resText)} words; menu ${wordCount(menuText)} words), the Workspace opened on ${ws.board} with ${ws.has} ${key} panel(s), drawn there ${drawn}, controls under 44 px ${small.length}, banned ${bannedM}, overflowX ${ws.overflowX}`);
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// The overlays after a collapse and expand of the price chart card (Part I's fixtures): drawn, then the card collapsed (not
+// mounted: no chart, and its candle read is not asked again on a window-focus refetch, which it is while drawn), then
+// expanded: drawn again, inside the plot, with the same markers.
+for (const width of [390, 1024, 1920]) {
+  if (!PARTS.has("W3")) break;
+  const label = `customize chart overlays after collapse at ${width}px`;
+  let ctx;
+  try {
+    let st = null;
+    const reqs = [];
+    const o = await w3Open({ width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 }, base, async (c) => {
+      await c.addInitScript(() => { try { if (!sessionStorage.getItem("ov-init")) { localStorage.removeItem("batcave:chart-overlays"); sessionStorage.setItem("ov-init", "1"); } } catch { /* storage blocked */ } });
+      st = await ovRoutes(c);
+      c.on("request", (q) => { try { const u = new URL(q.url()); if (u.pathname === "/api/ohlc" && u.searchParams.get("symbol") === "SPY" && u.searchParams.get("tf") === "1D" && u.searchParams.get("interval") === "5m") reqs.push(Date.now()); } catch { /* not a URL */ } });
+    });
+    ctx = o.ctx;
+    const p = o.p;
+    const W = '[data-testid="lightweight-SPY"]';
+    const drawn1 = await ovWait(p, W, "drawn", 45000);
+    await p.waitForTimeout(1200);
+    await p.locator(W).scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(600);
+    const m1 = await p.evaluate(ovMeasure, W);
+    const bad1 = ovJudge(m1, { wantMarkers: 6 });
+    if (!drawn1) bad1.push("overlays not drawn within 45 s");
+    // The window-focus probe while drawn: the chart's candle read (stale after 8 s) is asked again.
+    await p.evaluate(() => window.scrollTo(0, 0));
+    // Waits until the last candle read is 9 s old (its stale time is 8 s; at most 30 s), then sends the focus event.
+    const probe = async () => {
+      const since = Date.now();
+      while (Date.now() - since < 30000) {
+        const wait = Math.max(since, reqs.length ? reqs[reqs.length - 1] : 0) + 9000 - Date.now();
+        if (wait <= 0) break;
+        await p.waitForTimeout(Math.min(wait, 9000));
+      }
+      const mark = Date.now();
+      await p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+      await p.waitForTimeout(2000);
+      return { during: reqs.filter((t) => t >= since).length, afterFocus: reqs.filter((t) => t >= mark).length, ms: Date.now() - since };
+    };
+    const open1 = await probe();
+    // Collapse the price chart card.
+    await w2Click(p, "widgets-toggle-chart");
+    await w2Click(p, "widget-collapse-chart-price");
+    await w2Click(p, "widgets-toggle-chart");
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const gone = await p.evaluate(() => ({ chart: document.querySelectorAll('[data-testid^="lightweight-"], [data-chart-card="price"]').length, header: !!document.querySelector('[data-testid="widget-collapsed-chart-price"]') }));
+    const shut = await probe();
+    await p.screenshot({ path: `${OUT}/35-customize-chart-overlays-${width}-collapsed.png`, fullPage: false }).catch(() => {});
+    // Expand: drawn again.
+    await w2Click(p, "widget-expand-chart-price");
+    const drawn2 = await ovWait(p, W, "drawn", 45000);
+    await p.waitForTimeout(1200);
+    await p.locator(W).scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForTimeout(600);
+    const m2 = await p.evaluate(ovMeasure, W);
+    const bad2 = ovJudge(m2, { wantMarkers: 6 });
+    if (!drawn2) bad2.push("overlays not drawn again within 45 s");
+    const tg = await ovToggles(p, '[data-testid="chart-overlay-toggles"]');
+    const floor = width < 1024 ? 44 : 24;
+    if (tg.length !== 3 || !tg.every((x) => x.pressed === "true" && x.h >= floor)) bad2.push(`switches ${JSON.stringify(tg)}`);
+    await shoot(p, p.locator(W).first(), `${OUT}/35-customize-chart-overlays-${width}.png`).catch(() => {});
+    const pollOk = open1.afterFocus >= 1 && shut.during === 0 && gone.chart === 0 && gone.header;
+    const fixtureOk = !!st && st.flow > 0 && st.off > 0 && st.errors.length === 0;
+    const ok = bad1.length === 0 && bad2.length === 0 && pollOk && fixtureOk && m1?.markersN === m2?.markersN;
+    w3Rows[`overlays-${width}`] = { m1, m2, bad1, bad2, open1, shut, gone, ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: before ${m1?.markersN} markers and ${m1?.levelLabels.length} level labels${bad1.length ? ` (problems ${JSON.stringify(bad1.slice(0, 4))})` : ""}; collapsed: chart not mounted ${gone.chart === 0}, header ${gone.header}, candle reads while collapsed ${shut.during} over ${Math.round((shut.ms || 0) / 1000)} s with a focus event (drawn: ${open1.afterFocus} on the focus refetch); expanded: ${m2?.markersN} markers and ${m2?.levelLabels.length} level labels inside the plot${bad2.length ? ` (problems ${JSON.stringify(bad2.slice(0, 4))})` : ""}; fixtures ${fixtureOk ? "applied" : JSON.stringify(st)}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+// Review of #373. 1. Customize on and Done keeps every card mounted: the chart's timeframe, granularity and view, the
+// Contract chart's pick and the One ticker box's typed text survive, and the cards' elements are the same ones (a mark
+// set on them before is still there). The same for Outlook's cards (a stack that is not bare), for parity.
+if (PARTS.has("W3")) {
+  const label = "customize chart keeps card state at 1024px";
+  let ctx;
+  try {
+    const o = await w3Open({ width: 1024, height: 768 }, base);
+    ctx = o.ctx;
+    const p = o.p;
+    await p.locator('[data-testid="tf-5D"]').click({ timeout: 10000 });
+    await p.waitForTimeout(600);
+    await p.locator('[data-testid="iv-15m"]').click({ timeout: 10000 });
+    await p.waitForTimeout(600);
+    const pickSel = '[data-testid="desk-contract-contract-chart-pick"]';
+    await p.locator(pickSel).scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForFunction((s) => (document.querySelector(s)?.options?.length ?? 0) >= 3, pickSel, { timeout: 30000 }).catch(() => {});
+    const want = await p.evaluate((s) => { const el = document.querySelector(s); return el && el.options.length >= 3 ? el.options[2].value : null; }, pickSel);
+    if (want) await p.locator(pickSel).selectOption(want).catch(() => {});
+    await p.locator('[data-testid="ticker-desk-symbol"]').fill("QQQ").catch(() => {});
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.locator('[data-testid="engine-greeks"]').click({ timeout: 10000 });
+    await p.waitForTimeout(1200);
+    const MARKS = ['[data-testid="view-selector"]', '[data-testid="active-flow"]', '[data-card="chart-insiders"]', '[data-testid="panel-desk-contract-contract-chart"]', '[data-testid="panel-desk-premium-net-premium"]', '[data-testid="ticker-desk-symbol"]', '[data-testid="chart-watchlist-rail"] > :not([hidden])'];
+    const marked = await p.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); if (el) el.__w3mark = 1; return !!el; }), MARKS);
+    await w2Click(p, "widgets-toggle-chart");
+    await p.waitForTimeout(800);
+    const midEditing = (await w2State(p, "chart")).editing;
+    await w2Click(p, "widgets-toggle-chart");
+    await p.waitForTimeout(800);
+    const st = await p.evaluate(([sels, pickSel]) => ({
+      kept: sels.map((s) => { const el = document.querySelector(s); return !!el && el.__w3mark === 1; }),
+      greeks: /bg-cyan-500\/20/.test(document.querySelector('[data-testid="engine-greeks"]')?.className || ""),
+      pick: document.querySelector(pickSel)?.value ?? null,
+      typed: document.querySelector('[data-testid="ticker-desk-symbol"]')?.value ?? null,
+    }), [MARKS, pickSel]);
+    await p.locator('[data-testid="engine-price"]').click({ timeout: 10000 });
+    await p.waitForTimeout(800);
+    const tv = await p.evaluate(() => ({ tf: /bg-cyan-500\/20/.test(document.querySelector('[data-testid="tf-5D"]')?.className || ""), iv: /border-cyan-500\/50/.test(document.querySelector('[data-testid="iv-15m"]')?.className || "") }));
+    const bad = [];
+    MARKS.forEach((s, i) => { if (!marked[i]) bad.push(`not found before: ${s}`); else if (!st.kept[i]) bad.push(`drawn again: ${s}`); });
+    if (!midEditing) bad.push("Customize did not open");
+    if (!st.greeks) bad.push("the Greeks view was lost");
+    if (!tv.tf || !tv.iv) bad.push(`timeframe 5D ${tv.tf}, granularity 15m ${tv.iv}`);
+    if (!want) bad.push("no contract to pick"); else if (st.pick !== want) bad.push(`contract pick ${st.pick} (want ${want})`);
+    if (st.typed !== "QQQ") bad.push(`typed ticker "${st.typed}"`);
+    const ok = bad.length === 0;
+    w3Rows.keepState = { marked, st, tv, want, bad, ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: after Customize on and Done, the same ${st.kept.filter(Boolean).length} of ${MARKS.length} card elements; Greeks view ${st.greeks}, 5D ${tv.tf}, 15m ${tv.iv}, contract ${st.pick === want ? "kept" : `changed to ${st.pick}`}, typed ticker "${st.typed}"${bad.length ? `; problems ${JSON.stringify(bad)}` : ""}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("W3")) {
+  const label = "customize outlook keeps card state at 1024px";
+  let ctx;
+  try {
+    const o = await w2Open({ width: 1024, height: 768 }, "outlook");
+    ctx = o.ctx;
+    const p = o.p;
+    const n = await p.evaluate(() => { const els = Array.from(document.querySelectorAll('[data-testid="outlook"] [data-card]')); els.forEach((el) => { el.__w3mark = 1; }); return els.length; });
+    await w2Click(p, "widgets-toggle-outlook");
+    await p.waitForTimeout(800);
+    await w2Click(p, "widgets-toggle-outlook");
+    await p.waitForTimeout(800);
+    const kept = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="outlook"] [data-card]')).filter((el) => el.__w3mark === 1).length);
+    const ok = n > 0 && kept === n;
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${kept} of ${n} Outlook card elements the same after Customize on and Done`);
+    if (!ok) failed = true;
+    // 3. An HMDI-2 panel the Chart tab draws, added to another tab's stack, is the plain panel with its own id and that
+    // tab's Copy for AI name (not the Chart tab's desk-premium card).
+    const label3 = "customize chart panels off the tab at 1024px";
+    await w2Click(p, "widgets-toggle-outlook");
+    await w2Click(p, "widgets-add-outlook");
+    await w2Click(p, "widget-add-net-premium");
+    await w2Click(p, "widgets-toggle-outlook");
+    const own = p.locator('[data-testid="widgets-outlook"] [data-testid="panel-net-premium-net-premium"]');
+    await own.waitFor({ timeout: 30000 }).catch(() => {});
+    await own.scrollIntoViewIfNeeded().catch(() => {});
+    const copyBtn = p.locator('[data-testid="ai-context-copy-net-premium"]').first();
+    await copyBtn.click({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    const off = await p.evaluate(() => ({
+      own: !!document.querySelector('[data-testid="widgets-outlook"] [data-testid="panel-net-premium-net-premium"]'),
+      desk: document.querySelectorAll('[data-testid="panel-desk-premium-net-premium"]').length,
+      copied: document.querySelector('[data-testid="ai-context-copy-net-premium"]')?.getAttribute("data-ai-copied") || "",
+    }));
+    const tabLine = (off.copied.match(/Tab: [^.]*\./) || [""])[0];
+    // The panel names the tab it sits on, then itself (panels/PremiumCard.tsx: "<tab> · Net premium <ticker>").
+    const ok3 = off.own && off.desk === 0 && /^Tab: Outlook · Net premium [A-Z$]+\.$/.test(tabLine);
+    console.log(`${ok3 ? "PASS" : "FAIL"} ${label3}: Net premium on Outlook's stack drawn as its own panel ${off.own} (the Chart tab's desk-premium card ${off.desk}), its Copy for AI says "${tabLine || `none in ${off.copied.length} characters`}"`);
+    if (!ok3) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// 2. A flow row's action on a card that is collapsed or hidden on the Chart tab (Part I's fixtures for the alert rows):
+// "Contract chart" with the Contract chart collapsed expands it and shows the row's contract; "Net premium" with Net
+// premium hidden leaves it hidden and says so in a line.
+if (PARTS.has("W3")) {
+  const label = "customize chart flow row on a collapsed card at 1024px";
+  const label2 = "customize chart flow row on a hidden card at 1024px";
+  let ctx;
+  try {
+    const o = await w3Open({ width: 1024, height: 768 }, base, async (c) => { await ovRoutes(c); });
+    ctx = o.ctx;
+    const p = o.p;
+    await w2Click(p, "widgets-toggle-chart");
+    await p.locator('[data-testid="widget-collapse-contract-chart"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widget-collapse-contract-chart");
+    await w2Click(p, "widgets-toggle-chart");
+    const before = await w2State(p, "chart");
+    const rowSel = '[data-testid="flow-alerts-table"] [data-testid="flow-alert-row"]';
+    const btn = () => p.locator(`${rowSel} [data-testid="flow-row-menu-button"]`).first();
+    await p.locator(rowSel).first().waitFor({ timeout: 45000 });
+    const occ = await btn().getAttribute("data-occ");
+    await ovAction(p, btn(), "contract-chart");
+    const pick = await p.waitForFunction((o) => { const s = document.querySelector('[data-testid="desk-contract-contract-chart-pick"]'); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, ovNorm(occ), { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
+    await p.waitForTimeout(1500);
+    const after = await w2State(p, "chart");
+    const view = await inView(p, '[data-testid="panel-desk-contract-contract-chart"]');
+    const ok = before.collapsed.includes("contract-chart") && !after.collapsed.includes("contract-chart") && !!pick && !!view && after.save === "demo: not saved";
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: collapsed before ${before.collapsed.includes("contract-chart")}, expanded by the row's action ${!after.collapsed.includes("contract-chart")}, the row's contract shown ${!!pick}${pick ? ` (${pick})` : ""}, on screen ${view}, save "${after.save}"`);
+    if (!ok) failed = true;
+    // Hidden: the card stays hidden and the tab says so.
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-chart");
+    await p.locator('[data-testid="widget-hide-net-premium"]').scrollIntoViewIfNeeded().catch(() => {});
+    await w2Click(p, "widget-hide-net-premium");
+    await w2Click(p, "widgets-toggle-chart");
+    await ovAction(p, btn(), "net-premium");
+    const notice = p.locator('[data-testid="chart-stack-notice"]');
+    await notice.waitFor({ timeout: 10000 }).catch(() => {});
+    const text = ((await notice.textContent().catch(() => "")) || "").replace(/\s+/g, " ").trim();
+    const h = await w2State(p, "chart");
+    const ok2 = text === "Net premium is hidden on the Chart tab. Turn it on in Customize." && !h.order.includes("net-premium") && !WS_BANNED.test(text) && h.overflowX <= 0;
+    await shoot(p, notice.first(), `${OUT}/35-customize-chart-hidden-notice.png`).catch(() => {});
+    console.log(`${ok2 ? "PASS" : "FAIL"} ${label2}: "${text}" (${wordCount(text)} words), Net premium still hidden ${!h.order.includes("net-premium")}, overflowX ${h.overflowX}`);
+    if (!ok2) failed = true;
+    w3Rows.flowRow = { occ, pick, before: before.collapsed, after: after.collapsed, view, notice: text, ok, ok2 };
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("W3")) writeFileSync(`${OUT}/35-customize-chart.json`, JSON.stringify(w3Rows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

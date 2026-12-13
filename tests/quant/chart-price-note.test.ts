@@ -41,7 +41,8 @@ test("no bar, no note", () => {
 });
 
 test("the chart header renders the note beside the price", () => {
-  const c = readFileSync(new URL("../../client/src/components/ChartPanel.tsx", import.meta.url), "utf8");
-  assert.match(c, /note: chartPriceNote\(lastBar, ohlc\.interval, Date\.now\(\)\)/);
+  const d = readFileSync(new URL("../../client/src/components/chart/chartData.tsx", import.meta.url), "utf8");
+  const c = readFileSync(new URL("../../client/src/components/chart/ChartPriceCard.tsx", import.meta.url), "utf8");
+  assert.match(d, /note: chartPriceNote\(lastBar, ohlc\.interval, Date\.now\(\)\)/);
   assert.match(c, /data-testid="text-chart-price-note"/);
 });

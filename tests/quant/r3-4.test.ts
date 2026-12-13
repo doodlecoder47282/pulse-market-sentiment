@@ -94,7 +94,7 @@ test("UI: unavailable heatseeker is never 0, empty/feed-down chart states differ
   for (const m of d.matchAll(/\.reduce\(\(best[\s\S]*?\)\s*(?:\?\.strike|\.strike|,\s*\n?\s*\);)/g)) {
     assert.match(m[0], /(?:strikes|depthData|skewData|flowData)\[0\]/, m[0].slice(0, 80));
   }
-  const c = read("client/src/components/ChartPanel.tsx");
+  const c = read("client/src/components/chart/ChartPriceCard.tsx");
   assert.match(c, /dataState === "empty"/);
   assert.match(c, /chart-feed-down/);
   assert.match(c, /servedFromCache/);

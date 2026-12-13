@@ -46,14 +46,17 @@ export const sameOcc = (a: string | null | undefined, b: string | null | undefin
   !!a && !!b && a.replace(/\s+/g, "").toUpperCase() === b.replace(/\s+/g, "").toUpperCase();
 
 /**
- * Scrolls to the first element matching `selector` once it is in the page (a tab switch or a lazily mounted panel can
+ * Scrolls to the first element matching `selector` (or the first of several, in order) once it is in the page (a tab switch or a lazily mounted panel can
  * take a moment), trying for up to `ms`. Optionally focuses it for keyboard users.
  */
-export function scrollWhenReady(selector: string, ms = 4000, focus = false): void {
+export function scrollWhenReady(selector: string | readonly string[], ms = 4000, focus = false): void {
   if (typeof document === "undefined") return;
   const until = Date.now() + ms;
+  // Several selectors: the first that matches wins (a card's own element, then its place in a Customize stack).
+  const list = typeof selector === "string" ? [selector] : selector;
   const tick = () => {
-    const el = document.querySelector(selector) as HTMLElement | null;
+    let el: HTMLElement | null = null;
+    for (const s of list) { el = document.querySelector(s) as HTMLElement | null; if (el) break; }
     if (el) {
       el.scrollIntoView({ block: "start", behavior: "smooth" });
       if (focus) { if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1"); el.focus({ preventScroll: true }); }

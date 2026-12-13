@@ -78,6 +78,11 @@ export function useAiCard(given: AiCardContext | null): void {
   useEffect(() => () => { if (reg && idRef.current && reg.cards.get(idRef.current) === mine.current) reg.cards.delete(idRef.current); }, [reg]);
 }
 
+/** The name of the tab whose Copy for AI a card is under (null outside every provider). */
+export function useAiContextTab(): string | null {
+  return useContext(Ctx)?.tab ?? null;
+}
+
 /** The tab's text as it would be copied now (also used by the copy button). */
 export function useAiContextText(): () => string {
   const reg = useContext(Ctx);

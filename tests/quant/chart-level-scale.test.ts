@@ -43,10 +43,12 @@ test("the route and the chart use the policy; no fixed SPX/SPY ratio anywhere in
   assert.match(route, /if \(source === "index_not_wired"\) \{\n\s+return res\.json\(\{ symbol, supported: false, spot: null, levels: null, reason: INDEX_NOT_WIRED_REASON/);
   assert.doesNotMatch(route, /symbol === "\^GSPC" \|\| symbol === "SPX"/, "the index no longer takes the SPY branch");
   assert.doesNotMatch(route, /\*\s*10\b|\/\s*10\b/, "no hard-coded 10:1 conversion");
-  const chart = src("client/src/components/ChartPanel.tsx");
+  // The Chart tab's price chart card (HMDI-3 part 2): its reads in chart/chartData.tsx, its drawing in ChartPriceCard.tsx.
+  const chartData = src("client/src/components/chart/chartData.tsx");
+  const chart = src("client/src/components/chart/ChartPriceCard.tsx");
   // The levels' match to the chart's own underlying lives in the one hook the Chart tab and the Workspace charts read.
   assert.match(src("client/src/components/useChartData.ts"), /const gammaSupported = !!\(gamma\?\.supported && gamma\.levels && levelsMatchChart\(gamma\.symbol, symbol\)\);/);
-  assert.match(chart, /const \{ ohlcQuery, gammaQuery, gammaSupported \} = useChartData\(activeChart, tf, interval, \{ enabled: engine !== "tv" \}\);/);
+  assert.match(chartData, /const \{ ohlcQuery, gammaQuery, gammaSupported \} = useChartData\(activeChart, tf, interval, \{ enabled: engine !== "tv" \}\);/);
   // Every chart engine receives levels only through gammaSupported.
   assert.equal((chart.match(/gamma=\{gammaSupported && showGamma \? gamma!\.levels : null\}/g) ?? []).length, 2);
   const svg = src("client/src/components/CandlestickChart.tsx");

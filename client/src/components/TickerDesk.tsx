@@ -3,6 +3,10 @@
 // One ticker for the whole Chart tab (owner, 2026-12-01): the chart's ticker is the ticker of every card
 // here: the read, the priced range, past moves, the gamma map, unusual option activity and off-exchange
 // levels. Picking one in this bar changes the chart. Each card says what it rests on.
+//
+// HMDI-3 part 2: this is the "One ticker" card of the Chart tab's stack (the one registry, chart-ticker): the bar, the
+// read, the volume areas and the five full workups. Net premium and the Contract chart under it are cards of their own
+// (chart/ChartDeskPanels.tsx) on the same ticker (chart/chartTab.tsx useDesk).
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import TickerReadCard from "@/components/TickerReadCard";
@@ -13,50 +17,29 @@ import VolumeAreasCard from "@/components/VolumeAreasCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
 import QuickDetails from "@/components/QuickDetails";
-import NetPremiumPanel from "@/components/panels/NetPremiumPanel";
-import ContractChartPanel from "@/components/panels/ContractChartPanel";
-import { tickerSpelling, deskSymbol } from "@shared/tickerFlow";
-import { useTickers } from "@/components/TickerContext";
+import type { PanelProps } from "@/components/panels/panelKit";
+import { useChartTab, useDesk } from "@/components/chart/chartTab";
 
 const PRESETS = ["SPY", "QQQ", "NVDA", "TSLA", "AAPL", "IWM"];
-const KEY = "batcave:ticker-desk";
-// One spelling for all three cards (index names get "$", class shares the slash): shared/tickerFlow.ts.
-const clean = tickerSpelling;
 
-function saved(): string {
-  try { const s = clean(window.localStorage.getItem(KEY) ?? ""); if (s) return s; } catch { /* storage blocked: the default below */ }
-  return "SPY";
-}
-
-export default function TickerDesk() {
-  // One ticker for the whole tab (owner, 2026-12-01: the chart showed SPY while the cards under it showed
-  // SNDK): the cards always show the chart's ticker, and picking one here changes the chart too. Rule and
-  // the one exception (a chart symbol with no listed options): deskSymbol in shared/tickerFlow.ts.
-  const { activeChart, focusChart } = useTickers();
-  const [last, setLast] = useState(saved);
-  const { symbol, follows } = deskSymbol(activeChart, last);
+export default function TickerDesk({ ticker = null }: Partial<PanelProps>) {
+  // One ticker for the whole tab (chart/chartTab.tsx useDesk: the rule moved there so Net premium and the Contract
+  // chart, now cards of their own, read the same one). On a Workspace board it is the board's, with no picker.
+  const { symbol, follows, activeChart, pick, onBoard } = useDesk(ticker);
+  const onTab = !!useChartTab() && !onBoard;
   const [typed, setTyped] = useState(symbol);
-  // Keep the box in step, and remember the last ticker that has options for a chart symbol that has none.
-  useEffect(() => {
-    setTyped(symbol);
-    if (!follows || symbol === last) return;
-    setLast(symbol);
-    try { window.localStorage.setItem(KEY, symbol); } catch { /* per-device convenience only */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, follows]);
-  // Picking here sets the chart's ticker; the cards follow it like any other change.
-  const pick = (raw: string) => {
-    // The cleaned spelling goes to the chart too: "SPX" typed here must reach it as "$SPX", which it can chart.
-    const s = clean(raw);
-    if (s) focusChart(s);
-  };
-  // A reading column, not the full width of the screen (owner, 2026-12-06: "stretches edge to edge").
-  return (
-    <section className="mx-auto w-full max-w-[1120px] space-y-4" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>
+  // Keep the box in step.
+  useEffect(() => { setTyped(symbol); }, [symbol]);
+  // A reading column, not the full width of the screen (owner, 2026-12-06: "stretches edge to edge"): on the Chart tab
+  // the stack draws this card's parts, Net premium and the Contract chart straight in that column (ChartPanel.tsx, the
+  // desk frame, which carries "ticker-desk"); elsewhere the card is a section of its own.
+  const parts = (
+    <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border/60 bg-card/40 px-3 py-2">
         <h2 className="text-sm font-semibold">One ticker <span className="font-mono text-base">{symbol}</span></h2>
-        <span className="text-[11px] text-muted-foreground">the summary first; each full workup opens below it · always the chart's ticker</span>
+        <span className="text-[11px] text-muted-foreground">{onBoard ? "the summary first; each full workup opens below it · the board's ticker" : "the summary first; each full workup opens below it · always the chart's ticker"}</span>
         {!follows && activeChart ? <span className="basis-full text-[11px] text-amber-200/90" data-testid="ticker-desk-fallback">The chart is on {activeChart}, which has no listed options: the cards below show {symbol}, the last ticker that has.</span> : null}
+        {!onBoard && (
         <form className="ml-auto flex flex-wrap items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); pick(typed); }}>
           {PRESETS.map((s) => (
             <button key={s} type="button" onClick={() => pick(s)} aria-pressed={symbol === s} data-testid={`ticker-desk-preset-${s}`}
@@ -65,6 +48,7 @@ export default function TickerDesk() {
           <Input value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase())} className="h-9 w-24 font-mono text-xs" aria-label="Ticker" data-testid="ticker-desk-symbol" maxLength={10} />
           <button type="submit" className="min-h-[44px] rounded border border-border/60 px-3 text-xs text-muted-foreground hover:text-foreground lg:min-h-0 lg:py-1.5" data-testid="ticker-desk-go">show</button>
         </form>
+        )}
       </div>
       <TickerReadCard symbol={symbol} />
       {/* Where unusual volume traded, straight under the read (owner, 2026-12-06). Needs a stock or ETF: an index has no volume. */}
@@ -88,12 +72,7 @@ export default function TickerDesk() {
           <OffExchangeCard symbol={symbol} />
         </QuickDetails>
       </div>
-      {/* Under the flow cards (HMDI-2): net call and net put premium through the session, and a chart of any
-          contract in the five-minute record. Estimates from the stored record; each panel pauses off screen. */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="ticker-desk-premium">
-        <NetPremiumPanel ticker={symbol} instanceId="desk-premium" aiTab="Chart" />
-        <ContractChartPanel ticker={symbol} instanceId="desk-contract" aiTab="Chart" />
-      </div>
-    </section>
+    </>
   );
+  return onTab ? parts : <section className="space-y-4" data-testid="ticker-desk-card" aria-label={`One ticker: ${symbol}`}>{parts}</section>;
 }

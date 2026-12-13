@@ -6,7 +6,8 @@
 //     shipped after the save still shown;
 //   - move, hide, add, collapse and expand;
 //   - the rows a stack draws: two cards named as a pair sit side by side (from 1024 px) while they are next to each
-//     other in the order, as Outlook's levels and expiries cards always have;
+//     other in the order, as Outlook's levels and expiries cards always have; and the frames a tab's cards sit in while
+//     they are together (the Chart tab's watchlist rail beside its chart column, and its One ticker column);
 //   - "Add to a board": a stack card put on a Workspace board, under the board's own rules (at most 40 panels, the
 //     8-chain Schwab budget), at the first free place on the desktop grid and at the bottom of the phone stack.
 // One order for every screen class: the iPhone and the Mac show the same stack (section 5.1).
@@ -69,8 +70,11 @@ export function sameLayout(a: StackLayout, b: StackLayout): boolean {
   return a.order.join("|") === b.order.join("|") && set(a.hidden) === set(b.hidden) && set(a.collapsed) === set(b.collapsed);
 }
 
+/** Two cards that share a row while they sit first then second; an optional third entry is the row's grid classes. */
+export type StackPair = readonly [string, string, string?];
+
 /** The rows a stack draws: each pair [a, b] that sits a then b in the order shares a row; every other card has its own. */
-export function stackRows(order: readonly string[], pairs: ReadonlyArray<readonly [string, string]> = []): string[][] {
+export function stackRows(order: readonly string[], pairs: ReadonlyArray<StackPair> = []): string[][] {
   const rows: string[][] = [];
   for (let i = 0; i < order.length; i++) {
     const a = order[i], b = order[i + 1];
@@ -78,6 +82,61 @@ export function stackRows(order: readonly string[], pairs: ReadonlyArray<readonl
     else rows.push([a]);
   }
   return rows;
+}
+
+/**
+ * A frame: cards drawn inside one box while they sit next to each other in the order, so a tab split into cards keeps
+ * the shape it had (the Chart tab: the watchlist rail beside the chart column, and the One ticker reading column).
+ *   ids   the cards the frame holds (any of them, in the stack's own order);
+ *   rail  a card drawn beside the frame's cards (from 1024 px) while it comes straight before them; never one of `ids`.
+ */
+export interface StackFrame { id: string; ids: readonly string[]; rail?: string }
+/** A block of the stack: one row outside any frame, or a frame's run of cards with its rail (null when not leading it). */
+export interface StackBlock { frame: string | null; rail: string | null; rows: string[][] }
+
+/**
+ * The blocks a stack draws. A frame takes the longest run of its cards that sit together in the order, led by its rail
+ * when the rail comes straight before them; a rail with none of its frame's cards after it is a plain card. Pairs apply
+ * inside a frame's run and between two cards outside every frame, never across a frame's edge.
+ */
+export function stackBlocks(order: readonly string[], pairs: ReadonlyArray<StackPair> = [], frames: ReadonlyArray<StackFrame> = []): StackBlock[] {
+  const frameOf = (id: string) => frames.find((f) => f.rail === id || f.ids.includes(id)) ?? null;
+  const blocks: StackBlock[] = [];
+  let i = 0;
+  while (i < order.length) {
+    const a = order[i];
+    const f = frameOf(a);
+    if (!f) {
+      const b = order[i + 1];
+      if (b != null && !frameOf(b) && pairs.some(([x, y]) => x === a && y === b)) { blocks.push({ frame: null, rail: null, rows: [[a, b]] }); i += 2; }
+      else { blocks.push({ frame: null, rail: null, rows: [[a]] }); i += 1; }
+      continue;
+    }
+    const rail = f.rail === a ? a : null;
+    let j = rail ? i + 1 : i;
+    const run: string[] = [];
+    while (j < order.length && f.ids.includes(order[j])) run.push(order[j++]);
+    if (rail && run.length === 0) blocks.push({ frame: null, rail: null, rows: [[rail]] });
+    else blocks.push({ frame: f.id, rail, rows: stackRows(run, pairs) });
+    i = j;
+  }
+  return blocks;
+}
+
+// ── Showing a card a flow row asks for (client/src/lib/stackReveal.ts) ─────────────
+
+/** The line for a card that is hidden on a tab: what is hidden, where, and how to bring it back. */
+export function hiddenNotice(title: string, tabName: string): string {
+  return `${title} is hidden on the ${tabName} tab. Turn it on in Customize.`;
+}
+
+/**
+ * What the stack does with an ask, from its layout: "expand" a collapsed card, "hidden" when the card is not in the
+ * order (it says so), "shown" when it is drawn already.
+ */
+export function revealAction(layout: { order: readonly string[]; collapsed: readonly string[] }, id: string): "expand" | "hidden" | "shown" {
+  if (!layout.order.includes(id)) return "hidden";
+  return layout.collapsed.includes(id) ? "expand" : "shown";
 }
 
 // ── Add to a board ─────────────────────────────────────────────────────────
