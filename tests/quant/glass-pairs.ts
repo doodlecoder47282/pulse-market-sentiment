@@ -179,8 +179,9 @@ function splitTop(s: string, sep: string): string[] {
   if (cur.trim()) out.push(cur.trim());
   return out;
 }
-/** Matches one compound selector (no combinators) against an element. Structural parts (:has, a descendant
- *  selector inside :not) are taken as "no": the box holds no card and sits in no card where they are used. */
+/** Matches one compound selector (no combinators) against an element. Structural parts ([data-bc-holds], which
+ *  lib/glassCardMarks.ts keeps on an element that holds a card; a descendant selector inside :not) are taken as
+ *  "no": the box holds no card and sits in no card where they are used. */
 export function matches(sel: string, el: El): boolean {
   if (splitTop(sel, " ").length > 1) return false;
   const toks = tokensOf(el.cls);
@@ -247,7 +248,7 @@ export const SEL = {
   /** The shared card carrying a background class of its own: the plate under it. */
   card: ruleCompound(`${NSD}.bc-glass-card:is(`, NSD),
   /** A loose block with a background of its own: the plate under it. */
-  loose: ruleCompound(`${NS}:is(main, main > *, main :has(`, ") > "),
+  loose: ruleCompound(`${NS}:is(main, main > *, main [data-bc-holds]) > :is(`, ") > "),
   /** A Badge or Button (hover-elevate) with one of the fills above is taken out of being a stacking context. */
   unstack: ruleCompound('html:not([data-glass="solid"]) :is(.batcave-shell, [role="dialog"]) :is(.hover-elevate', '[role="dialog"]) ', " {"),
 };

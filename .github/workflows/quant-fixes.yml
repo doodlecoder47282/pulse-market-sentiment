@@ -1446,11 +1446,14 @@ jobs:
           SCAN_LOG=rep/demo/phone-scan.log
           trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*)
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,X,*)
           # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C), the
           # Signals word count (Part C2), the Outlook word count (Part C3) and the Regime word count (Part C5) are
           # measured before and after in the same run. Informational for those parts: a base that does not serve is
           # skipped. Parts W3, W5 and W7 measure the Chart, Models and Heatseeker tabs' defaults against it, and fail in CI when it is not served.
+          # Part X compares every tab's glass with it (printed, not gated) on a branch that changed the glass files or
+          # Part X itself (tab-plan.mjs, glassBaseWanted); on any other branch it is not served and Part X runs its own
+          # head-only checks.
           BASE_DEMO_URL=""
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
             (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
@@ -1569,6 +1572,7 @@ jobs:
           grep -q 'heatseeker in session at 390px, scrolled to the live section' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget (live section on screen) did not run"; fail=1; }
           grep -q 'heatseeker tab click to Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session tab click check did not run"; fail=1; }
           grep -q 'heatseeker tab click back from Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session click back check did not run"; fail=1; }
+          grep -q 'heatseeker page style sheets hold no :has() rule' "$SCAN_LOG" || { echo "FAIL heatseeker in-session check: the :has() rule count did not run"; fail=1; }
           grep -q 'heatseeker embedded twice on a Workspace board at 1024px in session' "$SCAN_LOG" || { echo "FAIL heatseeker embedded on a Workspace board (one poller per map) did not run"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,W3,*)
@@ -1598,6 +1602,15 @@ jobs:
           for w in 390 1024 1920; do for l in "customize heatseeker at ${w}px:" "customize heatseeker keeps card state at ${w}px:" "customize heatseeker copy for AI at ${w}px:" "customize heatseeker collapsed map reads at ${w}px:" "customize heatseeker add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done ;; esac
+          case ",$SCAN_PARTS," in *,X,*)
+          # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
+          # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The
+          # differences from the base build, when it is served, are in those lines and do not fail the step.
+          for w in 390 1024 1920; do for t in signals outlook chart models heatseeker tradedesk regime cosmos news takefive edgelab crypto workspace; do
+            grep -q "glass as before $t at ${w}px:" "$SCAN_LOG" || { echo "FAIL glass as before $t at ${w}px did not run"; fail=1; }
+          done; done
+          grep -q 'glass as before, all tabs and widths:' "$SCAN_LOG" || { echo "FAIL glass as before: the total did not print"; fail=1; }
+          ;; esac
           case ",$SCAN_PARTS," in *,I,*)
           # The price chart's overlays and the flow row menus (Part I, HMDI-4): the Chart tab and a Workspace board at 390
           # and 1232 px, the switches over a reload, Details, the row menu's actions; each prints one line.

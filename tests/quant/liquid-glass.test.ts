@@ -396,7 +396,7 @@ test("the device's own settings win, and so does an old browser: Solid, with the
   const body = m.slice(0, m.indexOf("\n}\n"));
   assert.match(body, /:root \{ --bc-glass: 1 !important; \}/);
   assert.match(body, /\.bc-backdrop \{ display: none; \}/);
-  // Without :has() the plate rules are dropped, so the glass is off.
+  // A browser without :has() keeps the glass off, as before (the rules themselves no longer use it).
   assert.match(glassCss, /@supports not selector\(:has\(\*\)\) \{\n  :root \{ --bc-glass: 1 !important; \}\n  \.bc-backdrop \{ display: none; \}\n\}/);
   const html = read("client/index.html");
   assert.match(html, /var ok=window\.CSS&&CSS\.supports&&CSS\.supports\("selector\(:has\(\*\)\)"\);/);
@@ -459,16 +459,17 @@ test("where the glass is: the shell, the shared card, sheets and dialogs; blur o
   assert.equal([...glassCss.matchAll(/^\s*backdrop-filter:/gm)].length, 3);
   assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: blur\(var\(--bc-glass-blur\)\)/gm)].length, 1);
   assert.equal([...glassCss.matchAll(/^\s*backdrop-filter: blur\(8px\);/gm)].length, 2);
-  // Loose text gets a plate by one structural rule at zero specificity.
+  // Loose text gets a plate by one structural rule at zero specificity. "Holds a card" is the attribute data-bc-holds
+  // (lib/glassCardMarks.ts), where :has() stood (tests/quant/glass-no-has.test.ts).
   const S = ".bc-glass-card, .bg-card, .bc-surface";
-  const loose = `${NS} .batcave-shell :is(main, main > *, main :has(${S})) > `;
-  assert.ok(glassCss.includes(`:where(${loose}:not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style):not(:has(${S})):not(:is(${S}) *)) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate rule");
-  assert.ok(glassCss.includes(`:where(${NS} .batcave-shell main [role="tabpanel"]:not(:has(${S}))) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a tab with no card is plated whole");
-  assert.ok(glassCss.includes(`${loose}.hscroll-contain:not(${S}, [class*=" bg-"], [class^="bg-"]):not(:has(${S})):not(:is(${S}) *) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a loose sideways scroller keeps its plate");
+  const loose = `${NS} .batcave-shell :is(main, main > *, main [data-bc-holds]) > `;
+  assert.ok(glassCss.includes(`:where(${loose}:not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style):not([data-bc-holds]):not(:is(${S}) *)) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate rule");
+  assert.ok(glassCss.includes(`:where(${NS} .batcave-shell main [role="tabpanel"]:not([data-bc-holds])) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a tab with no card is plated whole");
+  assert.ok(glassCss.includes(`${loose}.hscroll-contain:not(${S}, [class*=" bg-"], [class^="bg-"]):not([data-bc-holds]):not(:is(${S}) *) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "a loose sideways scroller keeps its plate");
   // A loose button takes the plate at the specificity of the base button style (which would otherwise make it transparent).
-  assert.ok(glassCss.includes(`:where(${NS} .batcave-shell :is(main, main > *, main :has(${S}))) > :is(button, [type="button"], [role="button"]):where(:not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, [class*=" bg-"], [class^="bg-"]):not(:has(${S})):not(:is(${S}) *)) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate on a loose button");
+  assert.ok(glassCss.includes(`:where(${NS} .batcave-shell :is(main, main > *, main [data-bc-holds])) > :is(button, [type="button"], [role="button"]):where(:not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, [class*=" bg-"], [class^="bg-"]):not([data-bc-holds]):not(:is(${S}) *)) {\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate on a loose button");
   // A loose block with its own background keeps it and gets the plate underneath.
-  assert.ok(glassCss.includes(`:where(${loose}:is([class*=" bg-"], [class^="bg-"]):not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, .hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]):not(:has(${S})):not(:is(${S}) *))::before {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate under a loose block that has its own background");
+  assert.ok(glassCss.includes(`:where(${loose}:is([class*=" bg-"], [class^="bg-"]):not(${S}, .sr-only, .absolute, .fixed, .pointer-events-none, [hidden], :empty, script, style, .hover-elevate, .isolate, [class*="opacity-"], [class*="backdrop-"], [class*="scale-"], [class*="rotate-"], [class*="translate-"], [class*=" z-"]):not([data-bc-holds]):not(:is(${S}) *))::before {\n  content: "";\n  position: absolute;\n  inset: 0;\n  z-index: -1;\n  border-radius: inherit;\n  background-color: hsl(var(--background) / var(--bc-a-surface));`), "the plate under a loose block that has its own background");
   // Boxes with a translucent fill of their own get an underlay: a ::before at z-index -1 on a box that is not a
   // stacking context (tests/quant/liquid-glass-pairs.test.ts parses these selectors and checks every such box in the
   // app). The colour families are matched as whole class names, so "hover:bg-amber-500/10" on a plain button is not one.
