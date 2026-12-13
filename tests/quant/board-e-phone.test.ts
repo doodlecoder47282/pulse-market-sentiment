@@ -13,7 +13,15 @@ const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3
 test("the folded line: phones only, the strips mounted and shown in place on a tap, remembered per device with storage guarded", () => {
   const f = read("client/src/components/ShellFold.tsx");
   assert.match(f, /className="flex min-h-\[44px\] items-stretch gap-1 border-b border-border\/60 bc-glass-strip md:hidden" data-testid="shell-fold"/, "not drawn from 768 px");
-  assert.match(f, /<div id="shell-strips" className=\{open \? "contents" : "hidden md:contents"\} data-testid="shell-strips">\s*\{children\}/, "mounted while folded; as before from 768 px");
+  assert.match(f, /<div id="shell-strips" className=\{open \|\| failed \? "contents" : "hidden md:contents"\} data-testid="shell-strips">\s*\{children\}/, "mounted while folded; as before from 768 px; shown if the line fails");
+  // The line has its own guard: a fault in it drops the line and shows the strips, never takes them down.
+  assert.match(f, /<FoldGuard onFail=\{\(\) => setFailed\(true\)\}>\s*<FoldLine /);
+  assert.match(f, /static getDerivedStateFromError\(\) \{ return \{ failed: true \}; \}/);
+  // A failed refresh keeps the last reply in the cache: the failure is checked first, so the old state never reads as current.
+  assert.match(f, /if \(regime\.isError\) chips\.push\(\{ text: "regime unavailable"[^\n]*\n\s*else if \(regime\.data\) \{/);
+  assert.match(f, /if \(env\.isError\) chips\.push\(\{ text: "environment unavailable"[^\n]*\n\s*else if \(env\.data\) \{/);
+  // A read with no time says so.
+  assert.match(f, /if \(at\) parts\.push\(at\);\s*else chips\.push\(\{ text: "read time unknown"/);
   assert.match(f, /const readOpen = \(\): boolean => \{ try \{ return window\.localStorage\.getItem\(KEY\) === "1"; \} catch \{ return false; \} \};/);
   assert.match(f, /const writeOpen = \(v: boolean\) => \{ try \{ window\.localStorage\.setItem\(KEY, v \? "1" : "0"\); \} catch/);
   assert.match(f, /aria-expanded=\{open\}/);
@@ -31,12 +39,14 @@ test("the folded line: phones only, the strips mounted and shown in place on a t
   assert.match(fold, /<ShellFold copy=\{isPhone && activeTab === "signals" \? <AiContextButton testId="ai-context-copy-signals" compact \/> : null\}>/, "Signals' Copy for AI on the line");
   assert.match(d, /\{!isPhone && <div className="mb-2 ml-auto w-fit"><AiContextButton testId="ai-context-copy-signals" \/><\/div>\}/, "its own row only from 768 px");
   assert.match(d, /const q = "\(max-width: 767px\)";/);
+  assert.doesNotMatch(d, /<ErrorBoundary compact label="ShellFold">/, "the line's guard is inside ShellFold, not around the strips");
+  assert.match(read("client/src/components/AiContext.tsx"), /\$\{compact \? "min-h-\[44px\]" : "min-h-\[32px\]"\}/, "the compact button is 44 px tall");
 });
 
-test("the session pill on every width: under the name on a phone, beside the controls to 1023 px, under the clock from 1024 px", () => {
+test("the session pill: under the name on a phone, beside the controls from 640 to 767 px, the header as before from 768 px", () => {
   const d = read("client/src/pages/dashboard.tsx");
   assert.match(d, /<div className="mt-1 flex sm:hidden" data-testid="header-session-pill">\s*<MarketStatusPill status=\{marketStatus\} \/>/);
-  assert.match(d, /<div className="hidden shrink-0 sm:flex lg:hidden">\s*<MarketStatusPill status=\{marketStatus\} \/>/);
+  assert.match(d, /<div className="hidden shrink-0 sm:flex md:hidden">\s*<MarketStatusPill status=\{marketStatus\} \/>/);
   assert.match(d, /<div className="hidden items-end gap-2 lg:flex">/);
   assert.equal(d.split("<MarketStatusPill status={marketStatus} />").length - 1, 3);
 });
@@ -47,6 +57,7 @@ test("the Today card: one state chip, the level check only when it failed or did
   assert.match(tc, /`Session \$\{m\.session\.state\} · \$\{m\.expiry\} chain\.`,/, "the session and expiry are in the Details");
   assert.match(tc, /const checkInView = m\.levelCheck\?\.state !== "match";/);
   assert.match(tc, /\{checkInView && <span/);
+  assert.match(tc, /\{priced && \(checkInView \|\| compareChip \|\| unpricedChip\) && \(/, "the with-volume chip stays on the face (2026-12-08)");
   assert.match(tc, /\{sym === "SPX" \? "S&P 500" : sym\} \{lvl\(spot\)\}/);
   assert.match(tc, /\{!head\.headline\.toLowerCase\(\)\.includes\(head\.barLevel\.name\) && <span className="bc-poster bc-bar-name">/);
   for (const id of ["today-sheet-why", "today-morning-sheet", "today-record-summary"]) assert.ok(tc.includes(`data-testid="${id}"`), id);

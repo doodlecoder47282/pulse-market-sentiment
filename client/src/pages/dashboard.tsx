@@ -483,9 +483,9 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* The session pill from 640 to 1023 px (owner, 2026-12-12: every board draws it). A phone has it under
-                the name, on the left; from 1024 px it is under the clock, above. */}
-            <div className="hidden shrink-0 sm:flex lg:hidden">
+            {/* The session pill from 640 to 767 px (owner, 2026-12-12: every board draws it). A phone has it under
+                the name, on the left; from 1024 px it is under the clock, above. From 768 px the header is as it was. */}
+            <div className="hidden shrink-0 sm:flex md:hidden">
               <MarketStatusPill status={marketStatus} />
             </div>
 
@@ -595,7 +595,7 @@ export default function Dashboard() {
       <AiContextProvider tab="Signals" expected={SIGNALS_AI_EXPECTED}>
       {/* On a phone the three strips fold into one tappable line (owner, 2026-12-12), with Signals' Copy for AI on
           it; a tap opens them in place. From 768 px they are drawn as before (ShellFold.tsx). */}
-      <ErrorBoundary compact label="ShellFold">
+      {/* The line has its own error guard inside ShellFold; the strips keep theirs, so neither takes the other down. */}
       <ShellFold copy={isPhone && activeTab === "signals" ? <AiContextButton testId="ai-context-copy-signals" compact /> : null}>
       {/* Regime headline — one-sentence read on current market state */}
       <ErrorBoundary compact label="RegimeHeadline">
@@ -608,7 +608,6 @@ export default function Dashboard() {
       {/* Ticker tape — flows across the top under the header on every tab */}
       <MacroTicker />
       </ShellFold>
-      </ErrorBoundary>
 
       <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
 

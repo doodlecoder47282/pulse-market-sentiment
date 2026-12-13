@@ -10,14 +10,17 @@
  * - A tap opens the full strips in place, under the line. Open or closed is remembered on this device.
  * - The strips stay mounted while folded (hidden), so Copy for AI still holds them.
  * - From 768 px up the line is not drawn and the strips are as they were.
+ * - The line has its own error guard: if it fails, it is dropped and the strips are shown open at every width,
+ *   so a fault in the line never takes the strips down with it.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { stripRead } from "@shared/stripRead";
 import { readAtChip } from "@shared/signalsCompact";
 import { stockSessionAt } from "@shared/stockSession";
 import { useIsDemo } from "@/lib/useEdition";
+import { asOfText } from "@/lib/asOf";
 import { useMacroQuery, NOT_LIVE_LABEL } from "@/components/MacroCarousel";
 import { STATE_STYLE, STATE_MEANING, type TradeEnv } from "@/components/TradeEnvironmentStrip";
 import type { HeadlineResponse } from "@/components/RegimeHeadline";
@@ -33,8 +36,33 @@ const PLAIN = "border-border/60 text-muted-foreground";
 
 type Chip = { text: string; cls: string; title?: string; testId: string };
 
+/** The line's own guard: on a fault the line is dropped and the parent shows the strips as they were. */
+class FoldGuard extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error("[ShellFold]", error, info.componentStack); this.props.onFail(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 export default function ShellFold({ copy, children }: { copy?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(readOpen);
+  const [failed, setFailed] = useState(false);
+  const toggle = () => { const next = !open; setOpen(next); writeOpen(next); };
+  return (
+    <>
+      <FoldGuard onFail={() => setFailed(true)}>
+        <FoldLine open={open} onToggle={toggle} copy={copy} />
+      </FoldGuard>
+      {/* The strips themselves: always mounted (Copy for AI reads them); on a phone shown only when opened, or when the
+          line failed. display: contents keeps them direct children of the page, so the tall-screen sticky strip still sticks. */}
+      <div id="shell-strips" className={open || failed ? "contents" : "hidden md:contents"} data-testid="shell-strips">
+        {children}
+      </div>
+    </>
+  );
+}
+
+function FoldLine({ open, onToggle, copy }: { open: boolean; onToggle: () => void; copy?: ReactNode }) {
   // The same keys and timings as RegimeHeadline, TradeEnvironmentStrip and MacroTicker: one request each.
   const regime = useQuery<HeadlineResponse>({ queryKey: ["/api/regime/headline"], refetchInterval: 60_000, staleTime: 30_000 });
   const env = useQuery<TradeEnv>({ queryKey: ["/api/trade-environment"], refetchInterval: 60_000 });
@@ -43,25 +71,29 @@ export default function ShellFold({ copy, children }: { copy?: ReactNode; childr
   const [session, setSession] = useState(() => stockSessionAt().state);
   useEffect(() => { const id = setInterval(() => setSession(stockSessionAt().state), 30_000); return () => clearInterval(id); }, []);
 
-  const toggle = () => { const next = !open; setOpen(next); writeOpen(next); };
-
   const parts: string[] = [];
   const chips: Chip[] = [];
   // The trade environment state: a word when quiet, the strip's chip otherwise.
-  if (env.data) {
+  // A failed refresh keeps the last reply in the cache: the failure is said first, never the old state as current.
+  if (env.isError) chips.push({ text: "environment unavailable", cls: WARN, testId: "shell-fold-env-failed" });
+  else if (env.data) {
     const quiet = QUIET[env.data.state];
     if (quiet) parts.push(quiet);
     else { const st = STATE_STYLE[env.data.state] ?? STATE_STYLE.UNAVAILABLE; chips.push({ text: st.label, cls: st.chip.replace(/\banimate-pulse\b/, ""), title: STATE_MEANING[env.data.state], testId: "shell-fold-env" }); }
     if (env.data.degraded) chips.push({ text: "degraded", cls: WARN, title: "some drivers are unavailable and score 0: the index is a lower bound", testId: "shell-fold-degraded" });
-  } else if (env.isError) chips.push({ text: "environment unavailable", cls: WARN, testId: "shell-fold-env-failed" });
+  }
   // The market state: its label, the VIX and the read time.
-  if (regime.data) {
+  // The age ("12 s ago") is in the line's title and the opened strip: on a 390 px phone it would wrap the line.
+  let age = "";
+  if (regime.isError) chips.push({ text: "regime unavailable", cls: WARN, testId: "shell-fold-regime-failed" });
+  else if (regime.data) {
     parts.push(stripRead(regime.data.regime, regime.data.inputs).label);
     if (regime.data.inputs.vix != null) parts.push(`VIX ${regime.data.inputs.vix.toFixed(1)}`);
     const at = readAtChip(regime.data.asOf);
     if (at) parts.push(at);
-  } else if (regime.isError) chips.push({ text: "regime unavailable", cls: WARN, testId: "shell-fold-regime-failed" });
-  else parts.push("loading regime read");
+    else chips.push({ text: "read time unknown", cls: WARN, testId: "shell-fold-read-unknown" });
+    age = asOfText(regime.data.asOf);
+  } else parts.push("loading regime read");
   // The tape: what its own label says when it is not live, and how many rows are not ok.
   if (tape.isError && !tape.data) chips.push({ text: "tape failed", cls: WARN, title: "Tape request failed; no prices to show", testId: "shell-fold-tape" });
   else if (tape.data) {
@@ -74,14 +106,13 @@ export default function ShellFold({ copy, children }: { copy?: ReactNode; childr
   const line = parts.join(" · ");
 
   return (
-    <>
       <div className="flex min-h-[44px] items-stretch gap-1 border-b border-border/60 bc-glass-strip md:hidden" data-testid="shell-fold" data-open={open ? "1" : "0"}>
         <button
           type="button"
-          onClick={toggle}
+          onClick={onToggle}
           aria-expanded={open}
           aria-controls="shell-strips"
-          title={[line, ...chips.map((c) => c.text)].join(" · ")}
+          title={[line, ...chips.map((c) => c.text), age && `market state ${age}`].filter(Boolean).join(" · ")}
           className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 py-1 pl-3 pr-1 text-left text-[12px]"
           data-testid="shell-fold-toggle"
         >
@@ -96,11 +127,5 @@ export default function ShellFold({ copy, children }: { copy?: ReactNode; childr
         </button>
         {copy ? <div className="flex shrink-0 items-center pr-2">{copy}</div> : null}
       </div>
-      {/* The strips themselves: always mounted (Copy for AI reads them); on a phone shown only when opened.
-          display: contents keeps them direct children of the page, so the tall-screen sticky strip still sticks. */}
-      <div id="shell-strips" className={open ? "contents" : "hidden md:contents"} data-testid="shell-strips">
-        {children}
-      </div>
-    </>
   );
 }

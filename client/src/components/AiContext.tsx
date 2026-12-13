@@ -120,7 +120,7 @@ export function AiContextButton({ testId, className = "", compact = false }: { t
       data-ai-copied={copied?.text}
       title="Copies every card on this tab, with what its Details hold, as text for your own AI. The desk calls no AI."
       aria-label={compact && !state ? "Copy for AI" : undefined}
-      className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-border/40 bg-card/40 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground ${className}`}
+      className={`inline-flex ${compact ? "min-h-[44px]" : "min-h-[32px]"} items-center gap-1.5 rounded-lg border border-border/40 bg-card/40 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground ${className}`}
     >
       {state === "ok" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
       {state === "ok" ? "Copied" : state === "fail" ? "Copy blocked" : compact ? "AI" : "Copy for AI"}

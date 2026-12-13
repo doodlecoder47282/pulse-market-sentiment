@@ -3927,13 +3927,14 @@ Objective: the owner's five decisions of 10:30 PM ET on the board gap audit (boa
 - Phones (under 768 px): the market state strip, the trade environment strip and the tape fold into one tappable
   line (client/src/components/ShellFold.tsx): "Normal · No clear setup · VIX 9.5 · read 10:07 PM ET" plus a chip
   for each honest state (LOADED, STRIKE, PARTIAL, UNAVAILABLE, degraded, a failed read, the tape's session when not
-  live, Sample, rows not ok). A tap opens the strips in place; open or closed is kept per device
+  live, Sample, rows not ok, a read time unknown; a failed refresh reads as unavailable, never as the old state). A tap opens the strips in place; open or closed is kept per device
   (localStorage "batcave:shell-fold", guarded). Signals' Copy for AI sits on that line. 768 px and up: unchanged.
 - Today card at board E's density: one state chip (the session is the header pill; the session and the expiry are a
-  line in the Details); the level check in view only when it failed or did not run; the with-volume comparison,
-  the morning sheet and the Trade Desk / Heatseeker links in the Details (the morning sheet and links stay mounted:
+  line in the Details); the level check in view only when it failed or did not run (the blended-count and
+  with-volume chips stay); the morning sheet and the Trade Desk / Heatseeker links in the Details (the morning sheet and links stay mounted:
   CardDetails `kept`); "S&P 500" in the hero; the amber bar drops the level name when the headline already says it.
-- The session pill on phones, under the name (TERMINAL returns from 640 px); 640 to 1023 px beside the controls.
+- The session pill on phones, under the name (TERMINAL returns from 640 px); 640 to 767 px beside the controls; from
+  768 px the header is as before (the pill under the clock from 1024 px).
 - Definition sheet in board E's look (Anton name, price in the role colour, full-width "Got it"); AlertBell panel in
   the sheet glass with larger text and a colour bar per item.
 - Evidence: CI Part C2 adds the Today card whole (60 words, 75 worst) and the heat card's top within 300 px under

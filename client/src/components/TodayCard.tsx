@@ -19,7 +19,8 @@
  *
  * Board E's density (owner, 2026-12-12: "whatever presents itself cleaner"): one state chip in the heat zone
  * (the session is the header's pill; the session and the chain's expiry are in the Details), the level check in
- * view only when it failed or did not run, and the morning sheet and the two links in the card's one Details.
+ * view only when it failed or did not run (the fallback and with-volume chips stay), and the morning sheet and the
+ * two links in the card's one Details.
  */
 import DefineLevel from "@/components/DefineLevel";
 import { withVolumeGapMatters, unpricedNote } from "@shared/levelNotes";
@@ -246,8 +247,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
   // its full sentence is in the Details.
   const check = levelCheckChip(m.levelCheck);
   const compareChip = showCompare ? ((m as any).weightFallback ? "blended count" : "with-volume levels differ") : null;
-  // In view: the fallback (a state of the levels) and a level check that failed or did not run.
-  const fallbackChip = (m as any).weightFallback ? compareChip : null;
+  // In view: a level check that failed or did not run (owner, 2026-12-12); the compare chip as before.
   const checkInView = m.levelCheck?.state !== "match";
   const unpricedChip = unpriced && df ? `${Number(df.contractsUnpriced ?? 0).toLocaleString("en-US")} unpriced` : null;
   const limitChip = sn.limit ? `${/(\d+ in \d+)/.exec(sn.limit)?.[1] ?? "some"} outside · priced, not counted` : null;
@@ -350,7 +350,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           {plan.path.length > 0 && <p className="text-sm leading-snug" data-testid="today-sheet-why">{read}</p>}
         </div>
 
-        {priced && (checkInView || fallbackChip || unpricedChip) && (
+        {priced && (checkInView || compareChip || unpricedChip) && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="today-chips">
             {/* The levels compared with a second, separate calculation (shared/odteLevelCheck.ts): failed (amber) and
                 not run stay in view as one short chip; a check that agreed is in the Details (owner, 2026-12-12). */}
@@ -362,9 +362,9 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
             >
               {check.text}
             </span>}
-            {/* A fallback to the blended count is a state of the levels themselves, so it stays in view. A with-volume
-                reading that moves a level is compared in the Details (owner, 2026-12-12). */}
-            {fallbackChip && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-amber-300" data-testid="today-with-volume-chip">{fallbackChip}</span>}
+            {/* A fallback to the blended count is a state of the levels themselves, so it stays in view; so does a
+                with-volume reading that moves a level 10 points or more (2026-12-08). */}
+            {compareChip && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-amber-300" data-testid="today-with-volume-chip">{compareChip}</span>}
             {unpricedChip && <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-amber-300" data-testid="today-unpriced" title={unpriced ?? undefined}>{unpricedChip}</span>}
           </div>
         )}

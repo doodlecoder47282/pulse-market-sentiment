@@ -14,12 +14,8 @@ test("Today card: what to watch comes right after the levels; counting and timin
   assert.ok(i('data-testid="today-path-steps"') > i('data-testid="today-about"'), "the step list is inside the notes");
   // Straight alpha (owner, 2026-12-08): the fallback, or a comparison that moves a level, is a chip in view
   // ("blended count", "with-volume levels differ"); the comparison itself is in the Details, every time.
-  // Board E's density (owner, 2026-12-12): the fallback stays a chip in view (a state of the levels); a with-volume
-  // reading that moves a level is compared in the Details and named in the AI text's states.
   assert.match(tc, /const compareChip = showCompare \? \(\(m as any\)\.weightFallback \? "blended count" : "with-volume levels differ"\) : null;/);
-  assert.match(tc, /const fallbackChip = \(m as any\)\.weightFallback \? compareChip : null;/);
-  assert.match(tc, /\{fallbackChip && <span [^>]*data-testid="today-with-volume-chip">\{fallbackChip\}<\/span>\}/, "the fallback is shown without a tap");
-  assert.match(tc, /states: cleanLines\(\[[^\]]*compareChip,/, "a comparison that moves a level is in the AI text");
+  assert.match(tc, /\{compareChip && <span [^>]*data-testid="today-with-volume-chip">\{compareChip\}<\/span>\}/, "the fallback, or a comparison that moves a level, is shown without a tap");
   assert.ok(i('data-testid="today-with-volume-chip"') < i('<CardDetails id="today-card" lines={detailLines}'), "the chip is outside the Details");
   assert.match(tc, /const showCompare = !!\(m as any\)\.weightFallback \|\| withVolumeGapMatters\(/);
   const about = tc.slice(i('data-testid="today-about"'), i("{priced && symbol"));
