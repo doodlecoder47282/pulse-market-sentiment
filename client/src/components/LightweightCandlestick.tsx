@@ -76,6 +76,9 @@ export default function LightweightCandlestick({
   const insiderByTimeRef = useRef<Map<number, InsiderMarker[]>>(new Map());
   const [insiderTip, setInsiderTip] = useState<{ x: number; items: InsiderMarker[] } | null>(null);
   const [insiderPlaced, setInsiderPlaced] = useState(0);
+  // The newest insider marker's candle time, and a function that writes where it sits across the chart now.
+  const lastInsiderTimeRef = useRef<number | null>(null);
+  const updateInsiderXRef = useRef<() => void>(() => {});
 
   // Init + cleanup
   useEffect(() => {
@@ -182,6 +185,17 @@ export default function LightweightCandlestick({
       else if (!param.point) setInsiderTip(null);
       else setInsiderTip((cur) => (cur && t != null && insiderByTimeRef.current.get(t) === cur.items ? cur : null));
     });
+
+    // Where the newest insider marker sits (px from the chart's left), kept current as the view zooms, scrolls or
+    // resizes: the CI phone scan hovers it for the tooltip.
+    const updateInsiderX = () => {
+      const t = lastInsiderTimeRef.current;
+      const x = t != null ? chart.timeScale().timeToCoordinate(t as UTCTimestamp) : null;
+      containerRef.current?.setAttribute("data-insider-last-x", x != null ? String(Math.round(x)) : "");
+    };
+    updateInsiderXRef.current = updateInsiderX;
+    chart.timeScale().subscribeVisibleLogicalRangeChange(updateInsiderX);
+    chart.timeScale().subscribeSizeChange(updateInsiderX);
 
     // Double-click/double-tap on the chart body resets the view.
     const el = containerRef.current;
@@ -298,6 +312,8 @@ export default function LightweightCandlestick({
       markersPluginRef.current.setMarkers([]);
       setInsiderPlaced(0);
       setInsiderTip(null);
+      lastInsiderTimeRef.current = null;
+      updateInsiderXRef.current();
       return;
     }
 
@@ -389,10 +405,9 @@ export default function LightweightCandlestick({
     setInsiderPlaced(placed);
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     markersPluginRef.current.setMarkers(markers);
-    // Where the newest insider marker sits across the chart (px from the chart's left), for the CI phone scan to hover it.
-    const lastIns = [...insiderByTimeRef.current.keys()].sort((a, b) => b - a)[0];
-    const x = lastIns != null ? chartRef.current?.timeScale().timeToCoordinate(lastIns as UTCTimestamp) ?? null : null;
-    containerRef.current?.setAttribute("data-insider-last-x", x != null ? String(Math.round(x)) : "");
+    lastInsiderTimeRef.current = [...insiderByTimeRef.current.keys()].sort((a, b) => b - a)[0] ?? null;
+    updateInsiderXRef.current();
+    requestAnimationFrame(() => updateInsiderXRef.current());
   }, [newsMarkers, insiderMarkers, candles]);
 
   return (

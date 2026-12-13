@@ -1065,7 +1065,9 @@ async function insiderCard(vp, tag, { symbol = null, fixture = null, extra = fal
         if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]') || !shown(e)) continue;
         parts.push(n.textContent);
       }
-      const small = Array.from(el.querySelectorAll("button, a")).filter(shown).map((x) => ({ t: (x.textContent || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < 44);
+      // 44 px on a phone (the owner's rule); from 1024 px the house floor for every control is 24 px (index.css).
+      const floor = innerWidth < 1024 ? 44 : 24;
+      const small = Array.from(el.querySelectorAll("button, a")).filter(shown).map((x) => ({ t: (x.textContent || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < floor);
       const r = el.getBoundingClientRect();
       return { text: parts.join(" ").replace(/\s+/g, " ").trim(), state: el.getAttribute("data-state"), detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length, small, right: r.right, vw: innerWidth, overflowX: document.documentElement.scrollWidth - innerWidth };
     });
@@ -1113,8 +1115,10 @@ async function insiderCard(vp, tag, { symbol = null, fixture = null, extra = fal
       out.legend = await p.locator('[data-testid="insider-marker-legend"]').innerText().catch(() => "");
       await lw.scrollIntoViewIfNeeded().catch(() => {});
       if (vp.width >= 1024) {
+        await p.waitForFunction(() => (document.querySelector('[data-chart-engine="lightweight"] .bc-chart')?.getAttribute("data-insider-last-x") || "") !== "", null, { timeout: 15000 }).catch(() => {});
         const pos = await lw.evaluate((el) => { const c = el.querySelector(".bc-chart"); const r = c.getBoundingClientRect(); return { x: r.left + Number(c.getAttribute("data-insider-last-x") || -1), y: r.top + r.height * 0.4, ok: c.getAttribute("data-insider-last-x") !== "" }; });
-        if (pos.ok) { await p.mouse.move(pos.x, pos.y); await p.waitForTimeout(600); }
+        if (pos.ok) { await p.mouse.move(pos.x - 30, pos.y); await p.waitForTimeout(200); await p.mouse.move(pos.x, pos.y, { steps: 4 }); await p.waitForTimeout(800); }
+        out.hoverAt = pos;
         out.tooltip = await p.locator('[data-testid="insider-marker-tooltip"]').innerText().catch(() => "");
       }
       await lw.screenshot({ path: `${OUT}/28-chart-insiders-${vp.width}${tag}-markers.png` }).catch(() => {});
@@ -1168,7 +1172,7 @@ if (PARTS.has("C4")) try {
       const okM = r.markers > 0 && /Purchase/.test(r.legend) && /Sale/.test(r.legend);
       const tip = (r.tooltip || "").replace(/\s+/g, " ");
       const okTip = vp.width < 1024 || (/\((P|S)\) · /.test(tip) && /shares at/.test(tip) && /filed [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(tip));
-      console.log(`${okM && okTip ? "PASS" : "FAIL"} chart insider markers at ${vp.width}px on the 1-year chart: ${r.markers} placed, legend "${r.legend}"${vp.width >= 1024 ? `, tooltip on hover "${tip.slice(0, 160)}"` : ""}`);
+      console.log(`${okM && okTip ? "PASS" : "FAIL"} chart insider markers at ${vp.width}px on the 1-year chart: ${r.markers} placed, legend "${r.legend}"${vp.width >= 1024 ? `, tooltip on hover "${tip.slice(0, 160)}" (hovered at ${JSON.stringify(r.hoverAt ?? null)})` : ""}`);
       if (!(okM && okTip)) failed = true;
     }
   }
