@@ -622,7 +622,7 @@ function TableHead({ sortKey, onSort, menus = false }: FlowTableHeadProps) {
   return (
     <thead className="border-b border-border/40 bg-muted/20 sticky top-0 z-10">
       <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-        {menus && <th className="px-1 py-1.5"><span className="sr-only">Row actions</span></th>}
+        {menus && <th className="px-1 py-1.5" aria-label="Row actions" />}
         <th className="px-2 py-1.5">Time</th>
         <th className="px-2 py-1.5">{clickable("Type", "typeAsc", "typeAsc", "left", "sort-flow-type")}</th>
         <th className="px-2 py-1.5">

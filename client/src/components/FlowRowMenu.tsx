@@ -144,26 +144,28 @@ export function FlowRowMenu({ row, isolated, onIsolate, aiTab = "Chart", testId 
     },
   ];
 
-  // Placed under the button, or over it when there is no room below; inside the screen with a 16 px gutter.
+  // Placed under the button, or over it when there is no room below; inside the screen with a 16 px gutter. Kept
+  // beside the button while the page scrolls (the page scrolls smoothly, so a scroll can still be running when the
+  // menu opens) or resizes; closed only once the button has left the screen.
+  const place = useCallback(() => {
+    const b = btnRef.current?.getBoundingClientRect();
+    if (!b) return;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    if (b.bottom < 0 || b.top > vh) { setOpen(false); return; }
+    const width = Math.min(300, vw - 32);
+    const h = menuRef.current?.offsetHeight ?? 6 * 44 + 8;
+    const left = Math.max(16, Math.min(b.right - width, vw - 16 - width));
+    const below = b.bottom + 4;
+    const top = below + h <= vh - 8 || b.top - 4 - h < 8 ? below : Math.max(8, b.top - 4 - h);
+    setPos((cur) => (cur && cur.top === top && cur.left === left && cur.width === width ? cur : { top, left, width }));
+  }, []);
   useLayoutEffect(() => {
     if (!open) return;
-    const place = () => {
-      const b = btnRef.current?.getBoundingClientRect();
-      if (!b) return;
-      const vw = window.innerWidth, vh = window.innerHeight;
-      const width = Math.min(300, vw - 32);
-      const h = menuRef.current?.offsetHeight ?? items.length * 44 + 8;
-      const left = Math.max(16, Math.min(b.right - width, vw - 16 - width));
-      const below = b.bottom + 4;
-      const top = below + h <= vh - 8 || b.top - 4 - h < 8 ? below : b.top - 4 - h;
-      setPos({ top, left, width });
-    };
     place();
     const raf = requestAnimationFrame(place);
     return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-  // First item focused on open; a tap or click outside, a scroll of the page or a resize closes it.
+  }, [open, place]);
+  // First item focused on open; a tap or click outside closes it.
   useEffect(() => {
     if (!open) return;
     const first = menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
@@ -173,13 +175,11 @@ export function FlowRowMenu({ row, isolated, onIsolate, aiTab = "Chart", testId 
       if (menuRef.current?.contains(t) || btnRef.current?.contains(t)) return;
       close(false);
     };
-    const onScroll = (e: Event) => { if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) return; close(false); };
-    const onResize = () => close(false);
     document.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", onResize);
-    return () => { document.removeEventListener("pointerdown", onDown, true); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", onResize); };
-  }, [open, close]);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => { document.removeEventListener("pointerdown", onDown, true); window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+  }, [open, close, place]);
 
   const onMenuKey = (e: RKeyboardEvent) => {
     e.stopPropagation();

@@ -71,7 +71,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
   if (list.isError) lines.push(`Not read: the request to this server failed (${String((list.error as Error)?.message ?? list.error).slice(0, 120)}).`);
   if (list.data?.state === "not_read") lines.push(`Not read: ${list.data.reason ?? "no record"}. Contracts are recorded only while their chain is read.`);
   if (list.data && list.data.state === "ok" && list.data.day) lines.push(`${list.data.total.toLocaleString("en-US")} ${symbol} contracts in the record for ${fullDate(list.data.day)}; the list shows the ${contracts.length} with the most premium.`);
-  if (isExtra && chosen) lines.push(`${contractName(chosen)} was opened from a flow row; it is not among the listed contracts, so its own latest session in the record is drawn${c?.state === "none" ? " (none: it is not in the five-minute record, which keeps a contract once it trades 250 contracts in a day while its chain is read)" : ""}.`);
+  if (isExtra && chosen) lines.push(`${contractName(chosen)} was opened from a flow row; it is not among the listed contracts, so its own latest session in the record is drawn${c && c.state !== "ok" ? ` (${c.reason ?? "nothing recorded"}; the record keeps a contract once it trades 250 contracts in a day while its chain is read)` : ""}.`);
   if (c && chosen) {
     lines.push(`${contractName(chosen)} (${c.occ}), ${c.day ? fullDate(c.day) : "no session"}: ${c.steps} steps with contracts added; at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")}, no quote ${c.noQuote.toLocaleString("en-US")} contracts.`);
     lines.push(`Premium added: ${usdShort(c.premium)}. Before first read: ${c.baseline.toLocaleString("en-US")} contracts (no timing, no side).`);
@@ -87,11 +87,11 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone="quiet">estimate</Chip>
         {sample ? <Chip tone="sample" testId={`${id}-state`}>sample data</Chip>
-          : state === "not_read" ? <Chip tone="bad" testId={`${id}-state`}>not read</Chip>
+          : state === "not_read" ? <Chip tone="bad" testId={`${id}-state`}>{isExtra ? "not recorded" : "not read"}</Chip>
           : day ? <Chip tone="quiet" testId={`${id}-state`}>{fullDate(day)}</Chip> : null}
       </div>
-      {state === "not_read" ? (
-        <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>{isExtra ? "Not read: this contract's record could not be read." : `Not read: no ${symbol} contract was recorded in the last ten sessions.`}</p>
+      {state === "not_read" && !isExtra ? (
+        <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-read`}>Not read: no {symbol} contract was recorded in the last ten sessions.</p>
       ) : contracts.length || isExtra ? (
         <>
           <label className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
@@ -102,7 +102,10 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
               {contracts.map((x) => <option key={x.occ} value={x.occ}>{`${contractName(x)} · ${usdShort(x.premium)}`}</option>)}
             </select>
           </label>
-          {chosen && (
+          {/* A contract opened from a flow row that the record does not hold: said so, the picker kept. */}
+          {isExtra && state === "not_read" ? (
+            <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-not-recorded`}>Not in the record: no five-minute steps for this contract in the last ten sessions.</p>
+          ) : chosen && (
             <OdteContractChart key={chosen.occ} embedded idPrefix={instanceId} priceH={size ? Math.max(120, Math.min(260, size.heightPx - 470)) : undefined}
               source={{ kind: "stored", occ: chosen.occ, day }}
               meta={{ key: chosen.occ, label: `${chosen.strike}${chosen.side} · ${symbol}`, strike: chosen.strike, side: chosen.side === "C" ? "call" : "put", expiry: chosen.expiry,
