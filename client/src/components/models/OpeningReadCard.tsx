@@ -187,9 +187,12 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
         )}
 
         {/* Details, with the record's n on the right (as Heatseeker's header keeps its pencil beside its Details). */}
-        <div className="flex items-start gap-x-3">
+        {/* The chip's box mirrors the Details toggle's (the same hairline, 4 px, and 44 px, or 24 px from 1024 px as index.css sets buttons), so the two stay level. */}
+        <div className="flex items-start">
           <CardDetails id="models-opening-read" lines={details} ai={ai ?? undefined} className="min-w-0 flex-1 [&>button]:min-h-[44px]" />
-          <span className={`${QUIET} mt-4 shrink-0`} data-testid="opening-read-testing">{face.testing}</span>
+          <div className="box-content flex min-h-[44px] shrink-0 lg:min-h-[24px] items-center border-t border-border/30 pl-4 pt-1">
+            <span className={QUIET} data-testid="opening-read-testing">{face.testing}</span>
+          </div>
         </div>
       </CardContent>
     </Card>
