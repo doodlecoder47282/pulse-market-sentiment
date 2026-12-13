@@ -1073,6 +1073,9 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
   (ends as Record<string, string | null | undefined>)[own[view]] = horizon.targetIso ?? null;
   const segments = futureSegments(view, nowMs, ends);
   const { merged, notes: mergedLines } = mergedHorizons(view, segments, ends, nowMs);
+  const ranges = fr?.terms.state === "ok" ? periodRanges(segments, fr.terms.value, horizon.spot, nowMs) : [];
+  const envelopes = [optionEnvelopes(all as Partial<Record<Horizon, HorizonLike | null>>, nowMs)];
+  const past = pastCandles(view, fr?.daily.value ?? [], fr?.intraday.value ?? [], nowMs);
   const notes: string[] = [...extraNotes];
   notes.push(...mergedLines);
   if (fr) {
