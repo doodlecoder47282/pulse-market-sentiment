@@ -102,22 +102,7 @@ export default function WidgetStack({ tab, defaults, lead, pairs, frames, bare =
         <Suspense fallback={<PanelSkeleton variant="chart" />}><Panel ticker={null} instanceId={id} size={null} /></Suspense>
       </ErrorBoundary>
     );
-    if (bare && !editing && !collapsed) {
-      return (
-        <Fragment key={id}>
-          <span hidden data-widget={id} data-collapsed="0" />
-          {panel}
-        </Fragment>
-      );
-    }
-    return (
-      <div
-        key={id}
-        data-widget={id}
-        data-collapsed={collapsed ? "1" : "0"}
-        className={`${inPair ? "min-w-0 " : ""}${editing ? `rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2${bare ? " space-y-3" : ""}` : ""}`.trim() || undefined}
-      >
-        {editing && (
+    const controls = editing ? (
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1" data-testid={`widget-controls-${id}`}>
             <span className="min-w-0 flex-[1_1_140px] break-words">
               <span className="bc-poster text-[15px] uppercase tracking-wide text-emerald-200 lg:text-[16px]">{w.title}</span>
@@ -142,9 +127,8 @@ export default function WidgetStack({ tab, defaults, lead, pairs, frames, bare =
             </span>
             {boardFor === id && <div className="basis-full"><AddToBoard panelKey={id} onClose={() => setBoardFor(null)} /></div>}
           </div>
-        )}
-        {collapsed ? (
-          editing ? null : (
+    ) : null;
+    const header = !editing && collapsed ? (
             <div className="bc-glass-card flex min-h-[44px] items-center gap-2 rounded-xl border border-border/60 pl-3 pr-1 lg:min-h-[40px]" data-testid={`widget-collapsed-${id}`}>
               <span className="bc-poster min-w-0 flex-1 break-words text-[15px] uppercase tracking-wide text-foreground lg:text-[16px]">{w.title}</span>
               <button type="button" aria-expanded={false} aria-label={`Expand ${w.title}`} onClick={() => collapse(id, false)} data-testid={`widget-expand-${id}`}
@@ -152,8 +136,31 @@ export default function WidgetStack({ tab, defaults, lead, pairs, frames, bare =
                 <Maximize2 className="h-4 w-4" aria-hidden="true" /> Expand
               </button>
             </div>
-          )
-        ) : panel}
+    ) : null;
+    if (bare) {
+      // The panel keeps one place under one parent in every mode (customizing or not), so turning Customize on and off
+      // never draws it again: its view, picks and typed text stay. The marker before it holds the id, and the controls
+      // while customizing or the header while collapsed; otherwise it is hidden and the card has no box of its own.
+      const marker = (
+        <div data-widget={id} data-collapsed={collapsed ? "1" : "0"} hidden={!controls && !header}
+          className={editing ? "rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2" : undefined}>
+          {controls}
+          {header}
+        </div>
+      );
+      // In a pair the two sit in a stable one-column grid, so the card still fills the row's height as it did.
+      if (inPair) return <div key={id} className={`grid min-w-0 grid-cols-[minmax(0,1fr)]${editing ? " content-start gap-2" : ""}`}>{marker}{collapsed ? null : panel}</div>;
+      return <Fragment key={id}>{marker}{collapsed ? null : panel}</Fragment>;
+    }
+    return (
+      <div
+        key={id}
+        data-widget={id}
+        data-collapsed={collapsed ? "1" : "0"}
+        className={`${inPair ? "min-w-0 " : ""}${editing ? "rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2" : ""}`.trim() || undefined}
+      >
+        {controls}
+        {collapsed ? header : panel}
       </div>
     );
   };

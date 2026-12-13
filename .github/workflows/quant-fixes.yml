@@ -1577,7 +1577,12 @@ jobs:
           # and expand of the price chart card, and Copy for AI naming hidden and collapsed cards; each prints one line.
           for w in 390 1024 1920; do for l in "customize chart at ${w}px:" "customize chart overlays after collapse at ${w}px:" "customize chart add to a board at ${w}px:" "customize chart copy for AI at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
-          done; done ;; esac
+          done; done
+          # Review of #373: card state kept over Customize (Chart and Outlook), the HMDI-2 panels off the tab, and flow-row
+          # actions on a collapsed and on a hidden card.
+          for l in 'customize chart keeps card state at 1024px:' 'customize outlook keeps card state at 1024px:' 'customize chart panels off the tab at 1024px:' 'customize chart flow row on a collapsed card at 1024px:' 'customize chart flow row on a hidden card at 1024px:'; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done ;; esac
           case ",$SCAN_PARTS," in *,I,*)
           # The price chart's overlays and the flow row menus (Part I, HMDI-4): the Chart tab and a Workspace board at 390
           # and 1232 px, the switches over a reload, Details, the row menu's actions; each prints one line.

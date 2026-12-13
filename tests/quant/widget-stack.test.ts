@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { migrateWidgetLayouts, sqliteWidgetLayoutStore } from "../../server/widgetLayouts";
 import { MAX_CHAIN_TICKERS, MAX_PANELS, STACK_KEYS, boardLayout, chainTickers, checkBoard, checkWidgetLayout, panelMeta, presetBoard, type Board } from "../../shared/workspacePanels";
-import { addPanelToBoard, addWidget, effectiveLayout, hideWidget, moveWidget, newBoardWith, sameLayout, setCollapsed, stackBlocks, stackRows } from "../../shared/widgetStack";
+import { addPanelToBoard, addWidget, effectiveLayout, hiddenNotice, hideWidget, moveWidget, newBoardWith, revealAction, sameLayout, setCollapsed, stackBlocks, stackRows } from "../../shared/widgetStack";
 import { anyOverlap } from "../../shared/workspaceLayout";
 import { STACK_SAVE_DEBOUNCE_MS, createStackSaver, type StackPending } from "../../shared/stackSaver";
 import { leaveAction } from "../../shared/workspaceSync";
@@ -299,9 +299,9 @@ test("Chart: its cards are registered once, mounted in the tab's stack in the or
   assert.match(tab, /lead=\{flowShown \? undefined : <AiContextButton testId="ai-context-copy-chart"/);
   // The Chart tab's ids on the tab: the rail, Net premium and the Contract chart keep theirs (the row menus open them).
   const desk = readFileSync(new URL("../../client/src/components/chart/ChartDeskPanels.tsx", import.meta.url), "utf8");
-  for (const x of ['instanceId="chart-rail" aiTab="Chart" legacyTestIds', 'instanceId="desk-premium" aiTab="Chart"', 'instanceId="desk-contract" aiTab="Chart"', '{...p} aiTab="Workspace"']) assert.ok(desk.includes(x), x);
+  for (const x of ['instanceId="chart-rail" aiTab="Chart" legacyTestIds', 'instanceId="desk-premium" aiTab="Chart"', 'instanceId="desk-contract" aiTab="Chart"', "{...p} aiTab={aiTab}"]) assert.ok(desk.includes(x), x);
   const menu = readFileSync(new URL("../../client/src/components/FlowRowMenu.tsx", import.meta.url), "utf8");
-  for (const x of ['chart: \'[data-testid="chart-panel"]\'', 'flow: \'[data-section="chart-active-flow"]\'', 'netPremium: \'[data-testid="panel-desk-premium-net-premium"]\'', 'contractInstance: "desk-contract"', "if (go(s)) scrollWhenReady(CHART_TARGETS.flow);"]) assert.ok(menu.includes(x), x);
+  for (const x of ['chart: \'[data-testid="chart-panel"]\'', 'flow: \'[data-section="chart-active-flow"]\'', 'netPremium: \'[data-testid="panel-desk-premium-net-premium"]\'', 'contractInstance: "desk-contract"', "isolateTicker: (s) => { if (go(s)) openOnChart(\"flow\"); },"]) assert.ok(menu.includes(x), x);
   // One place computes the chart's reads: the unusual peek, the candles and levels, the insider read and the overlays
   // each appear once, in chart/chartData.tsx, and the cards fetch nothing themselves.
   const data = readFileSync(new URL("../../client/src/components/chart/chartData.tsx", import.meta.url), "utf8");
@@ -310,6 +310,53 @@ test("Chart: its cards are registered once, mounted in the tab's stack in the or
     const src = readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
     assert.doesNotMatch(src, /useQuery|apiRequest|useChartData\(|useInsiderFilings\(|useChartOverlays\(/, f);
   }
+});
+
+// ── Review of #373: state kept over Customize, flow rows on collapsed or hidden cards, the HMDI-2 panels off the tab ──
+
+test("Customize on and off keeps a bare stack's cards mounted: one place under one parent in every mode", () => {
+  const ws = readFileSync(new URL("../../client/src/components/WidgetStack.tsx", import.meta.url), "utf8");
+  const bare = ws.slice(ws.indexOf("    if (bare) {"), ws.indexOf("    return (\n      <div\n        key={id}"));
+  // No branch on editing picks a different element for the card: the marker and the panel, in that order, always.
+  assert.match(bare, /return <Fragment key=\{id\}>\{marker\}\{collapsed \? null : panel\}<\/Fragment>;/);
+  assert.match(bare, /return <div key=\{id\} className=\{`grid min-w-0 grid-cols-\[minmax\(0,1fr\)\]\$\{editing \? " content-start gap-2" : ""\}`\}>\{marker\}\{collapsed \? null : panel\}<\/div>;/);
+  assert.doesNotMatch(bare, /bare && !editing/, "the mode no longer changes the card's element");
+  assert.match(bare, /<div data-widget=\{id\} data-collapsed=\{collapsed \? "1" : "0"\} hidden=\{!controls && !header\}/);
+  // A stack that is not bare keeps its one wrapper, the controls before the panel (the panel's place never moves).
+  assert.match(ws, /\{controls\}\n        \{collapsed \? header : panel\}/);
+});
+
+test("a flow row's card on the Chart tab: expanded when collapsed, a line when hidden, drawn already otherwise", () => {
+  const l = { order: ["chart-price", "net-premium", "contract-chart"], collapsed: ["contract-chart"] };
+  assert.equal(revealAction(l, "contract-chart"), "expand");
+  assert.equal(revealAction(l, "net-premium"), "shown");
+  assert.equal(revealAction(l, "chart-active-flow"), "hidden");
+  assert.equal(hiddenNotice("Net premium", "Chart"), "Net premium is hidden on the Chart tab. Turn it on in Customize.");
+  assert.ok(!/\b(buy|sell|take|will|target|bias)\b/i.test(hiddenNotice("Contract chart", "Chart")));
+  // The menu asks the stack, and scrolls to the card or, failing that, its place in the stack.
+  const menu = readFileSync(new URL("../../client/src/components/FlowRowMenu.tsx", import.meta.url), "utf8");
+  assert.match(menu, /export const CHART_TARGET_CARDS = \{ chart: "chart-price", flow: "chart-active-flow", netPremium: "net-premium", contract: "contract-chart" \} as const;/);
+  assert.match(menu, /\[CHART_TARGETS\[t\], `\[data-widget="\$\{CHART_TARGET_CARDS\[t\]\}"\]:not\(\[hidden\]\)`\]/);
+  for (const a of ['openOnChart("flow")', 'openOnChart("chart")', 'openOnChart("netPremium")', 'openOnChart("contract")']) assert.ok(menu.includes(a), a);
+  assert.match(menu, /requestContract\(CHART_TARGETS\.contractInstance[\s\S]{0,160}openOnChart\("contract"\)/, "the contract is asked for before its card is expanded");
+  const tab = readFileSync(new URL("../../client/src/components/ChartPanel.tsx", import.meta.url), "utf8");
+  assert.match(tab, /if \(act === "expand"\) set\(setCollapsed\(layout, ask\.id, false\)\);/);
+  assert.match(tab, /if \(!ask \|\| !ready\) return;/, "only once the saved layout is read");
+  assert.match(tab, /data-testid="chart-stack-notice"/);
+});
+
+test("the HMDI-2 panels are the Chart tab's own only inside the Chart tab; elsewhere the plain panel with its own id", () => {
+  const desk = readFileSync(new URL("../../client/src/components/chart/ChartDeskPanels.tsx", import.meta.url), "utf8");
+  assert.match(desk, /function useOnChartTab\(p: PanelProps\): boolean \{\n  return !!useChartTab\(\) && !p\.size && !p\.ticker;\n\}/);
+  for (const f of ["ChartWatchlistPanel", "ChartNetPremiumPanel", "ChartContractPanel"]) {
+    const body = desk.slice(desk.indexOf(`export function ${f}(`), desk.indexOf("\n}\n", desk.indexOf(`export function ${f}(`)));
+    assert.match(body, /const onTab = useOnChartTab\(p\);/, f);
+    assert.doesNotMatch(body, /p\.size \?/, `${f} does not decide by the size alone`);
+    assert.match(body, /\{\.\.\.p\} aiTab=\{aiTab\}/, `${f}: the plain panel keeps its own instance id`);
+  }
+  // The plain panel's Copy for AI name is the tab it sits on (Workspace on a board).
+  assert.match(desk, /return p\.size \? "Workspace" : host \?\? "Workspace";/);
+  assert.match(readFileSync(new URL("../../client/src/components/AiContext.tsx", import.meta.url), "utf8"), /export function useAiContextTab\(\): string \| null \{/);
 });
 
 // ── Saving a layout (shared/stackSaver.ts), with the review of #372 ──────────

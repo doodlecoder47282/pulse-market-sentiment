@@ -123,6 +123,22 @@ export function stackBlocks(order: readonly string[], pairs: ReadonlyArray<Stack
   return blocks;
 }
 
+// ── Showing a card a flow row asks for (client/src/lib/stackReveal.ts) ─────────────
+
+/** The line for a card that is hidden on a tab: what is hidden, where, and how to bring it back. */
+export function hiddenNotice(title: string, tabName: string): string {
+  return `${title} is hidden on the ${tabName} tab. Turn it on in Customize.`;
+}
+
+/**
+ * What the stack does with an ask, from its layout: "expand" a collapsed card, "hidden" when the card is not in the
+ * order (it says so), "shown" when it is drawn already.
+ */
+export function revealAction(layout: { order: readonly string[]; collapsed: readonly string[] }, id: string): "expand" | "hidden" | "shown" {
+  if (!layout.order.includes(id)) return "hidden";
+  return layout.collapsed.includes(id) ? "expand" : "shown";
+}
+
 // ── Add to a board ─────────────────────────────────────────────────────────
 
 export type AddResult = { ok: true; board: Board; panelId: string } | { ok: false; error: string };

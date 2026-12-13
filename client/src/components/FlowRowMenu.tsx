@@ -24,6 +24,7 @@ import { etDate } from "@shared/exchangeCalendar";
 import { etTimeLabel } from "@shared/etTime";
 import { tickerSpelling } from "@shared/tickerFlow";
 import { requestContract, scrollWhenReady } from "@/lib/contractIntent";
+import { requestReveal } from "@/lib/stackReveal";
 
 /** One flow row as the menu needs it. */
 export interface FlowRow {
@@ -68,6 +69,17 @@ export const CHART_TARGETS = {
   contract: '[data-testid="panel-desk-contract-contract-chart"]',
   contractInstance: "desk-contract",
 } as const;
+/** The Chart tab's Customize card behind each target (its registry key), for when that card is collapsed or hidden. */
+export const CHART_TARGET_CARDS = { chart: "chart-price", flow: "chart-active-flow", netPremium: "net-premium", contract: "contract-chart" } as const;
+type ChartTarget = keyof typeof CHART_TARGET_CARDS;
+/** The target, then the card's place in the stack while it is drawn as its header or its controls. */
+export const chartTargetSelectors = (t: ChartTarget): string[] => [CHART_TARGETS[t], `[data-widget="${CHART_TARGET_CARDS[t]}"]:not([hidden])`];
+/** Opens a place on the Chart tab: its card is expanded there if collapsed (said so if hidden), then scrolled to. */
+function openOnChart(t: ChartTarget): void {
+  const targets = chartTargetSelectors(t);
+  requestReveal("chart", CHART_TARGET_CARDS[t], targets);
+  scrollWhenReady(targets);
+}
 
 export function useFlowActionHost(): FlowActionHost {
   const board = useContext(HostCtx);
@@ -76,14 +88,14 @@ export function useFlowActionHost(): FlowActionHost {
     const go = (s: string) => { const t = tickerSpelling(s); if (t) focusChart(t); return t; };
     return {
       where: "tab",
-      isolateTicker: (s) => { if (go(s)) scrollWhenReady(CHART_TARGETS.flow); },
-      openChart: (s) => { if (go(s)) scrollWhenReady(CHART_TARGETS.chart); },
-      openNetPremium: (s) => { if (go(s)) scrollWhenReady(CHART_TARGETS.netPremium); },
+      isolateTicker: (s) => { if (go(s)) openOnChart("flow"); },
+      openChart: (s) => { if (go(s)) openOnChart("chart"); },
+      openNetPremium: (s) => { if (go(s)) openOnChart("netPremium"); },
       openContractChart: (r) => {
         const t = go(r.symbol);
         if (!t) return;
         requestContract(CHART_TARGETS.contractInstance, { symbol: t, occ: r.occ, type: r.type, strike: r.strike, expiry: r.expiry });
-        scrollWhenReady(CHART_TARGETS.contract);
+        openOnChart("contract");
       },
     };
   }, [focusChart]);

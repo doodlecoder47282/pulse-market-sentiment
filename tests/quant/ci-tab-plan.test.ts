@@ -304,6 +304,11 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*)'), "the base build is served for W3");
   for (const l of ["customize chart at ${w}px:", "customize chart overlays after collapse at ${w}px:", "customize chart add to a board at ${w}px:", "customize chart copy for AI at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   assert.ok(wf.includes('for w in 390 1024 1920; do for l in "customize chart at ${w}px:"'), "each width");
+  // Review of #373: the state-kept, off-tab and flow-row lines.
+  for (const l of ["customize chart keeps card state at 1024px", "customize outlook keeps card state at 1024px", "customize chart panels off the tab at 1024px", "customize chart flow row on a collapsed card at 1024px", "customize chart flow row on a hidden card at 1024px"]) {
+    assert.ok(wf.includes(`'${l}:'`), l);
+    assert.ok(scan.includes(`"${l}"`), l);
+  }
   for (const l of ["alerts sheet words at 390px, word budget", "alerts sheet text at 390px:", "alerts sheet layout at 390px:", "alerts picker at 390px:"]) {
     assert.ok(wf.includes(`grep -q '${l}'`), l);
     assert.ok(scan.includes(l.replace("390px", "${vp.width}px")), l);

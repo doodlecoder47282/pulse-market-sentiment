@@ -17,12 +17,16 @@
 // the chart, Active Flow and the insider card in the column's one box; and the One ticker reading column (1,120 px),
 // with Net premium and the Contract chart side by side from 1280 px. A collapsed card draws only its header and is not
 // mounted, so it does not poll. "Copy for AI" holds every card drawn and says which are hidden or collapsed.
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { AiContextButton, AiContextProvider } from "./AiContext";
 import WidgetStack, { type StackFrameView } from "./WidgetStack";
 import { useWidgetLayout } from "./widgetLayoutStore";
 import { ChartTabProvider, useChartTab } from "./chart/chartTab";
-import type { StackPair } from "@shared/widgetStack";
+import { setCollapsed, type StackPair } from "@shared/widgetStack";
+import { panelMeta } from "@shared/workspacePanels";
+import { NOTICE_MS, hiddenNotice, revealAction, setStackNotice, takeReveal, useRevealAsk, useStackNotice } from "@/lib/stackReveal";
+import { scrollWhenReady } from "@/lib/contractIntent";
 
 /** The card ids, which are also the registry keys: the default order is the order the tab always drew them in. */
 export const CHART_CARDS = ["watchlist", "chart-price", "chart-active-flow", "chart-insiders", "chart-market", "chart-ticker", "net-premium", "contract-chart"] as const;
@@ -82,7 +86,24 @@ function DeskColumn({ children }: { children: ReactNode }) {
 }
 
 export default function ChartPanel({ onCustomizingChange }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {
-  const { layout } = useWidgetLayout("chart", DEFAULTS);
+  const { layout, ready, set } = useWidgetLayout("chart", DEFAULTS);
+  // A flow row's action asked for a card here (FlowRowMenu.tsx): once the saved layout is read, a collapsed card is
+  // expanded (saved like any change) and scrolled to; a hidden one stays hidden and a line says how to turn it on.
+  const ask = useRevealAsk("chart");
+  useEffect(() => {
+    if (!ask || !ready) return;
+    takeReveal("chart", ask.at);
+    const act = revealAction(layout, ask.id);
+    if (act === "hidden") { setStackNotice("chart", hiddenNotice(panelMeta(ask.id)?.title ?? "That card", "Chart")); return; }
+    if (act === "expand") set(setCollapsed(layout, ask.id, false));
+    scrollWhenReady(ask.targets);
+  }, [ask, ready, layout, set]);
+  const notice = useStackNotice("chart");
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setStackNotice("chart", null), Math.max(0, notice.at + NOTICE_MS - Date.now()));
+    return () => clearTimeout(t);
+  }, [notice]);
   // A card hidden or collapsed in Customize is said so in the copied text; every card drawn adds its own live read.
   const expected = useMemo(() => Object.entries(CHART_AI_CARDS).flatMap(([id, title]) => (
     !layout.order.includes(id) ? (DEFAULTS.includes(id) ? [{ id: `stack:${id}`, title, why: "hidden in Customize on this tab" }] : [])
@@ -94,6 +115,15 @@ export default function ChartPanel({ onCustomizingChange }: { /** The page turns
     <AiContextProvider tab="Chart" expected={expected}>
       <ChartTabProvider>
         <div data-testid="chart-panel-wrapper">
+          {notice && (
+            <p role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-1 text-[13px] text-amber-200" data-testid="chart-stack-notice">
+              <span className="min-w-0 flex-1">{notice.text}</span>
+              <button type="button" aria-label="Close this note" onClick={() => setStackNotice("chart", null)} data-testid="chart-stack-notice-close"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground lg:h-8 lg:w-8">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </p>
+          )}
           <WidgetStack tab="chart" defaults={DEFAULTS} pairs={PAIRS} frames={FRAMES} bare spacing="space-y-4"
             lead={flowShown ? undefined : <AiContextButton testId="ai-context-copy-chart" className="!min-h-[44px] lg:!min-h-[36px]" />}
             onEditingChange={onCustomizingChange} />
