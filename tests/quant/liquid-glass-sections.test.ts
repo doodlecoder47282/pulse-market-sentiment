@@ -10,7 +10,7 @@ import vm from "node:vm";
 import {
   EDGE_COLOURS, EDGE_COLOUR_DEFAULT, EDGE_COLOUR_KEY, EDGE_READ_COLOURS, EDGE_STRENGTH_DEFAULT, EDGE_STRENGTH_KEY, EDGE_STRENGTH_PRESETS,
   GLASS_FLOORS, GLASS_MATERIAL, SECTION_EDGE, SECTION_PLATE, clampEdgeColour, clampEdgeStrength, contrastRatio, edgeFactor, edgeRgb,
-  edgeStrengthName, over, GLASS_MOOD_KEY, type Rgb,
+  EDGE_OFF_BELOW, edgeIsOff, edgeStrengthName, over, GLASS_MOOD_KEY, type Rgb,
 } from "../../shared/glass";
 import { STEPS, THEME, THEMES, backdrops, type Theme } from "./glass-pairs";
 
@@ -28,9 +28,11 @@ const rule = (sel: string) => { const r = rules.find((x) => x.sel === sel); asse
 const G = 'html.dark:not([data-glass="solid"])';
 const D = 'details[open]:not([class*="border"], [class*=" bg-"], [class^="bg-"], .brief-full-record, .brief-tools details)';
 const ANY = ':is(.bc-section[data-open="1"], details[open])';
+// The open sections that draw a plate and an edge: only these make a section inside them a nested one.
+const OPEN = `:is(.bc-section[data-open="1"], ${D})`;
 const SEC = `:is(.bc-section[data-open="1"], .batcave-shell main ${D})`;
-const OUTER = `${G} ${SEC}:not(${ANY} *)`;
-const NESTED = `${G} ${ANY} :is(.bc-section[data-open="1"], ${D})`;
+const OUTER = `${G} ${SEC}:not(${OPEN} *)`;
+const NESTED = `${G} ${OPEN} :is(.bc-section[data-open="1"], ${D})`;
 const AREA = `:where(${G} .bc-section[data-open="1"], ${G} .batcave-shell main ${D})`;
 const hue = ([r, g, b]: Rgb) => {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -93,7 +95,12 @@ test("the stylesheet carries the numbers in shared/glass.ts: the plate, the edge
   for (const own of ['[class*="border"]', '[class*=" bg-"]', ".brief-full-record", ".brief-tools details"]) assert.ok(D.includes(own), own);
   // At Off, a card's Details keeps its grey top line: the line is only cleared while an edge is drawn.
   assert.match(rule(`${G}:not([data-edge-off]) .bc-section[data-open="1"]`), /^\s*border-top-color: transparent;\s*$/);
-  assert.match(read("client/src/components/ThemeContext.tsx"), /if \(edgeStrength <= 0\.005\) root\.setAttribute\("data-edge-off", ""\);\n\s+else root\.removeAttribute\("data-edge-off"\);/);
+  assert.match(read("client/src/components/ThemeContext.tsx"), /if \(edgeIsOff\(edgeStrength\)\) root\.setAttribute\("data-edge-off", ""\);\n\s+else root\.removeAttribute\("data-edge-off"\);/);
+  // Only a section that draws its own plate and edge makes the sections inside it nested ones. A plain <details> inside a
+  // bordered or tinted one (no plate, no edge of ours) is an outer section: it gets the plate, not the quieter inner edge.
+  assert.ok(!sectionCss.includes(`:not(${ANY} *)`), "an open bordered or tinted <details> does not make what is inside it nested");
+  assert.ok(!sectionCss.includes(`${G} ${ANY} :is(`), "nor take the plate from a plain <details> inside it");
+  assert.ok(rule(`${OUTER}:not([class*=" bg-"], [class^="bg-"])`).includes("background-image: linear-gradient("), "the plate for an outer section, filtered the same way");
 });
 
 test("cheap on phones: no blur, no stacking context, no compositing layer, no animation or transition", () => {
@@ -236,6 +243,43 @@ test("edge colours: five, never red, the same values in the stylesheet, Amber at
   assert.ok(glassCss.includes(`--bc-glass-rim: rgb(var(--bc-rim) / calc(${GLASS_MATERIAL.rim} * var(--bc-rim-k)));`));
   assert.match(glassCss, /\.bc-tabbar \{[^}]*box-shadow: inset 0 1px 0 0 var\(--bc-glass-rim\)/);
   for (const m of sectionCss.matchAll(/rgb\(([^)]*)\)/g)) assert.ok(m[1].startsWith("var(--bc-rim") || m[1].startsWith(SECTION_PLATE.steel.join(" ")), `a colour that is not the edge or the steel: ${m[0]}`);
+});
+
+test("one Off everywhere: whatever Settings names Off draws no rim and keeps a card's grey top line, after load and before it", () => {
+  // Review of #350: Settings named anything under 0.125 "Off", but data-edge-off was set only at 0.005 or less, so 1% to
+  // 12% read "Off" and still drew a faint rim with no grey line. One threshold now: shared/glass.ts EDGE_OFF_BELOW.
+  assert.equal(EDGE_OFF_BELOW, 0.125);
+  const html = read("client/index.html");
+  const src = html.match(/<script>(\(function\(\)\{var d=document\.documentElement;try\{var c=localStorage\.getItem\("batcave:edge-colour"\)[\s\S]*?)<\/script>/)?.[1];
+  assert.ok(src, "the edge script");
+  const prePaintOff = (v: number) => {
+    const attrs: Record<string, string> = {};
+    const documentElement = { setAttribute: (k: string, x: string) => { attrs[k] = x; }, style: { setProperty: () => {} } };
+    const localStorage = { getItem: (k: string) => (k === EDGE_STRENGTH_KEY ? String(v) : null) };
+    vm.runInNewContext(src!, { document: { documentElement }, localStorage, isFinite, Number, Math, String });
+    return "data-edge-off" in attrs;
+  };
+  // Every slider step (0 to 100 by 1), the presets and the values either side of the threshold.
+  const values = [...Array.from({ length: 101 }, (_, i) => i / 100), 0.005, 0.124, 0.1249, 0.125, 0.1251, 0.126];
+  for (const v of values) {
+    const off = edgeStrengthName(v) === "Off";
+    assert.equal(edgeIsOff(v), off, `edgeIsOff at ${v}`);
+    assert.equal(prePaintOff(v), off, `the script before first paint at ${v}`);
+    assert.equal(edgeFactor(v) === 0, off, `no rim at ${v} exactly where Settings says Off`);
+  }
+  assert.equal(edgeStrengthName(0.05), "Off");
+  assert.equal(prePaintOff(0.05), true, "5% reads Off and is Off");
+  assert.equal(prePaintOff(0.125), false);
+  // After load: ThemeContext uses the same test.
+  const ctx = read("client/src/components/ThemeContext.tsx");
+  assert.match(ctx, /if \(edgeIsOff\(edgeStrength\)\) root\.setAttribute\("data-edge-off", ""\);/);
+  assert.ok(!/edgeStrength <= 0\.005/.test(ctx));
+  assert.match(src!, new RegExp(`if\\(v<${EDGE_OFF_BELOW}\\)d\\.setAttribute\\("data-edge-off",""\\);`));
+  // The stylesheet: at Off every rim's factor is 0 (every edge alpha is a figure times --bc-rim-k, checked below), and the
+  // grey top line of a card's Details is cleared only while data-edge-off is absent.
+  assert.ok(glassCss.includes(`\nhtml[data-edge-off] { --bc-rim-k: 0; }`), "no rim at Off");
+  assert.match(rule(`${G}:not([data-edge-off]) .bc-section[data-open="1"]`), /^\s*border-top-color: transparent;\s*$/);
+  for (const r0 of rules) if (/border-top-color/.test(r0.body)) assert.ok(r0.sel.includes(":not([data-edge-off])"), `the grey line is cleared at Off: ${r0.sel.slice(0, 80)}`);
 });
 
 test("edge strength: Off removes every rim, Subtle is the material's own figures, Bold doubles them; text never changes", () => {

@@ -366,8 +366,8 @@ function LiveTrackerView({
   const tickTime = etTimeLabel(data.asOf);
   // Straight alpha (owner, 2026-12-08): the method line under the title is the card's Details and AI text.
   const trackerDetails = [
-    `ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · BUY when notional ≥ ${fmtMoney(minNotional)} (${sizeMultiple} contracts at the average last price, at least $5K).`,
-    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. SELL INFERRED: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a sell-classified print reaches the flag size; an inference from snapshots, not an observed sale.",
+    `ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · flagged on the ask side when notional ≥ ${fmtMoney(minNotional)} (${sizeMultiple} contracts at the average last price, at least $5K).`,
+    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. Exit inferred: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a bid-side print reaches the flag size; an inference from snapshots, not an observed sale.",
   ];
   const buyCount = data.contracts.filter((c) => c.classification === "buy" && c.notional >= minNotional).length;
   useAiCard({
@@ -416,9 +416,10 @@ function LiveTrackerView({
 
         {/* Controls row */}
         <div className="mt-3 flex flex-wrap items-center gap-4 rounded-md border bg-muted/20 p-3 text-xs">
-          <div className="flex items-center gap-2">
+          {/* Wraps on a phone: on one line the name was squeezed to 70 px over two lines at 390 px (phone sweep). */}
+          <div className="flex flex-wrap items-center gap-2">
             <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-muted-foreground">Size of buy to flag</span>
+            <span className="text-muted-foreground">Min size to flag</span>
             <div className="w-36">
               <Slider
                 value={[sizeMultiple]}
