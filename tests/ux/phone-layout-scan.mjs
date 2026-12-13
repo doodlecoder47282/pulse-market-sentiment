@@ -1482,7 +1482,7 @@ if (PARTS.has("C4")) try {
   const runs = [
     [{ width: 390, height: 844 }, "", {}, (r) => r.state === "not_filer" && /not a US filer/.test(r.text)],
     [{ width: 390, height: 844 }, "-nvda", { symbol: "NVDA", extra: true }, (r) => (r.state === "ok" || r.state === "partial") && /Last 12 months: \d+ purchases? \(.*n=\d+\) · \d+ sales? \(.*n=\d+\)/.test(r.text)],
-    [{ width: 390, height: 844 }, "-worst-partial", { symbol: "NVDA", fixture: insiderFixture("partial") }, (r) => r.state === "partial" && r.applied && /partial: 3 of 148 not parsed/.test(r.text)],
+    [{ width: 390, height: 844 }, "-worst-partial", { symbol: "NVDA", fixture: insiderFixture("partial") }, (r) => r.state === "partial" && r.applied && /partial: 3 of 148 unparsed/.test(r.text)],
     [{ width: 390, height: 844 }, "-worst-failed", { symbol: "NVDA", fixture: insiderFixture("failed") }, (r) => r.state === "not_read" && r.applied && /not read/.test(r.text) && !/no Form 4/.test(r.text)],
     [{ width: 390, height: 844 }, "-not-connected", { symbol: "NVDA", fixture: insiderFixture("not-connected") }, (r) => r.state === "not_connected" && r.applied && r.text.includes("SEC contact not set; insider filings not read")],
     [{ width: 1232, height: 800 }, "-nvda", { symbol: "NVDA", extra: true }, (r) => r.state === "ok" || r.state === "partial"],
