@@ -1513,7 +1513,7 @@ if (PARTS.has("C4")) try {
     if (r.markers != null) {
       const okM = r.markers > 0 && /Purchase/.test(r.legend) && /Sale/.test(r.legend);
       const tip = (r.tooltip || "").replace(/\s+/g, " ");
-      const okTip = vp.width < 1024 || (/\((P|S)\) · /.test(tip) && /shares at/.test(tip) && /filed [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(tip));
+      const okTip = vp.width < 1024 || (/\((P|S)\) · /.test(tip) && /\b(shares|sh) at /.test(tip) && /filed [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(tip));
       console.log(`${okM && okTip ? "PASS" : "FAIL"} chart insider markers at ${vp.width}px on the 1-year chart: ${r.markers} placed, legend "${r.legend}"${vp.width >= 1024 ? `, tooltip on hover "${tip.slice(0, 160)}" (hovered at ${JSON.stringify(r.hoverAt ?? null)})` : ""}`);
       if (!(okM && okTip)) failed = true;
     }

@@ -420,6 +420,26 @@ export function markerTooltip(m: InsiderMarker): string[] {
   ];
 }
 
+/**
+ * The chart's tooltip in two short lines (owner, 2026-12-12): who, with the code and role; then shares, price, value
+ * and the two dates, the year once when both fall in the same year ("traded Dec 5 · filed Dec 9, 2026", the
+ * fullDates convention). The second line comes in parts the chart keeps whole, so a date never breaks.
+ */
+export function markerTooltipCompact(m: InsiderMarker): { head: string; parts: string[] } {
+  const role = shortRole(m.role).trim();
+  const sameYear = m.date.slice(0, 4) === m.filedDate.slice(0, 4);
+  const traded = sameYear ? fullDate(m.date).replace(/, \d{4}$/, "") : fullDate(m.date);
+  return {
+    head: `${CODE_LABELS[m.code]} (${m.code}) · ${m.owner}${role ? `, ${role}` : ""}`,
+    parts: [
+      `${fmtShares(m.shares)} sh at ${m.price != null ? (m.rows > 1 ? `${fmtPrice(m.price)} avg` : fmtPrice(m.price)) : "n/a"}`,
+      compactUsd(m.value),
+      `traded ${traded}`,
+      `filed ${fullDate(m.filedDate)}`,
+    ],
+  };
+}
+
 /** "2025-12-12" for a window of `months` ending on `today` (Eastern "YYYY-MM-DD"). */
 export function windowStartFor(today: string, months: 12 | 24): string {
   const [y, m, d] = today.split("-").map(Number);

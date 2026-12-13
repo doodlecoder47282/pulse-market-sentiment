@@ -13,7 +13,7 @@ import { ANSWERS_MAX, keepAnswer } from "../../server/insiderRoute";
 import { FIXTURE_TODAY_MS, readSample, shiftSample } from "../../server/insiderSample";
 import {
   CODE_LABELS, INSIDER_NOT_CONNECTED, codeLabel, compactUsd, insiderDetailLines, insiderHeadline, insiderMarkers, insiderStateChip,
-  markerSize, markerTooltip, planChip, totalsFor, tradeLine, tradeValue, windowStartFor, type InsiderResponse, type InsiderTrade,
+  markerSize, markerTooltip, markerTooltipCompact, planChip, totalsFor, tradeLine, tradeValue, windowStartFor, type InsiderResponse, type InsiderTrade,
 } from "../../shared/insiders";
 import { CARD_WORD_BUDGET, formatAiCard, wordCount } from "../../shared/aiContext";
 
@@ -343,7 +343,7 @@ test("no 'buy', 'sell', 'take' or 'will' outside the approved code words, on scr
   const r = await reader().read("SMPL", 24);
   const texts: string[] = [
     ...Object.values(CODE_LABELS), insiderHeadline(r), ...insiderDetailLines(r), ...r.trades.map(tradeLine),
-    ...insiderMarkers(r.trades).flatMap(markerTooltip), planChip(r.plan) ?? "",
+    ...insiderMarkers(r.trades).flatMap(markerTooltip), ...insiderMarkers(r.trades).flatMap((m) => { const c = markerTooltipCompact(m); return [c.head, ...c.parts]; }), planChip(r.plan) ?? "",
     formatAiCard({ id: "chart-insiders", title: "Insider filings (SEC Form 4) · SMPL", read: insiderHeadline(r), details: insiderDetailLines(r) }),
   ];
   for (const s of ["ok", "partial", "none", "not_filer", "not_read", "not_connected", "reading"] as const) {
@@ -369,6 +369,9 @@ test("markers: P and S only, summed per owner and day, sized by value, tooltip n
   assert.equal(rivera.rows, 2);
   assert.equal(rivera.shares, 42500);
   assert.deepEqual(markerTooltip(rivera), ["Sale (S) · Rivera Dana", "Director · CEO", "42,500 shares at $152.52 avg · $6.5M", "traded Dec 5, 2026 · filed Dec 9, 2026"]);
+  // The chart's two-line form: the year once when both dates fall in one year, full dates otherwise.
+  assert.deepEqual(markerTooltipCompact(rivera), { head: "Sale (S) · Rivera Dana, Director · CEO", parts: ["42,500 sh at $152.52 avg", "$6.5M", "traded Dec 5", "filed Dec 9, 2026"] });
+  assert.deepEqual(markerTooltipCompact({ ...rivera, date: "2025-12-30", filedDate: "2026-01-02", rows: 1 }).parts.slice(0, 1).concat(markerTooltipCompact({ ...rivera, date: "2025-12-30", filedDate: "2026-01-02" }).parts.slice(2)), ["42,500 sh at $152.52", "traded Dec 30, 2025", "filed Jan 2, 2026"]);
   assert.ok(markerSize(29_650_000) > markerSize(438_000));
   assert.equal(markerSize(null), 1);
 });
