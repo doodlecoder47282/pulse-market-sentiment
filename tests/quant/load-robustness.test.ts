@@ -78,8 +78,9 @@ test("wiring: cache sweep on write, killbox seeder through the shared ladder, 0D
   assert.match(sw, /const settled = lastSettledCloseMs\(nowMs\);[^\n]*\n\s*for \(const \[k, e\] of _cache\) \{\s*if \(cacheEntryUnservable\(e\.kind, e\.fetchedAt, nowMs, settled\)\)/);
   assert.equal(cacheEntryUnservable("chains", T("2026-11-05T18:00:00Z"), T("2026-11-07T20:00:00Z"), T("2026-11-06T21:15:00Z")), true, "settle passed in gives the same answer");
   assert.match(readFileSync(new URL("../../client/src/components/DepthSkewFlow.tsx", import.meta.url), "utf8"), /`\$\{Math\.round\(pacedInterval\(4_000\) \/ 1000\)\}s`/);
-  for (const f of ["Heatseeker", "OdteContractChart", "DepthSkewFlow", "LiveQuoteStrip", "MacroCarousel", "FlowPanel", "ModelsPanel", "TradeDesk", "Mag7Panel", "ChartPanel"]) {
-    const c = readFileSync(new URL(`../../client/src/components/${f}.tsx`, import.meta.url), "utf8");
+  // ChartPanel's candle polling lives in useChartData.ts (shared with the Workspace's chart panels).
+  for (const f of ["Heatseeker.tsx", "OdteContractChart.tsx", "DepthSkewFlow.tsx", "LiveQuoteStrip.tsx", "MacroCarousel.tsx", "FlowPanel.tsx", "ModelsPanel.tsx", "TradeDesk.tsx", "Mag7Panel.tsx", "useChartData.ts"]) {
+    const c = readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8");
     assert.match(c, /import \{ livePoll(, pacedInterval)? \} from "@\/lib\/pollInterval";/, f);
     assert.doesNotMatch(c, /refetchInterval: (4_000|5_000|10_000|15_000),/, `${f}: raw sub-minute interval left`);
   }

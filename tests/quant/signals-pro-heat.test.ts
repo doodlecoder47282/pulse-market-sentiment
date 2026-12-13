@@ -48,7 +48,7 @@ test("the phone tab strip keeps every tab, its roles and its test ids", () => {
   assert.match(bar, /role="tab"\s+aria-selected=\{active\}/);
   assert.match(bar, /data-testid=\{`bottomnav-\$\{t\.key\}`\}/);
   assert.match(bar, /scrollbar-none flex snap-x snap-proximity overflow-x-auto/);
-  assert.equal([...d.slice(d.indexOf("const MOBILE_TABS"), d.indexOf("const MOBILE_TAB_KEYS")).matchAll(/\{ key: "/g)].length, 12);
+  assert.equal([...d.slice(d.indexOf("const MOBILE_TABS"), d.indexOf("const MOBILE_TAB_KEYS")).matchAll(/\{ key: "/g)].length, 13, "twelve tabs and the Workspace (docs/HMDI_FRAMEWORK.md)");
   assert.match(css, /\.bc-tab \{[^}]*min-height: 46px;/);
 });
 

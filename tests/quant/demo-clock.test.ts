@@ -1,5 +1,5 @@
 // The demo edition's clock (server/demoClock.ts, BATCAVE_DEMO_CLOCK): it puts the sample market in the session at any
-// hour so CI can measure the in-session load (Part G of the phone scan). Only the demo edition ever moves its clock.
+// hour so CI can measure the in-session load (Part H of the phone scan). Only the demo edition ever moves its clock.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

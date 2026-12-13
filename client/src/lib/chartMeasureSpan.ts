@@ -7,7 +7,7 @@
 // restyling everything in <main>, and the measure that follows waits for it. In the session every poll brings new axis
 // labels, so every poll did this a few dozen times: Heatseeker at 390 px with the CPU 4x slower spent 57 s of a 10 s
 // profile in those measures, and a page of 5,700 elements took 13 s for 50 of them where an edit of the text node's
-// own data took 21 ms (tests/ux/phone-layout-scan.mjs Part G; the synthetic page in docs/MASTER_FIX_LIST.md,
+// own data took 21 ms (tests/ux/phone-layout-scan.mjs Part H; the synthetic page in docs/MASTER_FIX_LIST.md,
 // 2026-12-13).
 //
 // So the app makes that span itself, before any chart draws, and gives it a textContent setter that edits the data of

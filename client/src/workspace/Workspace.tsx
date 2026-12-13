@@ -1,0 +1,578 @@
+// client/src/workspace/Workspace.tsx
+//
+// The Workspace tab (docs/HMDI_FRAMEWORK.md sections 4 to 8): named boards of panels the user builds, drags, resizes
+// and auto-arranges, saved on the server so the iPhone and the Mac show the same boards.
+//
+//   Header   board switcher (new, rename, delete with a confirm, reset to the preset), the board's ticker box, Add
+//            panel (a searchable list from the one registry), Auto-arrange, Fit to screen height (desktop and wide),
+//            the save state, Copy for AI, and the board's Details.
+//   Panels   a glass card with an Anton header: the header drags the panel, the corner resizes it, a pin keeps the
+//            panel on its own ticker (shown as a chip), and a close button removes it.
+//   Keyboard on a panel's header: Enter picks it up, arrows move it, Shift with arrows resizes it, Enter drops it,
+//            Escape puts it back.
+//   Phone    (under 600 px) one column; "Arrange" shows 44 px up and down buttons on each panel; no long-press drag,
+//            and the tab swipe is off while arranging.
+//
+// The board ticker never changes the Chart tab's ticker (TickerContext's activeChart): panels get it as a prop.
+// Panels off screen are not mounted (their polling stops; react-query keeps their last answer), and react-query does
+// not poll while the browser tab is hidden. A board reads at most 8 option chains (shared/workspacePanels.ts).
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode, type RefObject } from "react";
+import { ArrowDown, ArrowUp, Check, LayoutGrid, Maximize2, MoreHorizontal, Pin, PinOff, Plus, RotateCcw, Search, X } from "lucide-react";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import CardDetails from "@/components/CardDetails";
+import { AiCardScope, AiContextButton, AiContextProvider } from "@/components/AiContext";
+import {
+  CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
+  rectPx, resizeItem, snapCells, totalRows, type Item, type ScreenClass,
+} from "@shared/workspaceLayout";
+import {
+  MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, boardLayout, chainBudgetProblem, chainTickers, cleanName, newPanelId, normalizeTicker,
+  panelMeta, panelTicker, presetBoard, type Board, type BoardPanel,
+} from "@shared/workspacePanels";
+import { REGISTRY } from "./registry";
+import { useBoards, type SaveState } from "./useBoards";
+
+const ACTIVE_KEY = "batcave:workspace:board";
+const FIT_KEY = "batcave:workspace:fit";
+const readPref = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
+const writePref = (k: string, v: string) => { try { window.localStorage.setItem(k, v); } catch { /* per-device convenience only */ } };
+
+/** Controls: 44 px under 1024 px; text 13 px from 1024 px. */
+const BTN = "inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-border/60 px-2.5 text-[13px] text-muted-foreground transition hover:border-border hover:text-foreground disabled:opacity-40 lg:min-h-[34px] lg:min-w-[34px]";
+const ICON_BTN = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted/30 hover:text-foreground lg:h-8 lg:w-8";
+const HEADER_PX = { phone: 44, tablet: 44, desktop: 36, wide: 36 } as const;
+
+const SAVE_TEXT: Record<SaveState, string> = {
+  loading: "reading boards",
+  saved: "saved",
+  saving: "saving",
+  retrying: "not saved, retrying",
+  demo: "demo: not saved",
+  notread: "boards not read, retrying",
+  refused: "not saved",
+};
+const SAVE_TONE: Record<SaveState, string> = {
+  loading: "border-border/60 text-muted-foreground",
+  saved: "border-emerald-500/40 text-emerald-300",
+  saving: "border-sky-500/40 text-sky-300",
+  retrying: "border-amber-500/50 text-amber-300",
+  demo: "border-border/60 text-muted-foreground",
+  notread: "border-amber-500/50 text-amber-300",
+  refused: "border-rose-500/50 text-rose-300",
+};
+
+function useViewport() {
+  const get = () => ({ w: typeof window === "undefined" ? 1280 : window.innerWidth, h: typeof window === "undefined" ? 800 : window.innerHeight });
+  const [vp, setVp] = useState(get);
+  useEffect(() => {
+    const on = () => setVp(get());
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return vp;
+}
+
+/** True while the element is within a screen of the viewport. Off screen, the panel is unmounted (its polling stops). */
+function useOnScreen(ref: RefObject<HTMLElement | null>): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") { setOn(true); return; }
+    const io = new IntersectionObserver((es) => setOn(es.some((e) => e.isIntersecting)), { rootMargin: "300px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return on;
+}
+
+export default function Workspace({ onArrangingChange }: { /** Phone: the tab swipe is off while arranging. */ onArrangingChange?: (on: boolean) => void }) {
+  const { boards, state: syncState, error: syncError, notice: syncNotice, clearNotice, refused, demo, readOnly, canCreate, update, create, remove } = useBoards();
+  const vp = useViewport();
+  const cls: ScreenClass = classForWidth(vp.w);
+  const cols = CLASS_COLS[cls];
+  const [activeId, setActiveId] = useState<string | null>(() => readPref(ACTIVE_KEY));
+  const board = useMemo(() => boards?.find((b) => b.id === activeId) ?? boards?.[0] ?? null, [boards, activeId]);
+  useEffect(() => { if (board && board.id !== activeId) setActiveId(board.id); }, [board, activeId]);
+  const pick = (id: string) => { setActiveId(id); writePref(ACTIVE_KEY, id); };
+  // A save the server refused for good (a 4xx) is this board's state until the board changes again.
+  const refusedWhy = board ? refused[board.id] ?? null : null;
+  const state: SaveState = refusedWhy && syncState !== "demo" ? "refused" : syncState;
+  const error = refusedWhy ?? syncError;
+
+  const [fit, setFit] = useState(() => readPref(FIT_KEY) === "1");
+  const [arranging, setArranging] = useState(false);
+  useEffect(() => { onArrangingChange?.(cls === "phone" && arranging); }, [arranging, cls, onArrangingChange]);
+  useEffect(() => () => onArrangingChange?.(false), [onArrangingChange]);
+  const [menu, setMenu] = useState<null | "board" | "add">(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 8_000); return () => clearTimeout(t); }, [notice]);
+
+  const layout = useMemo(() => (board ? boardLayout(board, cls) : []), [board, cls]);
+  const [preview, setPreview] = useState<Item[] | null>(null);
+  const items = preview ?? layout;
+
+  // Fit to screen height (desktop and wide): rows stretch so the board fills the screen with no page scroll.
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [gridBox, setGridBox] = useState({ w: 0, top: 0 });
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const measure = () => { const r = el.getBoundingClientRect(); setGridBox({ w: r.width, top: r.top + window.scrollY }); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [board?.id, cls]);
+  // The grid's top moves when the header wraps (a chip, a notice): measured again after every render, kept only when it changed.
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const top = Math.round(r.top + window.scrollY), w = Math.round(r.width);
+    setGridBox((cur) => (Math.abs(cur.top - top) > 1 || Math.abs(cur.w - w) > 1 ? { w: r.width, top } : cur));
+  });
+  const fitOn = fit && (cls === "desktop" || cls === "wide");
+  const rows = totalRows(items);
+  const gap = fitOn ? FIT_GAP_PX : GAP_PX;
+  // Fit never squeezes a panel under its readable height (shared/workspacePanels.ts minPx); when the board cannot fit
+  // at those heights the page scrolls and the header says so.
+  const fitted = useMemo(() => fitOn && board
+    ? fitRows(items.map((it) => ({ ...it, minPx: panelMeta(board.panels.find((p) => p.id === it.id)?.key ?? "")?.minPx ?? 140 })), vp.h - gridBox.top - 24, gap)
+    : null, [fitOn, board, items, vp.h, gridBox.top, gap]);
+  const rowPx = fitted ? fitted.rowPx : ROW_PX;
+
+  const commit = useCallback((next: Item[]) => {
+    if (!board) return;
+    update(board.id, (b) => ({
+      ...b,
+      panels: b.panels.map((p) => {
+        const it = next.find((i) => i.id === p.id);
+        return it ? { ...p, pos: { ...p.pos, [cls]: { x: it.x, y: it.y, w: it.w, h: it.h } } } : p;
+      }),
+    }));
+  }, [board, cls, update]);
+
+  const minOf = (id: string) => {
+    const p = board?.panels.find((x) => x.id === id);
+    return panelMeta(p?.key ?? "")?.min[cls] ?? { w: 1, h: 1 };
+  };
+
+  // ── Pointer: drag the header to move, the corner to resize ──
+  const drag = useRef<{ id: string; mode: "move" | "resize"; sx: number; sy: number; base: Item[]; orig: Item; moved: boolean } | null>(null);
+  const onDown = (e: RPointerEvent, id: string, mode: "move" | "resize") => {
+    if (cls === "phone" || readOnly || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button,input,a,select")) return;
+    const orig = layout.find((i) => i.id === id);
+    if (!orig) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    drag.current = { id, mode, sx: e.clientX, sy: e.clientY, base: layout, orig, moved: false };
+  };
+  const onMove = (e: RPointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = snapCells(e.clientX - d.sx, columnStep(gridBox.w, cols, gap));
+    const dy = snapCells(e.clientY - d.sy, rowPx + gap);
+    if (!d.moved && dx === 0 && dy === 0) return;
+    d.moved = true;
+    const min = minOf(d.id);
+    setPreview(d.mode === "move" ? moveItem(d.base, d.id, d.orig.x + dx, d.orig.y + dy, min, cols) : resizeItem(d.base, d.id, d.orig.w + dx, d.orig.h + dy, min, cols));
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved && preview) commit(preview);
+    setPreview(null);
+  };
+
+  // ── Keyboard: Enter picks up, arrows move, Shift+arrows resize, Enter drops, Escape cancels ──
+  const [grab, setGrab] = useState<string | null>(null);
+  const [live, setLive] = useState("");
+  useEffect(() => { if (!live) return; const t = setTimeout(() => setLive(""), 6_000); return () => clearTimeout(t); }, [live]);
+  const onKey = (e: RKeyboardEvent, id: string, title: string) => {
+    if (readOnly) return;
+    const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (grab !== id) { setGrab(id); setPreview(layout); setLive(`${title} picked up. Arrows move it, Shift and arrows resize it, Enter drops it, Escape puts it back.`); }
+      else { if (preview) commit(preview); setGrab(null); setPreview(null); setLive(`${title} dropped.`); }
+      return;
+    }
+    if (e.key === "Escape" && grab === id) {
+      e.preventDefault(); e.stopPropagation();
+      setGrab(null); setPreview(null); setLive(`${title} put back.`);
+      return;
+    }
+    const a = arrows[e.key];
+    if (a && grab === id) {
+      e.preventDefault(); e.stopPropagation();
+      const base = preview ?? layout;
+      if (cls === "phone") { if (a[1] !== 0) setPreview(phoneMove(base, id, a[1] as -1 | 1)); return; }
+      setPreview(nudge(base, id, a[0], a[1], e.shiftKey, minOf(id), cols));
+    }
+  };
+
+  // ── Board edits ──
+  const tryUpdate = (fn: (b: Board) => Board): boolean => {
+    if (!board || readOnly) return false;
+    const next = fn(board);
+    const problem = chainBudgetProblem(next);
+    if (problem) { setNotice(problem); return false; }
+    update(board.id, () => next);
+    return true;
+  };
+  const setTicker = (raw: string) => {
+    const t = normalizeTicker(raw);
+    if (!t) { setNotice(`"${raw.slice(0, 12)}" is not a ticker.`); return false; }
+    return tryUpdate((b) => ({ ...b, ticker: t }));
+  };
+  const addPanel = (key: string) => {
+    if (!board) return;
+    if (board.panels.length >= MAX_PANELS) { setNotice(`A board holds at most ${MAX_PANELS} panels.`); return; }
+    const m = panelMeta(key);
+    if (!m) return;
+    const id = newPanelId(board, key);
+    const at = cls === "phone" ? { x: 0, y: totalRows(layout) } : firstFit(layout, m.def[cls], cols);
+    const p: BoardPanel = { id, key, pin: null, pos: { [cls]: { x: at.x, y: at.y, w: Math.min(cols, m.def[cls].w), h: m.def[cls].h } } };
+    if (tryUpdate((b) => ({ ...b, panels: [...b.panels, p] }))) { setMenu(null); setNotice(`${m.title} added.`); }
+  };
+  const closePanel = (id: string) => tryUpdate((b) => ({ ...b, panels: b.panels.filter((p) => p.id !== id) }));
+  const setPin = (id: string, pin: string | null) => tryUpdate((b) => ({ ...b, panels: b.panels.map((p) => (p.id === id ? { ...p, pin } : p)) }));
+  const arrange = () => {
+    if (!board) return;
+    const order = new Map(readingOrder(layout).map((it, i) => [it.id, i]));
+    const next = autoArrange(layout.map((it) => {
+      const m = panelMeta(board.panels.find((p) => p.id === it.id)?.key ?? "");
+      return { id: it.id, priority: m?.priority ?? 0, size: { w: it.w, h: it.h }, min: m?.min[cls] ?? { w: 1, h: 1 }, order: order.get(it.id) ?? 0 };
+    }), cols);
+    commit(next);
+    setNotice("Panels arranged.");
+  };
+
+  const chains = board ? chainTickers(board) : [];
+  const ordered = useMemo(() => (cls === "phone" ? phoneOrder(items) : readingOrder(items).map((i) => i.id)), [items, cls]);
+
+  const detailsLines = board ? [
+    `${board.name}: ${board.panels.length} panel${board.panels.length === 1 ? "" : "s"}, board ticker ${board.ticker}. ${chains.length} of at most ${MAX_CHAIN_TICKERS} option chains read${chains.length ? ` (${chains.join(", ")})` : ""}.`,
+    ...board.panels.map((p) => {
+      const m = panelMeta(p.key);
+      if (!m) return null;
+      if (m.slot) return `${m.title}: panel arrives in the next update.`;
+      if (m.ticker === "market") return `${m.title}: reads the whole market and does not follow the board ticker.`;
+      if (m.ticker === "fixed") return `${m.title}: keeps its own list.`;
+      return `${m.title}: ${p.pin ? `pinned to ${p.pin}` : `follows the board ticker (${board.ticker})`}.`;
+    }),
+    demo ? "Demo: the boards are the four presets on sample data; changes stay on this screen and are never saved." : "Saved on the server after 800 ms without a change, so every device shows the same boards. A failed save says so and tries again.",
+    "Keyboard: Enter on a panel's header picks it up, arrows move it, Shift with arrows resizes it, Enter drops it, Escape puts it back.",
+    "Panels off screen pause until scrolled back; nothing polls while the browser tab is hidden. The board ticker never changes the Chart tab's ticker.",
+  ] : [];
+
+  if (!boards || !board) {
+    return <p className="text-[13px] text-muted-foreground" data-testid="ws-loading">Reading boards…</p>;
+  }
+  const answer = `${board.name}: ${board.panels.length} panel${board.panels.length === 1 ? "" : "s"} on ${board.ticker}, ${chains.length} of ${MAX_CHAIN_TICKERS} chains.`;
+
+  return (
+    <AiContextProvider tab="Workspace">
+      <div
+        data-testid="ws-root" data-cls={cls} data-cols={cols} data-board-id={board.id} data-preset={board.preset ?? ""} data-ticker={board.ticker}
+        data-save-state={state} data-arranging={arranging ? "1" : "0"} data-fit={fitOn ? "1" : "0"} data-fit-taller={fitted?.taller ? "1" : "0"} data-row-px={rowPx}
+        data-no-swipe={cls === "phone" && arranging ? "" : undefined}
+        className="min-w-0 space-y-3"
+      >
+        <BoardHeader
+          boards={boards} board={board} state={state} error={error} demo={demo} readOnly={readOnly} canCreate={canCreate} cls={cls} fitOn={fitOn} fitTaller={!!fitted?.taller} arranging={arranging}
+          answer={answer} menu={menu} setMenu={setMenu} pick={pick} onTicker={setTicker} onArrange={arrange}
+          onFit={() => { const v = !fit; setFit(v); writePref(FIT_KEY, v ? "1" : "0"); }}
+          onArranging={() => setArranging((v) => !v)}
+          onCreate={(name) => { const b: Board = { id: `b${Date.now().toString(36)}`, name, preset: null, ticker: board.ticker, panels: [], version: 0, updatedAt: 0 }; create(b); pick(b.id); setMenu(null); }}
+          onRename={(name) => { update(board.id, (b) => ({ ...b, name })); setMenu(null); }}
+          onDelete={() => { remove(board.id); const next = boards.find((b) => b.id !== board.id); if (next) pick(next.id); setMenu(null); }}
+          onReset={() => { const p = board.preset ? presetBoard(board.preset, board.id, board.name) : null; if (p) update(board.id, (b) => ({ ...b, ticker: p.ticker, panels: p.panels })); setMenu(null); setNotice("Board reset to its preset."); }}
+          onAdd={addPanel}
+          details={<CardDetails id={`ws-board-${board.id}`} lines={detailsLines} ai={{ title: `Workspace board ${board.name}`, read: answer, states: [SAVE_TEXT[state]] }} />}
+        />
+        {syncNotice && <p role="status" className="flex items-center gap-2 rounded-md border border-amber-500/40 px-3 py-2 text-[13px] text-amber-200" data-testid="ws-sync-notice"><span className="flex-1">{syncNotice}</span><button type="button" className={ICON_BTN} aria-label="Dismiss" onClick={clearNotice}><X className="h-4 w-4" aria-hidden="true" /></button></p>}
+        {notice && <p role="status" className="rounded-md border border-amber-500/40 px-3 py-2 text-[13px] text-amber-200" data-testid="ws-notice">{notice}</p>}
+        {/* Screen-reader announcements for the keyboard move (visually hidden; empty until a panel is picked up). */}
+        <p className="sr-only" aria-live="assertive" data-testid="ws-live">{live}</p>
+        {board.panels.length === 0 && <p className="text-[13px] text-muted-foreground" data-testid="ws-empty">No panels on this board yet. Add panel puts one here.</p>}
+
+        <div
+          ref={gridRef}
+          data-testid="ws-grid"
+          className={cls === "phone" ? "flex flex-col gap-3" : "relative grid"}
+          style={cls === "phone" ? undefined : { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.max(rows, 1)}, ${rowPx}px)`, gap: `${gap}px` }}
+          onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setPreview(null); }}
+        >
+          {ordered.map((id, idx) => {
+            const it = items.find((i) => i.id === id)!;
+            const p = board.panels.find((x) => x.id === id);
+            if (!p || !it) return null;
+            return (
+              <PanelCard
+                key={id} board={board} panel={p} item={it} cls={cls} rowPx={rowPx} gap={gap} grabbed={grab === id} dragging={!!preview && (drag.current?.id === id)}
+                arranging={arranging} readOnly={readOnly} first={idx === 0} last={idx === ordered.length - 1}
+                onDown={onDown} onKey={onKey} onClose={() => closePanel(id)} onPin={(pin) => setPin(id, pin)}
+                onPhoneMove={(dir) => commit(phoneMove(layout, id, dir))}
+              />
+            );
+          })}
+        </div>
+      </div>
+    </AiContextProvider>
+  );
+}
+
+function BoardHeader(props: {
+  boards: Board[]; board: Board; state: SaveState; error: string | null; demo: boolean; readOnly: boolean; canCreate: boolean; cls: ScreenClass; fitOn: boolean; fitTaller: boolean; arranging: boolean;
+  answer: string; menu: null | "board" | "add"; setMenu: (m: null | "board" | "add") => void; pick: (id: string) => void;
+  onTicker: (t: string) => boolean; onArrange: () => void; onFit: () => void; onArranging: () => void;
+  onCreate: (name: string) => void; onRename: (name: string) => void; onDelete: () => void; onReset: () => void; onAdd: (key: string) => void;
+  details: ReactNode;
+}) {
+  const { boards, board, state, error, readOnly, cls, menu, setMenu } = props;
+  const [typed, setTyped] = useState(board.ticker);
+  useEffect(() => setTyped(board.ticker), [board.ticker, board.id]);
+  return (
+    <div className="bc-glass-card space-y-2 rounded-xl border border-border/60 p-2 sm:p-3" data-testid="ws-header" data-card="ws-header">
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          id="ws-board-select" aria-label="Board" data-testid="ws-board-select" value={board.id} onChange={(e) => props.pick(e.target.value)}
+          className="bc-poster min-h-[44px] max-w-[60vw] rounded-md border border-border/60 bg-background px-2 text-[16px] tracking-wide text-foreground lg:min-h-[34px] lg:max-w-[260px]"
+        >
+          {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <button type="button" className={BTN} aria-label="Board actions" aria-expanded={menu === "board"} onClick={() => setMenu(menu === "board" ? null : "board")} data-testid="ws-board-menu">
+          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); if (!props.onTicker(typed)) setTyped(board.ticker); }}>
+          <input
+            id="ws-ticker" aria-label="Board ticker" data-testid="ws-ticker-input" value={typed} maxLength={11} disabled={readOnly}
+            onChange={(e) => setTyped(e.target.value.toUpperCase())}
+            className="h-11 w-24 rounded-md border border-border/60 bg-background px-2 font-mono text-[16px] uppercase text-foreground lg:h-[34px] lg:text-[14px]"
+          />
+          <button type="submit" className={BTN} disabled={readOnly} data-testid="ws-ticker-go">Set</button>
+        </form>
+        <button type="button" className={BTN} disabled={readOnly} aria-expanded={menu === "add"} onClick={() => setMenu(menu === "add" ? null : "add")} data-testid="ws-add">
+          <Plus className="h-4 w-4" aria-hidden="true" /> Add panel
+        </button>
+        {cls !== "phone" && (
+          <button type="button" className={BTN} disabled={readOnly} onClick={props.onArrange} data-testid="ws-autoarrange">
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" /> Auto-arrange
+          </button>
+        )}
+        {cls === "phone" && (
+          <button type="button" className={BTN} disabled={readOnly} aria-pressed={props.arranging} onClick={props.onArranging} data-testid="ws-arrange-phone">
+            {props.arranging ? <Check className="h-4 w-4" aria-hidden="true" /> : <ArrowDown className="h-4 w-4" aria-hidden="true" />} {props.arranging ? "Done" : "Arrange"}
+          </button>
+        )}
+        {(cls === "desktop" || cls === "wide") && (
+          <button type="button" className={BTN} aria-pressed={props.fitOn} onClick={props.onFit} data-testid="ws-fit">
+            <Maximize2 className="h-4 w-4" aria-hidden="true" /> Fit height
+          </button>
+        )}
+        {props.fitOn && props.fitTaller && <span className="inline-flex min-h-[28px] items-center rounded border border-border/60 px-2 text-[13px] text-muted-foreground" data-testid="ws-fit-taller">Fit: board taller than screen</span>}
+        <span className="ml-auto flex items-center gap-2">
+          <span className={`inline-flex min-h-[28px] items-center rounded border px-2 text-[13px] ${SAVE_TONE[state]}`} data-testid="ws-save-state" data-state={state} title={error ?? undefined}>{SAVE_TEXT[state]}</span>
+          <AiContextButton testId="ai-context-copy-workspace" className="min-h-[44px] lg:min-h-[34px]" />
+        </span>
+      </div>
+      <p className="text-[13px] text-muted-foreground" data-answer-tab="workspace" data-ready="1" data-testid="ws-answer">{props.answer}</p>
+      {(state === "retrying" || state === "notread" || state === "refused") && error && <p className={`text-[13px] ${state === "refused" ? "text-rose-300" : "text-amber-300"}`} data-testid="ws-save-error">{state === "notread" ? "Read-only until the boards are read" : state === "refused" ? "Not saved, the server refused it" : "Last save failed"}: {error}</p>}
+      {menu === "board" && <BoardMenu {...props} />}
+      {menu === "add" && <AddPanel board={board} onAdd={props.onAdd} onClose={() => setMenu(null)} />}
+      {props.details}
+    </div>
+  );
+}
+
+function BoardMenu(props: { boards: Board[]; board: Board; readOnly: boolean; canCreate: boolean; onCreate: (n: string) => void; onRename: (n: string) => void; onDelete: () => void; onReset: () => void; setMenu: (m: null) => void }) {
+  const { boards, board, readOnly } = props;
+  const [mode, setMode] = useState<null | "new" | "rename" | "delete" | "reset">(null);
+  const [name, setName] = useState("");
+  const [bad, setBad] = useState(false);
+  const submit = () => {
+    const n = cleanName(name);
+    if (!n) { setBad(true); return; }
+    if (mode === "new") props.onCreate(n); else props.onRename(n);
+  };
+  return (
+    <div className="space-y-2 rounded-md border border-border/50 p-2" data-testid="ws-board-actions">
+      {mode == null && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={BTN} disabled={readOnly || !props.canCreate} onClick={() => { setMode("new"); setName(""); }} data-testid="ws-board-new"><Plus className="h-4 w-4" aria-hidden="true" /> New board</button>
+          <button type="button" className={BTN} disabled={readOnly} onClick={() => { setMode("rename"); setName(board.name); }} data-testid="ws-board-rename">Rename</button>
+          {board.preset && <button type="button" className={BTN} disabled={readOnly} onClick={() => setMode("reset")} data-testid="ws-board-reset"><RotateCcw className="h-4 w-4" aria-hidden="true" /> Reset to preset</button>}
+          <button type="button" className={BTN} disabled={readOnly || boards.length <= 1} onClick={() => setMode("delete")} data-testid="ws-board-delete">Delete</button>
+          {!props.canCreate && <span className="self-center text-[13px] text-muted-foreground">{MAX_BOARDS} boards is the most.</span>}
+        </div>
+      )}
+      {(mode === "new" || mode === "rename") && (
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <label className="text-[13px] text-muted-foreground" htmlFor="ws-name">{mode === "new" ? "New board name" : "Board name"}</label>
+          <input id="ws-name" data-testid="ws-name-input" autoFocus value={name} maxLength={MAX_NAME + 10} onChange={(e) => { setName(e.target.value); setBad(false); }}
+            className="h-11 min-w-0 flex-1 rounded-md border border-border/60 bg-background px-2 text-[16px] text-foreground lg:h-[34px] lg:text-[14px]" />
+          <button type="submit" className={BTN} data-testid="ws-name-save">Save</button>
+          <button type="button" className={BTN} onClick={() => setMode(null)}>Cancel</button>
+          {bad && <span className="basis-full text-[13px] text-amber-300" data-testid="ws-name-bad">A name is 1 to {MAX_NAME} characters.</span>}
+        </form>
+      )}
+      {mode === "delete" && (
+        <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label="Delete board">
+          <span className="text-[13px] text-foreground">Delete {board.name}? This cannot be undone.</span>
+          <button type="button" className={`${BTN} border-rose-500/50 text-rose-300`} onClick={props.onDelete} data-testid="ws-board-delete-confirm">Delete</button>
+          <button type="button" className={BTN} onClick={() => setMode(null)}>Cancel</button>
+        </div>
+      )}
+      {mode === "reset" && (
+        <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label="Reset board">
+          <span className="text-[13px] text-foreground">Put {board.name} back to its preset panels and places?</span>
+          <button type="button" className={BTN} onClick={props.onReset} data-testid="ws-board-reset-confirm">Reset</button>
+          <button type="button" className={BTN} onClick={() => setMode(null)}>Cancel</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddPanel({ board, onAdd, onClose }: { board: Board; onAdd: (key: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return [...PANELS].sort((a, b) => b.priority - a.priority || a.title.localeCompare(b.title))
+      .filter((p) => !s || `${p.title} ${p.blurb} ${p.home}`.toLowerCase().includes(s));
+  }, [q]);
+  return (
+    <div className="space-y-2 rounded-md border border-border/50 p-2" data-testid="ws-add-list">
+      <div className="flex items-center gap-2">
+        <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <input id="ws-add-search" aria-label="Search panels" data-testid="ws-add-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search panels"
+          className="h-11 min-w-0 flex-1 rounded-md border border-border/60 bg-background px-2 text-[16px] text-foreground lg:h-[34px] lg:text-[14px]" />
+        <button type="button" className={ICON_BTN} aria-label="Close the panel list" onClick={onClose} data-testid="ws-add-close"><X className="h-4 w-4" aria-hidden="true" /></button>
+      </div>
+      <ul className="grid max-h-[50vh] grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((p) => (
+          <li key={p.key}>
+            <button type="button" onClick={() => onAdd(p.key)} data-testid={`ws-add-${p.key}`}
+              className="flex min-h-[44px] w-full flex-col items-start rounded-md border border-border/40 px-2 py-1.5 text-left transition hover:border-emerald-500/50 lg:min-h-[40px]">
+              <span className="text-[14px] font-medium text-foreground">{p.title}{p.slot ? <span className="ml-2 text-[13px] font-normal text-muted-foreground">next update</span> : null}</span>
+              <span className="text-[13px] text-muted-foreground">{p.blurb}</span>
+            </button>
+          </li>
+        ))}
+        {list.length === 0 && <li className="text-[13px] text-muted-foreground">No panel matches.</li>}
+      </ul>
+      <p className="text-[13px] text-muted-foreground">{board.panels.length} of {MAX_PANELS} panels on this board.</p>
+    </div>
+  );
+}
+
+function PanelCard(props: {
+  board: Board; panel: BoardPanel; item: Item; cls: ScreenClass; rowPx: number; gap: number; grabbed: boolean; dragging: boolean; arranging: boolean; readOnly: boolean;
+  first: boolean; last: boolean;
+  onDown: (e: RPointerEvent, id: string, mode: "move" | "resize") => void; onKey: (e: RKeyboardEvent, id: string, title: string) => void;
+  onClose: () => void; onPin: (pin: string | null) => void; onPhoneMove: (dir: -1 | 1) => void;
+}) {
+  const { board, panel, item, cls, rowPx, readOnly } = props;
+  const entry = REGISTRY[panel.key];
+  const meta = panelMeta(panel.key)!;
+  const ticker = panelTicker(board, panel);
+  const phone = cls === "phone";
+  const heightPx = rectPx(item.h, rowPx, props.gap);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const onScreen = useOnScreen(bodyRef);
+  const [editPin, setEditPin] = useState(false);
+  const [pinText, setPinText] = useState(panel.pin ?? "");
+  const Panel = entry.component;
+  // Phone: the panel is as tall as what it holds (a long table stops at 80% of the screen and scrolls inside), so a
+  // short card leaves no empty box. Off screen it keeps the height it last had, so nothing above the reader jumps.
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [lastH, setLastH] = useState<number | null>(null);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!phone || !onScreen || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { const h = el.getBoundingClientRect().height; if (h > 60) setLastH(h); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [phone, onScreen]);
+  const style = phone
+    ? { maxHeight: "80vh", ...(onScreen ? {} : { height: lastH ?? Math.min(heightPx, 480) }) }
+    : { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` };
+  const min = meta.min[cls];
+  return (
+    <section
+      ref={sectionRef}
+      data-testid="ws-panel" data-panel-id={panel.id} data-panel-key={panel.key} data-ticker={ticker ?? ""} data-pinned={panel.pin ? "1" : "0"}
+      data-x={item.x} data-y={item.y} data-w={item.w} data-h={item.h} data-min-w={min.w} data-min-h={min.h} data-min-px={meta.minPx} data-row-px={rowPx} data-gap={props.gap}
+      data-on-screen={onScreen ? "1" : "0"} data-grabbed={props.grabbed ? "1" : "0"}
+      aria-label={`${meta.title}${ticker ? `, ${ticker}` : ""}`}
+      className={`bc-glass-card relative flex min-w-0 flex-col overflow-hidden rounded-xl border ${props.grabbed || props.dragging ? "border-emerald-400/70 ring-2 ring-emerald-400/40" : "border-border/60"}`}
+      style={style}
+    >
+      <header className="flex min-h-[44px] shrink-0 items-center gap-1 border-b border-border/40 pl-2 pr-1 lg:min-h-[36px]">
+        <div
+          role="button" tabIndex={0} aria-roledescription="movable panel" aria-pressed={props.grabbed}
+          aria-label={`${meta.title}. Enter to pick up and move with the arrow keys.`}
+          data-testid={`ws-panel-handle-${panel.id}`}
+          className={`bc-poster min-w-0 flex-1 select-none truncate text-[15px] uppercase tracking-wide text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 lg:text-[16px] ${phone || readOnly ? "" : "cursor-grab touch-none active:cursor-grabbing"}`}
+          onPointerDown={(e) => props.onDown(e, panel.id, "move")}
+          onKeyDown={(e) => props.onKey(e, panel.id, meta.title)}
+        >
+          {meta.title}
+        </div>
+        {meta.ticker === "board" && (
+          editPin ? (
+            <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); const t = normalizeTicker(pinText); if (t) { props.onPin(t); setEditPin(false); } }}>
+              <input id={`ws-pin-${panel.id}`} aria-label="Pinned ticker" autoFocus value={pinText} maxLength={11} onChange={(e) => setPinText(e.target.value.toUpperCase())} onBlur={() => setEditPin(false)}
+                className="h-11 w-20 rounded border border-border/60 bg-background px-1 font-mono text-[16px] lg:h-8 lg:text-[13px]" data-testid={`ws-panel-pin-input-${panel.id}`} />
+            </form>
+          ) : (
+            <>
+              <button type="button" disabled={readOnly || !panel.pin} onClick={() => { setPinText(panel.pin ?? ticker ?? ""); setEditPin(true); }}
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded px-1.5 font-mono text-[13px] tabular-nums lg:min-h-[28px] ${panel.pin ? "border border-amber-400/60 text-amber-200" : "text-muted-foreground"}`}
+                aria-label={panel.pin ? `Pinned to ${panel.pin}; change the pinned ticker` : `Follows the board ticker, ${ticker}`}
+                data-testid={`ws-panel-chip-${panel.id}`}>
+                {ticker}
+              </button>
+              <button type="button" className={ICON_BTN} disabled={readOnly} aria-pressed={!!panel.pin}
+                aria-label={panel.pin ? `Unpin ${meta.title}: follow the board ticker` : `Pin ${meta.title} to ${ticker}`}
+                onClick={() => props.onPin(panel.pin ? null : ticker)} data-testid={`ws-panel-pin-${panel.id}`}>
+                {panel.pin ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </>
+          )
+        )}
+        {phone && props.arranging && (
+          <>
+            <button type="button" className={ICON_BTN} aria-label={`Move ${meta.title} up`} disabled={props.first} onClick={() => props.onPhoneMove(-1)} data-testid={`ws-panel-up-${panel.id}`}><ArrowUp className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" className={ICON_BTN} aria-label={`Move ${meta.title} down`} disabled={props.last} onClick={() => props.onPhoneMove(1)} data-testid={`ws-panel-down-${panel.id}`}><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
+          </>
+        )}
+        <button type="button" className={ICON_BTN} disabled={readOnly} aria-label={`Remove ${meta.title} from the board`} onClick={props.onClose} data-testid={`ws-panel-close-${panel.id}`}><X className="h-4 w-4" aria-hidden="true" /></button>
+      </header>
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto" data-testid={`ws-panel-body-${panel.id}`}>
+        {onScreen === false ? (
+          <p className="p-3 text-[13px] text-muted-foreground" data-testid="ws-panel-paused">Paused off screen</p>
+        ) : onScreen ? (
+          <ErrorBoundary compact label={meta.title}>
+            <Suspense fallback={<p className="p-3 text-[13px] text-muted-foreground">Loading {meta.title}…</p>}>
+              <AiCardScope prefix={panel.id} label={`${meta.title}${ticker ? ` (${ticker})` : ""}`}>
+                <Panel ticker={ticker} instanceId={panel.id} size={{ w: item.w, h: item.h, cls, heightPx: heightPx - HEADER_PX[cls] }} />
+              </AiCardScope>
+            </Suspense>
+          </ErrorBoundary>
+        ) : null}
+      </div>
+      {!phone && !readOnly && (
+        <div
+          role="presentation" aria-hidden="true" data-testid={`ws-panel-resize-${panel.id}`}
+          className="absolute bottom-0 right-0 z-10 flex h-11 w-11 cursor-se-resize touch-none items-end justify-end p-1 lg:h-6 lg:w-6 lg:p-0.5"
+          onPointerDown={(e) => props.onDown(e, panel.id, "resize")}
+        >
+          <svg viewBox="0 0 10 10" className="h-3 w-3 text-muted-foreground" aria-hidden="true"><path d="M9 1 L1 9 M9 5 L5 9" stroke="currentColor" strokeWidth="1.5" fill="none" /></svg>
+        </div>
+      )}
+    </section>
+  );
+}

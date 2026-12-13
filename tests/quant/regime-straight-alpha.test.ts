@@ -172,7 +172,7 @@ test("Board E on the Regime cards: poster capitals and the glass rim in the dark
   assert.doesNotMatch(css, /^\.bc-rg-head \{/m, "no unscoped poster rule: Solid and the light theme stay plain");
   assert.match(css, /@media \(max-width: 1023px\) \{\s*\.bc-regime \[data-testid\^="card-details-toggle-"\],/);
   // Signed tick volume is a glass card only in the Regime stack; inside Chart's and Trade Desk's sections it keeps its fill.
-  assert.match(read("client/src/components/WidgetStack.tsx"), /node: <OfiHistogram glass \/>/);
+  assert.match(read("client/src/workspace/registry.tsx"), /"order-flow": panel\(\(\) => import\("@\/components\/OfiHistogram"\), \(\) => \(\{ glass: true \}\)\)/);
   // Poster capitals only where it is a glass card (Regime): on Chart and Trade Desk the title keeps the plain look.
   const ofi = read("client/src/components/OfiHistogram.tsx");
   assert.equal((ofi.match(/\$\{glass \? "bc-rg-head " : ""\}/g) || []).length, 2);

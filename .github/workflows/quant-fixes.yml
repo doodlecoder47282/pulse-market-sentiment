@@ -347,7 +347,7 @@ jobs:
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5070/api/health >/dev/null 2>&1 && break; sleep 1; done
           cat > shot.mjs <<'JS'
           import { chromium } from "playwright";
-          const allTabs = ["signals","outlook","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto"];
+          const allTabs = ["signals","outlook","chart","models","heatseeker","tradedesk","regime","cosmos","news","takefive","edgelab","crypto","workspace"];
           const tabs = allTabs.filter((t) => !process.env.SHOT_TABS || process.env.SHOT_TABS.split(",").includes(t));
           const b = await chromium.launch();
           async function open(vp) {
@@ -1544,13 +1544,22 @@ jobs:
           grep -q 'alerts sheet layout at 390px:' "$SCAN_LOG" || { echo "FAIL alerts sheet layout check did not run"; fail=1; }
           grep -q 'alerts picker at 390px:' "$SCAN_LOG" || { echo "FAIL alerts picker check did not run"; fail=1; }
           ;; esac
-          case ",$SCAN_PARTS," in *,G,*)
-          # Heatseeker in the session at 390 px with the CPU 4x slower (Part G): the sample server's clock moved into the
-          # session, the long-task budget with every section open, and the tab click to Trade Desk; each prints one line.
+          case ",$SCAN_PARTS," in *,W,*)
+          # The Workspace (Part W): each preset at 390, 1024 and 1920 px, ticker linking, saving states, keyboard move,
+          # the phone's Arrange buttons, Add panel, the Schwab budget, board actions and Fit height; each prints one line.
+          for w in 390 1024 1920; do for k in gex-sniper confluence flow mag7-premium; do grep -q "workspace preset $k at ${w}px:" "$SCAN_LOG" || { echo "FAIL workspace preset $k at ${w}px did not run"; fail=1; }; done; grep -q "workspace ticker linking at ${w}px:" "$SCAN_LOG" || { echo "FAIL workspace ticker linking at ${w}px did not run"; fail=1; }; done
+          for l in 'workspace pin toggle at 1024px:' 'workspace board ticker leaves the Chart tab alone at 1024px:' 'workspace keyboard move at 1024px:' 'workspace reset to preset at 1024px:' 'workspace auto-arrange at 1024px:' 'workspace add panel at 1024px:' 'workspace Schwab budget at 1024px:' 'workspace board actions at 1024px:' 'workspace demo never writes at 1024px:' 'workspace phone arrange at 390px:' 'workspace saving states at 1024px:' 'workspace fit height gex-sniper at 1920x1080:' 'workspace fit height mag7-premium at 1920x1080:' 'workspace fit height gex-sniper at 1440x900:' 'workspace fit height flow at 1440x900:' 'workspace tab strip at 1024px:' 'workspace tab strip at 1232px:' 'workspace tab strip at 1440px:'; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done ;; esac
+          case ",$SCAN_PARTS," in *,H,*)
+          # Heatseeker in the session at 390 px with the CPU 4x slower (Part H): the sample server's clock moved into the
+          # session, the long-task budgets with every section open, the tab click to Trade Desk, and two embedded maps on a
+          # Workspace board fetched by one poller each; each prints one line.
           grep -q 'heatseeker in-session check: sample server clock moved to' "$SCAN_LOG" || { echo "FAIL heatseeker in-session check: the sample server's clock was not moved (BATCAVE_DEMO_CLOCK)"; fail=1; }
           grep -q 'heatseeker in session at 390px, every section open' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget did not run"; fail=1; }
           grep -q 'heatseeker in session at 390px, scrolled to the live section' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget (live section on screen) did not run"; fail=1; }
           grep -q 'heatseeker tab click to Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session tab click check did not run"; fail=1; }
+          grep -q 'heatseeker embedded twice on a Workspace board at 1024px in session' "$SCAN_LOG" || { echo "FAIL heatseeker embedded on a Workspace board (one poller per map) did not run"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
           mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log"

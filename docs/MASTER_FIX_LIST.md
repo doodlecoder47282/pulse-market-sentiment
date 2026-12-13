@@ -5,7 +5,7 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
-## 2026-12-13: Heatseeker slowed down in the session (tab clicks of 11 to 20 s); fixed, with a CI guard (Part G)
+## 2026-12-13: Heatseeker slowed down in the session (tab clicks of 11 to 20 s); fixed, with a CI guard (Part H)
 
 Seen in CI during market hours (2026-12-08): "liquid glass tab heatseeker/tradedesk could not be clicked in 8 s"
 (clicks of 11 to 20 s, the button on top), the 768 px Trade Desk click right after Heatseeker; runs outside the
@@ -25,7 +25,7 @@ the page's clock by it. Measured at 390 x 844 with the CPU 4x slower (CDP), ever
 | components rendered per map poll | 18,404 (Depth 10,732, Greek profile 3,398, grid 1,804, tracker 1,199) | 1,062 (grid 753) |
 | style recalculation in 30 s | 85.7 s | 1.4 to 2.6 s |
 
-The causes, as measured (Part G prints each):
+The causes, as measured (Part H prints each):
 1. recharts measures every axis label it has not seen in a hidden span, writing it with `textContent`, which adds and
    removes a text node. Under the liquid glass "loose text" rules in `client/src/index.css` (a `:has()` in the parent
    position: `main :has(.bc-glass-card, ...) > ...`), Chrome answers any text node added or removed anywhere by
@@ -47,7 +47,7 @@ The causes, as measured (Part G prints each):
    it from its ResizeObserver.
 No reply, figure or label changed: the same data, drawn less often while it cannot be seen.
 
-The guard (CI, own shard `phone-heatseeker-perf`, scan Part G, `.github/ci/tab-plan.mjs`): the sample server on the
+The guard (CI, own shard `phone-heatseeker-perf`, scan Part H, `.github/ci/tab-plan.mjs`): the sample server on the
 moved clock, 390 x 844, CPU 4x slower. Gates: long tasks in 30 s with every section open under 8 s at the top and
 under 20 s scrolled to the live section, each window with at least 3 map polls answered and the main thread busy for
 less than the window (a frozen page reports almost no long tasks); the click to Trade Desk drawn under 2 s in each of
