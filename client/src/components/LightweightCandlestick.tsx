@@ -3,9 +3,9 @@
 // walls as persistent price lines. Designed to drop into the Chart tab as an
 // alternative engine to the custom SVG renderer.
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { etWallToEpochMs } from "@shared/exchangeCalendar";
-import { CODE_LABELS, markerSize, markerTooltip, type InsiderMarker } from "@shared/insiders";
+import { CODE_LABELS, markerSize, markerTooltipCompact, type InsiderMarker } from "@shared/insiders";
 import {
   createChart,
   CandlestickSeries,
@@ -20,6 +20,9 @@ import {
   type ISeriesMarkersPluginApi,
   type SeriesMarker,
   type Time,
+  type ISeriesPrimitive,
+  type SeriesAttachedParameter,
+  type IPrimitivePaneView,
   LineStyle,
 } from "lightweight-charts";
 
@@ -33,6 +36,95 @@ export type NewsMarker = {
 };
 
 type Candle = { t: number; o: number; h: number; l: number; c: number; v: number | null };
+
+// ── Insider markers (SEC Form 4, codes P and S) ─────────────────────────────
+// Drawn by a small series primitive rather than the markers plugin, which has no outline: blue circles for P below
+// the bar, sand rounded squares for S above it, each with a thin dark edge so it reads over candles, its letter
+// inside in the same dark, at least 14 px across and larger with dollar value (markerSize 1 to 3). Contrast on the
+// chart's dark grounds (card hsl 220 55% 13% to 0 0% 9%, and the lighter glass at about #243049): blue 6.4:1 to
+// 7.1:1 (5.2:1 on the lightest), sand 8.6:1 to 9.4:1 (6.9:1); the dark letter on each fill 7.4:1 and 9.8:1.
+const INSIDER_FILL = { P: "#60a5fa", S: "#e3b55f" } as const;
+const INSIDER_EDGE = "#0b1220";
+type InsiderDot = { t: number; code: "P" | "S"; size: number };
+type InsiderPoint = { t: number; x: number; y: number; r: number; code: "P" | "S" };
+const insiderRadius = (size: number) => 7 + (Math.max(1, Math.min(3, size)) - 1) * 1.75;
+
+class InsiderLayer implements ISeriesPrimitive<Time> {
+  private dots: InsiderDot[] = [];
+  private bars = new Map<number, { h: number; l: number }>();
+  private param: SeriesAttachedParameter<Time> | null = null;
+  /** Where each marker sits now (px in the pane), for the tooltip; kept by updateAllViews. */
+  points: InsiderPoint[] = [];
+  private readonly view: IPrimitivePaneView = {
+    zOrder: () => "top",
+    renderer: () => ({ draw: (target: any) => this.draw(target) }),
+  };
+
+  attached(param: SeriesAttachedParameter<Time>) { this.param = param; }
+  detached() { this.param = null; this.points = []; }
+  paneViews() { return [this.view]; }
+
+  set(dots: InsiderDot[], bars: Map<number, { h: number; l: number }>) {
+    this.dots = dots;
+    this.bars = bars;
+    this.updateAllViews();
+    this.param?.requestUpdate();
+  }
+
+  updateAllViews() {
+    const p = this.param;
+    if (!p) { this.points = []; return; }
+    const ts = p.chart.timeScale();
+    const offset = new Map<string, number>();
+    const out: InsiderPoint[] = [];
+    for (const d of this.dots) {
+      const bar = this.bars.get(d.t);
+      const x = ts.timeToCoordinate(d.t as UTCTimestamp);
+      if (!bar || x == null) continue;
+      const edge = p.series.priceToCoordinate(d.code === "S" ? bar.h : bar.l);
+      if (edge == null) continue;
+      const r = insiderRadius(d.size);
+      const key = `${d.t}|${d.code}`;
+      const off = offset.get(key) ?? 6;
+      offset.set(key, off + 2 * r + 3);
+      out.push({ t: d.t, x, y: d.code === "S" ? edge - off - r : edge + off + r, r, code: d.code });
+    }
+    this.points = out;
+  }
+
+  private draw(target: any) {
+    const pts = this.points;
+    if (!pts.length) return;
+    target.useMediaCoordinateSpace(({ context: ctx }: { context: CanvasRenderingContext2D }) => {
+      ctx.save();
+      for (const pt of pts) {
+        const { x, y, r } = pt;
+        ctx.beginPath();
+        if (pt.code === "P") ctx.arc(x, y, r, 0, Math.PI * 2);
+        else {
+          const k = r * 0.9, c = Math.min(3, k * 0.4);
+          ctx.moveTo(x - k + c, y - k);
+          ctx.lineTo(x + k - c, y - k); ctx.quadraticCurveTo(x + k, y - k, x + k, y - k + c);
+          ctx.lineTo(x + k, y + k - c); ctx.quadraticCurveTo(x + k, y + k, x + k - c, y + k);
+          ctx.lineTo(x - k + c, y + k); ctx.quadraticCurveTo(x - k, y + k, x - k, y + k - c);
+          ctx.lineTo(x - k, y - k + c); ctx.quadraticCurveTo(x - k, y - k, x - k + c, y - k);
+          ctx.closePath();
+        }
+        ctx.fillStyle = INSIDER_FILL[pt.code];
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = INSIDER_EDGE;
+        ctx.stroke();
+        ctx.fillStyle = INSIDER_EDGE;
+        ctx.font = `700 ${Math.round(Math.max(9, r * 1.15))}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pt.code, x, y + 0.5);
+      }
+      ctx.restore();
+    });
+  }
+}
 type GammaLevels = {
   callWall: number | null;
   putWall: number | null;
@@ -74,7 +166,9 @@ export default function LightweightCandlestick({
   onMarkerClickRef.current = onMarkerClick;
   // Insider markers by the candle time they sit on, for the hover/tap tooltip.
   const insiderByTimeRef = useRef<Map<number, InsiderMarker[]>>(new Map());
-  const [insiderTip, setInsiderTip] = useState<{ x: number; items: InsiderMarker[] } | null>(null);
+  const insiderLayerRef = useRef<InsiderLayer | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const [insiderTip, setInsiderTip] = useState<{ t: number; x: number; items: InsiderMarker[] } | null>(null);
   const [insiderPlaced, setInsiderPlaced] = useState(0);
   // The newest insider marker's candle time, and a function that writes where it sits across the chart now.
   const lastInsiderTimeRef = useRef<number | null>(null);
@@ -155,6 +249,9 @@ export default function LightweightCandlestick({
     });
     chartRef.current = chart;
     candleRef.current = candle;
+    const insiderLayer = new InsiderLayer();
+    candle.attachPrimitive(insiderLayer);
+    insiderLayerRef.current = insiderLayer;
 
     if (showVolume) {
       const vol = chart.addSeries(HistogramSeries, {
@@ -176,12 +273,12 @@ export default function LightweightCandlestick({
       if (id && onMarkerClickRef.current) onMarkerClickRef.current(id);
       // A tap on an insider marker's candle opens its tooltip (phones have no hover).
       const ins = insiderByTimeRef.current.get(t);
-      setInsiderTip(ins && param.point ? { x: param.point.x, items: ins } : null);
+      setInsiderTip(ins && param.point ? { t, x: param.point.x, items: ins } : null);
     });
     chart.subscribeCrosshairMove((param) => {
       const t = (param.time as number | undefined);
       const ins = t != null ? insiderByTimeRef.current.get(t) : undefined;
-      if (ins && param.point) setInsiderTip({ x: param.point.x, items: ins });
+      if (ins && param.point && t != null) setInsiderTip((cur) => (cur && cur.t === t && cur.items === ins ? cur : { t, x: param.point!.x, items: ins }));
       else if (!param.point) setInsiderTip(null);
       else setInsiderTip((cur) => (cur && t != null && insiderByTimeRef.current.get(t) === cur.items ? cur : null));
     });
@@ -218,6 +315,7 @@ export default function LightweightCandlestick({
       volRef.current = null;
       gammaLinesRef.current = [];
       markersPluginRef.current = null;
+      insiderLayerRef.current = null;
       markerIdByTimeRef.current.clear();
       insiderByTimeRef.current.clear();
     };
@@ -310,6 +408,7 @@ export default function LightweightCandlestick({
     const insiders: InsiderMarker[] = insiderMarkers ?? [];
     if ((!items.length && !insiders.length) || candles.length === 0) {
       markersPluginRef.current.setMarkers([]);
+      insiderLayerRef.current?.set([], new Map());
       setInsiderPlaced(0);
       setInsiderTip(null);
       lastInsiderTimeRef.current = null;
@@ -377,8 +476,9 @@ export default function LightweightCandlestick({
       });
     }
     // Insider filings: each trade date on the candle that holds that day (the last candle starting before the day
-    // ends), only when the chart covers the day; never pulled onto an edge candle. Same quiet colours for both codes,
-    // told apart by shape and letter (circle P below the bar, square S above it), sized by dollar value.
+    // ends), only when the chart covers the day; never pulled onto an edge candle. Drawn by InsiderLayer (above):
+    // told apart by colour, shape and letter (blue circle P below the bar, sand square S above it), sized by value.
+    const dots: InsiderDot[] = [];
     const span = candleTimes.length > 1 ? candleTimes[candleTimes.length - 1] - candleTimes[candleTimes.length - 2] : 86_400;
     let placed = 0;
     for (const m of insiders) {
@@ -393,15 +493,9 @@ export default function LightweightCandlestick({
       list.push(m);
       insiderByTimeRef.current.set(t, list);
       placed++;
-      markers.push({
-        time: t as UTCTimestamp,
-        position: m.code === "P" ? "belowBar" : "aboveBar",
-        color: m.code === "P" ? "rgba(140,170,205,0.95)" : "rgba(196,170,120,0.95)",
-        shape: m.code === "P" ? "circle" : "square",
-        text: m.code,
-        size: markerSize(m.value),
-      });
+      dots.push({ t, code: m.code, size: markerSize(m.value) });
     }
+    insiderLayerRef.current?.set(dots, new Map(candles.map((c) => [c.t, { h: c.h, l: c.l }])));
     setInsiderPlaced(placed);
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     markersPluginRef.current.setMarkers(markers);
@@ -409,6 +503,39 @@ export default function LightweightCandlestick({
     updateInsiderXRef.current();
     requestAnimationFrame(() => updateInsiderXRef.current());
   }, [newsMarkers, insiderMarkers, candles]);
+
+  // The insider tooltip beside its marker: to the right, or to the left near the right edge, kept inside the plot
+  // (never over the price scale or the time axis); above or below the marker when neither side has room (phones).
+  useLayoutEffect(() => {
+    const el = tipRef.current, chart = chartRef.current, box = containerRef.current;
+    if (!insiderTip || !el || !chart || !box) return;
+    const plotW = chart.timeScale().width();
+    const plotH = Math.max(0, box.clientHeight - chart.timeScale().height());
+    const pad = 6;
+    el.style.maxWidth = `${Math.max(160, Math.min(480, plotW - 2 * pad))}px`;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const pts = insiderLayerRef.current?.points.filter((p) => p.t === insiderTip.t) ?? [];
+    const x = pts.length ? pts[0].x : insiderTip.x;
+    const y = pts.length ? pts.reduce((a, p) => a + p.y, 0) / pts.length : plotH * 0.4;
+    const r = pts.length ? Math.max(...pts.map((p) => p.r)) : 8;
+    const gap = r + 8;
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    let left: number, top: number;
+    if (x + gap + w <= plotW - pad) { left = x + gap; top = y - h / 2; }
+    else if (x - gap - w >= pad) { left = x - gap - w; top = y - h / 2; }
+    else {
+      left = x - w / 2;
+      const ys = pts.map((p) => p.y);
+      const lowY = ys.length ? Math.max(...ys) + r + 8 : y + gap;
+      const highY = ys.length ? Math.min(...ys) - r - 8 : y - gap;
+      top = lowY + h <= plotH - pad ? lowY : highY - h;
+    }
+    left = clamp(left, pad, Math.max(pad, plotW - w - pad));
+    top = clamp(top, pad, Math.max(pad, plotH - h - pad));
+    el.style.left = `${Math.round(box.offsetLeft + left)}px`;
+    el.style.top = `${Math.round(box.offsetTop + top)}px`;
+    el.style.visibility = "visible";
+  }, [insiderTip]);
 
   return (
     <div
@@ -422,16 +549,26 @@ export default function LightweightCandlestick({
       <div ref={containerRef} className="bc-chart" style={{ height, width: "100%" }} />
       {insiderTip && (
         <div
+          ref={tipRef}
           role="tooltip"
           data-testid="insider-marker-tooltip"
-          className="pointer-events-none absolute top-3 z-10 w-[min(240px,calc(100%-16px))] space-y-1 rounded-md border border-border/60 bg-background/95 p-2 text-[11px] leading-snug shadow-lg"
-          style={{ left: Math.max(8, Math.min(insiderTip.x - 120, (containerRef.current?.clientWidth ?? 300) - 248)) }}
+          className="pointer-events-none absolute left-0 top-0 z-10 w-max space-y-1 rounded-md border border-border/60 bg-background/95 px-2 py-1.5 text-[11px] leading-snug shadow-lg"
+          style={{ visibility: "hidden" }}
         >
-          {insiderTip.items.slice(0, 3).map((m, i) => (
-            <div key={i} className={i ? "border-t border-border/40 pt-1" : ""}>
-              {markerTooltip(m).map((l, j) => <div key={j} className={j === 0 ? "font-medium text-foreground" : "text-muted-foreground"}>{l}</div>)}
-            </div>
-          ))}
+          {insiderTip.items.slice(0, 3).map((m, i) => {
+            const tip = markerTooltipCompact(m);
+            return (
+              <div key={i} className={i ? "border-t border-border/40 pt-1" : ""}>
+                <div className="font-medium text-foreground">{tip.head}</div>
+                {/* Each part kept whole: a line breaks only after a separator, never inside a date. */}
+                <div className="text-muted-foreground tabular-nums">
+                  {tip.parts.map((part, j) => (
+                    <Fragment key={j}>{j > 0 && "\u00a0· "}<span className="whitespace-nowrap">{part}</span></Fragment>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
           {insiderTip.items.length > 3 && <div className="text-muted-foreground">and {insiderTip.items.length - 3} more on this candle</div>}
         </div>
       )}
