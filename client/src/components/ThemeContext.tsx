@@ -66,7 +66,7 @@ function readGlassForced(): GlassForcedBy {
   try {
     for (const f of FORCED_QUERIES) if (window.matchMedia(f.q).matches) return f.by;
   } catch { /* no matchMedia: not forced */ }
-  // The plates that keep loose text off the backdrop need :has(); without it the glass stays off (index.css).
+  // A browser without :has() keeps the glass off, as before (index.css). A one-time feature test: the glass rules themselves no longer use :has().
   try {
     if (!window.CSS?.supports?.("selector(:has(*))")) return "unsupported";
   } catch { return "unsupported"; }

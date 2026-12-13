@@ -11,7 +11,7 @@
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4, Regime Part C5, the Chart Active Flow section Part C6), the unusual-activity rows and the Models chart (Parts A and A2),
 // the Models opening re-read card (Part D), the Alerts sheet (Part E), the Models Game plan, plan scorecard and paste box
 // (Part F), the Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), the HMDI-2 panels (Part G), Heatseeker in
-// the session (Part H), the chart overlays and flow row menus (Part I), and the chart levels.
+// the session (Part H), the chart overlays and flow row menus (Part I), the liquid glass as before (Part X), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
 // relative paths, static and dynamic imports):
@@ -276,6 +276,10 @@ export function shardsFor(tabs) {
     // Its sample server runs on a clock moved into the session (BATCAVE_DEMO_CLOCK, server/demoClock.ts), so it is the
     // only part on this runner: every other part reads the real clock.
     { shard: "phone-heatseeker-perf", kind: "demo", scan_parts: "H", demo_clock: "10:30" },
+    // Part X (the liquid glass as before, without :has(): every tab at 390, 1024 and 1920 px measured against the base
+    // build, element by element, in six states; then long tasks on Models and Cosmos on both builds. Two pages per width,
+    // the three widths side by side).
+    { shard: "phone-glass", kind: "demo", scan_parts: "X", base_demo: "1" },
     // Part I (the price chart's overlays and the flow row menus, HMDI-4: the Chart tab and a Workspace board at 390 and
     // 1232 px, the switches, the layout inside the plot, the row menu's actions; four page loads and a reload).
     { shard: "phone-overlays", kind: "demo", scan_parts: "I" },
@@ -305,7 +309,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const include = shardsFor(plan.tabs);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,
