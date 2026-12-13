@@ -349,7 +349,7 @@ export default function Dashboard() {
   // tab slides in from the side the finger came from and starts at its top.
   const mainRef = useRef<HTMLElement | null>(null);
   const [swipeDir, setSwipeDir] = useState<-1 | 0 | 1>(0);
-  // The Workspace's phone "Arrange" mode turns the tab swipe off (docs/HMDI_FRAMEWORK.md section 5.1).
+  // The Workspace's phone "Arrange" mode and a fixed tab's Customize turn the tab swipe off (docs/HMDI_FRAMEWORK.md section 5.1).
   const [wsArranging, setWsArranging] = useState(false);
   useSwipeTabs(mainRef, MOBILE_TAB_KEYS, activeTab, (next, dir) => {
     setSwipeDir(dir);
@@ -727,7 +727,7 @@ export default function Dashboard() {
           {/* ── Outlook tab (lazy): levels, expiries, implied range and events on one page ── */}
           <TabsContent value="outlook" className="space-y-6">
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="price and option-chain data" />
-            <ErrorBoundary label="Outlook"><Suspense fallback={null}><Outlook active={activeTab === "outlook"} /></Suspense></ErrorBoundary>
+            <ErrorBoundary label="Outlook"><Suspense fallback={null}><Outlook active={activeTab === "outlook"} onCustomizingChange={setWsArranging} /></Suspense></ErrorBoundary>
           </TabsContent>
 
           {/* ── Chart tab (lazy) ── */}
@@ -849,7 +849,7 @@ export default function Dashboard() {
             <AiContextProvider tab="Regime" expected={REGIME_AI_EXPECTED}>
             <div data-card="regime-headline"><Suspense fallback={null}><TabHeadline tab="regime" /></Suspense></div>
             {/* Customizable widget stack: the regime read first, then canary, thermal, order flow (a saved order still wins) */}
-            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />
+            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />
             </AiContextProvider>
           </TabsContent>
 
@@ -932,7 +932,7 @@ export default function Dashboard() {
               {/* Flow Tide (HMDI-2): net call and net put premium across the index and mega-cap set, through the session. */}
               <FlowTidePanel ticker={null} instanceId="signals-tide" aiTab="Signals" />
               {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
-              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} />
+              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} onEditingChange={setWsArranging} />
             </QuickDetails>
 
             {/* Answer first: everything below opens on tap on phones (QuickDetails). */}

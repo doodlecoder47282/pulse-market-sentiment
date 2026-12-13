@@ -19,7 +19,8 @@ test("stored labels read with the names the top card uses", () => {
 });
 
 test("Outlook, the Desk board, its log and the level record print labels through it", () => {
-  for (const f of ["Outlook.tsx", "DeskBoard.tsx", "DeskProtocols.tsx", "LevelRecordCard.tsx"]) {
+  // Outlook's cards and their data module (split from Outlook.tsx, HMDI-3) print the labels.
+  for (const f of ["outlook/OutlookCards.tsx", "outlook/outlookData.tsx", "DeskBoard.tsx", "DeskProtocols.tsx", "LevelRecordCard.tsx"]) {
     assert.match(readFileSync(new URL(`../../client/src/components/${f}`, import.meta.url), "utf8"), /plainLevelName\(/, f);
   }
 });

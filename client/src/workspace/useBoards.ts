@@ -10,7 +10,8 @@
 //     Any other refusal (a 4xx) is final for that board: its reason stays on screen and the other boards save on.
 //   - A read that lands takes the server's copy of every board without a change waiting to be saved; the iPhone and
 //     the Mac show the same boards. Leaving the page asks first only while a change is waiting to be retried.
-//   - Demo edition: the presets come from the shared seed and nothing is ever written.
+//   - Demo edition: the presets come from the shared seed and nothing is ever written (a card added from another tab's
+//     Customize during the visit is on its board: handoff.ts).
 //   - The edition read retries with backoff; if the server has not answered in 5 seconds, or the boards read fails,
 //     the presets are shown read-only with a line saying why, until the read lands. A board on the server is never
 //     overwritten by a copy that was never read.
@@ -19,7 +20,8 @@ import { useQuery } from "@tanstack/react-query";
 import { apiJson, apiRequest, queryClient } from "@/lib/queryClient";
 import { parseEdition, type Edition } from "@shared/edition";
 import { PRESETS, isPanelKey, presetBoard, upgradeSavedPanels, type Board } from "@shared/workspacePanels";
-import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, mergeRead, saveOutcome } from "@shared/workspaceSync";
+import { canCreateBoard, conflictNotice, errorBody, errorStatus, errorWords, leaveAction, mergeRead, saveOutcome } from "@shared/workspaceSync";
+import { withDemoChanges } from "./handoff";
 
 export type SaveState = "loading" | "saved" | "saving" | "retrying" | "demo" | "notread" | "refused";
 export const SAVE_DEBOUNCE_MS = 800;
@@ -36,8 +38,9 @@ function bodyOf(b: Board) {
   return { name: b.name, preset: b.preset, ticker: b.ticker, panels: b.panels, version: b.version };
 }
 
-/** The edition, read with retries (a failed /api/health is not cached as "unknown" for long). */
-function useWorkspaceEdition(): Edition | null {
+/** The edition, read with retries (a failed /api/health is not cached as "unknown" for long). Also used by the fixed
+ *  tabs' Customize stacks (widgetLayoutStore.ts), which send nothing until it is known. */
+export function useWorkspaceEdition(): Edition | null {
   const { data } = useQuery<Edition>({
     queryKey: ["/api/health", "edition", "workspace"],
     queryFn: async () => {
@@ -73,6 +76,8 @@ export function useBoards() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inflight = useRef(false);
   const attempt = useRef(0);
+  // The tab was left (unmounted) with a change still to send: when it lands, the boards are read again.
+  const left = useRef(false);
 
   useEffect(() => { const t = setTimeout(() => setLate(true), EDITION_WAIT_MS); return () => clearTimeout(t); }, []);
 
@@ -151,6 +156,7 @@ export function useBoards() {
     attempt.current = 0;
     setError(null);
     if (retryable()) schedule(); else setState("saved");
+    if (left.current && !retryable()) { left.current = false; void queryClient.invalidateQueries({ queryKey: BOARDS_KEY }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
 
@@ -162,12 +168,15 @@ export function useBoards() {
 
   // Demo: the presets from the shared seed, never written.
   useEffect(() => {
-    if (demo) { setBoards((cur) => cur ?? seedBoards()); setState("demo"); setError(null); }
+    // A card added from another tab's Customize during this visit is on its board (handoff.ts); nothing is written.
+    if (demo) { setBoards((cur) => cur ?? withDemoChanges(seedBoards())); setState("demo"); setError(null); }
   }, [demo]);
 
   // The server's boards, merged: every board without a change waiting takes the server's copy.
   useEffect(() => {
-    if (demo || !read.data) return;
+    // Only once the edition is known and not the demo: the boards reply can already be in the cache (another tab's
+    // "Add to a board" reads the same key), and the demo's reply (no boards, demo: true) is never merged or seeded.
+    if (demo || edition == null || !read.data || (read.data as { demo?: boolean }).demo === true) return;
     // A panel key this build does not know (a retired slot, a board saved by a newer build) is upgraded or left out,
     // so one stale panel never breaks a board (shared/workspacePanels.ts upgradeSavedPanels).
     const server = (Array.isArray(read.data.boards) ? read.data.boards : []).map((b) => ({ ...b, panels: upgradeSavedPanels(b.preset, b.panels).filter((p) => isPanelKey(p.key)) }));
@@ -185,7 +194,7 @@ export function useBoards() {
       if (!retryable() && !inflight.current) { setState("saved"); setError(null); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [read.data, demo]);
+  }, [read.data, demo, edition]);
 
   // Not read: the boards read failed, or the server has not said what it is after 5 seconds. Read-only presets.
   const unread = !demo && !read.data && (read.isError || (edition == null && late));
@@ -196,11 +205,20 @@ export function useBoards() {
     setError(read.isError ? errorWords(read.error) : "the server has not answered yet");
   }, [unread, read.isError, read.error]);
 
-  // Leaving with a change waiting to be retried asks first.
+  // Leaving the page with a change waiting to be retried asks first. Leaving the tab (unmount) sends a change still
+  // waiting for its 800 ms now, rather than dropping it with the timer (shared/workspaceSync.ts leaveAction); once
+  // it lands the boards are read again, so the Workspace shows it when it opens next.
   useEffect(() => {
     const onLeave = (e: BeforeUnloadEvent) => { if (!demo && retryable()) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", onLeave);
-    return () => { window.removeEventListener("beforeunload", onLeave); if (timer.current) clearTimeout(timer.current); };
+    return () => {
+      window.removeEventListener("beforeunload", onLeave);
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      if (leaveAction({ demo, waiting: dirty.current.size + deleted.current.size }) === "flush") {
+        left.current = true;
+        void flush();
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
 

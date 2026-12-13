@@ -73,7 +73,7 @@ test("a stored row with a panel key since removed still loads, without that pane
 });
 
 test("the fixed tabs' layout PUT takes only known tabs and stack keys", () => {
-  assert.deepEqual(checkWidgetLayout("signals", { order: ["whale-flow", "pc-flow"], hidden: ["tracked-signals"] }), { ok: true, layout: { order: ["whale-flow", "pc-flow"], hidden: ["tracked-signals"] } });
+  assert.deepEqual(checkWidgetLayout("signals", { order: ["whale-flow", "pc-flow"], hidden: ["tracked-signals"] }), { ok: true, layout: { order: ["whale-flow", "pc-flow"], hidden: ["tracked-signals"], collapsed: [] } });
   assert.match((checkWidgetLayout("../etc", { order: [] }) as any).error, /unknown tab/);
   assert.match((checkWidgetLayout("Signals", { order: [] }) as any).error, /unknown tab/);
   assert.match((checkWidgetLayout("regime", { order: ["canary", "<img>"] }) as any).error, /unknown widget/);
@@ -82,7 +82,7 @@ test("the fixed tabs' layout PUT takes only known tabs and stack keys", () => {
   assert.match((checkWidgetLayout("regime", { order: [], hidden: "x" }) as any).error, /hidden/);
   assert.match((checkWidgetLayout("regime", { order: [5] }) as any).error, /unknown widget/);
   const dup = checkWidgetLayout("regime", { order: ["canary", "canary"], hidden: ["canary", "order-flow"] });
-  assert.deepEqual(dup.ok && dup.layout, { order: ["canary"], hidden: ["order-flow"] });
+  assert.deepEqual(dup.ok && dup.layout, { order: ["canary"], hidden: ["order-flow"], collapsed: [] });
   // Every key a stack shows today is accepted.
   for (const k of ["whale-flow", "tracked-signals", "pc-flow", "mag7", "canary", "thermal-heatmap", "order-flow", "regime-panel", "depth-skew-flow", "odte-tracker", "ml-accuracy"]) assert.ok(STACK_KEYS.includes(k), k);
 });

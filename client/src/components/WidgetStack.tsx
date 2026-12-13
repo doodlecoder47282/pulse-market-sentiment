@@ -1,22 +1,31 @@
 /**
- * WidgetStack — customizable panel stack.
- * Every registered panel becomes a widget: reorder it, hide it, or add any
- * widget from anywhere else on the site into this tab's stack.
- * Layout persists server-side (SQLite) — localStorage is blocked in the
- * hosted iframe, so the backend is the source of truth.
+ * WidgetStack — a fixed tab's "Customize" stack (docs/HMDI_FRAMEWORK.md section 4).
+ * Every card on the tab is a registered panel (client/src/workspace/registry.tsx, the one registry): move it up or
+ * down, hide it, collapse it to its header, add any stack panel from anywhere on the site, reset the tab, or put the
+ * card on a Workspace board ("Add to a board").
+ * - One order for every screen class, so the iPhone and the Mac show the same stack.
+ * - Saved on the server (/api/layout/:tab, table widget_layouts, with the collapsed set) after 800 ms of stillness;
+ *   a failed save says so and retries; the demo keeps changes on screen only (widgetLayoutStore.ts).
+ * - Controls are 44 px under 1024 px, text 13 px from 1024 px; the tab swipe is off while customizing.
+ * - A collapsed card draws only its header (its panel is not mounted, so it does not poll) with an Expand button.
+ * - `pairs`: two cards that share a row from 1024 px while they sit next to each other (Outlook's levels and expiries).
  */
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { REGISTRY, type PanelEntry } from "@/workspace/registry";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/components/ui/panel-skeleton";
+import AddToBoard from "@/workspace/AddToBoard";
+import { addWidget, hideWidget, moveWidget, setCollapsed, stackRows } from "@shared/widgetStack";
+import { STACK_SAVE_TEXT, useWidgetLayout } from "@/components/widgetLayoutStore";
 import {
   SlidersHorizontal,
   Check,
   ChevronUp,
   ChevronDown,
+  Minimize2,
+  Maximize2,
   EyeOff,
+  LayoutGrid,
   Plus,
   RotateCcw,
   X,
@@ -26,157 +35,185 @@ import {
 // panels that may sit on a fixed tab (an entry with tabs), keys and labels unchanged so saved stacks still load.
 const WIDGET_REGISTRY: Record<string, PanelEntry> = Object.fromEntries(Object.values(REGISTRY).filter((e) => e.tabs.length > 0).map((e) => [e.key, e]));
 
-type Layout = { order: string[]; hidden: string[] };
+/** Toolbar buttons: 44 px under 1024 px, 13 px text from 1024 px. */
+const TOOL = "inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition disabled:opacity-50 lg:min-h-[36px] lg:text-[13px]";
+const ICON = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition enabled:hover:text-foreground disabled:opacity-30 lg:h-9 lg:w-9";
+const SAVE_TONE: Record<string, string> = {
+  saving: "border-sky-500/40 text-sky-300",
+  retrying: "border-amber-500/50 text-amber-300",
+  refused: "border-rose-500/50 text-rose-300",
+  demo: "border-border/60 text-muted-foreground",
+};
 
-function effectiveLayout(saved: Layout | null | undefined, defaults: string[]): Layout {
-  const known = (id: string) => id in WIDGET_REGISTRY;
-  if (!saved) return { order: defaults.filter(known), hidden: [] };
-  const order = saved.order.filter(known);
-  // new defaults shipped after the user saved still show up
-  for (const d of defaults) if (known(d) && !order.includes(d) && !saved.hidden.includes(d)) order.push(d);
-  return { order, hidden: saved.hidden.filter(known) };
-}
-
-export default function WidgetStack({ tab, defaults, lead }: { tab: string; defaults: string[]; /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */ lead?: ReactNode }) {
+export default function WidgetStack({ tab, defaults, lead, pairs, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
+  tab: string;
+  defaults: string[];
+  /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */
+  lead?: ReactNode;
+  /** Cards that share a row from 1024 px while they sit next to each other, first then second. */
+  pairs?: ReadonlyArray<readonly [string, string]>;
+  /** The gap between rows (Outlook keeps its own). */
+  spacing?: string;
+  /** Told when customizing starts and stops (the page turns the tab swipe off meanwhile). */
+  onEditingChange?: (on: boolean) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [boardFor, setBoardFor] = useState<string | null>(null);
+  const { layout, state, error, changed, ready, readFailed, retryRead, set, reset } = useWidgetLayout(tab, defaults);
+  // Customize opens only once the saved layout has been read: a change built on the defaults would overwrite the
+  // layout saved on another device.
+  useEffect(() => { if (!ready) setEditing(false); }, [ready]);
 
-  const { data: saved } = useQuery<Layout | null>({
-    queryKey: ["/api/layout", tab],
-    queryFn: async () => {
-      const r = await apiRequest("GET", `/api/layout/${tab}`);
-      return r.json();
-    },
-    staleTime: 60_000,
-  });
+  useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
+  useEffect(() => () => onEditingChange?.(false), [onEditingChange]);
 
-  const layout = useMemo(() => effectiveLayout(saved, defaults), [saved, defaults]);
-
-  const save = useMutation({
-    mutationFn: async (next: Layout) => {
-      await apiRequest("PUT", `/api/layout/${tab}`, next);
-      return next;
-    },
-    onMutate: async (next) => {
-      queryClient.setQueryData(["/api/layout", tab], next);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["/api/layout", tab] }),
-  });
-
-  const reset = useMutation({
-    mutationFn: async () => {
-      await apiRequest("DELETE", `/api/layout/${tab}`);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["/api/layout", tab] }),
-  });
-
-  const move = (id: string, dir: -1 | 1) => {
-    const order = [...layout.order];
-    const i = order.indexOf(id);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= order.length) return;
-    [order[i], order[j]] = [order[j], order[i]];
-    save.mutate({ order, hidden: layout.hidden });
-  };
-
-  const hide = (id: string) => {
-    save.mutate({ order: layout.order.filter((x) => x !== id), hidden: [...layout.hidden, id] });
-  };
-
-  const add = (id: string) => {
-    save.mutate({ order: [...layout.order, id], hidden: layout.hidden.filter((x) => x !== id) });
-    setAddOpen(false);
-  };
+  const move = (id: string, dir: -1 | 1) => set(moveWidget(layout, id, dir));
+  const hide = (id: string) => { set(hideWidget(layout, id)); if (boardFor === id) setBoardFor(null); };
+  const collapse = (id: string, on: boolean) => set(setCollapsed(layout, id, on));
+  const add = (id: string) => { set(addWidget(layout, id)); setAddOpen(false); };
 
   // widgets not currently in this stack — from anywhere on the site
   const addable = Object.keys(WIDGET_REGISTRY).filter((id) => !layout.order.includes(id));
+  // The save state while customizing, and after it while a change is not saved (the demo: only once a change is made).
+  const showState = editing || (state !== "saved" && (state !== "demo" || changed));
+
+  const item = (id: string, idx: number, inPair: boolean) => {
+    const w = WIDGET_REGISTRY[id];
+    if (!w) return null;
+    const Panel = w.component;
+    const collapsed = layout.collapsed.includes(id);
+    return (
+      <div
+        key={id}
+        data-widget={id}
+        data-collapsed={collapsed ? "1" : "0"}
+        className={`${inPair ? "min-w-0 " : ""}${editing ? "rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2" : ""}`.trim() || undefined}
+      >
+        {editing && (
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1" data-testid={`widget-controls-${id}`}>
+            <span className="min-w-0 flex-[1_1_140px] break-words">
+              <span className="bc-poster text-[15px] uppercase tracking-wide text-emerald-200 lg:text-[16px]">{w.title}</span>
+              <span className="ml-2 text-[13px] text-muted-foreground">from {w.home}{collapsed ? ", collapsed" : ""}</span>
+            </span>
+            <span className="flex flex-wrap items-center gap-1">
+              <button type="button" aria-label={`Move ${w.title} up`} disabled={idx === 0} onClick={() => move(id, -1)} data-testid={`widget-up-${id}`} className={ICON}>
+                <ChevronUp className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={`Move ${w.title} down`} disabled={idx === layout.order.length - 1} onClick={() => move(id, 1)} data-testid={`widget-down-${id}`} className={ICON}>
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={collapsed ? `Expand ${w.title}` : `Collapse ${w.title} to its header`} aria-pressed={collapsed} onClick={() => collapse(id, !collapsed)} data-testid={`widget-collapse-${id}`} className={ICON}>
+                {collapsed ? <Maximize2 className="h-4 w-4" aria-hidden="true" /> : <Minimize2 className="h-4 w-4" aria-hidden="true" />}
+              </button>
+              <button type="button" aria-label={`Hide ${w.title}`} onClick={() => hide(id)} data-testid={`widget-hide-${id}`} className={`${ICON} hover:border-rose-500/50 hover:text-rose-400`}>
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={`Add ${w.title} to a Workspace board`} aria-haspopup="menu" aria-expanded={boardFor === id} onClick={() => setBoardFor((cur) => (cur === id ? null : id))} data-testid={`widget-board-${id}`} className={ICON}>
+                <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </span>
+            {boardFor === id && <div className="basis-full"><AddToBoard panelKey={id} onClose={() => setBoardFor(null)} /></div>}
+          </div>
+        )}
+        {collapsed ? (
+          editing ? null : (
+            <div className="bc-glass-card flex min-h-[44px] items-center gap-2 rounded-xl border border-border/60 pl-3 pr-1 lg:min-h-[40px]" data-testid={`widget-collapsed-${id}`}>
+              <span className="bc-poster min-w-0 flex-1 break-words text-[15px] uppercase tracking-wide text-foreground lg:text-[16px]">{w.title}</span>
+              <button type="button" aria-expanded={false} aria-label={`Expand ${w.title}`} onClick={() => collapse(id, false)} data-testid={`widget-expand-${id}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 text-[13px] text-muted-foreground transition hover:text-foreground lg:min-h-[36px]">
+                <Maximize2 className="h-4 w-4" aria-hidden="true" /> Expand
+              </button>
+            </div>
+          )
+        ) : (
+          <ErrorBoundary compact label={w.title}>
+            <Suspense fallback={<PanelSkeleton variant="chart" />}><Panel ticker={null} instanceId={id} size={null} /></Suspense>
+          </ErrorBoundary>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className={spacing} data-testid={`widgets-${tab}`} data-editing={editing ? "1" : "0"} data-save-state={state} data-no-swipe={editing ? "" : undefined}>
       {/* Toolbar */}
-      <div className="flex items-center justify-end gap-2">
-        {lead ? <div className="mr-auto">{lead}</div> : null}
+      <div className="flex flex-wrap items-center justify-end gap-2" data-testid={`widgets-toolbar-${tab}`}>
+        {lead ? <div className="mr-auto" data-widgets-lead="">{lead}</div> : null}
+        {showState && (
+          <span className={`inline-flex min-h-[28px] items-center rounded border px-2 text-[13px] ${SAVE_TONE[state] ?? "border-emerald-500/40 text-emerald-300"}`} data-testid={`widgets-save-${tab}`} role="status" title={error ?? undefined}>
+            {STACK_SAVE_TEXT[state]}
+          </span>
+        )}
         {editing && (
           <button
             type="button"
-            onClick={() => reset.mutate()}
+            onClick={() => { reset(); setBoardFor(null); }}
             data-testid={`widgets-reset-${tab}`}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-[11px] font-mono uppercase tracking-wider text-muted-foreground transition hover:border-border hover:text-foreground"
+            className={`${TOOL} border-border/60 text-muted-foreground hover:border-border hover:text-foreground`}
           >
-            <RotateCcw className="h-3 w-3" /> Reset
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
           </button>
         )}
         <button
           type="button"
-          onClick={() => { setEditing((v) => !v); setAddOpen(false); }}
+          onClick={() => { if (!ready) return; setEditing((v) => !v); setAddOpen(false); setBoardFor(null); }}
+          disabled={!ready}
+          title={ready ? undefined : readFailed ? "The saved layout has not been read yet" : "Reading the saved layout"}
+          aria-pressed={editing}
           data-testid={`widgets-toggle-${tab}`}
-          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-mono uppercase tracking-wider transition ${
+          className={`${TOOL} ${
             editing
               ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-300"
               : "border-border/60 text-muted-foreground hover:border-border hover:text-foreground"
           }`}
         >
-          {editing ? <Check className="h-3 w-3" /> : <SlidersHorizontal className="h-3 w-3" />}
+          {editing ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />}
           {editing ? "Done" : "Customize"}
         </button>
       </div>
+      {readFailed && (
+        <p role="status" className="flex flex-wrap items-center justify-end gap-2 text-[13px] text-amber-200" data-testid={`widgets-read-${tab}`}>
+          <span>Layout not loaded, retrying.</span>
+          <button type="button" onClick={retryRead} data-testid={`widgets-read-retry-${tab}`}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-amber-500/50 px-3 text-[13px] text-amber-200 transition hover:text-foreground lg:min-h-[36px]">
+            Try again
+          </button>
+        </p>
+      )}
+      {error && (state === "retrying" || state === "refused") && (
+        <p className="text-[13px] text-amber-200" data-testid={`widgets-save-error-${tab}`}>Last save failed: {error}</p>
+      )}
 
-      {/* Widgets */}
-      {layout.order.map((id, idx) => {
-        const w = WIDGET_REGISTRY[id];
-        if (!w) return null;
-        const Panel = w.component;
-        return (
-          <div
-            key={id}
-            className={editing ? "rounded-lg border border-dashed border-emerald-500/40 p-1.5 sm:p-2" : undefined}
-          >
-            {editing && (
-              <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
-                <span className="font-mono text-[11px] uppercase tracking-widest text-emerald-300/90">
-                  {w.title}
-                  <span className="ml-2 text-muted-foreground">from {w.home}</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <button type="button" aria-label="Move up" disabled={idx === 0} onClick={() => move(id, -1)} data-testid={`widget-up-${id}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition enabled:hover:text-foreground disabled:opacity-30">
-                    <ChevronUp className="h-4 w-4" />
-                  </button>
-                  <button type="button" aria-label="Move down" disabled={idx === layout.order.length - 1} onClick={() => move(id, 1)} data-testid={`widget-down-${id}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition enabled:hover:text-foreground disabled:opacity-30">
-                    <ChevronDown className="h-4 w-4" />
-                  </button>
-                  <button type="button" aria-label="Hide widget" onClick={() => hide(id)} data-testid={`widget-hide-${id}`} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition hover:border-rose-500/50 hover:text-rose-400">
-                    <EyeOff className="h-4 w-4" />
-                  </button>
-                </span>
-              </div>
-            )}
-            <ErrorBoundary compact label={w.title}>
-              <Suspense fallback={<PanelSkeleton variant="chart" />}><Panel ticker={null} instanceId={id} size={null} /></Suspense>
-            </ErrorBoundary>
+      {/* Widgets, one row each, or two side by side for a pair */}
+      {stackRows(layout.order, pairs).map((row) => (row.length === 2
+        ? (
+          <div key={row.join("+")} className="grid gap-4 lg:grid-cols-2" data-widget-pair={row.join("+")}>
+            {row.map((id) => item(id, layout.order.indexOf(id), true))}
           </div>
-        );
-      })}
+        )
+        : item(row[0], layout.order.indexOf(row[0]), false)))}
 
       {/* Add widget — pull any panel from anywhere on the site */}
       {editing && (
-        <div className="rounded-lg border border-dashed border-border/60 p-3">
+        <div className="rounded-lg border border-dashed border-border/60 p-3" data-testid={`widgets-addbox-${tab}`}>
           {!addOpen ? (
             <button
               type="button"
               onClick={() => setAddOpen(true)}
               disabled={addable.length === 0}
               data-testid={`widgets-add-${tab}`}
-              className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md text-[11px] font-mono uppercase tracking-wider text-muted-foreground transition hover:text-foreground disabled:opacity-40"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md text-[12px] font-mono uppercase tracking-wider text-muted-foreground transition hover:text-foreground disabled:opacity-40 lg:min-h-[36px] lg:text-[13px]"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {addable.length === 0 ? "All widgets placed" : "Add widget from anywhere"}
             </button>
           ) : (
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Add a widget</span>
-                <button type="button" aria-label="Close" onClick={() => setAddOpen(false)} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
-                  <X className="h-3.5 w-3.5" />
+                <span className="text-[13px] text-muted-foreground">Add a widget</span>
+                <button type="button" aria-label="Close" onClick={() => setAddOpen(false)} className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground lg:h-8 lg:w-8">
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -186,11 +223,11 @@ export default function WidgetStack({ tab, defaults, lead }: { tab: string; defa
                     type="button"
                     onClick={() => add(id)}
                     data-testid={`widget-add-${id}`}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border/60 px-3 text-xs text-foreground/90 transition hover:border-emerald-500/50 hover:text-emerald-300"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border/60 px-3 text-[13px] text-foreground/90 transition hover:border-emerald-500/50 hover:text-emerald-300 lg:min-h-[36px]"
                   >
-                    <Plus className="h-3 w-3" />
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     {WIDGET_REGISTRY[id].title}
-                    <span className="text-[11px] font-mono uppercase text-muted-foreground">{WIDGET_REGISTRY[id].home}</span>
+                    <span className="text-[13px] text-muted-foreground">{WIDGET_REGISTRY[id].home}</span>
                   </button>
                 ))}
               </div>

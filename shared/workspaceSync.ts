@@ -7,7 +7,8 @@
 //   - how a fresh read of the server's boards merges with what is on screen: a board with a change still waiting to
 //     be saved keeps the local copy, every other board takes the server's, a board deleted here stays deleted, a
 //     board created here and not yet saved stays;
-//   - the 30-board limit counted on the larger of the two lists.
+//   - the 30-board limit counted on the larger of the two lists;
+//   - leaving the tab with a change still waiting sends it (leaveAction).
 import { MAX_BOARDS, type Board } from "./workspacePanels";
 
 export type SaveOutcome = "retry" | "final" | "conflict";
@@ -67,4 +68,12 @@ export function mergeRead(local: readonly Board[] | null, server: readonly Board
 /** One more board fits: counted on the larger of the boards on screen and the boards the server last said it holds. */
 export function canCreateBoard(localCount: number, serverCount: number | null): boolean {
   return Math.max(localCount, serverCount ?? 0) < MAX_BOARDS;
+}
+
+/**
+ * Leaving the Workspace tab (the board unmounts) with changes still waiting (`waiting`: boards changed or deleted and
+ * not yet saved): send them now rather than drop them with the 800 ms timer. The demo never sends.
+ */
+export function leaveAction(s: { demo: boolean; waiting: number }): "flush" | "none" {
+  return !s.demo && s.waiting > 0 ? "flush" : "none";
 }

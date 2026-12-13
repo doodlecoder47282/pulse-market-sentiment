@@ -31,11 +31,12 @@ import {
 } from "@shared/workspacePanels";
 import { REGISTRY } from "./registry";
 import { useBoards, type SaveState } from "./useBoards";
+import { ACTIVE_BOARD_KEY, takeRequestedBoard } from "./handoff";
 import { FlowActionsProvider, type BoardFlowActions } from "@/components/FlowRowMenu";
 import { requestContract, sameTicker, scrollWhenReady } from "@/lib/contractIntent";
 import { boardTickerOf } from "@shared/flowRowTicker";
 
-const ACTIVE_KEY = "batcave:workspace:board";
+const ACTIVE_KEY = ACTIVE_BOARD_KEY;
 const FIT_KEY = "batcave:workspace:fit";
 const readPref = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const writePref = (k: string, v: string) => { try { window.localStorage.setItem(k, v); } catch { /* per-device convenience only */ } };
@@ -93,7 +94,8 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
   const vp = useViewport();
   const cls: ScreenClass = classForWidth(vp.w);
   const cols = CLASS_COLS[cls];
-  const [activeId, setActiveId] = useState<string | null>(() => readPref(ACTIVE_KEY));
+  // A board asked for by another tab ("Add to a board" on a Customize card) opens first.
+  const [activeId, setActiveId] = useState<string | null>(() => takeRequestedBoard() ?? readPref(ACTIVE_KEY));
   const board = useMemo(() => boards?.find((b) => b.id === activeId) ?? boards?.[0] ?? null, [boards, activeId]);
   useEffect(() => { if (board && board.id !== activeId) setActiveId(board.id); }, [board, activeId]);
   const pick = (id: string) => { setActiveId(id); writePref(ACTIVE_KEY, id); };
