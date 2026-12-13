@@ -84,11 +84,6 @@ export function deskSectionIdFor(order: readonly string[], card: string): string
   return deskSection(key, order.slice(a, b + 1), order).id;
 }
 
-/** The first feed card drawn, in the tab's order: its block draws the feed's command bar (Window and Pivots). */
-export function deskFeedLead(order: readonly string[], drawn: { has(id: string): boolean }): string | null {
-  return order.find((c) => isDeskFeedCard(c) && drawn.has(c)) ?? null;
-}
-
 /** What each card holds, for the copied text when the card is hidden, collapsed or in a closed section. */
 export const DESK_AI_CARDS: Record<DeskCard, string> = {
   "desk-close": "Into the close (the magnet and the priced band)",

@@ -83,7 +83,7 @@ import StackNoticeLine from "@/components/StackNoticeLine";
 import { AiContextButton, useAiCard } from "@/components/AiContext";
 import { useStackReveal } from "@/lib/useStackReveal";
 import type { PanelProps } from "@/workspace/registry";
-import { DESK_CARDS, DESK_SECTIONS, DESK_SECTION_KEYS, deskAiCard, deskFeedAi, deskFeedLead, deskScopeWords, deskSection, deskSectionIdFor, isDeskFeedCard, type DeskCard, type DeskSectionKey } from "@/lib/deskStack";
+import { DESK_CARDS, DESK_SECTIONS, DESK_SECTION_KEYS, deskAiCard, deskFeedAi, deskScopeWords, deskSection, deskSectionIdFor, isDeskFeedCard, type DeskCard, type DeskSectionKey } from "@/lib/deskStack";
 import {
   DeskSectionCtx, DeskTabProvider, useDeskFeed, useDeskSection, useDeskTab,
   type GammaMap, type PivotBundle, type PivotSystem, type Playbook, type QuoteSeries, type Squeeze, type TradeDeskPayload,
@@ -102,8 +102,9 @@ type CardProps = Partial<PanelProps>;
  * under it in every mode, so opening Customize never draws a panel again; while customizing, or while one of its cards
  * is collapsed to its header, the body shows so those controls can be reached.
  * The charts section also draws the feed's command bar (Window, Pivots, the feed's read time and state) above its
- * cards, in the block that holds the first feed card drawn: the desk feed is observed only by the cards that are
- * mounted, so the board above never waits for it.
+ * cards while it is open and holds a feed card that is drawn: so a feed card is never drawn without the feed's state
+ * (loading, or why it cannot be read) above it, wherever the reader has moved it. The desk feed is observed only by
+ * what is mounted, so the board above never waits for it.
  */
 function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: readonly string[]; children: ReactNode }) {
   const tab = useDeskTab()!;
@@ -112,7 +113,6 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
   const drawnHere = ids.filter((x) => tab.drawn.has(x));
   const reach = tab.editing || drawnHere.length < ids.length;
   const feed = drawnHere.some(isDeskFeedCard);
-  const lead = deskFeedLead(tab.order, tab.drawn);
   const state = useMemo(() => ({ open: s.open, feed }), [s.open, feed]);
   if (drawnHere.length === 0) {
     return <DeskSectionCtx.Provider value={state}><div className={reach ? "space-y-6" : undefined} hidden={!reach}>{children}</div></DeskSectionCtx.Provider>;
@@ -122,7 +122,7 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
       <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach}>
         {group === "charts" ? (
           <div className="space-y-4">
-            {s.open && lead != null && ids.includes(lead) && <DeskFeedHead />}
+            {s.open && feed && <DeskFeedHead />}
             {children}
           </div>
         ) : children}

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  DESK_AI_CARDS, DESK_CARDS, DESK_FEED_CARDS, DESK_SECTIONS, DESK_SECTION_KEYS, deskAiCard, deskAiExpected, deskFeedAi, deskFeedLead, deskScopeWords, deskSection,
+  DESK_AI_CARDS, DESK_CARDS, DESK_FEED_CARDS, DESK_SECTIONS, DESK_SECTION_KEYS, deskAiCard, deskAiExpected, deskFeedAi, deskScopeWords, deskSection,
   deskSectionIdFor, deskSectionOf, isDeskFeedCard,
 } from "../../client/src/lib/deskStack.ts";
 import { MAX_CHAIN_TICKERS, MAX_PANELS, PANELS, PRESETS, STACK_KEYS, chainTickers, checkBoard, checkWidgetLayout, panelMeta, panelTicker, presetBoard } from "../../shared/workspacePanels.ts";
@@ -131,12 +131,9 @@ test("sections: the four More detail sections keep their ids and words, and a pa
   assert.equal(deskSectionIdFor(noLevels, "desk-odte-map"), "desk-map");
   assert.equal(deskSectionIdFor(ALL, "desk-board"), null);
   assert.equal(deskSectionIdFor(noLevels, "desk-chart-levels"), null, "not in the order");
-  // The feed's command bar is drawn by the block that holds the first feed card drawn.
+  // The feed's command bar is drawn by every open block that draws a feed card (order flow is not one).
   assert.deepEqual([...DESK_FEED_CARDS], ["desk-playbook", "desk-intraday", "desk-vix", "desk-gamma"]);
   assert.ok(isDeskFeedCard("desk-vix") && !isDeskFeedCard("order-flow") && !isDeskFeedCard("desk-board"));
-  assert.equal(deskFeedLead(split, new Set(split)), "desk-playbook");
-  assert.equal(deskFeedLead(split, new Set(["order-flow", "desk-vix", "desk-gamma"])), "desk-vix", "the playbook and the charts collapsed");
-  assert.equal(deskFeedLead(split, new Set(["order-flow", "desk-board"])), null, "no feed card drawn: no bar, and the feed is not asked");
   for (const s of Object.values(DESK_SECTIONS)) { for (const c of s.cards) assert.ok(ALL.includes(c)); assert.ok(!BANNED.test(s.label), s.label); }
 });
 
@@ -257,7 +254,8 @@ test("wiring: shared reads are in the data module under the keys they had, one p
   assert.doesNotMatch(d, /useQuery<TradeDeskPayload>/);
   assert.match(d, /const drawn = useMemo\(\(\) => layout\.order\.filter\(\(id\) => !layout\.collapsed\.includes\(id\)\), \[layout\]\);/);
   assert.match(d, /<DeskTabProvider whole order=\{layout\.order\} drawn=\{drawn\} editing=\{editing\}>\s*<WidgetStack tab="tradedesk" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-4"\s*lead=\{<AiContextButton testId="ai-context-copy-tradedesk" [^>]*\/>\}\s*head=\{<DeskHead \/>\} onEditingChange=\{onEditing\} \/>/);
-  assert.match(d, /\{s\.open && lead != null && ids\.includes\(lead\) && <DeskFeedHead \/>\}/, "the feed's bar is drawn (and the feed observed) only in an open section that draws a feed card");
+  assert.match(d, /const feed = drawnHere\.some\(isDeskFeedCard\);/);
+  assert.match(d, /\{s\.open && feed && <DeskFeedHead \/>\}/, "the feed's bar is drawn (and the feed observed) only in an open section that draws a feed card");
   assert.match(d, /if \(!data\) \{\s*if \(tab\.whole\) return null;/, "on the tab a feed card draws nothing until the feed has answered");
   assert.match(data, /const \[range, setRange\] = useState<DeskRange>\("1d"\);\s*const \[pivotSystem, setPivotSystem\] = useState<PivotSystem>\("classic"\);/);
   // Order flow: the plain panel on the tab (waiting with the feed's cards, as before), a card of its own elsewhere.
