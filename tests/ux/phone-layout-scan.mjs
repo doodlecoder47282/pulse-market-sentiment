@@ -2498,10 +2498,15 @@ async function wsWhole(p, fn, settleMs = 6000) {
   const vp = p.viewportSize();
   if (vp.width < 600) await wsPhoneCap(p, true);
   await p.evaluate(() => window.scrollTo(0, 0));
-  const h = await p.evaluate(() => document.documentElement.scrollHeight);
-  if (h > vp.height) { await p.setViewportSize({ width: vp.width, height: Math.min(h + 200, 14000) }); }
-  await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
-  await p.waitForTimeout(settleMs);
+  // Grown until the page stops growing: on the phone a panel takes its content's height once it mounts.
+  for (let k = 0; k < 4; k++) {
+    const h = await p.evaluate(() => document.documentElement.scrollHeight);
+    const cur = p.viewportSize().height;
+    if (h + 100 > cur) await p.setViewportSize({ width: vp.width, height: Math.min(h + 300, 14000) });
+    await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+    await p.waitForTimeout(k === 0 ? settleMs : 2500);
+    if ((await p.evaluate(() => document.documentElement.scrollHeight)) + 100 <= p.viewportSize().height) break;
+  }
   try { return await fn(); } finally { await p.setViewportSize(vp); await p.waitForTimeout(600); if (vp.width < 600) await wsPhoneCap(p, false); }
 }
 function wsMeasure(own) {
@@ -2573,7 +2578,8 @@ function wsMeasure(own) {
       if (!nodes.length || !vis(el)) continue;
       let abs = false;
       const clips = [];
-      for (let q = el; q && q !== s.parentElement; q = q.parentElement) { const cs = getComputedStyle(q); if (cs.position === "absolute" || cs.position === "fixed") abs = true; if (q !== el && (cs.overflowX !== "visible" || cs.overflowY !== "visible")) clips.push(q.getBoundingClientRect()); }
+      // Absolute, fixed and sticky layers (a pinned table header over the rows scrolled under it) are left out, as in Part B.
+      for (let q = el; q && q !== s.parentElement; q = q.parentElement) { const cs = getComputedStyle(q); if (cs.position === "absolute" || cs.position === "fixed" || cs.position === "sticky") abs = true; if (q !== el && (cs.overflowX !== "visible" || cs.overflowY !== "visible")) clips.push(q.getBoundingClientRect()); }
       if (abs) continue;
       const boxes = [];
       for (const x of nodes) {
@@ -2600,7 +2606,8 @@ function wsMeasure(own) {
       id: s.getAttribute("data-panel-id"), key: s.getAttribute("data-panel-key"), ticker: s.getAttribute("data-ticker"), pinned: s.getAttribute("data-pinned") === "1",
       x: d("x"), y: d("y"), w: d("w"), h: d("h"), minW, minH, pxW: Math.round(r.width), pxH: Math.round(r.height), minPxW: Math.round(minPxW), minPxH: Math.round(minPxH),
       top: r.top + scrollY, left: r.left, bottom: r.bottom + scrollY, right: r.right,
-      sizeOk: d("w") >= minW && d("h") >= minH && r.width >= minPxW - 1.5 && r.height >= minPxH - 1.5,
+      // On the phone a panel is as tall as its content (capped), so only its width is held to the grid there.
+      sizeOk: cols === 1 ? r.width >= gridW - 1.5 : d("w") >= minW && d("h") >= minH && r.width >= minPxW - 1.5 && r.height >= minPxH - 1.5,
       onScreen: s.getAttribute("data-on-screen") === "1", paused: !!s.querySelector('[data-testid="ws-panel-paused"]'),
       head: shownText(s.querySelector("header")), body: shownText(body), bodyOverflowX: body ? body.scrollWidth - body.clientWidth : 0,
       slot: !!s.querySelector('[data-testid="ws-slot"]'),
