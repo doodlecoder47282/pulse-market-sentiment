@@ -9,7 +9,8 @@
 // Every other check runs on every push whatever the diff: the type check, the full quant suite, the build,
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the word budgets
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4), the unusual-activity rows and the Models chart (Parts A and A2),
-// the Models opening re-read card (Part D), the Models Game plan, plan scorecard and paste box (Part E), and the chart levels.
+// the Models opening re-read card (Part D), the Alerts sheet (Part E), the Models Game plan, plan scorecard and paste box
+// (Part F), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
 // relative paths, static and dynamic imports):
@@ -246,8 +247,10 @@ export function shardsFor(tabs) {
     { shard: "phone-models", kind: "demo", scan_parts: "A3" },
     // Part D (the Models opening re-read card: the sample reply and each state's fixed example, eleven page loads).
     { shard: "phone-models-reread", kind: "demo", scan_parts: "D" },
-    // Part E (the Models Game plan on every view and state, the plan scorecard and the paste box, sixteen page loads).
-    { shard: "phone-models-plan", kind: "demo", scan_parts: "E" },
+    // Part E (the Alerts sheet from the bell: word budget per card, layout, the push row's not-set-up state and the picker).
+    { shard: "phone-alerts", kind: "demo", scan_parts: "E" },
+    // Part F (the Models Game plan on every view and state, the plan scorecard and the paste box, sixteen page loads).
+    { shard: "phone-models-plan", kind: "demo", scan_parts: "F" },
   ];
   if (tabs.length) {
     s.push({ shard: "phone-sweep", kind: "demo", scan_parts: "B", scan_tabs: t });
@@ -274,7 +277,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const include = shardsFor(plan.tabs);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Models Game plan and plan scorecard (Part E), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,

@@ -530,14 +530,14 @@ test("timing test: a planted Monday low passes, a plain walk does not, and the l
 
 // ── CI wiring ───────────────────────────────────────────────────────────────
 
-test("CI: the Game plan has its own phone-scan part (E) and shard, and the workflow checks every line ran", () => {
+test("CI: the Game plan has its own phone-scan part (F) and shard, and the workflow checks every line ran", () => {
   const scan = readFileSync("tests/ux/phone-layout-scan.mjs", "utf8");
-  assert.match(scan, /const KNOWN_PARTS = \[[^\]]*"E"[^\]]*\];/);
-  assert.match(scan, /if \(PARTS\.has\("E"\)\)/);
+  assert.match(scan, /const KNOWN_PARTS = \[[^\]]*"F"[^\]]*\];/);
+  assert.match(scan, /if \(PARTS\.has\("F"\)\) for \(const c of PLAN_CASES\)/);
   const plan = readFileSync(".github/ci/tab-plan.mjs", "utf8");
-  assert.match(plan, /shard: "phone-models-plan", kind: "demo", scan_parts: "E"/);
+  assert.match(plan, /shard: "phone-models-plan", kind: "demo", scan_parts: "F"/);
   const wf = readFileSync(".github/workflows/quant-fixes.yml", "utf8");
-  assert.match(wf, /case ",\$SCAN_PARTS," in \*,E,\*\)/);
+  assert.match(wf, /case ",\$SCAN_PARTS," in \*,F,\*\)\n\s+# The Models Game plan/);
   assert.match(wf, /models game plan at 390px/);
   assert.match(wf, /models plan scorecard at 390px/);
   assert.match(wf, /models outside plan paste at 390px/);

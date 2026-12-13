@@ -9,6 +9,7 @@ import { registerTradeBriefAiRoutes } from "./tradeBriefAi";
 import { openEvidenceLedger, type EvidenceLedger } from "./evidenceLedger";
 import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
 import { registerInsiderRoutes } from "./insiderRoute";
+import { registerLevelAlertRoutes } from "./levelAlertRoutes";
 import { spyProjectionRoute } from "./spyProjection";
 import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
@@ -346,6 +347,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Insider filings (SEC Form 4) for the Chart tab: the one source outside Schwab the owner approved for equities
   // (2026-12-12, insider filings only). No request to SEC without SEC_USER_AGENT.
   registerInsiderRoutes(app);
+  // Level alerts with iPhone push (owner, 2026-12-12): the Alerts sheet's rules, alerts sent and held back, device
+  // tokens and a test push; the loop that watches the Signals card's levels in the session. Behind the /api gate.
+  registerLevelAlertRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──
   app.get("/api/layout/:tab", (req, res) => {
     try {
