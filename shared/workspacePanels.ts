@@ -81,6 +81,10 @@ const MIN_PX: Record<string, number> = {
   "models-week-dayodds": 200, "models-week-days": 260,
   // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
   // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
+  // The Heatseeker tab's cards: the header's price, level tiles and totals; the heatmap's header row and eight strikes;
+  // a ladder's first bands; the profile's 300 px chart with its title and Details; the zones' first row; the path's read
+  // and chart.
+  "heat-header": 300, "heat-grid": 360, "heat-bands": 200, "heat-profile": 440, "heat-sticky": 300, "odte-forward": 360,
   "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
 };
 
@@ -135,6 +139,16 @@ export const PANELS: readonly PanelMeta[] = [
   P("models-week-expiries", "This week's expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for each day"),
   P("models-week-dayodds", "Low and high day odds", "market", false, [3, 5], [4, 6], 8, 35, ["models"], "Models", "which weekday held past weeks' low and high, with n"),
   P("models-week-days", "Day by day", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, walls"),
+  // The Heatseeker tab's cards (HMDI-3 part 4): split from the one Heatseeker view, with Depth · Skew · Flow and the
+  // tracker above (keys unchanged). On the tab they follow its ticker and expiry picks; on a board the map cards show
+  // the board ticker's nearest expiry ("board") and each reads that ticker's option chain (chain: true), two on one
+  // ticker through one request. The path to the close is built by the server for the S&P 500 index only ("market").
+  P("heat-header", "Map header", "board", true, [4, 6], [6, 8], 9, 68, ["heatseeker"], "Heatseeker", "the price, three levels and four net totals"),
+  P("heat-grid", "Greek heatmap", "board", true, [6, 8], [12, 12], 14, 66, ["heatseeker"], "Heatseeker", "GEX, DEX, Vanna and Charm for every strike"),
+  P("heat-bands", "Level bands", "board", true, [4, 5], [6, 8], 9, 35, ["heatseeker"], "Heatseeker", "weighted centres of gamma, volume and open interest"),
+  P("heat-profile", "Greek profile", "board", true, [6, 9], [12, 10], 11, 30, ["heatseeker"], "Heatseeker", "exposure curves across strikes"),
+  P("heat-sticky", "Sticky zones", "board", true, [4, 6], [12, 8], 10, 30, ["heatseeker"], "Heatseeker", "the five strikes with the highest scores"),
+  P("odte-forward", "Path to the close", "market", false, [6, 8], [12, 12], 14, 45, ["heatseeker"], "Heatseeker", "the 0DTE range to the close, S&P 500"),
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),

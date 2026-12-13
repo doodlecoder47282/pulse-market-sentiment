@@ -47,6 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTickers, type TabKey } from "@/components/TickerContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import WidgetStack from "@/components/WidgetStack";
+import HeatAiProvider from "@/components/heatseeker/HeatAiProvider";
 import FlowTidePanel from "@/components/panels/FlowTidePanel";
 import LiveQuoteStrip from "@/components/LiveQuoteStrip";
 import ShortcutsModal from "@/components/ShortcutsModal";
@@ -95,12 +96,6 @@ function SectionOpenNote({ id, title, order }: { id: string; title: string; orde
   return null;
 }
 
-// Heatseeker cards whose panels mount only when their section is open: named in the copied AI text when not read.
-const HEAT_AI_EXPECTED = [
-  { id: "odte-forward", title: "Path to the close (0DTE Wiener map)", why: "its section was closed, so its data was not read on this screen" },
-  { id: "heat-depth-skew-flow", title: "Depth · Skew · Flow", why: "its section was closed, so its data was not read on this screen" },
-  { id: "heat-tracker", title: "Live 0DTE tracker", why: "its section was closed, so its data was not read on this screen" },
-];
 // Regime (straight alpha): cards that can be off the screen (a widget hidden in Customize, a read not back yet) and the
 // closed sections, whose panels are not mounted: the copied text says so instead of leaving them out silently.
 const REGIME_AI_EXPECTED = [
@@ -112,7 +107,6 @@ const REGIME_AI_EXPECTED = [
 ];
 const GexChart = lazy(() => import("@/components/GexChart"));
 const Heatseeker = lazy(() => import("@/components/Heatseeker"));
-const OdteForward = lazy(() => import("@/components/OdteForward"));
 const CanaryStrip = lazy(() => import("@/components/CanaryStrip"));
 const BreadthCard = lazy(() => import("@/components/BreadthCard"));
 const MLProjectionPanel = lazy(() => import("@/components/MLProjectionPanel"));
@@ -799,24 +793,18 @@ export default function Dashboard() {
           <TabsContent value="heatseeker" className="space-y-6">
             {/* Straight alpha (owner, 2026-12-08): each card shows its read; its explanations are in its Details, and
                 the tab's "Copy for AI" button (in the Heatseeker header row) copies every card's full context. */}
-            <AiContextProvider tab="Heatseeker" expected={HEAT_AI_EXPECTED}>
+            <HeatAiProvider>
             <Suspense fallback={null}><TabHeadline tab="heatseeker" /></Suspense>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="0DTE option-chain data" />
-            {/* The strike map first (2026-11-30: this tab ran 2,487 to 2,817 words over 7.7 to 11.5 screens). The
-                path-to-the-close chart sits one tap below; the Signals links that promise it open it. */}
+            {/* The strike map first (2026-11-30: this tab ran 2,487 to 2,817 words over 7.7 to 11.5 screens). Every
+                section is a card in the tab's Customize stack (HMDI-3 part 4); the path-to-the-close chart is its last
+                card, one tap below, and the Signals links that promise it open it. */}
             <ErrorBoundary label="Heatseeker">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <Heatseeker />
+                <Heatseeker onCustomizingChange={setWsArranging} />
               </Suspense>
             </ErrorBoundary>
-            <QuickDetails id="heat-forward" startClosed label="path to the close">
-              <ErrorBoundary compact label="OdteForward">
-                <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                  <OdteForward />
-                </Suspense>
-              </ErrorBoundary>
-            </QuickDetails>
-            </AiContextProvider>
+            </HeatAiProvider>
           </TabsContent>
 
           {/* ── Trade Desk tab (lazy) ── */}

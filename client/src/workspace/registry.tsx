@@ -2,7 +2,7 @@
 //
 // The one panel registry (docs/HMDI_FRAMEWORK.md section 5.3). Each entry is the shared contract
 // (shared/workspacePanels.ts: key, title, ticker mode, sizes per screen class, priority, tabs) plus a lazy component
-// taking { ticker, instanceId, size }. The Signals, Regime, Outlook, Chart and Models "Customize" stacks (WidgetStack) and the
+// taking { ticker, instanceId, size }. The Signals, Regime, Outlook, Chart, Models and Heatseeker "Customize" stacks (WidgetStack) and the
 // Workspace boards both draw from here; there is no second registry.
 //
 // Components are the ones already on main, taking the ticker as a prop where they read one, and the HMDI-2 panels
@@ -44,8 +44,6 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "thermal-heatmap": panel(() => import("@/components/ThermalHeatmap")),
   "order-flow": panel(() => import("@/components/OfiHistogram"), () => ({ glass: true })),
   "regime-panel": panel(() => import("@/components/RegimePanel")),
-  "depth-skew-flow": panel(() => import("@/components/DepthSkewFlow")),
-  "odte-tracker": panel(() => import("@/components/LiveOdteTracker")),
   "ml-accuracy": panel(() => import("@/components/models/MLAccuracyCard")),
   // The Outlook tab's cards (HMDI-3): each brings the tab's shared reads when drawn off the tab.
   "outlook-header": panel(() => import("@/components/outlook/OutlookCards"), () => ({}), "OutlookHeaderCard"),
@@ -78,6 +76,17 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "models-week-expiries": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekExpiriesCard"),
   "models-week-dayodds": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekDayOddsCard"),
   "models-week-days": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekDaysCard"),
+  // The Heatseeker tab's cards (HMDI-3 part 4): on the tab they follow its ticker and expiry picks; on a board each map
+  // card reads the board ticker's nearest expiry under the tab's own query key, so two on one ticker share one poll
+  // (heatseeker/heatData.tsx). Depth · Skew · Flow, the tracker and the path are the panels they always were off the tab.
+  "heat-header": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatHeaderCard"),
+  "heat-grid": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatGridCard"),
+  "heat-bands": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatBandsCard"),
+  "depth-skew-flow": panel(() => import("@/components/heatseeker/HeatLiveCards"), () => ({}), "HeatDsfCard"),
+  "odte-tracker": panel(() => import("@/components/heatseeker/HeatLiveCards"), () => ({}), "HeatTrackerCard"),
+  "heat-profile": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatProfileCard"),
+  "heat-sticky": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatStickyCard"),
+  "odte-forward": panel(() => import("@/components/heatseeker/HeatLiveCards"), () => ({}), "HeatForwardCard"),
   "price-chart": panel(() => import("./panels/PriceChartPanel"), (p) => ({ ...p })),
   "gex-heatmap": panel(() => import("@/components/TickerHeatmapCard"), sym),
   "greek-map": panel(() => import("@/components/Heatseeker"), (p) => ({ symbol: p.ticker ?? "$SPX", embedded: true })),
