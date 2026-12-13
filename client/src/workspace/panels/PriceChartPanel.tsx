@@ -17,8 +17,8 @@ export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps
   const symbol = ticker ?? "SPY";
   const { ohlcQuery, gammaQuery, ohlc, gamma, gammaSupported } = useChartData(symbol, "1D", "5m");
   // The chart takes the panel's height less the price line above it and the chart's own footer and the Details line
-  // below it (about 120 px together); in 20 px steps so a resize does not rebuild it each pixel.
-  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - 120) / 20) * 20);
+  // below it (about 100 px together); in 20 px steps so a resize does not rebuild it each pixel.
+  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - 100) / 20) * 20);
   const candles = ohlc?.candles ?? [];
   const lastBar = candles[candles.length - 1]?.t ?? null;
   const readMs = ohlc?.dataAsOfMs ?? (ohlc?.asOf ? ohlc.asOf * (ohlc.asOf < 1e12 ? 1000 : 1) : null);
@@ -47,7 +47,9 @@ export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps
         ) : state === "no_data" ? (
           <p className="p-2 text-[13px] text-muted-foreground">No candles for {symbol} in this window.</p>
         ) : (
-          <LightweightCandlestick candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume />
+          // Keyed by its height: the chart library builds a new chart when the height changes, and the new one must be
+          // given the candles again (Fit height drew empty charts before this).
+          <LightweightCandlestick key={chartH} candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume />
         )}
       </div>
       <CardDetails

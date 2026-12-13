@@ -440,17 +440,17 @@ test("the Chart tab after the merge with Active Flow: the candles and levels com
 
 test("readable heights: every panel's minimum and default size is at least its readable px at the normal row height", () => {
   for (const p of PANELS) {
-    assert.ok(p.minPx >= 120 && p.minPx <= 400, p.key);
+    assert.ok(p.minPx >= 120 && p.minPx <= 480, p.key);
     for (const c of ["tablet", "desktop", "wide"] as const) {
       assert.ok(rectPx(p.min[c].h, ROW_PX, GAP_PX) >= p.minPx, `${p.key} ${c} min`);
       assert.ok(rectPx(p.def[c].h, ROW_PX, GAP_PX) >= p.minPx, `${p.key} ${c} default`);
     }
   }
-  for (const [k, px] of [["price-chart", 260], ["gex-heatmap", 300], ["greek-map", 320], ["options-flow", 280]] as const) assert.equal(panelMeta(k)!.minPx, px, k);
+  for (const [k, px] of [["price-chart", 300], ["gex-heatmap", 440], ["greek-map", 320], ["options-flow", 280]] as const) assert.equal(panelMeta(k)!.minPx, px, k);
 });
 
 test("Fit to screen height never squeezes a panel under its readable px; a board that cannot fit says so", () => {
-  // GEX Sniper at 1920 x 1080: 589 px under the header. The charts (9 rows, 260 px) need rows of 24 px.
+  // GEX Sniper at 1920 x 1080: 589 px under the header. The heat maps (9 rows, 440 px) need rows of 44 px.
   const g = presetBoard("gex-sniper")!;
   const items = boardLayout(g, "wide").map((it) => ({ ...it, minPx: panelMeta(g.panels.find((p) => p.id === it.id)!.key)!.minPx }));
   const f = fitRows(items, 589);

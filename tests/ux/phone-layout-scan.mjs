@@ -2898,8 +2898,15 @@ if (PARTS.has("W")) for (const vp of [{ width: 1920, height: 1080 }, { width: 14
         return { fit: r.getAttribute("data-fit"), taller: r.getAttribute("data-fit-taller") === "1", chip: !!document.querySelector('[data-testid="ws-fit-taller"]'), row: Number(r.getAttribute("data-row-px")), bottom: Math.round(g.bottom), vh: innerHeight, panels, overflowX: document.documentElement.scrollWidth - innerWidth };
       });
       const short = f.panels.filter((x) => x.h < x.min - 1);
-      const ok = f.fit === "1" && short.length === 0 && f.overflowX <= 0 && f.chip === f.taller && (f.taller ? f.bottom > f.vh - 26 : f.bottom <= f.vh + 2);
-      console.log(`${ok ? "PASS" : "FAIL"} workspace fit height ${key} at ${vp.width}x${vp.height}: rows ${f.row} px, board bottom ${f.bottom} px in a ${f.vh} px window, ${f.taller ? "taller than the screen (chip shown " + f.chip + ")" : "fits"}; panels under their readable height ${short.length}${short.length ? ` (${short.map((x) => `${x.key} ${x.h}/${x.min}`).join(", ")})` : ""}; tallest minimum ${Math.max(...f.panels.map((x) => x.min))} px`);
+      // The charts are drawn in Fit mode, not empty strips (review of #368): lit pixels in the first chart's area.
+      let lit = null;
+      if (key === "gex-sniper") {
+        await p.waitForTimeout(2500);
+        const png = await p.locator('[data-panel-id="gs-1"] .bc-chart').first().screenshot({ timeout: 10000 }).catch(() => null);
+        lit = png ? litShare(png, 0, 10000, 60).share : 0;
+      }
+      const ok = (lit == null || lit >= 0.01) && f.fit === "1" && short.length === 0 && f.overflowX <= 0 && f.chip === f.taller && (f.taller ? f.bottom > f.vh - 26 : f.bottom <= f.vh + 2);
+      console.log(`${ok ? "PASS" : "FAIL"} workspace fit height ${key} at ${vp.width}x${vp.height}: rows ${f.row} px, board bottom ${f.bottom} px in a ${f.vh} px window, ${f.taller ? "taller than the screen (chip shown " + f.chip + ")" : "fits"}; panels under their readable height ${short.length}${short.length ? ` (${short.map((x) => `${x.key} ${x.h}/${x.min}`).join(", ")})` : ""}; tallest minimum ${Math.max(...f.panels.map((x) => x.min))} px${lit == null ? "" : `; SPX chart drawn (lit share ${lit.toFixed(3)})`}`);
       if (!ok) failed = true;
       if (key === "gex-sniper") {
         await p.setViewportSize({ width: vp.width, height: Math.max(vp.height, f.bottom + 60) });

@@ -61,7 +61,7 @@ const P = (key: string, title: string, ticker: TickerMode, chain: boolean, minD:
 
 /** Readable minimum heights in px, header included (review of #368: at Fit height the charts were empty strips). */
 const MIN_PX: Record<string, number> = {
-  "price-chart": 260, "gex-heatmap": 300, "greek-map": 320, "options-flow": 280, "ticker-flow": 280, "whale-flow": 280,
+  "price-chart": 300, "gex-heatmap": 440, "greek-map": 320, "options-flow": 280, "ticker-flow": 280, "whale-flow": 280,
   "pc-flow": 280, "flow-alerts": 240, "off-exchange": 220, "game-plan": 280, mag7: 200, "thermal-heatmap": 300,
   "regime-panel": 320, "order-flow": 240, "depth-skew-flow": 240, "odte-tracker": 240, "tracked-signals": 240,
   "ml-accuracy": 220, canary: 140, "net-premium": 140, "flow-tide": 140, "contract-chart": 140, watchlist: 140,
@@ -73,7 +73,7 @@ export const PANELS: readonly PanelMeta[] = [
   P("whale-flow", "Whale Flow", "market", false, [4, 6], [8, 12], 14, 60, ["signals"], "Signals", "largest option trades, tracked"),
   P("tracked-signals", "Tracked Signals", "market", false, [4, 6], [6, 10], 12, 40, ["signals"], "Signals", "signals followed to their close"),
   P("pc-flow", "Put/Call Flow", "market", false, [7, 6], [8, 12], 14, 50, ["signals"], "Signals", "SPY, QQQ and IWM call and put volume"),
-  P("mag7", "Mag 7 Basket", "market", false, [12, 5], [12, 7], 10, 55, ["chart"], "Chart", "the seven largest names, one line each"),
+  P("mag7", "Mag 7 Basket", "market", false, [12, 5], [12, 5], 10, 55, ["chart"], "Chart", "the seven largest names, one line each"),
   P("canary", "Canary Strip", "market", false, [4, 3], [12, 4], 6, 30, ["regime"], "Regime", "early-warning groups"),
   P("thermal-heatmap", "Thermal Gamma Map", "market", false, [6, 8], [6, 12], 14, 30, ["regime"], "Regime", "calls and puts per strike and expiry"),
   P("order-flow", "Order Flow", "market", false, [4, 6], [6, 8], 10, 25, ["regime"], "Regime", "signed volume through the day"),
@@ -83,7 +83,7 @@ export const PANELS: readonly PanelMeta[] = [
   P("ml-accuracy", "ML Scorecard", "market", false, [4, 5], [6, 8], 10, 20, ["models"], "Models", "the model's graded record"),
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
-  P("gex-heatmap", "GEX heat map", "board", true, [3, 6], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
+  P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
   P("greek-map", "0DTE Greek map", "board", true, [6, 8], [12, 14], 16, 70, [], "Heatseeker", "strikes by Greeks for one expiry"),
   P("game-plan", "Game plan, 0DTE", "market", false, [4, 6], [5, 9], 12, 95, [], "Models", "the S&P 500 plan for today"),
   P("options-flow", "Options flow", "board", true, [8, 6], [8, 12], 14, 80, [], "Chart", "unusual contracts, sortable"),
@@ -297,18 +297,18 @@ export const PRESETS: readonly Preset[] = [
     // largest first, with Flow Tide in the eighth place.
     key: "mag7-premium", name: "Mag 7 premium", ticker: "SPY",
     panels: [
-      { key: "mag7", desktop: [0, 0, 12, 7], phone: 0 },
-      { key: "pc-flow", desktop: [0, 7, 12, 10], phone: 1 },
-      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 17 + Math.floor(i / 4) * 6, 3, 6], phone: 2 + i })),
-      { key: "flow-tide", desktop: [9, 23, 3, 6], phone: 9 },
+      { key: "mag7", desktop: [0, 0, 12, 5], phone: 0 },
+      { key: "pc-flow", desktop: [0, 5, 12, 10], phone: 1 },
+      ...MAG7_BY_CAP.map((t, i): PresetPanel => ({ key: "net-premium", pin: t, desktop: [(i % 4) * 3, 15 + Math.floor(i / 4) * 6, 3, 6], phone: 2 + i })),
+      { key: "flow-tide", desktop: [9, 21, 3, 6], phone: 9 },
     ],
     compact: {
       until: "net-premium",
       panels: [
-        { key: "mag7", desktop: [0, 0, 12, 7], phone: 0 },
-        { key: "pc-flow", desktop: [0, 7, 8, 12], phone: 1 },
-        { key: "mag7-net-premium", desktop: [8, 7, 4, 6], phone: 2 },
-        { key: "flow-tide", desktop: [8, 13, 4, 6], phone: 3 },
+        { key: "mag7", desktop: [0, 0, 12, 5], phone: 0 },
+        { key: "pc-flow", desktop: [0, 5, 8, 12], phone: 1 },
+        { key: "mag7-net-premium", desktop: [8, 5, 4, 6], phone: 2 },
+        { key: "flow-tide", desktop: [8, 11, 4, 6], phone: 3 },
       ],
     },
   },

@@ -39,7 +39,8 @@ export default function PanelSlot({ ticker, instanceId, slotKey }: PanelProps & 
   const lines = [plan.shows, plan.data, "Nothing is read or drawn until the panel arrives, so there is no number here to mistake for a zero."];
   useAiCard({ id: `${slotKey}-slot`, title, read: `${title}: ${head.charAt(0).toLowerCase()}${head.slice(1)}${ticker ? ` (set for ${ticker})` : ""}`, states: ["not built yet"], details: lines });
   return (
-    <div className="flex flex-col gap-2 p-3" data-testid="ws-slot" data-slot={slotKey} data-state="none" data-card={`${instanceId}-slot`}>
+    // Phone: as tall as its words. From 600 px the slot fills its grid cell, the words centred in it.
+    <div className="flex flex-col gap-2 p-3 sm:h-full sm:justify-center" data-testid="ws-slot" data-slot={slotKey} data-state="none" data-card={`${instanceId}-slot`}>
       <p className="text-[14px] font-medium text-foreground lg:text-[15px]">{head}</p>
       <p className="text-[13px] text-muted-foreground">{m?.blurb ?? ""}{ticker ? ` · ${ticker}` : ""}</p>
       <CardDetails id={`${instanceId}-slot-details`} lines={lines} />
