@@ -42,3 +42,19 @@ export function invalidSymbolsOf(data: unknown): string[] {
   const list = (data as any)?.errors?.invalidSymbols;
   return Array.isArray(list) ? list.filter((s) => typeof s === "string") : [];
 }
+
+/**
+ * The dated contract a root future resolved to (/ESZ26 for /ES), read from the quotes answer: the key the entry
+ * was found under, else the entry's own symbol, else the active-contract field Schwab puts on a futures entry.
+ * Each candidate counts only when it is the root plus one month code. Null when the answer names no dated
+ * contract (it is keyed by the root alone); nothing is worked out from the calendar.
+ */
+export function futuresContractKey(root: string, key: string, entry: unknown): string | null {
+  if (!isFutureRoot(root)) return null;
+  const e = entry as any;
+  const candidates = [key, e?.symbol, e?.quote?.futureActiveSymbol, e?.reference?.futureActiveSymbol];
+  for (const c of candidates) {
+    if (typeof c === "string" && c !== root && isContractOf(root, c)) return c;
+  }
+  return null;
+}
