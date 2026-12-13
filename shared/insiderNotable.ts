@@ -424,17 +424,22 @@ export interface LabelBox { key: string; x: number; y: number; w: number; h: num
 
 /**
  * Lay labels out without overlaps and inside the pane (never over the price axis): each label goes right of its
- * marker, else left of it; when that box hits a placed label it steps away from the bar (up for S above the bar,
- * down for P below it) a label height at a time, up to `maxSteps`; a label with no free spot is dropped.
+ * marker, else left of it; when that box hits a placed label or a marker it steps away from the bar (up for S above
+ * the bar, down for P below it) a label height at a time, up to `maxSteps`; a label with no free spot is dropped.
  * Pure (the chart measures text and gives the sizes); the page lists the dropped ones in the card's Details.
  */
-export function layoutLabels(items: Array<{ key: string; x: number; y: number; r: number; w: number; h: number; up: boolean }>, pane: { width: number; height: number }, maxSteps = 4, gap = 2): { placed: LabelBox[]; dropped: string[] } {
+export function layoutLabels(
+  items: Array<{ key: string; x: number; y: number; r: number; w: number; h: number; up: boolean }>,
+  pane: { width: number; height: number },
+  opts: { maxSteps?: number; gap?: number; obstacles?: Array<{ x: number; y: number; r: number }> } = {},
+): { placed: LabelBox[]; dropped: string[] } {
+  const maxSteps = opts.maxSteps ?? 4, gap = opts.gap ?? 2;
   const placed: LabelBox[] = [];
   const dropped: string[] = [];
   const hit = (a: LabelBox, b: LabelBox) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
   const fits = (b: LabelBox) => b.x >= 0 && b.y >= 0 && b.x + b.w <= pane.width && b.y + b.h <= pane.height;
-  // The markers themselves are kept clear too.
-  const dots: LabelBox[] = items.map((it) => ({ key: `dot:${it.key}`, x: it.x - it.r, y: it.y - it.r, w: 2 * it.r, h: 2 * it.r }));
+  // Every marker is kept clear too (the labelled ones and the plain ones).
+  const dots: LabelBox[] = [...items, ...(opts.obstacles ?? [])].map((it, i) => ({ key: `dot:${i}`, x: it.x - it.r, y: it.y - it.r, w: 2 * it.r, h: 2 * it.r }));
   for (const it of [...items].sort((a, b) => a.x - b.x)) {
     let done: LabelBox | null = null;
     for (let step = 0; step <= maxSteps && !done; step++) {
