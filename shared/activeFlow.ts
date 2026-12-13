@@ -530,7 +530,9 @@ export function spreadOiText(r: SpreadRow): string {
 /** The header line under the ticker: "Dec 13, 2026 · 1:34 AM ET · 7 alerts". */
 export function headerLine(r: ActiveFlowResponse): string {
   const n = r.whales.alerts.length;
-  return `${fullDate(etDate(r.readAtMs))} · ${etTimeLabel(r.readAtMs)} · ${n} alert${n === 1 ? "" : "s"}`;
+  // A failed or skipped read is never shown as a count of zero.
+  const count = r.whales.state === "not_read" || r.whales.state === "not_scanned" ? "alerts not read" : `${n} alert${n === 1 ? "" : "s"}`;
+  return `${fullDate(etDate(r.readAtMs))} · ${etTimeLabel(r.readAtMs)} · ${count}`;
 }
 
 /** The whale block's state as one short chip (and the empty-state sentence). */

@@ -253,6 +253,8 @@ test("each sample state renders its own block states; none is never folded into 
   assert.match(whaleStateLine(sampleActiveFlow("NVDA", "none", NOW)).text!, /^No whales on NVDA in the last 7 days\.$/);
   assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_read", NOW)).text!, /^Whale alerts not read: /);
   assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_scanned", NOW)).text!, /^Not read: NVDA is not on the whale scan list\.$/);
+  assert.match(headerLine(sampleActiveFlow("NVDA", "none", NOW)), / · 0 alerts$/, "a real empty is a count of zero");
+  for (const st of ["not_read", "not_scanned"] as const) assert.match(headerLine(sampleActiveFlow("NVDA", st, NOW)), / · alerts not read$/, `${st} is never a count of zero`);
   assert.match(spreadStateLine(sampleActiveFlow("NVDA", "none", NOW))!, /^None inferred from /);
   assert.match(spreadStateLine(sampleActiveFlow("NVDA", "not_read", NOW))!, /^Not read: /);
 });
