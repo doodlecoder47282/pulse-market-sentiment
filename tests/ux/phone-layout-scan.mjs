@@ -1747,6 +1747,18 @@ function reactCommitHook() {
       if (window.__commitOn) window.__commits.push({ t, walk: performance.now() - t, comps, hosts, counts, names });
     },
   };
+  // DOM changes by card: nodes added or removed and attributes or text changed.
+  window.__mut = {};
+  const cardOf = (n) => { const el = n && (n.nodeType === 1 ? n : n.parentElement); const c = el && el.closest && el.closest("[data-card]"); return c ? c.getAttribute("data-card") : "other"; };
+  const start = () => new MutationObserver((list) => {
+    if (!window.__commitOn) return;
+    for (const m of list) {
+      const k = cardOf(m.target), e = window.__mut[k] || (window.__mut[k] = { added: 0, removed: 0, attrs: 0, text: 0 });
+      if (m.type === "childList") { e.added += m.addedNodes.length; e.removed += m.removedNodes.length; }
+      else if (m.type === "attributes") e.attrs++; else e.text++;
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+  if (document.documentElement) start(); else document.addEventListener("DOMContentLoaded", start);
 }
 
 async function heatPerfContext(offsetMs, { hook = false, open = false } = {}) {
@@ -1802,17 +1814,17 @@ const cdpMetrics = async (cdp) => Object.fromEntries(((await cdp.send("Performan
 // Long tasks, CDP main-thread times and polls over `ms` on the open tab.
 async function heatWindow(p, cdp, polls, ms) {
   const m0 = await cdpMetrics(cdp);
-  await p.evaluate(() => { window.__lt = []; if ("__commitOn" in window) { window.__commits = []; window.__commitOn = true; } });
+  await p.evaluate(() => { window.__lt = []; if ("__commitOn" in window) { window.__commits = []; window.__mut = {}; window.__commitOn = true; } });
   polls.on = true; polls.heat = 0; polls.tracker = 0; polls.api = 0;
   await p.waitForTimeout(ms);
   polls.on = false;
-  const r = await p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: (window.__commits || []).slice(), rows: { grid: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, tracker: document.querySelectorAll('[data-testid^="row-odte-"]').length }, nodes: document.getElementsByTagName("*").length }; });
+  const r = await p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: (window.__commits || []).slice(), mut: window.__mut || null, rows: { grid: document.querySelectorAll('[data-testid^="row-heatmap-"]').length, tracker: document.querySelectorAll('[data-testid^="row-odte-"]').length }, nodes: document.getElementsByTagName("*").length }; });
   const m1 = await cdpMetrics(cdp);
   const d = (k) => Math.round(((m1[k] ?? 0) - (m0[k] ?? 0)) * 1000);
   const lt = r.lt.map(([s, dd]) => dd);
   return {
     longTaskMs: Math.round(lt.reduce((a, x) => a + x, 0)), longTasks: lt.length, maxTaskMs: Math.round(Math.max(0, ...lt)),
-    lt: r.lt, commits: r.commits, rows: r.rows, nodes: r.nodes,
+    lt: r.lt, commits: r.commits, mut: r.mut, rows: r.rows, nodes: r.nodes,
     polls: { heat: polls.heat, tracker: polls.tracker, api: polls.api },
     cdp: { taskMs: d("TaskDuration"), scriptMs: d("ScriptDuration"), layoutMs: d("LayoutDuration"), styleMs: d("RecalcStyleDuration"), layouts: Math.round((m1.LayoutCount ?? 0) - (m0.LayoutCount ?? 0)), styles: Math.round((m1.RecalcStyleCount ?? 0) - (m0.RecalcStyleCount ?? 0)) },
   };
@@ -1933,6 +1945,8 @@ if (PARTS.has("E")) try {
     console.log(`  by card: ${rr.byCard}`);
     console.log(`  by component: ${rr.byName}`);
     console.log(`  long-task ms by card: ${heatAttribute(hw)} (of ${hw.longTaskMs} ms)`);
+    console.log(`  DOM changes per heatseeker poll by card (added/removed/attributes/text): ${Object.entries(hw.mut || {}).sort((a, c) => (c[1].added + c[1].removed + c[1].attrs + c[1].text) - (a[1].added + a[1].removed + a[1].attrs + a[1].text)).slice(0, 10).map(([k, v]) => { const n = Math.max(1, hw.polls.heat); return `${k} ${Math.round(v.added / n)}/${Math.round(v.removed / n)}/${Math.round(v.attrs / n)}/${Math.round(v.text / n)}`; }).join(", ")}`);
+    console.log(`  hook page: ${heatLine(hw)}`);
     heatPerfOut.renders = rr;
     await closeCtx(h.ctx);
   }

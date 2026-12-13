@@ -106,7 +106,12 @@ function fmtDollars(n: number): string {
 }
 
 // ─── Main component ─────────────────────────────────────────────────────────
-export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; expiry?: string | null } = {}) {
+export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
+  symbol?: string;
+  expiry?: string | null;
+  /** The parent's own query on this same key polls it (Heatseeker): read its answers instead of polling again. */
+  parentPolls?: boolean;
+} = {}) {
   const [mode, setMode] = useState<Mode>("depth");
 
   // Follow the parent's ticker/expiry when given (same query key shape as
@@ -120,7 +125,10 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
       const r = await apiRequest("GET", `/api/heatseeker${qs.toString() ? `?${qs.toString()}` : ""}`);
       return r.json();
     },
-    refetchInterval: livePoll(5_000),
+    // Inside Heatseeker the tab's own query on this same key already polls every 5 s in the session (parentPolls);
+    // a second timer here fetched the map again between its polls, so the tab drew every map twice as often. Then it
+    // reads that query's answers. Otherwise (the Regime widget, or a key the tab does not poll) it polls itself.
+    refetchInterval: symbol && parentPolls ? false : livePoll(5_000),
     staleTime: 4_000,
   });
 
@@ -480,12 +488,14 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
                   name="Put OI"
                   fill="hsl(350 82% 60%)"
                   stackId="a"
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="callOI"
                   name="Call OI"
                   fill="hsl(142 76% 45%)"
                   stackId="a"
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -549,6 +559,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
                   strokeWidth={2}
                   dot={false}
                   connectNulls
+                  isAnimationActive={false}
                 />
                 <Line
                   type="monotone"
@@ -558,6 +569,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
                   strokeWidth={2}
                   dot={false}
                   connectNulls
+                  isAnimationActive={false}
                 />
                 <Line
                   type="monotone"
@@ -568,6 +580,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
                   strokeDasharray="4 3"
                   dot={false}
                   connectNulls
+                  isAnimationActive={false}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -650,6 +663,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
                     fill="hsl(142 76% 45%)"
                     stackId="a"
                     maxBarSize={32}
+                    isAnimationActive={false}
                   />
                   <Bar
                     dataKey="sellNotionalNeg"
@@ -657,6 +671,7 @@ export default function DepthSkewFlow({ symbol, expiry }: { symbol?: string; exp
                     fill="hsl(350 82% 60%)"
                     stackId="a"
                     maxBarSize={32}
+                    isAnimationActive={false}
                   />
                 </BarChart>
               </ResponsiveContainer>

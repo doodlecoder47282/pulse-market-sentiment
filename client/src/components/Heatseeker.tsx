@@ -37,7 +37,7 @@ import LivenessBadge, { useLiveness } from "@/components/LivenessBadge";
 import DataAgeChip, { dataAgeChipText } from "@/components/DataAgeChip";
 import GammaBasisStamp, { oiReason } from "@/components/GammaBasisStamp";
 import Killbox from "@/components/Killbox";
-import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import {
   ComposedChart,
   Line,
@@ -710,6 +710,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
   const pivotBands = data.pivotBands ?? [];
   // The live 0DTE tracker covers $SPX's nearest expiry only (ATM ±20 strikes).
   const isNearestExpiry = (data.nearestLiveExpiry ?? data.availableExpiries?.[0]?.date ?? expiry) === expiry;
+  const dsfExpiry = isNearestExpiry ? null : expiry;
 
   // Dead-chain guard: overnight (or feed-down) the fresh 0DTE expiry has zero
   // OI and zero volume everywhere, so every exposure and sticky score is 0.
@@ -720,6 +721,14 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
 
   // Drill-down selection: which strike + which side are we viewing as a contract chart?
   const [selected, setSelected] = useState<{ strike: number; side: "call" | "put" } | null>(null);
+  // A row tap toggles: the same row again closes the drill-down, another row opens it on its default side (above
+  // the price the call, below it the put). One function for every row, so a memoized row keeps its props.
+  const pickRow = useCallback((strike: number, side: "call" | "put") => {
+    setSelected((cur) => (cur && cur.strike === strike ? null : { strike, side }));
+  }, []);
+  // The session date for the GEX cells' "since first view" baselines: read once per draw, not once per cell (each
+  // read builds a New York date formatter; 4 to 8 ms a poll over the grid on a phone).
+  const dayKey = sessionDateKey();
 
   // Hide strikes with zero session volume by default — keeps the heatmap focused
   // on strikes that actually traded today. Toggle lets user bring them back.
@@ -1096,58 +1105,26 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                 <div className="text-center">Charm</div>
                 <div className="text-right">OI · Vol</div>
               </div>
-              {rows.map((s) => {
-                const isSpotRow = s.strike === atmStrike;
-                const lockedHit = visibleLevels.find((l) => Math.abs(l.value - s.strike) < 2.5);
-                const isSelectedRow = selected != null && selected.strike === s.strike;
-                // Default drill-down side: above spot → call, below spot → put
-                const defaultSide: "call" | "put" = s.strike >= spot ? "call" : "put";
-                const handleRowClick = () => {
-                  // Toggle: click same row again to close. Otherwise open with the default side.
-                  if (selected && selected.strike === s.strike) setSelected(null);
-                  else setSelected({ strike: s.strike, side: defaultSide });
-                };
-                return (
-                  <div
-                    key={s.strike}
-                    onClick={handleRowClick}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleRowClick(); } }}
-                    data-testid={`row-heatmap-${s.strike}`}
-                    data-spot-row={isSpotRow ? "1" : undefined}
-                    className={`grid cursor-pointer grid-cols-[92px_repeat(4,1fr)_96px] gap-px border-b border-border/30 py-1 transition-colors hover:bg-sky-500/10 ${
-                      isSelectedRow ? "bg-sky-500/15 ring-1 ring-sky-500/40" : isSpotRow ? "bg-primary/10 ring-1 ring-primary/30" : ""
-                    }`}
-                  >
-                    <div className="sticky left-0 z-20 flex items-center gap-1.5 bg-card pr-1 font-mono text-sm tabular-nums">
-                      <span className={isSpotRow ? "font-bold text-primary" : ""}>{fmtStrike(s.strike)}</span>
-                      {lockedHit && (
-                        <span
-                          className={`rounded-sm px-1 text-[11px] font-semibold ${
-                            lockedHit.kind === "upside"
-                              ? "bg-emerald-500/20 text-emerald-400"
-                              : lockedHit.kind === "downside"
-                                ? "bg-rose-500/20 text-rose-400"
-                                : lockedHit.kind === "vomma"
-                                  ? "bg-violet-500/20 text-violet-400"
-                                  : "bg-amber-500/20 text-amber-400"
-                          }`}
-                        >
-                          {lockedHit.label}
-                        </span>
-                      )}
-                    </div>
-                    <GexCell callGex={s.callGex} putGex={s.putGex} max={maxAbsGex} symbol={symbol} strike={s.strike} expiry={expiry} />
-                    {s.netDex != null ? <HeatCell value={s.netDex} max={maxAbsDex} /> : <div className="flex items-center justify-center font-mono text-[11px] text-muted-foreground" title="no usable delta at this strike">—</div>}
-                    <HeatCell value={s.netVanna} max={maxAbsVanna} />
-                    <HeatCell value={s.netCharm} max={maxAbsCharm} />
-                    <div className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {fmtM(s.totalOI)} · {fmtM(s.totalVol)}
-                    </div>
-                  </div>
-                );
-              })}
+              {/* One memoized row per strike (HeatRow): a poll that leaves a strike's figures, the column scales and its
+                  marks as they were does not draw that row again (react-query keeps unchanged rows the same objects). */}
+              {rows.map((s) => (
+                <HeatRow
+                  key={s.strike}
+                  s={s}
+                  isSpotRow={s.strike === atmStrike}
+                  lockedHit={visibleLevels.find((l) => Math.abs(l.value - s.strike) < 2.5) ?? null}
+                  isSelectedRow={selected != null && selected.strike === s.strike}
+                  defaultSide={s.strike >= spot ? "call" : "put"}
+                  maxAbsGex={maxAbsGex}
+                  maxAbsDex={maxAbsDex}
+                  maxAbsVanna={maxAbsVanna}
+                  maxAbsCharm={maxAbsCharm}
+                  symbol={symbol}
+                  expiry={expiry}
+                  dayKey={dayKey}
+                  onPick={pickRow}
+                />
+              ))}
             </div>
           </div>
           <CardDetails id="heat-grid" lines={gridDetails} className="mt-3" />
@@ -1243,7 +1220,8 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
 
       <QuickDetails id="heat-live" startClosed label="depth, skew, flow and the tracker">
         {/* ── Depth · Skew · Flow — 3 synchronized real-time views ─────── */}
-        <DepthSkewFlow symbol={symbol} expiry={isNearestExpiry ? null : expiry} />
+        {/* Same query key as the tab's own map query when the expiry asked for is the one shown: then only the tab polls it. */}
+        <DepthSkewFlow symbol={symbol} expiry={dsfExpiry} parentPolls={dsfExpiry === (data.requestedExpiry ?? null)} />
 
         {/* ── Live 0DTE tracker ───────── */}
         <LiveOdteTracker />
@@ -1330,6 +1308,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   name="GEX"
                   fill="rgba(16,185,129,0.5)"
                   radius={[2, 2, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Line
                   yAxisId="right"
@@ -1339,6 +1318,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   stroke="#38bdf8"
                   strokeWidth={2}
                   dot={false}
+                  isAnimationActive={false}
                 />
                 <Line
                   yAxisId="right"
@@ -1348,6 +1328,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   stroke="#c084fc"
                   strokeWidth={2}
                   dot={false}
+                  isAnimationActive={false}
                 />
                 <Line
                   yAxisId="right"
@@ -1357,6 +1338,7 @@ function HeatseekerView({ data }: { data: HeatseekerData }) {
                   stroke="#fbbf24"
                   strokeWidth={2}
                   dot={false}
+                  isAnimationActive={false}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -1442,6 +1424,58 @@ function LevelTile({ tone, value, tag, testId, children }: { tone: "emerald" | "
   );
 }
 
+type LockedLevel = { value: number; label: string; kind: "upside" | "downside" | "pin" | "vomma" };
+// One strike's row of the Greek heatmap. Memoized: every prop is a value or an object react-query keeps the same
+// while it is unchanged (the strike, the saved level), so a draw that changes nothing for this strike skips it.
+const HeatRow = memo(function HeatRow({
+  s, isSpotRow, lockedHit, isSelectedRow, defaultSide, maxAbsGex, maxAbsDex, maxAbsVanna, maxAbsCharm, symbol, expiry, dayKey, onPick,
+}: {
+  s: Strike; isSpotRow: boolean; lockedHit: LockedLevel | null; isSelectedRow: boolean; defaultSide: "call" | "put";
+  maxAbsGex: number; maxAbsDex: number; maxAbsVanna: number; maxAbsCharm: number;
+  symbol: string; expiry: string; dayKey: string; onPick: (strike: number, side: "call" | "put") => void;
+}) {
+  const handleRowClick = () => onPick(s.strike, defaultSide);
+  return (
+    <div
+      onClick={handleRowClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleRowClick(); } }}
+      data-testid={`row-heatmap-${s.strike}`}
+      data-spot-row={isSpotRow ? "1" : undefined}
+      className={`grid cursor-pointer grid-cols-[92px_repeat(4,1fr)_96px] gap-px border-b border-border/30 py-1 transition-colors hover:bg-sky-500/10 ${
+        isSelectedRow ? "bg-sky-500/15 ring-1 ring-sky-500/40" : isSpotRow ? "bg-primary/10 ring-1 ring-primary/30" : ""
+      }`}
+    >
+      <div className="sticky left-0 z-20 flex items-center gap-1.5 bg-card pr-1 font-mono text-sm tabular-nums">
+        <span className={isSpotRow ? "font-bold text-primary" : ""}>{fmtStrike(s.strike)}</span>
+        {lockedHit && (
+          <span
+            className={`rounded-sm px-1 text-[11px] font-semibold ${
+              lockedHit.kind === "upside"
+                ? "bg-emerald-500/20 text-emerald-400"
+                : lockedHit.kind === "downside"
+                  ? "bg-rose-500/20 text-rose-400"
+                  : lockedHit.kind === "vomma"
+                    ? "bg-violet-500/20 text-violet-400"
+                    : "bg-amber-500/20 text-amber-400"
+            }`}
+          >
+            {lockedHit.label}
+          </span>
+        )}
+      </div>
+      <GexCell callGex={s.callGex} putGex={s.putGex} max={maxAbsGex} symbol={symbol} strike={s.strike} expiry={expiry} dayKey={dayKey} />
+      {s.netDex != null ? <HeatCell value={s.netDex} max={maxAbsDex} /> : <div className="flex items-center justify-center font-mono text-[11px] text-muted-foreground" title="no usable delta at this strike">—</div>}
+      <HeatCell value={s.netVanna} max={maxAbsVanna} />
+      <HeatCell value={s.netCharm} max={maxAbsCharm} />
+      <div className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+        {fmtM(s.totalOI)} · {fmtM(s.totalVol)}
+      </div>
+    </div>
+  );
+});
+
 function HeatCell({ value, max }: { value: number; max: number }) {
   const bg = cellColor(value, max);
   return (
@@ -1475,8 +1509,8 @@ function sessionDateKey(): string {
 /** First net GEX this browser saw for (session date, symbol, expiry, strike), with
  *  when it saw it. Per expiry: the same strike on two expiries is two books. The
  *  anchor is "since first view", not the open, unless the app was open at 09:30. */
-export function getOrSeedBaseline(symbol: string, strike: number, currentNet: number, expiry: string | null | undefined, nowMs: number = Date.now()): { net: number; atMs: number } {
-  const k = `${sessionDateKey()}|${symbol}|${expiry ?? "nearest"}|${strike}`;
+export function getOrSeedBaseline(symbol: string, strike: number, currentNet: number, expiry: string | null | undefined, nowMs: number = Date.now(), dayKey: string = sessionDateKey()): { net: number; atMs: number } {
+  const k = `${dayKey}|${symbol}|${expiry ?? "nearest"}|${strike}`;
   const existing = gexBaselines.get(k);
   if (existing) return existing;
   if (gexBaselines.size >= BASELINE_MAX) gexBaselines.delete(gexBaselines.keys().next().value as string);
@@ -1489,7 +1523,7 @@ export function getOrSeedBaseline(symbol: string, strike: number, currentNet: nu
 // put GEX (red) right of center, both scaled to the global max absolute GEX.
 // Net value printed in the middle so the numeric readout stays glanceable.
 // Delta arrow on the right shows session change (TIER A #4).
-function GexCell({ callGex, putGex, max, symbol, strike, expiry }: { callGex: number; putGex: number; max: number; symbol?: string; strike?: number; expiry?: string | null }) {
+function GexCell({ callGex, putGex, max, symbol, strike, expiry, dayKey }: { callGex: number; putGex: number; max: number; symbol?: string; strike?: number; expiry?: string | null; dayKey?: string }) {
   const net = callGex - putGex;
   const callPct = max > 0 ? Math.min((callGex / max) * 100, 100) : 0;
   const putPct = max > 0 ? Math.min((putGex / max) * 100, 100) : 0;
@@ -1498,7 +1532,7 @@ function GexCell({ callGex, putGex, max, symbol, strike, expiry }: { callGex: nu
   // Session baseline (only when we have symbol + strike context)
   let arrow: { dir: "up" | "down" | "flat"; pct: number; since: string } | null = null;
   if (symbol && strike != null) {
-    const base = getOrSeedBaseline(symbol, strike, net, expiry);
+    const base = getOrSeedBaseline(symbol, strike, net, expiry, Date.now(), dayKey ?? sessionDateKey());
     const baseline = base.net;
     const since = etTimeLabel(base.atMs);
     const delta = net - baseline;

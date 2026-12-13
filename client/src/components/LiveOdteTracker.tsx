@@ -19,7 +19,7 @@ import { etTimeLabel } from "@shared/etTime";
 import CardDetails from "@/components/CardDetails";
 import { useAiCard } from "@/components/AiContext";
 import { edgeInfoLines } from "@/components/EdgeInfo";
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -126,15 +126,9 @@ function clsBadge(c: Classification, dv: number) {
   return <Badge variant="outline" className="h-5 text-[11px] opacity-60">flat</Badge>;
 }
 
-/** Inline sparkline of recent volume deltas from the contract's event history */
-function VolSpark({ contractKey, events, snapAt }: {
-  contractKey: string;
-  events: TickEvent[];
-  snapAt: number;
-}) {
-  // Pull events for this contract within the last 15 minutes
-  const cutoff = snapAt - 15 * 60_000;
-  const ev = events.filter(e => e.contractKey === contractKey && e.ts >= cutoff);
+/** Inline sparkline of recent volume deltas from the contract's event history: its own events of the last 15 minutes
+ *  (sparkEvents), the newest 24 drawn, each bar scaled to the largest of them all. */
+const VolSpark = memo(function VolSpark({ ev }: { ev: TickEvent[] }) {
   if (ev.length === 0) {
     return <div className="h-6 w-20 rounded bg-muted/30" />;
   }
@@ -151,7 +145,88 @@ function VolSpark({ contractKey, events, snapAt }: {
       })}
     </div>
   );
+});
+
+const NO_EVENTS: TickEvent[] = [];
+/**
+ * Each contract's events in the 15 minutes before the snapshot, in the order the snapshot holds them (what each row's
+ * sparkline drew when it filtered the whole list itself, once per row per poll). A contract whose list is the same as
+ * on the last poll gets the same array back, so its row and sparkline are not drawn again.
+ */
+function useSparkEvents(events: TickEvent[], snapAt: number): (key: string) => TickEvent[] {
+  const prev = useRef<Map<string, TickEvent[]>>(new Map());
+  return useMemo(() => {
+    const cutoff = snapAt - 15 * 60_000;
+    const next = new Map<string, TickEvent[]>();
+    for (const e of events) {
+      if (e.ts < cutoff) continue;
+      const a = next.get(e.contractKey);
+      if (a) a.push(e); else next.set(e.contractKey, [e]);
+    }
+    for (const [k, a] of next) {
+      const old = prev.current.get(k);
+      if (old && old.length === a.length && old.every((e, i) => e === a[i] || (e.ts === a[i].ts && e.kind === a[i].kind && e.volume === a[i].volume))) next.set(k, old);
+    }
+    prev.current = next;
+    return (key: string) => next.get(key) ?? NO_EVENTS;
+  }, [events, snapAt]);
 }
+
+/** One contract's row of the tracker table. Memoized: see LiveTrackerView. */
+const TrackerRow = memo(function TrackerRow({
+  r, minNotional, isAlreadyTracked, isSelected, armPending, sparkEvents, onSelect, onArm,
+}: {
+  r: ContractRow; minNotional: number; isAlreadyTracked: boolean; isSelected: boolean; armPending: boolean;
+  sparkEvents: TickEvent[]; onSelect: (k: string | null) => void; onArm: (key: string, minNotional: number) => void;
+}) {
+  const isBuy = r.classification === "buy" && r.notional >= minNotional;
+  return (
+    <tr
+      onClick={() => onSelect(isSelected ? null : r.key)}
+      className={`cursor-pointer border-b border-muted/20 font-mono hover:bg-muted/30 ${
+        isSelected ? "bg-sky-500/15 ring-1 ring-sky-500/40" :
+        isBuy ? "bg-emerald-500/5" : r.classification === "sell" && r.deltaVol > 0 ? "bg-rose-500/5" : ""
+      }`}
+      data-testid={`row-odte-${r.key}`}
+    >
+      <td className="py-1 pr-2 font-semibold tabular-nums">{r.strike.toFixed(0)}</td>
+      <td className="py-1 pr-2">
+        <span className={r.side === "call" ? "text-emerald-400" : "text-rose-400"}>
+          {r.side === "call" ? "C" : "P"}
+        </span>
+      </td>
+      <td className="py-1 pr-2 text-right tabular-nums">{r.bid?.toFixed(2) ?? "—"}</td>
+      <td className="py-1 pr-2 text-right tabular-nums">{r.ask?.toFixed(2) ?? "—"}</td>
+      <td className="py-1 pr-2 text-right tabular-nums font-semibold">{r.last?.toFixed(2) ?? "—"}</td>
+      <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.volume.toLocaleString()}</td>
+      <td className={`py-1 pr-2 text-right tabular-nums ${r.deltaVol > 0 ? "text-foreground" : "text-muted-foreground"}`}>
+        {r.deltaVol > 0 ? `+${r.deltaVol}` : "—"}
+      </td>
+      <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.openInterest.toLocaleString()}</td>
+      <td className={`py-1 pr-2 text-right tabular-nums ${r.notional >= minNotional ? "text-orange-400 font-semibold" : ""}`}>
+        {r.notional > 0 ? fmtMoney(r.notional) : "—"}
+      </td>
+      <td className="py-1 pr-2 text-center">{clsBadge(r.classification, r.deltaVol)}</td>
+      <td className="py-1 pr-2">
+        <div className="flex justify-center">
+          <VolSpark ev={sparkEvents} />
+        </div>
+      </td>
+      <td className="py-1 pr-2 text-center">
+        <Button
+          size="sm"
+          variant={isAlreadyTracked ? "outline" : isBuy ? "default" : "ghost"}
+          disabled={isAlreadyTracked || armPending || r.last == null}
+          className="h-6 px-2 text-[11px]"
+          onClick={(e) => { e.stopPropagation(); onArm(r.key, minNotional); }}
+          data-testid={`button-arm-${r.key}`}
+        >
+          {isAlreadyTracked ? "tracked" : isBuy ? <><Flame className="mr-1 h-3 w-3" />arm</> : "arm"}
+        </Button>
+      </td>
+    </tr>
+  );
+});
 
 export default function LiveOdteTracker() {
   const [sizeMultiple, setSizeMultiple] = useState<number>(5);
@@ -193,6 +268,14 @@ export default function LiveOdteTracker() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/odte-tracker"] }),
   });
+
+  // Stable handlers for the memoized rows (the mutations' own functions, read when called).
+  const armRef = useRef(armMut.mutate);
+  armRef.current = armMut.mutate;
+  const disarmRef = useRef(disarmMut.mutate);
+  disarmRef.current = disarmMut.mutate;
+  const onArm = useCallback((key: string, minNotional: number) => armRef.current({ contractKey: key, minNotional }), []);
+  const onDisarm = useCallback((id: string) => disarmRef.current(id), []);
 
   // The tracker's states that draw no table register here, so the tab's "Copy for AI" text says what the card
   // showed (idle outside the session, not loaded, collapsed) rather than calling it unread. The full view
@@ -244,8 +327,8 @@ export default function LiveOdteTracker() {
     setSideFilter={setSideFilter}
     selectedKey={selectedKey}
     setSelectedKey={setSelectedKey}
-    onArm={(key, minNotional) => armMut.mutate({ contractKey: key, minNotional })}
-    onDisarm={(id) => disarmMut.mutate(id)}
+    onArm={onArm}
+    onDisarm={onDisarm}
     armPending={armMut.isPending}
     onCollapse={() => setCollapsed(true)}
   />;
@@ -361,6 +444,8 @@ function LiveTrackerView({
   );
 
   const activeTracked = data.tracked.filter(t => t.status === "active");
+  const trackedKeys = useMemo(() => new Set(data.tracked.filter(t => t.status === "active").map(t => t.contractKey)), [data.tracked]);
+  const sparkFor = useSparkEvents(data.events, data.asOf);
   const exitedTracked = data.tracked.filter(t => t.status === "exited").slice(-5);
 
   const tickTime = etTimeLabel(data.asOf);
@@ -544,58 +629,21 @@ function LiveTrackerView({
               </tr>
             </thead>
             <tbody>
-              {shown.map(r => {
-                const isBuy = r.classification === "buy" && r.notional >= minNotional;
-                const isAlreadyTracked = data.tracked.some(t => t.contractKey === r.key && t.status === "active");
-                const isSelected = r.key === selectedKey;
-                return (
-                  <tr
-                    key={r.key}
-                    onClick={() => setSelectedKey(isSelected ? null : r.key)}
-                    className={`cursor-pointer border-b border-muted/20 font-mono hover:bg-muted/30 ${
-                      isSelected ? "bg-sky-500/15 ring-1 ring-sky-500/40" :
-                      isBuy ? "bg-emerald-500/5" : r.classification === "sell" && r.deltaVol > 0 ? "bg-rose-500/5" : ""
-                    }`}
-                    data-testid={`row-odte-${r.key}`}
-                  >
-                    <td className="py-1 pr-2 font-semibold tabular-nums">{r.strike.toFixed(0)}</td>
-                    <td className="py-1 pr-2">
-                      <span className={r.side === "call" ? "text-emerald-400" : "text-rose-400"}>
-                        {r.side === "call" ? "C" : "P"}
-                      </span>
-                    </td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{r.bid?.toFixed(2) ?? "—"}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{r.ask?.toFixed(2) ?? "—"}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums font-semibold">{r.last?.toFixed(2) ?? "—"}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.volume.toLocaleString()}</td>
-                    <td className={`py-1 pr-2 text-right tabular-nums ${r.deltaVol > 0 ? "text-foreground" : "text-muted-foreground"}`}>
-                      {r.deltaVol > 0 ? `+${r.deltaVol}` : "—"}
-                    </td>
-                    <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.openInterest.toLocaleString()}</td>
-                    <td className={`py-1 pr-2 text-right tabular-nums ${r.notional >= minNotional ? "text-orange-400 font-semibold" : ""}`}>
-                      {r.notional > 0 ? fmtMoney(r.notional) : "—"}
-                    </td>
-                    <td className="py-1 pr-2 text-center">{clsBadge(r.classification, r.deltaVol)}</td>
-                    <td className="py-1 pr-2">
-                      <div className="flex justify-center">
-                        <VolSpark contractKey={r.key} events={data.events} snapAt={data.asOf} />
-                      </div>
-                    </td>
-                    <td className="py-1 pr-2 text-center">
-                      <Button
-                        size="sm"
-                        variant={isAlreadyTracked ? "outline" : isBuy ? "default" : "ghost"}
-                        disabled={isAlreadyTracked || armPending || r.last == null}
-                        className="h-6 px-2 text-[11px]"
-                        onClick={(e) => { e.stopPropagation(); onArm(r.key, minNotional); }}
-                        data-testid={`button-arm-${r.key}`}
-                      >
-                        {isAlreadyTracked ? "tracked" : isBuy ? <><Flame className="mr-1 h-3 w-3" />arm</> : "arm"}
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {/* One memoized row per contract (TrackerRow): a poll that leaves a contract as it was (react-query keeps
+                  it the same object), with the same flag size, selection and sparkline, does not draw it again. */}
+              {shown.map(r => (
+                <TrackerRow
+                  key={r.key}
+                  r={r}
+                  minNotional={minNotional}
+                  isAlreadyTracked={trackedKeys.has(r.key)}
+                  isSelected={r.key === selectedKey}
+                  armPending={armPending}
+                  sparkEvents={sparkFor(r.key)}
+                  onSelect={setSelectedKey}
+                  onArm={onArm}
+                />
+              ))}
             </tbody>
           </table>
         </div>
