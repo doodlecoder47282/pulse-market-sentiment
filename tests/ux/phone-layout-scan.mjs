@@ -4547,8 +4547,18 @@ async function w3Open(vp, url, setup = null) {
     const flow = document.querySelector('[data-testid="active-flow"]'), ins = document.querySelector('[data-card="chart-insiders"]');
     return !!document.querySelector('[data-testid="lightweight-SPY"]') && !!flow && flow.getAttribute("data-state") !== "loading" && !!ins && ins.getAttribute("data-state") !== "loading" && !!document.querySelector('[data-testid="panel-desk-contract-contract-chart"]') && !!document.querySelector('[data-testid="panel-desk-premium-net-premium"]');
   }, null, { timeout: 45000 }).catch(() => {});
+  // The panels under the desk past "loading", then the sections' sizes still for two reads in a row (the base build's
+  // Net premium and Contract chart were measured mid-load once: 232 and 287 px against 501 and 920 px a run before).
+  await p.waitForFunction(() => ['[data-testid="panel-desk-premium-net-premium"]', '[data-testid="panel-desk-contract-contract-chart"]'].every((s) => { const el = document.querySelector(s); return !!el && el.getAttribute("data-state") !== "loading"; }), null, { timeout: 30000 }).catch(() => {});
   await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(2500);
+  let prev = "";
+  for (let k = 0; k < 12; k++) {
+    const cur = JSON.stringify((await p.evaluate(w3Measure, W3_ANCHORS).catch(() => ({ boxes: {} }))).boxes);
+    if (cur === prev) break;
+    prev = cur;
+    await p.waitForTimeout(1000);
+  }
   return { ctx, p };
 }
 // Runs in the page: each section's box in page coordinates.
@@ -4940,8 +4950,9 @@ if (PARTS.has("W3")) {
       desk: document.querySelectorAll('[data-testid="panel-desk-premium-net-premium"]').length,
       copied: document.querySelector('[data-testid="ai-context-copy-net-premium"]')?.getAttribute("data-ai-copied") || "",
     }));
-    const ok3 = off.own && off.desk === 0 && /Tab: Outlook\./.test(off.copied);
-    console.log(`${ok3 ? "PASS" : "FAIL"} ${label3}: Net premium on Outlook's stack drawn as its own panel ${off.own} (the Chart tab's desk-premium card ${off.desk}), Copy for AI names the tab ${/Tab: Outlook\./.test(off.copied) ? "Outlook" : JSON.stringify(off.copied.slice(0, 120))}`);
+    const tabLine = (off.copied.match(/Tab: [^.]*\./) || [""])[0];
+    const ok3 = off.own && off.desk === 0 && tabLine === "Tab: Outlook.";
+    console.log(`${ok3 ? "PASS" : "FAIL"} ${label3}: Net premium on Outlook's stack drawn as its own panel ${off.own} (the Chart tab's desk-premium card ${off.desk}), its Copy for AI says "${tabLine || `none in ${off.copied.length} characters`}"`);
     if (!ok3) failed = true;
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
