@@ -1,0 +1,94 @@
+<?xml version="1.0"?>
+<ownershipDocument>
+
+  <schemaVersion>X0508</schemaVersion>
+
+  <documentType>4</documentType>
+
+  <periodOfReport>2026-09-11</periodOfReport>
+
+  <notSubjectToSection16>0</notSubjectToSection16>
+
+  <issuer>
+    <issuerCik>9999999999</issuerCik>
+    <issuerName>Sample Issuer Corp</issuerName>
+    <issuerTradingSymbol>SMPL</issuerTradingSymbol>
+  </issuer>
+
+  <reportingOwner>
+    <reportingOwnerId>
+      <rptOwnerCik>9999900004</rptOwnerCik>
+      <rptOwnerName>Halvorsen Mia</rptOwnerName>
+    </reportingOwnerId>
+    <reportingOwnerAddress>
+      <rptOwnerStreet1>C/O SAMPLE ISSUER CORP</rptOwnerStreet1>
+      <rptOwnerStreet2>100 EXAMPLE WAY</rptOwnerStreet2>
+      <rptOwnerCity>SPRINGFIELD</rptOwnerCity>
+      <rptOwnerState>XX</rptOwnerState>
+      <rptOwnerZipCode>00000</rptOwnerZipCode>
+      <rptOwnerStateDescription></rptOwnerStateDescription>
+    </reportingOwnerAddress>
+    <reportingOwnerRelationship>
+      <isDirector>1</isDirector>
+      <isOfficer>0</isOfficer>
+      <isTenPercentOwner>0</isTenPercentOwner>
+      <isOther>0</isOther>
+    </reportingOwnerRelationship>
+  </reportingOwner>
+
+  <aff10b5One>0</aff10b5One>
+
+  <nonDerivativeTable>
+    <nonDerivativeTransaction>
+      <securityTitle><value>Common Stock</value></securityTitle>
+      <transactionDate><value>2026-09-11</value></transactionDate>
+      <transactionCoding>
+        <transactionFormType>4</transactionFormType>
+        <transactionCode>P</transactionCode>
+        <equitySwapInvolved>0</equitySwapInvolved>
+      </transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>1000</value></transactionShares>
+        <transactionPricePerShare><value>131.9</value></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts>
+        <sharesOwnedFollowingTransaction><value>9000</value></sharesOwnedFollowingTransaction>
+      </postTransactionAmounts>
+      <ownershipNature>
+        <directOrIndirectOwnership><value>D</value></directOrIndirectOwnership>
+      </ownershipNature>
+    </nonDerivativeTransaction>
+    <nonDerivativeTransaction>
+      <securityTitle><value>Common Stock</value></securityTitle>
+      <transactionDate><value>2026-09-11</value></transactionDate>
+      <transactionCoding>
+        <transactionFormType>4</transactionFormType>
+        <transactionCode>P</transactionCode>
+        <equitySwapInvolved>0</equitySwapInvolved>
+      </transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>2000</value></transactionShares>
+        <transactionPricePerShare><value>131.75</value></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts>
+        <sharesOwnedFollowingTransaction><value>2000</value></sharesOwnedFollowingTransaction>
+      </postTransactionAmounts>
+      <ownershipNature>
+        <directOrIndirectOwnership><value>I</value></directOrIndirectOwnership>
+          <natureOfOwnership><value>By spouse</value></natureOfOwnership>
+      </ownershipNature>
+    </nonDerivativeTransaction>
+  </nonDerivativeTable>
+
+  <derivativeTable/>
+
+
+  <remarks></remarks>
+
+  <ownerSignature>
+    <signatureName>/s/ Attorney-in-fact for Halvorsen Mia</signatureName>
+    <signatureDate>2026-09-15</signatureDate>
+  </ownerSignature>
+</ownershipDocument>

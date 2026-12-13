@@ -1,0 +1,12 @@
+{
+ "0": {
+  "cik_str": 9999999999,
+  "ticker": "SMPL",
+  "title": "Sample Issuer Corp"
+ },
+ "1": {
+  "cik_str": 9999999998,
+  "ticker": "SMPLF",
+  "title": "Sample Index Fund Trust"
+ }
+}

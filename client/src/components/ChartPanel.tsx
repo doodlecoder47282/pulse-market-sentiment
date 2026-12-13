@@ -29,6 +29,9 @@ import { useAlphaNewsMarkers, AlphaNewsPanel, AlphaNewsToggle } from "./AlphaNew
 import TickerOutlookCard from "./TickerOutlookCard";
 import QuickDetails from "./QuickDetails";
 import DataStateChip from "./DataStateChip";
+import InsiderFilingsCard, { useInsiderFilings } from "./InsiderFilingsCard";
+import { AiContextButton, AiContextProvider } from "./AiContext";
+import { insiderMarkers } from "@shared/insiders";
 
 import { livePoll } from "@/lib/pollInterval";
 type Timeframe = "1D" | "5D" | "1M" | "3M" | "1Y" | "5Y";
@@ -105,6 +108,10 @@ export default function ChartPanel() {
   const alphaNews = useAlphaNewsMarkers(activeChart, showAlphaNews && viewMode === "price" && engine !== "tv");
   // Clear selection when ticker changes — events are ticker-scoped.
   useEffect(() => { setSelectedAlphaId(null); }, [activeChart]);
+  // Insider filings (SEC Form 4): one read shared by the card and the chart's markers (same query key).
+  const [insiderMonths, setInsiderMonths] = useState<12 | 24>(12);
+  const insiderQ = useInsiderFilings(activeChart, insiderMonths);
+  const insiderMarks = useMemo(() => insiderMarkers(insiderQ.data?.trades ?? []), [insiderQ.data]);
   // Track whether the user has manually picked a view this session.
   // If not, we auto-flip to "flow" when gamma is unsupported and the ticker
   // has flagged unusual contracts (B). Manual pick locks the view per ticker.
@@ -222,6 +229,7 @@ export default function ChartPanel() {
   }, [ohlc]);
 
   return (
+    <AiContextProvider tab="Chart">
     <div className="space-y-4" data-testid="chart-panel-wrapper">
       {/* The chart first (seen live 2026-12-01: three market-wide panels, 600 px, sat above it on a tab that is
           about one ticker). They follow the chart in a closed section; closed, they make no requests. */}
@@ -483,6 +491,7 @@ export default function ChartPanel() {
                 showGamma={showGamma}
                 newsMarkers={showAlphaNews ? alphaNews.markers : []}
                 onMarkerClick={(id) => setSelectedAlphaId(id)}
+                insiderMarkers={insiderMarks}
               />
               {showAlphaNews && selectedAlphaId && (
                 <AlphaNewsPanel
@@ -540,6 +549,14 @@ export default function ChartPanel() {
           )}
           </>
           )}
+
+          {/* Insider filings (SEC Form 4) for this ticker, in every view (owner, 2026-12-12). Copy for AI holds it. */}
+          {activeChart && (
+            <div className="space-y-2">
+              <div className="ml-auto w-fit"><AiContextButton testId="ai-context-copy-chart" className="!min-h-[44px]" /></div>
+              <InsiderFilingsCard symbol={activeChart} months={insiderMonths} onMonths={setInsiderMonths} />
+            </div>
+          )}
         </section>
       </div>
 
@@ -553,6 +570,7 @@ export default function ChartPanel() {
         <OfiHistogram />
       </QuickDetails>
     </div>
+    </AiContextProvider>
   );
 }
 

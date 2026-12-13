@@ -29,6 +29,10 @@
 //                   every card on screen.
 //   Part C2 (gate)  Signals the same way, each marked card on its own words, with two worst live states (one with
 //                   the page clock at 3:25 PM Eastern for the Into-the-close card); SCAN_OUT/26-signals-*.
+//   Part C4 (gate)  Chart: the insider filings card (SEC Form 4) at 390 px with its Details closed, in every state
+//                   (not a filer, the sample read, partial, not read, not connected), its rows table inside the card
+//                   and the screen, 44 px controls, Copy for AI, the 1-year chart's markers and their tooltip;
+//                   SCAN_OUT/28-chart-insiders-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -47,8 +51,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C4").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C4"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -919,6 +923,183 @@ if (PARTS.has("C2")) try {
   }
 } catch (e) { failed = true; console.log("FAIL signals card words: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("C2")) writeFileSync(`${OUT}/26-signals-words.json`, JSON.stringify(sigRows, null, 1));
+
+// ── Part C4: Chart, the insider filings card (SEC Form 4), words with Details closed ──
+// The Chart tab had no word-budget part; this one measures its insider filings card (owner, 2026-12-12) under the
+// same rule as Parts C and C2: the card ([data-card="chart-insiders"]) at 390 px with its Details closed holds at
+// most CARD_WORD_BUDGET words (shared/aiContext.ts wordCount; data marks excluded). Runs, each gated at 390 px:
+//   default       the tab as it opens (SPY: an ETF, "not a US filer")
+//   nvda          a stock (NVDA) on the sample filings: the full read, then "Show 24 months" must say 24 months
+//   worst-partial the reply edited to the longest read: 3 of 148 filings not parsed, read yesterday (date on the
+//                 chip), 13 purchases ($1.2B, n=12) and 114 sales, 2 sales on filings without the 10b5-1 box, an amendment
+//   worst-failed  /api/insiders answers 500: "not read" with its reason, never "none"
+//   not-connected the reply as a server without SEC_USER_AGENT: "SEC contact not set; insider filings not read"
+// Then, on NVDA at 390 px: the 1-year chart carries the insider markers (data-insider-markers > 0, screenshot); the
+// Details opened, the rows table sits inside its card and the screen and scrolls sideways in its own box with its last
+// column reachable; every control in the card is at least 44 px tall; Copy for AI holds the card with its rows and no
+// "buy", "sell", "take" or "will" outside the shared preamble. At 1232 px the newest marker is hovered and its tooltip
+// must name who, the code, shares, price and the filing date. Screenshots: SCAN_OUT/28-chart-insiders-*.
+const INS = { applied: null };
+function insiderFixture(kind) {
+  return async (ctx) => {
+    INS.applied = false;
+    await ctx.route((u) => u.pathname === "/api/insiders", async (route) => {
+      if (kind === "failed") { INS.applied = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "insider filings read failed (fixture)" }) }); }
+      const r = await route.fetch();
+      let d = null;
+      try { d = await r.json(); } catch { d = null; }
+      if (!r.ok() || !d) return route.fulfill({ response: r });
+      const empty = { trades: [], derivatives: [], footnotes: [], amendments: [], failed: [], filingsRead: 0, filingsInWindow: 0, lastFiled: null, readAtMs: null, issuer: null, byCode: {}, plan: { sales: 0, checked: 0, unchecked: 0, notStated: 0 } };
+      if (kind === "not-connected") d = { ...d, ...empty, state: "not_connected", reason: "SEC_USER_AGENT is not set on the server", sample: false };
+      if (kind === "partial" && d.state === "ok") {
+        d.state = "partial";
+        d.failed = [1, 2, 3].map((i) => ({ accession: `0009999999-26-00090${i}`, reason: "not parsed: unclosed <nonDerivativeTable> (fixture)" }));
+        d.filingsInWindow = 148; d.filingsRead = 145;
+        d.reason = "3 of 148 filings could not be read or parsed";
+        d.readAtMs = Date.now() - 26 * 3600_000;
+        d.totals = { P: { count: 13, shares: 1840000, value: 1.23e9, n: 12, unpriced: 1 }, S: { count: 114, shares: 2410000, value: 4.86e8, n: 114, unpriced: 0 } };
+        d.plan = { sales: 114, checked: 97, unchecked: 15, notStated: 2 };
+        INS.applied = true;
+      } else if (kind === "not-connected") INS.applied = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(d) });
+    });
+  };
+}
+const INS_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|take|takes|taking|will)\b/i;
+async function insiderCard(vp, tag, { symbol = null, fixture = null, extra = false } = {}) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
+  if (fixture) await fixture(ctx);
+  const p = await ctx.newPage();
+  const out = { tag, width: vp.width };
+  try {
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "chart");
+    if (symbol) await p.locator(`[data-testid="watchlist-${symbol}"]`).first().click({ timeout: 20000 });
+    const card = p.locator('[data-card="chart-insiders"]').first();
+    await card.waitFor({ timeout: 60000 });
+    // Wait for a settled state (not loading, not reading).
+    for (let i = 0; i < 40; i++) { const st = await card.getAttribute("data-state").catch(() => null); if (st && st !== "loading" && st !== "reading") break; await p.waitForTimeout(500); }
+    await p.waitForTimeout(800);
+    const m = await card.evaluate((el) => {
+      const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof x.checkVisibility !== "function" || x.checkVisibility({ visibilityProperty: true })); };
+      const parts = [];
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const e = n.parentElement;
+        if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]') || !shown(e)) continue;
+        parts.push(n.textContent);
+      }
+      const small = Array.from(el.querySelectorAll("button, a")).filter(shown).map((x) => ({ t: (x.textContent || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < 44);
+      const r = el.getBoundingClientRect();
+      return { text: parts.join(" ").replace(/\s+/g, " ").trim(), state: el.getAttribute("data-state"), detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length, small, right: r.right, vw: innerWidth, overflowX: document.documentElement.scrollWidth - innerWidth };
+    });
+    Object.assign(out, m, { words: wordCount(m.text), tokens: tokenCount(m.text), applied: fixture ? INS.applied : null });
+    await card.scrollIntoViewIfNeeded().catch(() => {});
+    await card.screenshot({ path: `${OUT}/28-chart-insiders-${vp.width}${tag}.png` }).catch(() => {});
+    if (extra && vp.width === 390) {
+      // Copy for AI, before anything is opened.
+      const btn = p.locator('[data-testid="ai-context-copy-chart"]').first();
+      await btn.click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      out.copy = await p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-chart"]'); return { text: el?.getAttribute("data-ai-copied") || "", path: el?.getAttribute("data-ai-path"), label: (el?.textContent || "").trim() }; }).catch(() => ({ text: "", path: null, label: "" }));
+      // The rows table with Details open.
+      await p.locator('[data-testid="card-details-toggle-chart-insiders"]').click({ timeout: 5000 });
+      await p.locator('[data-testid="insider-table-box"]').waitFor({ timeout: 10000 });
+      out.table = await card.evaluate((el) => {
+        const box = el.querySelector('[data-testid="insider-table-box"]');
+        const b = box.getBoundingClientRect(), c = el.getBoundingClientRect();
+        const before = { scrollWidth: box.scrollWidth, clientWidth: box.clientWidth };
+        box.scrollLeft = box.scrollWidth;
+        const ths = box.querySelectorAll("th");
+        const last = ths[ths.length - 1].getBoundingClientRect();
+        const toggle = el.querySelector('[data-testid="card-details-toggle-chart-insiders"]').getBoundingClientRect().height;
+        const links = Array.from(el.querySelectorAll('[data-testid="insider-row-link"]')).map((a) => Math.round(a.getBoundingClientRect().height));
+        const rows = el.querySelectorAll('[data-testid="insider-row"]').length;
+        return { boxLeft: Math.round(b.left), boxRight: Math.round(b.right), cardRight: Math.round(c.right), vw: innerWidth, ...before, lastLeft: Math.round(last.left), lastRight: Math.round(last.right), lastText: ths[ths.length - 1].textContent, toggle: Math.round(toggle), links, rows, overflowX: document.documentElement.scrollWidth - innerWidth };
+      });
+      await p.evaluate(() => { const box = document.querySelector('[data-testid="insider-table-box"]'); if (box) box.scrollLeft = 0; });
+      await card.screenshot({ path: `${OUT}/28-chart-insiders-${vp.width}${tag}-details.png` }).catch(() => {});
+      await p.locator('[data-testid="card-details-toggle-chart-insiders"]').click({ timeout: 5000 }).catch(() => {});
+      // 24 months.
+      await p.locator('[data-testid="insider-months-toggle"]').click({ timeout: 5000 });
+      await p.waitForFunction(() => /^Last 24 months/.test(document.querySelector('[data-testid="insider-headline"]')?.textContent || ""), null, { timeout: 20000 }).catch(() => {});
+      out.months24 = await p.locator('[data-testid="insider-headline"]').innerText().catch(() => "");
+      await p.locator('[data-testid="insider-months-toggle"]').click({ timeout: 5000 }).catch(() => {});
+    }
+    if (extra) {
+      // The chart on one year: insider markers drawn; at 1232 px the newest is hovered for its tooltip.
+      await p.locator('[data-testid="tf-1Y"]').click({ timeout: 10000 });
+      const lw = p.locator('[data-chart-engine="lightweight"]').first();
+      await lw.waitFor({ timeout: 30000 });
+      await p.waitForFunction(() => Number(document.querySelector('[data-chart-engine="lightweight"]')?.getAttribute("data-insider-markers") || 0) > 0, null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(1200);
+      out.markers = Number(await lw.getAttribute("data-insider-markers").catch(() => 0)) || 0;
+      out.legend = await p.locator('[data-testid="insider-marker-legend"]').innerText().catch(() => "");
+      await lw.scrollIntoViewIfNeeded().catch(() => {});
+      if (vp.width >= 1024) {
+        const pos = await lw.evaluate((el) => { const c = el.querySelector(".bc-chart"); const r = c.getBoundingClientRect(); return { x: r.left + Number(c.getAttribute("data-insider-last-x") || -1), y: r.top + r.height * 0.4, ok: c.getAttribute("data-insider-last-x") !== "" }; });
+        if (pos.ok) { await p.mouse.move(pos.x, pos.y); await p.waitForTimeout(600); }
+        out.tooltip = await p.locator('[data-testid="insider-marker-tooltip"]').innerText().catch(() => "");
+      }
+      await lw.screenshot({ path: `${OUT}/28-chart-insiders-${vp.width}${tag}-markers.png` }).catch(() => {});
+    }
+  } catch (e) {
+    out.error = String((e && e.message) || e).split("\n")[0];
+    await p.screenshot({ path: `${OUT}/28-chart-insiders-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
+  }
+  await ctx.close();
+  return out;
+}
+const insRows = [];
+if (PARTS.has("C4")) try {
+  const runs = [
+    [{ width: 390, height: 844 }, "", {}, (r) => r.state === "not_filer" && /not a US filer/.test(r.text)],
+    [{ width: 390, height: 844 }, "-nvda", { symbol: "NVDA", extra: true }, (r) => (r.state === "ok" || r.state === "partial") && /Last 12 months: \d+ purchases? \(.*n=\d+\) · \d+ sales? \(.*n=\d+\)/.test(r.text)],
+    [{ width: 390, height: 844 }, "-worst-partial", { symbol: "NVDA", fixture: insiderFixture("partial") }, (r) => r.state === "partial" && r.applied && /partial: 3 of 148 not parsed/.test(r.text)],
+    [{ width: 390, height: 844 }, "-worst-failed", { symbol: "NVDA", fixture: insiderFixture("failed") }, (r) => r.state === "not_read" && r.applied && /not read/.test(r.text) && !/no Form 4/.test(r.text)],
+    [{ width: 390, height: 844 }, "-not-connected", { symbol: "NVDA", fixture: insiderFixture("not-connected") }, (r) => r.state === "not_connected" && r.applied && r.text.includes("SEC contact not set; insider filings not read")],
+    [{ width: 1232, height: 800 }, "-nvda", { symbol: "NVDA", extra: true }, (r) => r.state === "ok" || r.state === "partial"],
+  ];
+  for (const [vp, tag, opts, stateOk] of runs) {
+    const r = await insiderCard(vp, tag, opts);
+    insRows.push({ ...r, text: (r.text || "").slice(0, 400) });
+    const gate = vp.width === 390;
+    const ok = !r.error && r.words <= CARD_WORD_BUDGET && r.detailsOpen === 0 && (r.overflowX ?? 1) <= 0 && r.small?.length === 0 && stateOk(r);
+    console.log(`${ok ? "PASS" : gate ? "FAIL" : "INFO"} chart insider card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET}, Details closed: ${r.words ?? "?"} words ${r.tokens ?? "?"} tokens, headroom ${CARD_WORD_BUDGET - (r.words ?? 0)}, state ${r.state ?? "?"}${opts.fixture ? `, fixture applied ${r.applied}` : ""}, under 44 px ${JSON.stringify(r.small ?? [])}, overflowX ${r.overflowX ?? "?"}${r.error ? `, error ${r.error}` : ""}`);
+    console.log(`  [chart-insiders] ${(r.text || "").slice(0, 300)}`);
+    if (gate && !ok) failed = true;
+    if (r.table) {
+      const t = r.table;
+      const okT = t.rows > 0 && t.boxRight <= t.cardRight + 1 && t.cardRight <= t.vw + 1 && t.boxLeft >= 0 && t.lastRight <= t.boxRight + 1 && t.lastLeft >= t.boxLeft - 1 && t.lastText === "Filing" && t.toggle >= 44 && t.links.every((h) => h >= 44) && t.overflowX <= 0;
+      console.log(`${okT ? "PASS" : "FAIL"} chart insider table at ${vp.width}px: ${t.rows} rows, box ${t.boxLeft}-${t.boxRight} in card to ${t.cardRight} (screen ${t.vw}), scrolls ${t.scrollWidth}>${t.clientWidth}, last column "${t.lastText}" at ${t.lastLeft}-${t.lastRight} after scrolling, Details toggle ${t.toggle}px, link heights min ${Math.min(...t.links)}px, overflowX ${t.overflowX}`);
+      if (!okT) failed = true;
+    }
+    if (r.months24 != null) {
+      const ok24 = /^Last 24 months/.test(r.months24);
+      console.log(`${ok24 ? "PASS" : "FAIL"} chart insider 24 months at ${vp.width}px: "${r.months24}"`);
+      if (!ok24) failed = true;
+    }
+    if (r.copy) {
+      const t = r.copy.text || "";
+      const body = t.split("\n").filter((l) => !/calls no AI, places no orders/.test(l)).join("\n");
+      const bad = body.split("\n").filter((l) => INS_BANNED.test(l));
+      const okC = t.length > 400 && /Tab: Chart\./.test(t) && /## Insider filings \(SEC Form 4\) · NVDA/.test(t) && /Details \(closed on screen\):/.test(t) && /Row: (Sale \(S\)|Purchase \(P\))/.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
+      console.log(`${okC ? "PASS" : "FAIL"} chart insider Copy for AI at ${vp.width}px: ${t.length} characters, copied by ${r.copy.path ?? "nothing"} (button reads "${r.copy.label}"), lines with a word the house rule keeps out: ${JSON.stringify(bad.slice(0, 3))}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/28-chart-insiders-ai-context.txt`, t);
+    }
+    if (r.markers != null) {
+      const okM = r.markers > 0 && /Purchase/.test(r.legend) && /Sale/.test(r.legend);
+      const tip = (r.tooltip || "").replace(/\s+/g, " ");
+      const okTip = vp.width < 1024 || (/\((P|S)\) · /.test(tip) && /shares at/.test(tip) && /filed [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(tip));
+      console.log(`${okM && okTip ? "PASS" : "FAIL"} chart insider markers at ${vp.width}px on the 1-year chart: ${r.markers} placed, legend "${r.legend}"${vp.width >= 1024 ? `, tooltip on hover "${tip.slice(0, 160)}"` : ""}`);
+      if (!(okM && okTip)) failed = true;
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL chart insider card: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("C4")) writeFileSync(`${OUT}/28-chart-insiders.json`, JSON.stringify(insRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest

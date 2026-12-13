@@ -1,6 +1,6 @@
 # Batcave checkpoint
 
-Updated: 2026-12-08 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
+Updated: 2026-12-12 (the section for that date is the last one in this file). This is a compact handoff, not a live-health certificate.
 
 
 
@@ -3881,3 +3881,12 @@ Open owner decisions:
 - Risks: no local build or type check was possible here (node_modules is a skeleton); CI is the check. Not seen on
   a real phone with live prices.
 - Next step: Outlook, with the same pattern.
+
+## 2026-12-12 (evening): insider filings on the Chart tab (branch feat/insider-tracker)
+
+Objective: the owner's insider tracker (6:40 PM ET): SEC EDGAR Form 4 and 4/A for any ticker on the Chart tab, one
+card plus P and S markers on the Lightweight chart. Source approved for insider filings only (AGENTS.md). Detail and
+the owner's own words: docs/MASTER_FIX_LIST.md, the section dated 2026-12-12. Tests: tests/quant/insider-filings.test.ts
+on written fixtures (no live SEC anywhere in CI). Not verified: a live read from sec.gov (this container cannot
+reach it, and the server makes no SEC request until the owner sets SEC_USER_AGENT in Railway).
+Next step: the owner sets SEC_USER_AGENT in Railway and checks one row against its filing on sec.gov.

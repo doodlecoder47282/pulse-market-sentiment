@@ -26,6 +26,11 @@ User default: conserve Computer credits without skipping necessary correctness o
 - Name: Batcave. No emojis. Be concise, explain the verdict, risk, and next action.
 - Preserve tabs: Signals, Chart, Models, Heatseeker, Trade Desk, Regime, Cosmos, News, Take Five, Edge Lab, Crypto.
 - Equities and options: Schwab only (user decision 2026-10-08); no CBOE, no Yahoo; unavailable when Schwab cannot answer.
+  Exception approved by the owner on 2026-12-12, for insider filings only: SEC EDGAR Form 4 and 4/A (sec.gov,
+  data.sec.gov), read with the declared contact in env `SEC_USER_AGENT` (set by the owner in Railway; never asked for
+  in chat, never hard-coded), at most 10 requests a second (`server/secEdgar.ts`). Its transaction labels use the
+  SEC's own words, "Purchase" (P) and "Sale" (S), the one approved exception to the rule against the words buy and
+  sell; they describe what insiders filed, never advice. Everything else stays Schwab only.
 - Crypto: public keyless data unless the user separately approves a keyed service.
 - Crypto desk (standing directive 2026-10-27): the goal is a professional-grade, profitable meme-coin system where "profitable" is a measured label on the graded record, never a claim. Read `docs/CRYPTO_DESK.md` before any change under the Crypto tab; thresholds live only in `shared/cryptoRules.ts` (versioned, pinned); every crypto change gets an independent review briefed with `docs/REVIEWER_BRIEF.md`; the desk never executes.
 - Crypto exit plan and AI prompt (user decision 2026-11-03): every ENTER shows the rule-book exit plan (trims, stop, liquidity and time stops from `shared/cryptoRules.ts` `exitPlan`/`sizing`), sized from one owner-entered bankroll, and graded on the sampled path (`shared/exitPlan.ts`, `server/exitPlanBook.ts`) under the same 50-sample gate. A "Copy AI prompt" button packs the card into a prompt the owner pastes into their own AI; the desk itself calls no LLM and votes no trades. The prompt may use direct trader language; the desk's own copy stays descriptive.

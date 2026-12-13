@@ -8,7 +8,8 @@
 // sweeps (the phone sweep, the UX audit, the desktop screenshots) cover only the tabs the branch touches.
 // Every other check runs on every push whatever the diff: the type check, the full quant suite, the build,
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the Heatseeker word
-// budget (Part C), the unusual-activity rows and the Models chart (Parts A and A2), and the chart levels.
+// budget (Part C), the Chart insider filings card (Part C4), the unusual-activity rows and the Models chart (Parts A
+// and A2), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
 // relative paths, static and dynamic imports):
@@ -237,6 +238,8 @@ export function shardsFor(tabs) {
     { shard: "phone-heatseeker", kind: "demo", scan_parts: "C", base_demo: "1" },
     // Part C2 (the Signals word budget: four page loads on head, two on the base build for the before count).
     { shard: "phone-signals", kind: "demo", scan_parts: "C2", base_demo: "1" },
+    // Part C4 (the Chart tab's insider filings card, SEC Form 4: six page loads on head; the card is new, so no base).
+    { shard: "phone-chart", kind: "demo", scan_parts: "C4" },
     // Part A3 (the nested Models chart on every view and the years zoom, about 330 s) on its own runner.
     { shard: "phone-models", kind: "demo", scan_parts: "A3" },
   ];
@@ -265,7 +268,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const include = shardsFor(plan.tabs);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, Heatseeker word budget (Part C), unusual-activity rows and Models chart (Parts A, A2), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, Heatseeker word budget (Part C), Signals word budget (Part C2), Chart insider filings card (Part C4), unusual-activity rows and Models chart (Parts A, A2), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,

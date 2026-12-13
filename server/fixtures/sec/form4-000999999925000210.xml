@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<ownershipDocument>
+
+  <schemaVersion>X0508</schemaVersion>
+
+  <documentType>4</documentType>
+
+  <periodOfReport>2025-10-10</periodOfReport>
+
+  <notSubjectToSection16>0</notSubjectToSection16>
+
+  <issuer>
+    <issuerCik>9999999999</issuerCik>
+    <issuerName>Sample Issuer Corp</issuerName>
+    <issuerTradingSymbol>SMPL</issuerTradingSymbol>
+  </issuer>
+
+  <reportingOwner>
+    <reportingOwnerId>
+      <rptOwnerCik>9999900001</rptOwnerCik>
+      <rptOwnerName>Rivera Dana</rptOwnerName>
+    </reportingOwnerId>
+    <reportingOwnerAddress>
+      <rptOwnerStreet1>C/O SAMPLE ISSUER CORP</rptOwnerStreet1>
+      <rptOwnerStreet2>100 EXAMPLE WAY</rptOwnerStreet2>
+      <rptOwnerCity>SPRINGFIELD</rptOwnerCity>
+      <rptOwnerState>XX</rptOwnerState>
+      <rptOwnerZipCode>00000</rptOwnerZipCode>
+      <rptOwnerStateDescription></rptOwnerStateDescription>
+    </reportingOwnerAddress>
+    <reportingOwnerRelationship>
+      <isDirector>1</isDirector>
+      <isOfficer>1</isOfficer>
+      <isTenPercentOwner>0</isTenPercentOwner>
+      <isOther>0</isOther>
+        <officerTitle>Chief Executive Officer</officerTitle>
+    </reportingOwnerRelationship>
+  </reportingOwner>
+
+  <aff10b5One>1</aff10b5One>
+
+  <nonDerivativeTable>
+    <nonDerivativeTransaction>
+      <securityTitle><value>Common Stock</value></securityTitle>
+      <transactionDate><value>2025-10-10</value></transactionDate>
+      <transactionCoding>
+        <transactionFormType>4</transactionFormType>
+        <transactionCode>S</transactionCode>
+        <equitySwapInvolved>0</equitySwapInvolved>
+      </transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>40000</value></transactionShares>
+        <transactionPricePerShare><value>104.2</value></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts>
+        <sharesOwnedFollowingTransaction><value>642450</value></sharesOwnedFollowingTransaction>
+      </postTransactionAmounts>
+      <ownershipNature>
+        <directOrIndirectOwnership><value>D</value></directOrIndirectOwnership>
+      </ownershipNature>
+    </nonDerivativeTransaction>
+  </nonDerivativeTable>
+
+  <derivativeTable/>
+
+
+  <remarks></remarks>
+
+  <ownerSignature>
+    <signatureName>/s/ Attorney-in-fact for Rivera Dana</signatureName>
+    <signatureDate>2025-10-14</signatureDate>
+  </ownerSignature>
+</ownershipDocument>
