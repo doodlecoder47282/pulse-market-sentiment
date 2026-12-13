@@ -8,7 +8,7 @@ import { useAiCard } from "@/components/AiContext";
 import { etTimeLabel } from "@shared/etTime";
 type Tier = "bullish" | "bearish" | "neutral" | "warning";
 
-interface HeadlineResponse {
+export interface HeadlineResponse {
   regime: "vol_expansion" | "gamma_squeeze" | "pinning" | "mean_reversion" | "trend_continuation" | "neutral" | "unavailable";
   headline: string;
   confidence: "high" | "medium" | "low";

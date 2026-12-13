@@ -95,7 +95,7 @@ async function copyText(text: string): Promise<CopyPath> {
  * is not a secure context, so the browser offers no navigator.clipboard there: the copy goes through the older
  * copy command, and a script cannot read the clipboard back. The phone scan reads the copied text from here.
  */
-export function AiContextButton({ testId, className = "" }: { testId: string; className?: string }) {
+export function AiContextButton({ testId, className = "", compact = false }: { testId: string; className?: string; /** On the phone's folded strip line: "AI" beside the copy mark, the full name read aloud. */ compact?: boolean }) {
   const build = useAiContextText();
   const [state, setState] = useState<"ok" | "fail" | null>(null);
   const [copied, setCopied] = useState<{ text: string; path: CopyPath } | null>(null);
@@ -122,7 +122,7 @@ export function AiContextButton({ testId, className = "" }: { testId: string; cl
       className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-border/40 bg-card/40 px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground ${className}`}
     >
       {state === "ok" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
-      {state === "ok" ? "Copied" : state === "fail" ? "Copy blocked" : "Copy for AI"}
+      {state === "ok" ? "Copied" : state === "fail" ? "Copy blocked" : compact ? <><span className="sr-only">Copy for </span>AI</> : "Copy for AI"}
     </button>
   );
 }
