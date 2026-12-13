@@ -425,13 +425,13 @@ export interface LabelBox { key: string; x: number; y: number; w: number; h: num
 /**
  * Lay labels out without overlaps and inside the pane (never over the price axis): each label goes right of its
  * marker, else left of it; when that box hits a placed label or a marker it steps away from the bar (up for S above
- * the bar, down for P below it) a label height at a time, up to `maxSteps`; a label with no free spot is dropped.
+ * the bar, down for P below it) a label height at a time (markers and `blocks`, such as level-name tags, kept clear too), up to `maxSteps`; a label with no free spot is dropped.
  * Pure (the chart measures text and gives the sizes); the page lists the dropped ones in the card's Details.
  */
 export function layoutLabels(
   items: Array<{ key: string; x: number; y: number; r: number; w: number; h: number; up: boolean }>,
   pane: { width: number; height: number },
-  opts: { maxSteps?: number; gap?: number; obstacles?: Array<{ x: number; y: number; r: number }> } = {},
+  opts: { maxSteps?: number; gap?: number; obstacles?: Array<{ x: number; y: number; r: number }>; blocks?: Array<{ x: number; y: number; w: number; h: number }> } = {},
 ): { placed: LabelBox[]; dropped: string[] } {
   const maxSteps = opts.maxSteps ?? 4, gap = opts.gap ?? 2;
   const placed: LabelBox[] = [];
@@ -440,6 +440,8 @@ export function layoutLabels(
   const fits = (b: LabelBox) => b.x >= 0 && b.y >= 0 && b.x + b.w <= pane.width && b.y + b.h <= pane.height;
   // Every marker is kept clear too (the labelled ones and the plain ones).
   const dots: LabelBox[] = [...items, ...(opts.obstacles ?? [])].map((it, i) => ({ key: `dot:${i}`, x: it.x - it.r, y: it.y - it.r, w: 2 * it.r, h: 2 * it.r }));
+  // And any box the chart reserves (the level-name tags at the plot's right edge).
+  for (const [i, b] of (opts.blocks ?? []).entries()) dots.push({ key: `block:${i}`, x: b.x, y: b.y, w: b.w, h: b.h });
   for (const it of [...items].sort((a, b) => a.x - b.x)) {
     let done: LabelBox | null = null;
     for (let step = 0; step <= maxSteps && !done; step++) {

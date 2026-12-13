@@ -496,6 +496,7 @@ export default function ChartPanel() {
                 newsMarkers={showAlphaNews ? alphaNews.markers : []}
                 onMarkerClick={(id) => setSelectedAlphaId(id)}
                 insiderMarkers={insiderMarks}
+                onInsiderLabels={setInsiderDropped}
               />
               {showAlphaNews && selectedAlphaId && (
                 <AlphaNewsPanel

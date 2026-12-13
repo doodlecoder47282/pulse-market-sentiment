@@ -6,6 +6,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { etWallToEpochMs } from "@shared/exchangeCalendar";
 import { CODE_LABELS, markerSize, markerTooltipCompact, type InsiderMarker } from "@shared/insiders";
+import { layoutLabels, type LabelBox, type LabelledMarker } from "@shared/insiderNotable";
 import {
   createChart,
   CandlestickSeries,
@@ -45,8 +46,19 @@ type Candle = { t: number; o: number; h: number; l: number; c: number; v: number
 // 7.1:1 (5.2:1 on the lightest), sand 8.6:1 to 9.4:1 (6.9:1); the dark letter on each fill 7.4:1 and 9.8:1.
 const INSIDER_FILL = { P: "#60a5fa", S: "#e3b55f" } as const;
 const INSIDER_EDGE = "#0b1220";
-type InsiderDot = { t: number; code: "P" | "S"; size: number };
-type InsiderPoint = { t: number; x: number; y: number; r: number; code: "P" | "S" };
+type InsiderLabel = { wide: string; short: string; key: string };
+type InsiderDot = { t: number; code: "P" | "S"; size: number; label?: InsiderLabel };
+type InsiderPoint = { t: number; x: number; y: number; r: number; code: "P" | "S"; label?: InsiderLabel };
+
+// Notable-trade labels (owner, 2026-12-12: "label person time and date of each noteable trade"): a small label beside
+// each notable marker, "Rivera D. · CEO · Dec 5 · S" on a wide chart and "DR · Dec 5" on a phone (shared/insiderNotable.ts).
+// Laid out by layoutLabels: never over another label or a marker, never past the plot into the price scale or the time
+// axis; one with no room is dropped and listed in the insider card's Details. Plain markers get no label.
+const LABEL_SHORT_BELOW = 560;
+const LABEL_FONT = "500 11px ui-sans-serif, system-ui, -apple-system, sans-serif";
+const LABEL_H = 17;
+const LABEL_PAD = 5;
+export type InsiderLabelReport = { placed: Array<LabelBox & { text: string }>; dropped: string[]; mode: "wide" | "short"; pane: { width: number; height: number } };
 const insiderRadius = (size: number) => 7 + (Math.max(1, Math.min(3, size)) - 1) * 1.75;
 
 class InsiderLayer implements ISeriesPrimitive<Time> {
@@ -55,13 +67,56 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
   private param: SeriesAttachedParameter<Time> | null = null;
   /** Where each marker sits now (px in the pane), for the tooltip; kept by updateAllViews. */
   points: InsiderPoint[] = [];
+  /** The notable labels placed now (px in the pane), and who hears about each new layout. */
+  labels: Array<LabelBox & { text: string; code: "P" | "S" }> = [];
+  onLabels: ((r: InsiderLabelReport) => void) | null = null;
+  private measure: CanvasRenderingContext2D | null = null;
+  /** The level lines whose name tags sit at the plot's right edge ("Ceiling 7200"): labels keep clear of them. */
+  private levels: Array<{ price: number; title: string }> = [];
+
+  setLevels(levels: Array<{ price: number; title: string }>) {
+    this.levels = levels;
+    this.updateAllViews();
+    this.param?.requestUpdate();
+  }
+
+  /** The px a candle's marker stack takes beyond its high (S) or low (P): the same offsets updateAllViews uses. */
+  private stackPx(t: number, code: "P" | "S"): number {
+    let off = 0;
+    for (const d of this.dots) if (d.t === t && d.code === code) off = (off || 6) + 2 * insiderRadius(d.size) + 3;
+    return off;
+  }
+
+  /**
+   * Room on the price scale for the markers and the notable labels: over the visible bars that carry a marker, their
+   * high and low, with px margins for the tallest stack above (S) and below (P) plus one label height, so a marker on
+   * the highest or lowest candle is never clipped.
+   */
+  autoscaleInfo(start: number, end: number) {
+    const p = this.param;
+    if (!p || !this.dots.length) return null;
+    const times = new Set(this.dots.map((d) => d.t));
+    const series = p.series as any;
+    let lo = Infinity, hi = -Infinity, above = 0, below = 0;
+    for (let i = Math.max(0, Math.ceil(start)); i <= Math.floor(end); i++) {
+      const b = series.dataByIndex?.(i);
+      if (!b || !times.has(b.time as number)) continue;
+      if (Number.isFinite(b.low)) lo = Math.min(lo, b.low);
+      if (Number.isFinite(b.high)) hi = Math.max(hi, b.high);
+      above = Math.max(above, this.stackPx(b.time as number, "S"));
+      below = Math.max(below, this.stackPx(b.time as number, "P"));
+    }
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+    const lab = this.dots.some((d) => d.label) ? LABEL_H + 4 : 0;
+    return { priceRange: { minValue: lo, maxValue: hi }, margins: { above: above + (above ? lab : 0), below: below + (below ? lab : 0) } };
+  }
   private readonly view: IPrimitivePaneView = {
     zOrder: () => "top",
     renderer: () => ({ draw: (target: any) => this.draw(target) }),
   };
 
   attached(param: SeriesAttachedParameter<Time>) { this.param = param; }
-  detached() { this.param = null; this.points = []; }
+  detached() { this.param = null; this.points = []; this.labels = []; }
   paneViews() { return [this.view]; }
 
   set(dots: InsiderDot[], bars: Map<number, { h: number; l: number }>) {
@@ -73,7 +128,7 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
 
   updateAllViews() {
     const p = this.param;
-    if (!p) { this.points = []; return; }
+    if (!p) { this.points = []; this.labels = []; return; }
     const ts = p.chart.timeScale();
     const offset = new Map<string, number>();
     const out: InsiderPoint[] = [];
@@ -87,9 +142,40 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
       const key = `${d.t}|${d.code}`;
       const off = offset.get(key) ?? 6;
       offset.set(key, off + 2 * r + 3);
-      out.push({ t: d.t, x, y: d.code === "S" ? edge - off - r : edge + off + r, r, code: d.code });
+      out.push({ t: d.t, x, y: d.code === "S" ? edge - off - r : edge + off + r, r, code: d.code, label: d.label });
     }
     this.points = out;
+    this.placeLabels();
+  }
+
+  /** Lay the notable labels out for the view as it is now (pane size, zoom, scroll) and report them. */
+  private placeLabels() {
+    const p = this.param;
+    if (!p) return;
+    const ts = p.chart.timeScale();
+    const width = ts.width();
+    const el = (p.chart as any).chartElement?.() as HTMLElement | undefined;
+    const height = Math.max(0, (el?.clientHeight ?? 0) - ts.height());
+    const mode: "wide" | "short" = width < LABEL_SHORT_BELOW ? "short" : "wide";
+    if (!this.measure && typeof document !== "undefined") this.measure = document.createElement("canvas").getContext("2d");
+    const m = this.measure;
+    if (m) m.font = LABEL_FONT;
+    const items = this.points.filter((pt) => pt.label && pt.x >= 0 && pt.x <= width).map((pt) => {
+      const text = pt.label![mode];
+      return { key: pt.label!.key, x: pt.x, y: pt.y, r: pt.r, w: (m ? m.measureText(text).width : text.length * 6) + 2 * LABEL_PAD, h: LABEL_H, up: pt.code === "S", text, code: pt.code };
+    });
+    const byKey = new Map(items.map((it) => [it.key, it]));
+    // The level-name tags: drawn inside the plot at its right edge, on the line, about 18 px tall.
+    if (m) m.font = "11px ui-monospace, monospace";
+    const blocks = this.levels.map((lv) => {
+      const y = p.series.priceToCoordinate(lv.price);
+      if (y == null) return null;
+      const w = (m ? m.measureText(lv.title).width : lv.title.length * 7) + 16;
+      return { x: width - w, y: y - 10, w, h: 20 };
+    }).filter((b): b is { x: number; y: number; w: number; h: number } => !!b);
+    const { placed, dropped } = layoutLabels(items, { width, height: height || 10_000 }, { obstacles: this.points.filter((pt) => !pt.label), blocks });
+    this.labels = placed.map((b) => ({ ...b, text: byKey.get(b.key)!.text, code: byKey.get(b.key)!.code }));
+    this.onLabels?.({ placed: this.labels.map(({ code: _c, ...b }) => b), dropped, mode, pane: { width, height } });
   }
 
   private draw(target: any) {
@@ -121,6 +207,27 @@ class InsiderLayer implements ISeriesPrimitive<Time> {
         ctx.textBaseline = "middle";
         ctx.fillText(pt.code, x, y + 0.5);
       }
+      // The notable labels: dark plate, a thin edge in the marker's colour, light text.
+      ctx.font = LABEL_FONT;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      for (const b of this.labels) {
+        const rr = 4;
+        ctx.beginPath();
+        ctx.moveTo(b.x + rr, b.y);
+        ctx.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, rr);
+        ctx.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, rr);
+        ctx.arcTo(b.x, b.y + b.h, b.x, b.y, rr);
+        ctx.arcTo(b.x, b.y, b.x + b.w, b.y, rr);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(11, 18, 32, 0.9)";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = INSIDER_FILL[b.code];
+        ctx.stroke();
+        ctx.fillStyle = "#e5e7eb";
+        ctx.fillText(b.text, b.x + LABEL_PAD, b.y + b.h / 2 + 0.5);
+      }
       ctx.restore();
     });
   }
@@ -143,6 +250,7 @@ export default function LightweightCandlestick({
   newsMarkers,
   onMarkerClick,
   insiderMarkers,
+  onInsiderLabels,
 }: {
   candles: Candle[];
   gamma: GammaLevels | null;
@@ -152,8 +260,10 @@ export default function LightweightCandlestick({
   showGamma?: boolean;
   newsMarkers?: NewsMarker[];
   onMarkerClick?: (markerId: string) => void;
-  /** Insider filings (SEC Form 4) codes P and S, one marker per owner, day and code (shared/insiders.ts). */
-  insiderMarkers?: InsiderMarker[];
+  /** Insider filings (SEC Form 4) codes P and S, one marker per owner, day and code (shared/insiders.ts); a notable one carries its label. */
+  insiderMarkers?: LabelledMarker[];
+  /** The notable labels the chart had no room for (their keys), each time that list changes. */
+  onInsiderLabels?: (dropped: string[]) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -172,6 +282,11 @@ export default function LightweightCandlestick({
   const [insiderPlaced, setInsiderPlaced] = useState(0);
   // The newest insider marker's candle time, and a function that writes where it sits across the chart now.
   const lastInsiderTimeRef = useRef<number | null>(null);
+  // The outer box carries the label layout for the CI scan (data-insider-label-*); the dropped list goes up once per change.
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const onInsiderLabelsRef = useRef(onInsiderLabels);
+  onInsiderLabelsRef.current = onInsiderLabels;
+  const droppedKeyRef = useRef<string | null>(null);
   const updateInsiderXRef = useRef<() => void>(() => {});
 
   // Init + cleanup
@@ -250,6 +365,19 @@ export default function LightweightCandlestick({
     chartRef.current = chart;
     candleRef.current = candle;
     const insiderLayer = new InsiderLayer();
+    insiderLayer.onLabels = (rep) => {
+      const w = wrapRef.current;
+      if (w) {
+        w.setAttribute("data-insider-labels", String(rep.placed.length));
+        w.setAttribute("data-insider-labels-dropped", String(rep.dropped.length));
+        w.setAttribute("data-insider-label-mode", rep.mode);
+        w.setAttribute("data-insider-pane-width", String(Math.round(rep.pane.width)));
+        w.setAttribute("data-insider-pane-height", String(Math.round(rep.pane.height)));
+        w.setAttribute("data-insider-label-boxes", JSON.stringify(rep.placed));
+      }
+      const key = rep.dropped.join("|");
+      if (key !== droppedKeyRef.current) { droppedKeyRef.current = key; onInsiderLabelsRef.current?.(rep.dropped); }
+    };
     candle.attachPrimitive(insiderLayer);
     insiderLayerRef.current = insiderLayer;
 
@@ -293,6 +421,10 @@ export default function LightweightCandlestick({
     updateInsiderXRef.current = updateInsiderX;
     chart.timeScale().subscribeVisibleLogicalRangeChange(updateInsiderX);
     chart.timeScale().subscribeSizeChange(updateInsiderX);
+    // A pan, a zoom or a resize moves the marker away from its tooltip: close it (a hover or tap opens it again).
+    const closeTip = () => setInsiderTip(null);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(closeTip);
+    chart.timeScale().subscribeSizeChange(closeTip);
 
     // Double-click/double-tap on the chart body resets the view.
     const el = containerRef.current;
@@ -303,7 +435,7 @@ export default function LightweightCandlestick({
     // sidebar toggles) without waiting for a window resize event.
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect?.width;
-      if (w && chartRef.current) chartRef.current.applyOptions({ width: Math.floor(w) });
+      if (w && chartRef.current) { chartRef.current.applyOptions({ width: Math.floor(w) }); setInsiderTip(null); }
     });
     ro.observe(el);
     return () => {
@@ -356,6 +488,9 @@ export default function LightweightCandlestick({
     }
   }, [candles]);
 
+  // New data or another symbol: the open insider tooltip no longer describes what is drawn.
+  useEffect(() => { setInsiderTip(null); }, [candles, insiderMarkers, symbol]);
+
   // Push gamma lines
   useEffect(() => {
     if (!candleRef.current) return;
@@ -364,6 +499,8 @@ export default function LightweightCandlestick({
       candleRef.current.removePriceLine(line);
     }
     gammaLinesRef.current = [];
+    const levels: Array<{ price: number; title: string }> = [];
+    insiderLayerRef.current?.setLevels(levels);
     if (!showGamma || !gamma) return;
     const add = (price: number, color: string, title: string, width = 2) => {
       const line = candleRef.current!.createPriceLine({
@@ -375,12 +512,14 @@ export default function LightweightCandlestick({
         title,
       });
       gammaLinesRef.current.push(line);
+      levels.push({ price, title });
     };
     // A wall can be missing (no positive/negative strike): skip it, never call .toFixed on null.
     if (gamma.callWall != null && Number.isFinite(gamma.callWall)) add(gamma.callWall, "#f43f5e", `Ceiling ${gamma.callWall.toFixed(0)}`);
     if (gamma.putWall != null && Number.isFinite(gamma.putWall)) add(gamma.putWall, "#10b981", `Floor ${gamma.putWall.toFixed(0)}`);
     if (gamma.zeroGamma != null) add(gamma.zeroGamma, "#f59e0b", `Turning point ${gamma.zeroGamma.toFixed(0)}`);
     if (gamma.maxPain != null) add(gamma.maxPain, "#8b5cf6", `Max Pain ${gamma.maxPain.toFixed(0)}`, 1);
+    insiderLayerRef.current?.setLevels(levels);
   }, [gamma, showGamma]);
 
   // Push news markers — maps each event to a chart marker color-coded by direction,
@@ -493,9 +632,12 @@ export default function LightweightCandlestick({
       list.push(m);
       insiderByTimeRef.current.set(t, list);
       placed++;
-      dots.push({ t, code: m.code, size: markerSize(m.value) });
+      dots.push({ t, code: m.code, size: markerSize(m.value), label: (m as LabelledMarker).label });
     }
-    insiderLayerRef.current?.set(dots, new Map(candles.map((c) => [c.t, { h: c.h, l: c.l }])));
+    // Each candle's high and low as the series draws it: the first of any duplicate time (the data effect keeps the first).
+    const bars = new Map<number, { h: number; l: number }>();
+    for (const c of candles) if (!bars.has(c.t)) bars.set(c.t, { h: c.h, l: c.l });
+    insiderLayerRef.current?.set(dots, bars);
     setInsiderPlaced(placed);
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     markersPluginRef.current.setMarkers(markers);
@@ -539,6 +681,7 @@ export default function LightweightCandlestick({
 
   return (
     <div
+      ref={wrapRef}
       className="relative rounded-lg border border-border/40 bg-black/20 p-2"
       data-testid={`lightweight-${symbol}`}
       data-chart-engine="lightweight"

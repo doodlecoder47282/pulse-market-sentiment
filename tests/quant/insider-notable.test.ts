@@ -470,6 +470,11 @@ test("chart labels: notable markers carry a label, others stay plain; labels nev
   // A plain marker right of a labelled one: the label goes left of its marker instead of over it.
   const dodge = layoutLabels([{ key: "a", x: 100, y: 50, r: 7, w: 60, h: 16, up: true }], { width: 300, height: 200 }, { obstacles: [{ x: 130, y: 50, r: 7 }] });
   assert.ok(dodge.placed[0].x + dodge.placed[0].w < 100);
+  // A level-name tag at the plot's right edge ("Ceiling 7200") is kept clear: the label steps off its row.
+  const tag = { x: 220, y: 40, w: 80, h: 20 };
+  const lv = layoutLabels([{ key: "b", x: 200, y: 50, r: 7, w: 60, h: 16, up: false }], { width: 300, height: 200 }, { blocks: [tag] });
+  const b0 = lv.placed[0];
+  assert.ok(!(b0.x < tag.x + tag.w && tag.x < b0.x + b0.w && b0.y < tag.y + tag.h && tag.y < b0.y + b0.h));
   assert.deepEqual(nameLabels("RIVERA DANA M"), { wide: "Rivera D.", short: "DR" });
   assert.deepEqual(nameLabels("Rivera Dana; Brandt Tomas"), { wide: "Rivera D. +1", short: "DR+" });
 });
