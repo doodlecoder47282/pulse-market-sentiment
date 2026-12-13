@@ -9,6 +9,7 @@ import { registerTradeBriefAiRoutes } from "./tradeBriefAi";
 import { openEvidenceLedger, type EvidenceLedger } from "./evidenceLedger";
 import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
 import { registerInsiderRoutes } from "./insiderRoute";
+import { registerActiveFlowRoutes } from "./activeFlow";
 import { spyProjectionRoute } from "./spyProjection";
 import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
@@ -346,6 +347,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Insider filings (SEC Form 4) for the Chart tab: the one source outside Schwab the owner approved for equities
   // (2026-12-12, insider filings only). No request to SEC without SEC_USER_AGENT.
   registerInsiderRoutes(app);
+  // Active Flow on the Chart tab (owner, 2026-12-13): whales still open, inferred spreads, inferred dark pool levels.
+  registerActiveFlowRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──
   app.get("/api/layout/:tab", (req, res) => {
     try {
@@ -5655,8 +5658,12 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   void import("./coinProjection").then((m) => m.warmCoinProjections()).catch((e: any) => console.warn(`[majorsModel] not warmed: ${e?.message ?? e}`));
   try { startPcrRecorder(); } catch (e: any) { console.warn(`[flow] P/C recorder failed to start: ${e?.message ?? e}`); }
   // Volume per option contract in five-minute steps, from every fresh chain already being read.
-  void Promise.all([import("./schwab"), import("./contractVolume")])
-    .then(([sch, cv]) => sch.setChainObserver(cv.recordChainVolumes))
+  // The same chains also keep the posted open interest of the whale contracts being followed (Active Flow's %LEFT).
+  void Promise.all([import("./schwab"), import("./contractVolume"), import("./activeFlowOi")])
+    .then(([sch, cv, wo]) => sch.setChainObserver((symbol, chain, asOfMs, oiPosted) => {
+      cv.recordChainVolumes(symbol, chain, asOfMs, oiPosted);
+      try { wo.recordWhaleOi(symbol, chain, asOfMs, oiPosted); } catch { /* the volume record is unaffected */ }
+    }))
     .catch((e: any) => console.warn(`[contractVolume] not started: ${e?.message ?? e}`));
   // The full chain of SPY, SPX and QQQ on a five-minute clock, so that record reaches every expiration.
   // The stock projections of a short list, built once each morning so their coverage record grows.
@@ -5664,6 +5671,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   // The unusual-volume areas of a short list, built once after each close so their record grows.
   void Promise.all([import("./volumeAreaRecord"), import("./volumeAreas")]).then(([r, a]) => r.startAreaRecord((s) => a.buildVolumeAreas(s))).catch((e: any) => console.warn(`[volumeAreaRecord] not started: ${e?.message ?? e}`));
   void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
+  // FINRA's free daily off-exchange files for the Chart tab's dark pool levels (owner approval 2026-12-13); not in the demo edition.
+  if (editionFromEnv() !== "demo") void import("./finraOffExchange").then((m) => m.startFinraDaily()).catch((e: any) => console.warn(`[finra] not started: ${e?.message ?? e}`));
   try { startCommunityEngine(); } catch (e: any) { console.warn(`[community] failed to start: ${e?.message ?? e}`); }
   try { startSetupEngine(); } catch (e: any) { console.warn(`[setups] failed to start: ${e?.message ?? e}`); }
   try { const { startProtocolEngine } = await import("./protocolEngine"); startProtocolEngine(); } catch (e: any) { console.warn(`[protocols] failed to start: ${e?.message ?? e}`); }

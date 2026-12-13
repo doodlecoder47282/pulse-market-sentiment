@@ -40,7 +40,8 @@ try {
     CREATE INDEX IF NOT EXISTS idx_contract_vol_day_symbol ON contract_vol_5m(day, symbol);
   `);
   // The quote at the last read of each step (added 2026-12-06): where the last trade sat against it.
-  for (const col of ["bid REAL", "ask REAL"]) {
+  // The last trade's time at the step's last read (added 2026-12-13): Active Flow pairs inferred spreads by minute.
+  for (const col of ["bid REAL", "ask REAL", "trade_ms INTEGER"]) {
     try { sqlite.exec(`ALTER TABLE contract_vol_5m ADD COLUMN ${col}`); } catch { /* already there */ }
   }
   // The next session's open interest for every contract that was busy the session before, whether or not it
@@ -147,7 +148,7 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
     const flat = flattenSchwabChain(chain as any);
     const rows = flat.map((c) => ({ occ: c.occ, side: c.side, expiry: c.expiry, strike: c.strike, volume: c.volume, 
       // Open interest of 0 is "not posted" or truly none: either way there is nothing to compare volume with.
-      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask }));
+      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask, tradeMs: c.tradeTimeMs }));
     noteWatched(symbol, day, rows);
     if (oiPosted) recordOiNext(day, flat, asOfMs);
     steps = applyRead(seen, rows, asOfMs);
@@ -158,17 +159,17 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   if (!steps.length) return 0;
   try {
     const stmt = sqlite.prepare(
-      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask)
-       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask)
+      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask, trade_ms)
+       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask, @trade_ms)
        ON CONFLICT(day, occ, step) DO UPDATE SET
          vol = vol + excluded.vol, cum = excluded.cum, oi = COALESCE(excluded.oi, oi),
          last = COALESCE(excluded.last, last), prem = prem + excluded.prem,
-         bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask)`,
+         bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask), trade_ms = COALESCE(excluded.trade_ms, trade_ms)`,
     );
     const tx = sqlite.transaction(() => {
       for (const s of steps) {
         stmt.run({ day, occ: s.occ, step: s.step, symbol, expiry: s.expiry, strike: s.strike, side: s.side, vol: s.volume, cum: s.cum,
-          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0, bid: s.bid, ask: s.ask });
+          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0, bid: s.bid, ask: s.ask, trade_ms: s.tradeMs });
       }
     });
     tx();
@@ -305,4 +306,38 @@ export function contractAlerts(symbol: string, nowMs: number = Date.now(), limit
   today.sort((a, b) => b.premium - a.premium || b.volume - a.volume);
   const readMs = lastReadMs.get(symbol);
   return { symbol, day, asOfMs: readMs != null && etDate(readMs) === day ? readMs : asOf || null, oiUnknown, watchingSinceMs: Number.isFinite(since) ? stepStart(since) : null, watched: watchedToday(symbol, day), rule, alerts: alerts.slice(0, limit), todayMostActive: today.slice(0, 8), todayRule, note };
+}
+
+/**
+ * The five-minute steps of `symbol` since `fromDay` whose contracts expire on or after `minExpiry`, with at least
+ * `minVol` contracts added in the step: the prints Active Flow pairs into inferred spreads (shared/activeFlow.ts
+ * pairSpreads). Also how many steps were read for the symbol in that span (so "none inferred" is told apart from
+ * "nothing read"). Null when the read failed.
+ */
+export function spreadStepsFor(symbol: string, fromDay: string, minExpiry: string, minVol: number): { steps: Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null }>; stepsRead: number } | null {
+  if (!ready) return null;
+  try {
+    const stepsRead = (sqlite.prepare(`SELECT COUNT(*) AS n FROM contract_vol_5m WHERE symbol = ? AND day >= ?`).get(symbol, fromDay) as { n: number }).n;
+    const steps = sqlite.prepare(
+      `SELECT occ, step, expiry, strike, side, vol, last, bid, ask, trade_ms FROM contract_vol_5m
+       WHERE symbol = ? AND day >= ? AND expiry >= ? AND vol >= ? ORDER BY step DESC LIMIT 5000`,
+    ).all(symbol, fromDay, minExpiry, minVol) as Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null }>;
+    return { steps, stepsRead };
+  } catch (e) {
+    console.warn("[contractVolume] spread steps read failed:", (e as Error).message);
+    return null;
+  }
+}
+
+/** The next-session open interest kept for these contracts (contract_oi_next), newest read per contract. Null when the read failed. */
+export function oiNextFor(occs: readonly string[]): Map<string, { day: string; prevDay: string; prevOi: number | null; oi: number }> | null {
+  const out = new Map<string, { day: string; prevDay: string; prevOi: number | null; oi: number }>();
+  if (!ready) return null;
+  const keys = Array.from(new Set(occs)).filter(Boolean);
+  if (!keys.length) return out;
+  try {
+    const rows = sqlite.prepare(`SELECT occ, day, prev_day AS prevDay, prev_oi AS prevOi, oi FROM contract_oi_next WHERE occ IN (${keys.map(() => "?").join(",")}) ORDER BY day ASC`).all(...keys) as Array<{ occ: string; day: string; prevDay: string; prevOi: number | null; oi: number }>;
+    for (const r of rows) out.set(r.occ, { day: r.day, prevDay: r.prevDay, prevOi: r.prevOi, oi: r.oi });
+    return out;
+  } catch { return null; }
 }

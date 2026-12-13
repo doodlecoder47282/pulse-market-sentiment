@@ -1,0 +1,128 @@
+// server/activeFlow.ts
+//
+// GET /api/active-flow?symbol=NVDA: the Chart tab's Active Flow section (owner, 2026-12-13) for the ticker on the
+// chart. Gathers what the terminal already keeps and hands it to the one assembler (shared/activeFlowAssemble.ts):
+//   - whale alerts (whale_alerts) and the follow-through tracker's positions (whaleFollowThrough.ts), Schwab only;
+//   - posted open interest per whale contract (activeFlowOi.ts) and the next-session figures (contractVolume.ts);
+//   - the five-minute chain-read steps for inferred spreads (contractVolume.ts, with the last trade's time);
+//   - FINRA's free off-exchange volume (finraOffExchange.ts; approved 2026-12-13 for this section only) and Schwab's
+//     daily bars for the dark pool levels.
+// No request to Schwab beyond one daily-bar read (cached by the Schwab layer); no FINRA request on this path except the
+// keyed weekly read, and only when the owner has set the key.
+//
+// Sample edition (BATCAVE_EDITION=demo): server/activeFlowSample.ts, labelled as sample; ?demoState= gives each state.
+import type { Express } from "express";
+import { editionFromEnv } from "../shared/edition";
+import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
+import { expectedFinraDay, isIndexSymbol, WINDOW_DAYS, SPREAD_MIN_CONTRACTS, type ActiveFlowResponse } from "../shared/activeFlow";
+import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
+import { gateSentence } from "../shared/whaleWords";
+import { coverage } from "../shared/scanCoverage";
+
+const SYMBOL_RE = /^[A-Z0-9.$^\/-]{1,15}$/;
+export const whaleSymbol = (s: string) => s.replace(/^[$^]/, "").toUpperCase();
+
+const held = new Map<string, { at: number; r: ActiveFlowResponse }>();
+const HOLD_MS = 20_000;
+
+export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.now()): Promise<ActiveFlowResponse> {
+  const symbol = whaleSymbol(rawSymbol);
+  const today = etDate(nowMs);
+  const sessionOpen = isRegularSessionOpen(nowMs);
+  const isIndex = isIndexSymbol(rawSymbol);
+
+  // ── Whales ──
+  const whales: AssembleInput["whales"] = { state: "ok", reason: null, gate: null, scanner: null, alerts: [], follows: [], oi: new Map() };
+  try {
+    const { getFlowConfig } = await import("./flowConfig");
+    const cfg = getFlowConfig();
+    whales.gate = gateSentence(cfg).replace(/^A contract is listed here only when all of these hold: /, "");
+    const universe = new Set([...cfg.priority, ...cfg.watchlist].map((s) => s.toUpperCase()));
+    try {
+      const { getFlowSnapshot } = await import("./flowAlertEngine");
+      const snap = getFlowSnapshot();
+      const c = coverage(snap.scan, snap.running, nowMs);
+      whales.scanner = c.state === "fresh" ? "reading" : c.state === "closed" ? "market closed, not reading" : c.state === "not_running" ? "not running" : c.state === "partial" ? "partly reading (some tickers failed)" : c.state === "failed" ? "its last reads failed" : c.state === "stale" ? "no read in the last few minutes" : null;
+    } catch { /* the scanner's state is optional */ }
+    if (!universe.has(symbol)) { whales.state = "not_scanned"; whales.reason = `${symbol} is not on the whale scan list (${[...universe].join(", ")})`; }
+    else {
+      const { getWhaleAlertHistoryOrNull } = await import("./whalePersistence");
+      const hist = getWhaleAlertHistoryOrNull({ days: WINDOW_DAYS, symbol, limit: 300 });
+      if (hist == null) { whales.state = "not_read"; whales.reason = "the whale alert history could not be read from the database"; }
+      else {
+        whales.alerts = hist.map((h): RawAlert => ({ id: h.id, occ: h.occ, type: h.type, strike: h.strike, expiration: h.expiration, detectedAt: h.detectedAt, premium: h.premium, tag: h.tag, reason: h.reason }));
+        const { getFollowSnapshot } = await import("./whaleFollowThrough");
+        whales.follows = getFollowSnapshot({ symbol, includeExpired: true }).positions.map((p): RawFollow => ({
+          occ: p.occ, type: p.type, strike: p.strike, expiration: p.expiration, status: p.status,
+          entry: { premium: p.entry.premium, volume: p.entry.volume, openInterest: p.entry.openInterest, detectedAt: p.entry.detectedAt, avgTraded: p.entry.avgTraded ?? null },
+          live: { bid: p.live.bid ?? null, ask: p.live.ask ?? null, last: p.live.last ?? null, lastAt: p.live.lastAt ?? null, quoteAt: p.live.quoteAt ?? null, volume: p.live.volume, volumeDay: p.live.volumeDay, lastUpdateAt: p.live.lastUpdateAt },
+        }));
+        const { oiRecordsFor } = await import("./activeFlowOi");
+        whales.oi = oiRecordsFor([...whales.alerts.map((a) => a.occ), ...whales.follows.map((f) => f.occ)]);
+      }
+    }
+  } catch (e) {
+    whales.state = "not_read"; whales.reason = `the whale record could not be read (${String((e as Error)?.message ?? e).slice(0, 120)})`;
+  }
+
+  // ── Spreads ──
+  const spreads: AssembleInput["spreads"] = { state: "ok", reason: null, stepsRead: 0, steps: [], oiNext: new Map() };
+  try {
+    const { spreadStepsFor, oiNextFor } = await import("./contractVolume");
+    const from = new Date(Date.parse(`${today}T12:00:00Z`) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const names = isIndex ? [`$${symbol}`, symbol] : [symbol];
+    for (const n of names) {
+      const r = spreadStepsFor(n, from, today, SPREAD_MIN_CONTRACTS);
+      if (!r) { spreads.state = "not_read"; spreads.reason = "the chain-read record could not be read from the database"; break; }
+      spreads.stepsRead += r.stepsRead; spreads.steps.push(...r.steps);
+    }
+    if (spreads.state === "ok") spreads.oiNext = oiNextFor(spreads.steps.map((s) => s.occ));
+  } catch (e) {
+    spreads.state = "not_read"; spreads.reason = `the chain-read record could not be read (${String((e as Error)?.message ?? e).slice(0, 120)})`;
+  }
+
+  // ── Dark pool ──
+  const expected = expectedFinraDay(nowMs);
+  const { weeklyFor, offExchangeFor } = await import("./finraOffExchange");
+  const dark: AssembleInput["dark"] = { applicable: !isIndex, expected, offEx: null, bars: null, weekly: isIndex ? { state: "not_read", reason: "an index has no share volume", weekOf: null, atsShares: null, otcShares: null, atsShare: null, tier: null } : weeklyFor(symbol, nowMs) };
+  if (!isIndex) {
+    dark.offEx = offExchangeFor(symbol, nowMs);
+    if (dark.offEx && dark.offEx.days.length) {
+      try {
+        const { getPriceHistory } = await import("./schwab");
+        const h = await getPriceHistory(symbol, "month", 2, "daily", 1);
+        if (h.candles?.length) dark.bars = h.candles.map((c) => ({ day: etDate(c.datetime + 12 * 3600_000), high: c.high, low: c.low, close: c.close, volume: Number.isFinite(c.volume) ? c.volume : null }));
+        else dark.barsReason = (h as any).reason ?? h.dataState ?? "no bars";
+      } catch (e) { dark.barsReason = String((e as Error)?.message ?? e).slice(0, 120); }
+    }
+  }
+
+  return assembleActiveFlow({ symbol, nowMs, sessionOpen, whales, spreads, dark });
+}
+
+export function registerActiveFlowRoutes(app: Express): void {
+  app.get("/api/active-flow", async (req, res) => {
+    const symbol = String(req.query.symbol ?? "").trim().toUpperCase();
+    if (!symbol || !SYMBOL_RE.test(symbol)) return res.status(400).json({ message: "symbol required (letters, digits, . - / $ ^; up to 15)" });
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (editionFromEnv() === "demo") {
+        const { sampleActiveFlow, SAMPLE_STATES } = await import("./activeFlowSample");
+        const st = req.query.demoState != null ? String(req.query.demoState) : "sample";
+        if (!SAMPLE_STATES.includes(st as any)) return res.status(404).json({ message: `demoState is one of ${SAMPLE_STATES.join(", ")}` });
+        return res.json(sampleActiveFlow(symbol, st as any));
+      }
+      if (req.query.demoState != null) return res.status(404).json({ message: "demoState is a sample-edition example only" });
+      const key = whaleSymbol(symbol);
+      const hit = held.get(key);
+      if (hit && Date.now() - hit.at < HOLD_MS) return res.json(hit.r);
+      const r = await buildActiveFlow(symbol);
+      held.set(key, { at: Date.now(), r });
+      if (held.size > 200) held.delete(held.keys().next().value as string);
+      res.json(r);
+    } catch (e: any) {
+      console.warn("[activeFlow] read failed:", String(e?.message ?? e).slice(0, 200));
+      res.status(500).json({ message: "active flow read failed" });
+    }
+  });
+}

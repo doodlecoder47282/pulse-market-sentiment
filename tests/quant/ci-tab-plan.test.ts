@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "F"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -202,11 +202,29 @@ test("a targeted plan with no tab touched still runs every check that is not a t
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
   for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
-  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D"]) assert.ok(parts("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D", "F"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);
   assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);
   assert.equal(none.filter((s: Record<string, string>) => s.chart_levels === "1").length, 1);
+});
+
+test("Part F (the Chart tab's Active Flow section) has its own shard and its workflow guards", () => {
+  const full = plan.shardsFor(plan.TABS);
+  const f = full.filter((s: Record<string, string>) => (s.scan_parts ?? "").split(",").includes("F"));
+  assert.equal(f.length, 1);
+  assert.equal(f[0].shard, "phone-chart-flow");
+  assert.equal(f[0].scan_parts, "F", "on its own runner");
+  assert.equal(f[0].base_demo, "", "a new section: no before count");
+  assert.ok(plan.shardsFor([]).some((s: Record<string, string>) => s.shard === "phone-chart-flow"), "runs on every push, whatever the diff");
+  const wf = src(".github/workflows/quant-fixes.yml");
+  assert.match(wf, /case ",\$SCAN_PARTS," in \*,F,\*\)/);
+  for (const g of ["chart active flow at 390px (", "chart active flow at 1232px (", "chart active flow card chart-flow-", "chart active flow sample rows at 390px", "chart active flow Copy for AI at 390px"]) {
+    assert.ok(wf.includes(g), `workflow guard: ${g}`);
+  }
+  const scan = src("tests/ux/phone-layout-scan.mjs");
+  for (const g of ["chart active flow at ${vp.width}px (${st})", "chart active flow card ${id} at", "chart active flow sample rows at ${vp.width}px", "chart active flow Copy for AI at ${vp.width}px"]) assert.ok(scan.includes(g), `scan prints: ${g}`);
+  assert.match(scan, /const FLOW_CARDS = \["chart-flow-alerts", "chart-flow-whales", "chart-flow-spreads", "chart-flow-darkpool"\];/);
 });
 
 test("the phone scan refuses a part it does not know", () => {

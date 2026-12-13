@@ -93,7 +93,10 @@ test("wiring: every fresh chain is recorded, per contract, without a request of 
   const cv = readFileSync("server/contractVolume.ts", "utf8");
   assert.match(cv, /PRIMARY KEY \(day, occ, step\)/);
   assert.doesNotMatch(cv, /getOptionChain|schwabFetch/, "the recorder makes no request");
-  assert.match(readFileSync("server/routes.ts", "utf8"), /sch\.setChainObserver\(cv\.recordChainVolumes\)/);
+  // One observer: the volume record, then the posted open interest of the followed whale contracts (Active Flow, 2026-12-13).
+  const routes = readFileSync("server/routes.ts", "utf8");
+  assert.match(routes, /sch\.setChainObserver\(\(symbol, chain, asOfMs, oiPosted\) => \{\n\s*cv\.recordChainVolumes\(symbol, chain, asOfMs, oiPosted\);\n\s*try \{ wo\.recordWhaleOi\(symbol, chain, asOfMs, oiPosted\); \} catch/);
+  assert.doesNotMatch(readFileSync("server/activeFlowOi.ts", "utf8"), /getOptionChain|schwabFetch/, "the whale open interest record makes no request");
 });
 
 test("a same-day contract is flagged for a burst, not for trading many times its open interest", () => {

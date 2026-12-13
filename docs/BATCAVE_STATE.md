@@ -3940,3 +3940,17 @@ Objective: the owner's five decisions of 10:30 PM ET on the board gap audit (boa
 - Evidence: CI Part C2 adds the Today card whole (60 words, 75 worst) and the heat card's top within 300 px under
   the folded line at 390 x 844. Not seen on a real phone or with live data; no local build here (CI is the check).
 - Next step: the owner looks at the 390 px Signals first screen on the CI shots and on the phone.
+
+## 2026-12-13 (early morning): Active Flow on the Chart tab (branch feat/chart-active-flow)
+
+Objective: the owner's 1:34 AM ET request, an "Active Flow" section under the chart for the looked-up ticker, Batcave
+style (detail: docs/MASTER_FIX_LIST.md, the 2026-12-13 section). Four glass cards: latest whale alerts, whales still
+open (%LEFT from posted open interest, entry, mark, P&L only when the side is proven), inferred spreads still open,
+inferred dark pool levels (FINRA's free daily off-exchange volume, approved for this section only; weekly ATS data
+needs the owner's FINRA API key in Railway and calls nothing without it).
+- New stores: whale_oi_daily (posted open interest of followed whale contracts, from chains already read),
+  contract_vol_5m.trade_ms (last trade's time per step), finra_offex_daily and finra_files (FINRA daily files).
+- Evidence: tests/quant/active-flow.test.ts; phone scan Part F (shard phone-chart-flow) on the sample edition.
+  No local build here (CI is the check). Not seen with live data.
+- Next step: Monday, December 14, in session: whale_oi_daily rows written and %LEFT leaving "OI pend"; FINRA files read
+  on Railway; Schwab chains carrying tradeTimeInLong so spreads can pair.

@@ -40,6 +40,13 @@
 //                   notable line, the summary block on its own budget of 70 words, the notable trades table, and the
 //                   notable-trade labels beside their markers at 390 and 1232 px with no two labels overlapping and
 //                   none over the price axis; SCAN_OUT/29-chart-insiders-*.
+//   Part F (gate)   Chart: the Active Flow section (owner, 2026-12-13) at 390 px with every Details closed, in every state
+//                   (the sample, none, not read, not scanned, OI pending, stale, and the request failing): each of its four
+//                   cards (latest alerts, whales still open, inferred spreads, dark pool levels) at most CARD_WORD_BUDGET
+//                   words, tables counted as data; each table scrolls in its own box inside its card and the screen with a
+//                   sticky first column and its last column reachable; strike and expiry large; 44 px controls; no starved
+//                   text; at 1232 px the same tables laid out with no sideways page scroll; Copy for AI holds the four
+//                   cards with no buy, sell, take or will; SCAN_OUT/30-chart-flow-*.
 //   Part D (gate)   The Models opening re-read card (owner, 2026-12-12) at 390 px with its Details closed: at most
 //                   CARD_WORD_BUDGET words in every state (the sample reply as served, then each state from the demo
 //                   edition's fixed examples, /api/models/opening-read?demoState=), the chart showing the re-read's
@@ -62,8 +69,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,D").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,D,F").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "F"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -1577,6 +1584,162 @@ if (PARTS.has("C4")) try {
   }
 } catch (e) { failed = true; console.log("FAIL chart insider card: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("C4")) writeFileSync(`${OUT}/29-chart-insiders.json`, JSON.stringify(insRows, null, 1));
+
+// ── Part F: Chart, the Active Flow section (owner, 2026-12-13) ────────────
+// The section under the chart ([data-section="chart-active-flow"]): four glass cards, each on its own words with its
+// Details closed (at most CARD_WORD_BUDGET, tables and the level boxes marked data-word-budget="data"). Each state comes
+// from the sample edition's fixed examples (GET /api/active-flow?demoState=), passed in place of the section's reply;
+// "failed" answers 500 and must read "not read", never "none". At 390 px: tables inside their card and the screen,
+// scrolling in their own box, first column sticky, last column reachable; strike at least 18 px and expiry at least
+// 16 px; every control at least 44 px; no text element under 80 px wide holding more than 3 words. At 1232 px: the
+// same, no sideways page scroll. Copy for AI (sample, 390 px) holds the four cards. Screenshots: SCAN_OUT/30-chart-flow-*.
+const FLOW_STATES = ["sample", "none", "not_read", "not_scanned", "pending", "stale", "failed"];
+const FLOW_CARDS = ["chart-flow-alerts", "chart-flow-whales", "chart-flow-spreads", "chart-flow-darkpool"];
+const FLOW_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taken|taking|took|will)\b/i;
+async function flowSection(vp, state) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
+  const fx = { applied: false };
+  await guardRoute(ctx, (u) => new URL(u).pathname === "/api/active-flow" && !new URL(u).searchParams.has("demoState"), async (route, req) => {
+    if (state === "failed") { fx.applied = true; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "active flow read failed (fixture)" }) }); }
+    const sym = new URL(req.url()).searchParams.get("symbol") || "SPY";
+    const r = await route.fetch({ url: `${base}/api/active-flow?symbol=${encodeURIComponent(sym)}&demoState=${state}` });
+    fx.applied = r.ok();
+    await route.fulfill({ status: r.status(), contentType: "application/json", body: await r.text() });
+  });
+  const p = await ctx.newPage();
+  const out = { state, width: vp.width };
+  try {
+    await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "chart");
+    const sec = p.locator('[data-section="chart-active-flow"]').first();
+    await sec.waitFor({ timeout: 60000 });
+    await p.waitForTimeout(1200);
+    await sec.scrollIntoViewIfNeeded().catch(() => {});
+    const m = await sec.evaluate((root, ids) => {
+      const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof x.checkVisibility !== "function" || x.checkVisibility({ visibilityProperty: true })); };
+      const cards = {};
+      for (const id of ids) {
+        const el = root.querySelector(`[data-card="${id}"]`);
+        if (!el) { cards[id] = null; continue; }
+        const parts = [];
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          const e = n.parentElement;
+          if (!e || !n.textContent.trim() || e.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]') || !shown(e)) continue;
+          if (e.closest("[data-card]") !== el) continue;
+          parts.push(n.textContent);
+        }
+        const cr = el.getBoundingClientRect();
+        const tables = Array.from(el.querySelectorAll('[data-testid$="-box"][data-word-budget="data"]')).filter(shown).map((box) => {
+          const br = box.getBoundingClientRect();
+          const th0 = box.querySelector("th"), td0 = box.querySelector("tbody td");
+          const before = { scrollWidth: box.scrollWidth, clientWidth: box.clientWidth };
+          box.scrollLeft = box.scrollWidth;
+          const ths = box.querySelectorAll("th");
+          const last = ths[ths.length - 1].getBoundingClientRect();
+          // The sticky column must stay at the box's left edge after scrolling.
+          const stickLeft = td0 ? Math.round(td0.getBoundingClientRect().left - br.left) : null;
+          box.scrollLeft = 0;
+          return { id: box.getAttribute("data-testid"), left: Math.round(br.left), right: Math.round(br.right), cardRight: Math.round(cr.right), ...before,
+            lastLeft: Math.round(last.left), lastRight: Math.round(last.right), lastText: ths[ths.length - 1].textContent,
+            sticky: !!th0 && getComputedStyle(th0).position === "sticky" && (!td0 || getComputedStyle(td0).position === "sticky"), stickLeft,
+            rows: box.querySelectorAll("tbody tr").length };
+        });
+        cards[id] = { text: parts.join(" ").replace(/\s+/g, " ").trim(), state: el.getAttribute("data-state"), right: Math.round(cr.right), left: Math.round(cr.left), tables,
+          detailsOpen: el.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length };
+      }
+      const floor = innerWidth < 1024 ? 44 : 24;
+      const small = Array.from(root.querySelectorAll("button, a")).filter(shown).map((x) => ({ t: (x.textContent || "").trim().slice(0, 30), h: Math.round(x.getBoundingClientRect().height) })).filter((x) => x.h < floor);
+      // Text elements with their own words: width and text, judged by shared/phoneLayout.ts isStarvedText.
+      const texts = [];
+      for (const e of root.querySelectorAll("*")) {
+        if (!shown(e)) continue;
+        const own = Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim();
+        if (own) texts.push({ text: own, width: Math.round(e.getBoundingClientRect().width) });
+      }
+      const px = (sel) => Array.from(root.querySelectorAll(sel)).filter(shown).map((x) => parseFloat(getComputedStyle(x).fontSize));
+      return { cards, small, texts, strikePx: px('[data-testid="flow-strike"]'), expiryPx: px('[data-testid="flow-expiry"]'),
+        closedRows: root.querySelectorAll('[data-testid="flow-whale-row"][data-status="closed"]').length,
+        unproven: Array.from(root.querySelectorAll('[data-testid="flow-whale-row"][data-proven="0"] [data-testid="flow-pnl"]')).map((x) => x.textContent),
+        levels: root.querySelectorAll('[data-testid="flow-dark-level"]').length,
+        sections: { whales: root.getAttribute("data-whales"), spreads: root.getAttribute("data-spreads"), dark: root.getAttribute("data-dark") },
+        overflowX: document.documentElement.scrollWidth - innerWidth, vw: innerWidth };
+    }, FLOW_CARDS);
+    Object.assign(out, m, { applied: fx.applied });
+    await shoot(p, sec, `${OUT}/30-chart-flow-${state}-${vp.width}.png`).catch(() => {});
+    if (state === "sample" && vp.width === 390) {
+      const btn = p.locator('[data-testid="ai-context-copy-chart"]').first();
+      await btn.click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      out.copy = await p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-chart"]'); return { text: el?.getAttribute("data-ai-copied") || "", path: el?.getAttribute("data-ai-path"), label: (el?.textContent || "").trim() }; }).catch(() => ({ text: "", path: null, label: "" }));
+      // The whales' Details: the rows beyond the five on the face.
+      await p.locator('[data-testid="card-details-toggle-chart-flow-whales"]').click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(400);
+      out.moreRows = await p.locator('[data-testid="flow-whales-more"] tbody tr').count().catch(() => 0);
+      await shoot(p, p.locator('[data-card="chart-flow-whales"]').first(), `${OUT}/30-chart-flow-${state}-${vp.width}-whales-details.png`).catch(() => {});
+    }
+  } catch (e) {
+    out.error = String((e && e.message) || e).split("\n")[0];
+    await p.screenshot({ path: `${OUT}/30-chart-flow-${state}-${vp.width}-error.png`, fullPage: true }).catch(() => {});
+  }
+  await closeCtx(ctx);
+  return out;
+}
+const flowRows = [];
+if (PARTS.has("F")) try {
+  const want = {
+    sample: { whales: "ok", spreads: "ok", dark: "ok" }, none: { whales: "none", spreads: "none", dark: "ok" },
+    not_read: { whales: "not_read", spreads: "not_read", dark: "not_read" }, not_scanned: { whales: "not_scanned", spreads: "not_read", dark: "ok" },
+    pending: { whales: "ok", spreads: "ok", dark: "ok" }, stale: { whales: "ok", spreads: "ok", dark: "lagged" },
+    failed: { whales: "not_read", spreads: "not_read", dark: "not_read" },
+  };
+  const runs = [...FLOW_STATES.map((s) => [{ width: 390, height: 844 }, s]), [{ width: 1232, height: 900 }, "sample"], [{ width: 1232, height: 900 }, "not_read"]];
+  for (const [vp, st] of runs) {
+    const r = await flowSection(vp, st);
+    flowRows.push({ ...r, texts: undefined, copy: r.copy ? { ...r.copy, text: (r.copy.text || "").slice(0, 200) } : undefined });
+    const gate = true;
+    const label = `chart active flow at ${vp.width}px (${st})`;
+    if (r.error) { console.log(`FAIL ${label}: ${r.error}`); failed = true; continue; }
+    const w = want[st];
+    const stateOk = r.sections.whales === w.whales && r.sections.spreads === w.spreads && r.sections.dark === w.dark && r.applied;
+    // Each card on its own words.
+    let cardsOk = true;
+    for (const id of FLOW_CARDS) {
+      const c = r.cards[id];
+      const words = c ? wordCount(c.text) : 99;
+      const ok = !!c && words <= CARD_WORD_BUDGET && c.detailsOpen === 0 && !FLOW_BANNED.test(c.text);
+      if (!ok) cardsOk = false;
+      console.log(`${ok ? "PASS" : "FAIL"} chart active flow card ${id} at ${vp.width}px (${st}), word budget ${CARD_WORD_BUDGET}, Details closed: ${c ? `${words} words, ${tokenCount(c.text)} tokens, headroom ${CARD_WORD_BUDGET - words}` : "missing"}`);
+      if (c) console.log(`  [${id}] ${c.text.slice(0, 300)}`);
+    }
+    // Tables: inside the card and the screen, own scroll, sticky first column, last column reachable.
+    const tables = FLOW_CARDS.flatMap((id) => r.cards[id]?.tables ?? []);
+    const badT = tables.filter((t) => !(t.left >= 0 && t.right <= t.cardRight + 1 && t.cardRight <= r.vw + 1 && t.sticky && t.lastRight <= t.right + 1 && t.lastLeft >= t.left - 1 && (t.stickLeft == null || Math.abs(t.stickLeft) <= 2)));
+    const starved = r.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${x.text.slice(0, 40)} (${x.width}px)`);
+    const bigOk = r.strikePx.every((x) => x >= 18) && r.expiryPx.every((x) => x >= 16);
+    const ok = cardsOk && stateOk && badT.length === 0 && starved.length === 0 && r.small.length === 0 && r.overflowX <= 0 && bigOk;
+    console.log(`${ok ? "PASS" : gate ? "FAIL" : "INFO"} ${label}: states ${JSON.stringify(r.sections)} (want ${JSON.stringify(w)}, fixture applied ${r.applied}), ${tables.length} tables ${JSON.stringify(tables.map((t) => `${t.id} ${t.rows} rows box ${t.left}-${t.right} card to ${t.cardRight} scrolls ${t.scrollWidth}>${t.clientWidth} last "${t.lastText}" ${t.lastLeft}-${t.lastRight} sticky ${t.sticky} ${t.stickLeft}`))}, strike px ${Math.min(...r.strikePx, 99)}, expiry px ${Math.min(...r.expiryPx, 99)}, under 44 px ${JSON.stringify(r.small)}, starved ${JSON.stringify(starved.slice(0, 5))}, overflowX ${r.overflowX}`);
+    if (!ok) failed = true;
+    if (st === "sample") {
+      const okS = r.closedRows >= 1 && r.unproven.length >= 1 && r.unproven.every((x) => x === "—") && r.levels === 3 && tables.some((t) => t.id === "flow-whales-table-box" && t.rows === 5);
+      console.log(`${okS ? "PASS" : "FAIL"} chart active flow sample rows at ${vp.width}px: ${r.closedRows} closed (grey), unproven P&L ${JSON.stringify(r.unproven)}, ${r.levels} dark pool levels${r.moreRows != null ? `, ${r.moreRows} more whale rows in Details` : ""}`);
+      if (!okS || (r.moreRows != null && r.moreRows < 1)) failed = true;
+    }
+    if (r.copy) {
+      const t = r.copy.text || "";
+      const body = t.split("\n").filter((l) => !/calls no AI, places no orders/.test(l)).join("\n");
+      const bad = body.split("\n").filter((l) => FLOW_BANNED.test(l));
+      const okC = /## Active flow · latest whale alerts · SPY/.test(t) && /## Active flow · whales still open · SPY/.test(t) && /## Active flow · inferred spreads still open · SPY/.test(t) && /## Active flow · dark pool levels \(inferred\) · SPY/.test(t)
+        && /Whale: /.test(t) && /Spread: .*inferred spread/.test(t) && /Inferred, not trade prints/.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
+      console.log(`${okC ? "PASS" : "FAIL"} chart active flow Copy for AI at ${vp.width}px: ${t.length} characters, copied by ${r.copy.path ?? "nothing"}, lines with a word the house rule keeps out ${JSON.stringify(bad.slice(0, 3))}`);
+      if (!okC) failed = true;
+      writeFileSync(`${OUT}/30-chart-flow-ai-context.txt`, t);
+    }
+  }
+} catch (e) { failed = true; console.log("FAIL chart active flow: " + String((e && e.message) || e).split("\n")[0]); }
+if (PARTS.has("F")) writeFileSync(`${OUT}/30-chart-flow.json`, JSON.stringify(flowRows, null, 1));
 
 // ── Part D: the Models opening re-read card (owner, 2026-12-12) ────────────
 // The 0DTE opening re-read on the Models tab's Today view (shared/openingRead.ts). The card's own words at 390 px
