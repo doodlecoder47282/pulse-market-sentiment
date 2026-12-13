@@ -4047,7 +4047,11 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const occ = await btn().getAttribute("data-occ");
     const bb = await btn().boundingBox();
     if (!bb || bb.height < floor - 0.5) bad.push(`menu button ${bb ? Math.round(bb.height) : "missing"} px`);
-    await ovMenuOpen(p, btn());
+    // The panel's own state at this point, for the log when the menu cannot be opened.
+    const panelNow = () => p.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return "panel not found"; const r = el.getBoundingClientRect(); return `f-1 ${el.getAttribute("data-ticker")} pinned ${el.getAttribute("data-pinned")} on screen ${el.getAttribute("data-on-screen")} at ${Math.round(r.top)} (${Math.round(r.height)} px), scrollY ${Math.round(scrollY)}, menus ${el.querySelectorAll('[data-testid="flow-row-menu-button"]').length}, text "${(el.textContent || "").replace(/\s+/g, " ").slice(0, 160)}"`; }, of).catch((e) => String(e.message || e).slice(0, 80));
+    const before0 = await panelNow();
+    try { await ovMenuOpen(p, btn()); }
+    catch (e) { throw new Error(`${String(e.message || e).slice(0, 300)}; before: ${before0}; now: ${await panelNow()}`); }
     const mm = await ovMenuMeasure(p);
     const setLabel = (mm?.items || []).find((x) => x.key === "isolate-ticker")?.text;
     if (!mm || mm.items.length !== 6 || !(mm.left >= 0 && mm.right <= mm.vw + 1 && mm.top >= 0 && mm.bottom <= mm.vh + 1) || !mm.items.every((x) => x.h >= floor - 0.5) || setLabel !== "Set board ticker to IWM") bad.push(`menu ${JSON.stringify(mm)}`);
