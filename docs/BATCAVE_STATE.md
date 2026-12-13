@@ -3918,5 +3918,5 @@ Objective: the owner's insider tracker (6:40 PM ET): SEC EDGAR Form 4 and 4/A fo
 card plus P and S markers on the Lightweight chart. Source approved for insider filings only (AGENTS.md). Detail and
 the owner's own words: docs/MASTER_FIX_LIST.md, the section dated 2026-12-12. Tests: tests/quant/insider-filings.test.ts
 on written fixtures (no live SEC anywhere in CI). Not verified: a live read from sec.gov (this container cannot
-reach it, and the server makes no SEC request until the owner sets SEC_USER_AGENT in Railway).
+reach it, and the server makes no SEC request until the owner sets SEC_USER_AGENT, or BATCAVE_SEC_USER_AGENT, in Railway).
 Next step: the owner sets SEC_USER_AGENT in Railway and checks one row against its filing on sec.gov.

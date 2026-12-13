@@ -22,6 +22,16 @@ interface Running { promise: Promise<InsiderResponse>; progress: { done: number;
 const running = new Map<string, Running>();
 const answered = new Map<string, { atMs: number; resp: InsiderResponse }>();
 const keepMs = (r: InsiderResponse) => (r.state === "not_read" || r.state === "partial" ? 30_000 : r.state === "not_connected" ? 0 : 60_000);
+/** At most this many answers are kept; expired ones are dropped on every write, then the oldest past the cap. */
+export const ANSWERS_MAX = 200;
+
+/** Keep an answer: prune the expired, then the oldest while over the cap (Map order is insertion order). */
+export function keepAnswer(map: Map<string, { atMs: number; resp: InsiderResponse }>, key: string, resp: InsiderResponse, nowMs: number = Date.now()): void {
+  for (const [k, v] of map) if (nowMs - v.atMs >= keepMs(v.resp)) map.delete(k);
+  map.delete(key);
+  map.set(key, { atMs: nowMs, resp });
+  while (map.size > ANSWERS_MAX) map.delete(map.keys().next().value as string);
+}
 
 let liveReader: ReturnType<typeof createInsiderReader> | null = null;
 async function reader() {
@@ -48,7 +58,7 @@ export function registerInsiderRoutes(app: Express): void {
         const rd = await reader();
         const progress = { done: 0, total: 0 };
         const promise = rd.read(symbol, months, (d, t) => { progress.done = d; progress.total = t; })
-          .then((r) => { answered.set(key, { atMs: Date.now(), resp: r }); return r; })
+          .then((r) => { keepAnswer(answered, key, r); return r; })
           .finally(() => { running.delete(key); });
         run = { promise, progress };
         running.set(key, run);

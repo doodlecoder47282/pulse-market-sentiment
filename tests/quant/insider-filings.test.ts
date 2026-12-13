@@ -7,14 +7,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { buildRows, digestSubmissions, humanUrl, mergeOlder, parseForm4, parseXml, rawXmlName, resolveAmendments, xmlUrl, type ParsedFiling } from "../../server/secForm4";
-import { createInsiderReader, memoryStore, nonIssuerReason, SecRateLimiter, secContact, type FetchLike } from "../../server/secEdgar";
+import { buildRows, digestSubmissions, form4Entries, humanUrl, listCovers, mergeOlder, parseForm4, parseXml, rawXmlName, resolveAmendments, scanAttrs, validCik, xmlUrl, type Form4Doc, type ParsedFiling } from "../../server/secForm4";
+import { createInsiderReader, memoryStore, nonIssuerReason, readCapped, SecRateLimiter, secContact, MAX_XML_BYTES, type FetchLike, type FetchReply } from "../../server/secEdgar";
+import { ANSWERS_MAX, keepAnswer } from "../../server/insiderRoute";
 import { FIXTURE_TODAY_MS, readSample, shiftSample } from "../../server/insiderSample";
 import {
   CODE_LABELS, INSIDER_NOT_CONNECTED, codeLabel, compactUsd, insiderDetailLines, insiderHeadline, insiderMarkers, insiderStateChip,
   markerSize, markerTooltip, planChip, totalsFor, tradeLine, tradeValue, windowStartFor, type InsiderResponse, type InsiderTrade,
 } from "../../shared/insiders";
-import { formatAiCard } from "../../shared/aiContext";
+import { CARD_WORD_BUDGET, formatAiCard, wordCount } from "../../shared/aiContext";
 
 const DIR = path.resolve("server/fixtures/sec");
 const CIK = "9999999999";
@@ -33,11 +34,12 @@ const allFilings = (): ParsedFiling[] => readdirSync(DIR).filter((f) => /^form4-
 });
 
 type Call = { url: string; headers: Record<string, string> };
-function fixtureFetch(over: Record<string, { status: number; body?: string }> = {}): { fetch: FetchLike; calls: Call[] } {
+function fixtureFetch(over: Record<string, { status: number; body?: string; reply?: () => FetchReply }> = {}): { fetch: FetchLike; calls: Call[] } {
   const calls: Call[] = [];
   const fetch: FetchLike = async (url, init) => {
     calls.push({ url, headers: { ...(init?.headers ?? {}) } });
     const o = Object.entries(over).find(([k]) => url.includes(k));
+    if (o?.[1].reply) return o[1].reply();
     if (o) return { ok: o[1].status < 400, status: o[1].status, text: async () => o[1].body ?? "" };
     const u = new URL(url);
     let body: string | null = null;
@@ -130,10 +132,16 @@ test("submissions: only Form 4 and 4/A are listed; older files merge in", () => 
   assert.equal(digest.form4.length, 9);
   assert.ok(digest.form4.every((e) => e.form === "4" || e.form === "4/A"));
   assert.equal(digest.periodic, true);
+  assert.equal(digest.coveredFrom, null, "no older files: the list covers the whole history");
+  const withOlder = digestSubmissions({ ...SUB, filings: { ...SUB.filings, files: [{ name: `CIK${CIK}-submissions-001.json`, filingFrom: "2023-01-03", filingTo: "2025-08-29" }] } }).digest;
+  assert.equal(withOlder.coveredFrom, "2025-09-02");
+  assert.equal(listCovers(withOlder, "2025-12-12"), true);
+  assert.equal(listCovers(withOlder, "2024-12-12"), false);
   const older = { accessionNumber: ["0009999999-24-000001"], filingDate: ["2024-12-20"], form: ["4"], primaryDocument: ["form4.xml"], reportDate: ["2024-12-18"] };
-  const m = mergeOlder(digest, older);
+  const m = mergeOlder(withOlder, older, `CIK${CIK}-submissions-001.json`);
   assert.equal(m.form4.length, 10);
-  assert.equal(m.coveredFrom, "2024-12-20");
+  assert.equal(m.coveredFrom, null, "every older file read: complete");
+  assert.equal(listCovers(m, "2020-01-01"), true);
 });
 
 // ── Amendments, totals ─────────────────────────────────────────────────────
@@ -389,4 +397,196 @@ test("window: 12 and 24 calendar months back from today (Eastern)", () => {
   assert.equal(windowStartFor("2026-12-12", 12), "2025-12-12");
   assert.equal(windowStartFor("2026-12-12", 24), "2024-12-12");
   assert.equal(windowStartFor("2028-02-29", 12), "2027-02-28");
+});
+
+// ── Review of #354: limits, validation, amendments, coverage ───────────────
+
+function streamReply(totalBytes: number, chunk = 64 * 1024): { reply: FetchReply; pulled: () => number; cancelled: () => boolean } {
+  let sent = 0, cancelled = false;
+  const reply: FetchReply = {
+    ok: true, status: 200, headers: { get: () => null },
+    body: { getReader: () => ({
+      read: async () => { if (sent >= totalBytes) return { done: true }; const n = Math.min(chunk, totalBytes - sent); sent += n; return { done: false, value: new Uint8Array(n).fill(60) }; },
+      cancel: async () => { cancelled = true; },
+    }) },
+    text: async () => { throw new Error("text() must not be used when a body stream exists"); },
+  };
+  return { reply, pulled: () => sent, cancelled: () => cancelled };
+}
+
+test("an oversize reply is not read: the byte counter stops past 2 MB for XML and 16 MB for JSON", async () => {
+  const s3 = streamReply(3 * 1024 * 1024);
+  await assert.rejects(readCapped(s3.reply, MAX_XML_BYTES, "www.sec.gov"), /larger than 2 MB/);
+  assert.ok(s3.cancelled(), "the stream is cancelled");
+  assert.ok(s3.pulled() <= MAX_XML_BYTES + 64 * 1024, `stopped after ${s3.pulled()} bytes`);
+  const ok = streamReply(10_000);
+  assert.equal((await readCapped(ok.reply, MAX_XML_BYTES, "h")).length, 10_000);
+  // A declared length over the cap is refused before reading.
+  const declared = streamReply(10);
+  declared.reply.headers = { get: (k: string) => (k === "content-length" ? String(50 * 1024 * 1024) : null) };
+  await assert.rejects(readCapped(declared.reply, MAX_XML_BYTES, "h"), /larger than/);
+  assert.equal(declared.pulled(), 0);
+  // Through the reader: one oversize Form 4 is a failed filing (partial), an oversize ticker list is "not read".
+  const big = streamReply(3 * 1024 * 1024);
+  const r = await reader({ fetch: fixtureFetch({ "form4-000999999926000043.xml": { status: 200, reply: () => big.reply } }).fetch }).read("SMPL", 12);
+  assert.equal(r.state, "partial");
+  assert.match(r.failed[0].reason, /larger than 2 MB/);
+  const huge = "x".repeat(17 * 1024 * 1024);
+  const t = await reader({ fetch: fixtureFetch({ company_tickers: { status: 200, body: huge } }).fetch }).read("SMPL", 12);
+  assert.equal(t.state, "not_read");
+  assert.match(t.reason!, /larger than 16 MB/);
+});
+
+test("a huge tag cannot make the XML reader slow: over 4,096 characters it throws at once; attributes scan in one pass", () => {
+  const t0 = performance.now();
+  assert.throws(() => parseXml(`<a ${"x".repeat(40_000)}>`), /longer than 4096/);
+  assert.throws(() => parseXml(`<ownershipDocument><b ${"y ".repeat(30_000)}/></ownershipDocument>`), /longer than 4096/);
+  assert.ok(performance.now() - t0 < 100, `took ${Math.round(performance.now() - t0)} ms`);
+  const t1 = performance.now();
+  const attrs = scanAttrs(`${"z".repeat(1_000_000)} k="v" ${"q ".repeat(500_000)}`);
+  assert.ok(performance.now() - t1 < 500, `scan took ${Math.round(performance.now() - t1)} ms`);
+  assert.equal(attrs.k, "v");
+  assert.deepEqual(scanAttrs(` id="F1" b='x &amp; y' c = "3" bad x:y="n"`), { id: "F1", b: "x & y", c: "3", y: "n" });
+  const t2 = performance.now();
+  parseXml(`<a ${"w".repeat(4000)}></a>`);
+  assert.ok(performance.now() - t2 < 50);
+});
+
+test("SEC values are checked before they go into a URL: bad accession, document or CIK entries are dropped", () => {
+  const block = {
+    accessionNumber: ["0009999999-26-000101", "../../etc/passwd", "0009999999-26-000102", "0009999999-26-000103", "0009999999-26-000104", "0009999999-26-000105"],
+    filingDate: ["2026-12-09", "2026-12-08", "2026-12-07", "2026-12-06", "2026-12-05", "2026-12-04"],
+    form: ["4", "4", "4", "4", "4/A", "4"],
+    primaryDocument: ["xslF345X05/form4.xml", "form4.xml", "../evil.xml", "a/b/c.xml", "https://evil.example/x.xml", "x..y/form4.xml"],
+    reportDate: ["", "", "", "", "", ""],
+  };
+  const r = form4Entries(block);
+  assert.deepEqual(r.entries.map((e) => e.accession), ["0009999999-26-000101"]);
+  assert.equal(r.dropped, 5);
+  assert.throws(() => digestSubmissions({ ...SUB, cik: "12ab/../9" }), /CIK/);
+  assert.throws(() => digestSubmissions({ ...SUB, cik: "12345678901" }), /CIK/);
+  assert.equal(validCik(320193), "0000320193");
+  assert.equal(validCik("1/../2"), null);
+  assert.throws(() => xmlUrl(CIK, { accession: "0009999999-26-000101", primaryDocument: "../x.xml" }));
+  assert.throws(() => humanUrl("12/34", { accession: "0009999999-26-000101", primaryDocument: "form4.xml" }));
+});
+
+test("a ticker list entry with a CIK that is not digits is skipped", async () => {
+  const bad = JSON.stringify({ 0: { cik_str: "../9999999999", ticker: "SMPL", title: "x" }, 1: { cik_str: 1, ticker: "OK", title: "y" } });
+  const f = fixtureFetch({ company_tickers: { status: 200, body: bad } });
+  const r = await reader({ fetch: f.fetch }).read("SMPL", 12);
+  assert.equal(r.state, "not_filer");
+  assert.ok(f.calls.every((c) => !c.url.includes("..")));
+});
+
+function fakeFiling(acc: string, filed: string, period: string, type: "4" | "4/A", orig: string | null, price: number): ParsedFiling {
+  const doc: Form4Doc = {
+    schemaVersion: "X0508", documentType: type, periodOfReport: period, dateOfOriginalSubmission: orig, plan10b51: false,
+    issuer: { cik: CIK, name: "Sample Issuer Corp", symbol: "SMPL" },
+    owners: [{ cik: "9999900003", name: "Brandt Tomas", isDirector: true, isOfficer: false, isTenPct: false, isOther: false, officerTitle: null, otherText: null }],
+    nonDerivative: [{ security: "Common Stock", date: period, code: "P", swap: false, shares: 100, price, acqDisp: "A", ownedAfter: 1000, direct: "D", nature: null, footnoteIds: [] }],
+    derivative: [], footnotes: [], remarks: null,
+  };
+  return { entry: { accession: acc, form: type, filedDate: filed, reportDate: period, primaryDocument: "form4.xml" }, doc };
+}
+
+test("amendment: of two Form 4s filed the same day, the 4/A replaces the one with its period of report", () => {
+  const A = fakeFiling("0009999999-26-000201", "2026-11-04", "2026-11-02", "4", null, 10);
+  const B = fakeFiling("0009999999-26-000202", "2026-11-04", "2026-11-03", "4", null, 20);
+  const fix = fakeFiling("0009999999-26-000203", "2026-11-06", "2026-11-02", "4/A", "2026-11-04", 11);
+  const { replacedBy } = resolveAmendments([A, B, fix]);
+  assert.equal(replacedBy.get(A.entry.accession), fix.entry.accession);
+  assert.equal(replacedBy.has(B.entry.accession), false, "B is not the original");
+  const rows = buildRows(CIK, [A, B, fix], "2025-12-12");
+  assert.deepEqual(rows.trades.map((t) => t.price).sort(), [11, 20]);
+  // Both same day and same period: the original cannot be told apart, so none is replaced and Details says so.
+  const B2 = fakeFiling("0009999999-26-000204", "2026-11-04", "2026-11-02", "4", null, 30);
+  const amb = buildRows(CIK, [A, B2, fix], "2025-12-12");
+  assert.equal(amb.trades.length, 3, "nothing replaced");
+  assert.equal(amb.amendments[0].replaces, null);
+  assert.equal(amb.amendments[0].unidentified, 2);
+  const lines = insiderDetailLines({ ...base(), ...amb }).join("\n");
+  assert.match(lines, /original not identified\. 2 filings by the same owner filed Nov 4, 2026 could be the one it amends/);
+  assert.doesNotMatch(lines, BANNED);
+});
+
+test("a capped read says how far back it covers: 'Since <date>:', never the whole window", async () => {
+  const f = fixtureFetch();
+  const rd = createInsiderReader({ fetch: f.fetch, contact: () => UA, store: memoryStore(), now: () => FIXTURE_TODAY_MS, limiter: new SecRateLimiter(1000), maxFilings: 3 });
+  const r = await rd.read("SMPL", 12);
+  assert.equal(r.state, "ok");
+  assert.deepEqual(r.capped, { read: 3, total: 8, from: "2026-11-05" });
+  assert.equal(r.coverage!.from, "2026-11-05");
+  assert.ok(r.trades.every((t) => t.tradeDate >= "2026-11-05"));
+  assert.equal(insiderHeadline(r), "Since Nov 5, 2026: 0 purchases (value n/a, n=0) · 3 sales ($8.3M, n=3) · last filed Dec 9, 2026");
+  assert.equal(insiderStateChip(r).text, "newest 3 of 8 filings read");
+  assert.match(insiderDetailLines(r).join("\n"), /Coverage: the rows and totals cover trades dated Nov 5, 2026 to today only/);
+  assert.equal(f.calls.filter((c) => c.url.includes("/Archives/")).length, 3);
+  // The face stays inside the word budget.
+  const face = ["Insider filings (SEC Form 4)", "Show 24 months", insiderHeadline(r), "read 4:54 PM ET on Dec 11, 2026", insiderStateChip(r).text, planChip(r.plan) ?? "", "1 amended (4/A)", "sample filings", "Details"].join(" ");
+  assert.ok(wordCount(face) <= CARD_WORD_BUDGET, `${wordCount(face)} words`);
+});
+
+test("older submissions files: read only as far back as the window needs; one that fails is partial with a coverage note", async () => {
+  const name = `CIK${CIK}-submissions-001.json`;
+  const sub = { ...SUB, filings: { ...SUB.filings, files: [{ name, filingFrom: "2023-01-03", filingTo: "2025-08-29" }] } };
+  const older = JSON.stringify({ accessionNumber: [], filingDate: [], form: [], primaryDocument: [], reportDate: [] });
+  const f = fixtureFetch({ [`/submissions/CIK${CIK}.json`]: { status: 200, body: JSON.stringify(sub) }, [name]: { status: 200, body: older } });
+  const store = memoryStore();
+  const rd = createInsiderReader({ fetch: f.fetch, contact: () => UA, store, now: () => FIXTURE_TODAY_MS, limiter: new SecRateLimiter(1000) });
+  await rd.read("SMPL", 12);
+  assert.equal(f.calls.filter((c) => c.url.includes(name)).length, 0, "12 months: the recent block covers it");
+  const r24 = await rd.read("SMPL", 24);
+  assert.equal(f.calls.filter((c) => c.url.includes(name)).length, 1, "24 months: the older file is read once");
+  assert.equal(r24.state, "ok");
+  await rd.read("SMPL", 24);
+  assert.equal(f.calls.filter((c) => c.url.includes(name)).length, 1, "and kept");
+  // The recent block reaches back only to Feb 18, 2026 and the older file fails.
+  const keep = (i: number) => SUB.filings.recent.filingDate[i] >= "2026-02-01";
+  const cut = Object.fromEntries(Object.entries(SUB.filings.recent).map(([k, v]) => [k, (v as unknown[]).filter((_, i) => keep(i))]));
+  const sub2 = { ...SUB, filings: { recent: cut, files: [{ name, filingFrom: "2023-01-03", filingTo: "2026-01-30" }] } };
+  const g = await reader({ fetch: fixtureFetch({ [`/submissions/CIK${CIK}.json`]: { status: 200, body: JSON.stringify(sub2) }, [name]: { status: 503 } }).fetch }).read("SMPL", 12);
+  assert.equal(g.state, "partial", "not 'not read'");
+  assert.equal(g.coverage!.from, "2026-02-19");
+  assert.match(g.reason!, /older SEC filings list .* was not read: HTTP 503/);
+  assert.equal(insiderStateChip(g).text, "partial: older list not read");
+  assert.match(insiderHeadline(g), /^Since Feb 19, 2026: 3 purchases/);
+});
+
+test("contact: SEC_USER_AGENT, else BATCAVE_SEC_USER_AGENT; the not-connected reason names both", async () => {
+  assert.equal(secContact({ BATCAVE_SEC_USER_AGENT: "Batcave news@example.invalid" }), "Batcave news@example.invalid");
+  assert.equal(secContact({ SEC_USER_AGENT: "A a@x.invalid", BATCAVE_SEC_USER_AGENT: "B b@x.invalid" }), "A a@x.invalid");
+  assert.equal(secContact({ SEC_USER_AGENT: " ", BATCAVE_SEC_USER_AGENT: "" }), null);
+  const r = await reader({ contact: null }).read("SMPL", 12);
+  assert.match(r.reason!, /neither SEC_USER_AGENT nor BATCAVE_SEC_USER_AGENT/);
+  assert.match(insiderDetailLines(r).join(" "), /BATCAVE_SEC_USER_AGENT/);
+});
+
+test("the route's kept answers: expired ones pruned on every write, never more than the cap", () => {
+  const m = new Map<string, { atMs: number; resp: InsiderResponse }>();
+  const ok = { ...base(), state: "ok" as const };
+  keepAnswer(m, "OLD|12", ok, 0);
+  keepAnswer(m, "NEW|12", ok, 120_000);
+  assert.deepEqual([...m.keys()], ["NEW|12"]);
+  for (let i = 0; i < ANSWERS_MAX + 50; i++) keepAnswer(m, `S${i}|12`, ok, 200_000);
+  assert.equal(m.size, ANSWERS_MAX);
+  assert.ok(m.has(`S${ANSWERS_MAX + 49}|12`) && !m.has("S0|12"));
+});
+
+test("a derivative row with no date keeps to the window (filing date stands in); code X named in full", () => {
+  const old = fakeFiling("0009999999-24-000301", "2024-05-01", "", "4", null, 5);
+  old.doc.periodOfReport = null;
+  old.doc.nonDerivative = [];
+  old.doc.derivative = [{ ...fakeFiling("x", "", "", "4", null, 1).doc.nonDerivative[0], date: null, code: "M", exercisePrice: 5, underlying: "Common Stock", underlyingShares: 100 }];
+  assert.equal(buildRows(CIK, [old], "2025-12-12").derivatives.length, 0);
+  assert.equal(buildRows(CIK, [old], "2024-01-01").derivatives[0].tradeDate, "2024-05-01");
+  assert.equal(codeLabel("X"), "In-the-money or at-the-money exercise");
+});
+
+test("sample edition: amendments outside the window are trimmed", () => {
+  const r = { ...base(), amendments: [
+    { accession: "0009999999-25-000001", filedDate: "2025-06-01", owner: "X", replaces: null, replacesFiled: null, originalInWindow: false },
+    { accession: "0009999999-26-000089", filedDate: "2026-11-06", owner: "Brandt Tomas", replaces: "0009999999-26-000088", replacesFiled: "2026-11-04", originalInWindow: true },
+  ] };
+  assert.deepEqual(shiftSample(r, FIXTURE_TODAY_MS).amendments.map((a) => a.accession), ["0009999999-26-000089"]);
 });

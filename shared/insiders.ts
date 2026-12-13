@@ -36,7 +36,7 @@ export const CODE_LABELS: Record<string, string> = {
   E: "Expiration of short derivative",
   H: "Expiration of long derivative",
   O: "Out-of-the-money exercise",
-  X: "In-the-money exercise",
+  X: "In-the-money or at-the-money exercise",
   G: "Gift",
   L: "Small acquisition",
   W: "Inheritance or descent",
@@ -104,7 +104,11 @@ export interface InsiderDerivative {
 
 export interface InsiderFootnote { accession: string; filedDate: string; id: string; text: string }
 
-export interface InsiderAmendment { accession: string; filedDate: string; owner: string; replaces: string | null; replacesFiled: string | null; originalInWindow: boolean }
+export interface InsiderAmendment {
+  accession: string; filedDate: string; owner: string; replaces: string | null; replacesFiled: string | null; originalInWindow: boolean;
+  /** More than one filing could be the original (same owner, same day, no single matching period): none was replaced. */
+  unidentified?: number;
+}
 
 export interface InsiderTotals {
   /** Rows with this code. */
@@ -156,8 +160,13 @@ export interface InsiderResponse {
   /** Demo edition: written fixtures, not real filings. */
   sample?: boolean;
   progress?: { done: number; total: number } | null;
-  /** The newest filings read when the window held more than the read cap. */
-  capped?: { read: number; total: number } | null;
+  /** The newest filings read when the window held more than the read cap; `from` is the first trade date they cover in full. */
+  capped?: { read: number; total: number; from: string } | null;
+  /**
+   * The rows cover trades from `from` only (later than the window's start): the read was capped, or an older SEC list
+   * could not be read. The headline then opens "Since <date>:" and the totals are for that span.
+   */
+  coverage?: { from: string; note: string } | null;
 }
 
 /** A trade's dollar value: shares x price, or null (n/a) when either is missing or the price is zero. */
@@ -241,7 +250,7 @@ function totalText(t: InsiderTotals, one: string, many: string): string {
 // ── The card's text ────────────────────────────────────────────────────────
 
 /** The headline read. "Last 12 months: 3 purchases ($1.2M, n=3) · 14 sales ($48.6M, n=14) · last filed Dec 9, 2026". */
-export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "reason" | "months" | "totals" | "lastFiled" | "progress">): string {
+export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "reason" | "months" | "totals" | "lastFiled" | "progress"> & { coverage?: InsiderResponse["coverage"] }): string {
   switch (r.state) {
     case "not_connected": return INSIDER_NOT_CONNECTED;
     case "not_filer": return `${r.symbol}: not a US filer, so no insider filings${r.reason ? ` (${shortNotFiler(r.reason)})` : ""}`;
@@ -250,7 +259,9 @@ export function insiderHeadline(r: Pick<InsiderResponse, "symbol" | "state" | "r
     case "none": return `Last ${r.months} months: no Form 4 filings`;
     default: {
       const last = r.lastFiled ? ` · last filed ${fullDate(r.lastFiled)}` : "";
-      return `Last ${r.months} months: ${totalText(r.totals.P, "purchase", "purchases")} · ${totalText(r.totals.S, "sale", "sales")}${last}`;
+      // A read that does not cover the whole window says how far back it does cover, never "Last 12 months".
+      const span = r.coverage ? `Since ${fullDate(r.coverage.from)}` : `Last ${r.months} months`;
+      return `${span}: ${totalText(r.totals.P, "purchase", "purchases")} · ${totalText(r.totals.S, "sale", "sales")}${last}`;
     }
   }
 }
@@ -277,10 +288,10 @@ function shortNotFiler(reason: string): string {
 }
 
 /** The state chip. Every state its own words. */
-export function insiderStateChip(r: Pick<InsiderResponse, "state" | "filingsInWindow" | "filingsRead" | "failed" | "capped">): { text: string; tone: "quiet" | "warn" } {
+export function insiderStateChip(r: Pick<InsiderResponse, "state" | "filingsInWindow" | "filingsRead" | "failed" | "capped"> & { coverage?: InsiderResponse["coverage"] }): { text: string; tone: "quiet" | "warn" } {
   switch (r.state) {
     case "ok": return r.capped ? { text: `newest ${r.capped.read} of ${r.capped.total} filings read`, tone: "warn" } : { text: `${plural(r.filingsRead, "filing", "filings")} read`, tone: "quiet" };
-    case "partial": return { text: `partial: ${r.failed.length} of ${r.filingsInWindow} not parsed`, tone: "warn" };
+    case "partial": return r.failed.length ? { text: `partial: ${r.failed.length} of ${r.filingsInWindow} not parsed`, tone: "warn" } : { text: "partial: older list not read", tone: "warn" };
     case "none": return { text: "none in window", tone: "quiet" };
     case "not_filer": return { text: "not a filer", tone: "quiet" };
     case "not_read": return { text: "not read", tone: "warn" };
@@ -325,10 +336,11 @@ export function insiderDetailLines(r: InsiderResponse): string[] {
   out.push("Source: SEC EDGAR Form 4 and 4/A filings, read from sec.gov with a declared contact (SEC fair access). The owner approved this source on Dec 12, 2026 for insider filings only; prices and charts stay Schwab only.");
   if (r.sample) out.push("Sample edition: these rows come from written fixtures in the SEC's Form 4 format, with made-up names, dates moved to recent weeks. They are not real filings.");
   if (r.issuer) out.push(`Issuer: ${r.issuer.name} (CIK ${r.issuer.cik}).`);
-  if (r.state === "not_connected") out.push("The server reads SEC only with a declared contact. The owner sets SEC_USER_AGENT in Railway (for example \"Batcave yourname@yourdomain\"); until then no request goes to SEC.");
+  if (r.state === "not_connected") out.push("The server reads SEC only with a declared contact. The owner sets SEC_USER_AGENT in Railway (for example \"Batcave yourname@yourdomain\"; BATCAVE_SEC_USER_AGENT, the news feeds' variable, also works); until then no request goes to SEC.");
   if (r.reason && r.state !== "not_connected") out.push(`${r.state === "not_filer" ? "Why no filings" : r.state === "partial" ? "Why partial" : "Reason"}: ${r.reason}`);
   if (["ok", "partial", "none"].includes(r.state)) {
     out.push(`Window: trades dated ${fullDate(r.windowStart)} to today (Eastern), last ${r.months} months. Insiders have 2 business days to file, so each row shows the trade date and the filing date.`);
+    if (r.coverage) out.push(`Coverage: the rows and totals cover trades dated ${fullDate(r.coverage.from)} to today only, not the whole window: ${r.coverage.note}.`);
     out.push(totalsLine("Purchases", "P", r.totals.P));
     out.push(totalsLine("Sales", "S", r.totals.S));
     const other = Object.entries(r.byCode).filter(([c]) => c !== "P" && c !== "S").sort((a, b) => b[1] - a[1]);
@@ -338,11 +350,12 @@ export function insiderDetailLines(r: InsiderResponse): string[] {
     out.push("Rows: largest dollar value first; rows without a price (grants, gifts, withholding at no stated price) last, value n/a.");
   }
   for (const a of r.amendments) {
+    if (a.unidentified) { out.push(`Amendment: Form 4/A filed ${fullDate(a.filedDate)} (${a.accession}) for ${a.owner}: original not identified. ${a.unidentified} filings by the same owner${a.replacesFiled ? ` filed ${fullDate(a.replacesFiled)}` : ""} could be the one it amends and none matches its period of report alone, so none was replaced; the rows of all of them are counted.`); continue; }
     out.push(a.replaces
       ? `Amendment: Form 4/A filed ${fullDate(a.filedDate)} (${a.accession}) for ${a.owner} replaces the Form 4 filed ${a.replacesFiled ? fullDate(a.replacesFiled) : "earlier"} (${a.replaces}); only the amended rows are counted.`
       : `Amendment: Form 4/A filed ${fullDate(a.filedDate)} (${a.accession}) for ${a.owner}; the Form 4 it amends${a.replacesFiled ? ` (filed ${fullDate(a.replacesFiled)})` : ""} is not in this window, so its rows are counted as amended.`);
   }
-  if (r.capped) out.push(`The window holds ${r.capped.total} Form 4 filings; the newest ${r.capped.read} were read.`);
+  if (r.capped) out.push(`The window holds ${r.capped.total} Form 4 filings; the newest ${r.capped.read} were read, which cover every trade dated ${fullDate(r.capped.from)} or later.`);
   if (r.failed.length) out.push(`Not parsed (${r.failed.length} of ${r.filingsInWindow}): ${r.failed.slice(0, 8).map((f) => `${f.accession}: ${f.reason}`).join("; ")}${r.failed.length > 8 ? `; and ${r.failed.length - 8} more` : ""}.`);
   for (const d of r.derivatives.slice(0, 20)) {
     out.push(`Derivative row: ${d.owner} (${d.role}), ${d.codeLabel} (${d.code}), ${d.underlyingShares != null ? `${fmtShares(d.underlyingShares)} underlying shares` : "underlying shares not stated"}${d.underlying ? ` of ${d.underlying}` : ""}${d.exercisePrice != null ? `, exercise price ${fmtPrice(d.exercisePrice)}` : ""}${d.tradeDate ? `, ${fullDate(d.tradeDate)}` : ""}, filed ${fullDate(d.filedDate)}.`);

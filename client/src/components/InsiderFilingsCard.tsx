@@ -50,7 +50,8 @@ export default function InsiderFilingsCard({ symbol, months, onMonths }: { symbo
   const plan = r && (r.state === "ok" || r.state === "partial") ? planChip(r.plan) : null;
   const at = r ? readAtChip(r.readAtMs) : "";
   const amended = r?.amendments.filter((a) => a.replaces).length ?? 0;
-  const states = [state.text, plan, amended ? `${amended} amended (4/A)` : null, r?.sample ? "sample filings" : null].filter((x): x is string => !!x);
+  const unidentified = r?.amendments.filter((a) => a.unidentified).length ?? 0;
+  const states = [state.text, plan, amended ? `${amended} amended (4/A)` : null, unidentified ? `${unidentified} amendment original not identified` : null, r?.coverage ? `covers trades from ${fullDate(r.coverage.from)} only` : null, r?.sample ? "sample filings" : null].filter((x): x is string => !!x);
   const lines = r ? insiderDetailLines(r) : [];
   const rows = r?.trades ?? [];
   return (

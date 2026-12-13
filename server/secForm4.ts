@@ -27,6 +27,34 @@ export function decodeEntities(s: string): string {
 
 const localName = (n: string) => (n.includes(":") ? n.slice(n.indexOf(":") + 1) : n);
 
+/** The longest tag read (name and attributes). An ownership document's longest is under 100 characters. */
+export const MAX_TAG_CHARS = 4096;
+
+const isSpace = (c: number) => c === 32 || c === 9 || c === 10 || c === 13;
+/** Attributes of a tag body, in one pass (no backtracking regex: a long tag cannot make it slow). */
+export function scanAttrs(src: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const n = src.length;
+  let i = 0;
+  while (i < n) {
+    while (i < n && isSpace(src.charCodeAt(i))) i++;
+    const ks = i;
+    while (i < n && src[i] !== "=" && !isSpace(src.charCodeAt(i))) i++;
+    const key = src.slice(ks, i);
+    while (i < n && isSpace(src.charCodeAt(i))) i++;
+    if (src[i] !== "=") { if (i === ks) i++; continue; }
+    i++;
+    while (i < n && isSpace(src.charCodeAt(i))) i++;
+    const q = src[i];
+    if (q !== '"' && q !== "'") continue;
+    const end = src.indexOf(q, i + 1);
+    if (end < 0) break;
+    if (key) out[localName(key)] = decodeEntities(src.slice(i + 1, end));
+    i = end + 1;
+  }
+  return out;
+}
+
 /** Parse XML into a tree. Throws on text that is not well formed enough to read (an unclosed or mismatched tag). */
 export function parseXml(src: string): XNode {
   const root: XNode = { name: "#root", attrs: {}, children: [], text: "" };
@@ -43,6 +71,7 @@ export function parseXml(src: string): XNode {
     if (src.startsWith("<!", lt)) { const e = src.indexOf(">", lt + 2); if (e < 0) throw new Error("unclosed doctype"); i = e + 1; continue; }
     const gt = src.indexOf(">", lt + 1);
     if (gt < 0) throw new Error("unclosed tag");
+    if (gt - lt > MAX_TAG_CHARS) throw new Error(`a tag longer than ${MAX_TAG_CHARS} characters`);
     const body = src.slice(lt + 1, gt);
     i = gt + 1;
     if (body.startsWith("/")) {
@@ -53,10 +82,12 @@ export function parseXml(src: string): XNode {
     }
     const selfClose = body.endsWith("/");
     const inner = selfClose ? body.slice(0, -1) : body;
-    const m = /^\s*([^\s/>]+)([\s\S]*)$/.exec(inner);
-    if (!m) throw new Error("bad tag");
-    const node: XNode = { name: localName(m[1]), attrs: {}, children: [], text: "" };
-    for (const a of m[2].matchAll(/([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) node.attrs[localName(a[1])] = decodeEntities(a[3] ?? a[4] ?? "");
+    let k = 0;
+    while (k < inner.length && isSpace(inner.charCodeAt(k))) k++;
+    const ns = k;
+    while (k < inner.length && !isSpace(inner.charCodeAt(k)) && inner[k] !== "/" && inner[k] !== ">") k++;
+    if (k === ns) throw new Error("bad tag");
+    const node: XNode = { name: localName(inner.slice(ns, k)), attrs: scanAttrs(inner.slice(k)), children: [], text: "" };
     stack[stack.length - 1].children.push(node);
     if (!selfClose) stack.push(node);
   }
@@ -220,52 +251,90 @@ export interface SubmissionsDigest {
   fundForms: boolean;
   foreignForms: boolean;
   form4: Form4Entry[];
-  /** The oldest filing date the list covers. */
+  /** The oldest filing date the list read so far covers; null when it covers the issuer's whole history. */
   coveredFrom: string | null;
+  /** SEC's older submissions files (each about 1,000 filings), read only as far back as a window needs. */
+  olderFiles?: OlderFile[];
+  /** The older files already merged in. */
+  olderRead?: string[];
+  /** Form 4 entries dropped because their accession or document name was not in SEC's form. */
+  dropped?: number;
+}
+export interface OlderFile { name: string; from: string | null; to: string | null }
+
+// What SEC values may look like before they go into a URL (anything else in a reply is dropped).
+export const CIK_RE = /^\d{1,10}$/;
+export const ACCESSION_RE = /^\d{10}-\d{2}-\d{6}$/;
+export const DOC_RE = /^[\w.-]+(\/[\w.-]+)?$/;
+export function validCik(v: unknown): string | null {
+  const s = String(v ?? "").trim();
+  return CIK_RE.test(s) ? s.padStart(10, "0") : null;
+}
+export function validEntry(accession: unknown, doc: unknown): boolean {
+  const a = String(accession ?? ""), d = String(doc ?? "");
+  return ACCESSION_RE.test(a) && DOC_RE.test(d) && !d.includes("..");
 }
 
 interface FilingArrays { accessionNumber?: string[]; filingDate?: string[]; reportDate?: string[]; form?: string[]; primaryDocument?: string[] }
 
 /** Form 4 and 4/A entries out of one block of the submissions arrays ("filings.recent" or an older file). */
-export function form4Entries(block: FilingArrays): { entries: Form4Entry[]; forms: string[]; oldest: string | null } {
+export function form4Entries(block: FilingArrays): { entries: Form4Entry[]; forms: string[]; oldest: string | null; dropped: number } {
   const acc = block.accessionNumber ?? [], dates = block.filingDate ?? [], forms = block.form ?? [], docs = block.primaryDocument ?? [], rep = block.reportDate ?? [];
   const entries: Form4Entry[] = [];
   let oldest: string | null = null;
+  let dropped = 0;
   for (let i = 0; i < acc.length; i++) {
     const d = isoDate(dates[i] ?? null);
     if (d && (!oldest || d < oldest)) oldest = d;
     const f = String(forms[i] ?? "").toUpperCase();
-    if ((f === "4" || f === "4/A") && d && acc[i] && docs[i]) entries.push({ accession: acc[i], form: f, filedDate: d, reportDate: isoDate(rep[i] ?? null), primaryDocument: docs[i] });
+    if (f !== "4" && f !== "4/A") continue;
+    // An accession or document name that is not in SEC's own form never reaches a URL.
+    if (!d || !validEntry(acc[i], docs[i])) { dropped++; continue; }
+    entries.push({ accession: acc[i], form: f, filedDate: d, reportDate: isoDate(rep[i] ?? null), primaryDocument: docs[i] });
   }
-  return { entries, forms: forms.map((f) => String(f).toUpperCase()), oldest };
+  return { entries, forms: forms.map((f) => String(f).toUpperCase()), oldest, dropped };
 }
 
 const PERIODIC = /^(10-K|10-Q|10-KT|10-QT|8-K|DEF 14A|S-1|S-3|S-4)(\/A)?$/;
 const FUND = /^(N-|485|497|24F-2|NPORT|N-CSR|N-PX)/;
 const FOREIGN = /^(20-F|40-F|6-K)(\/A)?$/;
 
-export function digestSubmissions(j: any): { digest: SubmissionsDigest; olderFiles: Array<{ name: string; from: string | null; to: string | null }> } {
+export function digestSubmissions(j: any): { digest: SubmissionsDigest; olderFiles: OlderFile[] } {
   if (!j || typeof j !== "object" || !j.filings || !j.filings.recent) throw new Error("submissions reply has no filings list");
+  const cik = validCik(j.cik);
+  if (!cik) throw new Error("submissions reply has a CIK that is not a number of up to 10 digits");
   const recent = form4Entries(j.filings.recent);
+  const olderFiles: OlderFile[] = (Array.isArray(j.filings.files) ? j.filings.files : []).map((f: any) => ({ name: String(f?.name ?? ""), from: isoDate(f?.filingFrom ?? null), to: isoDate(f?.filingTo ?? null) })).filter((f: { name: string }) => /^CIK\d{10}-submissions-\d+\.json$/.test(f.name));
   const digest: SubmissionsDigest = {
-    cik: String(j.cik ?? "").padStart(10, "0"),
+    cik,
     name: String(j.name ?? "name not given"),
     entityType: j.entityType ? String(j.entityType) : null,
     periodic: recent.forms.some((f) => PERIODIC.test(f)),
     fundForms: recent.forms.some((f) => FUND.test(f)),
     foreignForms: recent.forms.some((f) => FOREIGN.test(f)),
     form4: recent.entries,
-    coveredFrom: recent.oldest,
+    coveredFrom: olderFiles.length ? recent.oldest : null,
+    olderFiles,
+    dropped: recent.dropped,
   };
-  const olderFiles = (Array.isArray(j.filings.files) ? j.filings.files : []).map((f: any) => ({ name: String(f?.name ?? ""), from: isoDate(f?.filingFrom ?? null), to: isoDate(f?.filingTo ?? null) })).filter((f: { name: string }) => /^CIK\d{10}-submissions-\d+\.json$/.test(f.name));
   return { digest, olderFiles };
 }
 
-/** Add an older submissions file (the same arrays at its top level) to a digest. */
-export function mergeOlder(d: SubmissionsDigest, older: any): SubmissionsDigest {
+/** Add an older submissions file (the same arrays at its top level) to a digest; `name` marks that file as read. */
+export function mergeOlder(d: SubmissionsDigest, older: any, name?: string): SubmissionsDigest {
   const o = form4Entries(older ?? {});
   const seen = new Set(d.form4.map((e) => e.accession));
-  return { ...d, form4: [...d.form4, ...o.entries.filter((e) => !seen.has(e.accession))], coveredFrom: o.oldest && (!d.coveredFrom || o.oldest < d.coveredFrom) ? o.oldest : d.coveredFrom };
+  const olderRead = name ? [...new Set([...(d.olderRead ?? []), name])] : d.olderRead ?? [];
+  const allRead = (d.olderFiles ?? []).every((f) => olderRead.includes(f.name));
+  const earliest = o.oldest && d.coveredFrom && o.oldest < d.coveredFrom ? o.oldest : d.coveredFrom;
+  return { ...d, form4: [...d.form4, ...o.entries.filter((e) => !seen.has(e.accession))], olderRead, coveredFrom: allRead ? null : earliest, dropped: (d.dropped ?? 0) + o.dropped };
+}
+
+/** True when the list read so far holds every Form 4 filed from `from` on: nothing unread could hold one. */
+export function listCovers(d: SubmissionsDigest, from: string): boolean {
+  if (d.coveredFrom == null || d.coveredFrom <= from) return true;
+  const read = new Set(d.olderRead ?? []);
+  return !(d.olderFiles ?? []).some((f) => !read.has(f.name) && (!f.to || f.to >= from));
 }
 
 /** Why an issuer with no Form 4 in the list is not a Form 4 filer at all; null when it files periodic reports. */
@@ -283,13 +352,16 @@ export function rawXmlName(primaryDocument: string): string {
   return primaryDocument.replace(/^xsl[^/]*\//i, "");
 }
 export function filingFolder(cik: string, accession: string): string {
+  if (!CIK_RE.test(cik) || !ACCESSION_RE.test(accession)) throw new Error("not a SEC CIK and accession");
   return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replace(/-/g, "")}`;
 }
 export function xmlUrl(cik: string, e: Pick<Form4Entry, "accession" | "primaryDocument">): string {
+  if (!validEntry(e.accession, e.primaryDocument)) throw new Error("not a SEC document name");
   return `${filingFolder(cik, e.accession)}/${rawXmlName(e.primaryDocument)}`;
 }
 /** The link a reader opens: the SEC's rendered form when the list names one, else the filing index. */
 export function humanUrl(cik: string, e: Pick<Form4Entry, "accession" | "primaryDocument">): string {
+  if (!validEntry(e.accession, e.primaryDocument)) throw new Error("not a SEC document name");
   return /^xsl/i.test(e.primaryDocument) ? `${filingFolder(cik, e.accession)}/${e.primaryDocument}` : `${filingFolder(cik, e.accession)}/${e.accession}-index.htm`;
 }
 
@@ -298,26 +370,30 @@ export function humanUrl(cik: string, e: Pick<Form4Entry, "accession" | "primary
 export interface ParsedFiling { entry: Form4Entry; doc: Form4Doc }
 
 /**
- * Amendments: a 4/A replaces the filing it amends. The original is the Form 4 (or an earlier 4/A of it) with a
- * reporting owner in common, filed on the 4/A's date of original submission (or, when that date is not given, for
- * the same period of report), the latest such filed before the 4/A. Returns accession -> the 4/A that replaces it.
+ * Amendments: a 4/A replaces the filing it amends. The candidates are the Form 4s (and earlier 4/As of them) with a
+ * reporting owner in common, filed on the 4/A's date of original submission and not already replaced; when the 4/A
+ * gives no such date, those for the same period of report. One candidate: it is the original. More than one: the one
+ * whose period of report is the 4/A's; if that still is not exactly one, no filing is replaced and the amendment is
+ * reported as "original not identified" (its candidates counted). Returns accession -> the 4/A that replaces it.
  */
-export function resolveAmendments(filings: ParsedFiling[]): { replacedBy: Map<string, string>; amendments: Array<{ amendment: ParsedFiling; original: ParsedFiling | null }> } {
+export function resolveAmendments(filings: ParsedFiling[]): { replacedBy: Map<string, string>; amendments: Array<{ amendment: ParsedFiling; original: ParsedFiling | null; candidates: number }> } {
   const byDate = [...filings].sort((a, b) => (a.entry.filedDate < b.entry.filedDate ? -1 : a.entry.filedDate > b.entry.filedDate ? 1 : a.entry.accession < b.entry.accession ? -1 : 1));
   const replacedBy = new Map<string, string>();
-  const amendments: Array<{ amendment: ParsedFiling; original: ParsedFiling | null }> = [];
+  const amendments: Array<{ amendment: ParsedFiling; original: ParsedFiling | null; candidates: number }> = [];
   const owners = (f: ParsedFiling) => new Set(f.doc.owners.map((o) => o.cik ?? o.name));
   for (const a of byDate) {
     if (a.doc.documentType !== "4/A") continue;
     const ao = owners(a);
     const want = a.doc.dateOfOriginalSubmission;
+    const samePeriod = (o: ParsedFiling) => o.doc.periodOfReport === a.doc.periodOfReport;
     const cands = byDate.filter((o) => o !== a && o.entry.filedDate <= a.entry.filedDate && !replacedBy.has(o.entry.accession)
       && [...owners(o)].some((x) => ao.has(x))
-      && (o.doc.documentType === "4" ? (want ? o.entry.filedDate === want : o.doc.periodOfReport === a.doc.periodOfReport)
-        : (want ? o.doc.dateOfOriginalSubmission === want : o.doc.periodOfReport === a.doc.periodOfReport)));
-    const original = cands.length ? cands[cands.length - 1] : null;
+      && (o.doc.documentType === "4" ? (want ? o.entry.filedDate === want : samePeriod(o))
+        : (want ? o.doc.dateOfOriginalSubmission === want : samePeriod(o))));
+    const narrowed = cands.length > 1 ? cands.filter(samePeriod) : cands;
+    const original = narrowed.length === 1 ? narrowed[0] : null;
     if (original) replacedBy.set(original.entry.accession, a.entry.accession);
-    amendments.push({ amendment: a, original });
+    amendments.push({ amendment: a, original, candidates: cands.length });
   }
   return { replacedBy, amendments };
 }
@@ -351,8 +427,9 @@ export function buildRows(cik: string, filings: ParsedFiling[], windowStart: str
       });
     });
     f.doc.derivative.forEach((r, i) => {
-      const date = r.date ?? f.doc.periodOfReport;
-      if (date && date < windowStart) return;
+      // No transaction date and no period of report: the filing date stands in, so the row still keeps to the window.
+      const date = r.date ?? f.doc.periodOfReport ?? f.entry.filedDate;
+      if (date < windowStart) return;
       used = true;
       derivatives.push({
         key: `${f.entry.accession}#d${i}`, accession: f.entry.accession, filedDate: f.entry.filedDate, tradeDate: date ?? null,
@@ -362,9 +439,10 @@ export function buildRows(cik: string, filings: ParsedFiling[], windowStart: str
     });
     if (used) for (const n of f.doc.footnotes) footnotes.push({ accession: f.entry.accession, filedDate: f.entry.filedDate, id: n.id, text: n.text });
   }
-  const amendList: InsiderAmendment[] = amendments.map(({ amendment: a, original: o }) => ({
+  const amendList: InsiderAmendment[] = amendments.map(({ amendment: a, original: o, candidates }) => ({
     accession: a.entry.accession, filedDate: a.entry.filedDate, owner: a.doc.owners.map((x) => x.name).join("; "),
     replaces: o?.entry.accession ?? null, replacesFiled: o?.entry.filedDate ?? a.doc.dateOfOriginalSubmission, originalInWindow: !!o,
+    unidentified: !o && candidates > 1 ? candidates : 0,
   }));
   const lastFiled = filings.reduce<string | null>((m, f) => (!m || f.entry.filedDate > m ? f.entry.filedDate : m), null);
   return {

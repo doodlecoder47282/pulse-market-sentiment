@@ -27,7 +27,8 @@ Built:
   rows summarised, the Rule 10b5-1 box (aff10b5One: checked, not checked, or not on the form), footnotes, the filing
   date, the accession and a link to the filing on sec.gov. A 4/A replaces the Form 4 it amends (same owner, filed on
   its date of original submission) and the card says so. Parsed filings are kept by accession for good in SQLite.
-- SEC fair access: every request carries the declared User-Agent from env `SEC_USER_AGENT`, through one queue of at
+- SEC fair access: every request carries the declared User-Agent from env `SEC_USER_AGENT` (else `BATCAVE_SEC_USER_AGENT`,
+  the news feeds' variable), through one queue of at
   most 10 requests a second shared by every sec.gov request the server makes (the news feeds' SEC reads go through it
   too). Without the variable the server calls nothing and the card reads "SEC contact not set; insider filings not
   read". No email is written in the code.
@@ -49,10 +50,26 @@ Built:
   tests or CI. The sample edition serves the same fixtures for any stock, labelled "sample filings". CI Part C4
   (shard phone-chart) checks the card's words in every state at 390 px, the table, Copy for AI and the markers.
 
+Independent review of #354 (not clear, 4 must-fix), fixed the same night:
+- Limits: every SEC reply is read through a byte counter and abandoned past 2 MB (XML) or 16 MB (JSON), with a
+  declared length over the cap refused unread; a tag over 4,096 characters stops the XML reader at once, and
+  attributes are scanned in one pass (a 40,000-character tag took 2.4 s before).
+- SEC values checked before any URL: CIK 1 to 10 digits, accession `##########-##-######`, document name one or two
+  plain path parts with no `..`. Entries that fail are dropped (ticker list and submissions alike).
+- Amendments: among same-owner filings from the 4/A's date of original submission, the one with its period of
+  report; when that is not exactly one, none is replaced and Details says "original not identified".
+- A read over the 600-filing cap is cut at a filing date, and the headline opens "Since <date>:" (the first trade date
+  covered in full) instead of "Last 12 months:"; Details carries the coverage note.
+- Also: `BATCAVE_SEC_USER_AGENT` accepted when `SEC_USER_AGENT` is unset; older submissions files read only as far
+  back as the window needs, and one that fails gives "partial" with "Since <date>:" rather than "not read"; the
+  route keeps at most 200 answers and drops expired ones; an undated derivative row keeps to the window (filing date
+  stands in); code X is "In-the-money or at-the-money exercise"; the sample's amendments are cut to the window.
+  CI screenshots renamed `29-chart-insiders-*` (#355 uses `28-`).
+
 Needs the owner's step:
 - Set `SEC_USER_AGENT` in Railway (Variables), for example `Batcave yourname@yourdomain` with a real contact email.
   Until it is set the card says "SEC contact not set; insider filings not read" and the server makes no SEC request.
-  (The news feeds read their own `BATCAVE_SEC_USER_AGENT`; the same value can go in both.)
+  `BATCAVE_SEC_USER_AGENT` (the news feeds' variable) also works when `SEC_USER_AGENT` is not set; either one is enough.
 - Then look up a stock on the Chart tab and open a filing link to check one row against sec.gov.
 ## 2026-12-12, 6:40 PM ET onward: the 0DTE opening re-read on the Models tab (branch feat/odte-opening-reread)
 

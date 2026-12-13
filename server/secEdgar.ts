@@ -15,7 +15,7 @@
 import { etDate } from "../shared/exchangeCalendar";
 import { windowStartFor, type InsiderResponse } from "../shared/insiders";
 import {
-  buildRows, digestSubmissions, mergeOlder, notFilerReason, parseForm4, xmlUrl,
+  buildRows, digestSubmissions, listCovers, mergeOlder, notFilerReason, parseForm4, validCik, xmlUrl,
   type Form4Doc, type Form4Entry, type ParsedFiling, type SubmissionsDigest,
 } from "./secForm4";
 
@@ -51,9 +51,9 @@ export class SecRateLimiter {
 /** The one queue every SEC request in this server goes through. */
 export const secLimiter = new SecRateLimiter(10);
 
-/** The declared SEC contact, or null when unset or without a contact email. */
+/** The declared SEC contact (SEC_USER_AGENT, else the news feeds' BATCAVE_SEC_USER_AGENT), or null when neither is set with a contact email. */
 export function secContact(env: Record<string, string | undefined> = process.env): string | null {
-  const v = (env.SEC_USER_AGENT ?? "").trim();
+  const v = ((env.SEC_USER_AGENT ?? "").trim() || (env.BATCAVE_SEC_USER_AGENT ?? "").trim());
   if (!v || !/@/.test(v) || v.length > 200 || /[\r\n]/.test(v)) return null;
   return v;
 }
@@ -88,6 +88,9 @@ export const TICKERS_TTL_MS = 24 * 60 * 60_000;
 export const LIST_TTL_MS = 15 * 60_000;
 /** The most filings one read fetches (the newest first); a window with more says so. */
 export const MAX_FILINGS_PER_READ = 600;
+/** The most bytes read from one reply: a Form 4 XML is a few KB, the largest submissions JSON a few MB. */
+export const MAX_XML_BYTES = 2 * 1024 * 1024;
+export const MAX_JSON_BYTES = 16 * 1024 * 1024;
 
 // ── Symbols that are not Form 4 issuers, known without a request ──────────
 
@@ -115,7 +118,37 @@ export function secTicker(symbol: string): string {
 
 // ── Reader ─────────────────────────────────────────────────────────────────
 
-export type FetchLike = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+export interface FetchReply {
+  ok: boolean;
+  status: number;
+  headers?: { get(name: string): string | null };
+  body?: { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(reason?: unknown): Promise<void> } } | null;
+  text(): Promise<string>;
+}
+export type FetchLike = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<FetchReply>;
+
+/** A reply's text, read through a byte counter: past `maxBytes` the read stops and the request is cancelled. */
+export async function readCapped(r: FetchReply, maxBytes: number, host: string): Promise<string> {
+  const tooBig = () => new Error(`reply from ${host} larger than ${Math.round(maxBytes / 1024 / 1024)} MB; not read`);
+  const declared = Number(r.headers?.get("content-length") ?? NaN);
+  if (Number.isFinite(declared) && declared > maxBytes) { await r.body?.getReader().cancel().catch(() => undefined); throw tooBig(); }
+  if (!r.body || typeof r.body.getReader !== "function") {
+    const t = await r.text();
+    if (t.length > maxBytes) throw tooBig();
+    return t;
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let n = 0, out = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value?.byteLength ?? 0;
+    if (n > maxBytes) { await reader.cancel().catch(() => undefined); throw tooBig(); }
+    if (value) out += dec.decode(value, { stream: true });
+  }
+  return out + dec.decode();
+}
 
 export interface ReaderDeps {
   fetch: FetchLike;
@@ -126,6 +159,8 @@ export interface ReaderDeps {
   limiter?: SecRateLimiter;
   /** How many filing documents to ask for at once (each still waits for a slot in the queue). */
   parallel?: number;
+  /** The most filings one read fetches (MAX_FILINGS_PER_READ; lower in tests). */
+  maxFilings?: number;
   timeoutMs?: number;
 }
 
@@ -134,7 +169,7 @@ function emptyResponse(symbol: string, months: 12 | 24, windowStart: string, sta
     symbol, state, reason, months, windowStart, issuer: null, readAtMs: null,
     filingsInWindow: 0, filingsRead: 0, failed: [], trades: [], derivatives: [], footnotes: [], amendments: [],
     totals: { P: { count: 0, shares: 0, value: null, n: 0, unpriced: 0 }, S: { count: 0, shares: 0, value: null, n: 0, unpriced: 0 } },
-    byCode: {}, plan: { sales: 0, checked: 0, unchecked: 0, notStated: 0 }, lastFiled: null, progress: null, capped: null,
+    byCode: {}, plan: { sales: 0, checked: 0, unchecked: 0, notStated: 0 }, lastFiled: null, progress: null, capped: null, coverage: null,
   };
 }
 
@@ -149,13 +184,16 @@ export function createInsiderReader(deps: ReaderDeps) {
   const parallel = Math.max(1, deps.parallel ?? 4);
   const timeoutMs = deps.timeoutMs ?? 15_000;
 
-  async function get(url: string, accept: string): Promise<string> {
+  const maxFilings = Math.max(1, deps.maxFilings ?? MAX_FILINGS_PER_READ);
+
+  async function get(url: string, accept: string, maxBytes: number = /json/.test(accept) ? MAX_JSON_BYTES : MAX_XML_BYTES): Promise<string> {
     const ua = deps.contact();
     if (!ua) throw new Error("SEC contact not set");
     return limiter.schedule(async () => {
+      const host = new URL(url).host;
       const r = await deps.fetch(url, { headers: { "User-Agent": ua, Accept: accept, "Accept-Encoding": "gzip, deflate" }, signal: AbortSignal.timeout(timeoutMs) });
-      if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`);
-      return r.text();
+      if (!r.ok) { await r.body?.getReader().cancel().catch(() => undefined); throw new Error(`HTTP ${r.status} from ${host}`); }
+      return readCapped(r, maxBytes, host);
     });
   }
 
@@ -166,9 +204,10 @@ export function createInsiderReader(deps: ReaderDeps) {
       const j = JSON.parse(await get("https://www.sec.gov/files/company_tickers.json", "application/json"));
       const map: Record<string, TickerRow> = {};
       for (const v of Object.values(j ?? {}) as Array<{ cik_str?: number | string; ticker?: string; title?: string }>) {
-        if (!v?.ticker || v.cik_str == null) continue;
+        const cik = validCik(v?.cik_str);
+        if (!v?.ticker || !cik) continue;
         const t = String(v.ticker).toUpperCase();
-        if (!map[t]) map[t] = { cik: String(v.cik_str).padStart(10, "0"), title: String(v.title ?? "") };
+        if (!map[t]) map[t] = { cik, title: String(v.title ?? "") };
       }
       if (!Object.keys(map).length) throw new Error("the SEC ticker list came back empty");
       deps.store.putTickers(now(), map);
@@ -180,26 +219,36 @@ export function createInsiderReader(deps: ReaderDeps) {
     }
   }
 
-  async function filingsList(cik: string, needFrom: string): Promise<{ atMs: number; digest: SubmissionsDigest; stale: string | null }> {
+  /**
+   * The issuer's Form 4 list, covering filings from `needFrom` (the requested window's start). The recent block holds
+   * about a year or 1,000 filings; SEC's older files are read only as far back as the window needs, and kept. An
+   * older file that fails leaves `gap` set (the rows then cover a shorter span, said as partial), never "not read".
+   */
+  async function filingsList(cik: string, needFrom: string): Promise<{ atMs: number; digest: SubmissionsDigest; stale: string | null; gap: string | null }> {
+    if (!/^\d{10}$/.test(cik)) throw new Error("not a SEC CIK");
     const c = deps.store.getList(cik);
-    // Each read of the list reaches back 24 months, so a fresh list serves either window.
-    if (c && now() - c.atMs < LIST_TTL_MS) return { ...c, stale: null };
-    try {
-      const j = JSON.parse(await get(`https://data.sec.gov/submissions/CIK${cik}.json`, "application/json"));
-      let { digest, olderFiles } = digestSubmissions(j);
-      // The recent block holds about a year or 1,000 filings: reach back with the older files when the window needs it.
-      for (const f of olderFiles) {
-        if (digest.coveredFrom && digest.coveredFrom <= needFrom) break;
-        if (f.to && f.to < needFrom) continue;
-        digest = mergeOlder(digest, JSON.parse(await get(`https://data.sec.gov/submissions/${f.name}`, "application/json")));
+    let digest: SubmissionsDigest, atMs: number, stale: string | null = null;
+    if (c && now() - c.atMs < LIST_TTL_MS) ({ digest, atMs } = c);
+    else {
+      try {
+        digest = digestSubmissions(JSON.parse(await get(`https://data.sec.gov/submissions/CIK${cik}.json`, "application/json"))).digest;
+        atMs = now();
+      } catch (e) {
+        if (!c) throw e;
+        ({ digest, atMs } = c);
+        stale = errText(e);
       }
-      const at = now();
-      deps.store.putList(cik, at, digest);
-      return { atMs: at, digest, stale: null };
-    } catch (e) {
-      if (c) return { ...c, stale: errText(e) };
-      throw e;
     }
+    let gap: string | null = null;
+    let grew = !c || digest !== c.digest;
+    for (const f of digest.olderFiles ?? []) {
+      if (listCovers(digest, needFrom)) break;
+      if ((digest.olderRead ?? []).includes(f.name) || (f.to && f.to < needFrom)) continue;
+      try { digest = mergeOlder(digest, JSON.parse(await get(`https://data.sec.gov/submissions/${f.name}`, "application/json")), f.name); grew = true; }
+      catch (e) { gap = `an older SEC filings list (${f.name}) was not read: ${errText(e)}`; break; }
+    }
+    if (grew && !stale) deps.store.putList(cik, atMs, digest);
+    return { atMs, digest, stale, gap };
   }
 
   async function filing(cik: string, e: Form4Entry): Promise<ParsedFiling> {
@@ -220,23 +269,36 @@ export function createInsiderReader(deps: ReaderDeps) {
     const known = nonIssuerReason(symbol);
     if (known) return emptyResponse(symbol, months, windowStart, "not_filer", known);
     // No declared contact: say so and call nothing.
-    if (!deps.contact()) return emptyResponse(symbol, months, windowStart, "not_connected", "SEC_USER_AGENT is not set on the server");
+    if (!deps.contact()) return emptyResponse(symbol, months, windowStart, "not_connected", "neither SEC_USER_AGENT nor BATCAVE_SEC_USER_AGENT is set on the server");
     let map: Record<string, TickerRow>;
     try { ({ map } = await tickers()); } catch (e) { return emptyResponse(symbol, months, windowStart, "not_read", errText(e)); }
     const row = map[secTicker(symbol)];
     if (!row) return emptyResponse(symbol, months, windowStart, "not_filer", `${symbol} is not in the SEC's company list: a fund, an index, a listing outside the US, or a symbol the SEC does not map`);
-    let list: { atMs: number; digest: SubmissionsDigest; stale: string | null };
-    try { list = await filingsList(row.cik, windowStartFor(etDate(now()), 24)); }
+    let list: { atMs: number; digest: SubmissionsDigest; stale: string | null; gap: string | null };
+    try { list = await filingsList(row.cik, windowStart); }
     catch (e) { return { ...emptyResponse(symbol, months, windowStart, "not_read", `filings list not read: ${errText(e)}`), issuer: { cik: row.cik, name: row.title } }; }
     const base = { ...emptyResponse(symbol, months, windowStart, "none", null), issuer: { cik: list.digest.cik || row.cik, name: list.digest.name || row.title }, readAtMs: list.atMs };
     const staleNote = list.stale ? `the filings list could not be refreshed (${list.stale}); this is the list read at the time shown` : null;
+    const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    // An older list that failed: every trade dated after the oldest filing read is covered, nothing before it.
+    const gapFrom = list.gap && list.digest.coveredFrom && list.digest.coveredFrom > windowStart ? dayAfter(list.digest.coveredFrom) : null;
     const inWindow = list.digest.form4.filter((e) => e.filedDate >= windowStart).sort((a, b) => (a.filedDate < b.filedDate ? 1 : a.filedDate > b.filedDate ? -1 : 0));
     if (!inWindow.length) {
-      const nf = notFilerReason(list.digest);
+      const nf = list.gap ? null : notFilerReason(list.digest);
       if (nf) return { ...base, state: "not_filer", reason: nf };
+      if (gapFrom) return { ...base, state: "partial", reason: list.gap, coverage: { from: gapFrom, note: list.gap! } };
       return { ...base, state: "none", reason: staleNote };
     }
-    const todo = inWindow.slice(0, MAX_FILINGS_PER_READ);
+    // Over the cap: the newest filings, cut at a filing date so that every trade after the cut is covered in full
+    // (a filing not read was filed on or before the cut, so it holds no trade dated after it).
+    let todo = inWindow.slice(0, maxFilings);
+    let capFrom: string | null = null;
+    if (inWindow.length > todo.length) {
+      const cut = inWindow[todo.length].filedDate;
+      const after = todo.filter((e) => e.filedDate > cut);
+      if (after.length) todo = after;
+      capFrom = dayAfter(cut);
+    }
     const parsed: ParsedFiling[] = [];
     const failed: Array<{ accession: string; reason: string }> = [];
     let done = 0;
@@ -251,14 +313,17 @@ export function createInsiderReader(deps: ReaderDeps) {
       }
     };
     await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, worker));
-    const rows = buildRows(list.digest.cik || row.cik, parsed, windowStart);
-    const capped = inWindow.length > todo.length ? { read: todo.length, total: inWindow.length } : null;
-    const reasons = [staleNote, failed.length ? `${failed.length} of ${todo.length} filings could not be read or parsed` : null].filter(Boolean).join("; ") || null;
-    const state: InsiderResponse["state"] = !parsed.length ? "not_read" : failed.length ? "partial" : "ok";
+    const from = [windowStart, capFrom, gapFrom].filter((x): x is string => !!x).sort().pop()!;
+    const rows = buildRows(list.digest.cik || row.cik, parsed, from);
+    const capped = capFrom ? { read: todo.length, total: inWindow.length, from: capFrom } : null;
+    const coverNote = [capFrom ? `the window holds ${inWindow.length} Form 4 filings and the newest ${todo.length} were read` : null, gapFrom ? list.gap : null].filter(Boolean).join("; ");
+    const coverage = from > windowStart ? { from, note: coverNote } : null;
+    const reasons = [staleNote, failed.length ? `${failed.length} of ${todo.length} filings could not be read or parsed` : null, gapFrom ? list.gap : null].filter(Boolean).join("; ") || null;
+    const state: InsiderResponse["state"] = !parsed.length ? "not_read" : failed.length || gapFrom ? "partial" : "ok";
     return {
       ...base, ...rows, state,
       reason: state === "not_read" ? `none of the ${todo.length} filings in the window could be read (${failed[0]?.reason ?? "no reason given"})` : reasons,
-      filingsInWindow: todo.length, filingsRead: parsed.length, failed, capped,
+      filingsInWindow: todo.length, filingsRead: parsed.length, failed, capped, coverage,
     };
   }
 

@@ -27,7 +27,8 @@ User default: conserve Computer credits without skipping necessary correctness o
 - Preserve tabs: Signals, Chart, Models, Heatseeker, Trade Desk, Regime, Cosmos, News, Take Five, Edge Lab, Crypto.
 - Equities and options: Schwab only (user decision 2026-10-08); no CBOE, no Yahoo; unavailable when Schwab cannot answer.
   Exception approved by the owner on 2026-12-12, for insider filings only: SEC EDGAR Form 4 and 4/A (sec.gov,
-  data.sec.gov), read with the declared contact in env `SEC_USER_AGENT` (set by the owner in Railway; never asked for
+  data.sec.gov), read with the declared contact in env `SEC_USER_AGENT` (or, when unset, `BATCAVE_SEC_USER_AGENT`, the news feeds'
+  variable; set by the owner in Railway; never asked for
   in chat, never hard-coded), at most 10 requests a second (`server/secEdgar.ts`). Its transaction labels use the
   SEC's own words, "Purchase" (P) and "Sale" (S), the one approved exception to the rule against the words buy and
   sell; they describe what insiders filed, never advice. Everything else stays Schwab only.
