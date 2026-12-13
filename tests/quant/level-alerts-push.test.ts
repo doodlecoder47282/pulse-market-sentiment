@@ -14,11 +14,13 @@ import {
 } from "../../server/apns";
 import { sqliteLevelAlertStore, LEVEL_ALERT_DDL, DEVICE_TOKEN_RE } from "../../server/levelAlertStore";
 import { pushToDevices } from "../../server/levelAlertPush";
-import { alertTick, type AlertLevelRead, type LoopDeps } from "../../server/levelAlertLoop";
+import { alertTick, deliveryQueue, watchedLevels, CLOSE_BACK_KEEP_MS, type AlertLevelRead, type LoopDeps } from "../../server/levelAlertLoop";
 import { sampleLevelAlerts } from "../../server/levelAlertSample";
-import { buildView } from "../../server/levelAlertRoutes";
+import { buildView, testPushLimiter } from "../../server/levelAlertRoutes";
+import { DEVICES_MAX } from "../../server/levelAlertStore";
+import { emptyLevelAlertState } from "../../shared/levelAlerts";
 import {
-  ALERT_BANNED, bannedWordsIn, alertCardView, alertTitle, alertBody, parseAlertRules, defaultAlertRules, ruleChips, pushRowView, heldSummary,
+  ALERT_BANNED, ALERT_LEVELS, bannedWordsIn, alertCardView, alertTitle, alertBody, parseAlertRules, defaultAlertRules, ruleChips, pushRowView, heldSummary,
   sentCountLine, testPushWords, eventHeadline, type AlertRules, type LevelAlertRow,
 } from "../../shared/levelAlertWords";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
@@ -330,7 +332,7 @@ test("rules: only known levels and events, a limit from 1 to 12, alert hours in 
   bad({ ...d, events: { touch: true, closeThrough: true } });
   bad({ ...d, activeStartMin: 600, activeEndMin: 600 });
   bad({ ...d, activeStartMin: 601 });
-  assert.deepEqual(ruleChips(d), ["Ceiling, Floor, Turning point", "Touch, close through, close back", "Must hold 5 min", "Once per level", "Limit 6 a day", "Quiet outside 9:15 AM to 4:15 PM ET"]);
+  assert.deepEqual(ruleChips(d), ["Ceiling, Floor, Turning point", "Touch, close through, close back", "Must hold 5 min", "Once per level, event and direction", "Limit 6 a day", "Quiet outside 9:15 AM to 4:15 PM ET"]);
   assert.equal(sentCountLine(3, 6), "Sent 3 of 6 today");
 });
 
@@ -343,20 +345,29 @@ const LEVELS: AlertLevelRead = {
   current: true, expiry: DAY, asOfMs: at(9, 45), reason: null,
 };
 
-async function harness(rules?: Partial<AlertRules>, levels: AlertLevelRead = LEVELS) {
+/** Levels: a fixed read, or a map that is read again every `everyMin` minutes from the price at that read (as the live
+ *  loop reads the option map every 5 minutes, and the map names its levels from where the price is). */
+type LevelSource = AlertLevelRead | { everyMin: number; map: (price: number) => AlertLevelRead };
+async function harness(rules?: Partial<AlertRules>, levels: LevelSource = LEVELS) {
   const st = sqliteLevelAlertStore(await memoryDb());
   if (rules) st.setRules({ ...defaultAlertRules(), ...rules }, 0);
   const pushed: LevelAlertRow[] = [];
+  const queue = deliveryQueue();
   let price = 7360, priceAt = at(9, 40);
+  let cached: { at: number; read: AlertLevelRead } | null = null;
   const d: LoopDeps = {
-    store: st, sessionOpen: () => true,
+    store: st, sessionOpen: () => true, queue,
     readPrice: async () => ({ price, atMs: priceAt, reason: null }),
-    readLevels: async () => levels,
+    readLevels: async (nowMs) => {
+      if (!("everyMin" in levels)) return levels;
+      if (!cached || nowMs - cached.at >= levels.everyMin * 60_000) cached = { at: nowMs, read: levels.map(price) };
+      return cached.read;
+    },
     deliver: async (row) => { pushed.push(row); return { delivery: "not_set_up", line: "Not pushed: push is not set up on the server (APNS_KEY_P8 missing)." }; },
   };
-  /** One sample at the given time: the quote is a second old. */
-  const tick = async (p: number, h: number, m: number, s = 0) => { price = p; priceAt = at(h, m, s) - 1000; return alertTick(d, at(h, m, s)); };
-  return { st, pushed, tick, d };
+  /** One sample at the given time: the quote is a second old. Pushes run on the queue after the tick; wait for them. */
+  const tick = async (p: number, h: number, m: number, s = 0) => { price = p; priceAt = at(h, m, s) - 1000; const r = await alertTick(d, at(h, m, s)); await queue.idle(); return r; };
+  return { st, pushed, tick, d, queue };
 }
 
 test("loop: a touch of a picked level goes out once, worded with the level, the time and the full date; the repeat is held back", async () => {
@@ -451,6 +462,149 @@ test("loop: nothing runs outside the session, a price with no time is not a samp
   assert.equal(r.levelsWatched, 0);
   assert.equal(r.note, "Levels not watched: the option map is stale_session.");
   assert.equal(old.pushed.length, 0);
+});
+
+// ── Levels that move, as the live map's do ──────────────────────────────────
+
+/** The ceiling as the live map names it: the first strike above the price. Floor and turning point stay put. */
+const strikesAbove = [7385, 7400, 7425];
+const movingCeiling = (p: number): AlertLevelRead => ({ ...LEVELS, levels: [{ key: "ceiling", price: strikesAbove.find((k) => k > p) ?? 7450 }, { key: "turningPoint", price: 7340 }, { key: "floor", price: 7285 }] });
+
+test("moving levels (review of #359): 7,370 to 7,392 through Ceiling 7,385 over 38 minutes, the map re-read every 5 minutes naming the next strike: the touch AND the close through go out", async () => {
+  const h = await harness(undefined, { everyMin: 5, map: movingCeiling });
+  const notes: string[] = [];
+  for (let i = 0; i <= 38; i++) notes.push((await h.tick(7370 + (22 * i) / 38, 10, i)).note);
+  assert.deepEqual(h.pushed.map((r) => r.title), ["SPX at Ceiling 7,385, 10:13 AM ET", "SPX closed above Ceiling 7,385, 10:30 AM ET"]);
+  assert.equal(h.pushed[1].body, "Held above it on every price read for 5 minutes. Price 7,387.95 on Dec 14, 2026.");
+  // While the hold ran, the map already said 7,400: the level was kept at 7,385, and the note says so.
+  assert.ok(notes.some((n) => n.includes("Kept at the price it was crossed at while its hold or close back is open: Ceiling 7,385.")), notes.join(" | "));
+  // Held at 7,392 after that: the ceiling stays 7,385 for the close-back window, then takes the map's 7,400.
+  for (let i = 39; i <= 75; i++) await h.tick(7392, 10, i);
+  assert.equal(h.st.state().levels.ceiling.at, "7400");
+  assert.equal(h.st.state().levels.ceiling.lastCross, undefined, "a new price forgets the cross of the old one");
+  assert.equal(h.pushed.length, 2, "adopting the new strike sends nothing by itself");
+});
+
+test("moving levels: a close back inside the window is judged at the price that was crossed, even when the map has moved", async () => {
+  // The turning point steps from 7,340 to 7,335 on the first map read after the cross down.
+  let crossed = false;
+  const h = await harness(undefined, { everyMin: 5, map: (p) => { if (p < 7340) crossed = true; return { ...LEVELS, levels: [{ key: "turningPoint", price: crossed ? 7335 : 7340 }] }; } });
+  for (let m = 0; m <= 7; m++) await h.tick(m === 0 ? 7345 : 7335 - m * 0.5, 10, m);
+  assert.equal(h.pushed[0].title, "SPX closed below Turning point 7,340, 10:05 AM ET");
+  for (let m = 0; m <= 7; m++) await h.tick(7346 + m * 0.5, 10, 20 + m);
+  assert.equal(h.pushed[1].title, "SPX closed back above Turning point 7,340, 10:24 AM ET");
+});
+
+test("moving levels: after the window the new price is watched afresh, and a cross of it is not a close back of the old one", async () => {
+  let crossed = false;
+  const h = await harness(undefined, { everyMin: 5, map: (p) => { if (p < 7340) crossed = true; return { ...LEVELS, levels: [{ key: "turningPoint", price: crossed ? 7335 : 7340 }] }; } });
+  for (let m = 0; m <= 7; m++) await h.tick(m === 0 ? 7345 : 7335 - m * 0.5, 10, m);
+  // Below both prices for longer than the close-back window: the turning point becomes 7,335 and its cross is forgotten.
+  for (let m = 8; m <= 45; m++) await h.tick(7330, 10, m);
+  assert.equal(h.st.state().levels.turningPoint.at, "7335");
+  for (let m = 0; m <= 7; m++) await h.tick(7336 + m * 0.5, 11, m);
+  const last = h.pushed[h.pushed.length - 1];
+  assert.equal(last.title, "SPX closed above Turning point 7,335, 11:04 AM ET");
+  assert.equal(last.events[0].back, false, "not 'closed back above Turning point 7,335'");
+});
+
+test("moving levels: a hold that fails is judged at the old price, then the map's price is taken; a level the map dropped is still watched while its hold runs", async () => {
+  let n = 0;
+  const h = await harness(undefined, { everyMin: 1, map: () => ({ ...LEVELS, levels: n++ < 2 ? [{ key: "ceiling", price: 7385 }] : [] }) });
+  await h.tick(7380, 10, 0);
+  await h.tick(7386, 10, 1); // pending above 7,385; the next map reads drop the ceiling
+  const r = await h.tick(7387, 10, 2);
+  assert.equal(r.levelsWatched, 1, "the ceiling is still watched at 7,385 while its hold runs");
+  await h.tick(7383, 10, 3); // back under before the hold: held back as returned inside the hold
+  assert.ok(h.st.rows({ status: "held", limit: 5 }).some((x) => x.reason === "returned_inside_hold" && x.events[0].levelPrice === 7385));
+  const after = await h.tick(7383, 10, 4);
+  assert.equal(after.levelsWatched, 0, "with the hold over, the map (which no longer names a ceiling) is followed");
+});
+
+test("watchedLevels: map price unless a hold is pending or a cross is inside the close-back window", () => {
+  const st = emptyLevelAlertState();
+  const read: AlertLevelRead = { ...LEVELS, levels: [{ key: "ceiling", price: 7400 }, { key: "floor", price: 7285 }] };
+  const now = at(10, 30);
+  st.levels.ceiling = { at: "7385", side: "below", pending: { to: "above", sinceMs: now - 60_000 }, latched: false, fired: {} };
+  st.levels.floor = { at: "7290", side: "above", pending: null, latched: false, fired: {}, lastCross: { session: DAY, to: "above", atMs: now - CLOSE_BACK_KEEP_MS - 1 } };
+  assert.deepEqual(watchedLevels(read, st, now), [{ key: "ceiling", price: 7385, kept: true }, { key: "floor", price: 7285, kept: false }]);
+  st.levels.floor.lastCross!.atMs = now - 60_000;
+  assert.deepEqual(watchedLevels(read, st, now)[1], { key: "floor", price: 7290, kept: true });
+  assert.deepEqual(watchedLevels({ ...read, current: false }, st, now).map((l) => l.key), ["ceiling", "floor"], "kept levels survive a map that is not current");
+});
+
+// ── Push queue, test-push limit, device cap, forced environment, npm-add ────
+
+test("push runs on a queue after the tick: a slow APNs answer never holds up the watcher", async () => {
+  const st = sqliteLevelAlertStore(await memoryDb());
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  const queue = deliveryQueue();
+  let price = 7360, priceAt = at(9, 40);
+  const d: LoopDeps = {
+    store: st, sessionOpen: () => true, queue, readPrice: async () => ({ price, atMs: priceAt, reason: null }), readLevels: async () => LEVELS,
+    deliver: async () => { await gate; return { delivery: "pushed", line: "Pushed to 1 iPhone at 9:47 AM ET." }; },
+  };
+  await alertTick(d, at(9, 40, 1));
+  price = 7384.6; priceAt = at(9, 47);
+  const r = await alertTick(d, at(9, 47, 1)); // returns while the push is still waiting
+  assert.equal(r.sent, 1);
+  assert.equal(st.rows({ status: "sent", limit: 1 })[0].push?.delivery, "queued");
+  price = 7360; priceAt = at(9, 48);
+  assert.equal((await alertTick(d, at(9, 48, 1))).ran, true, "the next tick runs with the push still out");
+  release();
+  await queue.idle();
+  assert.equal(st.rows({ status: "sent", limit: 1 })[0].push?.delivery, "pushed");
+});
+
+test("test push limit: one every 10 seconds and 10 an hour, refused with a plain message and a wait", () => {
+  const lim = testPushLimiter();
+  const t0 = at(20, 0);
+  assert.deepEqual(lim.take(t0), { ok: true });
+  assert.deepEqual(lim.take(t0 + 5_000), { ok: false, retryAfterS: 5, message: "Test pushes are limited to one every 10 seconds and 10 an hour. The next one can be sent in 5 seconds." });
+  for (let i = 1; i < 10; i++) assert.equal(lim.take(t0 + i * 10_000).ok, true, `send ${i + 1}`);
+  const eleventh = lim.take(t0 + 100_000);
+  assert.equal(eleventh.ok, false);
+  assert.ok(!eleventh.ok && eleventh.retryAfterS === 3500 && eleventh.message.endsWith("The next one can be sent in 59 minutes."), JSON.stringify(eleventh));
+  assert.equal(lim.take(t0 + 3_600_000).ok, true, "an hour after the first, a slot is free");
+  assert.deepEqual(bannedWordsIn(eleventh.ok ? "" : eleventh.message), []);
+  const routes = readFileSync("server/levelAlertRoutes.ts", "utf8");
+  assert.match(routes, /const slot = testLimit\.take\(Date\.now\(\)\);\n    if \(!slot\.ok\) \{\n      res\.setHeader\("Retry-After", String\(slot\.retryAfterS\)\);\n      return res\.status\(429\)/);
+});
+
+test("devices: at most 5 iPhones; a sixth is refused, a known one is updated", async () => {
+  const st = sqliteLevelAlertStore(await memoryDb());
+  assert.equal(DEVICES_MAX, 5);
+  for (let i = 0; i < 5; i++) assert.equal(st.upsertDevice(String(i).repeat(64), "ios", i), "added");
+  assert.equal(st.upsertDevice("9".repeat(64), "ios", 9), "full");
+  assert.equal(st.devices().length, 5);
+  assert.equal(st.upsertDevice("0".repeat(64), "ios", 10), "updated");
+  assert.match(readFileSync("server/levelAlertRoutes.ts", "utf8"), /Push is already on for \$\{DEVICES_MAX\} iPhones, the most allowed\. Turn it off on one of them first\./);
+});
+
+test("a forced APNS_ENV wins over the environment a device last worked in", async () => {
+  const { t, calls } = fakeTransport([ok()]);
+  const r = await sendToToken(deps(t, { ...ENV, APNS_ENV: "production" }).d, TOKEN_A, { title: "a", body: "b", kind: "test" }, { env: "sandbox" });
+  assert.equal(r.env, "production");
+  assert.deepEqual(calls.map((c) => c.origin), ["https://api.push.apple.com"]);
+});
+
+test("level names and descriptions: the walls are described as server/odteForward.ts finds them", () => {
+  const src = readFileSync("server/odteForward.ts", "utf8");
+  assert.match(src, /if \(r\.gex > maxPos\) \{ maxPos = r\.gex; callWall = r\.strike; \}/);
+  assert.equal(ALERT_LEVELS.find((l) => l.key === "callWall")!.from, "the strike with the largest positive gamma exposure on the nearest expiry, on either side of the price");
+  assert.equal(ALERT_LEVELS.find((l) => l.key === "putWall")!.from, "the strike with the largest negative gamma exposure on the nearest expiry, on either side of the price");
+});
+
+test("npm-add workflow: install scripts off, the branch name passed through env, only registry package names", () => {
+  const wf = readFileSync(".github/workflows/npm-add.yml", "utf8");
+  assert.match(wf, /npm install "\$@" --save --ignore-scripts/);
+  assert.match(wf, /npm uninstall "\$@" --ignore-scripts/);
+  assert.match(wf, /REF_NAME: \$\{\{ github\.ref_name \}\}/);
+  assert.doesNotMatch(wf.split("\n").filter((l) => !/^\s*REF_NAME:/.test(l)).join("\n"), /github\.ref_name/, "no expression inside a run line");
+  const re = new RegExp(wf.match(/\[\[ "\$spec" =~ (\S+) \]\]/)![1]);
+  for (const ok of ["@capacitor/push-notifications@^8.1.3", "react", "left-pad@latest"]) assert.ok(re.test(ok), ok);
+  for (const no of ["user/repo", "github:user/repo", "https://x.y/z.tgz", "./pkg", "file:../x", "npm:react@1", "x@>=1"]) assert.ok(!re.test(no), no);
 });
 
 // ── Words ───────────────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@ import type { Express } from "express";
 import { editionFromEnv } from "../shared/edition";
 import { alertSessionKey } from "../shared/levelAlerts";
 import { countLineFor, heldSummary, parseAlertRules, ruleChips, testPushWords, type LevelAlertsView, type LevelAlertRow, type AlertRules } from "../shared/levelAlertWords";
-import { sqliteLevelAlertStore, DEVICE_TOKEN_RE, type LevelAlertStore } from "./levelAlertStore";
+import { sqliteLevelAlertStore, DEVICE_TOKEN_RE, DEVICES_MAX, type LevelAlertStore } from "./levelAlertStore";
 import { apnsServerState } from "./apns";
 import { pushToDevices } from "./levelAlertPush";
 import { sampleLevelAlerts } from "./levelAlertSample";
@@ -30,6 +30,31 @@ async function liveStore(): Promise<LevelAlertStore> {
 }
 
 const LIST_MAX = 30;
+
+/** Test pushes: at most one every TEST_GAP_MS and TEST_PER_HOUR an hour (one owner, so one budget for the server). */
+export const TEST_GAP_MS = 10_000;
+export const TEST_PER_HOUR = 10;
+export function testPushLimiter() {
+  const sent: number[] = [];
+  return {
+    /** Takes a slot when one is free; otherwise says when the next one is, in seconds. */
+    take(nowMs: number): { ok: true } | { ok: false; retryAfterS: number; message: string } {
+      while (sent.length && nowMs - sent[0] >= 3_600_000) sent.shift();
+      const last = sent[sent.length - 1];
+      const waitGap = last != null && nowMs - last < TEST_GAP_MS ? TEST_GAP_MS - (nowMs - last) : 0;
+      const waitHour = sent.length >= TEST_PER_HOUR ? 3_600_000 - (nowMs - sent[0]) : 0;
+      const wait = Math.max(waitGap, waitHour);
+      if (wait > 0) {
+        const s = Math.max(1, Math.ceil(wait / 1000));
+        const when = s >= 120 ? `${Math.ceil(s / 60)} minutes` : `${s} second${s === 1 ? "" : "s"}`;
+        return { ok: false, retryAfterS: s, message: `Test pushes are limited to one every 10 seconds and ${TEST_PER_HOUR} an hour. The next one can be sent in ${when}.` };
+      }
+      sent.push(nowMs);
+      return { ok: true };
+    },
+  };
+}
+const testLimit = testPushLimiter();
 
 export function buildView(o: { rules: AlertRules; rows: LevelAlertRow[]; listSession: string | null; today: string; push: LevelAlertsView["push"]; loop: LevelAlertsView["loop"]; sample: boolean; nowMs: number }): LevelAlertsView {
   const inSession = o.rows.filter((r) => r.session === o.listSession);
@@ -91,7 +116,9 @@ export function registerLevelAlertRoutes(app: Express): void {
     if (!token) return res.status(400).json({ error: "bad_token", message: "token must be an APNs device token (hex)" });
     if (req.body?.platform !== "ios") return res.status(400).json({ error: "bad_platform", message: "platform must be ios" });
     const st = await liveStore();
-    st.upsertDevice(token, "ios", Date.now());
+    if (st.upsertDevice(token, "ios", Date.now()) === "full") {
+      return res.status(409).json({ error: "devices_full", message: `Push is already on for ${DEVICES_MAX} iPhones, the most allowed. Turn it off on one of them first.` });
+    }
     res.json({ registered: true, push: { ...apnsServerState(), devices: st.devices().length } });
   });
 
@@ -112,6 +139,11 @@ export function registerLevelAlertRoutes(app: Express): void {
   app.post("/api/level-alerts/test", async (req, res) => {
     const only = req.body?.token != null ? tokenOf(req.body) : null;
     if (req.body?.token != null && !only) return res.status(400).json({ error: "bad_token", message: "token must be an APNs device token (hex)" });
+    const slot = testLimit.take(Date.now());
+    if (!slot.ok) {
+      res.setHeader("Retry-After", String(slot.retryAfterS));
+      return res.status(429).json({ error: "test_push_limited", message: slot.message, line: slot.message });
+    }
     try {
       const st = await liveStore();
       const now = Date.now();

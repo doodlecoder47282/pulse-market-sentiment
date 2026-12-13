@@ -18,8 +18,8 @@
 //   Everything that fires in one evaluation goes out as one alert that lists each event.
 //   Tracking for a level that is no longer listed is dropped once it has no alert from this session or
 //   the one before, so the state does not grow.
-//   CLOSED BACK: a cross that confirms in the direction opposite to the last confirmed cross of the same level
-//   in the same session (sent or held) is marked `back` ("closed back below the floor"). The caller may pass
+//   CLOSED BACK: a cross that confirms in the direction opposite to the last confirmed cross of the same level, at
+//   the same price, in the same session (sent or held) is marked `back` ("closed back below the floor"). The caller may pass
 //   `allow` to keep only the kinds of event the owner picked; an event it refuses is held back, never sent.
 //
 // What it cannot know: the price between two samples. The hold is judged on the samples it is given; when
@@ -106,7 +106,7 @@ export interface LevelTrack {
   /** Alerts sent, by "KIND:direction". */
   fired: Record<string, FiredRecord>;
   /** The last cross that confirmed (sent or held), and its session: a cross the other way in the same session is a close back. */
-  lastCross?: { session: string; to: Side } | null;
+  lastCross?: { session: string; to: Side; atMs?: number } | null;
 }
 
 export interface LevelAlertState {
@@ -306,7 +306,12 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
     let t = state.levels[level.id];
     let first = false;
     if (!t) { t = state.levels[level.id] = fresh(at); first = true; }
-    else if (t.at !== at) { t.at = at; t.side = null; t.pending = null; t.latched = false; first = true; } // the level moved: watch it afresh, keep what was sent
+    else if (t.at !== at) {
+      // The level moved: watch it afresh, keep what was sent. A cross of the old price is not one of the new price, so
+      // a cross back over the new one is not a close back. (The caller keeps the old price while a hold is pending;
+      // server/levelAlertLoop.ts watchedPrice.)
+      t.at = at; t.side = null; t.pending = null; t.latched = false; delete t.lastCross; first = true;
+    }
 
     if (level.band) {
       const { low, high } = level.band;
@@ -334,7 +339,7 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
       if (sample.atMs - pend.sinceMs >= cfg.holdMs) {
         const direction: LevelAlertDirection = cur === "above" ? "up" : "down";
         const back = !!t.lastCross && t.lastCross.session === session && t.lastCross.to !== cur;
-        t.side = cur; t.pending = null; crossed = true; t.lastCross = { session, to: cur };
+        t.side = cur; t.pending = null; crossed = true; t.lastCross = { session, to: cur, atMs: sample.atMs };
         candidates.push({ level, kind: "CROSSED", direction, back });
       }
     } else if (t.pending && cur) {

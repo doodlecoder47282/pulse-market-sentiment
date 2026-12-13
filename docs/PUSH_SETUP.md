@@ -30,8 +30,9 @@ Developer site or Railway yourself. Never paste one into a chat, an issue or a c
      - Add the two `didRegisterForRemoteNotificationsWithDeviceToken` and
        `didFailToRegisterForRemoteNotificationsWithError` functions from this repository's
        `ios/App/App/AppDelegate.swift` to yours.
-2. **Install the Capacitor push plugin into the iOS project.** Run `npx cap sync ios`. It adds the plugin to
-   `ios/App/CapApp-SPM/Package.swift`. Do not edit that file by hand.
+2. **Install the Capacitor push plugin into the iOS project.** Run `npx cap sync ios`. It lists the plugin in
+   `ios/App/CapApp-SPM/Package.swift`. The repository's copy already lists it, and the iOS build in CI checks that
+   copy against what `cap sync` writes. Do not edit that file by hand.
 3. **In Xcode, add the two capabilities.**
    - Open `ios/App/App.xcodeproj`.
    - Select the **App** target and open the **Signing & Capabilities** tab.
@@ -80,6 +81,8 @@ Developer site or Railway yourself. Never paste one into a chat, an issue or a c
 | This app build has no push plugin | Step 2 (`npx cap sync ios`) did not run before the build. |
 | Permission denied | Turn on notifications in iOS Settings, then Batcave, then Notifications. Then open Alerts again. |
 | iOS gave no push token in time | The Push Notifications capability is missing (step 3), or the signing profile does not include push. |
+| Push is already on for 5 iPhones | At most 5 iPhones can have push on. Turn it off on one of them first. |
+| Test pushes are limited… | Send test works once every 10 seconds, and 10 times an hour. |
 | APNs answered DeviceTokenNotForTopic | `APNS_BUNDLE_ID` is not the app's Bundle Identifier. |
 | APNs answered InvalidProviderToken | `APNS_KEY_ID` or `APNS_TEAM_ID` does not belong to the `.p8` key. |
 | A device token APNs no longer accepts was removed | The app was deleted or reinstalled. Turn push on again in Alerts. |

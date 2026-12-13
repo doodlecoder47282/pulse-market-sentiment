@@ -24,6 +24,12 @@ without a note saying why.
   - `server/levelAlertLoop.ts` runs once a minute in the regular session. It reads the SPX quote (with its own
     time) and the levels the Signals card names from the same 0DTE option map: ceiling, floor, turning point,
     magnet (the pin), call wall and put wall. Levels are watched only from a current map.
+  - Moving levels (review of #359): the map is read every 5 minutes and moves its levels (once the price crosses the
+    ceiling, the next map names a strike further up). A level whose 5-minute hold is pending keeps the price it was
+    crossed at until the hold confirms or fails, and after a confirmed cross it keeps that price for 30 minutes so a
+    close back is judged against it. Then the map's price is taken, and the old cross is forgotten, so a cross of the
+    new price is never called a close back of the old one.
+  - Pushes run on a queue after each tick, so a slow APNs answer never holds up the watcher.
   - The loop runs `shared/levelAlerts.ts`, which now also marks a "close back" (a cross the other way after a cross
     in the same session) and takes an event filter.
   - `server/levelAlertStore.ts` adds four SQLite tables: `push_devices`, `level_alert_rules`, `level_alert_log`
@@ -36,7 +42,19 @@ without a note saying why.
     names what is missing (names only).
   - Routes, all behind the `/api` gate: `GET /api/level-alerts`, `PUT /api/level-alerts/rules`,
     `POST /api/level-alerts/devices` (and `/check`, `/remove`) and `POST /api/level-alerts/test`. Device tokens go
-    in request bodies only, never in a logged path.
+    in request bodies only, never in a logged path. Test pushes are limited to one every 10 seconds and 10 an hour
+    (429 with a plain message). At most 5 iPhones can have push on; a sixth is refused with a message. A forced
+    `APNS_ENV` wins over the environment a device last worked in.
+- **Review of #359 (2026-12-13).** Three must-fixes and the should-fixes were done in the second round:
+  - the moving levels above;
+  - the merge of main (#360), with the sheet kept as the bell's panel and #360's desk-log look carried in;
+  - the test-push limit;
+  - the "Once per level, event and direction" chip;
+  - the call and put wall descriptions;
+  - the push queue and the device cap;
+  - the sheet registering its token again on every open;
+  - a hardened `npm-add.yml` (`--ignore-scripts`, the branch name passed through env, registry names only);
+  - `ios/App/CapApp-SPM/Package.swift` with the push plugin, which the iOS build now checks against `cap sync`.
 - **Client.**
   - The bell now opens a glass **Alerts sheet** (`client/src/components/AlertsSheet.tsx`). It shows:
     - ALERTS and "Sent 3 of 6 today";

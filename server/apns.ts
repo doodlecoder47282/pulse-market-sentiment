@@ -194,7 +194,8 @@ const other = (e: ApnsEnvironment): ApnsEnvironment => (e === "sandbox" ? "produ
 /** Sends one notification to one device token, with the retries and token rules above. */
 export async function sendToToken(deps: SendDeps, token: string, message: PushMessage, opts: { env?: ApnsEnvironment | null; collapseId?: string | null } = {}): Promise<TokenResult> {
   const origins = deps.origins ?? APNS_ORIGINS;
-  const first = opts.env ?? deps.cfg.env;
+  // A forced APNS_ENV wins over the environment a device last worked in (the owner moved to TestFlight, say).
+  const first = deps.cfg.envForced ? deps.cfg.env : opts.env ?? deps.cfg.env;
   // A token whose environment is known (it worked there), or a forced APNS_ENV, is not tried elsewhere.
   const envs: ApnsEnvironment[] = opts.env || deps.cfg.envForced ? [first] : [first, other(first)];
   const body = apnsPayload(message);

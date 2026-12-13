@@ -195,10 +195,18 @@ function PushRow({ view, open }: { view: LevelAlertsView | undefined; open: bool
       const perm = await pushPermission();
       if (!live) return;
       if (perm === "browser" || perm === "plugin_missing" || perm === "denied" || perm === "prompt") { setClient(perm === "prompt" ? "prompt" : perm); return; }
-      const tok = savedPushToken();
-      if (!tok) { setClient("off"); return; }
-      const r = await postJson("POST", "/api/level-alerts/devices/check", { token: tok }).catch(() => null);
-      if (live) setClient(r?.ok && r.data?.registered ? "on" : "off");
+      const saved = savedPushToken();
+      if (!saved) { setClient("off"); return; }
+      // Push was turned on here and iOS still allows it: register again every time the sheet opens. iOS can hand out
+      // a new token (after a restore or a reinstall); asking for it with permission granted shows no prompt.
+      const got = await obtainPushToken();
+      if (!live) return;
+      const tok = "token" in got ? got.token : saved;
+      if (tok !== saved) { await postJson("POST", "/api/level-alerts/devices/remove", { token: saved }).catch(() => null); savePushToken(tok); }
+      const r = await postJson("POST", "/api/level-alerts/devices", { token: tok, platform: "ios" }).catch(() => null);
+      if (!live) return;
+      if (r?.ok) { setClient("on"); void qc.invalidateQueries({ queryKey: LEVEL_ALERTS_KEY }); return; }
+      setErr(r?.data?.message ?? "this iPhone could not be registered again"); setClient("error");
     })();
     return () => { live = false; };
   }, [open]);

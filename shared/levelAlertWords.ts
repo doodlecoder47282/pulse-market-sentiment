@@ -25,15 +25,16 @@ export type AlertEventKey = "touch" | "closeThrough" | "closeBack";
 
 /**
  * The levels the Signals card names, from the same 0DTE option map (shared/odteMap.ts landmarks), plus the
- * forward's heaviest strikes above and below (call wall, put wall).
+ * forward's call wall and put wall (server/odteForward.ts: the strikes with the largest positive and negative gamma
+ * exposure on the nearest expiry, on either side of the price).
  */
 export const ALERT_LEVELS: ReadonlyArray<{ key: AlertLevelKey; name: string; from: string }> = [
   { key: "ceiling", name: "Ceiling", from: "the Signals card's ceiling (the 0DTE option map's wall above)" },
   { key: "floor", name: "Floor", from: "the Signals card's floor (the 0DTE option map's level below)" },
   { key: "turningPoint", name: "Turning point", from: "the Signals card's turning point (the 0DTE option map's gamma flip)" },
   { key: "magnet", name: "Magnet", from: "the Into-the-close magnet (the 0DTE option map's pin level)" },
-  { key: "callWall", name: "Call wall", from: "the heaviest call strike above the price on the nearest expiry" },
-  { key: "putWall", name: "Put wall", from: "the heaviest put strike below the price on the nearest expiry" },
+  { key: "callWall", name: "Call wall", from: "the strike with the largest positive gamma exposure on the nearest expiry, on either side of the price" },
+  { key: "putWall", name: "Put wall", from: "the strike with the largest negative gamma exposure on the nearest expiry, on either side of the price" },
 ];
 export const ALERT_LEVEL_KEYS: readonly AlertLevelKey[] = ALERT_LEVELS.map((l) => l.key);
 export const levelNameOf = (key: string): string => ALERT_LEVELS.find((l) => l.key === key)?.name ?? key;
@@ -124,7 +125,7 @@ export function ruleChips(r: AlertRules): string[] {
     lv.length ? lv.join(", ") : "No levels picked",
     ev.length ? ev.join(", ") : "No events picked",
     `Must hold ${LEVEL_ALERT_HOLD_MS / 60_000} min`,
-    "Once per level",
+    "Once per level, event and direction",
     `Limit ${r.dailyLimit} a day`,
     `Quiet outside ${clockOfMinutes(r.activeStartMin)} to ${clockOfMinutes(r.activeEndMin)} ET`,
   ];
@@ -205,7 +206,7 @@ export function heldSummary(rows: ReadonlyArray<{ reason: string | null }>, limi
 
 // ── Rows as stored, and the card drawn from one ─────────────────────────────
 
-export type PushDelivery = "pushed" | "partly_pushed" | "not_pushed" | "not_set_up" | "no_device" | "held";
+export type PushDelivery = "queued" | "pushed" | "partly_pushed" | "not_pushed" | "not_set_up" | "no_device" | "held";
 export interface LevelAlertRow {
   id: number;
   atMs: number;

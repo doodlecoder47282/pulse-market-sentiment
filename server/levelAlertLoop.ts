@@ -15,15 +15,17 @@
 // Descriptive only: an alert says what the price did at a level. The desk places no orders.
 // The demo edition does not run this loop (server/levelAlertSample.ts serves its sample).
 
-import { evaluateLevelAlerts, alertSessionKey } from "../shared/levelAlerts";
+import { evaluateLevelAlerts, alertSessionKey, type LevelAlertState } from "../shared/levelAlerts";
 import { isRegularSessionOpen, isTradingDay, etDate } from "../shared/exchangeCalendar";
-import { alertBody, alertTitle, eventKeyOf, levelNameOf, quietOf, type AlertEventFact, type AlertLevelKey, type LevelAlertRow, type PushDelivery } from "../shared/levelAlertWords";
+import { ALERT_LEVEL_KEYS, alertBody, alertTitle, eventKeyOf, levelNameOf, levelPx, quietOf, type AlertEventFact, type AlertLevelKey, type LevelAlertRow, type PushDelivery } from "../shared/levelAlertWords";
 import type { LevelAlertStore } from "./levelAlertStore";
 import { editionFromEnv } from "../shared/edition";
 
 export const TICK_MS = 60_000;
 export const LEVELS_EVERY_MS = 5 * 60_000;
 export const SYMBOL = "SPX";
+/** After a cross confirms, its level keeps the price it was crossed at this long, so a close back is judged against it. */
+export const CLOSE_BACK_KEEP_MS = 30 * 60_000;
 
 export interface AlertLevelRead {
   levels: Array<{ key: AlertLevelKey; price: number }>;
@@ -41,6 +43,45 @@ export interface LoopDeps {
   readLevels: (nowMs: number) => Promise<AlertLevelRead>;
   sessionOpen?: (nowMs: number) => boolean;
   deliver: (row: LevelAlertRow) => Promise<{ delivery: PushDelivery; line: string }>;
+  /** Pushes run here, after the tick, one at a time: a slow APNs answer never holds up the watcher. */
+  queue?: DeliveryQueue;
+}
+
+export interface DeliveryQueue { push(job: () => Promise<void>): void; idle(): Promise<void>; size(): number }
+/** A serial queue: jobs run one after another; a failed job never stops the next. */
+export function deliveryQueue(): DeliveryQueue {
+  let chain: Promise<void> = Promise.resolve();
+  let n = 0;
+  return {
+    push(job) { n++; chain = chain.then(job).catch(() => {}).finally(() => { n--; }); },
+    idle: () => chain,
+    size: () => n,
+  };
+}
+const sharedQueue = deliveryQueue();
+
+/**
+ * The price each level is watched at on this tick. The option map moves its levels: once the price crosses the
+ * ceiling, the next map names a strike further up, and a turning point can step a few points. A level whose hold is
+ * pending keeps the price it was crossed at until the hold confirms or fails, and a level that just confirmed a cross
+ * keeps it for CLOSE_BACK_KEEP_MS so a close back is judged against the same price. Otherwise the map's price is
+ * taken; a changed price starts that level's watch afresh (shared/levelAlerts.ts, which also forgets the old cross).
+ * A level held this way is watched even when the map has dropped it or is not current: its price came from a
+ * current map when the hold began.
+ */
+export function watchedLevels(read: AlertLevelRead, state: LevelAlertState, nowMs: number): Array<{ key: AlertLevelKey; price: number; kept: boolean }> {
+  const fromMap = new Map<AlertLevelKey, number>(read.current ? read.levels.map((l) => [l.key, l.price] as [AlertLevelKey, number]) : []);
+  const out: Array<{ key: AlertLevelKey; price: number; kept: boolean }> = [];
+  for (const key of ALERT_LEVEL_KEYS) {
+    const t = state.levels[key];
+    const m = fromMap.get(key);
+    const old = t ? Number(t.at) : NaN;
+    const busy = !!t && Number.isFinite(old) && old > 0
+      && (t.pending != null || (t.lastCross?.atMs != null && nowMs - t.lastCross.atMs < CLOSE_BACK_KEEP_MS));
+    if (busy && (m == null || String(m) !== t!.at)) out.push({ key, price: old, kept: true });
+    else if (m != null) out.push({ key, price: m, kept: false });
+  }
+  return out;
 }
 
 export interface TickReport { atMs: number; ran: boolean; note: string; sent: number; held: number; levelsWatched: number }
@@ -53,9 +94,11 @@ export async function alertTick(deps: LoopDeps, nowMs: number): Promise<TickRepo
   const lv = await deps.readLevels(nowMs);
   const px = await deps.readPrice(nowMs);
   if (px.price == null || px.atMs == null) return { atMs: nowMs, ran: false, note: `Price not read: ${px.reason ?? "no quote"}.`, sent: 0, held: 0, levelsWatched: 0 };
-  const watched = lv.current ? lv.levels.map((l) => ({ id: l.key, name: levelNameOf(l.key), price: l.price, picked: !!rules.levels[l.key] })) : [];
+  const state = deps.store.state();
+  const plan = watchedLevels(lv, state, nowMs);
+  const watched = plan.map((l) => ({ id: l.key, name: levelNameOf(l.key), price: l.price, picked: !!rules.levels[l.key] }));
   const res = evaluateLevelAlerts({
-    state: deps.store.state(), levels: watched, sample: { price: px.price, atMs: px.atMs }, nowMs, symbol: SYMBOL,
+    state, levels: watched, sample: { price: px.price, atMs: px.atMs }, nowMs, symbol: SYMBOL,
     config: { sessionLimit: rules.dailyLimit, ...quietOf(rules) },
     allow: (c) => { const k = eventKeyOf(c.kind, c.back); return k ? rules.events[k] : false; },
   });
@@ -68,15 +111,17 @@ export async function alertTick(deps: LoopDeps, nowMs: number): Promise<TickRepo
   let sent = 0, held = 0;
   for (const a of res.sent) {
     const events: AlertEventFact[] = a.events.map((e) => ({ kind: e.kind, direction: e.direction, back: e.back, levelKey: e.levelId, levelName: e.levelName, levelPrice: e.levelPrice }));
-    const row: Omit<LevelAlertRow, "id"> = { atMs: a.atMs, session, status: "sent", reason: null, symbol: SYMBOL, price: a.price, events, title: alertTitle(SYMBOL, events, a.atMs), body: alertBody(events, a.price, a.atMs), push: null, source };
+    const row: Omit<LevelAlertRow, "id"> = { atMs: a.atMs, session, status: "sent", reason: null, symbol: SYMBOL, price: a.price, events, title: alertTitle(SYMBOL, events, a.atMs), body: alertBody(events, a.price, a.atMs), push: { delivery: "queued", line: "Queued for push." }, source };
     const id = deps.store.addRow(row);
     sent++;
-    try {
-      const out = await deps.deliver({ ...row, id });
-      deps.store.setPush(id, out);
-    } catch (e: any) {
-      deps.store.setPush(id, { delivery: "not_pushed", line: `Not pushed: ${String(e?.message ?? e).slice(0, 100)}.` });
-    }
+    // Stored first, pushed after: the push runs on the queue, never inside the tick.
+    (deps.queue ?? sharedQueue).push(async () => {
+      try {
+        deps.store.setPush(id, await deps.deliver({ ...row, id }));
+      } catch (e: any) {
+        deps.store.setPush(id, { delivery: "not_pushed", line: `Not pushed: ${String(e?.message ?? e).slice(0, 100)}.` });
+      }
+    });
   }
   for (const h of res.heldBack) {
     if (h.levelId == null || !h.kind || !h.direction || h.levelPrice == null) continue;
@@ -84,7 +129,9 @@ export async function alertTick(deps: LoopDeps, nowMs: number): Promise<TickRepo
     const atMs = h.atMs ?? px.atMs, price = h.price ?? px.price;
     if (deps.store.addRow({ atMs, session, status: "held", reason: h.reason, symbol: SYMBOL, price, events: [ev], title: alertTitle(SYMBOL, [ev], atMs), body: alertBody([ev], price, atMs), push: { delivery: "held", line: "Held back, so not pushed." }, source })) held++;
   }
-  const note = !lv.current ? `Levels not watched: ${lv.reason ?? "the option data is not from this session"}.` : `Watching ${watched.filter((w) => w.picked).length} of ${watched.length} levels.`;
+  const kept = plan.filter((l) => l.kept).map((l) => `${levelNameOf(l.key)} ${levelPx(l.price)}`);
+  const keptNote = kept.length ? ` Kept at the price it was crossed at while its hold or close back is open: ${kept.join(", ")}.` : "";
+  const note = (!lv.current ? `Levels not watched: ${lv.reason ?? "the option data is not from this session"}.` : `Watching ${watched.filter((w) => w.picked).length} of ${watched.length} levels.`) + keptNote;
   return { atMs: nowMs, ran: true, note, sent, held, levelsWatched: watched.length };
 }
 

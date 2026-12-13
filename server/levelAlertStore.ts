@@ -53,6 +53,8 @@ export const LEVEL_ALERT_DDL = `
 
 /** Rows older than this are dropped. */
 export const LOG_KEEP_MS = 90 * 86_400_000;
+/** iPhones that can have push on at once; a sixth is refused, not swapped in. */
+export const DEVICES_MAX = 5;
 /** Held-back rows kept per session at most (a level the price sits on all day cannot fill the log). */
 export const HELD_PER_SESSION_MAX = 200;
 
@@ -73,7 +75,8 @@ export interface LevelAlertStore {
   /** The newest session with any row, or null. */
   latestSession(): string | null;
   devices(): DeviceRow[];
-  upsertDevice(token: string, platform: string, nowMs: number): void;
+  /** "full" when DEVICES_MAX other iPhones are registered already: nothing is written. */
+  upsertDevice(token: string, platform: string, nowMs: number): "added" | "updated" | "full";
   removeDevice(token: string): boolean;
   hasDevice(token: string): boolean;
   markDevice(token: string, r: { ok: boolean; env: "sandbox" | "production" | null; error: string | null; nowMs: number }): void;
@@ -138,7 +141,10 @@ export function sqliteLevelAlertStore(db: Db): LevelAlertStore {
       }));
     },
     upsertDevice(token, platform, nowMs) {
+      const known = this.hasDevice(token);
+      if (!known && this.devices().length >= DEVICES_MAX) return "full";
       db.prepare(`INSERT INTO push_devices (token, platform, env, created_at, last_seen_at) VALUES (?, ?, NULL, ?, ?) ON CONFLICT(token) DO UPDATE SET last_seen_at = excluded.last_seen_at, platform = excluded.platform`).run(token, platform, nowMs, nowMs);
+      return known ? "updated" : "added";
     },
     removeDevice(token) {
       const before = this.hasDevice(token);
