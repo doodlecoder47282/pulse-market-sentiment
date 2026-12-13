@@ -583,6 +583,18 @@ jobs:
                 && Array.isArray(j.ranked) && items.some((it) => it.path === "outcome.minRMultiple" && it.value === 2) && items.some((it) => it.path === "rank.maxPerSector");
               console.log((ok ? "PASS" : "FAIL") + " setup log: edition " + j.edition + ", state " + j.dataState + ", " + items.length + " rules v" + (j.rules && j.rules.version) + ", calendar " + (j.calendar && (j.calendar.known ? "known, next " + j.calendar.next : "unknown")));
             '
+            # The 0DTE opening re-read (server/openingRead.ts): the card's state at this hour, a fixed example (demo only), and an unknown example refused.
+            curl -s -m 60 "$B/api/models/opening-read" > rep/demo/opening-read.json
+            curl -s -m 60 "$B/api/models/opening-read?demoState=rereading" > rep/demo/opening-read-rereading.json
+            orcode=$(curl -s -o /dev/null -m 30 -w '%{http_code}' "$B/api/models/opening-read?demoState=bogus")
+            node -e '
+              const fs = require("fs");
+              const j = JSON.parse(fs.readFileSync("rep/demo/opening-read.json", "utf8"));
+              const x = JSON.parse(fs.readFileSync("rep/demo/opening-read-rereading.json", "utf8"));
+              const states = ["closed", "before", "rereading", "locked", "moved", "chain_not_read", "stale"];
+              const ok = states.includes(j.state) && j.keptIn === "memory" && j.marksTotal === 6 && x.state === "rereading" && x.fixture === "rereading" && x.markIndex === 3 && x.inCharge === true && x.shown && x.shown.levels && x.shown.flags.length >= 1 && process.argv[1] === "404";
+              console.log((ok ? "PASS" : "FAIL") + " opening re-read: state now " + j.state + " (" + (j.reason || "no reason") + "), kept in " + j.keptIn + "; example " + x.state + " mark " + x.markIndex + " of " + x.marksTotal + ", ceiling " + (x.shown && x.shown.levels && x.shown.levels.ceiling) + ", flags " + (x.shown ? x.shown.flags.map((f) => f.id).join("/") : "none") + "; unknown example answered " + process.argv[1]);
+            ' "$orcode"
             wcode=$(curl -s -o /dev/null -m 30 -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{"tokenAddress":"So11111111111111111111111111111111111111112"}' "$B/api/crypto/community")
             # Public hardening: security headers on every response; the scan bucket (10/min in the sample edition) returns 429 with Retry-After
             # once a client bursts past it. Runs last in this block so the refill cannot starve the checks above.
@@ -1438,6 +1450,14 @@ jobs:
           grep -q 'outlook expiry table at 390px:' "$SCAN_LOG" || { echo "FAIL outlook expiry table check at 390px did not run"; fail=1; }
           grep -q 'outlook Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL outlook Copy for AI check did not run"; fail=1; }
           [ "$(grep -c 'outlook Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
+          ;; esac
+          case ",$SCAN_PARTS," in *,D,*)
+          # The Models opening re-read card (Part D): the sample reply and the eight fixed states at 390 px, two of them
+          # also at 1232 px, and Copy for AI; each prints one line, all must have run.
+          grep -q 'models opening re-read at 390px (sample)' "$SCAN_LOG" || { echo "FAIL models opening re-read (sample) did not run"; fail=1; }
+          [ "$(grep -c 'models opening re-read at 390px (' "$SCAN_LOG")" -ge 9 ] || { echo "FAIL models opening re-read states at 390px did not all run (9 expected)"; fail=1; }
+          [ "$(grep -c 'models opening re-read at 1232px (' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL models opening re-read at 1232px did not run (2 expected)"; fail=1; }
+          grep -q 'models opening re-read Copy for AI at 390px (rereading)' "$SCAN_LOG" || { echo "FAIL models opening re-read Copy for AI did not run"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,C4,*)
           # The Chart tab's insider filings card (SEC Form 4): every state at 390 px, the table, Copy for AI, the markers.
