@@ -3920,3 +3920,13 @@ the owner's own words: docs/MASTER_FIX_LIST.md, the section dated 2026-12-12. Te
 on written fixtures (no live SEC anywhere in CI). Not verified: a live read from sec.gov (this container cannot
 reach it, and the server makes no SEC request until the owner sets SEC_USER_AGENT, or BATCAVE_SEC_USER_AGENT, in Railway).
 Next step: the owner sets SEC_USER_AGENT in Railway and checks one row against its filing on sec.gov.
+
+## 2026-12-12 (late evening): level alerts with iPhone push (branch feat/alerts-push, #359)
+
+Objective: the owner's decision of 10:30 PM ET, the Alerts board with iPhone push from the start. Detail, the owner's
+steps and what only his iPhone can check: docs/MASTER_FIX_LIST.md (the section dated 2026-12-12, 10:30 PM ET) and
+docs/PUSH_SETUP.md. Evidence: tests/quant/level-alerts-push.test.ts (24 tests, no live APNs: a throwaway key, a fake
+transport and a local HTTP/2 server); CI Part E (shard phone-alerts) on the demo sample at 390 px. npm install does
+not work in this container (the registry is not reachable); `@capacitor/push-notifications` came in through
+.github/npm-add.txt and the CI commit it makes. Not verified: a real push, the iOS prompt, a live alert in session.
+Next step: the owner follows docs/PUSH_SETUP.md and taps Send test.
