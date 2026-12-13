@@ -1451,7 +1451,9 @@ jobs:
           # Signals word count (Part C2), the Outlook word count (Part C3) and the Regime word count (Part C5) are
           # measured before and after in the same run. Informational for those parts: a base that does not serve is
           # skipped. Parts W3, W5 and W7 measure the Chart, Models and Heatseeker tabs' defaults against it, and fail in CI when it is not served.
-          # Part X measures every tab's glass against it, and fails in CI when it is not served.
+          # Part X compares every tab's glass with it (printed, not gated) on a branch that changed the glass files or
+          # Part X itself (tab-plan.mjs, glassBaseWanted); on any other branch it is not served and Part X runs its own
+          # head-only checks.
           BASE_DEMO_URL=""
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
             (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
@@ -1601,8 +1603,9 @@ jobs:
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done ;; esac
           case ",$SCAN_PARTS," in *,X,*)
-          # The liquid glass as before, without :has() (Part X): every tab at 390, 1024 and 1920 px against the base
-          # build, each element's box and computed style; one line per tab and width, and the total.
+          # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
+          # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The
+          # differences from the base build, when it is served, are in those lines and do not fail the step.
           for w in 390 1024 1920; do for t in signals outlook chart models heatseeker tradedesk regime cosmos news takefive edgelab crypto workspace; do
             grep -q "glass as before $t at ${w}px:" "$SCAN_LOG" || { echo "FAIL glass as before $t at ${w}px did not run"; fail=1; }
           done; done

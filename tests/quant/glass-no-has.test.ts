@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { GLASS_CARD_SELECTOR, GLASS_HOLDS_ATTR, applyGlassCardRecords, markAllGlassCards, type MarkEl, type MarkRecord } from "../../client/src/lib/glassCardMarks";
+import { GLASS_CARD_SELECTOR, GLASS_HOLDS_ATTR, applyGlassCardRecords, markAllGlassCards, syncGlassCardMarks, type MarkEl, type MarkRecord } from "../../client/src/lib/glassCardMarks";
 
 const ROOT = new URL("../../", import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, ROOT), "utf8");
@@ -79,7 +79,7 @@ class El implements MarkEl {
   get isConnected(): boolean { for (let p: El | null = this; p; p = p.parentElement) if (p === body) return true; return false; }
   private one(sel: string): boolean {
     const s = sel.trim();
-    if (s.startsWith(".")) return this.cls.split(/\s+/).includes(s.slice(1));
+    if (s.startsWith(".")) { matchCalls++; return this.cls.split(/[ \t\n\f\r]+/).includes(s.slice(1)); }
     const m = s.match(/^\[([\w-]+)\]$/);
     if (m) return this.attrs.has(m[1]);
     throw new Error(`selector not understood: ${s}`);
@@ -90,6 +90,7 @@ class El implements MarkEl {
   setAttribute(n: string, v: string) { this.attrs.set(n, v); }
   removeAttribute(n: string) { this.attrs.delete(n); }
 }
+let matchCalls = 0;
 let body = new El();
 const records: MarkRecord[] = [];
 const text = { nodeType: 3 };
@@ -169,6 +170,10 @@ test("data-bc-holds stays exact through 3,000 random changes, in batches as an o
       const el = detached.splice(rnd(detached.length), 1)[0];
       if (rnd(2)) el.cls = CLASSES[rnd(CLASSES.length)];
       append(live[rnd(live.length)], el);
+    } else if (op < 7) {
+      // A tree mounted piece by piece, top down, in one batch: each piece is its own added record.
+      let at = live[rnd(live.length)];
+      for (let k = 2 + rnd(6); k > 0; k--) { const c = new El(CLASSES[rnd(CLASSES.length)]); append(at, c); at = c; }
     } else if (op < 8) {
       // A move inside the page: never into itself.
       const el = live[1 + rnd(live.length - 1)];
@@ -182,4 +187,53 @@ test("data-bc-holds stays exact through 3,000 random changes, in batches as an o
   }
   flush(); check("the end");
   assert.ok(all(body).length > 50 && pool.length > 500);
+});
+
+test("a tree mounted top down in one batch is walked once, not once per piece", () => {
+  body = new El(); records.length = 0;
+  markAllGlassCards(body);
+  let at = body;
+  for (let k = 0; k < 400; k++) { const c = new El(k === 399 ? "bg-card" : "flex"); append(at, c); at = c; }
+  matchCalls = 0;
+  flush();
+  const calls = matchCalls;
+  check("a 400-deep chain");
+  // One pass over the chain is a few class tests per element; once per piece would be about 200 times that.
+  assert.ok(calls < 400 * 12, `class tests for 400 elements: ${calls}`);
+});
+
+test("a batch that throws sets every mark again from nothing, and says so once", () => {
+  body = new El(); records.length = 0;
+  const wrap = new El("space-y-4"), card = new El("bg-card");
+  append(body, wrap); append(wrap, card);
+  // Nothing applied yet, and a stale mark left somewhere.
+  const stale = new El("text-xs"); append(wrap, stale); stale.setAttribute(GLASS_HOLDS_ATTR, "");
+  const broken = { nodeType: 1, get parentElement(): never { throw new Error("broken node"); }, matches() { return true; } };
+  const logged: unknown[][] = [];
+  const realError = console.error;
+  console.error = (...a: unknown[]) => { logged.push(a); };
+  try {
+    syncGlassCardMarks(body, [...records.splice(0), { type: "attributes", target: broken, oldValue: "" }]);
+    check("after the throw");
+    syncGlassCardMarks(body, [{ type: "attributes", target: broken, oldValue: "" }]);
+    check("after a second throw");
+  } finally { console.error = realError; }
+  assert.ok(wrap.hasAttribute(GLASS_HOLDS_ATTR) && !stale.hasAttribute(GLASS_HOLDS_ATTR));
+  assert.equal(logged.length, 1, "logged once");
+});
+
+test("class names split as the browser splits them: HTML whitespace only", () => {
+  body = new El(); records.length = 0;
+  markAllGlassCards(body);
+  const wrap = new El("p-2"), a = new El("flex"), b = new El("flex");
+  append(body, wrap); append(wrap, a); append(wrap, b); flush();
+  // A tab or a line break between names separates them; a no-break space does not (it is part of the name).
+  setClass(a, "flex\tbg-card\nrounded"); flush(); check("tab and line feed");
+  assert.ok(wrap.hasAttribute(GLASS_HOLDS_ATTR));
+  setClass(a, "flex"); flush(); check("back");
+  setClass(b, "flex\u00a0bg-card"); flush(); check("no-break space");
+  assert.ok(!wrap.hasAttribute(GLASS_HOLDS_ATTR), "flex\\u00a0bg-card is one class name, not a card");
+  // The old value is read the same way: "x\u00a0bg-card" was not a card, so becoming bg-card is a change.
+  setClass(b, "bg-card"); flush(); check("now a card");
+  assert.ok(wrap.hasAttribute(GLASS_HOLDS_ATTR));
 });

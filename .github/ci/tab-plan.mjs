@@ -232,7 +232,25 @@ export function planFor(changed, root = ".") {
 // Balanced on run 48013074335 (seconds of work): features 278, glass presets 121, bare text 85/90/110 per width,
 // Parts A+A2 77, Part C 260 (run 48037441420), Part B 209, demo API checks 66, UX audit about 70 per viewport, chart levels 20,
 // desktop screenshots 150.
-export function shardsFor(tabs) {
+// Part X compares the head's glass with the base build only when the glass itself changed: the stylesheet, the file that
+// keeps data-bc-holds, or Part X's own code in the scan. On any other branch the two builds differ for other reasons
+// (a new element, a changed word), so the base is not built into that shard and Part X runs its head-only checks.
+export const GLASS_FILES = ["client/src/index.css", "client/src/lib/glassCardMarks.ts"];
+export const SCAN_FILE = "tests/ux/phone-layout-scan.mjs";
+/** Part X's code in the scan: from its heading to the next part's. "" when the scan has no Part X. */
+export function partXOf(scanSource) {
+  const a = scanSource.indexOf("// ── Part X:");
+  if (a < 0) return "";
+  const z = scanSource.indexOf("\n// ── Part ", a + 1);
+  return scanSource.slice(a, z < 0 ? scanSource.length : z);
+}
+/** `changed`: the files changed against the base; `scanBefore` and `scanNow`: the scan's source on the base and now. */
+export function glassBaseWanted(changed, scanBefore = "", scanNow = "") {
+  if (!Array.isArray(changed)) return false;
+  if (changed.some((f) => GLASS_FILES.includes(f))) return true;
+  return changed.includes(SCAN_FILE) && partXOf(scanBefore) !== partXOf(scanNow);
+}
+export function shardsFor(tabs, { glassBase = false } = {}) {
   const t = tabs.join(",");
   const s = [
     { shard: "demo-features", kind: "demo", demo_parts: "features" },
@@ -284,10 +302,11 @@ export function shardsFor(tabs) {
     // Its sample server runs on a clock moved into the session (BATCAVE_DEMO_CLOCK, server/demoClock.ts), so it is the
     // only part on this runner: every other part reads the real clock.
     { shard: "phone-heatseeker-perf", kind: "demo", scan_parts: "H", demo_clock: "10:30" },
-    // Part X (the liquid glass as before, without :has(): every tab at 390, 1024 and 1920 px measured against the base
-    // build, element by element, in six states; then long tasks on Models and Cosmos on both builds. Two pages per width,
-    // the three widths side by side).
-    { shard: "phone-glass", kind: "demo", scan_parts: "X", base_demo: "1" },
+    // Part X (the liquid glass without :has(): every tab at 390, 1024 and 1920 px in six states). Gated on the head alone:
+    // data-bc-holds on exactly the elements that hold a card, the plate rule as the old one, no card wrapper that can
+    // fade a plate. The base build is served, and every element compared with it (printed, not gated), only when the
+    // glass itself changed (glassBaseWanted); then also long tasks on Models and Cosmos on both builds.
+    { shard: "phone-glass", kind: "demo", scan_parts: "X", base_demo: glassBase ? "1" : "" },
     // Part I (the price chart's overlays and the flow row menus, HMDI-4: the Chart tab and a Workspace board at 390 and
     // 1232 px, the switches, the layout inside the plot, the row menu's actions; four page loads and a reload).
     { shard: "phone-overlays", kind: "demo", scan_parts: "I" },
@@ -315,11 +334,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (!base || changed === null) { mode = "full (no merge base with origin/main)"; plan = { full: true, tabs: [...TABS], why: [] }; }
     else { plan = planFor(changed); mode = plan.full ? "full (a changed file is shared or unmapped)" : `targeted (${plan.tabs.length ? plan.tabs.join(", ") : "no tab touched"})`; }
   }
-  const include = shardsFor(plan.tabs);
+  // The glass against the base build (Part X): only when the glass files or Part X's code changed against the base.
+  let glassBase = false;
+  try {
+    const diff = changed && changed.length ? changed : execFileSync("git", ["diff", "--name-only", "--no-renames", `${base}...HEAD`], { encoding: "utf8" }).split("\n").filter(Boolean);
+    const mb = execFileSync("git", ["merge-base", base, "HEAD"], { encoding: "utf8" }).trim();
+    let before = "";
+    try { before = execFileSync("git", ["show", `${mb}:${SCAN_FILE}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); } catch { before = ""; }
+    glassBase = glassBaseWanted(diff, before, readFileSync(SCAN_FILE, "utf8"));
+  } catch { glassBase = false; }
+  const include = shardsFor(plan.tabs, { glassBase });
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
     `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), Customize on the Models tab (Part W5), Customize on the Heatseeker tab (Part W7), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
+    `glass against the base build (Part X, printed): ${glassBase ? "yes, the glass files or Part X changed" : "no, head-only checks (the glass files did not change)"}`,
     `shards: ${include.map((x) => x.shard).join(", ")}`,
     `changed files vs origin/main (${changed ? changed.length : "n/a"}):`, ...plan.why.map((w) => "  " + w)].join("\n");
   writeFileSync(path.join(out, "PLAN.txt"), text + "\n");

@@ -19,7 +19,9 @@
 export const GLASS_CARD_SELECTOR = ".bc-glass-card, .bg-card, .bc-surface";
 /** On every element that holds a card (never on the card for being one). */
 export const GLASS_HOLDS_ATTR = "data-bc-holds";
-const CARD_CLASS = /(?:^|\s)(?:bc-glass-card|bg-card|bc-surface)(?:\s|$)/;
+// Class names are split on HTML's own whitespace (space, tab, line feed, form feed, carriage return), as the browser
+// splits them; not on \s, which also takes a no-break space and others the browser keeps inside a name.
+const CARD_CLASS = /(?:^|[ \t\n\f\r])(?:bc-glass-card|bg-card|bc-surface)(?:[ \t\n\f\r]|$)/;
 
 /** The part of an element this file uses (the browser's Element; a small stand-in in tests/quant). */
 export interface MarkEl {
@@ -105,8 +107,26 @@ export function applyGlassCardRecords(root: MarkEl, records: ArrayLike<MarkRecor
       if (is) added.add(r.target); else recheck.add(parent);
     }
   }
-  for (const node of added) if (node !== root && node.isConnected && inside(root, node)) remark(root, node);
+  for (const node of added) {
+    if (node === root || !node.isConnected || !inside(root, node)) continue;
+    // One that sits inside another added node is set by that one's pass (a tree mounted piece by piece, top down,
+    // would otherwise be walked once per piece).
+    let covered = false;
+    for (let p = node.parentElement; p && p !== root; p = p.parentElement) if (added.has(p)) { covered = true; break; }
+    if (!covered) remark(root, node);
+  }
   for (const el of recheck) if (el.isConnected && inside(root, el)) recheckUp(root, el);
+}
+
+let failureLogged = false;
+/** What the observer calls: the batch applied; if that throws, every mark is set again from nothing, so one bad
+ *  record cannot leave the page with stale marks (said once in the console). */
+export function syncGlassCardMarks(root: MarkEl, records: ArrayLike<MarkRecord>): void {
+  try { applyGlassCardRecords(root, records); }
+  catch (e) {
+    if (!failureLogged) { failureLogged = true; console.error("[glass] card marks: a change could not be applied, all marks set again", e); }
+    try { markAllGlassCards(root); } catch { /* nothing more to try; the next change sets them again */ }
+  }
 }
 
 let installed = false;
@@ -115,7 +135,7 @@ export function installGlassCardMarks(doc: Document | undefined = typeof documen
   if (installed || !doc || !doc.body || typeof MutationObserver === "undefined") return installed;
   const root = doc.body as unknown as MarkEl;
   markAllGlassCards(root);
-  const observer = new MutationObserver((records) => applyGlassCardRecords(root, records as unknown as MarkRecord[]));
+  const observer = new MutationObserver((records) => syncGlassCardMarks(root, records as unknown as MarkRecord[]));
   observer.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
   installed = true;
   return true;

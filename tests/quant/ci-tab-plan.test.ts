@@ -188,8 +188,8 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // The base build (the before count) is served exactly where a word-budget part runs: Part C (Heatseeker),
   // Part C2 (Signals, #351), Part C3 (Outlook) and Part C5 (Regime); and for Part W3, which measures the Chart tab's
   // default against it (HMDI-3 part 2: the default as before), Part W5, which measures the Models tab's (part 3), and
-  // Part W7, which measures the Heatseeker tab's (part 4); and for Part X, which measures every tab's glass against it.
-  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => ["C", "C2", "C3", "C5", "W3", "W5", "W7", "X"].includes(x)), `${s.shard} base_demo`);
+  // Part W7, which measures the Heatseeker tab's (part 4). Part X is served it only when the glass itself changed (below).
+  for (const s of full) assert.equal(s.base_demo === "1", (s.scan_parts ?? "").split(",").some((x: string) => ["C", "C2", "C3", "C5", "W3", "W5", "W7"].includes(x)), `${s.shard} base_demo`);
   // Every part runs in exactly one shard.
   for (const k of ["demo_parts", "scan_parts", "ux_viewports"]) {
     const all = full.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : []));
@@ -309,7 +309,27 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(wf.includes('case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,X,*)'), "the base build is served for W3, W5, W7 and X");
   // Part X (the liquid glass as before, without :has()) has its own shard with the base build, and the workflow checks
   // one line per tab and width.
-  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-glass" && x.scan_parts === "X" && x.base_demo === "1"));
+  // Part X gates on the head alone, on every push. The base build is served for it (and compared, printed, not gated)
+  // only when the stylesheet, the file that keeps data-bc-holds, or Part X's own code changed: on any other branch the
+  // two builds differ for other reasons, and a zero-difference gate would fail every pull request that adds an element.
+  const glassShard = (o?: { glassBase: boolean }) => plan.shardsFor([], o).find((x: Record<string, string>) => x.shard === "phone-glass")!;
+  assert.equal(glassShard().scan_parts, "X");
+  assert.equal(glassShard().base_demo, "", "no base build unless the glass changed");
+  assert.equal(glassShard({ glassBase: true }).base_demo, "1");
+  for (const o of [undefined, { glassBase: true }]) assert.equal(plan.shardsFor(plan.TABS, o).length, plan.shardsFor(plan.TABS).length, "the same shards either way");
+  const scanX = plan.partXOf(scan);
+  assert.ok(scanX.startsWith("// ── Part X:") && scanX.includes("function xMeasure(isHead)") && scanX.includes("function xCompare(") && !scanX.includes("// ── Part B:"), "Part X's code, to its end");
+  assert.equal(plan.glassBaseWanted(["client/src/index.css"]), true);
+  assert.equal(plan.glassBaseWanted(["client/src/lib/glassCardMarks.ts", "docs/NEXT_STEPS.md"]), true);
+  assert.equal(plan.glassBaseWanted(["client/src/components/Heatseeker.tsx", "shared/glass.ts"]), false, "another change: head-only checks");
+  assert.equal(plan.glassBaseWanted([plan.SCAN_FILE], scan, scan), false, "the scan changed, Part X did not (another part was added)");
+  assert.equal(plan.glassBaseWanted([plan.SCAN_FILE], scan.replace("function xCompare(", "function xCompare2("), scan), true, "Part X changed");
+  assert.equal(plan.glassBaseWanted([plan.SCAN_FILE], scan.replace("// ── Part B:", "// ── Part B2:"), scan), false);
+  assert.equal(plan.glassBaseWanted(null as any), false, "no diff to read: head-only");
+  // The gate is the head's own checks; the base comparison is printed.
+  assert.ok(scan.includes("res.ok = hd.badMarks.length === 0 && hd.badPlates.length === 0 && hd.badFades.length === 0 && glassOn && hd.marked === hd.holders;"), "what Part X gates on");
+  assert.ok(!/res\.ok = [^;]*cmp\.total/.test(scan), "the base comparison does not gate");
+  assert.ok(scan.includes("differences from the base build (not gated)") && !scan.includes("FAIL glass as before: the base build"), "printed, and no failure when the base is not served");
   assert.ok(scan.includes("glass as before ${t} at ${width}px:") && scan.includes("glass as before, all tabs and widths:"), "the X lines");
   assert.ok(wf.includes('case ",$SCAN_PARTS," in *,X,*)') && wf.includes('grep -q "glass as before $t at ${w}px:" "$SCAN_LOG"'), "the workflow checks the X lines");
   const xTabs = wf.match(/for w in 390 1024 1920; do for t in ([a-z ]+); do\n\s+grep -q "glass as before/)![1].split(" ");

@@ -36,6 +36,13 @@ Not fixed by this: the click back to Heatseeker. It is 1.43 to 2.95 s after, 1.4
 tab again, not the style rules. Its budget stays 6 s. Under 2 s in the worst cycle needs the tab kept mounted or
 mounted in parts, which changes behaviour and is its own piece of work.
 
+After review of #378 (2026-12-13): Part X gates on the head alone (the marks exact, the plate rule as the old one, no
+card wrapper with a background transition, the glass on). Its comparison with the base build is printed, not gated,
+and the base build is served for it only when `index.css`, `glassCardMarks.ts` or Part X's own code changed: a
+zero-difference gate against main would have failed every later pull request that adds an element or changes a word.
+The observer sets every mark again from nothing if a batch throws, walks a tree mounted piece by piece once, and
+splits class names on HTML whitespace only.
+
 Guard: `tests/quant/glass-no-has.test.ts` fails if `:has(` or `has-[` comes back into `client/src` outside a
 two-entry allow-list, and checks the observer's bookkeeping through 3,000 random changes.
 
