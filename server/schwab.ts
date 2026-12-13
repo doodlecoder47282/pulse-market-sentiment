@@ -7,7 +7,7 @@
 
 // Token row access goes through the encrypted store (AES-256-GCM, BATCAVE_TOKEN_KEY).
 import { refreshExpiryAfterRefresh } from "../shared/refreshClock";
-import { futuresQuoteEntry, invalidSymbolsOf, isFutureRoot } from "./schwabFutures";
+import { futuresContractKey, futuresQuoteEntry, invalidSymbolsOf, isFutureRoot } from "./schwabFutures";
 import { regularFields } from "./schwabQuoteFields";
 import { saveDailyPayload, restoreDailyPayloads } from "./schwabCacheStore";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -423,6 +423,16 @@ function _endpointKey(path: string): string {
   return path.split("?")[0].split("/").slice(0, 3).join("/");
 }
 
+/**
+ * READ ONLY: how long an endpoint is still cooling after a refusal, in ms (0 when it is not). `path` may be a
+ * full path or the endpoint key. For the futures probe (server/schwabFuturesProbe.ts), which must not call an
+ * endpoint that is cooling and is given no way to write the cooldown.
+ */
+export function schwabCooldownRemainingMs(path: string): number {
+  const until = _cooldown.get(_endpointKey(path));
+  return until != null ? Math.max(0, until - Date.now()) : 0;
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -793,6 +803,8 @@ export type NormalizedQuote = {
   servedFromCache?: boolean;
   /** "stream": Schwab Streamer LEVELONE (live session); "rest": Schwab /quotes snapshot. */
   feed?: "stream" | "rest";
+  /** A root future (/ES) only, REST only: the dated contract Schwab resolved it to (/ESZ26), null when the answer names none. Absent for everything else. */
+  futuresContractKey?: string | null;
 };
 
 /** Normalize legacy `.X` suffix on cash-index symbols. Schwab requires `$VIX`, `$SPX`,
@@ -1012,6 +1024,8 @@ export async function getQuotes(symbols: string[], opts?: { restOnly?: boolean; 
           fetchedAtMs: meta.freshness?.asOfMs ?? null,
           servedFromCache: meta.freshness?.servedFromCache ?? false,
           feed: "rest",
+          // A root future also carries the dated contract the answer names (quoteTimeMs above is its quote time).
+          ...(isFutureRoot(wireSym) ? { futuresContractKey: futuresContractKey(wireSym, fut?.key ?? wireSym, q) } : {}),
         });
       }
       return ordered(results);
