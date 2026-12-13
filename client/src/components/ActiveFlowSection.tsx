@@ -92,16 +92,16 @@ function AlertRows({ rows, nowMs }: { rows: AlertRow[]; nowMs: number }) {
         <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state}>
           <StrikeCell type={a.type} strike={a.strike} closed={a.oi.state === "closed"} />
           <ExpiryCell iso={a.expiry} closed={a.oi.state === "closed"} />
-          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(a.detectedAt)}</div><div className="text-[11px] text-muted-foreground">{ageText(a.detectedAt, nowMs)}</div></td>
+          <td className={TD}><span className={`inline-flex min-h-[24px] items-center rounded-full border px-2 ${NUM} text-[12px] ${a.type === "C" ? "border-blue-500/40 bg-blue-500/10" : "border-amber-500/40 bg-amber-500/10"}`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</span></td>
           <td className={`${TD} ${NUM} text-[12px]`}>{sideText(a.side, a.sidePct)}</td>
           <td className={`${TD} text-[12px] ${a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{oiCell(a.oi)}</td>
-          <td className={TD}><span className={`inline-flex min-h-[24px] items-center rounded-full border px-2 ${NUM} text-[12px] ${a.type === "C" ? "border-blue-500/40 bg-blue-500/10" : "border-amber-500/40 bg-amber-500/10"}`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</span></td>
+          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(a.detectedAt)}</div><div className="text-[11px] text-muted-foreground">{ageText(a.detectedAt, nowMs)}</div></td>
         </tr>
       ))}
     </>
   );
 }
-const ALERT_HEADS = ["Strike", "Exp", "Time", "Side", "OI", "Prem"];
+const ALERT_HEADS = ["Strike", "Exp", "Prem", "Side", "OI", "Time"];
 
 function WhaleRows({ rows }: { rows: WhaleRow[] }) {
   return (
@@ -112,18 +112,18 @@ function WhaleRows({ rows }: { rows: WhaleRow[] }) {
           <tr key={w.occ} className={`border-t border-border/30 ${closed ? "opacity-80" : ""}`} data-testid="flow-whale-row" data-status={w.status} data-proven={w.proven ? "1" : "0"}>
             <StrikeCell type={w.type} strike={w.strike} closed={closed} sub={fullDate(w.day)} />
             <ExpiryCell iso={w.expiry} closed={closed} />
-            <td className={`${TD} ${NUM}`}>{compactUsd(w.premium)}</td>
-            <td className={`${TD} ${NUM}`}>{price2(w.entry)}</td>
-            <td className={`${TD} ${NUM} ${w.mark.stale ? "text-amber-700 dark:text-amber-300" : ""}`} title={w.mark.approx ? "last trade: no two-sided quote" : "mid of the latest quote"}>{markCell(w.mark)}{w.mark.stale ? <span className="ml-1 font-sans text-[11px]">stale</span> : null}</td>
             <td className={`${TD} ${NUM} ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : closed ? "text-muted-foreground" : ""}`} data-testid="flow-left">{leftCell(w.oi)}</td>
             <td className={`${TD} ${NUM} ${w.proven ? "" : "text-muted-foreground"}`} data-testid="flow-pnl">{pnlCell(w)}</td>
+            <td className={`${TD} ${NUM}`}>{price2(w.entry)}</td>
+            <td className={`${TD} ${NUM} ${w.mark.stale ? "text-amber-700 dark:text-amber-300" : ""}`} title={w.mark.approx ? "last trade: no two-sided quote" : "mid of the latest quote"}>{markCell(w.mark)}{w.mark.stale ? <span className="ml-1 font-sans text-[11px]">stale</span> : null}</td>
+            <td className={`${TD} ${NUM}`}>{compactUsd(w.premium)}</td>
           </tr>
         );
       })}
     </>
   );
 }
-const WHALE_HEADS = ["Strike", "Exp", "Prem", "Entry", "Mark", "%Left", "P&L"];
+const WHALE_HEADS = ["Strike", "Exp", "%Left", "P&L", "Entry", "Mark", "Prem"];
 
 function SpreadRows({ rows }: { rows: SpreadRow[] }) {
   return (
@@ -136,16 +136,16 @@ function SpreadRows({ rows }: { rows: SpreadRow[] }) {
             <div className="text-[11px] text-muted-foreground">{legText(s.upper, s.type)}</div>
           </td>
           <ExpiryCell iso={s.expiry} />
-          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(s.minuteMs)}</div><div className="text-[11px] text-muted-foreground">{spreadKindText(s)}</div></td>
           <td className={`${TD} ${NUM}`}>{compactNum(s.size)}</td>
           <td className={`${TD} ${NUM}`}>{s.net != null ? `${price2(Math.abs(s.net))} ${s.kind}` : "n/a"}</td>
           <td className={`${TD} text-[12px] text-muted-foreground`}>{spreadOiText(s)}</td>
+          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(s.minuteMs)}</div><div className="text-[11px] text-muted-foreground">{spreadKindText(s)}</div></td>
         </tr>
       ))}
     </>
   );
 }
-const SPREAD_HEADS = ["Spread", "Exp", "Time", "Size", "Net", "OI"];
+const SPREAD_HEADS = ["Spread", "Exp", "Size", "Net", "OI", "Time"];
 
 /** The reply the section draws: the server's, or "not read" from a failed request (never folded into "none"). */
 export function activeFlowView(symbol: string, data: ActiveFlowResponse | undefined, error: unknown, loading: boolean): ActiveFlowResponse | null {
@@ -265,7 +265,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         </CardDetails>
       </Card>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-3 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         {/* Inferred spreads */}
         <Card className="min-w-0 space-y-2 p-3" data-card="chart-flow-spreads" data-testid="flow-spreads-card" data-state={r.spreads.state}>
           <Title testId="flow-spreads-title">Spreads still open</Title>
