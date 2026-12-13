@@ -1408,6 +1408,118 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(500).json({ message: e?.message ?? "Failed to read the opening re-read" });
     }
   });
+  // The Game plan card (server/gamePlan.ts, shared/gamePlan.ts): one per Models view, laid out like an outside weekly
+  // plan from what the tab already computes. ?demoState=<state> (demo edition only): a fixed example of that state.
+  app.get("/api/models/game-plan", async (req, res) => {
+    try {
+      const { PLAN_VIEWS } = await import("../shared/gamePlanRules");
+      const view = String(req.query.view ?? "weekly");
+      if (!(PLAN_VIEWS as readonly string[]).includes(view)) return res.status(400).json({ message: "view must be daily, weekly, monthly or quarterly" });
+      const { getGamePlan, getGamePlanFixture } = await import("./gamePlan");
+      res.setHeader("Cache-Control", "no-store");
+      if (req.query.demoState != null) {
+        const fx = await getGamePlanFixture(view as any, String(req.query.demoState));
+        if (!fx) return res.status(404).json({ message: "demoState is a demo-edition example only, for a known state" });
+        return res.json({ ...fx, fixture: String(req.query.demoState) });
+      }
+      res.json(await getGamePlan(view as any));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to build the game plan" });
+    }
+  });
+  // The plan scorecard (server/gamePlan.ts, shared/planScorecard.ts): ours beside every pasted plan, graded by the
+  // same rules once each window has closed. ?demoState=sample (demo edition only): the sample scorecard.
+  app.get("/api/models/plan-scorecard", async (req, res) => {
+    try {
+      const { PLAN_VIEWS } = await import("../shared/gamePlanRules");
+      const view = String(req.query.view ?? "weekly");
+      if (!(PLAN_VIEWS as readonly string[]).includes(view)) return res.status(400).json({ message: "view must be daily, weekly, monthly or quarterly" });
+      const { getPlanScorecard, getScorecardFixture } = await import("./gamePlan");
+      res.setHeader("Cache-Control", "no-store");
+      if (req.query.demoState != null) {
+        const fx = String(req.query.demoState) === "sample" ? await getScorecardFixture(view as any) : null;
+        if (!fx) return res.status(404).json({ message: "demoState=sample is a demo-edition example only" });
+        return res.json(fx);
+      }
+      res.json(await getPlanScorecard(view as any));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to read the plan scorecard" });
+    }
+  });
+  // Outside plans he pastes (shared/planParser.ts). The text is untrusted data: parsed as plain text, kept as given,
+  // never rendered as HTML, never sent anywhere, never copied for AI. Preview parses only (nothing saved).
+  app.post("/api/models/outside-plans/preview", async (req, res) => {
+    try {
+      const { previewOutside } = await import("./gamePlan");
+      res.json(await previewOutside(req.body ?? {}));
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message ?? "Failed to read the plan" });
+    }
+  });
+  app.post("/api/models/outside-plans", async (req, res) => {
+    try {
+      const { saveOutside } = await import("./gamePlan");
+      const r = await saveOutside(req.body ?? {});
+      res.status(r.ok ? 200 : 400).json(r);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message ?? "Failed to save the plan" });
+    }
+  });
+  app.get("/api/models/outside-plans/:id", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "bad id" });
+      res.setHeader("Cache-Control", "no-store");
+      const { getOutside } = await import("./gamePlan");
+      const { editionFromEnv } = await import("../shared/edition");
+      const got = await getOutside(id);
+      if (got) return res.json(got);
+      // The demo edition's sample scorecard lists made-up pasted plans: their text is the owner's example.
+      if (editionFromEnv() === "demo" && id >= 900 && id <= 904) {
+        const { SPECTR_EXAMPLE } = await import("../shared/gamePlanFixture");
+        return res.json({ id, source: "SPECTR", view: "weekly", text: SPECTR_EXAMPLE, sample: true });
+      }
+      res.status(404).json({ message: "no such pasted plan" });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message ?? "Failed to read the plan" });
+    }
+  });
+  app.put("/api/models/outside-plans/:id", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "bad id" });
+      const { saveOutside } = await import("./gamePlan");
+      const r = await saveOutside(req.body ?? {}, Date.now(), id);
+      res.status(r.ok ? 200 : r.reason === "no such pasted plan" ? 404 : 400).json(r);
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message ?? "Failed to save the plan" });
+    }
+  });
+  app.delete("/api/models/outside-plans/:id", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "bad id" });
+      const { deleteOutside } = await import("./gamePlan");
+      const ok = await deleteOutside(id);
+      res.status(ok ? 200 : 404).json({ ok });
+    } catch (e: any) {
+      res.status(500).json({ message: e?.message ?? "Failed to delete the plan" });
+    }
+  });
+  // The day-of-week timing test (server/dowTiming.ts, shared/dowTiming.ts): every group's numbers, with n and p.
+  app.get("/api/models/dow-timing", async (_req, res) => {
+    try {
+      const { getTimingResult } = await import("./dowTiming");
+      const { timingLine } = await import("../shared/dowTiming");
+      const r = await getTimingResult();
+      res.json({ ...r, line: timingLine(r.result, r.reason) });
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: e?.message ?? "Failed to run the timing test" });
+    }
+  });
   // The Models chart's outermost zoom: daily closes as far back as Schwab's 20-year window reaches.
   app.get("/api/models/history", async (req, res) => {
     try {
@@ -3478,7 +3590,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   const chainAuditCache = new Map<string, { at: number; data: any }>();
   const CHAIN_AUDIT_CACHE_MS = 30_000;
 
-  app.get("/api/chain-audit", async (req, res) => {
+  // In-process callers (the Game plan's max pain, server/gamePlan.ts) use this same handler (internalApi.ts).
+  app.get("/api/chain-audit", internalRoute("/api/chain-audit", async (req: ExRequest, res: ExResponse) => {
     try {
       const rawSymbol = String(req.query.symbol || "$SPX").trim();
       const dte = req.query.dte !== undefined ? parseInt(String(req.query.dte)) : 60;
@@ -3594,7 +3707,7 @@ Describe the above in the JSON schema specified in the system prompt: what the n
       if (sendIfUnavailable(res, e)) return;
       res.status(500).json({ error: "internal", message: e?.message ?? "Chain audit failed" });
     }
-  });
+  }));
 
   // ─── KILLBOX: time-series greek-gradient heatmap ────────────────────────────
   // Reads the rolling snapshot table written by the chain-audit route above.
@@ -5675,6 +5788,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   try { import("./odteMapLedger").then((m) => m.startOdteMapLedger()).catch((e: any) => console.warn(`[odte-map] failed to start: ${e?.message ?? e}`)); } catch (e: any) { console.warn(`[odte-map] failed to start: ${e?.message ?? e}`); }
   // The 0DTE opening re-read (server/openingRead.ts): pre-market map, six marks from 9:35 to 10:00 AM ET, the lock.
   void import("./openingRead").then((m) => m.startOpeningReads()).catch((e: any) => console.warn(`[opening-read] not started: ${e?.message ?? e}`));
+  // The Game plan: our plan saved at the start of each window, every plan graded once its window has closed (server/gamePlan.ts).
+  void import("./gamePlan").then((m) => m.startGamePlans()).catch((e: any) => console.warn(`[game-plan] not started: ${e?.message ?? e}`));
 
   // Kick off MM-matrix scheduler (10/13/15:30 ET snapshots, 16:30 grading)
   startMmScheduler();
