@@ -217,3 +217,83 @@ test("the card's words: chips by state, Details with every rate's n, full dates,
   assert.ok(tide.some((l) => /Not in the latest session \(not read\): QQQ/.test(l)));
   assert.ok(premiumDetailLines({ ...base, state: "not_read", rollup: null, reason: "no record" }).some((l) => /This is not zero premium/.test(l)));
 });
+
+// ── The server's SQL path (server/premiumRecord.ts) against the rule and the rows path ────────────────────────
+import { DatabaseSync } from "node:sqlite";
+import { PRINT_SIDE_SQL, PREMIUM_AGG_SQL, rollupFromAggs } from "../../shared/netPremium";
+import { createPremiumReader } from "../../server/premiumRecord";
+import { sampleRows } from "../../server/netPremiumSample";
+
+test("PRINT_SIDE_SQL is printSide: the same side on 30,000 inputs, edges included", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE t (i INTEGER, bid REAL, ask REAL, last REAL)");
+  const ins = db.prepare("INSERT INTO t VALUES (?, ?, ?, ?)");
+  const cases: Array<[number | null, number | null, number | null]> = [];
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
+  for (let i = 0; i < 30_000; i++) {
+    const bid = rnd() < 0.05 ? null : pick([0, -0.05, 0.01, 1, 1.9, 2, 10.25, Math.round(rnd() * 5000) / 100]);
+    const spread = pick([0, 0.01, 0.02, 0.05, 0.1, 0.5, 1, Math.round(rnd() * 300) / 100, -0.05]);
+    const ask = rnd() < 0.05 ? null : bid == null ? pick([0, 1, 2.1]) : Math.round((bid + spread) * 100) / 100;
+    const eps = bid != null && ask != null ? Math.max(0.01, 0.02 * Math.max(0, ask - bid)) : 0.01;
+    const mid = bid != null && ask != null ? (bid + ask) / 2 : 1;
+    const last = rnd() < 0.05 ? null : pick([0, -1, ask ?? 1, bid ?? 1, mid, mid + eps, mid - eps, (ask ?? 1) - eps, (bid ?? 1) + eps, mid + eps * 1.0000001, Math.round(rnd() * 6000) / 100]);
+    cases.push([bid, ask, last]);
+    ins.run(i, bid, ask, last);
+  }
+  const got = db.prepare(`SELECT i, ${PRINT_SIDE_SQL} AS ps FROM t ORDER BY i`).all() as Array<{ i: number; ps: string }>;
+  let bad = 0;
+  const kinds = new Set<string>();
+  for (const g of got) {
+    const [bid, ask, last] = cases[g.i];
+    const want = printSide({ bid, ask, last });
+    kinds.add(want);
+    if (want !== g.ps) { bad++; if (bad < 4) console.log("mismatch", { bid, ask, last, want, sql: g.ps }); }
+  }
+  assert.equal(bad, 0);
+  assert.deepEqual([...kinds].sort(), ["ask", "between", "bid", "noquote"], "every side was exercised");
+});
+
+const SCHEMA = `CREATE TABLE contract_vol_5m (day TEXT NOT NULL, occ TEXT NOT NULL, step INTEGER NOT NULL, symbol TEXT NOT NULL, expiry TEXT NOT NULL,
+  strike REAL NOT NULL, side TEXT NOT NULL, vol INTEGER NOT NULL, cum INTEGER NOT NULL, baseline INTEGER NOT NULL, oi INTEGER, last REAL,
+  prem REAL NOT NULL, bid REAL, ask REAL, PRIMARY KEY (day, occ, step));
+  CREATE INDEX idx_contract_vol_symbol_day_step ON contract_vol_5m(symbol, day, step);`;
+function loadRows(db: DatabaseSync, rows: PremiumRow[]) {
+  const ins = db.prepare(`INSERT INTO contract_vol_5m VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, ?, ?)`);
+  db.exec("BEGIN");
+  for (const r of rows) ins.run(r.day, r.occ, r.step, r.symbol, r.expiry, r.strike, r.side, r.vol, r.baseline, r.last, r.prem, r.bid, r.ask);
+  db.exec("COMMIT");
+}
+const near = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+function sameRollup(a: any, b: any, label: string) {
+  for (const k of ["netCall", "netPut", "total", "classified", "unclassified"]) assert.ok(near(a[k], b[k]), `${label} ${k}: ${a[k]} vs ${b[k]}`);
+  for (const k of ["steps", "classifiedSteps", "unpricedContracts", "sessionsAvailable"]) assert.equal(a[k], b[k], `${label} ${k}`);
+  assert.deepEqual(a.beforeFirstRead, b.beforeFirstRead, `${label} before first read`);
+  assert.deepEqual(a.coverage, b.coverage, `${label} coverage`);
+  assert.deepEqual(a.sessions.map((s: any) => [s.day, s.firstStepMs, s.lastStepMs, s.steps]), b.sessions.map((s: any) => [s.day, s.firstStepMs, s.lastStepMs, s.steps]), `${label} sessions`);
+  assert.equal(a.points.length, b.points.length, `${label} points`);
+  a.points.forEach((p: any, i: number) => { const q = b.points[i]; assert.equal(p.t, q.t); assert.ok(near(p.netCall, q.netCall) && near(p.netPut, q.netPut) && near(p.unclassified, q.unclassified), `${label} point ${i}`); });
+}
+
+test("the server's grouped SQL reader gives the rows path's sums, cached and uncached, with and without the Flow Tide window", () => {
+  const now = Date.parse("2026-12-11T19:40:00Z"); // 2:40 PM ET, in the session: today's newest steps are read live
+  const syms = ["SPY", "QQQ", "AAPL"];
+  const rows = syms.flatMap((s) => sampleRows(s, now, 7));
+  const db = new DatabaseSync(":memory:");
+  db.exec(SCHEMA);
+  loadRows(db, rows);
+  const reader = createPremiumReader(db as any);
+  for (const pass of [1, 2]) for (const range of ["1D", "5D"] as const) for (const maxDte of [null, 7]) {
+    const r = reader.read(syms, range === "1D" ? 1 : 5, maxDte, now + pass * 60_000);
+    const viaSql = rollupFromAggs(r.held, r.byDay, range);
+    const src = maxDte == null ? rows : withinDte(rows, maxDte);
+    sameRollup(viaSql, premiumRollup(src, range), `pass ${pass} ${range} dte ${maxDte}`);
+  }
+  // One symbol alone, and a later read after more rows land in today's live steps.
+  const extra = rows.filter((r) => r.symbol === "SPY" && r.day === "2026-12-11").slice(0, 1).map((r) => ({ ...r, occ: "SPY261218C00999000", step: Date.parse("2026-12-11T19:35:00Z"), vol: 5, baseline: 0, prem: 500 }));
+  loadRows(db, extra);
+  const r = reader.read(["SPY"], 1, null, now + 3 * 60_000);
+  sameRollup(rollupFromAggs(r.held, r.byDay, "1D"), premiumRollup([...rows.filter((x) => x.symbol === "SPY"), ...extra], "1D"), "after a new live step");
+  assert.ok(PREMIUM_AGG_SQL.includes(PRINT_SIDE_SQL));
+});

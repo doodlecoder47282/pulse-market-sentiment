@@ -9,6 +9,7 @@ import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer,
 import { apiRequest } from "@/lib/queryClient";
 import { livePoll } from "@/lib/pollInterval";
 import CardDetails from "@/components/CardDetails";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import type { Candle } from "@/components/CandlestickChart";
 import { etTime, etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
@@ -30,7 +31,7 @@ function failedView(kind: "ticker" | "tide", symbol: string | null, range: Premi
     lastReadMs: null, asOfMs: Date.now(), rollup: null, missing: [], maxDte: null, priceSymbol: symbol ?? "SPY" };
 }
 
-export default function PremiumCard({ kind, ticker, instanceId, size, aiTab }: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
+function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
   const [range, setRange] = useState<PremiumRange>("1D");
   const [frameRef, visible] = usePanelVisible<HTMLElement>();
   const symbol = kind === "tide" ? null : (ticker || "SPY").toUpperCase();
@@ -60,9 +61,15 @@ export default function PremiumCard({ kind, ticker, instanceId, size, aiTab }: P
     const bucket = r?.rollup?.bucketMs ?? 5 * 60_000;
     const px = new Map<number, number>();
     for (const c of price.data?.candles ?? []) if (Number.isFinite(c.c)) px.set(Math.floor((c.t * 1000) / bucket) * bucket, c.c);
-    return pts.map((p) => ({ t: p.t, label: range === "1D" ? etTime(p.t) : `${fullDate(p.day).replace(/, \d{4}$/, "")} ${etTime(p.t)}`, netCall: p.netCall, netPut: p.netPut, price: px.get(p.t) ?? null }));
+    // 5D: "Dec 7 2:30 PM" with the year in the caption under the chart; across a year end the labels carry it.
+    const years = new Set(pts.map((p) => p.day.slice(0, 4)));
+    const dayLabel = (d: string) => (years.size > 1 ? fullDate(d) : fullDate(d).replace(/, \d{4}$/, ""));
+    return pts.map((p) => ({ t: p.t, label: range === "1D" ? etTime(p.t) : `${dayLabel(p.day)} ${etTime(p.t)}`, netCall: p.netCall, netPut: p.netPut, price: px.get(p.t) ?? null }));
   }, [r, price.data, range]);
   const hasPrice = rows.some((x) => x.price != null);
+  // The year for the 5D axis caption, when every session sits in one year (otherwise the labels carry it).
+  const axisYears = new Set((r?.rollup?.points ?? []).map((p) => p.day.slice(0, 4)));
+  const axisYear = range === "5D" && axisYears.size === 1 ? [...axisYears][0] : null;
 
   const chip = r ? premiumChip(r) : { text: "reading the record", tone: "quiet" as const };
   const t = r?.rollup ?? null;
@@ -130,6 +137,7 @@ export default function PremiumCard({ kind, ticker, instanceId, size, aiTab }: P
             <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3" style={{ background: CALL }} />net call</span>
             <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3" style={{ background: PUT }} />net put</span>
             {hasPrice && <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3 border-t border-dashed" style={{ borderColor: PRICE }} /><span data-word-budget="data">{priceSymbol}</span> price</span>}
+            {axisYear && <span data-testid={`${id}-axis-year`}>times ET, <span data-word-budget="data">{axisYear}</span></span>}
           </div>
           <p className="text-[13px] leading-snug text-muted-foreground" data-testid={`${id}-summary`}>
             {t.classifiedPct == null ? <>nothing added since first read</> : <>classified <span data-word-budget="data">{`${Math.round(t.classifiedPct)}% of ${usdShort(t.total)} (n=${t.steps.toLocaleString("en-US")})`}</span></>}
@@ -152,4 +160,9 @@ export default function PremiumCard({ kind, ticker, instanceId, size, aiTab }: P
           ] : [] }} />
     </PanelFrame>
   );
+}
+
+/** The panel in its own error boundary: a fault in it shows a small error card here and never takes down the tab. */
+export default function PremiumCard(props: PanelProps & { kind: "ticker" | "tide"; aiTab: string }) {
+  return <ErrorBoundary compact label={props.kind === "tide" ? "Flow Tide" : "Net premium"}><PremiumCardInner {...props} /></ErrorBoundary>;
 }

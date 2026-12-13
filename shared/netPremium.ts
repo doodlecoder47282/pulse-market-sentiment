@@ -135,18 +135,6 @@ function finish(t: PremiumTotals): PremiumTotals {
   return t;
 }
 
-function coverageOf(rows: readonly PremiumRow[]): PremiumCoverage {
-  const occs = new Set<string>(), exps = new Set<string>(), syms = new Set<string>();
-  let lo = Infinity, hi = -Infinity;
-  for (const r of rows) {
-    occs.add(r.occ); exps.add(r.expiry); syms.add(r.symbol);
-    if (Number.isFinite(r.strike)) { if (r.strike < lo) lo = r.strike; if (r.strike > hi) hi = r.strike; }
-  }
-  const e = [...exps].sort();
-  return { contracts: occs.size, expiries: e.length, firstExpiry: e[0] ?? null, lastExpiry: e[e.length - 1] ?? null,
-    lowStrike: Number.isFinite(lo) ? lo : null, highStrike: Number.isFinite(hi) ? hi : null, symbols: [...syms].sort() };
-}
-
 /** "2026-12-11" plus n calendar days. */
 export function addCalendarDays(day: string, n: number): string {
   const ms = Date.parse(`${day}T12:00:00Z`);
@@ -168,29 +156,111 @@ export function stepSide(r: Pick<PremiumRow, "bid" | "ask" | "last">): PrintSide
   return printSide(r);
 }
 
-/** One session's sums and its running points, bucketed by `bucketMs`. `start` carries running sums in from earlier sessions (5D). */
-export function sumSession(day: string, rows: readonly PremiumRow[], bucketMs: number, start: { netCall: number; netPut: number; unclassified: number } = { netCall: 0, netPut: 0, unclassified: 0 }): PremiumSession {
+// ── Aggregates: the sums the server reads from SQL (server/netPremium.ts) and the rows path below share ─────
+//
+// One group of the record per session, five-minute step, call or put, and side of the step's last trade. The
+// server computes these in SQL with PRINT_SIDE_SQL (the same rule as printSide, pinned by a test that runs both on
+// many inputs) and keeps finished sessions' groups, so a request reads only the newest steps; the unit tests and the
+// demo edition build them from rows with aggregateRows. Every figure the cards show comes from these groups.
+
+export interface PremiumAgg {
+  day: string;
+  /** Start of the five-minute step, epoch ms. */
+  step: number;
+  side: "C" | "P";
+  ps: PrintSide;
+  /** Premium of the contracts added in these rows' steps (rows with contracts added only). */
+  prem: number;
+  /** Rows with contracts added (n). */
+  steps: number;
+  /** Contracts added with no last price. */
+  unpriced: number;
+  /** Contracts already traded when first recorded (no timing, no side). */
+  baseline: number;
+}
+
+/** Per-session coverage parts, merged across sessions by union. */
+export interface CoveragePart { occs: Set<string>; expiries: Set<string>; symbols: Set<string>; lo: number; hi: number }
+
+/**
+ * printSide (shared/printSide.ts) as an SQL expression over the columns bid, ask and last. Same tests, same order,
+ * same arithmetic (IEEE doubles in both): tests/quant/net-premium.test.ts runs both over many inputs.
+ */
+export const PRINT_SIDE_SQL = `CASE
+  WHEN bid IS NULL OR ask IS NULL OR last IS NULL OR NOT (ask > 0) OR NOT (ask >= bid) OR NOT (last > 0) THEN 'noquote'
+  WHEN last >= ask - MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'ask'
+  WHEN last <= bid + MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'bid'
+  WHEN last > (bid + ask) / 2 + MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'ask'
+  WHEN last < (bid + ask) / 2 - MAX(0.01, 0.02 * MAX(0, ask - bid)) THEN 'bid'
+  ELSE 'between' END`;
+
+/** The SQL select list that builds PremiumAgg groups (GROUP BY day, step, side, ps); the rows path is aggregateRows. */
+export const PREMIUM_AGG_SQL = `day, step, side, ${PRINT_SIDE_SQL} AS ps,
+  SUM(CASE WHEN vol > 0 AND prem > 0 THEN prem ELSE 0 END) AS prem,
+  SUM(CASE WHEN vol > 0 THEN 1 ELSE 0 END) AS steps,
+  SUM(CASE WHEN vol > 0 AND (last IS NULL OR last <= 0) THEN vol ELSE 0 END) AS unpriced,
+  SUM(CASE WHEN baseline > 0 THEN baseline ELSE 0 END) AS baseline`;
+
+/** The same groups from rows, in TypeScript (demo sample, tests). */
+export function aggregateRows(rows: readonly PremiumRow[]): PremiumAgg[] {
+  const by = new Map<string, PremiumAgg>();
+  for (const r of rows) {
+    const ps = stepSide(r);
+    const k = `${r.day}|${r.step}|${r.side}|${ps}`;
+    const a = by.get(k) ?? { day: r.day, step: r.step, side: r.side, ps, prem: 0, steps: 0, unpriced: 0, baseline: 0 };
+    if (r.baseline > 0) a.baseline += r.baseline;
+    if (r.vol > 0) {
+      a.steps++;
+      if (Number.isFinite(r.prem) && r.prem > 0) a.prem += r.prem;
+      if (!(r.last != null && r.last > 0)) a.unpriced += r.vol;
+    }
+    by.set(k, a);
+  }
+  return [...by.values()];
+}
+
+export function emptyCoverage(): CoveragePart { return { occs: new Set(), expiries: new Set(), symbols: new Set(), lo: Infinity, hi: -Infinity }; }
+export function addToCoverage(c: CoveragePart, r: { occ: string; expiry: string; strike: number; symbol: string }): void {
+  c.occs.add(r.occ); c.expiries.add(r.expiry); c.symbols.add(r.symbol);
+  if (Number.isFinite(r.strike)) { if (r.strike < c.lo) c.lo = r.strike; if (r.strike > c.hi) c.hi = r.strike; }
+}
+export function mergeCoverage(parts: readonly CoveragePart[]): CoveragePart {
+  const c = emptyCoverage();
+  for (const p of parts) {
+    for (const x of p.occs) c.occs.add(x);
+    for (const x of p.expiries) c.expiries.add(x);
+    for (const x of p.symbols) c.symbols.add(x);
+    if (p.lo < c.lo) c.lo = p.lo;
+    if (p.hi > c.hi) c.hi = p.hi;
+  }
+  return c;
+}
+export function coverageFromPart(c: CoveragePart): PremiumCoverage {
+  const e = [...c.expiries].sort();
+  return { contracts: c.occs.size, expiries: e.length, firstExpiry: e[0] ?? null, lastExpiry: e[e.length - 1] ?? null,
+    lowStrike: Number.isFinite(c.lo) ? c.lo : null, highStrike: Number.isFinite(c.hi) ? c.hi : null, symbols: [...c.symbols].sort() };
+}
+
+/** One session's sums and running points from its groups, bucketed by `bucketMs`. `start` carries running sums in from earlier sessions (5D). */
+export function sumSessionAgg(day: string, aggs: readonly PremiumAgg[], coverage: CoveragePart, bucketMs: number, start: { netCall: number; netPut: number; unclassified: number } = { netCall: 0, netPut: 0, unclassified: 0 }): PremiumSession {
   const t = emptyTotals();
-  const mine = rows.filter((r) => r.day === day).slice().sort((a, b) => a.step - b.step);
+  const mine = aggs.filter((a) => a.day === day).slice().sort((a, b) => a.step - b.step);
   const buckets = new Map<number, { dCall: number; dPut: number; dUn: number }>();
   let first = Infinity, lastStep = -Infinity;
-  for (const r of mine) {
-    if (r.step < first) first = r.step;
-    if (r.step > lastStep) lastStep = r.step;
-    if (r.baseline > 0) { if (r.side === "C") t.beforeFirstRead.calls += r.baseline; else t.beforeFirstRead.puts += r.baseline; }
-    if (!(r.vol > 0)) continue;
-    t.steps++;
-    const prem = Number.isFinite(r.prem) && r.prem > 0 ? r.prem : 0;
-    if (!(r.last != null && r.last > 0)) t.unpricedContracts += r.vol;
-    const s = stepSide(r);
-    if (s === "ask" || s === "bid") t.classifiedSteps++;
-    const sums = r.side === "C" ? t.call : t.put;
-    sums[s] += prem;
-    const k = Math.floor(r.step / bucketMs) * bucketMs;
+  for (const a of mine) {
+    if (a.step < first) first = a.step;
+    if (a.step > lastStep) lastStep = a.step;
+    if (a.baseline > 0) { if (a.side === "C") t.beforeFirstRead.calls += a.baseline; else t.beforeFirstRead.puts += a.baseline; }
+    if (!(a.steps > 0)) continue;
+    t.steps += a.steps;
+    t.unpricedContracts += a.unpriced;
+    if (a.ps === "ask" || a.ps === "bid") t.classifiedSteps += a.steps;
+    (a.side === "C" ? t.call : t.put)[a.ps] += a.prem;
+    const k = Math.floor(a.step / bucketMs) * bucketMs;
     const b = buckets.get(k) ?? { dCall: 0, dPut: 0, dUn: 0 };
-    const signed = s === "ask" ? prem : s === "bid" ? -prem : 0;
-    if (s === "between" || s === "noquote") b.dUn += prem;
-    else if (r.side === "C") b.dCall += signed; else b.dPut += signed;
+    if (a.ps === "between" || a.ps === "noquote") b.dUn += a.prem;
+    else if (a.side === "C") b.dCall += a.ps === "ask" ? a.prem : -a.prem;
+    else b.dPut += a.ps === "ask" ? a.prem : -a.prem;
     buckets.set(k, b);
   }
   finish(t);
@@ -201,23 +271,22 @@ export function sumSession(day: string, rows: readonly PremiumRow[], bucketMs: n
     nc += b.dCall; np += b.dPut; un += b.dUn;
     points.push({ t: k, day, netCall: nc, netPut: np, unclassified: un });
   }
-  return { ...t, day, firstStepMs: Number.isFinite(first) ? first : null, lastStepMs: Number.isFinite(lastStep) ? lastStep : null, coverage: coverageOf(mine), points };
+  return { ...t, day, firstStepMs: Number.isFinite(first) ? first : null, lastStepMs: Number.isFinite(lastStep) ? lastStep : null, coverage: coverageFromPart(coverage), points };
 }
 
 /**
- * The sums over the latest 1 (1D) or 5 (5D) sessions the rows hold, of the SESSIONS_KEPT newest. Running sums
- * carry across sessions in 5D. Rows of older sessions are not read.
+ * The sums over the latest 1 (1D) or 5 (5D) of `held` sessions (newest first, at most SESSIONS_KEPT), from their
+ * groups and coverage. Running sums carry across sessions in 5D.
  */
-export function premiumRollup(rows: readonly PremiumRow[], range: PremiumRange): PremiumRollup {
+export function rollupFromAggs(held: readonly string[], byDay: ReadonlyMap<string, { aggs: readonly PremiumAgg[]; coverage: CoveragePart }>, range: PremiumRange): PremiumRollup {
   const bucketMs = RANGE_BUCKET_MS[range];
-  const held = sessionsHeld(rows);
-  const days = held.slice(0, RANGE_SESSIONS[range]).reverse();
-  const keep = new Set(days);
-  const inRange = rows.filter((r) => keep.has(r.day));
+  const kept = held.slice(0, SESSIONS_KEPT);
+  const days = kept.slice(0, RANGE_SESSIONS[range]).reverse();
   const sessions: PremiumSession[] = [];
   let carry = { netCall: 0, netPut: 0, unclassified: 0 };
   for (const d of days) {
-    const s = sumSession(d, inRange, bucketMs, range === "5D" ? carry : undefined);
+    const part = byDay.get(d) ?? { aggs: [], coverage: emptyCoverage() };
+    const s = sumSessionAgg(d, part.aggs, part.coverage, bucketMs, range === "5D" ? carry : undefined);
     sessions.push(s);
     const lp = s.points[s.points.length - 1];
     if (lp) carry = { netCall: lp.netCall, netPut: lp.netPut, unclassified: lp.unclassified };
@@ -229,7 +298,32 @@ export function premiumRollup(rows: readonly PremiumRow[], range: PremiumRange):
     t.beforeFirstRead.calls += s.beforeFirstRead.calls; t.beforeFirstRead.puts += s.beforeFirstRead.puts;
   }
   finish(t);
-  return { ...t, range, bucketMs, sessions, sessionsAvailable: held.length, coverage: coverageOf(inRange), points: sessions.flatMap((s) => s.points) };
+  const coverage = coverageFromPart(mergeCoverage(days.map((d) => byDay.get(d)?.coverage ?? emptyCoverage())));
+  return { ...t, range, bucketMs, sessions, sessionsAvailable: kept.length, coverage, points: sessions.flatMap((s) => s.points) };
+}
+
+/** Rows to the per-session groups and coverage that rollupFromAggs reads. */
+export function partsFromRows(rows: readonly PremiumRow[]): Map<string, { aggs: PremiumAgg[]; coverage: CoveragePart }> {
+  const out = new Map<string, { aggs: PremiumAgg[]; coverage: CoveragePart }>();
+  const byDay = new Map<string, PremiumRow[]>();
+  for (const r of rows) { const a = byDay.get(r.day) ?? []; a.push(r); byDay.set(r.day, a); }
+  for (const [d, rs] of byDay) {
+    const cov = emptyCoverage();
+    for (const r of rs) addToCoverage(cov, r);
+    out.set(d, { aggs: aggregateRows(rs), coverage: cov });
+  }
+  return out;
+}
+
+/** One session's sums from rows (the same path as the server's groups). */
+export function sumSession(day: string, rows: readonly PremiumRow[], bucketMs: number, start?: { netCall: number; netPut: number; unclassified: number }): PremiumSession {
+  const part = partsFromRows(rows.filter((r) => r.day === day)).get(day) ?? { aggs: [], coverage: emptyCoverage() };
+  return sumSessionAgg(day, part.aggs, part.coverage, bucketMs, start);
+}
+
+/** The sums over the latest 1 (1D) or 5 (5D) sessions the rows hold, of the SESSIONS_KEPT newest. Rows of older sessions are not read. */
+export function premiumRollup(rows: readonly PremiumRow[], range: PremiumRange): PremiumRollup {
+  return rollupFromAggs(sessionsHeld(rows), partsFromRows(rows), range);
 }
 
 // ── One contract's chart, from the same rows ──────────────────────────────
@@ -309,8 +403,10 @@ export interface NetPremiumResponse {
   freshness: PremiumFreshness | null;
   sample: boolean;
   reason: string | null;
-  /** The latest chain read recorded for these symbols (this process), else the latest step. */
+  /** The latest chain read recorded for these symbols (this process), else the start of the newest step. */
   lastReadMs: number | null;
+  /** "read": a chain read this process recorded; "step_start": only the newest step's start is known (after a restart). */
+  lastReadKind?: "read" | "step_start" | null;
   asOfMs: number;
   rollup: PremiumRollup | null;
   /** Flow Tide: symbols of the set with no record in the latest session summed. */
@@ -381,15 +477,16 @@ export function sessionsLabel(r: Pick<PremiumRollup, "sessions">): string {
 }
 
 /** The state chip: live, stale, today not read, closed, not read, nothing added, or sample. */
-export function premiumChip(r: Pick<NetPremiumResponse, "state" | "freshness" | "sample" | "lastReadMs" | "rollup">): { text: string; tone: "live" | "stale" | "quiet" | "bad" | "sample" } {
+export function premiumChip(r: Pick<NetPremiumResponse, "state" | "freshness" | "sample" | "lastReadMs" | "rollup"> & { lastReadKind?: NetPremiumResponse["lastReadKind"] }): { text: string; tone: "live" | "stale" | "quiet" | "bad" | "sample" } {
   if (r.state === "not_read") return { text: "not read", tone: "bad" };
   const when = r.rollup ? sessionsLabel(r.rollup) : "";
   if (r.sample) return { text: `sample data · ${when}`, tone: "sample" };
   const read = r.lastReadMs != null ? etTimeLabel(r.lastReadMs) : "";
   const nothing = r.state === "none" ? " · nothing added" : "";
   switch (r.freshness) {
-    case "live": return { text: `live · read ${read}${nothing}`, tone: "live" };
-    case "stale": return { text: `stale · last read ${read}${nothing}`, tone: "stale" };
+    // After a restart only the newest step's start is known: the chip says "step from", never "read".
+    case "live": return { text: r.lastReadKind === "step_start" ? `live · step from ${read}${nothing}` : `live · read ${read}${nothing}`, tone: "live" };
+    case "stale": return { text: r.lastReadKind === "step_start" ? `stale · last step from ${read}${nothing}` : `stale · last read ${read}${nothing}`, tone: "stale" };
     case "earlier_session": return { text: `today not read · ${when}${nothing}`, tone: "stale" };
     default: return { text: `closed · ${when}${nothing}`, tone: "quiet" };
   }
@@ -415,7 +512,7 @@ export function premiumDetailLines(r: NetPremiumResponse, tideSet: readonly stri
     if (t.unpricedContracts > 0) out.push(`Contracts added with no last price: ${t.unpricedContracts.toLocaleString("en-US")} (no premium put on them).`);
     const c = t.coverage;
     out.push(`Coverage: ${c.contracts.toLocaleString("en-US")} contracts, ${c.expiries} expiries${c.firstExpiry ? ` from ${fullDate(c.firstExpiry)} to ${fullDate(c.lastExpiry!)}` : ""}${c.lowStrike != null ? `, strikes ${c.lowStrike} to ${c.highStrike}` : ""}.`);
-    for (const s of t.sessions) out.push(`${fullDate(s.day)}: first read ${s.firstStepMs != null ? etTimeLabel(s.firstStepMs) : "n/a"}, last step ${s.lastStepMs != null ? etTimeLabel(s.lastStepMs) : "n/a"}, net call ${usdShort(s.netCall, true)}, net put ${usdShort(s.netPut, true)}, ${classifiedLine(s)}.`);
+    for (const s of t.sessions) out.push(`${fullDate(s.day)}: first step (starts ${s.firstStepMs != null ? etTimeLabel(s.firstStepMs) : "n/a"}), last step (starts ${s.lastStepMs != null ? etTimeLabel(s.lastStepMs) : "n/a"}), net call ${usdShort(s.netCall, true)}, net put ${usdShort(s.netPut, true)}, ${classifiedLine(s)}.`);
     out.push(`Sessions in the record: ${t.sessionsAvailable} of at most ${SESSIONS_KEPT}${t.sessions.length ? `; summed here: ${fullDates(t.sessions.map((s) => s.day))}` : ""}.`);
   }
   if (r.kind === "tide") {
@@ -426,6 +523,8 @@ export function premiumDetailLines(r: NetPremiumResponse, tideSet: readonly stri
   } else {
     out.push("Step spacing: as often as the server reads this ticker's chain. SPY, SPX and QQQ every 5 minutes (the option-activity collector); IWM and the seven largest stocks every 10 minutes (the put/call recorder); any other ticker only while someone has it open.");
   }
+  out.push("Times are the starts of five-minute steps: a step starting 9:30 AM ET holds what was read from 9:30 to 9:35 AM ET.");
+  if (r.lastReadKind === "step_start") out.push("Read time: the server restarted or added nothing since, so the time shown is the start of the newest step, not the time of the last read.");
   out.push(`Price line: ${r.priceSymbol} from Schwab bars (5-minute in 1D, 30-minute in 5D).`);
   out.push(PRINT_SIDE_RULE, ...methodLines());
   return out;

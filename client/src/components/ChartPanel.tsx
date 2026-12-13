@@ -232,7 +232,7 @@ export default function ChartPanel() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]" data-testid="chart-panel">
         {/* Watchlist rail: saved on the server, with last price, change and quote state (HMDI-2 panel). */}
         <aside className="min-w-0" data-testid="chart-watchlist-rail">
-          <WatchlistPanel ticker={null} instanceId="chart-rail" aiTab="Chart" />
+          <WatchlistPanel ticker={null} instanceId="chart-rail" aiTab="Chart" legacyTestIds />
         </aside>
 
         {/* Main chart area */}

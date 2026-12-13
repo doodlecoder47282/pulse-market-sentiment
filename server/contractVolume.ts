@@ -72,6 +72,40 @@ try {
   console.warn("[contractVolume] init failed:", (e as Error).message);
 }
 
+// Two indexes for the premium panels (server/premiumRecord.ts, server/netPremium.ts): (symbol, day, step) lets a
+// request read only today's newest steps of one ticker, (occ, day) finds a contract's latest session. Building them on
+// a table of about 4.5M rows took 4.6 s and 3.3 s (benchmark in PR #369), and better-sqlite3 blocks while it builds, so
+// they are not built at boot: a timer builds them once at a quiet time (outside the session, not within 15 minutes
+// before the open or 40 minutes after the close). Until then the reads use the (day, symbol) index above.
+export const PREMIUM_INDEX_SQL = [
+  "CREATE INDEX IF NOT EXISTS idx_contract_vol_symbol_day_step ON contract_vol_5m(symbol, day, step)",
+  "CREATE INDEX IF NOT EXISTS idx_contract_vol_occ_day ON contract_vol_5m(occ, day)",
+];
+export function premiumIndexQuietTime(nowMs: number): boolean {
+  const d = etDate(nowMs);
+  if (!isTradingDay(d)) return true;
+  const open = sessionOpenMs(d), close = sessionCloseMs(d);
+  if (open == null || close == null) return true;
+  return nowMs < open - 15 * 60_000 || nowMs > close + 40 * 60_000;
+}
+function premiumIndexesMissing(): boolean {
+  try {
+    const have = new Set((sqlite.prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'contract_vol_5m'`).all() as Array<{ name: string }>).map((r) => r.name));
+    return !have.has("idx_contract_vol_symbol_day_step") || !have.has("idx_contract_vol_occ_day");
+  } catch { return false; }
+}
+if (ready && premiumIndexesMissing()) {
+  const tick = () => {
+    if (!premiumIndexQuietTime(Date.now())) { setTimeout(tick, 10 * 60_000).unref?.(); return; }
+    const t0 = Date.now();
+    try {
+      for (const q of PREMIUM_INDEX_SQL) sqlite.exec(q);
+      console.log(`[contractVolume] premium indexes built in ${Date.now() - t0} ms`);
+    } catch (e) { console.warn("[contractVolume] premium indexes not built:", (e as Error).message); }
+  };
+  setTimeout(tick, 2 * 60_000).unref?.();
+}
+
 // Running day volume per contract, for the current session only.
 let seenDay = "";
 const seen = new Map<string, number>();

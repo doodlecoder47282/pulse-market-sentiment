@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { livePoll } from "@/lib/pollInterval";
 import CardDetails from "@/components/CardDetails";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import OdteContractChart from "@/components/OdteContractChart";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
@@ -16,7 +17,7 @@ import { Chip, PanelFrame, usePanelVisible, type PanelProps } from "./panelKit";
 
 const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => `${c.strike}${c.side} ${fullDate(c.expiry)}`;
 
-export default function ContractChartPanel({ ticker, instanceId, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
+function ContractChartPanelInner({ ticker, instanceId, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
   const symbol = (ticker || "SPY").toUpperCase();
   const [frameRef, visible] = usePanelVisible<HTMLElement>();
   const list = useQuery<StoredContractsResponse>({
@@ -102,4 +103,9 @@ export default function ContractChartPanel({ ticker, instanceId, aiTab = "Chart"
           figures: c ? [{ label: "At ask (contracts)", value: c.atAsk.toLocaleString("en-US"), n: c.steps }, { label: "At bid (contracts)", value: c.atBid.toLocaleString("en-US"), n: c.steps }, { label: "Premium added", value: usdShort(c.premium) }, { label: "Open interest", value: c.oi != null ? c.oi.toLocaleString("en-US") : "not read" }] : [] }} />
     </PanelFrame>
   );
+}
+
+/** The panel in its own error boundary: a fault in it shows a small error card here and never takes down the tab. */
+export default function ContractChartPanel(props: PanelProps & { aiTab?: string }) {
+  return <ErrorBoundary compact label="Contract chart"><ContractChartPanelInner {...props} /></ErrorBoundary>;
 }

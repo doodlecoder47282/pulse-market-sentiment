@@ -18,12 +18,13 @@ import { etDate, isRegularSessionOpen } from "./exchangeCalendar";
 import { etTime } from "../shared/etTime";
 import { tickerSpelling } from "../shared/tickerFlow";
 import {
-  contractBars, premiumRollup, RANGE_SESSIONS, SESSIONS_KEPT, TIDE_MAX_DTE, withinDte,
-  type NetPremiumResponse, type PremiumFreshness, type PremiumRange, type PremiumRow, type PremiumState, type StoredChartResponse, type StoredContract, type StoredContractsResponse,
+  contractBars, partsFromRows, rollupFromAggs, sessionsHeld, RANGE_SESSIONS, TIDE_MAX_DTE, withinDte,
+  type CoveragePart, type NetPremiumResponse, type PremiumAgg, type PremiumFreshness, type PremiumRange, type PremiumRow, type PremiumState, type StoredChartResponse, type StoredContract, type StoredContractsResponse,
 } from "../shared/netPremium";
 import { lastRecordedReadMs } from "./contractVolume";
 import { FLOW_TIDE_SYMBOLS } from "./flow";
 import { sampleRows } from "./netPremiumSample";
+import { createPremiumReader, type SqlDb } from "./premiumRecord";
 
 /** A read older than this in the session is stale: the put/call recorder reads its set every 10 minutes. */
 export const LIVE_MAX_AGE_MS = 15 * 60_000;
@@ -40,20 +41,30 @@ export function storedSymbol(raw: unknown): string | null {
 
 const isDemo = () => editionFromEnv() === "demo";
 
-function readRows(symbols: readonly string[], sessions: number, maxDte: number | null): { rows: PremiumRow[]; held: string[] } {
-  if (!symbols.length) return { rows: [], held: [] };
-  const marks = symbols.map(() => "?").join(",");
-  const held = (sqlite.prepare(`SELECT DISTINCT day FROM contract_vol_5m WHERE symbol IN (${marks}) ORDER BY day DESC LIMIT ?`)
-    .all(...symbols, SESSIONS_KEPT) as Array<{ day: string }>).map((r) => r.day);
-  const days = held.slice(0, sessions);
-  if (!days.length) return { rows: [], held };
-  const dmarks = days.map(() => "?").join(",");
-  // The expiry window is applied again by withinDte (the rule's one home); this only keeps the read small.
-  const dte = maxDte != null ? ` AND expiry >= day AND expiry <= date(day, '+' || ? || ' days')` : "";
-  const rows = sqlite.prepare(
-    `SELECT day, occ, step, symbol, expiry, strike, side, vol, baseline, prem, last, bid, ask FROM contract_vol_5m WHERE symbol IN (${marks}) AND day IN (${dmarks})${dte}`,
-  ).all(...symbols, ...days, ...(maxDte != null ? [maxDte] : [])) as PremiumRow[];
-  return { rows: maxDte != null ? withinDte(rows, maxDte) : rows, held };
+// The record, read through the grouped and cached reader (server/premiumRecord.ts): a finished session is read
+// once, a request reads only today's newest steps.
+const reader = createPremiumReader(sqlite as unknown as SqlDb);
+
+// A finished session is read once per process; at about 4.5M rows that first read of Flow Tide 5D took 2.7 s in
+// one go (benchmark in PR #369). So after boot, and every 30 minutes after, the finished sessions of the panels'
+// usual reads are read one symbol and session at a time, with a pause between, so no single read holds the server
+// long (the longest, SPY's busiest session, about 0.25 s) and a request finds them read.
+const WARM_TICKERS = ["SPY", "$SPX", "QQQ"];
+let warming = false;
+async function warmFinishedSessions(): Promise<void> {
+  if (warming || isDemo()) return;
+  warming = true;
+  try {
+    const now = () => Date.now();
+    const jobs: Array<[string, number | null]> = [...FLOW_TIDE_SYMBOLS.map((s) => [s, TIDE_MAX_DTE] as [string, number | null]), ...WARM_TICKERS.map((s) => [s, null] as [string, number | null])];
+    for (const [sym, dte] of jobs) {
+      for (const day of reader.heldDays(sym, now()).slice(0, RANGE_SESSIONS["5D"])) {
+        if (day >= etDate(now())) continue;
+        try { reader.dayPart(sym, day, dte, now()); } catch { /* a failed read is tried again on the next pass or request */ }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+  } finally { warming = false; }
 }
 
 function freshnessOf(latestDay: string | null, lastReadMs: number | null, nowMs: number): PremiumFreshness | null {
@@ -67,31 +78,38 @@ function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly
   const maxDte = kind === "tide" ? TIDE_MAX_DTE : null;
   const priceSymbol = kind === "tide" ? "SPY" : symbol!;
   const base = { kind, symbol, symbols: [...symbols], range, asOfMs: nowMs, maxDte, priceSymbol };
-  let rows: PremiumRow[], held: string[];
   const sample = isDemo();
+  let held: string[];
+  let byDay: Map<string, { aggs: PremiumAgg[]; coverage: CoveragePart }>;
+  let present: Map<string, Set<string>>;
   if (sample) {
-    rows = symbols.flatMap((s) => sampleRows(s, nowMs, RANGE_SESSIONS[range]));
+    let rows = symbols.flatMap((s) => sampleRows(s, nowMs, RANGE_SESSIONS[range]));
     if (maxDte != null) rows = withinDte(rows, maxDte);
-    held = [...new Set(rows.map((r) => r.day))].sort().reverse();
+    held = sessionsHeld(rows);
+    byDay = partsFromRows(rows);
+    present = new Map(held.map((d) => [d, new Set(rows.filter((r) => r.day === d).map((r) => r.symbol))]));
   } else {
-    ({ rows, held } = readRows(symbols, RANGE_SESSIONS[range], maxDte));
+    ({ held, byDay, present } = reader.read(symbols, RANGE_SESSIONS[range], maxDte, nowMs));
   }
-  if (!rows.length) {
-    return { ...base, state: "not_read", freshness: null, sample, lastReadMs: null, rollup: null, missing: kind === "tide" ? [...symbols] : [],
+  if (!held.length) {
+    return { ...base, state: "not_read", freshness: null, sample, lastReadMs: null, lastReadKind: null, rollup: null, missing: kind === "tide" ? [...symbols] : [],
       reason: kind === "tide"
         ? "no contract record for any ticker of the set in the last ten sessions: their chains were not read"
         : `no contract record for ${symbol} in the last ten sessions: its option chain was not read while the market was open` };
   }
-  const rollup = premiumRollup(rows, range);
-  rollup.sessionsAvailable = sample ? rollup.sessionsAvailable : held.length;
+  const rollup = rollupFromAggs(held, byDay, range);
   const latest = rollup.sessions[rollup.sessions.length - 1];
   const latestDay = latest?.day ?? null;
-  let lastReadMs: number | null = latest?.lastStepMs ?? null;
+  // The latest chain read this process recorded; after a restart (or a read that added nothing) only the start of
+  // the newest step is known, and the reply says which it is.
+  let lastReadMs: number | null = null;
   if (!sample) for (const s of symbols) { const m = lastRecordedReadMs(s); if (m != null && etDate(m) === latestDay && (lastReadMs == null || m > lastReadMs)) lastReadMs = m; }
-  const inLatest = new Set(rows.filter((r) => r.day === latestDay).map((r) => r.symbol));
+  const lastReadKind: "read" | "step_start" | null = lastReadMs != null ? "read" : latest?.lastStepMs != null ? "step_start" : null;
+  if (lastReadMs == null) lastReadMs = latest?.lastStepMs ?? null;
+  const inLatest = latestDay ? present.get(latestDay) ?? new Set<string>() : new Set<string>();
   const missing = kind === "tide" ? symbols.filter((s) => !inLatest.has(s)) : [];
   const state: PremiumState = rollup.steps > 0 ? "ok" : "none";
-  return { ...base, state, freshness: freshnessOf(latestDay, lastReadMs, nowMs), sample, lastReadMs, rollup, missing,
+  return { ...base, state, freshness: freshnessOf(latestDay, lastReadMs, nowMs), sample, lastReadMs, lastReadKind, rollup, missing,
     reason: state === "none" ? "contracts were recorded, but no volume was added after their first read" : null };
 }
 
@@ -174,6 +192,10 @@ export function storedContractChart(occ: string, bucketMs: number, day: string |
 const rangeOf = (v: unknown): PremiumRange | null => (v == null || v === "" ? "1D" : v === "1D" || v === "5D" ? v : null);
 
 export function registerNetPremiumRoutes(app: Express): void {
+  if (!isDemo()) {
+    setTimeout(() => void warmFinishedSessions(), 45_000).unref?.();
+    setInterval(() => void warmFinishedSessions(), 30 * 60_000).unref?.();
+  }
   app.get("/api/net-premium", (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const symbol = storedSymbol(req.query.symbol);

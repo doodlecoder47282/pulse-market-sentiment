@@ -78,10 +78,16 @@ export function quoteStateOf(q: { last: number | null; stale: boolean | null | u
   return q.stale === false ? "live" : "stale";
 }
 
+/** A watchlist price: two decimals, thousands grouped ("6,850.25"). Both digit bounds are 2: a minimum above the
+ *  maximum is a RangeError in Intl, which once took the whole Chart tab down for any price of 1,000 or more. */
+export function watchPrice(v: number): string {
+  return Number.isFinite(v) ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "n/a";
+}
+
 export const QUOTE_STATE_WORD: Record<QuoteState, string> = { live: "live", stale: "stale", closed: "closed", not_read: "not read" };
 
 // Replies (server/watchlistStore.ts).
-export interface WatchlistReply { symbols: WatchEntry[]; saved: boolean; updatedAtMs: number | null; storedIn: "server" | "demo"; sample: boolean }
+export interface WatchlistReply { symbols: WatchEntry[]; saved: boolean; version: number; updatedAtMs: number | null; storedIn: "server" | "demo"; sample: boolean }
 
 export interface WatchQuoteRow {
   symbol: string; label: string; quoteSymbol: string | null;

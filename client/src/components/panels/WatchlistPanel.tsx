@@ -8,14 +8,18 @@ import { Plus, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { livePoll } from "@/lib/pollInterval";
 import CardDetails from "@/components/CardDetails";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { useTickers } from "@/components/TickerContext";
 import { etTimeLabel } from "@shared/etTime";
-import { QUOTE_STATE_WORD, WATCHLIST_MAX, type WatchQuoteRow, type WatchQuotesReply } from "@shared/watchlist";
+import { QUOTE_STATE_WORD, WATCHLIST_MAX, watchPrice, type WatchQuoteRow, type WatchQuotesReply } from "@shared/watchlist";
 import { Chip, PanelFrame, usePanelVisible, type ChipTone, type PanelProps } from "./panelKit";
 
-const fmtPrice = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: v >= 1000 ? 1 : 2 });
+const fmtPrice = watchPrice;
 
-export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelProps & { aiTab?: string }) {
+function WatchlistPanelInner({ instanceId, aiTab = "Chart", legacyTestIds = false }: WatchlistProps) {
+  // Row and control test ids carry the instanceId, so two watchlists on one board stay apart. The Chart tab's rail
+  // keeps the plain ids ("watchlist-SPY", "input-add-ticker") that existing CI checks use.
+  const tid = (x: string) => (legacyTestIds ? x : `${instanceId}-${x}`);
   const { watchlist, activeChart, setActiveChart, addTicker, removeTicker, watchSave, retryWatchSave } = useTickers();
   const [newSymbol, setNewSymbol] = useState("");
   const [frameRef, visible] = usePanelVisible<HTMLElement>();
@@ -48,6 +52,7 @@ export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelPro
     : watchSave.state === "demo" ? { text: "demo: not saved", tone: "sample" as const }
     : watchSave.state === "saving" ? { text: "saving", tone: "quiet" as const }
     : watchSave.state === "loading" ? { text: "reading list", tone: "quiet" as const }
+    : watchSave.state === "not_read" ? { text: "list not read", tone: "bad" as const }
     : watchSave.state === "default" ? { text: "default list", tone: "quiet" as const }
     : { text: "saved", tone: "quiet" as const };
 
@@ -58,7 +63,7 @@ export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelPro
   };
 
   const lines: string[] = [
-    `The watchlist is saved on the server, so the iPhone app and the Mac show the same list: ${watchlist.length} of at most ${WATCHLIST_MAX} tickers. Save state: ${save.text}${watchSave.reason ? ` (${watchSave.reason})` : ""}${watchSave.updatedAtMs ? `, last saved ${etTimeLabel(watchSave.updatedAtMs)}` : ""}.`,
+    `The watchlist is saved on the server, so the iPhone app and the Mac show the same list: ${watchlist.length} of at most ${WATCHLIST_MAX} tickers. Save state: ${save.text}${watchSave.reason ? ` (${watchSave.reason})` : ""}${watchSave.notice ? `. ${watchSave.notice}` : ""}${watchSave.updatedAtMs ? `, last saved ${etTimeLabel(watchSave.updatedAtMs)}` : ""}.`,
     "Prices: Schwab quotes only, asked every 15 seconds in the session while this list is on screen. Live: a quote under two minutes old in the session. Stale: older, or of unknown age. Closed: the market is shut, so the price is the latest, not live. Not read: Schwab gave no quote; never shown as zero.",
     ...(sample ? ["Sample prices: the demo edition's simulated market, not real quotes."] : []),
     ...rows.map((r, i) => {
@@ -81,20 +86,21 @@ export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelPro
           onChange={(e) => setNewSymbol(e.target.value.toUpperCase())}
           onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
           className="min-h-[44px] min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 text-xs lg:min-h-[32px]"
-          data-testid="input-add-ticker"
+          data-testid={tid("input-add-ticker")}
         />
         <button type="button" onClick={handleAdd} aria-label="Add the ticker to the watchlist"
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-border/60 lg:min-h-[32px] lg:min-w-[32px]" data-testid="button-add-ticker">
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-border/60 lg:min-h-[32px] lg:min-w-[32px]" data-testid={tid("button-add-ticker")}>
           <Plus className="h-3.5 w-3.5" />
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone={quoteLine.tone} testId={`${id}-quotes`}>{quoteLine.text}</Chip>
         <Chip tone={save.tone} testId={`${id}-save`}>{save.text}</Chip>
-        {watchSave.state === "not_saved" && (
+        {(watchSave.state === "not_saved" || watchSave.state === "not_read") && (
           <button type="button" onClick={retryWatchSave} className="min-h-[44px] rounded-md border border-border/60 px-2 text-[12px] text-muted-foreground hover:text-foreground lg:min-h-[28px]" data-testid={`${id}-retry`}>Retry</button>
         )}
       </div>
+      {watchSave.notice && <p className="text-[12px] leading-snug text-amber-200" role="status" data-testid={`${id}-notice`}>Changed on another device: showing the saved list.</p>}
       {watchSave.full && <p className="text-[12px] text-amber-200" data-testid={`${id}-full`}>List full at {WATCHLIST_MAX}: remove one to add another.</p>}
 
       {/* The list is data (symbols, prices, states), like a table: phone and tablet two or three up, the desktop rail one. */}
@@ -114,13 +120,13 @@ export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelPro
               aria-pressed={isActive}
               className={["group flex min-h-[44px] min-w-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 transition",
                 isActive ? "border-cyan-500/50 bg-cyan-500/10" : "border-border/40 hover:border-border"].join(" ")}
-              data-testid={`watchlist-${w.symbol}`}
+              data-testid={tid(`watchlist-${w.symbol}`)}
               data-quote-state={st}
             >
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="flex items-baseline gap-1">
                   <span className={`truncate text-xs font-semibold ${isActive ? "text-cyan-300" : ""}`}>{w.label}</span>
-                  {r && (st === "stale" || st === "not_read") && <span className={`shrink-0 text-[11px] ${st === "stale" ? "text-amber-300" : "text-muted-foreground"}`} data-testid={`watchlist-state-${w.symbol}`}>{QUOTE_STATE_WORD[st]}</span>}
+                  {r && (st === "stale" || st === "not_read") && <span className={`shrink-0 text-[11px] ${st === "stale" ? "text-amber-300" : "text-muted-foreground"}`} data-testid={tid(`watchlist-state-${w.symbol}`)}>{QUOTE_STATE_WORD[st]}</span>}
                 </div>
                 {/* Always a second line, so the rows keep their height when the quotes arrive (no layout shift). */}
                 {r && r.last != null ? (
@@ -137,7 +143,7 @@ export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelPro
                 onClick={(e) => { e.stopPropagation(); removeTicker(w.symbol); }}
                 aria-label={`Remove ${w.label}`}
                 className="flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground opacity-100 hover:text-rose-400 lg:h-7 lg:w-7 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
-                data-testid={`remove-${w.symbol}`}
+                data-testid={tid(`remove-${w.symbol}`)}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -150,4 +156,10 @@ export default function WatchlistPanel({ instanceId, aiTab = "Chart" }: PanelPro
           states: [quoteLine.text, save.text], figures: rows.flatMap((r, i) => (r && r.last != null ? [{ label: watchlist[i].symbol, value: `${fmtPrice(r.last)}${r.changePct != null ? ` (${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}%)` : ""}`, tag: QUOTE_STATE_WORD[r.state] }] : [])) }} />
     </PanelFrame>
   );
+}
+
+/** The panel in its own error boundary: a fault in it shows a small error card here and never takes down the tab. */
+type WatchlistProps = PanelProps & { aiTab?: string; /** The Chart tab's rail only: keep the unprefixed test ids existing checks use. */ legacyTestIds?: boolean };
+export default function WatchlistPanel(props: WatchlistProps) {
+  return <ErrorBoundary compact label="Watchlist"><WatchlistPanelInner {...props} /></ErrorBoundary>;
 }

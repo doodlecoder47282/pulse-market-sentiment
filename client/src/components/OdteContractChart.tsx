@@ -36,6 +36,7 @@ import {
 import { TrendingUp, X, CandlestickChart, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { livePoll } from "@/lib/pollInterval";
+import { fullDate } from "@shared/fullDate";
 interface ChartBar {
   ts: number;
   timeLabel: string;
@@ -143,6 +144,8 @@ export default function OdteContractChart({
   embedded?: boolean;
 }) {
   const stored = source.kind === "stored";
+  // One gradient id per chart: two charts on one page must not share an SVG id (the second would draw the first's fill).
+  const fillId = `${idPrefix ? `${idPrefix}-` : ""}priceFill-${String(meta.key).replace(/[^A-Za-z0-9_-]/g, "")}`;
   const tid = (x: string) => (idPrefix ? `${idPrefix}-${x}` : x);
   const buckets = stored ? STORED_BUCKETS : BUCKETS;
   const [bucketMs, setBucketMs] = useState<number>(5 * 60_000);
@@ -219,8 +222,9 @@ export default function OdteContractChart({
     return { first, last, high, low, change, changePct, totalBuy, totalSell, totalOther, dominance, sidedSteps };
   }, [rows]);
 
-  const badgeTone = meta.side === "call" ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
-                                          : "border-rose-500/40 text-rose-400 bg-rose-500/10";
+  // The terminal's call and put tokens (client/src/index.css): blue calls, amber puts.
+  const badgeTone = meta.side === "call" ? "border-[rgb(var(--bc-call)/0.4)] text-[rgb(var(--bc-call))] bg-[rgb(var(--bc-call)/0.1)]"
+                                          : "border-[rgb(var(--bc-put)/0.4)] text-[rgb(var(--bc-put))] bg-[rgb(var(--bc-put)/0.1)]";
 
   return (
     <Card className={embedded ? "border-border/40 bg-transparent shadow-none" : "border-sky-500/30 bg-gradient-to-br from-background to-sky-500/5"}>
@@ -232,8 +236,8 @@ export default function OdteContractChart({
             <Badge variant="outline" className={`h-5 font-mono text-[11px] ${badgeTone}`}>
               {meta.strike.toFixed(0)}{meta.side === "call" ? "C" : "P"}
             </Badge>
-            <Badge variant="outline" className="h-5 font-mono text-[11px]">
-              exp {meta.expiry ?? "—"}
+            <Badge variant="outline" className="h-5 font-mono text-[11px]" data-word-budget="data">
+              exp {meta.expiry ? fullDate(meta.expiry) : "—"}
             </Badge>
             {meta.last != null && (
               <span className="font-mono text-sm font-bold tabular-nums">
@@ -369,9 +373,9 @@ export default function OdteContractChart({
             {/* Price pane — bigger */}
             <div className={`${embedded ? "h-[200px]" : "h-[280px]"} w-full rounded-md border border-border/30 bg-background/40 p-1`} data-word-budget="data">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={rows} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                <ComposedChart data={rows} margin={{ top: 10, right: meta.last != null ? 52 : 16, left: 0, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
+                    <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.35} />
                       <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.02} />
                     </linearGradient>
@@ -437,7 +441,7 @@ export default function OdteContractChart({
                     type="monotone"
                     dataKey="close"
                     stroke="none"
-                    fill="url(#priceFill)"
+                    fill={`url(#${fillId})`}
                     isAnimationActive={false}
                     name="closeFill"
                   />
@@ -484,7 +488,7 @@ export default function OdteContractChart({
                 )}
               </div>
               <ResponsiveContainer width="100%" height="92%">
-                <ComposedChart data={rows} margin={{ top: 4, right: 16, left: 0, bottom: 0 }} stackOffset="sign">
+                <ComposedChart data={rows} margin={{ top: 4, right: meta.last != null ? 52 : 16, left: 0, bottom: 0 }} stackOffset="sign">
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.2} />
                   <XAxis
                     dataKey="time"

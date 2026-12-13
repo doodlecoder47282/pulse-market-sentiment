@@ -12,48 +12,19 @@ import type { Express } from "express";
 import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { checkWatchlist, DEFAULT_WATCHLIST, quoteStateOf, quoteSymbolOf, type WatchEntry, type WatchlistReply, type WatchQuoteRow, type WatchQuotesReply } from "../shared/watchlist";
+import { baseVersionOf, createWatchlistTable } from "./watchlistTable";
 import { isRegularSessionOpen } from "./exchangeCalendar";
 
-let ready = false;
-try {
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS watchlist_saved (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      list_json TEXT NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-  `);
-  ready = true;
-} catch (e) {
-  console.warn("[watchlist] init failed:", (e as Error).message);
-}
+let table: ReturnType<typeof createWatchlistTable> | null = null;
+try { table = createWatchlistTable(sqlite); } catch (e) { console.warn("[watchlist] init failed:", (e as Error).message); }
 
 const isDemo = () => editionFromEnv() === "demo";
 
-
 export function loadWatchlist(): WatchlistReply {
-  if (isDemo()) return { symbols: [...DEFAULT_WATCHLIST], saved: false, updatedAtMs: null, storedIn: "demo", sample: true };
-  if (!ready) throw new Error("watchlist table not ready");
-  const row = sqlite.prepare(`SELECT list_json, updated_at FROM watchlist_saved WHERE id = 1`).get() as { list_json: string; updated_at: number } | undefined;
-  if (row) {
-    let parsed: unknown = null;
-    try { parsed = { symbols: JSON.parse(row.list_json) }; } catch { parsed = null; }
-    const c = checkWatchlist(parsed);
-    if (c.ok) return { symbols: c.list, saved: true, updatedAtMs: row.updated_at, storedIn: "server", sample: false };
-  }
-  return { symbols: [...DEFAULT_WATCHLIST], saved: false, updatedAtMs: null, storedIn: "server", sample: false };
+  if (isDemo()) return { symbols: [...DEFAULT_WATCHLIST], saved: false, version: 0, updatedAtMs: null, storedIn: "demo", sample: true };
+  if (!table) throw new Error("watchlist table not ready");
+  return { ...table.load(), storedIn: "server", sample: false };
 }
-
-export function saveWatchlist(list: WatchEntry[], nowMs = Date.now()): WatchlistReply {
-  if (isDemo()) throw new Error("the demo edition saves nothing");
-  if (!ready) throw new Error("watchlist table not ready");
-  sqlite.prepare(
-    `INSERT INTO watchlist_saved (id, list_json, updated_at) VALUES (1, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET list_json = excluded.list_json, updated_at = excluded.updated_at`,
-  ).run(JSON.stringify(list), nowMs);
-  return loadWatchlist();
-}
-
 
 let quoteCache: { key: string; at: number; data: WatchQuotesReply } | null = null;
 
@@ -96,7 +67,15 @@ export function registerWatchlistRoutes(app: Express): void {
     res.setHeader("Cache-Control", "no-store");
     const c = checkWatchlist(req.body);
     if (!c.ok) return res.status(400).json({ error: "bad_watchlist", message: c.error });
-    try { res.json(saveWatchlist(c.list)); }
+    const base = baseVersionOf(req.body);
+    if (base == null) return res.status(400).json({ error: "bad_watchlist", message: "baseVersion must be the version the list was read at (a whole number)" });
+    if (isDemo() || !table) return res.status(503).json({ error: "watchlist_save_failed", message: isDemo() ? "the demo edition saves nothing" : "watchlist table not ready" });
+    try {
+      const r = table.save(c.list, base);
+      // Saved on another device since this list was read: nothing written; the list as saved goes back to adopt.
+      if (r.stale) return res.status(409).json({ error: "stale", message: "the list changed on another device", ...r.current, storedIn: "server", sample: false });
+      res.json({ ...r.current, storedIn: "server", sample: false });
+    }
     catch (e: any) { res.status(500).json({ error: "watchlist_save_failed", message: String(e?.message ?? e).slice(0, 200) }); }
   });
   app.get("/api/watchlist/quotes", async (req, res) => {

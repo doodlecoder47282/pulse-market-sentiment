@@ -35,7 +35,8 @@ export function useActiveFlow(symbol: string) {
 const CHIP = "inline-flex min-h-[24px] items-center rounded border px-1.5 py-0.5 text-[11px]";
 const QUIET = "border-border/50 text-muted-foreground";
 const WARN = "border-amber-500/40 text-amber-700 dark:text-amber-300";
-const typeInk = (t: OptType, closed = false) => (closed ? "text-muted-foreground" : t === "C" ? "text-blue-600 dark:text-blue-400" : "text-amber-700 dark:text-amber-300");
+// The terminal's call and put tokens (client/src/index.css --bc-call, --bc-put): the same blue and amber as before.
+const typeInk = (t: OptType, closed = false) => (closed ? "text-muted-foreground" : t === "C" ? "text-[rgb(var(--bc-call))]" : "text-[rgb(var(--bc-put))]");
 const TH = "whitespace-nowrap px-2 py-1.5 text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground";
 const TD = "whitespace-nowrap px-2 py-1.5 align-middle";
 const STICKY = "sticky left-0 z-10 bg-card";
@@ -198,8 +199,8 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         </div>
         <p className={`text-[12px] text-muted-foreground ${NUM}`} data-testid="flow-header-line">{headerLine(r)}</p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" data-testid="flow-legend" aria-label={LEGEND_FACE}>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-blue-500 dark:bg-blue-400" aria-hidden="true" />Blue = call</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-amber-500 dark:bg-amber-300" aria-hidden="true" />Amber = put</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--bc-call))]" aria-hidden="true" />Blue = call</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--bc-put))]" aria-hidden="true" />Amber = put</span>
           <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/60" aria-hidden="true" />Grey = closed</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" data-testid="flow-alert-chips">

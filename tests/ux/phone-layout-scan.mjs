@@ -2603,7 +2603,7 @@ if (PARTS.has("G")) {
         await p.locator('[data-testid="card-details-toggle-desk-premium-net-premium"]').click({ timeout: 5000 });
         await p.waitForTimeout(500);
         const det = await p.evaluate(() => { const d = document.querySelector('[data-testid="card-details-body-desk-premium-net-premium"]'); const r = d?.getBoundingClientRect(); return { text: (d?.textContent || "").replace(/\s+/g, " "), right: r ? Math.round(r.right) : 9999, vw: innerWidth, ox: document.documentElement.scrollWidth - innerWidth }; });
-        const okD = /Coverage: [\d,]+ contracts, \d+ expiries from [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(det.text) && /first read \d{1,2}:\d{2} (AM|PM) ET/.test(det.text) && /Sessions in the record: \d+ of at most 10/.test(det.text) && !PANEL_BANNED.test(det.text) && det.right <= det.vw + 1 && det.ox <= 0;
+        const okD = /Coverage: [\d,]+ contracts, \d+ expiries from [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(det.text) && /first step \(starts \d{1,2}:\d{2} (AM|PM) ET\)/.test(det.text) && /Sessions in the record: \d+ of at most 10/.test(det.text) && !PANEL_BANNED.test(det.text) && det.right <= det.vw + 1 && det.ox <= 0;
         gLines++;
         console.log(`${okD ? "PASS" : "FAIL"} panels net premium Details at 390px: ${det.text.length} characters, right edge ${det.right} of ${det.vw}, overflowX ${det.ox}`);
         if (!okD) failed = true;
