@@ -82,14 +82,17 @@ export default function ShellFold({ copy, children }: { copy?: ReactNode; childr
           aria-expanded={open}
           aria-controls="shell-strips"
           title={[line, ...chips.map((c) => c.text)].join(" · ")}
-          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 px-3 text-left text-[12px]"
+          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 py-1 pl-3 pr-1 text-left text-[12px]"
           data-testid="shell-fold-toggle"
         >
-          <span className="min-w-0 truncate text-foreground/90" data-testid="shell-fold-line">{line}</span>
-          {chips.map((c) => (
-            <span key={c.testId + c.text} className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide ${c.cls}`} title={c.title} data-testid={c.testId}>{c.text}</span>
-          ))}
-          <ChevronDown className={`ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+          {/* Never clipped: on a narrow phone the parts wrap between themselves, each part kept whole. */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-foreground/90" data-testid="shell-fold-line">
+            {parts.map((p, i) => <span key={p} className="whitespace-nowrap">{p}{i < parts.length - 1 ? " ·" : ""}{" "}</span>)}
+            {chips.map((c) => (
+              <span key={c.testId + c.text} className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-tight tracking-wide ${c.cls}`} title={c.title} data-testid={c.testId}>{c.text}</span>
+            ))}
+          </span>
+          <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
         {copy ? <div className="flex shrink-0 items-center pr-2">{copy}</div> : null}
       </div>
