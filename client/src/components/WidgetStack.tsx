@@ -5,7 +5,8 @@
  * Layout persists server-side (SQLite) — localStorage is blocked in the
  * hosted iframe, so the backend is the source of truth.
  */
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { REGISTRY, type PanelEntry } from "@/workspace/registry";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -21,32 +22,9 @@ import {
   X,
 } from "lucide-react";
 
-// ── Global widget registry — any widget can live on any stack ──
-const WhaleFlowPanel = lazy(() => import("@/components/WhaleFlowPanel"));
-const TrackedSignalsPanel = lazy(() => import("@/components/signals/TrackedSignalsPanel"));
-const FlowPanel = lazy(() => import("@/components/FlowPanel"));
-const Mag7Panel = lazy(() => import("@/components/Mag7Panel"));
-const CanaryStrip = lazy(() => import("@/components/CanaryStrip"));
-const ThermalHeatmap = lazy(() => import("@/components/ThermalHeatmap"));
-const OfiHistogram = lazy(() => import("@/components/OfiHistogram"));
-const RegimePanel = lazy(() => import("@/components/RegimePanel"));
-const DepthSkewFlow = lazy(() => import("@/components/DepthSkewFlow"));
-const LiveOdteTracker = lazy(() => import("@/components/LiveOdteTracker"));
-const MLAccuracyCard = lazy(() => import("@/components/models/MLAccuracyCard"));
-
-export const WIDGET_REGISTRY: Record<string, { label: string; home: string; node: React.ReactNode }> = {
-  "whale-flow": { label: "Whale Flow", home: "Signals", node: <WhaleFlowPanel /> },
-  "tracked-signals": { label: "Tracked Signals", home: "Signals", node: <TrackedSignalsPanel /> },
-  "pc-flow": { label: "Put/Call Flow", home: "Signals", node: <FlowPanel /> },
-  mag7: { label: "Mag 7 Basket", home: "Chart", node: <Mag7Panel /> },
-  canary: { label: "Canary Strip", home: "Regime", node: <CanaryStrip /> },
-  "thermal-heatmap": { label: "Thermal Gamma Map", home: "Regime", node: <ThermalHeatmap /> },
-  "order-flow": { label: "Order Flow", home: "Regime", node: <OfiHistogram glass /> },
-  "regime-panel": { label: "Regime Engine", home: "Regime", node: <RegimePanel /> },
-  "depth-skew-flow": { label: "Depth \u00b7 Skew \u00b7 Flow", home: "Heatseeker", node: <DepthSkewFlow /> },
-  "odte-tracker": { label: "Live 0DTE Tracker", home: "Heatseeker", node: <LiveOdteTracker /> },
-  "ml-accuracy": { label: "ML Scorecard", home: "Models", node: <MLAccuracyCard /> },
-};
+// The one panel registry (client/src/workspace/registry.tsx, shared with the Workspace boards). A stack offers the
+// panels that may sit on a fixed tab (an entry with tabs), keys and labels unchanged so saved stacks still load.
+const WIDGET_REGISTRY: Record<string, PanelEntry> = Object.fromEntries(Object.values(REGISTRY).filter((e) => e.tabs.length > 0).map((e) => [e.key, e]));
 
 type Layout = { order: string[]; hidden: string[] };
 
@@ -147,6 +125,7 @@ export default function WidgetStack({ tab, defaults, lead }: { tab: string; defa
       {layout.order.map((id, idx) => {
         const w = WIDGET_REGISTRY[id];
         if (!w) return null;
+        const Panel = w.component;
         return (
           <div
             key={id}
@@ -155,7 +134,7 @@ export default function WidgetStack({ tab, defaults, lead }: { tab: string; defa
             {editing && (
               <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
                 <span className="font-mono text-[11px] uppercase tracking-widest text-emerald-300/90">
-                  {w.label}
+                  {w.title}
                   <span className="ml-2 text-muted-foreground">from {w.home}</span>
                 </span>
                 <span className="flex items-center gap-1">
@@ -171,8 +150,8 @@ export default function WidgetStack({ tab, defaults, lead }: { tab: string; defa
                 </span>
               </div>
             )}
-            <ErrorBoundary compact label={w.label}>
-              <Suspense fallback={<PanelSkeleton variant="chart" />}>{w.node}</Suspense>
+            <ErrorBoundary compact label={w.title}>
+              <Suspense fallback={<PanelSkeleton variant="chart" />}><Panel ticker={null} instanceId={id} size={null} /></Suspense>
             </ErrorBoundary>
           </div>
         );
@@ -210,7 +189,7 @@ export default function WidgetStack({ tab, defaults, lead }: { tab: string; defa
                     className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-border/60 px-3 text-xs text-foreground/90 transition hover:border-emerald-500/50 hover:text-emerald-300"
                   >
                     <Plus className="h-3 w-3" />
-                    {WIDGET_REGISTRY[id].label}
+                    {WIDGET_REGISTRY[id].title}
                     <span className="text-[11px] font-mono uppercase text-muted-foreground">{WIDGET_REGISTRY[id].home}</span>
                   </button>
                 ))}

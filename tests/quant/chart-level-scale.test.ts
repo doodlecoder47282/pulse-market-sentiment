@@ -44,7 +44,9 @@ test("the route and the chart use the policy; no fixed SPX/SPY ratio anywhere in
   assert.doesNotMatch(route, /symbol === "\^GSPC" \|\| symbol === "SPX"/, "the index no longer takes the SPY branch");
   assert.doesNotMatch(route, /\*\s*10\b|\/\s*10\b/, "no hard-coded 10:1 conversion");
   const chart = src("client/src/components/ChartPanel.tsx");
-  assert.match(chart, /const gammaSupported = gamma\?\.supported && gamma\.levels && levelsMatchChart\(gamma\.symbol, activeChart\);/);
+  // The levels' match to the chart's own underlying lives in the one hook the Chart tab and the Workspace charts read.
+  assert.match(src("client/src/components/useChartData.ts"), /const gammaSupported = !!\(gamma\?\.supported && gamma\.levels && levelsMatchChart\(gamma\.symbol, symbol\)\);/);
+  assert.match(chart, /const \{ ohlcQuery, gammaQuery, gammaSupported \} = useChartData\(activeChart, tf, interval, \{ enabled: engine !== "tv" \}\);/);
   // Every chart engine receives levels only through gammaSupported.
   assert.equal((chart.match(/gamma=\{gammaSupported && showGamma \? gamma!\.levels : null\}/g) ?? []).length, 2);
   const svg = src("client/src/components/CandlestickChart.tsx");

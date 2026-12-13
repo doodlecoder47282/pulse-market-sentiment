@@ -48,9 +48,22 @@ export function AiContextProvider({ tab, expected = [], children }: { tab: strin
   return <Ctx.Provider value={reg.current}>{children}</Ctx.Provider>;
 }
 
+/**
+ * A panel's cards on a Workspace board (docs/HMDI_FRAMEWORK.md section 5.3): every card registered inside is filed
+ * under `prefix:` its own id, with the panel's label before its title, so two copies of one card on a board (two
+ * heat maps, two charts) do not overwrite each other in Copy for AI.
+ */
+const ScopeCtx = createContext<{ prefix: string; label: string } | null>(null);
+export function AiCardScope({ prefix, label, children }: { prefix: string; label: string; children: ReactNode }) {
+  const v = useMemo(() => ({ prefix, label }), [prefix, label]);
+  return <ScopeCtx.Provider value={v}>{children}</ScopeCtx.Provider>;
+}
+
 /** Register (and keep current) one card's full context. A null card registers nothing. */
-export function useAiCard(card: AiCardContext | null): void {
+export function useAiCard(given: AiCardContext | null): void {
   const reg = useContext(Ctx);
+  const scope = useContext(ScopeCtx);
+  const card = given && scope ? { ...given, id: `${scope.prefix}:${given.id}`, title: `${scope.label}: ${given.title}` } : given;
   const key = card ? JSON.stringify(card) : "";
   const idRef = useRef<string | null>(null);
   // The entry this hook wrote: it removes only its own, so a parent that stops registering a card in the same

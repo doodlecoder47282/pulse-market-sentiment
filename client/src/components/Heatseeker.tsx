@@ -196,7 +196,7 @@ type OiState = { source: "live" | "held" | "none"; sessionDate: string | null; c
 
 // Where the open interest behind every GEX/OI number came from. Schwab posts 0
 // SPX OI on weekends; the server holds the last trading day's OI instead.
-function OiStateBanner({ oiState, symbol, onSwitch }: { oiState: OiState | null; symbol: string; onSwitch: (s: string) => void }) {
+function OiStateBanner({ oiState, symbol, onSwitch }: { oiState: OiState | null; symbol: string; /** Absent when the ticker is set from outside (a Workspace panel). */ onSwitch?: (s: string) => void }) {
   const held = oiState?.source === "held";
   // The state stays on screen as a chip; the server's note is the chip's Details and goes into the tab's AI text.
   useAiCard(oiState && oiState.source !== "live" ? {
@@ -215,7 +215,7 @@ function OiStateBanner({ oiState, symbol, onSwitch }: { oiState: OiState | null;
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">{held ? `OI held from ${oiState.sessionDate}` : "No open interest from Schwab"}</span>
-        {!held && symbol === "$SPX" ? (
+        {!held && symbol === "$SPX" && onSwitch ? (
           <button
             type="button"
             onClick={() => onSwitch("SPY")}
@@ -231,8 +231,13 @@ function OiStateBanner({ oiState, symbol, onSwitch }: { oiState: OiState | null;
   );
 }
 
-export default function Heatseeker() {
-  const [symbol, setSymbol] = useState("$SPX");
+/**
+ * `symbol`: when given (a Workspace panel, docs/HMDI_FRAMEWORK.md section 7), the map shows that ticker and has no
+ * picker of its own. `embedded`: drawn inside a Workspace board, whose header holds the one "Copy for AI".
+ */
+export default function Heatseeker({ symbol: controlled, embedded = false }: { symbol?: string; embedded?: boolean } = {}) {
+  const [own, setSymbol] = useState("$SPX");
+  const symbol = controlled ?? own;
   const [draft, setDraft] = useState("");
   // null = nearest expiry (0DTE behavior). Otherwise YYYY-MM-DD.
   const [pickedExpiry, setPickedExpiry] = useState<string | null>(null);
@@ -381,11 +386,11 @@ export default function Heatseeker() {
 
   const header = (
     <div className="flex flex-wrap items-center gap-2">
-      {picker}
+      {controlled == null && picker}
       {view === "live" && expiryPicker}
       {/* One "Copy for AI" per tab: every card's read and Details as text for the owner's own AI (AiContext.tsx). */}
       <div className="ml-auto flex items-center gap-2">
-        <AiContextButton testId="ai-context-copy-heatseeker" />
+        {!embedded && <AiContextButton testId="ai-context-copy-heatseeker" />}
         {viewToggle}
       </div>
     </div>
@@ -450,7 +455,7 @@ export default function Heatseeker() {
   return (
     <div className="space-y-4">
       {header}
-      <OiStateBanner oiState={(data as any).oiState ?? null} symbol={symbol} onSwitch={(sym) => setSymbol(sym)} />
+      <OiStateBanner oiState={(data as any).oiState ?? null} symbol={symbol} onSwitch={controlled == null ? (sym) => setSymbol(sym) : undefined} />
       <HeatseekerView data={data} />
     </div>
   );
