@@ -32,7 +32,8 @@ test("Regime: the read and the four axes are the main view; the rest is closed, 
   for (const panel of ['title="Fresh this week"', 'title="Durable trends"', "<CatchupStrip ", "<SectorWeb />", "<UnderperformerWatcher />", "<SeasonalityResearch />"]) {
     assert.ok(body.indexOf(panel) > first, `${panel} is inside a section`);
   }
-  assert.match(src("client/src/pages/dashboard.tsx"), /<WidgetStack tab="regime" defaults=\{\["regime-panel", "canary", "thermal-heatmap", "order-flow"\]\} \/>/);
+  // The tab's "Copy for AI" sits at the left of the stack's toolbar (straight alpha): the default order is unchanged.
+  assert.match(src("client/src/pages/dashboard.tsx"), /<WidgetStack tab="regime" defaults=\{\["regime-panel", "canary", "thermal-heatmap", "order-flow"\]\} lead=\{<AiContextButton testId="ai-context-copy-regime" \/>\} \/>/);
 });
 
 test("CI opens the path section before it checks the chart at phone width", () => {

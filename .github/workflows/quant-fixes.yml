@@ -1443,10 +1443,10 @@ jobs:
           SCAN_LOG=rep/demo/phone-scan.log
           trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*)
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*)
           # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C), the
-          # Signals word count (Part C2) and the Outlook word count (Part C3) are measured before and after in the same
-          # run. Informational: a base that does not serve is skipped.
+          # Signals word count (Part C2), the Outlook word count (Part C3) and the Regime word count (Part C5) are
+          # measured before and after in the same run. Informational: a base that does not serve is skipped.
           BASE_DEMO_URL=""
           if [ "$BASE_DEMO_WANTED" = "1" ] && [ -f ../base/dist/index.cjs ]; then
             (cd ../base && NODE_ENV=production PORT=5074 HOST=127.0.0.1 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$GITHUB_WORKSPACE/rep/server-demo-base.log" 2>&1 &)
@@ -1476,6 +1476,14 @@ jobs:
           grep -q 'outlook expiry table at 390px:' "$SCAN_LOG" || { echo "FAIL outlook expiry table check at 390px did not run"; fail=1; }
           grep -q 'outlook Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL outlook Copy for AI check did not run"; fail=1; }
           [ "$(grep -c 'outlook Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
+          ;; esac
+          case ",$SCAN_PARTS," in *,C5,*)
+          grep -q 'regime card words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL regime word budget did not run"; fail=1; }
+          # The Regime worst-state cases (stale, partial and not read; every read failed) each print one line; both must have run.
+          [ "$(grep -c 'regime card words at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL regime worst states at 390px did not run (2 cases expected)"; fail=1; }
+          grep -q 'regime every Details open at 390px' "$SCAN_LOG" || { echo "FAIL regime every-Details-open check at 390px did not run"; fail=1; }
+          grep -q 'regime Copy for AI at 390px:' "$SCAN_LOG" || { echo "FAIL regime Copy for AI check did not run"; fail=1; }
+          [ "$(grep -c 'regime Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL regime Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,D,*)
           # The Models opening re-read card (Part D): the sample reply and the eight fixed states at 390 px, two of them

@@ -3966,12 +3966,27 @@ history at 12:39 AM ET on Tuesday, December 8, 2026. The numbers, as the engine 
 - What this means: the ranges are honest but carry no edge over the baseline yet, so the engine stays "in testing"
   and is not drawn on the main chart. Next check: the replay after the regime alarm clears.
 
+## 2026-12-13: Regime, straight alpha (branch feat/clean-regime)
+
+Objective: the owner's straight-alpha rule (2026-12-08) on the Regime tab; plan section 3.3. Pattern of #351 and #353
+(CardDetails, AiContext, the 40-word budget). No logic change; server/regime.ts wording only ("Wait for a catalyst
+before assuming a new regime." is now a description).
+- Each card shows its read, numbers, read time (full date when not today) and state chips; the rest is in one Details
+  per card and in Copy for AI (beside Customize). "Conviction N/100" left the axis cards (Details, with what it is).
+  An axis with no readings says "Not read", never Balanced. Compact forms: shared/regimeCompact.ts.
+- Board E on the Regime cards (Anton headline and key number, glass rim) in the dark themes on glass only.
+- Evidence: CI Part C5 (shard phone-regime): every card at 390 px at most 40 words, as served and in two worst states;
+  first run 21 to 31 words a card as served, 33 at most in the worst state (base: the axis cards alone 45 to 66).
+- Not decided here: JPM Collar and WEF Themes stay as collapsed cards (plan flags their purpose as unclear; the
+  owner's call); the thermal flip and walls differ from other tabs by basis (now named on a chip, not reconciled).
+- Next step: the owner looks at the 390 px Regime screen on the CI shots and on the phone.
+
 ## 2026-12-13 (1:30 to 3:00 AM ET): Game plan, plan scorecard, day-of-week timing (PR #364, not merged)
 
 Built on feat/models-game-plan: a Game plan card per Models view (laid out like the owner's friend's weekly plan from
 the tab's own numbers), "Plans vs outcome" grading ours beside every pasted plan by the same hand-set rules, and the
 pre-registered day-of-week timing test. Detail, rules and what could not be built: docs/MASTER_FIX_LIST.md, the
-2026-12-13 section. CI green on 289038c (phone scan Part F, shard phone-models-plan). Not verified live: the first Week
+2026-12-13 section. CI green on 289038c (phone scan Part F, shard phone-models-plan); the review of #364 (3 must-fix, 6 should-fix) applied after it. Not verified live: the first Week
 save (this weekend), the 0DTE save at 9:35 AM ET Monday, the rebuilt past 0DTE sessions, the timing result on
 Schwab's bars (not run yet), the first grades after the December 18, 2026 close.
-Next step: independent code review of #364, then merge outside 9:20 to 10:00 AM ET.
+Next step: re-review of #364, then merge outside 9:20 to 10:00 AM ET.
