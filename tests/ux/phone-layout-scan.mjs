@@ -4041,9 +4041,11 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     await wsSetTicker(p, "SPY");
     const of = '[data-testid="ws-panel"][data-panel-id="f-1"]';
     const btn = () => p.locator(`${of} [data-testid="flow-row-menu-button"]`).first();
-    await p.locator(of).scrollIntoViewIfNeeded().catch(() => {});
-    await btn().waitFor({ timeout: 45000 });
-    await p.waitForTimeout(1500);
+    // A board panel off screen is paused (unmounted), and an action scrolls to the panel it opens: the options-flow
+    // panel is brought back on screen, and its rows waited for, before each menu.
+    const back = async () => { await p.locator(of).scrollIntoViewIfNeeded().catch(() => {}); await btn().waitFor({ timeout: 45000 }); await p.waitForTimeout(600); };
+    await back();
+    await p.waitForTimeout(900);
     const occ = await btn().getAttribute("data-occ");
     const bb = await btn().boundingBox();
     if (!bb || bb.height < floor - 0.5) bad.push(`menu button ${bb ? Math.round(bb.height) : "missing"} px`);
@@ -4059,7 +4061,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     // Isolate the contract in the options-flow table.
     const rows = `${of} tr[data-testid^="flow-row-"]`;
     const nBefore = await p.locator(rows).count();
-    await ovAction(p, btn(), "isolate-contract");
+    await back(); await ovAction(p, btn(), "isolate-contract");
     const nIso = await p.locator(rows).count();
     if (!(nIso === 1 && nBefore > 1)) bad.push(`isolate: ${nIso} of ${nBefore} rows`);
     await p.locator('[data-testid="unusual-flow-isolated-clear"]').click({ timeout: 5000 }).catch(() => bad.push("no way back from the isolated contract"));
@@ -4067,24 +4069,24 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     // Net premium for IWM (board on SPY): one added, pinned to IWM.
     const count = async (k, t) => (await wsPanelState(p)).filter((x) => x.key === k && x.ticker === t).length;
     const np0 = await count("net-premium", "IWM");
-    await ovAction(p, btn(), "net-premium");
+    await back(); await ovAction(p, btn(), "net-premium");
     await p.waitForTimeout(1500);
     const np1 = await count("net-premium", "IWM");
     if (np1 !== np0 + 1) bad.push(`net premium for IWM: ${np0} then ${np1} panels`);
     // Contract chart for IWM (board on SPY): one added and pinned, showing the row's contract.
     const cc0 = (await wsPanelState(p)).filter((x) => x.key === "contract-chart").map((x) => x.id);
-    await ovAction(p, btn(), "contract-chart");
+    await back(); await ovAction(p, btn(), "contract-chart");
     await p.waitForTimeout(800);
     const added = (await wsPanelState(p)).find((x) => x.key === "contract-chart" && !cc0.includes(x.id));
     const pickAdded = added ? await p.waitForFunction(([id, o]) => { const s = document.querySelector(`[data-testid="${id}-contract-chart-pick"]`); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, [added.id, ovNorm(occ)], { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null) : null;
     if (!added || added.ticker !== "IWM" || !added.pinned || !pickAdded) bad.push(`contract chart added ${JSON.stringify(added)}, picked ${pickAdded}`);
     // Set the board ticker to IWM from the row: the board's own Contract chart (f-5) now shows IWM and is used.
-    await ovAction(p, btn(), "isolate-ticker");
+    await back(); await ovAction(p, btn(), "isolate-ticker");
     await p.waitForTimeout(600);
     const tk = await p.evaluate(() => document.querySelector('[data-testid="ws-root"]')?.getAttribute("data-ticker"));
     if (tk !== "IWM") bad.push(`board ticker ${tk}`);
     const n0 = (await wsPanelState(p)).length;
-    await ovAction(p, btn(), "contract-chart");
+    await back(); await ovAction(p, btn(), "contract-chart");
     await p.waitForTimeout(800);
     const n1 = (await wsPanelState(p)).length;
     const firstCc = (await wsPanelState(p)).find((x) => x.key === "contract-chart" && x.ticker === "IWM");
