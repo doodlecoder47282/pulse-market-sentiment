@@ -512,7 +512,7 @@ export default function LightweightCandlestick({
     const plotW = chart.timeScale().width();
     const plotH = Math.max(0, box.clientHeight - chart.timeScale().height());
     const pad = 6;
-    el.style.maxWidth = `${Math.max(160, Math.min(400, plotW - 2 * pad))}px`;
+    el.style.maxWidth = `${Math.max(160, Math.min(480, plotW - 2 * pad))}px`;
     const w = el.offsetWidth, h = el.offsetHeight;
     const pts = insiderLayerRef.current?.points.filter((p) => p.t === insiderTip.t) ?? [];
     const x = pts.length ? pts[0].x : insiderTip.x;

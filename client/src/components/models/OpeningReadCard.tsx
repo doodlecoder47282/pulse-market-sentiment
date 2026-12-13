@@ -142,20 +142,20 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
       data-context-missing={view.contextMissing.join(",") || undefined}
     >
       <CardContent className="space-y-3 p-3 sm:p-4">
-        {/* The state: a title (a lock once the map is locked), then the six marks as steps, the state chips and the
-            record's n on the right. */}
+        {/* The state: a title (a lock once the map is locked), then the six marks as steps and the state chips. */}
         <div className="space-y-1.5">
           <h3 className={`flex min-w-0 items-center gap-1.5 text-[15px] font-semibold leading-snug ${TONE[view.state]}`} data-testid="opening-read-title">
             {locked && <LockIcon className="shrink-0" />}
             <span className="min-w-0">{face.title}</span>
           </h3>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            {showSteps && <Progress v={view} />}
-            {face.chips.map((c) => (
-              <span key={c} className={/^stale\b/.test(c) ? WARN : QUIET} data-testid="opening-read-chip">{c}</span>
-            ))}
-            <span className={`${QUIET} ml-auto`} data-testid="opening-read-testing">{face.testing}</span>
-          </div>
+          {(showSteps || face.chips.length > 0) && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              {showSteps && <Progress v={view} />}
+              {face.chips.map((c) => (
+                <span key={c} className={/^stale\b/.test(c) ? WARN : QUIET} data-testid="opening-read-chip">{c}</span>
+              ))}
+            </div>
+          )}
         </div>
 
         {face.levels.length > 0 && (
@@ -181,12 +181,16 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
 
         {ctxRow && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="opening-read-context">
-            <span className="text-[12px] tabular-nums text-muted-foreground">{ctxRow.line}</span>
+            <span className={`text-[12px] tabular-nums text-muted-foreground ${ctxRow.flags.length ? "basis-full sm:basis-auto" : ""}`}>{ctxRow.line}</span>
             {ctxRow.flags.map((f) => <span key={f} className={QUIET} data-testid="opening-read-context-flag">{f}</span>)}
           </div>
         )}
 
-        <CardDetails id="models-opening-read" lines={details} ai={ai ?? undefined} className="[&>button]:min-h-[44px]" />
+        {/* Details, with the record's n on the right (as Heatseeker's header keeps its pencil beside its Details). */}
+        <div className="flex items-start gap-x-3">
+          <CardDetails id="models-opening-read" lines={details} ai={ai ?? undefined} className="min-w-0 flex-1 [&>button]:min-h-[44px]" />
+          <span className={`${QUIET} mt-4 shrink-0`} data-testid="opening-read-testing">{face.testing}</span>
+        </div>
       </CardContent>
     </Card>
   );
