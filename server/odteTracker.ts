@@ -26,6 +26,7 @@
  */
 
 import { getOptionChain, type OptionChainResponse } from "./schwab";
+import { etTime } from "../shared/etTime";
 import { isRthOpen } from "./sessionCache";
 import { recordOdteOptionMarks, recordOdteStreamMark, watchedAlerts, type TrackerQuote } from "./odteAuditDb";
 import { streamOptionOverlay, syncStreamOptions, addOptionQuoteObserver } from "./streamStore";
@@ -585,16 +586,11 @@ export function getContractChart(
       if (g.cls === "buy") buyVol += g.dv;
       else if (g.cls === "sell") sellVol += g.dv;
     }
-    // ET labels: getHours() is server-local (UTC on the host), which put UTC times
-    // on the ToS-style chart axis.
-    const etHm = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(new Date(k));
-    const hh = etHm.find(p => p.type === "hour")?.value ?? "00";
-    const mm = etHm.find(p => p.type === "minute")?.value ?? "00";
+    // ET labels the normal way ("2:35 PM", never "14:35"): getHours() is server-local (UTC on the host), which
+    // once put UTC times on the ToS-style chart axis.
     bars.push({
       ts: k,
-      timeLabel: `${hh}:${mm}`,
+      timeLabel: etTime(k),
       open, high, low, close,
       buyVol, sellVol, totalVol,
       bidLow, askHigh,

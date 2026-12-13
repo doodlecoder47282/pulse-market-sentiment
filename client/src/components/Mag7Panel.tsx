@@ -109,7 +109,7 @@ function BreadthBar({ breadth, count }: { breadth: number | null; count: number 
 // -------- Full Panel (Chart tab) --------
 export default function Mag7Panel() {
   const { data, isLoading, isError } = useMag7();
-  const { setActiveChart, addTicker, watchlist } = useTickers();
+  const { focusChart } = useTickers();
 
   if (isLoading) {
     return (
@@ -131,10 +131,8 @@ export default function Mag7Panel() {
   // Members with a known day change; the equal-weight stats average only these.
   const eqN = data.breadthN ?? data.members.length;
   const membersNote = `${eqN}/${data.members.length} members`;
-  const handleClick = (sym: string) => {
-    if (!watchlist.find((w) => w.symbol === sym)) addTicker(sym, sym);
-    else setActiveChart(sym);
-  };
+  // Opens the name on the chart; it is not added to the saved watchlist (HMDI-2: that list is the user's own).
+  const handleClick = (sym: string) => focusChart(sym);
 
   return (
     <div

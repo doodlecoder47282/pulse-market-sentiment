@@ -13,6 +13,8 @@ import VolumeAreasCard from "@/components/VolumeAreasCard";
 import TickerFlowCard from "@/components/TickerFlowCard";
 import OffExchangeCard from "@/components/OffExchangeCard";
 import QuickDetails from "@/components/QuickDetails";
+import NetPremiumPanel from "@/components/panels/NetPremiumPanel";
+import ContractChartPanel from "@/components/panels/ContractChartPanel";
 import { tickerSpelling, deskSymbol } from "@shared/tickerFlow";
 import { useTickers } from "@/components/TickerContext";
 
@@ -85,6 +87,12 @@ export default function TickerDesk() {
         <QuickDetails id="ticker-offexchange" startClosed label={`off-exchange price levels for ${symbol}`}>
           <OffExchangeCard symbol={symbol} />
         </QuickDetails>
+      </div>
+      {/* Under the flow cards (HMDI-2): net call and net put premium through the session, and a chart of any
+          contract in the five-minute record. Estimates from the stored record; each panel pauses off screen. */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="ticker-desk-premium">
+        <NetPremiumPanel ticker={symbol} instanceId="desk-premium" aiTab="Chart" />
+        <ContractChartPanel ticker={symbol} instanceId="desk-contract" aiTab="Chart" />
       </div>
     </section>
   );

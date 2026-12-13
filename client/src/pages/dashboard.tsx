@@ -47,6 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTickers, type TabKey } from "@/components/TickerContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import WidgetStack from "@/components/WidgetStack";
+import FlowTidePanel from "@/components/panels/FlowTidePanel";
 import LiveQuoteStrip from "@/components/LiveQuoteStrip";
 import ShortcutsModal from "@/components/ShortcutsModal";
 import { useTheme } from "@/components/ThemeContext";
@@ -928,6 +929,8 @@ export default function Dashboard() {
                 the tab to 20.8 screens. The flow widgets start closed, one tap away; the Today card above is the answer. */}
             <QuickDetails id="signals-flow" startClosed label="option flow: largest trades, tracked signals, put/call flow">
               <SectionOpenNote id="signals-flow" title="Option flow (largest trades, tracked signals, put/call flow)" order={100} />
+              {/* Flow Tide (HMDI-2): net call and net put premium across the index and mega-cap set, through the session. */}
+              <FlowTidePanel ticker={null} instanceId="signals-tide" aiTab="Signals" />
               {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
               <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} />
             </QuickDetails>

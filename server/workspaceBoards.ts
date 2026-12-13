@@ -18,7 +18,7 @@
 // The database is passed in, so the store is tested on an in-memory database; the server passes its own.
 import type { Express } from "express";
 import { editionFromEnv } from "../shared/edition";
-import { MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, checkBoard, isBoardId, type Board, type BoardPanel } from "../shared/workspacePanels";
+import { MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, checkBoard, isBoardId, upgradeSavedPanels, type Board, type BoardPanel } from "../shared/workspacePanels";
 
 export const WORKSPACE_DDL = `
   CREATE TABLE IF NOT EXISTS workspace_boards (
@@ -49,6 +49,8 @@ export interface WorkspaceStore {
 function rowToBoard(r: Row): Board | null {
   let panels: BoardPanel[];
   try { panels = JSON.parse(r.panels_json); } catch { return null; }
+  // A retired key (the Mag 7 premium slot, before Net premium merged) becomes what replaced it (shared/workspacePanels.ts).
+  panels = upgradeSavedPanels(r.preset, Array.isArray(panels) ? panels : []);
   // Rows are re-checked on the way out, so a row written by an older build with a key since removed still loads.
   const checked = checkBoard({ name: r.name, ticker: r.ticker, preset: r.preset, version: r.version, panels: Array.isArray(panels) ? panels.filter((p: any) => p && typeof p === "object") : [] }, r.id);
   if (checked.ok) return { ...checked.board, updatedAt: r.updated_at };

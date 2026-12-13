@@ -10,7 +10,7 @@
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the word budgets
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4, Regime Part C5, the Chart Active Flow section Part C6), the unusual-activity rows and the Models chart (Parts A and A2),
 // the Models opening re-read card (Part D), the Alerts sheet (Part E), the Models Game plan, plan scorecard and paste box
-// (Part F), the Workspace presets (Part W), Heatseeker in the session (Part H), and the chart levels.
+// (Part F), the Workspace presets (Part W), the HMDI-2 panels (Part G), Heatseeker in the session (Part H), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
 // relative paths, static and dynamic imports):
@@ -35,7 +35,7 @@ const C = "client/src/components/";
 export const TAB_ROOTS = {
   signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard", "TickerScanCard",
     "BreadthCard", "Gauge", "GexChart", "GammaBasisStamp", "UnavailablePanel", "RegimeChip", "CollapsibleCard", "WidgetStack",
-    "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel"].map((x) => C + x),
+    "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel", "panels/FlowTidePanel"].map((x) => C + x),
   outlook: [C + "Outlook"],
   chart: [C + "ChartPanel", C + "TickerDesk"],
   models: [C + "ModelsPanel", C + "StockProjectionCard", C + "MLProjectionPanel", C + "DailyPlaybookChart"],
@@ -261,6 +261,8 @@ export function shardsFor(tabs) {
     { shard: "phone-chart-flow", kind: "demo", scan_parts: "C6" },
     // Part W (the Workspace: each preset at 390, 1024 and 1920 px, ticker linking, saving states, keyboard move).
     { shard: "phone-workspace", kind: "demo", scan_parts: "W" },
+    // Part G (the HMDI-2 panels: Net premium, Flow Tide, Contract chart, Watchlist, every state at 390 and 1232 px).
+    { shard: "phone-panels", kind: "demo", scan_parts: "G" },
     // Part H (Heatseeker in the session at 390 px, CPU 4x slower: the long-task budgets and the tab click to Trade Desk).
     // Its sample server runs on a clock moved into the session (BATCAVE_DEMO_CLOCK, server/demoClock.ts), so it is the
     // only part on this runner: every other part reads the real clock.
@@ -291,7 +293,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const include = shardsFor(plan.tabs);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Heatseeker in the session (Part H), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,
