@@ -7,7 +7,8 @@
  *   (localStorage "batcave:details:<id>", the same convenience as QuickDetails).
  * - `lines` are plain sentences. Pass the same array to useAiCard (AiContext.tsx) so the copied AI context and
  *   this disclosure carry the same words; `children` is for anything that is not a sentence (a stamp, a table).
- * - Closed content is not mounted.
+ * - Closed content is not mounted, except `kept`: blocks other parts of the page or the tests find by id (the Today
+ *   card's morning sheet, owner 2026-12-12), mounted always and shown only while the Details is open, first in it.
  * - `ai` (optional) registers the card's context for the tab's "Copy for AI" button in the same place: the card's
  *   read, read time, state chips, figures and rules, with these same `lines` (plus `aiExtra`) as its details. A card
  *   whose panel may be unmounted (inside a closed section) registers from its parent with useAiCard instead.
@@ -27,7 +28,7 @@ function initialOpen(id: string): boolean {
 }
 
 export default function CardDetails({
-  id, lines, children, label = "Details", className = "", ai, aiExtra,
+  id, lines, children, label = "Details", className = "", ai, aiExtra, kept,
 }: {
   id: string;
   lines?: Array<string | null | undefined | false>;
@@ -36,6 +37,8 @@ export default function CardDetails({
   ai?: Omit<AiCardContext, "id" | "details">;
   /** Text for the AI that the disclosure shows as `children` (a stamp, a list) rather than as `lines`. */
   aiExtra?: string[];
+  /** Kept mounted while closed (hidden), drawn first when open: for blocks whose ids must stay in the page. */
+  kept?: ReactNode;
   /** The disclosure's own words: "Details" unless a card needs to say what kind ("Method and inputs"). */
   label?: string;
   className?: string;
@@ -43,7 +46,7 @@ export default function CardDetails({
   const [open, setOpen] = useState(() => initialOpen(id));
   const items = (lines ?? []).filter((l): l is string => typeof l === "string" && l.trim().length > 0);
   useAiCard(ai ? { ...ai, id, details: [...items, ...(aiExtra ?? [])] } : null);
-  if (!items.length && !children) return null;
+  if (!items.length && !children && kept == null) return null;
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -62,6 +65,7 @@ export default function CardDetails({
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
         <span>{open ? `Hide ${label.toLowerCase()}` : label}</span>
       </button>
+      {kept != null && <div hidden={!open} className="space-y-1.5 pt-1" data-testid={`card-details-kept-${id}`}>{kept}</div>}
       {open && (
         <div id={`card-details-body-${id}`} className="space-y-1.5 pb-1 pt-1 text-[12px] leading-snug text-muted-foreground" data-testid={`card-details-body-${id}`}>
           {items.length > 0 && (

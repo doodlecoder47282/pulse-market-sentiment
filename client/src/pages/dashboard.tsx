@@ -32,6 +32,7 @@ import { BatmanLogoSmall } from "@/components/BatmanLogo";
 import RegimeHeadline from "@/components/RegimeHeadline";
 import GlassBackdrop from "@/components/GlassBackdrop";
 import TradeEnvironmentStrip from "@/components/TradeEnvironmentStrip";
+import ShellFold from "@/components/ShellFold";
 import ThermalHeatmap from "@/components/ThermalHeatmap";
 import OfiHistogram from "@/components/OfiHistogram";
 import NewsPanel from "@/components/NewsPanel";
@@ -157,6 +158,22 @@ export function marketStatusAt(nowMs: number): MarketStatus {
   return "CLOSED";
 }
 
+/** Under 768 px: the phone layout of the strips above the tabs (ShellFold.tsx). Read at first render, so the
+ *  phone never draws the wide layout's Copy for AI row first. */
+function usePhoneWidth(): boolean {
+  const q = "(max-width: 767px)";
+  const [phone, setPhone] = useState(() => { try { return window.matchMedia(q).matches; } catch { return false; } });
+  useEffect(() => {
+    let mql: MediaQueryList;
+    try { mql = window.matchMedia(q); } catch { return; }
+    const on = () => setPhone(mql.matches);
+    on();
+    mql.addEventListener("change", on);
+    return () => mql.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
 function getMarketStatus(): MarketStatus {
   return marketStatusAt(Date.now());
 }
@@ -262,6 +279,7 @@ export default function Dashboard() {
   // Controlled top-level tab so sector-web / heatmap / wef cards can deep-link
   // into the Chart tab via the TickerContext bridge.
   const { activeTab, setActiveTab } = useTickers();
+  const isPhone = usePhoneWidth();
   const { toast } = useToast();
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -432,13 +450,18 @@ export default function Dashboard() {
         </p>}
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:px-4 md:px-8 xl:px-10">
           {/* Left: Logo + name + BATCAVE tag */}
-          <div className="flex items-center gap-3">
-            <div className="text-primary"><Logo className="h-7 w-7" /></div>
+          {/* On a phone the session pill takes the line under the name (owner, 2026-12-12: every board draws the
+              pill); the TERMINAL line returns from 640 px. Under 375 px the mark gives way so the controls keep 44 px. */}
+          <div className="flex items-center gap-2 xs:gap-3">
+            <div className="hidden text-primary xs:block"><Logo className="h-7 w-7" /></div>
             <div>
               <div className="font-semibold leading-none">Batcave</div>
-              <div className="hidden items-center gap-1 xs:flex">
+              <div className="hidden items-center gap-1 sm:flex">
                 <BatmanLogoSmall className="h-3 w-6 text-amber-500" />
                 <span className="font-mono text-[11px] uppercase tracking-widest text-amber-500/80">TERMINAL</span>
+              </div>
+              <div className="mt-1 flex sm:hidden" data-testid="header-session-pill">
+                <MarketStatusPill status={marketStatus} />
               </div>
             </div>
           </div>
@@ -451,13 +474,19 @@ export default function Dashboard() {
           </div>
 
           {/* Right: Clock + market status + last-update + refresh */}
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="flex items-center gap-1.5 xs:gap-2 md:gap-3">
             {/* Clock + market status: stacked, visible on md+ */}
             <div className="hidden items-end gap-2 lg:flex">
               <div className="flex flex-col items-end gap-0.5">
                 <LiveClock />
                 <MarketStatusPill status={marketStatus} />
               </div>
+            </div>
+
+            {/* The session pill from 640 to 767 px (owner, 2026-12-12: every board draws it). A phone has it under
+                the name, on the left; from 1024 px it is under the clock, above. From 768 px the header is as it was. */}
+            <div className="hidden shrink-0 sm:flex md:hidden">
+              <MarketStatusPill status={marketStatus} />
             </div>
 
             {/* Live quotes on tablet (not desktop) */}
@@ -564,6 +593,10 @@ export default function Dashboard() {
       {/* Straight alpha (owner, 2026-12-08): "Copy for AI" on Signals copies every card on the opening screen, the
           two strips above the tabs included, with what each card's Details holds. Heatseeker has its own (nested). */}
       <AiContextProvider tab="Signals" expected={SIGNALS_AI_EXPECTED}>
+      {/* On a phone the three strips fold into one tappable line (owner, 2026-12-12), with Signals' Copy for AI on
+          it; a tap opens them in place. From 768 px they are drawn as before (ShellFold.tsx). */}
+      {/* The line has its own error guard inside ShellFold; the strips keep theirs, so neither takes the other down. */}
+      <ShellFold copy={isPhone && activeTab === "signals" ? <AiContextButton testId="ai-context-copy-signals" compact /> : null}>
       {/* Regime headline — one-sentence read on current market state */}
       <ErrorBoundary compact label="RegimeHeadline">
         <RegimeHeadline />
@@ -574,6 +607,7 @@ export default function Dashboard() {
 
       {/* Ticker tape — flows across the top under the header on every tab */}
       <MacroTicker />
+      </ShellFold>
 
       <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
 
@@ -633,8 +667,9 @@ export default function Dashboard() {
           </div>
           {/* Today, first thing on the opening tab: the plain read, the levels that matter and the projected path, before search or flow */}
           <div hidden={activeTab !== "signals"} className="mb-4" data-testid="today-block">
-            {/* One "Copy for AI" for the tab: every card's read and Details as text for the owner's own AI (AiContext.tsx). */}
-            <div className="mb-2 ml-auto w-fit"><AiContextButton testId="ai-context-copy-signals" /></div>
+            {/* One "Copy for AI" for the tab: every card's read and Details as text for the owner's own AI (AiContext.tsx).
+                On a phone it is on the folded strip line above, so it takes no row of its own. */}
+            {!isPhone && <div className="mb-2 ml-auto w-fit"><AiContextButton testId="ai-context-copy-signals" /></div>}
             {/* Into the close (shared/intoClose.ts): from 60 minutes before the close the magnet and the priced band lead the tab; before that it is one quiet line under the card. */}
             <ErrorBoundary label="Into the close"><div className="mb-3 empty:hidden"><IntoCloseCard active={activeTab === "signals"} only="card" /></div></ErrorBoundary>
             <ErrorBoundary label="Today"><TodayCard active={activeTab === "signals"} onOpenDesk={() => { openQuickDetails("desk-map"); setActiveTab("tradedesk"); }} onOpenMap={() => { openQuickDetails("heat-forward"); setActiveTab("heatseeker"); }} /></ErrorBoundary>

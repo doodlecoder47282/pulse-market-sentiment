@@ -28,7 +28,9 @@
 //                   for the before and after, with screenshots (SCAN_OUT/24-heatseeker-*.png). "Copy for AI" holds
 //                   every card on screen.
 //   Part C2 (gate)  Signals the same way, each marked card on its own words, with two worst live states (one with
-//                   the page clock at 3:25 PM Eastern for the Into-the-close card); SCAN_OUT/26-signals-*.
+//                   the page clock at 3:25 PM Eastern for the Into-the-close card); SCAN_OUT/26-signals-*. Also the
+//                   Today card whole (at most 60 words, 75 in a worst state) and, at 390 x 844, the phone's folded strip
+//                   line drawn with the heat card's top within 300 px under it.
 //   Part C3 (gate)  Outlook the same way, with two worst states (last session, a shorter expiry read, no event
 //                   listed; and the chain and calendar reads failed), and the expiry table at 390 px with its Details
 //                   open: inside its card and the screen, its last column reachable; SCAN_OUT/27-outlook-*.
@@ -889,7 +891,12 @@ const SIG_GROUPS = {
   "alert banner": '[data-testid="global-edge-banner"]',
   "shell: market state strip": '[data-testid="regime-headline"]',
   "shell: trade environment strip": '[data-testid="trade-environment-strip"]',
+  "shell: folded line (phone)": '[data-testid="shell-fold"]',
 };
+// The Today card as a whole (owner, 2026-12-12: board E is about 57 words): checked beside the per-part budget.
+const TODAY_WHOLE_MAX = 60, TODAY_WHOLE_WORST_MAX = 75;
+// On a phone the three strips fold into one line (ShellFold.tsx); the heat card starts within this many px under it.
+const HEAT_UNDER_FOLD_MAX = 300;
 async function signalsCards(vp, server, tag, fixture = null) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server }).catch(() => {});
@@ -904,7 +911,7 @@ async function signalsCards(vp, server, tag, fixture = null) {
   m = await p.evaluate((groups) => {
     const main = document.querySelector("main");
     if (!main) throw new Error(`no <main> on the page; it reads: ${(document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 200)}`);
-    const shells = [["shell-regime-headline", document.querySelector('[data-testid="regime-headline"]')], ["shell-trade-environment", document.querySelector('[data-testid="trade-environment-strip"]')]];
+    const shells = [["shell-regime-headline", document.querySelector('[data-testid="regime-headline"]')], ["shell-trade-environment", document.querySelector('[data-testid="trade-environment-strip"]')], ["shell-fold", document.querySelector('[data-testid="shell-fold"]')]];
     const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
     const nodes = (root) => {
       const out = [];
@@ -940,7 +947,11 @@ async function signalsCards(vp, server, tag, fixture = null) {
       if (!els.length) continue;
       grp[name] = els.map((e) => nodes(e).map((x) => x[1]).join(" ")).join(" ").replace(/\s+/g, " ").trim();
     }
-    return { cards, outside: outside.join(" ").replace(/\s+/g, " ").trim(), groups: grp, mainText: nodes(main).map((x) => x[1]).join(" "), overflowX: document.documentElement.scrollWidth - innerWidth };
+    // Where the heat card starts, against the folded strip line above it (page coordinates).
+    const box = (sel) => { const el = document.querySelector(sel); if (!el || !shown(el)) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY) }; };
+    const nav = document.querySelector('[data-testid="mobile-bottom-nav"]');
+    const geo = { fold: box('[data-testid="shell-fold"]'), heat: box('[data-testid="today-heat"]'), snipr: box('[data-testid="snipr-card"]'), header: box("header"), viewH: innerHeight, navTop: nav && shown(nav) ? Math.round(nav.getBoundingClientRect().top) : innerHeight };
+    return { cards, outside: outside.join(" ").replace(/\s+/g, " ").trim(), groups: grp, mainText: nodes(main).map((x) => x[1]).join(" "), overflowX: document.documentElement.scrollWidth - innerWidth, geo };
   }, SIG_GROUPS);
   } catch (e) {
     await p.screenshot({ path: `${OUT}/26-signals-${vp.width}${tag}-error.png`, fullPage: true }).catch(() => {});
@@ -962,10 +973,10 @@ async function signalsCards(vp, server, tag, fixture = null) {
   await closeCtx(ctx);
   const rows = m.cards.map((c) => ({ id: c.id, words: wordCount(c.text), tokens: tokenCount(c.text), detailsOpen: c.detailsOpen, hasDetails: c.hasDetails, text: c.text.slice(0, 400) }));
   const groups = Object.fromEntries(Object.entries(m.groups).map(([k, t]) => [k, { words: wordCount(t), text: t.slice(0, 300) }]));
-  return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, mainWords: wordCount(m.mainText), groups, overflowX: m.overflowX, copy };
+  return { rows, outside: { words: wordCount(m.outside), text: m.outside.slice(0, 400) }, mainWords: wordCount(m.mainText), groups, overflowX: m.overflowX, copy, geo: m.geo };
 }
 // The title each card is copied under (AiContext.tsx): a card on screen must be in the copied text.
-const SIG_TITLES = [[/^today-vix$/, "## VIX"], [/^today-calendar$/, "## Today's calendar"], [/^today-/, "## Today ·"], [/^into-close-/, "## Into the close"], [/^scoreboard$/, "## Scoreboard"], [/^ticker-scan$/, "## Look up a ticker"], [/^signals-rotation$/, "## Rotation chip"], [/^edge-/, "## Alert: "], [/^shell-regime-headline$/, "## Market state strip"], [/^shell-trade-environment$/, "## Trade environment strip"]];
+const SIG_TITLES = [[/^shell-fold$/, "## Market state strip"], [/^today-vix$/, "## VIX"], [/^today-calendar$/, "## Today's calendar"], [/^today-/, "## Today ·"], [/^into-close-/, "## Into the close"], [/^scoreboard$/, "## Scoreboard"], [/^ticker-scan$/, "## Look up a ticker"], [/^signals-rotation$/, "## Rotation chip"], [/^edge-/, "## Alert: "], [/^shell-regime-headline$/, "## Market state strip"], [/^shell-trade-environment$/, "## Trade environment strip"]];
 const sigRows = {};
 if (PARTS.has("C2")) try {
   const runs = [[{ width: 390, height: 844 }, base, ""], [{ width: 1232, height: 800 }, base, ""], [{ width: 390, height: 844 }, base, "-worst", signalsWorst()], [{ width: 390, height: 844 }, base, "-worst-close", signalsWorst({ close: true })]];
@@ -982,10 +993,25 @@ if (PARTS.has("C2")) try {
     const gate = gated && vp.width === 390;
     // The cards that must be on the tab in every state (review of #351), so a page that drew only some cards fails.
     const ids = new Set(r.rows.map((x) => x.id));
-    const core = ["today-hero", "today-card", "today-levels", "today-morning", "today-vix", "today-calendar", "scoreboard", "ticker-scan", "signals-rotation", "shell-regime-headline", "shell-trade-environment"];
+    // The morning sheet is in the Today card's Details (owner, 2026-12-12). On a phone the two strips are folded into
+    // one line (ShellFold.tsx); from 768 px they are drawn as before.
+    const core = ["today-hero", "today-card", "today-levels", "today-vix", "today-calendar", "scoreboard", "ticker-scan", "signals-rotation", ...(vp.width < 768 ? ["shell-fold"] : ["shell-regime-headline", "shell-trade-environment"])];
     const missingCore = isBase ? [] : [...core.filter((id) => !ids.has(id)), ...(ids.has("into-close-line") || ids.has("into-close-card") ? [] : ["into-close-line or into-close-card"])];
     if (missingCore.length) console.log(`  missing core cards at ${vp.width}px${tag}: ${missingCore.join(", ")}`);
-    const ok = isBase || (missingCore.length === 0 && r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && (!tag.startsWith("-worst") || ["map", "record", "calendar", "regime", "snapshot"].every((k) => SIG.applied[k])));
+    // The Today card whole: at most 60 words, 75 in a worst state (the per-part budget above still holds).
+    const whole = r.groups["today card (whole)"]?.words ?? null;
+    const wholeMax = tag.startsWith("-worst") ? TODAY_WHOLE_WORST_MAX : TODAY_WHOLE_MAX;
+    const wholeOk = isBase || (whole != null && whole <= wholeMax);
+    console.log(`${isBase ? "INFO" : wholeOk ? "PASS" : gate ? "FAIL" : "INFO"} signals Today card whole at ${vp.width}px${tag}: ${whole ?? "not drawn"} words (at most ${wholeMax})`);
+    // At 390 x 844: the strips are one folded line and the heat card starts within 300 px under it.
+    let heatOk = true;
+    if (vp.width === 390 && !isBase) {
+      const g = r.geo || {};
+      const gap = g.fold && g.heat ? g.heat.top - g.fold.bottom : null;
+      heatOk = !tag ? gap != null && gap >= 0 && gap <= HEAT_UNDER_FOLD_MAX : true;
+      console.log(`${!tag ? (heatOk ? "PASS" : "FAIL") : "INFO"} signals heat card under the folded line at 390x844${tag}: folded line ${g.fold ? `${g.fold.top}-${g.fold.bottom} px` : "not drawn"}, heat card top ${g.heat ? `${g.heat.top} px` : "not drawn"} (${gap == null ? "n/a" : `${gap} px under the line`}, at most ${HEAT_UNDER_FOLD_MAX}), SNIPR card ${g.snipr ? `${g.snipr.top}-${g.snipr.bottom} px` : "not drawn"}, first screen ends at ${g.navTop ?? "?"} px`);
+    }
+    const ok = isBase || (missingCore.length === 0 && r.rows.length > 0 && over.length === 0 && openD.length === 0 && r.overflowX <= 0 && wholeOk && heatOk && (!tag.startsWith("-worst") || ["map", "record", "calendar", "regime", "snapshot"].every((k) => SIG.applied[k])));
     const label = isBase ? "INFO" : gate ? (ok ? "PASS" : "FAIL") : ok ? "PASS" : "INFO";
     const worstHead = tag.startsWith("-worst") ? `, least headroom ${Math.min(...r.rows.map((x) => CARD_WORD_BUDGET - x.words))} words (fixture applied ${JSON.stringify(SIG.applied)})` : "";
     console.log(`${label} signals card words at ${vp.width}px${tag}, word budget ${CARD_WORD_BUDGET} per card, every Details closed: ${r.rows.length} cards, ${r.mainWords} words on the tab (${r.outside.words} outside cards), over budget ${over.length}, Details open ${openD.length}, overflowX ${r.overflowX}${worstHead}`);

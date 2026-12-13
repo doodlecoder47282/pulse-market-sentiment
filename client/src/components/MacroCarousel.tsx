@@ -76,7 +76,8 @@ function formatPrice(q: MacroQuote): string {
   return q.price.toFixed(2);
 }
 
-function useMacroQuery() {
+// Also read by the phone's folded strip line (ShellFold.tsx): the same key, so no second request.
+export function useMacroQuery() {
   return useQuery<MacroResponse>({
     queryKey: ["/api/macro"],
     queryFn: async () => {
@@ -177,7 +178,7 @@ function QuotePill({ q, compact = false }: { q: MacroQuote; compact?: boolean })
 }
 
 // What the tape says when the regular session is not open. The regular session never reaches this label.
-const NOT_LIVE_LABEL: Record<StockSessionState, string> = {
+export const NOT_LIVE_LABEL: Record<StockSessionState, string> = {
   overnight: "Overnight session", early: "Early session", late: "Late session", pause: "Stocks paused", closed: "Stocks closed",
   // The regular session has opened but the tape's last answer is from before it (it refreshes within five minutes).
   regular: "Last session's prices",

@@ -1546,6 +1546,21 @@ html:not(.dark) .bc-surface {
 .bc-tab[aria-selected="true"] { background-color: #FFB300; color: #070708; }
 .bc-tab:focus-visible { outline: 2px solid #FFF7EA; outline-offset: -2px; }
 
+/* The level definition sheet (client/src/components/DefineLevel.tsx), board E's look (owner, 2026-12-12): the name in
+   poster capitals, the price large in the level's role colour, a full-width "Got it". The accent (the top edge and the
+   button, dark text on it) is the SNIPR rows' colour in every theme. The price text takes it in the dark themes; the
+   light theme keeps its solid sheet and takes a darker tone of the same colour, so the price holds 4.5:1 there too. */
+.bc-define { --bc-define-accent: #FFB300; --bc-define-ink: #FFB300; border-top: 3px solid var(--bc-define-accent); }
+.bc-define--ceiling { --bc-define-accent: #FF7A5C; --bc-define-ink: #FF7A5C; }
+.bc-define--floor { --bc-define-accent: #6BF08A; --bc-define-ink: #6BF08A; }
+html:not(.dark) .bc-define { --bc-define-ink: #B45309; }
+html:not(.dark) .bc-define--ceiling { --bc-define-ink: #C2410C; }
+html:not(.dark) .bc-define--floor { --bc-define-ink: #15803D; }
+.bc-define-name { font-size: clamp(24px, 7.4vw, 30px); letter-spacing: 0.04em; line-height: 1.05; overflow-wrap: anywhere; }
+.bc-define-price { text-transform: none; font-size: clamp(30px, 9vw, 36px); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: var(--bc-define-ink); }
+.bc-define-ok { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border: 0; border-radius: 12px; background-color: var(--bc-define-accent); color: #070708; font-size: 16px; letter-spacing: 0.1em; cursor: pointer; }
+.bc-define-ok:focus-visible { outline: 2px solid var(--bc-define-ink); outline-offset: 2px; }
+
 
 /* ── Batcave liquid glass ───────────────────────────────────────────────────────────────────────────
    The app-wide shell (owner, 2026-12-07: "make it smooth ... a liquid glass thing in settings where we

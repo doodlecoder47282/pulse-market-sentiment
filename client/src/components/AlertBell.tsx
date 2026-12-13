@@ -22,7 +22,7 @@ const readSeen = (): AlertSeen => {
   try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}"); return { arm: Number(v?.arm) || 0, hit: Number(v?.hit) || 0 }; } catch { return { arm: 0, hit: 0 }; }
 };
 const writeSeen = (s: AlertSeen) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* the count then resets on reload */ } };
-const when = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour12: true, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+const when = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour12: true, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 const canNotify = () => typeof window !== "undefined" && "Notification" in window;
 const permission = (): string => { try { return canNotify() ? Notification.permission : "unsupported"; } catch { return "unsupported"; } };
 
@@ -122,31 +122,37 @@ export default function AlertBell() {
         <div
           ref={panel} id="alerts-panel" role="region" aria-label="Alerts" data-testid="alerts-panel"
           style={{ top: place.top, right: place.right, width: place.width }}
-          className="fixed z-[60] rounded-md border border-border bg-background p-3 shadow-xl"
+          // Restyled to board E (owner, 2026-12-12; a separate alerts project replaces this panel later): the glass of
+          // the sheets, sentence-size text, and a colour bar per item (amber for a rule that armed, the board's quiet
+          // grey for a level crossing). At Solid and in the light theme the glass is the plain opaque sheet.
+          className="fixed z-[60] rounded-2xl border bc-glass bc-glass--sheet p-4 shadow-xl"
         >
-          <div className="mb-1 flex items-baseline justify-between gap-2">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-foreground">Alerts</span>
-            <span className="text-right text-[11px] text-muted-foreground" data-testid="alerts-state">{state}</span>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <span className="bc-poster text-[18px] tracking-[0.08em] text-foreground">Alerts</span>
+            <span className="text-right text-[12px] leading-snug text-muted-foreground" data-testid="alerts-state">{state}</span>
           </div>
           {items.length === 0 ? (
-            <p className="py-3 text-xs text-muted-foreground" data-testid="alerts-empty">{empty}</p>
+            <p className="py-3 text-[13px] leading-relaxed text-muted-foreground" data-testid="alerts-empty">{empty}</p>
           ) : (
             <ul className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
               {items.map((i) => (
-                <li key={i.id} className={`rounded border px-2 py-1.5 text-xs leading-relaxed ${i.kind === "rule_armed" ? "border-violet-500/40" : "border-border/40"}`}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold text-foreground">{i.title}</span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{when(i.at)}</span>
+                <li key={i.id} className="flex gap-3 rounded-xl border border-border/40 py-2 pl-2 pr-3 leading-relaxed" data-kind={i.kind}>
+                  <span className="w-1 shrink-0 self-stretch rounded-full" style={{ backgroundColor: i.kind === "rule_armed" ? "#FFB300" : "#A8A59C" }} aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                      <span className="text-[14px] font-semibold text-foreground">{i.title}</span>
+                      <span className="shrink-0 font-mono text-[12px] text-muted-foreground">{when(i.at)} ET</span>
+                    </div>
+                    <div className="text-[13px] text-muted-foreground">{i.text}</div>
                   </div>
-                  <div className="text-muted-foreground">{i.text}</div>
                 </li>
               ))}
             </ul>
           )}
-          <div className="mt-2 border-t border-border/40 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+          <div className="mt-3 border-t border-border/40 pt-2 text-[12px] leading-relaxed text-muted-foreground">
             {q.data?.note}
             {perm === "default" && (
-              <button type="button" onClick={allow} className="mt-1 block min-h-[32px] rounded border border-border/60 px-2 py-1 text-foreground hover:border-border" data-testid="alerts-allow">
+              <button type="button" onClick={allow} className="mt-2 block min-h-[44px] w-full rounded-xl border border-border/60 px-3 py-2 text-left text-[13px] text-foreground hover:border-border" data-testid="alerts-allow">
                 Also notify on this device when the tab is in the background
               </button>
             )}

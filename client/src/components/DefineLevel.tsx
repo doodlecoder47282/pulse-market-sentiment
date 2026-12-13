@@ -4,6 +4,12 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { defineLevel } from "@shared/levelGlossary";
 
+// Board E's look for the sheet (owner, 2026-12-12; the board's "Define" artboard): the name in poster capitals, the
+// price large in the level's role colour (the SNIPR rows' own colours, index.css "bc-define"), and a full-width
+// "Got it" beside the corner X. A name with no role takes the colour its caller drew it in, else amber.
+const roleOf = (name: string): "ceiling" | "turning-point" | "floor" | null =>
+  /^CEILING\b/.test(name) ? "ceiling" : /^TURNING POINT\b/.test(name) ? "turning-point" : /^FLOOR\b/.test(name) ? "floor" : null;
+
 export default function DefineLevel({ label, value, sub, color, dense = false, wrap = false, children }: {
   /** The level's name as drawn. */
   label: string;
@@ -20,6 +26,7 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
   const [open, setOpen] = useState(false);
   const d = defineLevel(label);
   if (!d) return <>{children ?? label}</>;
+  const role = roleOf(d.name);
   return (
     <>
       <button
@@ -37,15 +44,21 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
         {children ?? label}
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="mx-auto max-w-xl rounded-t-2xl border-x border-t border-primary/30 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4" data-testid="define-level-sheet">
+        <SheetContent
+          side="bottom"
+          className={`bc-define${role ? ` bc-define--${role}` : ""} mx-auto max-w-xl rounded-t-2xl border-x border-primary/30 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4`}
+          style={!role && color ? ({ "--bc-define-accent": color, "--bc-define-ink": color } as React.CSSProperties) : undefined}
+          data-testid="define-level-sheet"
+          data-role={role ?? "none"}
+        >
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
           {/* Right padding keeps the price clear of the sheet's close button, which is 45 px wide on a phone (seen live twice: 36 px of padding still overlapped by 4 px). */}
-          <div className="flex items-baseline justify-between gap-3 pr-14">
-            <SheetTitle className="font-mono text-[13px] font-semibold uppercase tracking-[0.18em] text-primary">{d.name}</SheetTitle>
+          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 pr-14">
+            <SheetTitle className="bc-poster bc-define-name min-w-0 text-foreground">{d.name}</SheetTitle>
             {value ? (
-              <div className="text-right font-mono">
-                <span className="text-xl font-semibold tabular-nums" style={color ? { color } : undefined}>{value}</span>
-                {sub ? <span className="ml-2 text-xs text-muted-foreground">{sub} from the price</span> : null}
+              <div className="flex flex-col items-end gap-0.5 text-right">
+                <span className="bc-poster bc-define-price" data-testid="define-level-price">{value}</span>
+                {sub ? <span className="text-xs text-muted-foreground">{sub} from the price</span> : null}
               </div>
             ) : null}
           </div>
@@ -60,6 +73,8 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
               <dd className="mt-0.5 text-foreground/90">{d.not}</dd>
             </div>
           </dl>
+          {/* The corner X stays; this is the same close, where a thumb reaches it. */}
+          <button type="button" onClick={() => setOpen(false)} className="bc-poster bc-define-ok mt-5" data-testid="define-level-got-it">Got it</button>
         </SheetContent>
       </Sheet>
     </>
