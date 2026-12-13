@@ -287,7 +287,11 @@ export function evaluateLevelAlerts(input: LevelAlertInput): LevelAlertResult {
 
   const state = copyState(input.state);
   const session = alertSessionKey(nowMs);
-  if (state.session !== session) { state.prevSession = state.session; state.session = session; state.sentThisSession = 0; }
+  if (state.session !== session) {
+    state.prevSession = state.session; state.session = session; state.sentThisSession = 0;
+    // A hold left open at the close, or a cross from the session before, says nothing about this one.
+    for (const t of Object.values(state.levels)) { t.pending = null; delete t.lastCross; }
+  }
   // The hold has to be watched: after a gap in the samples it starts again.
   const gap = state.lastSampleAtMs != null && sample.atMs - state.lastSampleAtMs > cfg.freshMs;
   state.lastSampleAtMs = sample.atMs;

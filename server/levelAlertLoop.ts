@@ -68,20 +68,42 @@ const sharedQueue = deliveryQueue();
  * taken; a changed price starts that level's watch afresh (shared/levelAlerts.ts, which also forgets the old cross).
  * A level held this way is watched even when the map has dropped it or is not current: its price came from a
  * current map when the hold began.
+ * Two more rules (confirmation review of #359):
+ *   - Only within the session the state belongs to: a hold left open at the close, or yesterday's cross, never keeps
+ *     yesterday's price into today (the decision core also clears them when the session changes).
+ *   - The price on this tick is already on the other side of the watched price (the cross happens on this very tick,
+ *     so no hold is pending yet): the old price is kept, so a map re-read that lands on that tick cannot hide it.
  */
-export function watchedLevels(read: AlertLevelRead, state: LevelAlertState, nowMs: number): Array<{ key: AlertLevelKey; price: number; kept: boolean }> {
+export function watchedLevels(read: AlertLevelRead, state: LevelAlertState, nowMs: number, price: number | null = null): Array<{ key: AlertLevelKey; price: number; kept: boolean }> {
   const fromMap = new Map<AlertLevelKey, number>(read.current ? read.levels.map((l) => [l.key, l.price] as [AlertLevelKey, number]) : []);
   const out: Array<{ key: AlertLevelKey; price: number; kept: boolean }> = [];
+  const sameSession = state.session != null && state.session === alertSessionKey(nowMs);
   for (const key of ALERT_LEVEL_KEYS) {
     const t = state.levels[key];
     const m = fromMap.get(key);
     const old = t ? Number(t.at) : NaN;
-    const busy = !!t && Number.isFinite(old) && old > 0
-      && (t.pending != null || (t.lastCross?.atMs != null && nowMs - t.lastCross.atMs < CLOSE_BACK_KEEP_MS));
+    const busy = sameSession && !!t && Number.isFinite(old) && old > 0
+      && (t.pending != null || (t.lastCross?.atMs != null && nowMs - t.lastCross.atMs < CLOSE_BACK_KEEP_MS)
+        || (price != null && t.side != null && (t.side === "below" ? price > old : price < old)));
     if (busy && (m == null || String(m) !== t!.at)) out.push({ key, price: old, kept: true });
     else if (m != null) out.push({ key, price: m, kept: false });
   }
   return out;
+}
+
+/** A push the tick queued but a restart stopped: pushed now if it is from today's session, else marked not pushed. */
+export function recoverQueued(deps: LoopDeps, nowMs: number): { requeued: number; dropped: number } {
+  const today = alertSessionKey(nowMs);
+  let requeued = 0, dropped = 0;
+  for (const row of deps.store.queuedRows()) {
+    if (row.session !== today) { deps.store.setPush(row.id, { delivery: "not_pushed", line: "Not pushed (server restarted)." }); dropped++; continue; }
+    requeued++;
+    (deps.queue ?? sharedQueue).push(async () => {
+      try { deps.store.setPush(row.id, await deps.deliver(row)); }
+      catch (e: any) { deps.store.setPush(row.id, { delivery: "not_pushed", line: `Not pushed: ${String(e?.message ?? e).slice(0, 100)}.` }); }
+    });
+  }
+  return { requeued, dropped };
 }
 
 export interface TickReport { atMs: number; ran: boolean; note: string; sent: number; held: number; levelsWatched: number }
@@ -95,7 +117,7 @@ export async function alertTick(deps: LoopDeps, nowMs: number): Promise<TickRepo
   const px = await deps.readPrice(nowMs);
   if (px.price == null || px.atMs == null) return { atMs: nowMs, ran: false, note: `Price not read: ${px.reason ?? "no quote"}.`, sent: 0, held: 0, levelsWatched: 0 };
   const state = deps.store.state();
-  const plan = watchedLevels(lv, state, nowMs);
+  const plan = watchedLevels(lv, state, nowMs, px.price);
   const watched = plan.map((l) => ({ id: l.key, name: levelNameOf(l.key), price: l.price, picked: !!rules.levels[l.key] }));
   const res = evaluateLevelAlerts({
     state, levels: watched, sample: { price: px.price, atMs: px.atMs }, nowMs, symbol: SYMBOL,
@@ -201,7 +223,7 @@ export function startLevelAlertLoop(depsFactory: () => Promise<LoopDeps>): void 
     if (ticking) return;
     ticking = true;
     try {
-      deps ??= await depsFactory();
+      if (!deps) { deps = await depsFactory(); recoverQueued(deps, Date.now()); }
       last = await alertTick(deps, Date.now());
       lastError = null;
       if (last.ran && Math.random() < 0.02) deps.store.prune(Date.now());

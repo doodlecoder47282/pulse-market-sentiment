@@ -35,6 +35,7 @@ jobs:
             # tarballs and aliases are refused.
             for spec in "$@"; do
               [[ "$spec" =~ ^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*(@[A-Za-z0-9.^~*-]+)?$ ]] || { echo "refused spec: $spec"; exit 1; }
+              [[ "$spec" == *.tgz ]] && { echo "refused spec (a tarball): $spec"; exit 1; }
             done
             # --ignore-scripts: a package's install scripts never run with this job's write token.
             if [ "$verb" = uninstall ]; then npm uninstall "$@" --ignore-scripts --no-audit --no-fund

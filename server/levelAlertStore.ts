@@ -72,6 +72,8 @@ export interface LevelAlertStore {
   /** Newest first. */
   rows(opts: { status?: "sent" | "held"; session?: string; limit: number }): LevelAlertRow[];
   count(session: string, status: "sent" | "held"): number;
+  /** Sent rows whose push was still queued (a restart came before it ran), oldest first. */
+  queuedRows(): LevelAlertRow[];
   /** The newest session with any row, or null. */
   latestSession(): string | null;
   devices(): DeviceRow[];
@@ -125,6 +127,9 @@ export function sqliteLevelAlertStore(db: Db): LevelAlertStore {
       if (session) { where.push("session = ?"); args.push(session); }
       const sql = `SELECT * FROM level_alert_log ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY at DESC, id DESC LIMIT ?`;
       return (db.prepare(sql).all(...args, Math.max(1, Math.min(500, limit))) as any[]).map(rowOf);
+    },
+    queuedRows() {
+      return (db.prepare(`SELECT * FROM level_alert_log WHERE status = 'sent' AND push_json LIKE '%"delivery":"queued"%' ORDER BY at ASC, id ASC LIMIT 100`).all() as any[]).map(rowOf);
     },
     count(session, status) {
       const r = db.prepare(`SELECT COUNT(*) AS n FROM level_alert_log WHERE session = ? AND status = ?`).get(session, status) as { n: number };

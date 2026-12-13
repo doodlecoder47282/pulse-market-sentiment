@@ -14,7 +14,7 @@ import {
 } from "../../server/apns";
 import { sqliteLevelAlertStore, LEVEL_ALERT_DDL, DEVICE_TOKEN_RE } from "../../server/levelAlertStore";
 import { pushToDevices } from "../../server/levelAlertPush";
-import { alertTick, deliveryQueue, watchedLevels, CLOSE_BACK_KEEP_MS, type AlertLevelRead, type LoopDeps } from "../../server/levelAlertLoop";
+import { alertTick, deliveryQueue, recoverQueued, watchedLevels, CLOSE_BACK_KEEP_MS, type AlertLevelRead, type LoopDeps } from "../../server/levelAlertLoop";
 import { sampleLevelAlerts } from "../../server/levelAlertSample";
 import { buildView, testPushLimiter } from "../../server/levelAlertRoutes";
 import { DEVICES_MAX } from "../../server/levelAlertStore";
@@ -523,6 +523,7 @@ test("moving levels: a hold that fails is judged at the old price, then the map'
 
 test("watchedLevels: map price unless a hold is pending or a cross is inside the close-back window", () => {
   const st = emptyLevelAlertState();
+  st.session = DAY;
   const read: AlertLevelRead = { ...LEVELS, levels: [{ key: "ceiling", price: 7400 }, { key: "floor", price: 7285 }] };
   const now = at(10, 30);
   st.levels.ceiling = { at: "7385", side: "below", pending: { to: "above", sinceMs: now - 60_000 }, latched: false, fired: {} };
@@ -531,7 +532,49 @@ test("watchedLevels: map price unless a hold is pending or a cross is inside the
   st.levels.floor.lastCross!.atMs = now - 60_000;
   assert.deepEqual(watchedLevels(read, st, now)[1], { key: "floor", price: 7290, kept: true });
   assert.deepEqual(watchedLevels({ ...read, current: false }, st, now).map((l) => l.key), ["ceiling", "floor"], "kept levels survive a map that is not current");
+  // Only within the state's own session.
+  assert.deepEqual(watchedLevels(read, { ...st, session: "2026-12-11" }, now), [{ key: "ceiling", price: 7400, kept: false }, { key: "floor", price: 7285, kept: false }]);
+  // The cross happens on this tick (no hold yet): the price is already past the watched price, so it is kept.
+  st.levels.ceiling = { at: "7385", side: "below", pending: null, latched: true, fired: {} };
+  assert.deepEqual(watchedLevels(read, st, now, 7386)[0], { key: "ceiling", price: 7385, kept: true });
+  assert.deepEqual(watchedLevels(read, st, now, 7383)[0], { key: "ceiling", price: 7400, kept: false }, "still on its own side: the map's price");
 });
+
+test("moving levels (confirmation review): a hold open at the close does not carry yesterday's level into the next session", async () => {
+  let ceil = 7385;
+  const h = await harness({ levels: { ceiling: true, floor: true, turningPoint: true, magnet: true, callWall: true, putWall: true } }, { everyMin: 0, map: () => ({ ...LEVELS, levels: [{ key: "ceiling", price: ceil }] }) });
+  const tickOn = async (day: string, p: number, hh: number, mm: number) => {
+    const now = etWallToEpochMs(day, hh * 60 + mm);
+    (h.d as any).readPrice = async () => ({ price: p, atMs: now - 1000, reason: null });
+    const r = await alertTick(h.d, now); await h.queue.idle(); return r;
+  };
+  await tickOn(DAY, 7380, 15, 55);
+  await tickOn(DAY, 7386, 15, 58); // a hold opens above 7,385
+  await tickOn(DAY, 7386, 15, 59);
+  assert.ok(h.st.state().levels.ceiling.pending, "the hold is open at the close");
+  ceil = 7420; // the next session's map
+  for (let m = 30; m <= 40; m++) await tickOn("2026-12-15", 7390, 9, m);
+  assert.deepEqual(h.pushed.filter((r) => /closed above Ceiling 7,385/.test(r.title)).map((r) => r.title), []);
+  assert.equal(h.st.state().levels.ceiling.at, "7420");
+  assert.equal(h.st.state().levels.ceiling.pending, null);
+});
+
+for (const offset of [0, 1, 2, 3, 4]) {
+  test(`moving levels (confirmation review): 7,370 to 7,392 through Ceiling 7,385 with the 5-minute map re-read at offset ${offset}: the touch and the close through both go out`, async () => {
+    // The map is read on minutes offset, offset+5, ...; it names the first strike above the price at that read.
+    let cached: AlertLevelRead | null = null;
+    const h = await harness(undefined, { everyMin: 0, map: (p) => cached ?? movingCeiling(p) });
+    for (let i = 0; i <= 45; i++) {
+      const p = Math.min(7392, 7370 + (22 * i) / 38);
+      if (i === 0 || (i - offset) % 5 === 0) cached = movingCeiling(p);
+      await h.tick(p, 10, i);
+    }
+    const titles = h.pushed.map((r) => r.title);
+    assert.ok(titles.some((t) => /^SPX at Ceiling 7,385, /.test(t)), titles.join(" | "));
+    assert.ok(titles.some((t) => /^SPX closed above Ceiling 7,385, /.test(t)), titles.join(" | "));
+    assert.equal(titles.length, 2, titles.join(" | "));
+  });
+}
 
 // ── Push queue, test-push limit, device cap, forced environment, npm-add ────
 
@@ -605,6 +648,30 @@ test("npm-add workflow: install scripts off, the branch name passed through env,
   const re = new RegExp(wf.match(/\[\[ "\$spec" =~ (\S+) \]\]/)![1]);
   for (const ok of ["@capacitor/push-notifications@^8.1.3", "react", "left-pad@latest"]) assert.ok(re.test(ok), ok);
   for (const no of ["user/repo", "github:user/repo", "https://x.y/z.tgz", "./pkg", "file:../x", "npm:react@1", "x@>=1"]) assert.ok(!re.test(no), no);
+  // A name the pattern allows but that is a tarball file is refused by its own line.
+  assert.ok(re.test("evil.tgz"));
+  assert.match(wf, /\[\[ "\$spec" == \*\.tgz \]\] && \{ echo "refused spec \(a tarball\): \$spec"; exit 1; \}/);
+});
+
+test("a push left queued by a restart: today's is pushed after the restart, an earlier session's is marked not pushed", async () => {
+  const st = sqliteLevelAlertStore(await memoryDb());
+  const e = { kind: "REACHED" as const, direction: "up" as const, back: false, levelKey: "ceiling", levelName: "Ceiling", levelPrice: 7385 };
+  const row = (session: string, atMs: number) => ({ atMs, session, status: "sent" as const, reason: null, symbol: "SPX", price: 7384.6, events: [e], title: alertTitle("SPX", [e], atMs), body: alertBody([e], 7384.6, atMs), push: { delivery: "queued" as const, line: "Queued for push." }, source: null });
+  const old = st.addRow(row("2026-12-11", etWallToEpochMs("2026-12-11", 600)));
+  const today = st.addRow(row(DAY, at(9, 47)));
+  st.addRow({ ...row(DAY, at(9, 50)), push: { delivery: "pushed", line: "Pushed to 1 iPhone at 9:50 AM ET." } });
+  assert.equal(st.queuedRows().length, 2);
+  const queue = deliveryQueue();
+  const pushed: number[] = [];
+  const d: LoopDeps = { store: st, queue, readPrice: async () => ({ price: null, atMs: null, reason: "x" }), readLevels: async () => LEVELS, deliver: async (r) => { pushed.push(r.id); return { delivery: "pushed", line: "Pushed to 1 iPhone at 10:00 AM ET." }; } };
+  assert.deepEqual(recoverQueued(d, at(10, 0)), { requeued: 1, dropped: 1 });
+  await queue.idle();
+  assert.deepEqual(pushed, [today]);
+  const byId = new Map(st.rows({ limit: 10 }).map((r) => [r.id, r.push?.line]));
+  assert.equal(byId.get(old), "Not pushed (server restarted).");
+  assert.equal(byId.get(today), "Pushed to 1 iPhone at 10:00 AM ET.");
+  assert.equal(st.queuedRows().length, 0);
+  assert.match(readFileSync("server/levelAlertLoop.ts", "utf8"), /if \(!deps\) \{ deps = await depsFactory\(\); recoverQueued\(deps, Date\.now\(\)\); \}/);
 });
 
 // ── Words ───────────────────────────────────────────────────────────────────
