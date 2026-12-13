@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   EDGE_COLOUR_DEFAULT, EDGE_COLOUR_KEY, EDGE_STRENGTH_DEFAULT, EDGE_STRENGTH_KEY, GLASS_DEFAULT, GLASS_STORAGE_KEY,
-  clampEdgeColour, clampEdgeStrength, clampGlass, type EdgeColourId,
+  clampEdgeColour, clampEdgeStrength, clampGlass, edgeIsOff, type EdgeColourId,
 } from "@shared/glass";
 
 type Theme = "light" | "dark";
@@ -143,8 +143,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.setAttribute("data-edge", edgeColour);
     root.style.setProperty("--bc-edge", String(edgeStrength));
-    // At Off a card's Details keeps its grey top line (index.css).
-    if (edgeStrength <= 0.005) root.setAttribute("data-edge-off", "");
+    // At Off (whatever Settings names Off: shared/glass.ts, edgeIsOff) no rim is drawn and a card's Details keeps its
+    // grey top line (index.css).
+    if (edgeIsOff(edgeStrength)) root.setAttribute("data-edge-off", "");
     else root.removeAttribute("data-edge-off");
   }, [edgeColour, edgeStrength]);
 

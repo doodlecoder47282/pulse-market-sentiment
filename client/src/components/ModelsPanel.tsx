@@ -71,7 +71,7 @@ import OpeningReadCard from "@/components/models/OpeningReadCard";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
 import { applyOpeningRead, type OpeningView } from "@shared/openingRead";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
-import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, type HorizonLike } from "@shared/modelFractal";
+import { futureSegments, optionEnvelopes, pastCandles, periodRanges, fullDay, mergedHorizons, type HorizonLike } from "@shared/modelFractal";
 import { fractalLevels, fractalMeans } from "@shared/fractalLevels";
 
 import { livePoll } from "@/lib/pollInterval";
@@ -1075,10 +1075,12 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
   const own = { daily: "day", weekly: "week", monthly: "month", quarterly: "quarter" } as const;
   (ends as Record<string, string | null | undefined>)[own[view]] = horizon.targetIso ?? null;
   const segments = futureSegments(view, nowMs, ends);
+  const { merged, notes: mergedLines } = mergedHorizons(view, segments, ends, nowMs);
   const ranges = fr?.terms.state === "ok" ? periodRanges(segments, fr.terms.value, horizon.spot, nowMs) : [];
   const envelopes = [optionEnvelopes(all as Partial<Record<Horizon, HorizonLike | null>>, nowMs)];
   const past = pastCandles(view, fr?.daily.value ?? [], fr?.intraday.value ?? [], nowMs);
   const notes: string[] = [...extraNotes];
+  notes.push(...mergedLines);
   if (fr) {
     if (fr.terms.state !== "ok") notes.push(`Range boxes not drawn: the per-expiry moves could not be read (${fr.terms.reason}).`);
     if (fr.daily.state !== "ok") notes.push(`Real candles, pivots and recent highs and lows not drawn: the daily bars could not be read (${fr.daily.reason}).`);
@@ -1099,7 +1101,7 @@ function buildFractal(view: Horizon, horizon: ModelHorizon, all: Partial<Record<
   // The middle range's chance comes from this view's own odds distribution (/api/models), or is not read.
   const a = horizon.audit;
   const cdf = a.scenarioProbSource === "risk-neutral-implied" ? a.impliedCdfGrid?.points ?? null : null;
-  return { view, nowMs, todayIso: etDate(nowMs), segments, ranges, envelopes, past, turns, cdf, notes };
+  return { view, nowMs, todayIso: etDate(nowMs), segments, ranges, envelopes, past, turns, cdf, notes, merged };
 }
 
 function ModelChart({ horizon, lead, all, fractal, touches }: { horizon: ModelHorizon; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; fractal?: FractalReply | null; touches?: RecentTouch[] | null }) {
