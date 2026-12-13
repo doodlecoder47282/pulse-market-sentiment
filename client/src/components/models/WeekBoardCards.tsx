@@ -35,7 +35,8 @@ function colsOf(n: number): string {
   if (n <= 1) return "minmax(0,1fr)";
   if (n === 2) return "minmax(0,1fr) auto";
   if (n === 3) return "minmax(0,1fr) auto auto";
-  return `minmax(0,1.5fr) repeat(${n - 1}, minmax(0,1fr))`;
+  // A table: the first column as wide as its longest name ("Mon Dec 14" on one line), the figures sharing the rest.
+  return `max-content repeat(${n - 1}, minmax(0,1fr))`;
 }
 
 /** One face as the tab draws it. The share image draws the same strings. */
@@ -46,7 +47,7 @@ export function FaceBody({ face, small = false }: { face: Face; small?: boolean 
       key={key}
       data-odds={c.odds ? "1" : undefined}
       style={len < n && i === len - 1 ? { gridColumn: `span ${n - i} / span ${n - i}` } : undefined}
-      className={`min-w-0 break-words ${len === 1 ? "text-foreground/90" : i === 0 ? "text-muted-foreground" : `text-right font-mono tabular-nums ${c.tone ? "" : "text-foreground"}`} ${c.tone ? TONE[c.tone] : ""}`}
+      className={`min-w-0 ${n > 3 && i === 0 ? "whitespace-nowrap" : "break-words"} ${len === 1 ? "text-foreground/90" : i === 0 ? "text-muted-foreground" : `text-right font-mono tabular-nums ${c.tone ? "" : "text-foreground"}`} ${c.tone ? TONE[c.tone] : ""}`}
     >{c.t}</span>
   );
   return (
@@ -63,7 +64,7 @@ export function FaceBody({ face, small = false }: { face: Face; small?: boolean 
       {face.notRead && <p className="text-[13px] text-amber-300" data-testid="week-face-not-read">{face.notRead}</p>}
       {face.spark && face.spark.length > 1 && <Spark values={face.spark} />}
       {(face.rows.length > 0 || face.head) && (
-        <div className={`grid items-baseline gap-x-2 gap-y-1 ${small ? "text-[12px]" : "text-[13px]"} leading-snug`} style={{ gridTemplateColumns: colsOf(n) }} data-testid="week-face-rows">
+        <div className={`grid items-baseline gap-x-2 gap-y-1 ${small || n > 3 ? "text-[12px]" : "text-[13px]"} leading-snug`} style={{ gridTemplateColumns: colsOf(n) }} data-testid="week-face-rows">
           {face.head?.map((h, i) => <span key={`h${i}`} className={`min-w-0 text-[11px] uppercase tracking-wide text-muted-foreground ${i === 0 ? "" : "text-right"}`}>{h}</span>)}
           {face.rows.map((r, ri) => r.map((c, ci) => cell(c, ci, r.length, `${ri}:${ci}`)))}
         </div>

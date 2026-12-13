@@ -2,23 +2,34 @@
 // paste into a chat. The content is shared/weekBoard.ts weekImageSpec (the same faces the week cards draw); the drawing
 // and the hand-over are client/src/lib/weekBoardImage.ts. The board is read at the click when the page does not hold a
 // fresh copy, so the button works from any Models view. A short line says what happened.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image as ImageIcon, X } from "lucide-react";
 import { weekImageSpec } from "@shared/weekBoard";
 import { SHARE_SAID, shareWeekBoard, type ShareOutcome } from "@/lib/weekBoardImage";
 import { fetchWeekBoard } from "./weekBoardData";
+import { useIsDemo } from "@/lib/useEdition";
 
 export default function WeekImageButton() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<ShareOutcome | null>(null);
   const [shown, setShown] = useState<string | null>(null);
+  // The demo keeps the canvas for the layout scan to read back; elsewhere it is emptied once the PNG is made.
+  const demo = useIsDemo();
+  // The press-and-hold picture's object URL is given back when it is closed, replaced, or the button leaves the page.
+  const shownRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = shownRef.current;
+    if (prev && prev !== shown) URL.revokeObjectURL(prev);
+    shownRef.current = shown;
+  }, [shown]);
+  useEffect(() => () => { if (shownRef.current) URL.revokeObjectURL(shownRef.current); }, []);
   useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(t); }, [said]);
   const run = async () => {
     if (busy) return;
     setBusy(true); setSaid(null);
-    const out = await shareWeekBoard(fetchWeekBoard(qc).then(weekImageSpec), setShown).catch((): ShareOutcome => "failed");
+    const out = await shareWeekBoard(fetchWeekBoard(qc).then(weekImageSpec), setShown, { keepCanvas: demo }).catch((): ShareOutcome => "failed");
     setSaid(out); setBusy(false);
   };
   return (
@@ -35,7 +46,7 @@ export default function WeekImageButton() {
       {shown && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-4" data-testid="models-week-image-shown" data-no-swipe="">
           <img src={shown} alt="The week board image" className="max-h-[80vh] max-w-full rounded-md" />
-          <button type="button" onClick={() => { URL.revokeObjectURL(shown); setShown(null); }} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border/60 px-3 text-[13px] text-foreground">
+          <button type="button" onClick={() => setShown(null)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border/60 px-3 text-[13px] text-foreground">
             <X className="h-4 w-4" aria-hidden="true" /> Close
           </button>
         </div>

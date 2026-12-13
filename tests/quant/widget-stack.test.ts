@@ -152,8 +152,21 @@ test("effective layout: no save is the defaults; a save keeps its order, drops u
   assert.deepEqual(effectiveLayout(undefined, OUT), { order: OUT, hidden: [], collapsed: [] });
   const saved = { order: ["outlook-chart", "gone-key", "outlook-header"], hidden: ["outlook-windows", "other-gone"], collapsed: ["outlook-header", "outlook-windows", "gone-key"] };
   assert.deepEqual(effectiveLayout(saved, OUT), {
-    order: ["outlook-chart", "outlook-header", "outlook-levels", "outlook-expiries"], hidden: ["outlook-windows"], collapsed: ["outlook-header"],
+    order: ["outlook-chart", "outlook-levels", "outlook-expiries", "outlook-header"], hidden: ["outlook-windows"], collapsed: ["outlook-header"],
   });
+  // A default the save does not know goes where the defaults put it: after the nearest default before it that the save
+  // shows, else before the nearest one after it, else at the end. Never to the bottom past cards it belongs beside.
+  const D = ["a", "b", "c", "d", "e"], k = () => true;
+  assert.deepEqual(effectiveLayout({ order: ["a", "e"], hidden: [] }, D, k).order, ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(effectiveLayout({ order: ["e", "a"], hidden: [] }, D, k).order, ["e", "a", "b", "c", "d"]);
+  assert.deepEqual(effectiveLayout({ order: ["d"], hidden: ["b"] }, D, k).order, ["a", "c", "d", "e"]);
+  assert.deepEqual(effectiveLayout({ order: [], hidden: ["a"] }, D, k).order, ["b", "c", "d", "e"]);
+  assert.deepEqual(effectiveLayout({ order: ["x", "c"], hidden: [] }, ["c", "y"], k).order, ["x", "c", "y"]);
+  // The Models tab: a layout saved before the week board gets the week cards after the model view, not at the bottom.
+  const before = ["models-opening", "models-lead", "models-view", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+  const now = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-days", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+  assert.deepEqual(effectiveLayout({ order: before, hidden: [], collapsed: [] }, now).order,
+    ["models-opening", "models-lead", "models-view", "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-days", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"]);
   // A save from before the collapsed set.
   assert.deepEqual(effectiveLayout({ order: ["canary"], hidden: [] } as any, ["canary"]).collapsed, []);
   // Not a layout at all: the defaults.

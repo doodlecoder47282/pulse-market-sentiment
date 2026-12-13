@@ -6,17 +6,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { addDays, etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { buildHorizonDates } from "../../server/horizonDates";
 import { CARD_WORD_BUDGET } from "../../shared/aiContext";
 import { BANNED_WORDS_RE } from "../../shared/gamePlanRules";
 import { buildGamePlan, centralBand } from "../../shared/gamePlan";
 import { fixtureInputs, gamePlanFixture, GAME_PLAN_FIXTURE_STATES } from "../../shared/gamePlanFixture";
 import { dayTable, timingWeeks, type DayBar } from "../../shared/dowTiming";
 import {
-  IMAGE_DISCLAIMER, IMAGE_MARK, WEEK_BOARD_GAPS, eventName, eventTime, houseLevelName, WEEK_CARDS, WEEK_FACE_WORDS, WEEK_IMAGE, WEEK_SIDE_CARDS, buildWeekBoard, cdfAt, dayMoves, faceStrings, faceWords, houseWords, imageTexts,
+  IMAGE_DISCLAIMER, IMAGE_MARK, WEEK_BOARD_GAPS, cleanWhy, readWhenYear, staleWeekWhy, eventName, eventTime, houseLevelName, WEEK_CARDS, WEEK_FACE_WORDS, WEEK_IMAGE, WEEK_SIDE_CARDS, buildWeekBoard, cdfAt, dayMoves, faceStrings, faceWords, houseWords, imageTexts,
   levelOdds, niceStep, notRead, weekAi, weekBannedWord, weekBoardStrings, weekDetails, weekFaces, weekImageSpec, weekTitle, type WeekBoardInputs,
 } from "../../shared/weekBoard";
-import { gatherWeekInputs, getWeekBoard, type WeekBoardDeps } from "../../server/weekBoard";
+import { gatherWeekInputs, getWeekBoard, heatChainWindow, heatsFromOneChain, type WeekBoardDeps } from "../../server/weekBoard";
 import { PANELS, STACK_KEYS } from "../../shared/workspacePanels";
 
 const MON_1030 = etWallToEpochMs("2026-12-14", 10 * 60 + 30);
@@ -297,9 +298,9 @@ test("the gatherer: each part fails on its own and says why; a Heatseeker map of
   const deps: WeekBoardDeps = {
     sample: false,
     plan: async () => fx.plan,
-    models: async () => ({ data: { horizons: { weekly: { vol: { termRatio: 1.1 }, audit: { scenarioProbSource: "risk-neutral-implied", impliedCdfGrid: fx.cdf } } } }, reason: null }),
+    models: async () => ({ data: { horizons: { weekly: { targetIso: "2026-12-18", vol: { termRatio: 1.1 }, audit: { scenarioProbSource: "risk-neutral-implied", impliedCdfGrid: fx.cdf } } } }, reason: null }),
     fractal: async () => ({ daily: { state: "ok", asOfMs: 1, value: fx.daily.value }, terms: { state: "unavailable", reason: "Schwab $SPX chain unavailable" } }),
-    heat: async (iso) => (iso === "2026-12-15" ? { data: null, reason: "answered 502" } : iso === "2026-12-16" ? { data: { expiry: "2026-12-18", totals: { callWall: 1, putWall: 1 } }, reason: null } : { data: { expiry: iso, chainAsOfMs: 5, totals: { callWall: 7200, putWall: 7000, gexSignAtSpot: -1 } }, reason: null }),
+    heats: async (sessions) => sessions.map((iso) => (iso === "2026-12-15" ? { iso, data: null, reason: "the Schwab option chain was not read" } : iso === "2026-12-16" ? { iso, data: { expiry: "2026-12-18", totals: { callWall: 1, putWall: 1 } }, reason: null } : { iso, data: { expiry: iso, chainAsOfMs: 5, totals: { callWall: 7200, putWall: 7000, gexSignAtSpot: -1 } }, reason: null })),
     audit: async () => ({ data: { chainAsOfMs: 9, audit: { expiries: [{ expiry: "2026-12-14", maxPain: 7080, oi: 10 }, { expiry: "2026-12-18", maxPain: 7350, oi: 0 }] } }, reason: null }),
     timing: async () => { throw new Error("Schwab answered 429"); },
     econ: async () => ({ data: null, reason: "timed out" }),
@@ -315,7 +316,9 @@ test("the gatherer: each part fails on its own and says why; a Heatseeker map of
   assert.equal(i.expiries[0].maxPain.value, 7080);
   assert.equal(i.expiries[4].maxPain.value, null, "an expiry with no open interest has no max pain");
   assert.equal(i.timing.table, null);
-  assert.match(i.timing.reason!, /429/);
+  // A thrown error's own text never reaches a card: a fixed plain reason is said (the text is logged).
+  assert.equal(i.timing.reason, "Schwab's daily $SPX history was not read");
+  assert.ok(!JSON.stringify(i).includes("429"));
   assert.equal(i.events.state, "not_read");
   assert.equal(i.stacks.state, "not_read");
   const b = await getWeekBoard(MON_1030, deps);
@@ -379,11 +382,236 @@ test("the Models tab places the week board: after the model view in the defaults
   assert.ok(panel.includes("lead={<WeekImageButton />}"));
   const img = readFileSync(new URL("../../client/src/lib/weekBoardImage.ts", import.meta.url), "utf8");
   assert.ok(img.includes('navigator.clipboard.write([new Item({ "image/png": blob })])'), "the image clipboard first");
-  assert.ok(img.includes("nav.share({ files: [file] })"), "then the share sheet");
-  assert.ok(img.indexOf("navigator.clipboard.write") < img.indexOf("nav.share(") && img.indexOf("nav.share(") < img.indexOf("download(png, img.file)"), "clipboard, share sheet, download, in that order");
+  assert.ok(img.includes("nav.share({ files: [f] })"), "then the share sheet");
+  assert.ok(img.indexOf("navigator.clipboard.write") < img.indexOf("nav.share(") && img.indexOf("nav.share(") < img.indexOf("download(png, file)"), "clipboard, share sheet, download, in that order");
   assert.ok(!/html2canvas|dom-to-image|html-to-image/.test(img), "drawn on a canvas, no capture library");
   for (const s of ['copied: "Image copied"', 'shared: "Image ready to share"', 'saved: "Image saved"']) assert.ok(img.includes(s), s);
   // No :has() selector is added (a parallel branch is rewriting them).
   for (const f of ["client/src/components/models/WeekBoardCards.tsx", "client/src/components/models/WeekImageButton.tsx"]) assert.ok(!/:has\(|has-\[/.test(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")), f);
   assert.ok(!/:has\(|has-\[/.test(panel.slice(panel.indexOf("function WeekFrame"), panel.indexOf("const FRAMES"))));
+});
+
+// ── Review of #376 ──────────────────────────────────────────────────────────
+
+/** The gatherer's parts for one instant: the plan's own window, and the Week view's last date as the server labels it. */
+function depsAt(nowMs: number, over: Partial<WeekBoardDeps> = {}): WeekBoardDeps {
+  const gi = fixtureInputs("weekly", nowMs);
+  const plan = buildGamePlan(gi);
+  const target = buildHorizonDates("weekly", nowMs).targetIso;
+  const mon = plan.window.key.replace(/^weekly:/, "");
+  const days = [0, 1, 2, 3, 4].map((d) => addDays(mon, d));
+  return {
+    sample: false,
+    plan: async () => plan,
+    models: async () => ({ data: { horizons: { weekly: { targetIso: target, vol: { termRatio: 1.1 }, audit: { scenarioProbSource: "risk-neutral-implied", impliedCdfGrid: { expiry: target, points: gi.model!.cdf!.points } } } } }, reason: null }),
+    fractal: async () => ({ daily: { state: "ok", asOfMs: 1, value: bars("2026-12-18") }, terms: { state: "ok", asOfMs: 1, value: days.map((expiry, k) => ({ expiry, oneSigma: 50 * Math.sqrt(k + 1) })) } }),
+    heats: async (sessions) => sessions.map((iso) => ({ iso, data: { expiry: iso, chainAsOfMs: 5, totals: { callWall: 7200, putWall: 7000, gexSignAtSpot: -1 } }, reason: null })),
+    audit: async () => ({ data: { chainAsOfMs: 9, audit: { expiries: days.map((expiry) => ({ expiry, maxPain: 7080, oi: 10 })) } }, reason: null }),
+    timing: async () => ({ result: null, reason: null, sample: false, table: dayTable(timingWeeks(bars("2026-12-11"), null), nowMs) }),
+    econ: async () => ({ data: { asOf: 1, days: [] }, reason: null }),
+    stacks: async () => ({ asOf: 1, tfs: { "1h": { alignment: "bull", ema13: 7060 }, "15m": { alignment: "bear", ema13: 7070 } } }),
+    vix: async () => ({ bars: bars("2026-12-18").slice(-40).map((b, k) => ({ date: b.date, close: 18 + (k % 5) })), reason: null, asOfMs: 1 }),
+    ...over,
+  };
+}
+
+test("from Friday's close to midnight, and around a holiday Friday, the board is titled for next week and the ended week's model is not shown", async () => {
+  const cases: Array<[string, number, string, string | null]> = [
+    ["Friday 4:30 PM ET", etWallToEpochMs("2026-12-18", 16 * 60 + 30), "2026-12-21", "2026-12-18"],
+    ["Friday 10:00 PM ET", etWallToEpochMs("2026-12-18", 22 * 60), "2026-12-21", "2026-12-18"],
+    ["Saturday 1:00 AM ET", etWallToEpochMs("2026-12-19", 60), "2026-12-21", null],
+    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-03"],
+    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-03"],
+    ["Monday 10:30 AM ET", MON_1030, "2026-12-14", null],
+    ["Friday 3:00 PM ET", etWallToEpochMs("2026-12-18", 15 * 60), "2026-12-14", null],
+  ];
+  for (const [name, now, monday, stale] of cases) {
+    const i = await gatherWeekInputs(now, depsAt(now));
+    assert.equal(i.plan.window.key, `weekly:${monday}`, `${name}: the titled week`);
+    assert.equal(i.staleWeek ?? null, stale, `${name}: the week the model prices`);
+    const b = buildWeekBoard(i);
+    assert.equal(b.mondayIso, monday, name);
+    const f = weekFaces(b), spec = weekImageSpec(b);
+    if (!stale) {
+      assert.equal(b.modelWhy, null, name);
+      assert.ok(i.cdf, `${name}: the grid is this week's`);
+      assert.ok(b.levels.rows.length >= 3 && b.range.bands.length === 3 && spec.ladders.length === 2, name);
+      continue;
+    }
+    const why = `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 3, 2026"}`;
+    assert.equal(staleWeekWhy(stale), why);
+    assert.equal(b.modelWhy, why, name);
+    assert.equal(i.cdf, null, `${name}: the ended week's grid is not passed on`);
+    // Cards: levels and range say so in full, with the date and its year, and show no level, range or percentage.
+    for (const c of [f.levels, f.range]) {
+      assert.equal(c.notRead, `Not read: ${why}`, `${name}: ${c.id}`);
+      assert.equal(c.rows.length, 0, `${name}: ${c.id}`);
+      assert.equal(c.odds, null);
+      assert.ok(!faceStrings(c).some((s) => /%|7,195|6,883|7,023/.test(s)), `${name}: ${c.id} shows nothing of the ended week`);
+      assert.ok(faceWords(c) <= WEEK_FACE_WORDS);
+    }
+    assert.deepEqual(b.levels.rows, []);
+    assert.deepEqual(b.range.bands, []);
+    assert.equal(b.range.pricedMove, null);
+    // The image: the plan rows, the ladders and the chart's ceiling, floor and hold line are left out and it says why.
+    assert.equal(spec.plan.notRead, `Not read: ${why}`, name);
+    assert.deepEqual(spec.plan.rows, []);
+    assert.deepEqual(spec.ladders, []);
+    assert.ok(!spec.chart!.levels.some((l) => /^(Ceiling|Floor|Hold line)$/.test(l.name)), `${name}: no plan level on the chart`);
+    assert.ok(imageTexts(spec).filter((t) => t === `Not read: ${why}`).length >= 3, `${name}: said on the image`);
+    assert.ok(!imageTexts(spec).some((t) => /^Levels (above|below)/.test(t)));
+    // What is the titled week's own still shows: its expiries' walls, its days' priced ranges, the weekday count.
+    assert.equal(b.expiries.rows.filter((r) => r.status === "ahead" && r.callWall === 7200).length, b.expiries.rows.filter((r) => r.status === "ahead").length, name);
+    assert.ok(b.days.some((d) => d.priced), `${name}: the days ahead are priced from their own expiries`);
+    assert.match(weekDetails(b)["models-week-levels"].join(" "), new RegExp(`Not read: ${why}\\. The board is titled for the week ahead`));
+    assert.equal(weekAi(b)["models-week-levels"].figures.length, 0);
+    assert.equal(weekBannedWord(b), null, name);
+  }
+  // A grid for an expiry outside the titled week (the model itself in the week) gives no odds, with the date in full.
+  const j = await gatherWeekInputs(MON_1030, depsAt(MON_1030, { models: async () => ({ data: { horizons: { weekly: { targetIso: "2026-12-18", audit: { scenarioProbSource: "risk-neutral-implied", impliedCdfGrid: { expiry: "2026-12-31", points: fixtureInputs("weekly", MON_1030).model!.cdf!.points } } } } }, reason: null }) }));
+  assert.equal(j.staleWeek, null);
+  assert.equal(j.cdf, null);
+  assert.equal(j.oddsWhy, "the Week view's odds are for the close on Dec 31, 2026, outside this week");
+  const src = readFileSync(new URL("../../server/weekBoard.ts", import.meta.url), "utf8");
+  assert.ok(src.includes("const staleWeek = h && target && !inWeek(target) ? target : null;"));
+});
+
+test("the weekday count leaves out a week still in progress, so n weeks are complete weeks", () => {
+  const wed = bars("2026-12-16");
+  const weeks = timingWeeks(wed, null);
+  assert.equal(weeks[weeks.length - 1].monday, "2026-12-14", "the bars hold three days of the current week");
+  const wedEve = etWallToEpochMs("2026-12-16", 18 * 60);
+  const t = dayTable(weeks, wedEve);
+  assert.equal(t.lastWeek, "2026-12-07");
+  assert.equal(t.weeks, weeks.length - 1);
+  assert.equal(t.highCount.slice(1).reduce((s, x) => s + x, 0), t.weeks);
+  assert.equal(dayTable(weeks).lastWeek, "2026-12-14", "with no clock given, every week passed in is counted");
+  // The week counts once its last session has closed: Friday 3:59 PM no, 4:00 PM yes.
+  const fri = timingWeeks(bars("2026-12-18"), null);
+  assert.equal(dayTable(fri, etWallToEpochMs("2026-12-18", 16 * 60 - 1)).lastWeek, "2026-12-07");
+  assert.equal(dayTable(fri, etWallToEpochMs("2026-12-18", 16 * 60)).lastWeek, "2026-12-14");
+  // A week that ends on a holiday Friday is complete at Thursday's close (Good Friday, April 3, 2026).
+  const gf = timingWeeks(bars("2026-04-02"), null);
+  assert.equal(gf[gf.length - 1].monday, "2026-03-30");
+  assert.equal(dayTable(gf, etWallToEpochMs("2026-04-02", 15 * 60)).lastWeek, "2026-03-23");
+  assert.equal(dayTable(gf, etWallToEpochMs("2026-04-02", 16 * 60 + 5)).lastWeek, "2026-03-30");
+  assert.ok(readFileSync(new URL("../../server/dowTiming.ts", import.meta.url), "utf8").includes("table: dayTable(weeks, nowMs)"));
+  const d = weekDetails(buildWeekBoard(inputs()))["models-week-dayodds"].join(" ");
+  assert.match(d, /complete weeks \(a week still in progress is left out;/);
+  assert.match(d, /Each share is rounded to a whole percent, so a row may not sum to 100\./);
+  assert.match(d, /When two days tie for the week's high or low, the earlier day is counted\./);
+});
+
+test("one chain read serves every expiry of the week: the reader is asked once, with the Heatseeker route's own window", async () => {
+  const asked: number[] = [];
+  const built: Array<[unknown, number, string]> = [];
+  const chain = { underlying: { last: 7066 }, asOfMs: 123, callExpDateMap: {}, putExpDateMap: {} };
+  const out = await heatsFromOneChain(WEEK, MON_1030, async (dte) => { asked.push(dte); return chain; }, (c, spot, expiry) => { built.push([c, spot, expiry]); return { expiry, totals: { callWall: 1 } }; });
+  assert.equal(asked.length, 1, "one chain request for five expiries");
+  assert.equal(asked[0], heatChainWindow("2026-12-18", MON_1030));
+  assert.ok(asked[0] >= 10 && asked[0] <= 12, `the days to Friday plus seven (${asked[0]})`);
+  assert.deepEqual(built.map((x) => x[2]), WEEK);
+  assert.ok(built.every((x) => x[0] === chain && x[1] === 7066));
+  assert.deepEqual(out.map((x) => [x.iso, x.data.expiry, x.data.chainAsOfMs, x.reason]), WEEK.map((iso) => [iso, iso, 123, null]));
+  // No expiry left: no request at all.
+  let n = 0;
+  assert.deepEqual(await heatsFromOneChain([], MON_1030, async () => { n++; return chain; }, () => ({})), []);
+  assert.equal(n, 0);
+  // A refused or failed read: every expiry not read with a fixed plain reason; the error's own text is not passed on.
+  const refused = await heatsFromOneChain(WEEK, MON_1030, async () => ({ error: "schwab_unavailable", reason: "socket hang up ECONNRESET" }), () => ({}));
+  assert.ok(refused.every((x) => x.data == null && x.reason === "the Schwab option chain was not read"));
+  const thrown = await heatsFromOneChain(WEEK, MON_1030, async () => { throw new Error("TypeError: took too long, will retry"); }, () => ({}));
+  assert.ok(thrown.every((x) => x.data == null && x.reason === "the Schwab option chain was not read"));
+  const noSpot = await heatsFromOneChain(WEEK, MON_1030, async () => ({ underlying: {}, callExpDateMap: {} }), () => ({}));
+  assert.ok(noSpot.every((x) => x.reason === "the option chain holds no price"));
+  // The same window the route uses, so the Week Game plan's read of Friday's expiry is this one.
+  const routes = readFileSync(new URL("../../server/routes.ts", import.meta.url), "utf8");
+  assert.ok(routes.includes("chainDteWindow = Math.max(2, Math.min(days + 7, 180));"));
+  const srv = readFileSync(new URL("../../server/weekBoard.ts", import.meta.url), "utf8");
+  assert.ok(srv.includes("return Math.max(2, Math.min(days + 7, 180));"));
+  assert.ok(!srv.includes("/api/heatseeker?"), "the route is no longer asked once per expiry");
+  assert.equal(srv.split("getOptionChain(SYMBOL, dte)").length - 1, 1);
+});
+
+test("a reason reaches a card in the house's words; a thrown error's text never does", async () => {
+  assert.equal(cleanWhy("Schwab took too long and will retry"), "Schwab too long and retry");
+  assert.equal(cleanWhy("  "), "no reason given");
+  assert.equal(cleanWhy(null, "not read"), "not read");
+  const dirty = "the feed sold out, bought time, took a biased, targeted path and will buy more";
+  const b = buildWeekBoard(inputs(MON_1030, {
+    vix: notRead([], dirty), daily: notRead([], dirty), terms: notRead([], dirty), stacks: notRead({ h1: null, m15: null }, dirty), events: notRead([], dirty),
+    cdf: null, oddsWhy: dirty, timing: { table: null, reason: dirty, passFace: null, detail: dirty },
+    expiries: WEEK.map((iso) => ({ iso, heat: { state: "not_read", reason: dirty, callWall: null, putWall: null, sign: null, readAtMs: null }, maxPain: { value: null, reason: dirty } })),
+  }));
+  assert.equal(weekBannedWord(b), null, JSON.stringify(weekBannedWord(b)));
+  assert.equal(weekBannedWord(buildWeekBoard({ ...inputs(), plan: { ...gamePlanFixture("weekly", "not_read"), notReadWhy: dirty } })), null);
+  // The gatherer: every part throws an error with its own words; none of them is passed on.
+  const boom = async (): Promise<never> => { throw new Error("ECONNRESET: took 9000 ms, will retry at /internal/secret-path"); };
+  const base = depsAt(MON_1030);
+  const i = await gatherWeekInputs(MON_1030, { ...base, models: boom, fractal: boom, heats: boom, audit: boom, timing: boom, econ: boom, stacks: boom, vix: boom });
+  const all = JSON.stringify({ ...i, plan: null });
+  assert.ok(!/ECONNRESET|9000|secret-path|retry/.test(all), all.slice(0, 300));
+  assert.equal(i.vix.reason, "Schwab's daily $VIX bars were not read");
+  assert.equal(i.events.reason, "the calendar was not read");
+  assert.equal(i.daily.reason, "Schwab's daily $SPX bars were not read");
+  assert.ok(i.expiries.every((e) => e.heat.reason === "Heatseeker's map was not read" && e.maxPain.reason === "Outlook's read failed"));
+  assert.equal(weekBannedWord(buildWeekBoard(i)), null);
+  const srv = readFileSync(new URL("../../server/weekBoard.ts", import.meta.url), "utf8");
+  assert.ok(!/reason: String\(|e\?\.message \?\? e\)\.slice\(0, 160\)/.test(srv.replace(/console\.warn\([^\n]*\n?/g, "")), "no raw error text in a reason");
+});
+
+test("dates carry the year: a read from another day, the chart's wall tags, the cards' own sub-lines", () => {
+  const fri = etWallToEpochMs("2026-12-11", 16 * 60);
+  assert.equal(readWhenYear(fri, etWallToEpochMs("2026-12-13", 89)), "read Dec 11, 2026, 4:00 PM ET");
+  assert.equal(readWhenYear(MON_1030 - 4 * 60_000, MON_1030), "read 10:26 AM ET");
+  assert.equal(readWhenYear(null, MON_1030), "read time not stated");
+  const closed = buildWeekBoard({ ...inputs(etWallToEpochMs("2026-12-13", 89)), plan: gamePlanFixture("weekly", "last_session") });
+  const f = weekFaces(closed);
+  assert.match(f.trend.sub!, /^SPX 7,066, read Dec 11, 2026, 4:15 PM ET$/);
+  assert.equal(f.expiries.sub, "Dec 14–18, 2026");
+  assert.equal(f.days.sub, "Dec 14–18, 2026");
+  assert.match(f.levels.sub!, /Dec 18, 2026$/);
+  assert.match(f.range.sub!, /Dec 18, 2026$/);
+  assert.match(f.vix.sub!, /, 2026$/);
+  assert.match(f.dayodds.sub!, /, \d{4} to [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  const spec = weekImageSpec(closed);
+  const tags = spec.chartText.levels.filter((t) => /wall|Max pain/.test(t));
+  assert.ok(tags.length >= 2, tags.join(" | "));
+  for (const t of tags) assert.match(t, /^(Call wall|Put wall|Max pain) Dec 18, 2026 [\d,]+$/, t);
+  // Every date written with a month name in any string of the board carries a year, or sits in a line that does.
+  for (const s of weekBoardStrings(closed)) {
+    if (!/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/.test(s)) continue;
+    if (/^(Mon|Tue|Wed|Thu|Fri) [A-Z][a-z]{2} \d{1,2}$/.test(s) || /^[A-Z][a-z]{2} \d{1,2}$/.test(s)) continue; // a table row or an axis tick under a dated sub-line or title
+    assert.match(s, /\b20\d{2}\b/, s);
+  }
+});
+
+test("the image is made safely: the poster face waited on briefly, the canvas given back, one retry at 1x, no stray rejection", () => {
+  const img = readFileSync(new URL("../../client/src/lib/weekBoardImage.ts", import.meta.url), "utf8");
+  assert.ok(img.includes(`fonts.load('44px "Anton"')`) && img.includes("Promise.race([loaded, new Promise<boolean>((res) => setTimeout(() => res(false), waitMs))])"), "a bounded wait for Anton");
+  assert.ok(img.includes("export const FONT_WAIT_MS = 1500;"));
+  assert.ok(img.includes("await posterFontReady();") && img.indexOf("await posterFontReady();") < img.indexOf("const r = await renderWeekBoard(s);"), "before the drawing");
+  assert.ok(img.includes('if (!ctx) throw new Error("no canvas context");'), "a missing context is an error to retry, not a crash");
+  assert.ok(img.includes("for (const scale of s.scale > 1 ? [s.scale, 1] : [1])"), "once more at 1x");
+  assert.ok(img.includes("canvas: opts.keepCanvas ? r.img.canvas : null") && img.includes("if (!opts.keepCanvas) releaseCanvas(r.img.canvas);"), "the canvas is kept only for the demo's scan");
+  assert.ok(img.includes("canvas.width = 0; canvas.height = 0;"));
+  assert.ok(img.includes("blob.catch(() => {});"), "a failed render is never an unhandled rejection");
+  assert.ok(img.includes("try { const r = await rendered; file = r.img.file; png = r.blob; } catch { return done(\"failed\"); }"));
+  const btn = readFileSync(new URL("../../client/src/components/models/WeekImageButton.tsx", import.meta.url), "utf8");
+  assert.ok(btn.includes("useEffect(() => () => { if (shownRef.current) URL.revokeObjectURL(shownRef.current); }, []);"), "the press-and-hold picture's URL is given back on unmount");
+  assert.ok(btn.includes("{ keepCanvas: demo }"));
+});
+
+test("the week frame: the side column ends with the model's top block, the table's first column stays on one line", () => {
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.ok(panel.includes('data-testid="models-week-top"') && panel.includes('data-testid="models-week-rest"'));
+  assert.ok(panel.indexOf('data-testid="models-week-top"') < panel.indexOf("{slots.aside}") && panel.indexOf("{slots.aside}") < panel.indexOf('data-testid="models-week-rest"'), "the lower sections come after the two columns");
+  assert.ok(panel.includes("<WeekSlots.Provider value={inside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node) } : null}>"));
+  assert.ok(panel.includes('const inside = week && !!view && !layout.collapsed.includes("models-view");'));
+  const at = panel.indexOf('data-testid="models-week-rest"');
+  const rest = panel.slice(at, panel.indexOf("      ) : (", at));
+  assert.ok(rest.includes("{chartRest}") && rest.includes("<RightRail horizon={horizon} />"));
+  const cards = readFileSync(new URL("../../client/src/components/models/WeekBoardCards.tsx", import.meta.url), "utf8");
+  assert.ok(cards.includes("return `max-content repeat(${n - 1}, minmax(0,1fr))`;"));
+  assert.ok(cards.includes('n > 3 && i === 0 ? "whitespace-nowrap" : "break-words"'));
 });

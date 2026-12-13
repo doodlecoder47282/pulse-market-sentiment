@@ -24,13 +24,13 @@
 // all (tests/quant/week-board.test.ts): at most 40 words a face, no banned word, every counted rate with its n.
 
 import { BANNED_WORDS_RE, TOUCH_AWAY_PTS } from "./gamePlanRules";
-import { centralBand, dealerFace, px, readWhen, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z } from "./modelFractal";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { DAY_SHORT, weekdayOf, type DayTable } from "./dowTiming";
-import { addDays, holidayName, isTradingDay, sessionCloseMs } from "./exchangeCalendar";
+import { addDays, etDate, holidayName, isTradingDay, sessionCloseMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
-import { etFullLabel } from "./etTime";
+import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
 
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
@@ -91,6 +91,20 @@ export function houseWords(s: string): string {
   return s.split(/\s+/).filter((w) => !BANNED_WORDS_RE.test(w)).join(" ").trim();
 }
 
+/** A reason as a card may say it: one line, the house's words only, never empty. */
+export function cleanWhy(w: string | null | undefined, fallback = "no reason given"): string {
+  return houseWords(String(w ?? "").replace(/\s+/g, " ").trim()).slice(0, 200) || fallback;
+}
+
+/** "read 1:29 AM ET" for a read today; "read Dec 11, 2026, 4:00 PM ET" for one from another day (the year always). */
+export function readWhenYear(ms: number | null, nowMs: number): string {
+  if (ms == null || !fin(ms)) return "read time not stated";
+  return etDate(ms) === etDate(nowMs) ? `read ${etTimeLabel(ms)}` : `read ${fullDate(etDate(ms))}, ${etTimeLabel(ms)}`;
+}
+
+/** Why the week's levels are not read while the Week view still prices another week (Friday after the close, a holiday Friday). */
+export const staleWeekWhy = (endedIso: string) => `the Week view still prices the week that ended ${fullDate(endedIso)}`;
+
 /** A level's name in the house's words: the chart's "Downside target" reads "Downside level". */
 export function houseLevelName(s: string): string {
   return houseWords(s.replace(/\btargets?\b/gi, "level")) || "Level";
@@ -126,6 +140,12 @@ export interface WeekBoardInputs {
   sample: boolean;
   /** The Week view's Game plan (server/gamePlan.ts). */
   plan: GamePlan;
+  /**
+   * The last date the Week view prices (its targetIso), when that date is outside the titled week: from Friday's close
+   * to midnight, and on a holiday Friday, the plan's window is next week while /api/models still prices the week that
+   * ended. The plan's levels, ladders, priced move and the odds grid are then another week's and are not shown.
+   */
+  staleWeek?: string | null;
   /** The Week view's CDF grid, only when its odds are option-priced. */
   cdf: { expiry: string | null; points: CdfPoint[] } | null;
   oddsWhy: string | null;
@@ -181,6 +201,8 @@ export interface WeekBoard {
   windowLabel: string;
   spot: number | null;
   plan: GamePlan;
+  /** Set when the plan's levels are another week's (staleWeekWhy): levels, ranges, the plan rows and the ladders are not read. */
+  modelWhy: string | null;
   chart: WeekChart | null;
   vix: { state: "ok" | "not_read"; why: string | null; closes: Array<{ date: string; close: number }>; last: number | null; change: number | null; lo: number | null; hi: number | null; term: number | null };
   trend: { rows: TrendRow[] };
@@ -231,6 +253,7 @@ const STACK_STATE: Record<StackIn["alignment"], TrendRow["state"]> = { bull: "up
 /** The board from its inputs. Pure. */
 export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
   const p = i.plan;
+  const modelWhy = i.staleWeek ? staleWeekWhy(i.staleWeek) : null;
   const mondayIso = p.window.key.replace(/^weekly:/, "");
   const cal = [0, 1, 2, 3, 4].map((d) => addDays(mondayIso, d));
   const sessions = cal.filter(isTradingDay);
@@ -243,43 +266,45 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
   const vc = i.vix.state === "ok" ? i.vix.value.filter((x) => fin(x.close) && x.close > 0).slice().sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-VIX_SESSIONS) : [];
   const vix: WeekBoard["vix"] = vc.length >= 2
     ? { state: "ok", why: null, closes: vc, last: vc[vc.length - 1].close, change: vc[vc.length - 1].close - vc[vc.length - 2].close, lo: Math.min(...vc.map((x) => x.close)), hi: Math.max(...vc.map((x) => x.close)), term: fin(i.vixTerm) ? i.vixTerm : null }
-    : { state: "not_read", why: i.vix.reason ?? "Schwab returned too few daily VIX closes", closes: [], last: null, change: null, lo: null, hi: null, term: fin(i.vixTerm) ? i.vixTerm : null };
+    : { state: "not_read", why: cleanWhy(i.vix.reason, "Schwab returned too few daily VIX closes"), closes: [], last: null, change: null, lo: null, hi: null, term: fin(i.vixTerm) ? i.vixTerm : null };
 
   // Trend by timeframe.
   const same = fin(spot) ? Math.max(1, TOUCH_AWAY_PTS / 10) : 1;
   const pivotRow = (tf: "Week" | "Day", per: "week" | "day"): TrendRow => {
     const pv = bars.length ? periodPivots(per, bars, nextSession) : { pivots: null, reason: i.daily.reason ?? "the daily bars were not read" };
-    if (!pv.pivots || !fin(spot)) return { tf, state: "not_read", line: null, lineName: "pivot", why: !fin(spot) ? "no price read" : pv.reason ?? "no pivot" };
+    if (!pv.pivots || !fin(spot)) return { tf, state: "not_read", line: null, lineName: "pivot", why: !fin(spot) ? "no price read" : cleanWhy(pv.reason, "no pivot") };
     const d = spot - pv.pivots.p;
     return { tf, state: Math.abs(d) <= same ? "at" : d > 0 ? "above" : "below", line: pv.pivots.p, lineName: "pivot", why: null };
   };
   const stackRow = (tf: "60 min" | "15 min", s: StackIn | null): TrendRow => {
-    if (i.stacks.state !== "ok" || !s) return { tf, state: "not_read", line: null, lineName: "13-bar average", why: i.stacks.reason ?? "the intraday bars were not read" };
+    if (i.stacks.state !== "ok" || !s) return { tf, state: "not_read", line: null, lineName: "13-bar average", why: cleanWhy(i.stacks.reason, "the intraday bars were not read") };
     const st = STACK_STATE[s.alignment];
     return { tf, state: st, line: fin(s.line) ? s.line : null, lineName: "13-bar average", why: st === "not_read" ? "too few bars for the averages" : null };
   };
   const trend = { rows: [pivotRow("Week", "week"), pivotRow("Day", "day"), stackRow("60 min", i.stacks.value?.h1 ?? null), stackRow("15 min", i.stacks.value?.m15 ?? null)] };
 
   // Week levels and their option-priced odds.
-  const pts = i.cdf?.points ?? null;
+  const pts = modelWhy ? null : i.cdf?.points ?? null;
   const rows: LevelRow[] = [];
   const add = (name: string, price: number | null | undefined, kind: LevelRow["kind"]) => {
     if (!fin(price) || !fin(spot) || rows.some((r) => Math.abs(r.price - price) < 0.5)) return;
     rows.push({ name, price, kind, ...levelOdds(pts, price, spot) });
   };
-  add("Ceiling", p.ceiling?.price, "ceiling");
-  add("Hold line", p.hold?.price, "hold");
-  add("Floor", p.floor?.price, "floor");
-  const up = p.ladders.up.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
-  const dn = p.ladders.down.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
-  if (up) add(houseLevelName(up.name), up.price, "ladder");
-  if (dn) add(houseLevelName(dn.name), dn.price, "ladder");
+  if (!modelWhy) {
+    add("Ceiling", p.ceiling?.price, "ceiling");
+    add("Hold line", p.hold?.price, "hold");
+    add("Floor", p.floor?.price, "floor");
+    const up = p.ladders.up.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
+    const dn = p.ladders.down.find((r) => !rows.some((x) => Math.abs(x.price - r.price) < 0.5));
+    if (up) add(houseLevelName(up.name), up.price, "ladder");
+    if (dn) add(houseLevelName(dn.name), dn.price, "ladder");
+  }
   rows.sort((a, b) => b.price - a.price);
-  const levels = { rows, expiry: i.cdf?.expiry ?? null, gridPoints: pts?.length ?? 0, oddsWhy: pts ? null : i.oddsWhy ?? p.bandsWhy ?? "the week's odds are not option-priced right now" };
+  const levels = { rows, expiry: i.cdf?.expiry ?? null, gridPoints: pts?.length ?? 0, oddsWhy: modelWhy ?? (pts ? null : cleanWhy(i.oddsWhy ?? p.bandsWhy, "the week's odds are not option-priced right now")) };
 
   // Week range.
   const bands = pts ? WEEK_RANGE_COVERAGES.map((c) => centralBand(pts, c)).filter((b): b is RangeBand => !!b) : [];
-  const range = { bands, expiry: i.cdf?.expiry ?? null, why: bands.length ? null : pts ? "the option-implied grid does not reach these ranges" : levels.oddsWhy, pricedMove: p.pricedMove ? { lo: p.pricedMove.lo, hi: p.pricedMove.hi, optionPriced: p.pricedMove.optionPriced } : null };
+  const range = { bands, expiry: i.cdf?.expiry ?? null, why: bands.length ? null : pts ? "the option-implied grid does not reach these ranges" : levels.oddsWhy, pricedMove: p.pricedMove && !modelWhy ? { lo: p.pricedMove.lo, hi: p.pricedMove.hi, optionPriced: p.pricedMove.optionPriced } : null };
 
   // This week's expiries.
   const exRows: ExpiryRow[] = cal.map((iso) => {
@@ -288,7 +313,7 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
     if (closedAt(iso)) return { iso, status: "expired", callWall: null, putWall: null, maxPain: null, sign: null, wallsWhy: "this expiry has settled", maxPainWhy: "this expiry has settled", readAtMs: null };
     if (!e) return { iso, status: "ahead", callWall: null, putWall: null, maxPain: null, sign: null, wallsWhy: "not read", maxPainWhy: "not read", readAtMs: null };
     const ok = e.heat.state === "ok";
-    return { iso, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, sign: ok ? e.heat.sign : null, maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : e.heat.reason ?? "Heatseeker's map was not read", maxPainWhy: fin(e.maxPain.value) ? null : e.maxPain.reason ?? "not read", readAtMs: e.heat.readAtMs };
+    return { iso, status: "ahead", callWall: ok ? e.heat.callWall : null, putWall: ok ? e.heat.putWall : null, sign: ok ? e.heat.sign : null, maxPain: fin(e.maxPain.value) ? e.maxPain.value : null, wallsWhy: ok ? null : cleanWhy(e.heat.reason, "Heatseeker's map was not read"), maxPainWhy: fin(e.maxPain.value) ? null : cleanWhy(e.maxPain.reason, "not read"), readAtMs: e.heat.readAtMs };
   });
 
   // Day by day.
@@ -299,13 +324,13 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
     const wd = weekdayOf(iso);
     const ex = exRows.find((r) => r.iso === iso);
     const base = { iso, events: ev, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, lowShare: t ? t.lowShare[wd] : null, highShare: t ? t.highShare[wd] : null };
-    if (!isTradingDay(iso)) return { ...base, status: "closed", closedWhy: holidayName(iso) ?? "no session", priced: null, pricedWhy: null, bar: null };
+    if (!isTradingDay(iso)) return { ...base, status: "closed", closedWhy: cleanWhy(holidayName(iso), "no session"), priced: null, pricedWhy: null, bar: null };
     if (closedAt(iso)) {
       const b = bars.find((x) => x.date === iso);
       return { ...base, status: "done", closedWhy: null, priced: null, pricedWhy: null, bar: b ? { open: b.open, high: b.high, low: b.low, close: b.close } : null };
     }
     const m = moves.get(iso) ?? null;
-    return { ...base, status: "ahead", closedWhy: null, priced: m, pricedWhy: m ? null : i.terms.state !== "ok" ? i.terms.reason ?? "the option chain's priced moves were not read" : "no expiry of its own was priced for this day", bar: null };
+    return { ...base, status: "ahead", closedWhy: null, priced: m, pricedWhy: m ? null : i.terms.state !== "ok" ? cleanWhy(i.terms.reason, "the option chain's priced moves were not read") : "no expiry of its own was priced for this day", bar: null };
   });
 
   // The share image's chart.
@@ -313,26 +338,26 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
   if (fin(spot)) {
     const past = bars.filter((b) => closedAt(b.date)).slice(-IMAGE_PAST_SESSIONS).map((b) => ({ iso: b.date, o: b.open, h: b.high, l: b.low, c: b.close }));
     const ahead = sessions.filter((s) => !closedAt(s)).map((iso) => { const m = moves.get(iso); return { iso, lo: m?.lo ?? null, hi: m?.hi ?? null, midLo: m?.midLo ?? null, midHi: m?.midHi ?? null }; });
-    const core = [spot, ...past.flatMap((c) => [c.h, c.l]), ...ahead.flatMap((a) => [a.lo, a.hi]), p.ceiling?.price, p.floor?.price, p.hold?.price].filter(fin);
+    const own = modelWhy ? [] : [p.ceiling?.price, p.floor?.price, p.hold?.price];
+    const core = [spot, ...past.flatMap((c) => [c.h, c.l]), ...ahead.flatMap((a) => [a.lo, a.hi]), ...own].filter(fin);
     const lo = Math.min(...core), hi = Math.max(...core), pad = Math.max(1, (hi - lo) * 0.06);
     const yMin = lo - pad, yMax = hi + pad;
     const wk = exRows.filter((r) => r.status === "ahead").slice(-1)[0];
     const lv: WeekChart["levels"] = [];
     const put = (name: string, price: number | null | undefined, tone: WeekChart["levels"][number]["tone"]) => { if (fin(price) && price >= yMin && price <= yMax) lv.push({ name, price, tone }); };
-    put("Ceiling", p.ceiling?.price, "plain");
-    put("Hold line", p.hold?.price, "hold");
-    put("Floor", p.floor?.price, "plain");
-    if (wk) { put(`Call wall ${md(wk.iso)}`, wk.callWall, "call"); put(`Put wall ${md(wk.iso)}`, wk.putWall, "put"); put(`Max pain ${md(wk.iso)}`, wk.maxPain, "plain"); }
+    if (!modelWhy) { put("Ceiling", p.ceiling?.price, "plain"); put("Hold line", p.hold?.price, "hold"); put("Floor", p.floor?.price, "plain"); }
+    // The expiry's date in full: a wall belongs to one expiry, and the year tells two Decembers apart.
+    if (wk) { put(`Call wall ${fullDate(wk.iso)}`, wk.callWall, "call"); put(`Put wall ${fullDate(wk.iso)}`, wk.putWall, "put"); put(`Max pain ${fullDate(wk.iso)}`, wk.maxPain, "plain"); }
     const wp = trend.rows[0];
     if (wp.line != null) put("Week pivot", wp.line, "plain");
     chart = { candles: past, ahead, spot, levels: lv, yMin, yMax };
   }
 
   return {
-    version: WEEK_BOARD_VERSION, nowMs: i.nowMs, readAtMs: p.readAtMs, sample: i.sample, state: p.state, notReadWhy: p.state === "not_read" ? p.notReadWhy ?? "the Week view was not built" : null,
-    mondayIso, title: weekTitle(mondayIso), windowLabel: p.window.label, spot: fin(spot) ? spot : null, plan: p, chart, vix, trend, levels, range,
-    expiries: { rows: exRows, maxPainAtMs: i.maxPainAtMs }, dayOdds: { table: t, why: t ? null : i.timing.reason ?? "the history was not read", passFace: i.timing.passFace, detail: i.timing.detail },
-    days, eventsWhy: i.events.state === "ok" ? null : i.events.reason ?? "the calendar was not read",
+    version: WEEK_BOARD_VERSION, nowMs: i.nowMs, readAtMs: p.readAtMs, sample: i.sample, state: p.state, notReadWhy: p.state === "not_read" ? cleanWhy(p.notReadWhy, "the Week view was not built") : null,
+    mondayIso, title: weekTitle(mondayIso), windowLabel: p.window.label, spot: fin(spot) ? spot : null, plan: p, modelWhy, chart, vix, trend, levels, range,
+    expiries: { rows: exRows, maxPainAtMs: i.maxPainAtMs }, dayOdds: { table: t, why: t ? null : cleanWhy(i.timing.reason, "the history was not read"), passFace: i.timing.passFace ? cleanWhy(i.timing.passFace) : null, detail: cleanWhy(i.timing.detail, "") },
+    days, eventsWhy: i.events.state === "ok" ? null : cleanWhy(i.events.reason, "the calendar was not read"),
   };
 }
 
@@ -388,12 +413,14 @@ export function weekFaces(b: WeekBoard): WeekFaces {
     });
 
   const trend = dead ? face("models-week-trend", "Trend by timeframe", { chips, notRead: dead }) : face("models-week-trend", "Trend by timeframe", {
-    chips, sub: b.spot != null ? `SPX ${px(b.spot)}, ${readWhen(b.readAtMs, b.nowMs)}` : null,
+    chips, sub: b.spot != null ? `SPX ${px(b.spot)}, ${readWhenYear(b.readAtMs, b.nowMs)}` : null,
     rows: b.trend.rows.map((r) => [{ t: r.tf }, { t: TREND_WORD[r.state], tone: trendTone(r.state) }, { t: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "pivot" : "line"} ${px(r.line)}` : dash, tone: "muted" as Tone }]),
   });
 
   const L = b.levels;
-  const levels = dead ? face("models-week-levels", "Week levels and odds", { chips, notRead: dead }) : face("models-week-levels", "Week levels and odds", {
+  // The plan's levels are another week's (Friday after the close): said in full, with the date and its year.
+  const stale = b.modelWhy ? `Not read: ${b.modelWhy}` : null;
+  const levels = dead || stale ? face("models-week-levels", "Week levels and odds", { chips, notRead: dead ?? stale }) : face("models-week-levels", "Week levels and odds", {
     chips,
     sub: L.oddsWhy ? `Odds not read: ${shortWhy(L.oddsWhy, 6)}` : `Chance of the close, option-priced${L.expiry ? `, ${fullDate(L.expiry)}` : ""}`,
     rows: L.rows.map((r) => [{ t: r.name }, { t: px(r.price) }, r.odds != null ? { t: `${pc(r.odds)} ${r.side}`, odds: true } : { t: dash, tone: "muted" as Tone }]),
@@ -402,7 +429,7 @@ export function weekFaces(b: WeekBoard): WeekFaces {
   });
 
   const R = b.range;
-  const range = dead ? face("models-week-range", "Week range", { chips, notRead: dead }) : face("models-week-range", "Week range", {
+  const range = dead || stale ? face("models-week-range", "Week range", { chips, notRead: dead ?? stale }) : face("models-week-range", "Week range", {
     chips,
     sub: R.bands.length ? `Share of closes inside, option-priced${R.expiry ? `, ${fullDate(R.expiry)}` : ""}` : `Ranges not read: ${shortWhy(R.why, 6)}`,
     rows: [
@@ -470,13 +497,15 @@ export function faceStrings(f: Face): string[] {
 }
 export const faceWords = (f: Face) => wordCount(faceStrings(f).join(" "));
 
-const whenAt = (ms: number | null, nowMs: number) => (ms == null ? "read time not stated" : readWhen(ms, nowMs));
+const whenAt = (ms: number | null, nowMs: number) => readWhenYear(ms, nowMs);
 const SAMPLE_LINE = "Sample edition: every number here is from the simulated market, not real prices.";
 
 /** Each card's Details, in plain sentences (also its Copy for AI details). */
 export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
   const head = `${b.title}. Read ${b.readAtMs != null ? etFullLabel(b.readAtMs) : "time not stated"}. Schwab is the only source for prices and option chains.${b.sample ? ` ${SAMPLE_LINE}` : ""}`;
   const dead = b.state === "not_read" ? [`Not read: ${b.notReadWhy}.`] : [];
+  // After Friday's close (and on a holiday Friday) the board is already next week's while the model is still last week's.
+  const staleLine = b.modelWhy ? [`Not read: ${b.modelWhy}. The board is titled for the week ahead, and the Week view moves to it at midnight Eastern after the week's last session; until then its ceiling, floor, hold line, ladders, priced move and odds belong to the week that ended, so none is shown here.`] : [];
   const gap = (part: string) => { const g = WEEK_BOARD_GAPS.find((x) => x.part.startsWith(part)); return g ? `Not built: ${g.part.charAt(0).toLowerCase()}${g.part.slice(1)}, because ${g.why}.` : ""; };
   const v = b.vix;
   const vix = [
@@ -496,7 +525,7 @@ export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
     "A description of where the price sits now, not a forecast.",
   ];
   const L = b.levels;
-  const levels = [
+  const levels = b.modelWhy ? [head, ...dead, ...staleLine] : [
     head, ...dead,
     L.oddsWhy ? `Odds not read: ${L.oddsWhy}.` : `Odds are option-priced (risk-neutral, not a forecast): the share of the option-implied distribution of the close${L.expiry ? ` on ${fullDate(L.expiry)}` : ""} at or beyond each level, on its far side from the price, read off the same ${L.gridPoints}-point grid the Game plan's bands come from. They are not counted from past weeks, so they carry an expiry, not an n.`,
     ...L.rows.map((r) => `${r.name} ${px(r.price)}: ${r.odds != null ? `${pc(r.odds)} of the distribution closes at or ${r.side} it` : "outside what the grid covers, so no odds"}.`),
@@ -504,7 +533,7 @@ export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
     gap("Odds that a level is touched"),
   ];
   const R = b.range;
-  const range = [
+  const range = b.modelWhy ? [head, ...dead, ...staleLine] : [
     head, ...dead,
     R.bands.length ? `Option-priced (risk-neutral, not a forecast): the central share of the distribution of the close${R.expiry ? ` on ${fullDate(R.expiry)}` : ""}. ${R.bands.map((x) => `${Math.round(x.coverage * 100)}% between ${px(x.lo)} and ${px(x.hi)}`).join("; ")}.` : `Ranges not read: ${R.why}.`,
     R.pricedMove ? `Priced move ${px(R.pricedMove.lo)} to ${px(R.pricedMove.hi)}: the price now plus and minus one standard deviation of the week's close (${R.pricedMove.optionPriced ? "option-priced" : "an estimate from the VIX, not option-priced"}).` : "Priced move not read.",
@@ -519,10 +548,11 @@ export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
   const T = b.dayOdds.table;
   const dayodds = [
     head,
-    T ? `Of ${n0(T.weeks)} complete weeks (weeks of ${T.firstWeek ? fullDate(T.firstWeek) : "n/a"} to ${T.lastWeek ? fullDate(T.lastWeek) : "n/a"}, Schwab daily $SPX bars), the share whose low, and whose high, fell on each weekday. A count of what happened, not a forecast.` : `Not read: ${b.dayOdds.why}.`,
+    T ? `Of ${n0(T.weeks)} complete weeks (a week still in progress is left out; weeks of ${T.firstWeek ? fullDate(T.firstWeek) : "n/a"} to ${T.lastWeek ? fullDate(T.lastWeek) : "n/a"}, Schwab daily $SPX bars), the share whose low, and whose high, fell on each weekday. A count of what happened, not a forecast.` : `Not read: ${b.dayOdds.why}.`,
     ...(T ? [
       `Week low: ${[1, 2, 3, 4, 5].map((d) => `${DAY_SHORT[d]} ${pc(T.lowShare[d])} (${n0(T.lowCount[d])} of ${n0(T.weeks)}; chance ${pc(T.lowChance[d])})`).join(", ")}.`,
       `Week high: ${[1, 2, 3, 4, 5].map((d) => `${DAY_SHORT[d]} ${pc(T.highShare[d])} (${n0(T.highCount[d])} of ${n0(T.weeks)}; chance ${pc(T.highChance[d])})`).join(", ")}.`,
+      "Each share is rounded to a whole percent, so a row may not sum to 100. When two days tie for the week's high or low, the earlier day is counted.",
       "\"Chance\" is the share of every possible order of each week's own days that puts the extreme on that weekday. Monday and Friday sit at the ends of the week, so they hold more highs and lows than the middle days with no timing effect at all; compare each share with its chance, not with 20%.",
     ] : []),
     b.dayOdds.detail,
@@ -602,7 +632,7 @@ export function weekImageSpec(b: WeekBoard): WeekImageSpec {
   const f = weekFaces(b);
   const p = b.plan;
   const dead = b.state === "not_read";
-  const plan = face("week-plan", "Week plan", dead ? { notRead: `Not read: ${shortWhy(b.notReadWhy)}` } : {
+  const plan = face("week-plan", "Week plan", dead ? { notRead: `Not read: ${shortWhy(b.notReadWhy)}` } : b.modelWhy ? { notRead: `Not read: ${b.modelWhy}` } : {
     rows: [
       [{ t: "Hold line" }, { t: p.hold ? px(p.hold.price) : "none" }],
       [{ t: "Ceiling" }, { t: p.ceiling ? px(p.ceiling.price) : "none" }],
@@ -633,7 +663,7 @@ export function weekImageSpec(b: WeekBoard): WeekImageSpec {
     },
     // The state chips are said once, in the image's header, not on every face.
     vix: { ...f.vix, chips: [] }, side: [f.trend, f.levels, f.range, f.expiries, f.dayodds].map((x) => ({ ...x, chips: [] })), days: f.days.cards, plan,
-    ladders: dead ? [] : [ladder("Levels above", p.ladders.up), ladder("Levels below", p.ladders.down)],
+    ladders: dead || b.modelWhy ? [] : [ladder("Levels above", p.ladders.up), ladder("Levels below", p.ladders.down)],
     source: `Source: Schwab prices and option chains; Batcave model. Option-priced figures are risk-neutral, not forecasts.${b.sample ? " Sample data from a simulated market." : ""}`,
     mark: IMAGE_MARK, disclaimer: IMAGE_DISCLAIMER,
   };

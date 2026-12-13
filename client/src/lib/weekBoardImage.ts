@@ -110,7 +110,7 @@ function drawChart(p: Pen, s: WeekImageSpec, X: number, Y: number, W: number, H:
   panel(ctx, X, Y, W, H);
   const c = s.chart;
   if (!c) { text(p, s.chartNotRead ?? "Chart not read", X + 24, Y + 60, 26, { color: C.warn, maxW: W - 48 }); return; }
-  const L = X + 96, R = X + W - 292, T = Y + 56, B = Y + H - 48;
+  const L = X + 96, R = X + W - 338, T = Y + 56, B = Y + H - 48;
   const yOf = (v: number) => B - ((v - c.yMin) / (c.yMax - c.yMin)) * (B - T);
   // Legend.
   let lx = X + 20;
@@ -206,12 +206,14 @@ function drawVix(p: Pen, f: Face, X: number, Y: number, W: number, H: number): v
   }
 }
 
-/** The picture. `doc` is the page's document (a test passes its own). */
-export function drawWeekBoard(s: WeekImageSpec, doc: Document = document): WeekImage {
+/** The picture. `doc` is the page's document (a test passes its own); `scale` overrides the spec's (the 1x retry). */
+export function drawWeekBoard(s: WeekImageSpec, doc: Document = document, scale: number = s.scale): WeekImage {
   const canvas = doc.createElement("canvas");
-  canvas.width = s.width * s.scale; canvas.height = s.height * s.scale;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(s.scale, s.scale);
+  canvas.width = s.width * scale; canvas.height = s.height * scale;
+  const ctx = canvas.getContext("2d");
+  // A browser short of memory hands back no context for a canvas this size: the caller tries again at 1x.
+  if (!ctx) throw new Error("no canvas context");
+  ctx.scale(scale, scale);
   ctx.textBaseline = "alphabetic";
   const p: Pen = { ctx, min: s.minTextPx, log: [] };
   const W = s.width, H = s.height, PAD = 30;
@@ -268,7 +270,9 @@ export function drawWeekBoard(s: WeekImageSpec, doc: Document = document): WeekI
   return { canvas, texts: p.log, width: canvas.width, height: canvas.height, file: `${s.file}.png` };
 }
 
-const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"));
+const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((res, rej) => {
+  try { canvas.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"); } catch (e) { rej(e); }
+});
 
 export type ShareOutcome = "copied" | "shared" | "saved" | "shown" | "failed";
 /** The short line said after each outcome. */
@@ -280,7 +284,40 @@ export const SHARE_SAID: Record<ShareOutcome, string> = {
   failed: "Image not made",
 };
 
-declare global { interface Window { __bcWeekImage?: { last: WeekImage | null; outcome: ShareOutcome | null; minTextPx: number } } }
+/** What is left for the layout scan to read: the text drawn and the sizes always; the canvas only where `keepCanvas` is set (the demo). */
+export interface WeekImageHook { last: { texts: WeekImage["texts"]; width: number; height: number; file: string; canvas: HTMLCanvasElement | null } | null; outcome: ShareOutcome | null; minTextPx: number; scale: number }
+declare global { interface Window { __bcWeekImage?: WeekImageHook } }
+
+/** How long the picture waits for the poster face before it is drawn with the fallback. */
+export const FONT_WAIT_MS = 1500;
+
+/** The poster face (Anton) for the title and headings: asked for and waited on for a bounded time; never fatal. */
+export async function posterFontReady(doc: Document = document, waitMs: number = FONT_WAIT_MS): Promise<boolean> {
+  try {
+    const fonts = (doc as Document & { fonts?: { load?: (font: string) => Promise<unknown[]> } }).fonts;
+    if (!fonts || typeof fonts.load !== "function") return false;
+    const loaded = fonts.load('44px "Anton"').then((f) => Array.isArray(f) && f.length > 0, () => false);
+    return await Promise.race([loaded, new Promise<boolean>((res) => setTimeout(() => res(false), waitMs))]);
+  } catch { return false; }
+}
+
+/** Draw and encode, at the spec's scale and, when the context or the PNG comes back empty, once more at 1x. */
+export async function renderWeekBoard(s: WeekImageSpec, doc: Document = document): Promise<{ img: WeekImage; blob: Blob; scale: number }> {
+  let lastErr: unknown = null;
+  for (const scale of s.scale > 1 ? [s.scale, 1] : [1]) {
+    let img: WeekImage | null = null;
+    try {
+      img = drawWeekBoard(s, doc, scale);
+      return { img, blob: await toBlob(img.canvas), scale };
+    } catch (e) { lastErr = e; if (img) releaseCanvas(img.canvas); }
+  }
+  throw lastErr ?? new Error("no image");
+}
+
+/** Give the canvas's memory back (a 4000 by 2600 canvas holds about 40 MB). */
+export function releaseCanvas(canvas: HTMLCanvasElement | null | undefined): void {
+  try { if (canvas) { canvas.width = 0; canvas.height = 0; } } catch { /* nothing to free */ }
+}
 
 function download(blob: Blob, file: string): void {
   const url = URL.createObjectURL(blob);
@@ -296,11 +333,25 @@ function download(blob: Blob, file: string): void {
  *   1. the image clipboard (navigator.clipboard.write with a ClipboardItem), on a desktop or mobile browser that has it;
  *   2. the share sheet with the PNG as a file (navigator.share), first in the iPhone app shell, and where 1 failed;
  *   3. a download; in the app shell, where a download goes nowhere, the image is shown to press and hold (`show`).
+ * The poster face is waited on for at most FONT_WAIT_MS. The canvas is emptied once the PNG is made, and only its text
+ * list and sizes are left on window.__bcWeekImage; `keepCanvas` (the demo edition, for the layout scan) keeps it.
  */
-export async function shareWeekBoard(spec: Promise<WeekImageSpec>, show?: (url: string) => void): Promise<ShareOutcome> {
-  const made = spec.then((s) => { const img = drawWeekBoard(s); window.__bcWeekImage = { last: img, outcome: null, minTextPx: s.minTextPx }; return img; });
-  const blob = made.then((img) => toBlob(img.canvas));
-  const done = (o: ShareOutcome): ShareOutcome => { if (window.__bcWeekImage) window.__bcWeekImage.outcome = o; return o; };
+export async function shareWeekBoard(spec: Promise<WeekImageSpec>, show?: (url: string) => void, opts: { keepCanvas?: boolean } = {}): Promise<ShareOutcome> {
+  const hook: WeekImageHook = { last: null, outcome: null, minTextPx: 0, scale: 0 };
+  window.__bcWeekImage = hook;
+  const rendered = spec.then(async (s) => {
+    await posterFontReady();
+    const r = await renderWeekBoard(s);
+    hook.minTextPx = s.minTextPx; hook.scale = r.scale;
+    hook.last = { texts: r.img.texts, width: r.img.width, height: r.img.height, file: r.img.file, canvas: opts.keepCanvas ? r.img.canvas : null };
+    // The PNG is made: the canvas is not needed again.
+    if (!opts.keepCanvas) releaseCanvas(r.img.canvas);
+    return r;
+  });
+  const blob = rendered.then((r) => r.blob);
+  // Whichever path runs, a failed render is answered below; it must never surface as an unhandled rejection.
+  blob.catch(() => {});
+  const done = (o: ShareOutcome): ShareOutcome => { hook.outcome = o; return o; };
   const native = isNativeApp();
   if (!native) {
     try {
@@ -311,13 +362,13 @@ export async function shareWeekBoard(spec: Promise<WeekImageSpec>, show?: (url: 
       }
     } catch { /* the share sheet next */ }
   }
-  let img: WeekImage, png: Blob;
-  try { img = await made; png = await blob; } catch { return done("failed"); }
+  let file: string, png: Blob;
+  try { const r = await rendered; file = r.img.file; png = r.blob; } catch { return done("failed"); }
   try {
-    const file = new File([png], img.file, { type: "image/png" });
+    const f = new File([png], file, { type: "image/png" });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-    if (typeof nav.share === "function" && (!nav.canShare || nav.canShare({ files: [file] }))) {
-      await nav.share({ files: [file] });
+    if (typeof nav.share === "function" && (!nav.canShare || nav.canShare({ files: [f] }))) {
+      await nav.share({ files: [f] });
       return done("shared");
     }
   } catch (e) {
@@ -326,7 +377,7 @@ export async function shareWeekBoard(spec: Promise<WeekImageSpec>, show?: (url: 
   }
   try {
     if (native && show) { show(URL.createObjectURL(png)); return done("shown"); }
-    download(png, img.file);
+    download(png, file);
     return done("saved");
   } catch { return done("failed"); }
 }

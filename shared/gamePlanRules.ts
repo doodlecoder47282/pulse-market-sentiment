@@ -139,7 +139,7 @@ export const OUTSIDE_PRICE_BAND = 0.5;
 // ── House words ─────────────────────────────────────────────────────────────
 
 /** Words the Game plan, the scorecard and the timing line never use (owner's house rules). Checked on every string. */
-export const BANNED_WORDS_RE = /\b(buy|buys|buying|sell|sells|selling|take|takes|taking|will|target|targets|bias|respect|respects)\b/i;
+export const BANNED_WORDS_RE = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taking|took|will|target|targets|targeted|bias|biased|respect|respects)\b/i;
 
 const pct = (x: number) => `${+(x * 100).toFixed(2)}%`;
 
@@ -154,7 +154,7 @@ export const GAME_PLAN_RULES: ReadonlyArray<{ id: string; text: string }> = [
   { id: "conditional", text: "No conditional close (\"close X if the hold line holds\"): no tested rule for it exists, so none is built." },
   { id: "save", text: `Our plan is saved by itself at the start of each window: 0DTE at 9:35 AM ET (up to 10:00 AM ET); Week from Saturday until the week's first open; Month from ${SAVE_AFTER_CLOSE_MIN} minutes after the monthly expiry's close until the next open; 3M from ${SAVE_AFTER_CLOSE_MIN} minutes after a calendar quarter's last close until the next open. A window with no save is not graded.` },
   { id: "grade_hold", text: `Hold line held: no daily close in the window beyond it, on the far side from the plan's start price, by more than ${pct(HOLD_CLOSE_TOLERANCE)} of the level.` },
-  { id: "grade_errors", text: "High, low and close: the window's actual high, low and last close against each plan's stated high, low and close, in points and percent. Ours states the priced move's ends as its high and low and no close (it builds no conditional close). A pasted conditional close is graded on the branch its own hold line took." },
+  { id: "grade_errors", text: "High, low and close: the window's actual high, low and last close against each plan's stated high, low and close, in points and percent. Ours states the priced move's ends as its high and low and no close (it builds no conditional close). A pasted conditional close is graded on the branch its own hold line ended on." },
   { id: "grade_ranges", text: "Close inside each stated range (ours: the inner and outer odds bands; pasted: its ranges with their stated odds)." },
   { id: "grade_breaks", text: `Breakout and breakdown: the level reached in the window (traded at or through it), a daily close beyond it, and the next level reached. A level within ${TOUCH_AWAY_PTS} points of the start price is at the price and not graded.` },
   { id: "grade_ladder", text: `Ladder levels reached: how many ladder levels the window traded at, by the level record's touch rule (the price reached the level from its side; one within ${TOUCH_AWAY_PTS} points of the start price is not counted).` },

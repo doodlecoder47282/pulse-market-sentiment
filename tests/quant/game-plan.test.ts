@@ -210,7 +210,9 @@ test("house words: no banned word, no emoji, full dates, Eastern times and every
   for (const f of gamePlanAi(p).figures) if (/Central/.test(f.label)) assert.equal((f as any).tag, "option-priced");
   // The banned-word check itself.
   for (const w of ["buy", "Sell", "take", "will", "target", "Bias", "respect"]) assert.ok(BANNED_WORDS_RE.test(`a ${w} b`), w);
-  assert.ok(!BANNED_WORDS_RE.test("taken willow targeted"), "only the words themselves");
+  // The past forms too (review of #376): a reason or a calendar's title can carry them.
+  for (const w of ["bought", "Sold", "took", "targeted", "biased"]) assert.ok(BANNED_WORDS_RE.test(`a ${w} b`), w);
+  assert.ok(!BANNED_WORDS_RE.test("taken willow targeting unbiased"), "only the words themselves");
 });
 
 // ── The parser ──────────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@
 
 import { TIMING, TIMING_GROUPS, type TimingGroupId } from "./gamePlanRules";
 import { fullDate } from "./fullDate";
+import { isTradingDay, sessionCloseMs } from "./exchangeCalendar";
 
 export interface DayBar { date: string; open: number; high: number; low: number; close: number }
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -271,6 +272,14 @@ export function timingLine(r: TimingResult | null, why: string | null = null): {
  * share. A count of what happened over the same weeks the test above reads; it adds no test of its own and is never a
  * forecast. Index 1 (Monday) to 5 (Friday); index 0 is unused.
  */
+const isoOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/** The close of the week's last session (4:00 PM ET, 1:00 PM on a half day), from the exchange calendar. */
+function weekEndMs(monday: string): number {
+  let last: string | null = null;
+  for (let d = 4; d >= 0 && !last; d--) { const iso = addDays(monday, d); if (isTradingDay(iso)) last = iso; }
+  return last ? sessionCloseMs(last) ?? Number.POSITIVE_INFINITY : Date.parse(`${addDays(monday, 4)}T21:00:00Z`);
+}
+
 export interface DayTable {
   weeks: number;
   firstWeek: string | null;
@@ -281,8 +290,11 @@ export interface DayTable {
   highChance: number[]; lowChance: number[];
 }
 
-export function dayTable(weeks: readonly TimingWeek[]): DayTable {
-  const ws = weeks.slice().sort((a, b) => (a.monday < b.monday ? -1 : 1));
+export function dayTable(weeks: readonly TimingWeek[], nowMs: number | null = null): DayTable {
+  // Complete weeks only: a week whose last session has not closed at `nowMs` is left out (its high and low can still
+  // move, and "n weeks" has to be true). `lastClosedMs` is asked only for the weeks that could still be open.
+  const open = (w: TimingWeek) => nowMs != null && addDays(w.monday, 7) > isoOf(nowMs - 8 * 86_400_000) && weekEndMs(w.monday) > nowMs;
+  const ws = weeks.filter((w) => !open(w)).sort((a, b) => (a.monday < b.monday ? -1 : 1));
   const zero = () => [0, 0, 0, 0, 0, 0];
   const highCount = zero(), lowCount = zero(), hc = zero(), lc = zero();
   for (const w of ws) {

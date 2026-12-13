@@ -38,7 +38,7 @@ export async function getTimingResult(nowMs: number = Date.now()): Promise<{ res
       const weeks = timingWeeks(spx.bars, vix);
       const result = runTimingTest(weeks);
       console.log(`[dow-timing] ${result.weeks} weeks ${result.firstWeek} to ${result.lastWeek}; passing ${result.passing.length}; every week: ${result.cells.filter((c) => c.group === "all").map((c) => `${c.extreme} day ${c.day} fit ${c.fitCount}/${c.nFit} pU ${c.fitPU?.toExponential(2)} pS ${c.fitPS?.toExponential(2)} check ${c.checkCount}/${c.nCheck} pU ${c.checkPU?.toExponential(2)} pS ${c.checkPS?.toExponential(2)}`).join("; ")}`);
-      return { result, reason: null, sample, table: dayTable(weeks) };
+      return { result, reason: null, sample, table: dayTable(weeks, nowMs) };
     } catch (e: any) {
       return { result: null, reason: String(e?.message ?? e).slice(0, 160), sample };
     }
