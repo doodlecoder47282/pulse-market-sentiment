@@ -2,7 +2,7 @@
 //
 // The one panel registry (docs/HMDI_FRAMEWORK.md section 5.3). Each entry is the shared contract
 // (shared/workspacePanels.ts: key, title, ticker mode, sizes per screen class, priority, tabs) plus a lazy component
-// taking { ticker, instanceId, size }. The Signals, Regime, Outlook and Chart "Customize" stacks (WidgetStack) and the
+// taking { ticker, instanceId, size }. The Signals, Regime, Outlook, Chart and Models "Customize" stacks (WidgetStack) and the
 // Workspace boards both draw from here; there is no second registry.
 //
 // Components are the ones already on main, taking the ticker as a prop where they read one, and the HMDI-2 panels
@@ -59,6 +59,17 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "chart-insiders": panel(() => import("@/components/chart/ChartCards"), (p) => ({ ...p }), "ChartInsidersCard"),
   "chart-market": panel(() => import("@/components/chart/ChartCards"), () => ({}), "ChartMarketCard"),
   "chart-ticker": panel(() => import("@/components/TickerDesk"), (p) => ({ ...p })),
+  // The Models tab's cards (HMDI-3 part 3): on the tab they follow its view; elsewhere each brings its own reads and
+  // says it covers the S&P 500 only (models/modelsData.tsx ModelsCardShell). The model view is the tab's own module.
+  "models-lead": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsLeadCard"),
+  "models-opening": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsOpeningCard"),
+  "models-game-plan": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsGamePlanCard"),
+  "models-view": panel(() => import("@/components/ModelsPanel"), (p) => ({ ...p }), "ModelsViewCard"),
+  "models-scorecard": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsScorecardCard"),
+  "models-engine": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsEngineCard"),
+  "models-record": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsRecordCard"),
+  "models-longer": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsLongerCard"),
+  "models-chain-audit": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsChainAuditCard"),
   "price-chart": panel(() => import("./panels/PriceChartPanel"), (p) => ({ ...p })),
   "gex-heatmap": panel(() => import("@/components/TickerHeatmapCard"), sym),
   "greek-map": panel(() => import("@/components/Heatseeker"), (p) => ({ symbol: p.ticker ?? "$SPX", embedded: true })),

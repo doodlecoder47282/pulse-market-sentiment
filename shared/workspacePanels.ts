@@ -71,6 +71,11 @@ const MIN_PX: Record<string, number> = {
   // The Chart tab's cards: the chart's header and switches over a chart; Active Flow's first two cards; the insider
   // card's headline and rows; the wider market's closed row; the One ticker bar and read.
   "chart-price": 440, "chart-active-flow": 420, "chart-insiders": 300, "chart-market": 120, "chart-ticker": 420,
+  // The Models tab's cards: the lead banner's headline and read line; the opening re-read's tiles; the Game plan's
+  // tiles, lines and ladders; the model view's header, reads and chart (with its own control bar off the tab); the
+  // scorecard's rows; the engine's ranges; a closed section's toggle and its first panel.
+  "models-lead": 180, "models-opening": 240, "models-game-plan": 280, "models-view": 480, "models-scorecard": 240,
+  "models-engine": 200, "models-record": 140, "models-longer": 140, "models-chain-audit": 120,
   // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
   // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
   "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
@@ -104,6 +109,19 @@ export const PANELS: readonly PanelMeta[] = [
   P("chart-insiders", "Insider filings", "board", false, [4, 8], [6, 12], 14, 40, ["chart"], "Chart", "SEC Form 4 trades for one ticker"),
   P("chart-market", "The wider market", "market", false, [6, 4], [12, 6], 6, 30, ["chart"], "Chart", "the seven largest names, put/call flow, signed volume"),
   P("chart-ticker", "One ticker", "board", true, [6, 10], [8, 16], 18, 55, ["chart"], "Chart", "the read, volume areas and five full workups"),
+  // The Models tab's cards (HMDI-3 part 3): split from the one ModelsPanel, in the tab's order. The model covers the
+  // S&P 500 only (SPX, and SPY on the model view), so none follows a board ticker ("market"), and none reads an option
+  // chain of its own for a ticker: the server builds the model, the plan and the re-read (chain: false). On a board
+  // each says so in a line. The Game plan here follows the tab's view; the Workspace's "game-plan" stays the Today one.
+  P("models-lead", "Nearest level", "market", false, [4, 4], [6, 5], 6, 60, ["models"], "Models", "the level nearest the price, and the next one"),
+  P("models-opening", "Opening re-read", "market", false, [4, 5], [6, 8], 9, 50, ["models"], "Models", "the 0DTE levels read again after the open"),
+  P("models-game-plan", "Game plan", "market", false, [4, 6], [6, 9], 12, 65, ["models"], "Models", "Hold line, ceiling, floor, odds and ladders"),
+  P("models-view", "Batcave model", "market", false, [6, 10], [12, 16], 18, 70, ["models"], "Models", "the model's chart, levels, paths and odds"),
+  P("models-scorecard", "Plans vs outcome", "market", false, [4, 5], [6, 9], 11, 40, ["models"], "Models", "past plans graded against the session"),
+  P("models-engine", "Physics engine", "market", false, [4, 5], [6, 8], 10, 25, ["models"], "Models", "the physics engine, in testing"),
+  P("models-record", "Model record", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the backtest and the accuracy history"),
+  P("models-longer", "Longer range", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the 10-session range, monthly and quarterly levels"),
+  P("models-chain-audit", "Full chain audit", "market", false, [6, 4], [12, 10], 8, 15, ["models"], "Models", "exposure by strike, skew and term tables"),
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),
