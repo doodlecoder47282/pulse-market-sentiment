@@ -3965,3 +3965,27 @@ history at 12:39 AM ET on Tuesday, December 8, 2026. The numbers, as the engine 
   December 17, 2026.
 - What this means: the ranges are honest but carry no edge over the baseline yet, so the engine stays "in testing"
   and is not drawn on the main chart. Next check: the replay after the regime alarm clears.
+
+## 2026-12-13 (early morning): the strike-by-expiry map restyled (branch feat/thermal-map-restyle)
+
+Objective (owner, 2:30 AM ET, from the design canvas): the exposure map's grid view in the new look, with Batcave's
+own markers in place of a colour hunt. Client only: client/src/components/ThermalHeatmap.tsx and its help text in
+EdgeInfo.tsx. No server, data-source or calculation change.
+- In-cell text 13 px (was 11), 26 px rows, 84 px cells, rounded tiles. Fill capped at half strength so the white
+  number keeps at least 4.5:1 (the old full-strength cells measured 2.3:1 to 3.3:1 live).
+- Largest cell on the map: amber with dark text (was sky blue). Largest cell in each date: an amber ring.
+- Ceiling, turning point, floor and price drawn as lines with plain-words tags in the right margin on every Greek.
+  The server sends the three levels with GEX only, so another Greek reads them from the GEX payload of the same
+  symbol; a failed read drops them and the legend says so. Walls sit on their row's edge, not through its numbers.
+- Each date's header: the date ("Dec 18") and the signed total under it; "not priced" when no cell in it is priced.
+- Legend: ceiling / turning point / floor, named as this map's own levels (its 12 nearest expiries).
+- Independent review (scope and code, read-only): tags clipped at the canvas bottom, a green "+$0" over an unpriced
+  date, stale help text, stale levels after a failed gamma read, wall lines through numbers. All five fixed.
+- Evidence: seven source-pinned test files pass here (heat-regime-sections, copy-display-sweep, audit-models,
+  no-advice-language, liquid-glass, phone-layout, labels-security). No build and no render here: npm install does
+  not work in this container. CI is the check.
+- Not done, by decision: a max pain marker (the payload has none; a server change), the glass card and nav (the
+  app-wide look, after #363 to #365), and the map's levels still use its own basis, not the Today or Structure view.
+- Not verified: the drawing has not been seen rendered; half-dollar strikes on a live SPY payload; an unpriced date
+  on a closed-market payload.
+- Next step: the owner looks at the map on the CI screenshots, then on the live Regime tab after the merge.

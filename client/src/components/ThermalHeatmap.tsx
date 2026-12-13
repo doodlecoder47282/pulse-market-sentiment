@@ -66,19 +66,37 @@ const GREEKS: Array<{ key: Greek; label: string; desc: string; unit: string }> =
   { key: "zomma", label: "Zomma", desc: "GEX change per +1 vol point", unit: "$ GEX per +1 vol point" },
 ];
 
-// Diverging color: positive = emerald (long gamma / support), negative = rose (short gamma / risk)
+// Diverging colour: positive = emerald, negative = rose. The fill stops at half strength so the white number in
+// every cell keeps at least 4.5:1 against it on the dark ground (the old full-strength cells measured 2.3:1).
 function colorFor(exposure: number, maxAbs: number): string {
-  if (!maxAbs || Math.abs(exposure) < 1e-9) return "rgba(30,41,59,0.35)";
+  if (!maxAbs || Math.abs(exposure) < 1e-9) return "rgba(148,163,184,0.06)";
   const t = Math.min(1, Math.abs(exposure) / maxAbs);
-  // log-scale intensity so mid values still show
-  const intensity = Math.pow(t, 0.55);
-  if (exposure >= 0) {
-    // emerald hot — saturated floor so the field reads at a glance (IMG_0905 ref)
-    return `rgba(16, 185, 129, ${0.28 + intensity * 0.72})`;
-  } else {
-    // rose hot
-    return `rgba(244, 63, 94, ${0.28 + intensity * 0.72})`;
-  }
+  // eased so mid values still show
+  const alpha = 0.1 + Math.pow(t, 0.55) * 0.4;
+  return exposure >= 0 ? `rgba(16, 185, 129, ${alpha})` : `rgba(244, 63, 94, ${alpha})`;
+}
+
+// Batcave's amber (--primary, 38 92% 55%): the marker for the cells and levels that matter most.
+const AMBER = "rgb(246, 168, 35)";
+const AMBER_INK = "rgb(23, 16, 4)";
+const MAP_FONT = "13px ui-monospace, monospace";
+const TAG_FONT = "600 13px ui-sans-serif, system-ui, sans-serif";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-18" reads "Dec 18"; anything else is shown as it came. */
+function expiryLabel(label: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(label);
+  if (!m) return label;
+  const month = MONTHS[Number(m[2]) - 1];
+  return month ? `${month} ${Number(m[3])}` : label;
+}
+/** Strikes and walls keep a half-dollar strike as it is (612.5); the turning point is a whole number. */
+function fmtLevel(n: number, digits = 2): string {
+  return n.toLocaleString("en-US", { maximumFractionDigits: digits });
+}
+function tile(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  if (typeof (ctx as any).roundRect === "function") (ctx as any).roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
 }
 
 // Compact in-cell dollar label: +$15.1M / -$530.9K / -$1.2B
@@ -121,29 +139,41 @@ export default function ThermalHeatmap() {
   const [showTable, setShowTable] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  // apiRequest, NOT raw fetch — raw fetch bypasses the deploy proxy and 404s on the hosted app
+  const fetchThermal = async (g: Greek): Promise<ThermalResp> => {
+    const r = await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=${g}`);
+    return r.json();
+  };
   const { data: raw, isLoading, error } = useQuery<ThermalResp>({
     queryKey: ["/api/heatmap/thermal", symbol, greek],
-    queryFn: async () => {
-      // apiRequest, NOT raw fetch — raw fetch bypasses the deploy proxy and 404s on the hosted app
-      const r = await apiRequest("GET", `/api/heatmap/thermal?symbol=${encodeURIComponent(symbol)}&greek=${greek}`);
-      return r.json();
-    },
+    queryFn: () => fetchThermal(greek),
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
+  // The ceiling, floor and turning point are read from the gamma map (the server sends them with GEX only). On any
+  // other Greek the same three are drawn from the gamma read of the same symbol, so the levels do not vanish.
+  const { data: gexRaw, isError: gexFailed } = useQuery<ThermalResp>({
+    queryKey: ["/api/heatmap/thermal", symbol, "gex"],
+    queryFn: () => fetchThermal("gex"),
+    enabled: greek !== "gex",
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+  // A failed gamma read drops the levels (and the legend says so) instead of leaving old ones on a fresh map.
+  const levels = greek === "gex" ? raw?.levels ?? null : gexRaw && raw && !gexFailed && gexRaw.symbol === raw.symbol ? gexRaw.levels : null;
+  const levelsMissing = greek !== "gex" && !!raw && !levels;
 
-  // Layout constants — cells sized to carry their dollar value (hover-free
-  // reading on mobile; the reference grid puts the number in the cell)
-  // 10 px in-cell text is the floor the UX audit holds every screen to.
-  const rowH = 20;
-  const marginTop = 44;
-  const marginLeft = 56;
-  const marginRight = 90;
-  const marginBottom = 26;
+  // Layout constants: every cell carries its dollar value in 13 px text (the framework's floor), so the map reads
+  // without a hover. The right margin holds the level tags.
+  const rowH = 26;
+  const marginTop = 58;
+  const marginLeft = 64;
+  const marginRight = 172;
+  const marginBottom = 24;
 
   // Drop strikes where every expiry is dead (far-OTM zero rows were 60% of
   // the grid — all signal lives near spot). Keep a small context window
-  // around spot regardless so the yellow line always has a home.
+  // around spot regardless so the price line always has a home.
   const view = useMemo(() => {
     if (!raw) return null;
     const rowHasSignal = new Array<boolean>(raw.strikes.length).fill(false);
@@ -190,13 +220,22 @@ export default function ThermalHeatmap() {
     return m;
   }, [data]);
 
+  // Signed total per expiry column, printed under its date.
+  const colNet = useMemo(() => {
+    if (!data) return [] as Array<number | null>;
+    // null = no priced cell in that expiry (unknown, not zero): the header says "not priced", never "+$0".
+    const m = new Array<number | null>(data.expiries.length).fill(null);
+    for (const c of data.cells) m[c.expIdx] = (m[c.expIdx] ?? 0) + c.exposure;
+    return m;
+  }, [data]);
+
   const grid = useMemo(() => {
     if (!data) return null;
     const nStrikes = data.strikes.length;
     const nExps = data.expiries.length;
     if (!nStrikes || !nExps) return null;
     const height = marginTop + nStrikes * rowH + marginBottom;
-    const cellW = 72;
+    const cellW = 84;
     const width = marginLeft + nExps * cellW + marginRight;
     return { height, width, cellW, nStrikes, nExps };
   }, [data]);
@@ -231,21 +270,19 @@ export default function ThermalHeatmap() {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, grid.width, grid.height);
 
-    // Background rows (subtle alternating for strike readability)
-    for (let i = 0; i < grid.nStrikes; i++) {
-      if (i % 2 === 1) {
-        ctx.fillStyle = "rgba(148,163,184,0.03)";
-        ctx.fillRect(marginLeft, marginTop + i * rowH, grid.nExps * grid.cellW, rowH);
-      }
-    }
+    const gridRight = marginLeft + grid.nExps * grid.cellW;
 
-    // Global extreme cell — gets the standout treatment (ref: blue cell in IMG_0905)
+    // The largest cell on the map, and the largest in each expiry: the two markers that replace a colour hunt.
     let extreme: Cell | null = null;
+    const colTop = new Array<Cell | null>(grid.nExps).fill(null);
     for (const c of data.cells) {
+      if (Math.abs(c.exposure) < 1e-9) continue;
       if (!extreme || Math.abs(c.exposure) > Math.abs(extreme.exposure)) extreme = c;
+      const top = colTop[c.expIdx];
+      if (!top || Math.abs(c.exposure) > Math.abs(top.exposure)) colTop[c.expIdx] = c;
     }
 
-    // Cells: saturated fill + in-cell dollar value
+    // Cells: a tile per strike and expiry with its dollar value inside
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (const c of data.cells) {
@@ -254,24 +291,25 @@ export default function ThermalHeatmap() {
       const yIdx = grid.nStrikes - 1 - c.strikeIdx;
       const y = marginTop + yIdx * rowH;
       const norm = scaleMode === "per-date" ? (colMax[c.expIdx] || data.maxAbs) : data.maxAbs;
-      const isExtreme = extreme != null && c === extreme && Math.abs(c.exposure) > 0;
-      ctx.fillStyle = isExtreme ? "rgba(14, 165, 233, 0.95)" : colorFor(c.exposure, norm);
-      ctx.fillRect(x + 0.5, y + 0.5, grid.cellW - 1, rowH - 1);
+      const isExtreme = extreme != null && c === extreme;
+      const isColTop = !isExtreme && colTop[c.expIdx] === c;
+      tile(ctx, x + 1.5, y + 1.5, grid.cellW - 3, rowH - 3, 5);
+      ctx.fillStyle = isExtreme ? AMBER : colorFor(c.exposure, norm);
+      ctx.fill();
+      if (isColTop) {
+        tile(ctx, x + 2.25, y + 2.25, grid.cellW - 4.5, rowH - 4.5, 4.5);
+        ctx.strokeStyle = AMBER;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
 
       // In-cell value — the number IS the map on touch devices (no hover)
       if (Math.abs(c.exposure) >= 1e-9) {
-        const t = Math.min(1, Math.abs(c.exposure) / (norm || 1));
-        const hot = Math.pow(t, 0.55) > 0.45;
-        ctx.font = isExtreme ? "bold 11px ui-monospace, monospace" : "11px ui-monospace, monospace";
-        ctx.fillStyle = isExtreme
-          ? "rgba(255,255,255,0.98)"
-          : hot
-            ? "rgba(255,255,255,0.92)"
-            : c.exposure >= 0 ? "rgba(167, 243, 208, 0.85)" : "rgba(253, 164, 175, 0.85)";
+        ctx.font = isExtreme || isColTop ? `bold ${MAP_FONT}` : MAP_FONT;
+        ctx.fillStyle = isExtreme ? AMBER_INK : "rgba(255,255,255,0.96)";
         ctx.fillText(fmtCell(c.exposure), x + grid.cellW / 2, y + rowH / 2 + 0.5);
       }
     }
-    ctx.textBaseline = "alphabetic";
 
     // Rows run high strike (top) to low strike (bottom); a level between two
     // strikes is drawn between their rows, not snapped to the next strike.
@@ -285,80 +323,94 @@ export default function ThermalHeatmap() {
       const rowCenter = (idx: number) => marginTop + (grid.nStrikes - 1 - idx) * rowH + rowH / 2;
       return rowCenter(i) + f * (rowCenter(Math.min(i + 1, ks.length - 1)) - rowCenter(i));
     };
-    // Spot line
-    const spotY = yOfLevel(data.spot);
-    if (spotY != null) {
-      const y = spotY;
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.9)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
+
+    // Levels: a line across the map at the level's own height and a plain-words tag beside it. Amber for the three
+    // read from the gamma map (ceiling, turning point, floor), white dashes for the price.
+    type Tag = { y: number; text: string; kind: "edge" | "key" | "price" };
+    const tags: Tag[] = [];
+    // edge: a wall is always a strike, so its line sits on that row's outer edge (ceiling above the row, floor
+    // below it) and never runs through the row's own numbers.
+    const addLevel = (level: number | null | undefined, name: string, kind: Tag["kind"], edge = 0, digits = 2) => {
+      if (level == null || !Number.isFinite(level)) return;
+      const at = yOfLevel(level);
+      if (at == null) return;
+      const y = at + edge * (rowH / 2);
+      ctx.strokeStyle = kind === "price" ? "rgba(255,255,255,0.85)" : AMBER;
+      ctx.lineWidth = kind === "key" ? 2 : 1.5;
+      ctx.setLineDash(kind === "price" ? [5, 4] : []);
       ctx.beginPath();
       ctx.moveTo(marginLeft, y);
-      ctx.lineTo(marginLeft + grid.nExps * grid.cellW, y);
+      ctx.lineTo(gridRight, y);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = "rgba(250, 204, 21, 0.95)";
-      ctx.font = "11px ui-monospace, monospace";
-      ctx.textAlign = "left";
-      ctx.fillText(`spot ${data.spot.toFixed(0)}`, marginLeft + grid.nExps * grid.cellW + 4, y + 3);
-    }
-
-    // Gamma flip line (only for gex)
-    if (greek === "gex" && data.levels.gammaFlip != null) {
-      const flip = data.levels.gammaFlip;
-      const flipY = yOfLevel(flip);
-      if (flipY != null) {
-        const y = flipY;
-        ctx.strokeStyle = "rgba(139, 92, 246, 0.8)";
+      tags.push({ y, text: `${name} ${fmtLevel(level, digits)}`, kind });
+    };
+    addLevel(levels?.callWall, "Ceiling", "edge", -1);
+    addLevel(levels?.gammaFlip, "Turning point", "key", 0, 0);
+    addLevel(levels?.putWall, "Floor", "edge", 1);
+    addLevel(data.spot, "Price", "price", 0, 0);
+    // Tags that would sit on top of each other are spread apart; each line stays at its true height.
+    tags.sort((a, b) => a.y - b.y);
+    const tagH = 22;
+    const tagYs = tags.map((t) => t.y);
+    for (let i = 1; i < tagYs.length; i++) if (tagYs[i] - tagYs[i - 1] < tagH + 2) tagYs[i] = tagYs[i - 1] + tagH + 2;
+    // ...and kept inside the canvas: a cluster in the lowest rows is pushed back up from the bottom edge.
+    let floorY = grid.height - tagH / 2 - 1;
+    for (let i = tagYs.length - 1; i >= 0; i--) { if (tagYs[i] > floorY) tagYs[i] = floorY; floorY = tagYs[i] - (tagH + 2); }
+    ctx.font = TAG_FONT;
+    ctx.textAlign = "left";
+    tags.forEach((t, i) => {
+      const w = Math.min(marginRight - 12, ctx.measureText(t.text).width + 18);
+      const x = gridRight + 8, y = tagYs[i] - tagH / 2;
+      tile(ctx, x, y, w, tagH, tagH / 2);
+      if (t.kind === "edge") {
+        ctx.fillStyle = "rgba(246, 168, 35, 0.12)";
+        ctx.fill();
+        ctx.strokeStyle = AMBER;
         ctx.lineWidth = 1;
-        ctx.setLineDash([2, 3]);
-        ctx.beginPath();
-        ctx.moveTo(marginLeft, y);
-        ctx.lineTo(marginLeft + grid.nExps * grid.cellW, y);
         ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(139, 92, 246, 0.9)";
-        ctx.font = "11px ui-monospace, monospace";
-        ctx.fillText(`flip ${flip.toFixed(0)}`, marginLeft + grid.nExps * grid.cellW + 4, y + 3);
+      } else {
+        ctx.fillStyle = t.kind === "key" ? AMBER : "rgba(255,255,255,0.95)";
+        ctx.fill();
       }
-    }
+      ctx.fillStyle = t.kind === "edge" ? AMBER : AMBER_INK;
+      ctx.fillText(t.text, x + 9, tagYs[i] + 0.5, marginRight - 30);
+    });
 
-    // Strike labels (Y axis — every row at 18px pitch; every 2nd beyond 40 strikes)
+    // Strike labels (Y axis — every row; every 2nd beyond 40 strikes)
     const strikeStep = grid.nStrikes > 40 ? 2 : 1;
-    ctx.fillStyle = "rgba(203,213,225,0.85)";
-    ctx.font = "11px ui-monospace, monospace";
+    ctx.fillStyle = "rgba(226,232,240,0.9)";
+    ctx.font = MAP_FONT;
     ctx.textAlign = "right";
     for (let i = 0; i < grid.nStrikes; i++) {
       if (i % strikeStep !== 0) continue;
       const strike = data.strikes[i];
       const yIdx = grid.nStrikes - 1 - i;
-      const y = marginTop + yIdx * rowH + rowH / 2 + 3;
-      ctx.fillText(String(strike), marginLeft - 6, y);
+      const y = marginTop + yIdx * rowH + rowH / 2 + 0.5;
+      ctx.fillText(fmtLevel(strike), marginLeft - 8, y);
     }
 
-    // Expiry labels (X axis): DTE, and under it the column's own max when each
-    // date is shaded to its own scale (so a dim far date is not read as heavy).
-    ctx.fillStyle = "rgba(148,163,184,0.75)";
+    // Expiry headers (X axis): the date, and under it the column's signed total.
     ctx.textAlign = "center";
-    ctx.font = "11px ui-monospace, monospace";
+    ctx.textBaseline = "alphabetic";
     for (let j = 0; j < grid.nExps; j++) {
       const exp = data.expiries[j];
       const x = marginLeft + j * grid.cellW + grid.cellW / 2;
-      ctx.fillText(`${exp.dte}d`, x, marginTop - 20);
-      const cm = colMax[j];
-      if (scaleMode === "per-date" && cm > 0) {
-        ctx.fillStyle = "rgba(148,163,184,0.6)";
-        ctx.fillText(`max ${fmtCell(cm).replace(/^[+-]/, "")}`, x, marginTop - 8);
-        ctx.fillStyle = "rgba(148,163,184,0.75)";
-      }
+      ctx.font = `bold ${MAP_FONT}`;
+      ctx.fillStyle = "rgba(241,245,249,0.95)";
+      ctx.fillText(expiryLabel(exp.label), x, marginTop - 26);
+      const net = colNet[j];
+      ctx.font = MAP_FONT;
+      ctx.fillStyle = net == null ? "rgba(203,213,225,0.9)" : net >= 0 ? "rgb(110, 231, 183)" : "rgb(253, 164, 175)";
+      ctx.fillText(net == null ? "not priced" : fmtCell(net), x, marginTop - 9, grid.cellW - 4);
     }
 
     // Title band
-    ctx.fillStyle = "rgba(226,232,240,0.85)";
-    ctx.font = "11px ui-monospace, monospace";
+    ctx.fillStyle = "rgba(203,213,225,0.9)";
+    ctx.font = MAP_FONT;
     ctx.textAlign = "left";
-    ctx.fillText(`${greek.toUpperCase()} · strike × expiry · ${scaleMode === "per-date" ? "each date to its own max" : "one scale"} · open interest only`, marginLeft, marginTop - 32);
-  }, [data, grid, greek, scaleMode, colMax, viewMode]);
+    ctx.fillText(`${greek.toUpperCase()} by strike and expiry · ${scaleMode === "per-date" ? "each date shaded to its own max" : "one scale"} · open interest only`, marginLeft, marginTop - 44);
+  }, [data, grid, greek, scaleMode, colMax, colNet, levels, viewMode]);
 
   // Hover handler
   function onMove(ev: React.MouseEvent<HTMLCanvasElement>) {
@@ -496,7 +548,7 @@ export default function ThermalHeatmap() {
             onMouseLeave={() => setHover(null)}
             data-testid="thermal-heatmap-canvas"
             role="img"
-            aria-label={`${greek.toUpperCase()} exposure grid. Exact values are available in the data table below.`}
+            aria-label={`${greek.toUpperCase()} exposure grid by strike and expiry, with the price${levels ? ", ceiling, turning point and floor" : ""} marked. Exact values are available in the data table below.`}
             className="cursor-crosshair"
           />
         </div>
@@ -554,9 +606,14 @@ export default function ThermalHeatmap() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-500/70" /> positive {greek.toUpperCase()} exposure (model)</span>
               <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-rose-500/70" /> negative {greek.toUpperCase()} exposure (model)</span>
-              {greek === "gex" && data.levels.callWall && <span className="text-emerald-400">call wall {data.levels.callWall}</span>}
-              {greek === "gex" && data.levels.putWall && <span className="text-rose-400">put wall {data.levels.putWall}</span>}
-              {greek === "gex" && data.levels.gammaFlip != null && <span className="text-violet-300">flip {data.levels.gammaFlip.toFixed(0)}</span>}
+              <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm border-2 border-primary" /> largest in each date</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-primary" /> largest on the map</span>
+              <span>total under each date</span>
+              {levels?.callWall != null && <span className="text-primary">ceiling {fmtLevel(levels.callWall)}</span>}
+              {levels?.gammaFlip != null && <span className="text-primary">turning point {fmtLevel(levels.gammaFlip, 0)}</span>}
+              {levels?.putWall != null && <span className="text-primary">floor {fmtLevel(levels.putWall)}</span>}
+              {levels ? <span data-testid="thermal-levels-basis">this map's own levels (its 12 nearest expiries{greek !== "gex" ? ", read from the gamma view" : ""}); other tabs name their own view</span> : null}
+              {levelsMissing ? <span role="status" data-testid="thermal-levels-missing">ceiling, turning point and floor not read: the gamma view did not answer</span> : null}
             </div>
             <div className="flex items-center gap-2">
               {data.chain && data.chain.asOfMs != null ? (
