@@ -273,6 +273,8 @@ const VOLS: Record<string, string> = {
   $SKEW: "CBOE SKEW Index (sample)",
   $VXN: "CBOE Nasdaq-100 Volatility Index (sample)",
   $RVX: "CBOE Russell 2000 Volatility Index (sample)",
+  // The 10-year yield in percent (the opening re-read's context line). Sample: drifts with the market factor.
+  $TNX: "CBOE 10-Year Treasury Yield Index (sample)",
 };
 const BREADTH = new Set(["$ADVN", "$DECN", "$UVOL", "$DVOL", "$TICK", "$TRIN", "$ADD"]);
 
@@ -318,6 +320,7 @@ function level(sym: string, spec: Spec, idx: number, m: number | null): number {
       case "$VVIX": return (72 + 1.25 * vix) * Math.exp(factor("VVIX", 0.03, idx, m));
       case "$SKEW": return 141 * Math.exp(factor("SKEW", 0.015, idx, m));
       case "$VXN": return vix * 1.22 * Math.exp(factor("VXN", 0.02, idx, m));
+      case "$TNX": return clamp(4.2 * Math.exp(1.5 * mkt(idx, m) + factor("TNX", 0.012, idx, m)), 2.5, 6.5);
       default: return vix * 1.32 * Math.exp(factor("RVX", 0.02, idx, m));
     }
   }

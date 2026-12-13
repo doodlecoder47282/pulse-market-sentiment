@@ -44,6 +44,10 @@ export const SCHWAB_INDEX_INPUTS: ReadonlyArray<{ input: string; schwab: string;
   { input: "SKEW", schwab: "$SKEW", confirmed: false },
   { input: "NDX", schwab: "$NDX", confirmed: false },
   { input: "RUT", schwab: "$RUT", confirmed: false },
+  // The 10-year yield for the opening re-read's context line (server/openingRead.ts). Same "$" convention as
+  // $VIX; not confirmed against a live answer, and whether Schwab quotes it as the yield or ten times the yield
+  // is read from the figure (shared/openingReadRules.ts TNX_TIMES_TEN_ABOVE).
+  { input: "10-year yield", schwab: "$TNX", confirmed: false },
 ];
 
 /**

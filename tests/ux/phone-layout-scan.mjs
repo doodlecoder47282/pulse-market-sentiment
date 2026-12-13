@@ -32,6 +32,10 @@
 //   Part C3 (gate)  Outlook the same way, with two worst states (last session, a shorter expiry read, no event
 //                   listed; and the chain and calendar reads failed), and the expiry table at 390 px with its Details
 //                   open: inside its card and the screen, its last column reachable; SCAN_OUT/27-outlook-*.
+//   Part D (gate)   The Models opening re-read card (owner, 2026-12-12) at 390 px with its Details closed: at most
+//                   CARD_WORD_BUDGET words in every state (the sample reply as served, then each state from the demo
+//                   edition's fixed examples, /api/models/opening-read?demoState=), the chart showing the re-read's
+//                   ceiling where the re-read is in charge, and Copy for AI holding the card; SCAN_OUT/28-models-reread-*.
 //   Part B (gate)   Every tab at 390 px with every "More detail" section, row expander and <details> opened: each
 //                   text element under 80 px wide that holds more than 3 words, and each pair of texts drawn
 //                   over each other, is listed with a cropped screenshot (SCAN_OUT/phone-sweep.json) and fails
@@ -50,8 +54,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,D").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "D"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -1278,6 +1282,96 @@ if (PARTS.has("C3")) try {
   }
 } catch (e) { failed = true; console.log("FAIL outlook card words: " + String((e && e.message) || e).split("\n")[0]); }
 if (PARTS.has("C3")) writeFileSync(`${OUT}/27-outlook-words.json`, JSON.stringify(outlookRows, null, 1));
+
+// ── Part D: the Models opening re-read card (owner, 2026-12-12) ────────────
+// The 0DTE opening re-read on the Models tab's Today view (shared/openingRead.ts). The card's own words at 390 px
+// with its Details closed, at most CARD_WORD_BUDGET (40), in every state: the sample server's own reply at whatever
+// hour CI runs, then each state from the demo edition's fixed examples (GET /api/models/opening-read?demoState=,
+// served only in the demo edition; shared/openingReadFixture.ts), passed in place of the card's reply. For the
+// states where the re-read is in charge the chart must show the re-read's ceiling. Copy for AI must hold the card
+// with its Details and rules. Screenshots: SCAN_OUT/28-models-reread-<state>-<width>.png.
+const READ_STATES = ["sample", "before", "rereading", "locked", "moved", "chain_not_read", "stale", "context_missing", "closed"];
+const readRows = {};
+async function openingCard(vp, state) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  let fx = null;
+  if (state !== "sample") await ctx.route((u) => u.pathname === "/api/models/opening-read" && !u.searchParams.has("demoState"), async (route) => {
+    const r = await route.fetch({ url: `${base}/api/models/opening-read?demoState=${state}` });
+    const body = await r.text();
+    try { fx = JSON.parse(body); } catch { fx = null; }
+    await route.fulfill({ status: r.status(), contentType: "application/json", body });
+  });
+  const p = await ctx.newPage();
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "models");
+  const card = p.locator('[data-testid="models-opening-read"]').first();
+  await card.waitFor({ timeout: 60000 });
+  await p.waitForFunction(() => { const c = document.querySelector('[data-testid="models-opening-read"]'); return c && !/^(loading)$/.test(c.getAttribute("data-state") || ""); }, null, { timeout: 45000 }).catch(() => {});
+  await p.locator('[data-testid="batcave-chart"] svg').waitFor({ timeout: 60000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  const m = await p.evaluate(() => {
+    const c = document.querySelector('[data-testid="models-opening-read"]');
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+    const out = [];
+    const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !n.textContent.trim()) continue;
+      if (el.closest('[data-word-budget="data"], svg, canvas, script, style, [aria-hidden="true"]')) continue;
+      if (!shown(el)) continue;
+      out.push(n.textContent);
+    }
+    const chart = document.querySelector('[data-testid="batcave-chart"]');
+    return {
+      text: out.join(" ").replace(/\s+/g, " ").trim(),
+      state: c.getAttribute("data-state"), mark: c.getAttribute("data-mark"), inCharge: c.getAttribute("data-in-charge") === "1", missing: c.getAttribute("data-context-missing"),
+      detailsOpen: c.querySelectorAll('[data-testid^="card-details-"][data-open="1"]').length, hasDetails: c.querySelectorAll('[data-testid^="card-details-toggle-"]').length,
+      chartText: chart ? (chart.textContent || "").replace(/\s+/g, " ") : null,
+      overflowX: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  await shoot(p, card, `${OUT}/28-models-reread-${state}-${vp.width}.png`).catch(() => {});
+  await p.evaluate(() => document.querySelector('[data-testid="models-opening-read"]')?.scrollIntoView({ block: "start" }));
+  await p.screenshot({ path: `${OUT}/28-models-reread-${state}-${vp.width}-page.png` }).catch(() => {});
+  let copy = null;
+  if (vp.width === 390 && (state === "rereading" || state === "sample")) {
+    const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
+    if (await btn.count().catch(() => 0)) {
+      await btn.click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      copy = await p.evaluate(() => { const el = document.querySelector('[data-testid="ai-context-copy-models"]'); return el ? { text: el.getAttribute("data-ai-copied"), path: el.getAttribute("data-ai-path") } : null; }).catch(() => null);
+    }
+  }
+  await ctx.close();
+  return { ...m, words: wordCount(m.text), tokens: tokenCount(m.text), fx, copy };
+}
+if (PARTS.has("D")) for (const [state, widths] of READ_STATES.map((s) => [s, s === "rereading" || s === "moved" ? [390, 1232] : [390]])) {
+  for (const width of widths) {
+    const label = `models opening re-read at ${width}px (${state})`;
+    try {
+      const r = await openingCard({ width, height: width < 768 ? 844 : 900 }, state);
+      const want = state === "sample" ? null : state === "context_missing" ? "rereading" : state;
+      const ceiling = r.fx?.inCharge ? r.fx?.shown?.levels?.ceiling ?? null : null;
+      const fmt = ceiling == null ? null : Math.round(ceiling).toLocaleString("en-US");
+      const chartOk = ceiling == null || (r.chartText != null && (r.chartText.includes(fmt) || r.chartText.includes(String(Math.round(ceiling)))));
+      const stateOk = want == null || (r.state === want && (state !== "context_missing" || r.missing === "VIX,10-year yield"));
+      const ok = r.words <= CARD_WORD_BUDGET && r.detailsOpen === 0 && r.hasDetails >= 1 && r.overflowX <= 0 && stateOk && chartOk && !/\b(buy|sell|take|will)\b/i.test(r.text);
+      readRows[`${width}-${state}`] = { ...r, chartText: undefined, fx: r.fx ? { state: r.fx.state, fixture: r.fx.fixture } : null };
+      console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${r.words} words (headroom ${CARD_WORD_BUDGET - r.words}), ${r.tokens} tokens, card state ${r.state}${r.mark ? ` mark ${r.mark}` : ""}${want ? ` (want ${want})` : ""}, in charge ${r.inCharge}, chart ceiling ${fmt ?? "n/a"} ${ceiling == null ? "" : chartOk ? "drawn" : "NOT drawn"}, Details open ${r.detailsOpen}, overflowX ${r.overflowX}`);
+      console.log(`  ${r.text.slice(0, 400)}`);
+      if (!ok) failed = true;
+      if (r.copy) {
+        const t = r.copy.text || "";
+        const okC = /## Opening re-read/.test(t) && /Details \(closed on screen\):/.test(t) && /Rule, wall-move threshold:/.test(t) && /calls no AI/.test(t) && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
+        console.log(`${okC ? "PASS" : "FAIL"} models opening re-read Copy for AI at ${width}px (${state}): ${t.length} characters, copied by ${r.copy.path ?? "nothing"}`);
+        if (!okC) failed = true;
+        writeFileSync(`${OUT}/28-models-reread-ai-context-${state}.txt`, t);
+      }
+    } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); }
+  }
+}
+if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.stringify(readRows, null, 1));
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
 // Then the tabs with a card's Details (Heatseeker) and the widest-packed one (Trade Desk) again at 320 px, the smallest
