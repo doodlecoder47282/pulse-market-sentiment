@@ -1,4 +1,3 @@
-import EdgeInfo from "@/components/EdgeInfo";
 // OfiHistogram.tsx
 // 1-min signed tick volume bars + session-cumulative line. Tick rule on SPY
 // 1-minute closes (whole bar volume signed by close-to-close change); not
@@ -17,6 +16,9 @@ import EdgeInfo from "@/components/EdgeInfo";
 // and the trend/acceleration badges are withheld while any bar in the 15-bar
 // slope window is missing volume (the 15m sum would be incomplete).
 // Fewer than 5 bars: a one-line "warming up" note, not silence.
+// Straight alpha (owner, 2026-12-08): the card shows the read (trend or why it is withheld), the state chip, the read
+// time and the chart; the method note, the cumulative line's gap note and the field manual are in its one closed
+// Details, word for word, and in the "Copy for AI" text of the tab it sits on (Regime, Chart, Trade Desk).
 
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -25,7 +27,11 @@ import {
   Bar, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell,
 } from "recharts";
 import { TrendingUp, TrendingDown, Activity } from "lucide-react";
-import DataStateChip from "@/components/DataStateChip";
+import DataStateChip, { dataStateChipView } from "@/components/DataStateChip";
+import CardDetails from "@/components/CardDetails";
+import { edgeInfoLines } from "@/components/EdgeInfo";
+import { readAtChip, readAtText } from "@shared/signalsCompact";
+import { ofiLineChip } from "@shared/regimeCompact";
 import { ageFromAsOf, effectiveDataState } from "@shared/dataState";
 import type { ReactNode } from "react";
 
@@ -82,16 +88,21 @@ function fmtTime(ts: number): string {
 
 const TITLE = "Signed tick volume · 1m (SPY proxy)";
 
-function StatusLine({ chip, note }: { chip: ReactNode; note: string }) {
+const CARD = "bc-glass-card rounded-xl border border-card-border p-2.5";
+
+function StatusLine({ chip, note, state, readAt }: { chip: ReactNode; note: string; state: string; readAt?: string | null }) {
   return (
-    <div className="rounded-md border border-border/60 bg-card/40 p-2.5" data-testid="ofi-histogram">
+    <div className={CARD} data-testid="ofi-histogram" data-card="order-flow">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" title={SIGNED_TICK_VOLUME_NOTE}>
+        <span className="bc-rg-head text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" title={SIGNED_TICK_VOLUME_NOTE}>
           {TITLE}
         </span>
         {chip}
         <span className="ml-auto font-mono text-[11px] text-muted-foreground">{note}</span>
       </div>
+      <CardDetails id="order-flow" className="mt-1.5" lines={[SIGNED_TICK_VOLUME_NOTE, ...edgeInfoLines("order-flow")]} ai={{
+        title: "Signed tick volume (order flow)", order: 50, read: `${TITLE}: ${note}`, readAt: readAt ?? null, states: [state],
+      }} />
     </div>
   );
 }
@@ -110,7 +121,7 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
   if (isLoading) return null;
   if (isError || !data) {
     const msg = (error as any)?.message ?? "no response";
-    return <StatusLine chip={<DataStateChip state="failed" reason={msg} />} note="request failed; nothing shown in place of flow" />;
+    return <StatusLine chip={<DataStateChip state="failed" reason={msg} />} note="request failed; nothing shown in place of flow" state="request failed" />;
   }
 
   const state = data.dataState ?? "unavailable";
@@ -119,6 +130,8 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
       <StatusLine
         chip={<DataStateChip state="unavailable" reason={data.dataStateReason} asOf={data.asOfMs ?? null} source="Schwab" />}
         note={data.dataStateReason ?? "signed volume unavailable"}
+        state="unavailable"
+        readAt={readAtText(data.asOfMs ?? null)}
       />
     );
   }
@@ -127,6 +140,8 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
       <StatusLine
         chip={<DataStateChip state={state} reason={data.dataStateReason} asOf={data.asOfMs ?? null} maxAgeMs={OFI_MAX_AGE_MS} source="Schwab" />}
         note={`warming up: ${data.bars.length} of ${MIN_BARS} minute bars`}
+        state={`warming up (${state})`}
+        readAt={readAtText(data.asOfMs ?? null)}
       />
     );
   }
@@ -170,13 +185,36 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
 
   const height = compact ? 100 : 140;
 
+  // ── read time, chips and the moved text ──
+  const now = Date.now();
+  const readChip = readAtChip(data.asOfMs ?? null, now);
+  const readText = readAtText(data.asOfMs ?? null, now);
+  const lineChip = ofiLineChip(data.cumulativeNote);
+  const chipText = dataStateChipView({ state: observedZero ? "observed_zero" : state, reason: data.dataStateReason, maxAgeMs: closed ? null : OFI_MAX_AGE_MS, lastSession: closed }, now).text;
+  const readLine = trendComplete
+    ? `${data.trend} · ${accelShown} · 15m ${fmtVol(data.slope15m)} · 5m ${fmtVol(data.slope5m)}`
+    : closed
+      ? `last session's tape: closed ${data.trend.toLowerCase()} (15m ${fmtVol(data.slope15m)})`
+      : tapeStale
+        ? "trend withheld: tape stale"
+        : observedZero
+          ? "no trend: signed volume nets to 0"
+          : missingInWindow > 0
+            ? `trend withheld: ${missingInWindow} of last 15 bars missing volume`
+            : `trend after 15 bars (${data.bars.length} so far)`;
+  const details = [
+    data.methodNote ?? SIGNED_TICK_VOLUME_NOTE,
+    data.cumulativeNote ? `cyan line stops at the first bar without volume: ${data.cumulativeNote}` : null,
+    data.dataStateReason ? `Data state: ${data.dataStateReason}` : null,
+    ...edgeInfoLines("order-flow"),
+  ];
+
   return (
-    <div className="rounded-md border border-border/60 bg-card/40 p-2.5" data-testid="ofi-histogram">
+    <div className={CARD} data-testid="ofi-histogram" data-card="order-flow">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" data-testid="ofi-method-label">
+        <span className="bc-rg-head text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground" data-testid="ofi-method-label">
           {data.methodLabel ?? "Signed tick volume · 1m (SPY proxy)"}
         </span>
-        <EdgeInfo id="order-flow" className="h-6 w-6" />
         <DataStateChip
           state={observedZero ? "observed_zero" : state}
           reason={data.dataStateReason}
@@ -185,6 +223,8 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
           lastSession={closed}
           source="Schwab"
         />
+        {readChip && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="ofi-read-at">{readChip}</span>}
+        {lineChip && <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300" data-testid="ofi-line-gap">{lineChip}</span>}
         {trendComplete ? (
           <>
             <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider ${trendColor}`}>
@@ -193,26 +233,15 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
             <span className={`rounded-full border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider ${accelColor}`} data-testid="ofi-acceleration">
               {accelShown}
             </span>
-            <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+            <span className="ml-auto font-mono text-[11px] tabular-nums text-muted-foreground">
               15m {fmtVol(data.slope15m)} · 5m {fmtVol(data.slope5m)}
             </span>
           </>
         ) : (
-          <span className="ml-auto font-mono text-[11px] text-muted-foreground" data-testid="ofi-trend-withheld">
-            {closed
-              ? `last session's tape: closed ${data.trend.toLowerCase()} (15m ${fmtVol(data.slope15m)})`
-              : tapeStale
-              ? "trend withheld: tape stale"
-              : observedZero
-              ? "no trend: signed volume nets to 0"
-              : missingInWindow > 0
-                ? `trend withheld: ${missingInWindow} of last 15 bars missing volume`
-                : `trend after 15 bars (${data.bars.length} so far)`}
+          <span className="ml-auto font-mono text-[11px] tabular-nums text-muted-foreground" data-testid="ofi-trend-withheld">
+            {readLine}
           </span>
         )}
-      </div>
-      <div className="mb-1.5 text-[10px] leading-snug text-muted-foreground/80" data-testid="ofi-method-note">
-        {data.methodNote ?? SIGNED_TICK_VOLUME_NOTE}
       </div>
       <ResponsiveContainer width="100%" height={height}>
         <ComposedChart data={chartData} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
@@ -244,11 +273,23 @@ export default function OfiHistogram({ compact = false }: { compact?: boolean } 
           />
         </ComposedChart>
       </ResponsiveContainer>
-      {data.cumulativeNote ? (
-        <div className="mt-1 font-mono text-[11px] text-amber-300/80" data-testid="ofi-cumulative-note">
-          cyan line stops at the first bar without volume: {data.cumulativeNote}
-        </div>
-      ) : null}
+      <CardDetails id="order-flow" className="mt-1.5" lines={[details[0]]} aiExtra={details.slice(1).filter((x): x is string => !!x)} ai={{
+        title: "Signed tick volume (order flow)", order: 50, read: readLine, readAt: readText,
+        states: [chipText, lineChip].filter((x): x is string => !!x),
+        figures: [
+          ...(data.cumulativeNow != null ? [{ label: "session cumulative", value: fmtVol(data.cumulativeNow) }] : []),
+          { label: "15-minute sum", value: fmtVol(data.slope15m) }, { label: "5-minute sum", value: fmtVol(data.slope5m) },
+        ],
+      }}>
+        {data.cumulativeNote ? (
+          <div className="font-mono text-[11px] text-amber-300/80" data-testid="ofi-cumulative-note">
+            cyan line stops at the first bar without volume: {data.cumulativeNote}
+          </div>
+        ) : null}
+        <ul className="space-y-1">
+          {details.slice(2).filter((x): x is string => !!x).map((l, i) => <li key={i} className="break-words">{l}</li>)}
+        </ul>
+      </CardDetails>
     </div>
   );
 }

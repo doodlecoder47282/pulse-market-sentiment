@@ -808,7 +808,7 @@ function buildNarrative(axes: AxisSummary[]): { headline: string; narrative: str
   if (!active.length) {
     return {
       headline: "No dominant rotation",
-      narrative: "All four axes are sitting close to their 2-year baselines. Leadership is balanced across risk, style, sector cohort, and size. Wait for a catalyst before assuming a new regime.",
+      narrative: "All four axes are sitting close to their 2-year baselines. Leadership is balanced across risk, style, sector cohort, and size. No axis has moved far enough from its baseline to name a new regime.",
     };
   }
   // Lead with the highest-conviction axis, then weave in the rest.

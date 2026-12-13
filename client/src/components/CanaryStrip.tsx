@@ -1,4 +1,3 @@
-import EdgeInfo from "@/components/EdgeInfo";
 /**
  * CanaryStrip.tsx — commodity / cross-asset canary panel (Regime tab).
  *
@@ -6,9 +5,17 @@ import EdgeInfo from "@/components/EdgeInfo";
  * z-scored against its own 20d vol and signed into risk-off pressure. The panel
  * highlights canaries signaling risk-off while SPX is flat-to-up — the case the
  * equity tape can't show you. Server alerts to Discord on divergence/alarm.
+ *
+ * Straight alpha (owner, 2026-12-08): the card shows the read, the composite, SPY's move, the six canaries, the read
+ * time and the session as a chip; the server's sentence, the composite's method and lines, the rule line and the
+ * field manual are in its one closed Details, word for word, and in the tab's "Copy for AI" text.
  */
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { edgeInfoLines } from "@/components/EdgeInfo";
+import CardDetails from "@/components/CardDetails";
+import { readAtChip, readAtText } from "@shared/signalsCompact";
+import { CANARY_READ_WORDS, canarySessionChip } from "@shared/regimeCompact";
 
 interface CanaryRow {
   id: string; label: string;
@@ -46,6 +53,12 @@ const STATUS_DOT: Record<CanaryRow["status"], string> = {
   no_data: "#334155",
 };
 
+// The rule line under the tiles (it was on the card; now in the Details, word for word).
+const CANARY_RULE = "risk-off σ = today's move / own 20d vol, signed (AUDJPY·Cu/Au·crude·credit down = off, DXY·gold up = off, crude +2σ spike = inflation shock) · div = canary risk-off while SPY flat/up · alerts to Discord on divergence/alarm, 5min cadence RTH, 4h refire cap · confirmation, not entry — ETF proxies, RTH only";
+const CARD = "bc-glass-card rounded-xl border border-card-border p-3";
+const CHIP = "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-tight";
+const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+
 export default function CanaryStrip() {
   const { data, isLoading, isError } = useQuery<CanarySnapshot>({
     queryKey: ["/api/canary"],
@@ -66,45 +79,64 @@ export default function CanaryStrip() {
   }
   if (isError || !data) {
     return (
-      <div className="rounded border border-border bg-card/40 p-3 text-xs font-mono text-muted-foreground" data-testid="canary-error">
-        CANARY — snapshot unavailable
+      <div className={CARD} data-testid="canary-error" data-card="regime-canary">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="bc-rg-head text-[13px] font-mono font-bold uppercase tracking-widest text-amber-300">Canary</span>
+          <span className={`${CHIP} border-rose-500/40 bg-rose-500/10 text-rose-300`}>unavailable</span>
+          <span className="font-mono text-muted-foreground">snapshot unavailable</span>
+        </div>
+        <CardDetails id="regime-canary" lines={["The canary snapshot request failed, so no canary is shown. This is not a quiet read.", ...edgeInfoLines("canary")]} className="mt-2" ai={{
+          title: "Canary (cross-asset)", order: 30, read: "Canary snapshot unavailable (the request failed)", readAt: null, states: ["unavailable"],
+        }} />
       </div>
     );
   }
 
   const rs = READ_STYLE[data.read];
+  const now = Date.now();
+  const readChip = readAtChip(data.asOf, now);
+  const readText = readAtText(data.asOf, now);
+  const sessionChip = canarySessionChip(data.marketSession);
+  const readWords = CANARY_READ_WORDS[data.read] ?? rs.label;
+  const composite = data.composite != null ? signed(data.composite) : null;
+  const spy = data.spy.d1Pct != null ? `${signed(data.spy.d1Pct)}%` : null;
+  const notRead = data.canaries.filter((c) => c.status === "no_data").map((c) => c.label);
+  // ── the moved text, word for word ──
+  const compositeLine = `composite ${composite ?? "—"}${data.compositeEffectiveN != null ? ` (≈${data.compositeEffectiveN} independent)` : ""}` +
+    `${data.thresholds ? ` · lines ${data.thresholds.method} ${data.thresholds.watch}/${data.thresholds.alarm} (normal ${data.thresholds.normalWatch}/${data.thresholds.normalAlarm}${data.thresholds.realizedSd != null ? `, realized sd ${data.thresholds.realizedSd}` : ""})` : ""}` +
+    ` · SPY ${spy ?? "—"}${!data.marketSession ? " · off-session" : ""}`;
+  const lines = [
+    "Cross-asset divergence · z vs own 20d vol.",
+    data.headline,
+    compositeLine,
+    data.compositeMethod ?? null,
+    data.thresholds?.note ? `Lines: ${data.thresholds.note}` : null,
+    notRead.length ? `Not read this time (no data): ${notRead.join(", ")}.` : null,
+    ...data.canaries.map((c) => `${c.label}: ${c.note}`),
+    CANARY_RULE,
+    ...edgeInfoLines("canary"),
+  ];
 
   return (
-    <div className="rounded border border-border bg-card/40 p-3" data-testid="canary-panel">
-      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+    <div className={CARD} data-testid="canary-panel" data-card="regime-canary">
+      <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-amber-300">Canary</span>
-        <EdgeInfo id="canary" className="h-6 w-6" />
-        <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">cross-asset divergence · z vs own 20d vol</span>
-        <span className={`text-[11px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded border ${rs.cls}`} data-testid="canary-read">
-          {rs.label}
+        <span className={`bc-rg-head text-[13px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded border ${rs.cls}`} data-testid="canary-read">
+          {readWords}
         </span>
-        <span className="ml-auto text-[11px] font-mono text-muted-foreground" data-testid="canary-composite">
-          composite {data.composite != null ? (data.composite > 0 ? "+" : "") + data.composite : "—"}
-          {data.compositeEffectiveN != null ? ` (≈${data.compositeEffectiveN} independent)` : ""}
-          {data.thresholds ? ` · lines ${data.thresholds.method} ${data.thresholds.watch}/${data.thresholds.alarm} (normal ${data.thresholds.normalWatch}/${data.thresholds.normalAlarm}${data.thresholds.realizedSd != null ? `, realized sd ${data.thresholds.realizedSd}` : ""})` : ""}
-          {" · "}SPY {data.spy.d1Pct != null ? (data.spy.d1Pct > 0 ? "+" : "") + data.spy.d1Pct + "%" : "—"}
-          {!data.marketSession && " · off-session"}
-        </span>
+        {sessionChip && <span className={`${CHIP} border-border/60 text-muted-foreground`} data-testid="canary-session">{sessionChip}</span>}
+        {readChip && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="canary-read-at">{readChip}</span>}
       </div>
-
-      <div className="text-[11px] font-mono text-foreground/90 mb-2" data-testid="canary-headline">
-        {data.headline}
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono tabular-nums" data-testid="canary-composite">
+        <span className="flex items-baseline gap-1.5"><span className="bc-rg-num text-xl text-foreground">{composite ?? "—"}</span><span className="text-[11px] text-muted-foreground">composite z</span></span>
+        <span className="text-[12px] text-muted-foreground">SPY <span className={data.spy.d1Pct == null ? "" : data.spy.d1Pct >= 0 ? "text-lime-400" : "text-red-400"}>{spy ?? "n/a"}</span></span>
       </div>
-      {data.compositeMethod && (
-        <div className="mb-2 text-[10px] leading-snug text-muted-foreground/80" data-testid="canary-composite-method">
-          {data.compositeMethod}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-1">
         {data.canaries.map((c) => {
           const mag = c.riskOffZ != null ? Math.min(Math.abs(c.riskOffZ) / 2.5, 1) : 0;
           const off = (c.riskOffZ ?? 0) > 0;
+          const missing = c.status === "no_data";
           return (
             <div
               key={c.id}
@@ -114,10 +146,16 @@ export default function CanaryStrip() {
             >
               <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: STATUS_DOT[c.status] }} />
               <span className="w-24 shrink-0 truncate text-foreground sm:w-32">{c.label}</span>
-              <span className="w-12 shrink-0 tabular-nums text-muted-foreground">{c.value ?? "—"}</span>
-              <span className={`w-12 shrink-0 tabular-nums ${c.d1Pct == null ? "text-muted-foreground" : c.d1Pct >= 0 ? "text-lime-400" : "text-red-400"}`}>
-                {c.d1Pct != null ? (c.d1Pct > 0 ? "+" : "") + c.d1Pct + "%" : "—"}
-              </span>
+              {missing ? (
+                <span className="shrink-0 text-amber-300" data-testid={`canary-not-read-${c.id}`}>not read</span>
+              ) : (
+                <>
+                  <span className="w-12 shrink-0 tabular-nums text-muted-foreground">{c.value ?? "—"}</span>
+                  <span className={`w-12 shrink-0 tabular-nums ${c.d1Pct == null ? "text-muted-foreground" : c.d1Pct >= 0 ? "text-lime-400" : "text-red-400"}`}>
+                    {c.d1Pct != null ? (c.d1Pct > 0 ? "+" : "") + c.d1Pct + "%" : "—"}
+                  </span>
+                </>
+              )}
               {/* risk-off pressure bar: center-anchored, red right = risk-off, green left = risk-on */}
               <span className="flex-1 h-1.5 rounded-sm bg-muted/40 relative overflow-hidden min-w-[40px]">
                 <span className="absolute left-1/2 top-0 bottom-0 w-px bg-border" />
@@ -137,9 +175,16 @@ export default function CanaryStrip() {
         })}
       </div>
 
-      <div className="mt-1.5 text-[11px] font-mono text-muted-foreground leading-relaxed">
-        risk-off σ = today's move / own 20d vol, signed (AUDJPY·Cu/Au·crude·credit down = off, DXY·gold up = off, crude +2σ spike = inflation shock) · div = canary risk-off while SPY flat/up · alerts to Discord on divergence/alarm, 5min cadence RTH, 4h refire cap · confirmation, not entry — ETF proxies, RTH only
-      </div>
+      <CardDetails id="regime-canary" lines={lines} className="mt-2" ai={{
+        title: "Canary (cross-asset)", order: 30, read: `${readWords}: ${data.headline}`, readAt: readText,
+        states: [sessionChip, notRead.length ? `not read: ${notRead.join(", ")}` : null].filter((x): x is string => !!x),
+        figures: [
+          { label: "composite z", value: composite ?? "n/a", tag: data.compositeEffectiveN != null ? `≈${data.compositeEffectiveN} independent` : null },
+          { label: "SPY today", value: spy ?? "n/a" },
+          ...data.canaries.map((c) => ({ label: c.label, value: c.status === "no_data" ? "not read" : `${c.value ?? "n/a"} · ${c.d1Pct != null ? `${signed(c.d1Pct)}%` : "n/a"} · risk-off ${c.riskOffZ != null ? `${signed(c.riskOffZ)}σ` : "n/a"}`, tag: c.diverging ? "diverging" : c.status })),
+        ],
+        rules: data.thresholds ? [`Watch line ${data.thresholds.watch}, alarm line ${data.thresholds.alarm}, risk-on line ${data.thresholds.riskOn} (${data.thresholds.method}, ${data.thresholds.historyDays} days of history).`] : [],
+      }} />
     </div>
   );
 }

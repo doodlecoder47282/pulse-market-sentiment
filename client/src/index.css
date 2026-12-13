@@ -2166,3 +2166,28 @@ html.dark:not([data-glass="solid"]):not([data-edge-off]) .bc-section[data-open="
 @media (prefers-reduced-motion: reduce) {
   .bc-near-glow, .bc-near-halo { animation: none; }
 }
+
+/* ── Regime, straight alpha ─────────────────────────────────────────────────────────────────────────
+   Board E (owner-approved) on the Regime tab's cards: poster capitals (Anton) for each card's headline (.bc-rg-head)
+   and its key number (.bc-rg-num), tabular figures, and the glass card rim (the shared .bc-glass-card, above). In the
+   dark themes on glass only: Solid and the light theme keep the plain look (the site's sans), as they do for the rim.
+   Phones: the tab's own controls (each card's Details, Copy for AI, Customize) are 44 px tall, the
+   owner's tap-target rule; from 1024 px they are back to their own size. Text colours are the cards' own (unchanged). */
+html.dark:not([data-glass="solid"]) .bc-rg-head {
+  font-family: 'Anton', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+}
+html.dark:not([data-glass="solid"]) .bc-rg-num {
+  font-family: 'Anton', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.bc-rg-num { font-variant-numeric: tabular-nums; }
+@media (max-width: 1023px) {
+  .bc-regime [data-testid^="card-details-toggle-"],
+  .bc-regime [data-testid="ai-context-copy-regime"],
+  .bc-regime [data-testid^="widgets-"] { min-height: 44px; }
+}

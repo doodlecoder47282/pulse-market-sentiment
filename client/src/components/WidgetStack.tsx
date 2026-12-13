@@ -5,7 +5,7 @@
  * Layout persists server-side (SQLite) — localStorage is blocked in the
  * hosted iframe, so the backend is the source of truth.
  */
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -59,7 +59,7 @@ function effectiveLayout(saved: Layout | null | undefined, defaults: string[]): 
   return { order, hidden: saved.hidden.filter(known) };
 }
 
-export default function WidgetStack({ tab, defaults }: { tab: string; defaults: string[] }) {
+export default function WidgetStack({ tab, defaults, lead }: { tab: string; defaults: string[]; /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */ lead?: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 
@@ -117,6 +117,7 @@ export default function WidgetStack({ tab, defaults }: { tab: string; defaults: 
     <div className="space-y-4 sm:space-y-6">
       {/* Toolbar */}
       <div className="flex items-center justify-end gap-2">
+        {lead ? <div className="mr-auto">{lead}</div> : null}
         {editing && (
           <button
             type="button"

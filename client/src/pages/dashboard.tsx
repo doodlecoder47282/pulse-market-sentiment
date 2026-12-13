@@ -101,6 +101,15 @@ const HEAT_AI_EXPECTED = [
   { id: "heat-depth-skew-flow", title: "Depth · Skew · Flow", why: "its section was closed, so its data was not read on this screen" },
   { id: "heat-tracker", title: "Live 0DTE tracker", why: "its section was closed, so its data was not read on this screen" },
 ];
+// Regime (straight alpha): cards that can be off the screen (a widget hidden in Customize, a read not back yet) and the
+// closed sections, whose panels are not mounted: the copied text says so instead of leaving them out silently.
+const REGIME_AI_EXPECTED = [
+  { id: "regime-read", title: "This week's read", why: "not drawn on this screen (the rotation read has not loaded, or the panel is hidden in Customize)" },
+  { id: "regime-canary", title: "Canary (cross-asset)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
+  { id: "regime-thermal", title: "Thermal dealer exposure map", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
+  { id: "order-flow", title: "Signed tick volume (order flow)", why: "not drawn on this screen (not loaded yet, or hidden in Customize)" },
+  { id: "regime-sections", title: "Closed sections: what is new this week, sector map and drawdowns, seasonality research, seasonality, JPM collar, WEF themes", why: "closed on screen, so the panels inside were not read (fresh and durable themes are in This week's read)" },
+];
 const GexChart = lazy(() => import("@/components/GexChart"));
 const Heatseeker = lazy(() => import("@/components/Heatseeker"));
 const OdteForward = lazy(() => import("@/components/OdteForward"));
@@ -822,10 +831,14 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── Regime tab (lazy) ── */}
-          <TabsContent value="regime" className="space-y-6">
-            <Suspense fallback={null}><TabHeadline tab="regime" /></Suspense>
+          <TabsContent value="regime" className="bc-regime space-y-6" data-testid="regime-tab">
+            {/* Straight alpha (owner, 2026-12-08): each card shows its read, its numbers, its read time and its states; the
+                rest is in its one Details, and "Copy for AI" (beside Customize) copies every card's full context. */}
+            <AiContextProvider tab="Regime" expected={REGIME_AI_EXPECTED}>
+            <div data-card="regime-headline"><Suspense fallback={null}><TabHeadline tab="regime" /></Suspense></div>
             {/* Customizable widget stack: the regime read first, then canary, thermal, order flow (a saved order still wins) */}
-            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} />
+            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} />
+            </AiContextProvider>
           </TabsContent>
 
           {/* ── Cosmos tab (lazy) — astrology intel brief + live sky engine ── */}

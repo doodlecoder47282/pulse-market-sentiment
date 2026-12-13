@@ -1,11 +1,13 @@
-import EdgeInfo from "@/components/EdgeInfo";
-import { etTimeLabel } from "@shared/etTime";
+import { edgeInfoLines } from "@/components/EdgeInfo";
+import CardDetails from "@/components/CardDetails";
+import { readAtChip, readAtText } from "@shared/signalsCompact";
+import { THERMAL_BASIS_CHIP, THERMAL_BASIS_LINE, fullDatesIn, thermalOiChip, thermalPartialChip } from "@shared/regimeCompact";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Flame, Activity, AlertTriangle } from "lucide-react";
+import { Flame, AlertTriangle } from "lucide-react";
 
-import DataStateChip from "@/components/DataStateChip";
+import DataStateChip, { dataStateChipView } from "@/components/DataStateChip";
 import ThermalSurface from "@/components/ThermalSurface";
 // three.js is fetched only when the 3D view opens.
 const ThermalSurface3D = lazy(() => import("@/components/ThermalSurface3D"));
@@ -376,13 +378,52 @@ export default function ThermalHeatmap() {
     setHover(cell || null);
   }
 
+  // ── Straight alpha (owner, 2026-12-08): on the card the map, its controls, the walls and flip, the read time and the
+  // honest states as chips; the scale switch, the legend, the method and assumption lines, the exact values and the
+  // field manual in its one closed Details, word for word, and in the tab's "Copy for AI" text. ──
+  const now = Date.now();
+  const chainAt = data?.chain?.asOfMs ?? data?.asOf ?? null;
+  const readChip = readAtChip(chainAt, now);
+  const readText = readAtText(chainAt, now);
+  const chainChip = data?.chain && data.chain.asOfMs != null
+    ? dataStateChipView({ state: data.chain.lastSession ? "last_session" : data.chain.stale ? "stale" : "ok", reason: data.chain.staleReason }, now).text
+    : null;
+  const oiChip = thermalOiChip(data?.oiState);
+  const partialChip = canPlot ? thermalPartialChip(data?.method?.contractsNoSigma) : null;
+  const unit = GREEKS.find((g) => g.key === greek)?.unit;
+  const showLevels = greek === "gex" && !!data && canPlot;
+  const methodLine = data ? `${unit} · reported open interest, not intraday inventory, marked with the supplied spot and volatility${data.method ? ` · assumed r ${(data.method.r * 100).toFixed(1)}% q ${(data.method.q * 100).toFixed(1)}% · ${data.method.contractsUsed} contracts priced` : ""}${data.method && data.method.contractsNoSigma > 0 ? `, ${data.method.contractsNoSigma} without an implied vol` : ""}` : null;
+  const DEALER_LINE = "Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.";
+  const symbolReason = symbol !== "$SPX" ? (autoSwitched ? "Schwab has no $SPX open interest until the next session posts it, so the $SPX map would be flat." : "Chosen by you.") : null;
+  const details = [
+    symbolReason ? `Showing ${symbol}: ${symbolReason}` : null,
+    data?.oiState && data.oiState.source === "held" ? `Open interest held from ${data.oiState.sessionDate ? fullDatesIn(data.oiState.sessionDate) : "a past session"}${data.oiState.note ? `: ${fullDatesIn(data.oiState.note)}` : ""}` : null,
+    allZero ? (data?.oiState?.note ? fullDatesIn(data.oiState.note) : "Exposure is open-interest weighted; with zero open interest there is nothing to draw.") : null,
+    partialChip && data?.method ? `Partial exposure: ${data.method.contractsNoSigma} contracts have no usable implied volatility and are excluded. Missing-only cells are omitted, not priced at zero. Totals cover priced contracts only.` : null,
+    data?.chain?.staleReason ? `Option chain: ${fullDatesIn(data.chain.staleReason)}` : null,
+    THERMAL_BASIS_LINE,
+    DEALER_LINE,
+    ...edgeInfoLines("thermal-heatmap"),
+  ];
+  const legendText = data ? [`positive ${greek.toUpperCase()} exposure (model)`, `negative ${greek.toUpperCase()} exposure (model)`, `colour scale: ${scaleMode === "per-date" ? "each date to its own max" : "one scale across the grid"}`].join(" · ") : null;
+  const levelFigures = showLevels && data ? [
+    { label: "call wall", value: data.levels.callWall != null ? String(data.levels.callWall) : "n/a", tag: THERMAL_BASIS_CHIP },
+    { label: "put wall", value: data.levels.putWall != null ? String(data.levels.putWall) : "n/a", tag: THERMAL_BASIS_CHIP },
+    { label: "flip", value: data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a", tag: THERMAL_BASIS_CHIP },
+  ] : [];
+  const aiRead = error ? "Heatmap unavailable (the request failed)"
+    : !data ? null
+    : allZero ? `Every ${symbol} cell is $0: no open interest from Schwab`
+    : !canPlot ? `Nothing drawn: ${data.reason ?? data.dataState ?? "no exposure"}`
+    : `${symbol} ${greek.toUpperCase()} map${showLevels ? `: call wall ${data.levels.callWall ?? "n/a"} · put wall ${data.levels.putWall ?? "n/a"} · flip ${data.levels.gammaFlip != null ? data.levels.gammaFlip.toFixed(0) : "n/a"}` : ""}`;
+  const CHIP = "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-tight";
+
   return (
-    <div data-testid="thermal-heatmap" className="relative rounded-xl border border-border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div data-testid="thermal-heatmap" data-card="regime-thermal" className="relative bc-glass-card rounded-xl border border-card-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2">
           <Flame className="w-4 h-4 text-amber-400" />
-          <div className="text-foreground font-semibold text-sm tracking-wide">Thermal · dealer exposure map</div>
-          <EdgeInfo id="thermal-heatmap" />
+          <h3 className="bc-rg-head text-foreground font-semibold text-sm tracking-wide">Thermal · dealer exposure map</h3>
         </div>
         <div className="flex flex-wrap items-center gap-1" data-testid="thermal-greek-selector">
           {(["grid", "3d", "surface"] as const).map(m => (
@@ -400,24 +441,6 @@ export default function ThermalHeatmap() {
               title={m === "grid" ? "Strike x expiry table with the dollar value in every cell" : m === "3d" ? (webgl ? "Interactive 3D: drag to rotate, pinch to zoom, call/put/net layers" : "WebGL is not available on this device; use 2.5D") : "Projected surface with rotate/tilt sliders (works without WebGL)"}
             >
               {m === "grid" ? "grid" : m === "3d" ? "3D" : "2.5D"}
-            </button>
-          ))}
-          <span className="mx-1 h-3 w-px bg-slate-700" />
-          {(["per-date", "global"] as const).map(m => (
-            <button
-              key={m}
-              data-testid={`thermal-scale-${m}`}
-              aria-pressed={scaleMode === m}
-              disabled={viewMode !== "grid"}
-              onClick={() => setScaleMode(m)}
-              className={`min-h-[44px] px-2 py-0.5 text-xs rounded font-mono uppercase tracking-wider transition text-foreground disabled:opacity-50 ${
-                scaleMode === m
-                  ? "bg-primary/15 border border-primary"
-                  : "border border-border"
-              }`}
-              title={m === "per-date" ? "Each expiry date normalizes to its own max — hottest strike lights up green, shading out within that date" : "One scale across the whole grid"}
-            >
-              {m}
             </button>
           ))}
           <span className="mx-1 h-3 w-px bg-slate-700" />
@@ -440,6 +463,27 @@ export default function ThermalHeatmap() {
         </div>
       </div>
 
+      {/* The honest states and the read time, as chips; each state's own words */}
+      {data && (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5" data-testid="thermal-chips">
+          {data.chain && data.chain.asOfMs != null ? (
+            <DataStateChip state={data.chain.lastSession ? "last_session" : data.chain.stale ? "stale" : "ok"} reason={data.chain.staleReason} source="Schwab" hideWhenOk testId="thermal-chain-age" />
+          ) : null}
+          {readChip && <span className="text-[11px] text-muted-foreground tabular-nums" data-testid="thermal-read-at">{readChip}</span>}
+          <span className={`${CHIP} border-border/60 text-muted-foreground`} data-testid="thermal-basis" title={THERMAL_BASIS_LINE}>{THERMAL_BASIS_CHIP}</span>
+          <span className={`${CHIP} border-border/60 text-muted-foreground`} title={DEALER_LINE}>model</span>
+          {oiChip && !allZero && <span role="status" className={`${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-200`} data-testid="thermal-oi-state">{oiChip}</span>}
+          {partialChip && <span role="status" className={`${CHIP} border-amber-500/40 bg-amber-500/10 text-amber-200`} data-testid="thermal-partial-coverage">{partialChip}</span>}
+        </div>
+      )}
+      {showLevels && data && (
+        <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums text-[12px]" data-testid="thermal-levels">
+          {data.levels.callWall != null && <span className="text-emerald-400">call wall <span className="bc-rg-num text-base">{data.levels.callWall}</span></span>}
+          {data.levels.putWall != null && <span className="text-rose-400">put wall <span className="bc-rg-num text-base">{data.levels.putWall}</span></span>}
+          {data.levels.gammaFlip != null && <span className="text-violet-300">flip <span className="bc-rg-num text-base">{data.levels.gammaFlip.toFixed(0)}</span></span>}
+        </div>
+      )}
+
       {isLoading && (
         <div data-testid="thermal-heatmap-loading" className="text-slate-400 text-xs py-8 text-center">loading chain…</div>
       )}
@@ -449,33 +493,19 @@ export default function ThermalHeatmap() {
         </div>
       )}
       {symbol !== "$SPX" ? (
-        <div role="status" data-testid="thermal-symbol-note" className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
-          <span className="font-semibold">Showing {symbol}</span>
-          <span>{autoSwitched ? "Schwab has no $SPX open interest until the next session posts it, so the $SPX map would be flat." : "Chosen by you."}</span>
-          <button type="button" onClick={() => { setSpxPinned(true); setAutoSwitched(false); setSymbol("$SPX"); }} className="min-h-[36px] rounded-md border border-slate-500 px-3 text-slate-100 hover:bg-slate-700/40" data-testid="thermal-back-spx">Back to $SPX</button>
-        </div>
-      ) : null}
-      {data?.oiState && data.oiState.source === "held" ? (
-        <div role="status" data-testid="thermal-oi-state" className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
-          <span className="font-semibold">Open interest held from {data.oiState.sessionDate}</span>
-          {data.oiState.note ? <span> · {data.oiState.note}</span> : null}
+        <div role="status" data-testid="thermal-symbol-note" className="mb-2 flex flex-wrap items-center gap-2 text-xs text-amber-200">
+          <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-semibold" title={symbolReason ?? undefined}>Showing {symbol}</span>
+          <button type="button" onClick={() => { setSpxPinned(true); setAutoSwitched(false); setSymbol("$SPX"); }} className="min-h-[44px] rounded-md border border-slate-500 px-3 text-slate-100 hover:bg-slate-700/40 lg:min-h-[36px]" data-testid="thermal-back-spx">Back to $SPX</button>
         </div>
       ) : null}
       {allZero ? (
         <div role="status" data-testid="thermal-oi-state" className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-slate-600/60 px-3 py-3 text-xs text-slate-300">
           <span className="font-semibold">Every {symbol} cell is $0: no open interest from Schwab.</span>
-          <span>{data?.oiState?.note ?? "Exposure is open-interest weighted; with zero open interest there is nothing to draw."}</span>
           {symbol === "$SPX" ? (
-            <button type="button" onClick={() => setSymbol("SPY")} className="min-h-[36px] rounded-md border border-slate-500 px-3 text-slate-100 hover:bg-slate-700/40" data-testid="thermal-switch-spy">View SPY (OI posted)</button>
+            <button type="button" onClick={() => setSymbol("SPY")} className="min-h-[44px] lg:min-h-[36px] rounded-md border border-slate-500 px-3 text-slate-100 hover:bg-slate-700/40" data-testid="thermal-switch-spy">View SPY (OI posted)</button>
           ) : null}
         </div>
       ) : null}
-      {data?.method && data.method.contractsNoSigma > 0 && canPlot && (
-        <p role="status" className="mb-3 text-sm text-foreground" data-testid="thermal-partial-coverage">
-          Partial exposure: {data.method.contractsNoSigma} contracts have no usable implied volatility and are excluded.
-          Missing-only cells are omitted, not priced at zero. Totals cover priced contracts only.
-        </p>
-      )}
       {canPlot && data && grid && viewMode === "surface" && (
         <ThermalSurface data={data} greek={greek} />
       )}
@@ -532,50 +562,61 @@ export default function ThermalHeatmap() {
         </div>
       )}
 
-      {canPlot && data && (
-        <details className="mt-3 text-xs text-foreground" onToggle={e => setShowTable(e.currentTarget.open)} data-testid="thermal-data-table">
-          <summary className="cursor-pointer min-h-[44px] py-3">Read exact {greek.toUpperCase()} values</summary>
-          {showTable && <div className="max-h-80 overflow-auto">
-            <table className="w-full text-left tabular-nums">
-              <caption className="text-left pb-2">{GREEKS.find(g => g.key === greek)?.unit}. Signed model exposure, not observed dealer inventory.</caption>
-              <thead><tr><th scope="col">Expiry</th><th scope="col">Strike</th><th scope="col">Exposure ($)</th><th scope="col">Call OI</th><th scope="col">Put OI</th></tr></thead>
-              <tbody>{data.cells.map(c => <tr key={`${c.expIdx}-${c.strikeIdx}`} className="border-t border-border">
-                <td className="py-2 pr-2">{c.expiry}</td><td className="pr-2">{c.strike}</td>
-                <td className="pr-2">{c.exposure.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td><td className="pr-2">{c.callOI}</td><td>{c.putOI}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>}
-        </details>
-      )}
-
-      {data && (
-        <div className="mt-3 space-y-1.5 text-xs leading-relaxed font-mono text-muted-foreground" data-testid="thermal-heatmap-legend">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-500/70" /> positive {greek.toUpperCase()} exposure (model)</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-rose-500/70" /> negative {greek.toUpperCase()} exposure (model)</span>
-              {greek === "gex" && data.levels.callWall && <span className="text-emerald-400">call wall {data.levels.callWall}</span>}
-              {greek === "gex" && data.levels.putWall && <span className="text-rose-400">put wall {data.levels.putWall}</span>}
-              {greek === "gex" && data.levels.gammaFlip != null && <span className="text-violet-300">flip {data.levels.gammaFlip.toFixed(0)}</span>}
-            </div>
-            <div className="flex items-center gap-2">
-              {data.chain && data.chain.asOfMs != null ? (
-                <DataStateChip state={data.chain.lastSession ? "last_session" : data.chain.stale ? "stale" : "ok"} reason={data.chain.staleReason} asOf={data.chain.asOfMs} source="Schwab" showAge testId="thermal-chain-age" />
-              ) : (
-                <span className="flex items-center gap-1"><Activity className="w-3 h-3" /> {etTimeLabel(data.asOf)}</span>
-              )}
-            </div>
-          </div>
-          <div data-testid="thermal-heatmap-method">
-            {GREEKS.find((g) => g.key === greek)?.unit} · reported open interest, not intraday inventory, marked with the supplied spot and volatility
-            {data.method ? ` · assumed r ${(data.method.r * 100).toFixed(1)}% q ${(data.method.q * 100).toFixed(1)}% · ${data.method.contractsUsed} contracts priced` : ""}
-            {data.method && data.method.contractsNoSigma > 0 ? `, ${data.method.contractsNoSigma} without an implied vol` : ""}
-          </div>
-          <div>
-            Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.
-          </div>
+      {/* The one Details: the scale switch, the legend, the exact values, and the method and assumption lines */}
+      <CardDetails
+        id="regime-thermal"
+        className="mt-3"
+        lines={details}
+        aiExtra={[legendText, methodLine, `Read at ${readText ?? "time not stated"}; chain ${chainChip ?? "state not stated"}.`].filter((x): x is string => !!x)}
+        ai={{
+          title: "Thermal dealer exposure map", order: 40, read: aiRead, readAt: readText,
+          states: [chainChip, oiChip, partialChip, symbol !== "$SPX" ? `showing ${symbol}` : null, error ? "unavailable" : null].filter((x): x is string => !!x),
+          figures: [...(data ? [{ label: `${symbol} spot`, value: String(Math.round(data.spot)) }] : []), ...levelFigures],
+          rules: [THERMAL_BASIS_LINE],
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-1" data-testid="thermal-scale-selector">
+          {(["per-date", "global"] as const).map(m => (
+            <button
+              key={m}
+              data-testid={`thermal-scale-${m}`}
+              aria-pressed={scaleMode === m}
+              disabled={viewMode !== "grid"}
+              onClick={() => setScaleMode(m)}
+              className={`min-h-[44px] px-2 py-0.5 text-xs rounded font-mono uppercase tracking-wider transition text-foreground disabled:opacity-50 lg:min-h-[32px] ${
+                scaleMode === m
+                  ? "bg-primary/15 border border-primary"
+                  : "border border-border"
+              }`}
+              title={m === "per-date" ? "Each expiry date normalizes to its own max — hottest strike lights up green, shading out within that date" : "One scale across the whole grid"}
+            >
+              {m}
+            </button>
+          ))}
         </div>
-      )}
+        {data && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono" data-testid="thermal-heatmap-legend">
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-emerald-500/70" /> positive {greek.toUpperCase()} exposure (model)</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-rose-500/70" /> negative {greek.toUpperCase()} exposure (model)</span>
+          </div>
+        )}
+        {canPlot && data && (
+          <details className="text-xs text-foreground" onToggle={e => setShowTable(e.currentTarget.open)} data-testid="thermal-data-table">
+            <summary className="cursor-pointer min-h-[44px] py-3">Read exact {greek.toUpperCase()} values</summary>
+            {showTable && <div className="max-h-80 overflow-auto">
+              <table className="w-full text-left tabular-nums">
+                <caption className="text-left pb-2">{unit}. Signed model exposure, not observed dealer inventory.</caption>
+                <thead><tr><th scope="col">Expiry</th><th scope="col">Strike</th><th scope="col">Exposure ($)</th><th scope="col">Call OI</th><th scope="col">Put OI</th></tr></thead>
+                <tbody>{data.cells.map(c => <tr key={`${c.expIdx}-${c.strikeIdx}`} className="border-t border-border">
+                  <td className="py-2 pr-2">{c.expiry}</td><td className="pr-2">{c.strike}</td>
+                  <td className="pr-2">{c.exposure.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td><td className="pr-2">{c.callOI}</td><td>{c.putOI}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>}
+          </details>
+        )}
+        {data && <div className="font-mono" data-testid="thermal-heatmap-method">{methodLine}</div>}
+      </CardDetails>
     </div>
   );
 }
