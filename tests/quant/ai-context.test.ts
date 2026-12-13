@@ -95,7 +95,9 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   for (const [f, id] of [["OdteForward", "odte-forward"], ["DepthSkewFlow", "heat-depth-skew-flow"], ["LiveOdteTracker", "heat-tracker"], ["Killbox", "killbox"]]) {
     const s = src(`client/src/components/${f}.tsx`);
     assert.match(s, new RegExp(`<CardDetails id="${id}"`), `${f} Details`);
-    assert.match(s, new RegExp(`id: "${id}"`), `${f} AI context`);
+    // Depth · Skew · Flow and the tracker build their AI cards in lib/heatAiCards.ts (from the newest reply, #370).
+    const withCards = f === "DepthSkewFlow" || f === "LiveOdteTracker" ? s + src("client/src/lib/heatAiCards.ts") : s;
+    assert.match(withCards, new RegExp(`id: "${id}"`), `${f} AI context`);
     assert.match(s, new RegExp(`data-card="${id}"`), `${f} marks its card for the phone scan`);
   }
   const d = src("client/src/pages/dashboard.tsx");

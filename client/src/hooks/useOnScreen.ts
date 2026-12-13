@@ -9,6 +9,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
+ * The nearest ancestor that scrolls vertically (a Workspace panel's body), or null for the page. The margin is applied
+ * to the observer's root, so inside a scrolling box the root must be that box: against the page it would do nothing.
+ */
+function scrollParent(el: Element): Element | null {
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if (oy === "auto" || oy === "scroll") return p;
+  }
+  return null;
+}
+
+/**
  * A ref callback for the element to watch, and whether that element is within `margin` of the viewport: `initial`
  * (true: the first draw is never held) until the first observation, and always true where IntersectionObserver is
  * missing.
@@ -24,7 +36,7 @@ export function useOnScreen<T extends Element>(margin = "300px", initial = true)
     io.current = new IntersectionObserver((entries) => {
       const e = entries[entries.length - 1];
       if (e) setOnScreen(e.isIntersecting);
-    }, { rootMargin: `${margin} 0px ${margin} 0px` });
+    }, { root: scrollParent(el), rootMargin: `${margin} 0px ${margin} 0px` });
     io.current.observe(el);
   }, [margin]);
   useEffect(() => () => io.current?.disconnect(), []);

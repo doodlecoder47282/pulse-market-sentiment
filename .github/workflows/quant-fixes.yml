@@ -402,7 +402,7 @@ jobs:
           SCAN_TABS: ${{ matrix.scan_tabs }}
           BASE_DEMO_WANTED: ${{ matrix.base_demo }}
           # The sample server's clock (server/demoClock.ts): an Eastern time in the session, so the shard measures the
-          # in-session load at any hour (Part E). Empty: the real clock.
+          # in-session load at any hour (Part H). Empty: the real clock.
           DEMO_CLOCK: ${{ matrix.demo_clock }}
         run: |
           set -u

@@ -38,7 +38,7 @@ import AsOfNote from "@/components/AsOfNote";
 import CardDetails from "@/components/CardDetails";
 import { useAiCard } from "@/components/AiContext";
 import { edgeInfoLines } from "@/components/EdgeInfo";
-import { cleanLines } from "@shared/aiContext";
+import { dsfAiCard, dsfDetailLines, dsfFacts, flowByStrike, fmtDollars, fmtK, fmtPct } from "@/lib/heatAiCards";
 import { etTimeLabel } from "@shared/etTime";
 import { livePoll, pacedInterval } from "@/lib/pollInterval";
 // ─── Types (mirror server payloads) ─────────────────────────────────────────
@@ -86,25 +86,7 @@ interface TrackerSnapshot {
 
 type Mode = "depth" | "skew" | "flow";
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-function fmtK(n: number): string {
-  if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (Math.abs(n) >= 1e3) return `${(n / 1e3).toFixed(0)}K`;
-  return n.toFixed(0);
-}
-
-function fmtPct(v: number | null | undefined): string {
-  if (v == null || !Number.isFinite(v)) return "—";
-  return `${(v * 100).toFixed(1)}%`;
-}
-
-function fmtDollars(n: number): string {
-  const abs = Math.abs(n);
-  if (abs >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
-  if (abs >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
-  if (abs >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
-  return n.toFixed(0);
-}
+// Formatters, the figures and the "Copy for AI" card: lib/heatAiCards.ts (shared with the card's unit test).
 
 // ─── Main component ─────────────────────────────────────────────────────────
 export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
@@ -189,101 +171,22 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
   }, [strikes]);
 
   // ─── Flow data: aggregate tracker contracts by strike ──────────────────
-  const flowData = useMemo(() => {
-    if (!trackerData?.contracts?.length) return [];
-    const byStrike = new Map<
-      number,
-      { buyNotional: number; sellNotional: number; netNotional: number }
-    >();
-    for (const c of trackerData.contracts) {
-      const cur = byStrike.get(c.strike) ?? {
-        buyNotional: 0,
-        sellNotional: 0,
-        netNotional: 0,
-      };
-      if (c.classification === "buy") {
-        cur.buyNotional += c.notional;
-        cur.netNotional += c.notional;
-      } else if (c.classification === "sell") {
-        cur.sellNotional += c.notional;
-        cur.netNotional -= c.notional;
-      }
-      byStrike.set(c.strike, cur);
-    }
-    return Array.from(byStrike.entries())
-      .map(([strike, f]) => ({
-        strike,
-        buyNotional: f.buyNotional,
-        sellNotionalNeg: -f.sellNotional,
-        sellNotional: f.sellNotional,
-        netNotional: f.netNotional,
-      }))
-      .sort((a, b) => a.strike - b.strike);
-  }, [trackerData]);
+  const flowData = useMemo(() => flowByStrike(trackerData), [trackerData]);
 
-  // ─── Header stat summaries ────────────────────────────────────────────
-  const totalCallOI = useMemo(
-    () => strikes.reduce((sum, s) => sum + s.callOI, 0),
-    [strikes],
-  );
-  const totalPutOI = useMemo(
-    () => strikes.reduce((sum, s) => sum + s.putOI, 0),
-    [strikes],
-  );
+  // ─── Header stat summaries (as drawn: from the replies held for drawing) ──
+  const shownFacts = useMemo(() => dsfFacts(heatData, trackerData, heat.isError), [heatData, trackerData, heat.isError]);
+  const { totalCallOI, totalPutOI, atmStrike, atmSkew, flowNet } = shownFacts;
   // No heatseeker rows (feed down, 503, empty chain) is "unavailable", never
   // 0 OI / 0.00 PCR. An observed total of 0 call OI also has no PCR (null).
-  const heatUnavailable = heat.isError || strikes.length === 0;
-  const pcrOI = !heatUnavailable && totalCallOI > 0 ? totalPutOI / totalCallOI : null;
-
-  const atmStrike = useMemo(() => {
-    if (spot == null || !strikes.length) return null;
-    return strikes.reduce((best, s) =>
-      Math.abs(s.strike - spot) < Math.abs(best.strike - spot) ? s : best,
-      strikes[0],
-    );
-  }, [strikes, spot]);
-
-  const atmSkew =
-    atmStrike?.callIV != null && atmStrike?.putIV != null
-      ? (atmStrike.putIV - atmStrike.callIV) * 100
-      : null;
-
-  const flowNet = useMemo(
-    () => flowData.reduce((sum, f) => sum + f.netNotional, 0),
-    [flowData],
-  );
+  const heatUnavailable = shownFacts.heatUnavailable;
+  const pcrOI = shownFacts.pcrOI;
 
   // Straight alpha (owner, 2026-12-08): the card shows the mode, its three figures and the chart; the blurbs and
   // the definitions behind the short labels are its Details and go into the tab's "Copy for AI" text.
-  const dsfDetails = cleanLines([
-    "Depth: open interest by strike — where liquidity lives.",
-    "Skew: IV smirk across strikes — put vs call volatility pricing. ATM smirk is put IV minus call IV at the strike nearest the price, in percentage points (pp).",
-    "Flow: live buy vs sell notional, tick-rule classified, from the 0DTE tracker ($SPX nearest expiry). Buys fire near ask, sells near bid; mid prints are excluded from net. Net flow is in dollars as of the last poll.",
-    "PCR (OI) is put open interest over call open interest across the strikes shown; unavailable when the chain did not return strikes or call OI is 0.",
-    heatUnavailable && "Heatseeker chain unavailable (Schwab did not return strikes). Nothing is shown in place of the data.",
-  ]);
-  // The card title as drawn. Flow reads /api/odte-tracker, which is always the $SPX 0DTE chain (getOdteSnapshot()
-  // takes no symbol), so the flow title names $SPX whatever ticker the depth and skew views are on.
-  const shownTitle = mode === "flow"
-    ? "Flow · $SPX 0DTE tracker"
-    : `${mode === "depth" ? "Depth" : "Skew"} · ${heatData?.symbol ?? symbol ?? ""} ${dteLabel}`.replace(/\s+/g, " ").trim();
-  useAiCard(heat.isLoading ? null : {
-    id: "heat-depth-skew-flow", order: 70, title: `Depth · Skew · Flow (on screen: ${shownTitle})`,
-    read: heatUnavailable ? "chain unavailable" : `Call OI ${fmtK(totalCallOI)}, put OI ${fmtK(totalPutOI)}, PCR (OI) ${pcrOI == null ? "unavailable" : pcrOI.toFixed(2)}.`,
-    readAt: heatData?.asOf ? etTimeLabel(heatData.asOf) : null,
-    states: cleanLines([heatUnavailable ? "chain unavailable" : null, mode === "flow" && flowData.length === 0 ? "no classified tick prints yet" : null]),
-    figures: [
-      { label: "Call OI", value: heatUnavailable ? "unavailable" : fmtK(totalCallOI) },
-      { label: "Put OI", value: heatUnavailable ? "unavailable" : fmtK(totalPutOI) },
-      { label: "PCR (OI)", value: pcrOI == null ? "unavailable" : pcrOI.toFixed(2) },
-      { label: "ATM call IV", value: fmtPct(atmStrike?.callIV) },
-      { label: "ATM put IV", value: fmtPct(atmStrike?.putIV) },
-      { label: "ATM smirk (P−C, pp = percentage points)", value: atmSkew != null ? `${atmSkew.toFixed(2)}pp` : "—" },
-      ...(trackerData ? [{ label: "Net flow, $SPX 0DTE tracker ($, last poll)", value: fmtDollars(flowNet) }, { label: "Active strikes, $SPX 0DTE tracker", value: String(flowData.length) }] : []),
-      { label: "Spot", value: spot != null ? spot.toFixed(2) : "—" },
-    ],
-    details: [...dsfDetails, ...edgeInfoLines("depth-skew-flow")],
-  });
+  const dsfDetails = dsfDetailLines(heatUnavailable);
+  // "Copy for AI" from the newest replies, never the held ones: the button is at the top of the tab, where this card is
+  // usually off screen (and so drawing a held reply) when it is tapped (review of #370).
+  useAiCard(heat.isLoading ? null : dsfAiCard({ heat: heat.data, tracker: tracker.data, heatError: heat.isError, mode, symbol, extraDetails: edgeInfoLines("depth-skew-flow") }));
 
   // The chart, drawn again only when what it plots changes. With the card off screen (useOnScreen) the data above is
   // held, so nothing here changes and the chart is not drawn again.

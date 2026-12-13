@@ -166,7 +166,7 @@ function injectQuarterly(h) {
 // saw the idle card and never the controls (its size label squeezed to 70 px showed up only in
 // session runs). So when the server's snapshot is not streaming, the sweep is given a streaming one built around its
 // price: the same controls and table at any time of day. A streaming snapshot is passed through as it is.
-// Part E asks for the tracker's full width in the session (`radius` 20: ATM +-20 strikes, 80 rows, as
+// Part H asks for the tracker's full width in the session (`radius` 20: ATM +-20 strikes, 80 rows, as
 // server/odteTracker.ts STRIKE_RADIUS) and counts which source answered (`seen`: server or fixture).
 async function routeLiveTracker(ctx, { radius = 0, seen = null } = {}) {
   await guardRoute(ctx, (u) => new URL(u).pathname === "/api/odte-tracker", async (r) => {
@@ -2818,6 +2818,22 @@ if (PARTS.has("H")) try {
     for (const [k, v] of Object.entries(hw2.added || {}).sort((a, c) => c[1] - a[1]).slice(0, 12)) console.log(`  added per heatseeker poll: ${(v / Math.max(1, hw2.polls.heat)).toFixed(1)}  ${k}`);
     console.log(`  hook page scrolled: ${heatLine(hw2)}`);
     heatPerfOut.rendersLive = rr2;
+    // The click back to Heatseeker, taken apart: what rendered and where the long tasks went from the click until 6 s
+    // after the tab was drawn (reported).
+    await h.p.evaluate(() => window.scrollTo(0, 0));
+    await heatTabClick(h.p, "tradedesk");
+    await h.p.waitForTimeout(4000);
+    await h.p.evaluate(() => { window.__lt = []; window.__commits = []; window.__mut = {}; window.__added = {}; window.__forced = {}; window.__commitOn = true; });
+    const back = await heatTabClick(h.p, "heatseeker");
+    await h.p.waitForTimeout(6000);
+    const bw = await h.p.evaluate(() => { window.__commitOn = false; return { lt: window.__lt.slice(), commits: window.__commits.slice() }; });
+    const bReg = {};
+    let bComps = 0;
+    for (const c of bw.commits) { bComps += c.comps; for (const [r, k] of Object.entries(c.counts)) bReg[r] = (bReg[r] || 0) + k; }
+    const bLt = bw.lt.reduce((a, x) => a + x[1], 0);
+    console.log(`heatseeker click back from Trade Desk, taken apart (hook page): click ${back.clickMs ?? "failed"} ms, drawn ${back.shownMs} ms; ${bw.commits.length} commits, ${bComps} components; long tasks ${Math.round(bLt)} ms in ${bw.lt.length} (longest ${Math.round(Math.max(0, ...bw.lt.map((x) => x[1])))} ms)`);
+    console.log(`  components by card: ${Object.entries(bReg).sort((a, c) => c[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+    console.log(`  long-task ms by card: ${heatAttribute({ lt: bw.lt, commits: bw.commits })}`);
     // Diagnostic: the same, with every style rule whose selector holds :has( taken out of the page's style sheets.
     const cut = await h.p.evaluate(() => {
       let n = 0;
@@ -3473,6 +3489,10 @@ if (PARTS.has("B")) for (const [W, TABS, GATE] of [[390, sweepTabs, true], [320,
         entry.expanders = (entry.expanders ?? 0) + 1;
       }
       if (nOthers) await p.waitForTimeout(1500);
+      // Panels that are built the first time they come near the screen (Heatseeker's charts and tracker table,
+      // client/src/hooks/useOnScreen.ts) are brought into view once, so the sweep measures them as a reader sees them.
+      await p.evaluate(async () => { const H = document.documentElement.scrollHeight; for (let y = 0; y < H; y += Math.round(innerHeight * 0.8)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } window.scrollTo(0, 0); }).catch(() => {});
+      await p.waitForTimeout(1500);
       entry.details = await p.evaluate(() => { const d = Array.from(document.querySelectorAll("main details:not([open]), details:not([open])")); d.forEach((x) => { x.open = true; }); return d.length; });
       await p.waitForTimeout(1500);
       const found = await p.evaluate(() => {
