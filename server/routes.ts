@@ -3468,6 +3468,20 @@ Describe the above in the JSON schema specified in the system prompt: what the n
     }
   });
 
+  // Read-only futures probe (docs/ES_FUTURES.md): what Schwab answers for /ES quotes, price history and chains.
+  // Run by hand only; behind the /api access gate like every route. Its fetch path is its own
+  // (server/schwabFuturesProbe.ts): it reads the cooldown and writes no cooldown, streak or cache.
+  app.get("/api/schwab/futures-probe", async (req, res) => {
+    try {
+      const { runFuturesProbe } = await import("./schwabFuturesProbeLive");
+      const reply = await runFuturesProbe(req.query.root);
+      res.setHeader("Cache-Control", "no-store");
+      res.status(reply.httpStatus).json(reply.body);
+    } catch {
+      res.status(500).json({ error: "The futures probe could not complete." });
+    }
+  });
+
   // Live check of each Schwab API with plain-language results (Settings panel).
   app.get("/api/schwab/selftest", async (_req, res) => {
     try {
