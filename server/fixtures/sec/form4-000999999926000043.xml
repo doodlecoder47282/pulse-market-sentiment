@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<ownershipDocument>
+
+  <schemaVersion>X0508</schemaVersion>
+
+  <documentType>4</documentType>
+
+  <periodOfReport>2026-05-19</periodOfReport>
+
+  <notSubjectToSection16>0</notSubjectToSection16>
+
+  <issuer>
+    <issuerCik>9999999999</issuerCik>
+    <issuerName>Sample Issuer Corp</issuerName>
+    <issuerTradingSymbol>SMPL</issuerTradingSymbol>
+  </issuer>
+
+  <reportingOwner>
+    <reportingOwnerId>
+      <rptOwnerCik>9999900005</rptOwnerCik>
+      <rptOwnerName>Northfield Capital Partners LP</rptOwnerName>
+    </reportingOwnerId>
+    <reportingOwnerAddress>
+      <rptOwnerStreet1>C/O SAMPLE ISSUER CORP</rptOwnerStreet1>
+      <rptOwnerStreet2>100 EXAMPLE WAY</rptOwnerStreet2>
+      <rptOwnerCity>SPRINGFIELD</rptOwnerCity>
+      <rptOwnerState>XX</rptOwnerState>
+      <rptOwnerZipCode>00000</rptOwnerZipCode>
+      <rptOwnerStateDescription></rptOwnerStateDescription>
+    </reportingOwnerAddress>
+    <reportingOwnerRelationship>
+      <isDirector>0</isDirector>
+      <isOfficer>0</isOfficer>
+      <isTenPercentOwner>1</isTenPercentOwner>
+      <isOther>0</isOther>
+    </reportingOwnerRelationship>
+  </reportingOwner>
+
+  <aff10b5One>0</aff10b5One>
+
+  <nonDerivativeTable>
+    <nonDerivativeTransaction>
+      <securityTitle><value>Common Stock</value></securityTitle>
+      <transactionDate><value>2026-05-19</value></transactionDate>
+      <transactionCoding>
+        <transactionFormType>4</transactionFormType>
+        <transactionCode>S</transactionCode>
+        <equitySwapInvolved>0</equitySwapInvolved>
+      </transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>250000</value></transactionShares>
+        <transactionPricePerShare><value>118.6</value></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts>
+        <sharesOwnedFollowingTransaction><value>14750000</value></sharesOwnedFollowingTransaction>
+      </postTransactionAmounts>
+      <ownershipNature>
+        <directOrIndirectOwnership><value>I</value></directOrIndirectOwnership>
+          <natureOfOwnership><value>By Northfield Capital Fund II LP</value></natureOfOwnership>
+      </ownershipNature>
+    </nonDerivativeTransaction>
+  </nonDerivativeTable>
+
+  <derivativeTable/>
+
+
+  <remarks></remarks>
+
+  <ownerSignature>
+    <signatureName>/s/ Attorney-in-fact for Northfield Capital Partners LP</signatureName>
+    <signatureDate>2026-05-21</signatureDate>
+  </ownerSignature>
+</ownershipDocument>

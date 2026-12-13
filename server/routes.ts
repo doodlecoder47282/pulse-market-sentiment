@@ -8,6 +8,7 @@ import { createTradeBriefService, registerTradeBriefRoutes } from "./tradeBrief"
 import { registerTradeBriefAiRoutes } from "./tradeBriefAi";
 import { openEvidenceLedger, type EvidenceLedger } from "./evidenceLedger";
 import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
+import { registerInsiderRoutes } from "./insiderRoute";
 import { spyProjectionRoute } from "./spyProjection";
 import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
@@ -342,6 +343,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   registerTradeBriefRoutes(app, tradeBriefService);
   registerTradeBriefAiRoutes(app, id => tradeBriefService.getSnapshot(id));
   registerEvidenceLedgerRoutes(app, getEvidenceLedger);
+  // Insider filings (SEC Form 4) for the Chart tab: the one source outside Schwab the owner approved for equities
+  // (2026-12-12, insider filings only). No request to SEC without SEC_USER_AGENT.
+  registerInsiderRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──
   app.get("/api/layout/:tab", (req, res) => {
     try {

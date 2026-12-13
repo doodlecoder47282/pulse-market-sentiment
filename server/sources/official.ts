@@ -13,6 +13,7 @@
 
 import { SOURCES } from "./registry";
 import { SourceCache, type CachedResult } from "./state";
+import { secLimiter } from "../secEdgar";
 import {
   parseFeed, parseIcs, parseEdgarAtom, parseEdgarSubmissions, parseUpcomingAuctions,
   type FeedItem, type IcsEvent, type EdgarFiling, type TreasuryAuction,
@@ -46,6 +47,13 @@ const SEC_NOT_CONFIGURED: NotConfigured = {
 };
 
 async function fetchText(url: string, ua: string, accept: string, timeoutMs = 10_000): Promise<string> {
+  // Every sec.gov request in the server shares one queue (at most 10 a second, SEC fair access): the insider reader
+  // (server/secEdgar.ts) and these feeds together.
+  if (/(^|\.)sec\.gov$/i.test(new URL(url).hostname)) return secLimiter.schedule(() => fetchOnce(url, ua, accept, timeoutMs));
+  return fetchOnce(url, ua, accept, timeoutMs);
+}
+
+async function fetchOnce(url: string, ua: string, accept: string, timeoutMs: number): Promise<string> {
   const r = await fetch(url, { headers: { "User-Agent": ua, Accept: accept }, signal: AbortSignal.timeout(timeoutMs) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();

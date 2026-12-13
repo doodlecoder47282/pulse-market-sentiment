@@ -5,6 +5,72 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-12, 6:40 PM ET onward: insider filings on the Chart tab (branch feat/insider-tracker)
+
+Owner, Saturday, December 12, 2026, 6:40 PM ET: "make an insider buy and sell tracker for chart tab. So any stock we
+look up, it's going to be able to show when insiders were buying and selling and with the most accurate data."
+His answers to the follow-up questions, the same evening:
+- Data source: SEC EDGAR Form 4 (the official filings, free). A source outside Schwab, approved on Dec 12, 2026 for
+  insider filings only (AGENTS.md records it; Schwab stays the only source for every other equity and option figure).
+- Labels: the SEC's own words for each transaction: "Purchase" (code P) and "Sale" (code S), with grants, option
+  exercises, tax withholding, gifts and the other codes labelled by what they are. This is an approved exception to
+  the house rule against the words buy and sell; it describes what insiders filed and is never advice. The words
+  "buy", "sell", "take" and "will" appear nowhere else in the UI or the AI text.
+
+Built:
+- Server: `server/secEdgar.ts` (the reader), `server/secForm4.ts` (the parser, no XML package), `server/insiderStore.ts`
+  (SQLite cache), `server/insiderRoute.ts` (GET /api/insiders?symbol=&months=12|24), `server/insiderSample.ts` (the
+  sample edition). Ticker to CIK from sec.gov/files/company_tickers.json (kept a day); the issuer's filings list from
+  data.sec.gov/submissions/CIK##########.json (15 minutes; older submissions files read when 24 months need them);
+  each Form 4 and 4/A XML from the filing folder, parsed for the reporting owner and relationship, every
+  non-derivative row (date, code, shares, price, acquired or disposed, owned after, direct or indirect), derivative
+  rows summarised, the Rule 10b5-1 box (aff10b5One: checked, not checked, or not on the form), footnotes, the filing
+  date, the accession and a link to the filing on sec.gov. A 4/A replaces the Form 4 it amends (same owner, filed on
+  its date of original submission) and the card says so. Parsed filings are kept by accession for good in SQLite.
+- SEC fair access: every request carries the declared User-Agent from env `SEC_USER_AGENT` (else `BATCAVE_SEC_USER_AGENT`,
+  the news feeds' variable), through one queue of at
+  most 10 requests a second shared by every sec.gov request the server makes (the news feeds' SEC reads go through it
+  too). Without the variable the server calls nothing and the card reads "SEC contact not set; insider filings not
+  read". No email is written in the code.
+- States kept apart: not connected (no contact), not read (the request failed, with its reason), none (no Form 4 in
+  the window, a real empty), not a filer (ETF, index, crypto, fund or foreign issuer, or a symbol the SEC does not
+  list), partial (some filings not parsed, with the count), reading (a long read still running; the page asks again).
+  A missing or zero price (grants, gifts) is n/a, never $0.
+- Chart tab: one card, "Insider filings (SEC Form 4)", under the chart for any ticker: the read ("Last 12 months:
+  4 purchases ($1.7M, n=4) · 4 sales ($38.0M, n=4) · last filed Dec 9, 2026"), the read time, a state chip, the
+  10b5-1 share of sales, an amendment chip; "Show 24 months". Its Details hold the rows (traded, filed, name and role,
+  code word, shares, price, value, owned after, 10b5-1, link; largest value first), the source and window, the
+  other codes, amendments, derivative rows and footnotes in the filer's words. Copy for AI on the Chart tab holds the
+  card with every row. The rows table scrolls sideways in its own box at 390 px; controls are 44 px.
+- The existing Lightweight chart (the tab's default engine) carries the P and S trade dates as markers: one quiet
+  colour each, told apart by shape and letter (circle P below the bar, square S above it), sized by dollar value;
+  hover or tap shows who, the code, shares, price and the filing date. The SVG and TradingView engines show the card only.
+- Tests: tests/quant/insider-filings.test.ts on written fixtures (server/fixtures/sec: Form 4 XML in the SEC format
+  with P, S, M, A, F and G, a 4/A, the 10b5-1 box and footnotes; a submissions JSON; made-up names). No live SEC in
+  tests or CI. The sample edition serves the same fixtures for any stock, labelled "sample filings". CI Part C4
+  (shard phone-chart) checks the card's words in every state at 390 px, the table, Copy for AI and the markers.
+
+Independent review of #354 (not clear, 4 must-fix), fixed the same night:
+- Limits: every SEC reply is read through a byte counter and abandoned past 2 MB (XML) or 16 MB (JSON), with a
+  declared length over the cap refused unread; a tag over 4,096 characters stops the XML reader at once, and
+  attributes are scanned in one pass (a 40,000-character tag took 2.4 s before).
+- SEC values checked before any URL: CIK 1 to 10 digits, accession `##########-##-######`, document name one or two
+  plain path parts with no `..`. Entries that fail are dropped (ticker list and submissions alike).
+- Amendments: among same-owner filings from the 4/A's date of original submission, the one with its period of
+  report; when that is not exactly one, none is replaced and Details says "original not identified".
+- A read over the 600-filing cap is cut at a filing date, and the headline opens "Since <date>:" (the first trade date
+  covered in full) instead of "Last 12 months:"; Details carries the coverage note.
+- Also: `BATCAVE_SEC_USER_AGENT` accepted when `SEC_USER_AGENT` is unset; older submissions files read only as far
+  back as the window needs, and one that fails gives "partial" with "Since <date>:" rather than "not read"; the
+  route keeps at most 200 answers and drops expired ones; an undated derivative row keeps to the window (filing date
+  stands in); code X is "In-the-money or at-the-money exercise"; the sample's amendments are cut to the window.
+  CI screenshots renamed `29-chart-insiders-*` (#355 uses `28-`).
+
+Needs the owner's step:
+- Set `SEC_USER_AGENT` in Railway (Variables), for example `Batcave yourname@yourdomain` with a real contact email.
+  Until it is set the card says "SEC contact not set; insider filings not read" and the server makes no SEC request.
+  `BATCAVE_SEC_USER_AGENT` (the news feeds' variable) also works when `SEC_USER_AGENT` is not set; either one is enough.
+- Then look up a stock on the Chart tab and open a filing link to check one row against sec.gov.
 ## 2026-12-12, 6:40 PM ET onward: the 0DTE opening re-read on the Models tab (branch feat/odte-opening-reread)
 
 Owner, Saturday, December 12, 2026, 6:40 PM ET: "make the models tab able to update put and call wall for 0DTE. So

@@ -1,0 +1,98 @@
+<?xml version="1.0"?>
+<ownershipDocument>
+
+  <schemaVersion>X0508</schemaVersion>
+
+  <documentType>4</documentType>
+
+  <periodOfReport>2026-12-05</periodOfReport>
+
+  <notSubjectToSection16>0</notSubjectToSection16>
+
+  <issuer>
+    <issuerCik>9999999999</issuerCik>
+    <issuerName>Sample Issuer Corp</issuerName>
+    <issuerTradingSymbol>SMPL</issuerTradingSymbol>
+  </issuer>
+
+  <reportingOwner>
+    <reportingOwnerId>
+      <rptOwnerCik>9999900001</rptOwnerCik>
+      <rptOwnerName>Rivera Dana</rptOwnerName>
+    </reportingOwnerId>
+    <reportingOwnerAddress>
+      <rptOwnerStreet1>C/O SAMPLE ISSUER CORP</rptOwnerStreet1>
+      <rptOwnerStreet2>100 EXAMPLE WAY</rptOwnerStreet2>
+      <rptOwnerCity>SPRINGFIELD</rptOwnerCity>
+      <rptOwnerState>XX</rptOwnerState>
+      <rptOwnerZipCode>00000</rptOwnerZipCode>
+      <rptOwnerStateDescription></rptOwnerStateDescription>
+    </reportingOwnerAddress>
+    <reportingOwnerRelationship>
+      <isDirector>1</isDirector>
+      <isOfficer>1</isOfficer>
+      <isTenPercentOwner>0</isTenPercentOwner>
+      <isOther>0</isOther>
+        <officerTitle>Chief Executive Officer</officerTitle>
+    </reportingOwnerRelationship>
+  </reportingOwner>
+
+  <aff10b5One>1</aff10b5One>
+
+  <nonDerivativeTable>
+    <nonDerivativeTransaction>
+      <securityTitle><value>Common Stock</value></securityTitle>
+      <transactionDate><value>2026-12-05</value></transactionDate>
+      <transactionCoding>
+        <transactionFormType>4</transactionFormType>
+        <transactionCode>S</transactionCode>
+        <equitySwapInvolved>0</equitySwapInvolved><footnoteId id="F1"/>
+      </transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>30000</value></transactionShares>
+        <transactionPricePerShare><value>152.31</value><footnoteId id="F2"/></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts>
+        <sharesOwnedFollowingTransaction><value>612450</value></sharesOwnedFollowingTransaction>
+      </postTransactionAmounts>
+      <ownershipNature>
+        <directOrIndirectOwnership><value>D</value></directOrIndirectOwnership>
+      </ownershipNature>
+    </nonDerivativeTransaction>
+    <nonDerivativeTransaction>
+      <securityTitle><value>Common Stock</value></securityTitle>
+      <transactionDate><value>2026-12-05</value></transactionDate>
+      <transactionCoding>
+        <transactionFormType>4</transactionFormType>
+        <transactionCode>S</transactionCode>
+        <equitySwapInvolved>0</equitySwapInvolved><footnoteId id="F1"/>
+      </transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>12500</value></transactionShares>
+        <transactionPricePerShare><value>153.02</value></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts>
+        <sharesOwnedFollowingTransaction><value>599950</value></sharesOwnedFollowingTransaction>
+      </postTransactionAmounts>
+      <ownershipNature>
+        <directOrIndirectOwnership><value>D</value></directOrIndirectOwnership>
+      </ownershipNature>
+    </nonDerivativeTransaction>
+  </nonDerivativeTable>
+
+  <derivativeTable/>
+
+  <footnotes>
+    <footnote id="F1">The transactions reported on this Form 4 were effected pursuant to a Rule 10b5-1 trading plan adopted by the reporting person on May 6, 2026.</footnote>
+    <footnote id="F2">The price reported in Column 4 is a weighted average price. These shares were disposed of in multiple transactions at prices ranging from $151.80 to $152.79, inclusive. The reporting person undertakes to provide to the issuer, any security holder of the issuer, or the staff of the Securities and Exchange Commission, upon request, full information regarding the number of shares disposed of at each separate price within the range.</footnote>
+  </footnotes>
+
+  <remarks></remarks>
+
+  <ownerSignature>
+    <signatureName>/s/ Attorney-in-fact for Rivera Dana</signatureName>
+    <signatureDate>2026-12-09</signatureDate>
+  </ownerSignature>
+</ownershipDocument>

@@ -3,7 +3,9 @@
 // walls as persistent price lines. Designed to drop into the Chart tab as an
 // alternative engine to the custom SVG renderer.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { etWallToEpochMs } from "@shared/exchangeCalendar";
+import { CODE_LABELS, markerSize, markerTooltip, type InsiderMarker } from "@shared/insiders";
 import {
   createChart,
   CandlestickSeries,
@@ -48,6 +50,7 @@ export default function LightweightCandlestick({
   showGamma = true,
   newsMarkers,
   onMarkerClick,
+  insiderMarkers,
 }: {
   candles: Candle[];
   gamma: GammaLevels | null;
@@ -57,6 +60,8 @@ export default function LightweightCandlestick({
   showGamma?: boolean;
   newsMarkers?: NewsMarker[];
   onMarkerClick?: (markerId: string) => void;
+  /** Insider filings (SEC Form 4) codes P and S, one marker per owner, day and code (shared/insiders.ts). */
+  insiderMarkers?: InsiderMarker[];
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -67,6 +72,13 @@ export default function LightweightCandlestick({
   const markerIdByTimeRef = useRef<Map<number, string>>(new Map());
   const onMarkerClickRef = useRef(onMarkerClick);
   onMarkerClickRef.current = onMarkerClick;
+  // Insider markers by the candle time they sit on, for the hover/tap tooltip.
+  const insiderByTimeRef = useRef<Map<number, InsiderMarker[]>>(new Map());
+  const [insiderTip, setInsiderTip] = useState<{ x: number; items: InsiderMarker[] } | null>(null);
+  const [insiderPlaced, setInsiderPlaced] = useState(0);
+  // The newest insider marker's candle time, and a function that writes where it sits across the chart now.
+  const lastInsiderTimeRef = useRef<number | null>(null);
+  const updateInsiderXRef = useRef<() => void>(() => {});
 
   // Init + cleanup
   useEffect(() => {
@@ -162,7 +174,28 @@ export default function LightweightCandlestick({
       if (t == null) return;
       const id = markerIdByTimeRef.current.get(t);
       if (id && onMarkerClickRef.current) onMarkerClickRef.current(id);
+      // A tap on an insider marker's candle opens its tooltip (phones have no hover).
+      const ins = insiderByTimeRef.current.get(t);
+      setInsiderTip(ins && param.point ? { x: param.point.x, items: ins } : null);
     });
+    chart.subscribeCrosshairMove((param) => {
+      const t = (param.time as number | undefined);
+      const ins = t != null ? insiderByTimeRef.current.get(t) : undefined;
+      if (ins && param.point) setInsiderTip({ x: param.point.x, items: ins });
+      else if (!param.point) setInsiderTip(null);
+      else setInsiderTip((cur) => (cur && t != null && insiderByTimeRef.current.get(t) === cur.items ? cur : null));
+    });
+
+    // Where the newest insider marker sits (px from the chart's left), kept current as the view zooms, scrolls or
+    // resizes: the CI phone scan hovers it for the tooltip.
+    const updateInsiderX = () => {
+      const t = lastInsiderTimeRef.current;
+      const x = t != null ? chart.timeScale().timeToCoordinate(t as UTCTimestamp) : null;
+      containerRef.current?.setAttribute("data-insider-last-x", x != null ? String(Math.round(x)) : "");
+    };
+    updateInsiderXRef.current = updateInsiderX;
+    chart.timeScale().subscribeVisibleLogicalRangeChange(updateInsiderX);
+    chart.timeScale().subscribeSizeChange(updateInsiderX);
 
     // Double-click/double-tap on the chart body resets the view.
     const el = containerRef.current;
@@ -186,6 +219,7 @@ export default function LightweightCandlestick({
       gammaLinesRef.current = [];
       markersPluginRef.current = null;
       markerIdByTimeRef.current.clear();
+      insiderByTimeRef.current.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [height, showVolume]);
@@ -271,9 +305,15 @@ export default function LightweightCandlestick({
     if (!markersPluginRef.current) return;
 
     markerIdByTimeRef.current.clear();
+    insiderByTimeRef.current.clear();
     const items: NewsMarker[] = newsMarkers ?? [];
-    if (!items.length || candles.length === 0) {
+    const insiders: InsiderMarker[] = insiderMarkers ?? [];
+    if ((!items.length && !insiders.length) || candles.length === 0) {
       markersPluginRef.current.setMarkers([]);
+      setInsiderPlaced(0);
+      setInsiderTip(null);
+      lastInsiderTimeRef.current = null;
+      updateInsiderXRef.current();
       return;
     }
 
@@ -336,9 +376,39 @@ export default function LightweightCandlestick({
         size: sizeFor(m.tier),
       });
     }
+    // Insider filings: each trade date on the candle that holds that day (the last candle starting before the day
+    // ends), only when the chart covers the day; never pulled onto an edge candle. Same quiet colours for both codes,
+    // told apart by shape and letter (circle P below the bar, square S above it), sized by dollar value.
+    const span = candleTimes.length > 1 ? candleTimes[candleTimes.length - 1] - candleTimes[candleTimes.length - 2] : 86_400;
+    let placed = 0;
+    for (const m of insiders) {
+      const dayStart = Math.floor(etWallToEpochMs(m.date, 0) / 1000);
+      const dayEnd = dayStart + 86_400;
+      if (dayEnd <= minT || dayStart > maxT + Math.max(span, 86_400) - 1) continue;
+      let lo = 0, hi = candleTimes.length - 1, idx = -1;
+      while (lo <= hi) { const mid = (lo + hi) >> 1; if (candleTimes[mid] < dayEnd) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
+      if (idx < 0) continue;
+      const t = candleTimes[idx];
+      const list = insiderByTimeRef.current.get(t) ?? [];
+      list.push(m);
+      insiderByTimeRef.current.set(t, list);
+      placed++;
+      markers.push({
+        time: t as UTCTimestamp,
+        position: m.code === "P" ? "belowBar" : "aboveBar",
+        color: m.code === "P" ? "rgba(140,170,205,0.95)" : "rgba(196,170,120,0.95)",
+        shape: m.code === "P" ? "circle" : "square",
+        text: m.code,
+        size: markerSize(m.value),
+      });
+    }
+    setInsiderPlaced(placed);
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     markersPluginRef.current.setMarkers(markers);
-  }, [newsMarkers, candles]);
+    lastInsiderTimeRef.current = [...insiderByTimeRef.current.keys()].sort((a, b) => b - a)[0] ?? null;
+    updateInsiderXRef.current();
+    requestAnimationFrame(() => updateInsiderXRef.current());
+  }, [newsMarkers, insiderMarkers, candles]);
 
   return (
     <div
@@ -347,10 +417,27 @@ export default function LightweightCandlestick({
       data-chart-engine="lightweight"
       data-gamma-callwall={showGamma && gamma && gamma.callWall != null ? String(gamma.callWall) : ""}
       data-last-close={candles.length ? String(candles[candles.length - 1].c) : ""}
+      data-insider-markers={insiderPlaced}
     >
       <div ref={containerRef} className="bc-chart" style={{ height, width: "100%" }} />
-      <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+      {insiderTip && (
+        <div
+          role="tooltip"
+          data-testid="insider-marker-tooltip"
+          className="pointer-events-none absolute top-3 z-10 w-[min(240px,calc(100%-16px))] space-y-1 rounded-md border border-border/60 bg-background/95 p-2 text-[11px] leading-snug shadow-lg"
+          style={{ left: Math.max(8, Math.min(insiderTip.x - 120, (containerRef.current?.clientWidth ?? 300) - 248)) }}
+        >
+          {insiderTip.items.slice(0, 3).map((m, i) => (
+            <div key={i} className={i ? "border-t border-border/40 pt-1" : ""}>
+              {markerTooltip(m).map((l, j) => <div key={j} className={j === 0 ? "font-medium text-foreground" : "text-muted-foreground"}>{l}</div>)}
+            </div>
+          ))}
+          {insiderTip.items.length > 3 && <div className="text-muted-foreground">and {insiderTip.items.length - 3} more on this candle</div>}
+        </div>
+      )}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-[11px] text-muted-foreground">
         <span>Lightweight Charts · TradingView open-source</span>
+        {insiderPlaced > 0 && <span data-testid="insider-marker-legend">Form 4: circle P {CODE_LABELS.P}, square S {CODE_LABELS.S}, sized by value</span>}
         {candles.length > 0 && <span>{candles.length} candles</span>}
       </div>
     </div>
