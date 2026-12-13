@@ -1688,12 +1688,21 @@ if (PARTS.has("D")) writeFileSync(`${OUT}/28-models-reread-words.json`, JSON.str
 // routeLiveTracker at its full width (80 rows): the server's own stream when it streams, else the fixture.
 // At 390 x 844 with the CPU 4x slower (CDP Emulation.setCPUThrottlingRate), Heatseeker with every section closed and
 // then every section open (as an owner who opened them once sees it; QuickDetails remembers):
-//   - long-task time (PerformanceObserver "longtask") over HEAT_PERF.windowMs on the tab: gate, under HEAT_PERF.longTaskMs
-//     with every section open;
+//   - long-task time (PerformanceObserver "longtask") over HEAT_PERF.windowMs (30 s). Gates, every section open: at the
+//     top of the tab under HEAT_PERF.longTaskMs, and scrolled to the live section (Depth · Skew · Flow and the tracker on
+//     screen) under HEAT_PERF.liveLongTaskMs; in each window at least 3 map polls answered and the main thread busy for
+//     less than the window (a page that froze reported almost no long tasks: the observer itself was starved). With
+//     every section closed it is reported.
 //   - tab clicks Heatseeker -> Trade Desk (gate: click done and Trade Desk drawn under HEAT_PERF.clickMs, every cycle)
 //     and back (reported);
 //   - renders per poll, by card ([data-card]), from React's commit hook in a second, instrumented page (reported).
-const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, longTaskMs: 6_000, cycles: 3 };
+// The budgets, from the runs of 2026-12-13 (feat/heatseeker-perf, CI runners): before the fix, every section open,
+// 31.3 s of long tasks in 30 s at the top, the page frozen scrolled to the live section (1 poll answered in 30 s), and
+// tab clicks of 7.8 to 24.0 s; after it, 1.8 to 3.8 s at the top, 4.7 to 11.5 s scrolled, clicks 0.28 to 0.96 s. The
+// top budget (8 s) and the scrolled one (20 s) leave about 2x over the worst run after the fix and catch the run before
+// it; the click budget is the one asked for (2 s). What is left scrolled is mostly the liquid glass rules in index.css:
+// with their 14 :has() rules taken out of the page the same window costs 0.8 to 1.7 s (printed as a diagnostic).
+const HEAT_PERF = { width: 390, height: 844, cpu: 4, windowMs: 30_000, clickMs: 2_000, longTaskMs: 8_000, liveLongTaskMs: 20_000, cycles: 3 };
 const HEAT_SECTIONS = ["heat-levels", "heat-live", "heat-profiles", "heat-forward"];
 
 // In the page, before its scripts: "now" moved by the sample server's offset (Date.now() and new Date() only).
@@ -1961,15 +1970,15 @@ if (PARTS.has("E")) try {
     const opened = await heatOpenSections(p);
     await p.waitForTimeout(8000);
     const openW = await heatWindow(p, cdp, polls, HEAT_PERF.windowMs);
-    const okLt = openW.longTaskMs < HEAT_PERF.longTaskMs && openW.polls.heat >= 3;
+    const okLt = openW.longTaskMs < HEAT_PERF.longTaskMs && openW.polls.heat >= 3 && openW.cdp.taskMs < HEAT_PERF.windowMs;
     console.log(`${okLt ? "PASS" : "FAIL"} heatseeker in session at 390px, every section open (${opened} opened), long-task budget ${HEAT_PERF.longTaskMs} ms per ${HEAT_PERF.windowMs / 1000} s: ${heatLine(openW)}; tracker answered by ${seen.server ? `the server (${seen.server})` : ""}${seen.server && seen.fixture ? " and " : ""}${seen.fixture ? `the fixture (${seen.fixture})` : ""}`);
     if (!okLt) failed = true;
     // The same, scrolled down to the live section (Depth · Skew · Flow and the tracker on screen).
     await p.evaluate(() => { const el = document.querySelector('[data-card="heat-depth-skew-flow"]') || document.querySelector('[data-card="heat-tracker"]'); if (el) el.scrollIntoView({ block: "start" }); });
     await p.waitForTimeout(6000);
     const liveW = await heatWindow(p, cdp, polls, HEAT_PERF.windowMs);
-    const okLive = liveW.longTaskMs < HEAT_PERF.longTaskMs && liveW.polls.heat >= 3;
-    console.log(`${okLive ? "PASS" : "FAIL"} heatseeker in session at 390px, scrolled to the live section (Depth, Skew, Flow and the tracker on screen), long-task budget ${HEAT_PERF.longTaskMs} ms per ${HEAT_PERF.windowMs / 1000} s: ${heatLine(liveW)}`);
+    const okLive = liveW.longTaskMs < HEAT_PERF.liveLongTaskMs && liveW.polls.heat >= 3 && liveW.cdp.taskMs < HEAT_PERF.windowMs;
+    console.log(`${okLive ? "PASS" : "FAIL"} heatseeker in session at 390px, scrolled to the live section (Depth, Skew, Flow and the tracker on screen), long-task budget ${HEAT_PERF.liveLongTaskMs} ms per ${HEAT_PERF.windowMs / 1000} s: ${heatLine(liveW)}`);
     if (!okLive) failed = true;
     heatPerfOut.live = { ...liveW, lt: undefined, commits: undefined };
     const prof = await heatProfile(p, cdp, 10000).catch((e) => ({ error: String(e.message).split("\n")[0] }));

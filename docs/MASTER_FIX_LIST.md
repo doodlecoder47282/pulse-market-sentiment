@@ -5,6 +5,65 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-13: Heatseeker slowed down in the session (tab clicks of 11 to 20 s); fixed, with a CI guard (Part E)
+
+Seen in CI during market hours (2026-12-08): "liquid glass tab heatseeker/tradedesk could not be clicked in 8 s"
+(clicks of 11 to 20 s, the button on top), the 768 px Trade Desk click right after Heatseeker; runs outside the
+session passed. Branch `feat/heatseeker-perf`.
+
+Reproduced outside market hours: `BATCAVE_DEMO_CLOCK="10:30"` (demo edition only, `server/demoClock.ts`; every other
+edition ignores it) moves the sample server's clock to 10:30 AM ET on the latest trading day, so the sample market
+moves on every poll and the 0DTE tracker streams its 80 rows; `GET /api/demo/clock` gives the offset and the test moves
+the page's clock by it. Measured at 390 x 844 with the CPU 4x slower (CDP), every section of the tab open:
+
+| | before | after |
+|---|---|---|
+| long tasks in 30 s, top of the tab | 31.3 s (34 tasks, longest 3.1 s) | 1.8 to 3.8 s |
+| long tasks in 30 s, scrolled to the tracker | page frozen (1 map poll answered in 30 s) | 4.7 to 11.5 s |
+| tab click to Trade Desk, drawn | 7.8 to 24.0 s | 0.28 to 0.96 s |
+| click back to Heatseeker, drawn | 8.8 to 42.3 s | 2.0 to 6.7 s |
+| components rendered per map poll | 18,404 (Depth 10,732, Greek profile 3,398, grid 1,804, tracker 1,199) | 1,062 (grid 753) |
+| style recalculation in 30 s | 85.7 s | 1.4 to 2.6 s |
+
+The causes, as measured (Part E prints each):
+1. recharts measures every axis label it has not seen in a hidden span, writing it with `textContent`, which adds and
+   removes a text node. Under the liquid glass "loose text" rules in `client/src/index.css` (a `:has()` in the parent
+   position: `main :has(.bc-glass-card, ...) > ...`), Chrome answers any text node added or removed anywhere by
+   restyling all of `<main>`. In the session the labels change every poll: 57 s of a 10 s CPU profile were those
+   measures. Fix: `client/src/lib/chartMeasureSpan.ts` makes recharts' span before any chart draws and edits its text
+   node's data in place (a synthetic 5,700-element page: 13.3 s for 50 measures before, 21 ms after).
+2. Chart animations re-ran on every poll (recharts' default): the Greek profile and Depth, Skew, Flow; Line animation
+   called `getTotalLength` (3.9 s in 15 s). Off (`isAnimationActive={false}`).
+3. Charts and the tracker redrew below the fold. They now draw from the first time they come near the screen and hold
+   their last drawing while off it (`client/src/hooks/useOnScreen.ts`); the boxes keep their heights.
+4. Depth, Skew, Flow polled the map a second time on the tab's own query key (two timers, so every map drawn twice
+   as often); it now reads the tab's answers when the keys match. Its chart redraws only when the rows of the view in
+   front or the strike nearest the price change (open interest is set once a day).
+5. The 150-row strike grid and the 80-row tracker redrew every row on every poll: rows are memoized (`HeatRow`,
+   `TrackerRow`), the tracker's sparklines read each contract's events grouped once per snapshot, the GEX cells read
+   the session date once per draw (it built a New York date formatter per cell), the tracker's buy/sell badges stay
+   mounted (hidden at no print) instead of mounting and unmounting every poll.
+6. The path-to-the-close chart read its width with `getBoundingClientRect` on every new map (1.2 s in 15 s); it takes
+   it from its ResizeObserver.
+No reply, figure or label changed: the same data, drawn less often while it cannot be seen.
+
+The guard (CI, own shard `phone-heatseeker-perf`, scan Part E, `.github/ci/tab-plan.mjs`): the sample server on the
+moved clock, 390 x 844, CPU 4x slower. Gates: long tasks in 30 s with every section open under 8 s at the top and
+under 20 s scrolled to the live section, each window with at least 3 map polls answered and the main thread busy for
+less than the window (a frozen page reports almost no long tasks); the click to Trade Desk drawn under 2 s in each of
+three cycles. The budgets leave about 2x over the worst run after the fix.
+
+Left open: the `:has()` rules themselves. With them taken out of the page, the scrolled window costs 0.8 to 1.7 s
+instead of 4.7 to 11.5 s; every text node added or removed in the app still restyles all of `<main>`. (Models and
+Cosmos also show 2 to 9 s of long tasks per tab opened in the bare-text shard, in and out of the session; not measured
+here, possibly the same cause.) Rewriting them
+without a `:has()` in the parent position is a follow-up for the glass checks to verify; no subject-only form keeps
+the same plates (a block after a sibling that holds a card needs one).
+
+Checkable only live: the tab on the owner's phone in the session, the tracker scrolled into view for a minute, and
+the click to Trade Desk; real Schwab open interest does not move within the day (the sample's does), so the Depth
+chart should redraw less live than in CI.
+
 ## 2026-12-12, 10:17 PM ET: notable insider trades on the chart and an AI summary of insider positioning
 
 The owner, Saturday, December 12, 2026, 10:17 PM ET: "insider trades should label person time and date of each
