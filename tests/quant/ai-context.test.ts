@@ -95,7 +95,9 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   for (const [f, id] of [["OdteForward", "odte-forward"], ["DepthSkewFlow", "heat-depth-skew-flow"], ["LiveOdteTracker", "heat-tracker"], ["Killbox", "killbox"]]) {
     const s = src(`client/src/components/${f}.tsx`);
     assert.match(s, new RegExp(`<CardDetails id="${id}"`), `${f} Details`);
-    assert.match(s, new RegExp(`id: "${id}"`), `${f} AI context`);
+    // Depth · Skew · Flow and the tracker build their AI cards in lib/heatAiCards.ts (from the newest reply, #370).
+    const withCards = f === "DepthSkewFlow" || f === "LiveOdteTracker" ? s + src("client/src/lib/heatAiCards.ts") : s;
+    assert.match(withCards, new RegExp(`id: "${id}"`), `${f} AI context`);
     assert.match(s, new RegExp(`data-card="${id}"`), `${f} marks its card for the phone scan`);
   }
   const d = src("client/src/pages/dashboard.tsx");
@@ -123,7 +125,7 @@ test("wiring: every card on the Heatseeker tab has its Details and registers its
   assert.match(o, /title=\{`expiry \$\{fullDate\(data\.expiry\)\}`\} data-testid="odte-expiry">\{`\$\{data\.symbol\} · exp \$\{shortDate\(data\.expiry\)\} · \$\{sessionChip\}`\}/);
   // Review, 2026-12-08: the dealer centre's "heuristic" tag is drawn whether the line is on or off (dimmed when off),
   // and an options centre under half a strike from the price says no lean is readable.
-  const centres = o.slice(o.indexOf('data-testid="odte-projected-close"'), o.indexOf("ref={wrapRef}"));
+  const centres = o.slice(o.indexOf('data-testid="odte-projected-close"'), o.indexOf("ref={setWrap}"));
   assert.match(centres, /\{" "\}<span className="font-sans text-\[11px\] text-pink-300\/90" data-testid="odte-overlay-note">heuristic<\/span><\/span>/);
   assert.doesNotMatch(centres, /showOverlay && <> <span[^>]*odte-overlay-note/);
   assert.match(centres, /proj\.implied\.withinGrid && <>[^\n]*data-testid="odte-proj-no-lean"[^\n]*>no lean readable</);

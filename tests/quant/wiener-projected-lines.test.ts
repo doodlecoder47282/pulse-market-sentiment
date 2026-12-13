@@ -73,7 +73,7 @@ test("the chart draws only what the helper allows, resets its line state, and wo
   // Straight alpha (2026-12-08): the block on screen carries the three ends with short tags; its sentences moved
   // to the panel's Details, built in forwardWords(). Both are checked together.
   const words = src.slice(src.indexOf("function forwardWords("), src.indexOf("export default function OdteForward("));
-  const block = words + src.slice(src.indexOf('data-testid="odte-projected-close"'), src.indexOf("ref={wrapRef}"));
+  const block = words + src.slice(src.indexOf('data-testid="odte-projected-close"'), src.indexOf("ref={setWrap}"));
   assert.ok(words.length > 1000, "the Details text is built in forwardWords");
   assert.match(block, /Centre of the close · three reads/);
   assert.match(src, /const day = next \? "the next session's" : "today's";/);

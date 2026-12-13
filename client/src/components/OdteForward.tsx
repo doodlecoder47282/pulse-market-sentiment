@@ -14,7 +14,8 @@
  * path (pin pull, charm tilt; a heuristic, can be switched off). Each is the
  * centre of a distribution, not a forecast or a direction call.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSeenOnce } from "@/hooks/useOnScreen";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -165,6 +166,10 @@ function forwardWords(data: OdteResponse, w: WienerMapT, proj: Proj | null, sc: 
 export default function OdteForward() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  // The chart is drawn from the first time it comes near the screen: opening Heatseeker with this section open drew
+  // it below the fold as the tab mounted (0.9 s of the click back to the tab at CPU 4x, Part H).
+  const [seenRef, chartSeen] = useSeenOnce<HTMLDivElement>();
+  const setWrap = useCallback((el: HTMLDivElement | null) => { (wrapRef as { current: HTMLDivElement | null }).current = el; seenRef(el); }, [seenRef]);
   const [wrapW, setWrapW] = useState(0);
   const [hoverMin, setHoverMin] = useState<number | null>(null);
   // The dealer-rule path is one of the three projected lines, so it is drawn unless switched off; it stays labelled a heuristic.
@@ -204,7 +209,8 @@ export default function OdteForward() {
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    setWrapW(el.getBoundingClientRect().width);
+    // The width comes from the observer's first report (it reports on observe), not from getBoundingClientRect: that
+    // made the browser restyle and lay out the whole page on every new map (1.2 s in 15 s at 390 px, CPU 4x slower).
     const ro = new ResizeObserver((es) => setWrapW(es[0].contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
@@ -239,7 +245,7 @@ export default function OdteForward() {
   const H = 360;
   useEffect(() => {
     const cv = canvasRef.current;
-    if (!cv || !data || !w || !ok || !geo || wrapW < 80) return;
+    if (!cv || !data || !w || !ok || !geo || wrapW < 80 || !chartSeen) return;
     const dpr = window.devicePixelRatio || 1;
     const W = wrapW;
     cv.width = W * dpr; cv.height = H * dpr;
@@ -393,7 +399,7 @@ export default function OdteForward() {
       const x = X(hoverMin);
       ctx.strokeStyle = "rgba(255,255,255,0.3)"; ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ih); ctx.stroke();
     }
-  }, [data, w, ok, geo, wrapW, hoverMin, showOverlay, proj, drawImplied, drawDealer]);
+  }, [data, w, ok, geo, wrapW, hoverMin, showOverlay, proj, drawImplied, drawDealer, chartSeen]);
 
   const onMove = (clientX: number | undefined) => {
     if (clientX == null || !geo || !wrapRef.current) return;
@@ -518,7 +524,7 @@ export default function OdteForward() {
             </div>
           )}
           <div
-            ref={wrapRef}
+            ref={setWrap}
             className="bc-chart relative touch-pan-y select-none"
             onMouseMove={(e) => onMove(e.clientX)}
             onMouseLeave={() => setHoverMin(null)}
@@ -531,7 +537,7 @@ export default function OdteForward() {
             role="group"
             aria-label="Today's path so far, the Wiener model's percentile bands to the close, and the projected close lines"
           >
-            <canvas ref={canvasRef} role="img" aria-label="0DTE Wiener map chart" />
+            <canvas ref={canvasRef} role="img" aria-label="0DTE Wiener map chart" style={{ width: "100%", height: H }} />
             {readout && (
               <div className="pointer-events-none absolute left-1 top-1 z-10 rounded border border-border bg-background/95 px-2 py-1 text-[11px] font-mono" data-testid="odte-readout">
                 {readout.kind === "path" ? (

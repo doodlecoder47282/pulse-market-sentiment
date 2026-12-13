@@ -401,13 +401,16 @@ jobs:
           SCAN_PARTS: ${{ matrix.scan_parts }}
           SCAN_TABS: ${{ matrix.scan_tabs }}
           BASE_DEMO_WANTED: ${{ matrix.base_demo }}
+          # The sample server's clock (server/demoClock.ts): an Eastern time in the session, so the shard measures the
+          # in-session load at any hour (Part H). Empty: the real clock.
+          DEMO_CLOCK: ${{ matrix.demo_clock }}
         run: |
           set -u
           set -o pipefail   # explicit only: shell: bash already runs with -eo pipefail
           mkdir -p rep/demo
           # Public bind, no key: the demo must be open, read-only and Schwab-free.
           DEMO_LOG="rep/server-demo-$SHARD.log"
-          NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$DEMO_LOG" 2>&1 &
+          NODE_ENV=production PORT=5072 HOST=0.0.0.0 BATCAVE_EDITION=demo BATCAVE_DEMO_CLOCK="$DEMO_CLOCK" PULSE_ML_AUTOSTART=0 node dist/index.cjs > "$DEMO_LOG" 2>&1 &
           SERVER_T0=$(date +%s)
           # The browser installs while the server starts. Playwright 1.48.2 over the lock file's, as the serial job ran
           # it (its screenshot step installed 1.48.2 before every later browser step).
@@ -1548,6 +1551,17 @@ jobs:
           for l in 'workspace pin toggle at 1024px:' 'workspace board ticker leaves the Chart tab alone at 1024px:' 'workspace keyboard move at 1024px:' 'workspace reset to preset at 1024px:' 'workspace auto-arrange at 1024px:' 'workspace add panel at 1024px:' 'workspace Schwab budget at 1024px:' 'workspace board actions at 1024px:' 'workspace demo never writes at 1024px:' 'workspace phone arrange at 390px:' 'workspace saving states at 1024px:' 'workspace fit height gex-sniper at 1920x1080:' 'workspace fit height mag7-premium at 1920x1080:' 'workspace fit height gex-sniper at 1440x900:' 'workspace fit height flow at 1440x900:' 'workspace tab strip at 1024px:' 'workspace tab strip at 1232px:' 'workspace tab strip at 1440px:'; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done ;; esac
+          case ",$SCAN_PARTS," in *,H,*)
+          # Heatseeker in the session at 390 px with the CPU 4x slower (Part H): the sample server's clock moved into the
+          # session, the long-task budgets with every section open, the tab click to Trade Desk, and two embedded maps on a
+          # Workspace board fetched by one poller each; each prints one line.
+          grep -q 'heatseeker in-session check: sample server clock moved to' "$SCAN_LOG" || { echo "FAIL heatseeker in-session check: the sample server's clock was not moved (BATCAVE_DEMO_CLOCK)"; fail=1; }
+          grep -q 'heatseeker in session at 390px, every section open' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget did not run"; fail=1; }
+          grep -q 'heatseeker in session at 390px, scrolled to the live section' "$SCAN_LOG" || { echo "FAIL heatseeker in-session long-task budget (live section on screen) did not run"; fail=1; }
+          grep -q 'heatseeker tab click to Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session tab click check did not run"; fail=1; }
+          grep -q 'heatseeker tab click back from Trade Desk at 390px in session' "$SCAN_LOG" || { echo "FAIL heatseeker in-session click back check did not run"; fail=1; }
+          grep -q 'heatseeker embedded twice on a Workspace board at 1024px in session' "$SCAN_LOG" || { echo "FAIL heatseeker embedded on a Workspace board (one poller per map) did not run"; fail=1; }
+          ;; esac
           case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
           mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log"
           fi

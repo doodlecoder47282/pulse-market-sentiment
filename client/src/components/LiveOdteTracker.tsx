@@ -16,10 +16,11 @@ import EdgeInfo from "@/components/EdgeInfo";
  */
 
 import { etTimeLabel } from "@shared/etTime";
+import { useHeldWhileHidden, useSeenOnce } from "@/hooks/useOnScreen";
 import CardDetails from "@/components/CardDetails";
 import { useAiCard } from "@/components/AiContext";
 import { edgeInfoLines } from "@/components/EdgeInfo";
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,7 +31,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Radio, Crosshair, DollarSign, Flame, ArrowUp, ArrowDown, Activity, ChevronDown, ChevronUp, Minimize2, Maximize2 } from "lucide-react";
 import OdteContractChart from "./OdteContractChart";
-import { SortableTh, sortRows, type SortState } from "./SortableTh";
+import { SortableTh, type SortState } from "./SortableTh";
+import { fmtMoney, trackerAiCard, trackerDetailLines, trackerMinNotional, trackerShownRows } from "@/lib/heatAiCards";
 
 type OdteSortKey = "strike" | "side" | "bid" | "ask" | "last" | "volume" | "deltaVol" | "openInterest" | "notional";
 
@@ -100,41 +102,33 @@ interface TrackerSnapshot {
   note?: string;
 }
 
-const fmtMoney = (n: number) => {
-  const a = Math.abs(n);
-  if (a >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
-  if (a >= 1e3) return `$${(n / 1e3).toFixed(1)}K`;
-  return `$${n.toFixed(0)}`;
-};
 
+// No print since the last snapshot (Δvol 0): the badge is not shown. It stays in the page with display none rather
+// than being taken out and put back as Δvol goes to 0 and back on every poll: in the session that added and removed
+// about 22 badges a poll, and each one made the browser restyle the page (Part H, 390 px, CPU 4x slower).
+const HIDDEN = { display: "none" } as const;
 function clsBadge(c: Classification, dv: number) {
-  if (dv === 0) return null;
+  const hide = dv === 0 ? HIDDEN : undefined;
   if (c === "buy") {
     return (
-      <Badge className="h-5 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-400 hover:bg-emerald-500/20">
-        <ArrowUp className="mr-0.5 h-2.5 w-2.5" />BUY
+      <Badge style={hide} className="h-5 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-400 hover:bg-emerald-500/20">
+        <ArrowUp className="mr-0.5 h-2.5 w-2.5" />at ask
       </Badge>
     );
   }
   if (c === "sell") {
     return (
-      <Badge className="h-5 border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-400 hover:bg-rose-500/20">
-        <ArrowDown className="mr-0.5 h-2.5 w-2.5" />SELL
+      <Badge style={hide} className="h-5 border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-400 hover:bg-rose-500/20">
+        <ArrowDown className="mr-0.5 h-2.5 w-2.5" />at bid
       </Badge>
     );
   }
-  return <Badge variant="outline" className="h-5 text-[11px] opacity-60">flat</Badge>;
+  return <Badge style={hide} variant="outline" className="h-5 text-[11px] opacity-60">between</Badge>;
 }
 
-/** Inline sparkline of recent volume deltas from the contract's event history */
-function VolSpark({ contractKey, events, snapAt }: {
-  contractKey: string;
-  events: TickEvent[];
-  snapAt: number;
-}) {
-  // Pull events for this contract within the last 15 minutes
-  const cutoff = snapAt - 15 * 60_000;
-  const ev = events.filter(e => e.contractKey === contractKey && e.ts >= cutoff);
+/** Inline sparkline of recent volume deltas from the contract's event history: its own events of the last 15 minutes
+ *  (sparkEvents), the newest 24 drawn, each bar scaled to the largest of them all. */
+const VolSpark = memo(function VolSpark({ ev }: { ev: TickEvent[] }) {
   if (ev.length === 0) {
     return <div className="h-6 w-20 rounded bg-muted/30" />;
   }
@@ -151,11 +145,94 @@ function VolSpark({ contractKey, events, snapAt }: {
       })}
     </div>
   );
+});
+
+const NO_EVENTS: TickEvent[] = [];
+/**
+ * Each contract's events in the 15 minutes before the snapshot, in the order the snapshot holds them (what each row's
+ * sparkline drew when it filtered the whole list itself, once per row per poll). A contract whose list is the same as
+ * on the last poll gets the same array back, so its row and sparkline are not drawn again.
+ */
+function useSparkEvents(events: TickEvent[], snapAt: number): (key: string) => TickEvent[] {
+  const prev = useRef<Map<string, TickEvent[]>>(new Map());
+  return useMemo(() => {
+    const cutoff = snapAt - 15 * 60_000;
+    const next = new Map<string, TickEvent[]>();
+    for (const e of events) {
+      if (e.ts < cutoff) continue;
+      const a = next.get(e.contractKey);
+      if (a) a.push(e); else next.set(e.contractKey, [e]);
+    }
+    for (const [k, a] of next) {
+      const old = prev.current.get(k);
+      if (old && old.length === a.length && old.every((e, i) => e === a[i] || (e.ts === a[i].ts && e.kind === a[i].kind && e.volume === a[i].volume))) next.set(k, old);
+    }
+    prev.current = next;
+    return (key: string) => next.get(key) ?? NO_EVENTS;
+  }, [events, snapAt]);
 }
+
+/** One contract's row of the tracker table. Memoized: see LiveTrackerView. */
+const TrackerRow = memo(function TrackerRow({
+  r, minNotional, isAlreadyTracked, isSelected, armPending, sparkEvents, onSelect, onArm,
+}: {
+  r: ContractRow; minNotional: number; isAlreadyTracked: boolean; isSelected: boolean; armPending: boolean;
+  sparkEvents: TickEvent[]; onSelect: (k: string | null) => void; onArm: (key: string, minNotional: number) => void;
+}) {
+  const isBuy = r.classification === "buy" && r.notional >= minNotional;
+  return (
+    <tr
+      onClick={() => onSelect(isSelected ? null : r.key)}
+      className={`cursor-pointer border-b border-muted/20 font-mono hover:bg-muted/30 ${
+        isSelected ? "bg-sky-500/15 ring-1 ring-sky-500/40" :
+        isBuy ? "bg-emerald-500/5" : r.classification === "sell" && r.deltaVol > 0 ? "bg-rose-500/5" : ""
+      }`}
+      data-testid={`row-odte-${r.key}`}
+    >
+      <td className="py-1 pr-2 font-semibold tabular-nums">{r.strike.toFixed(0)}</td>
+      <td className="py-1 pr-2">
+        <span className={r.side === "call" ? "text-emerald-400" : "text-rose-400"}>
+          {r.side === "call" ? "C" : "P"}
+        </span>
+      </td>
+      <td className="py-1 pr-2 text-right tabular-nums">{r.bid?.toFixed(2) ?? "—"}</td>
+      <td className="py-1 pr-2 text-right tabular-nums">{r.ask?.toFixed(2) ?? "—"}</td>
+      <td className="py-1 pr-2 text-right tabular-nums font-semibold">{r.last?.toFixed(2) ?? "—"}</td>
+      <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.volume.toLocaleString()}</td>
+      <td className={`py-1 pr-2 text-right tabular-nums ${r.deltaVol > 0 ? "text-foreground" : "text-muted-foreground"}`}>
+        {r.deltaVol > 0 ? `+${r.deltaVol}` : "—"}
+      </td>
+      <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.openInterest.toLocaleString()}</td>
+      <td className={`py-1 pr-2 text-right tabular-nums ${r.notional >= minNotional ? "text-orange-400 font-semibold" : ""}`}>
+        {r.notional > 0 ? fmtMoney(r.notional) : "—"}
+      </td>
+      <td className="py-1 pr-2 text-center">{clsBadge(r.classification, r.deltaVol)}</td>
+      <td className="py-1 pr-2">
+        <div className="flex justify-center">
+          <VolSpark ev={sparkEvents} />
+        </div>
+      </td>
+      <td className="py-1 pr-2 text-center">
+        <Button
+          size="sm"
+          variant={isAlreadyTracked ? "outline" : isBuy ? "default" : "ghost"}
+          disabled={isAlreadyTracked || armPending || r.last == null}
+          className="h-6 px-2 text-[11px]"
+          onClick={(e) => { e.stopPropagation(); onArm(r.key, minNotional); }}
+          data-testid={`button-arm-${r.key}`}
+        >
+          {isAlreadyTracked ? "tracked" : isBuy ? <><Flame className="mr-1 h-3 w-3" />arm</> : "arm"}
+        </Button>
+      </td>
+    </tr>
+  );
+});
 
 export default function LiveOdteTracker() {
   const [sizeMultiple, setSizeMultiple] = useState<number>(5);
   const [sideFilter, setSideFilter] = useState<"all" | "call" | "put">("all");
+  // The table's sort, kept here so the "Copy for AI" card below lists the rows in the table's order.
+  const [sort, setSort] = useState<SortState<OdteSortKey>>({ key: null, dir: "desc" });
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<boolean>(false);
   const { toast } = useToast();
@@ -194,14 +271,28 @@ export default function LiveOdteTracker() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/odte-tracker"] }),
   });
 
-  // The tracker's states that draw no table register here, so the tab's "Copy for AI" text says what the card
-  // showed (idle outside the session, not loaded, collapsed) rather than calling it unread. The full view
-  // registers itself (LiveTrackerView).
+  // Stable handlers for the memoized rows (the mutations' own functions, read when called).
+  const armRef = useRef(armMut.mutate);
+  armRef.current = armMut.mutate;
+  const disarmRef = useRef(disarmMut.mutate);
+  disarmRef.current = disarmMut.mutate;
+  const onArm = useCallback((key: string, minNotional: number) => armRef.current({ contractKey: key, minNotional }), []);
+  const onDisarm = useCallback((id: string) => disarmRef.current(id), []);
+
+  // The tracker's card for "Copy for AI" registers here, from the newest snapshot: the table below keeps drawing the
+  // snapshot it last showed while it is off screen, and the copy button is at the top of the tab (review of #370). The
+  // states that draw no table (idle outside the session, not loaded, collapsed) say what the card showed.
   useAiCard(isLoading ? null
     : error || !data ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: "Unable to load 0DTE tracker.", states: ["unavailable"] }
     : !data.connected ? { id: "heat-tracker", order: 75, title: "Live 0DTE tracker", read: data.note ?? "Connect Schwab to stream live 0DTE contracts.", states: ["not streaming"] }
-    : collapsed ? { id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · collapsed`, read: `${data.tracked.filter((t) => t.status === "active").length} armed; ${data.contracts.filter((c) => c.buyFlag).length} buy flags.`, readAt: etTimeLabel(data.asOf) }
-    : null);
+    : collapsed ? { id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · collapsed`, read: `${data.tracked.filter((t) => t.status === "active").length} armed; ${data.contracts.filter((c) => c.buyFlag).length} ask-side flags.`, readAt: etTimeLabel(data.asOf) }
+    : trackerAiCard(data, { sizeMultiple, side: sideFilter, sort, extraDetails: edgeInfoLines("odte-tracker") }));
+
+  // The table is built once the card first comes near the screen, and drawn only while it is there: off screen it keeps
+  // the snapshot it last showed (useSeenOnce).
+  const [cardRef, seen, onScreen] = useSeenOnce<HTMLDivElement>();
+  const shown = useHeldWhileHidden(data, onScreen);
+  const onCollapse = useCallback(() => setCollapsed(true), []);
 
   if (isLoading) {
     return <Skeleton className="h-96 w-full" />;
@@ -237,17 +328,21 @@ export default function LiveOdteTracker() {
   }
 
   return <LiveTrackerView
-    data={data}
+    data={shown?.connected ? shown : data}
+    cardRef={cardRef}
+    seen={seen}
     sizeMultiple={sizeMultiple}
     setSizeMultiple={setSizeMultiple}
     sideFilter={sideFilter}
     setSideFilter={setSideFilter}
+    sort={sort}
+    setSort={setSort}
     selectedKey={selectedKey}
     setSelectedKey={setSelectedKey}
-    onArm={(key, minNotional) => armMut.mutate({ contractKey: key, minNotional })}
-    onDisarm={(id) => disarmMut.mutate(id)}
+    onArm={onArm}
+    onDisarm={onDisarm}
     armPending={armMut.isPending}
-    onCollapse={() => setCollapsed(true)}
+    onCollapse={onCollapse}
   />;
 }
 
@@ -295,7 +390,7 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
             </span>
           </div>
           <div className="flex flex-col items-end">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Buy flags</span>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Ask-side flags</span>
             <span className="font-mono text-sm font-bold tabular-nums text-orange-400">{buyFlags}</span>
           </div>
           {activeCount > 0 && (
@@ -318,16 +413,22 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
   );
 }
 
-function LiveTrackerView({
-  data, sizeMultiple, setSizeMultiple, sideFilter, setSideFilter,
+// Memoized: every prop is a state value, a stable function or the snapshot, which is held while the card is off screen.
+const LiveTrackerView = memo(function LiveTrackerView({
+  data, cardRef, seen, sizeMultiple, setSizeMultiple, sideFilter, setSideFilter, sort, setSort,
   selectedKey, setSelectedKey,
   onArm, onDisarm, armPending, onCollapse,
 }: {
   data: TrackerSnapshot;
+  cardRef: (el: HTMLDivElement | null) => void;
+  /** The card has come near the screen at least once: the table is built from then on. */
+  seen: boolean;
   sizeMultiple: number;
   setSizeMultiple: (n: number) => void;
   sideFilter: "all" | "call" | "put";
   setSideFilter: (s: "all" | "call" | "put") => void;
+  sort: SortState<OdteSortKey>;
+  setSort: (s: SortState<OdteSortKey>) => void;
   selectedKey: string | null;
   setSelectedKey: (k: string | null) => void;
   onArm: (key: string, minNotional: number) => void;
@@ -335,25 +436,11 @@ function LiveTrackerView({
   armPending: boolean;
   onCollapse: () => void;
 }) {
-  // Implied "buy threshold" = sizeMultiple × typical contract price × 100
-  // We approximate typical 0DTE premium as average last across visible rows
-  const avgLast = useMemo(() => {
-    const xs = data.contracts.map(c => c.last ?? 0).filter(x => x > 0);
-    return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 1;
-  }, [data.contracts]);
-  const minNotional = Math.max(5_000, Math.round(sizeMultiple * avgLast * 100));
+  // Implied "buy threshold" = sizeMultiple × typical contract price × 100 (the average last across the rows).
+  const minNotional = useMemo(() => trackerMinNotional(data.contracts, sizeMultiple), [data.contracts, sizeMultiple]);
 
-  const [sort, setSort] = useState<SortState<OdteSortKey>>({ key: null, dir: "desc" });
-
-  // Filter + sort
-  const shown = useMemo(() => {
-    let rows = data.contracts;
-    if (sideFilter !== "all") rows = rows.filter(r => r.side === sideFilter);
-    if (sort.key == null) {
-      return [...rows].sort((a, b) => a.distance - b.distance || (a.side === "call" ? -1 : 1));
-    }
-    return sortRows(rows, sort, (r, k) => r[k as keyof ContractRow]);
-  }, [data.contracts, sideFilter, sort]);
+  // Filter + sort (the same order the "Copy for AI" card lists: lib/heatAiCards.ts)
+  const shown = useMemo(() => trackerShownRows(data.contracts, sideFilter, sort), [data.contracts, sideFilter, sort]);
 
   const selectedRow = useMemo(
     () => selectedKey ? data.contracts.find(c => c.key === selectedKey) ?? null : null,
@@ -361,28 +448,17 @@ function LiveTrackerView({
   );
 
   const activeTracked = data.tracked.filter(t => t.status === "active");
+  const trackedKeys = useMemo(() => new Set(data.tracked.filter(t => t.status === "active").map(t => t.contractKey)), [data.tracked]);
+  const sparkFor = useSparkEvents(data.events, data.asOf);
   const exitedTracked = data.tracked.filter(t => t.status === "exited").slice(-5);
 
   const tickTime = etTimeLabel(data.asOf);
-  // Straight alpha (owner, 2026-12-08): the method line under the title is the card's Details and AI text.
-  const trackerDetails = [
-    `ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · flagged on the ask side when notional ≥ ${fmtMoney(minNotional)} (${sizeMultiple} contracts at the average last price, at least $5K).`,
-    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. Exit inferred: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a bid-side print reaches the flag size; an inference from snapshots, not an observed sale.",
-  ];
-  const buyCount = data.contracts.filter((c) => c.classification === "buy" && c.notional >= minNotional).length;
-  useAiCard({
-    id: "heat-tracker", order: 75, title: `Live 0DTE tracker · ${data.symbol} · ${data.dte}DTE · exp ${data.expiry ?? "—"}`,
-    read: `${data.contracts.length} contracts tracked near the price; ${buyCount} buy-classified at or over the flag size (${fmtMoney(minNotional)} notional); ${activeTracked.length} armed.`,
-    readAt: tickTime,
-    figures: [
-      { label: "Spot", value: data.spot.toFixed(2) },
-      ...shown.slice(0, 40).map((r) => ({ label: `${r.strike.toFixed(0)}${r.side === "call" ? "C" : "P"}`, value: `bid ${r.bid?.toFixed(2) ?? "—"} ask ${r.ask?.toFixed(2) ?? "—"} last ${r.last?.toFixed(2) ?? "—"} · vol ${r.volume} (Δ ${r.deltaVol}) · OI ${r.openInterest} · notional ${fmtMoney(r.notional)} · side ${r.classification}` })),
-    ],
-    details: [...trackerDetails, ...edgeInfoLines("odte-tracker")],
-  });
+  // Straight alpha (owner, 2026-12-08): the method line under the title is the card's Details and AI text. The AI
+  // card itself is registered by LiveOdteTracker from the newest snapshot.
+  const trackerDetails = trackerDetailLines(minNotional, sizeMultiple);
 
   return (
-    <Card className="border-orange-500/20" data-card="heat-tracker">
+    <Card ref={cardRef} className="border-orange-500/20" data-card="heat-tracker">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -507,7 +583,7 @@ function LiveTrackerView({
                   data-testid={`tracked-exited-${t.id}`}
                 >
                   <div className="flex items-center gap-2">
-                    <Badge className="bg-rose-500/20 text-rose-400">SELL INFERRED</Badge>
+                    <Badge className="bg-rose-500/20 text-rose-400">BID-SIDE INFERRED</Badge>
                     <span className="font-mono font-semibold">
                       {t.strike.toFixed(0)}{t.side === "call" ? "C" : "P"}
                     </span>
@@ -525,6 +601,9 @@ function LiveTrackerView({
         )}
 
         {/* Contract table */}
+        {/* The table is built the first time the card comes near the screen (the click back to the tab mounted all 80
+            rows below the fold at once); until then a box of about its height holds the place. */}
+        {!seen ? <div style={{ height: 30 + shown.length * 29 }} data-word-budget="data" data-testid="odte-table-pending" /> : (
         <div className="hscroll-contain hscroll-hint" data-word-budget="data">
           <table className="w-full min-w-[780px] text-[11px]">
             <thead>
@@ -544,61 +623,25 @@ function LiveTrackerView({
               </tr>
             </thead>
             <tbody>
-              {shown.map(r => {
-                const isBuy = r.classification === "buy" && r.notional >= minNotional;
-                const isAlreadyTracked = data.tracked.some(t => t.contractKey === r.key && t.status === "active");
-                const isSelected = r.key === selectedKey;
-                return (
-                  <tr
-                    key={r.key}
-                    onClick={() => setSelectedKey(isSelected ? null : r.key)}
-                    className={`cursor-pointer border-b border-muted/20 font-mono hover:bg-muted/30 ${
-                      isSelected ? "bg-sky-500/15 ring-1 ring-sky-500/40" :
-                      isBuy ? "bg-emerald-500/5" : r.classification === "sell" && r.deltaVol > 0 ? "bg-rose-500/5" : ""
-                    }`}
-                    data-testid={`row-odte-${r.key}`}
-                  >
-                    <td className="py-1 pr-2 font-semibold tabular-nums">{r.strike.toFixed(0)}</td>
-                    <td className="py-1 pr-2">
-                      <span className={r.side === "call" ? "text-emerald-400" : "text-rose-400"}>
-                        {r.side === "call" ? "C" : "P"}
-                      </span>
-                    </td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{r.bid?.toFixed(2) ?? "—"}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{r.ask?.toFixed(2) ?? "—"}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums font-semibold">{r.last?.toFixed(2) ?? "—"}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.volume.toLocaleString()}</td>
-                    <td className={`py-1 pr-2 text-right tabular-nums ${r.deltaVol > 0 ? "text-foreground" : "text-muted-foreground"}`}>
-                      {r.deltaVol > 0 ? `+${r.deltaVol}` : "—"}
-                    </td>
-                    <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.openInterest.toLocaleString()}</td>
-                    <td className={`py-1 pr-2 text-right tabular-nums ${r.notional >= minNotional ? "text-orange-400 font-semibold" : ""}`}>
-                      {r.notional > 0 ? fmtMoney(r.notional) : "—"}
-                    </td>
-                    <td className="py-1 pr-2 text-center">{clsBadge(r.classification, r.deltaVol)}</td>
-                    <td className="py-1 pr-2">
-                      <div className="flex justify-center">
-                        <VolSpark contractKey={r.key} events={data.events} snapAt={data.asOf} />
-                      </div>
-                    </td>
-                    <td className="py-1 pr-2 text-center">
-                      <Button
-                        size="sm"
-                        variant={isAlreadyTracked ? "outline" : isBuy ? "default" : "ghost"}
-                        disabled={isAlreadyTracked || armPending || r.last == null}
-                        className="h-6 px-2 text-[11px]"
-                        onClick={(e) => { e.stopPropagation(); onArm(r.key, minNotional); }}
-                        data-testid={`button-arm-${r.key}`}
-                      >
-                        {isAlreadyTracked ? "tracked" : isBuy ? <><Flame className="mr-1 h-3 w-3" />arm</> : "arm"}
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {/* One memoized row per contract (TrackerRow): a poll that leaves a contract as it was (react-query keeps
+                  it the same object), with the same flag size, selection and sparkline, does not draw it again. */}
+              {shown.map(r => (
+                <TrackerRow
+                  key={r.key}
+                  r={r}
+                  minNotional={minNotional}
+                  isAlreadyTracked={trackedKeys.has(r.key)}
+                  isSelected={r.key === selectedKey}
+                  armPending={armPending}
+                  sparkEvents={sparkFor(r.key)}
+                  onSelect={setSelectedKey}
+                  onArm={onArm}
+                />
+              ))}
             </tbody>
           </table>
         </div>
+        )}
 
         {shown.length === 0 && (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
@@ -637,4 +680,4 @@ function LiveTrackerView({
       </CardContent>
     </Card>
   );
-}
+});

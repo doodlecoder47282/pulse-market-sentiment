@@ -1,6 +1,11 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { installChartMeasureSpan } from "./lib/chartMeasureSpan";
+
+// recharts' text-measuring span, made before any chart draws, so a measure edits its text in place instead of adding
+// and removing a text node (each of those restyled all of <main>: lib/chartMeasureSpan.ts).
+installChartMeasureSpan();
 
 // Global crash logger — structured, no PII. Catches errors that escape React's
 // ErrorBoundaries (event handlers, async, third-party scripts) so a stack trace
