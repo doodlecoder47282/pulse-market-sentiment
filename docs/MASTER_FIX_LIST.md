@@ -5,6 +5,43 @@ Version 8 · updated 2026-12-01, 3:55 PM ET (version 7: 2:05 PM ET that day; ver
 only be checked while the market is open. This file is added to as checks come back; nothing is removed
 without a note saying why.
 
+## 2026-12-12, 9:45 PM ET: open items and the order from here
+
+Shipped since the owner came back (Saturday, December 12, 2026, 5:43 PM ET), each after an independent review and a
+green check, deployed on Railway: #352 polish leftovers, #353 Outlook straight alpha, #355 the 0DTE opening re-read
+(Models), #354 insider filings (Chart). Earlier on December 8: #348 Heatseeker, #344 fractal Models, #350 glass on
+opened sections, #349 parallel CI, #351 Signals.
+
+Needs the owner:
+- Set `SEC_USER_AGENT` (or `BATCAVE_SEC_USER_AGENT`) in Railway, e.g. `Batcave yourname@yourdomain`. Until then the
+  Chart card says "SEC contact not set; insider filings not read" and no request goes to SEC. Never pasted in chat.
+- Open question: the Today card on Signals is measured as four parts against the 40-word budget (about 80 words in
+  all, 99 in its worst state). Keep it, or hold the whole card to 40.
+
+Monday, December 14, 2026, in session (only checkable live):
+1. 9:35 to 10:00 AM ET: the opening re-read takes all six reads on time and locks at 10:00 (server log
+   `[opening-read] mark …`); Schwab answers `$TNX` and in which units (`confirmed: false` until then); how often
+   "contested" and "flow level" fire; whether the 21-point after-lock threshold trips too often or too rarely.
+2. Heatseeker in session: tab taps stalled 10 to 20 s in CI runs during market hours (demo-bare "tab could not be
+   clicked in 8 s" right after Heatseeker was active). The live tracker polls every 3 s over about 80 rows and the
+   tab re-renders on each tick. Profile with CPU throttling at 390 px and fix before it reaches phones.
+3. The insider card on a real ticker once the SEC contact is set: filings read, 10b5-1 share, markers on the chart.
+4. No merges or deploys 9:20 to 10:00 AM ET.
+
+Straight-alpha cleanup, tabs still to do, in this order: Regime, Edge Lab, Chart (the rest of the tab), Trade Desk,
+Cosmos, Crypto (with the crypto reviewer per AGENTS.md), News. Take Five unchanged. Known house-rule breaks to fix on
+the way (from the clutter audit): "Conviction 5/100", "Composite 68/100", the ">90% loss-rate arena" line, Models touch
+rates whose n shows only in a hover, "Wait for a catalyst", "will"/"likely" in server/playbook.ts.
+
+Follow-ups noted in reviews, not done:
+- Phone scan Part A3 trusts the chart's own `data-merged`; it could also check the dates in each "No separate band"
+  note (review of #352).
+- The insider card shows filers' footnotes verbatim, quoted and attributed, in Details only (accepted in review of
+  #354).
+- Engine replay numbers from 2026-12-08 (4,720 days; 1-day 81% held vs 81% baseline, not passing; touch odds and
+  finish-beyond calibration passed; swing size 0.90% to 1.84% from November 4, 2026) are not yet in
+  docs/BATCAVE_STATE.md.
+
 ## 2026-12-12, 6:40 PM ET onward: insider filings on the Chart tab (branch feat/insider-tracker)
 
 Owner, Saturday, December 12, 2026, 6:40 PM ET: "make an insider buy and sell tracker for chart tab. So any stock we
