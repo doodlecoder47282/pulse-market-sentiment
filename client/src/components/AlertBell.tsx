@@ -1,15 +1,18 @@
 // AlertBell.tsx
-// The bell in the header: every board level a ticker crossed and every rule that armed, as the desk logged
-// them (shared/alerts.ts, GET /api/alerts). Nothing to set up. New rule arms and index crossings are
-// announced as they arrive (a toast; a device notification too if the user allowed one), and the bell counts
-// what has happened since the list was last opened. It reports events; it never says what to do with them.
+// The bell in the header opens the Alerts sheet (AlertsSheet.tsx; owner's decision 2026-12-12: the Alerts board with
+// iPhone push): level alerts sent and held back, the rules, push on this iPhone, and "Choose levels and limits". The
+// desk's own log (every board level a ticker crossed and every rule that armed; shared/alerts.ts, GET /api/alerts) is
+// still read and kept in the sheet's "Desk log". New rule arms and index crossings are announced as they arrive (a
+// toast; a device notification too if the user allowed one). The bell counts level alerts and desk-log items since
+// the sheet was last opened. It reports events; it never says what to do with them.
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { alertPanelPlace, announcement, laterSeen, newLoud, seenOf, unreadCount, validSeen, type AlertItem, type AlertSeen } from "@shared/alerts";
+import { announcement, laterSeen, newLoud, seenOf, unreadCount, validSeen, type AlertItem, type AlertSeen } from "@shared/alerts";
+import type { LevelAlertsView } from "@shared/levelAlertWords";
+import AlertsSheet, { LEVEL_ALERTS_KEY } from "@/components/AlertsSheet";
 
 interface AlertsPayload {
   asOfMs: number; items: AlertItem[];
@@ -22,6 +25,10 @@ const readSeen = (): AlertSeen => {
   try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}"); return { arm: Number(v?.arm) || 0, hit: Number(v?.hit) || 0 }; } catch { return { arm: 0, hit: 0 }; }
 };
 const writeSeen = (s: AlertSeen) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* the count then resets on reload */ } };
+// The newest level alert row looked at (its storage id), kept in this browser only.
+const LEVEL_SEEN_KEY = "batcave.levelAlerts.seen";
+const readLevelSeen = (): number => { try { return Number(localStorage.getItem(LEVEL_SEEN_KEY)) || 0; } catch { return 0; } };
+const writeLevelSeen = (n: number) => { try { localStorage.setItem(LEVEL_SEEN_KEY, String(n)); } catch { /* resets on reload */ } };
 const when = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour12: true, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 const canNotify = () => typeof window !== "undefined" && "Notification" in window;
 const permission = (): string => { try { return canNotify() ? Notification.permission : "unsupported"; } catch { return "unsupported"; } };
@@ -31,12 +38,11 @@ export default function AlertBell() {
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState<AlertSeen>(readSeen);
   const [perm, setPerm] = useState<string>(permission);
-  const [place, setPlace] = useState<{ top: number; right: number; width: number } | null>(null);
+  const [levelSeen, setLevelSeen] = useState<number>(readLevelSeen);
   // The mark of the previous read (it only moves forward) and when each level was last announced.
   const prev = useRef<AlertSeen | null>(null);
   const said = useRef<Record<string, number>>({});
   const btn = useRef<HTMLButtonElement | null>(null);
-  const panel = useRef<HTMLDivElement | null>(null);
 
   const q = useQuery<AlertsPayload>({
     queryKey: ["/api/alerts"],
@@ -45,6 +51,14 @@ export default function AlertBell() {
     refetchInterval: 60_000, refetchIntervalInBackground: true, staleTime: 30_000, refetchOnWindowFocus: true, retry: false,
   });
   const items = q.data?.items ?? [];
+  // The level alerts (same key as the sheet, so one request): sent and held, for the count on the bell.
+  const lv = useQuery<LevelAlertsView>({
+    queryKey: LEVEL_ALERTS_KEY,
+    queryFn: async () => (await apiRequest("GET", "/api/level-alerts")).json(),
+    refetchInterval: 60_000, refetchIntervalInBackground: true, staleTime: 30_000, retry: false,
+  });
+  const levelRows = lv.data && !lv.data.sample ? [...lv.data.sent, ...lv.data.held] : [];
+  const levelTop = levelRows.reduce((m, r) => Math.max(m, r.id), 0);
 
   // Announce what is new since the previous read. The first read after opening the app is history, not news.
   useEffect(() => {
@@ -64,26 +78,14 @@ export default function AlertBell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data]);
 
-  // Close on a click outside or Escape; keep the panel under the bell when the window changes.
-  useEffect(() => {
-    if (!open) return;
-    const put = () => { const r = btn.current?.getBoundingClientRect(); if (r) setPlace(alertPanelPlace(r, window.innerWidth)); };
-    put();
-    const away = (e: MouseEvent) => { const t = e.target as Node; if (!btn.current?.contains(t) && !panel.current?.contains(t)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    window.addEventListener("resize", put);
-    window.addEventListener("scroll", put, true);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); window.removeEventListener("resize", put); window.removeEventListener("scroll", put, true); };
-  }, [open]);
-
-  const unread = unreadCount(items, seen);
-  const toggle = () => {
-    const next = !open;
+  const unread = unreadCount(items, seen) + levelRows.filter((r) => r.id > levelSeen && r.status === "sent").length;
+  const setSheet = (next: boolean) => {
     setOpen(next);
     if (next && items.length) { const mark = laterSeen(seen, seenOf(items)); writeSeen(mark); setSeen(mark); }
+    if (next && levelTop > levelSeen) { writeLevelSeen(levelTop); setLevelSeen(levelTop); }
+    if (!next) btn.current?.focus();
   };
+  const toggle = () => setSheet(!open);
   const allow = async () => {
     if (!canNotify()) return;
     // Older Safari takes a callback and returns nothing: read the permission afterwards either way.
@@ -106,7 +108,7 @@ export default function AlertBell() {
   return (
     <>
       <button
-        ref={btn} type="button" onClick={toggle} title="Alerts" aria-label={unread ? `Alerts, ${unread} new` : "Alerts"} aria-expanded={open} aria-controls="alerts-panel"
+        ref={btn} type="button" onClick={toggle} title="Alerts" aria-label={unread ? `Alerts, ${unread} new` : "Alerts"} aria-expanded={open} aria-haspopup="dialog"
         className="relative flex shrink-0 items-center justify-center rounded-md border border-border/60 h-11 w-11 sm:w-auto sm:px-2 lg:h-auto lg:p-1.5 text-muted-foreground transition hover:border-border hover:text-foreground"
         data-testid="button-alerts"
       >
@@ -117,45 +119,24 @@ export default function AlertBell() {
           </span>
         )}
       </button>
-      {/* Drawn at the top of the page, outside the header: the header is its own layer, and tables further down would be painted over a panel inside it. */}
-      {open && place && createPortal(
-        <div
-          ref={panel} id="alerts-panel" role="region" aria-label="Alerts" data-testid="alerts-panel"
-          style={{ top: place.top, right: place.right, width: place.width }}
-          className="fixed z-[60] rounded-md border border-border bg-background p-3 shadow-xl"
-        >
-          <div className="mb-1 flex items-baseline justify-between gap-2">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-foreground">Alerts</span>
-            <span className="text-right text-[11px] text-muted-foreground" data-testid="alerts-state">{state}</span>
-          </div>
-          {items.length === 0 ? (
-            <p className="py-3 text-xs text-muted-foreground" data-testid="alerts-empty">{empty}</p>
-          ) : (
-            <ul className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
-              {items.map((i) => (
-                <li key={i.id} className={`rounded border px-2 py-1.5 text-xs leading-relaxed ${i.kind === "rule_armed" ? "border-violet-500/40" : "border-border/40"}`}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold text-foreground">{i.title}</span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{when(i.at)}</span>
-                  </div>
-                  <div className="text-muted-foreground">{i.text}</div>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-2 border-t border-border/40 pt-2 text-[11px] leading-relaxed text-muted-foreground">
-            {q.data?.note}
-            {perm === "default" && (
-              <button type="button" onClick={allow} className="mt-1 block min-h-[32px] rounded border border-border/60 px-2 py-1 text-foreground hover:border-border" data-testid="alerts-allow">
-                Also notify on this device when the tab is in the background
-              </button>
-            )}
-            {perm === "granted" && <div className="mt-1">Device notifications are on for this browser while the app is open in a tab.</div>}
-            {perm === "denied" && <div className="mt-1">Device notifications are blocked for this site in the browser's settings; alerts still show here.</div>}
-          </div>
-        </div>,
-        document.body,
-      )}
+      <AlertsSheet
+        open={open}
+        onOpenChange={setSheet}
+        desk={{
+          items, state, empty, note: q.data?.note ?? null, when,
+          notify: (
+            <>
+              {perm === "default" && (
+                <button type="button" onClick={allow} className="mt-1 block min-h-[32px] rounded border border-border/60 px-2 py-1 text-foreground hover:border-border" data-testid="alerts-allow">
+                  Also notify on this device when the tab is in the background
+                </button>
+              )}
+              {perm === "granted" && <div className="mt-1">Device notifications are on for this browser while the app is open in a tab.</div>}
+              {perm === "denied" && <div className="mt-1">Device notifications are blocked for this site in the browser's settings; alerts still show here.</div>}
+            </>
+          ),
+        }}
+      />
     </>
   );
 }
