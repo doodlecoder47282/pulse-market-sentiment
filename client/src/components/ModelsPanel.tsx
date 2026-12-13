@@ -68,6 +68,10 @@ import MultiDayCone from "@/components/models/MultiDayCone";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import OpeningReadCard from "@/components/models/OpeningReadCard";
+import GamePlanCard from "@/components/models/GamePlanCard";
+import PlanScorecardCard from "@/components/models/PlanScorecardCard";
+import type { GamePlan } from "@shared/gamePlan";
+import type { ScorecardView } from "@shared/planScorecard";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
 import { applyOpeningRead, openingLevelSource, type OpeningView } from "@shared/openingRead";
 import type { FractalChartData, TurnMark } from "@/components/models/ModelPathChart";
@@ -2293,6 +2297,24 @@ export default function ModelsPanel() {
     staleTime: 20_000,
     retry: false,
   });
+  // The Game plan and the plan scorecard (server/gamePlan.ts): one per view, SPX only, not on the years zoom.
+  const planShown = symbol === "^GSPC" && !years;
+  const planQ = useQuery<GamePlan>({
+    queryKey: ["/api/models/game-plan", horizon],
+    queryFn: async () => (await apiRequest("GET", `/api/models/game-plan?view=${horizon}`)).json(),
+    enabled: planShown,
+    refetchInterval: livePoll(5 * 60_000),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const scoreQ = useQuery<ScorecardView>({
+    queryKey: ["/api/models/plan-scorecard", horizon],
+    queryFn: async () => (await apiRequest("GET", `/api/models/plan-scorecard?view=${horizon}`)).json(),
+    enabled: planShown,
+    refetchInterval: livePoll(10 * 60_000),
+    staleTime: 60_000,
+    retry: false,
+  });
   const active = useMemo(() => {
     if (!served || !openingShown || !openingQ.data?.inCharge) return served;
     // The header line, the "model's own count" tags and the read time follow the levels shown, not the served build.
@@ -2462,9 +2484,20 @@ export default function ModelsPanel() {
           <OpeningReadCard view={openingQ.data} failed={openingQ.isError ? String((openingQ.error as any)?.message ?? "the route failed").slice(0, 80) : null} loading={openingQ.isLoading} premarketLevels={premarketLevels} />
         </ErrorBoundary>
       )}
+      {planShown && (
+        <ErrorBoundary label="Game plan">
+          <GamePlanCard plan={planQ.data} failed={planQ.isError ? String((planQ.error as any)?.message ?? "the route failed").slice(0, 80) : null} loading={planQ.isLoading} viewWord={horizon === "daily" ? "Today" : horizon === "weekly" ? "Week" : horizon === "monthly" ? "Month" : "3M"} />
+        </ErrorBoundary>
+      )}
       {active && (
         <ErrorBoundary label="BATCAVE Model View">
           <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} all={active !== served && horizon === "daily" ? { ...data!.horizons, daily: active } : data!.horizons} years={years} />
+        </ErrorBoundary>
+      )}
+
+      {planShown && (
+        <ErrorBoundary label="Plans vs outcome">
+          <PlanScorecardCard view={horizon} sc={scoreQ.data} failed={scoreQ.isError ? String((scoreQ.error as any)?.message ?? "the route failed").slice(0, 80) : null} loading={scoreQ.isLoading} />
         </ErrorBoundary>
       )}
 

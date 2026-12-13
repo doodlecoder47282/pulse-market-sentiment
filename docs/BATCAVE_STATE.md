@@ -3981,6 +3981,16 @@ before assuming a new regime." is now a description).
   owner's call); the thermal flip and walls differ from other tabs by basis (now named on a chip, not reconciled).
 - Next step: the owner looks at the 390 px Regime screen on the CI shots and on the phone.
 
+## 2026-12-13 (1:30 to 3:00 AM ET): Game plan, plan scorecard, day-of-week timing (PR #364, not merged)
+
+Built on feat/models-game-plan: a Game plan card per Models view (laid out like the owner's friend's weekly plan from
+the tab's own numbers), "Plans vs outcome" grading ours beside every pasted plan by the same hand-set rules, and the
+pre-registered day-of-week timing test. Detail, rules and what could not be built: docs/MASTER_FIX_LIST.md, the
+2026-12-13 section. CI green on 289038c (phone scan Part F, shard phone-models-plan); the review of #364 (3 must-fix, 6 should-fix) applied after it. Not verified live: the first Week
+save (this weekend), the 0DTE save at 9:35 AM ET Monday, the rebuilt past 0DTE sessions, the timing result on
+Schwab's bars (not run yet), the first grades after the December 18, 2026 close.
+Next step: re-review of #364, then merge outside 9:20 to 10:00 AM ET.
+
 ## 2026-12-13 (early morning): Active Flow on the Chart tab (branch feat/chart-active-flow)
 
 Objective: the owner's 1:34 AM ET request, an "Active Flow" section under the chart for the looked-up ticker, Batcave
@@ -3990,7 +4000,7 @@ inferred dark pool levels (FINRA's free daily off-exchange volume, approved for 
 needs the owner's FINRA API key in Railway and calls nothing without it).
 - New stores: whale_oi_daily (posted open interest of followed whale contracts, from chains already read),
   contract_vol_5m.trade_ms (last trade's time per step), finra_offex_daily and finra_files (FINRA daily files).
-- Evidence: tests/quant/active-flow.test.ts; phone scan Part F (shard phone-chart-flow) on the sample edition;
+- Evidence: tests/quant/active-flow.test.ts; phone scan Part C6 (shard phone-chart-flow; it was Part F until main took F for the Models Game plan) on the sample edition;
   "Batcave quant fixes check" run 49082837994 green on e5f230e3 (every job). No local build here (CI is the check).
   Not seen with live data.
 - Next step: Monday, December 14, in session: whale_oi_daily rows written and %LEFT leaving "OI pend"; FINRA files read

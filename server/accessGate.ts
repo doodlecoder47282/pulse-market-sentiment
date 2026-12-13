@@ -309,6 +309,8 @@ export const DEMO_ALLOWED_WRITES: readonly string[] = [
   "/heatseeker/levels",
   "/edge/survival",
   "/snapshot/refresh",
+  // Reads a pasted plan and returns what was read; nothing is saved (server/gamePlan.ts previewOutside).
+  "/models/outside-plans/preview",
 ];
 
 /** true when a request may run on the demo: any GET/HEAD/OPTIONS, or a listed calculation. `path` is relative to /api. */
