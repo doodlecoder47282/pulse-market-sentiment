@@ -24,7 +24,7 @@ Developer site or Railway yourself. Never paste one into a chat, an issue or a c
    - In Terminal, go to your project folder: `cd ~/Downloads/"Batcave-iOS 4"`.
    - If the folder is a git checkout of this repository, run `git pull`, then `npm install`. You get the new
      `package.json`, `capacitor.config.json` and `AppDelegate.swift`.
-   - If it is not a git checkout, run `npm install @capacitor/push-notifications@^8.0.0`. Then do both of these
+   - If it is not a git checkout, run `npm install @capacitor/push-notifications@^8.1.3`. Then do both of these
      by hand:
      - Copy the `"plugins"` block from this repository's `capacitor.config.json` into yours.
      - Add the two `didRegisterForRemoteNotificationsWithDeviceToken` and

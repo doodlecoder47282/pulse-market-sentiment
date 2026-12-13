@@ -30,9 +30,9 @@ export const LEVEL_ALERTS_KEY = ["/api/level-alerts"] as const;
 export interface DeskLog { items: AlertItem[]; state: string; empty: string; note: string | null; when: (ms: number) => string; notify: React.ReactNode }
 
 const TONE: Record<"touch" | "up" | "down", { bar: string; text: string }> = {
-  touch: { bar: "#7CE38B", text: "text-emerald-700 dark:text-[#7CE38B]" },
-  down: { bar: "#FFB02E", text: "text-amber-700 dark:text-[#FFB02E]" },
-  up: { bar: "#6CB8FF", text: "text-sky-700 dark:text-[#8FC7FF]" },
+  touch: { bar: "#7CE38B", text: "text-emerald-300 dark:text-[#7CE38B]" },
+  down: { bar: "#FFB02E", text: "text-amber-300 dark:text-[#FFB02E]" },
+  up: { bar: "#6CB8FF", text: "text-sky-300 dark:text-[#8FC7FF]" },
 };
 
 async function postJson(method: string, path: string, body?: unknown): Promise<{ ok: boolean; status: number; data: any }> {
@@ -172,7 +172,7 @@ function Picker({ rules, onDone, sample }: { rules: AlertRules; onDone: (saved: 
         </div>
         <p className="mt-1 px-1 text-[12px] leading-snug text-muted-foreground">Quiet outside these hours: alerts then are held back. Levels are watched in the regular session only.</p>
       </section>
-      {err && <p className="text-[13px] leading-snug text-amber-700 dark:text-amber-300" role="alert" data-testid="picker-error">Not saved: {err}</p>}
+      {err && <p className="text-[13px] leading-snug text-amber-300 dark:text-amber-300" role="alert" data-testid="picker-error">Not saved: {err}</p>}
       {sample && !err && <p className="text-[12px] leading-snug text-muted-foreground">Sample edition: saving is turned off here.</p>}
       <div className="grid grid-cols-2 gap-2 pb-1">
         <button type="button" onClick={() => onDone(false)} className="min-h-[50px] rounded-full border border-border/70 text-[14px] font-semibold text-foreground" data-testid="picker-cancel">Cancel</button>
@@ -241,7 +241,7 @@ function PushRow({ view, open }: { view: LevelAlertsView | undefined; open: bool
       setBusy(false);
     }
   };
-  const pill = row.state === "on" ? "bg-emerald-500/15 text-emerald-700 dark:text-[#7CE38B]" : row.state === "denied" || row.state === "not_set_up" ? "bg-amber-500/15 text-amber-700 dark:text-[#FFB02E]" : "bg-foreground/10 text-foreground/80";
+  const pill = row.state === "on" ? "bg-emerald-500/15 text-emerald-300 dark:text-[#7CE38B]" : row.state === "denied" || row.state === "not_set_up" ? "bg-amber-500/15 text-amber-300 dark:text-[#FFB02E]" : "bg-foreground/10 text-foreground/80";
   return (
     <section className="rounded-[18px] border border-border/60 bg-card/70 p-3.5 dark:border-white/10" data-testid="alerts-push" data-push-state={row.state} data-alert-card="push">
       <div className="flex items-center justify-between gap-2">
@@ -292,7 +292,7 @@ export default function AlertsSheet({ open, onOpenChange, desk }: { open: boolea
               {v && (
                 <div className="mt-2 flex flex-wrap gap-1.5" data-testid="alerts-chips">
                   {v.chips.map((c) => <span key={c} className="rounded-full bg-foreground/10 px-2.5 py-1 text-[12px] font-semibold text-foreground">{c}</span>)}
-                  {v.sample && <span className="rounded-full border border-amber-500/50 px-2.5 py-1 text-[12px] font-semibold text-amber-700 dark:text-amber-300" data-testid="alerts-sample">Sample alerts</span>}
+                  {v.sample && <span className="rounded-full border border-amber-500/50 px-2.5 py-1 text-[12px] font-semibold text-amber-300 dark:text-amber-300" data-testid="alerts-sample">Sample alerts</span>}
                 </div>
               )}
             </section>

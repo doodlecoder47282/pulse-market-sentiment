@@ -75,7 +75,7 @@ without a note saying why.
 
 **Owner's steps (in full in `docs/PUSH_SETUP.md`):**
 1. Update the iOS project in Downloads ("Batcave-iOS 4"): `git pull` and `npm install`, or
-   `npm install @capacitor/push-notifications@^8.0.0` plus the AppDelegate and config changes.
+   `npm install @capacitor/push-notifications@^8.1.3` plus the AppDelegate and config changes.
 2. Run `npx cap sync ios`.
 3. In Xcode, on the App target, open Signing & Capabilities. Add Push Notifications, then add Background Modes and
    tick Remote notifications. Note the Bundle Identifier.

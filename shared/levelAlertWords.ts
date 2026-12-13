@@ -188,7 +188,7 @@ export function heldShort(reason: HeldBackReason | string, limit: number, holdMs
     case "session_limit": return `over the daily limit of ${limit}`;
     case "quiet_hours": return "in quiet hours";
     case "returned_inside_hold": return `crossed and came back within ${holdWords(holdMs)}`;
-    case "already_sent_this_session": return "repeat of one already sent today";
+    case "already_sent_this_session": return "repeat of one already sent that session";
     case "not_moved_away": return "price had not moved away since the last alert";
     case "not_picked": return "on a level you have not picked";
     case "event_not_picked": return "a kind of event you have not picked";
