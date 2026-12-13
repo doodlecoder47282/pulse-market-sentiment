@@ -112,18 +112,18 @@ function clsBadge(c: Classification, dv: number) {
   if (c === "buy") {
     return (
       <Badge style={hide} className="h-5 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-400 hover:bg-emerald-500/20">
-        <ArrowUp className="mr-0.5 h-2.5 w-2.5" />ASK
+        <ArrowUp className="mr-0.5 h-2.5 w-2.5" />at ask
       </Badge>
     );
   }
   if (c === "sell") {
     return (
       <Badge style={hide} className="h-5 border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-400 hover:bg-rose-500/20">
-        <ArrowDown className="mr-0.5 h-2.5 w-2.5" />BID
+        <ArrowDown className="mr-0.5 h-2.5 w-2.5" />at bid
       </Badge>
     );
   }
-  return <Badge style={hide} variant="outline" className="h-5 text-[11px] opacity-60">flat</Badge>;
+  return <Badge style={hide} variant="outline" className="h-5 text-[11px] opacity-60">between</Badge>;
 }
 
 /** Inline sparkline of recent volume deltas from the contract's event history: its own events of the last 15 minutes
