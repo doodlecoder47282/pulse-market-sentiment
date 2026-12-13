@@ -5051,14 +5051,16 @@ const W5_ANCHORS = [
   ["after", '[data-testid="stock-projection"]', false],
 ];
 const w5Rows = {};
-// Runs in the page: each section's box in page coordinates.
+// Runs in the page: each section's box in page coordinates, to the hundredth of a px (the whole tab sits a fraction of a
+// px lower under the Customize row, so coordinates rounded one by one would differ by 1 px where nothing moved).
 function w5Measure(anchors) {
   const boxes = {};
   for (const [k, sel] of anchors) {
     const el = sel.startsWith("^") ? document.querySelector(sel.slice(1))?.parentElement : document.querySelector(sel);
     if (!el) { boxes[k] = null; continue; }
     const r = el.getBoundingClientRect();
-    boxes[k] = { top: Math.round(r.top + scrollY), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) };
+    const c = (v) => Math.round(v * 100) / 100;
+    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
@@ -5090,26 +5092,32 @@ async function w5Open(vp, url, setup = null) {
   }
   return { ctx, p };
 }
-// The head's sections against the base build's (W3's measure, w3Compare), with no px of difference allowed.
+// The head's sections against the base build's (W3's measure, w3Compare), with no px of difference allowed: each
+// difference is taken on the unrounded boxes and must round to 0 px.
 function w5Compare(h, bs) {
   const diffs = [];
   let max = 0;
   let ph = null, pb = null;
+  const px = (v) => Math.round(Math.abs(v));
+  const f = (v) => Math.round(v * 100) / 100;
   for (const [k, , structural] of W5_ANCHORS) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
-    const dl = Math.abs(x.left - y.left), dw = Math.abs(x.width - y.width);
+    const dl = px(x.left - y.left), dw = px(x.width - y.width);
     max = Math.max(max, dl, dw);
     if (dl > 0 || dw > 0) diffs.push(`${k}: left+width ${y.left}+${y.width} before, ${x.left}+${x.width} now`);
-    if (structural) { const dh = Math.abs(x.height - y.height); max = Math.max(max, dh); if (dh > 0) diffs.push(`${k}: height ${y.height} before, ${x.height} now`); }
+    if (structural) { const dh = px(x.height - y.height); max = Math.max(max, dh); if (dh > 0) diffs.push(`${k}: height ${y.height} before, ${x.height} now`); }
     if (ph && pb) {
       const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
-      max = Math.max(max, Math.abs(gh - gb));
-      if (gh !== gb) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      const dg = px(gh - gb);
+      max = Math.max(max, dg);
+      if (dg > 0) diffs.push(`${k}: gap to the section before ${f(gb)} before, ${f(gh)} now`);
     }
     ph = x; pb = y;
   }
-  return { diffs, max };
+  // Not compared (the Customize row sits above the tab, as on the Chart tab): how far the whole tab moved down.
+  const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
+  return { diffs, max, shift };
 }
 async function w5Copy(p) {
   const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
@@ -5143,7 +5151,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const d = await w2State(p, "models");
     const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
     const cmp = before ? w5Compare(now.boxes, before.boxes) : { diffs: [], max: null };
-    Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max });
+    Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
     const defOk = d.order.join(",") === W5_DEFAULTS.join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
@@ -5156,7 +5164,8 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     await w2Click(p, "quick-details-toggle-models-record");
     await p.evaluate(() => { const el = document.querySelector('[data-testid="chain-audit-details"]'); if (el) el.open = true; });
     await p.waitForTimeout(800);
-    const MARKS = ['[data-testid="models-lead"]', '[data-testid="models-opening-read"]', '[data-testid="models-game-plan"]', '[data-testid="batcave-model-view"]', '[data-testid="models-plan-scorecard"]', '[data-testid="models-engine"]', '[data-testid="quick-details-models-record"]', '[data-testid="chain-audit-details"]'];
+    // (The opening re-read is drawn on the Today view only, so it is not on screen in the Week view.)
+    const MARKS = ['[data-testid="models-lead"]', '[data-testid="models-game-plan"]', '[data-testid="batcave-model-view"]', '[data-testid="models-plan-scorecard"]', '[data-testid="models-engine"]', '[data-testid="quick-details-models-record"]', '[data-testid="chain-audit-details"]'];
     const marked = await p.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); if (el) el.__w5mark = 1; return !!el; }), MARKS);
     await p.evaluate(() => window.scrollTo(0, 0));
     await w2Click(p, "widgets-toggle-models");
@@ -5278,7 +5287,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0 && done.overflowX <= 0;
     Object.assign(row, { keep: { kept, bad: keepBad }, moved, sameOrder, collapsed: { planCards, planReads, scoreReads }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
     w5Rows[`models-${width}`] = row;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build, largest ${cmp.max} px` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build, largest ${cmp.max} px, the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
     for (const x of cmp.diffs) console.log(`  differs: ${x}`);
     if (before) for (const [k] of W5_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(8)} before ${y ? `${y.left}+${y.width} x ${y.height}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height}` : "missing"}`); }
     for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
