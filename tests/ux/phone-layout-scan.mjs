@@ -5373,10 +5373,11 @@ if (PARTS.has("W5")) writeFileSync(`${OUT}/36-customize-models.json`, JSON.strin
 //     plate rule picking exactly the elements the old rule picked.
 // States: as served; every "More detail", card Details and <details> open; Customize on, a card collapsed, Customize off
 // again (the tabs with a stack); each tab while its reads have not answered (loading), and after they failed.
+// Both pages read one clock that moves in ten-minute steps (xSteppedClock), so "read 8 s ago" says the same on both.
 // Each state waits (bounded) for the page to hold still on both builds, and is measured again up to GLASS_X.tries times
 // before a difference counts. Then, not gated: long tasks on Models and Cosmos at 390 px with the CPU 4x slower, on the
 // base build and on the head. SCAN_OUT/37-glass-as-before.json.
-const GLASS_X = { widths: [390, 1024, 1920], settleMs: 15000, tries: 4, perfMs: 15000, perfTabs: ["models", "cosmos"] };
+const GLASS_X = { widths: [390, 1024, 1920], settleMs: 15000, tries: 4, perfMs: 15000, perfTabs: ["models", "cosmos"], t0: Date.now(), clockStepMs: 10 * 60_000 };
 const xOut = { rows: [], speed: {} };
 
 // Each /api GET read once from the head's server, then answered from memory to every page. `pair` is one width's two
@@ -5405,8 +5406,20 @@ function xApi(origin) {
     });
   };
 }
+// In the page, before its scripts: "now" held on one value for every page of this part, moving only in steps of
+// GLASS_X.clockStepMs from the moment the part began. The two builds are measured a few hundred ms apart; with the real
+// clock a "read 8 s ago" on one was "read 9 s ago" on the other (and the header clock a second on), each a few px wider
+// (the second CI run: 84 such differences, none of them the glass). Timers and animation frames run as usual.
+function xSteppedClock({ t0, step }) {
+  const Real = Date;
+  const now = () => t0 + Math.floor((Real.now() - t0) / step) * step;
+  function D(...a) { if (!new.target) return new Real(now()).toString(); return a.length ? new Real(...a) : new Real(now()); }
+  D.prototype = Real.prototype; D.now = now; D.parse = Real.parse; D.UTC = Real.UTC;
+  window.Date = D;
+}
 async function xOpen(vp, url, attach, pair) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.addInitScript(xSteppedClock, { t0: GLASS_X.t0, step: GLASS_X.clockStepMs });
   await attach(ctx, pair);
   const p = await ctx.newPage();
   p.setDefaultTimeout(30000);
