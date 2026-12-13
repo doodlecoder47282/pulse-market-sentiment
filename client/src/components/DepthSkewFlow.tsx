@@ -15,7 +15,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useHeldWhileHidden, useSeenOnce } from "@/hooks/useOnScreen";
 import {
   BarChart,
@@ -155,16 +155,21 @@ export default function DepthSkewFlow({ symbol, expiry, parentPolls = false }: {
   const dteLabel = heatData?.dte == null ? "" : heatData.dte === 0 ? "0DTE" : `${heatData.dte}DTE`;
 
   // ─── Depth data: bipolar OI per strike (calls positive, puts negative) ──
+  // Open interest is set once a day, so on most polls the bars are what they were: the last array is kept then, and
+  // the chart is not drawn again (recharts keys each bar by its position and value, so a redraw with new arrays
+  // rebuilt every bar). Only what the chart draws is here: strike, call OI and put OI.
+  const depthPrev = useRef<Array<{ strike: number; callOI: number; putOINeg: number; putOI: number }> | null>(null);
   const depthData = useMemo(() => {
-    return strikes.map((s) => ({
+    const next = strikes.map((s) => ({
       strike: s.strike,
       callOI: s.callOI,
       putOINeg: -s.putOI,
       putOI: s.putOI,
-      callVol: s.callVol,
-      putVolNeg: -s.putVol,
-      putVol: s.putVol,
     }));
+    const prev = depthPrev.current;
+    if (prev && prev.length === next.length && prev.every((d, i) => d.strike === next[i].strike && d.callOI === next[i].callOI && d.putOI === next[i].putOI)) return prev;
+    depthPrev.current = next;
+    return next;
   }, [strikes]);
 
   // ─── Skew data: IV curves across strikes, with ATM reference ────────────

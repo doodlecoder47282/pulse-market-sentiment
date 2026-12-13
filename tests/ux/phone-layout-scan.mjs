@@ -2009,6 +2009,17 @@ if (PARTS.has("E")) try {
     for (const x of forcedLine(hw2)) console.log(`  forced measure: ${x}`);
     console.log(`  hook page scrolled: ${heatLine(hw2)}`);
     heatPerfOut.rendersLive = rr2;
+    // Diagnostic: the same, with every style rule whose selector holds :has( taken out of the page's style sheets.
+    const cut = await h.p.evaluate(() => {
+      let n = 0;
+      const walk = (list, del) => { for (let i = list.length - 1; i >= 0; i--) { const r = list[i]; if (r.cssRules && !r.selectorText) walk(r.cssRules, (j) => r.deleteRule(j)); else if (r.selectorText && r.selectorText.includes(":has(")) { del(i); n++; } } };
+      for (const sh of Array.from(document.styleSheets)) { try { walk(sh.cssRules, (i) => sh.deleteRule(i)); } catch { /* cross-origin sheet */ } }
+      return n;
+    });
+    await h.p.waitForTimeout(6000);
+    const hw3 = await heatWindow(h.p, h.cdp, h.polls, 20_000);
+    console.log(`  diagnostic, scrolled, ${cut} :has() rules taken out: ${heatLine(hw3)}`);
+    for (const x of forcedLine(hw3)) console.log(`  forced measure: ${x}`);
     await closeCtx(h.ctx);
   }
 } catch (e) { failed = true; console.log("FAIL heatseeker in-session check stopped: " + String((e && e.message) || e).split("\n")[0]); }
