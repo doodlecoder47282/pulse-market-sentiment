@@ -1471,6 +1471,15 @@ jobs:
           grep -q 'chart insider table at 390px:' "$SCAN_LOG" || { echo "FAIL chart insider table check at 390px did not run"; fail=1; }
           grep -q 'chart insider Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL chart insider Copy for AI check did not run"; fail=1; }
           grep -q 'chart insider markers at 1232px' "$SCAN_LOG" || { echo "FAIL chart insider markers and tooltip check did not run"; fail=1; }
+          grep -q 'chart insider summary block at 390px-nvda' "$SCAN_LOG" || { echo "FAIL chart insider summary block (fact summary) check did not run"; fail=1; }
+          grep -q 'chart insider summary block at 390px-worst-partial' "$SCAN_LOG" || { echo "FAIL chart insider summary block (AI summary, worst) check did not run"; fail=1; }
+          grep -q 'chart insider notable trades table at 390px' "$SCAN_LOG" || { echo "FAIL chart insider notable trades table check did not run"; fail=1; }
+          grep -q 'chart insider notable labels at 390px' "$SCAN_LOG" || { echo "FAIL chart insider notable labels at 390px did not run"; fail=1; }
+          grep -q 'chart insider notable labels at 1232px' "$SCAN_LOG" || { echo "FAIL chart insider notable labels at 1232px did not run"; fail=1; }
+          grep -q 'chart insider markers do not overlap at 390px' "$SCAN_LOG" || { echo "FAIL chart insider marker overlap check at 390px did not run"; fail=1; }
+          grep -q 'chart insider markers do not overlap at 1232px' "$SCAN_LOG" || { echo "FAIL chart insider marker overlap check at 1232px did not run"; fail=1; }
+          grep -q 'chart insider dropped labels in Details at 390px' "$SCAN_LOG" || { echo "FAIL chart insider dropped-labels-in-Details check did not run"; fail=1; }
+          grep -q 'chart insider face target at 390px-worst-partial' "$SCAN_LOG" || { echo "FAIL chart insider face target (35 words) check did not run"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,B,*) for t in $(echo "$SCAN_TABS" | tr ',' ' '); do grep -q "phone sweep $t: " "$SCAN_LOG" || { echo "FAIL phone sweep $t did not run"; fail=1; }; done ;; esac
           mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log"

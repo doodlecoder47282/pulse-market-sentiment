@@ -129,7 +129,7 @@ test("URLs: the raw XML drops the stylesheet folder; the link opens the rendered
 
 test("submissions: only Form 4 and 4/A are listed; older files merge in", () => {
   const { digest } = digestSubmissions(SUB);
-  assert.equal(digest.form4.length, 9);
+  assert.equal(digest.form4.length, 11);
   assert.ok(digest.form4.every((e) => e.form === "4" || e.form === "4/A"));
   assert.equal(digest.periodic, true);
   assert.equal(digest.coveredFrom, null, "no older files: the list covers the whole history");
@@ -139,7 +139,7 @@ test("submissions: only Form 4 and 4/A are listed; older files merge in", () => 
   assert.equal(listCovers(withOlder, "2024-12-12"), false);
   const older = { accessionNumber: ["0009999999-24-000001"], filingDate: ["2024-12-20"], form: ["4"], primaryDocument: ["form4.xml"], reportDate: ["2024-12-18"] };
   const m = mergeOlder(withOlder, older, `CIK${CIK}-submissions-001.json`);
-  assert.equal(m.form4.length, 10);
+  assert.equal(m.form4.length, 12);
   assert.equal(m.coveredFrom, null, "every older file read: complete");
   assert.equal(listCovers(m, "2020-01-01"), true);
 });
@@ -176,14 +176,14 @@ function base(): InsiderResponse {
 test("totals with n, the headline and the 10b5-1 chip (last 12 months on the fixtures)", async () => {
   const r = await reader().read("SMPL", 12);
   assert.equal(r.state, "ok");
-  assert.equal(r.filingsInWindow, 8);
-  assert.deepEqual(r.totals.P, { count: 4, shares: 13500, value: 6500 * 138.04 + 1000 * 131.9 + 2000 * 131.75 + 4000 * 109.5, n: 4, unpriced: 0 });
+  assert.equal(r.filingsInWindow, 10);
+  assert.deepEqual(r.totals.P, { count: 6, shares: 18000, value: 6500 * 138.04 + 1000 * 131.9 + 2000 * 131.75 + 4000 * 109.5 + 3000 * 146.2 + 1500 * 145.1, n: 6, unpriced: 0 });
   assert.equal(r.totals.S.count, 4);
   assert.equal(r.totals.S.n, 4);
   assert.equal(Math.round(r.totals.S.value!), Math.round(30000 * 152.31 + 12500 * 153.02 + 12188 * 149.85 + 250000 * 118.6));
-  assert.equal(insiderHeadline(r), "Last 12 months: 4 purchases ($1.7M, n=4) · 4 sales ($38.0M, n=4) · last filed Dec 9, 2026");
+  assert.equal(insiderHeadline(r), "Last 12 months: 5 purchases ($2.4M, n=5) · 3 sales ($38.0M, n=3)");
   assert.equal(planChip(r.plan), "10b5-1: 3 of 4 sales");
-  assert.deepEqual(r.byCode, { S: 4, M: 1, F: 1, P: 4, A: 1, G: 1 });
+  assert.deepEqual(r.byCode, { S: 4, M: 1, F: 1, P: 6, A: 1, G: 1 });
   // Rows: largest value first, n/a rows last.
   assert.equal(r.trades[0].owner, "Northfield Capital Partners LP");
   assert.equal(r.trades[0].tenPct, true);
@@ -191,7 +191,7 @@ test("totals with n, the headline and the 10b5-1 chip (last 12 months on the fix
   // 24 months adds the October 2025 sale.
   const r24 = await reader().read("SMPL", 24);
   assert.equal(r24.totals.S.count, 5);
-  assert.match(insiderHeadline(r24), /^Last 24 months: 4 purchases \(\$1\.7M, n=4\) · 5 sales \(\$42\.1M, n=5\)/);
+  assert.match(insiderHeadline(r24), /^Last 24 months: 5 purchases \(\$2\.4M, n=5\) · 4 sales \(\$42\.1M, n=4\)$/);
 });
 
 test("totals: a purchase row without a price counts as a row, adds no value, and lowers n", () => {
@@ -241,7 +241,7 @@ test("state not_read: a failed request keeps its reason and is never 'none'", as
   // Every filing document failing is "not read", not "none".
   const all = await reader({ fetch: fixtureFetch({ "/Archives/": { status: 500 } }).fetch }).read("SMPL", 12);
   assert.equal(all.state, "not_read");
-  assert.match(all.reason!, /none of the 8 filings/);
+  assert.match(all.reason!, /none of the 10 filings/);
 });
 
 test("state none: SEC answered and no Form 4 was filed in the window (a real empty)", async () => {
@@ -282,10 +282,10 @@ test("state partial: filings that fail to parse are counted and named; the rest 
   const r = await reader({ fetch: fixtureFetch({ "form4-000999999926000072.xml": { status: 200, body: broken }, "form4-000999999926000043.xml": { status: 404 } }).fetch }).read("SMPL", 12);
   assert.equal(r.state, "partial");
   assert.equal(r.failed.length, 2);
-  assert.equal(r.filingsRead, 6);
-  assert.equal(insiderStateChip(r).text, "partial: 2 of 8 not parsed");
+  assert.equal(r.filingsRead, 8);
+  assert.equal(insiderStateChip(r).text, "partial: 2 of 10 unparsed");
   assert.match(r.failed.find((f) => f.accession === "0009999999-26-000072")!.reason, /not parsed/);
-  assert.match(insiderDetailLines(r).join("\n"), /Not parsed \(2 of 8\)/);
+  assert.match(insiderDetailLines(r).join("\n"), /Not parsed \(2 of 10\)/);
   // A filing that failed is not kept: the next read asks for it again.
   assert.equal(r.totals.S.count, 3);
 });
@@ -306,7 +306,7 @@ test("caches: a parsed Form 4 is kept by accession for good; the filings list fo
   const rd = createInsiderReader({ fetch: f.fetch, contact: () => UA, store, now: () => now, limiter: new SecRateLimiter(1000) });
   await rd.read("SMPL", 12);
   const first = f.calls.length;
-  assert.equal(first, 2 + 8);
+  assert.equal(first, 2 + 10);
   await rd.read("SMPL", 12);
   assert.equal(f.calls.length, first, "a second read within 15 minutes asks nothing");
   now += 16 * 60_000;
@@ -515,18 +515,18 @@ test("amendment: of two Form 4s filed the same day, the 4/A replaces the one wit
 
 test("a capped read says how far back it covers: 'Since <date>:', never the whole window", async () => {
   const f = fixtureFetch();
-  const rd = createInsiderReader({ fetch: f.fetch, contact: () => UA, store: memoryStore(), now: () => FIXTURE_TODAY_MS, limiter: new SecRateLimiter(1000), maxFilings: 3 });
+  const rd = createInsiderReader({ fetch: f.fetch, contact: () => UA, store: memoryStore(), now: () => FIXTURE_TODAY_MS, limiter: new SecRateLimiter(1000), maxFilings: 5 });
   const r = await rd.read("SMPL", 12);
   assert.equal(r.state, "ok");
-  assert.deepEqual(r.capped, { read: 3, total: 8, from: "2026-11-05" });
+  assert.deepEqual(r.capped, { read: 5, total: 10, from: "2026-11-05" });
   assert.equal(r.coverage!.from, "2026-11-05");
   assert.ok(r.trades.every((t) => t.tradeDate >= "2026-11-05"));
-  assert.equal(insiderHeadline(r), "Since Nov 5, 2026: 0 purchases (value n/a, n=0) · 3 sales ($8.3M, n=3) · last filed Dec 9, 2026");
-  assert.equal(insiderStateChip(r).text, "newest 3 of 8 filings read");
+  assert.equal(insiderHeadline(r), "Since Nov 5, 2026: 2 purchases ($656K, n=2) · 2 sales ($8.3M, n=2)");
+  assert.equal(insiderStateChip(r).text, "newest 5 of 10 filings read");
   assert.match(insiderDetailLines(r).join("\n"), /Coverage: the rows and totals cover trades dated Nov 5, 2026 to today only/);
-  assert.equal(f.calls.filter((c) => c.url.includes("/Archives/")).length, 3);
+  assert.equal(f.calls.filter((c) => c.url.includes("/Archives/")).length, 5);
   // The face stays inside the word budget.
-  const face = ["Insider filings (SEC Form 4)", "Show 24 months", insiderHeadline(r), "read 4:54 PM ET on Dec 11, 2026", insiderStateChip(r).text, planChip(r.plan) ?? "", "1 amended (4/A)", "sample filings", "Details"].join(" ");
+  const face = ["Insider filings (SEC Form 4)", "24 months", insiderHeadline(r), "read 4:54 PM ET on Dec 11, 2026", insiderStateChip(r).text, planChip(r.plan) ?? "", "1 amended (4/A)", "sample filings", "Details"].join(" ");
   assert.ok(wordCount(face) <= CARD_WORD_BUDGET, `${wordCount(face)} words`);
 });
 
@@ -553,7 +553,7 @@ test("older submissions files: read only as far back as the window needs; one th
   assert.equal(g.coverage!.from, "2026-02-19");
   assert.match(g.reason!, /older SEC filings list .* was not read: HTTP 503/);
   assert.equal(insiderStateChip(g).text, "partial: older list not read");
-  assert.match(insiderHeadline(g), /^Since Feb 19, 2026: 3 purchases/);
+  assert.match(insiderHeadline(g), /^Since Feb 19, 2026: 4 purchases/);
 });
 
 test("contact: SEC_USER_AGENT, else BATCAVE_SEC_USER_AGENT; the not-connected reason names both", async () => {
