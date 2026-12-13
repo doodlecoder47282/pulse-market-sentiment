@@ -388,11 +388,12 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
                 </span>
                 {totalCount > 0 && (
                   <span className="batcave-flow-alerts-counts flex items-center gap-1">
-                    <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-black">
+                    {/* Pills grow with their text (the 9 px label is drawn at 13 px from 1024 px) and never wrap: "10 HIGH" broke over its pill in a narrower panel. */}
+                    <span className="flex min-h-[16px] min-w-[1rem] items-center justify-center whitespace-nowrap rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold leading-none text-black">
                       {totalCount}
                     </span>
                     {highCount > 0 && (
-                      <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 font-mono text-[9px] font-bold text-white">
+                      <span className="flex min-h-[16px] min-w-[1rem] items-center justify-center whitespace-nowrap rounded-full bg-red-500 px-1 font-mono text-[9px] font-bold leading-none text-white">
                         {highCount} HIGH
                       </span>
                     )}

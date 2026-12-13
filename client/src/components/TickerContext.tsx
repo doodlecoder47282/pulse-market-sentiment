@@ -19,9 +19,11 @@ export type WatchlistEntry = {
   label: string;
 };
 
-// Top-level dashboard tabs — keep in sync with Dashboard.tsx <Tabs>.
+// Top-level dashboard tabs — keep in sync with Dashboard.tsx <Tabs> and with shared/workspacePanels.ts TAB_KEYS, the
+// list the server's layout check reads (tests/quant/workspace-layout.test.ts holds the two equal).
 export type TabKey =
   | "signals"
+  | "workspace"
   | "outlook"
   | "chart"
   | "models"
@@ -30,7 +32,6 @@ export type TabKey =
   | "regime"
   | "cosmos"
   | "news"
-  | "cosmos"
   | "takefive"
   | "edgelab"
   | "crypto";

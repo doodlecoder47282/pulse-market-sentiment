@@ -10,7 +10,7 @@
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the word budgets
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4, Regime Part C5, the Chart Active Flow section Part C6), the unusual-activity rows and the Models chart (Parts A and A2),
 // the Models opening re-read card (Part D), the Alerts sheet (Part E), the Models Game plan, plan scorecard and paste box
-// (Part F), the HMDI-2 panels (Part G), and the chart levels.
+// (Part F), the Workspace presets (Part W), the HMDI-2 panels (Part G), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
 // relative paths, static and dynamic imports):
@@ -26,7 +26,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import path from "node:path";
 
-export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
 
 // The components each tab's section of client/src/pages/dashboard.tsx mounts (and, for the widget stacks, the
 // widgets each tab shows by default: CI opens the app with no saved layout). Paths without extension.
@@ -47,6 +47,9 @@ export const TAB_ROOTS = {
   takefive: [],
   edgelab: [C + "EdgeLabPanel"],
   crypto: [C + "CryptoPanel"],
+  // The Workspace boards (docs/HMDI_FRAMEWORK.md): its panels come from the one registry, so a change to any panel
+  // component reaches it through the registry's imports.
+  workspace: ["client/src/workspace/Workspace"],
 };
 const SHELL_ROOTS = ["client/src/main.tsx", "client/src/App.tsx", "client/src/pages/dashboard.tsx", "client/src/index.css"];
 const DASHBOARD = "client/src/pages/dashboard.tsx";
@@ -256,6 +259,8 @@ export function shardsFor(tabs) {
     { shard: "phone-models-plan", kind: "demo", scan_parts: "F" },
     // Part C6 (the Chart tab's Active Flow section: seven states at 390 px and two at 1232 px, nine page loads; new, so no base).
     { shard: "phone-chart-flow", kind: "demo", scan_parts: "C6" },
+    // Part W (the Workspace: each preset at 390, 1024 and 1920 px, ticker linking, saving states, keyboard move).
+    { shard: "phone-workspace", kind: "demo", scan_parts: "W" },
     // Part G (the HMDI-2 panels: Net premium, Flow Tide, Contract chart, Watchlist, every state at 390 and 1232 px).
     { shard: "phone-panels", kind: "demo", scan_parts: "G" },
   ];
@@ -284,7 +289,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const include = shardsFor(plan.tabs);
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), HMDI-2 panels (Part G), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), HMDI-2 panels (Part G), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `shards: ${include.map((x) => x.shard).join(", ")}`,
