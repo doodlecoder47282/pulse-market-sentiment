@@ -2011,8 +2011,8 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   const timeStr = etTime(a.asOf);
   const probs = a.scenarioProb;
 
-  // The week board's slots (WeekFrame): on the Week view the VIX strip sits under the chart and the side cards beside
-  // the model's top block (header to chart) from 1024 px; the level strips and the rail below it keep the full width.
+  // The week board's slots (WeekFrame): on the Week view the side cards sit beside the chart block from 1024 px and the
+  // VIX strip under it; the header and the audit above, and the level strips and the rail below, keep the full width.
   // With no slots (every other view, and any card drawn off the Models tab) the model is laid out as it always was.
   const slots = useContext(WeekSlots);
   const head = (
@@ -2179,18 +2179,17 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
     >
       {slots ? (
         <>
-          {/* The week board around the model: the two columns end where the taller of them ends. */}
+          {head}
+          {audit}
+          {/* The week board around the model's chart: the side cards beside the chart block from 1024 px, under it on
+              a phone. The two columns end where the taller of them ends (the chart block and the side cards are about
+              as tall), so nothing below is narrowed beside empty space. */}
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="models-week-top">
-            <div className="min-w-0" data-week-col="main">
-              {head}
-              {audit}
-              <div className="p-3">
-                {chartTop}
-                <div className="mt-3 space-y-3" data-week-below="">{slots.below}</div>
-              </div>
-            </div>
+            <div className="min-w-0 p-3" data-week-col="main">{chartTop}</div>
             <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side">{slots.aside}</div>
           </div>
+          {/* The VIX strip under the chart, full width. */}
+          <div className="space-y-3 border-t border-border/30 p-3" data-testid="models-week-below">{slots.below}</div>
           {/* The model's lower sections, full width again. */}
           <div className="flex flex-col gap-0 border-t border-border/30 xl:flex-row" data-testid="models-week-rest">
             <div className="min-w-0 flex-1 overflow-hidden p-3">{chartRest}</div>
@@ -2376,7 +2375,7 @@ function ModelViewBody() {
   const { active, served, data, symbol, horizon, years, livePrice, lead } = useModels();
   const slots = useContext(WeekSlots);
   // The view not built: the week cards still have their say, each with its own "not read".
-  if (!active) return slots ? <div className="space-y-3" data-testid="models-week-outside">{slots.below}{slots.aside}</div> : null;
+  if (!active) return slots ? <div className="space-y-3" data-testid="models-week-outside">{slots.aside}{slots.below}</div> : null;
   return (
         <ErrorBoundary label="BATCAVE Model View">
           <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} all={active !== served && horizon === "daily" ? { ...data!.horizons, daily: active } : data!.horizons} years={years} />
@@ -2418,16 +2417,16 @@ const WEEK_AI_CARDS: Record<WeekCard, string> = {
   "models-week-days": "Day by day (one card per weekday; Week view)",
 };
 const AI_CARDS: Record<string, string> = { ...MODELS_AI_CARDS, ...WEEK_AI_CARDS };
-// The tab's order: the nine cards as always, with the week board after the model view (the VIX strip under it, the
-// side cards beside it from 1024 px, the day cards beneath). On every view but the Week view the week cards draw
+// The tab's order: the nine cards as always, with the week board after the model view (the side cards beside its chart
+// from 1024 px, the VIX strip under the chart, the day cards beneath). On every view but the Week view the week cards draw
 // nothing, so the tab is as it was.
 const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS] : [id]));
 
 /**
  * The model view with the week board around it (a WidgetStack frame). On the Week view the VIX strip and the side
- * cards are handed to the model view through WeekSlots, and it draws them inside its own frame: the strip under the
- * chart, the side cards in a 320 px column beside its top block (header to chart) from 1024 px, under it on a phone.
- * The two columns end where the taller of them ends, and the model's lower sections keep the full width. On any other
+ * cards are handed to the model view through WeekSlots, and it draws them inside its own frame: the side cards in a
+ * 320 px column beside its chart block from 1024 px (under it on a phone), the strip under the chart. The two columns
+ * end where the taller of them ends; the model's header and audit above and its lower sections below keep the full width. On any other
  * view, or with the model view collapsed, the week cards sit in place under it (off the Week view they draw nothing,
  * so nothing moves). The model view keeps one place in every mode, so Customize never draws it again.
  */
@@ -2444,7 +2443,7 @@ function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }
     <div data-testid="models-week-frame" data-week={week ? "1" : "0"} data-inside={inside ? "1" : "0"} className="space-y-3">
       <WeekSlots.Provider value={inside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node) } : null}>
         {view ? view.node : null}
-        {inside ? null : <>{below.map((r) => r.node)}{side.map((r) => r.node)}</>}
+        {inside ? null : <>{side.map((r) => r.node)}{below.map((r) => r.node)}</>}
       </WeekSlots.Provider>
     </div>
   );

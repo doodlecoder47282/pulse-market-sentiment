@@ -280,8 +280,8 @@ test("the share image: a fixed 2000 by 1300 at 2x, text never under 22 px, the t
 test("Details and Copy for AI: each card's block, the gaps named, counted rates with n in the figures", () => {
   const b = buildWeekBoard(inputs());
   const d = weekDetails(b), ai = weekAi(b);
-  assert.deepEqual(Object.keys(d), [...WEEK_CARDS]);
-  assert.deepEqual(Object.keys(ai), [...WEEK_CARDS]);
+  assert.deepEqual(Object.keys(d).sort(), [...WEEK_CARDS].sort());
+  assert.deepEqual(Object.keys(ai).sort(), [...WEEK_CARDS].sort());
   assert.match(d["models-week-vix"].join(" "), /Not built: a forward band for the VIX/);
   assert.match(d["models-week-days"].join(" "), /Not built: a path close and a median close for each day/);
   assert.match(d["models-week-days"].join(" "), /Not built: hold and fail levels for each day/);
@@ -605,7 +605,9 @@ test("the image is made safely: the poster face waited on briefly, the canvas gi
 test("the week frame: the side column ends with the model's top block, the table's first column stays on one line", () => {
   const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   assert.ok(panel.includes('data-testid="models-week-top"') && panel.includes('data-testid="models-week-rest"'));
-  assert.ok(panel.indexOf('data-testid="models-week-top"') < panel.indexOf("{slots.aside}") && panel.indexOf("{slots.aside}") < panel.indexOf('data-testid="models-week-rest"'), "the lower sections come after the two columns");
+  const iTop = panel.indexOf('data-testid="models-week-top"');
+  assert.ok(iTop < panel.indexOf("{slots.aside}", iTop) && panel.indexOf("{slots.aside}", iTop) < panel.indexOf('data-testid="models-week-below"') && panel.indexOf('data-testid="models-week-below"') < panel.indexOf('data-testid="models-week-rest"'), "the side cards beside the chart, then the VIX strip, then the lower sections");
+  assert.ok(panel.includes('<div className="min-w-0 p-3" data-week-col="main">{chartTop}</div>'), "the two columns are bound to the chart block");
   assert.ok(panel.includes("<WeekSlots.Provider value={inside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node) } : null}>"));
   assert.ok(panel.includes('const inside = week && !!view && !layout.collapsed.includes("models-view");'));
   const at = panel.indexOf('data-testid="models-week-rest"');

@@ -164,9 +164,9 @@ test("effective layout: no save is the defaults; a save keeps its order, drops u
   assert.deepEqual(effectiveLayout({ order: ["x", "c"], hidden: [] }, ["c", "y"], k).order, ["x", "c", "y"]);
   // The Models tab: a layout saved before the week board gets the week cards after the model view, not at the bottom.
   const before = ["models-opening", "models-lead", "models-view", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
-  const now = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-days", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+  const now = ["models-lead", "models-opening", "models-game-plan", "models-view", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-vix", "models-week-days", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
   assert.deepEqual(effectiveLayout({ order: before, hidden: [], collapsed: [] }, now).order,
-    ["models-opening", "models-lead", "models-view", "models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-days", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"]);
+    ["models-opening", "models-lead", "models-view", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-vix", "models-week-days", "models-game-plan", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"]);
   // A save from before the collapsed set.
   assert.deepEqual(effectiveLayout({ order: ["canary"], hidden: [] } as any, ["canary"]).collapsed, []);
   // Not a layout at all: the defaults.

@@ -5077,7 +5077,7 @@ if (PARTS.has("W3")) writeFileSync(`${OUT}/35-customize-chart.json`, JSON.string
 //      own, saying its own (SPX) there.
 // SCAN_OUT/36-customize-models-*.
 // The week board's cards (shared/weekBoard.ts WEEK_CARDS) sit after the model view; on the Today view they draw nothing.
-const W6_CARDS = ["models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-days"];
+const W6_CARDS = ["models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-vix", "models-week-days"];
 const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS, "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
 // The tab's sections in reading order (the base build has no stack). "^" measures the element's parent (the control bar
 // holds the Refresh button and has no id of its own). Structural: its height is compared too (the others hold live words).
@@ -5406,9 +5406,9 @@ if (PARTS.has("W5")) writeFileSync(`${OUT}/36-customize-models.json`, JSON.strin
 // ── Part W6: the Models week board and its share image (owner, Sunday, December 13, 2026) ────────────────────────
 // On the sample edition's Week view at 390, 1024 and 1920 px (shared/weekBoard.ts, models/WeekBoardCards.tsx,
 // lib/weekBoardImage.ts). Three lines per width, each grepped by the workflow:
-//   "models week board at <w>px"      the seven cards drawn; the side column beside the model's top block (header to chart)
-//                                     from 1024 px and under it at 390 px; the two columns ending where the taller ends, the
-//                                     model's lower sections at the full width after them; the VIX strip under the chart;
+//   "models week board at <w>px"      the seven cards drawn; the side column beside the model's chart block from 1024 px and
+//                                     under it at 390 px; the two columns ending where the taller ends, then the VIX strip
+//                                     under the chart and the model's lower sections at the full width;
 //                                     the day cards beneath, in one row from 1024 px;
 //                                     no sideways scroll; no starved text that wraps or clips; each face at most 40 words;
 //                                     every odds figure backed (n=, or option-priced with the expiry's full date); no banned
@@ -5503,19 +5503,19 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
       const inSide = m.trend.left >= m.side.left && m.trend.right <= m.side.right && m.odds.bottom <= m.side.bottom + 1;
       if (!inSide) place.push("the side cards are not in the side column");
       if (wide) {
-        if (!(m.side.left >= m.main.right - 1)) place.push(`the side column is not beside the model's top block (side left ${m.side.left}, block right ${m.main.right})`);
-        if (!(Math.abs(m.side.top - m.view.top) <= 3)) place.push(`the side column does not start level with the model (${m.side.top} against ${m.view.top})`);
+        if (!(m.side.left >= m.main.right - 1)) place.push(`the side column is not beside the model's chart block (side left ${m.side.left}, block right ${m.main.right})`);
+        if (!(Math.abs(m.side.top - m.main.top) <= 3)) place.push(`the side column does not start level with the chart block (${m.side.top} against ${m.main.top})`);
         if (!(m.side.width >= 300 && m.side.width <= 340)) place.push(`the side column is ${m.side.width} px wide`);
         if (new Set(m.dayTops).size !== 1 || m.dayTops.length !== 5) place.push(`the day cards are not one row of five (tops ${m.dayTops.join(", ")})`);
       } else {
-        if (!(m.side.top >= m.main.bottom - 1)) place.push(`the side cards are not under the model's top block (side top ${m.side.top}, block bottom ${m.main.bottom})`);
+        if (!(m.side.top >= m.main.bottom - 1)) place.push(`the side cards are not under the model's chart block (side top ${m.side.top}, block bottom ${m.main.bottom})`);
         if (!(Math.abs(m.side.width - m.main.width) <= 2)) place.push("the side cards are not one column the model's width");
         if (new Set(m.dayTops).size !== 5) place.push(`the day cards are not stacked (tops ${m.dayTops.join(", ")})`);
       }
       // The two columns end where the taller of them ends, and the model's lower sections follow at the full width.
-      if (!(Math.abs(m.rest.top - m.top.bottom) <= 2 && m.top.bottom >= Math.max(m.main.bottom, m.side.bottom) - 1)) place.push(`the lower sections do not follow the two columns (rest top ${m.rest.top}, columns end ${m.top.bottom})`);
+      if (!(m.top.bottom >= Math.max(m.main.bottom, m.side.bottom) - 1 && m.vix.top >= m.top.bottom - 1 && m.rest.top >= m.vix.bottom - 1 && m.rest.top - m.vix.bottom <= 40)) place.push(`the VIX strip and the lower sections do not follow the two columns (columns end ${m.top.bottom}, VIX ${m.vix.top} to ${m.vix.bottom}, rest top ${m.rest.top})`);
       if (!(m.rest.width >= m.view.width - 4)) place.push(`the model's lower sections are ${m.rest.width} px wide, the model ${m.view.width}`);
-      if (!(m.vix.top >= m.main.top && m.vix.bottom <= m.main.bottom + 1 && m.vix.left >= m.main.left && m.vix.right <= m.main.right)) place.push("the VIX strip is not under the chart in the model's top block");
+      if (!(m.vix.width >= m.view.width - 40)) place.push(`the VIX strip under the chart is ${m.vix.width} px wide, the model ${m.view.width}`);
       if (!(m.days.top >= m.view.bottom)) place.push("the day cards are not beneath the model");
       if (m.score && !(m.score.top >= m.days.bottom)) place.push("the scorecard is not after the day cards");
     }
@@ -5550,7 +5550,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
     writeFileSync(`${OUT}/36-models-week-ai-${width}.txt`, aiWeek);
     const boardOk = todayOk && missing.length === 0 && unread.length === 0 && m.week === "1" && place.length === 0 && m.overflowX <= 0 && starved.length === 0 && over.length === 0 && oddsBad.length === 0 && oddsFigures > 0 && counted > 0 && !banned && yearOk && aiMissing.length === 0 && !aiBanned;
     Object.assign(row, { drawn: m.drawn, place, starved, faceWords, oddsBad, oddsFigures, banned, aiMissing, today: { drawn: today.drawn, week: today.week, frameExtra: today.frameExtra }, boxes: { view: m.view, main: m.main, side: m.side, rest: m.rest, vix: m.vix, trend: m.trend, days: m.days }, emptyBeside, overflowX: m.overflowX });
-    console.log(`${boardOk ? "PASS" : "FAIL"} models week board at ${width}px: ${W6_CARDS.length - missing.length} of ${W6_CARDS.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the model's top block, lower sections full width" : "side cards stacked under the model's top block"} ${place.length === 0}${wide ? ` (${emptyBeside} px empty under the shorter column: the model's top block ends at ${m.mainEnd}, the side cards at ${m.sideEnd}; model ${m.view ? m.view.bottom - m.view.top : 0} px tall)` : ""}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; full dates with the year ${yearOk}; Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}; Today view draws no week card ${todayOk}`);
+    console.log(`${boardOk ? "PASS" : "FAIL"} models week board at ${width}px: ${W6_CARDS.length - missing.length} of ${W6_CARDS.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the model's chart block, VIX strip and lower sections full width" : "side cards stacked under the model's chart block"} ${place.length === 0}${wide ? ` (${emptyBeside} px empty under the shorter column: the chart block ends at ${m.mainEnd}, the side cards at ${m.sideEnd}; model ${m.view ? m.view.bottom - m.view.top : 0} px tall)` : ""}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; full dates with the year ${yearOk}; Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}; Today view draws no week card ${todayOk}`);
     for (const f of faceWords) console.log(`  ${f.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(f.words).padStart(3)} words [${f.id}] ${f.text.slice(0, 260)}`);
     for (const x of starved.slice(0, 10)) console.log(`  starved: ${x}`);
     for (const x of oddsBad) console.log(`  odds: ${x}`);

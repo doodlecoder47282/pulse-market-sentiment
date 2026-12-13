@@ -36,7 +36,7 @@ import { wordCount } from "./aiContext";
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
 
 /** The week board's registered cards (shared/workspacePanels.ts), in the order the Models tab places them. */
-export const WEEK_CARDS = ["models-week-vix", "models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-days"] as const;
+export const WEEK_CARDS = ["models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-vix", "models-week-days"] as const;
 export type WeekCard = (typeof WEEK_CARDS)[number];
 /** The cards of the right-hand column beside the model from 1024 px. */
 export const WEEK_SIDE_CARDS: readonly WeekCard[] = ["models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds"];
