@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "F"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "D", "E", "F"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -202,7 +202,7 @@ test("a targeted plan with no tab touched still runs every check that is not a t
   const none = plan.shardsFor([]);
   const parts = (k: string) => new Set(none.flatMap((s: Record<string, string>) => (s[k] ? s[k].split(",") : [])));
   for (const p of ["features", "glass", "edges", "bare:390", "bare:768", "bare:1232"]) assert.ok(parts("demo_parts").has(p), p);
-  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D", "F"]) assert.ok(parts("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "C", "C2", "C3", "C4", "D", "E", "F"]) assert.ok(parts("scan_parts").has(p), p);
   assert.ok(!parts("scan_parts").has("B"));
   assert.equal(parts("ux_viewports").size, 0);
   assert.equal(none.filter((s: Record<string, string>) => s.smoke === "1").length, 1);
@@ -229,5 +229,12 @@ test("Part F (the Chart tab's Active Flow section) has its own shard and its wor
 
 test("the phone scan refuses a part it does not know", () => {
   const scan = src("tests/ux/phone-layout-scan.mjs");
+  // Part E (the Alerts sheet) has its own shard, and the workflow checks that each of its lines ran.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-alerts" && x.scan_parts === "E"));
+  const wf = src(".github/workflows/quant-fixes.yml");
+  for (const l of ["alerts sheet words at 390px, word budget", "alerts sheet text at 390px:", "alerts sheet layout at 390px:", "alerts picker at 390px:"]) {
+    assert.ok(wf.includes(`grep -q '${l}'`), l);
+    assert.ok(scan.includes(l.replace("390px", "${vp.width}px")), l);
+  }
   assert.match(scan, /for \(const x of PARTS\) if \(!KNOWN_PARTS\.includes\(x\)\) \{ console\.log\(`FAIL phone scan: unknown part/);
 });

@@ -10,6 +10,7 @@ import { openEvidenceLedger, type EvidenceLedger } from "./evidenceLedger";
 import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
 import { registerInsiderRoutes } from "./insiderRoute";
 import { registerActiveFlowRoutes } from "./activeFlow";
+import { registerLevelAlertRoutes } from "./levelAlertRoutes";
 import { spyProjectionRoute } from "./spyProjection";
 import { getWidgetLayout, saveWidgetLayout, resetWidgetLayout } from "./widgetLayouts";
 import { buildTradeEnvironment, startTradeEnvironmentWatch } from "./tradeEnvironment";
@@ -349,6 +350,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   registerInsiderRoutes(app);
   // Active Flow on the Chart tab (owner, 2026-12-13): whales still open, inferred spreads, inferred dark pool levels.
   registerActiveFlowRoutes(app);
+  // Level alerts with iPhone push (owner, 2026-12-12): the Alerts sheet's rules, alerts sent and held back, device
+  // tokens and a test push; the loop that watches the Signals card's levels in the session. Behind the /api gate.
+  registerLevelAlertRoutes(app);
   // ── Widget layout persistence (customizable dashboard stacks) ──
   app.get("/api/layout/:tab", (req, res) => {
     try {
