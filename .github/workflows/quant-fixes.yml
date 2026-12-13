@@ -1438,6 +1438,7 @@ jobs:
           grep -q 'outlook expiry table at 390px:' "$SCAN_LOG" || { echo "FAIL outlook expiry table check at 390px did not run"; fail=1; }
           grep -q 'outlook Copy for AI at 390px' "$SCAN_LOG" || { echo "FAIL outlook Copy for AI check did not run"; fail=1; }
           [ "$(grep -c 'outlook Copy for AI at 390px-worst' "$SCAN_LOG")" -ge 2 ] || { echo "FAIL outlook Copy for AI in the worst states did not run (2 cases expected)"; fail=1; }
+          ;; esac
           case ",$SCAN_PARTS," in *,C4,*)
           # The Chart tab's insider filings card (SEC Form 4): every state at 390 px, the table, Copy for AI, the markers.
           grep -q 'chart insider card words at 390px, word budget' "$SCAN_LOG" || { echo "FAIL chart insider card word budget did not run"; fail=1; }
