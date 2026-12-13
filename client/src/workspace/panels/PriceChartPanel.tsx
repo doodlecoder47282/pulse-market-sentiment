@@ -1,8 +1,9 @@
 // A price chart panel: one ticker's candles for today (5-minute) with the ceiling, floor and turning point drawn when
 // they were computed for this ticker. Candles and levels come from useChartData, the hook the Chart tab reads
 // through, so a chart here and on the Chart tab share one fetch. The Chart tab's own ticker is never changed.
-import { useMemo } from "react";
-import LightweightCandlestick from "@/components/LightweightCandlestick";
+import { useEffect, useMemo, useRef, useState } from "react";
+import LightweightCandlestick, { type OverlayReport } from "@/components/LightweightCandlestick";
+import { OverlayToggles, useChartOverlays } from "@/components/chartOverlays";
 import DataStateChip from "@/components/DataStateChip";
 import CardDetails from "@/components/CardDetails";
 import { useChartData } from "@/components/useChartData";
@@ -12,14 +13,29 @@ import { fullStamp } from "../stamp";
 import type { PanelProps } from "../registry";
 
 const px = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const NO_CANDLES: Array<{ t: number }> = [];
 
 export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps) {
   const symbol = ticker ?? "SPY";
   const { ohlcQuery, gammaQuery, ohlc, gamma, gammaSupported } = useChartData(symbol, "1D", "5m");
-  // The chart takes the panel's height less the price line above it and the chart's own footer and the Details line
-  // below it (about 100 px together); in 20 px steps so a resize does not rebuild it each pixel.
-  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - 100) / 20) * 20);
+  // The chart takes the panel's height less the price line above it, the overlay switches (measured: they wrap on a
+  // narrow panel), and the chart's own footer and the Details line below it (about 100 px together); in 20 px steps
+  // so a resize does not rebuild it each pixel.
+  const togglesRef = useRef<HTMLDivElement | null>(null);
+  const [toggleH, setToggleH] = useState(48);
+  useEffect(() => {
+    const el = togglesRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { const h = Math.ceil(el.getBoundingClientRect().height) + 4; setToggleH((cur) => (Math.abs(cur - h) > 2 ? h : cur)); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const chartH = Math.max(140, Math.floor(((size?.heightPx ?? 360) - 100 - toggleH) / 20) * 20);
   const candles = ohlc?.candles ?? [];
+  // Whale alert markers and off-exchange levels for this panel's ticker (HMDI-4), on the same switches as the Chart tab's.
+  const ov = useChartOverlays(symbol, ohlc?.candles ?? NO_CANDLES, true);
+  // The chart reports again for each new ticker (LightweightCandlestick resets its report key on a symbol change).
+  const [ovReport, setOvReport] = useState<OverlayReport | null>(null);
   const lastBar = candles[candles.length - 1]?.t ?? null;
   const readMs = ohlc?.dataAsOfMs ?? (ohlc?.asOf ? ohlc.asOf * (ohlc.asOf < 1e12 ? 1000 : 1) : null);
   const state = ohlcQuery.isError ? "unavailable" : !ohlc ? "loading" : ohlc.dataState === "unavailable" ? "unavailable" : candles.length === 0 ? "no_data" : ohlc.stale ? "stale" : "ok";
@@ -29,7 +45,9 @@ export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps
     gammaSupported ? "Ceiling, floor and turning point come from the same dealer-levels read the Chart tab draws (open interest of the nearest expiries)." : levelsNote ? `Levels not drawn: ${levelsNote}` : gammaQuery.isError ? "Levels not read: the dealer-levels request failed." : null,
     chartPriceNote(lastBar, ohlc?.interval ?? "5m", Date.now()),
     "This panel follows the board ticker unless it is pinned; it never changes the Chart tab's ticker.",
-  ], [symbol, readMs, gammaSupported, levelsNote, gammaQuery.isError, lastBar, ohlc?.interval]);
+    ...ov.details(symbol, ovReport),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [symbol, readMs, gammaSupported, levelsNote, gammaQuery.isError, lastBar, ohlc?.interval, ov.markers, ov.lines, ov.states, ov.prefs, ovReport]);
   const up = (ohlc?.changePct ?? 0) > 0, down = (ohlc?.changePct ?? 0) < 0;
   return (
     <div className="flex flex-col gap-1 p-2" data-card={`${instanceId}-chart`} data-state={state}>
@@ -38,6 +56,7 @@ export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps
         {ohlc?.changePct != null && <span className={`font-mono text-[13px] tabular-nums ${up ? "text-emerald-400" : down ? "text-rose-400" : "text-muted-foreground"}`}>{ohlc.changePct >= 0 ? "+" : ""}{ohlc.changePct.toFixed(2)}%</span>}
         {state !== "loading" && <DataStateChip state={state} reason={ohlc?.dataReason ?? null} asOf={readMs} stale={ohlc?.stale ?? null} lastSession={ohlc?.lastSession ?? null} source="Schwab" testId={`ws-chart-state-${instanceId}`} />}
       </div>
+      <div ref={togglesRef}><OverlayToggles ov={ov} testId={`ws-chart-overlays-${instanceId}`} /></div>
       {/* Stacked, never squeezed: on a short panel the body scrolls rather than drawing Details over the chart. */}
       <div className="shrink-0">
         {state === "loading" ? (
@@ -49,13 +68,14 @@ export default function PriceChartPanel({ ticker, instanceId, size }: PanelProps
         ) : (
           // Keyed by its height: the chart library builds a new chart when the height changes, and the new one must be
           // given the candles again (Fit height drew empty charts before this).
-          <LightweightCandlestick key={chartH} candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume />
+          <LightweightCandlestick key={chartH} candles={candles} gamma={gammaSupported ? gamma!.levels : null} symbol={symbol} height={chartH} showVolume
+            flowMarkers={ov.markers} levelLines={ov.lines} onOverlayReport={setOvReport} />
         )}
       </div>
       <CardDetails
         id={`${instanceId}-chart`}
         lines={lines}
-        ai={{ title: `Price chart, ${symbol}`, read: ohlc?.price != null ? `${symbol} ${px(ohlc.price)}${ohlc.changePct != null ? ` (${ohlc.changePct >= 0 ? "+" : ""}${ohlc.changePct.toFixed(2)}%)` : ""}` : `${symbol}: ${state}`, readAt: readMs ? fullStamp(readMs) : null, states: [state] }}
+        ai={{ title: `Price chart, ${symbol}`, read: ohlc?.price != null ? `${symbol} ${px(ohlc.price)}${ohlc.changePct != null ? ` (${ohlc.changePct >= 0 ? "+" : ""}${ohlc.changePct.toFixed(2)}%)` : ""}` : `${symbol}: ${state}`, readAt: readMs ? fullStamp(readMs) : null, states: [state, ov.sample ? "sample data" : null, "whale alert markers are a day's traded premium on a contract, many trades, not one print; off-exchange levels: FINRA inferred, Schwab sampled"].filter((x): x is string => !!x) }}
       />
     </div>
   );

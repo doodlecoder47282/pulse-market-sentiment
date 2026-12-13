@@ -90,9 +90,9 @@ export function useAiContextText(): () => string {
 
 /** How the text reached the clipboard: the Clipboard API (secure pages: https, localhost), the older copy command
  *  (plain-http pages, where the browser does not offer navigator.clipboard), or neither. */
-type CopyPath = "clipboard" | "copy-command" | "none";
+export type CopyPath = "clipboard" | "copy-command" | "none";
 
-async function copyText(text: string): Promise<CopyPath> {
+export async function copyText(text: string): Promise<CopyPath> {
   try { await navigator.clipboard.writeText(text); return "clipboard"; } catch { /* fall through */ }
   try {
     const ta = document.createElement("textarea");

@@ -85,9 +85,10 @@ function computeAlerts(
   //    row could be several contracts. It is read per contract, with its five-minute build, from
   //    /api/flow/contract-alerts (ContractBuildList).
 
-  // 2. HEAVY STRIKE (type key "BLOCK" kept for compatibility) — cumulative day
-  //    volume on one strike >= 2000 contracts. Not a block print: the chain
-  //    snapshot has no trade sizes, so this can be many small trades.
+  // 2. HEAVY STRIKE (type key "BLOCK" kept internally, for the deterministic ids and
+  //    saved dismissals) — cumulative day volume on one strike >= 2000 contracts,
+  //    every expiry added. The chain snapshot has no trade sizes, so this is many
+  //    trades summed, never one print: the screen never calls it a block (HMDI-4).
   const allStrikes = new Set([...Object.keys(callStats.strikeVol), ...Object.keys(putStats.strikeVol)]);
   for (const strikeStr of Array.from(allStrikes)) {
     const callVol = callStats.strikeVol[strikeStr] ?? 0;
@@ -102,7 +103,7 @@ function computeAlerts(
         symbol,
         strike: parseFloat(strikeStr),
         side: dominant,
-        message: `Heavy cumulative volume at ${strikeStr} — ${totalVol.toLocaleString()} contracts today (${callVol.toLocaleString()}C / ${putVol.toLocaleString()}P), not a block print`,
+        message: `Heavy cumulative volume at ${strikeStr} — ${totalVol.toLocaleString()} contracts today (${callVol.toLocaleString()}C / ${putVol.toLocaleString()}P), every trade and expiry added, not one print`,
         severity: totalVol >= 5000 ? "high" : "med",
       });
     }
