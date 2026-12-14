@@ -1627,7 +1627,7 @@ jobs:
           case ",$SCAN_PARTS," in *,W11,*)
           # Flow you can read (Part W11) at 390, 1024 and 1920 px: the flow cards and Structures on a Workspace board, Active
           # Flow with its Structures card, Copy for AI; and at 390 px the Options flow rows on the screen. Each prints one line.
-          for w in 390 1024 1920; do for l in "flow read workspace at ${w}px:" "flow read active flow at ${w}px:" "flow read copy for AI at ${w}px:"; do
+          for w in 390 1024 1920; do for l in "flow read workspace at ${w}px:" "flow read big orders at ${w}px:" "flow read active flow at ${w}px:" "flow read copy for AI at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done
           grep -q 'flow read options flow rows at 390px:' "$SCAN_LOG" || { echo "FAIL flow read options flow rows at 390px: did not run"; fail=1; } ;; esac
