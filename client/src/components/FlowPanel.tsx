@@ -163,18 +163,21 @@ interface IntradayFlowResponse {
   estimated: boolean;
 }
 
+// Calls blue and puts amber (--bc-call, --bc-put), one pair for the terminal; green and red stay for changes ("up", "down").
+const CALL_HEX = "#60a5fa", CALL_DIM = "#1d4ed8", PUT_HEX = "#fbbf24", PUT_DIM = "#b45309";
 function zoneColor(zone: PcrZone) {
+  // Put-heavy amber and call-heavy blue: the terminal's put and call colours (a share of volume, not a lean).
   if (zone === "bearish") return {
-    text: "text-rose-400",
-    bg: "bg-rose-500/10",
-    border: "border-rose-500/50",
-    fill: "#f43f5e",
+    text: "text-[rgb(var(--bc-put))]",
+    bg: "bg-[rgb(var(--bc-put)/0.1)]",
+    border: "border-[rgb(var(--bc-put)/0.5)]",
+    fill: "#fbbf24",
   };
   if (zone === "bullish") return {
-    text: "text-emerald-400",
-    bg: "bg-emerald-500/10",
-    border: "border-emerald-500/50",
-    fill: "#10b981",
+    text: "text-[rgb(var(--bc-call))]",
+    bg: "bg-[rgb(var(--bc-call)/0.1)]",
+    border: "border-[rgb(var(--bc-call)/0.5)]",
+    fill: "#60a5fa",
   };
   if (zone === "insufficient_history" || zone === "unavailable") return {
     text: "text-muted-foreground",
@@ -183,10 +186,10 @@ function zoneColor(zone: PcrZone) {
     fill: "#64748b",
   };
   return {
-    text: "text-amber-300",
-    bg: "bg-amber-500/10",
-    border: "border-amber-500/50",
-    fill: "#f59e0b",
+    text: "text-foreground",
+    bg: "bg-muted/20",
+    border: "border-border/60",
+    fill: "#94a3b8",
   };
 }
 
@@ -234,7 +237,7 @@ function fmtDollar(v: number): string {
 // Zone bands come from the aggregate's own history (pcrRead.bullishBelow /
 // bearishAbove = exp(mean -+ 1 sd) at the current clock time), not fixed
 // cut-offs. Without that history no bands are drawn and the line is grey.
-const BAND_COLOR = { bullish: "#10b981", neutral: "#f59e0b", bearish: "#f43f5e", no_bands: "#6b7280" } as const;
+const BAND_COLOR = { bullish: "#60a5fa", neutral: "#94a3b8", bearish: "#fbbf24", no_bands: "#6b7280" } as const;
 function PcrSparkline({
   series,
   height = 40,
@@ -305,11 +308,11 @@ function PcrSparkline({
     <svg width={width} height={height} className="max-w-full">
       {yBull != null && yBear != null && (
         <>
-          <rect x={leftPad} y={yTop} width={innerW} height={Math.max(0, yBear - yTop)} fill="#f43f5e" opacity={0.08} />
+          <rect x={leftPad} y={yTop} width={innerW} height={Math.max(0, yBear - yTop)} fill={PUT_HEX} opacity={0.08} />
           <rect x={leftPad} y={yBear} width={innerW} height={Math.max(0, yBull - yBear)} fill="#f59e0b" opacity={0.08} />
-          <rect x={leftPad} y={yBull} width={innerW} height={Math.max(0, yBot - yBull)} fill="#10b981" opacity={0.08} />
-          <line x1={leftPad} y1={yBull} x2={leftPad + innerW} y2={yBull} stroke="#10b981" strokeOpacity={0.4} strokeDasharray="2 3" strokeWidth={0.75} />
-          <line x1={leftPad} y1={yBear} x2={leftPad + innerW} y2={yBear} stroke="#f43f5e" strokeOpacity={0.4} strokeDasharray="2 3" strokeWidth={0.75} />
+          <rect x={leftPad} y={yBull} width={innerW} height={Math.max(0, yBot - yBull)} fill={CALL_HEX} opacity={0.08} />
+          <line x1={leftPad} y1={yBull} x2={leftPad + innerW} y2={yBull} stroke={CALL_HEX} strokeOpacity={0.4} strokeDasharray="2 3" strokeWidth={0.75} />
+          <line x1={leftPad} y1={yBear} x2={leftPad + innerW} y2={yBear} stroke={PUT_HEX} strokeOpacity={0.4} strokeDasharray="2 3" strokeWidth={0.75} />
         </>
       )}
       <line x1={leftPad} y1={neutralY} x2={leftPad + innerW} y2={neutralY} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.35} strokeDasharray="3 3" strokeWidth={0.75} />
@@ -372,9 +375,11 @@ function FlowTile({ tick }: { tick: FlowTicker }) {
 // volume tagged by its latest print vs the quote; not trade-by-trade).
 type ViewMode = "flow" | "bars" | "area" | "ratio";
 
-function StatBox({ label, value, tone = "neutral" }: { label: string; value: string; tone?: "up" | "down" | "neutral" | "warn" }) {
+function StatBox({ label, value, tone = "neutral" }: { label: string; value: string; tone?: "up" | "down" | "neutral" | "warn" | "call" | "put" }) {
   const toneCls =
-    tone === "up" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400"
+    tone === "call" ? "border-[rgb(var(--bc-call)/0.3)] bg-[rgb(var(--bc-call)/0.05)] text-[rgb(var(--bc-call))]"
+    : tone === "put" ? "border-[rgb(var(--bc-put)/0.3)] bg-[rgb(var(--bc-put)/0.05)] text-[rgb(var(--bc-put))]"
+    : tone === "up" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-400"
     : tone === "down" ? "border-rose-500/30 bg-rose-500/5 text-rose-400"
     : tone === "warn" ? "border-amber-500/30 bg-amber-500/5 text-amber-400"
     : "border-border/40 bg-card/40 text-foreground";
@@ -502,12 +507,12 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
       <div className="rounded-lg border border-border bg-popover p-2 text-xs shadow-lg">
         <div className="mb-1 font-semibold">{s.timeLabel}</div>
         <div className="flex justify-between gap-4">
-          <span className="text-emerald-400">Δ Calls</span>
-          <span className="font-mono text-emerald-300">+{fmtVol(s.callDelta)}</span>
+          <span className="text-[rgb(var(--bc-call))]">Δ Calls</span>
+          <span className="font-mono text-[rgb(var(--bc-call))]">+{fmtVol(s.callDelta)}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-rose-400">Δ Puts</span>
-          <span className="font-mono text-rose-300">−{fmtVol(s.putDelta)}</span>
+          <span className="text-[rgb(var(--bc-put))]">Δ Puts</span>
+          <span className="font-mono text-[rgb(var(--bc-put))]">−{fmtVol(s.putDelta)}</span>
         </div>
         <div className="flex justify-between gap-4 mt-1 pt-1 border-t border-border/50">
           <span className="text-muted-foreground">Net Δ</span>
@@ -523,7 +528,7 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
         {s.pcRatio != null && (
           <div className="flex justify-between gap-4">
             <span className="text-muted-foreground">P/C</span>
-            <span className={`font-mono ${({ bearish: "text-rose-400", bullish: "text-emerald-400", neutral: "text-amber-400", no_bands: "text-foreground" } as const)[pcrBandTone(s.pcRatio, pcrRead)]}`}
+            <span className={`font-mono ${({ bearish: "text-[rgb(var(--bc-put))]", bullish: "text-[rgb(var(--bc-call))]", neutral: "text-muted-foreground", no_bands: "text-foreground" } as const)[pcrBandTone(s.pcRatio, pcrRead)]}`}
               title={hasPcrBands(pcrRead) ? `vs this symbol's ±1 sd band at the current clock time (${pcrRead!.bullishBelow!.toFixed(2)}–${pcrRead!.bearishAbove!.toFixed(2)})` : `no zone: ${pcrRead?.reason ?? "symbol history unavailable"}`}>
               {s.pcRatio.toFixed(2)}
             </span>
@@ -541,12 +546,12 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
       <div className="rounded-lg border border-border bg-popover p-2 text-xs shadow-lg">
         <div className="mb-1 font-semibold">{s.timeLabel}</div>
         <div className="flex justify-between gap-4">
-          <span className="text-emerald-400">Calls</span>
-          <span className="font-mono text-emerald-300">{fmtVol(s.callVolume)}</span>
+          <span className="text-[rgb(var(--bc-call))]">Calls</span>
+          <span className="font-mono text-[rgb(var(--bc-call))]">{fmtVol(s.callVolume)}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-rose-400">Puts</span>
-          <span className="font-mono text-rose-300">{fmtVol(s.putVolume)}</span>
+          <span className="text-[rgb(var(--bc-put))]">Puts</span>
+          <span className="font-mono text-[rgb(var(--bc-put))]">{fmtVol(s.putVolume)}</span>
         </div>
       </div>
     );
@@ -602,8 +607,8 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
         Dominance = |net Δ| as a share of call + put delta volume this session. Net-Δ momentum = mean net Δ of the last 5 buckets minus the 5 before; volume units, not IV skew.
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <StatBox label={`Total Calls${volNote}`} value={ticker.currentCallVol == null ? "—" : fmtVol(ticker.currentCallVol)} tone="up" />
-        <StatBox label={`Total Puts${volNote}`} value={ticker.currentPutVol == null ? "—" : fmtVol(ticker.currentPutVol)} tone="down" />
+        <StatBox label={`Total Calls${volNote}`} value={ticker.currentCallVol == null ? "—" : fmtVol(ticker.currentCallVol)} tone="call" />
+        <StatBox label={`Total Puts${volNote}`} value={ticker.currentPutVol == null ? "—" : fmtVol(ticker.currentPutVol)} tone="put" />
         <StatBox label={`P/C${pcrRead?.z != null ? ` · z ${pcrRead.z >= 0 ? "+" : ""}${pcrRead.z.toFixed(1)}` : ""}`} value={fmtPcr(ticker.currentPcr)} tone={pcrRead?.zone === "bearish" ? "down" : pcrRead?.zone === "bullish" ? "up" : "neutral"} />
       </div>
 
@@ -619,24 +624,24 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <StatBox
-            label="Calls ask-side $"
+            label="Calls at ask $"
             value={sideUnavailable ? "—" : fmtDollar(ticker.aggressor.boughtCallPrem)}
-            tone="up"
+            tone="call"
           />
           <StatBox
-            label="Calls bid-side $"
+            label="Calls at bid $"
             value={sideUnavailable ? "—" : fmtDollar(ticker.aggressor.soldCallPrem)}
-            tone="down"
+            tone="call"
           />
           <StatBox
-            label="Puts ask-side $"
+            label="Puts at ask $"
             value={sideUnavailable ? "—" : fmtDollar(ticker.aggressor.boughtPutPrem)}
-            tone="down"
+            tone="put"
           />
           <StatBox
-            label="Puts bid-side $"
+            label="Puts at bid $"
             value={sideUnavailable ? "—" : fmtDollar(ticker.aggressor.soldPutPrem)}
-            tone="up"
+            tone="put"
           />
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -676,16 +681,16 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
             {ticker.streamSide
               ? `${ticker.streamSide.contracts} contract${ticker.streamSide.contracts === 1 ? "" : "s"} · covers ${ticker.streamSide.coveragePct == null ? "—" : ticker.streamSide.coveragePct.toFixed(1)}% of chain day vol · quote rule ${ticker.streamSide.quoteRulePct?.toFixed(0) ?? "—"}%${ticker.streamSideState === "stream_down" ? " · stream down, totals to last block" : ""}`
               : ticker.streamSideState === "none_streamed" ? "no contract of this chain is streamed: not classified"
-              : ticker.streamSideState === "stream_down" ? "Not available: Schwab's live trade feed is not connected (Settings says why), so trades cannot be marked buy or sell one by one"
+              : ticker.streamSideState === "stream_down" ? "Not available: Schwab's live trade feed is not connected (Settings says why), so trades cannot be placed at the ask or the bid one by one"
               : "no fresh chain this poll: coverage unknown"}
           </span>
         </div>
         {ticker.streamSide && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <StatBox label="Calls buyer-init $" value={fmtDollar(ticker.streamSide.boughtCallPrem)} tone="up" />
-            <StatBox label="Calls seller-init $" value={fmtDollar(ticker.streamSide.soldCallPrem)} tone="down" />
-            <StatBox label="Puts buyer-init $" value={fmtDollar(ticker.streamSide.boughtPutPrem)} tone="down" />
-            <StatBox label="Puts seller-init $" value={fmtDollar(ticker.streamSide.soldPutPrem)} tone="up" />
+            <StatBox label="Calls at ask $" value={fmtDollar(ticker.streamSide.boughtCallPrem)} tone="call" />
+            <StatBox label="Calls at bid $" value={fmtDollar(ticker.streamSide.soldCallPrem)} tone="call" />
+            <StatBox label="Puts at ask $" value={fmtDollar(ticker.streamSide.boughtPutPrem)} tone="put" />
+            <StatBox label="Puts at bid $" value={fmtDollar(ticker.streamSide.soldPutPrem)} tone="put" />
           </div>
         )}
       </div>
@@ -697,20 +702,20 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
             <ComposedChart data={deltaSeries} margin={{ top: 4, right: 44, left: 0, bottom: 4 }} stackOffset="sign">
               <defs>
                 <linearGradient id="bought-call-grad" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%"  stopColor="#34d399" stopOpacity={1} />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity={0.85} />
+                  <stop offset="0%"  stopColor={CALL_HEX} stopOpacity={1} />
+                  <stop offset="100%" stopColor={CALL_HEX} stopOpacity={0.85} />
                 </linearGradient>
                 <linearGradient id="sold-call-grad" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%"  stopColor="#059669" stopOpacity={0.5} />
-                  <stop offset="100%" stopColor="#065f46" stopOpacity={0.5} />
+                  <stop offset="0%"  stopColor={CALL_DIM} stopOpacity={0.55} />
+                  <stop offset="100%" stopColor={CALL_DIM} stopOpacity={0.45} />
                 </linearGradient>
                 <linearGradient id="bought-put-grad" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%"  stopColor="#b91c1c" stopOpacity={0.85} />
-                  <stop offset="100%" stopColor="#ef4444" stopOpacity={1} />
+                  <stop offset="0%"  stopColor={PUT_HEX} stopOpacity={0.85} />
+                  <stop offset="100%" stopColor={PUT_HEX} stopOpacity={1} />
                 </linearGradient>
                 <linearGradient id="sold-put-grad" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%"  stopColor="#7f1d1d" stopOpacity={0.5} />
-                  <stop offset="100%" stopColor="#991b1b" stopOpacity={0.5} />
+                  <stop offset="0%"  stopColor={PUT_DIM} stopOpacity={0.45} />
+                  <stop offset="100%" stopColor={PUT_DIM} stopOpacity={0.55} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.25} />
@@ -748,20 +753,20 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
                     <div className="rounded-lg border border-border bg-popover p-2 text-xs shadow-lg space-y-0.5 min-w-[180px]">
                       <div className="mb-1 font-semibold">{s.timeLabel}</div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-emerald-400">Calls ask-side</span>
-                        <span className="font-mono text-emerald-300">{fmtVol(s.boughtCallDelta)}</span>
+                        <span className="text-[rgb(var(--bc-call))]">Calls at ask</span>
+                        <span className="font-mono text-[rgb(var(--bc-call))]">{fmtVol(s.boughtCallDelta)}</span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-emerald-700">Calls bid-side</span>
-                        <span className="font-mono text-emerald-300/70">{fmtVol(s.soldCallDelta)}</span>
+                        <span className="text-[rgb(var(--bc-call)/0.7)]">Calls at bid</span>
+                        <span className="font-mono text-[rgb(var(--bc-call)/0.7)]">{fmtVol(s.soldCallDelta)}</span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-rose-400">Puts ask-side</span>
-                        <span className="font-mono text-rose-300">{fmtVol(s.boughtPutDelta)}</span>
+                        <span className="text-[rgb(var(--bc-put))]">Puts at ask</span>
+                        <span className="font-mono text-[rgb(var(--bc-put))]">{fmtVol(s.boughtPutDelta)}</span>
                       </div>
                       <div className="flex justify-between gap-4">
-                        <span className="text-rose-700">Puts bid-side</span>
-                        <span className="font-mono text-rose-300/70">{fmtVol(s.soldPutDelta)}</span>
+                        <span className="text-[rgb(var(--bc-put)/0.7)]">Puts at bid</span>
+                        <span className="font-mono text-[rgb(var(--bc-put)/0.7)]">{fmtVol(s.soldPutDelta)}</span>
                       </div>
                       <div className="mt-1 pt-1 border-t border-border/50 flex justify-between gap-4">
                         <span className="text-muted-foreground">Last-print net premium $</span>
@@ -779,11 +784,11 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
               />
               <ReferenceLine yAxisId="vol" y={0} stroke="hsl(var(--border))" strokeWidth={1.25} />
               {/* Above zero = call activity, stacked: bought on bottom (bright), sold on top (dim) */}
-              <Bar yAxisId="vol" dataKey="boughtCallDelta" stackId="calls" fill="url(#bought-call-grad)" name="Bought Calls" isAnimationActive={false} />
-              <Bar yAxisId="vol" dataKey="soldCallDelta"   stackId="calls" fill="url(#sold-call-grad)"   name="Sold Calls"   isAnimationActive={false} />
+              <Bar yAxisId="vol" dataKey="boughtCallDelta" stackId="calls" fill="url(#bought-call-grad)" name="Calls at ask" isAnimationActive={false} />
+              <Bar yAxisId="vol" dataKey="soldCallDelta"   stackId="calls" fill="url(#sold-call-grad)"   name="Calls at bid"   isAnimationActive={false} />
               {/* Below zero = put activity */}
-              <Bar yAxisId="vol" dataKey="boughtPutDeltaNeg" stackId="puts" fill="url(#bought-put-grad)" name="Bought Puts" isAnimationActive={false} />
-              <Bar yAxisId="vol" dataKey="soldPutDeltaNeg"   stackId="puts" fill="url(#sold-put-grad)"   name="Sold Puts"   isAnimationActive={false} />
+              <Bar yAxisId="vol" dataKey="boughtPutDeltaNeg" stackId="puts" fill="url(#bought-put-grad)" name="Puts at ask" isAnimationActive={false} />
+              <Bar yAxisId="vol" dataKey="soldPutDeltaNeg"   stackId="puts" fill="url(#sold-put-grad)"   name="Puts at bid"   isAnimationActive={false} />
               {/* Overall vol overlay line (grey, right axis) */}
               <Line
                 yAxisId="total"
@@ -834,14 +839,14 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
               />
               <Tooltip content={<BarsTip />} cursor={{ fill: "hsl(var(--muted))", opacity: 0.1 }} />
               <ReferenceLine yAxisId="vol" y={0} stroke="hsl(var(--border))" strokeWidth={1} />
-              <Bar yAxisId="vol" dataKey="callDelta" stackId="flow" fill="#10b981" isAnimationActive={false}>
+              <Bar yAxisId="vol" dataKey="callDelta" stackId="flow" fill={CALL_HEX} isAnimationActive={false}>
                 {deltaSeries.map((s, i) => (
-                  <Cell key={`c-${i}`} fill={s.absNet >= spikeThreshold && s.netDelta > 0 ? "#34d399" : "#10b981"} />
+                  <Cell key={`c-${i}`} fill={s.absNet >= spikeThreshold && s.netDelta > 0 ? "#93c5fd" : CALL_HEX} />
                 ))}
               </Bar>
-              <Bar yAxisId="vol" dataKey="putDeltaNeg" stackId="flow" fill="#ef4444" isAnimationActive={false}>
+              <Bar yAxisId="vol" dataKey="putDeltaNeg" stackId="flow" fill={PUT_HEX} isAnimationActive={false}>
                 {deltaSeries.map((s, i) => (
-                  <Cell key={`p-${i}`} fill={s.absNet >= spikeThreshold && s.netDelta < 0 ? "#fb7185" : "#ef4444"} />
+                  <Cell key={`p-${i}`} fill={s.absNet >= spikeThreshold && s.netDelta < 0 ? "#fde68a" : PUT_HEX} />
                 ))}
               </Bar>
               <Line
@@ -869,8 +874,8 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
               <XAxis dataKey="timeLabel" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
               <YAxis tickFormatter={(v) => fmtVol(v)} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={42} domain={[0, maxVol * 1.1]} />
               <Tooltip content={<AreaTip />} />
-              <Area type="monotone" dataKey="callVolume" stroke="#10b981" strokeWidth={2.5} fill="#10b981" fillOpacity={0.12} dot={false} name="Calls" isAnimationActive={false} />
-              <Area type="monotone" dataKey="putVolume" stroke="#ef4444" strokeWidth={2.5} fill="#ef4444" fillOpacity={0.12} dot={false} name="Puts" isAnimationActive={false} />
+              <Area type="monotone" dataKey="callVolume" stroke={CALL_HEX} strokeWidth={2.5} fill={CALL_HEX} fillOpacity={0.12} dot={false} name="Calls" isAnimationActive={false} />
+              <Area type="monotone" dataKey="putVolume" stroke={PUT_HEX} strokeWidth={2.5} fill={PUT_HEX} fillOpacity={0.12} dot={false} name="Puts" isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -885,11 +890,11 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
               <YAxis domain={[0, 2]} tickFormatter={(v) => v.toFixed(1)} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={32} />
               <Tooltip formatter={(v: any) => [typeof v === "number" ? v.toFixed(2) : "—", "P/C"]} />
               {pcrRead?.bullishBelow != null && (
-                <ReferenceLine y={pcrRead.bullishBelow} stroke="#10b981" strokeDasharray="3 4" strokeWidth={1} opacity={0.5} label={{ value: `${pcrRead.bullishBelow.toFixed(2)} (-1 sd)`, position: "right", fontSize: 10, fill: "#10b981", opacity: 0.6 }} />
+                <ReferenceLine y={pcrRead.bullishBelow} stroke={CALL_HEX} strokeDasharray="3 4" strokeWidth={1} opacity={0.5} label={{ value: `${pcrRead.bullishBelow.toFixed(2)} (-1 sd)`, position: "right", fontSize: 10, fill: CALL_HEX, opacity: 0.6 }} />
               )}
               <ReferenceLine y={1.0} stroke="hsl(var(--muted-foreground))" strokeDasharray="3 3" strokeWidth={1} opacity={0.4} />
               {pcrRead?.bearishAbove != null && (
-                <ReferenceLine y={pcrRead.bearishAbove} stroke="#ef4444" strokeDasharray="3 4" strokeWidth={1} opacity={0.5} label={{ value: `${pcrRead.bearishAbove.toFixed(2)} (+1 sd)`, position: "right", fontSize: 10, fill: "#ef4444", opacity: 0.6 }} />
+                <ReferenceLine y={pcrRead.bearishAbove} stroke={PUT_HEX} strokeDasharray="3 4" strokeWidth={1} opacity={0.5} label={{ value: `${pcrRead.bearishAbove.toFixed(2)} (+1 sd)`, position: "right", fontSize: 10, fill: PUT_HEX, opacity: 0.6 }} />
               )}
               <Line type="monotone" dataKey="pcRatio" stroke="#f59e0b" strokeWidth={1.75} dot={false} connectNulls name="P/C" isAnimationActive={false} />
             </LineChart>
@@ -901,24 +906,24 @@ function IntradayVolChart({ ticker, estimated, pcrRead }: { ticker: IntradayFlow
       <div className="flex items-center gap-3 text-[11px] text-muted-foreground px-2 flex-wrap">
         {view === "flow" ? (
           <>
-            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-emerald-400" /> Calls ask-side</span>
-            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-emerald-800/70" /> Calls bid-side</span>
-            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-rose-500" /> Puts ask-side</span>
-            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-rose-900/70" /> Puts bid-side</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm" style={{ background: CALL_HEX }} /> Calls at ask</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm" style={{ background: CALL_DIM, opacity: 0.55 }} /> Calls at bid</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm" style={{ background: PUT_HEX }} /> Puts at ask</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm" style={{ background: PUT_DIM, opacity: 0.55 }} /> Puts at bid</span>
             <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4 bg-slate-400" style={{ backgroundImage: "repeating-linear-gradient(90deg, #94a3b8 0 3px, transparent 3px 6px)" }} /> Overall vol</span>
             <span className="text-muted-foreground" title={LAST_PRINT_SIDE_NOTE}>· side = last print vs quote, not trade-by-trade</span>
           </>
         ) : view === "bars" ? (
           <>
-            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 bg-emerald-500" /> Calls Δ volume (both sides)</span>
-            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 bg-rose-500" /> Puts Δ volume (both sides)</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3" style={{ background: CALL_HEX }} /> Calls Δ volume (both sides)</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3" style={{ background: PUT_HEX }} /> Puts Δ volume (both sides)</span>
             <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4 bg-amber-500" /> P/C overlay</span>
             <span className="text-muted-foreground">· brighter = spike (≥2× avg)</span>
           </>
         ) : view === "area" ? (
           <>
-            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4 bg-emerald-500" /> Calls (cumulative)</span>
-            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4 bg-rose-500" /> Puts (cumulative)</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4" style={{ background: CALL_HEX }} /> Calls (cumulative)</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4" style={{ background: PUT_HEX }} /> Puts (cumulative)</span>
           </>
         ) : (
           <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-4 bg-amber-500" /> P/C ratio{pcrRead?.bullishBelow != null && pcrRead?.bearishAbove != null
@@ -1121,9 +1126,9 @@ export default function FlowPanel({ onOpenSettings }: { onOpenSettings?: () => v
 
           {/* Interpretation key */}
           <div className="hidden flex-col justify-center gap-1 text-[11px] text-muted-foreground md:flex">
-            <div className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm bg-emerald-500" /> z ≤ −1 call-heavy for symbol</div>
-            <div className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm bg-amber-500" /> |z| &lt; 1 normal for symbol</div>
-            <div className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm bg-rose-500" /> z ≥ +1 put-heavy for symbol</div>
+            <div className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm" style={{ background: CALL_HEX }} /> z ≤ −1 call-heavy for symbol</div>
+            <div className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm bg-muted-foreground/60" /> |z| &lt; 1 normal for symbol</div>
+            <div className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm" style={{ background: PUT_HEX }} /> z ≥ +1 put-heavy for symbol</div>
             <div className="text-muted-foreground">vs own last 60 sessions at this clock time · descriptive, not a forecast</div>
           </div>
         </div>

@@ -147,6 +147,13 @@
 //                   sections; 0 requests for a collapsed card's own data; Add to a board onto a Workspace board, showing
 //                   data there; the Signals links into the Heatseeker path and the Trade Desk 0DTE map with that card
 //                   collapsed (expanded and shown) and hidden (said in a line). SCAN_OUT/38-customize-tradedesk-*.
+//   Part W11 (gate) Flow you can read (owner, 2026-12-13) at 390, 1024 and 1920 px: a Workspace Flow board with Structures,
+//                   Unusual activity, Whale flow, Flow Tide and the 0DTE tracker added, and the Chart tab's Active Flow:
+//                   every flow card and the Structures panel drawn; contract chips with the strike in the call or put
+//                   token colour; no call or put drawn green or red; the Options flow TIME column a clock time; at 390 px
+//                   at least five Options flow rows on the screen; no house-banned word on the cards or in Copy for AI;
+//                   every structure row "inferred" with a tier. W9 and W10 are kept for other branches.
+//                   SCAN_OUT/42-flow-<card>-<width>.png (and -before from the base build), 42-flow-read.json.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -191,8 +198,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,W11,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W11", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -1724,8 +1731,9 @@ if (PARTS.has("C4")) writeFileSync(`${OUT}/29-chart-insiders.json`, JSON.stringi
 // 16 px; every control at least 44 px; no text element under 80 px wide holding more than 3 words. At 1232 px: the
 // same, no sideways page scroll. Copy for AI (sample, 390 px) holds the four cards. Screenshots: SCAN_OUT/30-chart-flow-*.
 const FLOW_STATES = ["sample", "none", "not_read", "not_scanned", "pending", "stale", "failed"];
-const FLOW_CARDS = ["chart-flow-alerts", "chart-flow-whales", "chart-flow-spreads", "chart-flow-darkpool"];
-const FLOW_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taken|taking|took|will)\b/i;
+// The structures card (shared/structures.ts) replaced "Spreads still open" (flow you can read, Part W11).
+const FLOW_CARDS = ["chart-flow-alerts", "chart-flow-whales", "chart-flow-structures", "chart-flow-darkpool"];
+const FLOW_BANNED = /\b(buy|buys|buying|bought|sell|sells|selling|sold|take|takes|taken|taking|took|will|target\w*|bias\w*)\b/i;
 async function flowSection(vp, state) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(() => {});
@@ -1790,11 +1798,12 @@ async function flowSection(vp, state) {
         if (own) texts.push({ text: own, width: Math.round(e.getBoundingClientRect().width) });
       }
       const px = (sel) => Array.from(root.querySelectorAll(sel)).filter(shown).map((x) => parseFloat(getComputedStyle(x).fontSize));
-      return { cards, small, texts, strikePx: px('[data-testid="flow-strike"]'), expiryPx: px('[data-testid="flow-expiry"]'),
+      // The contract chip (flow/FlowBits.tsx) carries the strike and the expiry on every row: one chip, at least 12 px.
+      return { cards, small, texts, strikePx: px('[data-testid="contract-chip-strike"]'), expiryPx: px('[data-testid="contract-chip"] .bc-chip__d'),
         closedRows: root.querySelectorAll('[data-testid="flow-whale-row"][data-status="closed"]').length,
         unproven: Array.from(root.querySelectorAll('[data-testid="flow-whale-row"][data-proven="0"] [data-testid="flow-pnl"]')).map((x) => x.textContent),
         levels: root.querySelectorAll('[data-testid="flow-dark-level"]').length,
-        sections: { whales: root.getAttribute("data-whales"), spreads: root.getAttribute("data-spreads"), dark: root.getAttribute("data-dark") },
+        sections: { whales: root.getAttribute("data-whales"), spreads: root.getAttribute("data-structures"), dark: root.getAttribute("data-dark") },
         overflowX: document.documentElement.scrollWidth - innerWidth, vw: innerWidth };
     }, FLOW_CARDS);
     Object.assign(out, m, { applied: fx.applied });
@@ -1848,7 +1857,7 @@ if (PARTS.has("C6")) try {
     const tables = FLOW_CARDS.flatMap((id) => r.cards[id]?.tables ?? []);
     const badT = tables.filter((t) => !(t.left >= 0 && t.right <= t.cardRight + 1 && t.cardRight <= r.vw + 1 && t.sticky && t.lastRight <= t.right + 1 && t.lastLeft >= t.left - 1 && (t.stickLeft == null || Math.abs(t.stickLeft) <= 2)));
     const starved = r.texts.filter((x) => isStarvedText(x.width, x.text)).map((x) => `${x.text.slice(0, 40)} (${x.width}px)`);
-    const bigOk = r.strikePx.every((x) => x >= 18) && r.expiryPx.every((x) => x >= 16);
+    const bigOk = r.strikePx.every((x) => x >= 12) && r.expiryPx.every((x) => x >= 12);
     const ok = cardsOk && stateOk && badT.length === 0 && starved.length === 0 && r.small.length === 0 && r.overflowX <= 0 && bigOk;
     console.log(`${ok ? "PASS" : gate ? "FAIL" : "INFO"} ${label}: states ${JSON.stringify(r.sections)} (want ${JSON.stringify(w)}, fixture applied ${r.applied}), ${tables.length} tables ${JSON.stringify(tables.map((t) => `${t.id} ${t.rows} rows box ${t.left}-${t.right} card to ${t.cardRight} scrolls ${t.scrollWidth}>${t.clientWidth} last "${t.lastText}" ${t.lastLeft}-${t.lastRight} sticky ${t.sticky} ${t.stickLeft}`))}, strike px ${Math.min(...r.strikePx, 99)}, expiry px ${Math.min(...r.expiryPx, 99)}, under 44 px ${JSON.stringify(r.small)}, starved ${JSON.stringify(starved.slice(0, 5))}, overflowX ${r.overflowX}`);
     if (!ok) failed = true;
@@ -1861,8 +1870,8 @@ if (PARTS.has("C6")) try {
       const t = r.copy.text || "";
       const body = t.split("\n").filter((l) => !/calls no AI, places no orders/.test(l)).join("\n");
       const bad = body.split("\n").filter((l) => FLOW_BANNED.test(l));
-      const okC = /## Active flow · latest whale alerts · SPY/.test(t) && /## Active flow · whales still open · SPY/.test(t) && /## Active flow · inferred spreads still open · SPY/.test(t) && /## Active flow · dark pool levels \(inferred from off-exchange volume\) · SPY/.test(t)
-        && /Whale: /.test(t) && /Spread: .*inferred spread/.test(t) && /Inferred, not trade prints/.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
+      const okC = /## Active flow · latest whale alerts · SPY/.test(t) && /## Active flow · whales still open · SPY/.test(t) && /## Active flow · inferred structures · SPY/.test(t) && /## Active flow · dark pool levels \(inferred from off-exchange volume\) · SPY/.test(t)
+        && /Whale: /.test(t) && /Structure: .*inferred/.test(t) && /Inferred, not trade prints/.test(t) && bad.length === 0 && (r.copy.path === "clipboard" || r.copy.path === "copy-command");
       console.log(`${okC ? "PASS" : "FAIL"} chart active flow Copy for AI at ${vp.width}px: ${t.length} characters, copied by ${r.copy.path ?? "nothing"}, lines with a word the house rule keeps out ${JSON.stringify(bad.slice(0, 3))}`);
       if (!okC) failed = true;
       writeFileSync(`${OUT}/30-chart-flow-ai-context.txt`, t);
@@ -3131,7 +3140,7 @@ if (PARTS.has("G")) {
         : { ok: (m.state === "ok" || m.state === "none") && /at ask/i.test(m.all) && /at bid/i.test(m.all) && /between/.test(m.all) && !/buy-side|sell-side|BUY|SELL/.test(m.all), note: "at ask / at bid / between labels" },
       after: kind === "sample" ? async (p) => {
         const lines = await p.evaluate((tid) => document.querySelectorAll(`[data-testid="${tid}"] .recharts-line path, [data-testid="${tid}"] .recharts-bar-rectangle`).length, PANEL_IDS.contract);
-        const opts = await p.locator('[data-testid="desk-contract-contract-chart-pick"] option').count().catch(() => 0);
+        const opts = await p.locator('[data-testid="desk-contract-contract-chart-pick"] [role="option"]').count().catch(() => 0);
         gLines++;
         console.log(`${lines > 0 && opts > 1 ? "PASS" : "FAIL"} panels contract chart drawn at ${width}px: ${lines} line and bar marks, ${opts} contracts to pick from`);
         if (!(lines > 0 && opts > 1)) failed = true;
@@ -4245,7 +4254,8 @@ function ovJudge(m, { wantMarkers = null } = {}) {
   for (let i = 0; i < m.markers.length; i++) for (let j = i + 1; j < m.markers.length; j++) { const a = m.markers[i], c = m.markers[j]; if (Math.abs(a.x - c.x) < a.r + c.r && Math.abs(a.y - c.y) < a.r + c.r) bad.push(`markers ${i} and ${j} overlap`); }
   for (const a of m.markers) for (const c of m.insMarkers) if (Math.abs(a.x - c.x) < a.r + c.r && Math.abs(a.y - c.y) < a.r + c.r) bad.push("a flow marker on an insider marker");
   const short = m.pane.w < 560;
-  for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] (call|put) flow$/ : /^\$[\d.]+[KMB] (call|put) flow, whale alert$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
+  // The label names the contract (flow you can read): "$2.6M 710P Dec 14", ", whale alert" from 560 px of plot.
+  for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}$/ : /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}, whale alert$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
   for (const b of m.levelLabels) if (!/^(FINRA off-exchange \(inferred\)|Schwab sampled off-exchange) \d+\.\d{2}$/.test(b.text)) bad.push(`level label "${b.text}"`);
   for (const t of [...m.flowLabels, ...m.levelLabels].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t)) bad.push(`banned or "print" in "${t}"`);
   return bad;
@@ -4434,7 +4444,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     if (copied) writeFileSync(`${OUT}/34-overlays-row-ai-${width}.txt`, copied);
     // The Contract chart under the flow cards, on this contract.
     await ovAction(p, btn(), "contract-chart");
-    const pick = await p.waitForFunction((o) => { const s = document.querySelector('[data-testid="desk-contract-contract-chart-pick"]'); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, ovNorm(occ), { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
+    const pick = await p.waitForFunction((o) => { const s = document.querySelector('[data-testid="desk-contract-contract-chart-pick"]'); const v = s?.getAttribute("data-value") || ""; return s && v.replace(/\s+/g, "").toUpperCase() === o ? v : false; }, ovNorm(occ), { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
     await p.waitForTimeout(1200);
     const ccView = await inView(p, '[data-testid="panel-desk-contract-contract-chart"]');
     if (!pick || !ccView) {
@@ -4520,7 +4530,8 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     if (!mm || mm.items.length !== 6 || !(mm.left >= 0 && mm.right <= mm.vw + 1 && mm.top >= 0 && mm.bottom <= mm.vh + 1) || !mm.items.every((x) => x.h >= floor - 0.5) || setLabel !== "Set board ticker to IWM") bad.push(`menu ${JSON.stringify(mm)}`);
     await p.keyboard.press("Escape");
     // Isolate the contract in the options-flow table.
-    const rows = `${of} tr[data-testid^="flow-row-"]`;
+    // Rows or, under 640 px of panel, stacked cards (flow you can read): both carry data-flow-row.
+    const rows = `${of} [data-flow-row="1"]`;
     const nBefore = await p.locator(rows).count();
     await back(); await ovAction(p, btn(), "isolate-contract");
     const nIso = await p.locator(rows).count();
@@ -4539,7 +4550,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     await back(); await ovAction(p, btn(), "contract-chart");
     await p.waitForTimeout(800);
     const added = (await wsPanelState(p)).find((x) => x.key === "contract-chart" && !cc0.includes(x.id));
-    const pickAdded = added ? await p.waitForFunction(([id, o]) => { const s = document.querySelector(`[data-testid="${id}-contract-chart-pick"]`); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, [added.id, ovNorm(occ)], { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null) : null;
+    const pickAdded = added ? await p.waitForFunction(([id, o]) => { const s = document.querySelector(`[data-testid="${id}-contract-chart-pick"]`); const v = s?.getAttribute("data-value") || ""; return s && v.replace(/\s+/g, "").toUpperCase() === o ? v : false; }, [added.id, ovNorm(occ)], { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null) : null;
     if (!added || added.ticker !== "IWM" || !added.pinned || !pickAdded) bad.push(`contract chart added ${JSON.stringify(added)}, picked ${pickAdded}`);
     // Set the board ticker to IWM from the row: the board's own Contract chart (f-5) now shows IWM and is used.
     await back(); await ovAction(p, btn(), "isolate-ticker");
@@ -4551,7 +4562,7 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     await p.waitForTimeout(800);
     const n1 = (await wsPanelState(p)).length;
     const firstCc = (await wsPanelState(p)).find((x) => x.key === "contract-chart" && x.ticker === "IWM");
-    const pickOwn = firstCc ? await p.waitForFunction(([id, o]) => { const s = document.querySelector(`[data-testid="${id}-contract-chart-pick"]`); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, [firstCc.id, ovNorm(occ)], { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null) : null;
+    const pickOwn = firstCc ? await p.waitForFunction(([id, o]) => { const s = document.querySelector(`[data-testid="${id}-contract-chart-pick"]`); const v = s?.getAttribute("data-value") || ""; return s && v.replace(/\s+/g, "").toUpperCase() === o ? v : false; }, [firstCc.id, ovNorm(occ)], { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null) : null;
     if (n1 !== n0 || !pickOwn) bad.push(`contract chart again: panels ${n0} then ${n1}, ${firstCc?.id} picked ${pickOwn}`);
     if (st && (st.errors.length || !st.unusual)) bad.push(`fixture unusual ${st.unusual} errors ${JSON.stringify(st.errors.slice(0, 2))}`);
     if (pageErrors.length) bad.push(`page errors ${JSON.stringify(pageErrors.slice(0, 3))}`);
@@ -4636,7 +4647,12 @@ function w3Measure(anchors) {
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
 function w3Compare(h, bs, width) {
   const diffs = [];
-  let ph = null, pb = null;
+  let ph = null, pb = null, pk = null;
+  // Flow you can read (Part W11) changed what is inside the flow cards (Active Flow, the One ticker card's flow rows,
+  // Net premium's top contracts, the Contract chart's picker), so their heights differ from the base build by design.
+  // A section after one of them keeps its place either below it (the same gap) or beside it (the same offset from its
+  // top): either passes.
+  const FLOW_GROWN = new Set(["flow", "desk", "premium", "contract"]);
   for (const [k, , structural] of W3_ANCHORS) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
@@ -4645,9 +4661,10 @@ function w3Compare(h, bs, width) {
     if (k === "rail") continue;
     if (ph && pb) {
       const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
-      if (Math.abs(gh - gb) > 3) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      const besideSame = FLOW_GROWN.has(pk) && Math.abs((x.top - ph.top) - (y.top - pb.top)) <= 3;
+      if (Math.abs(gh - gb) > 3 && !besideSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
-    ph = x; pb = y;
+    ph = x; pb = y; pk = k;
   }
   // The rail: beside the chart column from 1024 px (its top level with the column's), above it on a phone.
   if (h.rail && bs.rail && h.symbol && bs.symbol) {
@@ -4940,9 +4957,10 @@ if (PARTS.has("W3")) {
     await p.waitForTimeout(600);
     const pickSel = '[data-testid="desk-contract-contract-chart-pick"]';
     await p.locator(pickSel).scrollIntoViewIfNeeded().catch(() => {});
-    await p.waitForFunction((s) => (document.querySelector(s)?.options?.length ?? 0) >= 3, pickSel, { timeout: 30000 }).catch(() => {});
-    const want = await p.evaluate((s) => { const el = document.querySelector(s); return el && el.options.length >= 3 ? el.options[2].value : null; }, pickSel);
-    if (want) await p.locator(pickSel).selectOption(want).catch(() => {});
+    // The picker is a coloured list (flow you can read): its options carry data-value, the list the chosen one.
+    await p.waitForFunction((s) => (document.querySelector(s)?.querySelectorAll('[role="option"]').length ?? 0) >= 3, pickSel, { timeout: 30000 }).catch(() => {});
+    const want = await p.evaluate((s) => { const el = document.querySelector(s); const o = el ? el.querySelectorAll('[role="option"]') : []; return o.length >= 3 ? o[2].getAttribute("data-value") : null; }, pickSel);
+    if (want) await p.locator(`${pickSel} [role="option"][data-value="${want}"]`).click().catch(() => {});
     await p.locator('[data-testid="ticker-desk-symbol"]').fill("QQQ").catch(() => {});
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.locator('[data-testid="engine-greeks"]').click({ timeout: 10000 });
@@ -4957,7 +4975,7 @@ if (PARTS.has("W3")) {
     const st = await p.evaluate(([sels, pickSel]) => ({
       kept: sels.map((s) => { const el = document.querySelector(s); return !!el && el.__w3mark === 1; }),
       greeks: /bg-cyan-500\/20/.test(document.querySelector('[data-testid="engine-greeks"]')?.className || ""),
-      pick: document.querySelector(pickSel)?.value ?? null,
+      pick: document.querySelector(pickSel)?.getAttribute("data-value") ?? null,
       typed: document.querySelector('[data-testid="ticker-desk-symbol"]')?.value ?? null,
     }), [MARKS, pickSel]);
     await p.locator('[data-testid="engine-price"]').click({ timeout: 10000 });
@@ -5041,7 +5059,7 @@ if (PARTS.has("W3")) {
     await p.locator(rowSel).first().waitFor({ timeout: 45000 });
     const occ = await btn().getAttribute("data-occ");
     await ovAction(p, btn(), "contract-chart");
-    const pick = await p.waitForFunction((o) => { const s = document.querySelector('[data-testid="desk-contract-contract-chart-pick"]'); return s && s.value.replace(/\s+/g, "").toUpperCase() === o ? s.value : false; }, ovNorm(occ), { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
+    const pick = await p.waitForFunction((o) => { const s = document.querySelector('[data-testid="desk-contract-contract-chart-pick"]'); const v = s?.getAttribute("data-value") || ""; return s && v.replace(/\s+/g, "").toUpperCase() === o ? v : false; }, ovNorm(occ), { timeout: 20000 }).then((h) => h.jsonValue()).catch(() => null);
     await p.waitForTimeout(1500);
     const after = await w2State(p, "chart");
     const view = await inView(p, '[data-testid="panel-desk-contract-contract-chart"]');
@@ -6553,6 +6571,257 @@ for (const [tab, name, link, card, shown, hiddenLine] of [
   }
 }
 if (PARTS.has("W8")) writeFileSync(`${OUT}/38-customize-tradedesk.json`, JSON.stringify(w8Rows, null, 1));
+// ── Part W11: flow you can read (owner, 2026-12-13) ─────────────────────────────────────────────────────────────
+// At 390, 1024 and 1920 px, on the sample server: a Workspace board (the Flow preset with Structures, Unusual activity,
+// Whale flow, Flow Tide and the 0DTE tracker added) and the Chart tab's Active Flow. Gates: every flow card and the
+// Structures panel draw; contract chips present, each strike in its call or put colour read from the tokens
+// (--bc-call, --bc-put); no call or put drawn green or red; the Options flow TIME column a clock time ("last trade");
+// at 390 px at least five Options flow rows on the screen; no house-banned word on the cards or in Copy for AI;
+// every structure row says "inferred" and a tier; Big orders (Dec 14, 2026) shows rows in three DTE buckets or more with
+// 0DTE and one past 30 days, an order at the bid, a spread across expiries, the coverage line and a working DTE filter,
+// and Active Flow carries its Big orders card. Screenshots SCAN_OUT/42-flow-<card>-<width>.png (and -before from
+// the base build when it is served); SCAN_OUT/42-flow-read.json.
+const W11_BANNED = /\b(buy\w*|bought|sell\w*|sold|sale|sales|take|takes|taken|taking|took|will|target\w*|bias\w*)\b/i;
+const W11_ADD = ["flow-big-orders", "flow-structures", "ticker-flow", "whale-flow", "flow-tide", "odte-tracker"];
+const W11_CARDS = ["options-flow", "flow-alerts", "net-premium", "contract-chart", ...W11_ADD];
+const w11Rows = [];
+/** In the page: chips and their colours, green or red calls and puts, banned words, structure rows, the TIME column. */
+function w11Measure([keys, bannedSrc]) {
+  const tok = (n) => { const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim().split(/\s+/).map(Number); return v.length === 3 ? `rgb(${v[0]}, ${v[1]}, ${v[2]})` : null; };
+  const want = { C: tok("--bc-call"), P: tok("--bc-put") };
+  const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof x.checkVisibility !== "function" || x.checkVisibility({ visibilityProperty: true })); };
+  const hue = (c) => {
+    const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(c || ""); if (!m) return null;
+    if (m[4] != null && Number(m[4]) < 0.2) return null;
+    const [r, g, bl] = [m[1], m[2], m[3]].map((x) => Number(x) / 255), mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
+    if (d < 0.12 || mx < 0.25) return null;
+    let h = mx === r ? ((g - bl) / d) % 6 : mx === g ? (bl - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360;
+    return h;
+  };
+  const out = { cards: {}, chips: 0, chipBad: [], greenRed: [], banned: [], structures: [], times: [], want };
+  for (const k of keys) {
+    const el = document.querySelector(`[data-testid="ws-panel"][data-panel-key="${k}"]`);
+    if (!el) { out.cards[k] = null; continue; }
+    const text = (el.innerText || "").replace(/\s+/g, " ").trim();
+    out.cards[k] = { chars: text.length, text: text.slice(0, 160), failed: /panel could not be drawn|Something went wrong/i.test(text) };
+    const b = text.match(new RegExp(bannedSrc, "i"));
+    if (b) out.banned.push(`${k}: "${b[0]}" in "${text.slice(Math.max(0, b.index - 40), b.index + 40)}"`);
+  }
+  const root = document.querySelector('[data-testid="ws-root"]') || document.body;
+  for (const c of Array.from(root.querySelectorAll('[data-testid="contract-chip"], [data-testid="contract-chart-chip"]')).filter(shown)) {
+    out.chips++;
+    const t = c.getAttribute("data-type"), k = c.querySelector('[data-testid="contract-chip-strike"]');
+    const col = k ? getComputedStyle(k).color : null;
+    if (!k || col !== want[t]) out.chipBad.push(`${(c.textContent || "").trim().slice(0, 30)} ${col} want ${want[t]}`);
+  }
+  // A call or a put drawn green or red: any shown element whose own text names one (a strike like 740C, CALL, puts).
+  for (const e of Array.from(root.querySelectorAll("*")).filter(shown)) {
+    const own = Array.from(e.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").trim();
+    if (!own || !/^(\d+(\.\d+)?[CP]\b|calls?\b|puts?\b|CALLS?\b|PUTS?\b)/i.test(own)) continue;
+    const h = hue(getComputedStyle(e).color);
+    if (h != null && ((h >= 85 && h <= 170) || h <= 15 || h >= 335)) out.greenRed.push(`"${own.slice(0, 30)}" ${getComputedStyle(e).color}`);
+  }
+  for (const r of Array.from(document.querySelectorAll('[data-testid="structure-row"]')).filter(shown)) {
+    out.structures.push({ label: r.getAttribute("aria-label") || "", tier: (r.querySelector('[data-testid="structure-tier"]')?.textContent || "").trim(), kind: (r.querySelector('[data-testid="structure-kind"]')?.textContent || "").trim(), face: r.getAttribute("data-face") });
+  }
+  out.times = Array.from(document.querySelectorAll('[data-panel-key="options-flow"] [data-testid="flow-last-trade"]')).filter(shown).map((x) => (x.textContent || "").trim()).slice(0, 12);
+  out.overflowX = document.documentElement.scrollWidth - innerWidth;
+  return out;
+}
+async function w11Copy(p, id) {
+  const btn = p.locator(`[data-testid="${id}"]`).first();
+  await btn.scrollIntoViewIfNeeded().catch(() => {});
+  await btn.click({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(900);
+  return p.evaluate((x) => document.querySelector(`[data-testid="${x}"]`)?.getAttribute("data-ai-copied") || "", id).catch(() => "");
+}
+const w11Bad = (t) => (t || "").split("\n").filter((l) => !/calls no AI, places no orders/.test(l) && W11_BANNED.test(l));
+// The Options flow reply for the board: the sample server's chain flags almost nothing outside a sweep (its volume
+// stays under open interest), so the rows are the Part A sample (FLOW_SAMPLE) completed as the server sends them,
+// with a last trade time each (Schwab tradeTimeInLong) so the TIME column has a clock time to show.
+function w11Unusual() {
+  const asOf = Math.floor(Date.now() / 1000);
+  const occ = (c) => `SPY   ${c.expiration.slice(2, 4)}${c.expiration.slice(5, 7)}${c.expiration.slice(8, 10)}${c.type}${String(Math.round(c.strike * 1000)).padStart(8, "0")}`;
+  const contracts = [...FLOW_SAMPLE.contracts, ...FLOW_SAMPLE.contracts.map((c) => ({ ...c, strike: c.strike + (c.type === "C" ? 5 : -5), notional: Math.round(c.notional * 0.4), volume: Math.round(c.volume * 0.4) }))].map((c, i) => {
+    const mid = c.volume > 0 ? c.notional / (c.volume * 100) : 1;
+    return { ...c, occ: occ(c), bid: Math.max(0.01, +(mid - 0.05).toFixed(2)), ask: +(mid + 0.05).toFixed(2), last: +mid.toFixed(2), mid: +mid.toFixed(2), iv: 18 + i, sentiment: "NEUTRAL", tradeTimeMs: Date.now() - (i + 1) * 97_000 };
+  });
+  const calls = contracts.filter((c) => c.type === "C").reduce((n, c) => n + c.notional, 0), puts = contracts.filter((c) => c.type === "P").reduce((n, c) => n + c.notional, 0);
+  return { provider: "schwab", symbol: "SPY", spot: FLOW_SAMPLE.spot, asOf, dataState: "ok", contracts,
+    summary: { flaggedCount: contracts.length, callNotional: calls, putNotional: puts, callPutNotionalRatio: calls > 0 ? puts / calls : null, aboveAskNotional: 0, belowBidNotional: 0, netSentimentNotional: 0, topTag: "AT_ASK" } };
+}
+async function w11Board(vp, url) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
+  await routeLiveTracker(ctx);
+  await guardRoute(ctx, "**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(w11Unusual()) }));
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(String(e.message || e).slice(0, 160)));
+  await p.goto(`${url}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "workspace");
+  await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 60000 });
+  await wsPick(p, "preset-flow");
+  return { ctx, p, errors };
+}
+if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  const row = { width };
+  let ctx;
+  try {
+    // Before: the base build's Flow board and Active Flow, pictures only (Structures is new on this branch).
+    if (process.env.BASE_DEMO) {
+      try {
+        const o = await w11Board(vp, process.env.BASE_DEMO);
+        await o.p.locator('[data-testid="ws-panel"][data-panel-key="options-flow"]').first().scrollIntoViewIfNeeded().catch(() => {});
+        await o.p.waitForTimeout(6000);
+        await shoot(o.p, o.p.locator('[data-testid="ws-panel"][data-panel-key="options-flow"]').first(), `${OUT}/42-flow-options-flow-${width}-before.png`).catch(() => {});
+        await gotoTab(o.p, "chart");
+        const sec = o.p.locator('[data-section="chart-active-flow"]').first();
+        await sec.waitFor({ timeout: 45000 }).catch(() => {});
+        await o.p.waitForTimeout(2500);
+        await shoot(o.p, sec, `${OUT}/42-flow-active-flow-${width}-before.png`).catch(() => {});
+        await closeCtx(o.ctx);
+      } catch (e) { console.log(`NOTE flow read before pictures at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+    }
+    const o = await w11Board(vp, base);
+    ctx = o.ctx;
+    const p = o.p;
+    // Each pick closes the Add list, so it is opened again for the next (as Part W adds its panels).
+    for (const k of W11_ADD) {
+      await p.click('[data-testid="ws-add"]');
+      await p.fill('[data-testid="ws-add-search"]', "");
+      await p.click(`[data-testid="ws-add-${k}"]`, { timeout: 8000 });
+      await p.waitForTimeout(400);
+    }
+    await p.click('[data-testid="ws-add-close"]', { timeout: 2000 }).catch(() => {});
+    const keys = (await wsPanelState(p)).map((x) => x.key);
+    // The whole board mounted (every panel on screen), its reads answered.
+    const m = await wsWhole(p, async () => {
+      await p.waitForFunction(() => document.querySelectorAll('[data-testid="structure-row"]').length > 0 && document.querySelectorAll('[data-panel-key="options-flow"] [data-testid="flow-last-trade"]').length > 0, null, { timeout: 45000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      const r = await p.evaluate(w11Measure, [W11_CARDS, W11_BANNED.source]);
+      for (const k of W11_CARDS) {
+        const loc = p.locator(`[data-testid="ws-panel"][data-panel-key="${k}"]`).first();
+        if (await loc.count()) await loc.screenshot({ path: `${OUT}/42-flow-${k}-${width}.png`, animations: "disabled" }).catch(() => {});
+      }
+      return r;
+    }, 8000);
+    // Big orders (owner, Dec 14, 2026: "make sure we can see all strike dates and scan them for UOA"): rows in at least
+    // three DTE buckets with 0DTE and one past 30 days, an order at the bid, a spread across expiries (inferred), the
+    // coverage line, chips in the call and put colours; a DTE filter that hides and shows rows.
+    const bo = p.locator('[data-testid="ws-panel"][data-panel-key="flow-big-orders"]').first();
+    await bo.scrollIntoViewIfNeeded().catch(() => {});
+    await p.waitForSelector('[data-panel-key="flow-big-orders"] [data-testid="big-orders-row"]', { timeout: 30000 }).catch(() => {});
+    const bigRead = () => bo.evaluate((el) => {
+      const rows = Array.from(el.querySelectorAll('[data-testid="big-orders-row"]'));
+      const structs = Array.from(el.querySelectorAll('[data-testid="structure-row"]')).map((r) => ({ label: r.getAttribute("aria-label") || "", kind: (r.querySelector('[data-testid="structure-kind"]')?.textContent || "").trim() }));
+      return {
+        rows: rows.length, buckets: Array.from(new Set(rows.map((r) => r.getAttribute("data-bucket")))), sides: Array.from(new Set(rows.map((r) => r.getAttribute("data-side")))),
+        premiums: rows.map((r) => Number(r.getAttribute("data-premium"))), structs,
+        coverage: (el.querySelector('[data-testid="big-orders-coverage"]')?.textContent || "").trim(),
+        bucketCounts: Object.fromEntries(Array.from(el.querySelectorAll('[data-testid^="big-orders-bucket-"]')).map((b) => [b.getAttribute("data-testid").replace("big-orders-bucket-", ""), Number(b.getAttribute("data-count"))])),
+        chips: el.querySelectorAll('[data-testid="contract-chip"]').length, search: !!el.querySelector('[data-testid="big-orders-search"]'),
+      };
+    }).catch((e) => ({ error: String(e && e.message || e).slice(0, 120) }));
+    const big = await bigRead();
+    await shoot(p, bo, `${OUT}/42-flow-big-orders-${width}.png`).catch(() => {});
+    // The filter: 0DTE off hides its rows, on again shows them.
+    await p.locator('[data-panel-key="flow-big-orders"] [data-testid="big-orders-bucket-0"]').first().click({ timeout: 4000 }).catch(() => {});
+    await p.waitForTimeout(300);
+    const bigOff = await bigRead();
+    await p.locator('[data-panel-key="flow-big-orders"] [data-testid="big-orders-bucket-0"]').first().click({ timeout: 4000 }).catch(() => {});
+    {
+      const bb = [];
+      const bk = big.buckets || [];
+      if (!big.rows) bb.push(`no rows ${big.error || ""}`);
+      if (bk.length < 3 || !bk.includes("0") || !bk.some((x) => x === "31-90" || x === "90+")) bb.push(`buckets ${JSON.stringify(bk)}`);
+      if (!(big.sides || []).includes("bid")) bb.push("no order at the bid");
+      if (!(big.structs || []).some((x) => /calendar|diagonal|roll/.test(x.kind) && /inferred/.test(x.label))) bb.push(`no spread across expiries ${JSON.stringify((big.structs || []).slice(0, 2))}`);
+      if (!/^(Sample data\. )?Scanned \d+ of \d+ tickers, every expiry; .*on-screen tickers every \d+ min; .*ET\.$/.test(big.coverage || "")) bb.push(`coverage "${big.coverage}"`);
+      if ((big.premiums || []).some((v, i, a) => i > 0 && a[i - 1] < v)) bb.push("not ranked by premium");
+      if ((bigOff.buckets || []).includes("0")) bb.push("0DTE filter did not hide its rows");
+      if (!big.search) bb.push("no ticker search");
+      console.log(`${bb.length ? "FAIL" : "PASS"} flow read big orders at ${width}px: ${big.rows} rows in buckets ${JSON.stringify(big.buckets)} (counts ${JSON.stringify(big.bucketCounts)}), sides ${JSON.stringify(big.sides)}, ${(big.structs || []).length} spreads (${(big.structs || []).map((x) => x.kind).join(", ")}), ${big.chips} chips; "${big.coverage}"${bb.length ? `; problems ${JSON.stringify(bb)}` : ""}`);
+      if (bb.length) failed = true;
+      row.bigOrders = { ...big, problems: bb };
+    }
+    // Phone: the Options flow rows on the real screen, the panel brought to the top.
+    let onScreen = null;
+    if (width === 390) {
+      const of = p.locator('[data-testid="ws-panel"][data-panel-key="options-flow"]').first();
+      await of.scrollIntoViewIfNeeded().catch(() => {});
+      await p.waitForSelector('[data-panel-key="options-flow"] [data-flow-row="1"]', { timeout: 30000 }).catch(() => {});
+      await of.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 56)).catch(() => {});
+      await p.waitForTimeout(800);
+      onScreen = await of.evaluate((el) => {
+        const pr = el.getBoundingClientRect();
+        const rows = Array.from(el.querySelectorAll('[data-flow-row="1"]')).filter((r) => { const b = r.getBoundingClientRect(); return b.height > 0 && b.top >= Math.max(0, pr.top) && b.bottom <= Math.min(innerHeight, pr.bottom) + 1; });
+        return { rows: rows.length, cards: !!el.querySelector('[data-testid="flow-cards"]'), panelTop: Math.round(pr.top), panelH: Math.round(pr.height) };
+      }).catch(() => null);
+      await shoot(p, of, `${OUT}/42-flow-options-flow-phone-screen-${width}.png`).catch(() => {});
+    }
+    const copyWs = await w11Copy(p, "ai-context-copy-workspace");
+    // The Chart tab's Active Flow, with its Structures card.
+    await gotoTab(p, "chart");
+    const sec = p.locator('[data-section="chart-active-flow"]').first();
+    await sec.waitFor({ timeout: 60000 });
+    await p.waitForTimeout(2500);
+    await sec.scrollIntoViewIfNeeded().catch(() => {});
+    const af = await sec.evaluate((root) => {
+      const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      const rows = Array.from(root.querySelectorAll('[data-testid="structure-row"]')).filter(shown).map((r) => ({ label: r.getAttribute("aria-label") || "", tier: (r.querySelector('[data-testid="structure-tier"]')?.textContent || "").trim() }));
+      const chips = Array.from(root.querySelectorAll('[data-testid="contract-chip"]')).filter(shown).length;
+      const bigCard = root.querySelector('[data-card="chart-flow-big-orders"]');
+      return { rows, chips, card: !!root.querySelector('[data-card="chart-flow-structures"]'), big: bigCard ? { rows: bigCard.querySelectorAll('[data-testid="big-orders-row"]').length, coverage: (bigCard.querySelector('[data-testid="big-orders-coverage"]')?.textContent || "").trim(), state: bigCard.getAttribute("data-state") } : null, text: (root.innerText || "").replace(/\s+/g, " ") };
+    });
+    await shoot(p, sec, `${OUT}/42-flow-active-flow-${width}.png`).catch(() => {});
+    await shoot(p, p.locator('[data-card="chart-flow-structures"]').first(), `${OUT}/42-flow-structures-active-${width}.png`).catch(() => {});
+    await shoot(p, p.locator('[data-card="chart-flow-big-orders"]').first(), `${OUT}/42-flow-big-orders-active-${width}.png`).catch(() => {});
+    const copyChart = await w11Copy(p, "ai-context-copy-chart");
+    const afBanned = af.text.match(W11_BANNED);
+    // Gates.
+    const missing = W11_CARDS.filter((k) => !m.cards[k] || m.cards[k].chars < 20 || m.cards[k].failed);
+    const sRows = [...m.structures, ...af.rows];
+    const sBad = sRows.filter((s) => !/inferred/.test(s.label) || !/tier [ABC]/.test(s.label) || !/^tier [ABC]$/.test(s.tier));
+    const clock = m.times.some((t) => /\b\d{1,2}:\d{2} [AP]M\b/.test(t));
+    const bad = [];
+    if (missing.length) bad.push(`not drawn: ${missing.join(", ")}`);
+    if (!keys.includes("flow-structures")) bad.push("Structures panel not added");
+    if (m.chips < 5 || m.chipBad.length) bad.push(`chips ${m.chips}, off colour ${JSON.stringify(m.chipBad.slice(0, 4))}`);
+    if (m.greenRed.length) bad.push(`green or red calls/puts ${JSON.stringify(m.greenRed.slice(0, 6))}`);
+    if (!clock) bad.push(`TIME column ${JSON.stringify(m.times.slice(0, 4))}`);
+    if (!m.structures.length || !af.rows.length || sBad.length) bad.push(`structures board ${m.structures.length}, Active Flow ${af.rows.length}, bad ${JSON.stringify(sBad.slice(0, 2))}`);
+    if (m.banned.length || afBanned) bad.push(`banned on screen ${JSON.stringify(m.banned.slice(0, 3))}${afBanned ? ` Active Flow "${afBanned[0]}"` : ""}`);
+    if (m.overflowX > 0) bad.push(`overflowX ${m.overflowX}`);
+    if (o.errors.length) bad.push(`page errors ${JSON.stringify(o.errors.slice(0, 2))}`);
+    console.log(`${bad.length ? "FAIL" : "PASS"} flow read workspace at ${width}px: ${W11_CARDS.length - missing.length} of ${W11_CARDS.length} flow cards drawn; ${m.chips} contract chips (call ${m.want.C}, put ${m.want.P}), off colour ${m.chipBad.length}; green or red calls and puts ${m.greenRed.length}; TIME ${JSON.stringify(m.times.slice(0, 3))}; ${m.structures.length} structure rows on the board, ${af.rows.length} in Active Flow (${[...new Set(sRows.map((s) => s.tier))].join(", ")})${bad.length ? `; problems ${JSON.stringify(bad)}` : ""}`);
+    if (bad.length) failed = true;
+    const afBig = !!af.big && /every expiry/.test(af.big.coverage);
+    console.log(`${af.card && af.rows.length && af.chips > 0 && !afBanned && afBig ? "PASS" : "FAIL"} flow read active flow at ${width}px: Structures card ${af.card}, ${af.rows.length} rows (${af.rows.map((r) => r.label.replace(/^\S+ /, "")).slice(0, 3).join(" | ")}), ${af.chips} chips; Big orders card ${af.big ? `${af.big.rows} rows, "${af.big.coverage}"` : "missing"}${afBanned ? `, banned "${afBanned[0]}"` : ""}`);
+    if (!(af.card && af.rows.length && af.chips > 0) || afBanned || !afBig) failed = true;
+    const cBad = [...w11Bad(copyWs), ...w11Bad(copyChart)];
+    const copyOk = copyWs.length > 200 && copyChart.length > 200 && /Structure/.test(copyWs) && /Structure: /.test(copyChart) && /inferred/.test(copyChart) && /Big order: /.test(copyWs) && /Scanned \d+ of \d+ tickers, every expiry/.test(copyWs) && cBad.length === 0;
+    console.log(`${copyOk ? "PASS" : "FAIL"} flow read copy for AI at ${width}px: board ${copyWs.length} characters, chart ${copyChart.length}; lines with a banned word ${JSON.stringify(cBad.slice(0, 3))}`);
+    if (!copyOk) failed = true;
+    if (width === 390) {
+      const okR = !!onScreen && onScreen.rows >= 5 && onScreen.cards;
+      console.log(`${okR ? "PASS" : "FAIL"} flow read options flow rows at 390px: ${onScreen ? `${onScreen.rows} rows on the screen (stacked cards ${onScreen.cards}), panel at ${onScreen.panelTop} px, ${onScreen.panelH} px tall` : "not measured"}`);
+      if (!okR) failed = true;
+    }
+    Object.assign(row, { cards: m.cards, chips: m.chips, chipBad: m.chipBad, greenRed: m.greenRed, times: m.times, structures: m.structures, activeFlow: af.rows, onScreen, copyBad: cBad });
+    writeFileSync(`${OUT}/42-flow-copy-${width}.txt`, `${copyWs}\n\n---- chart ----\n\n${copyChart}`);
+  } catch (e) { failed = true; row.error = String((e && e.message) || e).split("\n")[0]; console.log(`FAIL flow read workspace at ${width}px: ${row.error}`); }
+  if (ctx) await closeCtx(ctx);
+  w11Rows.push(row);
+}
+if (PARTS.has("W11")) {
+  // The per-read record on the sample server (Dec 14, 2026: "Save every chain read"): printed for the report, not gated.
+  const rs = await fetch(`${base}/api/flow/reads-stats`).then((r) => r.json()).catch((e) => ({ error: String(e && e.message || e) }));
+  console.log(`NOTE flow read per-read record on the sample server: ${JSON.stringify(rs)}`);
+  writeFileSync(`${OUT}/42-flow-read.json`, JSON.stringify({ rows: w11Rows, readsStats: rs }, null, 1));
+}
 // ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
 // The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by
 // client/src/lib/glassCardMarks.ts) where they used :has(.bc-glass-card, .bg-card, .bc-surface). Nothing may look
@@ -6772,6 +7041,7 @@ function xCompare(bs, hd) {
 async function xState(st, name, { open = false } = {}) {
   const pages = [st.head.p, ...(st.base ? [st.base.p] : [])];
   let res = null;
+  let prevDiff = null;
   for (let k = 0; k < GLASS_X.tries; k++) {
     // Everything that draws only once it has been on screen (charts, Workspace panels) is brought on screen on both
     // pages, and a section that appeared closed after the last pass is opened, before the pages are compared.
@@ -6789,6 +7059,10 @@ async function xState(st, name, { open = false } = {}) {
     res.ok = hd.badMarks.length === 0 && hd.badPlates.length === 0 && hd.badFades.length === 0 && glassOn && hd.marked === hd.holders;
     res.same = cmp.total === 0;
     if (res.ok && res.same) break;
+    // A structural difference (another element at the same place) seen twice in a row is the branch's own change, not a
+    // read still loading: measuring it twice more only spends time (the comparison is printed, not gated).
+    if (res.ok && cmp.structural && prevDiff === cmp.diffs[0]) break;
+    prevDiff = cmp.structural ? cmp.diffs[0] : null;
     await st.head.p.waitForTimeout(1500);
   }
   if (!res.ok || !res.same) {

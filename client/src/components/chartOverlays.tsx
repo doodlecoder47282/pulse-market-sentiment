@@ -97,7 +97,8 @@ export function useChartOverlays(symbol: string, candles: ReadonlyArray<{ t: num
 
   const details = (sym: string, rep: OverlayReport | null): string[] => {
     const out: string[] = [];
-    const labelOf = new Map<string, string>([...sel.shown.map((m) => [m.key, m.label.wide] as const), ...lines.map((l) => [l.key, l.label] as const)]);
+    // A marker named in Details carries its expiry with the year (the chart label's "Dec 14" is written out).
+    const labelOf = new Map<string, string>([...sel.shown.map((m) => [m.key, flowMarkerLine(m)] as const), ...lines.map((l) => [l.key, l.label] as const)]);
     if (sample) out.push("Sample data: the whale alerts and FINRA levels here are the sample edition's, made up around its own prices. Not real trades.");
     for (const k of OVERLAY_KEYS) out.push(p[k] ? states[k].text : `${OVERLAY_NAMES[k]}: switched off.`);
     if (p.flow) { out.push(FLOW_MARKER_HOW); for (const m of markers) out.push(`${sym} ${flowMarkerLine(m)}.`); }

@@ -707,6 +707,9 @@ async function schwabFetchMetaOnce(
   return serveStale(`Schwab retries exhausted (last HTTP ${lastStatus})`);
 }
 
+/** Schwab requests sent in the last minute (the Big orders scanner yields to the screens with it). */
+export function requestsLastMinute(): number { _trimReqLog(); return _reqLog.length; }
+
 /** Diagnostic snapshot for /api/schwab/diag. */
 export function getSchwabDiagnostics() {
   _trimReqLog();

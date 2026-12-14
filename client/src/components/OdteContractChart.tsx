@@ -36,6 +36,13 @@ import {
 import { TrendingUp, X, CandlestickChart, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { livePoll } from "@/lib/pollInterval";
+import "@/components/flow/flow.css";
+import { ContractChip } from "@/components/flow/FlowBits";
+import { strikeText } from "@shared/flowRead";
+
+/** At ask teal-400 and at bid violet-400 (flow/flow.css --bc-ask, --bc-bid, dark theme): recharts draws fills as SVG attributes. */
+const ASK_HEX = "#2dd4bf";
+const BID_HEX = "#a78bfa";
 import { fullDate } from "@shared/fullDate";
 interface ChartBar {
   ts: number;
@@ -201,6 +208,8 @@ export default function OdteContractChart({
         otherVol: b.betweenVol ?? Math.max(0, b.totalVol - b.buyVol - b.sellVol),
         // signed sell (plotted as a negative bar in volume pane — classic ToS)
         sellVolNeg: -b.sellVol,
+        // Open interest at the step's read (the stored record): a flat line through the day unless Schwab posts anew.
+        oi: (b as { oi?: number | null }).oi ?? null,
       }));
   }, [data]);
 
@@ -225,6 +234,7 @@ export default function OdteContractChart({
     return { first, last, high, low, change, changePct, totalBuy, totalSell, totalOther, dominance, sidedSteps };
   }, [rows]);
 
+  const hasOi = rows.some((r) => r.oi != null);
   // The terminal's call and put tokens (client/src/index.css): blue calls, amber puts.
   const badgeTone = meta.side === "call" ? "border-[rgb(var(--bc-call)/0.4)] text-[rgb(var(--bc-call))] bg-[rgb(var(--bc-call)/0.1)]"
                                           : "border-[rgb(var(--bc-put)/0.4)] text-[rgb(var(--bc-put))] bg-[rgb(var(--bc-put)/0.1)]";
@@ -236,12 +246,13 @@ export default function OdteContractChart({
           <CardTitle className="flex flex-wrap items-center gap-2 text-sm" data-word-budget={embedded ? "data" : undefined}>
             {!embedded && <CandlestickChart className="h-3.5 w-3.5 text-sky-400" />}
             {!embedded && <span className="text-foreground/80">Contract</span>}
-            <Badge variant="outline" className={`h-5 font-mono text-[11px] ${badgeTone}`}>
-              {meta.strike.toFixed(0)}{meta.side === "call" ? "C" : "P"}
-            </Badge>
-            <Badge variant="outline" className="h-5 font-mono text-[11px]" data-word-budget="data">
-              exp {meta.expiry ? fullDate(meta.expiry) : "—"}
-            </Badge>
+            {meta.expiry ? (
+              <span data-word-budget="data"><ContractChip type={meta.side === "call" ? "C" : "P"} strike={meta.strike} expiry={meta.expiry} spot={Number.isFinite(meta.spot) ? meta.spot : null} testId="contract-chart-chip" /></span>
+            ) : (
+              <Badge variant="outline" className={`h-5 font-mono text-[11px] ${badgeTone}`}>
+                {strikeText(meta.strike)}{meta.side === "call" ? "C" : "P"}
+              </Badge>
+            )}
             {meta.last != null && (
               <span className="font-mono text-sm font-bold tabular-nums">
                 ${meta.last.toFixed(2)}
@@ -339,7 +350,7 @@ export default function OdteContractChart({
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
             <TrendingUp className="h-5 w-5 opacity-60" />
-            {stored ? "No steps recorded for this contract yet" : <>Waiting for tick history on {meta.strike.toFixed(0)}{meta.side === "call" ? "C" : "P"}…</>}
+            {stored ? "No steps recorded for this contract yet" : <>Waiting for tick history on {strikeText(meta.strike)}{meta.side === "call" ? "C" : "P"}…</>}
           </div>
         ) : (
           <div className="space-y-2">
@@ -348,19 +359,19 @@ export default function OdteContractChart({
               <div className="grid grid-cols-2 gap-2 rounded-md border border-border/40 bg-muted/20 px-3 py-2 text-[11px] sm:grid-cols-4">
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground">High</div>
-                  <div className="font-mono text-[12px] font-semibold text-emerald-400 tabular-nums" data-word-budget="data">${stats.high.toFixed(2)}</div>
+                  <div className="font-mono text-[12px] font-semibold text-foreground tabular-nums" data-word-budget="data">${stats.high.toFixed(2)}</div>
                 </div>
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Low</div>
-                  <div className="font-mono text-[12px] font-semibold text-rose-400 tabular-nums" data-word-budget="data">${stats.low.toFixed(2)}</div>
+                  <div className="font-mono text-[12px] font-semibold text-foreground tabular-nums" data-word-budget="data">${stats.low.toFixed(2)}</div>
                 </div>
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground">At ask</div>
-                  <div className="font-mono text-[12px] font-semibold text-emerald-400 tabular-nums" data-word-budget="data">{stats.totalBuy.toLocaleString()}</div>
+                  <div className="font-mono text-[12px] font-semibold tabular-nums bc-ask-ink" data-word-budget="data">{stats.totalBuy.toLocaleString()}</div>
                 </div>
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground">At bid</div>
-                  <div className="font-mono text-[12px] font-semibold text-rose-400 tabular-nums" data-word-budget="data">{stats.totalSell.toLocaleString()}</div>
+                  <div className="font-mono text-[12px] font-semibold tabular-nums bc-bid-ink" data-word-budget="data">{stats.totalSell.toLocaleString()}</div>
                 </div>
               </div>
             )}
@@ -520,13 +531,17 @@ export default function OdteContractChart({
                       if (name === "buyVol") return [n, "at ask"];
                       if (name === "sellVolNeg") return [n, "at bid"];
                       if (name === "otherVol") return [n, "between"];
+                      if (name === "oi") return [n, "open interest"];
                       return [v, name];
                     }}
                   />
                   <ReferenceLine y={0} stroke="hsl(var(--border))" strokeWidth={1} />
-                  <Bar dataKey="buyVol" fill="#10b981" stackId="up" isAnimationActive={false} name="buyVol" maxBarSize={24} />
+                  {/* At ask teal and at bid violet (flow/flow.css --bc-ask, --bc-bid): the terminal's side pair, never green and red. */}
+                  <Bar dataKey="buyVol" fill={ASK_HEX} stackId="up" isAnimationActive={false} name="buyVol" maxBarSize={24} />
                   <Bar dataKey="otherVol" fill="hsl(var(--muted-foreground))" fillOpacity={0.4} stackId="up" isAnimationActive={false} name="otherVol" maxBarSize={24} />
-                  <Bar dataKey="sellVolNeg" fill="#ef4444" stackId="down" isAnimationActive={false} name="sellVolNeg" maxBarSize={24} />
+                  <Bar dataKey="sellVolNeg" fill={BID_HEX} stackId="down" isAnimationActive={false} name="sellVolNeg" maxBarSize={24} />
+                  {hasOi && <YAxis yAxisId="oi" orientation="right" hide domain={["auto", "auto"]} />}
+                  {hasOi && <Line yAxisId="oi" type="stepAfter" dataKey="oi" stroke="hsl(var(--foreground))" strokeOpacity={0.55} strokeDasharray="4 3" strokeWidth={1.25} dot={false} isAnimationActive={false} name="oi" connectNulls />}
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -534,9 +549,10 @@ export default function OdteContractChart({
             <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground px-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {!embedded && <LegendDot color="#38bdf8" label="close price" />}
-                <LegendDot color="#10b981" label="at ask" />
-                <LegendDot color="#ef4444" label="at bid" />
+                <LegendDot color={ASK_HEX} label="at ask" />
+                <LegendDot color={BID_HEX} label="at bid" />
                 <LegendDot color="hsl(var(--muted-foreground))" label="between" />
+                {hasOi && <LegendDot color="hsl(var(--foreground))" label="open interest (dashed)" />}
               </div>
               <button
                 type="button"

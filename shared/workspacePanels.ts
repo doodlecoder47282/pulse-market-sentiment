@@ -93,6 +93,10 @@ const MIN_PX: Record<string, number> = {
   "desk-protocols": 280, "desk-level-record": 140, "desk-setups": 280, "desk-odte-map": 360, "desk-chart-levels": 240,
   "desk-events": 280, "desk-regime-ahead": 240, "desk-edge": 300, "desk-sizer": 320,
   "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
+  // Structures: the title, the chips and one structure card (header, two legs, net, delta, open interest).
+  "flow-structures": 320,
+  // Big orders: the coverage line, the DTE filter and two rows.
+  "flow-big-orders": 340,
 };
 
 export const PANELS: readonly PanelMeta[] = [
@@ -194,6 +198,14 @@ export const PANELS: readonly PanelMeta[] = [
   P("flow-tide", "Flow Tide", "market", false, [3, 8], [6, 10], 11, 70, [], "Signals", "market-wide net call and put premium"),
   P("contract-chart", "Contract chart", "board", false, [4, 13], [6, 15], 15, 60, ["chart"], "Chart", "one contract at ask, at bid and between"),
   P("watchlist", "Watchlist", "fixed", false, [2, 6], [3, 9], 10, 40, ["chart"], "Chart", "symbols with last price and change"),
+  // Structures (shared/structures.ts): two-leg structures inferred from the stored chain reads and five-minute steps,
+  // the same reader as Active Flow. It reads the stored record and the posted open interest, never an option chain of
+  // its own (chain: false), so it does not count against the board's chain budget.
+  P("flow-structures", "Structures", "board", false, [4, 8], [6, 12], 16, 58, [], "Chart", "spreads, straddles and rolls, inferred, with a tier"),
+  // Big orders (shared/bigOrders.ts): unusual option activity on every expiry of every ticker the server's scanner
+  // reads, ranked by premium. A market panel (it lists every ticker; a ticker typed in is read now). The scanner reads
+  // the chains on its own request budget, so the panel reads no chain of its own (chain: false).
+  P("flow-big-orders", "Big orders", "market", false, [4, 8], [6, 12], 16, 64, [], "Signals", "large option orders on every expiry, every ticker scanned"),
 ];
 
 /**

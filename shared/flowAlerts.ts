@@ -20,6 +20,49 @@ export interface FlowAlert {
   side?: "C" | "P";
   message: string;
   severity: AlertSeverity;
+  /** Heavy strike: calls and puts on the strike across every expiry, and the two expiries with the most volume. */
+  split?: HeavySplit;
+}
+
+export interface HeavySplit { call: number; put: number; expiries: Array<{ expiry: string; volume: number }> }
+
+/** A heavy strike: at least this many contracts today on one strike, every expiry added. */
+export const HEAVY_STRIKE_MIN = 2000;
+export const HEAVY_STRIKE_HIGH = 5000;
+
+type ExpMap = Record<string, Record<string, Array<{ totalVolume?: number | null }>>>;
+
+/**
+ * Heavy strikes from one chain (Schwab's callExpDateMap / putExpDateMap): each strike's day volume with every expiry
+ * added, split into calls and puts, with the two expiries that carry the most. The strike is the chain's own key
+ * parsed as a number (552.5 stays 552.5). Pure.
+ */
+export function heavyStrikes(callMap: ExpMap, putMap: ExpMap, min: number = HEAVY_STRIKE_MIN): Array<{ strike: number; total: number; split: HeavySplit }> {
+  const by = new Map<number, { call: number; put: number; exp: Map<string, number> }>();
+  const add = (map: ExpMap, side: "call" | "put") => {
+    for (const expKey of Object.keys(map ?? {})) {
+      const expiry = expKey.split(":")[0];
+      for (const k of Object.keys(map[expKey] ?? {})) {
+        const strike = parseFloat(k);
+        if (!Number.isFinite(strike)) continue;
+        const vol = (map[expKey][k] ?? []).reduce((n, c) => n + (Number.isFinite(c?.totalVolume as number) ? Number(c.totalVolume) : 0), 0);
+        if (!(vol > 0)) continue;
+        const b = by.get(strike) ?? { call: 0, put: 0, exp: new Map<string, number>() };
+        b[side] += vol;
+        b.exp.set(expiry, (b.exp.get(expiry) ?? 0) + vol);
+        by.set(strike, b);
+      }
+    }
+  };
+  add(callMap, "call"); add(putMap, "put");
+  const out: Array<{ strike: number; total: number; split: HeavySplit }> = [];
+  for (const [strike, b] of by) {
+    const total = b.call + b.put;
+    if (total < min) continue;
+    const expiries = Array.from(b.exp.entries()).map(([expiry, volume]) => ({ expiry, volume })).sort((x, y) => y.volume - x.volume || (x.expiry < y.expiry ? -1 : 1)).slice(0, 2);
+    out.push({ strike, total, split: { call: b.call, put: b.put, expiries } });
+  }
+  return out.sort((a, b) => b.total - a.total);
 }
 
 export function alertKey(type: string, symbol: string, strike: number | undefined, side: string | undefined): string {
@@ -36,7 +79,7 @@ export function mergeAlerts(prev: FlowAlert[], incoming: FlowAlert[], cap = 30):
   for (const a of incoming) {
     const old = byId.get(a.id);
     if (!old) { fresh.push(a); continue; }
-    byId.set(a.id, { ...old, message: a.message, severity: a.severity, ts: rank[a.severity] > rank[old.severity] ? a.ts : old.ts });
+    byId.set(a.id, { ...old, message: a.message, severity: a.severity, split: a.split ?? old.split, ts: rank[a.severity] > rank[old.severity] ? a.ts : old.ts });
   }
   return [...fresh, ...prev.map((a) => byId.get(a.id) ?? a)].slice(0, cap);
 }

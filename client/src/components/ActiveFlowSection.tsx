@@ -1,10 +1,12 @@
 // Active Flow on the Chart tab, under the chart, for the ticker on the chart (owner, 2026-12-13: "for charts tab i
 // would like it to be more specific and defined visual like this, not exact but use this as a guide, make it batcave
 // style"). Four glass cards, each on the straight-alpha rule (at most 40 words on its face, tables counted as data):
-// the latest whale alerts, the whales still open, the inferred spreads still open, and the inferred dark pool levels.
+// the latest whale alerts, the whales still open, the inferred structures (shared/structures.ts), and the inferred dark
+// pool levels. Every contract is the one contract chip (flow/FlowBits.tsx); where a trade sat is teal (at ask) or violet
+// (at bid), never a call or put colour.
 // Every rule and sentence comes from shared/activeFlow.ts; the server assembles the reply (server/activeFlow.ts).
 // Calls are blue and puts amber (the insider markers' colours), closed rows grey; never red and green alone.
-// No buy, sell, take or will: "closed", "ask side" and "bid side" are the words.
+// No buy, sell, take, will, target or bias: "closed", "at ask" and "at bid" are the words.
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -14,12 +16,18 @@ import { readAtChip } from "@shared/signalsCompact";
 import { fullDate } from "@shared/fullDate";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import {
-  ageText, alertLine, compactNum, compactUsd, darkStateChip, detailLines, expiryParts, headerLine, leftCell, legText, markCell,
-  oiCell, pnlCell, price2, ruleLine, sideText, spreadKindText, spreadLabel, spreadLine, spreadOiText, spreadOnFace, spreadStateLine, strikeLabel,
+  ageText, alertLine, compactUsd, darkStateChip, detailLines, headerLine, leftCell, markCell,
+  oiCell, pnlCell, price2, ruleLine, sideText,
   darkStateText, weeklyChip, whaleLine, whaleStateLine, whalesCardChips, whenText, DARK_AI_TITLE, DARK_FACE_NOTE, DARK_LEVELS, DARK_WINDOW_DAYS,
   FACE_ROWS, LEGEND_FACE, WHALE_LEGEND_FACE,
-  type ActiveFlowResponse, type AlertRow, type OptType, type SpreadRow, type WhaleRow,
+  type ActiveFlowResponse, type AlertRow, type OptType, type WhaleRow,
 } from "@shared/activeFlow";
+import { structureLine, structuresStateLine, STRUCTURE_RULES } from "@shared/structures";
+import { largestKeys, repeatCounts, repeatTag } from "@shared/flowRead";
+import { etDate } from "@shared/exchangeCalendar";
+import { ContractChip, QuietTag, SideTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
+import { StructuresList } from "@/components/flow/StructuresList";
+import { BigOrdersBody, useBigOrders } from "@/components/flow/BigOrders";
 
 /** The Active Flow reply for a ticker; the chart's overlays read the same one (same key, one fetch). */
 export function useActiveFlow(symbol: string, opts: { enabled?: boolean } = {}) {
@@ -37,8 +45,6 @@ export function useActiveFlow(symbol: string, opts: { enabled?: boolean } = {}) 
 const CHIP = "inline-flex min-h-[24px] items-center rounded border px-1.5 py-0.5 text-[11px]";
 const QUIET = "border-border/50 text-muted-foreground";
 const WARN = "border-amber-500/40 text-amber-700 dark:text-amber-300";
-// The terminal's call and put tokens (client/src/index.css --bc-call, --bc-put): the same blue and amber as before.
-const typeInk = (t: OptType, closed = false) => (closed ? "text-muted-foreground" : t === "C" ? "text-[rgb(var(--bc-call))]" : "text-[rgb(var(--bc-put))]");
 const TH = "whitespace-nowrap px-2 py-1.5 text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground";
 const TD = "whitespace-nowrap px-2 py-1.5 align-middle";
 const STICKY = "sticky left-0 z-10 bg-card";
@@ -56,15 +62,15 @@ function Chip({ children, warn = false, testId }: { children: ReactNode; warn?: 
   return <span className={`${CHIP} ${warn ? WARN : QUIET}`} data-testid={testId}>{children}</span>;
 }
 
-/** Strike drawn large in Anton, coloured by call or put, grey when closed; the row menu (HMDI-4) before it. */
-function StrikeCell({ type, strike, closed = false, sub, menu }: { type: OptType; strike: number; closed?: boolean; sub?: string; menu?: ReactNode }) {
+/** The contract chip (strike in the call or put colour, the expiry and DTE muted), grey when closed; the row menu (HMDI-4) before it. */
+function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu, watched, tags }: { symbol: string; type: OptType; strike: number; expiry: string; closed?: boolean; sub?: string; menu?: ReactNode; watched: Set<string>; tags?: ReactNode }) {
   return (
     <td className={`${TD} ${STICKY}`} data-col="strike">
       <div className="flex items-center gap-2">
         {menu}
-        <div>
-          <div className={`bc-poster text-[1.3rem] leading-none ${typeInk(type, closed)}`} data-testid="flow-strike">{strikeLabel(type, strike)}</div>
-          {sub && <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>}
+        <div className={closed ? "opacity-60 grayscale" : ""}>
+          <ContractChip symbol={symbol} type={type} strike={strike} expiry={expiry} watched={watched} shortOnPhone />
+          {(sub || tags) && <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">{sub}{tags}</div>}
         </div>
       </div>
     </td>
@@ -80,16 +86,6 @@ function useIsolate(symbol: string) {
 type Isolate = ReturnType<typeof useIsolate>;
 const alertRow = (symbol: string, a: AlertRow, nowMs: number): FlowRow => ({ symbol, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, source: "Active flow · whale alert", read: alertLine(a, nowMs), readAt: `${whenText(nowMs)} (when the flow record was read)` });
 const whaleRow = (symbol: string, w: WhaleRow, nowMs: number): FlowRow => ({ symbol, occ: w.occ, type: w.type, strike: w.strike, expiry: w.expiry, source: "Active flow · whale still open", read: whaleLine(w), readAt: `${whenText(nowMs)} (when the flow record was read)` });
-function ExpiryCell({ iso, closed = false }: { iso: string; closed?: boolean }) {
-  const e = expiryParts(iso);
-  return (
-    <td className={TD} data-col="expiry">
-      <span className={`bc-poster text-[1.1rem] leading-none ${closed ? "text-muted-foreground" : "text-foreground"}`} data-testid="flow-expiry">{e.md}</span>
-      <span className="ml-1 text-[11px] text-muted-foreground">{e.y}</span>
-    </td>
-  );
-}
-
 /** A table that scrolls inside its own box, first column sticky; counted as data, not words. */
 function DataTable({ testId, heads, children }: { testId: string; heads: string[]; children: ReactNode }) {
   return (
@@ -104,35 +100,47 @@ function DataTable({ testId, heads, children }: { testId: string; heads: string[
   );
 }
 
-function AlertRows({ rows, nowMs, symbol, iso }: { rows: AlertRow[]; nowMs: number; symbol: string; iso: Isolate }) {
+function AlertRows({ rows, nowMs, symbol, iso, all }: { rows: AlertRow[]; nowMs: number; symbol: string; iso: Isolate; all: AlertRow[] }) {
+  const watched = useWatched();
+  // Size: the three largest by premium, and a contract hit more than once on its day.
+  const top = largestKeys(all, (a) => String(a.id), (a) => a.premium, 3);
+  const reps = repeatCounts(all, (a) => `${a.occ}|${etDate(a.detectedAt)}`);
+  const max = Math.max(0, ...all.map((a) => a.premium));
   return (
     <>
-      {rows.map((a) => (
-        <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state} data-occ={a.occ}>
-          <StrikeCell type={a.type} strike={a.strike} closed={a.oi.state === "closed"}
-            menu={<FlowRowMenu row={alertRow(symbol, a, nowMs)} isolated={iso.occ === a.occ} onIsolate={() => iso.toggle(a.occ)} />} />
-          <ExpiryCell iso={a.expiry} closed={a.oi.state === "closed"} />
-          <td className={TD}><span className={`inline-flex min-h-[24px] items-center rounded-full border px-2 ${NUM} text-[12px] ${a.type === "C" ? "border-blue-500/40 bg-blue-500/10" : "border-amber-500/40 bg-amber-500/10"}`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</span></td>
-          <td className={`${TD} ${NUM} text-[12px]`}>{sideText(a.side, a.sidePct)}</td>
-          <td className={`${TD} text-[12px] ${a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{oiCell(a.oi)}</td>
-          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(a.detectedAt)}</div><div className="text-[11px] text-muted-foreground">{ageText(a.detectedAt, nowMs)}</div></td>
-        </tr>
-      ))}
+      {rows.map((a) => {
+        const closed = a.oi.state === "closed";
+        const rep = repeatTag(reps.get(`${a.occ}|${etDate(a.detectedAt)}`));
+        return (
+          <tr key={`${a.id}`} className="border-t border-border/30" data-testid="flow-alert-row" data-type={a.type} data-oi={a.oi.state} data-occ={a.occ}>
+            <ContractCell symbol={symbol} type={a.type} strike={a.strike} expiry={a.expiry} closed={closed} watched={watched}
+              tags={<>{top.has(String(a.id)) && <QuietTag testId="flow-largest">largest</QuietTag>}{rep && <QuietTag testId="flow-repeat">{rep}</QuietTag>}</>}
+              menu={<FlowRowMenu row={alertRow(symbol, a, nowMs)} isolated={iso.occ === a.occ} onIsolate={() => iso.toggle(a.occ)} />} />
+            <td className={`${TD} text-right`}>
+              <div className={`${NUM} text-[13px] font-semibold`} data-testid="flow-premium-pill">{compactUsd(a.premium)}</div>
+              <SizeBar value={a.premium} max={max} type={a.type} className="mt-1 ml-auto w-16" />
+            </td>
+            <td className={TD}><SideTag side={a.side} label={sideText(a.side, a.sidePct)} /></td>
+            <td className={`${TD} text-[12px] ${a.oi.state === "pending" || a.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{oiCell(a.oi)}</td>
+            <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(a.detectedAt)}</div><div className="text-[11px] text-muted-foreground">{ageText(a.detectedAt, nowMs)}</div></td>
+          </tr>
+        );
+      })}
     </>
   );
 }
-const ALERT_HEADS = ["Strike", "Exp", "Prem", "Side", "OI", "Time"];
+const ALERT_HEADS = ["Contract", "Prem", "Side", "OI", "Time"];
 
 function WhaleRows({ rows, symbol, iso, nowMs }: { rows: WhaleRow[]; symbol: string; iso: Isolate; nowMs: number }) {
+  const watched = useWatched();
   return (
     <>
       {rows.map((w) => {
         const closed = w.status === "closed";
         return (
           <tr key={w.occ} className={`border-t border-border/30 ${closed ? "opacity-80" : ""}`} data-testid="flow-whale-row" data-status={w.status} data-proven={w.proven ? "1" : "0"} data-occ={w.occ}>
-            <StrikeCell type={w.type} strike={w.strike} closed={closed} sub={fullDate(w.day)}
+            <ContractCell symbol={symbol} type={w.type} strike={w.strike} expiry={w.expiry} closed={closed} sub={`flagged ${fullDate(w.day)}`} watched={watched}
               menu={<FlowRowMenu row={whaleRow(symbol, w, nowMs)} isolated={iso.occ === w.occ} onIsolate={() => iso.toggle(w.occ)} />} />
-            <ExpiryCell iso={w.expiry} closed={closed} />
             <td className={`${TD} ${NUM} ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : closed ? "text-muted-foreground" : ""}`} data-testid="flow-left">{leftCell(w.oi)}</td>
             <td className={`${TD} ${NUM} ${w.proven ? "" : "text-muted-foreground"}`} data-testid="flow-pnl">{pnlCell(w)}</td>
             <td className={`${TD} ${NUM}`}>{price2(w.entry)}</td>
@@ -144,29 +152,7 @@ function WhaleRows({ rows, symbol, iso, nowMs }: { rows: WhaleRow[]; symbol: str
     </>
   );
 }
-const WHALE_HEADS = ["Strike", "Exp", "%Left", "P&L", "Entry", "Mark", "Prem"];
-
-function SpreadRows({ rows }: { rows: SpreadRow[] }) {
-  return (
-    <>
-      {rows.map((s) => (
-        <tr key={`${s.lower.occ}|${s.upper.occ}|${s.tradeMs}`} className="border-t border-border/30 align-top" data-testid="flow-spread-row" data-kind={s.kind}>
-          <td className={`${TD} ${STICKY}`} data-col="strike">
-            <div className={`bc-poster text-[1.2rem] leading-none ${typeInk(s.type)}`} data-testid="flow-strike">{spreadLabel(s)}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground" data-testid="flow-spread-legs">{legText(s.lower, s.type)}</div>
-            <div className="text-[11px] text-muted-foreground">{legText(s.upper, s.type)}</div>
-          </td>
-          <ExpiryCell iso={s.expiry} />
-          <td className={`${TD} ${NUM}`}>{compactNum(s.size)}</td>
-          <td className={`${TD} ${NUM}`}>{s.net != null ? `${price2(Math.abs(s.net))} ${s.kind}` : "n/a"}</td>
-          <td className={`${TD} text-[12px] ${s.oiState === "pending" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>{spreadOiText(s)}</td>
-          <td className={TD}><div className={`${NUM} text-[12px]`}>{whenText(s.tradeMs)}</div><div className="text-[11px] text-muted-foreground">{spreadKindText(s)}</div></td>
-        </tr>
-      ))}
-    </>
-  );
-}
-const SPREAD_HEADS = ["Spread", "Exp", "Size", "Net", "OI", "Time"];
+const WHALE_HEADS = ["Contract", "%Left", "P&L", "Entry", "Mark", "Prem"];
 
 /** The reply the section draws: the server's, or "not read" from a failed request (never folded into "none"). */
 export function activeFlowView(symbol: string, data: ActiveFlowResponse | undefined, error: unknown, loading: boolean): ActiveFlowResponse | null {
@@ -179,7 +165,7 @@ export function activeFlowView(symbol: string, data: ActiveFlowResponse | undefi
   return {
     symbol, readAtMs: Date.now(), sessionOpen: false, windowDays: 7,
     whales: { state: "not_read", reason, detail, gate: null, alerts: [], rows: [], scanner: null },
-    spreads: { state: "not_read", reason, detail, rows: [], stepsRead: 0 },
+    structures: { symbol, state: "not_read", reason, detail, rows: [], readsRead: 0, stepsRead: 0, windowDays: 7, readAtMs: Date.now() },
     darkPool: { state: "not_read", reason, detail, levels: [], through: null, expected: null, daysUsed: 0, windowDays: DARK_WINDOW_DAYS, lastShare: null, weekly },
   };
 }
@@ -189,6 +175,8 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const r = activeFlowView(symbol, q.data, q.error, q.isLoading);
   // The row menus' "show only this contract", one per table.
   const isoAlerts = useIsolate(symbol), isoWhales = useIsolate(symbol);
+  // Big orders on every expiry for the chart ticker (shared/bigOrders.ts): the server's scan, not the whale rule.
+  const big = useBigOrders(symbol);
   if (!r) {
     return (
       <Card className="p-3" data-card="chart-flow-alerts" data-testid="active-flow" data-state="loading">
@@ -206,16 +194,16 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const alerts = isoAlerts.occ && allAlerts.some((a) => a.occ === isoAlerts.occ) ? allAlerts.filter((a) => a.occ === isoAlerts.occ) : allAlerts;
   const whales = isoWhales.occ && allWhales.some((w) => w.occ === isoWhales.occ) ? allWhales.filter((w) => w.occ === isoWhales.occ) : allWhales;
   const isoAlertRow = alerts !== allAlerts ? alerts[0] : null, isoWhaleRow = whales !== allWhales ? whales[0] : null;
-  // Spreads still open: both legs' open interest rose, or the next session has not posted yet. The rest are in Details.
-  const spreads = r.spreads.rows.filter(spreadOnFace);
+  // Structures on the face: clear sides, open interest that rose or is not posted yet (a roll once it confirms). The rest are in Details.
+  const structs = r.structures.rows.filter((x) => x.face);
   const fullAt = `${whenText(r.readAtMs)} (when the flow record was read)`;
   const wChips = whalesCardChips(r);
-  const spreadText = spreadStateLine(r);
+  const structText = structuresStateLine(r.structures);
   const d = r.darkPool;
   const sampleChip = r.sample ? <Chip testId="flow-sample-chip">sample</Chip> : null;
   const darkRead = d.state === "ok" || d.state === "lagged";
   return (
-    <div className="space-y-3" data-section="chart-active-flow" data-testid="active-flow" data-whales={r.whales.state} data-spreads={r.spreads.state} data-dark={d.state}>
+    <div className="space-y-3" data-section="chart-active-flow" data-testid="active-flow" data-whales={r.whales.state} data-structures={r.structures.state} data-dark={d.state}>
       {/* Header and the latest alerts */}
       <Card className="space-y-2 p-3" data-card="chart-flow-alerts" data-testid="flow-alerts-card" data-state={r.whales.state}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -238,7 +226,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           <>
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Latest alerts</div>
             <IsolatedNote row={isoAlertRow ? { ...isoAlertRow, symbol: r.symbol } : null} onClear={isoAlerts.clear} testId="flow-alerts-isolated" />
-            <DataTable testId="flow-alerts-table" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} /></DataTable>
+            <DataTable testId="flow-alerts-table" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(0, FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
           </>
         )}
         <CardDetails
@@ -255,7 +243,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
           aiExtra={allAlerts.map((a) => `Alert: ${alertLine(a, nowMs)}`)}
         >
           {alerts.length > FACE_ROWS && (
-            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} /></DataTable>
+            <DataTable testId="flow-alerts-more" heads={ALERT_HEADS}><AlertRows rows={alerts.slice(FACE_ROWS)} nowMs={nowMs} symbol={r.symbol} iso={isoAlerts} all={allAlerts} /></DataTable>
           )}
         </CardDetails>
       </Card>
@@ -300,36 +288,49 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
         </CardDetails>
       </Card>
 
+      {/* Big orders on every expiry (UOA), ranked by premium, with spreads across expiries */}
+      <Card className="min-w-0 space-y-2 p-3" data-card="chart-flow-big-orders" data-testid="flow-big-orders-card" data-state={big.data?.state ?? "loading"}>
+        <Title testId="flow-big-orders-title">Big orders</Title>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip testId="flow-big-orders-every-expiry">every expiry</Chip>
+          {big.data?.sample && <Chip testId="flow-big-orders-sample">sample</Chip>}
+        </div>
+        {big.data ? (
+          <BigOrdersBody data={big.data} cardId="chart-flow-big-orders" face={5} title={`Active flow · big orders · ${symbol}`} showSymbol={false} />
+        ) : (
+          <p className="text-[13px] text-muted-foreground" data-testid="flow-big-orders-state">{big.isLoading ? "Reading the big orders." : "Big orders not read."}</p>
+        )}
+      </Card>
+
       <div className="grid gap-3 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {/* Inferred spreads */}
-        <Card className="min-w-0 space-y-2 p-3" data-card="chart-flow-spreads" data-testid="flow-spreads-card" data-state={r.spreads.state}>
-          <Title testId="flow-spreads-title">Spreads still open</Title>
+        {/* Inferred structures (shared/structures.ts): replaces "Spreads still open" */}
+        <Card className="min-w-0 space-y-2 p-3" data-card="chart-flow-structures" data-testid="flow-structures-card" data-state={r.structures.state}>
+          <Title testId="flow-structures-title">Structures</Title>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Chip testId="flow-inferred-chip">inferred spread</Chip>
+            <Chip testId="flow-inferred-chip">inferred</Chip>
             {sampleChip}
-            {r.spreads.state === "not_read" && <Chip warn testId="flow-spreads-state">not read</Chip>}
+            {r.structures.state === "not_read" && <Chip warn testId="flow-structures-state">not read</Chip>}
           </div>
-          {spreadText ? (
-            <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-spreads-state-text">{spreadText}</p>
+          {structText ? (
+            <p className="text-[13px] leading-snug text-foreground/90" data-testid="flow-structures-state-text">{structText}</p>
           ) : (
-            <DataTable testId="flow-spreads-table" heads={SPREAD_HEADS}><SpreadRows rows={spreads.slice(0, FACE_ROWS)} /></DataTable>
+            <StructuresList rows={structs.slice(0, FACE_ROWS)} testId="flow-structures-list" />
           )}
           <CardDetails
-            id="chart-flow-spreads"
+            id="chart-flow-structures"
             className="[&>button]:min-h-[44px]"
-            lines={lines.spreads}
+            lines={lines.structures}
             ai={{
-              title: `Active flow · inferred spreads still open · ${r.symbol}`, order: 42,
-              read: spreadText ?? `${spreads.length} inferred spread${spreads.length === 1 ? "" : "s"} still open`,
+              title: `Active flow · inferred structures · ${r.symbol}`, order: 42,
+              read: structText ?? `${structs.length} inferred structure${structs.length === 1 ? "" : "s"} on the face`,
               readAt: fullAt,
-              states: [r.sample ? "sample data" : null, "inferred, not confirmed orders", r.spreads.state !== "ok" ? r.spreads.state.replace("_", " ") : null].filter((x): x is string => !!x),
-              rules: ["SPREAD_MIN_CONTRACTS", "SPREAD_SIZE_TOLERANCE", "SPREAD_TIME_TOL_MS", "SPREAD_MAX_WIDTH_PCT"].map(ruleLine).filter((x): x is string => !!x),
+              states: [r.sample ? "sample data" : null, "inferred, not confirmed orders", r.structures.state !== "ok" ? r.structures.state.replace("_", " ") : null].filter((x): x is string => !!x),
+              rules: STRUCTURE_RULES.map((x) => `${x.name} (${x.value}): ${x.text}`),
             }}
-            aiExtra={r.spreads.rows.map((s) => `Spread${spreadOnFace(s) ? "" : " (not open)"}: ${spreadLine(s)}`)}
+            aiExtra={r.structures.rows.map((x) => `Structure${x.face ? "" : " (Details only)"}: ${structureLine(x)}`)}
           >
-            {spreads.length > FACE_ROWS && (
-              <DataTable testId="flow-spreads-more" heads={SPREAD_HEADS}><SpreadRows rows={spreads.slice(FACE_ROWS)} /></DataTable>
-            )}
+            {structs.length > FACE_ROWS && <StructuresList rows={structs.slice(FACE_ROWS)} testId="flow-structures-more" />}
+            {r.structures.rows.some((x) => !x.face) && <StructuresList rows={r.structures.rows.filter((x) => !x.face)} testId="flow-structures-off" />}
           </CardDetails>
         </Card>
 

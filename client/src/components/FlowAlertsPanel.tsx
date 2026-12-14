@@ -45,7 +45,9 @@ interface OptionContract {
 
 // ─── Alert computation ────────────────────────────────────────────────────────
 // Pure helpers (deterministic ids, merge-on-poll) live in shared/flowAlerts.ts so they are unit-tested.
-import { alertKey, mergeAlerts, afterDismissal } from "@shared/flowAlerts";
+import { alertKey, mergeAlerts, afterDismissal, heavyStrikes, HEAVY_STRIKE_HIGH } from "@shared/flowAlerts";
+import { strikeText } from "@shared/flowRead";
+import { fullDate } from "@shared/fullDate";
 import { etTime } from "@shared/etTime";
 import ContractBuildList from "@/components/ContractBuildList";
 
@@ -89,37 +91,32 @@ function computeAlerts(
   //    saved dismissals) — cumulative day volume on one strike >= 2000 contracts,
   //    every expiry added. The chain snapshot has no trade sizes, so this is many
   //    trades summed, never one print: the screen never calls it a block (HMDI-4).
-  const allStrikes = new Set([...Object.keys(callStats.strikeVol), ...Object.keys(putStats.strikeVol)]);
-  for (const strikeStr of Array.from(allStrikes)) {
-    const callVol = callStats.strikeVol[strikeStr] ?? 0;
-    const putVol = putStats.strikeVol[strikeStr] ?? 0;
-    const totalVol = callVol + putVol;
-    if (totalVol >= 2000) {
-      const dominant: "C" | "P" = callVol >= putVol ? "C" : "P";
-      alerts.push({
-        id: alertKey("BLOCK", symbol, parseFloat(strikeStr), dominant),
-        ts: now,
-        type: "BLOCK",
-        symbol,
-        strike: parseFloat(strikeStr),
-        side: dominant,
-        message: `Heavy cumulative volume at ${strikeStr} — ${totalVol.toLocaleString()} contracts today (${callVol.toLocaleString()}C / ${putVol.toLocaleString()}P), every trade and expiry added, not one print`,
-        severity: totalVol >= 5000 ? "high" : "med",
-      });
-    }
+  for (const h of heavyStrikes(callMap as any, putMap as any)) {
+    const dominant: "C" | "P" = h.split.call >= h.split.put ? "C" : "P";
+    alerts.push({
+      id: alertKey("BLOCK", symbol, h.strike, dominant),
+      ts: now,
+      type: "BLOCK",
+      symbol,
+      strike: h.strike,
+      side: dominant,
+      message: `${h.total.toLocaleString("en-US")} contracts today on the ${strikeText(h.strike)} strike, every expiry and trade added (not one print): ${h.split.call.toLocaleString("en-US")} calls, ${h.split.put.toLocaleString("en-US")} puts`,
+      severity: h.total >= HEAVY_STRIKE_HIGH ? "high" : "med",
+      split: h.split,
+    });
   }
 
   // 3. P/C SKEW SHIFT — ratio moved > 0.2 since last poll
   if (prevPcr !== null && currentPcr !== null) {
     const shift = Math.abs(currentPcr - prevPcr);
     if (shift > 0.2) {
-      const direction = currentPcr > prevPcr ? "increasing (bearish shift)" : "decreasing (bullish shift)";
+      const direction = currentPcr > prevPcr ? "up: more put volume against call volume" : "down: less put volume against call volume";
       alerts.push({
         id: alertKey("PC_SHIFT", symbol, undefined, undefined),
         ts: now,
         type: "PC_SHIFT",
         symbol,
-        message: `P/C ratio shifted ${shift.toFixed(2)} — now ${currentPcr.toFixed(2)}, ${direction}`,
+        message: `Put/call volume ratio moved ${shift.toFixed(2)} since the last poll, now ${currentPcr.toFixed(2)}: ${direction}`,
         severity: shift > 0.4 ? "high" : "med",
       });
     }
@@ -136,7 +133,7 @@ function computeAlerts(
         symbol,
         strike: parseFloat(strikeStr),
         side: "C",
-        message: `Call open interest wall at ${strikeStr} — ${oi.toLocaleString()} contracts (OI is the prior close; it does not change intraday)`,
+        message: `Call open interest of ${oi.toLocaleString("en-US")} contracts at ${strikeText(parseFloat(strikeStr))}, every expiry added (the prior close's figure; it does not change during the day)`,
         severity: oi >= 50000 ? "high" : oi >= 25000 ? "med" : "low",
       });
     }
@@ -150,7 +147,7 @@ function computeAlerts(
         symbol,
         strike: parseFloat(strikeStr),
         side: "P",
-        message: `Put open interest wall at ${strikeStr} — ${oi.toLocaleString()} contracts (OI is the prior close; it does not change intraday)`,
+        message: `Put open interest of ${oi.toLocaleString("en-US")} contracts at ${strikeText(parseFloat(strikeStr))}, every expiry added (the prior close's figure; it does not change during the day)`,
         severity: oi >= 50000 ? "high" : oi >= 25000 ? "med" : "low",
       });
     }
@@ -171,19 +168,40 @@ function computeAlerts(
 
 // ─── Alert row component ──────────────────────────────────────────────────────
 
-const SEVERITY_CLASSES: Record<AlertSeverity, { dot: string; border: string; bg: string; text: string }> = {
-  low: { dot: "bg-amber-400", border: "border-amber-500/30", bg: "bg-amber-500/5", text: "text-amber-300" },
-  med: { dot: "bg-orange-400", border: "border-orange-500/30", bg: "bg-orange-500/5", text: "text-orange-300" },
-  high: { dot: "bg-red-500", border: "border-red-500/40", bg: "bg-red-500/8", text: "text-red-300" },
+// Severity is weight and an icon, never a call or put colour (amber reads as a put): high is bold with a warning mark,
+// medium semibold, low regular. The row itself is neutral glass.
+const SEVERITY_CLASSES: Record<AlertSeverity, { label: string; text: string; word: string }> = {
+  low: { label: "font-medium", text: "text-muted-foreground", word: "low" },
+  med: { label: "font-semibold", text: "text-foreground/90", word: "medium" },
+  high: { label: "font-bold", text: "text-foreground", word: "high" },
 };
 
 const TYPE_LABELS: Record<FlowAlertType, string> = {
-  UNUSUAL_VOL: "UNUSUAL VOL",
-  BLOCK: "HEAVY STRIKE",
-  MAGNET: "STRIKE MAGNET",
-  PC_SHIFT: "P/C SHIFT",
-  WALL: "WALL BUILD",
+  UNUSUAL_VOL: "Unusual volume",
+  BLOCK: "Heavy strike, all expiries",
+  MAGNET: "Strike magnet",
+  PC_SHIFT: "Put/call shift",
+  WALL: "Open interest wall",
 };
+
+/** Calls against puts on a heavy strike (blue and amber), and the two expiries that carry the most. */
+function HeavySplitBar({ split }: { split: NonNullable<FlowAlert["split"]> }) {
+  const total = split.call + split.put;
+  const callPct = total > 0 ? (split.call / total) * 100 : 0;
+  return (
+    <div className="space-y-1" data-testid="flow-alert-split">
+      <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-foreground/10" aria-label={`${Math.round(callPct)}% calls, ${Math.round(100 - callPct)}% puts`}>
+        <span className="h-full bg-[rgb(var(--bc-call)/0.75)]" style={{ width: `${callPct.toFixed(1)}%` }} />
+        <span className="h-full bg-[rgb(var(--bc-put)/0.75)]" style={{ width: `${(100 - callPct).toFixed(1)}%` }} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-muted-foreground">
+        <span className="text-[rgb(var(--bc-call))]">calls {split.call.toLocaleString("en-US")}</span>
+        <span className="text-[rgb(var(--bc-put))]">puts {split.put.toLocaleString("en-US")}</span>
+        {split.expiries.length > 0 && <span data-testid="flow-alert-expiries">top: {split.expiries.map((e) => `${fullDate(e.expiry)} ${e.volume.toLocaleString("en-US")}`).join(" · ")}</span>}
+      </div>
+    </div>
+  );
+}
 
 function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismiss: (id: string) => void; trackedIds: Set<string> }) {
   const s = SEVERITY_CLASSES[alert.severity];
@@ -200,27 +218,28 @@ function AlertRow({ alert, onDismiss, trackedIds }: { alert: FlowAlert; onDismis
 
   return (
     <div
-      className={`flex items-start gap-2 rounded-md border ${s.border} ${s.bg} px-3 py-2`}
+      className="flex items-start gap-2 rounded-lg border border-border/40 bg-card/40 px-3 py-2"
       data-testid={`flow-alert-${alert.id}`}
+      data-severity={alert.severity}
     >
-      {/* Severity dot */}
-      <div className={`mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full ${s.dot}`} aria-hidden />
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="min-w-0 flex-1 space-y-1">
         {/* Header row */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={`font-mono text-[11px] font-semibold uppercase tracking-wider ${s.text}`}>
+          {alert.severity === "high" && <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-foreground" aria-label="high severity" />}
+          <span className={`text-[12px] ${s.label} ${s.text}`} data-testid="flow-alert-type">
             {TYPE_LABELS[alert.type]}
           </span>
-          <span className="font-mono text-[11px] text-muted-foreground">{alert.symbol}</span>
-          {alert.strike && (
-            <span className="font-mono text-[11px] text-muted-foreground">
-              ${alert.strike.toFixed(0)}{alert.side && ` ${alert.side}`}
+          <span className="font-mono text-[12px] text-muted-foreground">{alert.symbol}</span>
+          {alert.strike != null && (
+            <span className={`font-mono text-[12px] tabular-nums font-semibold ${alert.type === "WALL" ? (alert.side === "C" ? "text-[rgb(var(--bc-call))]" : "text-[rgb(var(--bc-put))]") : "text-foreground"}`} data-testid="flow-alert-strike">
+              {strikeText(alert.strike)}{alert.type === "WALL" && alert.side ? alert.side : ""}
             </span>
           )}
-          <span className="font-mono text-[11px] text-muted-foreground ml-auto">{time} ET</span>
+          <span className="font-mono text-[11px] text-muted-foreground ml-auto">{time} ET · {s.word}</span>
         </div>
+        {alert.split ? <HeavySplitBar split={alert.split} /> : null}
         {/* Message */}
-        <div className="text-[11px] leading-snug text-muted-foreground">{alert.message}</div>
+        <div className="text-[12px] leading-snug text-muted-foreground">{alert.message}</div>
       </div>
       {/* Track + Dismiss */}
       <div className="flex flex-shrink-0 items-center gap-1">
@@ -372,7 +391,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <div className="rounded-lg border border-amber-500/20 bg-amber-500/5">
+      <div className="rounded-lg border border-border/50 bg-card/30">
         {/* Header */}
         <div className="batcave-flow-alerts-header flex items-center gap-2 px-4 py-3"
           data-testid="flow-alerts-header">
@@ -383,18 +402,18 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
               aria-label={`${isOpen ? "Collapse" : "Expand"} flow alerts; ${totalCount} alerts, ${highCount} high severity; ${!isConnected ? "offline" : chainLabel === "closed" ? "market closed, last-session chain" : chainLabel === "stale" ? "Schwab chain stale" : "Schwab live"}`}
             >
               <span className="batcave-flow-alerts-summary flex items-center gap-2">
-                <Bell aria-hidden="true" className={`h-3.5 w-3.5 ${totalCount > 0 ? "text-amber-400" : "text-muted-foreground"}`} />
-                <span className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                <Bell aria-hidden="true" className={`h-3.5 w-3.5 ${totalCount > 0 ? "text-foreground" : "text-muted-foreground"}`} />
+                <span className="text-xs font-semibold uppercase tracking-wider text-foreground">
                   Flow Alerts
                 </span>
                 {totalCount > 0 && (
                   <span className="batcave-flow-alerts-counts flex items-center gap-1">
                     {/* Pills grow with their text (the 9 px label is drawn at 13 px from 1024 px) and never wrap: "10 HIGH" broke over its pill in a narrower panel. */}
-                    <span className="flex min-h-[16px] min-w-[1rem] items-center justify-center whitespace-nowrap rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold leading-none text-black">
+                    <span className="flex min-h-[16px] min-w-[1rem] items-center justify-center whitespace-nowrap rounded-full bg-foreground/15 px-1 font-mono text-[9px] font-bold leading-none text-foreground">
                       {totalCount}
                     </span>
                     {highCount > 0 && (
-                      <span className="flex min-h-[16px] min-w-[1rem] items-center justify-center whitespace-nowrap rounded-full bg-red-500 px-1 font-mono text-[9px] font-bold leading-none text-white">
+                      <span className="flex min-h-[16px] min-w-[1rem] items-center justify-center whitespace-nowrap rounded-full border border-foreground/40 px-1 font-mono text-[9px] font-bold leading-none text-foreground">
                         {highCount} HIGH
                       </span>
                     )}
@@ -438,7 +457,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
         </div>
 
         <CollapsibleContent>
-          <div className="border-t border-amber-500/10 px-4 pb-4 pt-3 space-y-2">
+          <div className="border-t border-border/30 px-4 pb-4 pt-3 space-y-2">
             <PlainRead read={readFlowAlerts({ total: totalCount, high: highCount, connected: statusData == null ? null : isConnected, chainRead: chainLabel != null, lastSession: chainLabel === "closed", stale: chainLabel === "stale" })} testId="flow-alerts-plain" />
             {!isConnected ? (
               /* Disconnected state */
@@ -495,7 +514,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
             {isConnected && <ContractBuildList symbol={symbol} enabled={isOpen} />}
             {isConnected && (
               <div className="text-[10px] leading-snug text-muted-foreground/80" data-testid="flow-alerts-thresholds">
-                fixed thresholds (hand-set, not fit to outcomes): heavy strike = 2,000+ contracts on one strike; P/C shift = ratio moved more than 0.2 since the last poll; wall = 10,000+ OI on one strike.
+                fixed thresholds (hand-set, not fit to outcomes): heavy strike = 2,000+ contracts on one strike with every expiry added (5,000+ is high); put/call shift = ratio moved more than 0.2 since the last poll; wall = 10,000+ open interest on one strike. Severity is shown by weight and a warning mark on high.
               </div>
             )}
           </div>

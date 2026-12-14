@@ -18,7 +18,7 @@ import { etDate, isRegularSessionOpen } from "./exchangeCalendar";
 import { etTime } from "../shared/etTime";
 import { tickerSpelling } from "../shared/tickerFlow";
 import {
-  contractBars, partsFromRows, rollupFromAggs, sessionsHeld, RANGE_SESSIONS, TIDE_MAX_DTE, withinDte,
+  askShareOf, contractBars, partsFromRows, rollupFromAggs, sessionsHeld, RANGE_SESSIONS, TIDE_MAX_DTE, withinDte,
   type CoveragePart, type NetPremiumResponse, type PremiumAgg, type PremiumFreshness, type PremiumRange, type PremiumRow, type PremiumState, type StoredChartResponse, type StoredContract, type StoredContractsResponse,
 } from "../shared/netPremium";
 import { lastRecordedReadMs } from "./contractVolume";
@@ -109,7 +109,30 @@ function build(kind: "ticker" | "tide", symbol: string | null, symbols: readonly
   const inLatest = latestDay ? present.get(latestDay) ?? new Set<string>() : new Set<string>();
   const missing = kind === "tide" ? symbols.filter((s) => !inLatest.has(s)) : [];
   const state: PremiumState = rollup.steps > 0 ? "ok" : "none";
-  return { ...base, state, freshness: freshnessOf(latestDay, lastReadMs, nowMs), sample, lastReadMs, lastReadKind, rollup, missing,
+  // Flow Tide: each ticker's own net call and net put over the same sessions, so the card shows which names drive the
+  // tide. The per-symbol parts come from the same cached reader (a finished session is read once).
+  let bySymbol: NetPremiumResponse["bySymbol"];
+  if (kind === "tide") {
+    bySymbol = [];
+    for (const s of symbols) {
+      try {
+        let part: ReturnType<typeof rollupFromAggs> | null = null;
+        if (sample) {
+          let rows = sampleRows(s, nowMs, RANGE_SESSIONS[range]);
+          if (maxDte != null) rows = withinDte(rows, maxDte);
+          const h = sessionsHeld(rows).filter((d) => held.includes(d));
+          if (h.length) part = rollupFromAggs(h, partsFromRows(rows), range);
+        } else {
+          const one = reader.read([s], RANGE_SESSIONS[range], maxDte, nowMs);
+          const h = one.held.filter((d) => held.includes(d));
+          if (h.length) part = rollupFromAggs(h, one.byDay, range);
+        }
+        if (part) bySymbol.push({ symbol: s, netCall: part.netCall, netPut: part.netPut, total: part.total });
+      } catch { /* that ticker is left out of the bars; the tide's own sums are unaffected */ }
+    }
+    bySymbol.sort((a, b) => Math.abs(b.netCall - b.netPut) - Math.abs(a.netCall - a.netPut));
+  }
+  return { ...base, state, freshness: freshnessOf(latestDay, lastReadMs, nowMs), sample, lastReadMs, lastReadKind, rollup, missing, bySymbol,
     reason: state === "none" ? "contracts were recorded, but no volume was added after their first read" : null };
 }
 
@@ -143,11 +166,15 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
     const rows = sampleRows(symbol, nowMs, 1);
     const day = rows[0]?.day ?? null;
     const by = new Map<string, StoredContract>();
+    const rowsBy = new Map<string, typeof rows>();
     for (const r of rows) {
-      const c = by.get(r.occ) ?? { occ: r.occ, expiry: r.expiry, strike: r.strike, side: r.side, volume: 0, baseline: 0, premium: 0, lastStepMs: 0 };
+      const c = by.get(r.occ) ?? { occ: r.occ, expiry: r.expiry, strike: r.strike, side: r.side, volume: 0, baseline: 0, premium: 0, lastStepMs: 0, oi: null };
       c.volume += r.vol; c.baseline += r.baseline; c.premium += r.prem; c.lastStepMs = Math.max(c.lastStepMs, r.step);
+      if (r.oi != null) c.oi = r.oi;
       by.set(r.occ, c);
+      const a = rowsBy.get(r.occ) ?? []; a.push(r); rowsBy.set(r.occ, a);
     }
+    for (const c of by.values()) Object.assign(c, askShareOf(rowsBy.get(c.occ) ?? []));
     const list = [...by.values()].sort((a, b) => b.premium - a.premium || a.occ.localeCompare(b.occ));
     return pick(day, list, list.length, true);
   }
@@ -157,6 +184,16 @@ export function storedContracts(symbol: string, nowMs = Date.now(), limit = 40):
     `SELECT occ, expiry, strike, side, SUM(vol) AS volume, SUM(baseline) AS baseline, SUM(prem) AS premium, MAX(step) AS lastStepMs
      FROM contract_vol_5m WHERE day = ? AND symbol = ? GROUP BY occ ORDER BY premium DESC, occ LIMIT ?`,
   ).all(day, symbol, limit) as StoredContract[];
+  // For the picker: each listed contract's open interest at its last read that carried one, and its at-ask share.
+  try {
+    const q = sqlite.prepare(`SELECT vol, last, bid, ask, oi FROM contract_vol_5m WHERE day = ? AND occ = ? ORDER BY step`);
+    for (const c of list) {
+      const rs = q.all(day, c.occ) as Array<{ vol: number; last: number | null; bid: number | null; ask: number | null; oi: number | null }>;
+      let oi: number | null = null;
+      for (const r of rs) if (r.oi != null) oi = r.oi;
+      Object.assign(c, { oi }, askShareOf(rs));
+    }
+  } catch { /* the picker shows "n/a" for these */ }
   const total = (sqlite.prepare(`SELECT COUNT(DISTINCT occ) AS n FROM contract_vol_5m WHERE day = ? AND symbol = ?`).get(day, symbol) as { n: number }).n;
   return pick(day, list, total, false);
 }
