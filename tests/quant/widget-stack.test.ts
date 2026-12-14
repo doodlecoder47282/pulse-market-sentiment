@@ -391,8 +391,10 @@ test("Customize on and off keeps a bare stack's cards mounted: one place under o
   const ws = readFileSync(new URL("../../client/src/components/WidgetStack.tsx", import.meta.url), "utf8");
   const bare = ws.slice(ws.indexOf("    if (bare) {"), ws.indexOf("    return (\n      <div\n        key={id}"));
   // No branch on editing picks a different element for the card: the marker and the panel, in that order, always.
-  assert.match(bare, /return <Fragment key=\{id\}>\{marker\}\{collapsed \? null : panel\}<\/Fragment>;/);
-  assert.match(bare, /return <div key=\{id\} className=\{`grid min-w-0 grid-cols-\[minmax\(0,1fr\)\]\$\{editing \? " content-start gap-2" : ""\}`\}>\{marker\}\{collapsed \? null : panel\}<\/div>;/);
+  // Then a hidden end mark (Copy image: where the card's own elements end; display none, the same in every mode).
+  assert.match(bare, /return <Fragment key=\{id\}>\{marker\}\{collapsed \? null : panel\}\{end\}<\/Fragment>;/);
+  assert.match(bare, /return <div key=\{id\} className=\{`grid min-w-0 grid-cols-\[minmax\(0,1fr\)\]\$\{editing \? " content-start gap-2" : ""\}`\}>\{marker\}\{collapsed \? null : panel\}\{end\}<\/div>;/);
+  assert.match(bare, /const end = collapsed \? null : <span hidden data-widget-end=\{id\} \/>;/);
   assert.doesNotMatch(bare, /bare && !editing/, "the mode no longer changes the card's element");
   assert.match(bare, /<div data-widget=\{id\} data-collapsed=\{collapsed \? "1" : "0"\} hidden=\{!controls && !header\}/);
   // A stack that is not bare keeps its one wrapper, the controls before the panel (the panel's place never moves).
