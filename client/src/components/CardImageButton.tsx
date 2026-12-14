@@ -150,8 +150,11 @@ export function innerCardTitle(el: HTMLElement): string {
   const h = el.querySelector("h1, h2, h3, h4, .bc-poster, [data-card-title]");
   const t = (h?.textContent ?? "").replace(/\s+/g, " ").trim();
   if (t && t.length <= 60) return t;
-  const id = el.getAttribute("data-card") ?? "card";
-  return id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  const id = el.getAttribute("data-card");
+  if (id) return id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  // A card with no heading and no id: its first line of text.
+  const first = (el.innerText || "").split("\n").map((x) => x.trim()).find((x) => x.length >= 3) ?? "Card";
+  return first.length > 48 ? `${first.slice(0, 47)}…` : first;
 }
 
 /** The cards inside a stack card that carry their own id (data-card), worth a picture of their own. */
@@ -168,7 +171,7 @@ export function innerCards(nodes: HTMLElement[]): HTMLElement[] {
 }
 
 /** What counts as a card when a tab is read for its cards: a named card, or a glass or card box. */
-const CARD_LIKE = "[data-card], .bc-glass-card, .bg-card, .bc-surface";
+const CARD_LIKE = "[data-card], .bc-glass-card, .bc-surface, [class*='bg-card'], .cm-card, [class*='take5-card'], [class*='crypto-card']";
 
 /**
  * The cards drawn in `root` (a tab's panel), top to bottom: each named card (data-card) or card box, the outermost
@@ -190,6 +193,12 @@ export function discoverCards(root: HTMLElement | null, skip?: (el: HTMLElement)
     if (kept.some((k) => k.contains(el))) continue;
     if (el.getBoundingClientRect().height > tall && all.some((o) => o !== el && el.contains(o))) continue;
     kept.push(el);
+  }
+  // A tab drawn in its own style with no card box (Take Five): its sections, the panel's drawn children.
+  if (!kept.length) {
+    let box: HTMLElement = root;
+    while (box.children.length === 1 && box.firstElementChild instanceof HTMLElement) box = box.firstElementChild;
+    for (const el of Array.from(box.children) as HTMLElement[]) if (!el.closest("[data-bc-image-skip]") && !el.hasAttribute("data-bc-image-skip") && shown(el)) kept.push(el);
   }
   return kept;
 }

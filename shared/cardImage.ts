@@ -33,7 +33,7 @@ export const CARD_IMAGE_AS_TEXT = "The card as text (its picture could not be ma
 /** The tallest card drawn, in layout px: below it the picture stops and says it continues in the app. */
 export const CARD_IMAGE_MAX_H = 4000;
 /** The widest card drawn (a table's sideways scroll is opened up to this). */
-export const CARD_IMAGE_MAX_W = 2400;
+export const CARD_IMAGE_MAX_W = 1600;
 /** A card wider than this is drawn at this width in the picture (its device px per layout px raised to keep its text). */
 export const CARD_IMAGE_DRAW_W = 1400;
 /** The picture's width in device px that a narrow card is drawn to at least (more px per layout px, never wider layout). */
