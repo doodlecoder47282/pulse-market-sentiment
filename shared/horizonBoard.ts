@@ -23,6 +23,7 @@
 import { BANNED_WORDS_RE } from "./gamePlanRules";
 import { centralBand, dealerFace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
+import { periodPivotLevels, periodRead, readLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
@@ -176,6 +177,8 @@ export interface PeriodCard {
   path: PathPoint | null;
   callWall: number | null; putWall: number | null; maxPain: number | null;
   events: EventRow[];
+  /** Above, chop zone and below inside the step's priced range (shared/periodRead.ts). */
+  read: PeriodRead | null;
 }
 
 export interface HorizonBoard {
@@ -327,7 +330,14 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     }
     void close;
     const take = marks.length > 7 ? marks.filter((_, k) => k % Math.ceil(marks.length / 7) === 0 || k === marks.length - 1) : marks;
-    periods = { cards: take.map((x) => ({ iso: endIso, atMs: x.atMs, label: etTimeLabel(x.atMs), priced: null, pricedWhy: null, path: x, callWall: null, putWall: null, maxPain: null, events: [] })), why: pathPts.length ? null : cleanWhy(i.path.reason, "Heatseeker's 0DTE path was not read"), basis: i.path.basis ? cleanWhy(i.path.basis) : null };
+    // Today's levels for every hour: the session's own pivots, the plan's levels and today's expiry's walls and max pain.
+    const piv = periodPivotLevels("day", bars, endIso);
+    const ex0 = exRows.find((r) => r.iso === endIso);
+    const lv: ReadLevel[] = [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price },
+      { name: "Call wall", price: ex0?.callWall }, { name: "Put wall", price: ex0?.putWall }, { name: "Max pain", price: ex0?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
+    periods = { cards: take.map((x, k) => ({ iso: endIso, atMs: x.atMs, label: etTimeLabel(x.atMs), priced: null, pricedWhy: null, path: x, callWall: null, putWall: null, maxPain: null, events: [],
+      // The path's band at that hour is the range; the grid's chance only on the close, the expiry it prices.
+      read: periodRead({ spot, levels: lv, range: { lo: x.dn1, hi: x.up1 }, cdf: k === take.length - 1 ? i.cdf : null, expiryIso: endIso, levelsFrom: piv.from }) })), why: pathPts.length ? null : cleanWhy(i.path.reason, "Heatseeker's 0DTE path was not read"), basis: i.path.basis ? cleanWhy(i.path.basis) : null };
   } else {
     // Month: each week's last expiry; 3 Months: each monthly expiry.
     const steps = exRows.filter((r) => r.status === "ahead").map((r) => r.iso);
@@ -336,7 +346,12 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
         const from = k ? addDays(steps[k - 1], 1) : startIso;
         const m = moveOf(iso);
         const ex = exOf(iso);
-        return { iso, atMs: null, label: h === "monthly" ? `Week to ${tagDay(iso)}` : `To ${tagDay(iso)}`, priced: m, pricedWhy: m ? null : termWhy, path: null, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, events: evRows.filter((e) => e.iso >= from && e.iso <= iso) };
+        // The step's own pivots (the week's on Month, the month's on 3 Months), the plan's levels and its expiry's walls.
+        const piv = periodPivotLevels(h === "monthly" ? "week" : "month", bars, from);
+        const lv: ReadLevel[] = [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price },
+          { name: "Call wall", price: ex?.callWall }, { name: "Put wall", price: ex?.putWall }, { name: "Max pain", price: ex?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
+        const read = periodRead({ spot, levels: lv, range: m, rangeWhy: m ? null : termWhy, cdf: i.cdf, expiryIso: iso, levelsFrom: piv.from });
+        return { iso, atMs: null, label: h === "monthly" ? `Week to ${tagDay(iso)}` : `To ${tagDay(iso)}`, priced: m, pricedWhy: m ? null : termWhy, path: null, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, events: evRows.filter((e) => e.iso >= from && e.iso <= iso), read };
       }),
       why: steps.length ? null : "no expiry left in the window", basis: null,
     };
@@ -496,19 +511,15 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
   }
 
   const P = b.periods;
+  // One layout for every step: (0DTE: the path's middle line), above, the chop zone, below, then the step's event.
   const cards = P.cards.map((c, k): Face => {
     const fid = `${id("periods")}-${k}`;
-    if (h === "daily" && c.path) return face(fid, c.label, { rows: [[{ t: "Middle line" }, { t: px(c.path.median) }], [{ t: "One-sigma" }, { t: span(c.path.dn1, c.path.up1) }]] });
-    const rows: Cell[][] = [];
-    const notes: string[] = [];
-    if (c.priced) rows.push([{ t: "By its close" }, { t: span(c.priced.lo, c.priced.hi) }], [{ t: "Middle half" }, { t: span(c.priced.midLo, c.priced.midHi) }]);
-    else notes.push("Priced range not read");
-    if (c.putWall != null || c.callWall != null) rows.push([{ t: "Walls" }, { t: `${c.putWall != null ? px(c.putWall) : "none"}–${c.callWall != null ? px(c.callWall) : "none"}` }]);
-    if (c.maxPain != null) rows.push([{ t: "Max pain" }, { t: px(c.maxPain) }]);
-    for (const e of c.events.slice(0, 2)) rows.push([{ t: `${wdShort(e.iso)} ${e.title.split(/\s+/).slice(0, 3).join(" ")}` }]);
-    if (c.events.length > 2) notes.push(`+${c.events.length - 2} more events`);
-    if (!c.events.length) notes.push(E.why ? "Events not read" : "No event listed");
-    return face(fid, c.label, { rows, notes });
+    const L = c.read ? readLines(c.read) : null;
+    const read: Cell[][] = L ? [[{ t: L.above }], [{ t: L.chop }], [{ t: L.below }]] : [[{ t: `Not read: ${shortWhy(c.pricedWhy ?? "no read", 6)}` }]];
+    if (h === "daily" && c.path) return face(fid, c.label, { rows: [[{ t: "Path" }, { t: px(c.path.median) }], ...read] });
+    const e = c.events[0];
+    const ev = e ? `${wdShort(e.iso)}${e.time ? ` ${e.time}` : ""} ${e.title.split(/\s+/).slice(0, 3).join(" ")}` : E.why ? "Events not read" : "No scheduled event";
+    return face(fid, c.label, { rows: [...read, [{ t: ev, tone: "muted" }]], notes: c.events.length > 1 ? [`+${c.events.length - 1} more in Details`] : [] });
   });
   const periods = {
     title: T.periods,

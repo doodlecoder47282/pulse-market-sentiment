@@ -33,6 +33,7 @@ import { fullDate } from "./fullDate";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
 import { pivotRoutes, routeLevels, type Route } from "./modelFractal";
+import { periodPivotLevels, periodRead, readLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dayChange, ladderLine, shareCardTexts, type RailBlock, type ShareCardSpec, type ShareChart, type ShareFormat, type ShareLevel, type StripCard } from "./shareChart";
 
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
@@ -181,6 +182,8 @@ export interface DayCard {
   bar: { open: number; high: number; low: number; close: number } | null;
   callWall: number | null; putWall: number | null; maxPain: number | null;
   lowShare: number | null; highShare: number | null;
+  /** Above, chop zone and below, from the day's own pivots and the plan's and the expiry's levels (shared/periodRead.ts). */
+  read: PeriodRead | null;
 }
 export interface WeekChart {
   candles: Array<{ iso: string; o: number; h: number; l: number; c: number }>;
@@ -324,14 +327,22 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
     const ev = i.events.state === "ok" ? (i.events.value.find((d) => d.iso === iso)?.events ?? []).map((e) => ({ ...e, time: eventTime(e.time), title: houseWords(eventName(e.title)) })).filter((e) => e.title) : [];
     const wd = weekdayOf(iso);
     const ex = exRows.find((r) => r.iso === iso);
-    const base = { iso, events: ev, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, lowShare: t ? t.lowShare[wd] : null, highShare: t ? t.highShare[wd] : null };
+    const base = { iso, events: ev, callWall: ex?.callWall ?? null, putWall: ex?.putWall ?? null, maxPain: ex?.maxPain ?? null, lowShare: t ? t.lowShare[wd] : null, highShare: t ? t.highShare[wd] : null, read: null as PeriodRead | null };
     if (!isTradingDay(iso)) return { ...base, status: "closed", closedWhy: cleanWhy(holidayName(iso), "no session"), priced: null, pricedWhy: null, bar: null };
     if (closedAt(iso)) {
       const b = bars.find((x) => x.date === iso);
       return { ...base, status: "done", closedWhy: null, priced: null, pricedWhy: null, bar: b ? { open: b.open, high: b.high, low: b.low, close: b.close } : null };
     }
     const m = moves.get(iso) ?? null;
-    return { ...base, status: "ahead", closedWhy: null, priced: m, pricedWhy: m ? null : i.terms.state !== "ok" ? cleanWhy(i.terms.reason, "the option chain's priced moves were not read") : "no expiry of its own was priced for this day", bar: null };
+    const pricedWhy = m ? null : i.terms.state !== "ok" ? cleanWhy(i.terms.reason, "the option chain's priced moves were not read") : "no expiry of its own was priced for this day";
+    // The day's read: its own pivots (or the latest, said so), the plan's levels and the day expiry's walls and max pain.
+    const piv = periodPivotLevels("day", bars, iso);
+    const lv: ReadLevel[] = [
+      ...(modelWhy ? [] : [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price }]),
+      { name: "Call wall", price: base.callWall }, { name: "Put wall", price: base.putWall }, { name: "Max pain", price: base.maxPain }, ...piv.levels,
+    ].filter((l): l is ReadLevel => fin(l.price));
+    const read = periodRead({ spot, levels: lv, range: m, rangeWhy: pricedWhy, cdf: modelWhy ? null : i.cdf, expiryIso: iso, levelsFrom: piv.from });
+    return { ...base, read, status: "ahead", closedWhy: null, priced: m, pricedWhy, bar: null };
   });
 
   // The share image's chart.
@@ -469,24 +480,17 @@ export function weekFaces(b: WeekBoard): WeekFaces {
     const title = `${DAY_SHORT[weekdayOf(d.iso)]}, ${fullDate(d.iso)}`;
     const id = `models-week-day-${d.iso}`;
     if (d.status === "closed") return face(id, title, { chips: ["closed"], notes: [`Market closed: ${shortWhy(d.closedWhy, 5)}`] });
-    // An event is one line across the card: its time, then its name (at most four words; the Details hold all of it).
-    const rows: Cell[][] = d.events.slice(0, 2).map((e) => [{ t: `${e.time} ${e.title.split(/\s+/).slice(0, 4).join(" ")}${e.estimated ? " (est.)" : ""}`.trim() }]);
-    const notes: string[] = [];
-    if (!d.events.length) notes.push(b.eventsWhy ? "Events not read" : "No event listed");
+    // One layout for every day: above, the chop zone and below, then the day's first event in Eastern time.
+    const ev = d.events[0] ? `${d.events[0].time} ${d.events[0].title.split(/\s+/).slice(0, 4).join(" ")}${d.events[0].estimated ? " (est.)" : ""}`.trim() : b.eventsWhy ? "Events not read" : "No scheduled event";
     if (d.status === "done") {
-      if (d.bar) rows.push([{ t: "Closed at" }, { t: px(d.bar.close) }], [{ t: "Day range" }, { t: span(d.bar.low, d.bar.high) }]);
-      else notes.push("Bar not read yet");
-    } else if (d.priced) {
-      rows.push([{ t: "By the close" }, { t: span(d.priced.lo, d.priced.hi) }], [{ t: "Middle half" }, { t: span(d.priced.midLo, d.priced.midHi) }]);
-    } else notes.push("Priced range not read");
-    if (d.status === "ahead" && (d.putWall != null || d.callWall != null)) rows.push([{ t: "Walls" }, { t: `${d.putWall != null ? px(d.putWall) : "none"}–${d.callWall != null ? px(d.callWall) : "none"}` }]);
-    if (d.status === "ahead" && d.maxPain != null) rows.push([{ t: "Max pain" }, { t: px(d.maxPain) }]);
-    if (T && d.lowShare != null && d.highShare != null) {
-      rows.push([{ t: "Week low here" }, { t: pc(d.lowShare), odds: true }], [{ t: "Week high here" }, { t: pc(d.highShare), odds: true }]);
-      notes.push(`n=${n0(T.weeks)} weeks`);
+      const rows: Cell[][] = d.bar ? [[{ t: "Close" }, { t: px(d.bar.close) }], [{ t: "Range" }, { t: span(d.bar.low, d.bar.high) }], [{ t: ev }]] : [[{ t: "Session bar not posted yet" }], [{ t: ev }]];
+      return face(id, title, { chips: ["done"], rows });
     }
-    if (d.events.length > 2) notes.push(`+${d.events.length - 2} more in Details`);
-    return face(id, title, { chips: d.status === "done" ? ["done"] : [], rows, notes, odds: T && d.lowShare != null ? { basis: "counted", n: T.weeks } : null });
+    const r = d.read;
+    const L = r ? readLines(r) : null;
+    const rows: Cell[][] = L ? [[{ t: L.above }], [{ t: L.chop }], [{ t: L.below }], [{ t: ev, tone: "muted" }]] : [[{ t: `Not read: ${shortWhy(d.pricedWhy ?? "no read", 6)}` }], [{ t: ev, tone: "muted" }]];
+    const notes = r && r.why ? [`Priced range not read: ${shortWhy(r.why, 6)}`] : [];
+    return face(id, title, { rows, notes });
   });
 
   return { vix, trend, levels, range, expiries, dayodds, days: { title: "Day by day", sub: yr, cards: dead ? [] : cards } };
@@ -561,15 +565,16 @@ export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
   ];
   const days = [
     head, ...dead,
-    "\"By the close\" is the price now plus and minus one standard deviation of that day's close, from that day's own expiry's at-the-money straddle; \"Middle half\" is 0.6745 of it, the middle 50% of a normal spread. A range for the close, not for the day's high or low, and not a forecast. A day with no expiry of its own priced is not read; nothing is scaled from another day.",
+    "Each day: Above lists the levels over the price, nearest first, up to the top of that day's priced range; Below lists those under it down to the range bottom. The priced range is the price now plus and minus one standard deviation of that day's close, from that day's own expiry's at-the-money straddle; nothing is scaled from another day. The chop zone runs between the nearest level below and above the price inside the range, where price has tended to stall; its chance of a close inside is shown only on the day whose expiry the week's option-implied distribution is for. Levels: the day's floor pivots (Pivot, R1, S1, R2, S2 from the prior session; a later day whose prior session has not traded uses the latest pivots, said so), the plan's Ceiling, Hold line and Floor, and that expiry's Call wall, Put wall and Max pain.",
     ...b.days.map((d) => {
       const lead = `${longDay(d.iso, true)}:`;
       if (d.status === "closed") return `${lead} market closed (${d.closedWhy}).`;
       const ev = d.events.length ? `events ${d.events.map((e) => `${e.title} ${e.time}${e.estimated ? " (date estimated by a cadence rule)" : ""}`).join("; ")}` : b.eventsWhy ? `events not read (${b.eventsWhy})` : "no event listed";
       if (d.status === "done") return `${lead} session finished${d.bar ? `: open ${px(d.bar.open)}, high ${px(d.bar.high)}, low ${px(d.bar.low)}, close ${px(d.bar.close)}` : "; its daily bar is not posted yet"}; ${ev}.`;
-      return `${lead} ${d.priced ? `by the close ${px(d.priced.lo)} to ${px(d.priced.hi)} (one standard deviation, ${Math.round(d.priced.sigma)} points), middle half ${px(d.priced.midLo)} to ${px(d.priced.midHi)}` : `priced range not read (${d.pricedWhy})`}; put wall ${d.putWall != null ? px(d.putWall) : "n/a"}, call wall ${d.callWall != null ? px(d.callWall) : "n/a"}, max pain ${d.maxPain != null ? px(d.maxPain) : "n/a"}; ${ev}.`;
+      const r = d.read;
+      const L = r ? readLines(r, { names: true }) : null;
+      return `${lead} ${d.priced ? `priced range ${px(d.priced.lo)} to ${px(d.priced.hi)} (one standard deviation, ${Math.round(d.priced.sigma)} points)` : `priced range not read (${d.pricedWhy})`}. ${L ? `${L.above}. ${L.chop}${r?.chop?.odds != null && r.chop.expiry ? ` (option-priced, ${fullDate(r.chop.expiry)} expiry)` : ""}. ${L.below}. ${r?.levelsFrom}.` : ""} Call wall ${d.callWall != null ? px(d.callWall) : "n/a"}, put wall ${d.putWall != null ? px(d.putWall) : "n/a"}, max pain ${d.maxPain != null ? px(d.maxPain) : "n/a"}; ${ev}.`;
     }),
-    T ? `"Week low here" and "Week high here": the share of ${n0(T.weeks)} past weeks (weeks of ${T.firstWeek ? fullDate(T.firstWeek) : "n/a"} to ${T.lastWeek ? fullDate(T.lastWeek) : "n/a"}) whose low or high fell on that weekday. A count, not a forecast.` : `Week low and high shares not read: ${b.dayOdds.why}.`,
     "Events come from the official BLS and BEA calendars, the Federal Reserve's schedule and an exchange calendar; an estimated date says so.",
     gap("A path close"), gap("Hold and fail levels"),
   ];

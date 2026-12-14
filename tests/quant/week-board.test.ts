@@ -129,7 +129,7 @@ test("day moves: each remaining day's own expiry, around the price now; a day wi
   assert.equal(Math.round(b.days[4].priced!.hi), 7193);
 });
 
-test("day cards: Monday to Friday, a finished session shows its real bar, a holiday says closed, the weekday shares come with their n", () => {
+test("day cards: Monday to Friday, a finished session shows its real bar, a holiday says closed, every day ahead reads above, chop zone and below", () => {
   const b = buildWeekBoard(inputs(WED_1200));
   assert.deepEqual(b.days.map((d) => d.iso), WEEK);
   assert.deepEqual(b.days.map((d) => d.status), ["done", "done", "ahead", "ahead", "ahead"]);
@@ -139,9 +139,22 @@ test("day cards: Monday to Friday, a finished session shows its real bar, a holi
   const f = weekFaces(b);
   assert.equal(f.days.cards.length, 5);
   assert.equal(f.days.cards[0].title, "Mon, Dec 14, 2026");
-  assert.ok(faceStrings(f.days.cards[1]).includes("Closed at"));
-  assert.ok(faceStrings(f.days.cards[2]).includes("By the close") && faceStrings(f.days.cards[2]).includes("Middle half"));
-  for (const c of f.days.cards) assert.ok(faceStrings(c).some((s) => /^n=\d[\d,]* weeks$/.test(s)), `${c.title}: the shares carry their n`);
+  assert.ok(faceStrings(f.days.cards[1]).includes("Close"));
+  // One layout for every day ahead: Above to the range top, the chop zone named by its two levels, Below to the bottom.
+  for (const c of f.days.cards.slice(2)) {
+    const t = faceStrings(c);
+    assert.ok(t.some((x) => /^Above [\d,]+( → [\d,]+)* \(range top [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+    assert.ok(t.some((x) => /^Chop [\d,]+–[\d,]+ \([A-Z][\w ]+ to [A-Z][\w ]+\)(, close inside (<1%|>99%|\d+%))?$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+    assert.ok(t.some((x) => /^Below [\d,]+( → [\d,]+)* \(range bottom [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+  }
+  // The chance of a close in the chop zone only on the day whose expiry the week's grid is for (Friday).
+  const reads = b.days.filter((d) => d.read?.chop).map((d) => ({ iso: d.iso, odds: d.read!.chop!.odds }));
+  assert.ok(reads.every((r) => (r.iso === "2026-12-18") === (r.odds != null)), JSON.stringify(reads));
+  // Above and below come from real levels inside the day's own priced range.
+  for (const d of b.days.filter((x) => x.read && x.priced)) {
+    for (const l of d.read!.up) assert.ok(l.price > b.spot! && l.price <= d.priced!.hi);
+    for (const l of d.read!.down) assert.ok(l.price < b.spot! && l.price >= d.priced!.lo);
+  }
   // Christmas week 2026: Friday, December 25 is a holiday.
   const gi = fixtureInputs("weekly", etWallToEpochMs("2026-12-21", 630));
   const x = buildWeekBoard({ ...inputs(), nowMs: gi.nowMs, plan: buildGamePlan(gi) });
