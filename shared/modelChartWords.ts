@@ -21,7 +21,8 @@ export type MoveHorizon = "daily" | "weekly" | "monthly" | "quarterly";
 
 /** The name drawn at a path's end. (Until 2026-12-07 a base path that ended on a far level was called the magnet path; no path ends on a level now.) */
 export function pathName(kind: PathKind): string {
-  return kind === "bull" ? "BULL PATH" : kind === "bear" ? "BEAR PATH" : "BASE PATH";
+  // Owner, Monday, December 14, 2026, 2:41 AM ET: "wording more professional": upper, base and lower path, no bull or bear.
+  return kind === "bull" ? "UPPER PATH" : kind === "bear" ? "LOWER PATH" : "BASE PATH";
 }
 
 /** How each path is drawn, in words, so the three can be told apart without colour. */
@@ -180,7 +181,7 @@ export function scenarioLine(i: ScenarioLineIn): string {
   const past = (i.past ?? []).filter((l) => fin(l.price)).slice(0, 3)
     .map((l) => `${l.name.toLowerCase()} ${chartPrice(l.price)} (${chartPoints(Math.abs(l.price - i.target))} pts past the move)`);
   const pastText = past.length ? ` · marked levels past it: ${past.join(", ")}` : "";
-  return `${up ? "BULL" : "BEAR"} path · ${end} · a close at or ${up ? "above" : "below"} it: ${pct} (${tag})${touch}${pastText}`;
+  return `${up ? "UPPER" : "LOWER"} path · ${end} · a close at or ${up ? "above" : "below"} it: ${pct} (${tag})${touch}${pastText}`;
 }
 
 /** The band caption: its size and, when it is not read from same-day option prices, that it is a stand-in. */
@@ -267,8 +268,8 @@ export function oddsPlainNote(i: OddsNoteIn): { lines: string[]; technical: stri
     lines.push("They shift with the side of the turning point the price is on, the shape of the VIX curve and how close the ceiling and floor are.");
   }
   if (i.targets && fin(i.targets.bull) && fin(i.targets.bear)) {
-    lines.push(`Bull is a close at or above ${chartPrice(i.targets.bull)}. Bear is a close at or below ${chartPrice(i.targets.bear)}. Base is anything in between.`);
-    lines.push("Each path on the chart ends at the price its odds are for: the bull and bear lines at those two prices, the base line at the current price.");
+    lines.push(`Upper is a close at or above ${chartPrice(i.targets.bull)}. Lower is a close at or below ${chartPrice(i.targets.bear)}. Base is anything in between.`);
+    lines.push("Each path on the chart ends at the price its odds are for: the upper and lower paths at those two prices, the base path at the current price.");
   }
   if (i.source === "risk-neutral-implied") lines.push("They are read from a smooth curve fitted to the option prices for this view's expiry.");
   const m = i.move;

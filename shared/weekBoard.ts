@@ -426,7 +426,7 @@ export function weekFaces(b: WeekBoard): WeekFaces {
 
   const trend = dead ? face("models-week-trend", "Trend by timeframe", { chips, notRead: dead }) : face("models-week-trend", "Trend by timeframe", {
     chips, sub: b.spot != null ? `SPX ${px(b.spot)}, ${readWhenYear(b.readAtMs, b.nowMs)}` : null,
-    rows: b.trend.rows.map((r) => [{ t: r.tf }, { t: TREND_WORD[r.state], tone: trendTone(r.state) }, { t: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "pivot" : "line"} ${px(r.line)}` : dash, tone: "muted" as Tone }]),
+    rows: b.trend.rows.map((r) => [{ t: r.tf }, { t: sentence(TREND_WORD[r.state]), tone: trendTone(r.state) }, { t: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "Pivot" : "Line"} ${px(r.line)}` : dash, tone: "muted" as Tone }]),
   });
 
   const L = b.levels;

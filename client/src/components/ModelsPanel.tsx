@@ -737,11 +737,11 @@ function AuditBox({ horizon }: { horizon: ModelHorizon }) {
 
       {/* Line 7: Scenario probabilities */}
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border/30 pt-0.5">
-        <span className="text-green-400">BULL {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≥ {fmtK(a.scenarioTargets.bull)}</span> : null}</span>
+        <span className="text-green-400">UPPER {probs.bull}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≥ {fmtK(a.scenarioTargets.bull)}</span> : null}</span>
         <span>·</span>
         <span className="text-cyan-400">BASE {probs.base}%{a.scenarioTargets ? <span className="text-muted-foreground"> between</span> : null}</span>
         <span>·</span>
-        <span className="text-red-400">BEAR {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≤ {fmtK(a.scenarioTargets.bear)}</span> : null}</span>
+        <span className="text-red-400">LOWER {probs.bear}%{a.scenarioTargets ? <span className="text-muted-foreground"> close ≤ {fmtK(a.scenarioTargets.bear)}</span> : null}</span>
         <span className="text-muted-foreground">
           ({scenarioSourceLabel(a.scenarioProbSource)})
         </span>
@@ -1024,11 +1024,11 @@ function StatusStrip({ horizon }: { horizon: ModelHorizon }) {
       )}
       <span>{zoneLabel(a.doubleZeroLow, a.doubleZeroHigh)} {dzStr}</span>
       <span>|</span>
-      <span className="text-red-400">BEAR {probs.bear}%</span>
+      <span className="text-red-400">LOWER {probs.bear}%</span>
       <span>/</span>
       <span className="text-cyan-400">BASE {probs.base}%</span>
       <span>/</span>
-      <span className="text-green-400">BULL {probs.bull}%</span>
+      <span className="text-green-400">UPPER {probs.bull}%</span>
       <span className="text-muted-foreground">{probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
       <span>|</span>
       <span>{dateStr}</span>
@@ -1690,9 +1690,9 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
   };
 
   const driftDirLabel = traj.drivers.totalDriftPerWeek > 0.0005
-    ? "BULLISH TILT"
+    ? "UPWARD TILT"
     : traj.drivers.totalDriftPerWeek < -0.0005
-      ? "BEARISH TILT"
+      ? "DOWNWARD TILT"
       : "NEUTRAL";
   const driftDirColor = traj.drivers.totalDriftPerWeek > 0.0005
     ? "text-green-400"
@@ -1707,9 +1707,9 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
     return (
       <div className="rounded border border-amber-500/40 bg-black/95 px-3 py-2 font-mono text-[11px] shadow-lg">
         <div className="font-bold text-amber-400 mb-1">{label} · <span className="text-muted-foreground">{row.date}</span></div>
-        <div className="text-yellow-400">BULL {fmtPrice(row.bull)}</div>
+        <div className="text-yellow-400">UPPER {fmtPrice(row.bull)}</div>
         <div className="text-foreground">BASE {fmtPrice(row.base)}</div>
-        <div className="text-red-400">BEAR {fmtPrice(row.bear)}</div>
+        <div className="text-red-400">LOWER {fmtPrice(row.bear)}</div>
         {row.sigma > 0 && (
           <div className="mt-1 text-[11px] text-muted-foreground">
             ±1σ ±{fmtPrice(row.sigma)} · cum drift {(row.drift * 100).toFixed(2)}%
@@ -1735,7 +1735,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
       <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-widest">
         <span className="text-amber-400 font-bold">13-WEEK TRAJECTORY</span>
         <span className="text-border">|</span>
-        <span className="text-muted-foreground">BULL / BASE / BEAR · WEEK BY WEEK</span>
+        <span className="text-muted-foreground">UPPER / BASE / LOWER · WEEK BY WEEK</span>
         <span className="text-border">|</span>
         <span className={driftDirColor + " font-bold"}>{driftDirLabel}</span>
         <span className="text-border">|</span>
@@ -1812,7 +1812,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bull"
-              name="BULL"
+              name="UPPER"
               stroke="#facc15"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#facc15" }}
@@ -1842,7 +1842,7 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
             <Line
               type="monotone"
               dataKey="bear"
-              name="BEAR"
+              name="LOWER"
               stroke="#ef4444"
               strokeWidth={2}
               dot={{ r: 2.5, fill: "#ef4444" }}
@@ -1864,12 +1864,12 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
         <div className="rounded border border-amber-500/20 bg-black/50 p-2 font-mono text-[11px]">
           <div className="mb-1 text-[11px] uppercase tracking-widest text-amber-400/80">3-MONTH ENDPOINT (WK13 · {traj.weeks[12]?.weekEndDate})</div>
           <div className="flex items-center gap-3">
-            <span className="text-yellow-400">BULL <span className="font-bold">{fmtPrice(traj.endpoint.bull)}</span></span>
+            <span className="text-yellow-400">UPPER <span className="font-bold">{fmtPrice(traj.endpoint.bull)}</span></span>
             <span className="text-foreground">BASE <span className="font-bold">{fmtPrice(traj.endpoint.base)}</span></span>
-            <span className="text-red-400">BEAR <span className="font-bold">{fmtPrice(traj.endpoint.bear)}</span></span>
+            <span className="text-red-400">LOWER <span className="font-bold">{fmtPrice(traj.endpoint.bear)}</span></span>
           </div>
           <div className="mt-1 text-[11px] text-muted-foreground">
-            1 sd (log) ±{(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice((traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) as number) : "n/a"} · BULL/BEAR = t(4) 84%/16% quantiles{traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? ` · q10–q90 ${fmtPrice(traj.weeks[12].q10)}–${fmtPrice(traj.weeks[12].q90)}` : ""} (thru WK13, coverage untested)
+            1 sd (log) ±{(traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) != null ? fmtPrice((traj.weeks[12]?.sigmaCum ?? traj.weeks[12]?.sigmaWeek) as number) : "n/a"} · UPPER/LOWER = t(4) 84%/16% quantiles{traj.weeks[12]?.q10 != null && traj.weeks[12]?.q90 != null ? ` · q10–q90 ${fmtPrice(traj.weeks[12].q10)}–${fmtPrice(traj.weeks[12].q90)}` : ""} (thru WK13, coverage untested)
           </div>
         </div>
 
@@ -2099,7 +2099,7 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
           horizon.confidence === "MODERATE" ? "text-amber-400" : "text-red-400"
         }>{horizon.confidence === "HIGH" ? "large" : horizon.confidence === "MODERATE" ? "medium" : "small"}</span></span>
         <span>·</span>
-        <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">BEAR {probs.bear}% / BASE {probs.base}% / BULL {probs.bull}% {probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
+        <span title={ONE_ODDS_NOTE} data-testid="models-headline-odds">LOWER {probs.bear}% / BASE {probs.base}% / UPPER {probs.bull}% {probSourceTag(a.scenarioProbSource)}{a.scenarioTargets ? " · one expected move either way" : ""}</span>
       </div>
 
       {/* Batcave #3 + #4 — recal tracking + DoD term structure strip */}

@@ -478,7 +478,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
   const droppedTurns = legLabels.filter((l) => "dropped" in l).length;
   const turnWords = (routeList ?? []).map((r) => {
     const t = r.stops.slice(1, -1).map((st) => `${turnName(st)} ${chartPrice(st.price)}`);
-    const name = r.kind === "bull" ? "Bull" : r.kind === "base" ? "Base" : "Bear";
+    const name = r.kind === "bull" ? "Upper path" : r.kind === "base" ? "Base path" : "Lower path";
     return `${name}${t.length ? ` turns at ${t.join(", then ")}` : " goes straight to its end"}`;
   });
 

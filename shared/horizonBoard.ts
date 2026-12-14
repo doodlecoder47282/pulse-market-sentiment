@@ -424,7 +424,7 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
 
   const trend = dead ? face(id("trend"), T.trend, { chips, notRead: dead }) : face(id("trend"), T.trend, {
     chips, sub: b.spot != null ? `SPX ${px(b.spot)}, ${readWhenYear(b.readAtMs, b.nowMs)}` : null,
-    rows: b.trend.rows.map((r) => [{ t: r.tf }, { t: TREND_WORD[r.state], tone: trendTone(r.state) }, { t: r.line != null ? `${r.lineName === "pivot" ? "pivot" : "line"} ${px(r.line)}` : dash, tone: "muted" as Tone }]),
+    rows: b.trend.rows.map((r) => [{ t: r.tf }, { t: sentence(TREND_WORD[r.state]), tone: trendTone(r.state) }, { t: r.line != null ? `${r.lineName === "pivot" ? "Pivot" : "Line"} ${px(r.line)}` : dash, tone: "muted" as Tone }]),
   });
 
   const L = b.levels;
