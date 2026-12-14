@@ -109,7 +109,7 @@ test("wide: and ultra: are the wide tier on a tab's own page, never on the Works
   // A card laid out in columns from 1920 px does it with wide:, not 3xl: (3xl is the page's width and caps only).
   for (const f of ["TodayCard", "DeskBoard", "ActiveFlowSection", "RegimePanel", "RegimePredictPanel", "EventReplayCard", "StockProjectionCard", "Heatseeker", "TradeDesk", "models/GamePlanCard", "models/ModelPathChart", "outlook/OutlookCards"]) {
     const t = src(`client/src/components/${f}.tsx`);
-    assert.doesNotMatch(t, /(?<![\w-])[34]xl:(?!max-w-|mx-auto)/, `${f}: a layout class on 3xl or 4xl`);
+    assert.doesNotMatch(t, /(?<![\w-])[34]xl:(?!!?max-w-|mx-auto|text-balance)/, `${f}: a layout class on 3xl or 4xl`);
   }
 });
 
@@ -195,7 +195,7 @@ test("Part W4 gates chart labels, pinned blocks, table rows and line length with
   // The pictures: the whole page drawn at its own height with the charts settled, the Workspace at every width, and
   // what a reader sees at the window's real size.
   assert.match(scan, /const W4_OPEN_SHOT_MAX = 16000;/);
-  assert.match(scan, /await p\.setViewportSize\(\{ width, height: fullH \}\);/);
+  assert.match(scan, /await p\.waitForTimeout\(3000\);\n        await p\.screenshot\(\{ path: `\$\{OUT\}\/39-wide-open-/);
   assert.match(scan, /if \(W4_SHOTS\.has\(width\) \|\| view === "workspace"\) await p\.screenshot/);
   assert.match(scan, /39-wide-view-\$\{view\}-\$\{width\}-\$\{tag\}\.png/);
 });

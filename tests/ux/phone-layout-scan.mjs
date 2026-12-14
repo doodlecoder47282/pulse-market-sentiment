@@ -7432,19 +7432,13 @@ async function w4Width([width, height, touch]) {
           if (deskTop != null) { await shot(Math.max(0, deskTop - 140), "desk"); await shot(deskTop + 1600, "desk-deep"); }
         }
         await p.evaluate(() => window.scrollTo(0, 0));
-        // The whole page: the window is made as tall as the page first and the charts are given time to finish drawing
-        // (a chart that animates draws again when the window changes size, and a full-page picture changes it), then
-        // the window is put back.
+        // The whole page. Charts that draw in with an animation (Recharts) start it when they first come near the screen,
+        // which the scroll above did a moment ago: they are given 3 s to finish before the picture. (Making the window
+        // as tall as the page first left the cards that draw again at a new size in their placeholders.)
         const fullH = Math.min(m.height, W4_OPEN_SHOT_MAX);
-        await p.setViewportSize({ width, height: fullH });
-        await p.waitForTimeout(1500);
-        // The cards that draw again for the new size are given time to come back from their placeholders.
-        await p.waitForFunction(() => Array.from(document.querySelectorAll("main .animate-pulse")).filter((el) => el.getBoundingClientRect().height > 0).length === 0, null, { timeout: 20000, polling: 250 }).catch(() => {});
-        await w4Settle(p, 8000);
-        await p.waitForTimeout(2500);
-        await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, clip: { x: 0, y: 0, width, height: fullH }, animations: "disabled" }).catch(() => {});
-        await p.setViewportSize({ width, height });
-        await p.waitForTimeout(1200);
+        await p.waitForTimeout(3000);
+        await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, fullPage: true, clip: { x: 0, y: 0, width, height: fullH }, animations: "disabled" }).catch(() => {});
+        await p.waitForTimeout(600);
         if (view === "heatseeker" && width === 1920) await p.locator('[data-testid="quick-details-heat-profiles"]').first().screenshot({ path: `${OUT}/39-wide-heatseeker-profiles-1920.png`, animations: "disabled", timeout: 15000 }).catch(() => {});
         await p.waitForTimeout(600);
         const cards = [...new Set([...cardsBefore, ...(await errorCards(p))])];

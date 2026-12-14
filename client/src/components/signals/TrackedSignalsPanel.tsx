@@ -252,8 +252,8 @@ export default function TrackedSignalsPanel() {
       <CardContent className="pt-0 space-y-2">
         {q.isLoading && <div className="text-xs text-muted-foreground">loading…</div>}
         {!q.isLoading && groups.length === 0 && (
-          <div className="rounded-md border border-dashed border-border/40 p-4 text-center text-xs text-muted-foreground 3xl:text-balance">
-            no tracked signals yet. hit the <span className="text-emerald-400 font-mono">track</span> button on any flow alert, unusual activity, or whale hit to start tracking.
+          <div className="rounded-md border border-dashed border-border/40 p-4 text-center text-xs text-muted-foreground">
+            <span className="3xl:inline-block 3xl:max-w-[60ch] 3xl:text-balance">no tracked signals yet. hit the <span className="text-emerald-400 font-mono">track</span> button on any flow alert, unusual activity, or whale hit to start tracking.</span>
           </div>
         )}
         {groups.map((g, i) => <GroupCard key={g.symbol} group={g} defaultOpen={i < 3} />)}

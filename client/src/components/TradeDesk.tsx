@@ -1306,7 +1306,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         )}
 
         {/* Narrative */}
-        <p className="mb-4 rounded-sm border border-border bg-card/30 p-3 text-[11.5px] leading-relaxed text-muted-foreground 3xl:max-w-[66ch]" data-testid="text-gamma-narrative">
+        <p className="mb-4 rounded-sm border border-border bg-card/30 p-3 text-[11.5px] leading-relaxed text-muted-foreground 3xl:!max-w-[66ch]" data-testid="text-gamma-narrative">
           {gammaMap.narrative}
         </p>
 

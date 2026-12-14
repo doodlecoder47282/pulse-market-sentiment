@@ -31,7 +31,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
           <span>Unusual option activity · {symbol}</span>
-          <span className="text-[11px] font-normal text-muted-foreground 3xl:max-w-[66ch]">contracts expiring within {FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first</span>
+          <span className="text-[11px] font-normal text-muted-foreground 3xl:max-w-[58ch]">contracts expiring within {FLOW_SCAN_DAYS} days that traded at least twice their open interest in the latest session, largest dollars first</span>
         </CardTitle>
         <p className="text-xs text-muted-foreground" data-testid="ticker-flow-not-a-pick">{FLOW_NOT_A_PICK} {TIER_NOT_A_PICK}</p>
       </CardHeader>
