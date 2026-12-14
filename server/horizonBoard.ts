@@ -23,7 +23,7 @@ import { addDays, etDate, isTradingDay, sessionCloseMs } from "../shared/exchang
 import { dailyBarEtDate } from "../shared/macroCalendar";
 import { optionEnvelopes, SEG_ORDER, type HorizonLike } from "../shared/modelFractal";
 import {
-  boardExpiries, buildHorizonBoard, type BoardExpiryIn, type BoardHorizon, type HorizonBoard, type HorizonBoardInputs, type PathPoint,
+  boardExpiries, buildHorizonBoard, tagDay, type BoardExpiryIn, type BoardHorizon, type HorizonBoard, type HorizonBoardInputs, type PathPoint,
 } from "../shared/horizonBoard";
 import { notRead, type EventIn, type Part, type StackIn } from "../shared/weekBoard";
 import type { GamePlan } from "../shared/gamePlan";
@@ -119,6 +119,28 @@ async function etWall(iso: string, hhmm: string): Promise<number | null> {
   return etWallToEpochMs(iso, +m[1] * 60 + +m[2]);
 }
 
+/** Days of chain Outlook's read asks for: 60 on 0DTE and Month (the same read the week board makes), and on 3 Months
+ *  the days to its last expiry plus five, at most 180. */
+export function auditDte(h: BoardHorizon, lastExpIso: string, nowMs: number): number {
+  if (h !== "quarterly") return 60;
+  return Math.max(60, Math.min(180, Math.ceil((Date.parse(`${lastExpIso}T21:00:00Z`) - nowMs) / 86_400_000) + 5));
+}
+
+/** Does an option-implied grid for `expiry` belong to this view? 0DTE: the session's own expiry. Month and 3 Months: an
+ *  expiry inside the window. */
+export function gridFitsView(h: BoardHorizon, expiry: string, startIso: string, endIso: string): boolean {
+  return h === "daily" ? expiry === endIso : expiry >= startIso && expiry <= endIso;
+}
+
+/** Why a priced grid was set aside, in words for the card. */
+export function gridMismatchWhy(h: BoardHorizon, expiry: string | null, startIso: string, endIso: string): string {
+  if (!expiry) return "the view's option-priced odds carry no expiry date, so they are not shown";
+  const on = tagDay(expiry);
+  return h === "daily"
+    ? `the option-priced odds are for the close on ${on}, not this session (${tagDay(endIso)})`
+    : `the option-priced odds are for the close on ${on}, outside this view (${tagDay(startIso)} to ${tagDay(endIso)})`;
+}
+
 /** Gather one view's inputs now. Every part that fails says why. */
 export async function gatherHorizonInputs(h: BoardHorizon, nowMs: number, deps: HorizonBoardDeps): Promise<HorizonBoardInputs> {
   const plan = await deps.plan(h);
@@ -132,7 +154,7 @@ export async function gatherHorizonInputs(h: BoardHorizon, nowMs: number, deps: 
   }
   const fail = (part: string, reason: string) => (e: any) => ({ data: null, reason: failed(part, reason)(e) });
   const lastExp = exps.length ? exps[exps.length - 1].iso : endIso;
-  const dte = Math.max(10, Math.min(180, Math.ceil((Date.parse(`${lastExp}T21:00:00Z`) - nowMs) / 86_400_000) + 5));
+  const dte = auditDte(h, lastExp, nowMs);
   const [mr, fr, ar, st, econs, vol, vx, v1, intra, opening, path, hist, heats] = await Promise.all([
     deps.models().catch(fail("models", "the model's read failed")),
     deps.fractal().catch((e: any) => { failed("fractal", "")(e); return null; }),
@@ -152,8 +174,15 @@ export async function gatherHorizonInputs(h: BoardHorizon, nowMs: number, deps: 
   const hv = mr.data?.horizons?.[h] ?? null;
   const a = hv?.audit ?? null;
   const priced = a?.scenarioProbSource === "risk-neutral-implied" && a?.impliedCdfGrid?.points?.length;
-  const cdf = priced ? { expiry: a.impliedCdfGrid.expiry ?? null, points: a.impliedCdfGrid.points } : null;
-  const oddsWhy = cdf ? null : !hv ? mr.reason ?? "the view was not built" : "the view's odds are not option-priced right now (no accepted option-implied distribution)";
+  // The grid is this view's only when it prices the view's own expiry (review of #382): 0DTE's is the session's own
+  // expiry, Month's and 3 Months' fall inside their window. A grid for another date is set aside and the card says so.
+  const gridExpiry: string | null = priced ? a.impliedCdfGrid.expiry ?? null : null;
+  const gridOk = !!gridExpiry && gridFitsView(h, gridExpiry, startIso, endIso);
+  const cdf = priced && gridOk ? { expiry: gridExpiry, points: a.impliedCdfGrid.points } : null;
+  const oddsWhy = cdf ? null
+    : !hv ? mr.reason ?? "the view was not built"
+    : priced ? gridMismatchWhy(h, gridExpiry, startIso, endIso)
+    : "the view's odds are not option-priced right now (no accepted option-implied distribution)";
 
   const daily: HorizonBoardInputs["daily"] = fr?.daily?.state === "ok" ? { state: "ok", reason: null, asOfMs: num(fr.daily.asOfMs), value: fr.daily.value ?? [] } : notRead([], "Schwab's daily $SPX bars were not read");
   const terms: HorizonBoardInputs["terms"] = fr?.terms?.state === "ok" ? { state: "ok", reason: null, asOfMs: num(fr.terms.asOfMs), value: (fr.terms.value ?? []).map((t: any) => ({ expiry: t.expiry, oneSigma: t.oneSigma })) } : notRead([], "the option chain's priced moves were not read");

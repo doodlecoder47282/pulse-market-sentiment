@@ -30,6 +30,7 @@
 // shown at SPX price scale using SPY's chain rescaled by the ratio — a common
 // approach since SPX·0.1 ≈ SPY to a few bps).
 
+import { liveExpiryKeys } from "../shared/liveExpiries";
 import { buildHorizonDates } from "./horizonDates";
 import { vixToAtmPct } from "@shared/vol";
 import { dexSlopeSignAt, dexSlopeSignValue, dexSlopeLegacyLabel, flipDistanceEM, type DexSlopeSign } from "@shared/gammaRegime";
@@ -1456,13 +1457,10 @@ async function impliedContextFor(
     const calls = chain.callExpDateMap, puts = chain.putExpDateMap;
     const now = new Date();
     const et = etNowParts(now);
-    // Regular session per the exchange calendar (holidays, 13:00 half days)
-    const rth = isRegularSessionOpen(now.getTime());
-    // Today's expiry is only live during the regular session; after the close
-    // its quotes are stale, so it is excluded rather than shown as a move.
-    const keys = Array.from(new Set([...Object.keys(calls || {}), ...Object.keys(puts || {})]))
-      .filter((k) => k.split(":")[0] > et.iso || (rth && k.split(":")[0] === et.iso));
-    const todayKey = rth ? keys.find((k) => k.split(":")[0] === et.iso) ?? null : null;
+    // Today's expiry is live until today's close (shared/liveExpiries.ts), before the open too, so the 0DTE view prices
+    // today's expiry from midnight; after the close it has settled and is left out rather than shown as a move.
+    const keys = liveExpiryKeys(Array.from(new Set([...Object.keys(calls || {}), ...Object.keys(puts || {})])), now.getTime());
+    const todayKey = keys.find((k) => k.split(":")[0] === et.iso) ?? null;
     const straddle = todayKey ? straddleExpectedMove(quotesFromSchwabExpiry(calls, puts, todayKey), spot) : null;
     const expKey = pickExpiryKey(keys, horizonTargetIso(horizon, now));
     const dist = expKey ? impliedDistributionForExpiry(calls, puts, expKey, spot, 0.05) : null;

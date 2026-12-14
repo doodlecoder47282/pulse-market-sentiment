@@ -43,7 +43,8 @@ export function fetchHorizonBoard(qc: QueryClient, h: BoardHorizon): Promise<Hor
   return qc.fetchQuery({ queryKey: horizonBoardKey(h), queryFn: () => read(h), staleTime: 5 * 60_000 });
 }
 
-const oddsAttrs = (f: Face) => (f.odds ? { "data-odds-basis": f.odds.basis, "data-odds-n": f.odds.basis === "counted" ? String(f.odds.n) : undefined } : {});
+// The expiry an option-priced face reads (the scan checks the 0DTE face's is the session's own date).
+const oddsAttrs = (f: Face) => (f.odds ? { "data-odds-basis": f.odds.basis, "data-odds-n": f.odds.basis === "counted" ? String(f.odds.n) : undefined, "data-odds-expiry": f.odds.basis === "option-priced" ? f.odds.expiry ?? undefined : undefined } : {});
 const SCOPE: Record<BoardHorizon, "today" | "month" | "quarter"> = { daily: "today", monthly: "month", quarterly: "quarter" };
 
 interface Got { board: HorizonBoard; faces: HorizonFaces; details: Record<string, string[]>; ai: ReturnType<typeof horizonAi> }
@@ -72,7 +73,7 @@ function Body({ want, card, title, render }: { want: BoardHorizon; card: string;
 
 function FaceCard({ card, face, g, want }: { card: string; face: Face; g: Got; want: BoardHorizon }) {
   return (
-    <Card data-card={card} data-testid={card} data-board-card={want} data-state={face.notRead ? "not_read" : g.board.state}>
+    <Card data-card={card} data-testid={card} data-board-card={want} data-board-end={g.board.endIso} data-state={face.notRead ? "not_read" : g.board.state}>
       <CardContent className="space-y-2 p-3 sm:p-4">
         <div className="space-y-2" data-word-budget="face" data-board-face={face.id} {...oddsAttrs(face)}>
           <FaceBody face={face} />

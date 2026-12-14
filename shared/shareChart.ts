@@ -117,9 +117,10 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   const pastShare = candles.length ? PAST_SHARE : 0.08;
   const slot = candles.length ? pastShare / candles.length : 0;
   const nowX = pastShare;
-  // The bands are the distribution of the close on their own expiry: when that is after the window's last session (the
-  // 0DTE view priced to the next expiry), the projection runs to it, so no band is drawn ending on the wrong date.
-  const endIso = i.bands.length && i.bandsExpiry && /^\d{4}-\d{2}-\d{2}$/.test(i.bandsExpiry) && i.bandsExpiry > i.endIso ? i.bandsExpiry : i.endIso;
+  // The chart ends on the view's own last session. Bands priced for a close after it belong to another view, so they
+  // are not drawn here, and the note says why (the gatherers already set such a grid aside; this is the last guard).
+  const endIso = i.endIso;
+  const lateBands = !!(i.bands.length && i.bandsExpiry && i.bandsExpiry > i.endIso);
   const endMs = closeOf(endIso);
   const start = Math.min(i.projStartMs, endMs - 60_000);
   const T = Math.max(1e-6, sessionsBetween(start, endMs));
@@ -131,14 +132,14 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   candles.forEach((c, k) => times.push({ x: slot * (k + 0.5), text: candleTick(i.candleKind, c, k ? candles[k - 1].iso : null), future: false }));
 
   // Bands: each edge at the end, opened from the price with the square root of trading time.
-  const bands = i.bands.filter((b) => fin(b.lo) && fin(b.hi) && b.hi > b.lo).slice().sort((a, b) => b.coverage - a.coverage).map((b) => ({
+  const bands = (lateBands ? [] : i.bands).filter((b) => fin(b.lo) && fin(b.hi) && b.hi > b.lo).slice().sort((a, b) => b.coverage - a.coverage).map((b) => ({
     coverage: b.coverage, lo: b.lo, hi: b.hi,
     pts: Array.from({ length: BAND_SAMPLES + 1 }, (_, k) => {
       const f = k / BAND_SAMPLES, s = Math.sqrt(f);
       return { x: nowX + (1 - nowX) * f, lo: i.spot - (i.spot - b.lo) * s, hi: i.spot + (b.hi - i.spot) * s };
     }),
   }));
-  if (!bands.length) notes.push(`Option-priced bands not drawn: ${i.bandsWhy ?? "the view's odds are not option-priced right now"}.`);
+  if (!bands.length) notes.push(`Option-priced bands not drawn: ${lateBands ? `they price the close on ${fullDate(i.bandsExpiry!)}, after this view's last session` : i.bandsWhy ?? "the view's odds are not option-priced right now"}.`);
 
   const inWindow = (iso: string) => closeOf(iso) > start && closeOf(iso) <= endMs + 1;
   const boxes = i.boxes.filter((b) => inWindow(b.iso) && [b.lo, b.hi, b.midLo, b.midHi].every(fin)).map((b) => ({ x: xAt(closeOf(b.iso)), lo: b.lo, hi: b.hi, midLo: b.midLo, midHi: b.midHi }));
@@ -155,7 +156,7 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   }));
 
   // Future ticks: each step box's date, the nested ends and the end, as many as the drawer fits.
-  const futureIsos = [...new Set([...i.boxes.map((b) => b.iso), ...i.nested.map((n) => n.iso), i.endIso, endIso])].filter(inWindow).sort();
+  const futureIsos = [...new Set([...i.boxes.map((b) => b.iso), ...i.nested.map((n) => n.iso), endIso])].filter(inWindow).sort();
   for (const iso of futureIsos) times.push({ x: xAt(closeOf(iso)), text: `${dow(iso)} ${md(iso)}`, future: true });
 
   // The price range: the candles, the widest band, the boxes, the routes and the price; levels inside it are drawn.
