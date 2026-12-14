@@ -1,0 +1,164 @@
+// "Copy image" on every card (owner, Sunday, December 13, 2026): one picture of a card as it is drawn, to paste into
+// Discord or any chat. Three places use it, none of which moves anything on the page:
+//   - a stack's toolbar (WidgetStack: Signals, Regime, Outlook, Chart, Models, Heatseeker, Trade Desk): "Image" opens a
+//     list of the stack's cards, and of the cards inside them, and a tap copies one (CardImageMenu);
+//   - a stack card's own row while customizing, and a Workspace panel's header: one button for that card;
+//   - the HMDI-2 cards (Flow Tide, Net premium, the Contract chart, the Watchlist) on a fixed tab: a button at the right
+//     of their Details row, inside the row's own height.
+// The capture is client/src/lib/cardImage.ts, loaded only when a button is pressed; the hand-over (clipboard, share
+// sheet, download, or press and hold in the iPhone app) is client/src/lib/imageHandOff.ts, started in the click itself.
+import { useEffect, useRef, useState } from "react";
+import { Image as ImageIcon, Loader2, X } from "lucide-react";
+import { handOverImage, SHARE_SAID, type ShareOutcome } from "@/lib/imageHandOff";
+import { useIsDemo } from "@/lib/useEdition";
+
+/** What a button pictures: the card's node(s), found at the click (`self` is the button pressed). */
+export interface CardImageSource {
+  title: string;
+  ticker?: string | null;
+  /** The card's registry key, when it has one (names a source other than Schwab in the footer). */
+  key?: string | null;
+  nodes: (self: HTMLElement | null) => HTMLElement[];
+  /** The card's Copy for AI text, drawn if the capture does not work. */
+  aiText?: () => string;
+}
+
+/** One picture at a time, what was said after it, and the press-and-hold picture in the iPhone app. */
+export function useCardImage() {
+  const demo = useIsDemo();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<ShareOutcome | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  // The press-and-hold picture's object URL is given back when it is closed, replaced, or the button leaves the page.
+  const shownRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = shownRef.current;
+    if (prev && prev !== shown) URL.revokeObjectURL(prev);
+    shownRef.current = shown;
+  }, [shown]);
+  useEffect(() => () => { if (shownRef.current) URL.revokeObjectURL(shownRef.current); }, []);
+  useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(t); }, [said]);
+  const run = (src: CardImageSource, self: HTMLElement | null): void => {
+    if (busyRef.current) return;
+    let nodes: HTMLElement[] = [];
+    try { nodes = src.nodes(self).filter((n) => n && n.isConnected); } catch { nodes = []; }
+    if (!nodes.length) { setSaid("failed"); return; }
+    busyRef.current = true; setBusy(true); setSaid(null);
+    const target = { nodes, title: src.title, ticker: src.ticker ?? null, key: src.key ?? null, aiText: src.aiText ?? null, sample: demo };
+    // Started here, in the click: the capture module is fetched while the clipboard write is already asked for.
+    const made = import("@/lib/cardImage").then((m) => m.madeForHandOver(target));
+    void handOverImage(made, setShown, (o) => { const h = window.__bcCardImage; if (h?.last) h.last.outcome = o; })
+      .catch((): ShareOutcome => "failed")
+      .then((o) => { setSaid(o); busyRef.current = false; setBusy(false); });
+  };
+  return { run, busy, said, shown, close: () => setShown(null) };
+}
+
+/** The line said after a picture, under its button; and the picture to press and hold in the iPhone app. */
+export function CardImageSaid({ said, testId, align = "right" }: { said: ShareOutcome | null; testId: string; align?: "left" | "right" }) {
+  return (
+    <span role="status" aria-live="polite" data-testid={testId} data-outcome={said ?? undefined} data-bc-image-skip=""
+      className={said ? `absolute ${align === "right" ? "right-0" : "left-0"} top-full z-30 mt-1 whitespace-nowrap rounded-md border border-border/60 bg-background px-2 py-1 text-[13px] text-foreground shadow` : "sr-only"}>
+      {said ? SHARE_SAID[said] : ""}
+    </span>
+  );
+}
+export function CardImageShown({ url, onClose }: { url: string | null; onClose: () => void }) {
+  if (!url) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-4" data-testid="card-image-shown" data-no-swipe="" data-bc-image-skip="">
+      <img src={url} alt="The card's image" className="max-h-[80vh] max-w-full rounded-md" />
+      <button type="button" onClick={onClose} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-border/60 px-3 text-[13px] text-foreground">
+        <X className="h-4 w-4" aria-hidden="true" /> Close
+      </button>
+    </div>
+  );
+}
+
+/** One card's button: an image mark with its name for screen readers ("Copy image of Flow Tide"). */
+export function CardImageButton({ source, testId, className, size = "h-11 w-11 lg:h-8 lg:w-8" }: { source: CardImageSource; testId: string; className?: string; size?: string }) {
+  const { run, busy, said, shown, close } = useCardImage();
+  return (
+    <span className={`relative inline-flex ${className ?? ""}`} data-bc-image-skip="">
+      <button type="button" onClick={(e) => run(source, e.currentTarget)} disabled={busy} data-testid={testId}
+        aria-label={`Copy image of ${source.title}`} title="Copy image"
+        className={`inline-flex ${size} shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted/30 hover:text-foreground disabled:opacity-60`}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImageIcon className="h-4 w-4" aria-hidden="true" />}
+      </button>
+      <CardImageSaid said={said} testId={`${testId}-said`} />
+      <CardImageShown url={shown} onClose={close} />
+    </span>
+  );
+}
+
+/** A card the stack's list offers: a stack card, or a card inside one (indented). */
+export interface CardImageEntry { id: string; title: string; inner: boolean; source: CardImageSource }
+
+/**
+ * The stack toolbar's "Image" button and its list. The list is read from the page when it opens (the cards drawn now,
+ * and the cards inside each that carry their own name), so it costs nothing until it is opened.
+ */
+export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entries: () => CardImageEntry[]; toolClass: string }) {
+  const { run, busy, said, shown, close } = useCardImage();
+  const [list, setList] = useState<CardImageEntry[] | null>(null);
+  const box = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!list) return;
+    const away = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setList(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setList(null); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [list]);
+  const open = () => { if (list) { setList(null); return; } try { setList(entries()); } catch { setList([]); } };
+  return (
+    <span ref={box} className="relative inline-flex" data-bc-image-skip="">
+      <button type="button" onClick={open} disabled={busy} aria-haspopup="menu" aria-expanded={!!list} data-testid={`widgets-image-${tab}`}
+        title="Copy a card as an image" aria-label="Copy a card as an image"
+        className={`${toolClass} border-border/60 text-muted-foreground hover:border-border hover:text-foreground`}>
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+        Image
+      </button>
+      {list && (
+        <div role="menu" aria-label="Copy a card as an image" data-testid={`widgets-image-menu-${tab}`}
+          className="absolute right-0 top-full z-40 mt-1 max-h-[60vh] w-[min(320px,calc(100vw-32px))] overflow-y-auto rounded-lg border border-border/60 bg-background p-1 shadow-xl">
+          <p className="px-2 py-1.5 text-[13px] text-muted-foreground">Copy a card as an image</p>
+          {list.length === 0 && <p className="px-2 py-1.5 text-[13px] text-muted-foreground">No card is drawn yet.</p>}
+          {list.map((e) => (
+            <button key={e.id} type="button" role="menuitem" data-testid={`widgets-image-item-${e.id}`}
+              onClick={(ev) => { setList(null); run(e.source, ev.currentTarget); }}
+              className={`flex min-h-[44px] w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-foreground/90 transition hover:bg-muted/30 lg:min-h-[36px] ${e.inner ? "pl-6 text-muted-foreground" : ""}`}>
+              <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{e.title}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <CardImageSaid said={said} testId={`widgets-image-said-${tab}`} />
+      <CardImageShown url={shown} onClose={close} />
+    </span>
+  );
+}
+
+/** A card's own name inside a stack card: its first heading, else its id in words. */
+export function innerCardTitle(el: HTMLElement): string {
+  const h = el.querySelector("h1, h2, h3, h4, .bc-poster, [data-card-title]");
+  const t = (h?.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (t && t.length <= 60) return t;
+  const id = el.getAttribute("data-card") ?? "card";
+  return id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+}
+
+/** The cards inside a stack card that carry their own id (data-card), worth a picture of their own. */
+export function innerCards(nodes: HTMLElement[]): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  const outer = nodes.reduce((h, n) => h + n.getBoundingClientRect().height, 0);
+  for (const n of nodes) for (const el of Array.from(n.querySelectorAll<HTMLElement>("[data-card]"))) {
+    if (out.some((o) => o.contains(el))) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height < 60 || r.width < 120 || r.height > outer * 0.9) continue;
+    out.push(el);
+  }
+  return out;
+}

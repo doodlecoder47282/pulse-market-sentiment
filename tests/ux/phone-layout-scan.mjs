@@ -147,6 +147,12 @@
 //                   sections; 0 requests for a collapsed card's own data; Add to a board onto a Workspace board, showing
 //                   data there; the Signals links into the Heatseeker path and the Trade Desk 0DTE map with that card
 //                   collapsed (expanded and shown) and hidden (said in a line). SCAN_OUT/38-customize-tradedesk-*.
+//   Part W9 (gate)  Copy image on every card (owner, 2026-12-13) at 390 and 1024 px: every card of each Customize stack
+//                   (Signals, Regime, Outlook, Chart, Models and its Week view, Heatseeker, Trade Desk) from the toolbar's
+//                   Image list, Flow Tide's Details-row button, and every panel of a Workspace board from its header; each
+//                   picture comes down as a file (headless Chromium has no image clipboard) and is read back: a PNG under
+//                   7.5 MB, not blank, captured (not the text fallback), holding the card asked for, with its header,
+//                   wordmark and notice, no banned word around it and nothing private. SCAN_OUT/40-copy-image-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -180,7 +186,7 @@
 // CI runs the parts on parallel runners: SCAN_PARTS picks the parts (default all) and SCAN_TABS the tabs Part B
 // sweeps (default every tab; a feature-branch push sweeps only the tabs its diff touches, .github/ci/tab-plan.mjs).
 import { chromium } from "playwright";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
@@ -191,8 +197,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,W9,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -6553,6 +6559,235 @@ for (const [tab, name, link, card, shown, hiddenLine] of [
   }
 }
 if (PARTS.has("W8")) writeFileSync(`${OUT}/38-customize-tradedesk.json`, JSON.stringify(w8Rows, null, 1));
+// ── Part W9: Copy image on every card (owner, Sunday, December 13, 2026) ─────────────────────────────────────────────
+// At 390 and 1024 px on the sample edition: on each tab with a Customize stack (Signals, Regime, Outlook, Chart, Models,
+// Heatseeker, Trade Desk), every card the toolbar's "Image" list offers is pressed, with two of the cards inside them;
+// Flow Tide's own button at the right of its Details row on Signals; Models again on the Week view (the week board);
+// and every panel of a Workspace board (Confluence, with Flow Tide) from its header. CI's headless Chromium refuses the
+// image clipboard and has no share sheet, so each picture comes down as a file: it is read back and must be a PNG
+// under Discord's 8 MB limit, sized as the page says, not blank (a share of its pixels away from the ground and the
+// card's panel), captured (not the text fallback), holding the card asked for (strings read from that card on the page
+// found in the captured node's text, window.__bcCardImage), with the header (name, the Eastern time with the full
+// date and year), the wordmark and the notice, no house-banned word around the card and nothing private.
+// One line per tab and width ("copy image <tab> at <w>px"), grepped by the workflow; examples in
+// SCAN_OUT/40-copy-image-<tab>-<card>-<width>.png and every picture's facts in SCAN_OUT/40-copy-image.json.
+const W9_TABS = ["signals", "regime", "outlook", "chart", "models", "heatseeker", "tradedesk"];
+const W9_SAID = ["Image saved", "Image copied", "Image ready to share"];
+const W9_PRIVATE = /[\w.+-]+@[\w-]+\.[\w.]+|access[ _-]?key|api[ _-]?key|password|BATCAVE_ACCESS_KEY|Sign out/i;
+// The cards whose pictures are kept for the report (tab, the list's id or a button's test id, the file's card name).
+const W9_KEEP = { "signals:card-image-signals-tide-flow-tide": "flow-tide", "chart:net-premium": "net-premium", "chart:chart-price": "chart-price", "heatseeker:heat-grid": "heat-grid",
+  "heatseeker:heat-header": "heat-header", "models-week:models-view": "week-board", "models-week:models-week-days": "week-days", "tradedesk:desk-board": "desk-board", "tradedesk:desk-close": "desk-close",
+  "workspace:flow-tide": "flow-tide", "workspace:options-flow": "options-flow", "regime:regime-panel": "regime-panel", "outlook:outlook-header": "outlook-header" };
+const w9Rows = [];
+// Runs in the page: strings that only the card asked for holds (its heading and its longest short texts).
+function w9CardStrings([kind, tab, id]) {
+  let nodes = [];
+  if (kind === "stack") {
+    const root = document.querySelector(`[data-testid="widgets-${tab}"]`);
+    const mark = root && Array.from(root.querySelectorAll("[data-widget]")).find((el) => el.getAttribute("data-widget") === id && el.closest(`[data-testid="widgets-${tab}"]`) === root);
+    if (mark) {
+      if (mark.hasAttribute("hidden") || mark.nextElementSibling) for (let n = mark.nextElementSibling; n && !n.hasAttribute("data-widget"); n = n.nextElementSibling) nodes.push(n);
+      if (!nodes.length) nodes = Array.from(mark.children).filter((k) => !k.matches('[data-testid^="widget-controls-"]'));
+    }
+  } else if (kind === "inner") nodes = Array.from(document.querySelectorAll(`[data-card="${id}"]`)).slice(0, 1);
+  else if (kind === "ws") { const b = document.querySelector(`[data-testid="ws-panel-body-${id}"]`); nodes = b ? Array.from(b.children) : []; }
+  else if (kind === "details") { const btn = document.querySelector(`[data-testid="${id}"]`); const c = btn && btn.closest("[data-card]"); nodes = c ? [c] : []; }
+  const out = [];
+  const seen = new Set();
+  for (const n of nodes) {
+    const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+    for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+      const el = t.parentElement, s = (t.textContent || "").replace(/\s+/g, " ").trim();
+      if (!el || s.length < 4 || s.length > 40 || seen.has(s) || el.closest("svg, [aria-hidden='true'], [data-bc-image-skip], [hidden]")) continue;
+      const r = el.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0) || getComputedStyle(el).visibility === "hidden") continue;
+      seen.add(s); out.push(s);
+    }
+  }
+  return out.sort((a, b) => b.length - a.length).slice(0, 3);
+}
+// Runs in the page: the picture read back (from the file that came down) and the capture's facts.
+async function w9Read(b64) {
+  const bin = atob(b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const bmp = await createImageBitmap(new Blob([u], { type: "image/png" }));
+  const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+  const grounds = [[6, 10, 18], [13, 20, 34]];
+  let n = 0, lit = 0;
+  const colors = new Set();
+  const stepY = Math.max(1, Math.floor(c.height / 160)), stepX = Math.max(1, Math.floor(c.width / 120));
+  for (let y = Math.floor(c.height * 0.12); y < c.height * 0.9; y += stepY) {
+    const line = g.getImageData(0, y, c.width, 1).data;
+    for (let x = 0; x < c.width; x += stepX) {
+      const i = x * 4; n++;
+      if (grounds.every((q) => Math.abs(line[i] - q[0]) + Math.abs(line[i + 1] - q[1]) + Math.abs(line[i + 2] - q[2]) > 24)) lit++;
+      colors.add(`${line[i] >> 4},${line[i + 1] >> 4},${line[i + 2] >> 4}`);
+    }
+  }
+  const corner = Array.from(g.getImageData(2, 2, 1, 1).data);
+  const h = window.__bcCardImage?.last ?? null;
+  c.width = 0; c.height = 0;
+  return { width: bmp.width, height: bmp.height, share: n ? lit / n : 0, colors: colors.size, corner, hook: h ? { ...h } : null, count: window.__bcCardImage?.count ?? 0 };
+}
+// Presses one Copy image control and judges the picture that comes down.
+async function w9Press(p, { tab, width, kind, id, title, click, keepId = null }) {
+  const before = await p.evaluate(() => window.__bcCardImage?.count ?? 0);
+  const want = await p.evaluate(w9CardStrings, [kind, tab === "models-week" ? "models" : tab, id]).catch(() => []);
+  const dl = p.waitForEvent("download", { timeout: 90000 }).catch(() => null);
+  const t0 = Date.now();
+  let saidSel = null;
+  try { saidSel = await click(); } catch (e) { return { tab, width, id, ok: false, why: [`not pressed: ${String(e?.message || e).split("\n")[0]}`] }; }
+  const d = await dl;
+  await p.waitForFunction((n) => (window.__bcCardImage?.count ?? 0) > n && !!window.__bcCardImage.last?.outcome, before, { timeout: 30000 }).catch(() => {});
+  const ms = Date.now() - t0;
+  const said = saidSel ? await p.evaluate((sel) => { const el = document.querySelector(sel); return el ? { text: el.textContent.trim(), outcome: el.getAttribute("data-outcome"), shown: !el.classList.contains("sr-only") && el.getBoundingClientRect().width > 1 } : null; }, saidSel).catch(() => null) : null;
+  const why = [];
+  let buf = null;
+  if (!d) why.push("no file came down");
+  else { try { buf = readFileSync(await d.path()); } catch { why.push("the file was not read"); } }
+  const png = buf && buf.length > 24 && buf.toString("ascii", 1, 4) === "PNG" ? { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) } : null;
+  if (buf && !png) why.push("not a PNG");
+  const r = buf ? await p.evaluate(w9Read, buf.toString("base64")).catch((e) => ({ error: String(e?.message || e) })) : null;
+  const h = r?.hook ?? null;
+  if (!h || r.count <= before) why.push("the capture's facts were not left");
+  if (buf && buf.length > 7.5 * 1024 * 1024) why.push(`${(buf.length / 1048576).toFixed(2)} MB, over 7.5 MB`);
+  if (png && h && (png.w !== h.width || png.h !== h.height)) why.push(`PNG ${png.w} by ${png.h}, the page said ${h.width} by ${h.height}`);
+  if (png && png.w < 700) why.push(`only ${png.w} px wide`);
+  if (r && !r.error && !(r.share >= 0.03 && r.colors >= 8)) why.push(`blank: ${(r.share * 100).toFixed(1)}% drawn, ${r.colors} colours`);
+  if (r && r.corner && r.corner[0] + r.corner[1] + r.corner[2] > 120) why.push("the ground is not dark");
+  if (h?.fallback) why.push(`the text fallback (${h.reason})`);
+  const texts = h?.texts ?? [];
+  const all = texts.join(" \n ");
+  if (h && !texts.some((t) => t === h.title)) why.push("the card's name is not in the header");
+  if (h && !/As of \d{1,2}:\d{2} (AM|PM) ET, [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(all)) why.push("no Eastern time with the full date and year");
+  if (h && !(texts.includes("BATCAVE") && texts.some((t) => /Not financial advice\.$/.test(t)))) why.push("no wordmark and notice");
+  if (h && !texts.includes("SAMPLE DATA")) why.push("no sample data ribbon on the demo edition");
+  const banned = texts.filter((t) => W6_BANNED.test(t));
+  if (banned.length) why.push(`banned word around the card: ${banned.join(" | ")}`);
+  const nodeText = (h?.nodeText || "").replace(/\s+/g, " ").toLowerCase();
+  // Strings read on the page just before the press; a clock that ticks between may miss one of three.
+  const missing = want.filter((s) => !nodeText.includes(s.replace(/\s+/g, " ").toLowerCase()));
+  if (h && want.length && want.length - missing.length < Math.min(2, want.length)) why.push(`the captured card does not hold ${JSON.stringify(missing)}`);
+  if (h && W9_PRIVATE.test(`${all} ${h.nodeText || ""}`)) why.push(`private text: ${(`${all} ${h.nodeText || ""}`).match(W9_PRIVATE)[0]}`);
+  const nodeBanned = W6_BANNED.test(h?.nodeText || "") ? (h.nodeText.match(W6_BANNED) || [])[0] : null;
+  if (said && !(W9_SAID.includes(said.text) && said.shown)) why.push(`said "${said.text}"`);
+  if (h && h.outcome !== "saved" && h.outcome !== "copied" && h.outcome !== "shared") why.push(`outcome ${h.outcome}`);
+  const keep = W9_KEEP[`${tab}:${keepId ?? id}`];
+  if (buf && keep) writeFileSync(`${OUT}/40-copy-image-${tab === "models-week" ? "models" : tab}-${keep}-${width}.png`, buf);
+  return { tab, width, id, title, ok: why.length === 0, why, ms, bytes: buf?.length ?? 0, png, share: r?.share ?? null, colors: r?.colors ?? null, nodeBanned, want,
+    facts: h ? { width: h.width, height: h.height, scale: h.scale, cardWidth: h.cardWidth, cardHeight: h.cardHeight, cut: h.cut, fallback: h.fallback, fonts: h.fonts, skipped: h.skipped, ms: h.ms, outcome: h.outcome } : null, buf: keep ? null : buf };
+}
+// CI's headless Chromium refuses the image clipboard and has no share sheet; both are made to say so here, whatever
+// the runner's build, so every picture comes down as a file to be read back.
+async function w9NoClipboard(p) {
+  await p.evaluate(() => {
+    try { if (navigator.clipboard) Object.defineProperty(navigator.clipboard, "write", { configurable: true, value: () => Promise.reject(new DOMException("refused", "NotAllowedError")) }); } catch { /* none to refuse */ }
+    try { Object.defineProperty(navigator, "share", { configurable: true, value: undefined }); } catch { /* none to take away */ }
+  }).catch(() => {});
+}
+// The stack's list, then each card in it.
+async function w9Stack(p, tab, width, label = tab, only = null) {
+  const rows = [];
+  const open = async () => {
+    const b = p.locator(`[data-testid="widgets-image-${tab}"]`).first();
+    await b.scrollIntoViewIfNeeded().catch(() => {});
+    if ((await b.getAttribute("aria-expanded")) !== "true") await b.click({ timeout: 8000 });
+    await p.locator(`[data-testid="widgets-image-menu-${tab}"]`).waitFor({ timeout: 8000 });
+  };
+  await p.evaluate(() => window.scrollTo(0, 0));
+  const tb = await p.locator(`[data-testid="widgets-image-${tab}"]`).first().boundingBox().catch(() => null);
+  await open();
+  const items = await p.evaluate((tab) => Array.from(document.querySelectorAll(`[data-testid="widgets-image-menu-${tab}"] [data-testid^="widgets-image-item-"]`)).map((el) => {
+    const r = el.getBoundingClientRect();
+    return { id: el.getAttribute("data-testid").slice("widgets-image-item-".length), title: el.textContent.trim(), h: Math.round(r.height), inner: el.className.includes("pl-6") };
+  }), tab);
+  await p.keyboard.press("Escape").catch(() => {});
+  const stackItems = items.filter((x) => !x.inner && (!only || only(x))), innerItems = only ? [] : items.filter((x) => x.inner).slice(0, 2);
+  for (const it of [...stackItems, ...innerItems]) {
+    const sub = it.inner ? it.id.split("--").slice(1).join("--") : it.id;
+    rows.push(await w9Press(p, { tab: label, width, kind: it.inner ? "inner" : "stack", id: sub, title: it.title, click: async () => {
+      await open();
+      await p.locator(`[data-testid="widgets-image-item-${it.id}"]`).click({ timeout: 8000 });
+      return `[data-testid="widgets-image-said-${tab}"]`;
+    } }));
+    await p.waitForTimeout(300);
+  }
+  const small = width < 1024 ? [...(tb && (tb.height < 44 || tb.width < 44) ? [`toolbar ${Math.round(tb.width)}x${Math.round(tb.height)}`] : []), ...items.filter((x) => x.h < 44).map((x) => `${x.id} ${x.h}px`)] : [];
+  return { rows, offered: items.length, small };
+}
+if (PARTS.has("W9")) for (const width of [390, 1024]) {
+  const vp = { width, height: width < 1024 ? 844 : 768 };
+  const runs = [...W9_TABS.map((t) => ({ tab: t })), { tab: "models-week" }, { tab: "workspace" }];
+  for (const run of runs) {
+    let ctx;
+    const label = run.tab;
+    try {
+      let p, rows = [], offered = 0, small = [];
+      if (run.tab === "workspace") {
+        const o = await wsOpen(vp); ctx = o.ctx; p = o.p;
+        await wsPick(p, "confluence");
+        await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await p.waitForTimeout(2500);
+        const panels = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((el) => ({ id: el.getAttribute("data-panel-id"), key: el.getAttribute("data-panel-key") })));
+        offered = panels.length;
+        for (const pn of panels) {
+          const btn = p.locator(`[data-testid="ws-panel-image-${pn.id}"]`).first();
+          await btn.scrollIntoViewIfNeeded().catch(() => {});
+          await p.waitForFunction((id) => document.querySelector(`[data-panel-id="${id}"]`)?.getAttribute("data-on-screen") === "1", pn.id, { timeout: 10000 }).catch(() => {});
+          await p.waitForTimeout(2500);
+          const bb = await btn.boundingBox().catch(() => null);
+          if (width < 1024 && bb && (bb.height < 44 || bb.width < 44)) small.push(`ws-panel-image-${pn.id} ${Math.round(bb.width)}x${Math.round(bb.height)}`);
+          await w9NoClipboard(p);
+          const row = await w9Press(p, { tab: "workspace", width, kind: "ws", id: pn.id, keepId: pn.key, title: pn.key, click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="ws-panel-image-${pn.id}-said"]`; } });
+          row.id = pn.key;
+          rows.push(row);
+          await p.waitForTimeout(300);
+        }
+      } else {
+        const tab = run.tab === "models-week" ? "models" : run.tab;
+        const o = await w2Open(vp, tab); ctx = o.ctx; p = o.p;
+        if (run.tab === "models-week") { await w6Week(p); }
+        await w9NoClipboard(p);
+        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+        await p.waitForTimeout(3000);
+        if (run.tab === "signals") {
+          // Flow Tide's own button, at the right of its Details row.
+          const id = "card-image-signals-tide-flow-tide";
+          const btn = p.locator(`[data-testid="${id}"]`).first();
+          await btn.scrollIntoViewIfNeeded().catch(() => {});
+          await p.locator('[data-testid="panel-signals-tide-flow-tide"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+          await p.waitForFunction(() => document.querySelector('[data-testid="panel-signals-tide-flow-tide"]')?.getAttribute("data-state") !== "loading", null, { timeout: 30000 }).catch(() => {});
+          await p.waitForTimeout(1500);
+          const bb = await btn.boundingBox().catch(() => null);
+          const row = await w9Press(p, { tab: "signals", width, kind: "details", id, title: "Flow Tide", click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="${id}-said"]`; } });
+          // The button sits in the Details row's own height: 44 px under 1024 px, 32 from 1024.
+          const rowBox = await p.locator('[data-testid="card-details-toggle-signals-tide-flow-tide"]').first().boundingBox().catch(() => null);
+          if (!bb || !rowBox || Math.abs(bb.height - rowBox.height) > 1 || (width < 1024 && (bb.height < 44 || bb.width < 44))) row.why.push(`the Details row button is ${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : "missing"} in a ${rowBox ? Math.round(rowBox.height) : "?"} px row`), row.ok = false;
+          rows.push(row);
+        }
+        const s = await w9Stack(p, tab, width, run.tab, run.tab === "models-week" ? (it) => /^models-(view|week-)/.test(it.id) && !it.inner : null);
+        rows.push(...s.rows);
+        offered = s.offered; small = s.small;
+      }
+      // The largest picture of the run is kept too.
+      for (const r of rows) { if (r.buf) { r.keepBuf = r.buf; } }
+      const okN = rows.filter((r) => r.ok).length;
+      const fails = rows.filter((r) => !r.ok);
+      const ok = rows.length > 0 && fails.length === 0 && small.length === 0;
+      const biggest = rows.reduce((a, r) => (r.bytes > (a?.bytes ?? 0) ? r : a), null);
+      if (biggest?.keepBuf) writeFileSync(`${OUT}/40-copy-image-${label}-largest-${width}.png`, biggest.keepBuf);
+      for (const r of rows) { delete r.buf; delete r.keepBuf; w9Rows.push(r); }
+      const kb = (r) => `${Math.round(r.bytes / 1024)} KB`;
+      console.log(`${ok ? "PASS" : "FAIL"} copy image ${label} at ${width}px: ${okN} of ${rows.length} pictures good (${offered} offered); largest ${biggest ? `${biggest.id} ${kb(biggest)} ${biggest.png ? `${biggest.png.w} by ${biggest.png.h}` : ""}` : "none"}; slowest ${Math.max(0, ...rows.map((r) => r.ms))} ms; controls under 44 px ${small.length}`);
+      for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} ${r.id} "${r.title}": ${kb(r)}${r.png ? ` ${r.png.w}x${r.png.h}` : ""}, drawn ${r.share != null ? (r.share * 100).toFixed(1) : "?"}%, ${r.ms} ms${r.facts ? `, card ${r.facts.cardWidth}x${r.facts.cardHeight} at ${r.facts.scale}x${r.facts.cut ? ", cut" : ""}, fonts ${r.facts.fonts?.embedded?.length ?? 0} in (${(r.facts.fonts?.missing ?? []).join(", ") || "none out"}), ${r.facts.skipped} left out` : ""}${r.nodeBanned ? `, card text holds "${r.nodeBanned}"` : ""}${r.why.length ? ` :: ${r.why.join("; ")}` : ""}`);
+      for (const x of small) console.log(`  under 44 px: ${x}`);
+      if (!ok) failed = true;
+      await closeCtx(ctx);
+    } catch (e) { failed = true; console.log(`FAIL copy image ${label} at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+  }
+}
+if (PARTS.has("W9")) writeFileSync(`${OUT}/40-copy-image.json`, JSON.stringify(w9Rows, null, 1));
 // ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
 // The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by
 // client/src/lib/glassCardMarks.ts) where they used :has(.bc-glass-card, .bg-card, .bc-surface). Nothing may look

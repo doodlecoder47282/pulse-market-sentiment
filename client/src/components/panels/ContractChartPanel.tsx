@@ -13,7 +13,7 @@ import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { usdShort, type StoredChartResponse, type StoredContract, type StoredContractsResponse } from "@shared/netPremium";
 import { PRINT_SIDE_RULE } from "@shared/printSide";
-import { Chip, PanelFrame, usePanelVisible, type PanelProps } from "./panelKit";
+import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type PanelProps } from "./panelKit";
 import { sameOcc, sameTicker, takeContract, useContractIntent } from "@/lib/contractIntent";
 
 const contractName = (c: Pick<StoredContract, "strike" | "side" | "expiry">) => `${c.strike}${c.side} ${fullDate(c.expiry)}`;
@@ -123,6 +123,7 @@ function ContractChartPanelInner({ ticker, instanceId, size, aiTab = "Chart" }: 
         <div className="h-[120px] animate-pulse rounded-md bg-muted/20" aria-hidden="true" />
       )}
       <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
+        extra={size ? null : <PanelImageButton title={"Contract chart"} ticker={symbol} panelKey={"contract-chart"} testId={`card-image-${id}`} />}
         ai={{ title: `Contract chart · ${symbol}${chosen ? ` · ${contractName(chosen)}` : ""}`, read: c && chosen ? `${contractName(chosen)}: at the ask ${c.atAsk.toLocaleString("en-US")}, at the bid ${c.atBid.toLocaleString("en-US")}, between ${c.between.toLocaleString("en-US")} contracts; premium ${usdShort(c.premium)} (estimate).` : state === "not_read" ? "not read" : null,
           readAt: c?.lastTs != null ? etTimeLabel(c.lastTs) : null, states: [sample ? "sample data" : state, "estimate"],
           figures: c ? [{ label: "At ask (contracts)", value: c.atAsk.toLocaleString("en-US"), n: c.steps }, { label: "At bid (contracts)", value: c.atBid.toLocaleString("en-US"), n: c.steps }, { label: "Premium added", value: usdShort(c.premium) }, { label: "Open interest", value: c.oi != null ? c.oi.toLocaleString("en-US") : "not read" }] : [] }} />

@@ -12,7 +12,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { useTickers } from "@/components/TickerContext";
 import { etTimeLabel } from "@shared/etTime";
 import { QUOTE_STATE_WORD, WATCHLIST_MAX, watchPrice, type WatchQuoteRow, type WatchQuotesReply } from "@shared/watchlist";
-import { Chip, PanelFrame, usePanelVisible, type ChipTone, type PanelProps } from "./panelKit";
+import { Chip, PanelFrame, PanelImageButton, usePanelVisible, type ChipTone, type PanelProps } from "./panelKit";
 
 const fmtPrice = watchPrice;
 
@@ -152,6 +152,7 @@ function WatchlistPanelInner({ instanceId, size, aiTab = "Chart", legacyTestIds 
         })}
       </div>
       <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
+        extra={size ? null : <PanelImageButton title={"Watchlist"} ticker={null} panelKey={"watchlist"} testId={`card-image-${id}`} />}
         ai={{ title: "Watchlist", read: `${watchlist.length} tickers: ${watchlist.map((w) => w.symbol).join(", ")}.`, readAt: q.data ? etTimeLabel(q.data.asOfMs) : null,
           states: [quoteLine.text, save.text], figures: rows.flatMap((r, i) => (r && r.last != null ? [{ label: watchlist[i].symbol, value: `${fmtPrice(r.last)}${r.changePct != null ? ` (${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}%)` : ""}`, tag: QUOTE_STATE_WORD[r.state] }] : [])) }} />
     </PanelFrame>

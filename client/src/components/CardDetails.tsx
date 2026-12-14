@@ -28,7 +28,7 @@ function initialOpen(id: string): boolean {
 }
 
 export default function CardDetails({
-  id, lines, children, label = "Details", className = "", ai, aiExtra, kept,
+  id, lines, children, label = "Details", className = "", ai, aiExtra, kept, extra,
 }: {
   id: string;
   lines?: Array<string | null | undefined | false>;
@@ -39,6 +39,9 @@ export default function CardDetails({
   aiExtra?: string[];
   /** Kept mounted while closed (hidden), drawn first when open: for blocks whose ids must stay in the page. */
   kept?: ReactNode;
+  /** A control at the right end of the Details row, inside the row's own height (the HMDI-2 cards' Copy image). It sits
+   *  over the row's empty right side, so the row and the card keep their size. */
+  extra?: ReactNode;
   /** The disclosure's own words: "Details" unless a card needs to say what kind ("Method and inputs"). */
   label?: string;
   className?: string;
@@ -53,7 +56,7 @@ export default function CardDetails({
     try { window.localStorage.setItem(KEY(id), next ? "1" : "0"); } catch { /* per-device convenience only */ }
   };
   return (
-    <div className={`bc-section border-t border-border/30 pt-1 ${className}`} data-testid={`card-details-${id}`} data-open={open ? "1" : "0"}>
+    <div className={`bc-section border-t border-border/30 pt-1 ${extra ? "relative " : ""}${className}`} data-testid={`card-details-${id}`} data-open={open ? "1" : "0"}>
       <button
         type="button"
         onClick={toggle}
@@ -65,6 +68,7 @@ export default function CardDetails({
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
         <span>{open ? `Hide ${label.toLowerCase()}` : label}</span>
       </button>
+      {extra ? <span className="absolute right-0 top-1 z-10 flex">{extra}</span> : null}
       {kept != null && <div hidden={!open} className="space-y-1.5 pt-1" data-testid={`card-details-kept-${id}`}>{kept}</div>}
       {open && (
         <div id={`card-details-body-${id}`} className="space-y-1.5 pb-1 pt-1 text-[12px] leading-snug text-muted-foreground" data-testid={`card-details-body-${id}`}>

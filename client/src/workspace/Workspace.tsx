@@ -20,7 +20,8 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { ArrowDown, ArrowUp, Check, LayoutGrid, Maximize2, MoreHorizontal, Pin, PinOff, Plus, RotateCcw, Search, X } from "lucide-react";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import CardDetails from "@/components/CardDetails";
-import { AiCardScope, AiContextButton, AiContextProvider } from "@/components/AiContext";
+import { AiCardScope, AiCardTrack, AiContextButton, AiContextProvider, aiTrackText, type AiCardTrackMap } from "@/components/AiContext";
+import { CardImageButton } from "@/components/CardImageButton";
 import {
   CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
   rectPx, resizeItem, snapCells, totalRows, type Item, type ScreenClass,
@@ -523,6 +524,8 @@ function PanelCard(props: {
   const phone = cls === "phone";
   const heightPx = rectPx(item.h, rowPx, props.gap);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  // Copy image: this panel's Copy for AI entries (the text fallback), and its body's own elements as drawn.
+  const aiTrack = useRef<AiCardTrackMap>(new Map());
   const onScreen = useOnScreen(bodyRef);
   const [editPin, setEditPin] = useState(false);
   const [pinText, setPinText] = useState(panel.pin ?? "");
@@ -591,6 +594,9 @@ function PanelCard(props: {
             <button type="button" className={ICON_BTN} aria-label={`Move ${meta.title} down`} disabled={props.last} onClick={() => props.onPhoneMove(1)} data-testid={`ws-panel-down-${panel.id}`}><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
           </>
         )}
+        <CardImageButton testId={`ws-panel-image-${panel.id}`} size="h-11 w-11 lg:h-8 lg:w-8"
+          source={{ title: meta.title, ticker: meta.ticker === "board" ? ticker : null, key: panel.key, aiText: () => aiTrackText(aiTrack.current, "Workspace"),
+            nodes: () => (bodyRef.current ? (Array.from(bodyRef.current.children) as HTMLElement[]) : []) }} />
         <button type="button" className={ICON_BTN} disabled={readOnly} aria-label={`Remove ${meta.title} from the board`} onClick={props.onClose} data-testid={`ws-panel-close-${panel.id}`}><X className="h-4 w-4" aria-hidden="true" /></button>
       </header>
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto" data-testid={`ws-panel-body-${panel.id}`}>
@@ -600,7 +606,7 @@ function PanelCard(props: {
           <ErrorBoundary compact label={meta.title}>
             <Suspense fallback={<p className="p-3 text-[13px] text-muted-foreground">Loading {meta.title}…</p>}>
               <AiCardScope prefix={panel.id} label={`${meta.title}${ticker ? ` (${ticker})` : ""}`}>
-                <Panel ticker={ticker} instanceId={panel.id} size={{ w: item.w, h: item.h, cls, heightPx: heightPx - HEADER_PX[cls] }} />
+                <AiCardTrack track={aiTrack.current}><Panel ticker={ticker} instanceId={panel.id} size={{ w: item.w, h: item.h, cls, heightPx: heightPx - HEADER_PX[cls] }} /></AiCardTrack>
               </AiCardScope>
             </Suspense>
           </ErrorBoundary>

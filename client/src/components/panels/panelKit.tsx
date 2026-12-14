@@ -8,7 +8,8 @@
 // header carries its title.
 // Polling pauses while the panel is off screen or the page is hidden (usePanelVisible).
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { AiContextButton, AiContextProvider } from "@/components/AiContext";
+import { AiContextButton, AiContextProvider, useAiContextText } from "@/components/AiContext";
+import { CardImageButton } from "@/components/CardImageButton";
 
 import type { ScreenClass } from "@shared/workspaceLayout";
 /** The registry's size (client/src/workspace/registry.tsx PanelSize, the same shape; not imported, so a fixed tab
@@ -99,5 +100,18 @@ export function Segmented<T extends string>({ value, options, onChange, testId, 
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Copy image for a panel on a fixed tab (on a board the panel's header has it): at the right of its Details row, 44 px
+ * under 1024 px and 32 from 1024 as the row is, over the row's empty right side. It pictures the panel's own card
+ * (the nearest [data-card] around it) and falls back to the panel's own Copy for AI text.
+ */
+export function PanelImageButton({ title, ticker, panelKey, testId }: { title: string; ticker?: string | null; panelKey: string; testId: string }) {
+  const text = useAiContextText();
+  return (
+    <CardImageButton testId={testId} size="h-11 w-11 lg:h-8 lg:w-8"
+      source={{ title, ticker: ticker ?? null, key: panelKey, aiText: text, nodes: (self) => { const c = self?.closest<HTMLElement>("[data-card]"); return c ? [c] : []; } }} />
   );
 }

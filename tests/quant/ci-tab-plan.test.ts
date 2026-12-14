@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -293,7 +293,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"];'), "W3, W5, W6, W7, W8 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "H", "I", "X"];'), "W3, W5, W6, W7, W8, W9 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3; W4 stays free
   // for the wide widths (HMDI-5).
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
@@ -360,6 +360,10 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-tradedesk" && x.scan_parts === "W8" && x.base_demo === "1"));
   assert.ok(/case ",\$SCAN_PARTS," in \*,C,\*\|[^)]*\*,W8,\*[|)]/.test(wf), "the base build is served for W8");
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W8,*)"), "the workflow checks the W8 lines");
+  // W9 (Copy image on every card): its own shard, nothing measured against the base build, one line per tab and width.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-copy-image" && x.scan_parts === "W9" && !x.base_demo));
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W9,*)"), "the workflow checks the W9 lines");
+  for (const t of ["signals", "regime", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "workspace"]) assert.ok(wf.includes(t) && wf.includes('"copy image ${t} at ${w}px:"'), t);
   for (const l of ["customize tradedesk at ${w}px:", "customize tradedesk keeps card state at ${w}px:", "customize tradedesk copy for AI at ${w}px:", "customize tradedesk copy for AI, every section open at ${w}px:", "customize tradedesk collapsed card reads at ${w}px:", "customize tradedesk add to a board at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   for (const l of ["customize tradedesk at ${width}px", "customize tradedesk keeps card state at ${width}px:", "customize tradedesk copy for AI at ${width}px:", "customize tradedesk copy for AI, every section open at ${width}px:", "customize tradedesk collapsed card reads at ${width}px:", "customize tradedesk add to a board at ${width}px"]) assert.ok(scan.includes(l), l);
   for (const l of ["customize heatseeker path link on a collapsed card at 1024px", "customize heatseeker path link on a hidden card at 1024px", "customize tradedesk ladder link on a collapsed card at 1024px", "customize tradedesk ladder link on a hidden card at 1024px"]) assert.ok(wf.includes(`'${l}:'`), l);

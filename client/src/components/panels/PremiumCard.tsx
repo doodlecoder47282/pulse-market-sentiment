@@ -14,7 +14,7 @@ import type { Candle } from "@/components/CandlestickChart";
 import { etTime, etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { premiumChip, premiumDetailLines, usdShort, type NetPremiumResponse, type PremiumRange } from "@shared/netPremium";
-import { Chip, PanelFrame, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
+import { Chip, PanelFrame, PanelImageButton, Segmented, usePanelVisible, type PanelProps } from "./panelKit";
 
 const RANGES = ["1D", "5D"] as const;
 const PRICE_INTERVAL: Record<PremiumRange, string> = { "1D": "5m", "5D": "30m" };
@@ -149,6 +149,7 @@ function PremiumCardInner({ kind, ticker, instanceId, size, aiTab }: PanelProps 
       )}
 
       <CardDetails id={id} lines={lines} className="[&>button]:min-h-[44px] lg:[&>button]:min-h-[32px]"
+        extra={size ? null : <PanelImageButton title={title} ticker={symbol} panelKey={kind === "tide" ? "flow-tide" : "net-premium"} testId={`card-image-${id}`} />}
         ai={{ title: kind === "tide" ? "Flow Tide (market-wide net option premium)" : `Net premium · ${symbol}`, read: readText,
           readAt: r?.lastReadMs != null ? etTimeLabel(r.lastReadMs) : null,
           states: [chip.text, "estimate", ...(r?.missing.length ? [`not read: ${r.missing.join(", ")}`] : [])],
