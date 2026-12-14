@@ -1,0 +1,344 @@
+{
+ "live": {
+  "longTaskMs": 2415,
+  "longTasks": 14,
+  "maxTaskMs": 874,
+  "mut": {},
+  "added": {},
+  "forced": {},
+  "rows": {
+   "grid": 146,
+   "tracker": 80
+  },
+  "nodes": 5631,
+  "polls": {
+   "heat": 6,
+   "tracker": 10,
+   "api": 33
+  },
+  "cdp": {
+   "taskMs": 4525,
+   "scriptMs": 957,
+   "layoutMs": 234,
+   "styleMs": 1174,
+   "layouts": 45,
+   "styles": 259
+  }
+ },
+ "closed": {
+  "longTaskMs": 1138,
+  "longTasks": 8,
+  "maxTaskMs": 319,
+  "mut": null,
+  "added": null,
+  "forced": null,
+  "rows": {
+   "grid": 147,
+   "tracker": 0
+  },
+  "nodes": 2803,
+  "polls": {
+   "heat": 6,
+   "tracker": 0,
+   "api": 15
+  },
+  "cdp": {
+   "taskMs": 2424,
+   "scriptMs": 490,
+   "layoutMs": 188,
+   "styleMs": 709,
+   "layouts": 8,
+   "styles": 162
+  }
+ },
+ "open": {
+  "longTaskMs": 1037,
+  "longTasks": 7,
+  "maxTaskMs": 381,
+  "mut": {},
+  "added": {},
+  "forced": {},
+  "rows": {
+   "grid": 147,
+   "tracker": 0
+  },
+  "nodes": 3240,
+  "polls": {
+   "heat": 5,
+   "tracker": 10,
+   "api": 24
+  },
+  "cdp": {
+   "taskMs": 2525,
+   "scriptMs": 472,
+   "layoutMs": 217,
+   "styleMs": 700,
+   "layouts": 9,
+   "styles": 236
+  }
+ },
+ "clicks": [
+  {
+   "go": {
+    "clickMs": 460,
+    "shownMs": 519,
+    "error": null
+   },
+   "back": {
+    "clickMs": 726,
+    "shownMs": 1839,
+    "error": null
+   }
+  },
+  {
+   "go": {
+    "clickMs": 368,
+    "shownMs": 414,
+    "error": null
+   },
+   "back": {
+    "clickMs": 683,
+    "shownMs": 1744,
+    "error": null
+   }
+  },
+  {
+   "go": {
+    "clickMs": 321,
+    "shownMs": 384,
+    "error": null
+   },
+   "back": {
+    "clickMs": 846,
+    "shownMs": 1037,
+    "error": null
+   }
+  }
+ ],
+ "toHeat": {
+  "clickMs": 290,
+  "shownMs": 359,
+  "error": null
+ },
+ "closedClick": {
+  "go": {
+   "clickMs": 342,
+   "shownMs": 409,
+   "error": null
+  },
+  "back": {
+   "clickMs": 519,
+   "shownMs": 1601,
+   "error": null
+  }
+ },
+ "profile": {
+  "forced": [
+   {
+    "ms": 394,
+    "fn": "getBoundingClientRect <- value vendor-charts-Cxf23QqM.js:4:5643",
+    "code": ",{key:\"getBBox\",value:function(){if(this.wrapperNode&&this.wrapperNode.getBoundingClientRect){var n=this.wrapperNode.getBoundingClientRect()"
+   },
+   {
+    "ms": 4,
+    "fn": "getBoundingClientRect <- qt vendor-charts-Cxf23QqM.js:10:2099",
+    "code": "elete e[r]}),e}var qt=function(e){var r=arguments.length>1&&arguments[1]!==void 0?arguments[1]:{};if(e==null||Be.isSsr)return{width:0,height"
+   }
+  ],
+  "files": [
+   "((idle)) 7500 ms",
+   "((program)) 1574 ms",
+   "(getBoundingClientRect) 397 ms",
+   "vendor-DEQGm0ZY.js 197 ms",
+   "vendor-charts-Cxf23QqM.js 108 ms",
+   "((garbage collector)) 64 ms",
+   "index-BMzLE1jR.js 49 ms",
+   "(setAttribute) 24 ms",
+   "Heatseeker-Bdbfes6a.js 22 ms",
+   "(fetch) 13 ms",
+   "HeatLiveCards-C4GGzi8g.js 11 ms",
+   "(removeChild) 10 ms"
+  ],
+  "top": [
+   {
+    "ms": 7500,
+    "fn": "(idle) ((idle)):0:0",
+    "code": ""
+   },
+   {
+    "ms": 1574,
+    "fn": "(program) ((program)):0:0",
+    "code": ""
+   },
+   {
+    "ms": 397,
+    "fn": "getBoundingClientRect (getBoundingClientRect):0:0",
+    "code": ""
+   },
+   {
+    "ms": 64,
+    "fn": "(garbage collector) ((garbage collector)):0:0",
+    "code": ""
+   },
+   {
+    "ms": 24,
+    "fn": "setAttribute (setAttribute):0:0",
+    "code": ""
+   },
+   {
+    "ms": 22,
+    "fn": "As vendor-charts-Cxf23QqM.js:1:12645",
+    "code": "t\"&&\"clipDot\"in e},As=function(e,r,n,a){var i,o=(i=Wn?.[a])!==null&&i!==void 0?i:[];return r.startsWith(\"data-\")||!G(e)&&(a&&o.includes(r)||"
+   },
+   {
+    "ms": 16,
+    "fn": "In index-BMzLE1jR.js:7:119692",
+    "code": "unavailable:\"unavailable\"},In=e=>new Date(e).toLocaleString(\"en-US\",{timeZone:\"America/New_York\",month:\"short\",day:\"numeric\",hour:\"numeric\","
+   },
+   {
+    "ms": 14,
+    "fn": "IR vendor-DEQGm0ZY.js:8:14742",
+    "code": "d,s.childLanes=c,a}function IR(s,a,c){var d=a.pendingProps;switch($c(a),a.tag){case 2:case 16:case 15:case 0:case 11:case 7:case 8:case 12:c"
+   },
+   {
+    "ms": 13,
+    "fn": "fetch (fetch):0:0",
+    "code": ""
+   },
+   {
+    "ms": 11,
+    "fn": "Q vendor-charts-Cxf23QqM.js:17:874",
+    "code": "apply(r,n)}return r}function Q(t){for(var e=1;e<arguments.length;e++){var r=arguments[e]!=null?arguments[e]:{};e%2?lo(Object(r),!0).forEach("
+   },
+   {
+    "ms": 10,
+    "fn": "removeChild (removeChild):0:0",
+    "code": ""
+   },
+   {
+    "ms": 10,
+    "fn": "insertBefore (insertBefore):0:0",
+    "code": ""
+   },
+   {
+    "ms": 10,
+    "fn": "ee vendor-charts-Cxf23QqM.js:50:24366",
+    "code": "pply(r,n)}return r}function ee(t){for(var e=1;e<arguments.length;e++){var r=arguments[e]!=null?arguments[e]:{};e%2?Xo(Object(r),!0).forEach("
+   },
+   {
+    "ms": 10,
+    "fn": "Pw vendor-DEQGm0ZY.js:8:12590",
+    "code": "}},_h=function(){},Pw=function(s,a,c,d){var v=s.memoizedProps;if(v!==d){s=a.stateNode,zr(vn.current);var w=null;switch(c){case\"input\":v=Pt(s"
+   },
+   {
+    "ms": 9,
+    "fn": "vy vendor-DEQGm0ZY.js:5:7500",
+    "code": "\"+a).trim():a+\"px\"}function vy(s,a){s=s.style;for(var c in a)if(a.hasOwnProperty(c)){var d=c.indexOf(\"--\")===0,v=gy(c,a[c],d);c===\"float\"&&("
+   },
+   {
+    "ms": 9,
+    "fn": "Iw vendor-DEQGm0ZY.js:8:27695",
+    "code": "w(a,s),a=a.sibling}function Iw(s,a){var c=s.alternate,d=s.flags;switch(s.tag){case 0:case 11:case 14:case 15:if(an(a,s),wn(s),d&4){try{io(3,"
+   },
+   {
+    "ms": 9,
+    "fn": "q vendor-DEQGm0ZY.js:1:2116",
+    "code": "elf:!0,__source:!0};function q(N,B,gt){var yt,bt={},St=null,At=null;if(B!=null)for(yt in B.ref!==void 0&&(At=B.ref),B.key!==void 0&&(St=\"\"+B"
+   },
+   {
+    "ms": 8,
+    "fn": "wE vendor-DEQGm0ZY.js:8:66490",
+    "code": "ype.hasOwnProperty;function wE(e,t,n=0){if(e===t)return e;if(n>500)return t;const r=b1(e)&&b1(t);if(!r&&!(vg(e)&&vg(t)))return t;const o=(r?"
+   },
+   {
+    "ms": 8,
+    "fn": "ci vendor-charts-Cxf23QqM.js:49:594",
+    "code": "tionEasing:\"ease\"},ci=function(e){var r=$o($o({},ay),e),n=k.useRef(),a=k.useState(-1),i=Yv(a,2),o=i[0],l=i[1];k.useEffect(function(){if(n.cu"
+   },
+   {
+    "ms": 8,
+    "fn": "pe index-BMzLE1jR.js:7:253",
+    "code": "digit\",hour12:!0});function pe(e,s){const a=typeof e==\"string\"?Date.parse(e):e;return a==null||!Number.isFinite(a)?\"\":(s?.seconds?rp:ap).for"
+   },
+   {
+    "ms": 7,
+    "fn": "Kt vendor-DEQGm0ZY.js:6:10578",
+    "code": "}),Ut&&jr(L,mt),ct}function Kt(L,O,j,et){if(typeof j==\"object\"&&j!==null&&j.type===I&&j.key===null&&(j=j.props.children),typeof j==\"object\"&"
+   },
+   {
+    "ms": 7,
+    "fn": "Gw vendor-DEQGm0ZY.js:8:44112",
+    "code": "(a),Kw(s,c)}var Gw;Gw=function(s,a,c){if(s!==null)if(s.memoizedProps!==a.pendingProps||Ce.current)Pe=!0;else{if((s.lanes&c)===0&&(a.flags&12"
+   },
+   {
+    "ms": 7,
+    "fn": "an vendor-DEQGm0ZY.js:8:27207",
+    "code": "d),d.then(v,v))})}}function an(s,a){var c=a.deletions;if(c!==null)for(var d=0;d<c.length;d++){var v=c[d];try{var w=s,M=a,T=M;t:for(;T!==null"
+   },
+   {
+    "ms": 7,
+    "fn": "nc vendor-charts-Cxf23QqM.js:17:13249",
+    "code": "ops.domain\"))?r:e},nc=function(e,r){var n=e.type.defaultProps?Q(Q({},e.type.defaultProps),e.props):e.props,a=n.dataKey,i=n.name,o=n.unit,l=n"
+   },
+   {
+    "ms": 6,
+    "fn": "Cs vendor-DEQGm0ZY.js:5:6440",
+    "code": "d(a.firstChild)}});function Cs(s,a){if(a){var c=s.firstChild;if(c&&c===s.lastChild&&c.nodeType===3){c.nodeValue=a;return}}s.textContent=a}va"
+   }
+  ]
+ },
+ "tracker": {
+  "server": 42,
+  "fixture": 0
+ },
+ "renders": {
+  "commits": 45,
+  "perPoll": 1041,
+  "hostsPerPoll": 3261,
+  "walkMs": 50,
+  "byCard": "heat-grid 743, heat-header 61, shell 56, heat-sticky 43, heat-bands 34, tab:heatseeker 31, heat-depth-skew-flow 22, heat-profile 18, quick-details-heat-profiles 10, heatseeker-ticker-picker 7, quick-details-heat-live 6, quick-details-heat-levels 4, heatseeker-expiry-picker 4, odte-forward 1",
+  "byName": "pe 441, ? 185, ks 147, Presence 22, fe 15, $x 12, Dialog 11, DialogProvider 11, DialogContent 11, DialogPortal 11, DialogPortalProvider 11, Button 11, ChevronDown 10, wl 8, TrendingUp 8, TrendingDown 7, Fe 6, Card 6"
+ },
+ "rendersLive": {
+  "commits": 54,
+  "perPoll": 2126,
+  "hostsPerPoll": 4620,
+  "walkMs": 54,
+  "byCard": "heat-depth-skew-flow 801, heat-grid 745, shell 173, heat-tracker 110, heat-header 77, heat-sticky 54, tab:heatseeker 47, heat-bands 43, heat-profile 23, quick-details-heat-profiles 14, quick-details-heat-live 10, heatseeker-ticker-picker 9, today-levels 7, quick-details-heat-levels 5",
+  "byName": "pe 440, ? 411, ks 147, Fo 146, _a 146, Bo 146, ci 146, Presence 36, Button 35, de 27, $x 23, fe 19, Dialog 16, DialogProvider 16, DialogContent 16, DialogPortal 16, DialogPortalProvider 16, ChevronDown 16"
+ },
+ "hasRules": 0,
+ "board": {
+  "panels": [
+   {
+    "id": "gs-5",
+    "key": "greek-map",
+    "ticker": "SPY",
+    "pinned": false,
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 14,
+    "grabbed": false
+   },
+   {
+    "id": "gm1",
+    "key": "greek-map",
+    "ticker": "$SPX",
+    "pinned": true,
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 14,
+    "grabbed": false
+   }
+  ],
+  "by": {
+   "$SPX|nearest": 6,
+   "SPY|nearest": 6
+  },
+  "maps": 2,
+  "dsf": 2,
+  "longTaskMs": 2414
+ }
+}

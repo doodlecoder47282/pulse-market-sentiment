@@ -1,0 +1,394 @@
+[
+ {
+  "tag": "",
+  "width": 390,
+  "text": "Insider filings (SEC Form 4) 24 months SPY: not a US filer, so no insider filings (an ETF) not a filer sample filings Details",
+  "summary": null,
+  "notable": "",
+  "state": "not_filer",
+  "detailsOpen": 0,
+  "small": [],
+  "right": 365,
+  "vw": 390,
+  "overflowX": 0,
+  "words": 22,
+  "tokens": 24,
+  "applied": null
+ },
+ {
+  "tag": "-nvda",
+  "width": 390,
+  "text": "Insider filings (SEC Form 4) 24 months Last 12 months: 5 purchases ($2.4M, n=5) · 3 sales ($38.0M, n=3) Notable: 5 purchases (1 officer), 1 discretionary sale (n=6) read 3:06 AM ET 10 filings read left out: 2 planned (n=3) sample filings Details",
+  "summary": {
+   "text": "Fact summary Hide Last 12 months: 5 notable purchases by 4 insiders (1 by an officer), $2.4M, and 1 notable discretionary sale, $29.6M. Open-market purchases minus discretionary sales: -232,000 shares, -$27.3M (n=6). Purchase cluster: 3 insiders, Nov 2 to Nov 24, 2026; 2 of 3 sales were planned (10b5-1).",
+   "chip": "Fact summary",
+   "ai": "0",
+   "aiState": "sample",
+   "open": "1",
+   "toggle": 44,
+   "right": 352,
+   "words": 37
+  },
+  "notable": "Notable: 5 purchases (1 officer), 1 discretionary sale (n=6)",
+  "state": "ok",
+  "detailsOpen": 0,
+  "small": [],
+  "right": 365,
+  "vw": 390,
+  "overflowX": 0,
+  "words": 31,
+  "tokens": 42,
+  "applied": null,
+  "markers": 8,
+  "labels": {
+   "marks": [
+    {
+     "x": 44.2,
+     "y": 281.7,
+     "r": 8.575,
+     "code": "P"
+    },
+    {
+     "x": 111.8,
+     "y": 257.1,
+     "r": 10.325,
+     "code": "S"
+    },
+    {
+     "x": 193.9,
+     "y": 257.7,
+     "r": 8.575,
+     "code": "P"
+    },
+    {
+     "x": 231.4,
+     "y": 219.4,
+     "r": 8.925,
+     "code": "P"
+    },
+    {
+     "x": 243.8,
+     "y": 177.3,
+     "r": 9.100000000000001,
+     "code": "S"
+    },
+    {
+     "x": 247,
+     "y": 237.9,
+     "r": 8.575,
+     "code": "P"
+    },
+    {
+     "x": 248,
+     "y": 255.7,
+     "r": 8.225,
+     "code": "P"
+    },
+    {
+     "x": 255.3,
+     "y": 157.2,
+     "r": 9.625,
+     "code": "S"
+    }
+   ],
+   "placed": 5,
+   "dropped": 1,
+   "pane": 262,
+   "paneH": 432,
+   "mode": "short",
+   "boxes": [
+    {
+     "key": "0009999999-26-000012|P|2026-02-13",
+     "x": 57,
+     "y": 273,
+     "w": 72,
+     "h": 17,
+     "text": "TB · Feb 13"
+    },
+    {
+     "key": "0009999999-26-000043|S|2026-05-19",
+     "x": 21,
+     "y": 249,
+     "w": 77,
+     "h": 17,
+     "text": "NC · May 19"
+    },
+    {
+     "key": "0009999999-26-000072|P|2026-09-11",
+     "x": 105,
+     "y": 306,
+     "w": 77,
+     "h": 17,
+     "text": "MH · Sep 11"
+    },
+    {
+     "key": "0009999999-26-000089|P|2026-11-02",
+     "x": 152,
+     "y": 211,
+     "w": 67,
+     "h": 17,
+     "text": "TB · Nov 2"
+    },
+    {
+     "key": "0009999999-26-000096|P|2026-11-23",
+     "x": 161,
+     "y": 286,
+     "w": 74,
+     "h": 17,
+     "text": "JW · Nov 23"
+    }
+   ]
+  },
+  "legend": "Form 4: circle P Purchase, square S Sale, sized by value",
+  "copy": {
+   "text": "Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.\n\nTab: Chart. Copied at 3:06 AM ET on 2026-12-14. Cards: 6.\n\n## Chart overlays · NVDA\nRead: 6 whale alert markers drawn of 8 in the window; 3 FINRA inferred levels; 0 Schwab sampled levels\nRead at: time not stated\nData state: sample data; whale alert markers are a day's traded premium on a contract, many trades, not one print; off-exchange levels: FINRA inferred, Schwab sampled; neither is a print\nDetails (closed on screen):\n- Sample data: the whale alerts and FINRA levels here are the sample edition's, made up around its own prices. Not real trades.\n- Whale alerts: the 6 largest by premium of the whale alerts whose time falls in a candle of this chart (n=8 in this chart's window, 8 in the alert record's last 7 days); 2 smaller not drawn. Each marker sits on the candle its alert fired in; markers on one candle, or close together, are stacked.\n- FINRA off-exchange (inferred): 3 levels from FINRA's daily files through Dec 11, 2026, 21 trade days used.\n- Schwab sampled off-exchange: not read (off in the demo edition: its quotes are made up, so there are no trades to sample).\n- A whale alert marker is one alert from the terminal's own record (the whale scan of Schwab option chains). Its premium is the contract's traded premium for the day when the alert fired, an estimate at observed prices: many trades added up, not one print. Schwab's chain carries no single trades, and nothing here detects a sweep or a block. Blue is a call, amber a put. The marker's height on the chart is the candle's, not the option's price.\n- NVDA $2.5M call flow, whale alert: 235C expiring Dec 17, 2026, whale alert at Dec 9, 2026, 10:12 AM ET.\n- NVDA $3.0M put flow, whale alert: 228P expiring Dec 16, 2026, whale alert at Dec 9, 2026, 11:02 AM ET.\n- NVDA $2.7M call flow, whale alert: 232C expiring Dec 15, 2026, whale alert at Dec 9, 2026, 1:40 PM ET.\n- NVDA $4.3M call flow, whale alert: 233C expiring Dec 15, 2026, whale alert at Dec 9, 2026, 3:08 PM ET.\n- NVDA $2.9M call flow, whale alert: 233C expiring Dec 15, 2026, whale alert at Dec 9, 2026, 3:55 PM ET.\n- NVDA $2.6M put flow, whale alert: 227P expiring Dec 15, 2026, whale alert at Dec 11, 2026, 2:31 PM ET.\n- FINRA off-exchange (inferred): FINRA's free daily files give each day's off-exchange share volume (dark pools and wholesalers together) and no prices; each level is the dollar-weighted typical price of the heaviest off-exchange days, from Schwab's daily bars. Inferred, never a trade's price.\n- Schwab sampled off-exchange: the last trade Schwab names in each quote the desk reads, kept when its venue is a FINRA reporting facility, added up by price. A sample (one trade per read, most trades never seen), not a print feed.\n- A level outside the chart's price range is not drawn and is listed here. The lines do not say who traded or why, and are not a forecast.\n- FINRA off-exchange (inferred) 233.26: $126.9B of off-exchange volume (543,849,735 shares) on 4 days (n=4), FINRA daily files through Dec 11, 2026; inferred from daily volume and Schwab daily bars, not trade prices.\n- FINRA off-exchange (inferred) 225.48: $72.2B of off-exchange volume (320,415,377 shares) on 3 days (n=3), FINRA daily files through Dec 11, 2026; inferred from daily volume and Schwab daily bars, not trade prices.\n- FINRA off-exchange (inferred) 221.31: $71.6B of off-exchange volume (323,372,300 shares) on 2 days (n=2), FINRA daily files through Dec 11, 2026; inferred from daily volume and Schwab daily bars, not trade prices.\n- Marker labels with no room on the chart (the markers are drawn): $3.0M put flow, whale alert; $2.7M call flow, whale alert; $2.6M put flow, whale alert.\n- Level labels with no room on the chart (the lines are drawn): FINRA off-exchange (inferred) 225.48; FINRA off-exchange (inferred) 221.31.\n- Each overlay has its own switch; the switches are kept in this browser.\n\n## Active flow · latest whale alerts · NVDA\nRead: 8 whale alerts on NVDA in the last 7 days\nRead at: Dec 14, 2026, 3:06 AM ET (when the flow record was read)\nData state: sample data\nFigures:\n- Alerts in the window: 8 · n=8\nDetails (closed on screen):\n- Whale gate: an estimated $2.5 million or more traded in it today; today's volume at least 15 times the contracts already open (or none were open before today); 1 to 3 calendar days to expiry; and the trading seen today was mostly on the ask side (sample edition)\n- Each row is one whale alert: when it fired, the contract, the print side the scanner read (ASK n%: the share of attributed contracts printed at the ask, under 55% is not the ask side; (last): the last print only), the open interest after it, and the day premium at the fire (an estimate at observed prices).\n- OI pend: the next session's open interest is not posted yet. OI +n: contracts the next session's posted open interest shows opened (at most the day volume). OI no rise: open interest did not rise, so the volume did not show as new positions. OI not read: no posted figure was read when it was due.\n- Whale scanner now: market closed, not reading.\n- Alert: Dec 11, 2026, 2:31 PM ET (3d ago): 227P expiring Dec 15, 2026, ASK 91% of 6,020 contracts, OI pend, $2.6M\n- Alert: Dec 10, 2026, 9:48 AM ET (4d ago): 225P expiring Dec 16, 2026, ASK 68% of 7,000 contracts, OI +6,700, $2.5M\n- Alert: Dec 9, 2026, 3:55 PM ET (4d ago): 233C expiring Dec 15, 2026, ASK 82% of 9,850 contracts, OI +8,600, $2.9M\n- Alert: Dec 9, 2026, 3:08 PM ET (4d ago): 233C expiring Dec 15, 2026, ASK 82% of 9,850 contracts, OI +8,600, $4.3M\n- Alert: Dec 9, 2026, 1:40 PM ET (5d ago): 232C expiring Dec 15, 2026, ASK 77% of 6,400 contracts, OI closed, $2.7M\n- Alert: Dec 9, 2026, 12:15 PM ET (5d ago): 237C expiring Dec 16, 2026, ASK 88% of 11,800 contracts, OI closed, $2.5M\n- Alert: Dec 9, 2026, 11:02 AM ET (5d ago): 228P expiring Dec 16, 2026, ASK 50% of 7,700 contracts (not the ask side), OI +7,300, $3.0M\n- Alert: Dec 9, 2026, 10:12 AM ET (5d ago): 235C expiring Dec 17, 2026, last print at the ask (too few prints to attribute the day), OI no rise, $2.5M\n\n## Active flow · whales still open · NVDA\nRead: 3 open, 1 with open interest pending, 2 closed\nRead at: Dec 14, 2026, 3:06 AM ET (marks: Schwab quotes held by the follow-through tracker)\nData state: sample data; 1 OI pending\nFigures:\n- Whales still open or followed: 7 · n=7\nRules:\n- WINDOW_DAYS (7 days): whale alerts and whales are read over the last seven calendar days\n- OPENING_SHARE_MIN (50%): open interest confirms an opening when the next session's posted open interest rose by at least half the whale's day volume\n- STALE_QUOTE_MS (10 minutes): in the regular session a mark from a quote older than ten minutes is shown as stale\nDetails (closed on screen):\n- Key: a ~ before a mark means there was no live two-sided quote, so the last trade is shown. A — under P&L means no P&L is shown: the side is not proven, or open interest shows the position closed and its exit price is not known. Grey rows are closed.\n- Still open: whale contracts flagged in the window that have not expired, open ones first.\n- %LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only figures Schwab has posted for the session are used, never one carried over from an earlier session.\n- ENTRY: the whale's average fill, the day premium over its contracts. MARK: the mid of Schwab's latest quote; ~ when there is no two-sided quote and the last trade is shown instead.\n- P&L: shown only while the position is open and its side is proven, the prints on the ask or bid side and open interest rising by at least 50% of the day volume. The ask side gains as the option's price rises, the bid side as it falls. Otherwise —.\n- Grey: open interest is back to or under the whale-day start: closed. Its P&L is —, because the exit price is not known.\n- 233C Dec 15, 2026: %LEFT 72% of 8,600 opened; print side ASK 82% of 9,850 contracts.\n- 228P Dec 16, 2026: %LEFT 40% of 7,300 opened; print side ASK 50% of 7,700 contracts (not the ask side).\n- 225P Dec 16, 2026: %LEFT 100% of 6,700 opened; print side ASK 68% of 7,000 contracts.\n- 227P Dec 15, 2026: %LEFT OI pend; print side ASK 91% of 6,020 contracts.\n- 232C Dec 15, 2026: %LEFT 0% of 6,000 opened; print side ASK 77% of 6,400 contracts.\n- 237C Dec 16, 2026: %LEFT 0% of 11,100 opened; print side ASK 88% of 11,800 contracts.\n- 235C Dec 17, 2026: %LEFT no rise; print side last print at the ask (too few prints to attribute the day).\n- 228P Dec 16, 2026: P&L — (print side not clear).\n- 227P Dec 15, 2026: P&L — (open interest not posted yet).\n- 232C Dec 15, 2026: P&L — (closed, exit price unknown).\n- 237C Dec 16, 2026: P&L — (closed, exit price unknown).\n- 235C Dec 17, 2026: P&L — (open interest did not rise).\n- Whale: Dec 9, 2026: 233C expiring Dec 15, 2026, premium $4.3M, entry 4.31, mark 5.20, left 72% of 8,600 opened, P&L +21%, ASK 82% of 9,850 contracts\n- Whale: Dec 9, 2026: 228P expiring Dec 16, 2026, premium $3.0M, entry 3.81, mark ~3.42, left 40% of 7,300 opened, P&L — (print side not clear), ASK 50% of 7,700 contracts (not the ask side)\n- Whale: Dec 10, 2026: 225P expiring Dec 16, 2026, premium $2.5M, entry 3.44, mark 2.95, left 100% of 6,700 opened, P&L -14%, ASK 68% of 7,000 contracts\n- Whale: Dec 11, 2026: 227P expiring Dec 15, 2026, premium $2.6M, entry 4.26, mark 4.10, left OI pend, P&L — (open interest not posted yet), ASK 91% of 6,020 contracts\n- Whale: Dec 9, 2026: 232C expiring Dec 15, 2026, premium $2.7M, entry 4.15, mark 1.95, left 0% of 6,000 opened, P&L — (closed, exit price unknown), closed, ASK 77% of 6,400 contracts\n- Whale: Dec 9, 2026: 237C expiring Dec 16, 2026, premium $2.5M, entry 2.08, mark 2.55, left 0% of 11,100 opened, P&L — (closed, exit price unknown), closed, ASK 88% of 11,800 contracts\n- Whale: Dec 9, 2026: 235C expiring Dec 17, 2026, premium $2.5M, entry 2.77, mark 2.15, left no rise, P&L — (open interest did not rise), last print at the ask (too few prints to attribute the day)\n\n## Active flow · inferred spreads still open · NVDA\nRead: 2 inferred spreads still open\nRead at: Dec 14, 2026, 3:06 AM ET (when the flow record was read)\nData state: sample data; inferred, not confirmed orders\nRules:\n- SPREAD_MIN_CONTRACTS (250): each leg of an inferred spread traded at least this many contracts in its five-minute step\n- SPREAD_SIZE_TOLERANCE (10%): the two legs' sizes differ by at most a tenth of the larger\n- SPREAD_TIME_TOL_MS (2 seconds): the two legs' last trades are at most two seconds apart\n- SPREAD_MAX_WIDTH_PCT (5%): the two strikes are at most 5% of their midpoint apart\nDetails (closed on screen):\n- Inferred spread: two strikes of the same ticker, expiry and type, at most 5% of their midpoint apart, whose last trades were at most 2 seconds apart with sizes within a tenth of each other, each at least 250 contracts in its five-minute step of the terminal's chain reads. Schwab gives each contract's last trade time to the millisecond, but only as of each chain read, and carries no individual trades, so a pair is a match of timing and size, never a confirmed order.\n- Debit: the ask side on the lower strike of a call vertical (the higher strike of a put vertical); credit: the reverse; sides unclear: the two legs' last trades were not one on the ask and one on the bid.\n- Still open: listed only after both legs' posted open interest rose the next session; until that posts, OI pending. Posted figures only, never one carried over from an earlier session.\n- Five-minute steps read for NVDA in the window: 312.\n- Not open: Dec 9, 2026, 10:41 AM ET (legs 0.4 s apart): inferred spread 234/237C expiring Dec 17, 2026, call debit vertical, size 1,950, net 1.50 debit, legs 234C ask side 2,000 at 2.60 and 237C bid side 1,950 at 1.10, open interest: both fell (legs -900 / -700).\n- Spread: Dec 10, 2026, 2:32 PM ET (legs 0.9 s apart): inferred spread 233/236C expiring Dec 16, 2026, call debit vertical, size 1,180, net 1.85 debit, legs 233C ask side 1,200 at 3.40 and 236C bid side 1,180 at 1.55, open interest: both rose (legs +1,150 / +1,160)\n- Spread: Dec 11, 2026, 11:07 AM ET (legs 1.2 s apart): inferred spread 226/229P expiring Dec 17, 2026, put credit vertical, size 760, net 1.50 credit, legs 226P ask side 760 at 1.40 and 229P bid side 800 at 2.90, open interest: OI pending (legs n/a / n/a)\n- Spread (not open): Dec 9, 2026, 10:41 AM ET (legs 0.4 s apart): inferred spread 234/237C expiring Dec 17, 2026, call debit vertical, size 1,950, net 1.50 debit, legs 234C ask side 2,000 at 2.60 and 237C bid side 1,950 at 1.10, open interest: both fell (legs -900 / -700)\n\n## Active flow · dark pool levels (inferred from off-exchange volume) · NVDA\nRead: 233.26 ($126.9B), 225.48 ($72.2B), 221.31 ($71.6B)\nRead at: Dec 14, 2026, 3:06 AM ET; FINRA daily file through Dec 11, 2026\nData state: sample data; inferred, not trade prints; daily, through Dec 11, 2026; FINRA weekly: not connected\nRules:\n- DARK_GROUP_PCT (0.5%): days whose typical prices sit within half a percent of each other are grouped into one inferred level of off-exchange volume (dark pools and wholesalers together)\nDetails (closed on screen):\n- Inferred, not trade prints: FINRA's free files give off-exchange share volume per day (dark pools and wholesalers' internalized trades together), no prices. Each level is the dollar-weighted typical price ((high + low + close) / 3, Schwab daily bars) of the heaviest off-exchange days within 0.5% of each other; its dollars are those days' off-exchange shares times that price, summed over 30 days.\n- FINRA daily file (CNMS, consolidated NMS, cdn.finra.org): off-exchange share volume per symbol in the regular session, every trade reported to a FINRA trade reporting facility (dark pools and broker internalization together); posted by 6 PM ET the same trade day; free, no key.\n- FINRA weekly OTC Transparency (api.finra.org): share volume per symbol in alternative trading systems (dark pools) and other off-exchange trading, per week; about 2 weeks late for S&P 500 and Russell 1000 names (Tier 1), about 4 weeks for the rest; free, but every request needs a FINRA API key (FINRA_API_CLIENT_ID and FINRA_API_CLIENT_SECRET on the server).\n- Neither source gives a trade's price or time. The levels are inferred and never real prints.\n- Newest FINRA daily file read: Dec 11, 2026. 21 trade days used.\n- Last day (Dec 11, 2026): off-exchange 57% of consolidated volume (66,175,440 of 117,072,871 shares).\n- Symbols: class shares are matched with the separator written as a dot (BRK.B, BRK/B and BRK-B are one symbol), since FINRA's file layout gives no rule for it.\n- Level 1: 233.26, $126.9B (543.8M shares) on 4 days: Dec 2, 2026; Dec 3, 2026; Dec 10, 2026; Dec 11, 2026.\n- Level 2: 225.48, $72.2B (320.4M shares) on 3 days: Nov 13, 2026; Dec 1, 2026; Dec 7, 2026.\n- Level 3: 221.31, $71.6B (323.4M shares) on 2 days: Nov 17, 2026; Nov 30, 2026.\n- FINRA weekly: no FINRA API key is set on the server (FINRA_API_CLIENT_ID and FINRA_API_CLIENT_SECRET); nothing was called.\n\n## Insider filings (SEC Form 4) · NVDA\nRead: Last 12 months: 5 purchases ($2.4M, n=5) · 3 sales ($38.0M, n=3)\nRead at: 3:06 AM ET (when the filings list was read from SEC)\nData state: 10 filings read; 10b5-1: 3 of 4 sales; sales left out: 2 planned (n=3); 1 amended (4/A); sample filings\nFigures:\n- Purchases (P), last 12 months: 6 rows, 18,000 shares, $2.4M · n=6 [rows with a price]\n- Sales (S), last 12 months: 4 rows, 304,688 shares, $38.0M · n=4 [rows with a price]\n- Sales on filings with the Rule 10b5-1 box checked: 3 of 4 · n=4\n- Last filed: Dec 9, 2026\n- Notable trades (rule set 1 (2026-12-12)): 5 purchases (1 officer), 1 discretionary sale (n=6) · n=6\nDetails (closed on screen):\n- Fact summary: Last 12 months: 5 notable purchases by 4 insiders (1 by an officer), $2.4M, and 1 notable discretionary sale, $29.6M. Open-market purchases minus discretionary sales: -232,000 shares, -$27.3M (n=6). Purchase cluster: 3 insiders, Nov 2 to Nov 24, 2026; 2 of 3 sales were planned (10b5-1).\n- Notable: Purchase (P): Castellanos Rui (Director), traded Nov 24, 2026, filed 5:48 PM ET Nov 25, 2026, 1,500 shares at $145.10, value $218K, 5,000 shares owned before; tags: director purchase, cluster, adds 30% to holdings, first purchase in 11 months, $218K; rules: P_ALWAYS, P_CLUSTER, P_ADDS_PCT_MIN, P_FIRST_LOOKBACK_MONTHS, P_VALUE_TAG_MIN_USD.\n- Notable: Purchase (P): Whitcombe Jonah (President and COO), traded Nov 23, 2026, filed 6:04 PM ET Nov 24, 2026, 3,000 shares at $146.20, value $439K, 12,000 shares owned before; tags: officer purchase, cluster, adds 25% to holdings, first purchase in 11 months, $439K; rules: P_ALWAYS, P_OFFICER, P_CLUSTER, P_ADDS_PCT_MIN, P_FIRST_LOOKBACK_MONTHS, P_VALUE_TAG_MIN_USD.\n- Notable: Purchase (P): Brandt Tomas (Director), traded Nov 2, 2026, filed 11:22 AM ET Nov 6, 2026, 6,500 shares at $138.04, value $897K, 42,000 shares owned before; tags: director purchase, cluster, adds 15% to holdings, $897K; rules: P_ALWAYS, P_CLUSTER, P_ADDS_PCT_MIN, P_VALUE_TAG_MIN_USD.\n- Notable: Purchase (P): Halvorsen Mia (Director), traded Sep 11, 2026, filed 5:02 PM ET Sep 15, 2026, 3,000 shares at $131.80 avg, value $395K, 8,000 shares owned before; tags: director purchase, adds 38% to holdings, first purchase in 8 months, $395K; rules: P_ALWAYS, P_ADDS_PCT_MIN, P_FIRST_LOOKBACK_MONTHS, P_VALUE_TAG_MIN_USD.\n- Notable: Sale (S): Northfield Capital Partners LP (10% owner), traded May 19, 2026, filed 8:47 PM ET May 21, 2026, 250,000 shares at $118.60, value $29.6M, 15,000,000 shares owned before; tags: discretionary, sold 2% of holdings; rules: S_NOT_PLANNED, S_NOT_EXERCISE, S_VALUE_MIN_USD.\n- Notable: Purchase (P): Brandt Tomas (Director), traded Feb 13, 2026, filed 4:58 PM ET Feb 18, 2026, 4,000 shares at $109.50, value $438K, 38,000 shares owned before; tags: director purchase, adds 11% to holdings, $438K; rules: P_ALWAYS, P_ADDS_PCT_MIN, P_VALUE_TAG_MIN_USD.\n- Notable trades: rule set 1 (2026-12-12), set by hand, not fitted to data. Found: 5 purchases (1 officer), 1 discretionary sale (n=6).\n- Purchase cluster: 3 insiders, Nov 2, 2026 to Nov 24, 2026 (Brandt Tomas; Whitcombe Jonah; Castellanos Rui).\n- Sales: 4 sale rows in 3 trades; left out as planned (10b5-1): 3 rows (2 trades); as exercise-and-sale: 0 rows (0 trades); discretionary: 1 row (1 trade). Left-out sales still count in the totals; the card face counts trades.\n- Left out: Rivera Dana, Dec 5, 2026, 42,500 shares ($6.5M): planned: the filing's Rule 10b5-1 box is checked.\n- Left out: Okafor Lena, Nov 18, 2026, 12,188 shares ($1.8M): planned: the filing's Rule 10b5-1 box is checked; exercise-and-sale: the same filer exercised 20,000 shares (code M or X) on the same day.\n- Notable trades: not labelled on the chart for lack of room, listed here instead: Castellanos R. · Director · Nov 24 · P (traded Nov 24, 2026).\n- AI summary: not written for sample filings; the fact summary shows.\n- Facts read: last 12 months, trades from Dec 14, 2025 to Dec 5, 2026; read ok.\n- Net of open-market purchases minus discretionary sales: -232,000 shares, -$27.3M over 6 priced rows (n=6).\n- Planned share of sales: 2 of 3 sale trades (67%) were planned (10b5-1); 0 more paired with a same-day exercise; 1 discretionary.\n- Largest holder change: Halvorsen Mia (Director), Purchase of 3,000 shares traded Sep 11, 2026, 38% of the shares owned before.\n- Notable-trade rules, version 1 (2026-12-12): set by hand, not fitted to data; each threshold is named.\n- UNIT (trade): A trade is one filing's rows with the same code and trade date (fills at several prices summed). The card's face counts trades; rows are in Details.\n- P_ALWAYS (P): Open-market purchase (code P): always notable.\n- P_OFFICER (CEO, CFO, COO, President, Chair): Tag \"officer purchase\": the filer's role names CEO, CFO, COO, President, Chair (not Vice President, not Vice Chair). Otherwise \"director purchase\" when the filer is a director.\n- P_CLUSTER (3 insiders in 30 days): Tag \"cluster\": 3 or more different insiders made open-market purchases with trade dates at most 30 calendar days apart.\n- P_ADDS_PCT_MIN (10): Tag \"adds X% to holdings\": the shares purchased are at least 10% of the shares owned before: the filer's full holding of the security after the trade, over every ownership line in Table I (traded or not; the filing-end total less the filing's later rows), minus the shares purchased; \"first holding\" when none were owned before; no tag when the full holding is not stated.\n- P_FIRST_LOOKBACK_MONTHS (12): Tag \"first purchase in N months\": the same insider has no other purchase in the 12 months before it, N being the months the filings read reach back (at most 12, at least 3, else no tag).\n- P_VALUE_TAG_MIN_USD (100000): Tag \"$X\": the purchase's value, when it is $100K or more.\n- S_NOT_PLANNED (10b5-1): Open-market sale (code S): a sale on a filing with the Rule 10b5-1 box checked is planned and never notable (judged per filing; a filing without the box, filed before April 1, 2023, counts as not planned and the sale is tagged \"10b5-1 box not on filing\").\n- S_NOT_EXERCISE (M, X): A sale is not notable when the same filer reports an exercise (code M or X) on the same trade date for at least as many shares as the sale (exercise-and-sale).\n- S_VALUE_MIN_USD (1000000): A discretionary sale is notable when its value is $1M or more,\n- S_PCT_OF_HOLDINGS_MIN (20): or the shares sold are 20% or more of the shares owned before (the full holding after the trade, every ownership line, plus the shares sold),\n- S_OFFICER_VALUE_MIN_USD (250000): or the filer is an officer (CEO, CFO, COO, President, Chair) and the value is $250K or more,\n- S_CLUSTER (3 insiders in 30 days): or 3 or more different insiders made discretionary sales with trade dates at most 30 calendar days apart (a sale cluster).\n- S_TAGS (tags): Sale tags: \"discretionary\" (every notable sale), \"sold X% of holdings\" (when the holdings are stated), \"officer sale\", \"cluster\".\n- OTHER_CODES (A, M, F, G and the rest): Every other code (grants A, exercises M, withholding F, gifts G and the rest) is never notable. Planned and exercise-and-sale sales still count in the totals.\n- TIME (acceptance): Form 4 gives no time of day for a trade. The time shown is when SEC accepted the filing (acceptanceDateTime, Eastern), labelled \"filed\", never the trade time.\n- Source: SEC EDGAR Form 4 and 4/A filings, read from sec.gov with a declared contact (SEC fair access). The owner approved this source on Dec 12, 2026 for insider filings only; prices and charts stay Schwab only.\n- Sample edition: these rows come from written fixtures in the SEC's Form 4 format, with made-up names, dates moved to recent weeks. They are not real filings.\n- Issuer: Sample Issuer Corp, a sample fixture (CIK 9999999999).\n- Window: trades dated Dec 14, 2025 to today (Eastern), last 12 months. Insiders have 2 business days to file, so each row shows the trade date and the filing date.\n- Last filed: Dec 9, 2026.\n- Purchases (code P): 6 rows, 18,000 shares, $2,386,910 over 6 rows with a price (n=6).\n- Sales (code S): 4 rows, 304,688 shares, $37,958,422 over 4 rows with a price (n=4).\n- In trades, the card's unit (one filing's rows with the same code and trade date are one trade): 5 purchases ($2.4M, n=5) and 3 sales ($38.0M, n=3), n being the trades with a price.\n- Other codes in the window: Tax or exercise-price withholding (F) 1 row; Option exercise or conversion (M) 1 row; Gift (G) 1 row; Grant or award (A) 1 row. These are not purchases or sales and are not in the totals.\n- Rule 10b5-1: 3 of 4 sales on filings with the box checked, 1 not checked, 0 on filings without the box (not stated).\n- Purchase and Sale are the SEC's words for codes P and S; the other codes are named by what they are. They describe what insiders filed, not advice.\n- Rows: largest dollar value first; rows without a price (grants, gifts, withholding at no stated price) last, value n/a.\n- Amendment: Form 4/A filed Nov 6, 2026 (0009999999-26-000089) for Brandt Tomas replaces the Form 4 filed Nov 4, 2026 (0009999999-26-000088); only the amended rows are counted.\n- Derivative row: Okafor Lena (Chief Financial Officer), Option exercise or conversion (M), 20,000 underlying shares of Common Stock, exercise price $48.00, Nov 18, 2026, filed Nov 20, 2026.\n- Footnote F1, filing 0009999999-26-000101 (filed Dec 9, 2026), in the filer's words: \"The transactions reported on this Form 4 were effected pursuant to a Rule 10b5-1 trading plan adopted by the reporting person on May 6, 2026.\"\n- Footnote F2, filing 0009999999-26-000101 (filed Dec 9, 2026), in the filer's words: \"The price reported in Column 4 is a weighted average price. These shares were disposed of in multiple transactions at prices ranging from $151.80 to $152.79, inclusive. The reporting person undertakes to provide to the issuer, any security holder of the issuer, or the staff of the Securities and Exchange Commission, upon request, full information regarding the number of shares disposed of at each separate price within the range.\"\n- Footnote F1, filing 0009999999-26-000094 (filed Nov 20, 2026), in the filer's words: \"Shares withheld by the issuer to satisfy tax withholding obligations upon the exercise of stock options.\"\n- Footnote F1, filing 0009999999-26-000089 (filed Nov 6, 2026), in the filer's words: \"This amendment corrects the price per share reported in the original Form 4 filed November 4, 2026, from $138.40 to $138.04. No other information is changed.\"\n- Footnote F1, filing 0009999999-26-000061 (filed Aug 3, 2026), in the filer's words: \"Restricted stock units granted under the 2024 Equity Incentive Plan, vesting in four equal annual installments.\"\n- Row: Sale (S): Northfield Capital Partners LP (10% owner), traded May 19, 2026, filed May 21, 2026, 250,000 shares disposed at $118.60, value $29,650,000, owned after 14,750,000 (indirect: By Northfield Capital Fund II LP), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000043/xslF345X05/form4-000999999926000043.xml\n- Row: Sale (S): Rivera Dana (Director · Chief Executive Officer), traded Dec 5, 2026, filed Dec 9, 2026, 30,000 shares disposed at $152.31, value $4,569,300, owned after 612,450 (direct), 10b5-1 box checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000101/xslF345X05/form4-000999999926000101.xml\n- Row: Sale (S): Rivera Dana (Director · Chief Executive Officer), traded Dec 5, 2026, filed Dec 9, 2026, 12,500 shares disposed at $153.02, value $1,912,750, owned after 599,950 (direct), 10b5-1 box checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000101/xslF345X05/form4-000999999926000101.xml\n- Row: Sale (S): Okafor Lena (Chief Financial Officer), traded Nov 18, 2026, filed Nov 20, 2026, 12,188 shares disposed at $149.85, value $1,826,372, owned after 64,500 (direct), 10b5-1 box checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000094/xslF345X05/form4-000999999926000094.xml\n- Row: Tax or exercise-price withholding (F): Okafor Lena (Chief Financial Officer), traded Nov 18, 2026, filed Nov 20, 2026, 7,812 shares disposed at $149.10, value $1,164,769, owned after 76,688 (direct), 10b5-1 box checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000094/xslF345X05/form4-000999999926000094.xml\n- Row: Option exercise or conversion (M): Okafor Lena (Chief Financial Officer), traded Nov 18, 2026, filed Nov 20, 2026, 20,000 shares acquired at $48.00, value $960,000, owned after 84,500 (direct), 10b5-1 box checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000094/xslF345X05/form4-000999999926000094.xml\n- Row: Purchase (P): Brandt Tomas (Director), traded Nov 2, 2026, filed Nov 6, 2026, 6,500 shares acquired at $138.04, value $897,260, owned after 48,500 (direct), 10b5-1 box not checked, from Form 4/A replacing the Form 4 filed Nov 4, 2026, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000089/xslF345X05/form4-000999999926000089.xml\n- Row: Purchase (P): Whitcombe Jonah (President and Chief Operating Officer), traded Nov 23, 2026, filed Nov 24, 2026, 3,000 shares acquired at $146.20, value $438,600, owned after 15,000 (direct), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000096/xslF345X05/form4-000999999926000096.xml\n- Row: Purchase (P): Brandt Tomas (Director), traded Feb 13, 2026, filed Feb 18, 2026, 4,000 shares acquired at $109.50, value $438,000, owned after 42,000 (direct), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000012/xslF345X05/form4-000999999926000012.xml\n- Row: Purchase (P): Halvorsen Mia (Director), traded Sep 11, 2026, filed Sep 15, 2026, 2,000 shares acquired at $131.75, value $263,500, owned after 2,000 (indirect: By spouse), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000072/xslF345X05/form4-000999999926000072.xml\n- Row: Purchase (P): Castellanos Rui (Director), traded Nov 24, 2026, filed Nov 25, 2026, 1,500 shares acquired at $145.10, value $217,650, owned after 6,500 (direct), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000097/xslF345X05/form4-000999999926000097.xml\n- Row: Purchase (P): Halvorsen Mia (Director), traded Sep 11, 2026, filed Sep 15, 2026, 1,000 shares acquired at $131.90, value $131,900, owned after 9,000 (direct), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000072/xslF345X05/form4-000999999926000072.xml\n- Row: Gift (G): Okafor Lena (Chief Financial Officer), traded Jul 31, 2026, filed Aug 3, 2026, 1,200 shares disposed at n/a, value n/a, owned after 78,500 (direct), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000061/xslF345X05/form4-000999999926000061.xml\n- Row: Grant or award (A): Okafor Lena (Chief Financial Officer), traded Jul 30, 2026, filed Aug 3, 2026, 15,000 shares acquired at n/a, value n/a, owned after 79,700 (direct), 10b5-1 box not checked, https://www.sec.gov/Archives/edgar/data/9999999999/000999999926000061/xslF345X05/form4-000999999926000061.xml\n",
+   "path": "copy-command",
+   "label": "Copied"
+  },
+  "table": {
+   "notableT": {
+    "rows": 6,
+    "left": 34,
+    "right": 348,
+    "heads": [
+     "Name",
+     "Role",
+     "Traded",
+     "Filed (SEC acceptance)",
+     "Code",
+     "Shares",
+     "Value",
+     "Tags"
+    ],
+    "filed": "5:48 PM ET Nov 25, 2026"
+   },
+   "boxLeft": 34,
+   "boxRight": 348,
+   "cardRight": 365,
+   "vw": 390,
+   "scrollWidth": 1242,
+   "clientWidth": 312,
+   "lastLeft": 273,
+   "lastRight": 347,
+   "lastText": "Filing",
+   "toggle": 44,
+   "links": [
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44,
+    44
+   ],
+   "rows": 14,
+   "overflowX": 0
+  },
+  "droppedLine": "Notable trades: not labelled on the chart for lack of room, listed here instead: Castellanos R. · Director · Nov 24 · P (traded Nov 24, 2026).",
+  "months24": "Last 24 months: 5 purchases ($2.4M, n=5) · 4 sales ($42.1M, n=4)"
+ },
+ {
+  "tag": "-worst-partial",
+  "width": 390,
+  "text": "Insider filings (SEC Form 4) 24 months Last 12 months: 13 purchases ($1.2B, n=12) · 114 sales ($486M, n=114) Notable: 12 purchases (3 officer), 9 discretionary sales (n=21) read 1:07 AM ET on Dec 13, 2026 partial: 3 of 148 unparsed left out: 97 planned, 8 exercise (n=114) sample filings Details",
+  "summary": {
+   "text": "AI summary · from the filings · not advice Hide Insiders look mixed over a partial read: 12 notable purchases, 3 of them by officers, sit beside 9 notable discretionary sales. Of 114 sales, 97 were planned under Rule 10b5-1 and 8 were paired with a same-day exercise, so most of the sales were not discretionary.",
+   "chip": "AI summary · from the filings · not advice",
+   "ai": "1",
+   "aiState": "ok",
+   "open": "1",
+   "toggle": 44,
+   "right": 352,
+   "words": 48
+  },
+  "notable": "Notable: 12 purchases (3 officer), 9 discretionary sales (n=21)",
+  "state": "partial",
+  "detailsOpen": 0,
+  "small": [],
+  "right": 365,
+  "vw": 390,
+  "overflowX": 0,
+  "words": 35,
+  "tokens": 50,
+  "applied": true
+ },
+ {
+  "tag": "-worst-failed",
+  "width": 390,
+  "text": "Insider filings (SEC Form 4) 24 months Insider filings not read: the request to this server failed… not read Details",
+  "summary": null,
+  "notable": "",
+  "state": "not_read",
+  "detailsOpen": 0,
+  "small": [],
+  "right": 365,
+  "vw": 390,
+  "overflowX": 0,
+  "words": 18,
+  "tokens": 20,
+  "applied": true
+ },
+ {
+  "tag": "-not-connected",
+  "width": 390,
+  "text": "Insider filings (SEC Form 4) 24 months SEC contact not set; insider filings not read not connected Details",
+  "summary": null,
+  "notable": "",
+  "state": "not_connected",
+  "detailsOpen": 0,
+  "small": [],
+  "right": 365,
+  "vw": 390,
+  "overflowX": 0,
+  "words": 16,
+  "tokens": 18,
+  "applied": true
+ },
+ {
+  "tag": "-nvda",
+  "width": 1232,
+  "text": "Insider filings (SEC Form 4) 24 months Last 12 months: 5 purchases ($2.4M, n=5) · 3 sales ($38.0M, n=3) Notable: 5 purchases (1 officer), 1 discretionary sale (n=6) read 3:07 AM ET 10 filings read left out: 2 planned (n=3) sample filings Details",
+  "summary": {
+   "text": "Fact summary Hide Last 12 months: 5 notable purchases by 4 insiders (1 by an officer), $2.4M, and 1 notable discretionary sale, $29.6M. Open-market purchases minus discretionary sales: -232,000 shares, -$27.3M (n=6). Purchase cluster: 3 insiders, Nov 2 to Nov 24, 2026; 2 of 3 sales were planned (10b5-1).",
+   "chip": "Fact summary",
+   "ai": "0",
+   "aiState": "sample",
+   "open": "1",
+   "toggle": 24,
+   "right": 1174,
+   "words": 37
+  },
+  "notable": "Notable: 5 purchases (1 officer), 1 discretionary sale (n=6)",
+  "state": "ok",
+  "detailsOpen": 0,
+  "small": [],
+  "right": 1186,
+  "vw": 1232,
+  "overflowX": 0,
+  "words": 31,
+  "tokens": 42,
+  "applied": null,
+  "markers": 8,
+  "labels": {
+   "marks": [
+    {
+     "x": 141.9,
+     "y": 281.7,
+     "r": 8.575,
+     "code": "P"
+    },
+    {
+     "x": 355.5,
+     "y": 257.1,
+     "r": 10.325,
+     "code": "S"
+    },
+    {
+     "x": 615.1,
+     "y": 257.7,
+     "r": 8.575,
+     "code": "P"
+    },
+    {
+     "x": 733.4,
+     "y": 219.4,
+     "r": 8.925,
+     "code": "P"
+    },
+    {
+     "x": 772.8,
+     "y": 177.3,
+     "r": 9.100000000000001,
+     "code": "S"
+    },
+    {
+     "x": 782.6,
+     "y": 230.2,
+     "r": 8.575,
+     "code": "P"
+    },
+    {
+     "x": 785.9,
+     "y": 248,
+     "r": 8.225,
+     "code": "P"
+    },
+    {
+     "x": 808.9,
+     "y": 157.2,
+     "r": 9.625,
+     "code": "S"
+    }
+   ],
+   "placed": 6,
+   "dropped": 0,
+   "pane": 828,
+   "paneH": 432,
+   "mode": "wide",
+   "boxes": [
+    {
+     "key": "0009999999-26-000012|P|2026-02-13",
+     "x": 155,
+     "y": 273,
+     "w": 179,
+     "h": 17,
+     "text": "Brandt T. · Director · Feb 13 · P"
+    },
+    {
+     "key": "0009999999-26-000043|S|2026-05-19",
+     "x": 94,
+     "y": 249,
+     "w": 248,
+     "h": 17,
+     "text": "Northfield Capital · 10% owner · May 19 · S"
+    },
+    {
+     "key": "0009999999-26-000072|P|2026-09-11",
+     "x": 400,
+     "y": 249,
+     "w": 203,
+     "h": 17,
+     "text": "Halvorsen M. · Director · Sep 11 · P"
+    },
+    {
+     "key": "0009999999-26-000089|P|2026-11-02",
+     "x": 547,
+     "y": 211,
+     "w": 174,
+     "h": 17,
+     "text": "Brandt T. · Director · Nov 2 · P"
+    },
+    {
+     "key": "0009999999-26-000096|P|2026-11-23",
+     "x": 585,
+     "y": 279,
+     "w": 185,
+     "h": 17,
+     "text": "Whitcombe J. · COO · Nov 23 · P"
+    },
+    {
+     "key": "0009999999-26-000097|P|2026-11-24",
+     "x": 565,
+     "y": 315,
+     "w": 210,
+     "h": 17,
+     "text": "Castellanos R. · Director · Nov 24 · P"
+    }
+   ]
+  },
+  "legend": "Form 4: circle P Purchase, square S Sale, sized by value",
+  "hoverAt": {
+   "x": 1098.5,
+   "y": 484.8125,
+   "ok": true
+  },
+  "tooltip": "Sale (S) · Rivera Dana, Director · CEO\n42,500 sh at $152.52 avg · $6.5M · traded Dec 5 · filed Dec 9, 2026"
+ }
+]

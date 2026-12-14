@@ -1,0 +1,97 @@
+phone scan parts: W7
+PASS customize heatseeker keeps card state at 390px: after Customize on and Done, the same 7 of 7 card elements; expiry picked (expiry Dec 15, 2026), "all strikes", strike box scroll 140 px, live section open true, tracker sort lucide-arrow-up with 80 rows, tracker sideways scroll 120 px
+PASS customize heatseeker copy for AI at 390px: 2354 words copied from the cards drawn; the collapsed heatmap and the hidden path named, no read of either copied
+  not read: - Greek heatmap (GEX, DEX, Vanna, Charm, open interest and volume for every strike): collapsed to its header in Customize on this tab
+  not read: - Depth · Skew · Flow: its section was closed, so its data was not read on this screen
+  not read: - Live 0DTE tracker: its section was closed, so its data was not read on this screen
+  not read: - Path to the close (0DTE Wiener map): hidden in Customize on this tab
+PASS customize heatseeker collapsed map reads at 390px: with the 6 cards that read the map collapsed, picking SPY made 0 /api/heatseeker request(s) in 6.5 s and left 0 map card(s) mounted; after Reset SPY was read 1 time(s) and the header shows "SPY · 0DTE · exp Dec 14"
+PASS customize heatseeker at 390px: default as before (order heat-header, heat-grid, heat-bands, depth-skew-flow, odte-tracker, heat-profile, heat-sticky, odte-forward; 0 difference(s) from the base build, largest 0 px, span 0 px, the tab 0 px lower under the Customize row); swipe off while customizing true; moved true; collapsed heat-grid true (cards drawn 0, strike rows 0), header with Expand true (89x44); hid odte-forward true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  copy     before 121.89+109 x 44 at 724.75, now 121.89+109 x 44 at 724.75
+  ticker   before 12+366 x 130.5 at 350.75, now 12+366 x 130.5 at 350.75
+  expiry   before 12+366 x 226.5 at 489.25, now 12+366 x 226.5 at 489.25
+  header   before 12+366 x 512 at 785.75, now 12+366 x 512 at 785.75
+  grid     before 12+366 x 672.25 at 1317.75, now 12+366 x 672.25 at 1317.75
+  bands    before 12+366 x 44 at 2010, now 12+366 x 44 at 2010
+  live     before 12+366 x 44 at 2074, now 12+366 x 44 at 2074
+  curves   before 12+366 x 44 at 2138, now 12+366 x 44 at 2138
+  path     before 12+366 x 44 at 2206, now 12+366 x 44 at 2206
+  ok     5 words [widgets-toolbar-heatseeker] demo: not saved Reset Done
+  ok     4 words [widget-controls-heat-header] Map header from Heatseeker
+  ok     4 words [widget-controls-heat-grid] Greek heatmap from Heatseeker
+  ok     4 words [widget-controls-heat-bands] Level bands from Heatseeker
+  ok     5 words [widget-controls-depth-skew-flow] Depth · Skew · Flow from Heatseeker
+  ok     5 words [widget-controls-odte-tracker] Live 0DTE tracker from Heatseeker
+  ok     4 words [widget-controls-heat-profile] Greek profile from Heatseeker
+  ok     4 words [widget-controls-heat-sticky] Sticky zones from Heatseeker
+  ok     6 words [widget-controls-odte-forward] Path to the close from Heatseeker
+  list   4 words [widgets-addbox-heatseeker] Add widget from anywhere
+  ok     5 words [widget-controls-heat-grid] Greek heatmap from Heatseeker , collapsed
+  list 282 words [widgets-addbox-heatseeker] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     4 words [widgets-toolbar-heatseeker] demo: not saved Customize
+  ok     3 words [widget-collapsed-heat-grid] Greek heatmap Expand
+PASS customize heatseeker keeps card state at 1024px: after Customize on and Done, the same 7 of 7 card elements; expiry picked (expiry Dec 15, 2026), "all strikes", strike box scroll 140 px, live section open true, tracker sort lucide-arrow-up with 80 rows, tracker sideways scroll 0 px
+PASS customize heatseeker copy for AI at 1024px: 2354 words copied from the cards drawn; the collapsed heatmap and the hidden path named, no read of either copied
+  not read: - Greek heatmap (GEX, DEX, Vanna, Charm, open interest and volume for every strike): collapsed to its header in Customize on this tab
+  not read: - Depth · Skew · Flow: its section was closed, so its data was not read on this screen
+  not read: - Live 0DTE tracker: its section was closed, so its data was not read on this screen
+  not read: - Path to the close (0DTE Wiener map): hidden in Customize on this tab
+PASS customize heatseeker collapsed map reads at 1024px: with the 6 cards that read the map collapsed, picking SPY made 0 /api/heatseeker request(s) in 6.5 s and left 0 map card(s) mounted; after Reset SPY was read 1 time(s) and the header shows "SPY · 0DTE · exp Dec 14"
+PASS customize heatseeker at 1024px: default as before (order heat-header, heat-grid, heat-bands, depth-skew-flow, odte-tracker, heat-profile, heat-sticky, odte-forward; 0 difference(s) from the base build, largest 0 px, span 0 px, the tab 0 px lower under the Customize row); swipe off while customizing true; moved true, same order at 390 and 1920 px true; collapsed heat-grid true (cards drawn 0, strike rows 0), header with Expand true (92x24); hid odte-forward true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  copy     before 726.94+110.25 x 24 at 544.81, now 726.94+110.25 x 24 at 544.81
+  ticker   before 30+446.81 x 37.25 at 421.31, now 30+446.81 x 37.25 at 421.31
+  expiry   before 30+964 x 66.88 at 466.06, now 30+964 x 66.88 at 466.06
+  header   before 30+964 x 321.25 at 588.19, now 30+964 x 321.25 at 588.19
+  grid     before 30+964 x 539.5 at 928.19, now 30+964 x 539.5 at 928.19
+  bands    before 30+964 x 38.75 at 1486.44, now 30+964 x 38.75 at 1486.44
+  live     before 30+964 x 38.75 at 1543.94, now 30+964 x 38.75 at 1543.94
+  curves   before 30+964 x 38.75 at 1601.44, now 30+964 x 38.75 at 1601.44
+  path     before 30+964 x 38.75 at 1662.69, now 30+964 x 38.75 at 1662.69
+  ok     5 words [widgets-toolbar-heatseeker] demo: not saved Reset Done
+  ok     4 words [widget-controls-heat-header] Map header from Heatseeker
+  ok     4 words [widget-controls-heat-grid] Greek heatmap from Heatseeker
+  ok     4 words [widget-controls-heat-bands] Level bands from Heatseeker
+  ok     5 words [widget-controls-depth-skew-flow] Depth · Skew · Flow from Heatseeker
+  ok     5 words [widget-controls-odte-tracker] Live 0DTE tracker from Heatseeker
+  ok     4 words [widget-controls-heat-profile] Greek profile from Heatseeker
+  ok     4 words [widget-controls-heat-sticky] Sticky zones from Heatseeker
+  ok     6 words [widget-controls-odte-forward] Path to the close from Heatseeker
+  list   4 words [widgets-addbox-heatseeker] Add widget from anywhere
+  ok     5 words [widget-controls-heat-grid] Greek heatmap from Heatseeker , collapsed
+  list 282 words [widgets-addbox-heatseeker] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     4 words [widgets-toolbar-heatseeker] demo: not saved Customize
+  ok     3 words [widget-collapsed-heat-grid] Greek heatmap Expand
+PASS customize heatseeker keeps card state at 1920px: after Customize on and Done, the same 7 of 7 card elements; expiry picked (expiry Dec 15, 2026), "all strikes", strike box scroll 140 px, live section open true, tracker sort lucide-arrow-up with 80 rows, tracker sideways scroll 0 px
+PASS customize heatseeker copy for AI at 1920px: 2354 words copied from the cards drawn; the collapsed heatmap and the hidden path named, no read of either copied
+  not read: - Greek heatmap (GEX, DEX, Vanna, Charm, open interest and volume for every strike): collapsed to its header in Customize on this tab
+  not read: - Depth · Skew · Flow: its section was closed, so its data was not read on this screen
+  not read: - Live 0DTE tracker: its section was closed, so its data was not read on this screen
+  not read: - Path to the close (0DTE Wiener map): hidden in Customize on this tab
+PASS customize heatseeker collapsed map reads at 1920px: with the 6 cards that read the map collapsed, picking SPY made 0 /api/heatseeker request(s) in 6.5 s and left 0 map card(s) mounted; after Reset SPY was read 1 time(s) and the header shows "SPY · 0DTE · exp Dec 14"
+PASS customize heatseeker at 1920px: default as before (order heat-header, heat-grid, heat-bands, depth-skew-flow, odte-tracker, heat-profile, heat-sticky, odte-forward; 0 difference(s) from the base build, largest 0 px, span 0 px, the tab 0 px lower under the Customize row); swipe off while customizing true; moved true; collapsed heat-grid true (cards drawn 0, strike rows 0), header with Expand true (98x24); hid odte-forward true; reset true; save "demo: not saved"; controls under 44 px 0, text under 13 px 0, words at most 6 (budget 40), banned 0; overflowX 0
+  copy     before 1357.94+115.75 x 24 at 541.25, now 1357.94+115.75 x 24 at 541.25
+  ticker   before 282.5+476.81 x 40.25 at 438.63, now 282.5+476.81 x 40.25 at 438.63
+  expiry   before 282.5+1097.81 x 40.25 at 487.38, now 282.5+1097.81 x 40.25 at 487.38
+  header   before 282.5+1355 x 355.75 at 587.38, now 282.5+1355 x 355.75 at 587.38
+  grid     before 282.5+1355 x 575 at 964.38, now 282.5+1355 x 575 at 964.38
+  bands    before 282.5+1355 x 41.5 at 1560.63, now 282.5+1355 x 41.5 at 1560.63
+  live     before 282.5+1355 x 41.5 at 1623.38, now 282.5+1355 x 41.5 at 1623.38
+  curves   before 282.5+1355 x 41.5 at 1686.13, now 282.5+1355 x 41.5 at 1686.13
+  path     before 282.5+1355 x 41.5 at 1753.13, now 282.5+1355 x 41.5 at 1753.13
+  ok     5 words [widgets-toolbar-heatseeker] demo: not saved Reset Done
+  ok     4 words [widget-controls-heat-header] Map header from Heatseeker
+  ok     4 words [widget-controls-heat-grid] Greek heatmap from Heatseeker
+  ok     4 words [widget-controls-heat-bands] Level bands from Heatseeker
+  ok     5 words [widget-controls-depth-skew-flow] Depth · Skew · Flow from Heatseeker
+  ok     5 words [widget-controls-odte-tracker] Live 0DTE tracker from Heatseeker
+  ok     4 words [widget-controls-heat-profile] Greek profile from Heatseeker
+  ok     4 words [widget-controls-heat-sticky] Sticky zones from Heatseeker
+  ok     6 words [widget-controls-odte-forward] Path to the close from Heatseeker
+  list   4 words [widgets-addbox-heatseeker] Add widget from anywhere
+  ok     5 words [widget-controls-heat-grid] Greek heatmap from Heatseeker , collapsed
+  list 282 words [widgets-addbox-heatseeker] Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime 
+  ok     4 words [widgets-toolbar-heatseeker] demo: not saved Customize
+  ok     3 words [widget-collapsed-heat-grid] Greek heatmap Expand
+PASS customize heatseeker add to a board at 390px: heat-header: "Map header is on New board for this visit. Demo: boards are not saved.Open on Workspace" (16 words; menu 10 words), the Workspace opened on bmxn019nw with 1 heat-header panel(s), drawn there true with data true (730.19), its line "SPY, the nearest expiry. Other expiries are on the Heatseeker tab." (11 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize heatseeker add to a board at 1024px: heat-grid: "Greek heatmap is on Confluence for this visit. Demo: boards are not saved.Open on Workspace" (15 words; menu 10 words), the Workspace opened on preset-confluence with 1 heat-grid panel(s), drawn there true with data true (1), its line "SPY, the nearest expiry. Other expiries are on the Heatseeker tab." (11 words), controls under 44 px 0, banned false, overflowX 0
+PASS customize heatseeker add to a board at 1920px: heat-sticky: "Sticky zones is on Flow for this visit. Demo: boards are not saved.Open on Workspace" (15 words; menu 10 words), the Workspace opened on preset-flow with 1 heat-sticky panel(s), drawn there true with data true (5), its line "SPY, the nearest expiry. Other expiries are on the Heatseeker tab." (11 words), controls under 44 px 0, banned false, overflowX 0

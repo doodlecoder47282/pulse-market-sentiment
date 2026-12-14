@@ -1,0 +1,47 @@
+phone scan parts: F
+PASS models game plan at 390px (daily, sample): face 31 words (headroom 9), ladders 2 words, state closed, view daily, Details open 0, overflowX 0
+  Game plan · Dec 14, 2026 Prior close 7,323 · VIX 9.50 · Dec 11, 4:00 PM ET closed Hold 7,318 turning point · below floor Ceiling 7,350 Floor 7,321 Priced move: 7,295–7,351 Option-priced odds: 50% 7,308–7,343 · 80% 7,287–7,357 Walls 7,305–7,350 · max pain 7,320 Long gamma: moves tend to slow Details
+  ladders: Up 7,331 → 7,350 → 7,370 → 7,409 → 7,420 → 7,467 → 7,517 Down 7,321 → 7,311 → 7,281 → 7,273 → 7,258 → 7,223
+PASS models game plan at 390px (weekly, sample): face 32 words (headroom 8), ladders 2 words, state closed, view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 Prior close 7,323 · VIX 9.50 · Dec 11, 4:00 PM ET closed Hold 7,335 turning point · above price Ceiling 7,350 Floor 7,321 Priced move: 7,246–7,400 Option-priced odds: 50% 7,287–7,381 · 80% 7,231–7,416 Walls 7,200–7,350 · max pain 7,320 Short gamma: moves tend to speed up Details
+  ladders: Up 7,331 → 7,335 → 7,350 → 7,371 → 7,409 → 7,421 → 7,459 Down 7,321 → 7,311 → 7,236 → 7,221 → 7,216 → 7,204 → 7,195
+PASS models game plan at 390px (monthly, sample): face 34 words (headroom 6), ladders 2 words, state closed, view monthly, Details open 0, overflowX 0
+  Game plan · month to Dec 18, 2026 Prior close 7,323 · VIX 9.50 · Dec 11, 4:00 PM ET closed Hold 7,321 turning point · below floor Ceiling 7,421 Floor 7,321 Priced move: 7,246–7,400 Option-priced odds: 50% 7,287–7,381 · 80% 7,231–7,416 Walls 7,200–7,350 · max pain 7,320 Short gamma: moves tend to speed up Details
+  ladders: Up 7,331 → 7,371 → 7,421 → 7,457 → 7,481 → 7,522 → 7,635 Down 7,321 → 7,311 → 7,279 → 7,141 → 7,120 → 7,101 → 6,923
+PASS models game plan at 390px (quarterly, sample): face 32 words (headroom 8), ladders 2 words, state closed, view quarterly, Details open 0, overflowX 0
+  Game plan · 3 months to Mar 19, 2027 Prior close 7,323 · VIX 9.50 · Dec 11, 4:00 PM ET closed Hold 7,318 turning point · below floor Ceiling 7,421 Floor 7,321 Priced move: 6,891–7,755 Odds not read Walls 7,300–7,600 Long gamma: moves tend to slow Details
+  ladders: Up 7,331 → 7,371 → 7,421 → 7,457 → 7,469 → 7,481 → 7,632 Down 7,321 → 7,311 → 7,279 → 7,114 → 7,109 → 7,101 → 6,959
+PASS models game plan at 390px (weekly, ok): face 31 words (headroom 9), ladders 2 words, state ok (want ok), view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 Prior close 7,066 · VIX 23.25 · read 10:26 AM ET Hold 7,023 turning point · below price Ceiling 7,195 Floor 6,883 Priced move: 6,939–7,193 Option-priced odds: 50% 6,980–7,152 · 80% 6,903–7,229 Walls 7,000–7,400 · max pain 7,350 Short gamma: moves tend to speed up Details
+  ladders: Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+PASS models game plan Copy for AI at 390px: 28022 characters, copied by copy-command
+PASS models game plan at 1232px (weekly, ok): face 31 words (headroom 9), ladders 2 words, state ok (want ok), view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 Prior close 7,066 · VIX 23.25 · read 10:26 AM ET Hold 7,023 turning point · below price Ceiling 7,195 Floor 6,883 Priced move: 6,939–7,193 Option-priced odds: 50% 6,980–7,152 · 80% 6,903–7,229 Walls 7,000–7,400 · max pain 7,350 Short gamma: moves tend to speed up Details
+  ladders: Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+PASS models game plan at 390px (weekly, partial): face 29 words (headroom 11), ladders 2 words, state partial (want partial), view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 Prior close 7,066 · VIX 23.25 · read 10:26 AM ET partial Hold 7,023 turning point · below price Ceiling 7,195 Floor 6,883 Priced move: 6,939–7,193 Option-priced odds: 50% 6,980–7,152 · 80% 6,903–7,229 Expiry walls not read Dealer gamma unknown Details
+  ladders: Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+PASS models game plan at 390px (weekly, last_session): face 33 words (headroom 7), ladders 2 words, state last_session (want last_session), view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 Prior close 7,066 · VIX 23.25 · Dec 11, 4:15 PM ET last session Hold 7,023 turning point · below price Ceiling 7,195 Floor 6,883 Priced move: 6,939–7,193 Option-priced odds: 50% 6,980–7,152 · 80% 6,903–7,229 Walls 7,000–7,400 · max pain 7,350 Short gamma: moves tend to speed up Details
+  ladders: Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+PASS models game plan at 390px (weekly, closed): face 32 words (headroom 8), ladders 2 words, state closed (want closed), view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 Prior close 7,066 · VIX 23.25 · Dec 11, 4:20 PM ET closed Hold 7,023 turning point · below price Ceiling 7,195 Floor 6,883 Priced move: 6,939–7,193 Option-priced odds: 50% 6,980–7,152 · 80% 6,903–7,229 Walls 7,000–7,400 · max pain 7,350 Short gamma: moves tend to speed up Details
+  ladders: Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+PASS models game plan at 390px (weekly, stale): face 29 words (headroom 11), ladders 2 words, state stale (want stale), view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 Prior close 7,066 · VIX 23.25 · 9:38 AM ET stale Hold 7,023 turning point · below price Ceiling 7,195 Floor 6,883 Priced move: 6,939–7,193 Option-priced odds: 50% 6,980–7,152 · 80% 6,903–7,229 Walls not read · max pain 7,350 Dealer gamma unknown Details
+  ladders: Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+PASS models game plan at 390px (weekly, not_read): face 15 words (headroom 25), ladders 0 words, state not_read (want not_read), view weekly, Details open 0, overflowX 0
+  Game plan · Dec 14–18, 2026 read time not stated not read Not read: Schwab chain unavailable Details
+  ladders: 
+PASS models game plan at 390px (daily, last_session): face 35 words (headroom 5), ladders 2 words, state last_session (want last_session), view daily, Details open 0, overflowX 0
+  Game plan · Dec 14, 2026 Prior close 7,066 · VIX 23.25 · Dec 11, 4:15 PM ET last session Hold 7,023 turning point · below price · held 7 of 12 Ceiling 7,195 Floor 6,883 Priced move: 7,008–7,124 Option-priced odds: 50% 7,027–7,105 · 80% 6,992–7,140 Walls 7,000–7,400 · max pain 7,350 Short gamma: moves tend to speed up Details
+  ladders: Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+PASS models plan scorecard at 390px (sample): 32 words (headroom 8), columns OURS | SPECTR, marks drawn 6, Details open 0, overflowX 0
+  Plans vs outcome · Dec 7–11, 2026 High 7,095 · low 6,982 · close 7,066 Ours SPECTR Hold held Close in range High miss −78 −97 Low miss +63 −21 Breakout reached Ladder reached 2 of 14 1 of 14 Hold held, all weeks: 4/4 · 4/4 Paste a plan Details
+PASS models plan scorecard Details at 390px: 6311 characters, 5 Edit and 5 Delete buttons
+PASS models outside plan edit at 390px: the form opened with 695 characters of text, source SPECTR
+PASS models plan scorecard at 1232px (sample): 32 words (headroom 8), columns OURS | SPECTR, marks drawn 6, Details open 0, overflowX 0
+  Plans vs outcome · Dec 7–11, 2026 High 7,095 · low 6,982 · close 7,066 Ours SPECTR Hold held Close in range High miss −78 −97 Low miss +63 −21 Breakout reached Ladder reached 2 of 14 1 of 14 Hold held, all weeks: 4/4 · 4/4 Paste a plan Details
+PASS models outside plan paste at 390px: read 18 lines (Read as SPECTR · Week · week of Dec 14–18, 2026); View: Week | Dates: Dec 14, 2026 to Dec 18, 2026 | Prior close 7,066 | VIX 23.25 | Stated lean: higher (kept, not graded) | Hold line 7,023
+PASS models outside plan save at 390px (demo refuses writes): "Not saved: This is a read-only demo running on simulated sample data. Changes and sign-in are turned off."
+PASS models outside plan form inside the screen at 390px: overflowX 0

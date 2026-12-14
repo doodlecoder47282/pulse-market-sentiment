@@ -1,0 +1,955 @@
+{
+ "signals-390": {
+  "width": 390,
+  "tab": "signals",
+  "defaultOrder": [
+   "whale-flow",
+   "tracked-signals",
+   "pc-flow"
+  ],
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": "whale-flow",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 89
+  },
+  "hidden": "pc-flow",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Whale Flow Expand",
+   "btnW": 89,
+   "btnH": 44,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "whale-flow",
+   "tracked-signals",
+   "pc-flow"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-signals",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-whale-flow",
+    "words": 4,
+    "text": "Whale Flow from Signals"
+   },
+   {
+    "id": "widget-controls-tracked-signals",
+    "words": 4,
+    "text": "Tracked Signals from Signals"
+   },
+   {
+    "id": "widget-controls-pc-flow",
+    "words": 4,
+    "text": "Put/Call Flow from Signals"
+   },
+   {
+    "id": "widgets-addbox-signals",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-whale-flow",
+    "words": 5,
+    "text": "Whale Flow from Signals , collapsed"
+   },
+   {
+    "id": "widgets-addbox-signals",
+    "words": 299,
+    "text": "Add a widget Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime Regime Engine Regime Depth · Skew · Flow He"
+   },
+   {
+    "id": "widgets-toolbar-signals",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-whale-flow",
+    "words": 3,
+    "text": "Whale Flow Expand"
+   }
+  ],
+  "ok": true
+ },
+ "regime-390": {
+  "width": 390,
+  "tab": "regime",
+  "defaultOrder": [
+   "regime-panel",
+   "canary",
+   "thermal-heatmap",
+   "order-flow"
+  ],
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": "regime-panel",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 89
+  },
+  "hidden": "order-flow",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Regime Engine Expand",
+   "btnW": 89,
+   "btnH": 44,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "regime-panel",
+   "canary",
+   "thermal-heatmap",
+   "order-flow"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-regime",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-regime-panel",
+    "words": 4,
+    "text": "Regime Engine from Regime"
+   },
+   {
+    "id": "widget-controls-canary",
+    "words": 4,
+    "text": "Canary Strip from Regime"
+   },
+   {
+    "id": "widget-controls-thermal-heatmap",
+    "words": 5,
+    "text": "Thermal Gamma Map from Regime"
+   },
+   {
+    "id": "widget-controls-order-flow",
+    "words": 4,
+    "text": "Order Flow from Regime"
+   },
+   {
+    "id": "widgets-addbox-regime",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-regime-panel",
+    "words": 5,
+    "text": "Regime Engine from Regime , collapsed"
+   },
+   {
+    "id": "widgets-addbox-regime",
+    "words": 295,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Order Flow Regime Depth · Skew · Flow Heatseeker Live 0DTE trac"
+   },
+   {
+    "id": "widgets-toolbar-regime",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-regime-panel",
+    "words": 3,
+    "text": "Regime Engine Expand"
+   }
+  ],
+  "ok": true
+ },
+ "outlook-390": {
+  "width": 390,
+  "tab": "outlook",
+  "defaultOrder": [
+   "outlook-header",
+   "outlook-chart",
+   "outlook-levels",
+   "outlook-expiries",
+   "outlook-windows"
+  ],
+  "outlook": {
+   "ids": [
+    "outlook-header",
+    "outlook-chart",
+    "outlook-nearest",
+    "outlook-levels",
+    "outlook-expiries",
+    "outlook-windows"
+   ],
+   "levels": {
+    "top": 1262,
+    "bottom": 1414,
+    "left": 12,
+    "right": 378
+   },
+   "expiries": {
+    "top": 1430,
+    "bottom": 1558,
+    "left": 12,
+    "right": 378
+   },
+   "copyInHeader": true,
+   "copies": 1
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": "outlook-header",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 89
+  },
+  "hidden": "outlook-windows",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Outlook header Expand",
+   "btnW": 89,
+   "btnH": 44,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "outlook-header",
+   "outlook-chart",
+   "outlook-levels",
+   "outlook-expiries",
+   "outlook-windows"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-outlook",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-outlook-header",
+    "words": 4,
+    "text": "Outlook header from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-chart",
+    "words": 5,
+    "text": "Price and time from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-levels",
+    "words": 5,
+    "text": "Every mapped level from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-expiries",
+    "words": 5,
+    "text": "Option expiries ahead from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-windows",
+    "words": 4,
+    "text": "Windows ahead from Outlook"
+   },
+   {
+    "id": "widgets-addbox-outlook",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-outlook-header",
+    "words": 5,
+    "text": "Outlook header from Outlook , collapsed"
+   },
+   {
+    "id": "widgets-addbox-outlook",
+    "words": 290,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-outlook",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-outlook-header",
+    "words": 3,
+    "text": "Outlook header Expand"
+   }
+  ],
+  "ok": true
+ },
+ "signals-1024": {
+  "width": 1024,
+  "tab": "signals",
+  "defaultOrder": [
+   "whale-flow",
+   "tracked-signals",
+   "pc-flow"
+  ],
+  "orderAcrossClasses": {
+   "390": "tracked-signals,whale-flow,pc-flow",
+   "1920": "tracked-signals,whale-flow,pc-flow"
+  },
+  "moved": true,
+  "sameOrder": true,
+  "collapsed": "whale-flow",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 56
+  },
+  "hidden": "pc-flow",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Whale Flow Expand",
+   "btnW": 92,
+   "btnH": 24,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "whale-flow",
+   "tracked-signals",
+   "pc-flow"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-signals",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-whale-flow",
+    "words": 4,
+    "text": "Whale Flow from Signals"
+   },
+   {
+    "id": "widget-controls-tracked-signals",
+    "words": 4,
+    "text": "Tracked Signals from Signals"
+   },
+   {
+    "id": "widget-controls-pc-flow",
+    "words": 4,
+    "text": "Put/Call Flow from Signals"
+   },
+   {
+    "id": "widgets-addbox-signals",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-whale-flow",
+    "words": 5,
+    "text": "Whale Flow from Signals , collapsed"
+   },
+   {
+    "id": "widgets-addbox-signals",
+    "words": 299,
+    "text": "Add a widget Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime Regime Engine Regime Depth · Skew · Flow He"
+   },
+   {
+    "id": "widgets-toolbar-signals",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-whale-flow",
+    "words": 3,
+    "text": "Whale Flow Expand"
+   }
+  ],
+  "ok": true
+ },
+ "regime-1024": {
+  "width": 1024,
+  "tab": "regime",
+  "defaultOrder": [
+   "regime-panel",
+   "canary",
+   "thermal-heatmap",
+   "order-flow"
+  ],
+  "orderAcrossClasses": {
+   "390": "canary,regime-panel,thermal-heatmap,order-flow",
+   "1920": "canary,regime-panel,thermal-heatmap,order-flow"
+  },
+  "moved": true,
+  "sameOrder": true,
+  "collapsed": "regime-panel",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 56
+  },
+  "hidden": "order-flow",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Regime Engine Expand",
+   "btnW": 92,
+   "btnH": 24,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "regime-panel",
+   "canary",
+   "thermal-heatmap",
+   "order-flow"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-regime",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-regime-panel",
+    "words": 4,
+    "text": "Regime Engine from Regime"
+   },
+   {
+    "id": "widget-controls-canary",
+    "words": 4,
+    "text": "Canary Strip from Regime"
+   },
+   {
+    "id": "widget-controls-thermal-heatmap",
+    "words": 5,
+    "text": "Thermal Gamma Map from Regime"
+   },
+   {
+    "id": "widget-controls-order-flow",
+    "words": 4,
+    "text": "Order Flow from Regime"
+   },
+   {
+    "id": "widgets-addbox-regime",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-regime-panel",
+    "words": 5,
+    "text": "Regime Engine from Regime , collapsed"
+   },
+   {
+    "id": "widgets-addbox-regime",
+    "words": 295,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Order Flow Regime Depth · Skew · Flow Heatseeker Live 0DTE trac"
+   },
+   {
+    "id": "widgets-toolbar-regime",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-regime-panel",
+    "words": 3,
+    "text": "Regime Engine Expand"
+   }
+  ],
+  "ok": true
+ },
+ "outlook-1024": {
+  "width": 1024,
+  "tab": "outlook",
+  "defaultOrder": [
+   "outlook-header",
+   "outlook-chart",
+   "outlook-levels",
+   "outlook-expiries",
+   "outlook-windows"
+  ],
+  "outlook": {
+   "ids": [
+    "outlook-header",
+    "outlook-chart",
+    "outlook-nearest",
+    "outlook-levels",
+    "outlook-expiries",
+    "outlook-windows"
+   ],
+   "levels": {
+    "top": 1015,
+    "bottom": 1137,
+    "left": 30,
+    "right": 505
+   },
+   "expiries": {
+    "top": 1015,
+    "bottom": 1102,
+    "left": 520,
+    "right": 994
+   },
+   "copyInHeader": true,
+   "copies": 1
+  },
+  "orderAcrossClasses": {
+   "390": "outlook-chart,outlook-header,outlook-levels,outlook-expiries,outlook-windows",
+   "1920": "outlook-chart,outlook-header,outlook-levels,outlook-expiries,outlook-windows"
+  },
+  "moved": true,
+  "sameOrder": true,
+  "collapsed": "outlook-header",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 56
+  },
+  "hidden": "outlook-windows",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Outlook header Expand",
+   "btnW": 92,
+   "btnH": 24,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "outlook-header",
+   "outlook-chart",
+   "outlook-levels",
+   "outlook-expiries",
+   "outlook-windows"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-outlook",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-outlook-header",
+    "words": 4,
+    "text": "Outlook header from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-chart",
+    "words": 5,
+    "text": "Price and time from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-levels",
+    "words": 5,
+    "text": "Every mapped level from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-expiries",
+    "words": 5,
+    "text": "Option expiries ahead from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-windows",
+    "words": 4,
+    "text": "Windows ahead from Outlook"
+   },
+   {
+    "id": "widgets-addbox-outlook",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-outlook-header",
+    "words": 5,
+    "text": "Outlook header from Outlook , collapsed"
+   },
+   {
+    "id": "widgets-addbox-outlook",
+    "words": 290,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-outlook",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-outlook-header",
+    "words": 3,
+    "text": "Outlook header Expand"
+   }
+  ],
+  "ok": true
+ },
+ "signals-1920": {
+  "width": 1920,
+  "tab": "signals",
+  "defaultOrder": [
+   "whale-flow",
+   "tracked-signals",
+   "pc-flow"
+  ],
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": "whale-flow",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 64
+  },
+  "hidden": "pc-flow",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Whale Flow Expand",
+   "btnW": 98,
+   "btnH": 24,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "whale-flow",
+   "tracked-signals",
+   "pc-flow"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-signals",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-whale-flow",
+    "words": 4,
+    "text": "Whale Flow from Signals"
+   },
+   {
+    "id": "widget-controls-tracked-signals",
+    "words": 4,
+    "text": "Tracked Signals from Signals"
+   },
+   {
+    "id": "widget-controls-pc-flow",
+    "words": 4,
+    "text": "Put/Call Flow from Signals"
+   },
+   {
+    "id": "widgets-addbox-signals",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-whale-flow",
+    "words": 5,
+    "text": "Whale Flow from Signals , collapsed"
+   },
+   {
+    "id": "widgets-addbox-signals",
+    "words": 299,
+    "text": "Add a widget Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime Regime Engine Regime Depth · Skew · Flow He"
+   },
+   {
+    "id": "widgets-toolbar-signals",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-whale-flow",
+    "words": 3,
+    "text": "Whale Flow Expand"
+   }
+  ],
+  "ok": true
+ },
+ "regime-1920": {
+  "width": 1920,
+  "tab": "regime",
+  "defaultOrder": [
+   "regime-panel",
+   "canary",
+   "thermal-heatmap",
+   "order-flow"
+  ],
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": "regime-panel",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 64
+  },
+  "hidden": "order-flow",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Regime Engine Expand",
+   "btnW": 98,
+   "btnH": 24,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "regime-panel",
+   "canary",
+   "thermal-heatmap",
+   "order-flow"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-regime",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-regime-panel",
+    "words": 4,
+    "text": "Regime Engine from Regime"
+   },
+   {
+    "id": "widget-controls-canary",
+    "words": 4,
+    "text": "Canary Strip from Regime"
+   },
+   {
+    "id": "widget-controls-thermal-heatmap",
+    "words": 5,
+    "text": "Thermal Gamma Map from Regime"
+   },
+   {
+    "id": "widget-controls-order-flow",
+    "words": 4,
+    "text": "Order Flow from Regime"
+   },
+   {
+    "id": "widgets-addbox-regime",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-regime-panel",
+    "words": 5,
+    "text": "Regime Engine from Regime , collapsed"
+   },
+   {
+    "id": "widgets-addbox-regime",
+    "words": 295,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Order Flow Regime Depth · Skew · Flow Heatseeker Live 0DTE trac"
+   },
+   {
+    "id": "widgets-toolbar-regime",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-regime-panel",
+    "words": 3,
+    "text": "Regime Engine Expand"
+   }
+  ],
+  "ok": true
+ },
+ "outlook-1920": {
+  "width": 1920,
+  "tab": "outlook",
+  "defaultOrder": [
+   "outlook-header",
+   "outlook-chart",
+   "outlook-levels",
+   "outlook-expiries",
+   "outlook-windows"
+  ],
+  "outlook": {
+   "ids": [
+    "outlook-header",
+    "outlook-chart",
+    "outlook-nearest",
+    "outlook-levels",
+    "outlook-expiries",
+    "outlook-windows"
+   ],
+   "levels": {
+    "top": 1049,
+    "bottom": 1172,
+    "left": 283,
+    "right": 952
+   },
+   "expiries": {
+    "top": 1049,
+    "bottom": 1142,
+    "left": 969,
+    "right": 1638
+   },
+   "copyInHeader": true,
+   "copies": 1
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": "outlook-header",
+  "collapsedEmpty": {
+   "cards": 0,
+   "h": 64
+  },
+  "hidden": "outlook-windows",
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Outlook header Expand",
+   "btnW": 98,
+   "btnH": 24,
+   "font": "Anton, \"Bebas Neue\", Impact, \"Arial Narrow\", sans-serif"
+  },
+  "resetOrder": [
+   "outlook-header",
+   "outlook-chart",
+   "outlook-levels",
+   "outlook-expiries",
+   "outlook-windows"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-outlook",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-outlook-header",
+    "words": 4,
+    "text": "Outlook header from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-chart",
+    "words": 5,
+    "text": "Price and time from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-levels",
+    "words": 5,
+    "text": "Every mapped level from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-expiries",
+    "words": 5,
+    "text": "Option expiries ahead from Outlook"
+   },
+   {
+    "id": "widget-controls-outlook-windows",
+    "words": 4,
+    "text": "Windows ahead from Outlook"
+   },
+   {
+    "id": "widgets-addbox-outlook",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-outlook-header",
+    "words": 5,
+    "text": "Outlook header from Outlook , collapsed"
+   },
+   {
+    "id": "widgets-addbox-outlook",
+    "words": 290,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-outlook",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-outlook-header",
+    "words": 3,
+    "text": "Outlook header Expand"
+   }
+  ],
+  "ok": true
+ },
+ "board-outlook-1024": {
+  "resText": "Every mapped level is on GEX Sniper for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-gex-sniper",
+   "has": 1,
+   "tab": "radix-:r9:-content-workspace",
+   "overflowX": 0
+  },
+  "small": [],
+  "menuWords": 11,
+  "resultWords": 17,
+  "ok": true
+ },
+ "board-regime-390": {
+  "resText": "Canary Strip is on New board for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "bmxmztq7v",
+   "has": 1,
+   "tab": "radix-:r9:-content-workspace",
+   "overflowX": 0
+  },
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 16,
+  "ok": true
+ },
+ "saving": {
+  "savingSeen": "saving",
+  "savedText": "saved",
+  "waited": 848,
+  "put": {
+   "method": "PUT",
+   "body": {
+    "order": [
+     "outlook-header",
+     "outlook-chart",
+     "outlook-levels",
+     "outlook-expiries",
+     "outlook-windows"
+    ],
+    "hidden": [],
+    "collapsed": [
+     "outlook-windows"
+    ]
+   },
+   "at": 1797235877474
+  },
+  "first": {
+   "ok": "0",
+   "text": "GEX Sniper changed on another device. The boards were read again; try once more."
+  },
+  "second": {
+   "ok": "1",
+   "text": "Price and time added to GEX Sniper. Saved.Open on Workspace"
+  },
+  "versions": [
+   4,
+   5
+  ],
+  "ws": {
+   "board": "preset-gex-sniper",
+   "has": 1
+  },
+  "ok": true
+ },
+ "leave": {
+  "switchedAfterMs": 102,
+  "sent": [
+   {
+    "version": 6,
+    "keys": [
+     "outlook-chart"
+    ],
+    "at": 1797235882862,
+    "status": 200
+   }
+  ]
+ },
+ "notLoaded": {
+  "text": "Layout not loaded, retrying.Try again",
+  "btn": [
+   78,
+   44
+  ],
+  "disabled": true,
+  "order": [
+   "regime-panel",
+   "canary",
+   "thermal-heatmap",
+   "order-flow"
+  ],
+  "overflowX": 0,
+  "editing": false,
+  "ok": true
+ }
+}

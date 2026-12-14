@@ -1,0 +1,420 @@
+[
+ {
+  "label": "chart overlays at 390px",
+  "m": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 52.7,
+     "y": 43.4,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 52.7,
+     "y": 28.4,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 135.7,
+     "y": 102,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 187.7,
+     "y": 147.7,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 215.3,
+     "y": 199,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 239.6,
+     "y": 211.8,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797003961000",
+     "x": 64,
+     "y": 34,
+     "w": 100,
+     "h": 18,
+     "text": "$5.5M put flow"
+    },
+    {
+     "key": "flow:904:1797011164000",
+     "x": 25,
+     "y": 93,
+     "w": 101,
+     "h": 18,
+     "text": "$7.2M call flow"
+    },
+    {
+     "key": "flow:906:1797015666000",
+     "x": 77,
+     "y": 119,
+     "w": 101,
+     "h": 18,
+     "text": "$4.4M call flow"
+    },
+    {
+     "key": "flow:907:1797018067000",
+     "x": 105,
+     "y": 190,
+     "w": 100,
+     "h": 18,
+     "text": "$2.7M put flow"
+    }
+   ],
+   "flowDropped": 2,
+   "levelLabels": [
+    {
+     "key": "schwab:2:741.74",
+     "x": 4,
+     "y": 59,
+     "w": 240,
+     "h": 18,
+     "text": "Schwab sampled off-exchange 741.74",
+     "source": "schwab"
+    },
+    {
+     "key": "schwab:1:737.32",
+     "x": 4,
+     "y": 158,
+     "w": 240,
+     "h": 18,
+     "text": "Schwab sampled off-exchange 737.32",
+     "source": "schwab"
+    },
+    {
+     "key": "schwab:0:734.25",
+     "x": 4,
+     "y": 233,
+     "w": 240,
+     "h": 18,
+     "text": "Schwab sampled off-exchange 734.25",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:0:733.5",
+     "x": 4,
+     "y": 266,
+     "w": 234,
+     "h": 18,
+     "text": "FINRA off-exchange (inferred) 733.50",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:733.5",
+     "source": "finra",
+     "y": 235.2
+    },
+    {
+     "key": "finra:1:737.25",
+     "source": "finra",
+     "y": 168.2
+    },
+    {
+     "key": "finra:2:740.99",
+     "source": "finra",
+     "y": 101.4
+    },
+    {
+     "key": "finra:3:968.15",
+     "source": "finra",
+     "y": -3956.9
+    },
+    {
+     "key": "schwab:0:734.25",
+     "source": "schwab",
+     "y": 221.8
+    },
+    {
+     "key": "schwab:1:737.32",
+     "source": "schwab",
+     "y": 166.9
+    },
+    {
+     "key": "schwab:2:741.74",
+     "source": "schwab",
+     "y": 88
+    }
+   ],
+   "levelDropped": 2,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 270,
+    "h": 432
+   },
+   "contW": 322,
+   "shown": true
+  },
+  "tg": [
+   {
+    "key": "flow",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Whale alerts",
+    "h": 44,
+    "w": 120,
+    "right": 145,
+    "vw": 390
+   },
+   {
+    "key": "finra",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "FINRA off-exchange (inferred)",
+    "h": 44,
+    "w": 220,
+    "right": 245,
+    "vw": 390
+   },
+   {
+    "key": "schwab",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Schwab sampled off-exchange",
+    "h": 44,
+    "w": 227,
+    "right": 252,
+    "vw": 390
+   }
+  ],
+  "bad": []
+ },
+ {
+  "label": "chart overlays at 1232px",
+  "m": {
+   "markersN": 6,
+   "markers": [
+    {
+     "x": 165.1,
+     "y": 43.4,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 165.1,
+     "y": 28.4,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 422.4,
+     "y": 102,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 583.1,
+     "y": 147.7,
+     "r": 7,
+     "type": "C"
+    },
+    {
+     "x": 668.9,
+     "y": 199,
+     "r": 7,
+     "type": "P"
+    },
+    {
+     "x": 743.9,
+     "y": 211.8,
+     "r": 7,
+     "type": "C"
+    }
+   ],
+   "flowLabels": [
+    {
+     "key": "flow:901:1797003961000",
+     "x": 176,
+     "y": 34,
+     "w": 174,
+     "h": 18,
+     "text": "$5.5M put flow, whale alert"
+    },
+    {
+     "key": "flow:904:1797011164000",
+     "x": 433,
+     "y": 93,
+     "w": 175,
+     "h": 18,
+     "text": "$7.2M call flow, whale alert"
+    },
+    {
+     "key": "flow:906:1797015666000",
+     "x": 594,
+     "y": 139,
+     "w": 175,
+     "h": 18,
+     "text": "$4.4M call flow, whale alert"
+    },
+    {
+     "key": "flow:907:1797018067000",
+     "x": 484,
+     "y": 190,
+     "w": 174,
+     "h": 18,
+     "text": "$2.7M put flow, whale alert"
+    },
+    {
+     "key": "flow:908:1797020168000",
+     "x": 558,
+     "y": 163,
+     "w": 175,
+     "h": 18,
+     "text": "$9.9M call flow, whale alert"
+    }
+   ],
+   "flowDropped": 1,
+   "levelLabels": [
+    {
+     "key": "schwab:2:741.74",
+     "x": 4,
+     "y": 79,
+     "w": 240,
+     "h": 18,
+     "text": "Schwab sampled off-exchange 741.74",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:2:740.99",
+     "x": 4,
+     "y": 112,
+     "w": 234,
+     "h": 18,
+     "text": "FINRA off-exchange (inferred) 740.99",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:1:737.32",
+     "x": 4,
+     "y": 158,
+     "w": 240,
+     "h": 18,
+     "text": "Schwab sampled off-exchange 737.32",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:1:737.25",
+     "x": 4,
+     "y": 179,
+     "w": 234,
+     "h": 18,
+     "text": "FINRA off-exchange (inferred) 737.25",
+     "source": "finra"
+    },
+    {
+     "key": "schwab:0:734.25",
+     "x": 4,
+     "y": 213,
+     "w": 240,
+     "h": 18,
+     "text": "Schwab sampled off-exchange 734.25",
+     "source": "schwab"
+    },
+    {
+     "key": "finra:0:733.5",
+     "x": 4,
+     "y": 246,
+     "w": 234,
+     "h": 18,
+     "text": "FINRA off-exchange (inferred) 733.50",
+     "source": "finra"
+    }
+   ],
+   "lines": [
+    {
+     "key": "finra:0:733.5",
+     "source": "finra",
+     "y": 235.2
+    },
+    {
+     "key": "finra:1:737.25",
+     "source": "finra",
+     "y": 168.2
+    },
+    {
+     "key": "finra:2:740.99",
+     "source": "finra",
+     "y": 101.4
+    },
+    {
+     "key": "finra:3:968.15",
+     "source": "finra",
+     "y": -3956.9
+    },
+    {
+     "key": "schwab:0:734.25",
+     "source": "schwab",
+     "y": 221.8
+    },
+    {
+     "key": "schwab:1:737.32",
+     "source": "schwab",
+     "y": 166.9
+    },
+    {
+     "key": "schwab:2:741.74",
+     "source": "schwab",
+     "y": 88
+    }
+   ],
+   "levelDropped": 0,
+   "insLabels": [],
+   "insMarkers": [],
+   "pane": {
+    "w": 836,
+    "h": 432
+   },
+   "contW": 888,
+   "shown": true
+  },
+  "tg": [
+   {
+    "key": "flow",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Whale alerts",
+    "h": 24,
+    "w": 124,
+    "right": 405,
+    "vw": 1232
+   },
+   {
+    "key": "finra",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "FINRA off-exchange (inferred)",
+    "h": 24,
+    "w": 236,
+    "right": 647,
+    "vw": 1232
+   },
+   {
+    "key": "schwab",
+    "pressed": "true",
+    "state": "drawn",
+    "text": "Schwab sampled off-exchange",
+    "h": 24,
+    "w": 246,
+    "right": 899,
+    "vw": 1232
+   }
+  ],
+  "bad": []
+ }
+]

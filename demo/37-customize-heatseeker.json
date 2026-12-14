@@ -1,0 +1,828 @@
+{
+ "heatseeker-390": {
+  "width": 390,
+  "order": [
+   "heat-header",
+   "heat-grid",
+   "heat-bands",
+   "depth-skew-flow",
+   "odte-tracker",
+   "heat-profile",
+   "heat-sticky",
+   "odte-forward"
+  ],
+  "before": {
+   "copy": {
+    "top": 724.75,
+    "left": 121.89,
+    "width": 109,
+    "height": 44
+   },
+   "ticker": {
+    "top": 350.75,
+    "left": 12,
+    "width": 366,
+    "height": 130.5
+   },
+   "expiry": {
+    "top": 489.25,
+    "left": 12,
+    "width": 366,
+    "height": 226.5
+   },
+   "header": {
+    "top": 785.75,
+    "left": 12,
+    "width": 366,
+    "height": 512
+   },
+   "grid": {
+    "top": 1317.75,
+    "left": 12,
+    "width": 366,
+    "height": 672.25
+   },
+   "bands": {
+    "top": 2010,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "live": {
+    "top": 2074,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "curves": {
+    "top": 2138,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "path": {
+    "top": 2206,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   }
+  },
+  "now": {
+   "copy": {
+    "top": 724.75,
+    "left": 121.89,
+    "width": 109,
+    "height": 44
+   },
+   "ticker": {
+    "top": 350.75,
+    "left": 12,
+    "width": 366,
+    "height": 130.5
+   },
+   "expiry": {
+    "top": 489.25,
+    "left": 12,
+    "width": 366,
+    "height": 226.5
+   },
+   "header": {
+    "top": 785.75,
+    "left": 12,
+    "width": 366,
+    "height": 512
+   },
+   "grid": {
+    "top": 1317.75,
+    "left": 12,
+    "width": 366,
+    "height": 672.25
+   },
+   "bands": {
+    "top": 2010,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "live": {
+    "top": 2074,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "curves": {
+    "top": 2138,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   },
+   "path": {
+    "top": 2206,
+    "left": 12,
+    "width": 366,
+    "height": 44
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "spanPx": 0,
+  "shift": 0,
+  "copy": {
+   "words": 2354,
+   "notRead": "- Greek heatmap (GEX, DEX, Vanna, Charm, open interest and volume for every strike): collapsed to its header in Customize on this tab\n- Depth · Skew · Flow: its section was closed, so its data was not read on this screen\n- Live 0DTE tracker: its section was closed, so its data was not read on this screen\n- Path to the close (0DTE Wiener map): hidden in Customize on this tab",
+   "bad": []
+  },
+  "keep": {
+   "before": {
+    "expiry": "expiry Dec 15, 2026",
+    "strikes": "all strikes",
+    "gridTop": 140,
+    "live": "1",
+    "sort": "lucide-arrow-up",
+    "trackerLeft": 120,
+    "trackerRows": 80
+   },
+   "after": {
+    "expiry": "expiry Dec 15, 2026",
+    "strikes": "all strikes",
+    "gridTop": 140,
+    "live": "1",
+    "sort": "lucide-arrow-up",
+    "trackerLeft": 120,
+    "trackerRows": 80
+   },
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": {
+   "cards": 0,
+   "rows": 0,
+   "header": 1
+  },
+  "zero": {
+   "readsCollapsed": 0,
+   "mapLeft": 0,
+   "readsAfter": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Greek heatmap Expand",
+   "btnW": 89,
+   "btnH": 44
+  },
+  "resetOrder": [
+   "heat-header",
+   "heat-grid",
+   "heat-bands",
+   "depth-skew-flow",
+   "odte-tracker",
+   "heat-profile",
+   "heat-sticky",
+   "odte-forward"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-heatseeker",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-heat-header",
+    "words": 4,
+    "text": "Map header from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-grid",
+    "words": 4,
+    "text": "Greek heatmap from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-bands",
+    "words": 4,
+    "text": "Level bands from Heatseeker"
+   },
+   {
+    "id": "widget-controls-depth-skew-flow",
+    "words": 5,
+    "text": "Depth · Skew · Flow from Heatseeker"
+   },
+   {
+    "id": "widget-controls-odte-tracker",
+    "words": 5,
+    "text": "Live 0DTE tracker from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-profile",
+    "words": 4,
+    "text": "Greek profile from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-sticky",
+    "words": 4,
+    "text": "Sticky zones from Heatseeker"
+   },
+   {
+    "id": "widget-controls-odte-forward",
+    "words": 6,
+    "text": "Path to the close from Heatseeker"
+   },
+   {
+    "id": "widgets-addbox-heatseeker",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-heat-grid",
+    "words": 5,
+    "text": "Greek heatmap from Heatseeker , collapsed"
+   },
+   {
+    "id": "widgets-addbox-heatseeker",
+    "words": 282,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-heatseeker",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-heat-grid",
+    "words": 3,
+    "text": "Greek heatmap Expand"
+   }
+  ],
+  "ok": true
+ },
+ "heatseeker-1024": {
+  "width": 1024,
+  "order": [
+   "heat-header",
+   "heat-grid",
+   "heat-bands",
+   "depth-skew-flow",
+   "odte-tracker",
+   "heat-profile",
+   "heat-sticky",
+   "odte-forward"
+  ],
+  "before": {
+   "copy": {
+    "top": 544.81,
+    "left": 726.94,
+    "width": 110.25,
+    "height": 24
+   },
+   "ticker": {
+    "top": 421.31,
+    "left": 30,
+    "width": 446.81,
+    "height": 37.25
+   },
+   "expiry": {
+    "top": 466.06,
+    "left": 30,
+    "width": 964,
+    "height": 66.88
+   },
+   "header": {
+    "top": 588.19,
+    "left": 30,
+    "width": 964,
+    "height": 321.25
+   },
+   "grid": {
+    "top": 928.19,
+    "left": 30,
+    "width": 964,
+    "height": 539.5
+   },
+   "bands": {
+    "top": 1486.44,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "live": {
+    "top": 1543.94,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "curves": {
+    "top": 1601.44,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "path": {
+    "top": 1662.69,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   }
+  },
+  "now": {
+   "copy": {
+    "top": 544.81,
+    "left": 726.94,
+    "width": 110.25,
+    "height": 24
+   },
+   "ticker": {
+    "top": 421.31,
+    "left": 30,
+    "width": 446.81,
+    "height": 37.25
+   },
+   "expiry": {
+    "top": 466.06,
+    "left": 30,
+    "width": 964,
+    "height": 66.88
+   },
+   "header": {
+    "top": 588.19,
+    "left": 30,
+    "width": 964,
+    "height": 321.25
+   },
+   "grid": {
+    "top": 928.19,
+    "left": 30,
+    "width": 964,
+    "height": 539.5
+   },
+   "bands": {
+    "top": 1486.44,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "live": {
+    "top": 1543.94,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "curves": {
+    "top": 1601.44,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   },
+   "path": {
+    "top": 1662.69,
+    "left": 30,
+    "width": 964,
+    "height": 38.75
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "spanPx": 0,
+  "shift": 0,
+  "orderAcrossClasses": {
+   "390": "heat-grid,heat-header,heat-bands,depth-skew-flow,odte-tracker,heat-profile,heat-sticky,odte-forward",
+   "1920": "heat-grid,heat-header,heat-bands,depth-skew-flow,odte-tracker,heat-profile,heat-sticky,odte-forward"
+  },
+  "copy": {
+   "words": 2354,
+   "notRead": "- Greek heatmap (GEX, DEX, Vanna, Charm, open interest and volume for every strike): collapsed to its header in Customize on this tab\n- Depth · Skew · Flow: its section was closed, so its data was not read on this screen\n- Live 0DTE tracker: its section was closed, so its data was not read on this screen\n- Path to the close (0DTE Wiener map): hidden in Customize on this tab",
+   "bad": []
+  },
+  "keep": {
+   "before": {
+    "expiry": "expiry Dec 15, 2026",
+    "strikes": "all strikes",
+    "gridTop": 140,
+    "live": "1",
+    "sort": "lucide-arrow-up",
+    "trackerLeft": 0,
+    "trackerRows": 80
+   },
+   "after": {
+    "expiry": "expiry Dec 15, 2026",
+    "strikes": "all strikes",
+    "gridTop": 140,
+    "live": "1",
+    "sort": "lucide-arrow-up",
+    "trackerLeft": 0,
+    "trackerRows": 80
+   },
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": true,
+  "collapsed": {
+   "cards": 0,
+   "rows": 0,
+   "header": 1
+  },
+  "zero": {
+   "readsCollapsed": 0,
+   "mapLeft": 0,
+   "readsAfter": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Greek heatmap Expand",
+   "btnW": 92,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "heat-header",
+   "heat-grid",
+   "heat-bands",
+   "depth-skew-flow",
+   "odte-tracker",
+   "heat-profile",
+   "heat-sticky",
+   "odte-forward"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-heatseeker",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-heat-header",
+    "words": 4,
+    "text": "Map header from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-grid",
+    "words": 4,
+    "text": "Greek heatmap from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-bands",
+    "words": 4,
+    "text": "Level bands from Heatseeker"
+   },
+   {
+    "id": "widget-controls-depth-skew-flow",
+    "words": 5,
+    "text": "Depth · Skew · Flow from Heatseeker"
+   },
+   {
+    "id": "widget-controls-odte-tracker",
+    "words": 5,
+    "text": "Live 0DTE tracker from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-profile",
+    "words": 4,
+    "text": "Greek profile from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-sticky",
+    "words": 4,
+    "text": "Sticky zones from Heatseeker"
+   },
+   {
+    "id": "widget-controls-odte-forward",
+    "words": 6,
+    "text": "Path to the close from Heatseeker"
+   },
+   {
+    "id": "widgets-addbox-heatseeker",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-heat-grid",
+    "words": 5,
+    "text": "Greek heatmap from Heatseeker , collapsed"
+   },
+   {
+    "id": "widgets-addbox-heatseeker",
+    "words": 282,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-heatseeker",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-heat-grid",
+    "words": 3,
+    "text": "Greek heatmap Expand"
+   }
+  ],
+  "ok": true
+ },
+ "heatseeker-1920": {
+  "width": 1920,
+  "order": [
+   "heat-header",
+   "heat-grid",
+   "heat-bands",
+   "depth-skew-flow",
+   "odte-tracker",
+   "heat-profile",
+   "heat-sticky",
+   "odte-forward"
+  ],
+  "before": {
+   "copy": {
+    "top": 541.25,
+    "left": 1357.94,
+    "width": 115.75,
+    "height": 24
+   },
+   "ticker": {
+    "top": 438.63,
+    "left": 282.5,
+    "width": 476.81,
+    "height": 40.25
+   },
+   "expiry": {
+    "top": 487.38,
+    "left": 282.5,
+    "width": 1097.81,
+    "height": 40.25
+   },
+   "header": {
+    "top": 587.38,
+    "left": 282.5,
+    "width": 1355,
+    "height": 355.75
+   },
+   "grid": {
+    "top": 964.38,
+    "left": 282.5,
+    "width": 1355,
+    "height": 575
+   },
+   "bands": {
+    "top": 1560.63,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   },
+   "live": {
+    "top": 1623.38,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   },
+   "curves": {
+    "top": 1686.13,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   },
+   "path": {
+    "top": 1753.13,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   }
+  },
+  "now": {
+   "copy": {
+    "top": 541.25,
+    "left": 1357.94,
+    "width": 115.75,
+    "height": 24
+   },
+   "ticker": {
+    "top": 438.63,
+    "left": 282.5,
+    "width": 476.81,
+    "height": 40.25
+   },
+   "expiry": {
+    "top": 487.38,
+    "left": 282.5,
+    "width": 1097.81,
+    "height": 40.25
+   },
+   "header": {
+    "top": 587.38,
+    "left": 282.5,
+    "width": 1355,
+    "height": 355.75
+   },
+   "grid": {
+    "top": 964.38,
+    "left": 282.5,
+    "width": 1355,
+    "height": 575
+   },
+   "bands": {
+    "top": 1560.63,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   },
+   "live": {
+    "top": 1623.38,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   },
+   "curves": {
+    "top": 1686.13,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   },
+   "path": {
+    "top": 1753.13,
+    "left": 282.5,
+    "width": 1355,
+    "height": 41.5
+   }
+  },
+  "diffs": [],
+  "maxPx": 0,
+  "spanPx": 0,
+  "shift": 0,
+  "copy": {
+   "words": 2354,
+   "notRead": "- Greek heatmap (GEX, DEX, Vanna, Charm, open interest and volume for every strike): collapsed to its header in Customize on this tab\n- Depth · Skew · Flow: its section was closed, so its data was not read on this screen\n- Live 0DTE tracker: its section was closed, so its data was not read on this screen\n- Path to the close (0DTE Wiener map): hidden in Customize on this tab",
+   "bad": []
+  },
+  "keep": {
+   "before": {
+    "expiry": "expiry Dec 15, 2026",
+    "strikes": "all strikes",
+    "gridTop": 140,
+    "live": "1",
+    "sort": "lucide-arrow-up",
+    "trackerLeft": 0,
+    "trackerRows": 80
+   },
+   "after": {
+    "expiry": "expiry Dec 15, 2026",
+    "strikes": "all strikes",
+    "gridTop": 140,
+    "live": "1",
+    "sort": "lucide-arrow-up",
+    "trackerLeft": 0,
+    "trackerRows": 80
+   },
+   "bad": []
+  },
+  "moved": true,
+  "sameOrder": null,
+  "collapsed": {
+   "cards": 0,
+   "rows": 0,
+   "header": 1
+  },
+  "zero": {
+   "readsCollapsed": 0,
+   "mapLeft": 0,
+   "readsAfter": 1
+  },
+  "saveText": "demo: not saved",
+  "head": {
+   "text": "Greek heatmap Expand",
+   "btnW": 98,
+   "btnH": 24
+  },
+  "resetOrder": [
+   "heat-header",
+   "heat-grid",
+   "heat-bands",
+   "depth-skew-flow",
+   "odte-tracker",
+   "heat-profile",
+   "heat-sticky",
+   "odte-forward"
+  ],
+  "small": [],
+  "tiny": [],
+  "words": [
+   {
+    "id": "widgets-toolbar-heatseeker",
+    "words": 5,
+    "text": "demo: not saved Reset Done"
+   },
+   {
+    "id": "widget-controls-heat-header",
+    "words": 4,
+    "text": "Map header from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-grid",
+    "words": 4,
+    "text": "Greek heatmap from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-bands",
+    "words": 4,
+    "text": "Level bands from Heatseeker"
+   },
+   {
+    "id": "widget-controls-depth-skew-flow",
+    "words": 5,
+    "text": "Depth · Skew · Flow from Heatseeker"
+   },
+   {
+    "id": "widget-controls-odte-tracker",
+    "words": 5,
+    "text": "Live 0DTE tracker from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-profile",
+    "words": 4,
+    "text": "Greek profile from Heatseeker"
+   },
+   {
+    "id": "widget-controls-heat-sticky",
+    "words": 4,
+    "text": "Sticky zones from Heatseeker"
+   },
+   {
+    "id": "widget-controls-odte-forward",
+    "words": 6,
+    "text": "Path to the close from Heatseeker"
+   },
+   {
+    "id": "widgets-addbox-heatseeker",
+    "words": 4,
+    "text": "Add widget from anywhere"
+   },
+   {
+    "id": "widget-controls-heat-grid",
+    "words": 5,
+    "text": "Greek heatmap from Heatseeker , collapsed"
+   },
+   {
+    "id": "widgets-addbox-heatseeker",
+    "words": 282,
+    "text": "Add a widget Whale Flow Signals Tracked Signals Signals Put/Call Flow Signals Mag 7 Basket Chart Canary Strip Regime Thermal Gamma Map Regime Order Flow Regime "
+   },
+   {
+    "id": "widgets-toolbar-heatseeker",
+    "words": 4,
+    "text": "demo: not saved Customize"
+   },
+   {
+    "id": "widget-collapsed-heat-grid",
+    "words": 3,
+    "text": "Greek heatmap Expand"
+   }
+  ],
+  "ok": true
+ },
+ "board-390": {
+  "key": "heat-header",
+  "resText": "Map header is on New board for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "bmxn019nw",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "data": "730.19",
+  "scope": "SPY, the nearest expiry. Other expiries are on the Heatseeker tab.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 16,
+  "ok": true
+ },
+ "board-1024": {
+  "key": "heat-grid",
+  "resText": "Greek heatmap is on Confluence for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-confluence",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "data": "1",
+  "scope": "SPY, the nearest expiry. Other expiries are on the Heatseeker tab.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 15,
+  "ok": true
+ },
+ "board-1920": {
+  "key": "heat-sticky",
+  "resText": "Sticky zones is on Flow for this visit. Demo: boards are not saved.Open on Workspace",
+  "ws": {
+   "board": "preset-flow",
+   "has": 1,
+   "overflowX": 0
+  },
+  "drawn": true,
+  "data": "5",
+  "scope": "SPY, the nearest expiry. Other expiries are on the Heatseeker tab.",
+  "small": [],
+  "menuWords": 10,
+  "resultWords": 15,
+  "ok": true
+ }
+}

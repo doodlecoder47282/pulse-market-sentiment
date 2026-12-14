@@ -1,0 +1,124 @@
+[
+ {
+  "width": 390,
+  "cards": [
+   {
+    "kind": "rules",
+    "text": "Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts",
+    "right": 373
+   },
+   {
+    "kind": "push",
+    "text": "Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.",
+    "right": 373
+   },
+   {
+    "kind": "sent",
+    "text": "Closed back above 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Details",
+    "right": 373
+   },
+   {
+    "kind": "sent",
+    "text": "Closed below 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Details",
+    "right": 373
+   },
+   {
+    "kind": "sent",
+    "text": "Touched 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Details",
+    "right": 373
+   },
+   {
+    "kind": "held-box",
+    "text": "Held back · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Show held alerts",
+    "right": 373
+   }
+  ],
+  "small": [],
+  "all": "Alerts Sent 3 of 6 on Dec 11, 2026 Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts Sample alerts: the demo edition watches nothing. Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing. Dec 11, 2026 Closed back above 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Details Closed below 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Details Touched 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Details Held back · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Show held alerts Desk log · 0 Choose levels and limits",
+  "left": 0,
+  "right": 390,
+  "vw": 390,
+  "sheetOverflowX": 0,
+  "docOverflowX": 0,
+  "count": "Sent 3 of 6 on Dec 11, 2026",
+  "pushState": "browser",
+  "pushLine": "Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.",
+  "held": "Held back · 41 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons.Show held alerts",
+  "chips": 7,
+  "sent": 3,
+  "starved": [],
+  "allOpen": "ALERTS Sent 3 of 6 on Dec 11, 2026 Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts Sample alerts: the demo edition watches nothing. Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing. DEC 11, 2026 CLOSED BACK ABOVE 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Hide details At 1:14 PM ET on Dec 11, 2026; the price was 6,943.85. Turning point is the Signals card's turning point (the 0DTE option map's gamma flip), expiry Dec 11, 2026, option data read 9:45 AM ET. Not pushed: push is not set up on the server (APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing). CLOSED BELOW 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Hide details At 10:42 AM ET on Dec 11, 2026; the price was 6,934.40. Turning point is the Signals card's turning point (the 0DTE option map's gamma flip), expiry Dec 11, 2026, option data read 9:45 AM ET. Not pushed: push is not set up on the server (APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing). TOUCHED 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Hide details At 9:47 AM ET on Dec 11, 2026; the price was 6,984.60. Ceiling is the Signals card's ceiling (the 0DTE option map's wall above), expiry Dec 11, 2026, option data read 9:45 AM ET. Not pushed: push is not set up on the server (APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing). HELD BACK · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Hide held alerts Closed below: SPX closed below Turning point 6,940 · 12:31 PM ET · repeat of one already sent that session Touched: SPX at Ceiling 6,985 · 11:52 AM ET · price had not moved away since the last alert Closed below: SPX closed below Turning point 6,940 · 10:18 AM ET · crossed and came back within 5 minutes Touched: SPX at Magnet 6,950 · 10:05 AM ET · on a level you have not picked Hide the desk log Board levels crossed and rules armed, as the desk logged them: the desk is not watching (the level watch is not running). Nothing is logged, and the level watch is not running, so nothing is being logged. Each alert is a row the desk logged while watching the level board once a minute in the regular session: a board level a ticker crossed, or one of the hand-set rules arming. They say what happened, not what follows. Outside the session nothing is watched. Device notifications are blocked for this site in the browser's settings; alerts still show here. CHOOSE LEVELS AND LIMITS Close",
+  "picker": {
+   "levels": 6,
+   "events": 3,
+   "limit": "6",
+   "from": "9:15 AM",
+   "to": "4:15 PM",
+   "small": 0,
+   "overflowX": 0,
+   "text": "ALERTS Sent 3 of 6 on Dec 11, 2026 LEVELS AND LIMITS LEVELS Ceiling Floor Turning point Magnet Call wall Put wall EVENTS Touch The price comes within 0.1% of the level, having been further away first. Close through The price crosses the level and is on the other side on every price read for 5 minutes. Close back After a close through, the price crosses back the other way and holds the same way. DAILY LIMIT − 6 + Alerts a day. Past the limit they are held back and listed here, not sent. ALERT HOURS, EASTERN, TRADING DAYS From 6:00 AM 6:15 AM 6:30 AM 6:45 AM 7:00 AM 7:15 AM 7:30 AM 7:45 AM 8:00 AM 8:15 AM 8:30 AM 8:45 AM 9:00 AM 9:15 AM 9:30 AM 9:45 AM 10:00 AM 10:15 AM 10:30 AM 10:45 AM 11:00 AM 11:15 AM 11:30 AM 11:45 AM 12:00 PM 12:15 PM 12:30 PM 12:45 PM 1:00 PM 1:15 PM 1:30 PM 1:45 PM 2:00 PM 2:15 PM 2:30 PM 2:45 PM 3:00 PM 3:15 PM 3:30 PM 3:45 PM 4:00 PM 4:15 PM 4:30 PM 4:45 PM 5:00 PM 5:15 PM 5:30 PM 5:45 PM 6:00 PM 6:15 PM 6:30 PM 6:45 PM 7:00 PM 7:15 PM 7:30 PM 7:45 PM To 6:15 AM 6:30 AM 6:45 AM 7:00 AM 7:15 AM 7:30 AM 7:45 AM 8:00 AM 8:15 AM 8:30 AM 8:45 AM 9:00 AM 9:15 AM 9:30 AM 9:45 AM 10:00 AM 10:15 AM 10:30 AM 10:45 AM 11:00 AM 11:15 AM 11:30 AM 11:45 AM 12:00 PM 12:15 PM 12:30 PM 12:45 PM 1:00 PM 1:15 PM 1:30 PM 1:45 PM 2:00 PM 2:15 PM 2:30 PM 2:45 PM 3:00 PM 3:15 PM 3:30 PM 3:45 PM 4:00 PM 4:15 PM 4:30 PM 4:45 PM 5:00 PM 5:15 PM 5:30 PM 5:45 PM 6:00 PM 6:15 PM 6:30 PM 6:45 PM 7:00 PM 7:15 PM 7:30 PM 7:45 PM 8:00 PM Quiet outside these hours: alerts then are held back. Levels are watched in the regular session only. Sample edition: saving is turned off here. Cancel SAVE Close"
+  },
+  "saveError": "Not saved: This is a read-only demo running on simulated sample data. Changes and sign-in are turned off."
+ },
+ {
+  "width": 1232,
+  "cards": [
+   {
+    "kind": "rules",
+    "text": "Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts",
+    "right": 870
+   },
+   {
+    "kind": "push",
+    "text": "Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.",
+    "right": 870
+   },
+   {
+    "kind": "sent",
+    "text": "Closed back above 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Details",
+    "right": 870
+   },
+   {
+    "kind": "sent",
+    "text": "Closed below 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Details",
+    "right": 870
+   },
+   {
+    "kind": "sent",
+    "text": "Touched 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Details",
+    "right": 870
+   },
+   {
+    "kind": "held-box",
+    "text": "Held back · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Show held alerts",
+    "right": 870
+   }
+  ],
+  "small": [],
+  "all": "Alerts Sent 3 of 6 on Dec 11, 2026 Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts Sample alerts: the demo edition watches nothing. Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing. Dec 11, 2026 Closed back above 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Details Closed below 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Details Touched 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Details Held back · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Show held alerts Desk log · 0 Choose levels and limits",
+  "left": 346,
+  "right": 886,
+  "vw": 1232,
+  "sheetOverflowX": 0,
+  "docOverflowX": 0,
+  "count": "Sent 3 of 6 on Dec 11, 2026",
+  "pushState": "browser",
+  "pushLine": "Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.",
+  "held": "Held back · 41 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons.Show held alerts",
+  "chips": 7,
+  "sent": 3,
+  "starved": [],
+  "allOpen": "ALERTS Sent 3 of 6 on Dec 11, 2026 Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts Sample alerts: the demo edition watches nothing. Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing. DEC 11, 2026 CLOSED BACK ABOVE 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Hide details At 1:14 PM ET on Dec 11, 2026; the price was 6,943.85. Turning point is the Signals card's turning point (the 0DTE option map's gamma flip), expiry Dec 11, 2026, option data read 9:45 AM ET. Not pushed: push is not set up on the server (APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing). CLOSED BELOW 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Hide details At 10:42 AM ET on Dec 11, 2026; the price was 6,934.40. Turning point is the Signals card's turning point (the 0DTE option map's gamma flip), expiry Dec 11, 2026, option data read 9:45 AM ET. Not pushed: push is not set up on the server (APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing). TOUCHED 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Hide details At 9:47 AM ET on Dec 11, 2026; the price was 6,984.60. Ceiling is the Signals card's ceiling (the 0DTE option map's wall above), expiry Dec 11, 2026, option data read 9:45 AM ET. Not pushed: push is not set up on the server (APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing). HELD BACK · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Hide held alerts Closed below: SPX closed below Turning point 6,940 · 12:31 PM ET · repeat of one already sent that session Touched: SPX at Ceiling 6,985 · 11:52 AM ET · price had not moved away since the last alert Closed below: SPX closed below Turning point 6,940 · 10:18 AM ET · crossed and came back within 5 minutes Touched: SPX at Magnet 6,950 · 10:05 AM ET · on a level you have not picked Hide the desk log Board levels crossed and rules armed, as the desk logged them: the desk is not watching (the level watch is not running). Nothing is logged, and the level watch is not running, so nothing is being logged. Each alert is a row the desk logged while watching the level board once a minute in the regular session: a board level a ticker crossed, or one of the hand-set rules arming. They say what happened, not what follows. Outside the session nothing is watched. Device notifications are blocked for this site in the browser's settings; alerts still show here. CHOOSE LEVELS AND LIMITS Close",
+  "picker": {
+   "levels": 6,
+   "events": 3,
+   "limit": "6",
+   "from": "9:15 AM",
+   "to": "4:15 PM",
+   "small": 0,
+   "overflowX": 0,
+   "text": "ALERTS Sent 3 of 6 on Dec 11, 2026 LEVELS AND LIMITS LEVELS Ceiling Floor Turning point Magnet Call wall Put wall EVENTS Touch The price comes within 0.1% of the level, having been further away first. Close through The price crosses the level and is on the other side on every price read for 5 minutes. Close back After a close through, the price crosses back the other way and holds the same way. DAILY LIMIT − 6 + Alerts a day. Past the limit they are held back and listed here, not sent. ALERT HOURS, EASTERN, TRADING DAYS From 6:00 AM 6:15 AM 6:30 AM 6:45 AM 7:00 AM 7:15 AM 7:30 AM 7:45 AM 8:00 AM 8:15 AM 8:30 AM 8:45 AM 9:00 AM 9:15 AM 9:30 AM 9:45 AM 10:00 AM 10:15 AM 10:30 AM 10:45 AM 11:00 AM 11:15 AM 11:30 AM 11:45 AM 12:00 PM 12:15 PM 12:30 PM 12:45 PM 1:00 PM 1:15 PM 1:30 PM 1:45 PM 2:00 PM 2:15 PM 2:30 PM 2:45 PM 3:00 PM 3:15 PM 3:30 PM 3:45 PM 4:00 PM 4:15 PM 4:30 PM 4:45 PM 5:00 PM 5:15 PM 5:30 PM 5:45 PM 6:00 PM 6:15 PM 6:30 PM 6:45 PM 7:00 PM 7:15 PM 7:30 PM 7:45 PM To 6:15 AM 6:30 AM 6:45 AM 7:00 AM 7:15 AM 7:30 AM 7:45 AM 8:00 AM 8:15 AM 8:30 AM 8:45 AM 9:00 AM 9:15 AM 9:30 AM 9:45 AM 10:00 AM 10:15 AM 10:30 AM 10:45 AM 11:00 AM 11:15 AM 11:30 AM 11:45 AM 12:00 PM 12:15 PM 12:30 PM 12:45 PM 1:00 PM 1:15 PM 1:30 PM 1:45 PM 2:00 PM 2:15 PM 2:30 PM 2:45 PM 3:00 PM 3:15 PM 3:30 PM 3:45 PM 4:00 PM 4:15 PM 4:30 PM 4:45 PM 5:00 PM 5:15 PM 5:30 PM 5:45 PM 6:00 PM 6:15 PM 6:30 PM 6:45 PM 7:00 PM 7:15 PM 7:30 PM 7:45 PM 8:00 PM Quiet outside these hours: alerts then are held back. Levels are watched in the regular session only. Sample edition: saving is turned off here. Cancel SAVE Close"
+  },
+  "saveError": "Not saved: This is a read-only demo running on simulated sample data. Changes and sign-in are turned off."
+ }
+]

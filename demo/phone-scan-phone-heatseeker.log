@@ -1,0 +1,65 @@
+phone scan parts: C
+PASS heatseeker card words at 390px, word budget 40 per card, every Details closed: 8 cards, 216 words on the tab (66 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    33 words   39 tokens  Details  [heat-header] closed last session · chain 2d 11h $SPX · 0DTE · exp Dec 14 OI pending sign assumption-dependent 7322.98 3:10 
+  ok     6 words    7 tokens  Details  [heat-grid] Greek heatmap traded only · 136 hidden Details
+  ok    12 words   24 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 14 EXHAUST 7349.6 + 0.36 % FLIP 7325.6 + 0.04 % SPOT 7323.0 ACCEL 7305.9 -0.23 % AC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 3:10 AM ET · 0 s ago depth skew flow Call OI 77K Put OI 77K PCR (OI) 1.00 Spot 7322.98 
+  ok     8 words    8 tokens  no Details  [heat-tracker] Live 0DTE Tracker 0DTE tracker idle (outside session)
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7350 above spot · + 0.37 % 95 SCORE GEX 92 OI 96 Charm 100 # 2 7305 below spot · -0.2
+  ok    33 words   46 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 14 · pre-open chain 4:00 PM ET Dec 11 · 2d calmer side Random-walk close 50%: 7
+PASS heatseeker Copy for AI at 390px: 24637 characters, 9 cards, missing [], copied by copy-command (button reads "Copied"), secure page false, clipboard not readable here
+PASS heatseeker card words at 1232px, word budget 40 per card, every Details closed: 8 cards, 216 words on the tab (66 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    33 words   39 tokens  Details  [heat-header] closed last session · chain 2d 11h $SPX · 0DTE · exp Dec 14 OI pending sign assumption-dependent 7322.98 3:11 
+  ok     6 words    7 tokens  Details  [heat-grid] Greek heatmap traded only · 136 hidden Details
+  ok    12 words   24 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 14 EXHAUST 7349.6 + 0.36 % FLIP 7325.6 + 0.04 % SPOT 7323.0 ACCEL 7305.9 -0.23 % AC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 3:11 AM ET · 0 s ago depth skew flow Call OI 77K Put OI 77K PCR (OI) 1.00 Spot 7322.98 
+  ok     8 words    8 tokens  no Details  [heat-tracker] Live 0DTE Tracker 0DTE tracker idle (outside session)
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7350 above spot · + 0.37 % 95 SCORE GEX 92 OI 96 Charm 100 # 2 7305 below spot · -0.2
+  ok    33 words   46 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 14 · pre-open chain 4:00 PM ET Dec 11 · 2d calmer side Random-walk close 50%: 7
+PASS heatseeker worst live state at 390px (session), word budget 40: heat-header 35 words (headroom 5), odte-forward 37 words (headroom 3); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    35 words   41 tokens  [heat-header] stale stale · chain 3m $SPX · 0DTE · exp Dec 14 OI pending sign assumption-dependent 7322.98 3:11 AM ET Calming above 7350 Turning point 7318 from Signals Swing below 7305 GEX 633.0M flat at price DEX 41.97B partial Vanna 1.29B Charm -1.16B
+  ok     6 words    7 tokens  [heat-grid] Greek heatmap traded only · 136 hidden Details
+  ok    12 words   24 tokens  [heat-bands] Level bands 0DTE · exp Dec 14 EXHAUST 7349.6 + 0.36 % FLIP 7325.6 + 0.04 % SPOT 7323.0 ACCEL 7305.9 -0.23 % ACCEL 7295.6 -0.37 % ACCEL 7279.0 -0.60 % Details
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 3:11 AM ET · 0 s ago depth skew flow Call OI 77K Put OI 77K PCR (OI) 1.00 Spot 7322.98 Details
+  ok     8 words    8 tokens  [heat-tracker] Live 0DTE Tracker 0DTE tracker idle (outside session)
+  ok     3 words    3 tokens  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7350 above spot · + 0.37 % 95 SCORE GEX 92 OI 96 Charm 100 # 2 7305 below spot · -0.25 % 81 SCORE GEX 100 OI 59 Charm 66 # 3 7325 above spot · + 0.03 % 54 SCORE GEX 62 OI 69 Charm 10 # 4 7330 above spot · + 0.10 % 4
+  ok    37 words   52 tokens  [odte-forward] 0DTE Wiener map $SPX · exp Dec 14 · 389m left chain stale 2:59 AM ET · 12m side undetermined Random-walk close 50%: 7304.1 – 7341.86 · 80%: 7287.1 – 7358.86 typical move ± 28 · high 7345.32 · low 7300.64 left Centres options 7324 priced no 
+PASS heatseeker worst live state at 390px (closed), word budget 40: heat-header 38 words (headroom 2), odte-forward 38 words (headroom 2); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    38 words   44 tokens  [heat-header] closed last session · chain 11h 43m $SPX · 0DTE · exp Dec 14 OI date unknown sign assumption-dependent 7322.98 3:11 AM ET Calming above 7350 Turning point ≈7322 this map Swing below 7305 GEX 627.4M flat at price DEX 41.97B partial Vanna 1.3
+  ok     6 words    7 tokens  [heat-grid] Greek heatmap traded only · 136 hidden Details
+  ok    12 words   24 tokens  [heat-bands] Level bands 0DTE · exp Dec 14 EXHAUST 7349.6 + 0.36 % FLIP 7325.6 + 0.04 % SPOT 7323.0 ACCEL 7305.9 -0.23 % ACCEL 7295.6 -0.37 % ACCEL 7279.0 -0.60 % Details
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 3:11 AM ET · 0 s ago depth skew flow Call OI 77K Put OI 77K PCR (OI) 1.00 Spot 7322.98 Details
+  ok     8 words    8 tokens  [heat-tracker] Live 0DTE Tracker 0DTE tracker idle (outside session)
+  ok     3 words    3 tokens  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7350 above spot · + 0.37 % 95 SCORE GEX 92 OI 96 Charm 100 # 2 7305 below spot · -0.25 % 81 SCORE GEX 100 OI 59 Charm 66 # 3 7325 above spot · + 0.03 % 54 SCORE GEX 62 OI 69 Charm 10 # 4 7330 above spot · + 0.10 % 4
+  ok    38 words   54 tokens  [odte-forward] 0DTE Wiener map next session $SPX · exp Dec 14 · closed chain 2:11 AM ET Dec 13 · 1d side undetermined Random-walk close 50%: 7304.1 – 7341.86 · 80%: 7287.1 – 7358.86 typical move ± 28 · high 7345.32 · low 7300.64 left Centres options 7324 
+PASS heatseeker worst live state at 390px (stale1h), word budget 40: heat-header 36 words (headroom 4), odte-forward 37 words (headroom 3); Wiener map drawn in full true; fixture applied {"header":true,"forward":true,"ledger":true}, forward 200
+  ok    36 words   42 tokens  [heat-header] stale stale · chain 1h 12m $SPX · 0DTE · exp Dec 14 OI pending sign assumption-dependent 7322.98 3:12 AM ET Calming above 7350 Turning point 7318 from Signals Swing below 7305 GEX 627.4M flat at price DEX 41.97B partial Vanna 1.30B Charm -1
+  ok     6 words    7 tokens  [heat-grid] Greek heatmap traded only · 136 hidden Details
+  ok    12 words   24 tokens  [heat-bands] Level bands 0DTE · exp Dec 14 EXHAUST 7349.6 + 0.36 % FLIP 7325.6 + 0.04 % SPOT 7323.0 ACCEL 7305.9 -0.23 % ACCEL 7295.6 -0.37 % ACCEL 7279.0 -0.60 % Details
+  ok    21 words   25 tokens  [heat-depth-skew-flow] Depth · $SPX 0DTE read 3:12 AM ET · 0 s ago depth skew flow Call OI 77K Put OI 77K PCR (OI) 1.00 Spot 7322.98 Details
+  ok     8 words    8 tokens  [heat-tracker] Live 0DTE Tracker 0DTE tracker idle (outside session)
+  ok     3 words    3 tokens  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  [heat-sticky] Sticky zones · top 5 # 1 7350 above spot · + 0.37 % 95 SCORE GEX 92 OI 96 Charm 100 # 2 7305 below spot · -0.25 % 81 SCORE GEX 100 OI 59 Charm 66 # 3 7325 above spot · + 0.03 % 54 SCORE GEX 62 OI 69 Charm 10 # 4 7330 above spot · + 0.10 % 4
+  ok    37 words   52 tokens  [odte-forward] 0DTE Wiener map $SPX · exp Dec 14 · 389m left chain stale 1:59 AM ET · 1.2h side undetermined Random-walk close 50%: 7304.1 – 7341.86 · 80%: 7287.1 – 7358.86 typical move ± 28 · high 7345.32 · low 7300.64 left Centres options 7324 priced no
+INFO heatseeker card words at 390px (base, origin/main), word budget 40 per card, every Details closed: 8 cards, 216 words on the tab (66 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    33 words   39 tokens  Details  [heat-header] closed last session · chain 2d 11h $SPX · 0DTE · exp Dec 14 OI pending sign assumption-dependent 7322.98 3:12 
+  ok     6 words    7 tokens  Details  [heat-grid] Greek heatmap traded only · 136 hidden Details
+  ok    12 words   24 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 14 EXHAUST 7349.6 + 0.36 % FLIP 7325.6 + 0.04 % SPOT 7323.0 ACCEL 7305.9 -0.23 % AC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 3:12 AM ET · 0 s ago depth skew flow Call OI 77K Put OI 77K PCR (OI) 1.00 Spot 7322.98 
+  ok     8 words    8 tokens  no Details  [heat-tracker] Live 0DTE Tracker 0DTE tracker idle (outside session)
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7350 above spot · + 0.37 % 95 SCORE GEX 92 OI 96 Charm 100 # 2 7305 below spot · -0.2
+  ok    33 words   46 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 14 · pre-open chain 4:00 PM ET Dec 11 · 2d calmer side Random-walk close 50%: 7
+INFO heatseeker card words at 1232px (base, origin/main), word budget 40 per card, every Details closed: 8 cards, 216 words on the tab (66 outside cards), over budget 0, Details open 0, overflowX 0
+  ok    33 words   39 tokens  Details  [heat-header] closed last session · chain 2d 11h $SPX · 0DTE · exp Dec 14 OI pending sign assumption-dependent 7322.98 3:12 
+  ok     6 words    7 tokens  Details  [heat-grid] Greek heatmap traded only · 136 hidden Details
+  ok    12 words   24 tokens  Details  [heat-bands] Level bands 0DTE · exp Dec 14 EXHAUST 7349.6 + 0.36 % FLIP 7325.6 + 0.04 % SPOT 7323.0 ACCEL 7305.9 -0.23 % AC
+  ok    21 words   25 tokens  Details  [heat-depth-skew-flow] Depth · $SPX 0DTE read 3:12 AM ET · 0 s ago depth skew flow Call OI 77K Put OI 77K PCR (OI) 1.00 Spot 7322.98 
+  ok     8 words    8 tokens  no Details  [heat-tracker] Live 0DTE Tracker 0DTE tracker idle (outside session)
+  ok     3 words    3 tokens  Details  [heat-profile] Greek profile Details
+  ok    34 words   70 tokens  Details  [heat-sticky] Sticky zones · top 5 # 1 7350 above spot · + 0.37 % 95 SCORE GEX 92 OI 96 Charm 100 # 2 7305 below spot · -0.2
+  ok    33 words   46 tokens  Details  [odte-forward] 0DTE Wiener map $SPX · exp Dec 14 · pre-open chain 4:00 PM ET Dec 11 · 2d calmer side Random-walk close 50%: 7

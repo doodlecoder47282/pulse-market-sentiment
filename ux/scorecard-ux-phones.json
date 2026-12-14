@@ -1,0 +1,43 @@
+{
+ "scorecard": {
+  "phone-se": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 2,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 133,
+    "answerMs": 157
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 13
+  },
+  "phone-15": {
+   "docOverflowX": 0,
+   "clippedText": 0,
+   "offscreen": 0,
+   "overlappingText": 0,
+   "overlappingSvgText": 0,
+   "tapTargetsUnder24": 0,
+   "pageErrorsExcluding503": 0,
+   "worstTab": {
+    "textUnder10px": 3,
+    "contrastFailures": 2,
+    "cls": 0,
+    "clsLoad": 0,
+    "tabSwitchMs": 126,
+    "answerMs": 203
+   },
+   "tabsWithoutAnswer": [],
+   "tabsMeasured": 13
+  }
+ },
+ "failures": []
+}

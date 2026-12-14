@@ -1,0 +1,21 @@
+phone scan parts: E
+PASS alerts sheet words at 390px, word budget 40, Details closed: rules 37, push 29, sent 24, sent 22, sent 10, held-box 31
+  [alerts rules] Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts
+  [alerts push] Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.
+  [alerts sent] Closed back above 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Details
+  [alerts sent] Closed below 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Details
+  [alerts sent] Touched 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Details
+  [alerts held-box] Held back · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Show held alerts
+PASS alerts sheet text at 390px: count "Sent 3 of 6 on Dec 11, 2026", 3 sent cards, held "Held back · 41 repeat of one already sent that session. 1 pr", 7 chips, push browser "Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.", words the house rule keeps out []
+PASS alerts sheet layout at 390px: sheet 0-390 (screen 390), sideways scroll 0 in the sheet and 0 on the page, under 44 px [], starved []
+PASS alerts picker at 390px: 6 levels, 3 events, limit 6, hours 9:15 AM to 4:15 PM, controls under the floor 0, sideways scroll 0, save on the read-only demo "Not saved: This is a read-only demo running on simulated sample data. Changes and sign-in are turned off."
+PASS alerts sheet words at 1232px, word budget 40, Details closed: rules 37, push 29, sent 24, sent 22, sent 10, held-box 31
+  [alerts rules] Quiet until a level you picked is hit. Ceiling, Floor, Turning point Touch, close through, close back Must hold 5 min Once per level, event and direction Limit 6 a day Quiet outside 9:15 AM to 4:15 PM ET Sample alerts
+  [alerts push] Push on this iPhone Not set up Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.
+  [alerts sent] Closed back above 1:14 PM ET SPX closed back above Turning point 6,940 Held above it on every price read for 5 minutes. Price 6,943.85 on Dec 11, 2026. Details
+  [alerts sent] Closed below 10:42 AM ET SPX closed below Turning point 6,940 Held below it on every price read for 5 minutes. Price 6,934.40 on Dec 11, 2026. Details
+  [alerts sent] Touched 9:47 AM ET SPX at Ceiling 6,985 Price 6,984.60 on Dec 11, 2026. Details
+  [alerts held-box] Held back · 4 1 repeat of one already sent that session. 1 price had not moved away since the last alert. 1 crossed and came back within 5 minutes. 1 more for other reasons. Show held alerts
+PASS alerts sheet text at 1232px: count "Sent 3 of 6 on Dec 11, 2026", 3 sent cards, held "Held back · 41 repeat of one already sent that session. 1 pr", 7 chips, push browser "Push works in the iPhone app. Push not set up on the server: APNS_KEY_P8 missing, APNS_KEY_ID missing, APNS_TEAM_ID missing and APNS_BUNDLE_ID missing.", words the house rule keeps out []
+PASS alerts sheet layout at 1232px: sheet 346-886 (screen 1232), sideways scroll 0 in the sheet and 0 on the page, under 24 px [], starved []
+PASS alerts picker at 1232px: 6 levels, 3 events, limit 6, hours 9:15 AM to 4:15 PM, controls under the floor 0, sideways scroll 0, save on the read-only demo "Not saved: This is a read-only demo running on simulated sample data. Changes and sign-in are turned off."

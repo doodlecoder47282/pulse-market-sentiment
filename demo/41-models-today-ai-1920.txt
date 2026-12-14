@@ -1,0 +1,104 @@
+## VIX and VIX1D (0DTE board)
+Read: VIX and VIX1D · Daily closes to Dec 11, 2026 · VIX · 9.50 · Change · +0.00 · 30-session range · 9.50–15.70 · VIX1D · 10.10 · VIX3M over VIX · 1.21
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX 0DTE, Monday, December 14, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Schwab's daily $VIX closes, the last 30 sessions, from Oct 30, 2026 to Dec 11, 2026.
+- VIX3M over VIX is 1.214: above 1, three-month volatility is priced over one-month volatility, the usual calm shape; under 1, near-term fear is priced higher.
+- VIX1D 10.10 (Schwab $VIX1D, read Dec 11, 2026, 4:00 PM ET): the market's one-day volatility gauge.
+- Not built: a forward band for the VIX or VIX1D, because the desk has no model of where either goes next; only their reads are shown.
+
+## Intraday trend (0DTE board)
+Read: Intraday trend · SPX 7,323, read Dec 11, 2026, 4:00 PM ET · closed · sample data · 60 min · Mixed · Line 7,383 · 15 min · Down · Line 7,365 · 5 min · Down · Line 7,339 · Day · Below · Pivot 7,370
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- 60 min 13-bar average: 7,383 [mixed]
+- 15 min 13-bar average: 7,365 [down]
+- 5 min 13-bar average: 7,339 [down]
+- Day pivot: 7,370 [below]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 14, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- 60 min: mixed. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,383.
+- 15 min: down. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,365.
+- 5 min: down. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,339.
+- Day: the price is below the day's floor pivot 7,370 (the prior day's high, low and close averaged, from Schwab's daily bars).
+- Each row names its own measure (a pivot or a moving-average stack); they are not blended into one score and can disagree. A description of where the price sits now, not a forecast.
+
+## Today's levels and odds (0DTE board)
+Read: Today's levels and odds · Chance of the close, option-priced, Dec 14, 2026 · closed · sample data · Ceiling · 7,350 · 16% above · Magnet · 7,331 · 43% above · Floor · 7,321 · 42% below · Hold line · 7,318 · 37% below · Shelf below · 7,311 · 28% below · Hold line below floor, as read · Levels from the pre-market map; re-read from 9:35 AM ET
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Ceiling 7,350, close at or above: 16% [option-priced, expiry Dec 14, 2026]
+- Magnet 7,331, close at or above: 43% [option-priced, expiry Dec 14, 2026]
+- Floor 7,321, close at or below: 42% [option-priced, expiry Dec 14, 2026]
+- Hold line 7,318, close at or below: 37% [option-priced, expiry Dec 14, 2026]
+- Shelf below 7,311, close at or below: 28% [option-priced, expiry Dec 14, 2026]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 14, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Odds are option-priced (risk-neutral, not a forecast): the share of the option-implied distribution of the close on Dec 14, 2026 at or beyond each level, on its far side from the price, read off the same 83-point grid the 0DTE view's odds come from. They carry an expiry, not an n.
+- Ceiling 7,350: 16% of the distribution closes at or above it.
+- Magnet 7,331: 43% of the distribution closes at or above it.
+- Floor 7,321: 42% of the distribution closes at or below it.
+- Hold line 7,318: 37% of the distribution closes at or below it.
+- Shelf below 7,311: 28% of the distribution closes at or below it.
+- Ceiling, floor and hold line come from the Signals map of today's expiry; floor: the model's own count. The other rows are the nearest ladder level each way.
+- Opening re-read: not in charge (before); the levels are the pre-market map's until 9:35 AM ET.
+- The hold line sits below the floor: it is the view's turning point (where dealer gamma changes sign) and the floor is the put wall, two different reads of the same chain, shown as read.
+- Not built: odds that a level is touched today, because the grid prices today's close only; a touch needs the path, which is not priced.
+
+## Today's priced range (0DTE board)
+Read: Today's priced range · Share of closes inside, option-priced, Dec 14, 2026 · closed · sample data · By the close · 7,295–7,351 · Middle half · 7,304–7,342 · 50% · 7,308–7,343 · 75% · 7,292–7,354 · 90% · 7,271–7,364
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Central 50% of the close: 7,308 to 7,343 [option-priced]
+- Central 75% of the close: 7,292 to 7,354 [option-priced]
+- Central 90% of the close: 7,271 to 7,364 [option-priced]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 14, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Option-priced (risk-neutral, not a forecast): the central share of the distribution of the close on Dec 14, 2026. 50% between 7,308 and 7,343; 75% between 7,292 and 7,354; 90% between 7,271 and 7,364.
+- By the close 7,295 to 7,351: the price now plus and minus one standard deviation of today's close from today's expiry's at-the-money straddle (28 points); middle half 7,304 to 7,342 (0.6745 of it).
+- Priced move 7,295 to 7,351: the price now plus and minus one standard deviation of the view's close (option-priced).
+- These are ranges for the close, not for the high or the low.
+
+## Today's expiry (0DTE board)
+Read: Today's expiry · Mon Dec 14, 2026 · closed · sample data · Call wall · 7,350 · Put wall · 7,305 · Max pain · 7,320 · Dealer gamma · long · Long gamma: moves tend to slow
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Call wall Dec 14, 2026: 7,350 [Heatseeker]
+- Put wall Dec 14, 2026: 7,305 [Heatseeker]
+- Max pain Dec 14, 2026: 7,320 [Outlook]
+Details (closed on screen):
+- SPX 0DTE, Monday, December 14, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Call wall, put wall and the dealer gamma sign are Heatseeker's, for that one expiry. Max pain is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The Ceiling and Floor are the model's levels over the view's expiries, a third measure.
+- Mon Dec 14, 2026: put wall 7,305, call wall 7,350 (read Dec 11, 2026, 4:00 PM ET); max pain 7,320; long gamma: moves tend to slow.
+- Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.
+
+## Today's events (0DTE board)
+Read: Today's events · Mon Dec 14, 2026 · closed · sample data · 8:30 AM ET Retail sales (est.)
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX 0DTE, Monday, December 14, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Events: Mon Dec 14, 2026 Retail Sales 8:30 AM ET (date estimated by a cadence rule).
+- Events come from the official BLS and BEA calendars, the Federal Reserve's schedule, an exchange calendar and the earnings calendar for the large companies the desk tracks; an estimated date says so.
+
+## Path to the close (0DTE board)
+Read: 10:00 AM ET · Path · 7,324 · Above: no level to the range top 7,332 · Chop zone: no level on both sides · Below 7,321 → 7,320 → 7,318 (range bottom 7,316) · 8:30 AM ET Retail sales (est.) | 11:00 AM ET · Path · 7,325 · Above: no level to the range top 7,338 · Chop zone: no level on both sides · Below 7,321 → 7,320 → 7,318 (range bottom 7,312) · No scheduled event | 12:00 PM ET · Path · 7,326 · Above: no level to the range top 7,343 · Chop zone: no level on both sides · Below 7,321 → 7,320 → 7,318 (range bottom 7,308) · No scheduled event | 1:00 PM ET · Path · 7,326 · Above: no level to the range top 7,347 · Chop zone: no level on both sides · Below 7,321 → 7,320 → 7,318 (range bottom 7,306) · No scheduled event | 2:00 PM ET · Path · 7,327 · Above 7,350 (range top 7,350) · Chop 7,321–7,350 (Floor to Ceiling) · Below 7,321 → 7,320 → 7,318 (range bottom 7,304) · No scheduled event | 3:00 PM ET · Path · 7,328 · Above 7,350 (range top 7,353) · Chop 7,321–7,350 (Floor to Ceiling) · Below 7,321 → 7,320 → 7,318 (range bottom 7,302) · No scheduled event | 4:00 PM ET · Path · 7,328 · Above 7,350 (range top 7,356) · Chop 7,321–7,350 (Floor to Ceiling), close inside 42% · Below 7,321 → 7,320 → 7,318 (range bottom 7,300) · No scheduled event
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX 0DTE, Monday, December 14, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Heatseeker's 0DTE path to the close (server/odteForward.ts), dealer overlay (heuristic, untested): pin pull up to 60% toward the pin, charm tilt, cone 15% wider in short gamma. The middle line is the price now moved by those rules; the band is one standard deviation either side from today's at-the-money implied volatility. A drawing of the rules, not a forecast.
+- 10:00 AM ET: middle line 7,324, one standard deviation 7,316 to 7,332.
+- 11:00 AM ET: middle line 7,325, one standard deviation 7,312 to 7,338.
+- 12:00 PM ET: middle line 7,326, one standard deviation 7,308 to 7,343.
+- 1:00 PM ET: middle line 7,326, one standard deviation 7,306 to 7,347.
+- 2:00 PM ET: middle line 7,327, one standard deviation 7,304 to 7,350.
+- 3:00 PM ET: middle line 7,328, one standard deviation 7,302 to 7,353.
+- 4:00 PM ET: middle line 7,328, one standard deviation 7,300 to 7,356.
+- Not built: hold and fail levels for each hour, because the hold line is graded for the 0DTE morning map only; no tested rule names one per hour.

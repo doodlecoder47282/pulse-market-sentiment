@@ -1,0 +1,29 @@
+PASS no text straight on the backdrop at 768px signals (5 detail sections opened): 0 of 890
+PASS no text straight on the backdrop at 768px outlook (0 detail sections opened): 0 of 222
+PASS no text straight on the backdrop at 768px chart (14 detail sections opened): 0 of 1138
+PASS no text straight on the backdrop at 768px models (12 detail sections opened): 0 of 2200
+PASS no text straight on the backdrop at 768px heatseeker (4 detail sections opened): 0 of 461
+PASS no text straight on the backdrop at 768px tradedesk (9 detail sections opened): 0 of 729
+PASS no text straight on the backdrop at 768px regime (3 detail sections opened): 0 of 1063
+PASS no text straight on the backdrop at 768px cosmos (0 detail sections opened): 0 of 322
+PASS no text straight on the backdrop at 768px news (2 detail sections opened): 0 of 280
+PASS no text straight on the backdrop at 768px takefive (0 detail sections opened): 0 of 230
+PASS no text straight on the backdrop at 768px edgelab (0 detail sections opened): 0 of 370
+PASS no text straight on the backdrop at 768px crypto (3 detail sections opened): 0 of 515
+liquid glass long-task ms per tab at 768px: {"signals":0,"outlook":177,"chart":333,"models":758,"heatseeker":176,"tradedesk":0,"regime":88,"cosmos":118,"news":0,"takefive":0,"edgelab":0,"crypto":0}
+demo part done: bare:768
+PASS no text straight on the backdrop at 1232px signals (5 detail sections opened): 0 of 964
+PASS no text straight on the backdrop at 1232px outlook (0 detail sections opened): 0 of 231
+PASS no text straight on the backdrop at 1232px chart (14 detail sections opened): 0 of 1165
+PASS no text straight on the backdrop at 1232px models (12 detail sections opened): 0 of 2217
+PASS no text straight on the backdrop at 1232px heatseeker (4 detail sections opened): 0 of 470
+PASS no text straight on the backdrop at 1232px tradedesk (9 detail sections opened): 0 of 738
+PASS no text straight on the backdrop at 1232px regime (3 detail sections opened): 0 of 1072
+PASS no text straight on the backdrop at 1232px cosmos (0 detail sections opened): 0 of 331
+PASS no text straight on the backdrop at 1232px news (2 detail sections opened): 0 of 291
+PASS no text straight on the backdrop at 1232px takefive (0 detail sections opened): 0 of 239
+PASS no text straight on the backdrop at 1232px edgelab (0 detail sections opened): 0 of 379
+PASS no text straight on the backdrop at 1232px crypto (3 detail sections opened): 0 of 524
+liquid glass long-task ms per tab at 1232px: {"signals":0,"outlook":221,"chart":280,"models":868,"heatseeker":155,"tradedesk":0,"regime":85,"cosmos":137,"news":0,"takefive":0,"edgelab":65,"crypto":0}
+demo part done: bare:1232
+bare text total: 0

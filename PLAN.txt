@@ -1,0 +1,52 @@
+mode: full (a changed file is shared or unmapped)
+tabs swept: signals, outlook, chart, models, heatseeker, tradedesk, regime, cosmos, news, takefive, edgelab, crypto, workspace
+always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), Customize on the Models tab (Part W5), Models week board and share image (Part W6), Models horizon boards and share cards (Part W10), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels
+tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots
+glass against the base build (Part X, printed): no, head-only checks (the glass files did not change)
+shards: demo-features, demo-glass, demo-bare, demo-api-scan, phone-heatseeker, phone-signals, phone-outlook, phone-chart, phone-regime, phone-models, phone-models-reread, phone-alerts, phone-models-plan, phone-chart-flow, phone-workspace, phone-customize, phone-customize-chart, phone-customize-models, phone-models-week, phone-models-horizons, phone-customize-heatseeker, phone-customize-tradedesk, phone-panels, phone-heatseeker-perf, phone-glass, phone-overlays, phone-sweep, ux-phones, ux-tablets, ux-desktop
+changed files vs origin/main (45):
+  .github/ci/tab-plan.mjs: not mapped to a tab -> full
+  .github/workflows/quant-fixes.yml: not mapped to a tab -> full
+  client/src/components/BacktestOverlay.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/ModelsPanel.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/HorizonBoardCards.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/ModelPathChart.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/WeekBoardCards.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/WeekImageButton.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/components/models/modelsData.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/lib/shareCardImage.ts: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  client/src/lib/weekBoardImage.ts: deleted or renamed -> full
+  client/src/workspace/registry.tsx: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  docs/BATCAVE_STATE.md: no tab (docs or unit tests)
+  docs/HMDI_FRAMEWORK.md: no tab (docs or unit tests)
+  docs/MASTER_FIX_LIST.md: no tab (docs or unit tests)
+  server/discord.ts: not mapped to a tab -> full
+  server/discordBatcaveCard.ts: not mapped to a tab -> full
+  server/horizonBoard.ts: not mapped to a tab -> full
+  server/modelFractal.ts: not mapped to a tab -> full
+  server/models.ts: not mapped to a tab -> full
+  server/routes.ts: not mapped to a tab -> full
+  server/weekBoard.ts: not mapped to a tab -> full
+  shared/gamePlan.ts: shared code the server or a scan also uses -> full
+  shared/horizonBoard.ts: shared code the server or a scan also uses -> full
+  shared/levelDerivation.ts: shell (header, nav, shared UI, styles) -> full
+  shared/liveExpiries.ts: shared code the server or a scan also uses -> full
+  shared/modelChartWords.ts: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  shared/modelFractal.ts: shell (header, nav, shared UI, styles) -> full
+  shared/modelLevelWords.ts: shell (header, nav, shared UI, styles) -> full
+  shared/periodRead.ts: shared code the server or a scan also uses -> full
+  shared/scenarioRegions.ts: signals, outlook, chart, models, heatseeker, tradedesk, regime, workspace
+  shared/shareChart.ts: shared code the server or a scan also uses -> full
+  shared/weekBoard.ts: shared code the server or a scan also uses -> full
+  shared/workspacePanels.ts: shell (header, nav, shared UI, styles) -> full
+  tests/quant/ci-tab-plan.test.ts: no tab (docs or unit tests)
+  tests/quant/horizon-board.test.ts: no tab (docs or unit tests)
+  tests/quant/level-alerts.test.ts: no tab (docs or unit tests)
+  tests/quant/model-chart-words.test.ts: no tab (docs or unit tests)
+  tests/quant/models-fractal.test.ts: no tab (docs or unit tests)
+  tests/quant/models-horizon-fixes.test.ts: no tab (docs or unit tests)
+  tests/quant/models-live-expiry.test.ts: no tab (docs or unit tests)
+  tests/quant/one-set-of-levels.test.ts: no tab (docs or unit tests)
+  tests/quant/week-board.test.ts: no tab (docs or unit tests)
+  tests/quant/widget-stack.test.ts: no tab (docs or unit tests)
+  tests/ux/phone-layout-scan.mjs: not mapped to a tab -> full

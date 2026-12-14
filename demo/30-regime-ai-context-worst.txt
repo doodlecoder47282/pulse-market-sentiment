@@ -1,0 +1,194 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Regime. Copied at 3:16 AM ET on 2026-12-14. Cards: 9.
+
+## Tab headline
+Read: Trend-or-chop model: light chop · market closed: whale scan paused since 3:14 AM ET.
+Read at: 3:15 AM ET
+Details (closed on screen):
+- Macro, sector rotation and cross-asset read: sector rotation map, cross-asset canaries and dealer gamma map.
+- Sector web shows leadership rotation — risk-on (tech/discretionary) vs risk-off (staples/utilities).
+- Canary panel compares cross-asset moves against their own 20-day volatility.
+- WEF themes map narratives to ticker baskets for thematic flow tracking.
+- Macro context — sector rotation, cross-asset canaries, narrative themes.
+
+## This week's read
+Read: No dominant rotation on the measured axes
+Read at: 4:10 PM ET on Dec 13, 2026
+Data state: partial: 3 of 4 axes; not read: 2 symbols; stale: 3 symbols
+Figures:
+- Risk-on / Risk-off: −0.54σ, risk-off, early
+- Growth / Value: −0.42σ, value-led, early
+- Cyclicals / Defensives: +0.57σ, cyclical-led, early
+- Small / Large: not read
+Rules:
+- Fresh: |z| newly beyond the bootstrap 5% line, BH q≤0.05 across all readings.
+- Durable: same-direction |z|≥1.5 for 30+ sessions, longer than a no-regime bootstrap allows (BH q≤0.05).
+- Stage: ≤10d early · 11-30d mid · 30+d mature.
+Details (closed on screen):
+- Regime rotation tracker: where capital is flowing · 28 symbols · z-scored vs 2-year baseline.
+- No measured axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; Small / Large could not be measured (missing data).
+- The four axes: leaders show where money is flowing · laggards (relative) show where it is not (each axis's Details lists them).
+- Warning: Symbols with no data: IWO, IWN
+- Warning: Not refreshed this read (older stored bars used, expected Dec 14, 2026): SPY Dec 13, 2026, TLT Dec 13, 2026, HYG Dec 13, 2026 [price history request failed (fixture)]
+- No price history for: IWO, IWN.
+- Methodology: For each axis pair (e.g. SPY/TLT), the ratio's log return over the selected window is z-scored with the Newey-West long-run variance of its daily returns (overlapping rolling windows over 2 years hold only a few independent observations, so their own spread is not used). Fresh and durable are tested against a wild bootstrap of daily returns (random signs at fixed dates, so volatility clustering is kept), the "no regime" null: fresh = |z| newly beyond the bootstrap 5% critical value; durable = |z|≥1.5 for 30+ sessions and a run that long is unusual under the bootstrap. Both are then corrected for testing 7 pairs × 3 windows at once (Benjamini-Hochberg false discovery rate, q≤0.05). Conviction is a heuristic rank from the q-values, not a probability. Stage: ≤10d early · 11-30d mid · 30+d mature.
+
+## Axis: Risk-on / Risk-off
+Read: Risk-off, −0.54σ composite z, early
+Read at: 4:10 PM ET on Dec 13, 2026
+Figures:
+- composite z: −0.54σ
+- SPY / TLT z: -0.85σ [p 0.467, q 0.913, n=25 windows]
+- HYG / LQD z: -0.24σ [p 0.813, q 0.913, n=25 windows]
+Details (closed on screen):
+- An early-stage risk-off rotation: long bonds leading equities — defensive bid.
+- Conviction 5/100: a heuristic rank from the q-values (60 points for the z test, 40 for persistence), averaged over the axis's readings, not a probability.
+- SPY / TLT: SPY -1.3% vs TLT +3.2% over 4W (ratio RoC -4.3%, HAC z -0.85, bootstrap p 0.467 (BH q 0.913 of 21); 25 non-overlapping windows in 503d)
+- HYG / LQD: HYG -2.4% vs LQD -1.9% over 4W (ratio RoC -0.5%, HAC z -0.24, bootstrap p 0.813 (BH q 0.913 of 21); 25 non-overlapping windows in 503d)
+- SPY / TLT: bootstrap p 0.467, BH q 0.913 of 21 readings; |z| 5% line 2.15 under a wild-bootstrap null, n = 25 non-overlapping windows in 503 days.
+- HYG / LQD: bootstrap p 0.813, BH q 0.913 of 21 readings; |z| 5% line 2.05 under a wild-bootstrap null, n = 25 non-overlapping windows in 503 days.
+- Stock, credit, long-bond and gold funds, ranked by return over the last 4 weeks (20 trading days). The top of the list are the leaders, the bottom the laggards. A laggard is marked catch-up when its score is 55 or more out of 100: far behind the leader, under its 20-day average, well off its 52-week high, with a low RSI. The score is hand-set and has not been checked against what followed. RSI is a 0 to 100 gauge of how one-sided the last 14 trading days were: 35 or under means the fund has mostly fallen (stretched lower), 70 or over that it has mostly risen (stretched higher).
+- Leader TLT #1: Ranked 1 of 7 in this group: +3.2% over the last 4 weeks. RSI 58 (mid-range).
+- Leader GLD #2: Ranked 2 of 7 in this group: +0.4% over the last 4 weeks. RSI 50 (mid-range).
+- Leader SPY #3: Ranked 3 of 7 in this group: -1.3% over the last 4 weeks. RSI 52 (mid-range).
+- Laggard HYG #6: Laggard, score 51 of 100. RSI 27 (stretched lower) · 1.5% under its 20-day average · 2.7% under its 52-week high · 5.6 points behind the leader over the last 4 weeks.
+- Laggard IWM #7: Laggard, score 35 of 100. RSI 45 (mid-range) · 1.3% under its 20-day average · 5.2% under its 52-week high · 8.0 points behind the leader over the last 4 weeks.
+- Laggard QQQ #5: Laggard, score 13 of 100. RSI 49 (mid-range) · 0.4% under its 20-day average · 2.8% under its 52-week high · 5.5 points behind the leader over the last 4 weeks.
+
+## Axis: Growth / Value
+Read: Value-led, −0.42σ composite z, early
+Read at: 4:10 PM ET on Dec 13, 2026
+Figures:
+- composite z: −0.42σ
+- IWF / IWD z: -0.43σ [p 0.773, q 0.913, n=25 windows]
+- QQQ / DIA z: -0.40σ [p 0.593, q 0.913, n=25 windows]
+- catch-up candidates: 1
+Details (closed on screen):
+- An early-stage value-led rotation: value rotating ahead of growth.
+- Conviction 5/100: a heuristic rank from the q-values (60 points for the z test, 40 for persistence), averaged over the axis's readings, not a probability.
+- IWF / IWD: IWF -8.5% vs IWD -2.7% over 4W (ratio RoC -6.0%, HAC z -0.43, bootstrap p 0.773 (BH q 0.913 of 21); 25 non-overlapping windows in 503d)
+- QQQ / DIA: QQQ -2.4% vs DIA -1.8% over 4W (ratio RoC -0.5%, HAC z -0.40, bootstrap p 0.593 (BH q 0.913 of 21); 25 non-overlapping windows in 503d)
+- IWF / IWD: bootstrap p 0.773, BH q 0.913 of 21 readings; |z| 5% line 2.31 under a wild-bootstrap null, n = 25 non-overlapping windows in 503 days.
+- QQQ / DIA: bootstrap p 0.593, BH q 0.913 of 21 readings; |z| 5% line 1.55 under a wild-bootstrap null, n = 25 non-overlapping windows in 503 days.
+- Growth, value and sector funds, ranked by return over the last 4 weeks (20 trading days). The top of the list are the leaders, the bottom the laggards. A laggard is marked catch-up when its score is 55 or more out of 100: far behind the leader, under its 20-day average, well off its 52-week high, with a low RSI. The score is hand-set and has not been checked against what followed. RSI is a 0 to 100 gauge of how one-sided the last 14 trading days were: 35 or under means the fund has mostly fallen (stretched lower), 70 or over that it has mostly risen (stretched higher).
+- Leader XLI #1: Ranked 1 of 10 in this group: +0.6% over the last 4 weeks. RSI 60 (mid-range).
+- Leader XLF #2: Ranked 2 of 10 in this group: -1.3% over the last 4 weeks. RSI 55 (mid-range).
+- Leader DIA #3: Ranked 3 of 10 in this group: -1.8% over the last 4 weeks. RSI 48 (mid-range).
+- Laggard IWF #10: Catch-up candidate, score 65 of 100. RSI 43 (mid-range) · 5.2% under its 20-day average · 10.9% under its 52-week high · 9.2 points behind the leader over the last 4 weeks.
+- Laggard SMH #9: Laggard, score 52 of 100. RSI 40 (mid-range) · 4.8% under its 20-day average · 8.7% under its 52-week high · 8.6 points behind the leader over the last 4 weeks.
+- Laggard XLC #8: Laggard, score 21 of 100. RSI 48 (mid-range) · 0.7% under its 20-day average · 4.3% under its 52-week high · 4.9 points behind the leader over the last 4 weeks.
+
+## Axis: Cyclicals / Defensives
+Read: Cyclical-led, +0.57σ composite z, early
+Read at: 4:10 PM ET on Dec 13, 2026
+Figures:
+- composite z: +0.57σ
+- (XLY+XLF+XLI) / (XLP+XLU+XLV) z: +0.77σ [p 0.530, q 0.913, n=25 windows]
+- CPER / GLD z: -0.02σ [p 0.980, q 0.980, n=25 windows]
+Details (closed on screen):
+- An early-stage cyclical-led rotation: cyclicals leading defensives — growth expectations rising.
+- Conviction 3/100: a heuristic rank from the q-values (60 points for the z test, 40 for persistence), averaged over the axis's readings, not a probability.
+- (XLY+XLF+XLI) / (XLP+XLU+XLV): XLY+XLF+XLI +1.2% vs XLP+XLU+XLV -1.4% over 4W (ratio RoC +2.7%, HAC z +0.77, bootstrap p 0.530 (BH q 0.913 of 21); 25 non-overlapping windows in 503d)
+- CPER / GLD: CPER +0.1% vs GLD +0.4% over 4W (ratio RoC -0.3%, HAC z -0.02, bootstrap p 0.980 (BH q 0.980 of 21); 25 non-overlapping windows in 503d)
+- (XLY+XLF+XLI) / (XLP+XLU+XLV): bootstrap p 0.530, BH q 0.913 of 21 readings; |z| 5% line 2.22 under a wild-bootstrap null, n = 25 non-overlapping windows in 503 days.
+- CPER / GLD: bootstrap p 0.980, BH q 0.980 of 21 readings; |z| 5% line 2.20 under a wild-bootstrap null, n = 25 non-overlapping windows in 503 days.
+- The 11 SPDR sector funds, ranked by return over the last 4 weeks (20 trading days). The top of the list are the leaders, the bottom the laggards. A laggard is marked catch-up when its score is 55 or more out of 100: far behind the leader, under its 20-day average, well off its 52-week high, with a low RSI. The score is hand-set and has not been checked against what followed. RSI is a 0 to 100 gauge of how one-sided the last 14 trading days were: 35 or under means the fund has mostly fallen (stretched lower), 70 or over that it has mostly risen (stretched higher).
+- Leader XLY #1: Ranked 1 of 11 in this group: +2.2% over the last 4 weeks. RSI 60 (mid-range).
+- Leader XLB #2: Ranked 2 of 11 in this group: +1.8% over the last 4 weeks. RSI 58 (mid-range).
+- Leader XLI #3: Ranked 3 of 11 in this group: +0.6% over the last 4 weeks. RSI 60 (mid-range).
+- Laggard XLP #10: Laggard, score 31 of 100. RSI 45 (mid-range) · 0.7% under its 20-day average · 3.7% under its 52-week high · 5.5 points behind the leader over the last 4 weeks.
+- Laggard XLC #11: Laggard, score 28 of 100. RSI 48 (mid-range) · 0.7% under its 20-day average · 4.3% under its 52-week high · 6.5 points behind the leader over the last 4 weeks.
+- Laggard XLE #9: Laggard, score 21 of 100. RSI 49 (mid-range) · 1.7% under its 20-day average · 4.5% under its 52-week high · 5.3 points behind the leader over the last 4 weeks.
+
+## Axis: Small / Large
+Read: Small / Large: not read (no price history)
+Read at: 4:10 PM ET on Dec 13, 2026
+Data state: not read
+Details (closed on screen):
+- No reading: this axis's price history could not be loaded, so it is not read (not balanced).
+- Large-company and small-company funds, with regional banks, home builders, retailers, biotech and chip makers, ranked by return over the last 4 weeks (20 trading days). The top of the list are the leaders, the bottom the laggards. A laggard is marked catch-up when its score is 55 or more out of 100: far behind the leader, under its 20-day average, well off its 52-week high, with a low RSI. The score is hand-set and has not been checked against what followed. RSI is a 0 to 100 gauge of how one-sided the last 14 trading days were: 35 or under means the fund has mostly fallen (stretched lower), 70 or over that it has mostly risen (stretched higher).
+- Leader XRT #1: Ranked 1 of 9 in this group: +2.5% over the last 4 weeks. RSI 46 (mid-range).
+- Leader SPY #2: Ranked 2 of 9 in this group: -1.3% over the last 4 weeks. RSI 52 (mid-range).
+- Leader KRE #3: Ranked 3 of 9 in this group: -1.6% over the last 4 weeks. RSI 54 (mid-range).
+- Laggard SMH #9: Catch-up candidate, score 57 of 100. RSI 40 (mid-range) · 4.8% under its 20-day average · 8.7% under its 52-week high · 10.4 points behind the leader over the last 4 weeks.
+- Laggard ITB #8: Laggard, score 50 of 100. RSI 46 (mid-range) · 2.5% under its 20-day average · 12.9% under its 52-week high · 9.3 points behind the leader over the last 4 weeks.
+- Laggard IWM #7: Laggard, score 35 of 100. RSI 45 (mid-range) · 1.3% under its 20-day average · 5.2% under its 52-week high · 7.3 points behind the leader over the last 4 weeks.
+
+## Canary (cross-asset)
+Read: Divergence: quiet — composite 0, inside its empirical 5% lines (-1.81 / +1.86). No cross-asset divergence.
+Read at: 4:00 PM ET on Dec 13, 2026
+Data state: outside regular hours; not read: AUDJPY (FXA/FXY), Copper/Gold (CPER/GLD)
+Figures:
+- composite z: 0 [≈4.84 independent]
+- SPY today: 0%
+- AUDJPY (FXA/FXY): not read [no_data]
+- Copper/Gold (CPER/GLD): not read [no_data]
+- Crude (USO): 78.38 · 0% · risk-off 0σ [diverging]
+- Dollar (UUP): 26.59 · 0% · risk-off 0σ [quiet]
+- Credit (HYG/TLT): 0.8694 · 0% · risk-off 0σ [quiet]
+- Gold (GLD): 373.72 · 0% · risk-off 0σ [quiet]
+Rules:
+- Watch line 1.86, alarm line 2.12, risk-on line -1.81 (empirical, 126 days of history).
+Details (closed on screen):
+- Cross-asset divergence · z vs own 20d vol.
+- quiet — composite 0, inside its empirical 5% lines (-1.81 / +1.86). No cross-asset divergence.
+- composite 0 (≈4.84 independent) · lines empirical 1.86/2.12 (normal 1.645/1.96, realized sd 1.06) · SPY 0% · off-session
+- standardized score: sum(w z) / sqrt(w' R w) (thresholds from its own history, not a normal table), R = Ledoit-Wolf (constant-correlation target) shrunk correlation of 126 days of risk-off-signed daily returns (shrinkage 0.26); crude spike rule not in R
+- Lines: empirical 95th / 97.5th / 5th percentiles of 126 daily close-to-close composites of all canaries, the same set as the live score (in-sample: R from the same window); normal lines 1.645 / 1.96 for reference
+- Not read this time (no data): AUDJPY (FXA/FXY), Copper/Gold (CPER/GLD).
+- AUDJPY (FXA/FXY): the classic risk proxy — carry unwind shows here before equities
+- Copper/Gold (CPER/GLD): growth vs fear — the cleanest macro canary
+- Crude (USO): demand read; a 2σ+ SPIKE is an inflation shock, also risk-off
+- Dollar (UUP): dollar squeeze = global risk-off transmission
+- Credit (HYG/TLT): credit leads equity — the adult in the room
+- Gold (GLD): fear bid; slow but honest
+- risk-off σ = today's move / own 20d vol, signed (AUDJPY·Cu/Au·crude·credit down = off, DXY·gold up = off, crude +2σ spike = inflation shock) · div = canary risk-off while SPY flat/up · alerts to Discord on divergence/alarm, 5min cadence RTH, 4h refire cap · confirmation, not entry — ETF proxies, RTH only
+- Field manual, what it is: An early-warning monitor that compares market internals against price and flags divergences before they resolve.
+- Field manual, how to use it: An alarm means internals and price disagree right now. It is a flag to look closer, not a reversal call.
+- Field manual, what it does and does not show: Divergences between internals and price have sometimes preceded larger moves and often have not. Batcave logs the alarms but has not shown that they improve any outcome.
+
+## Thermal dealer exposure map
+Read: $SPX GEX map: call wall 7350 · put wall 7200 · flip 7336
+Read at: 2:59 AM ET
+Data state: stale; OI held from Dec 13, 2026; partial: 12 unpriced
+Figures:
+- $SPX spot: 7323
+- call wall: 7350 [12 nearest expiries]
+- put wall: 7200 [12 nearest expiries]
+- flip: 7336 [12 nearest expiries]
+Rules:
+- Basis: call wall and put wall are from the 12 nearest expiries read (of those within 60 days), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.
+Details (closed on screen):
+- Open interest held from Dec 13, 2026: No new open interest until the next session posts it; 1,200 contracts use the open interest Schwab carried on Dec 13, 2026 (fixture).
+- Partial exposure: 12 contracts have no usable implied volatility and are excluded. Missing-only cells are omitted, not priced at zero. Totals cover priced contracts only.
+- Option chain: the chain refresh failed, so this copy is 17 minutes old (fixture)
+- Basis: call wall and put wall are from the 12 nearest expiries read (of those within 60 days), strikes within 15% of spot, weighted by open interest; the flip is repriced from the same 12 expiries. Other tabs draw their turning point and ceiling from other expiries and weights, so the numbers can differ.
+- Dealer side is assumed (long every call, short every put), not observed. A heuristic read of positioning, not a forecast or advice.
+- Field manual, what it is: Estimated dealer gamma at every strike and expiry: for each contract, Black-Scholes gamma from Schwab's implied vol, times open interest, times 100, times spot squared, times 1%. That is the dollar delta hedge dealers would need per 1% move. Calls count as dealer-long (green), puts as dealer-short (red): the SqueezeMetrics convention, an assumption about who holds what, not observed positioning. Open interest is the prior close's (OCC posts it once a day), so positions opened today are not in the map. Volume is never blended in.
+- Field manual, how to use it: Green near spot: dealers who are long gamma hedge against the move (selling as price rises, buying as it falls), which tends to damp moves. Red: short gamma, hedging goes with the move and tends to amplify it. Each date is shaded to its own max by default; the max is printed under the date so a dim far column is not mistaken for a heavy one. Switch to one scale to compare dates. Tap a cell for the exact dollars, open interest and today's volume.
+- Field manual, what it does and does not show: Published evidence is about volatility, not direction: large negative dealer gamma goes with intraday momentum and bigger moves (Barbon and Buraschi, Gamma Fragility; Baltussen, Da, Lammers and Martens, J. Financial Economics 2021), and hedging clusters closes near heavy strikes on expiry days (Ni, Pearson and Poteshman 2005). After controlling for VIX, GEX adds little next-day volatility information. Batcave claims no edge from this map and grades no trades off it.
+- Field manual, what breaks it: The dealer-side assumption can be wrong for a given strike (Cboe's tagged 0DTE data found market-maker flow close to balanced). Open interest lags a day. A headline moves price through any wall.
+- positive GEX exposure (model) · negative GEX exposure (model) · colour scale: each date to its own max
+- $ delta hedge per 1% spot move · reported open interest, not intraday inventory, marked with the supplied spot and volatility · assumed r 5.0% q 1.3% · 20400 contracts priced, 12 without an implied vol
+- Read at 2:59 AM ET; chain stale.
+
+## Signed tick volume (order flow)
+Read: trend withheld: 3 of last 15 bars missing volume
+Read at: 3:15 AM ET
+Data state: partial; line stops at a gap
+Figures:
+- session cumulative: -492K
+- 15-minute sum: 679K
+- 5-minute sum: 453K
+Details (closed on screen):
+- Signed tick volume: tick rule on 1-minute SPY closes; each bar's whole volume gets the sign of its close-to-close change (zero change keeps the last sign). Not Lee-Ready trade classification and not order-book OFI. The Schwab stream is not live, so no trade-level read.
+- cyan line stops at the first bar without volume: the 2:41 PM bar had no volume (fixture)
+- Data state: 3 minute bars arrived without volume (fixture)
+- Field manual, what it is: Each 1-minute SPY bar's whole volume signed by its close-to-close change (tick rule): green if the bar closed up, red if down, with a cumulative line. It does not see individual trades or the bid/ask, so it is not Lee-Ready and not order-book imbalance.
+- Field manual, how to use it: Read the cumulative slope against price. Rising price + rising cumulative = healthy. Rising price + falling cumulative = the move is running on fumes.
+- Field manual, what it does and does not show: A divergence between the cumulative line and price is a prompt to look closer. Because the sign comes from price itself, this read partly restates price.
+- Field manual, what breaks it: Overnight and lunch hours print thin — don't read conviction into low-volume bars.
+
+## Not read on this screen
+- Closed sections: what is new this week, sector map and drawdowns, seasonality research, seasonality, JPM collar, WEF themes: closed on screen, so the panels inside were not read (fresh and durable themes are in This week's read)

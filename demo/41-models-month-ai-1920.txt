@@ -1,0 +1,95 @@
+## VIX (Month board)
+Read: VIX · Daily closes to Dec 11, 2026 · VIX · 9.50 · Change · +0.00 · 30-session range · 9.50–15.70 · VIX3M over VIX · 1.21
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX month to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Schwab's daily $VIX closes, the last 30 sessions, from Oct 30, 2026 to Dec 11, 2026.
+- VIX3M over VIX is 1.214: above 1, three-month volatility is priced over one-month volatility, the usual calm shape; under 1, near-term fear is priced higher.
+
+## Trend by timeframe (Month board)
+Read: Trend by timeframe · SPX 7,323, read Dec 11, 2026, 4:00 PM ET · closed · sample data · Month · Above · Pivot 7,279 · Week · Below · Pivot 7,331 · Day · Below · Pivot 7,370 · 60 min · Mixed · Line 7,383
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Month pivot: 7,279 [above]
+- Week pivot: 7,331 [below]
+- Day pivot: 7,370 [below]
+- 60 min 13-bar average: 7,383 [mixed]
+Details (closed on screen):
+- SPX month to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Month: the price is above the month's floor pivot 7,279 (the prior month's high, low and close averaged, from Schwab's daily bars).
+- Week: the price is below the week's floor pivot 7,331 (the prior week's high, low and close averaged, from Schwab's daily bars).
+- Day: the price is below the day's floor pivot 7,370 (the prior day's high, low and close averaged, from Schwab's daily bars).
+- 60 min: mixed. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,383.
+- Each row names its own measure (a pivot or a moving-average stack); they are not blended into one score and can disagree. A description of where the price sits now, not a forecast.
+
+## Month levels and odds (Month board)
+Read: Month levels and odds · Chance of the close, option-priced, Dec 18, 2026 · closed · sample data · Month R1 · 7,457 · 2% above · Ceiling · 7,421 · 8% above · Hold line · 7,321 · 41% below · Month S1 · 7,101 · 1% below · Hold line below floor, as read
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Month R1 7,457, close at or above: 2% [option-priced, expiry Dec 18, 2026]
+- Ceiling 7,421, close at or above: 8% [option-priced, expiry Dec 18, 2026]
+- Hold line 7,321, close at or below: 41% [option-priced, expiry Dec 18, 2026]
+- Month S1 7,101, close at or below: 1% [option-priced, expiry Dec 18, 2026]
+Details (closed on screen):
+- SPX month to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Odds are option-priced (risk-neutral, not a forecast): the share of the option-implied distribution of the close on Dec 18, 2026 at or beyond each level, on its far side from the price, read off the same 81-point grid the Month view's odds come from. They carry an expiry, not an n.
+- Month R1 7,457: 2% of the distribution closes at or above it.
+- Ceiling 7,421: 8% of the distribution closes at or above it.
+- Hold line 7,321: 41% of the distribution closes at or below it.
+- Month S1 7,101: 1% of the distribution closes at or below it.
+- Ceiling, floor and hold line come from the model's own count over the view's expiries. Month R1 and S1 (and R2 and S2 on 3 Months) are the month's floor pivots from the prior month's high, low and close.
+- The hold line sits below the floor: it is the view's turning point (where dealer gamma changes sign) and the floor is the put wall, two different reads of the same chain, shown as read.
+- Not built: odds that a level is touched during the month, because the grid prices the month's close only.
+
+## Month range (Month board)
+Read: Month range · Share of closes inside, option-priced, Dec 18, 2026 · closed · sample data · 50% · 7,287–7,381 · 75% · 7,244–7,409 · 90% · 7,191–7,436 · Priced move · 7,246–7,400
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Central 50% of the close: 7,287 to 7,381 [option-priced]
+- Central 75% of the close: 7,244 to 7,409 [option-priced]
+- Central 90% of the close: 7,191 to 7,436 [option-priced]
+Details (closed on screen):
+- SPX month to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Option-priced (risk-neutral, not a forecast): the central share of the distribution of the close on Dec 18, 2026. 50% between 7,287 and 7,381; 75% between 7,244 and 7,409; 90% between 7,191 and 7,436.
+- Priced move 7,246 to 7,400: the price now plus and minus one standard deviation of the view's close (option-priced).
+- These are ranges for the close, not for the high or the low.
+- Not built: week-of-month odds, because no counted table of which week of the month held its high or low exists; only the weekday table for the week is counted.
+
+## Expiries this month (Month board)
+Read: Expiries this month · To Dec 18, 2026; M marks a monthly · closed · sample data · Expiry · Put wall · Call wall · Max pain · Gamma · Fri Dec 18 M · 7,200 · 7,350 · 7,320 · short
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Call wall Dec 18, 2026: 7,350 [Heatseeker]
+- Put wall Dec 18, 2026: 7,200 [Heatseeker]
+- Max pain Dec 18, 2026: 7,320 [Outlook]
+Details (closed on screen):
+- SPX month to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Call wall, put wall and the dealer gamma sign are Heatseeker's, for that one expiry. Max pain is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The Ceiling and Floor are the model's levels over the view's expiries, a third measure.
+- Fri Dec 18, 2026 (quarterly expiry): put wall 7,200, call wall 7,350 (read Dec 11, 2026, 4:00 PM ET); max pain 7,320; short gamma: moves tend to speed up.
+- Listed: the last expiry of each week to the month's end; M marks the monthly (third Friday) expiry.
+- Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.
+
+## The month's events (Month board)
+Read: The month's events · To Dec 18, 2026 · closed · sample data · Wed Dec 16 VIX expiry · Fri Dec 18 Quad witching
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX month to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Events: Wed Dec 16, 2026 VIX Dec Exp; Fri Dec 18, 2026 Dec Quad Witching.
+- Events come from the desk's copies of the Federal Reserve's meeting calendar and the BLS release schedules, the monthly and VIX expiry rules, and the earnings calendar for the large companies the desk tracks; an estimated date says so.
+- Not built: earnings beyond the tracked large companies, because the earnings feed lists the large companies the desk tracks, not every index weight.
+
+## Week by week (Month board)
+Read: Week to Fri Dec 18, 2026 · Above 7,331 → 7,350 (range top 7,401) · Chop zone: no level on both sides · Below 7,321 → 7,320 (range bottom 7,245) · Wed Dec 16 VIX expiry +1
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX month to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Each card is one week, to its last expiry: "By its close" is the price now plus and minus one standard deviation of that expiry's close from its own at-the-money straddle; "Middle half" is 0.6745 of it. A range for the close, not the high or the low; nothing is scaled from another expiry.
+- Week to Fri Dec 18, 2026: 7,245 to 7,401 (one standard deviation, 78 points); put wall 7,200, call wall 7,350, max pain 7,320; events Wed Dec 16 VIX Dec Exp; Fri Dec 18 Dec Quad Witching.
+- Not built: week-of-month odds, because no counted table of which week of the month held its high or low exists; only the weekday table for the week is counted.

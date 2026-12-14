@@ -1,0 +1,39 @@
+PASS health edition demo
+PASS open without a key
+PASS status demo
+PASS sign-in link refused (403)
+PASS visitor write refused (403)
+PASS token paste refused (403)
+PASS config change refused (403)
+PASS oauth callback refused
+PASS crypto replay: 1 first signals, would enter 0
+PASS live verify blocked on sample data
+--- data endpoints on sample data (status, first 300 bytes) ---
+/api/schwab/selftest -> 200 {"version":1,"connected":false,"realDataChecked":false,"marketInputsValid":false,"checkedAt":1797235881997,"expiresAt":1797235911997,"cached":false,"scope":"Sampled Schwab input checks only. Not a calibration, execution, full-chain or prediction-accuracy certificate.","items":[{"name":"Real-data val
+/api/snapshot -> 200 {"capturedAt":1797235882,"spy":{"price":730.19,"prevClose":730.19,"changePct":0,"stale":false,"ageMs":213082131,"prevCloseSource":"schwab_quote_net_change"},"vol":{"vix":{"symbol":"^VIX","name":"VIX (30-day implied vol)","value":9.5,"prev":9.5,"changePct":0,"stale":false},"vvix":{"symbol":"^VVIX","n
+/api/trade-environment -> 200 {"state":"CHOP","score":8,"headline":"dealers long gamma, quiet tick volume, calm vol curve: range-bound conditions (heuristic composite).","instructions":["long-gamma hedging tends to damp moves while it lasts","context only: hand-set points, not a forecast; no entry or size comes from this index"]
+/api/regime -> 200 {"capturedAt":1797235884,"window":"w4","headline":"No dominant rotation","narrative":"No axis leans with conviction of 20/100 or more, the bar this read uses to name a new regime; any lean an axis shows is below that bar.","axes":[{"axis":"risk","label":"Risk-on / Risk-off","compositeZ":-0.543529407
+/api/gamma-levels -> 200 {"symbol":"SPY","supported":true,"spot":730.19,"levels":{"callWall":740,"callWallGex":21589021908.57957,"putWall":730,"putWallGex":-12011329529.714783,"zeroGamma":729.9448715089097,"flip":729.9448715089097,"maxPain":730,"totalGex":1678055975.2719443,"regime":"positive","profile":[{"strike":671,"gex"
+/api/models -> 200 {"asOf":1797235827,"session":"last-close","horizons":{"daily":{"horizon":"daily","levelSource":{"view":"today","expiry":"2026-12-14","shared":["ceiling","turning point"],"own":["floor"],"readAtMs":1797022800000},"own":{"levels":[{"label":"UPSIDE PIVOT 7,390","name":"UPSIDE PIVOT","price":7389.752211
+/api/heatseeker -> 200 {"symbol":"$SPX","spot":7322.98,"expiry":"2026-12-14","dte":0,"asOf":1797235883006,"strikes":[{"strike":6960,"distancePct":-4.956725267582318,"netGex":-1877321.3233134048,"callGex":118907.21755632416,"putGex":1996228.540869729,"netDex":17934795.834612057,"dexMissingContracts":0,"netVanna":289931.600
+/api/iv-rv -> 200 {"symbol":"SPY","asOf":"2026-12-14","rv":{"rv5":0.1361498106054055,"rv10":0.14089359204342355,"rv20":0.14415173725220018,"rv30":0.13909137332095278,"rv60":0.13123494679099107},"iv":{"iv30":null,"iv60":null,"iv90":null},"ratio":{"iv30_rv20":null,"iv30_rv30":null,"iv60_rv60":null},"verdict":"insuffici
+/api/chain-audit -> 200 {"symbol":"$SPX","requestedSymbol":"$SPX","spot":7322.98,"asOf":1797022800000,"chainAsOfMs":1797022800000,"chainStale":false,"chainLastSession":true,"chainMaxAgeMs":1800000,"chainSource":"schwab","audit":{"dex":{"profile":[{"strike":6575,"callDex":6248006080.092001,"putDex":-713110327.8039999,"netDe
+/api/edgelab/briefing -> 200 {"asOf":1797235890394,"symbol":"SPY","spot":730.19,"verdict":"lean bull","verdictColor":"emerald","confidence":60,"oneLiner":"Rule tally: 1 of 5 inputs lean down, 2 lean up (3 of 5 inputs counted) · no dominant rotation · vix 9.5 · spy 5 sessions to Dec 11 +1.10%","regime":{"headline":"No dominan
+/api/heatmap/thermal?symbol=%24SPX&greek=gex -> 200 {"symbol":"$SPX","asOf":1797022800000,"spot":7322.98,"greek":"gex","weightMode":"oi","strikes":[6575,6580,6585,6590,6595,6600,6605,6610,6615,6620,6625,6630,6635,6640,6645,6650,6655,6660,6665,6670,6675,6680,6685,6690,6695,6700,6705,6710,6715,6720,6725,6730,6735,6740,6745,6750,6755,6760,6765,6770,6775
+/api/heatmap/thermal?symbol=%24SPX&greek=charm -> 200 {"symbol":"$SPX","asOf":1797022800000,"spot":7322.98,"greek":"charm","weightMode":"oi","strikes":[6575,6580,6585,6590,6595,6600,6605,6610,6615,6620,6625,6630,6635,6640,6645,6650,6655,6660,6665,6670,6675,6680,6685,6690,6695,6700,6705,6710,6715,6720,6725,6730,6735,6740,6745,6750,6755,6760,6765,6770,67
+PASS thermal heatmap: state ok, 3600 cells, 20400 priced, 0 no IV, put wall 7200 < spot 7322.98 < call wall 7350, flip 7336.418756622049
+PASS community watch: 3 sample rows, reclaimed dips 1/1/0, $1k trips 2.69/3.12/5.21%, top-10 18.4/31.2/, mint active false/false/true
+PASS crypto expectancy: graded n=0 INSUFFICIENT DATA, hold n=0, peak n=0, desk risk on (BTC -0.81% vs its Kraken 24 h VWAP (Kraken mid)), 1 rows
+PASS 0DTE map: state ok, spot 7322.98, 19 strikes, labels pin/shelf/shelf/shelf/pocket/pocket/pocket/pocket below/pocket, straddle 22.4, band [7318.14,null], zones null, ledger demo edition keeps no ledger
+PASS decision support: 200, 5 lines, spot 7322.98
+PASS whale flow preview: state ok, 15 tickers, 0 contracts, 0 whales (pre-open: none expected)
+PASS ticker scan: SPY states unavailable/ok/ok/ok/no_data last 730.19 rel 0 contracts 0; ZZZZQ states unavailable/ok/ok/ok/no_data last 496.03; bad symbol 400
+PASS research events rejects a bad symbol (400)
+PASS research: events state partial, 252 bars, 23/24 past sessions priced, NFP n=11 FOMC n=8 CPI n=2 PCE n=2; snapshots no_data
+PASS setup log: edition demo, state no_data, 28 rules v2026.10.21-1, calendar known, next PCE 2026-12-23 08:30 ET
+PASS opening re-read: state now before (no reason), kept in memory; example rereading mark 3 of 6, ceiling 7350, flags contested-ceiling/flow-level/vix-up/yield-up; unknown example answered 404
+PASS game plan: weekly now closed (week of Dec 14–18, 2026, hold 7335, missing ); example ok hold 7023; unknown example answered 404; sample scorecard Ours|SPECTR over 5 windows; paste preview true (18 lines); save answered 403
+PASS security headers
+PASS rate limit: 7 x 400 then 7 x 429 in a 14-call scan burst (Retry-After: 5)
+PASS community write refused (403)
+schwab network lines in log: 2

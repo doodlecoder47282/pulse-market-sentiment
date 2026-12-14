@@ -1,0 +1,221 @@
+Context copied from the Batcave market terminal for your analysis. The terminal itself calls no AI, places no orders and gives no buy or sell instruction. Every rate or odds figure carries its n (number of observations). Odds tagged 'priced' or 'implied' come from option prices; 'rule of thumb' marks a hand-set figure. Data states (stale, closed, held, partial, not read) are stated as they were on screen; a missing value is missing, not zero.
+
+Tab: Models. Copied at 3:12 AM ET on 2026-12-14. Cards: 10.
+
+## Game plan (Week)
+Read: Game plan · Dec 14–18, 2026 Prior close 7,066 · VIX 23.25 · read 10:26 AM ET Hold 7,023 turning point · below price Ceiling 7,195 Floor 6,883 Priced move: 6,939–7,193 Option-priced odds: 50% 6,980–7,152 · 80% 6,903–7,229 Walls 7,000–7,400 · max pain 7,350 Short gamma: moves tend to speed up · Up 7,098 → 7,128 → 7,171 → 7,195 → 7,212 → 7,238 → 7,300 Down 7,023 → 7,000 → 6,975 → 6,883 → 6,857 → 6,821 → 6,782
+Read at: 10:26 AM ET
+Data state: ok
+Figures:
+- Hold line (turning point): 7,023
+- Priced move: 6,939 to 7,193 [option-priced]
+- Central 50% of the close: 6,980 to 7,152 [option-priced]
+- Central 80% of the close: 6,903 to 7,229 [option-priced]
+- Ceiling: 7,195
+- Floor: 6,883
+Rules:
+- The Game plan lays out levels the Models tab already has: its turning point, ceiling and floor, the priced move, the option-implied distribution behind its odds, the chart's pivots, recent highs and lows and unusual-volume areas, Heatseeker's map of the view's expiry and Outlook's max pain. It computes nothing new. Schwab is the only market data source.
+- Hold line: the view's turning point (the price where the model's net gamma changes sign); with none, the view's pivot (the prior period's high, low and close averaged). Its record shows only when the option-level record grades that level (the 0DTE morning map).
+- Odds bands: the central 50% and 80% of the view's option-implied distribution of the close (the CDF grid /api/models publishes, the one the view's odds come from), read off the same grid. Option-priced: what the options pay for, not a forecast.
+- Ladders: every level the view's chart draws (option levels, pivots, recent highs and lows, the near edge of each unusual-volume area), above and below the price, nearest first, up to 7 each way; two within 0.05% of the price are one rung. Stretch levels are left out, as on the chart.
+- Expiry line: the call wall and put wall of the view's expiry as Heatseeker maps it, and that expiry's max pain from Outlook's read of open interest (expiries to 60 days).
+- Dealer line: the sign of net dealer gamma at the price on Heatseeker's map of the view's expiry (re-priced; a model convention: calls dealer-long, puts dealer-short). Short gamma: hedging tends to speed moves both ways. Long gamma: hedging tends to damp them. Unknown when it was not read or is not material.
+- No conditional close ("close X if the hold line holds"): no tested rule for it exists, so none is built.
+- Our plan is saved by itself at the start of each window: 0DTE at 9:35 AM ET (up to 10:00 AM ET); Week from Saturday until the week's first open; Month from 15 minutes after the monthly expiry's close until the next open; 3M from 15 minutes after a calendar quarter's last close until the next open. A window with no save is not graded.
+- Hold line held: no daily close in the window beyond it, on the far side from the plan's start price, by more than 0.2% of the level.
+- High, low and close: the window's actual high, low and last close against each plan's stated high, low and close, in points and percent. Ours states the priced move's ends as its high and low and no close (it builds no conditional close). A pasted conditional close is graded on the branch its own hold line ended on.
+- Close inside each stated range (ours: the inner and outer odds bands; pasted: its ranges with their stated odds).
+- Breakout and breakdown: the level reached in the window (traded at or through it), a daily close beyond it, and the next level reached. A level within 10 points of the start price is at the price and not graded.
+- Ladder levels reached: how many ladder levels the window traded at, by the level record's touch rule (the price reached the level from its side; one within 10 points of the start price is not counted).
+- Each plan is graded once its window's last session has closed and Schwab's daily bar for it is in, on Schwab's daily $SPX bars (0DTE: the stored 1-minute bars from the minute after the save, else the day's bar, said so). Both plans of a window are graded by the same rules on the same bars.
+- Our past 0DTE plans are rebuilt only from rows stored by 9:45 AM ET that session (the morning map and the morning priced move); nothing later is used. Week, Month and 3M plans start from the first saved plan: no ceiling, floor or priced move of those views was stored before.
+- Day-of-week timing: the weekday of each week's high and low from Schwab's daily bars (20-year window), against uniform chance over the week's trading days and against the same days in shuffled order. Shown on the Week plan only when a group's top day (the weekday with the most weeks over what the shuffled order gives, picked on the first two thirds of the weeks, p under 0.01 against both, at least 200 weeks) beats both on the last third too (p under 0.01 divided by the number of groups, at least 100 weeks).
+Details (closed on screen):
+- SPX week of Dec 14–18, 2026 · prior close 7,066 (Dec 11, 2026) · VIX 23.25 · read 10:26 AM ET. Laid out like an outside weekly plan from the Models tab's own Week numbers; nothing here is new math.
+- State: live, every part read.
+- Hold line: turning point 7,023, from the Signals map (sample). No record shown: the option-level record grades the 0DTE morning map only (sample).
+- The hold line sits below the price (7,066): "held" means no daily close below it by more than 0.2% of the level in the window; a close below it loses it.
+- Priced move by Dec 18, 2026: 6,939 to 7,193, the price now plus and minus one standard deviation of this view's close (option-priced: the expiry's at-the-money implied volatility). Not a forecast of the high or the low.
+- Odds bands, option-priced (risk-neutral, not a forecast): 50% of the distribution of the close between 6,980 and 7,152, 80% between 6,903 and 7,229; both read off the same option-implied grid (81 points, expiry Dec 18, 2026) the view's odds come from.
+- Ceiling 7,195; next level up 7,212 (Prior-week high). Floor 6,883; next level down 6,857 (Week S2). No line says how often a close past either has gone on to the next level: the level record counts only held and broke within 30 minutes of the first touch.
+- Ladder up, nearest first: 7,098 Week pivot (also Magnet); 7,128 Week R1; 7,171 Week R2; 7,195 Ceiling; 7,212 Prior-week high; 7,238 Unusual-volume area (low edge); 7,300 Far level above.
+- Ladder down, nearest first: 7,023 Turning point; 7,000 Week S1; 6,975 Fast-move zone; 6,883 Floor; 6,857 Week S2; 6,821 Prior-week low; 6,782 Unusual-volume area (high edge).
+- Walls on the expiry line are Heatseeker's dealer walls for that one expiry; the Ceiling and Floor tiles are the model's levels over the view's expiries. Two measures, so they can differ; neither is adjusted to match the other.
+- Expiry Dec 18, 2026: put wall 7,000 and call wall 7,400 on Heatseeker's map of that expiry (read 10:27 AM ET); max pain 7,350 from Outlook's open interest read (read 10:27 AM ET).
+- Dealers short gamma on Heatseeker's map of Dec 18, 2026 (read 10:27 AM ET): hedging tends to speed moves both ways, so the hold line may matter more. A model convention (calls dealer-long, puts dealer-short), not observed positions.
+- Day-of-week timing: sample edition, not run on real prices (the live result is in the personal edition's Details).
+- No conditional close ("close X if the hold line holds"): no tested rule for it exists, so none is built.
+- Rules version 1 (2026-12-13) (shared/gamePlanRules.ts).
+
+## Plans vs outcome (Week)
+Read: No week graded yet. Saved for the week to Dec 18, 2026: Ours
+Read at: time not stated
+Data state: kept in memory
+Figures:
+- Ours: hold line held: 0 of 0 · n=0
+Rules:
+- Our plan is saved by itself at the start of each window: 0DTE at 9:35 AM ET (up to 10:00 AM ET); Week from Saturday until the week's first open; Month from 15 minutes after the monthly expiry's close until the next open; 3M from 15 minutes after a calendar quarter's last close until the next open. A window with no save is not graded.
+- Hold line held: no daily close in the window beyond it, on the far side from the plan's start price, by more than 0.2% of the level.
+- High, low and close: the window's actual high, low and last close against each plan's stated high, low and close, in points and percent. Ours states the priced move's ends as its high and low and no close (it builds no conditional close). A pasted conditional close is graded on the branch its own hold line ended on.
+- Close inside each stated range (ours: the inner and outer odds bands; pasted: its ranges with their stated odds).
+- Breakout and breakdown: the level reached in the window (traded at or through it), a daily close beyond it, and the next level reached. A level within 10 points of the start price is at the price and not graded.
+- Ladder levels reached: how many ladder levels the window traded at, by the level record's touch rule (the price reached the level from its side; one within 10 points of the start price is not counted).
+- Each plan is graded once its window's last session has closed and Schwab's daily bar for it is in, on Schwab's daily $SPX bars (0DTE: the stored 1-minute bars from the minute after the save, else the day's bar, said so). Both plans of a window are graded by the same rules on the same bars.
+- Our past 0DTE plans are rebuilt only from rows stored by 9:45 AM ET that session (the morning map and the morning priced move); nothing later is used. Week, Month and 3M plans start from the first saved plan: no ceiling, floor or priced move of those views was stored before.
+Details (closed on screen):
+- Every week of the Week view, ours (the Game plan saved at the start of the window) beside each pasted plan, graded by the same rules on the same bars. The face shows ours and at most 2 pasted sources, each by the first word of its name; the line "Hold held, all weeks" gives held of graded in the same column order. A plan pasted or edited after its window's first session opened is still graded and is marked late ("pasted after the window opened"). A window with no plan of ours says "Ours: not saved (no save in its slot)". Kept in memory only (sample edition).
+- Ours, 0 weeks graded: hold line held 0 of 0; close inside the inner range 0 of 0; close inside the outer range 0 of 0; high vs stated high n=0; low vs stated low n=0; close vs stated close n=0; breakout level reached 0 of 0; next level up reached 0 of 0; breakdown level reached 0 of 0; next level down reached 0 of 0; ladder levels reached n=0.
+- no Week ceiling, floor or priced move was stored before this card existed, so the Week record starts from the first saved plan.
+- Week of Dec 14–18, 2026: not graded yet (after the Dec 18, 2026 close). Ours (saved 3:10 AM ET): not graded yet; hold line 7,335, stated high 7,400, stated low 7,246, inner range 7,287 to 7,381 (50%), outer range 7,231 to 7,416 (80%), breakout 7,350 then 7,371, breakdown 7,321 then 7,311, 14 ladder levels.
+
+## VIX (week board)
+Read: VIX · Daily closes to Dec 11, 2026 · closed · sample data · Last · 9.50 · Change · +0.00 · 30-session range · 9.50–15.70 · VIX3M over VIX · 1.21
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- VIX last daily close: 9.50
+Details (closed on screen):
+- SPX week of Monday, December 14 to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Schwab's daily $VIX closes, the last 30 sessions: from Oct 30, 2026 to Dec 11, 2026. The change is the last close against the one before it.
+- VIX3M over VIX is 1.214: above 1, three-month volatility is priced over one-month volatility, the usual calm shape; under 1, near-term fear is priced higher.
+- Not built: a forward band for the VIX, because the desk has no model of where the VIX goes next; only its history is read.
+
+## Trend by timeframe (week board)
+Read: Trend by timeframe · SPX 7,323, read Dec 11, 2026, 4:00 PM ET · closed · sample data · Week · Below · Pivot 7,331 · Day · Below · Pivot 7,370 · 60 min · Mixed · Line 7,383 · 15 min · Down · Line 7,365
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Week pivot: 7,331 [below]
+- Day pivot: 7,370 [below]
+- 60 min 13-bar average: 7,383 [mixed]
+- 15 min 13-bar average: 7,365 [down]
+Details (closed on screen):
+- SPX week of Monday, December 14 to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Week: the price is below the week's floor pivot 7,331 (the prior week's high, low and close averaged, from Schwab's daily bars).
+- Day: the price is below the day's floor pivot 7,370 (the prior day's high, low and close averaged, from Schwab's daily bars).
+- 60 min: mixed. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,383.
+- 15 min: down. "Up" means the last close sits above a 13-bar average that sits above the 15, 20 and 21-bar averages; "down" is the reverse; anything else is mixed. The 13-bar average is 7,365.
+- Two measures on purpose: pivots for the week and the day, moving-average stacks for 60 and 15 minutes. Each row names its own; they are not blended into one score and can disagree.
+- A description of where the price sits now, not a forecast.
+
+## Week levels and odds (week board)
+Read: Week levels and odds · Chance of the close, option-priced, Dec 18, 2026 · closed · sample data · Ceiling · 7,350 · 43% above · Hold line · 7,335 · 51% above · Week pivot · 7,331 · 54% above · Floor · 7,321 · 41% below · Shelf below · 7,311 · 35% below
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Ceiling 7,350, close at or above: 43% [option-priced, expiry Dec 18, 2026]
+- Hold line 7,335, close at or above: 51% [option-priced, expiry Dec 18, 2026]
+- Week pivot 7,331, close at or above: 54% [option-priced, expiry Dec 18, 2026]
+- Floor 7,321, close at or below: 41% [option-priced, expiry Dec 18, 2026]
+- Shelf below 7,311, close at or below: 35% [option-priced, expiry Dec 18, 2026]
+Details (closed on screen):
+- SPX week of Monday, December 14 to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Odds are option-priced (risk-neutral, not a forecast): the share of the option-implied distribution of the close on Dec 18, 2026 at or beyond each level, on its far side from the price, read off the same 81-point grid the Game plan's bands come from. They are not counted from past weeks, so they carry an expiry, not an n.
+- Ceiling 7,350: 43% of the distribution closes at or above it.
+- Hold line 7,335: 51% of the distribution closes at or above it.
+- Week pivot 7,331: 54% of the distribution closes at or above it.
+- Floor 7,321: 41% of the distribution closes at or below it.
+- Shelf below 7,311: 35% of the distribution closes at or below it.
+- Ceiling, floor and hold line come from the Signals map of this week's expiry; floor: the model's own count; the other rows are the nearest ladder level each way.
+- Not built: odds that a level is touched during the week, because the grid prices the week's close only; a touch needs the path, which is not priced.
+
+## Week range (week board)
+Read: Week range · Share of closes inside, option-priced, Dec 18, 2026 · closed · sample data · 50% · 7,287–7,381 · 75% · 7,244–7,409 · 90% · 7,191–7,436 · Priced move · 7,246–7,400
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Central 50% of the close: 7,287 to 7,381 [option-priced]
+- Central 75% of the close: 7,244 to 7,409 [option-priced]
+- Central 90% of the close: 7,191 to 7,436 [option-priced]
+Details (closed on screen):
+- SPX week of Monday, December 14 to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Option-priced (risk-neutral, not a forecast): the central share of the distribution of the close on Dec 18, 2026. 50% between 7,287 and 7,381; 75% between 7,244 and 7,409; 90% between 7,191 and 7,436.
+- Priced move 7,246 to 7,400: the price now plus and minus one standard deviation of the week's close (option-priced).
+- These are ranges for the close, not for the week's high or low.
+
+## This week's expiries (week board)
+Read: This week's expiries · Dec 14–18, 2026 · closed · sample data · Expiry · Put wall · Call wall · Max pain · Gamma · Mon Dec 14 · 7,305 · 7,350 · 7,320 · long · Tue Dec 15 · 7,300 · 7,375 · 7,320 · short · Wed Dec 16 · 7,200 · 7,400 · 7,315 · short · Thu Dec 17 · 7,200 · 7,350 · 7,320 · short · Fri Dec 18 · 7,200 · 7,350 · 7,320 · short
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Call wall Dec 14, 2026: 7,350 [Heatseeker]
+- Put wall Dec 14, 2026: 7,305 [Heatseeker]
+- Max pain Dec 14, 2026: 7,320 [Outlook]
+- Call wall Dec 15, 2026: 7,375 [Heatseeker]
+- Put wall Dec 15, 2026: 7,300 [Heatseeker]
+- Max pain Dec 15, 2026: 7,320 [Outlook]
+- Call wall Dec 16, 2026: 7,400 [Heatseeker]
+- Put wall Dec 16, 2026: 7,200 [Heatseeker]
+- Max pain Dec 16, 2026: 7,315 [Outlook]
+- Call wall Dec 17, 2026: 7,350 [Heatseeker]
+- Put wall Dec 17, 2026: 7,200 [Heatseeker]
+- Max pain Dec 17, 2026: 7,320 [Outlook]
+- Call wall Dec 18, 2026: 7,350 [Heatseeker]
+- Put wall Dec 18, 2026: 7,200 [Heatseeker]
+- Max pain Dec 18, 2026: 7,320 [Outlook]
+Details (closed on screen):
+- SPX week of Monday, December 14 to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Call wall, put wall and the dealer gamma sign are Heatseeker's, for that one expiry. Max pain is Outlook's, from open interest. Two tools, so they can differ; neither is adjusted to match the other. The Ceiling and Floor elsewhere are the model's levels over the week's expiries, a third measure.
+- Mon Dec 14, 2026: put wall 7,305, call wall 7,350 (read Dec 11, 2026, 4:00 PM ET); max pain 7,320; long gamma: moves tend to slow.
+- Tue Dec 15, 2026: put wall 7,300, call wall 7,375 (read Dec 11, 2026, 4:00 PM ET); max pain 7,320; short gamma: moves tend to speed up.
+- Wed Dec 16, 2026: put wall 7,200, call wall 7,400 (read Dec 11, 2026, 4:00 PM ET); max pain 7,315; short gamma: moves tend to speed up.
+- Thu Dec 17, 2026: put wall 7,200, call wall 7,350 (read Dec 11, 2026, 4:00 PM ET); max pain 7,320; short gamma: moves tend to speed up.
+- Fri Dec 18, 2026: put wall 7,200, call wall 7,350 (read Dec 11, 2026, 4:00 PM ET); max pain 7,320; short gamma: moves tend to speed up.
+- Long gamma: dealer hedging tends to slow moves. Short gamma: it tends to speed them up. A model convention (calls dealer-long, puts dealer-short), not observed positions.
+
+## Week low and high day odds (week board)
+Read: Week low and high day odds · n=153 weeks, Jan 8, 2024 to Dec 7, 2026 · closed · sample data · Mon · Tue · Wed · Thu · Fri · Low · 29% · 16% · 16% · 12% · 27% · High · 25% · 17% · 16% · 14% · 27% · Past counts, not a forecast. · Simulated history.
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Figures:
+- Week low on Mon: 29% · n=153 [count of past weeks]
+- Week high on Mon: 25% · n=153 [count of past weeks]
+- Week low on Tue: 16% · n=153 [count of past weeks]
+- Week high on Tue: 17% · n=153 [count of past weeks]
+- Week low on Wed: 16% · n=153 [count of past weeks]
+- Week high on Wed: 16% · n=153 [count of past weeks]
+- Week low on Thu: 12% · n=153 [count of past weeks]
+- Week high on Thu: 14% · n=153 [count of past weeks]
+- Week low on Fri: 27% · n=153 [count of past weeks]
+- Week high on Fri: 27% · n=153 [count of past weeks]
+Details (closed on screen):
+- SPX week of Monday, December 14 to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Of 153 complete weeks (a week still in progress is left out; weeks of Jan 8, 2024 to Dec 7, 2026, Schwab daily $SPX bars), the share whose low, and whose high, fell on each weekday. A count of what happened, not a forecast.
+- Week low: Mon 29% (45 of 153; chance 27%), Tue 16% (24 of 153; chance 16%), Wed 16% (25 of 153; chance 14%), Thu 12% (18 of 153; chance 15%), Fri 27% (41 of 153; chance 27%).
+- Week high: Mon 25% (39 of 153; chance 25%), Tue 17% (26 of 153; chance 15%), Wed 16% (24 of 153; chance 14%), Thu 14% (22 of 153; chance 15%), Fri 27% (42 of 153; chance 30%).
+- Each share is rounded to a whole percent, so a row may not sum to 100. When two days tie for the week's high or low, the earlier day is counted.
+- "Chance" is the share of every possible order of each week's own days that puts the extreme on that weekday. Monday and Friday sit at the ends of the week, so they hold more highs and lows than the middle days with no timing effect at all; compare each share with its chance, not with 20%.
+- Day-of-week timing: no edge found (n=153 weeks: weeks of Jan 8, 2024 to Dec 7, 2026, Schwab daily $SPX bars; top day picked on the first 102, checked on the last 51). Every week: high on Wednesday 16%
+- Not built: odds for each day's own high or low, because the count is of which weekday held the week's high and low; nothing counts a day's own turn.
+
+## Day by day (week board)
+Read: Mon, Dec 14, 2026 · Above 7,335 → 7,350 (range top 7,351) · Chop 7,321–7,335 (Floor to Hold line) · Below 7,321 → 7,320 → 7,305 (range bottom 7,295) · 8:30 AM ET Retail sales (est.) | Tue, Dec 15, 2026 · Above 7,335 → 7,350 (range top 7,370) · Chop 7,320–7,335 (Max pain to Hold line) · Below 7,321 → 7,320 → 7,300 (range bottom 7,276) · 8:30 AM ET PPI | Wed, Dec 16, 2026 · Above 7,335 → 7,350 → 7,370 (range top 7,382) · Chop 7,315–7,335 (Max pain to Hold line) · Below 7,321 → 7,315 → 7,273 (range bottom 7,264) · No scheduled event | Thu, Dec 17, 2026 · Above 7,335 → 7,350 → 7,370 (range top 7,392) · Chop 7,273–7,335 (S1 to Hold line) · Below 7,321 → 7,320 → 7,273 (range bottom 7,254) · 8:30 AM ET Jobless claims (est.) +1 | Fri, Dec 18, 2026 · Above 7,335 → 7,350 → 7,370 (range top 7,401) · Chop 7,273–7,335 (S1 to Hold line), close inside 28% · Below 7,321 → 7,320 → 7,273 (range bottom 7,245) · No scheduled event
+Read at: 4:00 PM ET on Dec 11, 2026
+Data state: closed; sample data
+Details (closed on screen):
+- SPX week of Monday, December 14 to Friday, December 18, 2026. Read 4:00 PM Eastern, Friday, December 11, 2026. Schwab is the only source for prices and option chains. Sample edition: every number here is from the simulated market, not real prices.
+- Each day: Above lists the levels over the price, nearest first, up to the top of that day's priced range; Below lists those under it down to the range bottom. The priced range is the price now plus and minus one standard deviation of that day's close, from that day's own expiry's at-the-money straddle; nothing is scaled from another day. The chop zone runs between the nearest level below and above the price inside the range, where price has tended to stall; its chance of a close inside is shown only on the day whose expiry the week's option-implied distribution is for. Levels: the day's floor pivots (Pivot, R1, S1, R2, S2 from the prior session; a later day whose prior session has not traded uses the latest pivots, said so), the plan's Ceiling, Hold line and Floor, and that expiry's Call wall, Put wall and Max pain.
+- Monday, December 14, 2026: priced range 7,295 to 7,351 (one standard deviation, 28 points). Above 7,335 Hold line → 7,350 Ceiling (range top 7,351). Chop 7,321–7,335 (Floor to Hold line). Below 7,321 Floor → 7,320 Max pain → 7,305 Put wall (range bottom 7,295). Pivots from the prior session. Call wall 7,350, put wall 7,305, max pain 7,320; events Retail Sales 8:30 AM ET (date estimated by a cadence rule).
+- Tuesday, December 15, 2026: priced range 7,276 to 7,370 (one standard deviation, 47 points). Above 7,335 Hold line → 7,350 Ceiling (range top 7,370). Chop 7,320–7,335 (Max pain to Hold line). Below 7,321 Floor → 7,320 Max pain → 7,300 Put wall (range bottom 7,276). Pivots as of Mon Dec 14, 2026; the prior session has not traded. Call wall 7,375, put wall 7,300, max pain 7,320; events PPI 8:30 AM ET.
+- Wednesday, December 16, 2026: priced range 7,264 to 7,382 (one standard deviation, 59 points). Above 7,335 Hold line → 7,350 Ceiling → 7,370 Pivot (range top 7,382). Chop 7,315–7,335 (Max pain to Hold line). Below 7,321 Floor → 7,315 Max pain → 7,273 S1 (range bottom 7,264). Pivots as of Mon Dec 14, 2026; the prior session has not traded. Call wall 7,400, put wall 7,200, max pain 7,315; no event listed.
+- Thursday, December 17, 2026: priced range 7,254 to 7,392 (one standard deviation, 69 points). Above 7,335 Hold line → 7,350 Ceiling → 7,370 Pivot (range top 7,392). Chop 7,273–7,335 (S1 to Hold line). Below 7,321 Floor → 7,320 Max pain → 7,273 S1 (range bottom 7,254). Pivots as of Mon Dec 14, 2026; the prior session has not traded. Call wall 7,350, put wall 7,200, max pain 7,320; events Jobless Claims 8:30 AM ET (date estimated by a cadence rule); Import Px 8:30 AM ET.
+- Friday, December 18, 2026: priced range 7,245 to 7,401 (one standard deviation, 78 points). Above 7,335 Hold line → 7,350 Ceiling → 7,370 Pivot (range top 7,401). Chop 7,273–7,335 (S1 to Hold line), close inside 28% (option-priced, Dec 18, 2026 expiry). Below 7,321 Floor → 7,320 Max pain → 7,273 S1 (range bottom 7,245). Pivots as of Mon Dec 14, 2026; the prior session has not traded. Call wall 7,350, put wall 7,200, max pain 7,320; no event listed.
+- Events come from the official BLS and BEA calendars, the Federal Reserve's schedule and an exchange calendar; an estimated date says so.
+- Not built: a path close and a median close for each day, because the model's main path has no drift (it stays at the price now) and only the week's expiry has a published distribution, so no day has a path close or a median of its own.
+- Not built: hold and fail levels for each day, because the hold line is graded for the week and for the 0DTE morning map only; no tested rule names one per weekday.
+
+## Rotation chip (sector and style rotation, 4-week window)
+Read: Rotation: large-cap-led −1.2σ (early)
+Read at: 3:10 AM ET
+Figures:
+- Risk-on / Risk-off: z -0.54 (early)
+- Growth / Value: z -0.42 (early)
+- Cyclicals / Defensives: z +0.57 (early)
+- Small / Large: z -1.20 (early)
+Details (closed on screen):
+- Regime tab headline: No dominant rotation
+- z is the axis's composite z-score against its own history (Regime tab); under 0.5 either way the chip reads balanced. Each axis's narrative and conviction are on the Regime tab.
+- An early-stage risk-off rotation: long bonds leading equities — defensive bid.
+- An early-stage value-led rotation: value rotating ahead of growth.
+- An early-stage cyclical-led rotation: cyclicals leading defensives — growth expectations rising.
+- An early-stage large-cap-led rotation: large caps leading — breadth narrowing to mega-cap.

@@ -1,0 +1,53 @@
+phone scan parts: G
+PASS panels net premium sample at 390px: 20 words (headroom 20), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, chip /sample data/
+  [face] Net premium 1D 5D AI estimate sample data · Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium sample 5D at 390px: 23 words (headroom 17), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, 5D chip names five sessions
+  [face] Net premium 1D 5D AI estimate sample data · 5 sessions, Dec 7 to Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium Copy for AI at 390px: 4748 characters by copy-command, lines with a banned word []
+PASS panels net premium Details at 390px: 3773 characters, right edge 365 of 390, overflowX 0
+PASS panels net premium sample at 1232px: 20 words (headroom 20), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, chip /sample data/
+  [face] Net premium 1D 5D AI estimate sample data · Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium live at 390px: 21 words (headroom 19), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, chip /live · read \d{1,2}:\d{2} (AM|PM) ET/
+  [face] Net premium 1D 5D AI estimate live · read 3:13 AM ET Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium stale at 390px: 23 words (headroom 17), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, chip /stale · last step from \d{1,2}:\d{2} (AM|PM) ET/
+  [face] Net premium 1D 5D AI estimate stale · last step from 2:36 AM ET Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium earlier at 390px: 21 words (headroom 19), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, chip /today not read · [A-Z][a-z]{2} \d{1,2}, \d{4}/
+  [face] Net premium 1D 5D AI estimate today not read · Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium earlier at 1232px: 21 words (headroom 19), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, chip /today not read · [A-Z][a-z]{2} \d{1,2}, \d{4}/
+  [face] Net premium 1D 5D AI estimate today not read · Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium closed at 390px: 19 words (headroom 21), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, chip /closed · [A-Z][a-z]{2} \d{1,2}, \d{4}/
+  [face] Net premium 1D 5D AI estimate closed · Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels net premium none at 390px: 23 words (headroom 17), state none (want none), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, nothing added, before first read shown
+  [face] Net premium 1D 5D AI estimate closed · Dec 11, 2026 · nothing added Contracts recorded; none added since their first read · contracts before first read . Details
+PASS panels net premium notread at 390px: 22 words (headroom 18), state not_read (want not_read), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, says not read, no figures
+  [face] Net premium 1D 5D AI estimate not read Not read: SPY's option chain was not recorded in the last ten sessions. Details
+PASS panels net premium failed at 390px: 22 words (headroom 18), state not_read (want not_read), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, says not read, no figures
+  [face] Net premium 1D 5D AI estimate not read Not read: SPY's option chain was not recorded in the last ten sessions. Details
+PASS panels flow tide sample at 390px: 20 words (headroom 20), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, sample
+  [face] Flow Tide 1D 5D AI estimate sample data · Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels flow tide sample at 1232px: 20 words (headroom 20), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, sample
+  [face] Flow Tide 1D 5D AI estimate sample data · Dec 11, 2026 Net call Net put classified · unclassified · contracts before first read Details
+PASS panels flow tide partial at 390px: 24 words (headroom 16), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, partial chip
+  [face] Flow Tide 1D 5D AI estimate today not read · Dec 11, 2026 3 of 10 not read Net call Net put classified · unclassified · contracts before first read Details
+PASS panels flow tide partial at 1232px: 24 words (headroom 16), state ok (want ok), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, partial chip
+  [face] Flow Tide 1D 5D AI estimate today not read · Dec 11, 2026 3 of 10 not read Net call Net put classified · unclassified · contracts before first read Details
+PASS panels flow tide notread at 390px: 23 words (headroom 17), state not_read (want not_read), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, not read
+  [face] Flow Tide 1D 5D AI estimate not read Not read: the set's option chains were not recorded in the last ten sessions. Details
+PASS panels contract chart sample at 390px: 32 words (headroom 8), state ok, banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, at ask / at bid / between labels
+  [face] Contract chart AI estimate sample data Contract chart details 5m 15m 30m High Low At ask At bid Volume by side at ask at bid between swipe for details premium · OI Details
+PASS panels contract chart drawn at 390px: 169 line and bar marks, 40 contracts to pick from
+PASS panels contract chart sample at 1232px: 32 words (headroom 8), state ok, banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, at ask / at bid / between labels
+  [face] Contract chart AI estimate sample data Contract chart details 5m 15m 30m High Low At ask At bid Volume by side at ask at bid between swipe for details premium · OI Details
+PASS panels contract chart drawn at 1232px: 169 line and bar marks, 40 contracts to pick from
+PASS panels contract chart notread at 390px: 19 words (headroom 21), state not_read (want not_read), banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, not read
+  [face] Contract chart AI estimate not read Not read: no SPY contract was recorded in the last ten sessions. Details
+PASS panels watchlist sample at 390px: 8 words (headroom 32), state ok, banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, sample and demo save state
+  [face] Watchlist AI sample prices demo: not saved Details
+PASS panels watchlist add and remove at 390px: added true, removed true, save state "demo: not saved", 7 rows
+PASS panels watchlist sample at 1232px: 8 words (headroom 32), state ok, banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, sample and demo save state
+  [face] Watchlist AI sample prices demo: not saved Details
+PASS panels watchlist mixed at 390px: 10 words (headroom 30), state ok, banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, mixed states apart
+  [face] Watchlist AI 2 live · 2 stale · 3 not read demo: not saved Details
+PASS panels watchlist failed at 390px: 9 words (headroom 31), state not_read, banned none, % without n false, not read as $0 false, date without year false, under 44 px [], outside the card [], overflowX 0, quotes not read
+  [face] Watchlist AI quotes not read demo: not saved Details
+PASS panels part G ran 28 checks (want at least 28)
