@@ -217,6 +217,31 @@ const FLOW_SAMPLE = {
 
 const b = await chromium.launch();
 let failed = false;
+// Every page of every part: an exception the page did not catch, and a console error that carries one (the app's error
+// boundary logs what it caught, with the component stack), go to the log with their stacks, once each. And when a
+// context is closed (closeCtx), an error card drawn inside <main> fails the scan: a tab that fell over after its row
+// was measured passed every gate while its picture showed only "hit an error" (review of #380, the Workspace).
+const scanErrSeen = new Set();
+function noteError(kind, text) {
+  const t = String(text).split("\n").slice(0, 14).join("\n    ");
+  const key = `${kind}|${t.slice(0, 240)}`;
+  if (scanErrSeen.has(key) || scanErrSeen.size >= 60) return;
+  scanErrSeen.add(key);
+  console.log(`NOTE ${kind}: ${t}`);
+}
+{
+  const make = b.newContext.bind(b);
+  b.newContext = async (o) => {
+    const ctx = await make(o);
+    ctx.on("page", (p) => {
+      p.on("pageerror", (e) => noteError("page error", (e && e.stack) || e));
+      p.on("console", (m) => { if (m.type() === "error" && /ErrorBoundary|Uncaught|Error:/.test(m.text())) noteError("console error", m.text()); });
+    });
+    return ctx;
+  };
+}
+// The error cards drawn inside <main> (client/src/components/ErrorBoundary.tsx marks them): the boundary's label and message.
+const errorCards = (p) => p.evaluate(() => Array.from(document.querySelectorAll("main [data-error-boundary]")).map((el) => `${el.getAttribute("data-error-boundary")}: ${(el.getAttribute("data-error-message") || "").slice(0, 200)}`)).catch(() => []);
 
 // The 3-month view on the sample data had no two levels at one price and a move priced by the VIX fallback, so
 // the shared NEAREST label and the expiry-gap note were never drawn in CI (review, 2026-12-07). The reply is
@@ -302,6 +327,11 @@ function wideTierIsNew(label, width, baseW, headW) {
   return is;
 }
 async function closeCtx(ctx) {
+  // An error card on the page as the part leaves it (a part that draws one on purpose marks its context errorsMeant).
+  if (!ctx.errorsMeant) for (const p of ctx.pages()) {
+    const cards = await errorCards(p);
+    if (cards.length) { failed = true; console.log(`FAIL error card drawn in <main> as the page was left (${(() => { try { return new URL(p.url()).hash || p.url(); } catch { return "?"; } })()}, ${p.viewportSize()?.width ?? "?"}px): ${cards.join("; ")}`); }
+  }
   await ctx.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
   await ctx.close().catch(() => {});
 }
@@ -6064,6 +6094,35 @@ for (const [width, key, pick, want] of [[390, "heat-header", "widget-board-new",
 }
 if (PARTS.has("W7")) writeFileSync(`${OUT}/37-customize-heatseeker.json`, JSON.stringify(w7Rows, null, 1));
 
+// TEMPORARY (review of #380): the Workspace fell over after a full-page picture at 834, 1366 and 2560 px. The same
+// steps on the base build (origin/main) and on this build, to say where the fault is. Removed once it is answered.
+if (PARTS.has("W8") && process.env.BASE_DEMO) for (const [who, url] of [["base build", process.env.BASE_DEMO], ["this build", base]]) for (const [width, height, touch] of [[834, 1194, true], [1366, 1024, true], [2560, 1440, false], [768, 1024, true]]) {
+  const ctx = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
+  ctx.errorsMeant = true;
+  const errs = [];
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => errs.push(String((e && e.stack) || e)));
+  p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+  const has = () => p.evaluate(() => Array.from(document.querySelectorAll("main *")).filter((el) => el.children.length === 0 && /hit an error/.test(el.textContent || "")).map((el) => el.textContent + " | " + (el.closest("div.rounded-xl")?.querySelector("pre")?.textContent || ""))).catch(() => ["?"]);
+  try {
+    await p.goto(`${url}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    await gotoTab(p, "workspace");
+    await p.waitForTimeout(5000);
+    const a0 = await has();
+    const H = await p.evaluate(() => document.documentElement.scrollHeight);
+    await p.evaluate(async () => { const H = document.documentElement.scrollHeight; for (let y = 0; y < H; y += Math.round(innerHeight * 0.8)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 100)); } window.scrollTo(0, 0); });
+    await p.waitForTimeout(2500);
+    const a1 = await has();
+    await p.screenshot({ path: `${OUT}/39-probe-workspace-${who.replace(" ", "-")}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(H, 2400) }, animations: "disabled" }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const a2 = await has();
+    console.log(`NOTE workspace probe, ${who} at ${width}px: page ${H}px tall; error card after the tab opened ${JSON.stringify(a0)}, after scrolling through it ${JSON.stringify(a1)}, after the full-page picture ${JSON.stringify(a2)}; ${errs.length} errors`);
+    for (const e of errs.slice(0, 6)) console.log(`  probe error (${who}, ${width}px): ${e.split("\n").slice(0, 16).join("\n      ")}`);
+  } catch (e) { console.log(`NOTE workspace probe, ${who} at ${width}px stopped: ${String((e && e.message) || e).split("\n")[0]}`); }
+  await closeCtx(ctx);
+}
+
 // ── Part W8: Customize on the Trade Desk tab (HMDI-3 part 5, docs/HMDI_FRAMEWORK.md section 4) ───────────────────
 // The Trade Desk tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:
 //   1. the default as before: the card order; the tab's sections measured against the base build (BASE_DEMO, origin/main)
@@ -7235,6 +7294,7 @@ async function w4Width([width, height, touch]) {
         // Panels built when they come near the screen are brought into view once, then the page is measured from the top.
         await p.evaluate(async () => { const H = document.documentElement.scrollHeight; for (let y = 0; y < H; y += Math.round(innerHeight * 0.8)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 100)); } window.scrollTo(0, 0); }).catch(() => {});
         await w4Settle(p, 6000);
+        const cardsBefore = await errorCards(p);
         const m = await p.evaluate(w4Measure, { scrollOk: W4_SCROLL_OK });
         if (m.error) throw new Error(m.error);
         const strip = await p.evaluate(w4Strip);
@@ -7250,12 +7310,17 @@ async function w4Width([width, height, touch]) {
         const tapGate = width < 1024 ? m.taps.length : 0;
         row.problems = (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
         if (W4_SHOTS.has(width)) await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
+        // An error card before the row was measured, or once its picture is taken (the page is given a moment to fall over).
+        await p.waitForTimeout(600);
+        row.errorCards = [...new Set([...cardsBefore, ...(await errorCards(p))])];
+        row.problems += row.errorCards.length;
       } catch (e) { row.error = String((e && e.message) || e).split("\n")[0]; row.problems = 1; }
       w4Rows.push(row);
       const ok = !row.error && row.problems === 0;
       if (!ok) failed = true;
-      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${width >= W4_LINE_FROM && W4_STACKS.has(view) ? `${row.long.length} over ${W4_LINE_MAX}` : width >= W4_LINE_FROM ? "not gated: a reading tab, its page as wide as before" : "not gated under " + W4_LINE_FROM + " px"}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
+      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `error cards ${row.errorCards.length}, sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${width >= W4_LINE_FROM && W4_STACKS.has(view) ? `${row.long.length} over ${W4_LINE_MAX}` : width >= W4_LINE_FROM ? "not gated: a reading tab, its page as wide as before" : "not gated under " + W4_LINE_FROM + " px"}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
       if (!row.error) {
+        for (const x of row.errorCards) log.push(`  error card ${x}`);
         for (const x of row.scrollers.slice(0, 6)) log.push(`  stray scroller ${x}`);
         for (const x of row.clipped.slice(0, 8)) log.push(`  clipped ${x}`);
         for (const x of row.outside.slice(0, 8)) log.push(`  outside ${x}`);
@@ -7385,7 +7450,7 @@ if (PARTS.has("W4")) {
   const cell = (r) => {
     if (!r) return "not run";
     if (r.error) return "error";
-    const f = [r.overflowX > 0 ? `scroll ${r.overflowX}` : "", r.scrollers.length ? `scroller ${r.scrollers.length}` : "", r.clipped.length ? `clip ${r.clipped.length}` : "", r.outside.length ? `out ${r.outside.length}` : "", r.starved.length ? `starved ${r.starved.length}` : "",
+    const f = [r.errorCards.length ? `error card ${r.errorCards.length}` : "", r.overflowX > 0 ? `scroll ${r.overflowX}` : "", r.scrollers.length ? `scroller ${r.scrollers.length}` : "", r.clipped.length ? `clip ${r.clipped.length}` : "", r.outside.length ? `out ${r.outside.length}` : "", r.starved.length ? `starved ${r.starved.length}` : "",
       r.overlaps.length ? `overlap ${r.overlaps.length}` : "", r.width < 1024 && r.taps.length ? `tap ${r.taps.length}` : "", r.long.length ? `line ${r.widest}ch` : "", r.strip.problems.length ? "strip" : ""].filter(Boolean).join(" ");
     return `${f || "ok"} / ${Math.round(r.used)}% / ${Math.min(r.marginLeft ?? 0, r.marginRight ?? 0)}`;
   };
