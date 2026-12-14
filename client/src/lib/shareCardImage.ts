@@ -86,10 +86,13 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   panel(ctx, X, Y, W, H);
   // Title and legend.
   text(p, c.title, X + 16, Y + 24, T.mid, { weight: 600 });
-  const legend = [c.bands.length ? `Bands: ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", " of the close, option-priced") ?? ""}` : c.notes[0] ?? "", c.routes.length ? "Routes through the model's levels, not a forecast" : ""].filter(Boolean).join("  ·  ");
+  const legend = [c.bands.length ? `Bands: ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", " of the close, option-priced") ?? ""}` : c.stepBand ? "Band: each expiry's priced move, one standard deviation" : "", c.routes.length ? "Routes through the model's levels, not a forecast" : ""].filter(Boolean).join("  ·  ");
   text(p, fit(p, legend, T.small, W - 32 - measure(p, c.title, T.mid, 600) - 24), X + W - 16, Y + 23, T.small, { color: C.muted, align: "right" });
   const AX = 200;
-  const L = X + 16, R = X + W - AX, top = Y + 40, B = Y + H - 30;
+  // Why the option-priced bands are not drawn: one muted line under the legend, never on the plot.
+  const why = !c.bands.length && c.notes[0] ? c.notes[0] : null;
+  if (why) text(p, fit(p, why, T.small, W - 32), X + W - 16, Y + 41, T.small, { color: C.muted, align: "right" });
+  const L = X + 16, R = X + W - AX, top = Y + (why ? 54 : 40), B = Y + H - 30;
   const yOf = (v: number) => B - ((v - c.yMin) / (c.yMax - c.yMin)) * (B - top);
   const xOf = (f: number) => L + f * (R - L);
   // Grid: thin horizontal lines at the ticks.
@@ -110,6 +113,13 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
     ctx.strokeStyle = `rgba(${C.band},0.35)`; ctx.lineWidth = 1;
     for (const edge of ["hi", "lo"] as const) { ctx.beginPath(); b.pts.forEach((q, k) => (k ? ctx.lineTo(xOf(q.x), yOf(q[edge])) : ctx.moveTo(xOf(q.x), yOf(q[edge])))); ctx.stroke(); }
   }
+  // Without option-priced bands: the steps' own priced moves joined from the price, one quiet band.
+  if (c.stepBand && c.stepBand.length > 1) {
+    ctx.fillStyle = `rgba(${C.band},0.11)`; ctx.beginPath();
+    c.stepBand.forEach((q, k) => (k ? ctx.lineTo(xOf(q.x), yOf(q.hi)) : ctx.moveTo(xOf(q.x), yOf(q.hi))));
+    for (const q of c.stepBand.slice().reverse()) ctx.lineTo(xOf(q.x), yOf(q.lo));
+    ctx.closePath(); ctx.fill();
+  }
   // Each step's priced box: the whiskers one standard deviation, the box its middle half.
   const stepW = c.boxes.length > 1 ? Math.min(...c.boxes.slice(1).map((b, k) => xOf(b.x) - xOf(c.boxes[k].x))) : (R - nx) / 4;
   for (const b of c.boxes) {
@@ -123,12 +133,13 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const tops: Array<{ l: number; r: number }> = [];
   for (const n of c.nested) {
     const x = xOf(n.x);
-    ctx.strokeStyle = `rgba(${C.band},0.6)`; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
-    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, B); ctx.stroke(); ctx.setLineDash([]);
     const w = measure(p, n.label, T.small) + 8;
     const l = Math.min(Math.max(x - w / 2, nx + 2), R - w);
+    // A nested end is drawn only with its name: an unnamed dotted line says nothing.
     if (tops.some((q) => l < q.r && l + w > q.l)) continue;
     tops.push({ l, r: l + w });
+    ctx.strokeStyle = `rgba(${C.band},0.6)`; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, B); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = C.panel; ctx.fillRect(l, top + 2, w, 16);
     text(p, n.label, l + 4, top + 14, T.small, { color: C.muted });
   }
@@ -180,7 +191,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   {
     const tags = c.bands.flatMap((b) => bandLabels(b).map((t, k) => ({ t, y: yOf(k ? b.lo : b.hi) + (k ? 13 : -4) }))).sort((a, b) => a.y - b.y);
     const kept: typeof tags = [];
-    for (const t of tags) if (t.y > top + 30 && t.y < B - 4 && !kept.some((q) => Math.abs(q.y - t.y) < 14)) kept.push(t);
+    for (const t of tags) if (t.y > top + 14 && t.y < B - 4 && !kept.some((q) => Math.abs(q.y - t.y) < 14)) kept.push(t);
     for (const t of kept) { const w = measure(p, t.t, T.small) + 8; ctx.fillStyle = "rgba(13,17,23,0.72)"; ctx.fillRect(R - 6 - w + 4, t.y - 11, w, 15); text(p, t.t, R - 6, t.y, T.small, { color: "#aab3c2", align: "right" }); }
   }
   const RH = 18;
@@ -211,7 +222,10 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
 
   // The time axis: Eastern dates (and times for 15-minute candles), as many as fit, the projection's first.
   const fut = c.times.filter((t) => t.future);
-  const order = [...fut.slice(-1), ...fut.slice(0, -1), ...c.times.filter((t) => !t.future).reverse()];
+  // A new day's date first (the 15-minute candles), then the times, newest first.
+  const past = c.times.filter((t) => !t.future).reverse();
+  const isClock = (t: { text: string }) => /\d:\d{2} (AM|PM)$/.test(t.text);
+  const order = [...fut.slice(-1), ...fut.slice(0, -1), ...past.filter((t) => !isClock(t)), ...past.filter(isClock)];
   const used: Array<{ l: number; r: number }> = [{ l: nx - 16, r: nx + 34 }];
   for (const t of order) {
     const x = xOf(t.x), w = measure(p, t.text, T.small) + 14;
@@ -290,7 +304,7 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
   text(p, s.strip.title, P, sy, T.small, { color: C.muted, maxW: W - 2 * P });
   const cards = s.strip.cards, cy = sy + 8;
   if (!cards.length) { panel(ctx, P, cy, W - 2 * P, stripH, 12); text(p, s.strip.notRead ?? "Not read", P + 16, cy + stripH / 2 + 5, T.mid, { color: C.put, maxW: W - 2 * P - 32 }); }
-  const cw = (W - 2 * P - 12 * (cards.length - 1)) / Math.max(1, cards.length);
+  const cw = Math.min(380, (W - 2 * P - 12 * (cards.length - 1)) / Math.max(1, cards.length));
   cards.forEach((c, k) => {
     const x0 = P + k * (cw + 12);
     panel(ctx, x0, cy, cw, stripH, 12);

@@ -5104,6 +5104,15 @@ const W10_VIEWS = { daily: "today", monthly: "month", quarterly: "quarter" };
 const W10_FRAMED = Object.values(W10_VIEWS).flatMap((k) => W10_KINDS.filter((x) => x !== "periods").map((x) => `models-${k}-${x}`));
 const W10_BENEATH = Object.values(W10_VIEWS).map((k) => `models-${k}-periods`);
 const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED, "models-week-days", ...W10_BENEATH, "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+// The order the page shows the cards in for a view: that view's framed cards are drawn inside the model view (its side
+// column and the strip under the chart), so they come straight after it; the rest follow in the defaults' order.
+function w5Order(view) {
+  const key = { daily: "today", weekly: "week", monthly: "month", quarterly: "quarter" }[view];
+  const inside = view === "weekly" ? W6_CARDS.filter((x) => x !== "models-week-days") : W10_FRAMED.filter((x) => x.startsWith(`models-${key}-`));
+  const rest = W5_DEFAULTS.filter((id) => !inside.includes(id));
+  const at = rest.indexOf("models-view") + 1;
+  return [...rest.slice(0, at), ...inside, ...rest.slice(at)];
+}
 // The tab's sections in reading order (the base build has no stack). "^" measures the element's parent (the control bar
 // holds the Refresh button and has no id of its own). Structural: its height is compared too (the others hold live words).
 const W5_ANCHORS = [
@@ -5242,7 +5251,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
-    const defOk = d.order.join(",") === W5_DEFAULTS.join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
+    const defOk = d.order.join(",") === w5Order("daily").join(",") && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && baseOk;
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.screenshot({ path: `${OUT}/36-customize-models-${width}-default.png`, fullPage: true }).catch(() => {});
     // 2. State over a Customize round trip: the Week view, the record opened, the chain audit's tables opened.
@@ -5364,7 +5373,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     await p.locator('[data-testid="models-game-plan"]').first().waitFor({ timeout: 20000 }).catch(() => {});
     const after = await w2State(p, "models");
     const back = await p.evaluate(() => ({ plan: document.querySelectorAll('[data-testid="models-game-plan"]').length, audit: document.querySelectorAll('[data-testid="chain-audit-section"]').length }));
-    const resetOk = r.order.join(",") === W5_DEFAULTS.join(",") && r.collapsed.length === 0 && after.order.join(",") === W5_DEFAULTS.join(",") && !after.mainNoSwipe && back.plan === 1 && back.audit === 1;
+    const resetOk = r.order.join(",") === w5Order("daily").join(",") && r.collapsed.length === 0 && after.order.join(",") === w5Order("daily").join(",") && !after.mainNoSwipe && back.plan === 1 && back.audit === 1;
     const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
     const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
     const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
@@ -5570,7 +5579,8 @@ function shareImageJudge(t, [W, H], width, extra) {
   if (!c) bad.push("no chart drawn");
   else {
     if (!(c.candles > 0)) bad.push("no candles");
-    if (!c.bands.includes(0.5)) bad.push(`bands ${JSON.stringify(c.bands)}: no 50% band`);
+    // The 50% band at least; where the view's odds are not option-priced the picture must say so instead (no band is made up).
+    if (!c.bands.includes(0.5) && !texts.some((x) => /^Option-priced bands not drawn: /.test(x))) bad.push(`bands ${JSON.stringify(c.bands)}: no 50% band and no reason drawn`);
     const short = c.levelLines.filter((l) => Math.abs(l.x2 - c.plotRight) > 0.5);
     if (!c.levelLines.length || short.length) bad.push(`level lines: ${c.levelLines.length}, ${short.length} short of the right edge`);
     let over = 0;
@@ -5722,7 +5732,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
     await p.waitForFunction((cards) => cards.every((id) => !!document.querySelector(`[data-testid="${id}"][data-week-card]`)), W6_CARDS, { timeout: 30000 }).catch(() => {});
     const after = await w2State(p, "models");
     const back = await p.evaluate(w6Measure, W6_CARDS);
-    const resetOk = after.order.join(",") === W5_DEFAULTS.join(",") && after.collapsed.length === 0 && !after.editing && !after.mainNoSwipe && W6_CARDS.every((id) => back.drawn[id] != null);
+    const resetOk = after.order.join(",") === w5Order("weekly").join(",") && after.collapsed.length === 0 && !after.editing && !after.mainNoSwipe && W6_CARDS.every((id) => back.drawn[id] != null);
     const small = width < 1024 ? [...new Set([...c0.small, ...c1.small])] : [];
     const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny])] : [];
     const ctlBanned = [...c0.words, ...c1.words].filter((x) => W6_BANNED.test(x.text)).map((x) => x.id);
@@ -5838,6 +5848,9 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
           else oddsBad.push(`${f.id}: odds with no backing named`);
         }
         const oddsFigures = m.faces.reduce((n, f) => n + f.odds, 0);
+        // A view whose odds are not option-priced says so on its levels card (the demo's 3 Months view): no odds and no
+        // bands are drawn then, and that is the honest state, not a fault.
+        const oddsNotRead = /Odds not read: /.test(m.faces.find((f) => f.id === `models-${key}-levels`)?.text || "");
         const banned = W6_BANNED.test(m.all) ? m.all.match(W6_BANNED)[0] : null;
         const named = m.button === W10_WORD[view] && /^Model chart: /.test(m.chartTitle || "") && /\d{4}/.test(m.chartTitle || "") && (view !== "daily" || /0DTE/.test(m.chartTitle || ""));
         const copied = await w5Copy(p);
@@ -5848,9 +5861,9 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
         await p.evaluate(() => window.scrollTo(0, 0));
         await p.screenshot({ path: `${OUT}/41-models-${key}-${width}.png`, fullPage: true }).catch(() => {});
         writeFileSync(`${OUT}/41-models-${key}-ai-${width}.txt`, aiPart);
-        const ok = missing.length === 0 && unread.length === 0 && place.length === 0 && m.overflowX <= 0 && starved.length === 0 && over.length === 0 && oddsBad.length === 0 && oddsFigures > 0 && !banned && named && m.bands >= 1 && aiMissing.length === 0 && !aiBanned;
+        const ok = missing.length === 0 && unread.length === 0 && place.length === 0 && m.overflowX <= 0 && starved.length === 0 && over.length === 0 && oddsBad.length === 0 && (oddsFigures > 0 || oddsNotRead) && !banned && named && (m.bands >= 1 || oddsNotRead) && aiMissing.length === 0 && !aiBanned;
         Object.assign(row, { drawn: m.drawn, place, starved, faceWords, oddsBad, oddsFigures, banned, aiMissing, button: m.button, chartTitle: m.chartTitle, chartH: m.chartH, bands: m.bands, boxes: { view: m.view, main: m.main, side: m.side, below: m.below, rest: m.rest, periods: m.periods }, overflowX: m.overflowX });
-        console.log(`${ok ? "PASS" : "FAIL"} models ${key} board at ${width}px: ${cards.length - missing.length} of ${cards.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the chart block" : "side cards under the chart block"} ${place.length === 0}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; button "${m.button}", chart title "${m.chartTitle}" (chart ${m.chartH} px tall, ${m.bands} option-priced band(s)); Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}`);
+        console.log(`${ok ? "PASS" : "FAIL"} models ${key} board at ${width}px: ${cards.length - missing.length} of ${cards.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the chart block" : "side cards under the chart block"} ${place.length === 0}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; button "${m.button}", chart title "${m.chartTitle}" (chart ${m.chartH} px tall, ${m.bands} option-priced band(s)${oddsNotRead ? "; the view's odds are not option-priced, said on its levels card" : ""}); Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}`);
         for (const f of faceWords) console.log(`  ${f.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(f.words).padStart(3)} words [${f.id}] ${f.text.slice(0, 240)}`);
         for (const x of [...starved, ...oddsBad].slice(0, 10)) console.log(`  problem: ${x}`);
         if (!ok) failed = true;

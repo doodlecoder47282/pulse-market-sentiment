@@ -63,7 +63,7 @@ import { AiContextButton, AiContextProvider } from "@/components/AiContext";
 import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
 import WeekImageButton from "@/components/models/WeekImageButton";
 import { WEEK_CARDS, type WeekCard } from "@shared/weekBoard";
-import { ALL_HORIZON_CARDS, CARD_TITLE, HORIZON_CARDS, SIDE_KINDS, VIEW_WORD, cardOf, horizonTag, type BoardHorizon } from "@shared/horizonBoard";
+import { ALL_HORIZON_CARDS, CARD_TITLE, HORIZON_CARDS, SIDE_KINDS, VIEW_WORD, cardOf, horizonTag, tagDay, type BoardHorizon } from "@shared/horizonBoard";
 import { daySession, tradingOnOrBefore } from "@shared/modelFractal";
 import { useWidgetLayout } from "@/components/widgetLayoutStore";
 import { MODELS_CARDS, ModelsCardShell, ModelsDataProvider, tapeShown, useIntradayTape, useModels, viewWordOf, type ModelsCard } from "@/components/models/modelsData";
@@ -2006,7 +2006,9 @@ export function chartTitleOf(view: Horizon, targetIso: string | null | undefined
   if (!targetIso) return `Model chart: ${view === "daily" ? "0DTE" : view === "weekly" ? "Week" : view === "monthly" ? "Month" : "3 Months"}`;
   const seg = view === "daily" ? "day" : view === "weekly" ? "week" : view === "monthly" ? "month" : "quarter";
   const end = seg === "day" ? daySession(targetIso, nowMs) : tradingOnOrBefore(targetIso);
-  return `Model chart: ${horizonTag(seg, end, etDate(nowMs))}${view === "daily" ? " (0DTE)" : ""}`;
+  const tag = horizonTag(seg, end, etDate(nowMs));
+  // "Today" carries its date and year in the title (the envelope tag on the chart says "Today").
+  return `Model chart: ${tag === "Today" ? `Today, ${tagDay(end)}` : tag}${view === "daily" ? " (0DTE)" : ""}`;
 }
 
 function ModelView({ horizon, session, stale = false, symbol, lead, all, years = false }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; years?: boolean }) {

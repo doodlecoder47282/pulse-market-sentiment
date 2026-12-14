@@ -75,6 +75,8 @@ export interface ShareChart {
   times: Array<{ x: number; text: string; future: boolean }>;
   bands: Array<{ coverage: number; lo: number; hi: number; pts: Array<{ x: number; lo: number; hi: number }> }>;
   boxes: Array<{ x: number; lo: number; hi: number; midLo: number; midHi: number }>;
+  /** Without option-priced bands: the steps' own priced moves joined from the price (one standard deviation each). */
+  stepBand: Array<{ x: number; lo: number; hi: number }> | null;
   nested: Array<{ x: number; label: string; lo: number; hi: number }>;
   routes: Array<{ kind: Route["kind"]; pts: Array<{ x: number; price: number }>; end: number; label: string }>;
   levels: ShareLevel[];
@@ -115,7 +117,10 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   const pastShare = candles.length ? PAST_SHARE : 0.08;
   const slot = candles.length ? pastShare / candles.length : 0;
   const nowX = pastShare;
-  const endMs = closeOf(i.endIso);
+  // The bands are the distribution of the close on their own expiry: when that is after the window's last session (the
+  // 0DTE view priced to the next expiry), the projection runs to it, so no band is drawn ending on the wrong date.
+  const endIso = i.bands.length && i.bandsExpiry && /^\d{4}-\d{2}-\d{2}$/.test(i.bandsExpiry) && i.bandsExpiry > i.endIso ? i.bandsExpiry : i.endIso;
+  const endMs = closeOf(endIso);
   const start = Math.min(i.projStartMs, endMs - 60_000);
   const T = Math.max(1e-6, sessionsBetween(start, endMs));
   // x of an instant right of now: linear in trading time (sessions; a half day counts as one).
@@ -137,7 +142,12 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
 
   const inWindow = (iso: string) => closeOf(iso) > start && closeOf(iso) <= endMs + 1;
   const boxes = i.boxes.filter((b) => inWindow(b.iso) && [b.lo, b.hi, b.midLo, b.midHi].every(fin)).map((b) => ({ x: xAt(closeOf(b.iso)), lo: b.lo, hi: b.hi, midLo: b.midLo, midHi: b.midHi }));
-  const nested = i.nested.filter((n) => inWindow(n.iso) && fin(n.lo) && fin(n.hi)).map((n) => ({ x: xAt(closeOf(n.iso)), label: n.label, lo: n.lo, hi: n.hi }));
+  // A nested end right at now (a session that closes within the first few percent of the window) is left out: it
+  // would sit on the now line.
+  const nested = i.nested.filter((n) => inWindow(n.iso) && fin(n.lo) && fin(n.hi)).map((n) => ({ x: xAt(closeOf(n.iso)), label: n.label, lo: n.lo, hi: n.hi })).filter((n) => n.x - nowX > 0.04 * (1 - nowX));
+  // Without option-priced bands, the steps' own priced moves (each expiry's straddle, one standard deviation) joined
+  // from the price make the projected area: option-priced too, per expiry, and said so in the legend.
+  const stepBand = !bands.length && boxes.length ? [{ x: nowX, lo: i.spot, hi: i.spot }, ...boxes.slice().sort((a, b) => a.x - b.x).map((b) => ({ x: b.x, lo: b.lo, hi: b.hi }))] : null;
   // Routes: stops spread evenly from now to the end; the spacing says nothing about when.
   const routes = i.routes.filter((r) => r.stops.length >= 2 && fin(r.end)).map((r) => ({
     kind: r.kind, end: r.end, label: routeLabel(r),
@@ -145,7 +155,7 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   }));
 
   // Future ticks: each step box's date, the nested ends and the end, as many as the drawer fits.
-  const futureIsos = [...new Set([...i.boxes.map((b) => b.iso), ...i.nested.map((n) => n.iso), i.endIso])].filter(inWindow).sort();
+  const futureIsos = [...new Set([...i.boxes.map((b) => b.iso), ...i.nested.map((n) => n.iso), i.endIso, endIso])].filter(inWindow).sort();
   for (const iso of futureIsos) times.push({ x: xAt(closeOf(iso)), text: `${dow(iso)} ${md(iso)}`, future: true });
 
   // The price range: the candles, the widest band, the boxes, the routes and the price; levels inside it are drawn.
@@ -165,10 +175,11 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
     `${kindWord.charAt(0).toUpperCase()}${kindWord.slice(1)} (Schwab)`,
     ...(bands.length ? [`Option-priced ${bands.slice().reverse().map((b) => `${Math.round(b.coverage * 100)}`).join("/")}% of the close${i.bandsExpiry ? `, ${fullDate(i.bandsExpiry)}` : ""}`] : []),
     ...(boxes.length ? ["Each step's priced range"] : []),
+    ...(stepBand ? ["Band: each expiry's priced move, one standard deviation"] : []),
     ...(routes.length ? [ROUTE_NOTE] : []),
     "Price now",
   ];
-  return { title: i.current, candleKind: i.candleKind, pastShare, candles: cs, slot, nowX, times, bands, boxes, nested, routes, levels, offScale, spot: i.spot, yMin: sc.min, yMax: sc.max, ticks: sc.ticks, legend, notes };
+  return { title: i.current, candleKind: i.candleKind, pastShare, candles: cs, slot, nowX, times, bands, stepBand, boxes, nested, routes, levels, offScale, spot: i.spot, yMin: sc.min, yMax: sc.max, ticks: sc.ticks, legend, notes };
 }
 
 /** Every string the chart can draw (the banned-word test and the scan read this). */
