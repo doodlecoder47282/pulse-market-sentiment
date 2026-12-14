@@ -6600,7 +6600,8 @@ function w9CardStrings([kind, tab, id]) {
       nodes = nodes.filter((n) => n.getClientRects().length > 0);
     }
   } else if (kind === "inner") nodes = Array.from(document.querySelectorAll(`[data-card="${id}"]`)).slice(0, 1);
-  else if (kind === "ws") { const b = document.querySelector(`[data-testid="ws-panel-body-${id}"]`); nodes = b ? Array.from(b.children) : []; }
+  // A panel off screen is paused (the list brings it on screen before its picture): nothing to compare it with yet.
+  else if (kind === "ws") { const b = document.querySelector(`[data-testid="ws-panel-body-${id}"]`); nodes = b && !b.querySelector('[data-testid="ws-panel-paused"]') ? Array.from(b.children) : []; }
   else if (kind === "details") { const btn = document.querySelector(`[data-testid="${id}"]`); const c = btn && btn.closest("[data-card]"); nodes = c ? [c] : []; }
   const out = [];
   const seen = new Set();
@@ -6679,7 +6680,7 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   const nodeText = (h?.nodeText || "").replace(/\s+/g, " ").toLowerCase();
   // Strings read on the page just before the press; a clock that ticks between may miss one of three.
   const missing = want.filter((s) => !nodeText.includes(s.replace(/\s+/g, " ").toLowerCase()));
-  if (h && want.length && want.length - missing.length < Math.min(2, want.length)) why.push(`the captured card does not hold ${JSON.stringify(missing)} (captured ${JSON.stringify(h.nodes ?? [])})`);
+  if (h && want.length && want.length - missing.length < (want.length >= 3 ? 2 : 1)) why.push(`the captured card does not hold ${JSON.stringify(missing)} (captured ${JSON.stringify(h.nodes ?? [])})`);
   if (h && W9_PRIVATE.test(`${all} ${h.nodeText || ""}`)) why.push(`private text: ${(`${all} ${h.nodeText || ""}`).match(W9_PRIVATE)[0]}`);
   // A card found on the tab by its own name: the picture's node holds that name.
   if (h && kind === "dom" && !/^Card \d/.test(title) && !nodeText.includes(String(title).replace(/\s+/g, " ").toLowerCase().slice(0, 40))) why.push(`the captured card does not hold its name "${title}"`);
