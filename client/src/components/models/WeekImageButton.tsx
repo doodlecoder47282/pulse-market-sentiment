@@ -2,8 +2,9 @@
 // clean share card of the view on screen, the 0DTE, Week, Month or 3 Months board, to paste into a chat. The content is
 // shared/weekBoard.ts weekImageSpec or shared/horizonBoard.ts horizonImageSpec (the same numbers the cards show); the
 // drawing and the hand-over are client/src/lib/shareCardImage.ts. "Copy image" makes the 16:9 card (the default);
-// "Large image" the 2000 by 1300 picture. The board is read at the click when the page does not hold a fresh copy, so the
-// buttons work from any view (the years zoom copies the 3 Months board). A short line says what happened.
+// "Large image" the full picture (4000 by 2600 px). The buttons follow the view on screen: none on the years zoom, and on
+// SPY a disabled "Copy image: SPX only" (the boards are SPX's). The board is read at the click when the page does not hold
+// a fresh copy. A short line says what happened.
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image as ImageIcon, X } from "lucide-react";

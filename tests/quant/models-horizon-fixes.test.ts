@@ -108,3 +108,13 @@ test("a hold line outside the ceiling and floor is labelled as read, not moved (
   assert.match(gamePlanDetails(q).join(" "), /sits below the floor .*two different reads of the same chain\. Shown as read, not moved\./);
   assert.equal(q.hold.price < q.floor!.price, true, "the level itself is not moved");
 });
+
+test("each horizon card on a Workspace board has its own description (review of #382)", async () => {
+  const src = readFileSync(new URL("../../shared/workspacePanels.ts", import.meta.url), "utf8");
+  const descs = [...src.matchAll(/P\("(models-(?:today|month|quarter)-[a-z]+)",.*?"([^"]+)"\),/g)].map((m) => ({ id: m[1], d: m[2] }));
+  assert.equal(descs.length, 21);
+  assert.equal(new Set(descs.map((x) => x.d)).size, 21, "no two horizon cards share a description");
+  for (const x of descs) assert.ok(x.d.length <= 62, `${x.id}: ${x.d}`);
+  assert.ok(descs.find((x) => x.id === "models-today-strip")!.d.includes("VIX1D") && !descs.find((x) => x.id === "models-quarter-strip")!.d.includes("VIX1D"));
+  assert.match(descs.find((x) => x.id === "models-month-periods")!.d, /each week/);
+});
