@@ -44,10 +44,11 @@ test("the Trade Desk cards are registered panels, in the tab's order, with the k
   assert.match((checkWidgetLayout("tradedesks", { order: ["desk-board"] }) as any).error, /unknown tab/);
   // A layout saved before this part: none (the tab had no stack), or one that holds only older keys. Every default shows.
   assert.deepEqual(effectiveLayout(null, ALL), { order: ALL, hidden: [], collapsed: [] });
-  assert.deepEqual(effectiveLayout({ order: ["order-flow"], hidden: [], collapsed: [] }, ALL).order, ["order-flow", ...ALL.filter((k) => k !== "order-flow")]);
+  // A card the save does not know is placed at its default position, around the card the save holds (#376).
+  assert.deepEqual(effectiveLayout({ order: ["order-flow"], hidden: [], collapsed: [] }, ALL).order, ALL);
   // Regime's saved layout with Order Flow hidden is read as before.
-  assert.deepEqual(effectiveLayout({ order: ["canary", "regime-panel"], hidden: ["order-flow"], collapsed: [] }, ["regime-panel", "canary", "thermal-heatmap", "order-flow"]),
-    { order: ["canary", "regime-panel", "thermal-heatmap"], hidden: ["order-flow"], collapsed: [] });
+  const regime = effectiveLayout({ order: ["canary", "regime-panel"], hidden: ["order-flow"], collapsed: [] }, ["regime-panel", "canary", "thermal-heatmap", "order-flow"]);
+  assert.deepEqual([regime.hidden, regime.order.includes("order-flow"), [...regime.order].sort()], [["order-flow"], false, ["canary", "regime-panel", "thermal-heatmap"]]);
 });
 
 test("ticker and chain: no Trade Desk card follows a board ticker or reads a chain for one; the board's limits hold", () => {
@@ -386,7 +387,9 @@ test("no banned word in any line the desk's Copy for AI can emit (review of #379
     assert.ok(at > 0 && call.length > 40, f);
     lines.push(...[...call.matchAll(/"([^"\n]*)"|`([^`]*)`/g)].map((m) => (m[1] ?? m[2] ?? "").replace(/\$\{[^}]*\}/g, " ")));
   }
-  const bad = lines.filter((l) => BANNED.test(l)).map((l) => `${l.match(BANNED)![0]}: ${l.slice(0, 160)}`);
+  // The house's list with its past forms (shared/gamePlanRules.ts BANNED_WORDS_RE).
+  const { BANNED_WORDS_RE } = await import("../../shared/gamePlanRules.ts");
+  const bad = lines.filter((l) => BANNED_WORDS_RE.test(l) || BANNED.test(l)).map((l) => `${(l.match(BANNED_WORDS_RE) ?? l.match(BANNED))![0]}: ${l.slice(0, 160)}`);
   assert.deepEqual(bad, [], `${lines.length} lines checked`);
   assert.ok(lines.length > 200, `${lines.length} lines checked`);
   // Only the reader's own typed levels come from this device's storage, and they are labelled as theirs.

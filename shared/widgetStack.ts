@@ -20,14 +20,23 @@ const isStackKey = (k: unknown): k is string => typeof k === "string" && STACK_K
 
 /**
  * The layout a tab shows. No save: the defaults, none hidden or collapsed. A save: its order with unknown keys left
- * out, then any default shipped after it that it neither holds nor hides; collapsed only for cards in the order.
+ * out, with any default shipped after it that it neither holds nor hides placed where the defaults put it; collapsed
+ * only for cards in the order.
  */
 export function effectiveLayout(saved: Partial<StackLayout> | null | undefined, defaults: readonly string[], known: (k: string) => boolean = isStackKey): StackLayout {
   const list = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((k): k is string => typeof k === "string" && known(k)))] : []);
   if (!saved || typeof saved !== "object" || !Array.isArray(saved.order)) return { order: defaults.filter(known), hidden: [], collapsed: [] };
   const order = list(saved.order);
   const hidden = list(saved.hidden).filter((k) => !order.includes(k));
-  for (const d of defaults) if (known(d) && !order.includes(d) && !hidden.includes(d)) order.push(d);
+  // A default the save does not know (shipped after it) goes where the defaults put it: straight after the nearest
+  // default before it that the save shows, else straight before the nearest one after it, else at the end. (It used
+  // to go to the bottom, so a card made to sit beside another, like the Models week board, arrived far from it.)
+  defaults.forEach((d, i) => {
+    if (!known(d) || order.includes(d) || hidden.includes(d)) return;
+    for (let j = i - 1; j >= 0; j--) { const at = order.indexOf(defaults[j]); if (at >= 0) { order.splice(at + 1, 0, d); return; } }
+    for (let j = i + 1; j < defaults.length; j++) { const at = order.indexOf(defaults[j]); if (at >= 0) { order.splice(at, 0, d); return; } }
+    order.push(d);
+  });
   const collapsed = list(saved.collapsed).filter((k) => order.includes(k));
   return { order, hidden, collapsed };
 }

@@ -29,7 +29,7 @@ import LevelScopeNote from "@/components/LevelScopeNote";
 import { READ_MM_MATRIX, readModel, readVixTerm } from "@shared/plainReads";
 import { ONE_ODDS_NOTE, closeOdds } from "@shared/scenarioRegions";
 import { labelNudges } from "@shared/chartLabels";
-import { useState, useMemo } from "react";
+import { createContext, useContext, useState, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RegimeChip } from "@/components/RegimeChip";
 import {
@@ -60,7 +60,9 @@ import { LEAD_SKIP_KINDS } from "@shared/modelLead";
 import ModelYearsChart from "@/components/models/ModelYearsChart";
 import LevelDerivationPanel from "@/components/models/LevelDerivationPanel";
 import { AiContextButton, AiContextProvider } from "@/components/AiContext";
-import WidgetStack from "@/components/WidgetStack";
+import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
+import WeekImageButton from "@/components/models/WeekImageButton";
+import { WEEK_CARDS, type WeekCard } from "@shared/weekBoard";
 import { useWidgetLayout } from "@/components/widgetLayoutStore";
 import { MODELS_CARDS, ModelsCardShell, ModelsDataProvider, tapeShown, useIntradayTape, useModels, type ModelsCard } from "@/components/models/modelsData";
 import type { PanelProps } from "@/workspace/registry";
@@ -1989,6 +1991,9 @@ export function levelSourceLine(ls: LevelSourceView): string {
   return `The ${listWords(ls.shared)} here ${ls.shared.length > 1 ? "are" : "is"} the ${view} level${ls.shared.length > 1 ? "s" : ""} the Signals card shows${exp}.${own}${read} Every other level on this tab is this model's own.`;
 }
 
+/** The week board's cards handed to the model view on the Week view (WeekFrame): the strip under the chart, the column beside it. */
+const WeekSlots = createContext<{ below: ReactNode; aside: ReactNode } | null>(null);
+
 function ModelView({ horizon, session, stale = false, symbol, lead, all, years = false }: { horizon: ModelHorizon; session: "live" | "last-close"; stale?: boolean; symbol: string; lead?: LeadForChart | null; all?: Partial<Record<Horizon, ModelHorizon | null>>; years?: boolean }) {
   const a = horizon.audit;
   const fractalQ = useModelFractal(symbol);
@@ -2006,11 +2011,12 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
   const timeStr = etTime(a.asOf);
   const probs = a.scenarioProb;
 
-  return (
-    <div
-      className="overflow-hidden rounded-lg border border-border bg-[#030712] text-foreground"
-      data-testid="batcave-model-view"
-    >
+  // The week board's slots (WeekFrame): on the Week view the side cards sit beside the chart block from 1024 px and the
+  // VIX strip under it; the header and the audit above, and the level strips and the rail below, keep the full width.
+  // With no slots (every other view, and any card drawn off the Models tab) the model is laid out as it always was.
+  const slots = useContext(WeekSlots);
+  const head = (
+    <>
       {/* ── Top header strip ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-black/70 px-3 py-2 font-mono text-[11px]">
         <div className="flex flex-wrap items-center gap-2">
@@ -2139,22 +2145,23 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
         <SpxIntradayChart symbol={symbol} horizon={horizon} />
       )}
 
-      {/* ── Audit + chart + rail ── */}
-      <div className="flex flex-col gap-0 xl:flex-row">
-        {/* Left column: audit + chart + legend */}
-        <div className="flex flex-1 flex-col gap-0 overflow-hidden">
-          {/* Audit box */}
+    </>
+  );
+  const audit = (
           <div className="border-b border-border/30 p-3">
             <AuditBox horizon={horizon} />
           </div>
-
-          {/* Chart */}
-          <div className="flex gap-0 overflow-hidden">
-            <div className="flex-1 min-w-0 p-3">
+  );
+  const chartTop = (
+    <>
               {horizon.horizon === "weekly" && !years && <EventBand horizon={horizon} />}
               {years
                 ? <ErrorBoundary label="Years chart"><ModelYearsChart symbol={symbol} label={symbol === "^GSPC" ? "SPX" : "SPY"} /><p className="mt-2 text-[12px] text-muted-foreground" data-testid="models-years-below">Below: the 3-month model, its levels and odds.</p></ErrorBoundary>
                 : <ModelChart horizon={horizon} lead={lead} all={all} fractal={fractal} touches={touches} />}
+    </>
+  );
+  const chartRest = (
+    <>
               <LevelDerivationPanel
                 readTimes={{ chain: (horizon as any).chainAsOfMs ?? a.asOf * 1000, daily: fractal?.daily.asOfMs ?? null, areas: fractal?.areas.asOfMs ?? null, terms: fractal?.terms.asOfMs ?? null }}
                 areaRecord={fractal?.areas.record ?? null}
@@ -2163,6 +2170,47 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
               <LevelsStrip horizon={horizon} extra={extraNow} />
               <ScenarioLegend horizon={horizon} />
               <MMMatrixHeatmap horizon={horizon} />
+    </>
+  );
+  return (
+    <div
+      className="overflow-hidden rounded-lg border border-border bg-[#030712] text-foreground"
+      data-testid="batcave-model-view"
+    >
+      {slots ? (
+        <>
+          {head}
+          {audit}
+          {/* The week board around the model's chart: the side cards beside the chart block from 1024 px, under it on
+              a phone. The two columns end where the taller of them ends (the chart block and the side cards are about
+              as tall), so nothing below is narrowed beside empty space. */}
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="models-week-top">
+            <div className="min-w-0 p-3" data-week-col="main">{chartTop}</div>
+            <div className="min-w-0 space-y-3 border-t border-border/30 p-3 lg:border-l lg:border-t-0" data-week-col="side">{slots.aside}</div>
+          </div>
+          {/* The VIX strip under the chart, full width. */}
+          <div className="space-y-3 border-t border-border/30 p-3" data-testid="models-week-below">{slots.below}</div>
+          {/* The model's lower sections, full width again. */}
+          <div className="flex flex-col gap-0 border-t border-border/30 xl:flex-row" data-testid="models-week-rest">
+            <div className="min-w-0 flex-1 overflow-hidden p-3">{chartRest}</div>
+            <RightRail horizon={horizon} />
+          </div>
+        </>
+      ) : (
+        <>
+      {head}
+      {/* ── Audit + chart + rail ── */}
+      <div className="flex flex-col gap-0 xl:flex-row">
+        {/* Left column: audit + chart + legend */}
+        <div className="flex flex-1 flex-col gap-0 overflow-hidden">
+          {/* Audit box */}
+          {audit}
+
+          {/* Chart */}
+          <div className="flex gap-0 overflow-hidden">
+            <div className="flex-1 min-w-0 p-3">
+              {chartTop}
+              {chartRest}
             </div>
           </div>
         </div>
@@ -2170,6 +2218,8 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
         {/* Right rail */}
         <RightRail horizon={horizon} />
       </div>
+        </>
+      )}
 
       {/* ── 13-Week Trajectory (quarterly horizon only) ── */}
       {horizon.horizon === "quarterly" && horizon.weeklyTrajectory && (
@@ -2323,7 +2373,9 @@ export function ModelsStatus() {
 
 function ModelViewBody() {
   const { active, served, data, symbol, horizon, years, livePrice, lead } = useModels();
-  if (!active) return null;
+  const slots = useContext(WeekSlots);
+  // The view not built: the week cards still have their say, each with its own "not read".
+  if (!active) return slots ? <div className="space-y-3" data-testid="models-week-outside">{slots.aside}{slots.below}</div> : null;
   return (
         <ErrorBoundary label="BATCAVE Model View">
           <ModelView horizon={active} session={(data as any).stale ? "last-close" : data!.session} stale={(data as any).stale === true} symbol={symbol} lead={livePrice ? { nearestKind: lead.nearest?.kind ?? null, price: livePrice.price, atMs: livePrice.atMs } : null} all={active !== served && horizon === "daily" ? { ...data!.horizons, daily: active } : data!.horizons} years={years} />
@@ -2354,7 +2406,51 @@ const MODELS_AI_CARDS: Record<ModelsCard, string> = {
   "models-longer": "Longer range (the 10-session range and the monthly and quarterly levels)",
   "models-chain-audit": "Full chain audit (exposure by strike, skew, term structure and volatility premium)",
 };
-const DEFAULTS: string[] = [...MODELS_CARDS];
+/** The week board's cards for the copied text when hidden or collapsed (shared/weekBoard.ts; drawn on the Week view). */
+const WEEK_AI_CARDS: Record<WeekCard, string> = {
+  "models-week-vix": "VIX strip (the VIX's last 30 daily closes; Week view)",
+  "models-week-trend": "Trend by timeframe (week, day, 60 and 15 minutes; Week view)",
+  "models-week-levels": "Week levels and odds (the week's levels with option-priced odds of the close; Week view)",
+  "models-week-range": "Week range (where 50%, 75% and 90% of closes are priced; Week view)",
+  "models-week-expiries": "This week's expiries (call wall, put wall and max pain for each day; Week view)",
+  "models-week-dayodds": "Week low and high day odds (which weekday held past weeks' low and high, with n; Week view)",
+  "models-week-days": "Day by day (one card per weekday; Week view)",
+};
+const AI_CARDS: Record<string, string> = { ...MODELS_AI_CARDS, ...WEEK_AI_CARDS };
+// The tab's order: the nine cards as always, with the week board after the model view (the side cards beside its chart
+// from 1024 px, the VIX strip under the chart, the day cards beneath). On every view but the Week view the week cards draw
+// nothing, so the tab is as it was.
+const DEFAULTS: string[] = MODELS_CARDS.flatMap((id) => (id === "models-view" ? [id, ...WEEK_CARDS] : [id]));
+
+/**
+ * The model view with the week board around it (a WidgetStack frame). On the Week view the VIX strip and the side
+ * cards are handed to the model view through WeekSlots, and it draws them inside its own frame: the side cards in a
+ * 320 px column beside its chart block from 1024 px (under it on a phone), the strip under the chart. The two columns
+ * end where the taller of them ends; the model's header and audit above and its lower sections below keep the full width. On any other
+ * view, or with the model view collapsed, the week cards sit in place under it (off the Week view they draw nothing,
+ * so nothing moves). The model view keeps one place in every mode, so Customize never draws it again.
+ */
+function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }) {
+  const { horizon, symbol, years } = useModels();
+  const { layout } = useWidgetLayout("models", DEFAULTS);
+  const week = horizon === "weekly" && symbol === "^GSPC" && !years;
+  const view = rows.find((r) => r.ids.includes("models-view")) ?? null;
+  const below = rows.filter((r) => r.ids.includes("models-week-vix"));
+  const side = rows.filter((r) => r !== view && !below.includes(r));
+  // Inside the model view only while it is drawn there: a collapsed model view is a header, with no room for them.
+  const inside = week && !!view && !layout.collapsed.includes("models-view");
+  return (
+    <div data-testid="models-week-frame" data-week={week ? "1" : "0"} data-inside={inside ? "1" : "0"} className="space-y-3">
+      <WeekSlots.Provider value={inside ? { below: below.map((r) => r.node), aside: side.map((r) => r.node) } : null}>
+        {view ? view.node : null}
+        {inside ? null : <>{side.map((r) => r.node)}{below.map((r) => r.node)}</>}
+      </WeekSlots.Provider>
+    </div>
+  );
+}
+const FRAMES: StackFrameView[] = [
+  { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days")], render: ({ rows }) => <WeekFrame rows={rows} /> },
+];
 
 /** The tab's head: the rotation chip and Copy for AI, the control bar and the build's state, above the cards. */
 function ModelsHead() {
@@ -2385,7 +2481,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
   // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
   const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
   // A card hidden or collapsed in Customize is said so in the copied text; every card drawn adds its own live read.
-  const expected = useMemo(() => Object.entries(MODELS_AI_CARDS).flatMap(([id, title]) => (
+  const expected = useMemo(() => Object.entries(AI_CARDS).flatMap(([id, title]) => (
     !layout.order.includes(id) ? (DEFAULTS.includes(id) ? [{ id: `stack:${id}`, title, why: "hidden in Customize on this tab" }] : [])
       : layout.collapsed.includes(id) ? [{ id: `stack:${id}`, title, why: "collapsed to its header in Customize on this tab" }] : []
   )), [layout]);
@@ -2393,7 +2489,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} bare spacing="space-y-3" head={<ModelsHead />} onEditingChange={onCustomizingChange} />
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} onEditingChange={onCustomizingChange} />
         </div>
       </ModelsDataProvider>
     </AiContextProvider>

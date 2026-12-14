@@ -93,7 +93,7 @@ export const failedText = (q: { isError: boolean; error: unknown }) => (q.isErro
  * hidden or collapsed card needs is not asked (the tab's control bar always reads the model build).
  */
 function useModelsCompute(drawn: ReadonlySet<string>, onTab: boolean) {
-  const need = (...ids: ModelsCard[]) => ids.some((id) => drawn.has(id));
+  const need = (...ids: string[]) => ids.some((id) => drawn.has(id));
   const [symbol, setSymbol] = useState<"^GSPC" | "SPY">("^GSPC");
   const [horizon, setHorizon] = useState<Horizon>("daily");
   // The outermost zoom (owner, 2026-12-07): years and decades of daily closes, one scale above 3 months.
@@ -211,18 +211,20 @@ export function useModels(): ModelsState {
   return v;
 }
 
+/** What a Models card covers off the tab, by card (review of #374: one sentence for every "own" card was untrue for two). */
+export type ModelsScope = "spx" | "switches" | "week" | "record" | "longer" | "audit";
+
 /**
  * A Models card's frame. On the Models tab: the card as the tab draws it. Elsewhere (another tab's stack, a Workspace
- * board): its own reads for this card alone, and a plain line that the model covers the S&P 500 only, with the view it
- * shows; on a board, that it does not follow the board ticker. `head` is drawn off the tab only (the model view's
- * own view and symbol switches).
+ * board): its own reads for this card alone, and a plain line that says what it covers; on a board, that it does not
+ * follow the board ticker. `head` is drawn off the tab only (the model view's own view and symbol switches).
  */
 export function ModelsCardShell({ card, onBoard, scope = "spx", head, children }: {
-  card: ModelsCard;
+  card: string;
   onBoard: boolean;
   /** What the card covers off the tab: "spx" the S&P 500 index and the Today view; "switches" SPX or SPY and any view,
-   *  picked in `head`; "own" its own index switches (the record, the longer range, the chain audit). */
-  scope?: "spx" | "switches" | "own";
+   *  picked in `head`; "week" SPX and the Week view; "record", "longer" and "audit" each card's own cover. */
+  scope?: ModelsScope;
   head?: ReactNode;
   children: ReactNode;
 }) {
@@ -239,14 +241,23 @@ export function ModelsCardShell({ card, onBoard, scope = "spx", head, children }
   );
 }
 
+const SCOPE_COVER: Record<ModelsScope, string> = {
+  spx: "The Models tab covers the S&P 500 only (SPX, the Today view).",
+  switches: "The Models tab covers the S&P 500 only (SPX or SPY, with the view picked below).",
+  week: "The Models tab covers the S&P 500 only (SPX, the Week view).",
+  // The record has no switch of its own: the backtest and the accuracy history are the S&P 500 index's.
+  record: "The Models tab covers the S&P 500 only (SPX).",
+  // The 10-session range has no switch (SPX); the pivot levels have their own index switch.
+  longer: "The 10-session range is SPX. The pivot levels pick their own index, SPX first.",
+  // The chain audit's own bar picks the symbol.
+  audit: "The Models tab covers the S&P 500 only (SPX or SPY, picked below).",
+};
+
 /** What a Models card drawn off the Models tab covers, in plain words (it never follows a board ticker). */
-export function scopeWords(scope: "spx" | "switches" | "own", onBoard: boolean): string {
-  const what = scope === "own"
-    ? "This card picks its own index with its own switches, the S&P 500 first."
-    : `The Models tab covers the S&P 500 only (${scope === "switches" ? "SPX or SPY, with the view picked below" : "SPX, the Today view"}).`;
-  return `${what}${onBoard ? " It does not follow the board ticker." : ""}`;
+export function scopeWords(scope: ModelsScope, onBoard: boolean): string {
+  return `${SCOPE_COVER[scope]}${onBoard ? " It does not follow the board ticker." : ""}`;
 }
 
-function ModelsScopeLine({ onBoard, scope }: { onBoard: boolean; scope: "spx" | "switches" | "own" }) {
+function ModelsScopeLine({ onBoard, scope }: { onBoard: boolean; scope: ModelsScope }) {
   return <p className="px-1 text-[13px] text-muted-foreground" data-testid="models-card-scope">{scopeWords(scope, onBoard)}</p>;
 }

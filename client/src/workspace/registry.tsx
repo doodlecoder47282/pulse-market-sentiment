@@ -70,6 +70,14 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "models-record": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsRecordCard"),
   "models-longer": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsLongerCard"),
   "models-chain-audit": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsChainAuditCard"),
+  // The Models week board (shared/weekBoard.ts): on the tab they draw on the Week view; elsewhere each shows the week.
+  "models-week-vix": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekVixCard"),
+  "models-week-trend": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekTrendCard"),
+  "models-week-levels": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekLevelsCard"),
+  "models-week-range": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekRangeCard"),
+  "models-week-expiries": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekExpiriesCard"),
+  "models-week-dayodds": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekDayOddsCard"),
+  "models-week-days": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekDaysCard"),
   // The Heatseeker tab's cards (HMDI-3 part 4): on the tab they follow its ticker and expiry picks; on a board each map
   // card reads the board ticker's nearest expiry under the tab's own query key, so two on one ticker share one poll
   // (heatseeker/heatData.tsx). Depth · Skew · Flow, the tracker and the path are the panels they always were off the tab.
