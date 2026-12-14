@@ -372,6 +372,27 @@ export default function Dashboard() {
     return () => clearTimeout(id);
   }, [swipeDir, activeTab]);
 
+  // The desktop tab row scrolls sideways when it cannot fit (1024 px, an iPad in landscape): each end that has more
+  // tabs past it is marked, and the row fades out there (index.css, "tabs-scroll-container[data-more]"), so the row
+  // reads as one that scrolls. Set on the element itself: nothing is drawn again while it scrolls.
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const mark = () => {
+      const more = el.scrollWidth - el.clientWidth;
+      const left = el.scrollLeft > 2, right = el.scrollLeft < more - 2;
+      const v = more <= 1 ? "" : left && right ? "both" : left ? "left" : right ? "right" : "";
+      if (v) el.setAttribute("data-more", v); else el.removeAttribute("data-more");
+    };
+    mark();
+    el.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(mark) : null;
+    ro?.observe(el);
+    return () => { el.removeEventListener("scroll", mark); window.removeEventListener("resize", mark); ro?.disconnect(); };
+  }, []);
+
   // Keep the active tab centered in both scrollable nav strips — the strip
   // follows the finger instead of leaving the selection off-screen.
   useEffect(() => {
@@ -468,7 +489,7 @@ export default function Dashboard() {
         {isLoading && <p role="status" className="px-4 py-2 text-sm text-muted-foreground" data-testid="snapshot-loading-status">
           Loading market snapshot. Settings and navigation remain available.
         </p>}
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:px-4 md:px-8 xl:px-10">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-3 sm:px-4 md:px-8 xl:px-10 3xl:max-w-[1920px] 4xl:max-w-[2480px]">
           {/* Left: Logo + name + BATCAVE tag */}
           {/* On a phone the session pill takes the line under the name (owner, 2026-12-12: every board draws the
               pill); the TERMINAL line returns from 640 px. Under 375 px the mark gives way so the controls keep 44 px. */}
@@ -548,7 +569,7 @@ export default function Dashboard() {
               href="#/method"
               title="Method & disclosures"
               aria-label="Method and disclosures"
-              className="hidden sm:flex shrink-0 items-center justify-center rounded-md border border-border/60 h-11 w-11 sm:w-auto sm:min-w-[2rem] sm:px-2 lg:h-auto lg:min-h-[1.75rem] lg:p-1.5 font-mono text-[11px] text-muted-foreground transition hover:border-border"
+              className="hidden sm:flex shrink-0 items-center justify-center rounded-md border border-border/60 h-11 w-11 sm:w-auto sm:min-w-[2.75rem] sm:px-2 lg:h-auto lg:min-w-[2rem] lg:min-h-[1.75rem] lg:p-1.5 font-mono text-[11px] text-muted-foreground transition hover:border-border"
               data-testid="link-method"
             >
               ?
@@ -629,14 +650,14 @@ export default function Dashboard() {
       <MacroTicker />
       </ShellFold>
 
-      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} data-wide={activeTab === "workspace" ? "1" : undefined} className="mx-auto max-w-[1440px] data-[wide=1]:max-w-none space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
+      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} data-wide={activeTab === "workspace" ? "1" : undefined} className="mx-auto max-w-[1440px] 3xl:max-w-[1920px] 4xl:max-w-[2480px] data-[wide=1]:max-w-none space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="w-full">
           {/* Desktop tab bar — single inline row. Hidden on mobile (replaced by bottom-nav). */}
           {/* Thirteen tabs in one row from 1024 px, each with its own padding and a gap (review of #368: at 1024 px
               "Heatseeker" and "Trade Desk" touched); the strip scrolls sideways (active tab kept in view, see the
               effect above) rather than crush the labels, wrap or overflow the page. */}
-          <div className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">
+          <div ref={stripRef} className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">
             <TabsList
               className="flex h-10 w-max min-w-full flex-nowrap items-center justify-center gap-1.5 bg-[hsl(var(--muted)/var(--bc-a-chrome))] p-1 transition-colors duration-200 xl:h-12 xl:gap-1.5 xl:p-1.5 [&>[data-state=active]]:bg-primary/15 [&>[data-state=active]]:text-primary [&>[data-state=active]]:shadow-none"
               data-testid="tabs-dashboard"
@@ -852,12 +873,12 @@ export default function Dashboard() {
             <AiContextProvider tab="Regime" expected={REGIME_AI_EXPECTED}>
             <div data-card="regime-headline"><Suspense fallback={null}><TabHeadline tab="regime" /></Suspense></div>
             {/* Customizable widget stack: the regime read first, then canary, thermal, order flow (a saved order still wins) */}
-            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />
+            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} wide={REGIME_WIDE} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />
             </AiContextProvider>
           </TabsContent>
 
           {/* ── Cosmos tab (lazy) — astrology intel brief + live sky engine ── */}
-          <TabsContent value="cosmos" className="space-y-6">
+          <TabsContent value="cosmos" className={READING_TAB}>
             <Suspense fallback={null}><TabHeadline tab="cosmos" /></Suspense>
             <ErrorBoundary label="Cosmos Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
@@ -867,7 +888,7 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── News tab ── */}
-          <TabsContent value="news" className="space-y-6">
+          <TabsContent value="news" className={READING_TAB}>
             <Suspense fallback={null}><TabHeadline tab="news" /></Suspense>
             <ErrorBoundary label="News Panel">
               <NewsPanel />
@@ -875,7 +896,7 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── Take Five tab ── */}
-          <TabsContent value="takefive" className="space-y-6">
+          <TabsContent value="takefive" className={READING_TAB}>
             <Suspense fallback={null}><TabHeadline tab="takefive" /></Suspense>
             <ErrorBoundary label="Take Five">
               <TakeFive mode="embedded" />
@@ -883,7 +904,7 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── Edge Lab tab ── */}
-          <TabsContent value="edgelab" className="space-y-6">
+          <TabsContent value="edgelab" className={READING_TAB}>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="price and option-chain data" />
             <ErrorBoundary label="Edge Lab">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading edge lab…</p><PanelSkeleton variant="card" /></div>}>
@@ -893,7 +914,7 @@ export default function Dashboard() {
           </TabsContent>
 
           {/* ── Crypto tab (lazy) ── */}
-          <TabsContent value="crypto" className="space-y-6">
+          <TabsContent value="crypto" className={READING_TAB}>
             <ErrorBoundary label="Crypto">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading digital assets…</p><PanelSkeleton variant="list" /></div>}>
                 <CryptoPanel />
@@ -935,7 +956,7 @@ export default function Dashboard() {
               {/* Flow Tide (HMDI-2): net call and net put premium across the index and mega-cap set, through the session. */}
               <FlowTidePanel ticker={null} instanceId="signals-tide" aiTab="Signals" />
               {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
-              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} onEditingChange={setWsArranging} />
+              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} wide={SIGNALS_WIDE} onEditingChange={setWsArranging} />
             </QuickDetails>
 
             {/* Answer first: everything below opens on tap on phones (QuickDetails). */}
@@ -1321,6 +1342,15 @@ export default function Dashboard() {
     </div>
   );
 }
+
+// The reading tabs (Cosmos, News, Take Five, Edge Lab, Crypto) on a wide screen (HMDI-5): the page grows from 1920 px
+// for the Customize tabs, and these keep a reading width, centred under the full-width header and tab row.
+const READING_TAB = "space-y-6 3xl:mx-auto 3xl:max-w-[1360px]";
+
+// The wide tier (from 1920 px, WidgetStack `wide`): the strike map beside the signed tick volume on Regime; the largest
+// trades beside the tracked signals on Signals. Twelve columns to a row.
+const REGIME_WIDE = { "thermal-heatmap": 7, "order-flow": 5 } as const;
+const SIGNALS_WIDE = { "whale-flow": 6, "tracked-signals": 6 } as const;
 
 const KEY_STAT_TOOLTIPS: Record<string, string> = {
   "Net GEX": "Net Gamma Exposure: total dealer gamma in dollars per 1% move, under the usual convention that customers sell calls and buy puts (dealers long calls, short puts). Positive = dealers long gamma (stabilizing); negative = short gamma (amplifying moves). Uses the prior session's open interest.",

@@ -1235,10 +1235,12 @@ function HeatSection({ group, ids, children }: { group: HeatSectionKey; ids: rea
   const { id, label } = heatSection(group, ids);
   const reach = h.editing || ids.some((x) => !h.drawn.has(x));
   if (!ids.some(h.shows)) return <div className={reach ? "space-y-6" : undefined} hidden={!reach}>{children}</div>;
-  return <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach}>{children}</QuickDetailsFrame>;
+  return <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach} bodyClassName="bc-wide-grid">{children}</QuickDetailsFrame>;
 }
 
 const DEFAULTS: string[] = [...HEAT_CARDS];
+// From 1920 px the two cards of a section sit side by side (WidgetStack `wide`, twelve columns; index.css "bc-wide-grid").
+const WIDE = { "depth-skew-flow": 6, "odte-tracker": 6, "heat-profile": 6, "heat-sticky": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = (Object.keys(HEAT_SECTIONS) as HeatSectionKey[]).map((group): StackFrameView => ({
   id: HEAT_SECTIONS[group].id, ids: HEAT_SECTIONS[group].cards,
   render: ({ rows }) => <HeatSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</HeatSection>,
@@ -1259,7 +1261,7 @@ function HeatseekerTab({ onCustomizingChange }: { onCustomizingChange?: (on: boo
   return (
     <HeatDataProvider drawn={drawn} whole editing={editing}>
       <StackNoticeLine tab="heatseeker" notice={notice} />
-      <WidgetStack tab="heatseeker" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-5" head={<HeatHead inStack />} onEditingChange={onEditing} />
+      <WidgetStack tab="heatseeker" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-5" head={<HeatHead inStack />} onEditingChange={onEditing} />
     </HeatDataProvider>
   );
 }

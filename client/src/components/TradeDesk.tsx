@@ -120,9 +120,9 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
   }
   return (
     <DeskSectionCtx.Provider value={state}>
-      <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach}>
+      <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach} bodyClassName={group === "charts" ? "" : "bc-wide-grid"}>
         {group === "charts" ? (
-          <div className="space-y-4">
+          <div className="space-y-4 bc-wide-grid">
             {s.open && feed && <DeskFeedHead />}
             {children}
           </div>
@@ -133,6 +133,10 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
 }
 
 const DEFAULTS: string[] = [...DESK_CARDS];
+// From 1920 px the cards of a section sit two across (WidgetStack `wide`, twelve columns; index.css "bc-wide-grid"):
+// order flow beside the VIX chart, the level record beside the setup log, the option map beside the chart levels, and
+// the four research cards two by two. The playbook, the intraday charts, the gamma map and the rule book keep a row.
+const WIDE = { "order-flow": 6, "desk-vix": 6, "desk-level-record": 6, "desk-setups": 6, "desk-odte-map": 6, "desk-chart-levels": 6, "desk-events": 6, "desk-regime-ahead": 6, "desk-edge": 6, "desk-sizer": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = DESK_SECTION_KEYS.map((group): StackFrameView => ({
   id: DESK_SECTIONS[group].id, ids: DESK_SECTIONS[group].cards,
   render: ({ rows }) => <DeskSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</DeskSection>,
@@ -160,7 +164,7 @@ export default function TradeDesk({ onCustomizingChange }: {
           four named sections that start closed and remember the reader's choice. Every section's cards are cards of
           the tab's Customize stack (HMDI-3 part 5). */}
       <DeskTabProvider whole order={layout.order} drawn={drawn} editing={editing}>
-        <WidgetStack tab="tradedesk" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-4"
+        <WidgetStack tab="tradedesk" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-4"
           lead={<AiContextButton testId="ai-context-copy-tradedesk" className="!min-h-[44px] lg:!min-h-[36px]" />}
           head={<DeskHead />} local={DESK_LOCAL} onEditingChange={onEditing} />
       </DeskTabProvider>

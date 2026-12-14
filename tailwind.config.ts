@@ -11,6 +11,9 @@ export default {
       lg: "1024px",
       xl: "1280px",
       "2xl": "1536px",
+      // The wide tier (HMDI-5, docs/HMDI_FRAMEWORK.md section 5.1): a desktop monitor and an ultrawide.
+      "3xl": "1920px",
+      "4xl": "2560px",
     },
     extend: {
       borderRadius: {

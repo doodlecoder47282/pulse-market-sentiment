@@ -455,11 +455,11 @@ function RailRow({
         highlight ? "bg-yellow-400/10" : ""
       }`}
     >
-      <span className="uppercase tracking-wider text-muted-foreground">
+      <span className="uppercase tracking-wider text-muted-foreground xl:min-w-[5.5rem]">
         <DefineLevel label={label} value={value} sub={sub} color={color} />
         {backtestKind && backtestHorizon && <BacktestBadge horizon={backtestHorizon} kind={backtestKind} />}
       </span>
-      <div className="text-right">
+      <div className="text-right xl:min-w-0 xl:[overflow-wrap:anywhere]">
         <span className="font-semibold" style={{ color }}>{value}</span>
         {sub && <span className="ml-1 text-[11px] text-muted-foreground">({sub})</span>}
       </div>
@@ -1218,11 +1218,11 @@ function EventBand({ horizon }: { horizon: ModelHorizon }) {
 
   return (
     <div className="mb-2 rounded border border-border/40 bg-black/30">
-      <div className="flex items-center justify-between border-b border-border/30 px-2 py-1">
-        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-border/30 px-2 py-1">
+        <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
           <span className="inline-block h-1 w-1 rounded-full bg-amber-400" />
           <span>Catalysts · Week</span>
-          {data && <span className="text-muted-foreground">{data.weekLabel}</span>}
+          {data && <span className="whitespace-nowrap text-muted-foreground">{data.weekLabel}</span>}
         </div>
         <div className="font-mono text-[11px] text-muted-foreground">
           {isLoading ? "loading…" : isError ? "feed error" : data ? data.source : ""}
@@ -1362,7 +1362,7 @@ function LevelsStrip({ horizon, extra = [] }: { horizon: ModelHorizon; extra?: A
       {/* What each line means, for the lines this chart actually draws (owner: "TURN PT?"). */}
       {/* Starts closed (seen live 2026-12-01: 268 of the model view's 1,534 words). */}
       <details className="rounded border border-border/30 bg-muted/10 px-2 py-1.5" data-testid="models-level-legend">
-        <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono">What the lines mean</summary>
+        <summary className="cursor-pointer text-[11px] uppercase tracking-widest text-muted-foreground font-mono max-lg:-my-[14px] max-lg:py-[14px]">What the lines mean</summary>
         <dl className="mt-1.5 grid gap-x-4 gap-y-1 text-[12px] sm:grid-cols-2">
           {rows.slice().sort((a, b) => b.price - a.price).map((r) => (
             <div key={`${r.kind}-${r.price}`} className="flex gap-1.5 leading-snug">
@@ -2448,6 +2448,9 @@ function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }
     </div>
   );
 }
+// From 1920 px (WidgetStack `wide`, twelve columns): the pre-market map beside the game plan, the plan scorecard beside
+// the engine read, the model record beside the longer views. A card with no neighbour drawn takes its whole row.
+const WIDE = { "models-opening": 6, "models-game-plan": 6, "models-scorecard": 6, "models-engine": 6, "models-record": 6, "models-longer": 6 } as const;
 const FRAMES: StackFrameView[] = [
   { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days")], render: ({ rows }) => <WeekFrame rows={rows} /> },
 ];
@@ -2489,7 +2492,7 @@ export default function ModelsPanel({ onCustomizingChange }: { /** The page turn
     <AiContextProvider tab="Models" expected={expected}>
       <ModelsDataProvider drawn={drawn} onTab>
         <div data-testid="models-panel">
-          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} onEditingChange={onCustomizingChange} />
+          <WidgetStack tab="models" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-3" lead={<WeekImageButton />} head={<ModelsHead />} onEditingChange={onCustomizingChange} />
         </div>
       </ModelsDataProvider>
     </AiContextProvider>

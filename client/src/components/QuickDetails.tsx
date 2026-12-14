@@ -102,8 +102,8 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
  * cards decide what to draw while it is closed (the Heatseeker stack keeps each card's Customize marker there, and
  * mounts no panel). `bodyShown` shows the body while the section is closed (Customize, for those markers).
  */
-export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, className = "", children }: {
-  id: string; label: string; open: boolean; toggle: () => void; bodyShown?: boolean; className?: string; children: ReactNode;
+export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, className = "", bodyClassName = "", children }: {
+  id: string; label: string; open: boolean; toggle: () => void; bodyShown?: boolean; className?: string; /** Added to the body's classes (the wide tier's rows, index.css "bc-wide-grid"). */ bodyClassName?: string; children: ReactNode;
 }) {
   return (
     <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className={`bc-section space-y-6 ${className}`.trim()}>
@@ -121,7 +121,7 @@ export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, c
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      <div id={`quick-details-body-${id}`} className="space-y-6" hidden={!bodyShown}>{children}</div>
+      <div id={`quick-details-body-${id}`} className={`space-y-6 ${bodyClassName}`.trim()} hidden={!bodyShown}>{children}</div>
     </div>
   );
 }

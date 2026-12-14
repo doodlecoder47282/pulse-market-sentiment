@@ -34,7 +34,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
   const root = tree((r) => {
     const f = path.join(r, "client/src/pages/dashboard.tsx");
     const s = readFileSync(f, "utf8");
-    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
+    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} wide={REGIME_WIDE} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
     assert.ok(s.includes(anchor), "the Regime section's widget stack is where the test puts the chart");
     writeFileSync(f, s.replace(anchor, `${anchor}\n            <GexChart />`));
   });
@@ -48,7 +48,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
 
 // The reviewer's adversarial dashboards (2026-12-08): each places a Signals root (GexChart, TodayCard) where the
 // section reading cannot tell which single tab shows it, so a diff to that root must plan the full sweep.
-const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
+const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} wide={REGIME_WIDE} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
 const SHELL = "          {/* ── Outlook tab (lazy)"; // between the tab sections: the shell
 const inRegime = (snip: string) => (s: string) => s.replace(REGIME, `${REGIME}\n${snip}`);
 const atShell = (snip: string) => (s: string) => s.replace(SHELL, `${snip}\n${SHELL}`);

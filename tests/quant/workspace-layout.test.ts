@@ -416,8 +416,9 @@ test("the client's TabKey, the desktop strip and the phone strip carry the same 
   assert.deepEqual(strip, [...TAB_KEYS]);
   const phone = d.slice(d.indexOf("const MOBILE_TABS"), d.indexOf("const MOBILE_TAB_KEYS"));
   assert.deepEqual([...phone.matchAll(/\{ key: "(\w+)"/g)].map((m) => m[1]), [...TAB_KEYS]);
-  // The 1440 px cap is lifted on the Workspace only.
-  assert.match(d, /data-wide=\{activeTab === "workspace" \? "1" : undefined\} className="mx-auto max-w-\[1440px\] data-\[wide=1\]:max-w-none /);
+  // The 1440 px cap is lifted whole on the Workspace only; from 1920 px every tab's page takes up to 1920 px, and from
+  // 2560 px up to 2480 px (HMDI-5, the wide tier).
+  assert.match(d, /data-wide=\{activeTab === "workspace" \? "1" : undefined\} className="mx-auto max-w-\[1440px\] 3xl:max-w-\[1920px\] 4xl:max-w-\[2480px\] data-\[wide=1\]:max-w-none /);
   // Phone arranging turns the tab swipe off on the page's main column.
   assert.match(d, /data-no-swipe=\{wsArranging \? "" : undefined\}/);
 });

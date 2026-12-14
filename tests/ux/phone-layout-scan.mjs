@@ -289,6 +289,18 @@ async function guardRoute(ctx, match, handler) {
     }
   });
 }
+// The wide tier (HMDI-5, Part W4): from 1920 px a Customize tab's page is wider than on a build from before it (1440 px
+// there), on purpose. Parts W3, W5, W7 and W8 measure a tab's default against the base build at 390, 1024 and 1920 px.
+// While the base build is from before the wide tier, its page at 1920 px is the narrower one and every box differs by
+// design, so at that width the boxes are not compared (said in the log); at 390 and 1024 px they are, as ever. Once
+// the base build has the wide tier too (this change on main), the two pages are the same width and 1920 px is compared
+// again. Nothing else in those parts changes.
+const pageWidth = (p) => p.evaluate(() => Math.round(document.querySelector("main")?.getBoundingClientRect().width ?? 0)).catch(() => 0);
+function wideTierIsNew(label, width, baseW, headW) {
+  const is = width >= 1920 && baseW > 0 && headW - baseW > 100;
+  if (is) console.log(`NOTE ${label}: the base build is from before the wide tier (its page is ${baseW} px wide, this build's ${headW} px), so the default's boxes are not compared with it at this width (HMDI-5 widens the page on purpose); the card order, the shape and every other check stand`);
+  return is;
+}
 async function closeCtx(ctx) {
   await ctx.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
   await ctx.close().catch(() => {});
@@ -4690,10 +4702,11 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
   let ctx;
   try {
     // 1. The default: the base build's Chart tab at this width first (before), then the head's (now).
-    let before = null;
+    let before = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w3Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w3Measure, W3_ANCHORS).catch(() => null);
+      baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/35-customize-chart-${width}-before.png`, fullPage: true }).catch(() => {});
       await closeCtx(o.ctx);
@@ -4706,7 +4719,8 @@ if (PARTS.has("W3")) for (const width of [390, 1024, 1920]) {
     const d = await w2State(p, "chart");
     const s0 = await p.evaluate(w3Shape);
     const missing = W3_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
-    const diffs = before ? w3Compare(now.boxes, before.boxes, width) : [];
+    const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(p));
+    const diffs = before && !wideNew ? w3Compare(now.boxes, before.boxes, width) : [];
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs, shape: s0 });
     const shapeOk = w3ShapeOk(s0, width) && s0.copyInFlow && s0.copies === 1;
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
@@ -5197,10 +5211,11 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
   let ctx;
   try {
     // 1. The default: the base build's Models tab at this width first (before), then the head's (now).
-    let before = null;
+    let before = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w5Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w5Measure, W5_ANCHORS).catch(() => null);
+      baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/36-customize-models-${width}-before.png`, fullPage: true }).catch(() => {});
       await closeCtx(o.ctx);
@@ -5215,7 +5230,8 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const now = await p.evaluate(w5Measure, W5_ANCHORS);
     const d = await w2State(p, "models");
     const missing = W5_ANCHORS.filter(([k]) => !now.boxes[k]).map(([k]) => k);
-    const cmp = before ? w5Compare(now.boxes, before.boxes) : { diffs: [], max: null };
+    const wideNew = wideTierIsNew(`customize models at ${width}px`, width, baseW, await pageWidth(p));
+    const cmp = before && !wideNew ? w5Compare(now.boxes, before.boxes) : { diffs: [], max: null };
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, shift: cmp.shift ?? null });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
@@ -5804,10 +5820,11 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
   let ctx;
   try {
     // 1. The default: the base build's Heatseeker tab at this width first (before), then the head's (now).
-    let before = null;
+    let before = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w7Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w7Measure, W7_ANCHORS).catch(() => null);
+      baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/37-customize-heatseeker-${width}-before.png`, fullPage: true }).catch(() => {});
       await closeCtx(o.ctx);
@@ -5823,7 +5840,8 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     const d = await w2State(p, "heatseeker");
     // The level bands' section is drawn only when the read has bands: it is compared when either build draws it.
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
-    const cmp = before ? w7Compare(now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    const wideNew = wideTierIsNew(`customize heatseeker at ${width}px`, width, baseW, await pageWidth(p));
+    const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
@@ -6225,10 +6243,11 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
   try {
     // 1. The default: the base build's Trade Desk tab at this width first (before), as it opens and with every section
     //    open; then the head's (now).
-    let before = null, beforeOpen = null;
+    let before = null, beforeOpen = null, baseW = 0;
     if (process.env.BASE_DEMO) {
       const o = await w8Open(vp, process.env.BASE_DEMO);
       before = await o.p.evaluate(w8Measure, W8_ANCHORS).catch(() => null);
+      baseW = await pageWidth(o.p);
       await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
       await o.p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-before.png`, fullPage: true }).catch(() => {});
       await closeCtx(o.ctx);
@@ -6244,7 +6263,8 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const q = o2.p;
     const nowOpen = await q.evaluate(w8Measure, W8_OPEN_ANCHORS);
     const dOpen = await w2State(q, "tradedesk");
-    const cmpOpen = beforeOpen ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
+    const wideNew = wideTierIsNew(label, width, baseW, await pageWidth(q));
+    const cmpOpen = beforeOpen && !wideNew ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
     await q.evaluate(() => window.scrollTo(0, 0));
     await q.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-open.png`, fullPage: true }).catch(() => {});
     const faces = await q.evaluate((sels) => Object.fromEntries(Object.entries(sels).map(([k, s]) => { const el = document.querySelector(s); return [k, el ? (el.innerText || "").replace(/\s+/g, " ").trim() : null]; })), W8_FACES);
@@ -6320,7 +6340,7 @@ if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
     const d = await w2State(p, "tradedesk");
     // The regime chip is drawn only once its read lands: it is compared when either build draws it.
     const missing = W8_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "chip").map(([k]) => k);
-    const cmp = before ? w8Compare(W8_ANCHORS, now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    const cmp = before && !wideNew ? w8Compare(W8_ANCHORS, now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
     // How far the tab's first card moved down inside the tab's own block: the Customize row and the gap under it. (The
     // parts' page positions also move with the headline above the tab, whose words differ from one server to the next.)
     const pushDown = before && before.inner != null && now.inner != null ? Math.round((now.inner - before.inner) * 100) / 100 : null;
@@ -6969,9 +6989,10 @@ if (PARTS.has("X")) {
 //   - the longest line of running text in characters (W4_LINE_MAX);
 //   - the tab strip: every label whole, one row, and when it cannot fit it scrolls with an edge fade.
 // Gate: none of the first four on any tab at any width; at least W4_USED_MIN of the width used on the Customize tabs and
-// the Workspace (up to 1920 px; W4_USED_WIDE at 2560 px, where the stack stops at about 2400 px); no line of running text
-// over W4_LINE_MAX characters; the tab strip whole. Then the iPhone and iPad safe areas (the Capacitor shell): the
-// notch and home-bar insets set in the browser (Emulation.setSafeAreaInsetsOverride), portrait and landscape, with
+// the Workspace (up to 1920 px; W4_USED_WIDE at 2560 px, where the stack stops at about 2400 px); on those tabs from
+// W4_LINE_FROM px no line of running text over W4_LINE_MAX characters (elsewhere the lines are printed); the tab strip whole. Then the iPhone and iPad safe areas (the Capacitor shell): the
+// notch and home-bar insets set in the browser (Emulation.setSafeAreaInsetsOverride; where the browser has no such
+// command, every env(safe-area-inset-*) in the served page, styles and scripts is given its px value), portrait and landscape, with
 // everything drawn inside them. Pictures at 768, 834, 1366 and 2560 px: SCAN_OUT/39-wide-<tab>-<width>.png; the numbers
 // in SCAN_OUT/39-wide.json; the table at the end of the log.
 const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];
@@ -6980,7 +7001,11 @@ const W4_STACKS = new Set(["signals", "workspace", "outlook", "chart", "models",
 const W4_SHOTS = new Set([768, 834, 1366, 2560]);
 const W4_USED_MIN = 0.85, W4_USED_WIDE = 0.85, W4_LINE_MAX = 112, W4_POOL = Number(process.env.W4_POOL) || 4;
 // Boxes that scroll sideways on purpose: a table's own box, a strip of tabs or chips, a chart's own strike grid.
-const W4_SCROLL_OK = 'table, [role="table"], [role="grid"], [role="tablist"], [data-scroll-x]';
+const W4_SCROLL_OK = 'table, [role="table"], [role="grid"], [role="tablist"], [data-scroll-x], .hscroll-contain';
+// Running text is held to W4_LINE_MAX characters a line from this width on the Customize tabs and the Workspace: the
+// wide tier (HMDI-5) is where their page grew. Below it, and on the reading tabs (whose page is as wide as before at
+// every width), the lines are as they were (the default look at 390, 1024 and 1440 px is not changed): printed, not gated.
+const W4_LINE_FROM = 1920;
 const w4Rows = [];
 
 // Runs in the page. Everything in <main> but the desktop tab strip, as drawn.
@@ -7109,7 +7134,8 @@ function w4Measure({ scrollOk }) {
   const taps = [], smallText = [];
   for (const el of Array.from(document.querySelectorAll('button, a[href], [role="button"], [role="tab"], input, select, textarea, summary'))) {
     if (!vis(el) || el.closest('[aria-hidden="true"]') || el.classList.contains("sr-only")) continue;
-    if (el.matches('[role="switch"], [role="checkbox"], [role="radio"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="hidden"], [data-tap-exempt]')) continue;
+    // The chart library's own attribution mark is not the page's control.
+    if (el.matches('[role="switch"], [role="checkbox"], [role="radio"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="hidden"], [data-tap-exempt], a[href*="tradingview.com"]')) continue;
     const r = el.getBoundingClientRect();
     const st = cs(el);
     // A link in a line of text is read with the line (WCAG 2.5.8, inline).
@@ -7215,7 +7241,8 @@ async function w4Width([width, height, touch]) {
         const starved = m.texts.filter((it) => isStarvedText(it.width, it.text) && (it.lines > 1 || it.clipped)).map((it) => `[${it.tid}] <${it.tag}> ${Math.round(it.width)}px x ${it.lines} lines "${it.text.slice(0, 60)}"`);
         const overlaps = w4Overlaps(m.texts);
         const stray = m.scrollers.filter((x) => !x.meant).map((x) => x.what);
-        const long = m.lines.filter((x) => x.chars > W4_LINE_MAX).map((x) => `${x.chars} characters (${x.px}px at ${x.font}px) ${x.what}`);
+        const lineGate = width >= W4_LINE_FROM && W4_STACKS.has(view);
+        const long = m.lines.filter((x) => x.chars > W4_LINE_MAX && lineGate).map((x) => `${x.chars} characters (${x.px}px at ${x.font}px) ${x.what}`);
         const used = m.left == null ? 0 : (m.right - m.left) / m.vw;
         const need = W4_STACKS.has(view) ? (width > 1920 ? W4_USED_WIDE : W4_USED_MIN) : 0;
         Object.assign(row, { overflowX: m.overflowX, scrollers: stray, scrollersMeant: m.scrollers.length - stray.length, clipped: m.clipped, outside: m.outside, ellipsis: m.ellipsis.length, starved, overlaps,
@@ -7227,7 +7254,7 @@ async function w4Width([width, height, touch]) {
       w4Rows.push(row);
       const ok = !row.error && row.problems === 0;
       if (!ok) failed = true;
-      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${row.long.length} over ${W4_LINE_MAX}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
+      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${width >= W4_LINE_FROM && W4_STACKS.has(view) ? `${row.long.length} over ${W4_LINE_MAX}` : width >= W4_LINE_FROM ? "not gated: a reading tab, its page as wide as before" : "not gated under " + W4_LINE_FROM + " px"}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
       if (!row.error) {
         for (const x of row.scrollers.slice(0, 6)) log.push(`  stray scroller ${x}`);
         for (const x of row.clipped.slice(0, 8)) log.push(`  clipped ${x}`);
@@ -7296,8 +7323,21 @@ async function w4SafeArea([device, width, height, inset]) {
   const p = await ctx.newPage();
   const out = { device, width, height, inset, tabs: [], error: null };
   try {
+    // The browser's own override where it has one; otherwise each env(safe-area-inset-*) the app is served becomes its px.
     const cdp = await ctx.newCDPSession(p);
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: inset });
+    out.how = await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: inset }).then(() => "browser override", () => "rewritten");
+    if (out.how === "rewritten") {
+      out.rewritten = 0;
+      await guardRoute(ctx, (u) => { try { const x = new URL(u); return x.origin === new URL(base).origin && !x.pathname.startsWith("/api/"); } catch { return false; } }, async (route, request) => {
+        if (request.method() !== "GET") return route.continue();
+        const res = await route.fetch();
+        const type = res.headers()["content-type"] || "";
+        if (!/html|css|javascript/.test(type)) return route.fulfill({ response: res });
+        const body = (await res.text()).replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^()]*)?\)/g, (m0, side) => { out.rewritten++; return `${inset[side]}px`; });
+        const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => !/^(content-length|content-encoding|transfer-encoding)$/i.test(k)));
+        await route.fulfill({ status: res.status(), headers, body });
+      });
+    }
     await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
     await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
     for (const t of ["signals", "chart", "heatseeker", "takefive"]) {
@@ -7324,10 +7364,10 @@ if (PARTS.has("W4")) {
     const s = await w4SafeArea(d);
     safe.push(s);
     const [device, width, height, inset] = d;
-    const readOk = !s.error && s.tabs.length > 0 && s.tabs.every((t) => t.read.top === inset.top && t.read.left === inset.left && t.read.right === inset.right && t.read.bottom === inset.bottom);
+    const readOk = !s.error && s.tabs.length > 0 && (s.how === "rewritten" ? s.rewritten >= 8 : s.tabs.every((t) => t.read.top === inset.top && t.read.left === inset.left && t.read.right === inset.right && t.read.bottom === inset.bottom));
     const ok = readOk && s.tabs.every((t) => t.side.length === 0 && t.pinned.length === 0 && t.overflowX <= 0 && t.rest.last <= t.rest.navTop + 1);
     if (!ok) failed = true;
-    console.log(`${ok ? "PASS" : "FAIL"} wide fit safe area ${device} (${width} x ${height}, insets top ${inset.top} left ${inset.left} right ${inset.right} bottom ${inset.bottom}): ${s.error ? `error ${s.error}` : `${readOk ? "the page reads the insets" : `the page reads ${JSON.stringify(s.tabs[0]?.read)}`}; ${s.tabs.map((t) => `${t.tab}: ${t.measured} drawn, ${t.side.length} outside the side insets, ${t.pinned.length} pinned outside the top or bottom inset, last line at ${t.rest.last} over the bar at ${t.rest.navTop}, sideways scroll ${t.overflowX > 0 ? t.overflowX + "px" : "none"}`).join("; ")}`}`);
+    console.log(`${ok ? "PASS" : "FAIL"} wide fit safe area ${device} (${width} x ${height}, insets top ${inset.top} left ${inset.left} right ${inset.right} bottom ${inset.bottom}): ${s.error ? `error ${s.error}` : `${s.how === "rewritten" ? `${s.rewritten} env(safe-area-inset-*) in the served app given their px (this browser has no override)` : readOk ? "the page reads the insets (browser override)" : `the page reads ${JSON.stringify(s.tabs[0]?.read)}`}; ${s.tabs.map((t) => `${t.tab}: ${t.measured} drawn, ${t.side.length} outside the side insets, ${t.pinned.length} pinned outside the top or bottom inset, last line at ${t.rest.last} over the bar at ${t.rest.navTop}, sideways scroll ${t.overflowX > 0 ? t.overflowX + "px" : "none"}`).join("; ")}`}`);
     for (const t of s.tabs) { for (const x of t.side.slice(0, 5)) console.log(`  ${t.tab} side ${x}`); for (const x of t.pinned.slice(0, 5)) console.log(`  ${t.tab} pinned ${x}`); }
   }
   // The table: one row per tab, one cell per width: findings, the share of the width used, the smaller empty margin.

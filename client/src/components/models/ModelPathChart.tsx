@@ -809,7 +809,7 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
           {ends.map((e) => (
             <div key={`lg-${e.path.kind}`} className="flex gap-2">
               <Swatch kind={e.path.kind} />
-              <span><span className="text-foreground">{e.legend}</span> <span className="text-muted-foreground">({PATH_STYLE_WORDS[e.path.kind]}{fractal ? ", faded with arrowheads" : ""})</span></span>
+              <span className="3xl:max-w-[82ch]"><span className="text-foreground">{e.legend}</span> <span className="text-muted-foreground">({PATH_STYLE_WORDS[e.path.kind]}{fractal ? ", faded with arrowheads" : ""})</span></span>
             </div>
           ))}
           {fractal ? (

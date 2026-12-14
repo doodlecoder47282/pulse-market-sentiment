@@ -124,7 +124,19 @@ computation where it is.
 | Wide | 1920 px and up | 24 | Drag and resize |
 
 - **Page width.** The Workspace tab lifts the page's `max-w-[1440px]` cap (`dashboard.tsx`) and uses the full
-  width. The fixed tabs get their wide layout in HMDI-5.
+  width. The fixed tabs keep 1440 px up to 1919 px; from 1920 px the page takes up to 1920 px (1840 px of content),
+  and from 2560 px up to 2480 px (2400 px of content). Tailwind names the two steps `3xl` and `4xl`.
+- **The wide tier on the fixed tabs (HMDI-5).** From 1920 px a Customize stack lays its cards on rows of twelve
+  columns (`WidgetStack` `wide`; `index.css`, "The wide tier"). A card takes the whole row unless the tab gives it a
+  share, so cards sit two or three across in the stack's one order. A card left alone on its row fills it. A share is
+  at least six of twelve at 1920 px for a card laid out by the window's width, so no card is squeezed under about
+  700 px. While customizing the stack is one column. Running text keeps about 100 characters a line.
+  Take Five, News, Edge Lab, Crypto and Cosmos keep the reading width they had (1360 px), centred.
+- **Tablet (600 to 1023 px).** Side columns stack: the Chart rail becomes a row of chips above the chart, the Models
+  week column goes under the model, Heatseeker's sections are one card to a row. Pairs that fit share a row from
+  768 px (Outlook's levels and expiries).
+- **The tab row.** One row at every width. When it cannot fit (1024 px, an iPad in landscape) it scrolls, and each end
+  with more tabs past it fades out. The phone bar has its own edge fades.
 - **Shared panels, separate positions.** The set of panels on a board is shared by every class. Only positions
   and sizes differ per class.
 - **Missing classes.** A class with no saved arrangement is built from the next larger saved class by
@@ -226,7 +238,7 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
 
 ## 10. Fit on every screen
 
-- **Widths.** Every panel and every fixed tab is scanned at 390, 768, 1024, 1232, 1440, 1920 and 2560 px.
+- **Widths.** Every fixed tab is scanned at 390, 768, 834, 1024, 1180, 1280, 1366, 1440, 1920 and 2560 px (Part `W4`).
 - **Pass rules at each width:**
   - no horizontal page scroll;
   - no clipped text outside a scrolling table;
@@ -239,7 +251,16 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
   - `W`: Workspace and presets.
   - `W2`: Customize on fixed tabs.
   - `W3`: Customize on the Chart tab (HMDI-3 part 2), measured against the base build at 390, 1024 and 1920 px.
-  - `W4`: the wide widths.
+  - `W4`: every tab on every screen (HMDI-5), as served, at the ten widths above. Gated on every tab and width: no
+    sideways scroll of the page or of a box that is not a table's, a strike grid's or a strip's own; nothing clipped
+    or drawn outside its card; no starved text and no text over text; controls at least 44 px under 1024 px; the tab
+    row whole. On the Customize tabs and the Workspace: at least 85% of the width used, and from 1920 px no line of
+    running text over about 110 characters. Printed, not gated: line lengths under 1920 px and on the reading tabs
+    (they are as before), and controls with text under 13 px. Then the iPhone and iPad safe areas, portrait and
+    landscape. Pictures at 768, 834, 1366 and 2560 px (`demo/39-wide-<tab>-<width>.png`), numbers in
+    `demo/39-wide.json`.
+    - Parts `W3`, `W5`, `W7` and `W8` do not compare boxes at 1920 px with a base build from before the wide tier
+      (its page is 1440 px wide there); they compare again once the base build has it.
   - `W5`: Customize on the Models tab (HMDI-3 part 3), measured against the base build at 390, 1024 and 1920 px with
     under 0.5 px of difference allowed for each section, and for the whole span from the first section to the last.
   - `W6`: the Models week board (the week cards beside and under the model on the Week view) and its share image, at
@@ -260,7 +281,8 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
       (`.github/ci/tab-plan.mjs`, `glassBaseWanted`). On such a branch the printed count should be 0; read it.
 - **Nav.** The new tab is added to `TabKey` in `TickerContext.tsx` (and the duplicate "cosmos" there is removed),
   and to `TABS` and `TAB_ROOTS`.
-- **CI time.** Pull requests scan 390, 1024 and 1920 px. The full seven widths run on main and on HMDI-5.
+- **CI time.** The other parts scan 390, 1024 and 1920 px. Part `W4` runs the ten widths on every push, four at a
+  time, in its own shard (`phone-wide`, about five minutes).
 
 ## 11. How the work runs
 

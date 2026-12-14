@@ -265,7 +265,9 @@ test("Outlook: its cards are registered once, mounted in the tab's stack in the 
   for (const id of ["outlook-header", "outlook-chart", "outlook-nearest", "outlook-levels", "outlook-expiries", "outlook-windows"]) assert.ok(cards.includes(`data-card="${id}"`), id);
   const tab = readFileSync(new URL("../../client/src/components/Outlook.tsx", import.meta.url), "utf8");
   assert.match(tab, /<WidgetStack tab="outlook" defaults=\{DEFAULTS\} pairs=\{PAIRS\}/);
-  assert.match(tab, /const PAIRS = \[\["outlook-levels", "outlook-expiries"\]\] as const;/);
+  // The pair shares a row from 768 px (HMDI-5: an iPad in portrait), and from 1920 px the three small cards sit three across.
+  assert.match(tab, /const PAIRS = \[\["outlook-levels", "outlook-expiries", "grid gap-4 md:grid-cols-2"\]\] as const;/);
+  assert.match(tab, /const WIDE = \{ "outlook-levels": 4, "outlook-expiries": 4, "outlook-windows": 4 \} as const;/);
   // One place computes: the four reads appear once, in outlookData.tsx, and the cards fetch nothing themselves.
   const data = readFileSync(new URL("../../client/src/components/outlook/outlookData.tsx", import.meta.url), "utf8");
   for (const k of ['["/api/chain-audit", SYMBOL]', '["/api/desk/board"]', '["/api/vol-calendar"]', '["/api/jpm-collar"]']) assert.equal(data.split(k).length - 1, 1, k);
@@ -360,7 +362,7 @@ test("Models: its cards are registered once, mounted in the tab's stack in the o
   assert.match(data, /export const MODELS_CARDS = \["models-lead", "models-opening", "models-game-plan", "models-view", "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"\] as const;/);
   const tab = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
   // The week board (shared/weekBoard.ts) adds its frame and the Copy image button on the toolbar; the nine cards keep their order.
-  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\} onEditingChange=\{onCustomizingChange\} \/>/);
+  assert.match(tab, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare wide=\{WIDE\} spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\} onEditingChange=\{onCustomizingChange\} \/>/);
   assert.match(tab, /const DEFAULTS: string\[\] = MODELS_CARDS\.flatMap\(\(id\) => \(id === "models-view" \? \[id, \.\.\.WEEK_CARDS\] : \[id\]\)\);/);
   assert.match(tab, /<ModelsDataProvider drawn=\{drawn\} onTab>/);
   assert.match(tab, /"hidden in Customize on this tab"/);
@@ -392,7 +394,7 @@ test("Customize on and off keeps a bare stack's cards mounted: one place under o
   const bare = ws.slice(ws.indexOf("    if (bare) {"), ws.indexOf("    return (\n      <div\n        key={id}"));
   // No branch on editing picks a different element for the card: the marker and the panel, in that order, always.
   assert.match(bare, /return <Fragment key=\{id\}>\{marker\}\{collapsed \? null : panel\}<\/Fragment>;/);
-  assert.match(bare, /return <div key=\{id\} className=\{`grid min-w-0 grid-cols-\[minmax\(0,1fr\)\]\$\{editing \? " content-start gap-2" : ""\}`\}>\{marker\}\{collapsed \? null : panel\}<\/div>;/);
+  assert.match(bare, /return <div key=\{id\} data-w3=\{w3\} data-w4=\{w4\} className=\{`grid min-w-0 grid-cols-\[minmax\(0,1fr\)\]\$\{editing \? " content-start gap-2" : ""\}`\}>\{marker\}\{collapsed \? null : panel\}<\/div>;/);
   assert.doesNotMatch(bare, /bare && !editing/, "the mode no longer changes the card's element");
   assert.match(bare, /<div data-widget=\{id\} data-collapsed=\{collapsed \? "1" : "0"\} hidden=\{!controls && !header\}/);
   // A stack that is not bare keeps its one wrapper, the controls before the panel (the panel's place never moves).
