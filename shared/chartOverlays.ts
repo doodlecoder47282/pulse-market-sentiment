@@ -173,7 +173,8 @@ export function flowMarkerRule(sel: FlowMarkerSelection, windowDays: number): st
 
 /** What one marker is, for Details: "$4.3M call flow, whale alert: 600C expiring Dec 19, 2026, whale alert at Dec 12, 2026, 2:31 PM ET". */
 export function flowMarkerLine(m: FlowMarker): string {
-  return `${m.label.wide}: ${strikeLabel(m.type, m.strike)} expiring ${fullDate(m.expiry)}, whale alert at ${fullDate(etDate(m.detectedAt))}, ${etTimeLabel(m.detectedAt)}`;
+  // Details carry every date with its year: the chart label's "Dec 14" is written out here as "Dec 14, 2026".
+  return `${flowMarkerLabel(m.type, m.premium).wide}: ${strikeLabel(m.type, m.strike)} expiring ${fullDate(m.expiry)}, whale alert at ${fullDate(etDate(m.detectedAt))}, ${etTimeLabel(m.detectedAt)}`;
 }
 
 /** What the markers are and are not, for Details. */

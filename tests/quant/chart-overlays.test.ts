@@ -96,7 +96,9 @@ test("equal premiums: the later first; a duplicate alert (same id and time) is o
 test("one marker's line for Details: the label, strike, expiry with its year, and the alert's full date and Eastern time", () => {
   const sel = selectFlowMarkers([alert(1, "C", 5_500_000, at(14, 31))], SESSION);
   const line = flowMarkerLine(sel.shown[0]);
-  assert.equal(line, "$5.5M 600C Dec 18, whale alert: 600C expiring Dec 18, 2026, whale alert at Dec 11, 2026, 2:31 PM ET");
+  // The chart's label is "$5.5M 600C Dec 18"; Details write the date with its year (the label's own form is not repeated).
+  assert.equal(sel.shown[0].label.short, "$5.5M 600C Dec 18");
+  assert.equal(line, "$5.5M call flow, whale alert: 600C expiring Dec 18, 2026, whale alert at Dec 11, 2026, 2:31 PM ET");
   assert.ok(!BANNED.test(FLOW_MARKER_HOW.replace(/a sweep or a block/, "")), "the how-to names sweep and block only to say neither is detected");
   assert.match(FLOW_MARKER_HOW, /nothing here detects a sweep or a block/);
 });

@@ -4647,7 +4647,12 @@ function w3Measure(anchors) {
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
 function w3Compare(h, bs, width) {
   const diffs = [];
-  let ph = null, pb = null;
+  let ph = null, pb = null, pk = null;
+  // Flow you can read (Part W11) changed what is inside the flow cards (Active Flow, the One ticker card's flow rows,
+  // Net premium's top contracts, the Contract chart's picker), so their heights differ from the base build by design.
+  // A section after one of them keeps its place either below it (the same gap) or beside it (the same offset from its
+  // top): either passes.
+  const FLOW_GROWN = new Set(["flow", "desk", "premium", "contract"]);
   for (const [k, , structural] of W3_ANCHORS) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
@@ -4656,9 +4661,10 @@ function w3Compare(h, bs, width) {
     if (k === "rail") continue;
     if (ph && pb) {
       const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
-      if (Math.abs(gh - gb) > 3) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      const besideSame = FLOW_GROWN.has(pk) && Math.abs((x.top - ph.top) - (y.top - pb.top)) <= 3;
+      if (Math.abs(gh - gb) > 3 && !besideSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
-    ph = x; pb = y;
+    ph = x; pb = y; pk = k;
   }
   // The rail: beside the chart column from 1024 px (its top level with the column's), above it on a phone.
   if (h.rail && bs.rail && h.symbol && bs.symbol) {
@@ -6665,9 +6671,14 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
     const o = await w11Board(vp, base);
     ctx = o.ctx;
     const p = o.p;
-    await p.click('[data-testid="ws-add"]');
-    for (const k of W11_ADD) { await p.fill('[data-testid="ws-add-search"]', ""); await p.click(`[data-testid="ws-add-${k}"]`, { timeout: 8000 }); await p.waitForTimeout(300); }
-    await p.click('[data-testid="ws-add-close"]').catch(() => {});
+    // Each pick closes the Add list, so it is opened again for the next (as Part W adds its panels).
+    for (const k of W11_ADD) {
+      await p.click('[data-testid="ws-add"]');
+      await p.fill('[data-testid="ws-add-search"]', "");
+      await p.click(`[data-testid="ws-add-${k}"]`, { timeout: 8000 });
+      await p.waitForTimeout(400);
+    }
+    await p.click('[data-testid="ws-add-close"]', { timeout: 2000 }).catch(() => {});
     const keys = (await wsPanelState(p)).map((x) => x.key);
     // The whole board mounted (every panel on screen), its reads answered.
     const m = await wsWhole(p, async () => {

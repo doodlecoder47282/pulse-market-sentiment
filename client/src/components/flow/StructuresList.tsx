@@ -67,10 +67,9 @@ export function StructureCard({ s }: { s: Structure }) {
       <div className="mt-0.5 text-[12px] leading-5 text-muted-foreground" data-testid="structure-delta">{deltaLine(s)}</div>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <QuietTag testId="structure-oi">{oiChip(s)}</QuietTag>
-        <QuietTag testId="structure-basis">{s.basis === "read" ? (s.sameRead ? "same chain read" : "by chain read") : "by 5-minute step"}</QuietTag>
+        <span title={basisText(s)} aria-label={basisText(s)}><QuietTag testId="structure-basis">{s.basis === "read" ? (s.sameRead ? "same chain read" : "by chain read") : "by 5-minute step"}</QuietTag></span>
       </div>
       {s.why && <div className="mt-1 text-[12px] leading-5 text-muted-foreground" data-testid="structure-why">Details only: {s.why}</div>}
-      <span className="sr-only">{basisText(s)}</span>
     </li>
   );
 }

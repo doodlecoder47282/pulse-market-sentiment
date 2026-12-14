@@ -1489,7 +1489,8 @@ const HeatRow = memo(function HeatRow({
     >
       <div className="sticky left-0 z-20 flex items-center gap-1.5 bg-card pr-1 font-mono text-sm tabular-nums">
         <span className={isSpotRow ? "font-bold text-primary" : ""}>{fmtStrike(s.strike)}</span>
-        {isSpotRow && <span className="inline-flex items-center gap-1 rounded-full bg-foreground/10 px-1.5 text-[10px] font-medium leading-4 text-foreground" data-testid="heat-at-price" title="the strike nearest the price"><span className="h-1.5 w-1.5 rounded-full bg-foreground/75" aria-hidden="true" />at price</span>}
+        {/* The at-price mark (the contract chip's dot): a mark, not a word, so the 92 px strike column keeps its height. */}
+        {isSpotRow && <span role="img" aria-label="at the price" title="the strike nearest the price" className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/80" data-testid="heat-at-price" />}
         {lockedHit && (
           <span
             className={`rounded-sm px-1 text-[11px] font-semibold ${

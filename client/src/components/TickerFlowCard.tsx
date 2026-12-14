@@ -9,7 +9,6 @@ import UnavailablePanel from "@/components/UnavailablePanel";
 import { etDayTimeLabel } from "@shared/etTime";
 import { ContractChip, QuietTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
 import { largestKeys } from "@shared/flowRead";
-import { etDate } from "@shared/exchangeCalendar";
 import { flowGroups, flowMoney, flowTier, strikeDistance, tierRulesShort, tierRulesText, tierSummary, TIER_NOT_A_PICK, ACTIVE_FLOW_DAYS, FLOW_MAX_ROWS, FLOW_NOT_A_PICK, FLOW_SCAN_LIMIT, FLOW_SCAN_DAYS, type FlowContractIn } from "@shared/tickerFlow";
 
 interface Resp { symbol: string; spot: number | null; contracts: FlowContractIn[]; asOf: number; dataState?: string; note?: string | null; skippedOiNotPosted?: number }
@@ -34,7 +33,6 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
   const allRows = v ? v.groups.flatMap((g) => g.rows) : [];
   const largest = largestKeys(allRows, (r) => r.key, (r) => r.dollars, 3);
   const maxDollars = Math.max(0, ...allRows.map((r) => r.dollars));
-  const today = etDate();
   return (
     <Card data-testid="ticker-flow-card">
       <CardHeader className="pb-2">
@@ -83,23 +81,23 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
                         {symbol} {r.strike.toLocaleString("en-US", { maximumFractionDigits: 2 })} {r.type === "C" ? "call" : "put"}
                       </span>
                       <span data-testid="ticker-flow-row-dollars" className={`order-2 justify-self-end font-mono text-[15px] font-semibold tabular-nums ${routine ? "text-muted-foreground" : "text-foreground"}`}>{flowMoney(r.dollars)}</span>
-                      <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-                        <ContractChip symbol={symbol} type={r.type} strike={r.strike} expiry={r.expiryIso} spot={hasSpot ? d.spot : null} watched={watched} today={today} />
+                      <span data-testid="ticker-flow-row-expiry" className="order-3 col-span-2 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+                        <ContractChip symbol={symbol} type={r.type} strike={r.strike} expiry={r.expiryIso} spot={hasSpot ? d.spot : null} watched={watched} />
                         {largest.has(r.key) && <QuietTag testId="ticker-flow-largest">largest</QuietTag>}
                         {dist ? <span>{dist}</span> : null}
                       </span>
-                      <SizeBar value={r.dollars} max={maxDollars} type={r.type} className="order-4 col-span-2 w-full" />
-                      <span data-testid="ticker-flow-row-detail" className="order-5 col-span-2 min-w-0 text-[12px] leading-4 text-muted-foreground">
+                      <SizeBar value={r.dollars} max={maxDollars} type={r.type} className="order-6 col-span-2 mt-0.5 w-full" />
+                      <span data-testid="ticker-flow-row-detail" className="order-4 col-span-2 min-w-0 text-[12px] leading-4 text-muted-foreground">
                         {/* A stands-out row gives its multiple and last trade on its tier line: said once. */}
                         {r.volume.toLocaleString("en-US")} traded{r.each != null ? ` at about $${r.each.toFixed(2)} each` : ""}{out ? "" : ` · ${r.against}${r.lastTrade ? ` · ${r.lastTrade}` : ""}`}
                       </span>
                       {t.word ? (
-                        <span data-testid="ticker-flow-row-tier" className={`order-6 col-span-2 min-w-0 text-[12px] leading-4 ${out ? "text-foreground/90" : "text-muted-foreground"}`}>
+                        <span data-testid="ticker-flow-row-tier" className={`order-5 col-span-2 min-w-0 text-[12px] leading-4 ${out ? "text-foreground/90" : "text-muted-foreground"}`}>
                           <span className="font-mono text-[11px] font-semibold tracking-wider">{t.word}</span> · {t.reason}
                         </span>
                       ) : t.reason ? (
                         // No tier, a note: a strike more than 50% from the price (shared/tickerFlow.ts FAR_STRIKE_NOTE).
-                        <span data-testid="ticker-flow-row-note" className="order-6 col-span-2 min-w-0 text-[12px] leading-4 text-amber-300">{t.reason}</span>
+                        <span data-testid="ticker-flow-row-note" className="order-5 col-span-2 min-w-0 text-[12px] leading-4 text-amber-300">{t.reason}</span>
                       ) : null}
                     </li>
                     );
@@ -122,7 +120,7 @@ export default function TickerFlowCard({ symbol }: { symbol: string }) {
         <details className="text-xs text-muted-foreground" data-testid="ticker-flow-method">
           <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How rows are marked</summary>
           <p className="mt-1">{tierRulesText()}</p>
-          <p className="mt-1">Blue is a call, amber is a put; a routine row is drawn grey. A dot on the contract: the strike is within 0.5% of the price; a ring: it expires today; a dashed outline: it is followed in Tracked signals. A row is here because more contracts changed hands in the latest session than existed at the close before it. It does not say which side opened the contracts, whether it was one large order or many small ones, or who traded. "Last trade at the ask" compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade. A count of activity, not a forecast.</p>
+          <p className="mt-1">Blue is a call, amber is a put; a routine row is drawn grey. A dot on the contract: the strike is within 0.5% of the price; a ring: it expires this session; a dashed outline: it is followed in Tracked signals. A row is here because more contracts changed hands in the latest session than existed at the close before it. It does not say which side opened the contracts, whether it was one large order or many small ones, or who traded. "Last trade at the ask" compares the last trade's price with the bid and ask at the time of this read; the quote may have moved since that trade. A count of activity, not a forecast.</p>
         </details>
       </CardContent>
     </Card>
