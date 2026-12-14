@@ -90,8 +90,8 @@ export interface ShareChart {
 }
 
 /** A route's name as the picture says it. */
-export const ROUTE_NAME: Record<Route["kind"], string> = { bull: "Up route", base: "Base route", bear: "Down route" };
-export const ROUTE_NOTE = "Routes through the model's levels, not a forecast.";
+export const ROUTE_NAME: Record<Route["kind"], string> = { bull: "Upper path", base: "Base path", bear: "Lower path" };
+export const ROUTE_NOTE = "Paths through model levels, not forecasts.";
 
 /** The plain label of a level at the right edge: "Call wall 7,150". */
 export const levelLabel = (l: Pick<ShareLevel, "name" | "price">) => `${l.name} ${px(l.price)}`;
@@ -231,8 +231,15 @@ export function quarterHourCandles(bars: ReadonlyArray<{ t: number; o: number; h
 
 export type CardTone = "call" | "put" | "up" | "down" | "warn" | "muted" | "accent";
 export interface RailRow { name: string; value: string; note?: string | null; tone?: CardTone }
-export interface RailBlock { label: string; rows: RailRow[]; notRead: string | null }
-export interface StripCard { label: string; value: string; sub: string | null; muted: boolean }
+/** A stat block: its label (upper case on the card), a short muted note on the same line (an expiry), and its rows. */
+export interface RailBlock { label: string; sub?: string | null; rows: RailRow[]; notRead: string | null }
+/**
+ * One step of the bottom strip (a day, an hour of the session, a week, a month), one structure for all (owner, Monday,
+ * December 14, 2026, 2:41 AM ET): Above to the range top, the chop zone, Below to the range bottom, then the step's event
+ * on its own line; a step not read says why in the same place.
+ */
+export interface StripLine { t: string; tone?: CardTone }
+export interface StripCard { label: string; lines: StripLine[]; muted: boolean }
 export type ShareFormat = "card" | "full";
 export const SHARE_FORMATS: Record<ShareFormat, { width: number; height: number; scale: number; out: [number, number] }> = {
   card: { width: 1200, height: 675, scale: 2, out: [2400, 1350] },
@@ -273,8 +280,8 @@ export function shareCardTexts(s: ShareCardSpec): string[] {
   return [
     s.ticker, s.price ?? "", s.change?.text ?? "", s.horizon, s.asOf, ...s.chips, s.sample ? "SAMPLE DATA" : "", s.chartNotRead ?? "",
     ...(s.chart ? shareChartTexts(s.chart) : []),
-    ...s.rail.flatMap((b) => [b.label, b.notRead ?? "", ...b.rows.flatMap((r) => [r.name, r.value, r.note ?? ""])]),
-    s.strip.title, s.strip.notRead ?? "", ...s.strip.cards.flatMap((c) => [c.label, c.value, c.sub ?? ""]),
+    ...s.rail.flatMap((b) => [b.label, b.sub ?? "", b.notRead ?? "", ...b.rows.flatMap((r) => [r.name, r.value, r.note ?? ""])]),
+    s.strip.title, s.strip.notRead ?? "", ...s.strip.cards.flatMap((c) => [c.label, ...c.lines.map((l) => l.t)]),
     ...s.ladders, s.mark.toUpperCase(), s.notice,
   ].filter(Boolean);
 }

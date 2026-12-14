@@ -23,7 +23,7 @@
 import { BANNED_WORDS_RE } from "./gamePlanRules";
 import { centralBand, dealerFace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
-import { periodPivotLevels, periodRead, readLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { eventLine, eventShort, periodPivotLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
@@ -335,7 +335,13 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     const ex0 = exRows.find((r) => r.iso === endIso);
     const lv: ReadLevel[] = [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price },
       { name: "Call wall", price: ex0?.callWall }, { name: "Put wall", price: ex0?.putWall }, { name: "Max pain", price: ex0?.maxPain }, ...piv.levels].filter((l): l is ReadLevel => fin(l.price));
-    periods = { cards: take.map((x, k) => ({ iso: endIso, atMs: x.atMs, label: etTimeLabel(x.atMs), priced: null, pricedWhy: null, path: x, callWall: null, putWall: null, maxPain: null, events: [],
+    // Each hour's card lists the session's events from the hour before it (the first card, everything before it; an
+    // event with no time, on the last card).
+    const openMs = sessionOpenMs(endIso) ?? 0;
+    const minOf = (ms: number) => 570 + Math.round((ms - openMs) / 60_000);
+    const today = evRows.filter((e) => e.iso === endIso);
+    const evAt = (k: number) => today.filter((e) => { const t = timeKey(e.time); const hi = k === take.length - 1 ? Infinity : minOf(take[k].atMs); const lo = k ? minOf(take[k - 1].atMs) : -Infinity; return t > lo && t <= hi; });
+    periods = { cards: take.map((x, k) => ({ iso: endIso, atMs: x.atMs, label: etTimeLabel(x.atMs), priced: null, pricedWhy: null, path: x, callWall: null, putWall: null, maxPain: null, events: evAt(k),
       // The path's band at that hour is the range; the grid's chance only on the close, the expiry it prices.
       read: periodRead({ spot, levels: lv, range: { lo: x.dn1, hi: x.up1 }, cdf: k === take.length - 1 ? i.cdf : null, expiryIso: endIso, levelsFrom: piv.from }) })), why: pathPts.length ? null : cleanWhy(i.path.reason, "Heatseeker's 0DTE path was not read"), basis: i.path.basis ? cleanWhy(i.path.basis) : null };
   } else {
@@ -477,7 +483,7 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
   const evMax = h === "daily" ? 4 : 5;
   const events = face(id("events"), T.events, {
     chips, sub: h === "daily" ? tagDay(b.endIso) : `To ${endFull}`,
-    rows: E.rows.slice(0, evMax).map((e) => [{ t: `${h === "daily" ? "" : `${wdShort(e.iso)} `}${e.time ? `${e.time} ` : ""}${e.title.split(/\s+/).slice(0, 3).join(" ")}${e.estimated ? " (est.)" : ""}`.trim() }]),
+    rows: E.rows.slice(0, evMax).map((e) => [{ t: `${h === "daily" ? "" : `${wdShort(e.iso)} `}${e.time ? `${e.time} ` : ""}${eventShort(e.title)}${e.estimated ? " (est.)" : ""}`.trim() }]),
     notes: [...(E.rows.length ? [] : [E.why ? "Events not read" : "No event listed"]), ...(E.rows.length > evMax ? [`+${E.rows.length - evMax} more in Details`] : [])],
   });
 
@@ -516,10 +522,9 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
     const fid = `${id("periods")}-${k}`;
     const L = c.read ? readLines(c.read) : null;
     const read: Cell[][] = L ? [[{ t: L.above }], [{ t: L.chop }], [{ t: L.below }]] : [[{ t: `Not read: ${shortWhy(c.pricedWhy ?? "no read", 6)}` }]];
-    if (h === "daily" && c.path) return face(fid, c.label, { rows: [[{ t: "Path" }, { t: px(c.path.median) }], ...read] });
-    const e = c.events[0];
-    const ev = e ? `${wdShort(e.iso)}${e.time ? ` ${e.time}` : ""} ${e.title.split(/\s+/).slice(0, 3).join(" ")}` : E.why ? "Events not read" : "No scheduled event";
-    return face(fid, c.label, { rows: [...read, [{ t: ev, tone: "muted" }]], notes: c.events.length > 1 ? [`+${c.events.length - 1} more in Details`] : [] });
+    const ev = eventLine(c.events.map((x) => ({ ...x, day: h === "daily" ? null : wdShort(x.iso) })), E.why);
+    const path: Cell[][] = h === "daily" && c.path ? [[{ t: "Path" }, { t: px(c.path.median) }]] : [];
+    return face(fid, c.label, { rows: [...path, ...read, [{ t: ev, tone: "muted" }]] });
   });
   const periods = {
     title: T.periods,
@@ -637,6 +642,7 @@ export function horizonAi(b: HorizonBoard): Record<string, HorizonAi> {
 
 // ── The share image ─────────────────────────────────────────────────────────
 
+const sentence = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const HORIZON_HEAD: Record<BoardHorizon, string> = { daily: "0DTE", monthly: "Month", quarterly: "3 Months" };
 
 /** The share card of the view (the 16:9 card by default; "full" for the 2000 by 1300 picture). */
@@ -650,23 +656,36 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const R = b.range;
   const ex = b.expiries.rows.filter((r) => r.status === "ahead");
   const wk = ex.find((r) => r.iso === b.endIso) ?? ex[ex.length - 1] ?? null;
-  const rail: RailBlock[] = [
-    { label: L.oddsWhy || !L.expiry ? "Key levels" : `Key levels · close odds ${fullDate(L.expiry)}`, notRead: dead ?? (levelRows.length ? null : "No level read"),
-      rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `${pc(r.odds)} ${r.side}` : "odds not read", tone: r.kind === "hold" ? "accent" as const : undefined })) },
-    { label: R.expiry && R.bands.length ? `Priced range · ${fullDate(R.expiry)}` : "Priced range", notRead: dead ?? (R.bands.length || R.pricedMove || R.byClose ? null : `Not read: ${shortWhy(R.why, 6)}`),
-      rows: R.bands.length ? R.bands.map((x) => ({ name: `${Math.round(x.coverage * 100)}%`, value: span(x.lo, x.hi) }))
+  const blocks = {
+    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)} expiry`, notRead: dead ?? (levelRows.length ? null : "No level read"),
+      rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
+    range: { label: R.bands.length || R.byClose || R.pricedMove?.optionPriced ? "Priced range (options)" : "Estimated range (VIX)", sub: R.expiry && R.bands.length ? `${fullDate(R.expiry)} expiry` : null,
+      notRead: dead ?? (R.bands.length || R.pricedMove || R.byClose ? null : `Not read: ${shortWhy(R.why, 6)}`),
+      rows: R.bands.length ? R.bands.map((x) => ({ name: `Central ${Math.round(x.coverage * 100)}%`, value: span(x.lo, x.hi) }))
         : R.byClose ? [{ name: "By the close", value: span(R.byClose.lo, R.byClose.hi) }, { name: "Middle half", value: span(R.byClose.midLo, R.byClose.midHi) }]
-          : R.pricedMove ? [{ name: R.pricedMove.optionPriced ? "Priced move" : "VIX estimate", value: span(R.pricedMove.lo, R.pricedMove.hi) }] : [] },
-    { label: "Trend", notRead: dead, rows: b.trend.rows.map((r) => ({ name: r.tf, value: TREND_WORD[r.state], note: r.line != null ? `${r.lineName === "pivot" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "not_read" ? "muted" as const : undefined })) },
-    { label: wk ? `Walls · ${tagDay(wk.iso)}` : "Walls", notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left in the window")}`),
+          : R.pricedMove ? [{ name: "One standard deviation", value: span(R.pricedMove.lo, R.pricedMove.hi) }] : [] },
+    trend: { label: "Trend", notRead: dead, rows: b.trend.rows.map((r) => ({ name: r.tf, value: sentence(TREND_WORD[r.state]), note: r.line != null ? `${r.lineName === "pivot" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "not_read" ? "muted" as const : undefined })) },
+    walls: { label: "Walls", sub: wk ? `${tagDay(wk.iso)} expiry` : null, notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left in the window")}`),
       rows: wk ? [{ name: "Call wall", value: wk.callWall != null ? px(wk.callWall) : dash, tone: "call" as const }, { name: "Put wall", value: wk.putWall != null ? px(wk.putWall) : dash, tone: "put" as const }, { name: "Max pain", value: wk.maxPain != null ? px(wk.maxPain) : dash }] : [] },
-  ];
+  } satisfies Record<string, RailBlock>;
+  // The 16:9 card has room for three blocks with every row whole; the full picture adds the trend.
+  const rail: RailBlock[] = format === "full" ? [blocks.levels, blocks.range, blocks.trend, blocks.walls] : [blocks.levels, blocks.range, blocks.walls];
   const P = b.periods;
-  const cards: StripCard[] = P.cards.slice(0, h === "daily" ? 7 : 6).map((c) => h === "daily" && c.path
-    ? { label: c.label, value: px(c.path.median), sub: span(c.path.dn1, c.path.up1), muted: false }
-    : { label: h === "monthly" ? `Week to ${md(c.iso)}` : `To ${md(c.iso)}, ${c.iso.slice(0, 4)}`, value: c.priced ? span(c.priced.lo, c.priced.hi) : "Not read", sub: c.events[0] ? `${wdShort(c.events[0].iso)} ${c.events[0].title.split(/\s+/).slice(0, 2).join(" ")}` : c.maxPain != null ? `Max pain ${px(c.maxPain)}` : null, muted: !c.priced });
-  const stripTitle = h === "daily" ? "Path to the close: Heatseeker's dealer overlay (heuristic, untested), one standard deviation either side"
-    : h === "monthly" ? "Week by week: each week's priced close (one standard deviation)" : "Month by month: each monthly expiry's priced close (one standard deviation)";
+  // One structure for every step (owner, Monday, December 14, 2026, 2:41 AM ET): above, chop zone, below, the event.
+  // Five steps at most, so every line is whole; on 0DTE spread through the session with the close kept.
+  // A dropped hour's events move to the next hour shown.
+  const pick = P.cards.length <= 5 ? P.cards.map((_, k) => k) : h === "daily" ? [0, 1, 2, 3, 4].map((k) => Math.round((k * (P.cards.length - 1)) / 4)) : [0, 1, 2, 3, 4];
+  const five = pick.map((k, j) => (h === "daily" ? { ...P.cards[k], events: P.cards.slice(j ? pick[j - 1] + 1 : 0, k + 1).flatMap((c) => c.events) } : P.cards[k]));
+  const cards: StripCard[] = five.map((c) => {
+    const label = h === "daily" ? c.label : h === "monthly" ? `Week to ${md(c.iso)}` : `To ${md(c.iso)}, ${c.iso.slice(0, 4)}`;
+    // On Month and 3 Months the event's day stands in for its time on the picture (the time is on the card and in Details).
+    const ev = eventLine(c.events.map((e) => ({ ...e, time: h === "daily" ? e.time : null, day: h === "daily" ? null : wdShort(e.iso) })), b.events.why);
+    const why = c.read ? null : c.pricedWhy ? shortWhy(c.pricedWhy, 6) : null;
+    return { label, lines: stepLines(c.read, why, ev), muted: !c.read || !!c.read.why };
+  });
+  const stripTitle = h === "daily" ? "Through the session: levels above and below the price to the 0DTE path's band (one standard deviation, Heatseeker's dealer overlay, heuristic), and the chop zone between"
+    : h === "monthly" ? "Week by week: levels above and below the price to each week's priced range (one standard deviation), and the chop zone between the nearest two"
+      : "Month by month: levels above and below the price to each monthly expiry's priced range (one standard deviation), and the chop zone between the nearest two";
   const horizon = h === "daily" ? `0DTE · ${longDay(b.endIso)}` : `${HORIZON_HEAD[h]} · ${fullDate(b.startIso)} to ${fullDate(b.endIso)}`;
   return {
     format, file: `batcave-spx-${HKEY[h]}-${b.endIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: SHARE_MIN_TEXT_PX,

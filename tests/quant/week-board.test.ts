@@ -272,8 +272,12 @@ test("the share image: the 16:9 card by default and the full picture, the headli
   assert.equal(IMAGE_MARK, "Batcave");
   assert.equal(IMAGE_DISCLAIMER, "Not financial advice.");
   assert.equal(SHARE_NOTICE, "Schwab data · option-priced figures are not forecasts · Not financial advice.");
-  assert.equal(s.rail.length, 4);
+  // The 16:9 card holds three rail blocks with every row whole; the full picture adds the trend.
+  assert.deepEqual(s.rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Walls"]);
+  assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Trend", "Walls"]);
   assert.equal(s.strip.cards.length, 5);
+  // Every day the same lines: above, chop zone, below, the event (owner, Monday, December 14, 2026, 2:41 AM ET).
+  for (const c of s.strip.cards) assert.deepEqual(c.lines.map((l) => l.t.split(/[ :]/)[0]).slice(0, 3), ["Above", "Chop", "Below"], c.lines.map((l) => l.t).join(" | "));
   assert.deepEqual(s.ladders.map((l) => l.split(" ")[0]), ["Above", "Below"]);
   // The chart: ten real candles, the week's option-priced bands, its sessions' priced boxes, the levels inside the axis.
   assert.equal(s.chart!.candles.length, 10);
@@ -480,7 +484,7 @@ test("from Friday's close to midnight, and around a holiday Friday, the board is
     assert.equal(spec.chart!.bands.length, 0, `${name}: no ended week's bands`);
     assert.equal(spec.chart!.routes.length, 0);
     assert.ok(imageTexts(spec).filter((t) => t === `Not read: ${why}`).length >= 2, `${name}: said on the image`);
-    assert.ok(!imageTexts(spec).some((t) => /^(Above|Below) /.test(t)));
+    assert.ok(!imageTexts(spec).some((t) => /^(Above|Below) [\d,]+( · [\d,]+)+$/.test(t)), `${name}: no ladder line`);
     // What is the titled week's own still shows: its expiries' walls, its days' priced ranges, the weekday count.
     assert.equal(b.expiries.rows.filter((r) => r.status === "ahead" && r.callWall === 7200).length, b.expiries.rows.filter((r) => r.status === "ahead").length, name);
     assert.ok(b.days.some((d) => d.priced), `${name}: the days ahead are priced from their own expiries`);

@@ -5540,7 +5540,7 @@ async function shareImageTake(p, which, file) {
         colors.add(`${line[i] >> 4},${line[i + 1] >> 4},${line[i + 2] >> 4}`);
       }
     }
-    return { width: c.width, height: c.height, file: h.last.file, format: h.last.format, texts: h.last.texts, chart: h.last.chart, minTextPx: h.minTextPx, outcome: h.outcome, share: n ? lit / n : 0, colors: colors.size, bg: Array.from(bg), url: c.toDataURL("image/png") };
+    return { width: c.width, height: c.height, file: h.last.file, format: h.last.format, texts: h.last.texts, chart: h.last.chart, fits: h.last.fits ?? null, minTextPx: h.minTextPx, outcome: h.outcome, share: n ? lit / n : 0, colors: colors.size, bg: Array.from(bg), url: c.toDataURL("image/png") };
   });
   let png = null;
   if (img?.url) { png = Buffer.from(img.url.split(",")[1], "base64"); writeFileSync(file, png); }
@@ -5587,8 +5587,15 @@ function shareImageJudge(t, [W, H], width, extra) {
     for (let i = 0; i < c.labels.length; i++) for (let j = i + 1; j < c.labels.length; j++) { const a = c.labels[i], b = c.labels[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) over++; }
     if (over) bad.push(`${over} label overlap(s) on the scale`);
   }
+  // Every line in a rail block or a step card ends at least 8 px above its panel's bottom (review of #382: the last rail
+  // row ran into the panel's edge).
+  const fits = img?.fits ?? null;
+  const tight = (fits ?? []).filter((f) => f.panelBottom - f.bottom < 8);
+  if (!fits || !fits.length) bad.push("no panel text boxes read back");
+  else if (tight.length) bad.push(`${tight.length} line(s) under 8 px from the panel bottom: ${tight.slice(0, 3).map((f) => `"${f.text}" ${(f.panelBottom - f.bottom).toFixed(1)}px in ${f.panel}`).join(", ")}`);
+  const minGap = fits && fits.length ? Math.min(...fits.map((f) => f.panelBottom - f.bottom)) : null;
   if (!(width >= 1024 || !btnBox || (btnBox.height >= 44 && btnBox.width >= 44))) bad.push(`button ${Math.round(btnBox.width)}x${Math.round(btnBox.height)}`);
-  const line = `status "${said?.text ?? "none"}"; ${img ? `${img.width} by ${img.height}` : "no canvas"}, ${t.png ? Math.round(t.png.length / 1024) : 0} KB, drawn ${img ? (img.share * 100).toFixed(1) : 0}%; ${texts.length} texts; chart ${c ? `${c.candles} candles, bands ${c.bands.join("/")}, ${c.levelLines.length} level lines, ${c.labels.length} scale labels` : "none"}; ${bad.length ? `problems ${bad.length}` : "every check passed"}; saved ${t.file}`;
+  const line = `panel text at least ${minGap != null ? minGap.toFixed(1) : "n/a"} px above its panel bottom; status "${said?.text ?? "none"}"; ${img ? `${img.width} by ${img.height}` : "no canvas"}, ${t.png ? Math.round(t.png.length / 1024) : 0} KB, drawn ${img ? (img.share * 100).toFixed(1) : 0}%; ${texts.length} texts; chart ${c ? `${c.candles} candles, bands ${c.bands.join("/")}, ${c.levelLines.length} level lines, ${c.labels.length} scale labels` : "none"}; ${bad.length ? `problems ${bad.length}` : "every check passed"}; saved ${t.file}`;
   return { ok: bad.length === 0, bad, line, row: img ? { width: img.width, height: img.height, file: img.file, format: img.format, share: img.share, colors: img.colors, said, has, chart: c, texts: img.texts } : null };
 }
 async function w6Week(p) {

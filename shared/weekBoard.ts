@@ -33,7 +33,7 @@ import { fullDate } from "./fullDate";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
 import { pivotRoutes, routeLevels, type Route } from "./modelFractal";
-import { periodPivotLevels, periodRead, readLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { eventLine, periodPivotLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dayChange, ladderLine, shareCardTexts, type RailBlock, type ShareCardSpec, type ShareChart, type ShareFormat, type ShareLevel, type StripCard } from "./shareChart";
 
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
@@ -481,7 +481,7 @@ export function weekFaces(b: WeekBoard): WeekFaces {
     const id = `models-week-day-${d.iso}`;
     if (d.status === "closed") return face(id, title, { chips: ["closed"], notes: [`Market closed: ${shortWhy(d.closedWhy, 5)}`] });
     // One layout for every day: above, the chop zone and below, then the day's first event in Eastern time.
-    const ev = d.events[0] ? `${d.events[0].time} ${d.events[0].title.split(/\s+/).slice(0, 4).join(" ")}${d.events[0].estimated ? " (est.)" : ""}`.trim() : b.eventsWhy ? "Events not read" : "No scheduled event";
+    const ev = eventLine(d.events, b.eventsWhy);
     if (d.status === "done") {
       const rows: Cell[][] = d.bar ? [[{ t: "Close" }, { t: px(d.bar.close) }], [{ t: "Range" }, { t: span(d.bar.low, d.bar.high) }], [{ t: ev }]] : [[{ t: "Session bar not posted yet" }], [{ t: ev }]];
       return face(id, title, { chips: ["done"], rows });
@@ -647,6 +647,10 @@ export function planRoutesOf(p: Pick<GamePlan, "spot" | "pricedMove" | "ladders"
 
 const stateChips = (state: GamePlanState) => (STATE_CHIP[state] && STATE_CHIP[state] !== "not read" ? [STATE_CHIP[state] as string] : []);
 
+/** The bottom strip's title on the Week picture: what each line of a day is. */
+export const STRIP_TITLE_DAYS = "Day by day: levels above and below the price to the day's priced range (one standard deviation), and the chop zone between the nearest two";
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** The share card of the week (the 16:9 card by default; "full" for the 2000 by 1300 picture). */
 export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): ShareCardSpec {
   const F = SHARE_FORMATS[format];
@@ -661,21 +665,25 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
   const levelRows = [...L.rows.filter((r) => key.includes(r.name)), ...L.rows.filter((r) => !key.includes(r.name))].slice(0, 3).sort((x, y) => y.price - x.price);
   const wk = b.expiries.rows.filter((r) => r.status === "ahead").slice(-1)[0] ?? null;
   const T = b.trend.rows;
-  const rail: RailBlock[] = [
-    { label: L.oddsWhy || !L.expiry ? "Key levels" : `Key levels · close odds ${fullDate(L.expiry)}`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
-      rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `${pc(r.odds)} ${r.side}` : "odds not read", tone: r.kind === "hold" ? "accent" as const : undefined })) },
-    { label: b.range.expiry && b.range.bands.length ? `Priced range · ${fullDate(b.range.expiry)}` : "Priced range", notRead: dead ?? stale ?? (b.range.bands.length || b.range.pricedMove ? null : `Not read: ${shortWhy(b.range.why, 6)}`),
-      rows: b.range.bands.length ? b.range.bands.map((x) => ({ name: `${Math.round(x.coverage * 100)}%`, value: span(x.lo, x.hi) })) : b.range.pricedMove ? [{ name: b.range.pricedMove.optionPriced ? "Priced move" : "VIX estimate", value: span(b.range.pricedMove.lo, b.range.pricedMove.hi) }] : [] },
-    { label: "Trend", notRead: dead, rows: T.map((r) => ({ name: r.tf, value: TREND_WORD[r.state], note: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "not_read" ? "muted" as const : undefined })) },
-    { label: wk ? `Walls · ${DAY_SHORT[weekdayOf(wk.iso)]} ${fullDate(wk.iso)}` : "Walls", notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left this week")}`),
+  const blocks = {
+    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)} expiry`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
+      rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
+    range: { label: b.range.bands.length || b.range.pricedMove?.optionPriced ? "Priced range (options)" : "Estimated range (VIX)", sub: b.range.expiry && b.range.bands.length ? `${fullDate(b.range.expiry)} expiry` : null,
+      notRead: dead ?? stale ?? (b.range.bands.length || b.range.pricedMove ? null : `Not read: ${shortWhy(b.range.why, 6)}`),
+      rows: b.range.bands.length ? b.range.bands.map((x) => ({ name: `Central ${Math.round(x.coverage * 100)}%`, value: span(x.lo, x.hi) })) : b.range.pricedMove ? [{ name: "One standard deviation", value: span(b.range.pricedMove.lo, b.range.pricedMove.hi) }] : [] },
+    trend: { label: "Trend", notRead: dead, rows: T.map((r) => ({ name: r.tf, value: sentence(TREND_WORD[r.state]), note: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "not_read" ? "muted" as const : undefined })) },
+    walls: { label: "Walls", sub: wk ? `${DAY_SHORT[weekdayOf(wk.iso)]} ${fullDate(wk.iso)} expiry` : null, notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left this week")}`),
       rows: wk ? [{ name: "Call wall", value: wk.callWall != null ? px(wk.callWall) : dash, tone: "call" as const }, { name: "Put wall", value: wk.putWall != null ? px(wk.putWall) : dash, tone: "put" as const }, { name: "Max pain", value: wk.maxPain != null ? px(wk.maxPain) : dash }] : [] },
-  ];
+  } satisfies Record<string, RailBlock>;
+  // The 16:9 card has room for three blocks with every row whole; the full picture adds the trend.
+  const rail: RailBlock[] = format === "full" ? [blocks.levels, blocks.range, blocks.trend, blocks.walls] : [blocks.levels, blocks.range, blocks.walls];
+  // One structure for every day (owner, Monday, December 14, 2026, 2:41 AM ET): above, chop zone, below, the event.
   const cards: StripCard[] = b.days.map((d) => {
     const label = `${DAY_SHORT[weekdayOf(d.iso)]} ${md(d.iso)}`;
-    const ev = d.events[0] ? `${d.events[0].time} ${d.events[0].title.split(/\s+/).slice(0, 2).join(" ")}`.trim() : null;
-    if (d.status === "closed") return { label, value: "Closed", sub: cleanWhy(d.closedWhy, "no session"), muted: true };
-    if (d.status === "done") return { label, value: d.bar ? px(d.bar.close) : "Done", sub: d.bar ? `Range ${span(d.bar.low, d.bar.high)}` : "Bar not read yet", muted: true };
-    return { label, value: d.priced ? span(d.priced.lo, d.priced.hi) : "Not read", sub: ev ?? (d.priced ? `Middle ${span(d.priced.midLo, d.priced.midHi)}` : "No priced range"), muted: !d.priced };
+    const ev = eventLine(d.events, b.eventsWhy);
+    if (d.status === "closed") return { label, lines: [{ t: "Market closed" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted" }], muted: true };
+    if (d.status === "done") return { label, lines: d.bar ? [{ t: `Close ${px(d.bar.close)}` }, { t: `Range ${span(d.bar.low, d.bar.high)}` }, { t: ev, tone: "muted" }] : [{ t: "Session bar not posted yet" }, { t: ev, tone: "muted" }], muted: true };
+    return { label, lines: stepLines(d.read, d.pricedWhy ? shortWhy(d.pricedWhy, 6) : null, ev), muted: !d.read || !!d.read.why };
   });
   const closes = (b.chart?.candles ?? []).map((k) => ({ date: k.iso, close: k.c }));
   return {
@@ -685,7 +693,7 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
     chips: stateChips(b.state), sample: b.sample,
     chart: dead ? null : weekShareChart(b), chartNotRead: dead ? `Chart not read: ${shortWhy(b.notReadWhy)}` : b.spot == null ? "Chart not read: no price read" : null,
     rail,
-    strip: { title: "Day by day: each day's priced close (one standard deviation)", cards: dead ? [] : cards, notRead: dead },
+    strip: { title: STRIP_TITLE_DAYS, cards: dead ? [] : cards, notRead: dead },
     ladders: dead || b.modelWhy ? [] : [ladderLine("Above", p.ladders.up.map((r) => r.price)), ladderLine("Below", p.ladders.down.map((r) => r.price))],
     mark: SHARE_MARK, notice: SHARE_NOTICE,
   };

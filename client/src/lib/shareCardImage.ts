@@ -27,7 +27,7 @@ import { isNativeApp } from "@/lib/queryClient";
 // The terminal's dark palette (client/src/index.css: --bc-call 96 165 250, --bc-put 252 211 77 in the dark theme).
 const C = {
   bg: "#07090d", panel: "#0d1117", hair: "#1c2330", grid: "#121822", text: "#f2f4f8", muted: "#8b95a7", faint: "#4b5565",
-  call: "#60a5fa", put: "#fcd34d", up: "#34d399", down: "#f87171", now: "#ffffff", band: "148,163,184", candleUp: "#d6dbe4", candleDown: "#6b7486",
+  call: "#60a5fa", put: "#fcd34d", up: "#34d399", down: "#f87171", now: "#ffffff", band: "148,163,184", candleUp: "#34d399", candleDown: "#f87171",
 };
 const SANS = 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif';
 const POSTER = `Anton, "Bebas Neue", Impact, "Arial Narrow", ${SANS}`;
@@ -37,7 +37,9 @@ const levelColor = (l: ShareLevel) => (l.tone === "call" ? C.call : l.tone === "
 const px = (x: number) => Math.round(x).toLocaleString("en-US");
 
 export interface ChartCheck { candles: number; bands: number[]; plotRight: number; levelLines: Array<{ name: string; x2: number }>; labels: Array<{ x: number; y: number; w: number; h: number; text: string }> }
-export interface ShareImage { canvas: HTMLCanvasElement; texts: Array<{ text: string; px: number }>; width: number; height: number; file: string; chart: ChartCheck | null }
+/** A line of text drawn inside a rail or strip panel: where its box ends and where the panel ends (layout px). */
+export interface PanelFit { panel: string; text: string; bottom: number; panelBottom: number }
+export interface ShareImage { canvas: HTMLCanvasElement; texts: Array<{ text: string; px: number }>; width: number; height: number; file: string; chart: ChartCheck | null; fits: PanelFit[] }
 
 interface Pen { ctx: CanvasRenderingContext2D; scale: number; log: Array<{ text: string; px: number }> }
 interface TextOpts { font?: string; weight?: number; color?: string; align?: CanvasTextAlign; maxW?: number; track?: number }
@@ -86,7 +88,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   panel(ctx, X, Y, W, H);
   // Title and legend.
   text(p, c.title, X + 16, Y + 24, T.mid, { weight: 600 });
-  const legend = [c.bands.length ? `Bands: ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", " of the close, option-priced") ?? ""}` : c.stepBand ? "Band: each expiry's priced move, one standard deviation" : "", c.routes.length ? "Routes through the model's levels, not a forecast" : ""].filter(Boolean).join("  ·  ");
+  const legend = [c.bands.length ? `Bands: ${c.legend.find((l) => l.startsWith("Option-priced"))?.replace(/^Option-priced /, "").replace(" of the close", " of the close, option-priced") ?? ""}` : c.stepBand ? "Band: each expiry's priced move, one standard deviation" : "", c.routes.length ? "Paths through model levels, not forecasts" : ""].filter(Boolean).join("  ·  ");
   text(p, fit(p, legend, T.small, W - 32 - measure(p, c.title, T.mid, 600) - 24), X + W - 16, Y + 23, T.small, { color: C.muted, align: "right" });
   const AX = 200;
   // Why the option-priced bands are not drawn: one muted line under the legend, never on the plot.
@@ -94,7 +96,10 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   if (why) text(p, fit(p, why, T.small, W - 32), X + W - 16, Y + 41, T.small, { color: C.muted, align: "right" });
   const L = X + 16, R = X + W - AX, top = Y + (why ? 54 : 40), B = Y + H - 30;
   const yOf = (v: number) => B - ((v - c.yMin) / (c.yMax - c.yMin)) * (B - top);
-  const xOf = (f: number) => L + f * (R - L);
+  // The data stop short of the plot's right edge (review of #382: the last step's box was clipped there); level lines
+  // still run to the edge.
+  const Rp = R - 18;
+  const xOf = (f: number) => L + f * (Rp - L);
   // Grid: thin horizontal lines at the ticks.
   ctx.lineWidth = 1;
   for (const t of c.ticks) { const y = Math.round(yOf(t)) + 0.5; if (y < top - 1 || y > B + 1) continue; ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); }
@@ -121,7 +126,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
     ctx.closePath(); ctx.fill();
   }
   // Each step's priced box: the whiskers one standard deviation, the box its middle half.
-  const stepW = c.boxes.length > 1 ? Math.min(...c.boxes.slice(1).map((b, k) => xOf(b.x) - xOf(c.boxes[k].x))) : (R - nx) / 4;
+  const stepW = c.boxes.length > 1 ? Math.min(...c.boxes.slice(1).map((b, k) => xOf(b.x) - xOf(c.boxes[k].x))) : (Rp - nx) / 4;
   for (const b of c.boxes) {
     const x = xOf(b.x), bw = Math.max(5, Math.min(16, stepW * 0.4));
     ctx.strokeStyle = `rgba(${C.band},0.75)`; ctx.lineWidth = 1.2;
@@ -152,15 +157,16 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   for (const l of faint) { const y = yOf(l.price); ctx.strokeStyle = levelColor(l); ctx.globalAlpha = 0.22; ctx.lineWidth = 1; ctx.setLineDash(dash(l.style)); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; levelLines.push({ name: l.name, x2: R }); }
   for (const l of named) { const y = yOf(l.price); ctx.strokeStyle = levelColor(l); ctx.globalAlpha = l.style === "solid" ? 0.85 : 0.7; ctx.lineWidth = l.style === "solid" ? 1.3 : 1.1; ctx.setLineDash(dash(l.style)); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; levelLines.push({ name: l.name, x2: R }); }
 
-  // Real candles: neutral, up hollow, down filled.
-  const slotPx = c.slot * (R - L);
+  // Real candles (review of #382): up in a calm green with a light fill, down in red filled, each wick in its own colour.
+  const slotPx = c.slot * (Rp - L);
   for (const k of c.candles) {
     const x = xOf(k.x), bw = Math.max(1.5, Math.min(12, slotPx * 0.62)), up = k.c >= k.o;
-    ctx.strokeStyle = up ? C.candleUp : C.candleDown; ctx.lineWidth = 1;
+    const col = up ? C.candleUp : C.candleDown;
+    ctx.strokeStyle = col; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x, yOf(k.h)); ctx.lineTo(x, yOf(k.l)); ctx.stroke();
     const yT = yOf(Math.max(k.o, k.c)), h = Math.max(1.2, Math.abs(yOf(k.o) - yOf(k.c)));
-    if (up) { ctx.fillStyle = C.panel; ctx.fillRect(x - bw / 2, yT, bw, h); ctx.strokeRect(x - bw / 2, yT, bw, h); }
-    else { ctx.fillStyle = C.candleDown; ctx.fillRect(x - bw / 2, yT, bw, h); }
+    if (up) { ctx.fillStyle = "rgba(52,211,153,0.22)"; ctx.fillRect(x - bw / 2, yT, bw, h); ctx.strokeRect(x - bw / 2, yT, bw, h); }
+    else { ctx.fillStyle = col; ctx.fillRect(x - bw / 2, yT, bw, h); }
   }
   // Routes through real levels: from the price at now to the end, three line styles.
   for (const r of c.routes) {
@@ -197,12 +203,8 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const RH = 18;
   const placed = new Map(layoutLabels(rows.map((r) => ({ id: r.id, y: r.y, h: RH })), top, B, 3).map((q) => [q.id, q]));
   const labels: ChartCheck["labels"] = [];
-  // Ticks only where no row sits.
-  for (const t of c.ticks) {
-    const y = yOf(t);
-    if (y < top + 6 || y > B - 2 || [...placed.values()].some((q) => Math.abs(q.labelY - y) < RH)) continue;
-    text(p, px(t), R + AX - 12, y + 4, T.small, { color: C.faint, align: "right" });
-  }
+  // No free-standing tick numbers on the scale (review of #382: a lone "7,450" at the top right read as a level): every
+  // line drawn carries its own price pill, and the grid lines stay as quiet guides.
   for (const r of rows) {
     const q = placed.get(r.id); if (!q) continue;
     const ly = q.labelY;
@@ -228,9 +230,10 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const order = [...fut.slice(-1), ...fut.slice(0, -1), ...past.filter((t) => !isClock(t)), ...past.filter(isClock)];
   const used: Array<{ l: number; r: number }> = [{ l: nx - 16, r: nx + 34 }];
   for (const t of order) {
-    const x = xOf(t.x), w = measure(p, t.text, T.small) + 14;
+    // A label at the first candle is moved right to fit inside the plot rather than dropped (the first session's date).
+    const w = measure(p, t.text, T.small) + 14, x = Math.max(xOf(t.x), L + w / 2 - 7);
     const box = { l: x - w / 2, r: x + w / 2 };
-    if (box.l < L - 4 || box.r > R + 60 || used.some((q) => box.l < q.r && box.r > q.l)) continue;
+    if (box.r > R + 60 || used.some((q) => box.l < q.r && box.r > q.l)) continue;
     used.push(box);
     text(p, t.text, x, B + 18, T.small, { color: t.future ? C.text : C.muted, align: "center" });
   }
@@ -270,47 +273,66 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
 
   // Body: the hero chart and the rail.
   const full = s.format === "full";
-  const stripH = full ? 116 : 66, ladH = 34, footH = 30;
+  const stripH = full ? 130 : 96, ladH = 34, footH = 30;
   const bodyTop = 88, bodyBot = H - footH - ladH - stripH - 30;
-  const railW = 272, gap = 16;
+  const railW = 316, gap = 16;
   const chartW = W - 2 * P - railW - gap;
   let check: ChartCheck | null = null;
   if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop);
   else { panel(ctx, P, bodyTop, chartW, bodyBot - bodyTop); text(p, s.chartNotRead ?? "Chart not read", P + 24, bodyTop + 48, T.mid, { color: C.put, maxW: chartW - 48 }); }
 
-  const rx = P + chartW + gap, n = Math.max(1, s.rail.length), bh = (bodyBot - bodyTop - gap * (n - 1)) / n;
+  // The rail (review of #382: the last row ran into the panel's bottom): every block's rows share one slot height, each
+  // row centred in its slot, one value size for every block, and at least 12 px under the last row. A block shows the
+  // rows that fit whole, most telling first.
+  const fits: PanelFit[] = [];
+  const rgap = full ? 12 : gap;
+  const rx = P + chartW + gap, n = Math.max(1, s.rail.length), bh = (bodyBot - bodyTop - rgap * (n - 1)) / n;
+  const HEAD = 32, PAD = 12, VALUE = T.mid, NAME = T.small + 1, SLOT_MIN = VALUE + 6;
+  const note = (panelName: string, t: string, baseline: number, size: number, panelBottom: number) => fits.push({ panel: panelName, text: t, bottom: Math.round((baseline + size * 0.25) * 10) / 10, panelBottom: Math.round(panelBottom * 10) / 10 });
   s.rail.forEach((b, k) => {
-    const y = bodyTop + k * (bh + gap);
+    const y = bodyTop + k * (bh + rgap), yb = y + bh;
     panel(ctx, rx, y, railW, bh, 12);
-    text(p, fit(p, b.label.toUpperCase(), T.small, railW - 28, 600), rx + 14, y + 22, T.small, { color: C.muted, weight: 600, track: 0.6 });
+    const lw = text(p, fit(p, b.label.toUpperCase(), T.small, railW - 28, 600), rx + 14, y + 22, T.small, { color: C.muted, weight: 600, track: 0.6 });
+    note(b.label, b.label, y + 22, T.small, yb);
+    if (b.sub) { const sub = fit(p, b.sub, T.small, railW - 28 - lw - 12); text(p, sub, rx + railW - 14, y + 22, T.small, { color: C.faint, align: "right" }); note(b.label, sub, y + 22, T.small, yb); }
     if (b.notRead) {
       const words = b.notRead.split(/\s+/); let line = "", yy = y + 46;
-      for (const w of words) { const nx = line ? `${line} ${w}` : w; if (measure(p, nx, T.small) > railW - 28 && line) { text(p, line, rx + 14, yy, T.small, { color: C.put }); yy += 16; line = w; } else line = nx; if (yy > y + bh - 8) break; }
-      if (line && yy <= y + bh - 8) text(p, line, rx + 14, yy, T.small, { color: C.put });
+      const last = yb - PAD - 4;
+      for (const w of words) { const nx = line ? `${line} ${w}` : w; if (measure(p, nx, T.small) > railW - 28 && line) { if (yy + 16 > last) break; text(p, line, rx + 14, yy, T.small, { color: C.put }); note(b.label, line, yy, T.small, yb); yy += 16; line = w; } else line = nx; }
+      if (line && yy <= last) { text(p, line, rx + 14, yy, T.small, { color: C.put }); note(b.label, line, yy, T.small, yb); }
       return;
     }
-    const rows = b.rows.slice(0, 4);
-    const rowH = Math.min(30, (bh - 34) / Math.max(1, rows.length));
+    const room = bh - HEAD - PAD;
+    const rows = b.rows.slice(0, Math.max(1, Math.min(4, Math.floor(room / SLOT_MIN))));
+    const slot = room / Math.max(1, rows.length);
     rows.forEach((r, i) => {
-      const yy = y + 34 + rowH * (i + 0.5) + 6;
-      text(p, r.name, rx + 14, yy, T.small + 1, { color: C.muted });
-      const vw = text(p, r.value, rx + railW - 14, yy + 1, rows.length > 3 ? T.mid : T.big, { weight: 600, color: toneColor(r.tone), align: "right" });
-      if (r.note) text(p, fit(p, r.note, T.small, railW - 28 - vw - measure(p, r.name, T.small + 1) - 20), rx + railW - 14 - vw - 10, yy, T.small, { color: C.muted, align: "right" });
+      // The baseline that centres a line of the value's size in its slot.
+      const yy = y + HEAD + slot * i + slot / 2 + VALUE * 0.36;
+      text(p, r.name, rx + 14, yy, NAME, { color: C.muted });
+      const vw = text(p, r.value, rx + railW - 14, yy, VALUE, { weight: 600, color: toneColor(r.tone), align: "right" });
+      note(b.label, `${r.name} ${r.value}`, yy, VALUE, yb);
+      if (r.note) text(p, fit(p, r.note, T.small, railW - 28 - vw - measure(p, r.name, NAME) - 20), rx + railW - 14 - vw - 10, yy, T.small, { color: C.muted, align: "right" });
     });
   });
 
-  // The bottom strip: a title, then one compact card per step.
+  // The bottom strip: a title, then one card per step, each with the same lines (above, chop zone, below, the event).
   const sy = bodyBot + 22;
-  text(p, s.strip.title, P, sy, T.small, { color: C.muted, maxW: W - 2 * P });
-  const cards = s.strip.cards, cy = sy + 8;
-  if (!cards.length) { panel(ctx, P, cy, W - 2 * P, stripH, 12); text(p, s.strip.notRead ?? "Not read", P + 16, cy + stripH / 2 + 5, T.mid, { color: C.put, maxW: W - 2 * P - 32 }); }
-  const cw = Math.min(380, (W - 2 * P - 12 * (cards.length - 1)) / Math.max(1, cards.length));
+  text(p, fit(p, s.strip.title, T.small, W - 2 * P), P, sy, T.small, { color: C.muted });
+  const cards = s.strip.cards, cy = sy + 8, cyb = cy + stripH;
+  if (!cards.length) { panel(ctx, P, cy, W - 2 * P, stripH, 12); text(p, s.strip.notRead ?? "Not read", P + 16, cy + stripH / 2 + 5, T.mid, { color: C.put, maxW: W - 2 * P - 32 }); note("strip", s.strip.notRead ?? "Not read", cy + stripH / 2 + 5, T.mid, cyb); }
+  const cw = Math.min(300, (W - 2 * P - 12 * (cards.length - 1)) / Math.max(1, cards.length));
+  const LS = full ? T.mid - 1 : T.small, LH = full ? 21 : 15;
   cards.forEach((c, k) => {
     const x0 = P + k * (cw + 12);
     panel(ctx, x0, cy, cw, stripH, 12);
-    text(p, fit(p, c.label.toUpperCase(), T.small, cw - 24, 600), x0 + 12, cy + 20, T.small, { color: C.muted, weight: 600, track: 0.5 });
-    text(p, fit(p, c.value, full ? T.big : T.mid + 2, cw - 24, 600), x0 + 12, cy + (full ? 58 : 42), full ? T.big : T.mid + 2, { weight: 600, color: c.muted ? C.muted : C.text });
-    if (c.sub) text(p, fit(p, c.sub, T.small, cw - 24), x0 + 12, cy + (full ? 88 : 58), T.small, { color: C.muted });
+    text(p, fit(p, c.label.toUpperCase(), T.small, cw - 24, 600), x0 + 12, cy + 20, T.small, { color: c.muted ? C.muted : C.text, weight: 600, track: 0.5 });
+    note("strip", c.label, cy + 20, T.small, cyb);
+    c.lines.slice(0, 4).forEach((l, i) => {
+      const yy = cy + 20 + LH * (i + 1) + (full ? 4 : 2);
+      const t = fit(p, l.t, LS, cw - 24);
+      text(p, t, x0 + 12, yy, LS, { color: l.tone ? toneColor(l.tone) : c.muted ? C.muted : "#d7dbe3" });
+      note("strip", t, yy, LS, cyb);
+    });
   });
   // The ladders, two short lines.
   const ly = cy + stripH + 20;
@@ -320,7 +342,7 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
   ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(P, H - footH + 0.5); ctx.lineTo(W - P, H - footH + 0.5); ctx.stroke();
   text(p, s.mark.toUpperCase(), P, H - 10, T.small + 1, { weight: 600, color: C.put, track: 2 });
   text(p, s.notice, W - P, H - 10, T.small, { color: C.muted, align: "right" });
-  return { canvas, texts: p.log, width: canvas.width, height: canvas.height, file: `${s.file}.png`, chart: check };
+  return { canvas, texts: p.log, width: canvas.width, height: canvas.height, file: `${s.file}.png`, chart: check, fits };
 }
 
 const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((res, rej) => {
@@ -338,7 +360,7 @@ export const SHARE_SAID: Record<ShareOutcome, string> = {
 };
 
 /** What is left for the layout scan to read: the text drawn and the sizes always; the canvas only where `keepCanvas` is set (the demo). */
-export interface ShareImageHook { last: { texts: ShareImage["texts"]; width: number; height: number; file: string; canvas: HTMLCanvasElement | null; chart: ChartCheck | null; format: string } | null; outcome: ShareOutcome | null; minTextPx: number; scale: number }
+export interface ShareImageHook { last: { texts: ShareImage["texts"]; width: number; height: number; file: string; canvas: HTMLCanvasElement | null; chart: ChartCheck | null; fits: PanelFit[]; format: string } | null; outcome: ShareOutcome | null; minTextPx: number; scale: number }
 declare global { interface Window { __bcWeekImage?: ShareImageHook } }
 
 /** How long the picture waits for the headline face before it is drawn with the fallback. */
@@ -396,7 +418,7 @@ export async function shareCard(spec: Promise<ShareCardSpec>, show?: (url: strin
     await posterFontReady();
     const r = await renderShareCard(s);
     hook.minTextPx = s.minTextPx; hook.scale = r.scale;
-    hook.last = { texts: r.img.texts, width: r.img.width, height: r.img.height, file: r.img.file, canvas: opts.keepCanvas ? r.img.canvas : null, chart: r.img.chart, format: s.format };
+    hook.last = { texts: r.img.texts, width: r.img.width, height: r.img.height, file: r.img.file, canvas: opts.keepCanvas ? r.img.canvas : null, chart: r.img.chart, fits: r.img.fits, format: s.format };
     if (!opts.keepCanvas) releaseCanvas(r.img.canvas);
     return r;
   });

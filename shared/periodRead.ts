@@ -115,3 +115,61 @@ export function readLines(r: PeriodRead, opts: { names?: boolean } = {}): { abov
     : `Chop ${px(r.chop.lo)}–${px(r.chop.hi)} (${r.chop.loName} to ${r.chop.hiName})${r.chop.odds != null ? `, close inside ${pc(r.chop.odds)}` : ""}`;
   return { above, chop, below };
 }
+
+// Whole event names, short enough for a card (review of #382: "Quad witching", "VIX expiry", "Jobs report", never the
+// first two words of a longer title). A title no rule knows is kept whole.
+const EVENT_NAMES: Array<[RegExp, string]> = [
+  [/\b(quad(ruple)?|triple) witching\b/i, "Quad witching"],
+  [/\bvix\b.*\b(exp|expir\w*|settle\w*)\b/i, "VIX expiry"],
+  [/\bfomc minutes\b|\bfed minutes\b/i, "Fed minutes"],
+  [/\bfomc\b|\bfed(eral reserve)? (rate|interest rate|policy) (decision|announcement)\b|\brate decision\b/i, "Fed decision"],
+  [/\bnon-?farm\b|\bpayrolls?\b|\bjobs report\b|\bemployment situation\b/i, "Jobs report"],
+  [/\bjobless claims\b|\binitial claims\b/i, "Jobless claims"],
+  [/\bcore cpi\b|\bcpi\b|\bconsumer price/i, "CPI"],
+  [/\bppi\b|\bproducer price/i, "PPI"],
+  [/\bcore pce\b|\bpce\b/i, "PCE"],
+  [/\bgdp\b/i, "GDP"],
+  [/\bretail sales\b/i, "Retail sales"],
+  [/\bism\b.*\bmanufactur/i, "ISM manufacturing"],
+  [/\bism\b.*\bservices?\b/i, "ISM services"],
+  [/\bmonthly (opex|options? expir)|\bopex\b|\bmonthly expir/i, "Monthly expiry"],
+];
+/** A calendar title as a whole, short event name ("Nonfarm payrolls (Nov)" → "Jobs report"); unknown titles whole. */
+export function eventShort(title: string | null | undefined): string {
+  const t = String(title ?? "").replace(/\s+/g, " ").trim();
+  for (const [re, name] of EVENT_NAMES) if (re.test(t)) return name;
+  return t;
+}
+
+/** The read as short lines for the share picture's step cards: at most `n` levels each way, then the range edge. */
+export function readShort(r: PeriodRead, n = 2): { above: string; chop: string; below: string } {
+  const list = (xs: ReadLevel[]) => xs.slice(0, n).map((l) => px(l.price)).join(", ");
+  const above = r.hi == null ? "Above: range not read" : r.up.length ? `Above ${list(r.up)} to ${px(r.hi)}` : `Above: open to ${px(r.hi)}`;
+  const below = r.lo == null ? "Below: range not read" : r.down.length ? `Below ${list(r.down)} to ${px(r.lo)}` : `Below: open to ${px(r.lo)}`;
+  const chop = !r.chop ? (r.lo == null ? "Chop zone not read" : "Chop zone: none")
+    : `Chop ${px(r.chop.lo)}–${px(r.chop.hi)}${r.chop.odds != null ? ` · ${pc(r.chop.odds)}` : ""}`;
+  return { above, chop, below };
+}
+
+/** A step's event line: its time and whole short name, "+n more" when there are more, or why there is none. */
+export function eventLine(events: ReadonlyArray<{ time?: string | null; title: string; estimated?: boolean; day?: string | null }>, eventsWhy: string | null): string {
+  // The step's most telling event first: one the rules name (Fed decision, CPI, Jobs report...), else the first listed.
+  const known = new Set(EVENT_NAMES.map(([, n]) => n));
+  const e = events.find((x) => known.has(eventShort(x.title))) ?? events[0];
+  if (!e) return eventsWhy ? "Events not read" : "No scheduled event";
+  const head = [e.day ?? "", e.time ?? "", eventShort(e.title)].filter(Boolean).join(" ");
+  return `${head}${e.estimated ? " (est.)" : ""}${events.length > 1 ? ` +${events.length - 1}` : ""}`;
+}
+
+/** The share picture's step card lines: above, chop, below and the event; or why the step is not read, and the event. */
+export function stepLines(read: PeriodRead | null, notReadWhy: string | null, event: string): Array<{ t: string; tone?: "muted" | "warn" }> {
+  if (!read) return [{ t: `Not read: ${notReadWhy ?? "no priced range"}`, tone: "warn" }, { t: event, tone: "muted" }];
+  // The same four lines when the step's priced range is not read: why in place of the chop zone, the nearest levels.
+  if (read.why) {
+    const near = (xs: ReadLevel[]) => xs.slice(0, 2).map((l) => px(l.price)).join(", ");
+    return [{ t: read.up.length ? `Above ${near(read.up)}` : "Above: no level read" }, { t: `Range not read: ${notReadWhy ?? read.why}`, tone: "warn" },
+      { t: read.down.length ? `Below ${near(read.down)}` : "Below: no level read" }, { t: event, tone: "muted" }];
+  }
+  const s = readShort(read);
+  return [{ t: s.above }, { t: s.chop }, { t: s.below }, { t: event, tone: "muted" }];
+}

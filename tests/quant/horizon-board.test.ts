@@ -166,10 +166,10 @@ test("the share chart: real candles, the 50/75/90 bands opened from the price by
     assert.equal(band.pts[BAND_SAMPLES].x, 1);
   }
   assert.ok(c.boxes.length === 5 && c.boxes.every((x) => x.x > c.nowX && x.x <= 1));
-  assert.ok(c.routes.length >= 2 && c.routes.every((r) => r.pts[0].price === c.spot && /^(Up|Base|Down) route [\d,]+$/.test(r.label)));
+  assert.ok(c.routes.length >= 2 && c.routes.every((r) => r.pts[0].price === c.spot && /^(Upper|Base|Lower) path [\d,]+$/.test(r.label)));
   assert.ok(c.nested.some((n) => n.label === "Week to Fri Dec 18, 2026"));
   assert.ok(c.levels.some((l) => l.name === "Ceiling" && l.style === "solid") && c.levels.some((l) => /^Call wall/.test(l.name) && l.tone === "call"));
-  assert.ok(c.legend.includes("Routes through the model's levels, not a forecast."));
+  assert.ok(c.legend.includes("Paths through model levels, not forecasts."));
   // 15-minute candles inside the session only; weeks rolled from days.
   assert.ok(quarterHourCandles(intraday()).every((k) => k.iso === "2026-12-11" || k.iso === "2026-12-14"));
   assert.equal(weeklyCandles(bars(), 26).length, 26);
@@ -187,12 +187,20 @@ test("the share card: 16:9 by default and the full picture, a headline row, at m
   for (const h of BOARD_HORIZONS) {
     const s = horizonImageSpec(buildHorizonBoard(inputs(h)));
     assert.equal(s.format, "card");
-    assert.ok(s.rail.length <= 4 && s.rail.length === 4);
+    // The 16:9 card: levels, priced range and walls, every row whole; the full picture adds the trend.
+    assert.deepEqual(s.rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Walls"]);
+    assert.deepEqual(horizonImageSpec(buildHorizonBoard(inputs(h)), "full").rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Trend", "Walls"]);
+    // One structure for every step card: above, the chop zone, below, then the event on its own line.
+    assert.ok(s.strip.cards.length >= 1 && s.strip.cards.length <= 5);
+    for (const c of s.strip.cards) {
+      assert.equal(c.lines.length, 4, c.lines.map((l) => l.t).join(" | "));
+      assert.match(c.lines[0].t, /^Above/); assert.match(c.lines[1].t, /^(Chop|Range not read)/); assert.match(c.lines[2].t, /^Below/);
+    }
     assert.equal(s.ticker, "SPX"); assert.equal(s.price, "7,066");
     assert.equal(s.notice, SHARE_NOTICE);
     assert.equal(s.ladders.length, 2);
     assert.ok(s.ladders.every((l) => /^(Above|Below) [\d,]+( · [\d,]+){0,3}$/.test(l)), s.ladders.join(" / "));
-    assert.ok(s.rail[0].label.startsWith("Key levels · close odds ") && /\d{4}$/.test(s.rail[0].label));
+    assert.match(s.rail[0].sub ?? "", /^close odds, [A-Z][a-z]{2} \d{1,2}, \d{4} expiry$/);
     const t = shareCardTexts(s);
     assert.ok(!t.some((x) => BANNED_WORDS_RE.test(x)), t.find((x) => BANNED_WORDS_RE.test(x)));
     assert.ok(/\d{4}/.test(s.horizon), s.horizon);
@@ -226,7 +234,9 @@ test("the Week image is the same share card: the week's candles, bands and day b
   assert.ok(s.chart && s.chart.candles.length === 10 && s.chart.bands.length === 3 && s.chart.boxes.length === 5);
   assert.ok(s.chart.levels.some((l) => l.name === "Call wall Dec 18, 2026" && l.tone === "call" && l.style === "dashed"));
   assert.equal(s.strip.cards.length, 5);
-  assert.equal(s.rail.length, 4);
+  assert.equal(s.rail.length, 3);
+  assert.equal(weekImageSpec(buildWeekBoard(wi), "full").rail.length, 4);
+  assert.deepEqual(s.strip.cards[0].lines.map((l) => l.t.split(" ")[0]), ["Above", "Chop", "Below", "No"]);
 });
 
 test("the gatherer: one chain read for every expiry, each part fails on its own with a plain reason, nothing filled in", async () => {
