@@ -120,9 +120,9 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
   }
   return (
     <DeskSectionCtx.Provider value={state}>
-      <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach}>
+      <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach} bodyClassName={group === "charts" ? "" : "bc-wide-grid"}>
         {group === "charts" ? (
-          <div className="space-y-4">
+          <div className="space-y-4 bc-wide-grid">
             {s.open && feed && <DeskFeedHead />}
             {children}
           </div>
@@ -133,6 +133,11 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
 }
 
 const DEFAULTS: string[] = [...DESK_CARDS];
+// From 1920 px cards of about one height sit two across inside their section (WidgetStack `wide`, twelve columns;
+// screens.css "bc-wide-grid"): the option map beside the chart levels, the edge record beside the sizer (Part W4
+// measures each row: the shorter card is at least 60% of the taller). Every other card keeps a row: a chart beside a
+// short list, or the 71 px level record beside the setup log, left half the row empty.
+const WIDE = { "desk-odte-map": 6, "desk-chart-levels": 6, "desk-edge": 6, "desk-sizer": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = DESK_SECTION_KEYS.map((group): StackFrameView => ({
   id: DESK_SECTIONS[group].id, ids: DESK_SECTIONS[group].cards,
   render: ({ rows }) => <DeskSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</DeskSection>,
@@ -160,7 +165,7 @@ export default function TradeDesk({ onCustomizingChange }: {
           four named sections that start closed and remember the reader's choice. Every section's cards are cards of
           the tab's Customize stack (HMDI-3 part 5). */}
       <DeskTabProvider whole order={layout.order} drawn={drawn} editing={editing}>
-        <WidgetStack tab="tradedesk" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-4"
+        <WidgetStack tab="tradedesk" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-4"
           lead={<AiContextButton testId="ai-context-copy-tradedesk" className="!min-h-[44px] lg:!min-h-[36px]" />}
           head={<DeskHead />} local={DESK_LOCAL} onEditingChange={onEditing} />
       </DeskTabProvider>
@@ -596,7 +601,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
 
         {/* The calendar was not read: an empty list is not "nothing scheduled" */}
         {!(playbook.newsPlaybook && playbook.newsPlaybook.length > 0) && releaseCalendarNote && (
-          <div className="mt-4 rounded-sm border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] leading-snug text-amber-200" data-testid="news-playbook-unread">
+          <div className="mt-4 rounded-sm border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] leading-snug text-amber-200 3xl:max-w-[66ch]" data-testid="news-playbook-unread">
             {releaseCalendarNote}
           </div>
         )}
@@ -632,7 +637,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
             {playbook.gameplan.map((g, i) => (
               <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-foreground" data-testid={`gameplan-${i}`}>
                 <span className="mt-0.5 font-mono text-amber-500">▸</span>
-                <span>{g}</span>
+                <span className="3xl:max-w-[66ch]">{g}</span>
               </li>
             ))}
           </ul>
@@ -948,6 +953,9 @@ function IntradayChart({
           </div>
         </div>
 
+        {/* The chart and its pivot table: one under the other, and from 1920 px side by side, the table at the width
+            its columns need (the chart takes the rest). */}
+        <div className="wide:grid wide:grid-cols-[minmax(0,1fr)_auto] wide:items-start wide:gap-5" data-testid={`pivot-chart-row-${symbol}`}>
         {/* Chart */}
         {chartData.length === 0 ? (
           <div className="flex h-[220px] items-center justify-center rounded-sm border border-dashed border-border text-xs text-muted-foreground">
@@ -1052,6 +1060,7 @@ function IntradayChart({
             system. This is the authoritative reference; the chart labels
             are just a convenience. */}
         {pivots && <PivotTable pivots={pivots} system={system} spot={quote?.price ?? null} symbol={symbol} />}
+        </div>
 
         {/* Legend + prior OHLC */}
         {pivots && (
@@ -1297,7 +1306,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         )}
 
         {/* Narrative */}
-        <p className="mb-4 rounded-sm border border-border bg-card/30 p-3 text-[11.5px] leading-relaxed text-muted-foreground" data-testid="text-gamma-narrative">
+        <p className="mb-4 rounded-sm border border-border bg-card/30 p-3 text-[11.5px] leading-relaxed text-muted-foreground 3xl:!max-w-[66ch]" data-testid="text-gamma-narrative">
           {gammaMap.narrative}
         </p>
 
@@ -1323,7 +1332,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         )}
 
         {/* Ladder */}
-        <div className="rounded-sm border border-border hscroll-contain">
+        <div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl">
           <div className="border-b border-border/40 px-3 py-1 text-[11px] text-muted-foreground sm:hidden" data-testid="gamma-ladder-swipe-hint">
             swipe sideways for more columns
           </div>
@@ -1394,7 +1403,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
           </div>
         </div>
 
-        <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
+        <div className="mt-2 text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">
           Red bars (right) = call-side hedging pressure (resistance — dealers sell shares as spot rises).
           Green bars (left) = put-side (support — dealers buy as spot falls). Zero-γ flip is where net dealer hedging sign changes.
           Zone codes: RES = secondary resistance, SUP = secondary support, EXT = local extreme (largest exposure between the walls).
@@ -1531,9 +1540,11 @@ function PivotTable({
     colCount === 3 ? "md:grid-cols-3"
     : colCount === 2 ? "md:grid-cols-2"
     : "md:grid-cols-1";
+  // From 1920 px the table sits beside its chart, as wide as its systems need.
+  const wideCls = colCount === 3 ? "wide:w-[52rem]" : colCount === 2 ? "wide:w-[36rem]" : "wide:w-[24rem]";
 
   return (
-    <div className="mt-3 rounded-md border border-border bg-card/20 p-2.5">
+    <div className={`mt-3 rounded-md border border-border bg-card/20 p-2.5 wide:mt-0 ${wideCls}`}>
       <div className="mb-2 flex items-center justify-between">
         <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           {symbol} Pivot Levels · Prior-Day Basis

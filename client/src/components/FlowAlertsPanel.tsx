@@ -494,7 +494,7 @@ export function FlowAlertsPanel({ symbol, onOpenSettings }: FlowAlertsPanelProps
             )}
             {isConnected && <ContractBuildList symbol={symbol} enabled={isOpen} />}
             {isConnected && (
-              <div className="text-[10px] leading-snug text-muted-foreground/80" data-testid="flow-alerts-thresholds">
+              <div className="text-[10px] leading-snug text-muted-foreground/80 3xl:max-w-[66ch]" data-testid="flow-alerts-thresholds">
                 fixed thresholds (hand-set, not fit to outcomes): heavy strike = 2,000+ contracts on one strike; P/C shift = ratio moved more than 0.2 since the last poll; wall = 10,000+ OI on one strike.
               </div>
             )}

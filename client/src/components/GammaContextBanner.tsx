@@ -211,7 +211,7 @@ export default function GammaContextBanner({
         />
       </div>
       <details className="text-[11px] text-muted-foreground" data-testid="gamma-banner-about">
-        <summary className="cursor-pointer select-none">What these levels are</summary>
+        <summary className="cursor-pointer select-none max-lg:-my-[14px] max-lg:py-[14px]">What these levels are</summary>
         <ul className="mt-1 space-y-0.5">
           {(["callWall", "zeroGamma", "putWall", "maxPain"] as const).map((k) => (
             <li key={k}>

@@ -88,9 +88,9 @@ export default function TabHeadline({ tab, showExplainer = true }: Props) {
         data-testid={`headline-toggle-${tab}`}
       >
         <Icon className={`h-4 w-4 shrink-0 ${fg}`} />
-        <span className={`min-w-0 flex-1 text-sm font-semibold leading-snug ${fg}`}>{data.topLine}</span>
+        <span className={`min-w-0 flex-1 text-sm font-semibold leading-snug 3xl:max-w-[66ch] ${fg}`}>{data.topLine}</span>
         {hasMore && (
-          <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-label={open ? "Hide details" : "Show details"} />
+          <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform 3xl:ml-auto ${open ? "rotate-180" : ""}`} aria-label={open ? "Hide details" : "Show details"} />
         )}
       </button>
       {open && (

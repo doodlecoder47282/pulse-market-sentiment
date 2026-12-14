@@ -573,10 +573,12 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
           <EdgeInfo id="pivot-bands" />
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-1.5">
+      {/* From 1920 px the bands are tiles three across (four from 2560 px), read left to right from the highest, with
+          the price's line across the whole card between those above it and those below. */}
+      <CardContent className="space-y-1.5 wide:grid wide:grid-cols-3 wide:gap-2 wide:space-y-0 ultra:grid-cols-4">
         {rows.map((r, i) =>
           r.type === "spot" ? (
-            <div key={`spot-${i}`} className="flex items-center gap-2 py-0.5" data-testid="pivot-bands-spot">
+            <div key={`spot-${i}`} className="flex items-center gap-2 py-0.5 wide:col-span-full" data-testid="pivot-bands-spot">
               <div className="h-px flex-1 bg-primary/40" />
               <span className="font-mono text-[11px] font-bold tracking-widest text-primary">
                 SPOT {spot.toFixed(1)}
@@ -605,7 +607,7 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
             </div>
           ),
         )}
-        <CardDetails id="heat-bands" lines={pivotBandDetails(bands, expiry, dte, degraded)} className="pt-2" />
+        <CardDetails id="heat-bands" lines={pivotBandDetails(bands, expiry, dte, degraded)} className="pt-2 wide:col-span-full" />
       </CardContent>
     </Card>
   );
@@ -1235,10 +1237,13 @@ function HeatSection({ group, ids, children }: { group: HeatSectionKey; ids: rea
   const { id, label } = heatSection(group, ids);
   const reach = h.editing || ids.some((x) => !h.drawn.has(x));
   if (!ids.some(h.shows)) return <div className={reach ? "space-y-6" : undefined} hidden={!reach}>{children}</div>;
-  return <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach}>{children}</QuickDetailsFrame>;
+  return <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach} bodyClassName="bc-wide-grid">{children}</QuickDetailsFrame>;
 }
 
 const DEFAULTS: string[] = [...HEAT_CARDS];
+// From 1920 px the exposure curves and the sticky zones sit side by side (WidgetStack `wide`, twelve columns; screens.css
+// "bc-wide-grid"). The tracker is a wide table and keeps its row, and with it its sideways scroll over Customize.
+const WIDE = { "heat-profile": 6, "heat-sticky": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = (Object.keys(HEAT_SECTIONS) as HeatSectionKey[]).map((group): StackFrameView => ({
   id: HEAT_SECTIONS[group].id, ids: HEAT_SECTIONS[group].cards,
   render: ({ rows }) => <HeatSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</HeatSection>,
@@ -1259,7 +1264,7 @@ function HeatseekerTab({ onCustomizingChange }: { onCustomizingChange?: (on: boo
   return (
     <HeatDataProvider drawn={drawn} whole editing={editing}>
       <StackNoticeLine tab="heatseeker" notice={notice} />
-      <WidgetStack tab="heatseeker" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-5" head={<HeatHead inStack />} onEditingChange={onEditing} />
+      <WidgetStack tab="heatseeker" defaults={DEFAULTS} frames={FRAMES} bare wide={WIDE} spacing="space-y-5" head={<HeatHead inStack />} onEditingChange={onEditing} />
     </HeatDataProvider>
   );
 }

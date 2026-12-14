@@ -10,7 +10,7 @@
 // the route regression, the demo API checks, the demo feature checks, the glass checks, the word budgets
 // (Heatseeker Part C, Signals Part C2, Outlook Part C3, the Chart insider filings card Part C4, Regime Part C5, the Chart Active Flow section Part C6), the unusual-activity rows and the Models chart (Parts A and A2),
 // the Models opening re-read card (Part D), the Alerts sheet (Part E), the Models Game plan, plan scorecard and paste box
-// (Part F), the Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), Customize on the Models tab (Part W5), the Models week board and its share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), the HMDI-2 panels (Part G), Heatseeker in
+// (Part F), the Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), the Models week board and its share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), the HMDI-2 panels (Part G), Heatseeker in
 // the session (Part H), the chart overlays and flow row menus (Part I), the liquid glass as before (Part X), and the chart levels.
 //
 // A changed file maps to tabs by the import graph (client/src and shared, "@/..." and "@shared/..." aliases,
@@ -300,6 +300,10 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // base build under 0.5 px, state kept over Customize, move, collapse, hide, reset, Copy for AI, no map request while
     // every map card is collapsed, Add to a board; six page loads on head, three on the base build). W6 is the Models week board.
     { shard: "phone-customize-heatseeker", kind: "demo", scan_parts: "W7", base_demo: "1" },
+    // Part W4 (every tab on every screen, HMDI-5: each tab and the Models Week view as served at 390, 768, 834, 1024, 1180,
+    // 1280, 1366, 1440, 1920 and 2560 px, four widths at a time: sideways scroll, clipping, starved text, tap sizes, the
+    // width used, line length, the tab strip; then the iPhone and iPad safe areas; ten page loads and four more).
+    { shard: "phone-wide", kind: "demo", scan_parts: "W4" },
     // Part W8 (Customize on the Trade Desk tab, HMDI-3 part 5, at 390, 1024 and 1920 px: the default measured against the
     // base build under 0.5 px as the tab opens and with its four sections open, state kept over Customize, move, collapse,
     // hide, reset, Copy for AI, no request for a collapsed card's data, Add to a board, and the Signals links into a
@@ -354,7 +358,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } catch { glassBase = false; }
   const include = shardsFor(plan.tabs, { glassBase });
   const text = [`mode: ${mode}`, `tabs swept: ${plan.tabs.join(", ") || "none"}`,
-    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), Customize on the Models tab (Part W5), Models week board and share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
+    `always: type check, quant suite, build, route regression, demo API checks, demo feature checks, glass checks (every tab at 390/768/1232) and the edge light, word budgets (Heatseeker Part C, Signals Part C2, Outlook Part C3, Chart insider filings card Part C4, Regime Part C5, Chart Active Flow section Part C6), unusual-activity rows and Models chart (Parts A, A2), Models opening re-read card (Part D), Alerts sheet (Part E), Models Game plan and plan scorecard (Part F), Workspace presets (Part W), Customize on the fixed tabs (Part W2), Customize on the Chart tab (Part W3), every tab on every screen from 390 to 2560 px (Part W4), Customize on the Models tab (Part W5), Models week board and share image (Part W6), Customize on the Heatseeker tab (Part W7), Customize on the Trade Desk tab (Part W8), the liquid glass as before on every tab (Part X), HMDI-2 panels (Part G), Heatseeker in the session (Part H), chart overlays and flow row menus (Part I), chart levels`,
     `tab sweeps (only the tabs above): phone sweep (Part B), UX audit (7 viewports), desktop screenshots`,
     ...(plan.full ? [] : [`note: targeted, so the UX budget totals (tests/ux/budget.json, per viewport) cover only the tabs swept above; run workflow_dispatch full=true on the reviewed head before merge`]),
     `glass against the base build (Part X, printed): ${glassBase ? "yes, the glass files or Part X changed" : "no, head-only checks (the glass files did not change)"}`,

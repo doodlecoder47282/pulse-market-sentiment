@@ -375,7 +375,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           </div>
         ) : (
           <>
-            <div className="space-y-3" data-testid="today-levels" data-card="today-levels">
+            <div className="space-y-3 wide:grid wide:grid-cols-2 wide:items-start wide:gap-3 wide:space-y-0 wide:[&>*]:min-w-0 ultra:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" data-testid="today-levels" data-card="today-levels">
               {/* SNIPR: only what passes the gate. No level inside the priced move, no priced move read, or option
                   data that is not current, and the card holds the line alone (no rows, no role colours, no gauge):
                   the tag is never put on a level that did not pass. */}
@@ -400,7 +400,8 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
               </section>
 
               {/* What SNIPR left out stays on the card, quieter, and leads to the full ladder in the Details. */}
-              <div className="bc-card bc-rest" data-testid="snipr-rest">
+              {/* From 2560 px its rows go two across, so a level's figure stays near its name in a card half the page wide. */}
+              <div className="bc-card bc-rest ultra:grid ultra:grid-cols-2 ultra:gap-x-10 ultra:[&>.bc-row]:!border-t-0" data-testid="snipr-rest">
                 {rest.map((l) => levelRow(l, `snipr-rest-${dashed(l.kind)}`, false))}
                 {missing.map((k) => (
                   <div className="bc-row" key={k} data-testid={`snipr-rest-${dashed(k)}`}>
@@ -413,7 +414,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
                     {priceEl(k)}
                   </div>
                 ))}
-                <button type="button" className="bc-open" onClick={openLadder} data-testid="snipr-out-of-range">
+                <button type="button" className="bc-open ultra:col-span-2" onClick={openLadder} data-testid="snipr-out-of-range">
                   <span className="bc-open-text">
                     <span className="bc-poster bc-open-title">{ladderTitle}</span>
                   </span>

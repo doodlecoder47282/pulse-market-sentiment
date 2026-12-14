@@ -416,8 +416,9 @@ test("the client's TabKey, the desktop strip and the phone strip carry the same 
   assert.deepEqual(strip, [...TAB_KEYS]);
   const phone = d.slice(d.indexOf("const MOBILE_TABS"), d.indexOf("const MOBILE_TAB_KEYS"));
   assert.deepEqual([...phone.matchAll(/\{ key: "(\w+)"/g)].map((m) => m[1]), [...TAB_KEYS]);
-  // The 1440 px cap is lifted on the Workspace only.
-  assert.match(d, /data-wide=\{activeTab === "workspace" \? "1" : undefined\} className="mx-auto max-w-\[1440px\] data-\[wide=1\]:max-w-none /);
+  // The 1440 px cap is lifted whole on the Workspace only; from 1920 px every tab's page takes up to 1920 px, and from
+  // 2560 px up to 2480 px (HMDI-5, the wide tier).
+  assert.match(d, /data-wide=\{activeTab === "workspace" \? "1" : undefined\} className="mx-auto max-w-\[1440px\] 3xl:max-w-\[1920px\] 4xl:max-w-\[2480px\] data-\[wide=1\]:max-w-none /);
   // Phone arranging turns the tab swipe off on the page's main column.
   assert.match(d, /data-no-swipe=\{wsArranging \? "" : undefined\}/);
 });
@@ -542,4 +543,7 @@ test("the Workspace grid box: measuring the same box again asks for nothing, so 
   assert.match(ws, /const next = nextGridBox\(askedBox\.current, r\.width, r\.top \+ window\.scrollY\);\s*if \(next === askedBox\.current\) return;\s*askedBox\.current = next;\s*setGridBox\(next\);/);
   assert.match(ws, /useLayoutEffect\(measureGrid\);/);
   assert.doesNotMatch(ws, /setGridBox\(\s*\(/, "no updater: a replayed update must give the same object");
+  // The error card says which boundary and what it caught, so the phone scan can fail a part that leaves one on screen.
+  const eb = readFileSync("client/src/components/ErrorBoundary.tsx", "utf8");
+  assert.equal((eb.match(/data-error-boundary=\{label\} data-error-message=\{msg\}/g) ?? []).length, 2);
 });

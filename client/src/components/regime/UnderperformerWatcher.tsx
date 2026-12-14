@@ -79,7 +79,7 @@ export default function UnderperformerWatcher() {
             <div className="text-[11px] uppercase tracking-[0.2em] text-red-300/80">
               Prime Underperformer Watcher
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-[11px] text-muted-foreground 3xl:max-w-[66ch]">
               today's biggest pullbacks · {data?.notes ?? "scanning..."}
             </div>
           </div>
@@ -215,7 +215,7 @@ export default function UnderperformerWatcher() {
                 ))}
               </tbody>
             </table>
-            <div className="mt-2 text-[11px] text-muted-foreground">
+            <div className="mt-2 text-[11px] text-muted-foreground 3xl:max-w-[66ch]">
               setups: <span className="text-green-300">pullback / uptrend</span> = price &gt; 50d SMA but below 5d ·{" "}
               <span className="text-amber-300">stretched</span> = down &gt;1.5σ below mean ·{" "}
               <span className="text-red-300">falling knife</span> = below 20d AND 50d (left out of this list; "all dumps" shows them). R:R = distance up to the 5d average divided by distance down to the 20d average. $/day = average of close × volume over the last 30 completed sessions (at least 20 needed).

@@ -96,7 +96,7 @@ export default function RegimeHeadline() {
       data-testid="regime-headline"
     >
       <div className={`border-b ${style.bar}`}>
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 sm:px-4 sm:py-2 md:px-8 xl:px-10">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 sm:px-4 sm:py-2 md:px-8 xl:px-10 3xl:max-w-[1920px] 4xl:max-w-[2480px]">
           <div className={`flex min-w-0 items-center gap-1.5 ${style.icon}`} title={read.rule}>
             <IconForTier tier={data.tier} regime={data.regime} />
             <span className={`text-sm font-semibold ${style.label}`} data-testid="regime-label">
