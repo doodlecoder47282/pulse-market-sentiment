@@ -22,13 +22,18 @@
  *   the component given; the keys, titles and rules are still the registry's, and every other card is its lazy one.
  * - `head`: drawn under the toolbar and above the cards, in the stack's own spacing; never moved or hidden (the Models
  *   tab's rotation chip and Copy for AI, its control bar and the build's state, which every card below follows).
+ * - Copy image (owner, 2026-12-13; CardImageButton.tsx): the toolbar's "Image" lists every card drawn (and the named
+ *   cards inside each) and copies the one picked as a picture; each card's Customize row has its own button. Nothing
+ *   on the page moves: the button sits in the toolbar's row, and the capture is loaded only when pressed.
  */
-import { Fragment, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { REGISTRY, type PanelEntry } from "@/workspace/registry";
 import type { PanelProps } from "@/workspace/registry";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/components/ui/panel-skeleton";
 import AddToBoard from "@/workspace/AddToBoard";
+import { AiCardTrack, aiTrackText, useAiContextTab, type AiCardTrackMap } from "@/components/AiContext";
+import { CardImageButton, CardImageMenu, discoveredEntries, innerCardTitle, innerCards, type CardImageEntry, type CardImageSource } from "@/components/CardImageButton";
 import { addWidget, hideWidget, moveWidget, setCollapsed, stackBlocks, type StackFrame, type StackPair } from "@shared/widgetStack";
 import { STACK_SAVE_TEXT, useWidgetLayout } from "@/components/widgetLayoutStore";
 import {
@@ -86,6 +91,11 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   const [addOpen, setAddOpen] = useState(false);
   const [boardFor, setBoardFor] = useState<string | null>(null);
   const { layout, state, error, changed, ready, readFailed, retryRead, set, reset } = useWidgetLayout(tab, defaults);
+  // Copy image (CardImageButton.tsx): the stack's element, and each card's Copy for AI entries for the text fallback.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const tracks = useRef(new Map<string, AiCardTrackMap>());
+  const track = (id: string) => { let t = tracks.current.get(id); if (!t) { t = new Map(); tracks.current.set(id, t); } return t; };
+  const aiTab = useAiContextTab() ?? tab;
   // Customize opens only once the saved layout has been read: a change built on the defaults would overwrite the
   // layout saved on another device.
   useEffect(() => { if (!ready) setEditing(false); }, [ready]);
@@ -103,6 +113,42 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   // The save state while customizing, and after it while a change is not saved (the demo: only once a change is made).
   const showState = editing || (state !== "saved" && (state !== "demo" || changed));
 
+  // A card's own elements as drawn: in a bare stack what lies between its marker and its hidden end mark; otherwise what
+  // its wrapper holds besides the Customize row. Read at the click, so it follows moves, frames and slots.
+  const cardNodes = (id: string): HTMLElement[] => {
+    const root = rootRef.current;
+    if (!root) return [];
+    const mark = Array.from(root.querySelectorAll<HTMLElement>("[data-widget]")).find((el) => el.getAttribute("data-widget") === id && el.closest(`[data-testid="widgets-${tab}"]`) === root);
+    if (!mark || mark.getAttribute("data-collapsed") === "1") return [];
+    const out: HTMLElement[] = [];
+    if (bare) for (let n = mark.nextElementSibling as HTMLElement | null; n && n.getAttribute("data-widget-end") !== id && !n.hasAttribute("data-widget"); n = n.nextElementSibling as HTMLElement | null) out.push(n);
+    else for (const k of Array.from(mark.children) as HTMLElement[]) if (!k.matches('[data-testid^="widget-controls-"]')) out.push(k);
+    return out.filter((n) => n.getClientRects().length > 0);
+  };
+  const imageSource = (id: string): CardImageSource => ({
+    title: WIDGET_REGISTRY[id]?.title ?? id, key: id, nodes: () => cardNodes(id), aiText: () => aiTrackText(tracks.current.get(id), aiTab),
+  });
+  // The list the toolbar's Image button offers: each card drawn, then the cards inside it that carry their own name.
+  const imageEntries = (self: HTMLElement | null): CardImageEntry[] => {
+    const out: CardImageEntry[] = [];
+    for (const id of layout.order) {
+      if (!WIDGET_REGISTRY[id] || layout.collapsed.includes(id)) continue;
+      const nodes = cardNodes(id);
+      if (!nodes.length) continue;
+      out.push({ id, title: WIDGET_REGISTRY[id].title, inner: false, source: imageSource(id) });
+      for (const el of innerCards(nodes)) {
+        const sub = el.getAttribute("data-card") ?? "";
+        const title = innerCardTitle(el);
+        out.push({ id: `${id}--${sub}`, title, inner: true, source: { title, key: id, nodes: () => (el.isConnected ? [el] : []), aiText: () => aiTrackText(tracks.current.get(id), aiTab, (x) => x === sub || x.endsWith(`:${sub}`)) || aiTrackText(tracks.current.get(id), aiTab) } });
+      }
+    }
+    // Then the tab's other cards, outside the stack (Signals' Today card and Flow Tide, a tab's head), read the same way.
+    const root = rootRef.current;
+    const panel = (self?.closest("[role='tabpanel']") as HTMLElement | null) ?? null;
+    if (root && panel) out.push(...discoveredEntries(panel, (el) => root.contains(el) || el.contains(root)));
+    return out;
+  };
+
   const item = (id: string, idx: number, inPair: boolean) => {
     const w = WIDGET_REGISTRY[id];
     if (!w) return null;
@@ -110,7 +156,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
     const collapsed = layout.collapsed.includes(id);
     const panel = (
       <ErrorBoundary compact label={w.title}>
-        <Suspense fallback={<PanelSkeleton variant="chart" />}><Panel ticker={null} instanceId={id} size={null} /></Suspense>
+        <Suspense fallback={<PanelSkeleton variant="chart" />}><AiCardTrack track={track(id)}><Panel ticker={null} instanceId={id} size={null} /></AiCardTrack></Suspense>
       </ErrorBoundary>
     );
     const controls = editing ? (
@@ -132,6 +178,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
               <button type="button" aria-label={`Hide ${w.title}`} onClick={() => hide(id)} data-testid={`widget-hide-${id}`} className={`${ICON} hover:border-rose-500/50 hover:text-rose-400`}>
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
               </button>
+              <CardImageButton source={imageSource(id)} testId={`widget-image-${id}`} size="h-11 w-11 rounded-md border border-border/60 lg:h-9 lg:w-9" />
               <button type="button" aria-label={`Add ${w.title} to a Workspace board`} aria-haspopup="menu" aria-expanded={boardFor === id} onClick={() => setBoardFor((cur) => (cur === id ? null : id))} data-testid={`widget-board-${id}`} className={ICON}>
                 <LayoutGrid className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -160,8 +207,10 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
         </div>
       );
       // In a pair the two sit in a stable one-column grid, so the card still fills the row's height as it did.
-      if (inPair) return <div key={id} className={`grid min-w-0 grid-cols-[minmax(0,1fr)]${editing ? " content-start gap-2" : ""}`}>{marker}{collapsed ? null : panel}</div>;
-      return <Fragment key={id}>{marker}{collapsed ? null : panel}</Fragment>;
+      // A hidden end mark after the panel (display none: no box, no gap) tells Copy image where the card's own elements end.
+      const end = collapsed ? null : <span hidden data-widget-end={id} />;
+      if (inPair) return <div key={id} className={`grid min-w-0 grid-cols-[minmax(0,1fr)]${editing ? " content-start gap-2" : ""}`}>{marker}{collapsed ? null : panel}{end}</div>;
+      return <Fragment key={id}>{marker}{collapsed ? null : panel}{end}</Fragment>;
     }
     return (
       <div
@@ -187,7 +236,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   };
 
   return (
-    <div className={spacing} data-testid={`widgets-${tab}`} data-editing={editing ? "1" : "0"} data-save-state={state} data-no-swipe={editing ? "" : undefined}>
+    <div ref={rootRef} className={spacing} data-testid={`widgets-${tab}`} data-editing={editing ? "1" : "0"} data-save-state={state} data-no-swipe={editing ? "" : undefined}>
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-end gap-2" data-testid={`widgets-toolbar-${tab}`}>
         {lead ? <div className="mr-auto" data-widgets-lead="">{lead}</div> : null}
@@ -206,6 +255,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
           </button>
         )}
+        <CardImageMenu tab={tab} entries={imageEntries} toolClass={TOOL} />
         <button
           type="button"
           onClick={() => { if (!ready) return; setEditing((v) => !v); setAddOpen(false); setBoardFor(null); }}

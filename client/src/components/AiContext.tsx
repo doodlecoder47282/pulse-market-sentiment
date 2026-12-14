@@ -59,10 +59,29 @@ export function AiCardScope({ prefix, label, children }: { prefix: string; label
   return <ScopeCtx.Provider value={v}>{children}</ScopeCtx.Provider>;
 }
 
+/**
+ * The cards registered inside one card of a stack or a board (Copy image, client/src/components/CardImageButton.tsx):
+ * kept beside the tab's registry, by card id, so a picture that cannot be captured can be drawn from that card's own
+ * Copy for AI text. It changes nothing in what Copy for AI copies.
+ */
+export type AiCardTrackMap = Map<string, AiCardContext>;
+const TrackCtx = createContext<AiCardTrackMap | null>(null);
+export function AiCardTrack({ track, children }: { track: AiCardTrackMap; children: ReactNode }) {
+  return <TrackCtx.Provider value={track}>{children}</TrackCtx.Provider>;
+}
+/** The text of the cards a track holds, as Copy for AI writes them (empty when it holds none). */
+export function aiTrackText(track: AiCardTrackMap | null | undefined, tab: string, only?: (id: string) => boolean): string {
+  const cards = [...(track?.values() ?? [])].filter((c) => !only || only(c.id));
+  if (!cards.length) return "";
+  const now = Date.now();
+  return formatAiContext({ tab, copiedAt: `${etTimeLabel(now)} on ${etDate()}`, cards, notLoaded: [] });
+}
+
 /** Register (and keep current) one card's full context. A null card registers nothing. */
 export function useAiCard(given: AiCardContext | null): void {
   const reg = useContext(Ctx);
   const scope = useContext(ScopeCtx);
+  const track = useContext(TrackCtx);
   const card = given && scope ? { ...given, id: `${scope.prefix}:${given.id}`, title: `${scope.label}: ${given.title}` } : given;
   const key = card ? JSON.stringify(card) : "";
   const idRef = useRef<string | null>(null);
@@ -76,6 +95,13 @@ export function useAiCard(given: AiCardContext | null): void {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reg, key]);
   useEffect(() => () => { if (reg && idRef.current && reg.cards.get(idRef.current) === mine.current) reg.cards.delete(idRef.current); }, [reg]);
+  // The same card in its stack card's or board panel's track (Copy image's text fallback), its own entry only.
+  useEffect(() => {
+    if (!track || !card) return;
+    track.set(card.id, card);
+    return () => { if (track.get(card.id) === card) track.delete(card.id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track, key]);
 }
 
 /** The name of the tab whose Copy for AI a card is under (null outside every provider). */

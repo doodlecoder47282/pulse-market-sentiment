@@ -47,6 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTickers, type TabKey } from "@/components/TickerContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import WidgetStack from "@/components/WidgetStack";
+import { TabImageBar } from "@/components/CardImageButton";
 import HeatAiProvider from "@/components/heatseeker/HeatAiProvider";
 import DeskAiProvider from "@/components/tradedesk/DeskAiProvider";
 import { requestReveal } from "@/lib/stackReveal";
@@ -858,6 +859,8 @@ export default function Dashboard() {
 
           {/* ── Cosmos tab (lazy) — astrology intel brief + live sky engine ── */}
           <TabsContent value="cosmos" className="space-y-6">
+            {/* Copy image (owner, 2026-12-13): a tab with no Customize stack lists its cards here. */}
+            <TabImageBar tab="cosmos" />
             <Suspense fallback={null}><TabHeadline tab="cosmos" /></Suspense>
             <ErrorBoundary label="Cosmos Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
@@ -868,6 +871,7 @@ export default function Dashboard() {
 
           {/* ── News tab ── */}
           <TabsContent value="news" className="space-y-6">
+            <TabImageBar tab="news" />
             <Suspense fallback={null}><TabHeadline tab="news" /></Suspense>
             <ErrorBoundary label="News Panel">
               <NewsPanel />
@@ -876,6 +880,7 @@ export default function Dashboard() {
 
           {/* ── Take Five tab ── */}
           <TabsContent value="takefive" className="space-y-6">
+            <TabImageBar tab="takefive" />
             <Suspense fallback={null}><TabHeadline tab="takefive" /></Suspense>
             <ErrorBoundary label="Take Five">
               <TakeFive mode="embedded" />
@@ -884,6 +889,7 @@ export default function Dashboard() {
 
           {/* ── Edge Lab tab ── */}
           <TabsContent value="edgelab" className="space-y-6">
+            <TabImageBar tab="edgelab" />
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="price and option-chain data" />
             <ErrorBoundary label="Edge Lab">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading edge lab…</p><PanelSkeleton variant="card" /></div>}>
@@ -894,6 +900,7 @@ export default function Dashboard() {
 
           {/* ── Crypto tab (lazy) ── */}
           <TabsContent value="crypto" className="space-y-6">
+            <TabImageBar tab="crypto" />
             <ErrorBoundary label="Crypto">
               <Suspense fallback={<div className="space-y-2"><p className="text-xs text-muted-foreground">loading digital assets…</p><PanelSkeleton variant="list" /></div>}>
                 <CryptoPanel />

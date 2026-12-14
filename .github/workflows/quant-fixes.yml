@@ -1623,6 +1623,20 @@ jobs:
           for l in 'customize heatseeker path link on a collapsed card at 1024px:' 'customize heatseeker path link on a hidden card at 1024px:' 'customize tradedesk ladder link on a collapsed card at 1024px:' 'customize tradedesk ladder link on a hidden card at 1024px:'; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done ;; esac
+          case ",$SCAN_PARTS," in *,W9,*)
+          # Copy image on every card (Part W9) at 390 and 1024 px: every card on every tab (the Customize stacks, the tabs'
+          # other cards, Models on each view), Flow Tide and Net premium at 1D and 5D, the price chart at two timeframes,
+          # each picture read back from its file; one line per tab (and Models view) and width, and the views compared.
+          for w in 390 1024; do for t in signals regime outlook chart models models-week models-month models-quarter heatseeker tradedesk cosmos news takefive edgelab crypto; do
+            grep -q "copy image ${t} at ${w}px:" "$SCAN_LOG" || { echo "FAIL copy image ${t} at ${w}px did not run"; fail=1; }
+          done; grep -q "copy image models views at ${w}px:" "$SCAN_LOG" || { echo "FAIL copy image models views at ${w}px did not run"; fail=1; }; done ;; esac
+          case ",$SCAN_PARTS," in *,W9W,*)
+          # Copy image on the Workspace (Part W9, its own runner): every panel of each preset board at 390 and 1024 px (the
+          # header button and the board's Image list), and every other panel type added to a board at 1024 px.
+          for w in 390 1024; do for t in gex-sniper confluence flow mag7-premium; do
+            grep -q "copy image workspace-${t} at ${w}px:" "$SCAN_LOG" || { echo "FAIL copy image workspace-${t} at ${w}px did not run"; fail=1; }
+          done; done
+          grep -q "copy image workspace-types at 1024px:" "$SCAN_LOG" || { echo "FAIL copy image workspace-types at 1024px did not run"; fail=1; } ;; esac
           case ",$SCAN_PARTS," in *,X,*)
           # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
           # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The
