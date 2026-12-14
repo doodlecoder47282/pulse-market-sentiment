@@ -30,7 +30,7 @@ test("a stack's wide rows: twelve columns, a share per card, one column while cu
   assert.match(wide, /@media \(min-width: 2560px\) \{\n  \.bc-wide-grid[^\n]*\[data-w4="3"\]/);
   assert.ok(!/:has\(|has-\[/.test(wide.replace(/\/\*[\s\S]*?\*\//g, "")));
   // Running text keeps a readable line on the wide tier.
-  assert.match(wide, /\.batcave-shell main p:not\(\[class\*="flex"\][^)]*\),\n  \.batcave-shell main \.bc-measure \{ max-width: 82ch; \}/);
+  assert.match(wide, /\.batcave-shell main p:not\(\[class\*="flex"\][^)]*\),\n  \.batcave-shell main \.bc-measure \{ max-width: 66ch; \}/);
   const ws = src("client/src/components/WidgetStack.tsx");
   assert.match(ws, /wide\?: Readonly<Record<string, number \| readonly \[number, number\]>>;/);
   assert.match(ws, /className=\{wide \? `\$\{spacing\} bc-wide-grid` : spacing\}/);

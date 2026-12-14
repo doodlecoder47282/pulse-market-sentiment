@@ -1239,8 +1239,9 @@ function HeatSection({ group, ids, children }: { group: HeatSectionKey; ids: rea
 }
 
 const DEFAULTS: string[] = [...HEAT_CARDS];
-// From 1920 px the two cards of a section sit side by side (WidgetStack `wide`, twelve columns; index.css "bc-wide-grid").
-const WIDE = { "depth-skew-flow": 6, "odte-tracker": 6, "heat-profile": 6, "heat-sticky": 6 } as const;
+// From 1920 px the exposure curves and the sticky zones sit side by side (WidgetStack `wide`, twelve columns; index.css
+// "bc-wide-grid"). The tracker is a wide table and keeps its row, and with it its sideways scroll over Customize.
+const WIDE = { "heat-profile": 6, "heat-sticky": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = (Object.keys(HEAT_SECTIONS) as HeatSectionKey[]).map((group): StackFrameView => ({
   id: HEAT_SECTIONS[group].id, ids: HEAT_SECTIONS[group].cards,
   render: ({ rows }) => <HeatSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</HeatSection>,

@@ -108,8 +108,8 @@ export default function DeskBoard() {
           </p>
         )}
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-          <span className="3xl:max-w-[82ch]" data-testid="desk-board-tech">{prefix}{plainLevelName(b.tech.text)}</span>
-          <span className="3xl:max-w-[82ch]" data-testid="desk-board-vix">{prefix}{plainLevelName(b.vix.text)}</span>
+          <span className="3xl:max-w-[66ch]" data-testid="desk-board-tech">{prefix}{plainLevelName(b.tech.text)}</span>
+          <span className="3xl:max-w-[66ch]" data-testid="desk-board-vix">{prefix}{plainLevelName(b.vix.text)}</span>
         </div>
         {/* One line per ticker: price, the nearest level each way. Names, every level and the ticker's own
             caveat open on tap; a caveat shared by several tickers is said once under the list. */}

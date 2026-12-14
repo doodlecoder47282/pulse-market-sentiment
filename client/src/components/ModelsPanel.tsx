@@ -830,9 +830,9 @@ function ScenarioLegend({ horizon }: { horizon: ModelHorizon }) {
         Scenario projections · {scenarioSourceLabel(a.scenarioProbSource)}
       </div>
       {/* Each line: where the path ends, the odds of that same price, and the marked levels past it (shared/modelChartWords.ts scenarioLine). */}
-      {bull && <div className="text-green-400" data-testid="models-scenario-bull">{bull}</div>}
-      {base && <div className="text-cyan-400" data-testid="models-scenario-base">{base}</div>}
-      {bear && <div className="text-red-400" data-testid="models-scenario-bear">{bear}</div>}
+      {bull && <div className="text-green-400 3xl:max-w-[66ch]" data-testid="models-scenario-bull">{bull}</div>}
+      {base && <div className="text-cyan-400 3xl:max-w-[66ch]" data-testid="models-scenario-base">{base}</div>}
+      {bear && <div className="text-red-400 3xl:max-w-[66ch]" data-testid="models-scenario-bear">{bear}</div>}
       <details className="pt-1 font-sans text-[11px] normal-case leading-snug tracking-normal text-muted-foreground">
         <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">What each of the three odds is for</summary>
         <div data-testid="models-one-odds-note">{ONE_ODDS_NOTE}</div>

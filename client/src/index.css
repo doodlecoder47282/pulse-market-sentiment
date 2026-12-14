@@ -2240,9 +2240,10 @@ html.dark:not([data-glass="solid"]) .bc-rg-num {
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w3="7"], [data-w3n="7"], [data-w3n="7"] + *) { flex: 1 1 calc(7 / 12 * 100% - 1.5rem); }
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w3="8"], [data-w3n="8"], [data-w3n="8"] + *) { flex: 1 1 calc(8 / 12 * 100% - 1.5rem); }
 
-  /* Running text keeps a line a reader can follow (about 100 characters) however wide its card grows. */
+  /* Running text keeps a line a reader can follow however wide its card grows: 66ch is about 100 characters of the
+     text face (measured by Part W4: its zero is two thirds of an em), and 66 of the mono face. */
   .batcave-shell main p:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"]),
-  .batcave-shell main .bc-measure { max-width: 82ch; }
+  .batcave-shell main .bc-measure { max-width: 66ch; }
 }
 @media (min-width: 2560px) {
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w4="3"], [data-w4n="3"], [data-w4n="3"] + *) { flex: 1 1 calc(3 / 12 * 100% - 1.5rem); }

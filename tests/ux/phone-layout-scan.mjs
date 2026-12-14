@@ -6849,6 +6849,14 @@ const xClick = (st, sel) => xBoth(st, (p) => p.evaluate((s) => { const el = docu
 async function xTab(st, t) {
   await xBoth(st, async (p) => { await gotoTab(p, t); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), t, { timeout: 20000 }); });
 }
+// The wide tier (HMDI-5): at 1920 px a base build from before it draws a 1440 px page, so every box on every tab differs
+// from the head's by design (and each differing state is measured four times, with two pictures). At that width the base
+// build is then left out, as on a branch where it is not served: the head's own checks, the gate, run as ever.
+async function xNoOlderPage(st, width) {
+  if (!st.base || !wideTierIsNew(`glass as before at ${width}px`, width, await pageWidth(st.base.p), await pageWidth(st.head.p))) return;
+  await closeCtx(st.base.ctx);
+  st.base = null;
+}
 async function xWidth(width, attach) {
   const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
   const lineOf = (t, states) => {
@@ -6873,6 +6881,7 @@ async function xWidth(width, attach) {
   try {
     const pair = { mode: "pass", seen: new Set(), held: [], closed: false };
     st = { pair, head: await xOpen(vp, base, attach, pair), base: process.env.BASE_DEMO ? await xOpen(vp, process.env.BASE_DEMO, attach, pair) : null, states: [] };
+    await xNoOlderPage(st, width);
     for (const t of tabs) {
       st.states = []; st.tab = t; st.width = width;
       try {
@@ -6899,6 +6908,7 @@ async function xWidth(width, attach) {
   try {
     const pair = { mode: "pass", seen: new Set(), held: [], closed: false };
     st = { pair, head: await xOpen(vp, base, attach, pair), base: process.env.BASE_DEMO ? await xOpen(vp, process.env.BASE_DEMO, attach, pair) : null, states: [] };
+    await xNoOlderPage(st, width);
     await xSettle([st.head.p, ...(st.base ? [st.base.p] : [])]);
     pair.mode = "hold";
     for (const t of tabs) {
@@ -7306,17 +7316,23 @@ function w4Safe(inset) {
   }
   return { read, n, side, pin, overflowX: document.documentElement.scrollWidth - vw };
 }
-// Runs in the page, scrolled to the end: the last thing drawn in <main> rests above the bar at the bottom.
+// Runs in the page, scrolled to the end: the last thing drawn in <main> (pinned things apart) rests above the bar at the bottom.
 function w4SafeEnd(inset) {
   const nav = document.querySelector('[data-testid="mobile-bottom-nav"]');
   const navTop = nav && nav.getBoundingClientRect().height > 0 && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : innerHeight - inset.bottom;
-  let last = 0;
+  const pinned = (el) => { for (let q = el; q && q !== document.body; q = q.parentElement) { const pos = getComputedStyle(q).position; if (pos === "fixed" || pos === "sticky") return true; } return false; };
+  let last = 0, what = "";
   for (const el of Array.from(document.querySelectorAll("main *"))) {
     if (el.ownerSVGElement || !Array.from(el.childNodes).some((x) => x.nodeType === 3 && x.textContent.trim())) continue;
     const r = el.getBoundingClientRect();
-    if (r.width > 2 && r.height > 2 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true }))) last = Math.max(last, r.bottom);
+    if (r.width > 2 && r.height > 2 && r.bottom > last && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })) && !pinned(el)) {
+      // Cut by a box that scrolls or hides its overflow: what shows ends at that box.
+      let bottom = r.bottom;
+      for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) if (getComputedStyle(q).overflowY !== "visible") bottom = Math.min(bottom, q.getBoundingClientRect().bottom);
+      if (bottom > last) { last = bottom; const near = el.closest("[data-testid]"); what = `${near ? near.getAttribute("data-testid") : "?"} "${(el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 30)}"`; }
+    }
   }
-  return { navTop: Math.round(navTop), last: Math.round(last) };
+  return { navTop: Math.round(navTop), last: Math.round(last), what, atEnd: Math.abs(document.documentElement.scrollHeight - innerHeight - scrollY) < 2 };
 }
 async function w4SafeArea([device, width, height, inset]) {
   const ctx = await b.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
@@ -7345,8 +7361,13 @@ async function w4SafeArea([device, width, height, inset]) {
       await p.waitForTimeout(1500);
       await w4Settle(p, 6000);
       const top = await p.evaluate(w4Safe, inset);
-      await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await p.waitForTimeout(700);
+      // To the end of the page: panels built as they come near the screen make it longer, so until it holds still.
+      for (let k = 0, h = -1; k < 8; k++) {
+        const cur = await p.evaluate(() => { window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }); return document.documentElement.scrollHeight; });
+        await p.waitForTimeout(700);
+        if (cur === h) break;
+        h = cur;
+      }
       const end = await p.evaluate(w4Safe, inset);
       const rest = await p.evaluate(w4SafeEnd, inset);
       await p.evaluate(() => window.scrollTo(0, 0));
@@ -7367,7 +7388,7 @@ if (PARTS.has("W4")) {
     const readOk = !s.error && s.tabs.length > 0 && (s.how === "rewritten" ? s.rewritten >= 8 : s.tabs.every((t) => t.read.top === inset.top && t.read.left === inset.left && t.read.right === inset.right && t.read.bottom === inset.bottom));
     const ok = readOk && s.tabs.every((t) => t.side.length === 0 && t.pinned.length === 0 && t.overflowX <= 0 && t.rest.last <= t.rest.navTop + 1);
     if (!ok) failed = true;
-    console.log(`${ok ? "PASS" : "FAIL"} wide fit safe area ${device} (${width} x ${height}, insets top ${inset.top} left ${inset.left} right ${inset.right} bottom ${inset.bottom}): ${s.error ? `error ${s.error}` : `${s.how === "rewritten" ? `${s.rewritten} env(safe-area-inset-*) in the served app given their px (this browser has no override)` : readOk ? "the page reads the insets (browser override)" : `the page reads ${JSON.stringify(s.tabs[0]?.read)}`}; ${s.tabs.map((t) => `${t.tab}: ${t.measured} drawn, ${t.side.length} outside the side insets, ${t.pinned.length} pinned outside the top or bottom inset, last line at ${t.rest.last} over the bar at ${t.rest.navTop}, sideways scroll ${t.overflowX > 0 ? t.overflowX + "px" : "none"}`).join("; ")}`}`);
+    console.log(`${ok ? "PASS" : "FAIL"} wide fit safe area ${device} (${width} x ${height}, insets top ${inset.top} left ${inset.left} right ${inset.right} bottom ${inset.bottom}): ${s.error ? `error ${s.error}` : `${s.how === "rewritten" ? `${s.rewritten} env(safe-area-inset-*) in the served app given their px (this browser has no override)` : readOk ? "the page reads the insets (browser override)" : `the page reads ${JSON.stringify(s.tabs[0]?.read)}`}; ${s.tabs.map((t) => `${t.tab}: ${t.measured} drawn, ${t.side.length} outside the side insets, ${t.pinned.length} pinned outside the top or bottom inset, last line ends at ${t.rest.last} px with the bar's top at ${t.rest.navTop} px${t.rest.last > t.rest.navTop + 1 ? ` (${t.rest.what}${t.rest.atEnd ? "" : ", page not at its end"})` : ""}, sideways scroll ${t.overflowX > 0 ? t.overflowX + "px" : "none"}`).join("; ")}`}`);
     for (const t of s.tabs) { for (const x of t.side.slice(0, 5)) console.log(`  ${t.tab} side ${x}`); for (const x of t.pinned.slice(0, 5)) console.log(`  ${t.tab} pinned ${x}`); }
   }
   // The table: one row per tab, one cell per width: findings, the share of the width used, the smaller empty margin.
