@@ -6634,10 +6634,25 @@ async function w11Copy(p, id) {
   return p.evaluate((x) => document.querySelector(`[data-testid="${x}"]`)?.getAttribute("data-ai-copied") || "", id).catch(() => "");
 }
 const w11Bad = (t) => (t || "").split("\n").filter((l) => !/calls no AI, places no orders/.test(l) && W11_BANNED.test(l));
+// The Options flow reply for the board: the sample server's chain flags almost nothing outside a sweep (its volume
+// stays under open interest), so the rows are the Part A sample (FLOW_SAMPLE) completed as the server sends them,
+// with a last trade time each (Schwab tradeTimeInLong) so the TIME column has a clock time to show.
+function w11Unusual() {
+  const asOf = Math.floor(Date.now() / 1000);
+  const occ = (c) => `SPY   ${c.expiration.slice(2, 4)}${c.expiration.slice(5, 7)}${c.expiration.slice(8, 10)}${c.type}${String(Math.round(c.strike * 1000)).padStart(8, "0")}`;
+  const contracts = [...FLOW_SAMPLE.contracts, ...FLOW_SAMPLE.contracts.map((c) => ({ ...c, strike: c.strike + (c.type === "C" ? 5 : -5), notional: Math.round(c.notional * 0.4), volume: Math.round(c.volume * 0.4) }))].map((c, i) => {
+    const mid = c.volume > 0 ? c.notional / (c.volume * 100) : 1;
+    return { ...c, occ: occ(c), bid: Math.max(0.01, +(mid - 0.05).toFixed(2)), ask: +(mid + 0.05).toFixed(2), last: +mid.toFixed(2), mid: +mid.toFixed(2), iv: 18 + i, sentiment: "NEUTRAL", tradeTimeMs: Date.now() - (i + 1) * 97_000 };
+  });
+  const calls = contracts.filter((c) => c.type === "C").reduce((n, c) => n + c.notional, 0), puts = contracts.filter((c) => c.type === "P").reduce((n, c) => n + c.notional, 0);
+  return { provider: "schwab", symbol: "SPY", spot: FLOW_SAMPLE.spot, asOf, dataState: "ok", contracts,
+    summary: { flaggedCount: contracts.length, callNotional: calls, putNotional: puts, callPutNotionalRatio: calls > 0 ? puts / calls : null, aboveAskNotional: 0, belowBidNotional: 0, netSentimentNotional: 0, topTag: "AT_ASK" } };
+}
 async function w11Board(vp, url) {
   const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
   await routeLiveTracker(ctx);
+  await guardRoute(ctx, "**/api/flow/unusual*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(w11Unusual()) }));
   const p = await ctx.newPage();
   const errors = [];
   p.on("pageerror", (e) => errors.push(String(e.message || e).slice(0, 160)));
@@ -6757,7 +6772,12 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
   if (ctx) await closeCtx(ctx);
   w11Rows.push(row);
 }
-if (PARTS.has("W11")) writeFileSync(`${OUT}/42-flow-read.json`, JSON.stringify(w11Rows, null, 1));
+if (PARTS.has("W11")) {
+  // The per-read record on the sample server (Dec 14, 2026: "Save every chain read"): printed for the report, not gated.
+  const rs = await fetch(`${base}/api/flow/reads-stats`).then((r) => r.json()).catch((e) => ({ error: String(e && e.message || e) }));
+  console.log(`NOTE flow read per-read record on the sample server: ${JSON.stringify(rs)}`);
+  writeFileSync(`${OUT}/42-flow-read.json`, JSON.stringify({ rows: w11Rows, readsStats: rs }, null, 1));
+}
 // ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
 // The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by
 // client/src/lib/glassCardMarks.ts) where they used :has(.bc-glass-card, .bg-card, .bc-surface). Nothing may look

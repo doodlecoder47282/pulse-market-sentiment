@@ -68,7 +68,7 @@ test("settlement odds: the server's top-ranked strike, near-equal odds called so
 test("unusual volume: counts by side, the 20-row cap stated, unread open interest is not 'none', and no claim about buyer or seller", () => {
   const t = plainUnusualVolume([{ strike: 7335, side: "call", expiry: "2026-12-18", dollarVolume: 67.6e6 }, { strike: 7230, side: "put", expiry: "2026-12-14", dollarVolume: 6.9e6 }]);
   assert.match(t, /^2 contracts traded at least twice the positions already open in them \(1 call, 1 put\)\. The largest by dollars is the 7,335 call expiring 2026-12-18, about \$67\.6 million\./);
-  assert.match(t, /it does not show whether they were bought or sold\.$/);
+  assert.match(t, /it does not show which side opened them\.$/);
   const capped = plainUnusualVolume(Array.from({ length: 20 }, (_, k) => ({ strike: 7000 + k, side: "call" as const, expiry: "2026-12-18", dollarVolume: 1e6 + k })));
   assert.match(capped, /^At least 20 contracts traded at least twice the positions already open in them; of the 20 shown, 20 calls, 0 puts\. The largest by dollars among those shown/);
   assert.match(plainUnusualVolume([]), /No contract traded at least twice its open interest/);
@@ -153,7 +153,7 @@ test("the model box: the model's read in words, the flip and walls placed agains
 test("the cone, whale follow-through, graded alerts and flow alerts: counts with their n, and unread said", () => {
   assert.equal(readCone({ spot: 7340, days: 10, q10: 6964.68, q90: 7736.66 }).answer, "The model puts 8 in 10 outcomes 10 sessions out between 6,965 and 7,737, from recent movement scaled by the VIX. No direction is assumed.");
   assert.equal(readCone(null).answer, "The forward range was not read.");
-  assert.equal(readWhalePerformance({ count: 49, wins: 4, losses: 45, winRate: 4 / 49, avgPct: -0.62 }, 7).answer, "Buying each flagged whale contract over the last 7 days: 4 of 49 closed positions made money after costs; the average result was −62%.");
+  assert.equal(readWhalePerformance({ count: 49, wins: 4, losses: 45, winRate: 4 / 49, avgPct: -0.62 }, 7).answer, "Each flagged whale contract held from the ask, over the last 7 days: 4 of 49 closed positions made money after costs; the average result was −62%.");
   assert.equal(readWhalePerformance({ count: 0, wins: 0, losses: 0, winRate: null, avgPct: null, excludedNoFee: 22 }, 7).answer, "No whale position closed with a scoreable result in the last 7 days (22 left out for a missing quote or fee).");
   assert.equal(readWhalePerformance(null, 30).answer, "Whale follow-through was not read.");
   assert.match(readWhalePerformance({ count: 3, wins: 1, losses: 2, winRate: 1 / 3, avgPct: -0.004 }, 7).answer, /the average result was about 0%\./, "a small average is not printed as minus zero");

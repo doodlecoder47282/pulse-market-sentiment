@@ -8,7 +8,7 @@ import { followThrough, type FollowThrough, type OiNextRow } from "../shared/oiF
 import { sqlite } from "./storage";
 import { etDate, isTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { chainSpot, flattenSchwabChain } from "./schwabChainRows";
-import { initChainReads, pruneInChunks, readsFor, recordReads, READ_KEEP_TRADING_DAYS, type Db } from "./chainReads";
+import { initChainReads, pruneInChunks, readsFor, readsStats, recordReads, READ_KEEP_TRADING_DAYS, type Db } from "./chainReads";
 import { getFlowConfig } from "./flowConfig";
 import { applyRead, burstOf, describeBuild, isUnusual, stepStart, UNUSUAL_MIN_VOLUME, type BuildRead, type Burst, type BuildStep } from "../shared/contractBuild";
 import { etTime } from "../shared/etTime";
@@ -340,7 +340,7 @@ export function contractAlerts(symbol: string, nowMs: number = Date.now(), limit
   const day = etDate(nowMs);
   const rule = "a contract that expires after today has traded at least 3 times its own open interest and at least 500 contracts; a contract that expires today is listed only for a burst: one five-minute step at least 5 times its usual step and at least 1,000 contracts";
   const todayRule = "expires today, busiest first by dollars since the first read. Heavy trading in a same-day contract is normal, so this is a list of where the activity is, not of anything unusual";
-  const note = "Built from the terminal's own chain reads: a step is as fine as the gap between two reads, volume before the first read has no timing, and a chain total does not say which trades were buys.";
+  const note = "Built from the terminal's own chain reads: a step is as fine as the gap between two reads, volume before the first read has no timing, and a chain total does not say which side started each trade.";
   const empty: ContractAlertsResponse = { symbol, day, asOfMs: null, oiUnknown: 0, watchingSinceMs: null, watched: watchedToday(symbol, day), rule, alerts: [], todayMostActive: [], todayRule, note };
   if (!ready) return empty;
   let rows: Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; cum: number; baseline: number; oi: number | null; last: number | null; prem: number }>;
@@ -428,6 +428,17 @@ export function stepHistoryFor(keys: ReadonlyArray<{ occ: string; day: string }>
     console.warn("[contractVolume] step history read failed:", (e as Error).message);
     return null;
   }
+}
+
+/** How many per-read rows and reads the table holds, and its pages on disk (the report's growth figure); null when not ready. */
+export function chainReadsStats(): { rows: number; reads: number; bytes: number | null } | null {
+  if (!readsReady) return null;
+  try {
+    const st = readsStats(sqlite as unknown as Db);
+    let bytes: number | null = null;
+    try { bytes = Number((sqlite.prepare("SELECT SUM(pgsize) AS b FROM dbstat WHERE name IN ('contract_reads', 'idx_contract_reads_occ_read', 'idx_contract_reads_symbol_read')").get() as { b: number | null }).b ?? 0); } catch { bytes = null; }
+    return { ...st, bytes };
+  } catch { return null; }
 }
 
 /** The per-read rows of `symbol` since `fromMs` adding at least `minAdded` (server/chainReads.ts); null when the read failed. */

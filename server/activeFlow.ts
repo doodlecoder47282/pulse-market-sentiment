@@ -129,6 +129,13 @@ export async function readStructuresInput(rawSymbol: string, nowMs: number): Pro
 const heldStructures = new Map<string, { at: number; r: StructuresView }>();
 
 export function registerActiveFlowRoutes(app: Express): void {
+  // The per-read record's size (server/chainReads.ts): rows, distinct reads and bytes on disk (null when SQLite has no
+  // dbstat). Read by the scan (Part W11) to report the growth on the sample server; no figure about any trade.
+  app.get("/api/flow/reads-stats", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try { const { chainReadsStats } = await import("./contractVolume"); res.json({ stats: chainReadsStats() }); }
+    catch (e: any) { res.status(500).json({ message: "reads stats failed" }); }
+  });
   // The Workspace "Structures" panel: the same reader as Active Flow, for the board's ticker. Database reads only.
   app.get("/api/flow/structures", async (req, res) => {
     const symbol = String(req.query.symbol ?? "").trim().toUpperCase();
