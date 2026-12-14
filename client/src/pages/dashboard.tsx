@@ -1242,7 +1242,7 @@ export default function Dashboard() {
                 ) : (
                 <>
                   {social.sources && social.sources.length > 0 && (
-                    <div className="mb-2 text-[11px] text-muted-foreground" data-testid="text-social-sources">
+                    <div className="mb-2 text-[11px] text-muted-foreground 3xl:max-w-[66ch]" data-testid="text-social-sources">
                       sources: {social.sources.map((x: { name: string; state: string; newest?: string | null }) => `${x.name} ${x.state}${x.newest ? ` (newest ${Math.max(0, Math.round((Date.now() - Date.parse(x.newest)) / 60_000))}m ago)` : ""}`).join(" · ")}
                       {" "}· keyword/tag tone, a heuristic; context only
                     </div>
@@ -1281,7 +1281,7 @@ export default function Dashboard() {
                               {p.author && <span className="font-mono text-muted-foreground">{p.author}</span>}
                               <span className={`ml-auto text-[11px] ${fmt.toneColor(p.tone)}`}>{p.tone}</span>
                             </div>
-                            <div className="break-words leading-snug">{p.text}</div>
+                            <div className="break-words leading-snug 3xl:max-w-[66ch]">{p.text}</div>
                           </a>
                         ))}
                       </div>

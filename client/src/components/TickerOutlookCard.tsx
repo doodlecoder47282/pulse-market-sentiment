@@ -638,7 +638,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   detailed thesis
                 </div>
-                <div className="mt-0.5 text-foreground" data-testid="text-thesis">
+                <div className="mt-0.5 text-foreground 3xl:max-w-[66ch]" data-testid="text-thesis">
                   {v.thesis}
                 </div>
                 <div className="mt-1.5 text-muted-foreground" data-testid="text-counter">
@@ -809,7 +809,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                           >
                             {p.source}
                           </span>
-                          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-foreground/90">{p.text}</span>
+                          <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-foreground/90 3xl:max-w-[66ch]">{p.text}</span>
                         </div>
                       </li>
                     ))}

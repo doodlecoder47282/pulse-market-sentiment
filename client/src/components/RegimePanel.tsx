@@ -651,7 +651,7 @@ function CatchupStrip({
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{p.note}</div>
+                <div className="mt-1 text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">{p.note}</div>
               </div>
             ))}
           </div>

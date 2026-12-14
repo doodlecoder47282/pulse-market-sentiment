@@ -314,7 +314,7 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
         </div>
 
         {/* Honesty footer */}
-        <div className="mt-2 rounded border border-amber-500/20 bg-amber-500/5 p-2 text-[11px] text-amber-300/80">
+        <div className="mt-2 rounded border border-amber-500/20 bg-amber-500/5 p-2 text-[11px] text-amber-300/80 3xl:max-w-[66ch]">
           <span className="font-bold uppercase tracking-wider">methodology:</span> {data.honestyNote}
         </div>
       </CardContent>

@@ -601,7 +601,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
 
         {/* The calendar was not read: an empty list is not "nothing scheduled" */}
         {!(playbook.newsPlaybook && playbook.newsPlaybook.length > 0) && releaseCalendarNote && (
-          <div className="mt-4 rounded-sm border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] leading-snug text-amber-200" data-testid="news-playbook-unread">
+          <div className="mt-4 rounded-sm border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] leading-snug text-amber-200 3xl:max-w-[66ch]" data-testid="news-playbook-unread">
             {releaseCalendarNote}
           </div>
         )}
@@ -637,7 +637,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
             {playbook.gameplan.map((g, i) => (
               <li key={i} className="flex gap-2 text-[12px] leading-relaxed text-foreground" data-testid={`gameplan-${i}`}>
                 <span className="mt-0.5 font-mono text-amber-500">▸</span>
-                <span>{g}</span>
+                <span className="3xl:max-w-[66ch]">{g}</span>
               </li>
             ))}
           </ul>
@@ -1306,7 +1306,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         )}
 
         {/* Narrative */}
-        <p className="mb-4 rounded-sm border border-border bg-card/30 p-3 text-[11.5px] leading-relaxed text-muted-foreground" data-testid="text-gamma-narrative">
+        <p className="mb-4 rounded-sm border border-border bg-card/30 p-3 text-[11.5px] leading-relaxed text-muted-foreground 3xl:max-w-[66ch]" data-testid="text-gamma-narrative">
           {gammaMap.narrative}
         </p>
 
@@ -1403,7 +1403,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
           </div>
         </div>
 
-        <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
+        <div className="mt-2 text-[11px] leading-snug text-muted-foreground 3xl:max-w-[66ch]">
           Red bars (right) = call-side hedging pressure (resistance — dealers sell shares as spot rises).
           Green bars (left) = put-side (support — dealers buy as spot falls). Zero-γ flip is where net dealer hedging sign changes.
           Zone codes: RES = secondary resistance, SUP = secondary support, EXT = local extreme (largest exposure between the walls).

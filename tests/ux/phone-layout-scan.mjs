@@ -7290,7 +7290,9 @@ function w4OpenChecks() {
     const r = el.getBoundingClientRect();
     if (r.height < 150 || r.width < 2) continue;
     let inBox = false;
-    for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) { const qs = getComputedStyle(q); if (qs.overflowY !== "visible" || qs.overflowX !== "visible") { inBox = true; break; } }
+    // A box that scrolls or hides its overflow holds the pin; one that only clips (overflow: clip) does not.
+    const holds = (v) => v === "auto" || v === "scroll" || v === "hidden";
+    for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) { const qs = getComputedStyle(q); if (holds(qs.overflowY) || holds(qs.overflowX)) { inBox = true; break; } }
     if (inBox) continue;
     const top = Math.round(parseFloat(st.top) || 0);
     sticky.push({ what: name(el), height: Math.round(r.height), top, vh: innerHeight, fits: r.height <= innerHeight - top + 1 });
@@ -7435,8 +7437,11 @@ async function w4Width([width, height, touch]) {
         // the window is put back.
         const fullH = Math.min(m.height, W4_OPEN_SHOT_MAX);
         await p.setViewportSize({ width, height: fullH });
+        await p.waitForTimeout(1500);
+        // The cards that draw again for the new size are given time to come back from their placeholders.
+        await p.waitForFunction(() => Array.from(document.querySelectorAll("main .animate-pulse")).filter((el) => el.getBoundingClientRect().height > 0).length === 0, null, { timeout: 20000, polling: 250 }).catch(() => {});
+        await w4Settle(p, 8000);
         await p.waitForTimeout(2500);
-        await w4Settle(p, 5000);
         await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, clip: { x: 0, y: 0, width, height: fullH }, animations: "disabled" }).catch(() => {});
         await p.setViewportSize({ width, height });
         await p.waitForTimeout(1200);

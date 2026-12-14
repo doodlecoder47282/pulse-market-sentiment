@@ -102,8 +102,8 @@ test("from 640 to 1023 px the page ends clear of the pinned tab bar and the home
 
 test("wide: and ultra: are the wide tier on a tab's own page, never on the Workspace's panels", () => {
   const tw = src("tailwind.config.ts");
-  assert.match(tw, /addVariant\("wide", '@media \(min-width: 1920px\) \{ :where\(main:not\(\[data-wide="1"\]\)\) & \}'\);/);
-  assert.match(tw, /addVariant\("ultra", '@media \(min-width: 2560px\) \{ :where\(main:not\(\[data-wide="1"\]\)\) & \}'\);/);
+  assert.ok(tw.includes(`addVariant("wide", '@media (min-width: 1920px) { main:not([data-wide="1"]) & }');`));
+  assert.ok(tw.includes(`addVariant("ultra", '@media (min-width: 2560px) { main:not([data-wide="1"]):not([data-wide="2"]) & }');`));
   // The Workspace marks its <main> data-wide="1" (dashboard.tsx), so a card in a board panel keeps its own layout.
   assert.match(src("client/src/pages/dashboard.tsx"), /data-wide=\{activeTab === "workspace" \? "1" : undefined\}/);
   // A card laid out in columns from 1920 px does it with wide:, not 3xl: (3xl is the page's width and caps only).

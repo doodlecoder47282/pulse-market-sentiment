@@ -120,10 +120,12 @@ export default {
     require("@tailwindcss/typography"),
     // The wide tier inside a tab's own page (HMDI-5): `wide:` from 1920 px and `ultra:` from 2560 px, as 3xl and 4xl, but
     // never on the Workspace (its <main> is data-wide="1"), where a card sits in a panel of the board's own size and a
-    // card laid out for the whole window would not fit it. No weight is added (:where), so they order as 3xl and 4xl.
+    // card laid out for the whole window would not fit it. The <main> in the selector also gives them the weight to win
+    // over the same property at sm, md or lg (a plugin's variant is not ordered after the screens), and ultra one
+    // condition more, so it wins over wide.
     plugin(({ addVariant }) => {
-      addVariant("wide", '@media (min-width: 1920px) { :where(main:not([data-wide="1"])) & }');
-      addVariant("ultra", '@media (min-width: 2560px) { :where(main:not([data-wide="1"])) & }');
+      addVariant("wide", '@media (min-width: 1920px) { main:not([data-wide="1"]) & }');
+      addVariant("ultra", '@media (min-width: 2560px) { main:not([data-wide="1"]):not([data-wide="2"]) & }');
     }),
   ],
 } satisfies Config;
