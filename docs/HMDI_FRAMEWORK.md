@@ -334,8 +334,10 @@ minute. So:
   in rotation. A single name is one request for every expiry. SPX, NDX, RUT, XSP, SPY, QQQ, IWM, DIA and VIX read the
   first 30 days each time and the rest every fifth time; the flow collector already reads SPY, SPX and QQQ's far
   expiries;
-- the scanner uses at most 30 requests a minute, about a third of the budget, and waits while all requests in the last
-  minute reach 70. With two tickers on screen a pass over the list takes about 8 minutes;
+- the scanner uses at most 30 requests a minute, about a third of the budget, and never takes all requests in the last
+  minute past 85 (the desk's background cap; the last 15 are kept for screens). With two tickers on screen a pass over
+  the list takes about 8 minutes at 30 a minute; at the live load measured on Dec 3, 2026 (67 a minute without the
+  scanner) it gets 18 a minute and a pass takes about 14 minutes. The card works the pass time out at the usable rate;
 - the card, Details and Copy for AI say how many tickers were read, how often, the time of the last full pass, and how
   many contracts and expiries the latest reads held. It never implies live coverage of every ticker.
 

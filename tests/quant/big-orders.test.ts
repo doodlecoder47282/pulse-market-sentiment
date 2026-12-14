@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   BIG_UNIVERSE, bucketOf, coverageLine, flagRead, newMemory, nextRead, orderLine, premiumFloorFor, premiumOf, readPlan, requestsPerRead,
-  rotationEveryMin, bigDetailLines, APP_YIELD_AT, SCAN_BUDGET_PER_MIN, type BigRow, type ScanState,
+  rotationEveryMin, scanRateNow, bigDetailLines, APP_YIELD_AT, SCAN_BUDGET_PER_MIN, type BigRow, type ScanState,
 } from "../../shared/bigOrders";
 import { daysTo, FLOW_BANNED } from "../../shared/flowRead";
 import { printSide } from "../../shared/printSide";
@@ -213,11 +213,21 @@ test("next read: on-screen tickers first each minute, then the rotation in order
   st.lastRead.set("ZZZ", T0 + 60_000);
   assert.equal(nextRead(st, { ...base, nowMs: T0 + 61_000 })!.symbol, "CCC");
   assert.equal(nextRead(st, { ...base, nowMs: T0 + 62_000 })!.symbol, "AAA", "the rotation wraps");
-  // The budget: 30 requests in the last minute stops the scanner; the desk at APP_YIELD_AT stops it too.
+  // The budget: 30 requests in the last minute stops the scanner; a read that would take the desk past APP_YIELD_AT (85,
+  // the background cap) waits too.
   const full: ScanState = { sent: Array.from({ length: SCAN_BUDGET_PER_MIN }, (_, i) => T0 - 50_000 + i), lastRead: new Map(), cursor: 0 };
   assert.equal(nextRead(full, { ...base, nowMs: T0 }), null);
   assert.ok(nextRead(full, { ...base, nowMs: T0 + 11_000 }), "the oldest requests left the minute");
   assert.equal(nextRead({ sent: [], lastRead: new Map(), cursor: 0 }, { ...base, nowMs: T0, appLastMin: APP_YIELD_AT }), null);
+  assert.ok(nextRead({ sent: [], lastRead: new Map(), cursor: 0 }, { ...base, nowMs: T0, appLastMin: APP_YIELD_AT - 1 }));
+  // The usable rate: the Dec 3, 2026 live load was 67 requests a minute without the scanner, leaving 85 - 67 = 18.
+  assert.equal(scanRateNow(67, 0), 18);
+  assert.equal(scanRateNow(67 + 18, 18), 18);
+  assert.equal(scanRateNow(30, 0), 30, "capped at the budget");
+  assert.equal(scanRateNow(null, 0), 30);
+  assert.equal(scanRateNow(95, 0), 0);
+  const at18 = rotationEveryMin(BIG_UNIVERSE, ["SPY", "NVDA"], 18)!;
+  assert.ok(at18 > 13 && at18 < 15.5, `pass at 18 a minute: ${at18.toFixed(1)} min`);
 });
 
 // ── The sample (the scan check reads it) ───────────────────────────────────────────────────────────────────────

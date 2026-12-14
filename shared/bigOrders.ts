@@ -213,10 +213,12 @@ export interface BigCoverage {
   /** Contracts and expiries in the latest read of every ticker read today. */
   contracts: number;
   expiries: number;
-  /** Chain requests the scanner made in the last minute, the scanner's budget, and every Schwab request in the last minute. */
+  /** Chain requests the scanner made in the last minute, the scanner's budget, every Schwab request in the last minute, and the
+   *  rate the scanner can use now (its budget, or what the rest of the desk leaves under the background cap). */
   requestsLastMin: number;
   budgetPerMin: number;
   appRequestsLastMin: number | null;
+  rateNow: number;
   /** The strike band each read asks for, in words. */
   strikes: string;
 }
@@ -264,7 +266,7 @@ export function bigDetailLines(r: BigOrdersResponse): string[] {
   return [
     coverageLine(r.coverage, r.sample),
     `Read ${count(r.coverage.contracts)} contracts on ${count(r.coverage.expiries)} expiries in the latest read of each ticker; strikes: ${r.coverage.strikes}. Read time ${etTime(r.asOfMs)} ET.`,
-    `Scanner requests in the last minute: ${r.coverage.requestsLastMin} of a budget of ${r.coverage.budgetPerMin}${r.coverage.appRequestsLastMin != null ? `; all Schwab requests in the last minute: ${r.coverage.appRequestsLastMin} of 100` : ""}. On-screen tickers: ${r.coverage.onScreen.length ? r.coverage.onScreen.join(", ") : "none"}.`,
+    `Scanner requests in the last minute: ${r.coverage.requestsLastMin} of a budget of ${r.coverage.budgetPerMin} (${r.coverage.rateNow} a minute usable now)${r.coverage.appRequestsLastMin != null ? `; all Schwab requests in the last minute: ${r.coverage.appRequestsLastMin} of 100, background requests stop at ${APP_YIELD_AT}` : ""}. The pass time is worked out at the usable rate. On-screen tickers: ${r.coverage.onScreen.length ? r.coverage.onScreen.join(", ") : "none"}.`,
     "Flags (each row names the rule it met):",
     ...BIG_RULES.map((x) => `${x.name}: ${x.text}.`),
     "Side: the last trade at the read against the quote at that read (at ask, at bid or between); one trade standing for the read, never a count of orders, and never a lean.",
@@ -304,8 +306,16 @@ export const BIG_UNIVERSE: readonly string[] = [
 export const STRIKES_TEXT = "the band each chain asks for around the price (10% to 35% either side, by expiry and volatility), at most 300 strikes";
 /** The scanner's share of the desk's 100 Schwab requests a minute: no more than about a third. */
 export const SCAN_BUDGET_PER_MIN = 30;
-/** The scanner waits while all Schwab requests in the last minute reach this (screens come first). */
-export const APP_YIELD_AT = 70;
+/**
+ * The desk's cap for background requests (server/schwab.ts BACKGROUND_REQ_PER_MIN): the last 15 of the 100 are kept for
+ * screens. The scanner does not send a request that would take all requests in the last minute past it.
+ */
+export const APP_YIELD_AT = 85;
+/** Requests a minute the scanner can use now: its budget, or less when the rest of the desk leaves less under the cap. */
+export function scanRateNow(appLastMin: number | null, ownLastMin: number, budget = SCAN_BUDGET_PER_MIN): number {
+  if (appLastMin == null) return budget;
+  return Math.max(0, Math.min(budget, APP_YIELD_AT - (appLastMin - ownLastMin)));
+}
 /** A ticker counts as on screen this long after a screen asked for it. */
 export const ON_SCREEN_TTL_MS = 3 * 60_000;
 /** On-screen tickers read at full frequency, at most. */
@@ -358,13 +368,12 @@ export interface ScanState {
 /**
  * The next ticker to read now, or null: on-screen tickers due (a minute since their last read) first, then the
  * rotation in order. Nothing while the scanner's requests in the last minute plus this read's would pass the budget,
- * or while all Schwab requests in the last minute reach APP_YIELD_AT.
+ * or while it would take all Schwab requests in the last minute past APP_YIELD_AT.
  */
 export function nextRead(st: ScanState, x: { nowMs: number; universe: readonly string[]; onScreen: readonly string[]; appLastMin: number | null; readsToday: (s: string) => number; budget?: number }): ReadPlan | null {
   const budget = x.budget ?? SCAN_BUDGET_PER_MIN;
   const used = st.sent.filter((t) => x.nowMs - t < 60_000).length;
-  if (x.appLastMin != null && x.appLastMin >= APP_YIELD_AT) return null;
-  const fits = (p: ReadPlan) => used + p.windows.length <= budget;
+  const fits = (p: ReadPlan) => used + p.windows.length <= budget && (x.appLastMin == null || x.appLastMin + p.windows.length <= APP_YIELD_AT);
   for (const s of x.onScreen.slice(0, ON_SCREEN_MAX)) {
     const last = st.lastRead.get(bare(s));
     if (last == null || x.nowMs - last >= ON_SCREEN_EVERY_MS - 2_000) {

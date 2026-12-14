@@ -13,7 +13,7 @@ import { sqlite } from "./storage";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen, prevTradingDay } from "../shared/exchangeCalendar";
 import {
-  BIG_UNIVERSE, bare, flagRead, newMemory, nextRead, ON_SCREEN_EVERY_MS, ON_SCREEN_MAX, ON_SCREEN_TTL_MS, rankOrders, rotationEveryMin,
+  BIG_UNIVERSE, bare, flagRead, newMemory, nextRead, ON_SCREEN_EVERY_MS, ON_SCREEN_MAX, ON_SCREEN_TTL_MS, rankOrders, rotationEveryMin, scanRateNow,
   SCAN_BUDGET_PER_MIN, STRIKES_TEXT, type BigMemory, type BigOrder, type BigOrdersResponse, type BigRow, type ReadPlan, type ScanState,
 } from "../shared/bigOrders";
 import { readStructures, type LegPrint, type OiRecord } from "../shared/structures";
@@ -252,14 +252,16 @@ export async function buildBigOrders(symbol: string | null, nowMs = Date.now()):
     structCache.set(key, structures);
   }
   const app = await appRequestsLastMinute();
+  const own = scan.sent.filter((t) => nowMs - t < 60_000).length;
+  const rate = scanRateNow(app, own);
   return {
     state: rows.length ? "ok" : "none", reason: rows.length ? null : sym ? `no flag on ${sym} today` : "no flag today", asOfMs: nowMs, day: d, symbol: sym,
     rows, last: lastDay && lastRows.length ? { day: lastDay.day, rows: lastRows } : null, structures,
     coverage: {
       tickers: universe.size, readToday: new Set([...seenExp.keys()]).size, onScreen: screen,
-      rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen), onScreenEveryMin: ON_SCREEN_EVERY_MS / 60_000,
+      rotationEveryMin: rotationEveryMin(BIG_UNIVERSE, screen, rate), onScreenEveryMin: ON_SCREEN_EVERY_MS / 60_000,
       lastFullPassMs, passDone, contracts, expiries,
-      requestsLastMin: scan.sent.filter((t) => nowMs - t < 60_000).length, budgetPerMin: SCAN_BUDGET_PER_MIN, appRequestsLastMin: app,
+      requestsLastMin: own, budgetPerMin: SCAN_BUDGET_PER_MIN, appRequestsLastMin: app, rateNow: rate,
       strikes: STRIKES_TEXT,
     },
   };
