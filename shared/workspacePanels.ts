@@ -76,6 +76,9 @@ const MIN_PX: Record<string, number> = {
   // scorecard's rows; the engine's ranges; a closed section's toggle and its first panel.
   "models-lead": 180, "models-opening": 240, "models-game-plan": 280, "models-view": 480, "models-scorecard": 240,
   "models-engine": 200, "models-record": 140, "models-longer": 140, "models-chain-audit": 120,
+  // The Models week board: a title, a few rows of figures and the Details toggle; the day cards stack five high on a phone.
+  "models-week-vix": 160, "models-week-trend": 200, "models-week-levels": 220, "models-week-range": 200, "models-week-expiries": 240,
+  "models-week-dayodds": 200, "models-week-days": 260,
   // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
   // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
   // The Heatseeker tab's cards: the header's price, level tiles and totals; the heatmap's header row and eight strikes;
@@ -126,6 +129,16 @@ export const PANELS: readonly PanelMeta[] = [
   P("models-record", "Model record", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the backtest and the accuracy history"),
   P("models-longer", "Longer range", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the 10-session range, monthly and quarterly levels"),
   P("models-chain-audit", "Full chain audit", "market", false, [6, 4], [12, 10], 8, 15, ["models"], "Models", "exposure by strike, skew and term tables"),
+  // The Models week board (shared/weekBoard.ts): the cards beside and under the model on the Week view, assembled by
+  // the server from what the desk already computes (/api/models/week-board; chain: false, no chain of their own). On
+  // the Models tab they draw on the Week view only; on a board each shows the week and says it covers SPX.
+  P("models-week-vix", "VIX strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "the VIX's last 30 daily closes"),
+  P("models-week-trend", "Trend by timeframe", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "week, day, 60 and 15 minutes: up or down, with its line"),
+  P("models-week-levels", "Week levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the week's levels with option-priced odds of the close"),
+  P("models-week-range", "Week range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of closes are priced"),
+  P("models-week-expiries", "This week's expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for each day"),
+  P("models-week-dayodds", "Low and high day odds", "market", false, [3, 5], [4, 6], 8, 35, ["models"], "Models", "which weekday held past weeks' low and high, with n"),
+  P("models-week-days", "Day by day", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, walls"),
   // The Heatseeker tab's cards (HMDI-3 part 4): split from the one Heatseeker view, with Depth · Skew · Flow and the
   // tracker above (keys unchanged). On the tab they follow its ticker and expiry picks; on a board the map cards show
   // the board ticker's nearest expiry ("board") and each reads that ticker's option chain (chain: true), two on one

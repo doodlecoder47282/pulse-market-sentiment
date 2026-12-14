@@ -30,8 +30,9 @@ test("the Heatseeker cards are registered panels, in the tab's order, with the k
   assert.deepEqual(checkWidgetLayout("heatseeker", { order: ["heat-grid", "heat-header"], hidden: ["odte-forward"], collapsed: ["heat-grid"] }),
     { ok: true, layout: { order: ["heat-grid", "heat-header"], hidden: ["odte-forward"], collapsed: ["heat-grid"] } });
   assert.match((checkWidgetLayout("heatseeker", { order: ["heat-nope"] }) as any).error, /unknown widget/);
-  // A save from before the split holds none of the new cards: every default is still shown.
-  assert.deepEqual(effectiveLayout({ order: ["depth-skew-flow"], hidden: [], collapsed: [] }, [...HEAT_CARDS]).order, ["depth-skew-flow", "heat-header", "heat-grid", "heat-bands", "odte-tracker", "heat-profile", "heat-sticky", "odte-forward"]);
+  // A save from before the split holds none of the new cards: every default is shown, each where the defaults put it
+  // around the card the save holds (shared/widgetStack.ts effectiveLayout).
+  assert.deepEqual(effectiveLayout({ order: ["depth-skew-flow"], hidden: [], collapsed: [] }, [...HEAT_CARDS]).order, [...HEAT_CARDS]);
 });
 
 test("chain: each map card reads the board ticker's option chain; the path and the two older panels read none of their own", () => {

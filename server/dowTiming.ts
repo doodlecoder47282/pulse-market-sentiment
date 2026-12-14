@@ -9,13 +9,13 @@
 import { editionFromEnv } from "../shared/edition";
 import { etDate } from "../shared/exchangeCalendar";
 import { dailyBarEtDate } from "../shared/macroCalendar";
-import { runTimingTest, timingLine, timingWeeks, type DayBar, type TimingResult } from "../shared/dowTiming";
+import { dayTable, runTimingTest, timingLine, timingWeeks, type DayBar, type DayTable, type TimingResult } from "../shared/dowTiming";
 import { TIMING } from "../shared/gamePlanRules";
 
 const HOLD_MS = 12 * 3_600_000;
 const FAIL_HOLD_MS = 10 * 60_000;
-let held: { at: number; result: TimingResult | null; reason: string | null; sample: boolean } | null = null;
-let inFlight: Promise<{ result: TimingResult | null; reason: string | null; sample: boolean }> | null = null;
+let held: { at: number; result: TimingResult | null; reason: string | null; sample: boolean; table?: DayTable | null } | null = null;
+let inFlight: Promise<{ result: TimingResult | null; reason: string | null; sample: boolean; table?: DayTable | null }> | null = null;
 
 async function readBars(symbol: string): Promise<{ bars: DayBar[]; reason: string | null }> {
   const { getPriceHistory } = await import("./schwab");
@@ -25,7 +25,7 @@ async function readBars(symbol: string): Promise<{ bars: DayBar[]; reason: strin
   return { bars, reason: bars.length ? null : ph.reason ?? `Schwab returned no daily ${symbol} bars` };
 }
 
-export async function getTimingResult(nowMs: number = Date.now()): Promise<{ result: TimingResult | null; reason: string | null; sample: boolean }> {
+export async function getTimingResult(nowMs: number = Date.now()): Promise<{ result: TimingResult | null; reason: string | null; sample: boolean; /** The plain count by weekday over the same weeks (the Models week board). */ table?: DayTable | null }> {
   if (held && nowMs - held.at < (held.result ? HOLD_MS : FAIL_HOLD_MS)) return held;
   if (inFlight) return inFlight;
   inFlight = (async () => {
@@ -35,9 +35,10 @@ export async function getTimingResult(nowMs: number = Date.now()): Promise<{ res
       if (!spx.bars.length) return { result: null, reason: spx.reason, sample };
       let vix: Map<string, number> | null = null;
       try { const v = await readBars("$VIX"); if (v.bars.length) vix = new Map(v.bars.map((b) => [b.date, b.close])); } catch { vix = null; }
-      const result = runTimingTest(timingWeeks(spx.bars, vix));
+      const weeks = timingWeeks(spx.bars, vix);
+      const result = runTimingTest(weeks);
       console.log(`[dow-timing] ${result.weeks} weeks ${result.firstWeek} to ${result.lastWeek}; passing ${result.passing.length}; every week: ${result.cells.filter((c) => c.group === "all").map((c) => `${c.extreme} day ${c.day} fit ${c.fitCount}/${c.nFit} pU ${c.fitPU?.toExponential(2)} pS ${c.fitPS?.toExponential(2)} check ${c.checkCount}/${c.nCheck} pU ${c.checkPU?.toExponential(2)} pS ${c.checkPS?.toExponential(2)}`).join("; ")}`);
-      return { result, reason: null, sample };
+      return { result, reason: null, sample, table: dayTable(weeks, nowMs) };
     } catch (e: any) {
       return { result: null, reason: String(e?.message ?? e).slice(0, 160), sample };
     }

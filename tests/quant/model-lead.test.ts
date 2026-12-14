@@ -155,7 +155,7 @@ test("wiring: one banner above the model, fed by the page's own tape; the same a
   const data = readFileSync(new URL("../../client/src/components/models/modelsData.tsx", import.meta.url), "utf8");
   const cards = readFileSync(new URL("../../client/src/components/models/ModelsCards.tsx", import.meta.url), "utf8");
   assert.ok(cards.includes("<ModelLeadBanner") && !panel.includes("<ModelLeadBanner"), "the banner is its own card");
-  assert.match(panel, /<WidgetStack tab="models" defaults=\{DEFAULTS\} bare spacing="space-y-3" head=\{<ModelsHead \/>\}/, "below the view selector (the stack's head)");
+  assert.match(panel, /<WidgetStack tab="models" defaults=\{DEFAULTS\} frames=\{FRAMES\} bare spacing="space-y-3" lead=\{<WeekImageButton \/>\} head=\{<ModelsHead \/>\}/, "below the view selector (the stack's head)");
   assert.ok(panel.indexOf("<ModelsControlBar />", panel.indexOf("function ModelsHead")) > 0);
   const order = JSON.parse(data.match(/export const MODELS_CARDS = (\[[^\]]+\]) as const;/)![1]);
   assert.equal(order[0], "models-lead", "the banner leads the cards");

@@ -31,9 +31,23 @@ import { ModelsCardShell, failedText, useModels, viewLabelOf, viewWordOf } from 
 
 type CardProps = Partial<PanelProps>;
 
+/** Why the view has no levels, in a few words, for the Nearest level card off the Models tab. */
+export const leadNotBuiltWhy = (viewWord: string) => `the ${viewWord} view has no levels right now (the option chain was not read, or it names none).`;
+
 function LeadBody() {
-  const { active, livePrice, symbol, horizon, lead, data, openingReadAtMs, now } = useModels();
-  if (!active || !livePrice) return null;
+  const { active, livePrice, symbol, horizon, lead, data, openingReadAtMs, now, onTab, isLoading, isError } = useModels();
+  if (!active || !livePrice) {
+    // On the tab the control bar's own status says the build's state. Off the tab nothing else does (review of #374:
+    // the card drew only its scope line), so the card says it in one line.
+    if (onTab) return null;
+    const state = isLoading ? "loading" : isError ? "unavailable" : "not_built";
+    return (
+      <p className="rounded-lg border border-border/60 px-3 py-2 text-[13px] text-muted-foreground" data-testid="models-lead-state" data-state={state}>
+        <span className="font-semibold text-foreground">Nearest level</span>{" "}
+        {isLoading ? "reading the model…" : isError ? "not read: the model's read failed. It is asked again by itself." : `not built: ${leadNotBuiltWhy(viewWordOf(horizon))}`}
+      </p>
+    );
+  }
   return (
         <ErrorBoundary label="Models lead">
           <ModelLeadBanner
@@ -130,7 +144,7 @@ function RecordBody() {
 }
 /** How the model has done: the backtest and the accuracy history, closed until asked for. */
 export function ModelsRecordCard({ size = null }: CardProps) {
-  return <ModelsCardShell card="models-record" onBoard={size != null} scope="own"><RecordBody /></ModelsCardShell>;
+  return <ModelsCardShell card="models-record" onBoard={size != null} scope="record"><RecordBody /></ModelsCardShell>;
 }
 
 function LongerBody() {
@@ -150,7 +164,7 @@ function LongerBody() {
 }
 /** Longer range: the 10-session range and the monthly and quarterly levels, closed until asked for. */
 export function ModelsLongerCard({ size = null }: CardProps) {
-  return <ModelsCardShell card="models-longer" onBoard={size != null} scope="own"><LongerBody /></ModelsCardShell>;
+  return <ModelsCardShell card="models-longer" onBoard={size != null} scope="longer"><LongerBody /></ModelsCardShell>;
 }
 
 function ChainAuditBody() {
@@ -177,5 +191,5 @@ function ChainAuditBody() {
 }
 /** For options specialists: the full chain audit (its tables start closed). */
 export function ModelsChainAuditCard({ size = null }: CardProps) {
-  return <ModelsCardShell card="models-chain-audit" onBoard={size != null} scope="own"><ChainAuditBody /></ModelsCardShell>;
+  return <ModelsCardShell card="models-chain-audit" onBoard={size != null} scope="audit"><ChainAuditBody /></ModelsCardShell>;
 }
