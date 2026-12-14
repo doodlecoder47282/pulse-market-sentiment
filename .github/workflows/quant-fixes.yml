@@ -342,7 +342,7 @@ jobs:
           SHOT_TABS: ${{ matrix.ux_tabs }}
         run: |
           mkdir -p rep/shots
-          npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
+          for t in 1 2 3; do npx --yes playwright@1.48.2 install --with-deps chromium > /tmp/pw-install.log 2>&1 && break; echo "browser install try $t failed:"; tail -n 20 /tmp/pw-install.log; [ "$t" = 3 ] && exit 1; sleep 15; done
           NODE_ENV=production PORT=5070 HOST=127.0.0.1 node dist/index.cjs > rep/server-shot.log 2>&1 &
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5070/api/health >/dev/null 2>&1 && break; sleep 1; done
           cat > shot.mjs <<'JS'
@@ -387,7 +387,7 @@ jobs:
           console.log("mobile page errors:", m.errors.length, m.errors.slice(0, 5));
           await b.close();
           JS
-          npm i --no-save playwright@1.48.2 >/dev/null 2>&1 && node shot.mjs 2>&1 | tee rep/shots/shot.log
+          { for t in 1 2 3; do npm i --no-save playwright@1.48.2 > /tmp/pw-npm.log 2>&1 && break; echo "playwright npm try $t failed:"; tail -n 20 /tmp/pw-npm.log; [ "$t" = 3 ] && exit 1; sleep 15; done; } && node shot.mjs 2>&1 | tee rep/shots/shot.log
           pkill -f "dist/index.cjs" || true
       # The matrix values come in through env: a run block holding an expression is itself one expression, and
       # GitHub caps those at 21,000 characters (this step is longer).
@@ -414,8 +414,8 @@ jobs:
           SERVER_T0=$(date +%s)
           # The browser installs while the server starts. Playwright 1.48.2 over the lock file's, as the serial job ran
           # it (its screenshot step installed 1.48.2 before every later browser step).
-          npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
-          npm i --no-save playwright@1.48.2 >/dev/null 2>&1
+          for t in 1 2 3; do npx --yes playwright@1.48.2 install --with-deps chromium > /tmp/pw-install.log 2>&1 && break; echo "browser install try $t failed:"; tail -n 20 /tmp/pw-install.log; [ "$t" = 3 ] && exit 1; sleep 15; done
+          for t in 1 2 3; do npm i --no-save playwright@1.48.2 > /tmp/pw-npm.log 2>&1 && break; echo "playwright npm try $t failed:"; tail -n 20 /tmp/pw-npm.log; [ "$t" = 3 ] && exit 1; sleep 15; done
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5072/api/health >/dev/null 2>&1 && break; sleep 1; done
           IP=$(hostname -I | awk '{print $1}')
           B="http://$IP:5072"
@@ -1671,8 +1671,8 @@ jobs:
           CHART_LEVELS: ${{ matrix.chart_levels }}
         run: |
           set -o pipefail
-          npx --yes playwright@1.48.2 install --with-deps chromium >/dev/null 2>&1
-          npm i --no-save playwright@1.48.2 >/dev/null 2>&1
+          for t in 1 2 3; do npx --yes playwright@1.48.2 install --with-deps chromium > /tmp/pw-install.log 2>&1 && break; echo "browser install try $t failed:"; tail -n 20 /tmp/pw-install.log; [ "$t" = 3 ] && exit 1; sleep 15; done
+          for t in 1 2 3; do npm i --no-save playwright@1.48.2 > /tmp/pw-npm.log 2>&1 && break; echo "playwright npm try $t failed:"; tail -n 20 /tmp/pw-npm.log; [ "$t" = 3 ] && exit 1; sleep 15; done
           NODE_ENV=production PORT=5071 HOST=127.0.0.1 node dist/index.cjs > "rep/server-ux-$SHARD.log" 2>&1 &
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:5071/api/health >/dev/null 2>&1 && break; sleep 1; done
           rc=0
