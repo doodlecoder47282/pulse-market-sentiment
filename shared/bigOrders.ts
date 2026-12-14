@@ -149,8 +149,9 @@ export function flagRead(x: {
     let multiple: number | null = null;
     if (!r.first && r.added > 0) {
       if (premium >= floor) hits.push({ id: "premium", text: `premium ${premiumText(premium)} in one read` });
-      multiple = prior.length >= 3 ? stepMultiple(r.added, prior) : null;
-      if (multiple != null && r.added >= SIZE_MIN) {
+      // The median is only worked out for a read big enough to be flagged or paired (most reads are small).
+      multiple = prior.length >= 3 && r.added >= SIZE_MIN ? stepMultiple(r.added, prior) : null;
+      if (multiple != null) {
         if (multiple >= SIZE_MULTIPLE) hits.push({ id: "size", text: `${multiple.toFixed(0)}× its usual read (${count(usualStep(prior) ?? 0)})` });
         else if (multiple >= BURST_MULTIPLE) hits.push({ id: "burst", text: `burst ${multiple.toFixed(1)}× its usual read` });
       }
@@ -167,7 +168,7 @@ export function flagRead(x: {
     if (x.legs && !r.first && r.added >= LEG_MIN_CONTRACTS && r.tradeMs != null) {
       x.legs.push({ occ: r.occ.replace(/\s+/g, ""), symbol: bare(x.symbol), expiry: r.expiry, type: r.type, strike: r.strike, basis: "read", at: x.readMs,
         step: Math.floor(x.readMs / 300_000) * 300_000, tradeMs: r.tradeMs, contracts: r.added, price: r.last, bid: r.bid, ask: r.ask,
-        multiple: prior.length >= 3 ? stepMultiple(r.added, prior) : null, delta: r.delta, spot: x.spot });
+        multiple, delta: r.delta, spot: x.spot });
     }
     if (r.added > 0 && !r.first) {
       prior.push(r.added);

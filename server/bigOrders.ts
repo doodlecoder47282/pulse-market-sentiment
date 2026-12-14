@@ -229,6 +229,8 @@ export function startBigOrdersScan(): void {
   console.log(`[bigOrders] scanner on: ${BIG_UNIVERSE.length} tickers, every expiry, ${SCAN_BUDGET_PER_MIN} requests a minute at most`);
 }
 
+const structCache = new Map<string, ReturnType<typeof readStructures>["rows"]>();
+
 // ── The view ───────────────────────────────────────────────────────────────────────────────────────────────────
 export async function buildBigOrders(symbol: string | null, nowMs = Date.now()): Promise<BigOrdersResponse> {
   const d = etDate(nowMs);
@@ -240,8 +242,15 @@ export async function buildBigOrders(symbol: string | null, nowMs = Date.now()):
   for (const m of seenExp.values()) { expiries += m.size; for (const n of m.values()) contracts += n; }
   const rows = flags.filter((o) => !sym || o.symbol === sym).sort(rankOrders).slice(0, 200);
   const lastRows = lastDay ? lastDay.rows.filter((o) => !sym || o.symbol === sym).sort(rankOrders).slice(0, 100) : [];
-  const l = legs.filter((p) => !sym || p.symbol === sym);
-  const structures = readStructures({ prints: l, posted, today: d }).rows.slice(0, 40);
+  // The pairs are worked out once per new leg count and ticker, not on every request.
+  const key = `${sym ?? "*"}|${legs.length}|${d}`;
+  let structures = structCache.get(key);
+  if (!structures) {
+    const l = legs.filter((p) => !sym || p.symbol === sym);
+    structures = readStructures({ prints: l, posted, today: d }).rows.slice(0, 40);
+    if (structCache.size > 50) structCache.clear();
+    structCache.set(key, structures);
+  }
   const app = await appRequestsLastMinute();
   return {
     state: rows.length ? "ok" : "none", reason: rows.length ? null : sym ? `no flag on ${sym} today` : "no flag today", asOfMs: nowMs, day: d, symbol: sym,
