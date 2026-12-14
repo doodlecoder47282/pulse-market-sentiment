@@ -1621,6 +1621,12 @@ jobs:
           for d in "iPhone portrait" "iPhone landscape" "iPad portrait" "iPad landscape"; do
             grep -q "wide fit safe area $d (" "$SCAN_LOG" || { echo "FAIL wide fit safe area $d did not run"; fail=1; }
           done
+          # From 1920 px each Customize tab again with every section open (error cards, chart labels, shared rows), and a
+          # collapsed card giving up its share of a row.
+          for w in 1920 2560; do for t in signals outlook chart models heatseeker tradedesk regime; do
+            grep -q "wide fit $t, every section open, at ${w}px:" "$SCAN_LOG" || { echo "FAIL wide fit $t, every section open, at ${w}px did not run"; fail=1; }
+          done; done
+          grep -q 'wide fit collapsed card at 1920px:' "$SCAN_LOG" || { echo "FAIL wide fit collapsed card at 1920px did not run"; fail=1; }
           grep -q 'wide fit, all tabs and widths:' "$SCAN_LOG" || { echo "FAIL wide fit: the total did not print"; fail=1; }
           ;; esac
           case ",$SCAN_PARTS," in *,W8,*)

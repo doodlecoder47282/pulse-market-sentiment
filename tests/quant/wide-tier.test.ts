@@ -24,13 +24,16 @@ test("a stack's wide rows: twelve columns, a share per card, one column while cu
   const css = src("client/src/screens.css");
   const wide = css.slice(css.indexOf("/* The wide tier, from 1920 px"));
   const G = '.bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *)';
-  assert.ok(wide.includes(`${G} { display: flex; flex-wrap: wrap;`), "rows that wrap, so a card alone on its row fills it");
+  assert.ok(wide.includes(`${G} { display: flex; flex-wrap: wrap; column-gap: 1.5rem; row-gap: 1.25rem; align-items: flex-start; }`), "rows that wrap, so a card alone on its row fills it; each card its own height");
   assert.ok(wide.includes(`${G} > *, ${G} > .bc-wide-flat > * { flex: 0 0 100%;`), "a card takes the row unless given a share");
   for (const k of [4, 5, 6, 7, 8]) assert.ok(wide.includes(`:is([data-w3="${k}"], [data-w3n="${k}"], [data-w3n="${k}"] + *) { flex: 1 1 calc(${k} / 12 * 100% - 1.5rem); }`), `share ${k}`);
   assert.match(wide, /@media \(min-width: 2560px\) \{\n  \.bc-wide-grid[^\n]*\[data-w4="3"\]/);
   assert.ok(!/:has\(|has-\[/.test(wide.replace(/\/\*[\s\S]*?\*\//g, "")));
   // Running text keeps a readable line on the wide tier.
-  assert.match(wide, /\.batcave-shell main p:not\(\[class\*="flex"\][^)]*\),\n  \.batcave-shell main \.bc-measure \{ max-width: 66ch; \}/);
+  // No specificity, only on the Customize tabs and the Workspace, and never on a paragraph that is a box or has a width.
+  assert.ok(wide.includes(':where(.batcave-shell main:not([data-reading]) p:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"], [class*="border"], [class*="rounded"], [class*="bg-"], [class*="max-w-"])) { max-width: 66ch; }'));
+  assert.ok(!/\n\s*\.batcave-shell main p/.test(wide), "no rule on every paragraph");
+  assert.match(src("client/src/pages/dashboard.tsx"), /data-reading=\{READING_TABS\.has\(activeTab\) \? "1" : undefined\}/);
   const ws = src("client/src/components/WidgetStack.tsx");
   assert.match(ws, /wide\?: Readonly<Record<string, number \| readonly \[number, number\]>>;/);
   assert.match(ws, /className=\{wide \? `\$\{spacing\} bc-wide-grid` : spacing\}/);
@@ -38,29 +41,44 @@ test("a stack's wide rows: twelve columns, a share per card, one column while cu
   assert.match(ws, /const flat = wide\?\.\[ids\[0\]\] != null && wide\?\.\[ids\[1\]\] != null \? " bc-wide-flat" : "";/);
 });
 
-test("each Customize tab names its wide shares, at least six of twelve for a card laid out by the window's width", () => {
+test("the tabs that pair cards name their shares, six of twelve each, and only cards of about one height are paired", () => {
   const shares = (file: string, name: string): Record<string, number> => {
     const m = src(file).match(new RegExp(`const ${name} = (\\{[^}]*\\}) as const;`));
     assert.ok(m, `${file} ${name}`);
-    return JSON.parse(m![1].replace(/,\s*\}/, "}"));
+    return JSON.parse(m![1]);
   };
-  const tabs: Array<[string, string, number]> = [
-    ["client/src/components/Outlook.tsx", "WIDE", 4], // three short cards with no grid of their own
-    ["client/src/components/ModelsPanel.tsx", "WIDE", 6],
-    ["client/src/components/Heatseeker.tsx", "WIDE", 6],
-    ["client/src/components/TradeDesk.tsx", "WIDE", 6],
-    ["client/src/pages/dashboard.tsx", "REGIME_WIDE", 5],
-    ["client/src/pages/dashboard.tsx", "SIGNALS_WIDE", 6],
+  const tabs: Array<[string, string[][]]> = [
+    ["client/src/components/ModelsPanel.tsx", [["models-record", "models-longer"]]],
+    ["client/src/components/Heatseeker.tsx", [["heat-profile", "heat-sticky"]]],
+    ["client/src/components/TradeDesk.tsx", [["desk-level-record", "desk-setups"], ["desk-odte-map", "desk-chart-levels"], ["desk-edge", "desk-sizer"]]],
   ];
-  for (const [file, name, least] of tabs) {
-    const s = shares(file, name);
-    assert.ok(Object.keys(s).length >= 2, `${name} pairs at least two cards`);
-    for (const [id, k] of Object.entries(s)) assert.ok(k >= least && k <= 8, `${file} ${id} ${k}`);
-    assert.match(src(file), new RegExp(`wide=\\{${name}\\}`));
+  for (const [file, pairs] of tabs) {
+    const s = shares(file, "WIDE");
+    assert.deepEqual(Object.keys(s).sort(), pairs.flat().sort(), file);
+    for (const k of Object.values(s)) assert.equal(k, 6);
+    assert.match(src(file), /wide=\{WIDE\}/);
   }
+  // Signals, Regime and Outlook pair nothing on the wide tier (a chart beside a short list left half a row empty).
+  assert.doesNotMatch(src("client/src/pages/dashboard.tsx"), /\swide=\{/);
+  assert.doesNotMatch(src("client/src/components/Outlook.tsx"), /\swide=\{/);
   // The sections that hold cards lay them on the same rows.
   assert.match(src("client/src/components/Heatseeker.tsx"), /bodyShown=\{s\.open \|\| reach\} bodyClassName="bc-wide-grid"/);
   assert.match(src("client/src/components/TradeDesk.tsx"), /bodyClassName=\{group === "charts" \? "" : "bc-wide-grid"\}/);
+  // A collapsed card has no share: its header takes a row and its neighbour fills its own.
+  assert.match(src("client/src/components/WidgetStack.tsx"), /const share = collapsed \? undefined : wide\?\.\[id\];/);
+});
+
+test("the strike map's columns: 72 px as ever, the card's width shared on the wide tier", async () => {
+  const { thermalCellWidth, THERMAL_CELL_MIN, THERMAL_CELL_MAX } = await import("../../shared/regimeCompact.ts");
+  assert.equal(thermalCellWidth(0, 12, 146), THERMAL_CELL_MIN);
+  assert.equal(thermalCellWidth(Number.NaN, 12, 146), THERMAL_CELL_MIN);
+  assert.equal(thermalCellWidth(1790, 0, 146), THERMAL_CELL_MIN);
+  assert.equal(thermalCellWidth(1790, 12, 146), 137);
+  assert.ok(146 + 12 * thermalCellWidth(1790, 12, 146) <= 1790, "never wider than its box");
+  assert.equal(thermalCellWidth(900, 12, 146), THERMAL_CELL_MIN, "a narrow box keeps the minimum and scrolls");
+  assert.equal(thermalCellWidth(1790, 3, 146), THERMAL_CELL_MAX);
+  // Under 1920 px the component passes no room at all.
+  assert.match(src("client/src/components/ThermalHeatmap.tsx"), /setRoomW\(window\.innerWidth >= 1920 \? Math\.floor\(box\.clientWidth\) : 0\)/);
 });
 
 test("the desktop tab row marks the ends it can scroll to, and fades there", () => {
@@ -71,9 +89,9 @@ test("the desktop tab row marks the ends it can scroll to, and fades there", () 
   for (const side of ["right", "left", "both"]) assert.ok(css.includes(`.tabs-scroll-container[data-more="${side}"] { -webkit-mask-image: linear-gradient(`), side);
 });
 
-test("under 1024 px the page ends clear of the pinned tab bar and the home-bar inset", () => {
+test("from 640 to 1023 px the page ends clear of the pinned tab bar and the home-bar inset (sm:py-6 undid the page's own foot there)", () => {
   const css = src("client/src/screens.css");
-  assert.match(css, /@media \(max-width: 1023px\) \{\n  \.batcave-shell main \{ padding-bottom: calc\(6rem \+ env\(safe-area-inset-bottom, 0px\)\); \}\n\}/);
+  assert.match(css, /@media \(min-width: 640px\) and \(max-width: 1023px\) \{\n  \.batcave-shell main \{ padding-bottom: calc\(6rem \+ env\(safe-area-inset-bottom, 0px\)\); \}\n\}/);
   // The shell keeps the side insets (the notch in landscape), the header the top one, the bar the bottom and side ones.
   const d = src("client/src/pages/dashboard.tsx");
   assert.match(d, /style=\{\{ paddingLeft: "env\(safe-area-inset-left\)", paddingRight: "env\(safe-area-inset-right\)" \}\}/);

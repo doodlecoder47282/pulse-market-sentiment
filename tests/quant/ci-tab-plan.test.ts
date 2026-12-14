@@ -34,7 +34,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
   const root = tree((r) => {
     const f = path.join(r, "client/src/pages/dashboard.tsx");
     const s = readFileSync(f, "utf8");
-    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} wide={REGIME_WIDE} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
+    const anchor = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
     assert.ok(s.includes(anchor), "the Regime section's widget stack is where the test puts the chart");
     writeFileSync(f, s.replace(anchor, `${anchor}\n            <GexChart />`));
   });
@@ -48,7 +48,7 @@ test("a root drawn in another tab's section plans the full sweep (GexChart, a Si
 
 // The reviewer's adversarial dashboards (2026-12-08): each places a Signals root (GexChart, TodayCard) where the
 // section reading cannot tell which single tab shows it, so a diff to that root must plan the full sweep.
-const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} wide={REGIME_WIDE} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
+const REGIME = '<WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />';
 const SHELL = "          {/* ── Outlook tab (lazy)"; // between the tab sections: the shell
 const inRegime = (snip: string) => (s: string) => s.replace(REGIME, `${REGIME}\n${snip}`);
 const atShell = (snip: string) => (s: string) => s.replace(SHELL, `${snip}\n${SHELL}`);
@@ -304,6 +304,11 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(wf.includes("for w in 390 768 834 1024 1180 1280 1366 1440 1920 2560; do for t in signals workspace outlook chart models models-week heatseeker tradedesk regime cosmos news takefive edgelab crypto; do"), "every tab at the ten widths");
   assert.ok(wf.includes('grep -q "wide fit $t at ${w}px:"'), "one line per tab and width");
   assert.ok(wf.includes("'wide fit, all tabs and widths:'"), "the W4 total");
+  assert.ok(wf.includes('grep -q "wide fit $t, every section open, at ${w}px:"') && wf.includes("for w in 1920 2560; do for t in signals outlook chart models heatseeker tradedesk regime; do"), "every Customize tab with its sections open on the wide tier");
+  assert.ok(wf.includes("'wide fit collapsed card at 1920px:'") && scan.includes("wide fit collapsed card at 1920px:") && scan.includes("wide fit ${view}, every section open, at ${width}px:"), "the collapsed card line and the open-section lines");
+  assert.ok(scan.includes('const W4_OPEN_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime"];') && scan.includes("const W4_CHART_TEXT = 20, W4_ROW_RATIO = 0.6;"), "the wide tier's own gates");
+  // An error card in <main> fails any part as it leaves a page, and page errors go to the log.
+  assert.ok(scan.includes("FAIL error card drawn in <main> as the page was left") && scan.includes('p.on("pageerror", (e) => noteError("page error"'), "error cards and page errors");
   assert.ok(scan.includes("wide fit ${view} at ${width}px:") && scan.includes("wide fit safe area ${device} (") && scan.includes("wide fit, all tabs and widths:"), "the scan prints the W4 lines");
   assert.ok(scan.includes("const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];"), "the ten widths");
   // W6 (the Models week board and its share image) has its own shard; it measures nothing against the base build.

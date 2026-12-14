@@ -2450,9 +2450,10 @@ function WeekFrame({ rows }: { rows: Array<{ ids: string[]; node: ReactNode }> }
     </div>
   );
 }
-// From 1920 px (WidgetStack `wide`, twelve columns): the pre-market map beside the game plan, the plan scorecard beside
-// the engine read, the model record beside the longer views. A card with no neighbour drawn takes its whole row.
-const WIDE = { "models-opening": 6, "models-game-plan": 6, "models-scorecard": 6, "models-engine": 6, "models-record": 6, "models-longer": 6 } as const;
+// From 1920 px (WidgetStack `wide`, twelve columns): the model record beside the longer views, two sections of one
+// height. A card with no neighbour drawn takes its whole row. The pre-market map and the game plan keep a row each
+// (one is half the other's height); the game plan lays its own face and routes side by side (GamePlanCard.tsx).
+const WIDE = { "models-record": 6, "models-longer": 6 } as const;
 const FRAMES: StackFrameView[] = [
   { id: "models-week", ids: ["models-view", ...WEEK_CARDS.filter((id) => id !== "models-week-days")], render: ({ rows }) => <WeekFrame rows={rows} /> },
 ];

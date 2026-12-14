@@ -53,7 +53,7 @@ test("Regime: the read and the four axes are the main view; the rest is closed, 
   }
   // The tab's "Copy for AI" sits at the left of the stack's toolbar (straight alpha): the default order is unchanged.
   // Customize turns the tab swipe off while it is open (HMDI-3).
-  assert.match(src("client/src/pages/dashboard.tsx"), /<WidgetStack tab="regime" defaults=\{\["regime-panel", "canary", "thermal-heatmap", "order-flow"\]\} wide=\{REGIME_WIDE\} lead=\{<AiContextButton testId="ai-context-copy-regime" \/>\} onEditingChange=\{setWsArranging\} \/>/);
+  assert.match(src("client/src/pages/dashboard.tsx"), /<WidgetStack tab="regime" defaults=\{\["regime-panel", "canary", "thermal-heatmap", "order-flow"\]\} lead=\{<AiContextButton testId="ai-context-copy-regime" \/>\} onEditingChange=\{setWsArranging\} \/>/);
 });
 
 test("CI opens the path section before it checks the chart at phone width", () => {

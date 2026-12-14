@@ -133,10 +133,10 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
 }
 
 const DEFAULTS: string[] = [...DESK_CARDS];
-// From 1920 px the cards of a section sit two across (WidgetStack `wide`, twelve columns; screens.css "bc-wide-grid"):
-// order flow beside the VIX chart, the level record beside the setup log, the option map beside the chart levels, and
-// the four research cards two by two. The playbook, the intraday charts, the gamma map and the rule book keep a row.
-const WIDE = { "order-flow": 6, "desk-vix": 6, "desk-level-record": 6, "desk-setups": 6, "desk-odte-map": 6, "desk-chart-levels": 6, "desk-events": 6, "desk-regime-ahead": 6, "desk-edge": 6, "desk-sizer": 6 } as const;
+// From 1920 px cards of about one height sit two across inside their section (WidgetStack `wide`, twelve columns;
+// screens.css "bc-wide-grid"): the level record beside the setup log, the option map beside the chart levels, the edge
+// record beside the sizer. Every other card keeps a row: a chart beside a short list left half the row empty.
+const WIDE = { "desk-level-record": 6, "desk-setups": 6, "desk-odte-map": 6, "desk-chart-levels": 6, "desk-edge": 6, "desk-sizer": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = DESK_SECTION_KEYS.map((group): StackFrameView => ({
   id: DESK_SECTIONS[group].id, ids: DESK_SECTIONS[group].cards,
   render: ({ rows }) => <DeskSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</DeskSection>,

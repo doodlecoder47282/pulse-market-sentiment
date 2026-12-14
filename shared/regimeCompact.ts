@@ -126,3 +126,13 @@ export function thermalSymbolChip(symbol: string, autoSwitched: boolean): string
 export function ofiLineChip(cumulativeNote: string | null | undefined): string | null {
   return cumulativeNote ? "line stops at a gap" : null;
 }
+
+/** The strike map's column width in px (client/src/components/ThermalHeatmap.tsx): THERMAL_CELL_MIN as ever, or, on the
+ *  wide tier where the card gives the grid `roomPx` of width, that room shared by the dates (the margins taken off),
+ *  never under the minimum and never over THERMAL_CELL_MAX. `roomPx` 0 (not the wide tier, or not measured): the minimum. */
+export const THERMAL_CELL_MIN = 72;
+export const THERMAL_CELL_MAX = 220;
+export function thermalCellWidth(roomPx: number, nExps: number, marginsPx: number): number {
+  if (!Number.isFinite(roomPx) || roomPx <= 0 || !(nExps > 0)) return THERMAL_CELL_MIN;
+  return Math.min(THERMAL_CELL_MAX, Math.max(THERMAL_CELL_MIN, Math.floor((roomPx - marginsPx) / nExps)));
+}

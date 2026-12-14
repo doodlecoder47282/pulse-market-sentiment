@@ -82,7 +82,8 @@ const FRAMES: ReadonlyArray<StackFrameView> = [
 /** One ticker for the cards under the chart, in a reading column (owner, 2026-12-06), as far from the chart as before. */
 function DeskColumn({ children }: { children: ReactNode }) {
   const symbol = useChartTab()?.desk.symbol ?? "";
-  return <section className="mx-auto w-full max-w-[1120px] space-y-4 !mt-6" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>{children}</section>;
+  // From 1920 px (screens.css "bc-wide-split"): the reading column with Net premium and the Contract chart beside it.
+  return <section className="bc-wide-split mx-auto w-full max-w-[1120px] space-y-4 !mt-6" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>{children}</section>;
 }
 
 export default function ChartPanel({ onCustomizingChange }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {

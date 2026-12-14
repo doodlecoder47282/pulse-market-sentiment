@@ -6096,7 +6096,7 @@ if (PARTS.has("W7")) writeFileSync(`${OUT}/37-customize-heatseeker.json`, JSON.s
 
 // TEMPORARY (review of #380): the Workspace fell over after a full-page picture at 834, 1366 and 2560 px. The same
 // steps on the base build (origin/main) and on this build, to say where the fault is. Removed once it is answered.
-if (PARTS.has("W8") && process.env.BASE_DEMO) for (const [who, url] of [["base build", process.env.BASE_DEMO], ["this build", base]]) for (const [width, height, touch] of [[834, 1194, true], [1366, 1024, true], [2560, 1440, false], [768, 1024, true]]) {
+if (PARTS.has("W8") && process.env.BASE_DEMO) for (const [who, url] of [["base build", process.env.BASE_DEMO], ["this build", base]]) for (const [width, height, touch] of [[2560, 1440, false], [1232, 800, false], [1366, 1024, true]]) {
   const ctx = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
   ctx.errorsMeant = true;
   const errs = [];
@@ -6119,6 +6119,10 @@ if (PARTS.has("W8") && process.env.BASE_DEMO) for (const [who, url] of [["base b
     const a2 = await has();
     console.log(`NOTE workspace probe, ${who} at ${width}px: page ${H}px tall; error card after the tab opened ${JSON.stringify(a0)}, after scrolling through it ${JSON.stringify(a1)}, after the full-page picture ${JSON.stringify(a2)}; ${errs.length} errors`);
     for (const e of errs.slice(0, 6)) console.log(`  probe error (${who}, ${width}px): ${e.split("\n").slice(0, 16).join("\n      ")}`);
+    // The built code at the frame that threw (the build has no source map): 420 characters before it and 160 after.
+    const fr = errs.join("\n").match(/(https?:[^\s)]+Workspace-[^\s:)]+\.js):1:(\d+)/);
+    if (fr) { const src = await fetch(fr[1]).then((r) => r.text()).catch(() => ""); const at = Number(fr[2]); console.log(`  probe code (${who}, ${width}px) before the frame: ${src.slice(Math.max(0, at - 420), at)}\n  probe code at and after the frame: ${src.slice(at, at + 160)}`); }
+    console.log(`  probe window (${who}, ${width}px): ${JSON.stringify(await p.evaluate(() => ({ innerWidth, innerHeight, clientWidth: document.documentElement.clientWidth, scrollY, scrollHeight: document.documentElement.scrollHeight, fit: document.querySelector("[data-fit]")?.getAttribute("data-fit") ?? null })).catch(() => null))}`);
   } catch (e) { console.log(`NOTE workspace probe, ${who} at ${width}px stopped: ${String((e && e.message) || e).split("\n")[0]}`); }
   await closeCtx(ctx);
 }
@@ -7059,13 +7063,18 @@ const W4_TABS = ["signals", "workspace", "outlook", "chart", "models", "models-w
 const W4_STACKS = new Set(["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime"]);
 const W4_SHOTS = new Set([768, 834, 1366, 2560]);
 const W4_USED_MIN = 0.85, W4_USED_WIDE = 0.85, W4_LINE_MAX = 112, W4_POOL = Number(process.env.W4_POOL) || 4;
+// On the wide tier (from 1920 px): no label inside a chart over W4_CHART_TEXT px where the chart is drawn larger than it
+// was laid out (an <svg> scaled as a picture), and in a row that cards share the shorter is at least W4_ROW_RATIO of the taller.
+const W4_CHART_TEXT = 20, W4_ROW_RATIO = 0.6;
+// The Customize tabs measured again from 1920 px with every "More detail" section open (pictures 39-wide-open-<tab>-<width>.jpg).
+const W4_OPEN_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime"];
 // Boxes that scroll sideways on purpose: a table's own box, a strip of tabs or chips, a chart's own strike grid.
 const W4_SCROLL_OK = 'table, [role="table"], [role="grid"], [role="tablist"], [data-scroll-x], .hscroll-contain';
 // Running text is held to W4_LINE_MAX characters a line from this width on the Customize tabs and the Workspace: the
 // wide tier (HMDI-5) is where their page grew. Below it, and on the reading tabs (whose page is as wide as before at
 // every width), the lines are as they were (the default look at 390, 1024 and 1440 px is not changed): printed, not gated.
 const W4_LINE_FROM = 1920;
-const w4Rows = [];
+const w4Rows = [], w4Open = [];
 
 // Runs in the page. Everything in <main> but the desktop tab strip, as drawn.
 function w4Measure({ scrollOk }) {
@@ -7205,8 +7214,29 @@ function w4Measure({ scrollOk }) {
     if (el.matches("input, select, textarea")) least = Math.min(least, parseFloat(st.fontSize));
     if (least < 12.95) smallText.push(`${name(el)} "${clean(el.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder")).slice(0, 30)}" ${least}px`);
   }
+  // Text in a chart drawn as a picture: an <svg> scaled up past the size it was laid out at, its labels with it.
+  const chartText = [];
+  for (const t of Array.from(main.querySelectorAll("svg text"))) {
+    if (!vis(t)) continue;
+    const m = typeof t.getScreenCTM === "function" ? t.getScreenCTM() : null;
+    if (!m) continue;
+    const scale = Math.hypot(m.a, m.b), size = parseFloat(cs(t).fontSize) * scale;
+    if (scale > 1.05 && size > 20) chartText.push(`${name(t)} "${clean(t.textContent).slice(0, 30)}" ${Math.round(size)}px (drawn at ${scale.toFixed(2)} times its size)`);
+  }
+  // Rows of the wide tier: the cards that share a row, by name, with their heights.
+  const wideRows = [];
+  const cardName = (k) => k.getAttribute("data-widget") || (k.previousElementSibling && k.previousElementSibling.hidden ? k.previousElementSibling.getAttribute("data-widget") : null) || k.getAttribute("data-card") || k.getAttribute("data-testid") || (k.querySelector("[data-card], [data-testid]") ? k.querySelector("[data-card], [data-testid]").getAttribute("data-card") || k.querySelector("[data-card], [data-testid]").getAttribute("data-testid") : k.tagName.toLowerCase());
+  for (const g of Array.from(main.querySelectorAll(".bc-wide-grid, [data-wide-rows]"))) {
+    const d = cs(g).display;
+    if ((d !== "flex" && d !== "grid") || !vis(g)) continue;
+    const kids = [];
+    for (const k of Array.from(g.children)) { if (k.classList.contains("bc-wide-flat")) kids.push(...Array.from(k.children)); else kids.push(k); }
+    const by = [];
+    for (const k of kids) { if (!vis(k)) continue; const r = k.getBoundingClientRect(); const row = by.find((x) => Math.abs(x.top - r.top) < 6); if (row) row.items.push({ k, h: r.height }); else by.push({ top: r.top, items: [{ k, h: r.height }] }); }
+    for (const row of by) if (row.items.length > 1) { const hs = row.items.map((x) => x.h); wideRows.push({ names: row.items.map((x) => cardName(x.k)), heights: hs.map((x) => Math.round(x)), ratio: Math.round((Math.min(...hs) / Math.max(...hs)) * 100) / 100 }); }
+  }
   const mr = main.getBoundingClientRect(), ms = cs(main);
-  return { vw, overflowX: document.documentElement.scrollWidth - vw, height: document.documentElement.scrollHeight, texts, clipped, ellipsis, outside, scrollers, taps, smallText,
+  return { vw, overflowX: document.documentElement.scrollWidth - vw, height: document.documentElement.scrollHeight, texts, clipped, ellipsis, outside, scrollers, taps, smallText, chartText, wideRows,
     left: Number.isFinite(left) ? Math.round(left) : null, right: Number.isFinite(right) ? Math.round(right) : null, widest, lines: lines.sort((a, c) => c.chars - a.chars).slice(0, 12),
     main: { left: Math.round(mr.left), width: Math.round(mr.width), maxWidth: ms.maxWidth, padLeft: parseFloat(ms.paddingLeft) } };
 }
@@ -7308,7 +7338,10 @@ async function w4Width([width, height, touch]) {
         Object.assign(row, { overflowX: m.overflowX, scrollers: stray, scrollersMeant: m.scrollers.length - stray.length, clipped: m.clipped, outside: m.outside, ellipsis: m.ellipsis.length, starved, overlaps,
           taps: m.taps, smallText: m.smallText, used: Math.round(used * 1000) / 10, marginLeft: m.left, marginRight: m.left == null ? null : m.vw - m.right, widest: m.widest, long, strip, main: m.main, height: m.height, texts: m.texts.length });
         const tapGate = width < 1024 ? m.taps.length : 0;
-        row.problems = (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
+        row.chartText = width >= 1920 ? m.chartText : [];
+        row.lopsided = width >= 1920 ? m.wideRows.filter((x) => x.ratio < W4_ROW_RATIO).map((x) => `${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})`) : [];
+        row.wideRows = m.wideRows;
+        row.problems = row.chartText.length + row.lopsided.length + (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
         if (W4_SHOTS.has(width)) await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
         // An error card before the row was measured, or once its picture is taken (the page is given a moment to fall over).
         await p.waitForTimeout(600);
@@ -7318,9 +7351,12 @@ async function w4Width([width, height, touch]) {
       w4Rows.push(row);
       const ok = !row.error && row.problems === 0;
       if (!ok) failed = true;
-      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `error cards ${row.errorCards.length}, sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${width >= W4_LINE_FROM && W4_STACKS.has(view) ? `${row.long.length} over ${W4_LINE_MAX}` : width >= W4_LINE_FROM ? "not gated: a reading tab, its page as wide as before" : "not gated under " + W4_LINE_FROM + " px"}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
+      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `error cards ${row.errorCards.length}, sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}${width >= 1920 ? `, chart labels over ${W4_CHART_TEXT} px ${row.chartText.length}, shared rows ${row.wideRows.length} (${row.lopsided.length} with the shorter card under ${W4_ROW_RATIO * 100}% of the taller)` : ""}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${width >= W4_LINE_FROM && W4_STACKS.has(view) ? `${row.long.length} over ${W4_LINE_MAX}` : width >= W4_LINE_FROM ? "not gated: a reading tab, its page as wide as before" : "not gated under " + W4_LINE_FROM + " px"}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
       if (!row.error) {
         for (const x of row.errorCards) log.push(`  error card ${x}`);
+        for (const x of row.chartText.slice(0, 6)) log.push(`  chart label ${x}`);
+        for (const x of row.lopsided) log.push(`  lopsided row ${x}`);
+        if (width >= 1920) for (const x of row.wideRows) log.push(`  shared row ${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})`);
         for (const x of row.scrollers.slice(0, 6)) log.push(`  stray scroller ${x}`);
         for (const x of row.clipped.slice(0, 8)) log.push(`  clipped ${x}`);
         for (const x of row.outside.slice(0, 8)) log.push(`  outside ${x}`);
@@ -7330,6 +7366,74 @@ async function w4Width([width, height, touch]) {
         for (const x of row.long.slice(0, 5)) log.push(`  long line ${x}`);
         if (width >= 1024) for (const x of row.smallText.slice(0, 4)) log.push(`  small control text ${x}`);
       }
+    }
+    // The wide tier again with every "More detail" section open: the cards the tab keeps one tap away are where most of
+    // its shared rows are. Gated: no error card, no sideways scroll, no chart label over W4_CHART_TEXT px, no lopsided row.
+    // Printed: clipped, outside its card, starved (those are gated as served, above).
+    if (width >= 1920) for (const view of W4_OPEN_TABS) {
+      const row = { tab: view, width, open: true, error: null };
+      try {
+        await gotoTab(p, view);
+        await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), view, { timeout: 25000, polling: 100 });
+        if (view === "models") await p.locator('[data-testid="btn-horizon-daily"]').first().click({ timeout: 8000 }).catch(() => {});
+        await p.waitForTimeout(1000);
+        let opened = 0;
+        for (let pass = 0; pass < 4; pass++) {
+          const n = await p.evaluate(() => { const els = Array.from(document.querySelectorAll('main [data-testid^="quick-details-toggle-"][aria-expanded="false"]')).filter((el) => el.getBoundingClientRect().height > 0); els.forEach((el) => el.click()); return els.length; });
+          opened += n;
+          if (!n) break;
+          await p.waitForTimeout(1500);
+        }
+        await w4Settle(p);
+        await p.evaluate(async () => { const H = document.documentElement.scrollHeight; for (let y = 0; y < H; y += Math.round(innerHeight * 0.8)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } window.scrollTo(0, 0); }).catch(() => {});
+        await w4Settle(p, 8000);
+        const cardsBefore = await errorCards(p);
+        const m = await p.evaluate(w4Measure, { scrollOk: W4_SCROLL_OK });
+        if (m.error) throw new Error(m.error);
+        const lopsided = m.wideRows.filter((x) => x.ratio < W4_ROW_RATIO).map((x) => `${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})`);
+        await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, 9000) }, animations: "disabled" }).catch(() => {});
+        if (view === "heatseeker" && width === 1920) await p.locator('[data-testid="quick-details-heat-profiles"]').first().screenshot({ path: `${OUT}/39-wide-heatseeker-profiles-1920.png`, animations: "disabled", timeout: 15000 }).catch(() => {});
+        await p.waitForTimeout(600);
+        const cards = [...new Set([...cardsBefore, ...(await errorCards(p))])];
+        Object.assign(row, { opened, errorCards: cards, overflowX: m.overflowX, chartText: m.chartText, wideRows: m.wideRows, lopsided, clipped: m.clipped, outside: m.outside, height: m.height });
+        row.problems = cards.length + (m.overflowX > 0 ? 1 : 0) + m.chartText.length + lopsided.length;
+      } catch (e) { row.error = String((e && e.message) || e).split("\n")[0]; row.problems = 1; }
+      w4Open.push(row);
+      const ok = !row.error && row.problems === 0;
+      if (!ok) failed = true;
+      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view}, every section open, at ${width}px: ${row.error ? `error ${row.error}` : `${row.opened} sections opened, page ${row.height} px tall, error cards ${row.errorCards.length}, sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, chart labels over ${W4_CHART_TEXT} px ${row.chartText.length}, shared rows ${row.wideRows.length} (${row.lopsided.length} with the shorter card under ${W4_ROW_RATIO * 100}% of the taller); printed: clipped ${row.clipped.length}, outside its card ${row.outside.length}`}`);
+      if (!row.error) {
+        for (const x of row.errorCards) log.push(`  error card ${x}`);
+        for (const x of row.chartText.slice(0, 8)) log.push(`  chart label ${x}`);
+        for (const x of row.wideRows) log.push(`  shared row ${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})${x.ratio < W4_ROW_RATIO ? " LOPSIDED" : ""}`);
+        for (const x of row.clipped.slice(0, 4)) log.push(`  clipped (printed) ${x}`);
+        for (const x of row.outside.slice(0, 4)) log.push(`  outside (printed) ${x}`);
+      }
+    }
+    // A card collapsed to its header gives up its share of the row (WidgetStack): on Models at 1920 px the record's
+    // header takes the row, and the longer views beside it take their own.
+    if (width === 1920) {
+      let line = "";
+      try {
+        await gotoTab(p, "models");
+        await p.waitForTimeout(1500);
+        const box = (sel) => p.evaluate((q) => { const el = document.querySelector(q); if (!el) return null; const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }; }, sel);
+        const stack = await box('[data-testid="widgets-models"]');
+        const before = { record: await box('[data-testid="quick-details-models-record"]'), longer: await box('[data-testid="quick-details-models-longer"]') };
+        await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
+        await p.locator('[data-testid="widget-collapse-models-record"]').click({ timeout: 8000 });
+        await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
+        await p.waitForTimeout(1200);
+        const head = await box('[data-testid="widget-collapsed-models-record"]'), longer = await box('[data-testid="quick-details-models-longer"]');
+        const sideBySide = !!before.record && !!before.longer && Math.abs(before.record.top - before.longer.top) < 6 && before.longer.left > before.record.left + 100;
+        const ok = !!stack && !!head && !!longer && sideBySide && head.width >= stack.width * 0.95 && longer.width >= stack.width * 0.95 && longer.top >= head.top + head.height - 1;
+        if (!ok) failed = true;
+        line = `${ok ? "PASS" : "FAIL"} wide fit collapsed card at 1920px: on Models the record and the longer views share a row before (${sideBySide}; ${before.record?.width} and ${before.longer?.width} px of ${stack?.width}); with the record collapsed its header is ${head?.width} px wide and the longer views ${longer?.width} px, under it (${!!head && !!longer && longer.top >= head.top + head.height - 1})`;
+        await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
+        await p.locator('[data-testid="widgets-reset-models"]').click({ timeout: 8000 });
+        await p.locator('[data-testid="widgets-toggle-models"]').click({ timeout: 8000 });
+      } catch (e) { failed = true; line = `FAIL wide fit collapsed card at 1920px stopped: ${String((e && e.message) || e).split("\n")[0]}`; }
+      log.push(line);
     }
   } catch (e) { failed = true; log.push(`FAIL wide fit at ${width}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
   await closeCtx(ctx);
@@ -7404,7 +7508,18 @@ async function w4SafeArea([device, width, height, inset]) {
         const res = await route.fetch();
         const type = res.headers()["content-type"] || "";
         if (!/html|css|javascript/.test(type)) return route.fulfill({ response: res });
-        const body = (await res.text()).replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^()]*)?\)/g, (m0, side) => { out.rewritten++; return `${inset[side]}px`; });
+        // Values only. In the style sheet a class's own name is written with its brackets escaped ("env\\(": not matched),
+        // so only declarations are rewritten. In a script, an env() inside a Tailwind class name (after a "[" in the same
+        // string, as in pb-[calc(6rem+env(safe-area-inset-bottom))]) is left as it is: rewriting it made the element's
+        // class a different one from the sheet's, and five such classes stopped applying while the test ran (review of
+        // #380: that, not the page, was why the first runs saw the page's foot under the tab bar at 390 px).
+        const isScript = /javascript/.test(type);
+        const text = await res.text();
+        const body = text.replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^()]*)?\)/g, (m0, side, at) => {
+          if (isScript) { const lead = text.slice(Math.max(0, at - 120), at); const q = Math.max(lead.lastIndexOf('"'), lead.lastIndexOf("'"), lead.lastIndexOf("`"), lead.lastIndexOf(" ")); if (lead.slice(q + 1).includes("[")) { out.kept = (out.kept || 0) + 1; return m0; } }
+          out.rewritten++;
+          return `${inset[side]}px`;
+        });
         const headers = Object.fromEntries(Object.entries(res.headers()).filter(([k]) => !/^(content-length|content-encoding|transfer-encoding)$/i.test(k)));
         await route.fulfill({ status: res.status(), headers, body });
       });
@@ -7443,7 +7558,7 @@ if (PARTS.has("W4")) {
     const readOk = !s.error && s.tabs.length > 0 && (s.how === "rewritten" ? s.rewritten >= 8 : s.tabs.every((t) => t.read.top === inset.top && t.read.left === inset.left && t.read.right === inset.right && t.read.bottom === inset.bottom));
     const ok = readOk && s.tabs.every((t) => t.side.length === 0 && t.pinned.length === 0 && t.overflowX <= 0 && t.rest.last <= t.rest.navTop + 1);
     if (!ok) failed = true;
-    console.log(`${ok ? "PASS" : "FAIL"} wide fit safe area ${device} (${width} x ${height}, insets top ${inset.top} left ${inset.left} right ${inset.right} bottom ${inset.bottom}): ${s.error ? `error ${s.error}` : `${s.how === "rewritten" ? `${s.rewritten} env(safe-area-inset-*) in the served app given their px (this browser has no override)` : readOk ? "the page reads the insets (browser override)" : `the page reads ${JSON.stringify(s.tabs[0]?.read)}`}; ${s.tabs.map((t) => `${t.tab}: ${t.measured} drawn, ${t.side.length} outside the side insets, ${t.pinned.length} pinned outside the top or bottom inset, last line ends at ${t.rest.last} px with the bar's top at ${t.rest.navTop} px${t.rest.last > t.rest.navTop + 1 ? ` (${t.rest.what}${t.rest.atEnd ? "" : ", page not at its end"})` : ""}, sideways scroll ${t.overflowX > 0 ? t.overflowX + "px" : "none"}`).join("; ")}`}`);
+    console.log(`${ok ? "PASS" : "FAIL"} wide fit safe area ${device} (${width} x ${height}, insets top ${inset.top} left ${inset.left} right ${inset.right} bottom ${inset.bottom}): ${s.error ? `error ${s.error}` : `${s.how === "rewritten" ? `${s.rewritten} env(safe-area-inset-*) values in the served styles and scripts given their px, ${s.kept || 0} inside class names left alone (this browser has no override)` : readOk ? "the page reads the insets (browser override)" : `the page reads ${JSON.stringify(s.tabs[0]?.read)}`}; ${s.tabs.map((t) => `${t.tab}: ${t.measured} drawn, ${t.side.length} outside the side insets, ${t.pinned.length} pinned outside the top or bottom inset, last line ends at ${t.rest.last} px with the bar's top at ${t.rest.navTop} px${t.rest.last > t.rest.navTop + 1 ? ` (${t.rest.what}${t.rest.atEnd ? "" : ", page not at its end"})` : ""}, sideways scroll ${t.overflowX > 0 ? t.overflowX + "px" : "none"}`).join("; ")}`}`);
     for (const t of s.tabs) { for (const x of t.side.slice(0, 5)) console.log(`  ${t.tab} side ${x}`); for (const x of t.pinned.slice(0, 5)) console.log(`  ${t.tab} pinned ${x}`); }
   }
   // The table: one row per tab, one cell per width: findings, the share of the width used, the smaller empty margin.
@@ -7451,7 +7566,7 @@ if (PARTS.has("W4")) {
     if (!r) return "not run";
     if (r.error) return "error";
     const f = [r.errorCards.length ? `error card ${r.errorCards.length}` : "", r.overflowX > 0 ? `scroll ${r.overflowX}` : "", r.scrollers.length ? `scroller ${r.scrollers.length}` : "", r.clipped.length ? `clip ${r.clipped.length}` : "", r.outside.length ? `out ${r.outside.length}` : "", r.starved.length ? `starved ${r.starved.length}` : "",
-      r.overlaps.length ? `overlap ${r.overlaps.length}` : "", r.width < 1024 && r.taps.length ? `tap ${r.taps.length}` : "", r.long.length ? `line ${r.widest}ch` : "", r.strip.problems.length ? "strip" : ""].filter(Boolean).join(" ");
+      r.overlaps.length ? `overlap ${r.overlaps.length}` : "", r.width < 1024 && r.taps.length ? `tap ${r.taps.length}` : "", r.long.length ? `line ${r.widest}ch` : "", r.chartText.length ? `chart text ${r.chartText.length}` : "", r.lopsided.length ? `lopsided ${r.lopsided.length}` : "", r.strip.problems.length ? "strip" : ""].filter(Boolean).join(" ");
     return `${f || "ok"} / ${Math.round(r.used)}% / ${Math.min(r.marginLeft ?? 0, r.marginRight ?? 0)}`;
   };
   console.log(`wide fit table (findings / width used / smaller empty margin in px):`);
@@ -7461,7 +7576,7 @@ if (PARTS.has("W4")) {
   const bad = w4Rows.filter((r) => r.problems > 0).length;
   console.log(`wide fit, all tabs and widths: ${w4Rows.length} of ${W4_TABS.length * W4_WIDTHS.length} tab-and-width rows measured, ${bad} with findings, ${safe.filter((s) => s.error).length} safe-area runs in error`);
   if (w4Rows.length !== W4_TABS.length * W4_WIDTHS.length) { failed = true; console.log("FAIL wide fit: not every tab and width was measured"); }
-  writeFileSync(`${OUT}/39-wide.json`, JSON.stringify({ rows: w4Rows, safe }, null, 1));
+  writeFileSync(`${OUT}/39-wide.json`, JSON.stringify({ rows: w4Rows, open: w4Open, safe }, null, 1));
 }
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────

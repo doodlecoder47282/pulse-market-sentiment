@@ -804,7 +804,7 @@ export default function NewsPanel() {
               groupHeadlines(filtered, data.topics.map((t) => t.topic)).map((g) => {
                 const open = !!openTopics[g.topic];
                 return (
-                  <section key={g.topic} className="space-y-2 3xl:grid 3xl:grid-cols-2 3xl:gap-2 3xl:space-y-0 3xl:[&>*]:min-w-0 3xl:[&>button]:col-span-2 3xl:[&>button]:justify-self-start 3xl:[&>h3]:col-span-2" data-testid={`news-group-${g.topic}`}>
+                  <section key={g.topic} className="space-y-2 3xl:grid 3xl:grid-cols-2 3xl:gap-2 3xl:space-y-0 3xl:[&>*]:min-w-0 3xl:[&>a:nth-of-type(odd):last-of-type]:col-span-2 3xl:[&>button]:col-span-2 3xl:[&>button]:justify-self-start 3xl:[&>h3]:col-span-2" data-testid={`news-group-${g.topic}`}>
                     <h3 className="flex items-baseline gap-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       <span className="text-foreground">{g.topic === "OTHER" ? "Uncategorised" : g.topic}</span>
                       <span>{g.total} {g.total === 1 ? "story" : "stories"}</span>

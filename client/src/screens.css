@@ -21,7 +21,7 @@
    controls. A share is at least six of twelve at 1920 px and four at 2560 px for a card laid out by the window's
    width (about 700 px, a tablet's column), so no card is squeezed. */
 @media (min-width: 1920px) {
-  .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) { display: flex; flex-wrap: wrap; column-gap: 1.5rem; row-gap: 1.25rem; }
+  .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) { display: flex; flex-wrap: wrap; column-gap: 1.5rem; row-gap: 1.25rem; align-items: flex-start; }
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) > *, .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) > .bc-wide-flat > * { flex: 0 0 100%; min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; }
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) > .bc-wide-flat { display: contents; }
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w3="4"], [data-w3n="4"], [data-w3n="4"] + *) { flex: 1 1 calc(4 / 12 * 100% - 1.5rem); }
@@ -31,9 +31,18 @@
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w3="8"], [data-w3n="8"], [data-w3n="8"] + *) { flex: 1 1 calc(8 / 12 * 100% - 1.5rem); }
 
   /* Running text keeps a line a reader can follow however wide its card grows: 66ch is about 100 characters of the
-     text face (measured by Part W4: its zero is two thirds of an em), and 66 of the mono face. */
-  .batcave-shell main p:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"]),
-  .batcave-shell main .bc-measure { max-width: 66ch; }
+     text face (measured by Part W4: its zero is two thirds of an em), and 66 of the mono face. Only on the Customize
+     tabs and the Workspace, where the page grew (the reading tabs are marked data-reading and are as on main); only a
+     plain paragraph (one that is a box, a row or already has a width of its own is left alone); and with no
+     specificity (:where), so any class on the paragraph wins. */
+  :where(.batcave-shell main:not([data-reading]) p:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"], [class*="border"], [class*="rounded"], [class*="bg-"], [class*="max-w-"])) { max-width: 66ch; }
+
+  /* The Chart tab's One ticker column and its two panels (ChartPanel.tsx DeskColumn): the reading column keeps about
+     the width it had, and Net premium and the Contract chart sit beside it, one over the other, staying on screen
+     while the column is read. Alone, the reading column takes the row. Not while customizing. */
+  .bc-wide-split:not([data-editing="1"] *) { display: flex; align-items: flex-start; gap: 1.5rem; max-width: none; }
+  .bc-wide-split:not([data-editing="1"] *) > * { flex: 3 1 0; min-width: 0; margin-top: 0 !important; }
+  .bc-wide-split:not([data-editing="1"] *) > [data-widget-pair] { flex: 2 1 0; position: sticky; top: 7rem; grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 2560px) {
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w4="3"], [data-w4n="3"], [data-w4n="3"] + *) { flex: 1 1 calc(3 / 12 * 100% - 1.5rem); }
@@ -44,8 +53,9 @@
 
 /* Under 1024 px the tab bar is pinned over the foot of the page (dashboard.tsx, "mobile-bottom-nav"): the page ends
    that far above it, plus the home-bar inset, so the last card and its controls rest clear of the bar. The page's own
-   pb-[calc(6rem+env(safe-area-inset-bottom))] did not hold (measured by Part W4, 2026-12-13: the last line ended 77 px
-   under the bar's top on an iPhone and 52 px under it on an iPad in portrait), so it is said here. */
-@media (max-width: 1023px) {
+   pb-[calc(6rem+env(safe-area-inset-bottom))] holds under 640 px; from 640 px its sm:py-6 came later in the sheet and
+   put the foot back to 24 px (measured by Part W4, 2026-12-13: on an iPad in portrait the last line ended 52 px under
+   the bar's top). So from 640 to 1023 px the foot is said here; under 640 px nothing changes. */
+@media (min-width: 640px) and (max-width: 1023px) {
   .batcave-shell main { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
 }

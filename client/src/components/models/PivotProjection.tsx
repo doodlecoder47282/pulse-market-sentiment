@@ -277,8 +277,8 @@ export default function PivotProjection({
             <div className="hscroll-contain rounded border border-border/40 bg-black/40">
               <svg
                 viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-                className="block w-full"
-                style={{ maxWidth: "100%", height: "auto", minHeight: 360 }}
+                className="block w-full max-w-full 3xl:max-w-4xl"
+                style={{ height: "auto", minHeight: 360 }}
               >
                 {/* Plot background */}
                 <rect

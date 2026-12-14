@@ -115,7 +115,8 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
     const Panel = (local?.[id] ?? w.component) as ComponentType<PanelProps>;
     const collapsed = layout.collapsed.includes(id);
     // The card's share of the wide tier's twelve columns: on its own box, or on the marker before a card with no box.
-    const share = wide?.[id];
+    // A card collapsed to its header has none: the header takes a row, and its neighbour fills its own.
+    const share = collapsed ? undefined : wide?.[id];
     const w3 = share == null ? undefined : typeof share === "number" ? share : share[0];
     const w4 = share == null || typeof share === "number" ? undefined : share[1];
     const panel = (

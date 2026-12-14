@@ -187,8 +187,8 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
         <div className="hscroll-contain rounded border border-border/40 bg-black/40">
           <svg
             viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-            className="block w-full"
-            style={{ maxWidth: "100%", height: "auto", minHeight: 280 }}
+            className="block w-full max-w-full 3xl:max-w-4xl"
+            style={{ height: "auto", minHeight: 280 }}
           >
             <rect x={PAD_L} y={PAD_T} width={PLOT_W} height={PLOT_H} fill="#020617" stroke="#1f2937" strokeWidth={0.5} />
 

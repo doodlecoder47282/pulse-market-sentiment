@@ -650,7 +650,7 @@ export default function Dashboard() {
       <MacroTicker />
       </ShellFold>
 
-      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} data-wide={activeTab === "workspace" ? "1" : undefined} className="mx-auto max-w-[1440px] 3xl:max-w-[1920px] 4xl:max-w-[2480px] data-[wide=1]:max-w-none space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
+      <main ref={mainRef} data-swipe-dir={swipeDir === 0 ? undefined : swipeDir === 1 ? "next" : "prev"} data-no-swipe={wsArranging ? "" : undefined} data-reading={READING_TABS.has(activeTab) ? "1" : undefined} data-wide={activeTab === "workspace" ? "1" : undefined} className="mx-auto max-w-[1440px] 3xl:max-w-[1920px] 4xl:max-w-[2480px] data-[wide=1]:max-w-none space-y-4 px-3 py-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-[14px] sm:space-y-6 sm:px-4 sm:py-6 sm:text-[14px] lg:pb-6 md:px-8 md:text-[15px] xl:px-10 xl:text-[16px]">
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)} className="w-full">
           {/* Desktop tab bar — single inline row. Hidden on mobile (replaced by bottom-nav). */}
@@ -873,7 +873,7 @@ export default function Dashboard() {
             <AiContextProvider tab="Regime" expected={REGIME_AI_EXPECTED}>
             <div data-card="regime-headline"><Suspense fallback={null}><TabHeadline tab="regime" /></Suspense></div>
             {/* Customizable widget stack: the regime read first, then canary, thermal, order flow (a saved order still wins) */}
-            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} wide={REGIME_WIDE} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />
+            <WidgetStack tab="regime" defaults={["regime-panel", "canary", "thermal-heatmap", "order-flow"]} lead={<AiContextButton testId="ai-context-copy-regime" />} onEditingChange={setWsArranging} />
             </AiContextProvider>
           </TabsContent>
 
@@ -956,7 +956,7 @@ export default function Dashboard() {
               {/* Flow Tide (HMDI-2): net call and net put premium across the index and mega-cap set, through the session. */}
               <FlowTidePanel ticker={null} instanceId="signals-tide" aiTab="Signals" />
               {/* Customizable widget stack: reorder, hide, or add widgets from anywhere */}
-              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} wide={SIGNALS_WIDE} onEditingChange={setWsArranging} />
+              <WidgetStack tab="signals" defaults={["whale-flow", "tracked-signals", "pc-flow"]} onEditingChange={setWsArranging} />
             </QuickDetails>
 
             {/* Answer first: everything below opens on tap on phones (QuickDetails). */}
@@ -1347,10 +1347,7 @@ export default function Dashboard() {
 // for the Customize tabs, and these keep a reading width, centred under the full-width header and tab row.
 const READING_TAB = "space-y-6 3xl:mx-auto 3xl:max-w-[1360px]";
 
-// The wide tier (from 1920 px, WidgetStack `wide`): the strike map beside the signed tick volume on Regime; the largest
-// trades beside the tracked signals on Signals. Twelve columns to a row.
-const REGIME_WIDE = { "thermal-heatmap": 7, "order-flow": 5 } as const;
-const SIGNALS_WIDE = { "whale-flow": 6, "tracked-signals": 6 } as const;
+const READING_TABS: ReadonlySet<string> = new Set(["cosmos", "news", "takefive", "edgelab", "crypto"]);
 
 const KEY_STAT_TOOLTIPS: Record<string, string> = {
   "Net GEX": "Net Gamma Exposure: total dealer gamma in dollars per 1% move, under the usual convention that customers sell calls and buy puts (dealers long calls, short puts). Positive = dealers long gamma (stabilizing); negative = short gamma (amplifying moves). Uses the prior session's open interest.",

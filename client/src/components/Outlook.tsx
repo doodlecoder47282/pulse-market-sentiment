@@ -31,8 +31,7 @@ const OUTLOOK_AI_EXPECTED = [
 const DEFAULTS: string[] = [...OUTLOOK_CARDS];
 // The levels and the expiries share a row from 768 px (an iPad in portrait), as they always have from 1024 px.
 const PAIRS = [["outlook-levels", "outlook-expiries", "grid gap-4 md:grid-cols-2"]] as const;
-// From 1920 px the levels, the expiries and the windows ahead sit three across (WidgetStack `wide`, twelve columns).
-const WIDE = { "outlook-levels": 4, "outlook-expiries": 4, "outlook-windows": 4 } as const;
+
 
 export default function Outlook({ active = true, onCustomizingChange }: { active?: boolean; /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {
   const { layout } = useWidgetLayout("outlook", DEFAULTS);
@@ -47,7 +46,7 @@ export default function Outlook({ active = true, onCustomizingChange }: { active
     <AiContextProvider tab="Outlook" expected={expected}>
       <OutlookDataProvider active={active} onTab>
         <div data-testid="outlook">
-          <WidgetStack tab="outlook" defaults={DEFAULTS} pairs={PAIRS} wide={WIDE} spacing="space-y-4"
+          <WidgetStack tab="outlook" defaults={DEFAULTS} pairs={PAIRS} spacing="space-y-4"
             lead={headerShown ? undefined : <AiContextButton testId="ai-context-copy-outlook" />}
             onEditingChange={onCustomizingChange} />
         </div>

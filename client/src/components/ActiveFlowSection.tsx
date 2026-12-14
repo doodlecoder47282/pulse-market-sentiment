@@ -215,7 +215,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const sampleChip = r.sample ? <Chip testId="flow-sample-chip">sample</Chip> : null;
   const darkRead = d.state === "ok" || d.state === "lagged";
   return (
-    <div className="space-y-3 3xl:grid 3xl:grid-cols-2 3xl:gap-3 3xl:space-y-0 3xl:[&>*]:min-w-0" data-section="chart-active-flow" data-testid="active-flow" data-whales={r.whales.state} data-spreads={r.spreads.state} data-dark={d.state}>
+    <div className="space-y-3 3xl:grid 3xl:grid-cols-2 3xl:items-start 3xl:gap-3 3xl:space-y-0 3xl:[&>*]:min-w-0" data-wide-rows="" data-section="chart-active-flow" data-testid="active-flow" data-whales={r.whales.state} data-spreads={r.spreads.state} data-dark={d.state}>
       {/* Header and the latest alerts */}
       <Card className="space-y-2 p-3" data-card="chart-flow-alerts" data-testid="flow-alerts-card" data-state={r.whales.state}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
