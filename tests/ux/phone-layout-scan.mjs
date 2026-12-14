@@ -136,6 +136,17 @@
 //                   stack's controls 44 px under 1024 px and 13 px text from 1024 px; no sideways scroll; Copy for AI
 //                   naming the collapsed and the hidden card; 0 map requests while every card that reads the map is
 //                   collapsed; Add to a board onto a Workspace board, showing data there. SCAN_OUT/37-customize-heatseeker-*.
+//   Part W8 (gate)  Customize on the Trade Desk tab (HMDI-3 part 5) at 390, 1024 and 1920 px: the default measured against
+//                   the base build once the board has loaded and the sizes hold still, as the tab opens and again with
+//                   its four sections open (each part's left, width, height and gap, and the whole span, under 0.5 px;
+//                   the push-down under the Customize row reported); the 5D window, the Fib pivots, the 0DTE map's units,
+//                   an opened board ticker, typed text, a table's sideways scroll and the open sections kept over a
+//                   Customize round trip, with the same card elements; move, collapse (the level board not mounted), hide
+//                   and reset; "demo: not saved"; the stack's controls 44 px under 1024 px and 13 px text from 1024 px; no
+//                   sideways scroll; Copy for AI naming the collapsed and the hidden card and the cards in closed
+//                   sections; 0 requests for a collapsed card's own data; Add to a board onto a Workspace board, showing
+//                   data there; the Signals links into the Heatseeker path and the Trade Desk 0DTE map with that card
+//                   collapsed (expanded and shown) and hidden (said in a line). SCAN_OUT/38-customize-tradedesk-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -180,8 +191,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,W8,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -6035,6 +6046,513 @@ for (const [width, key, pick, want] of [[390, "heat-header", "widget-board-new",
 }
 if (PARTS.has("W7")) writeFileSync(`${OUT}/37-customize-heatseeker.json`, JSON.stringify(w7Rows, null, 1));
 
+// ── Part W8: Customize on the Trade Desk tab (HMDI-3 part 5, docs/HMDI_FRAMEWORK.md section 4) ───────────────────
+// The Trade Desk tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:
+//   1. the default as before: the card order; the tab's sections measured against the base build (BASE_DEMO, origin/main)
+//      at the same width once the board has loaded and the sizes hold still, as Parts W5 and W7 do, twice: as the tab
+//      opens (its four sections closed) and with the four sections open (every card drawn): each part's left, width and
+//      height, its gap to the part before, and the span from the first to the last, each under 0.5 px of difference;
+//      how far the tab sits lower under the new Customize row is reported; no sideways scroll;
+//   2. state kept over a Customize round trip, with every section open: the 5D window and the Fib pivots, the 0DTE
+//      map's units, a ticker opened on the level board, text typed into the chart-levels box and the sizer, a table's
+//      sideways scroll, the open sections, and the same card elements;
+//   3. Customize: the tab swipe off; move, collapse (the level board not mounted), hide (offered again in the add list)
+//      and reset, each seen; "demo: not saved"; the stack's own controls 44 px under 1024 px and their text 13 px from
+//      1024 px, words within CARD_WORD_BUDGET and no banned word; one order at every width; no sideways scroll;
+//   4. Copy for AI after Done: the cards drawn read live, the collapsed board and the hidden sizer named under "Not
+//      read on this screen" with the cards in closed sections, no read of the collapsed card copied; and with every
+//      section open, all sixteen cards copied with no banned word anywhere in the tab's copied text;
+//   5. a collapsed card reads nothing: with the level board collapsed, 0 /api/desk/board requests over 35 s (it polls
+//      every 30 s while drawn); expanded, it is read again;
+//   6. Add to a board: a Trade Desk card onto a Workspace board (a new one, Confluence, Flow), opened there, showing
+//      data with its one line;
+//   7. links from Signals into a card (review of #377): the "Heatseeker map" link with the path to the close collapsed
+//      (expanded and shown) and hidden (a line says so), and the "Trade Desk ladder" link with the 0DTE map collapsed
+//      and hidden, at 1024 px.
+// Each card's words on its face are printed (reported: the tab's own word pass is not this part's).
+// SCAN_OUT/38-customize-tradedesk-*.
+const W8_DEFAULTS = ["desk-close", "desk-board", "desk-playbook", "desk-intraday", "order-flow", "desk-vix", "desk-gamma", "desk-protocols", "desk-level-record", "desk-setups", "desk-odte-map", "desk-chart-levels", "desk-events", "desk-regime-ahead", "desk-edge", "desk-sizer"];
+const W8_SECTIONS = ["desk-charts", "desk-rules", "desk-map", "desk-research"];
+// The tab's parts in reading order (the base build has no stack): as it opens, then with every section open.
+const W8_ANCHORS = [
+  ["chip", '[data-testid="regime-chip-tradedesk"]'],
+  ["close", '[data-card^="desk-into-close"]'],
+  ["board", '[data-testid="desk-board"], [data-testid="desk-board-unavailable"]'],
+  ["charts", '[data-testid="quick-details-desk-charts"]'],
+  ["rules", '[data-testid="quick-details-desk-rules"]'],
+  ["map", '[data-testid="quick-details-desk-map"]'],
+  ["research", '[data-testid="quick-details-desk-research"]'],
+];
+const W8_OPEN_ANCHORS = [
+  ...W8_ANCHORS.slice(0, 4),
+  ["playbook", '[data-testid="card-playbook"], [data-testid="unavailable-playbook"]'],
+  ["squeeze", '[data-testid="card-squeeze"], [data-testid="unavailable-squeeze"]'],
+  ["spx", '[data-testid="chart-^GSPC"]'],
+  ["spy", '[data-testid="chart-SPY"]'],
+  ["flow", '[data-testid="quick-details-desk-charts"] [data-card="order-flow"]'],
+  ["vix", '[data-testid="chart-^VIX"]'],
+  ["gamma", '[data-testid="card-gamma-map"], [data-testid="unavailable-gamma-map"]'],
+  W8_ANCHORS[4],
+  ["protocols", '[data-testid="desk-protocols"], [data-testid="desk-protocols-unavailable"]'],
+  ["record", '[data-testid="level-record"], [data-testid="level-record-unavailable"]'],
+  ["setups", '[data-testid="setup-log-card"]'],
+  W8_ANCHORS[5],
+  ["odte", '[data-testid="odte-map-card"]'],
+  ["levels", '[data-testid="chart-levels-card"]'],
+  W8_ANCHORS[6],
+  ["events", '[data-testid="event-replay-card"]'],
+  ["regime", '[data-testid^="card-regime-predict"]'],
+  ["edge", '[data-testid^="card-edge-stats"]'],
+  ["sizer", '[data-testid="card-position-sizer"]'],
+];
+// Each card's face on the tab, for the word count that is printed.
+const W8_FACES = {
+  "desk-close": '[data-card^="desk-into-close"]', "desk-board": '[data-testid="desk-board"]', "desk-playbook": '[data-testid="card-playbook"]',
+  "desk-intraday": '[data-testid="chart-^GSPC"]', "order-flow": '[data-testid="quick-details-desk-charts"] [data-card="order-flow"]', "desk-vix": '[data-testid="chart-^VIX"]',
+  "desk-gamma": '[data-testid="card-gamma-map"]', "desk-protocols": '[data-testid="desk-protocols"]', "desk-level-record": '[data-testid="level-record"]',
+  "desk-setups": '[data-testid="setup-log-card"]', "desk-odte-map": '[data-testid="odte-map-card"]', "desk-chart-levels": '[data-testid="chart-levels-card"]',
+  "desk-events": '[data-testid="event-replay-card"]', "desk-regime-ahead": '[data-testid^="card-regime-predict"]', "desk-edge": '[data-testid^="card-edge-stats"]',
+  "desk-sizer": '[data-testid="card-position-sizer"]',
+};
+const w8Rows = {};
+// The regime read warms up over a server's first minutes ("warming up", then the full read), so on two servers started
+// at different times the same card is in two states (first run: 126 px on the base build, 481 px on head at 1024 px).
+// One reply, the head server's as this part starts, is served to both builds: the card is then the same card on both.
+let w8Regime = null;
+if (PARTS.has("W8")) {
+  w8Regime = await fetch(`${base}/api/regime/predict?symbol=%5EGSPC&horizonMinutes=20`).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+  let state = null;
+  try { state = w8Regime ? JSON.parse(w8Regime).status ?? null : null; } catch { w8Regime = null; }
+  console.log(`customize tradedesk regime read: ${w8Regime ? `the head server's reply (status ${state}) is served to both builds` : "not read from the head server; each build shows its own"}`);
+}
+// Runs in the page: each part's box in page coordinates, to the hundredth of a px; and how far the first card sits
+// under the top of the tab's own block (its parent: the desk's root on the base build, the stack on head).
+function w8Measure(anchors) {
+  const boxes = {};
+  const first = document.querySelector('[data-card^="desk-into-close"]');
+  const inner = first && first.parentElement ? Math.round((first.getBoundingClientRect().top - first.parentElement.getBoundingClientRect().top) * 100) / 100 : null;
+  for (const [k, sel] of anchors) {
+    const el = document.querySelector(sel);
+    if (!el) { boxes[k] = null; continue; }
+    const r = el.getBoundingClientRect();
+    const c = (v) => Math.round(v * 100) / 100;
+    boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+  }
+  return { boxes, inner, overflowX: document.documentElement.scrollWidth - innerWidth };
+}
+async function w8Open(vp, url, { open = false, setup = null } = {}) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url }).catch(() => {});
+  if (open) await ctx.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, W8_SECTIONS);
+  if (w8Regime) await guardRoute(ctx, (u) => new URL(u).pathname === "/api/regime/predict", (r) => r.fulfill({ status: 200, contentType: "application/json", body: w8Regime }));
+  if (setup) await setup(ctx);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(45000);
+  await p.goto(`${url}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, "tradedesk");
+  await p.locator('[data-testid="desk-board"], [data-testid="desk-board-unavailable"]').first().waitFor({ timeout: 60000 });
+  const anchors = open ? W8_OPEN_ANCHORS : W8_ANCHORS;
+  // Every section open: each card drawn (or its own "unavailable" state), the feed's skeleton gone.
+  if (open) {
+    for (const [, sel] of anchors) await p.locator(sel).first().waitFor({ state: "attached", timeout: 30000 }).catch(() => {});
+    await p.waitForFunction(() => !document.querySelector('[data-testid="trade-desk-skeleton"], [data-testid="card-regime-predict-loading"], [data-testid="card-edge-stats-loading"]'), null, { timeout: 30000 }).catch(() => {});
+  }
+  await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  // The parts' sizes still for two reads in a row.
+  let prev = "";
+  for (let k = 0; k < 15; k++) {
+    const cur = JSON.stringify((await p.evaluate(w8Measure, anchors).catch(() => ({ boxes: {} }))).boxes);
+    if (cur === prev) break;
+    prev = cur;
+    await p.waitForTimeout(1000);
+  }
+  return { ctx, p };
+}
+// Head against the base build: each part's left, width and height, its gap to the part before, and the span from the
+// first part's top to the last one's bottom. Differences are taken on the measured boxes; each must be under 0.5 px.
+function w8Compare(anchors, h, bs) {
+  const diffs = [];
+  let max = 0;
+  let ph = null, pb = null, fh = null, fb = null;
+  const f = (v) => Math.round(v * 100) / 100;
+  const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
+  for (const [k] of anchors) {
+    const x = h[k], y = bs[k];
+    if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
+    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width); note(k, "height", y.height, x.height);
+    if (ph && pb) note(k, "gap to the part before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
+    if (!fh) { fh = x; fb = y; }
+    ph = x; pb = y;
+  }
+  const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB)) : null;
+  if (span != null && span >= 0.5) diffs.push(`span from the first part to the last: ${f(spanB)} before, ${f(spanH)} now`);
+  // Not compared: how far the whole tab moved down under the Customize row (taken on the first part both builds draw).
+  const first = anchors.map(([k]) => k).find((k) => h[k] && bs[k]);
+  const shift = first ? f(h[first].top - bs[first].top) : null;
+  return { diffs, max: f(max), span, shift, drawn: anchors.filter(([k]) => h[k]).length };
+}
+async function w8Copy(p) {
+  const btn = p.locator('[data-testid="ai-context-copy-tradedesk"]').first();
+  await btn.scrollIntoViewIfNeeded().catch(() => {});
+  await btn.click({ timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  return p.evaluate(() => document.querySelector('[data-testid="ai-context-copy-tradedesk"]')?.getAttribute("data-ai-copied") || "").catch(() => "");
+}
+// Runs in the page: the state a Customize round trip must keep.
+function w8State() {
+  const val = (sel) => document.querySelector(sel)?.value ?? null;
+  const on = (sel) => /text-amber-(300|500)/.test(document.querySelector(sel)?.className || "");
+  const table = document.querySelector('[data-testid="event-replay-rows"]');
+  return {
+    window5d: on('[data-testid="toggle-window-5d"]'),
+    pivotsFib: on('[data-testid="toggle-pivots-fib"]'),
+    fibLegend: !!document.querySelector('[data-testid="pivot-row-SPY-F-R1"]'),
+    unitsPt: on('[data-testid="odte-map-units-pt"]'),
+    boardOpen: document.querySelectorAll('[data-testid^="desk-board-detail-"]').length,
+    draft: val('[data-testid="chart-levels-input"]'),
+    account: val('[data-testid="input-account-size"]'),
+    tableLeft: table ? Math.round(table.scrollLeft) : null,
+    sections: ["desk-charts", "desk-rules", "desk-map", "desk-research"].map((id) => document.querySelector(`[data-testid="quick-details-${id}"]`)?.getAttribute("data-open") ?? "-").join(""),
+  };
+}
+if (PARTS.has("W8")) for (const width of [390, 1024, 1920]) {
+  const label = `customize tradedesk at ${width}px`;
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  let ctx, ctx2;
+  try {
+    // 1. The default: the base build's Trade Desk tab at this width first (before), as it opens and with every section
+    //    open; then the head's (now).
+    let before = null, beforeOpen = null;
+    if (process.env.BASE_DEMO) {
+      const o = await w8Open(vp, process.env.BASE_DEMO);
+      before = await o.p.evaluate(w8Measure, W8_ANCHORS).catch(() => null);
+      await o.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      await o.p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-before.png`, fullPage: true }).catch(() => {});
+      await closeCtx(o.ctx);
+      const o2 = await w8Open(vp, process.env.BASE_DEMO, { open: true });
+      beforeOpen = await o2.p.evaluate(w8Measure, W8_OPEN_ANCHORS).catch(() => null);
+      await o2.p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      await o2.p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-before-open.png`, fullPage: true }).catch(() => {});
+      await closeCtx(o2.ctx);
+    }
+    // Every section open on head: the second measure, the card faces' words, and the state kept over Customize.
+    const o2 = await w8Open(vp, base, { open: true });
+    ctx2 = o2.ctx;
+    const q = o2.p;
+    const nowOpen = await q.evaluate(w8Measure, W8_OPEN_ANCHORS);
+    const dOpen = await w2State(q, "tradedesk");
+    const cmpOpen = beforeOpen ? w8Compare(W8_OPEN_ANCHORS, nowOpen.boxes, beforeOpen.boxes) : { diffs: [], max: null, span: null, shift: null, drawn: W8_OPEN_ANCHORS.filter(([k]) => nowOpen.boxes[k]).length };
+    await q.evaluate(() => window.scrollTo(0, 0));
+    await q.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-open.png`, fullPage: true }).catch(() => {});
+    const faces = await q.evaluate((sels) => Object.fromEntries(Object.entries(sels).map(([k, s]) => { const el = document.querySelector(s); return [k, el ? (el.innerText || "").replace(/\s+/g, " ").trim() : null]; })), W8_FACES);
+    const faceWords = Object.fromEntries(Object.entries(faces).map(([k, t]) => [k, t == null ? null : wordCount(t)]));
+    console.log(`customize tradedesk card faces at ${width}px (words on each card's face as the tab draws it, every section open, card Details closed; reported, the wording is the tab's own): ${Object.entries(faceWords).map(([k, n]) => `${k} ${n ?? "not drawn"}`).join(", ")}`);
+
+    // Copy for AI with every section open: every card on the tab copied from its own read, nothing left "not read",
+    // and no banned word anywhere in the copied text (the shared opening lines, which every tab's copy starts with and
+    // which say what the terminal does not do, are not this tab's and are left out of the check).
+    const copiedOpen = await w8Copy(q);
+    const bodyOpen = copiedOpen.slice(Math.max(0, copiedOpen.indexOf("Tab: Trade Desk.")));
+    const cardsOpen = [...bodyOpen.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    const wantOpen = ["Into the close", "Level board (the index's two cases and the nearest levels by ticker)", "Playbook and squeeze (the model's scenarios, key levels and the squeeze tally)", "Intraday charts (S&P 500 and SPY with pivots)", "Signed tick volume (order flow)", "VIX chart (intraday with pivots)", "Gamma map (dealer hedge zones on the SPY chain)", "Protocols (the if-then rule book and the level-hit log)", "Level record (what the index did at each kind of level, counts only)", "Setup log (the rule book, the log and its graded summary)", "0DTE map (the day's option map by strike)", "Your chart levels (your own levels against the option map)", "Release replay (past scheduled releases against the record)", "Regime now (the regime read and what drives it)", "Edge loop (the graded record of alerts and regime calls)", "Position sizer (your own inputs; nothing is sent to a broker)"];
+    const missingOpen = wantOpen.filter((t) => !cardsOpen.includes(t));
+    // The house's words with their past forms (shared/gamePlanRules.ts BANNED_WORDS_RE, as Part W6 checks them).
+    const bannedOpen = bodyOpen.split("\n").filter((l) => W6_BANNED.test(l)).map((l) => `${l.match(W6_BANNED)[0]}: ${l.slice(0, 200)}`);
+    const notReadOpen = /^## Not read on this screen/m.test(bodyOpen);
+    const copyOpenOk = copiedOpen.length > 0 && missingOpen.length === 0 && bannedOpen.length === 0 && !notReadOpen;
+    console.log(`${copyOpenOk ? "PASS" : "FAIL"} customize tradedesk copy for AI, every section open at ${width}px: ${wordCount(bodyOpen)} words from ${cardsOpen.length} cards; cards missing ${missingOpen.length}${missingOpen.length ? ` ${JSON.stringify(missingOpen)}` : ""}; a "not read" list ${notReadOpen}; lines with a banned word ${bannedOpen.length} of ${bodyOpen.split("\n").length}`);
+    for (const x of bannedOpen.slice(0, 20)) console.log(`  banned word, ${x}`);
+    if (!copyOpenOk) failed = true;
+
+    // 2. State over a Customize round trip.
+    const feedOn = (await q.locator('[data-testid="toggle-window-5d"]').count()) > 0;
+    if (feedOn) {
+      await w7Click(q, "toggle-window-5d");
+      await q.locator('[data-testid="chart-SPY"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+      await w7Click(q, "toggle-pivots-fib").catch(() => {});
+    }
+    await w7Click(q, "odte-map-units-pt").catch(() => {});
+    await q.locator('[data-testid="desk-board-rows"] li button').first().scrollIntoViewIfNeeded().catch(() => {});
+    await q.locator('[data-testid="desk-board-rows"] li button').first().click({ timeout: 8000 }).catch(() => {});
+    await q.locator('[data-testid="chart-levels-input"]').first().fill("7686, 7643").catch(() => {});
+    await q.locator('[data-testid="input-account-size"]').first().fill("31000").catch(() => {});
+    await q.evaluate(() => { const t = document.querySelector('[data-testid="event-replay-rows"]'); if (t) t.scrollLeft = Math.min(120, t.scrollWidth - t.clientWidth); });
+    await q.waitForTimeout(800);
+    const MARKS = ['[data-testid="desk-board"]', '[data-testid="quick-details-desk-charts"]', '[data-testid="chart-SPY"]', '[data-testid="odte-map-card"]', '[data-testid="chart-levels-card"]', '[data-testid="event-replay-card"]', '[data-testid="card-position-sizer"]'].filter((s) => feedOn || !/chart-SPY/.test(s));
+    const marked = await q.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); if (el) el.__w8mark = 1; return !!el; }), MARKS);
+    const s0 = await q.evaluate(w8State);
+    await q.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(q, "widgets-toggle-tradedesk");
+    await q.waitForTimeout(800);
+    const midEditing = (await w2State(q, "tradedesk")).editing;
+    await w2Click(q, "widgets-toggle-tradedesk");
+    await q.waitForTimeout(800);
+    const s1 = await q.evaluate(w8State);
+    const keptMarks = await q.evaluate((sels) => sels.map((s) => { const el = document.querySelector(s); return !!el && el.__w8mark === 1; }), MARKS);
+    const keepBad = [];
+    MARKS.forEach((s, i) => { if (!marked[i]) keepBad.push(`not found before: ${s}`); else if (!keptMarks[i]) keepBad.push(`drawn again: ${s}`); });
+    if (!midEditing) keepBad.push("Customize did not open");
+    if (feedOn && (!s0.window5d || !s1.window5d)) keepBad.push(`5D window ${s0.window5d} then ${s1.window5d}`);
+    if (feedOn && (!s0.pivotsFib || !s1.pivotsFib || s0.fibLegend !== s1.fibLegend)) keepBad.push(`Fib pivots ${s0.pivotsFib} then ${s1.pivotsFib}`);
+    if (!s0.unitsPt || !s1.unitsPt) keepBad.push(`0DTE map units ${s0.unitsPt} then ${s1.unitsPt}`);
+    if (s0.boardOpen !== 1 || s1.boardOpen !== 1) keepBad.push(`board ticker open ${s0.boardOpen} then ${s1.boardOpen}`);
+    if (s0.draft !== "7686, 7643" || s1.draft !== s0.draft) keepBad.push(`chart-levels text "${s0.draft}" then "${s1.draft}"`);
+    if (s0.account !== "31000" || s1.account !== s0.account) keepBad.push(`sizer account "${s0.account}" then "${s1.account}"`);
+    if (s0.tableLeft == null || Math.abs(s1.tableLeft - s0.tableLeft) > 1) keepBad.push(`release table sideways scroll ${s0.tableLeft} then ${s1.tableLeft}`);
+    if (s0.sections !== "1111" || s1.sections !== "1111") keepBad.push(`sections open ${s0.sections} then ${s1.sections}`);
+    const keepOk = keepBad.length === 0;
+    console.log(`${keepOk ? "PASS" : "FAIL"} customize tradedesk keeps card state at ${width}px: after Customize on and Done, the same ${keptMarks.filter(Boolean).length} of ${MARKS.length} card elements; ${feedOn ? `window 5D ${s1.window5d}, Fib pivots ${s1.pivotsFib}` : "the feed did not answer on the sample, so its picks are not drawn"}, 0DTE map in $ / pt ${s1.unitsPt}, board tickers open ${s1.boardOpen}, chart-levels text "${s1.draft}", sizer account "${s1.account}", release table sideways scroll ${s1.tableLeft} px, sections open ${s1.sections}${keepBad.length ? `; problems ${JSON.stringify(keepBad)}` : ""}`);
+    if (!keepOk) failed = true;
+    await closeCtx(ctx2); ctx2 = null;
+
+    // The tab as it opens (its sections closed): the first measure, then Customize.
+    const reqs = [];
+    const o = await w8Open(vp, base, { setup: async (c) => {
+      c.on("request", (r) => { try { const u = new URL(r.url()); if (u.pathname === "/api/desk/board") reqs.push(Date.now()); } catch { /* not a URL */ } });
+    } });
+    ctx = o.ctx;
+    const p = o.p;
+    const row = { width };
+    const now = await p.evaluate(w8Measure, W8_ANCHORS);
+    const d = await w2State(p, "tradedesk");
+    // The regime chip is drawn only once its read lands: it is compared when either build draws it.
+    const missing = W8_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "chip").map(([k]) => k);
+    const cmp = before ? w8Compare(W8_ANCHORS, now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    // How far the tab's first card moved down inside the tab's own block: the Customize row and the gap under it. (The
+    // parts' page positions also move with the headline above the tab, whose words differ from one server to the next.)
+    const pushDown = before && before.inner != null && now.inner != null ? Math.round((now.inner - before.inner) * 100) / 100 : null;
+    Object.assign(row, { pushDown, order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift, open: { before: beforeOpen?.boxes ?? null, now: nowOpen.boxes, diffs: cmpOpen.diffs, maxPx: cmpOpen.max, spanPx: cmpOpen.span, shift: cmpOpen.shift }, faceWords, keep: { before: s0, after: s1, bad: keepBad } });
+    // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
+    const baseOk = (!!before && !!beforeOpen) || !process.env.CI;
+    const openOrderOk = dOpen.order.join(",") === W8_DEFAULTS.join(",");
+    const defOk = d.order.join(",") === W8_DEFAULTS.join(",") && openOrderOk && d.collapsed.length === 0 && !d.editing && now.overflowX <= 0 && nowOpen.overflowX <= 0 && !d.mainNoSwipe && missing.length === 0 && cmp.diffs.length === 0 && cmpOpen.diffs.length === 0 && baseOk;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-default.png`, fullPage: true }).catch(() => {});
+
+    // 3. Customize: the swipe off, the controls' sizes and words.
+    await w2Click(p, "widgets-toggle-tradedesk");
+    const e0 = await w2State(p, "tradedesk");
+    const c0 = await w2Controls(p, "tradedesk");
+    const swipeOff = e0.editing && e0.rootNoSwipe && e0.mainNoSwipe;
+    // Move the level board up: it leads, Into the close after it.
+    await w7Click(p, "widget-up-desk-board");
+    const m = await w2State(p, "tradedesk");
+    const moved = m.order[0] === "desk-board" && m.order[1] === "desk-close" && m.order.length === W8_DEFAULTS.length;
+    let sameOrder = null;
+    if (width === 1024) {
+      const at = {};
+      for (const w of [390, 1920]) { await p.setViewportSize({ width: w, height: w < 1024 ? 844 : 1080 }); await p.waitForTimeout(900); at[w] = (await w2State(p, "tradedesk")).order.join(","); }
+      await p.setViewportSize(vp); await p.waitForTimeout(700);
+      sameOrder = at[390] === m.order.join(",") && at[1920] === m.order.join(",");
+      row.orderAcrossClasses = at;
+    }
+    // Collapse the level board: its card is not mounted anywhere on the tab.
+    await w7Click(p, "widget-collapse-desk-board");
+    const mark = Date.now();
+    const c = await w2State(p, "tradedesk");
+    const boardLeft = await p.evaluate(() => document.querySelectorAll('[data-testid="desk-board"], [data-testid="desk-board-unavailable"]').length);
+    const collapsedOk = c.collapsed.includes("desk-board") && boardLeft === 0;
+    // Hide the sizer: off the stack, offered in the add list.
+    await w7Click(p, "widget-hide-desk-sizer");
+    const h = await w2State(p, "tradedesk");
+    await w7Click(p, "widgets-add-tradedesk");
+    const offered = await p.locator('[data-testid="widget-add-desk-sizer"]').count();
+    const c1 = await w2Controls(p, "tradedesk");
+    const hidOk = !h.order.includes("desk-sizer") && h.order.length === W8_DEFAULTS.length - 1 && offered === 1;
+    const saveText = h.save;
+    const midOverflow = (await w2State(p, "tradedesk")).overflowX;
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-editing.png`, fullPage: true }).catch(() => {});
+    // Done: the collapsed card is its header with an Expand button; the swipe is back.
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-tradedesk");
+    const done = await w2State(p, "tradedesk");
+    const head = await p.evaluate(() => {
+      const el = document.querySelector('[data-testid="widget-collapsed-desk-board"]'), btn = document.querySelector('[data-testid="widget-expand-desk-board"]');
+      if (!el || !btn) return null;
+      const r = btn.getBoundingClientRect();
+      return { text: el.textContent.replace(/\s+/g, " ").trim(), btnW: Math.round(r.width), btnH: Math.round(r.height) };
+    });
+    const c2 = await w2Controls(p, "tradedesk");
+    await p.screenshot({ path: `${OUT}/38-customize-tradedesk-${width}-collapsed.png`, fullPage: false }).catch(() => {});
+    const headOk = !!head && (width >= 1024 || (head.btnH >= 44 && head.btnW >= 44)) && !done.editing && !done.mainNoSwipe && !done.rootNoSwipe;
+    // 4. Copy for AI now: the cards drawn, read live, and the collapsed, hidden and closed-section cards named.
+    const copied = await w8Copy(p);
+    const notRead = (copied.split("## Not read on this screen")[1] || "");
+    const aiBad = [];
+    if (!/- Level board \(the index's two cases and the nearest levels by ticker\): collapsed to its header in Customize on this tab/.test(notRead)) aiBad.push("the collapsed level board not named");
+    if (!/- Position sizer \(your own inputs; nothing is sent to a broker\): hidden in Customize on this tab/.test(notRead)) aiBad.push("the hidden sizer not named");
+    if (!/- 0DTE map \(the day's option map by strike\): its section was closed, so its data was not read on this screen/.test(notRead)) aiBad.push("a card in a closed section not named");
+    if (/^## Level board/m.test(copied)) aiBad.push("a collapsed card's read was copied");
+    if (!/^## Into the close/m.test(copied)) aiBad.push("the Into the close card's live read is missing");
+    if (!/^Tab: Trade Desk\./m.test(copied)) aiBad.push("the copied text is not the Trade Desk tab's");
+    if (WS_BANNED.test(notRead)) aiBad.push(`banned word in the lines this part adds: ${notRead.match(WS_BANNED)[0]}`);
+    const aiOk = aiBad.length === 0;
+    row.copy = { words: wordCount(copied), notRead: notRead.trim().slice(0, 1600), bad: aiBad };
+    console.log(`${aiOk ? "PASS" : "FAIL"} customize tradedesk copy for AI at ${width}px: ${wordCount(copied)} words copied from the cards drawn; ${aiBad.length ? `problems ${JSON.stringify(aiBad)}` : "the collapsed level board, the hidden sizer and the cards in closed sections named, no read of the collapsed card copied"}`);
+    for (const l of notRead.trim().split("\n").filter(Boolean)) console.log(`  not read: ${l}`);
+    if (!aiOk) failed = true;
+    // 5. A collapsed card reads nothing: the board polls every 30 s while drawn; collapsed, no request in 35 s.
+    const waitMs = Math.max(0, 35_000 - (Date.now() - mark));
+    await p.waitForTimeout(waitMs);
+    const readsCollapsed = reqs.filter((t) => t >= mark + 300).length;
+    const mark2 = Date.now();
+    await w7Click(p, "widget-expand-desk-board");
+    await p.locator('[data-testid="desk-board"], [data-testid="desk-board-unavailable"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+    // The cached reply is older than its 15 s of freshness by now, so the card asks again as it mounts (or on its 30 s poll).
+    let readsAfter = 0;
+    for (let k = 0; k < 36 && readsAfter === 0; k++) { await p.waitForTimeout(1000); readsAfter = reqs.filter((t) => t >= mark2).length; }
+    const backDrawn = await p.evaluate(() => document.querySelectorAll('[data-testid="desk-board"], [data-testid="desk-board-unavailable"]').length);
+    const zeroOk = readsCollapsed === 0 && readsAfter >= 1 && backDrawn === 1;
+    console.log(`${zeroOk ? "PASS" : "FAIL"} customize tradedesk collapsed card reads at ${width}px: with the level board collapsed, ${readsCollapsed} /api/desk/board request(s) in ${Math.round((mark2 - mark) / 1000)} s (it polls every 30 s while drawn); expanded, it was drawn again (${backDrawn}) and read ${readsAfter} time(s)`);
+    if (!zeroOk) failed = true;
+    // Reset: the defaults again (order, nothing collapsed or hidden).
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await w2Click(p, "widgets-toggle-tradedesk");
+    await w2Click(p, "widgets-reset-tradedesk");
+    await p.waitForTimeout(600);
+    const r = await w2State(p, "tradedesk");
+    await w2Click(p, "widgets-toggle-tradedesk");
+    await p.waitForTimeout(800);
+    const after = await w2State(p, "tradedesk");
+    const resetOk = r.order.join(",") === W8_DEFAULTS.join(",") && r.collapsed.length === 0 && after.order.join(",") === W8_DEFAULTS.join(",") && !after.mainNoSwipe;
+    const small = width < 1024 ? [...new Set([...c0.small, ...c1.small, ...c2.small])] : [];
+    const tiny = width >= 1024 ? [...new Set([...c0.tiny, ...c1.tiny, ...c2.tiny])] : [];
+    const words = w2Words([...new Map([...c0.words, ...c1.words, ...c2.words].map((x) => [`${x.id}|${x.text}`, x])).values()]);
+    const over = words.filter((x) => !x.id.startsWith("widgets-addbox-") && x.words > CARD_WORD_BUDGET);
+    const banned = words.filter((x) => WS_BANNED.test(x.text)).map((x) => x.id);
+    const maxWords = Math.max(0, ...words.filter((x) => !x.id.startsWith("widgets-addbox-")).map((x) => x.words));
+    const demoOk = saveText === "demo: not saved";
+    const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0 && done.overflowX <= 0 && after.overflowX <= 0;
+    Object.assign(row, { moved, sameOrder, collapsed: boardLeft, zero: { readsCollapsed, readsAfter }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
+    w8Rows[`tradedesk-${width}`] = row;
+    const cmpLine = (c, n) => `${c.diffs.length} difference(s) from the base build over ${n} parts, largest ${c.max} px, span ${c.span} px`;
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before && beforeOpen ? `as it opens ${cmpLine(cmp, W8_ANCHORS.length)}; every section open ${cmpLine(cmpOpen, W8_OPEN_ANCHORS.length)}; the tab's cards ${pushDown} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed desk-board ${collapsedOk} (cards drawn ${boardLeft}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid desk-sizer ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, nowOpen.overflowX, e0.overflowX, midOverflow, done.overflowX, after.overflowX)}`);
+    for (const x of cmp.diffs) console.log(`  differs as it opens: ${x}`);
+    for (const x of cmpOpen.diffs) console.log(`  differs with every section open: ${x}`);
+    if (before) for (const [k] of W8_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(9)} before ${y ? `${y.left}+${y.width} x ${y.height} at ${y.top}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height} at ${x.top}` : "missing"}`); }
+    if (beforeOpen) for (const [k] of W8_OPEN_ANCHORS) { const x = nowOpen.boxes[k], y = beforeOpen.boxes[k]; console.log(`  open ${k.padEnd(9)} before ${y ? `${y.left}+${y.width} x ${y.height} at ${y.top}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height} at ${x.top}` : "missing"}`); }
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    for (const x of tiny.slice(0, 8)) console.log(`  under 13 px: ${x}`);
+    for (const x of words) console.log(`  ${x.id.startsWith("widgets-addbox-") ? "list" : x.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(x.words).padStart(3)} words [${x.id}] ${x.text}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx2) await closeCtx(ctx2); if (ctx) await closeCtx(ctx); }
+}
+
+// Add to a board: a Trade Desk card onto a Workspace board, opened there, showing data with its one line.
+const W8_DRAWN = { "desk-odte-map": '[data-testid="odte-map-card"]', "desk-events": '[data-testid="event-replay-card"]', "desk-setups": '[data-testid="setup-log-card"]' };
+for (const [width, key, pick, want] of [[390, "desk-odte-map", "widget-board-new", null], [1024, "desk-events", "widget-board-pick-preset-confluence", "preset-confluence"], [1920, "desk-setups", "widget-board-pick-preset-flow", "preset-flow"]]) {
+  if (!PARTS.has("W8")) break;
+  const label = `customize tradedesk add to a board at ${width}px`;
+  let ctx;
+  try {
+    const o = await w8Open({ width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 }, base);
+    ctx = o.ctx;
+    const p = o.p;
+    await w2Click(p, "widgets-toggle-tradedesk");
+    await w7Click(p, `widget-board-${key}`);
+    await p.locator(`[data-testid="widget-board-menu-${key}"] [data-testid="widget-board-new"]`).waitFor({ timeout: 15000 });
+    const menu = await w2Controls(p, "tradedesk");
+    const menuText = (await p.locator(`[data-testid="widget-board-menu-${key}"]`).textContent()) || "";
+    await w2Click(p, pick);
+    const res = p.locator(`[data-testid="widget-board-result-${key}"]`);
+    await res.waitFor({ timeout: 10000 });
+    const resText = ((await res.textContent()) || "").replace(/\s+/g, " ").trim();
+    const resOk = (await res.getAttribute("data-ok")) === "1";
+    await shoot(p, p.locator(`[data-testid="widget-controls-${key}"]`).first(), `${OUT}/38-customize-tradedesk-board-${width}.png`).catch(() => {});
+    await w2Click(p, "widget-board-open");
+    await p.locator('[data-testid="ws-root"]').waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+    const panel = p.locator(`[data-testid="ws-panel"][data-panel-key="${key}"]`).last();
+    await panel.scrollIntoViewIfNeeded().catch(() => {});
+    const drawn = await panel.locator(W8_DRAWN[key]).first().waitFor({ timeout: 45000 }).then(() => true).catch(() => false);
+    const scope = ((await panel.locator('[data-testid="desk-card-scope"]').first().textContent({ timeout: 5000 }).catch(() => "")) || "").replace(/\s+/g, " ").trim();
+    // Data, not a frame: the map's price in its header, past release rows, the log's count tiles.
+    if (key === "desk-odte-map") await panel.locator('[data-testid="odte-map-card"]').filter({ hasText: /spot [\d,]+/ }).first().waitFor({ timeout: 30000 }).catch(() => {});
+    if (key === "desk-events") await panel.locator('[data-testid="event-replay-rows"] tbody tr').first().waitFor({ timeout: 30000 }).catch(() => {});
+    if (key === "desk-setups") await panel.locator('[data-testid="setup-log-counts"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+    const data = await panel.evaluate((el, key) => {
+      if (key === "desk-odte-map") return ((el.querySelector('[data-testid="odte-map-card"]')?.textContent || "").match(/spot [\d,]+/) || [""])[0];
+      if (key === "desk-events") return String(el.querySelectorAll('[data-testid="event-replay-rows"] tbody tr').length);
+      return String(el.querySelectorAll('[data-testid="setup-log-counts"] > div').length);
+    }, key).catch(() => "");
+    const dataOk = key === "desk-odte-map" ? /^spot \d/.test(data) : Number(data) > 0;
+    const ws = await p.evaluate((key) => {
+      const root = document.querySelector('[data-testid="ws-root"]');
+      const panels = document.querySelectorAll(`[data-testid="ws-panel"][data-panel-key="${key}"]`);
+      return { board: root?.getAttribute("data-board-id") ?? null, has: panels.length, ticker: panels[panels.length - 1]?.getAttribute("data-ticker") ?? null, overflowX: document.documentElement.scrollWidth - innerWidth };
+    }, key);
+    await shoot(p, panel, `${OUT}/38-customize-tradedesk-board-${width}-workspace.png`).catch(() => {});
+    const boardOk = want ? ws.board === want : /^b[0-9a-z]+/.test(ws.board || "") && !/^preset-/.test(ws.board || "");
+    const small = width < 1024 ? menu.small : [];
+    const bannedM = WS_BANNED.test(`${menuText} ${resText} ${scope}`);
+    const scopeOk = /^The S&P 500 index, as on the Trade Desk tab\. It does not follow the board ticker\.$/.test(scope) && wordCount(scope) <= CARD_WORD_BUDGET;
+    const ok = resOk && /demo: boards are not saved/i.test(resText) && boardOk && ws.has >= 1 && ws.ticker === "" && drawn && dataOk && scopeOk && small.length === 0 && !bannedM && ws.overflowX <= 0;
+    w8Rows[`board-${width}`] = { key, resText, ws, drawn, data, scope, small, menuWords: wordCount(menuText), resultWords: wordCount(resText), ok };
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: ${key}: "${resText}" (${wordCount(resText)} words; menu ${wordCount(menuText)} words), the Workspace opened on ${ws.board} with ${ws.has} ${key} panel(s) on no ticker (${JSON.stringify(ws.ticker)}), drawn there ${drawn} with data ${dataOk} (${data || "none"}), its line "${scope}" (${wordCount(scope)} words), controls under 44 px ${small.length}, banned ${bannedM}, overflowX ${ws.overflowX}`);
+    for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
+    if (!ok) failed = true;
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+
+// Links from Signals into a card on another tab (review of #377), at 1024 px: the link's card collapsed, then hidden.
+// The layout is the demo's own (held on screen, not saved), so it is set in Customize on that tab first.
+for (const [tab, name, link, card, shown, hiddenLine] of [
+  ["heatseeker", "heatseeker path link", "today-open-map", "odte-forward", '[data-testid="quick-details-heat-forward"]', "Path to the close is hidden on the Heatseeker tab. Turn it on in Customize."],
+  ["tradedesk", "tradedesk ladder link", "today-open-desk", "desk-odte-map", '[data-testid="odte-map-card"]', "0DTE map is hidden on the Trade Desk tab. Turn it on in Customize."],
+]) {
+  if (!PARTS.has("W8")) break;
+  for (const mode of ["collapsed", "hidden"]) {
+    const label = `customize ${name} on a ${mode} card at 1024px`;
+    let ctx;
+    try {
+      const o = tab === "tradedesk" ? await w8Open({ width: 1024, height: 768 }, base) : await w7Open({ width: 1024, height: 768 }, base);
+      ctx = o.ctx;
+      const p = o.p;
+      await w2Click(p, `widgets-toggle-${tab}`);
+      await w7Click(p, mode === "collapsed" ? `widget-collapse-${card}` : `widget-hide-${card}`);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await w2Click(p, `widgets-toggle-${tab}`);
+      const set = await w2State(p, tab);
+      const setOk = mode === "collapsed" ? set.collapsed.includes(card) : !set.order.includes(card);
+      await gotoTab(p, "signals");
+      // The link is in the Today card's Details (kept in the page while the Details is closed).
+      const clicked = await p.waitForFunction((id) => { const el = document.querySelector(`[data-testid="${id}"]`); if (!el) return false; el.click(); return true; }, link, { timeout: 30000 }).then(() => true).catch(() => false);
+      await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), tab, { timeout: 20000 }).catch(() => {});
+      await p.locator(`[data-testid="widgets-${tab}"]`).first().waitFor({ timeout: 30000 }).catch(() => {});
+      let ok, said;
+      if (mode === "collapsed") {
+        const drawn = await p.locator(shown).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+        await p.waitForTimeout(2500);
+        const after = await w2State(p, tab);
+        const view = await p.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top), inView: r.top < innerHeight && r.bottom > 0, open: el.closest('[data-testid^="quick-details-"]')?.getAttribute("data-open") ?? null }; }, shown);
+        const notice = await p.locator(`[data-testid="${tab}-stack-notice"]`).count();
+        ok = setOk && clicked && drawn && !after.collapsed.includes(card) && after.order.includes(card) && !!view && view.inView && view.open === "1" && notice === 0;
+        said = `the card was expanded (collapsed now ${after.collapsed.includes(card)}), drawn ${drawn}, its section open ${view?.open === "1"}, in view ${view?.inView} (top ${view?.top} px), no notice (${notice})`;
+      } else {
+        const line = p.locator(`[data-testid="${tab}-stack-notice"]`).first();
+        const seen = await line.waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+        const text = seen ? ((await line.textContent()) || "").replace(/\s+/g, " ").trim() : "";
+        const after = await w2State(p, tab);
+        const stillHidden = !after.order.includes(card) && (await p.locator(shown).count()) === 0;
+        const close = seen ? await p.locator(`[data-testid="${tab}-stack-notice-close"]`).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), fs: parseFloat(getComputedStyle(el.parentElement).fontSize) }; }).catch(() => null) : null;
+        ok = setOk && clicked && seen && text === hiddenLine && stillHidden && wordCount(text) <= CARD_WORD_BUDGET && !WS_BANNED.test(text) && !!close && close.fs >= 13 && after.overflowX <= 0;
+        said = `the tab says "${text}" (${wordCount(text)} words, ${close?.fs} px), the card still hidden ${stillHidden}, overflowX ${after.overflowX}`;
+      }
+      await p.screenshot({ path: `${OUT}/38-customize-${tab}-link-${mode}.png`, fullPage: false }).catch(() => {});
+      w8Rows[`link-${tab}-${mode}`] = { setOk, clicked, said, ok };
+      console.log(`${ok ? "PASS" : "FAIL"} ${label}: with ${card} ${mode} in Customize (${setOk}), the Signals link "${link}" was clicked (${clicked}) and opened the tab: ${said}`);
+      if (!ok) failed = true;
+      await closeCtx(ctx);
+    } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+  }
+}
+if (PARTS.has("W8")) writeFileSync(`${OUT}/38-customize-tradedesk.json`, JSON.stringify(w8Rows, null, 1));
 // ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
 // The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by
 // client/src/lib/glassCardMarks.ts) where they used :has(.bc-glass-card, .bg-card, .bc-surface). Nothing may look

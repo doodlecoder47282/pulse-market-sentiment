@@ -68,7 +68,9 @@ import { READ_HEATSEEKER } from "@shared/plainReads";
 import { useHeldWhileHidden, useSeenOnce } from "@/hooks/useOnScreen";
 import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
 import { useWidgetLayout } from "@/components/widgetLayoutStore";
-import { QuickDetailsFrame } from "@/components/QuickDetails";
+import StackNoticeLine from "@/components/StackNoticeLine";
+import { useStackReveal } from "@/lib/useStackReveal";
+import { QuickDetailsFrame, openQuickDetails } from "@/components/QuickDetails";
 import type { PanelProps } from "@/workspace/registry";
 import { HEAT_CARDS, HEAT_SECTIONS, heatScopeWords, heatSection, type HeatCard, type HeatSectionKey } from "@/lib/heatStack";
 import { HeatDsfCard, HeatTrackerCard } from "@/components/heatseeker/HeatLiveCards";
@@ -1246,13 +1248,17 @@ const WHOLE: string[] = DEFAULTS.filter((id) => id !== "odte-forward");
 
 /** The tab: the head, then every card in the Customize stack. */
 function HeatseekerTab({ onCustomizingChange }: { onCustomizingChange?: (on: boolean) => void }) {
-  const { layout } = useWidgetLayout("heatseeker", DEFAULTS);
+  const { layout, ready, set } = useWidgetLayout("heatseeker", DEFAULTS);
+  // A link on another tab asked for a card here (the Signals "path" link asks for the path to the close; review of
+  // #377): a collapsed card is expanded and scrolled to; a hidden one stays hidden and a line says how to turn it on.
+  const notice = useStackReveal("heatseeker", "Heatseeker", layout, ready, set, (id) => { if (id === "odte-forward") openQuickDetails("heat-forward"); });
   // The cards drawn now: the reads only a hidden or collapsed card needs are not asked.
   const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
   const [editing, setEditing] = useState(false);
   const onEditing = useCallback((on: boolean) => { setEditing(on); onCustomizingChange?.(on); }, [onCustomizingChange]);
   return (
     <HeatDataProvider drawn={drawn} whole editing={editing}>
+      <StackNoticeLine tab="heatseeker" notice={notice} />
       <WidgetStack tab="heatseeker" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-5" head={<HeatHead inStack />} onEditingChange={onEditing} />
     </HeatDataProvider>
   );

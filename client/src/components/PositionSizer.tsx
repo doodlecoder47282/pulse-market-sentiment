@@ -2,9 +2,11 @@
 // Plug in account size, entry, stop, grade → get contracts, $risk, Kelly fraction.
 // API: POST /api/position-sizer
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { deskAiCard } from "@/lib/deskStack";
 import { buildSizerRequest } from "@shared/sizerRequest";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -101,6 +103,12 @@ export function PositionSizer() {
       return await res.json();
     },
   });
+
+  // Copy for AI: the card holds the reader's own account figures, so only what it is goes into the copied text.
+  useAiCard(useMemo(() => deskAiCard("desk-sizer", "ok", "A calculator on your own inputs. It reads no market data, and its figures stay on the card: they are not copied.", { states: ["inputs only", "nothing is sent to a broker"] }),
+    // Built once per reply, not on every draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []));
 
   const runBoth = () => {
     sizeMut.mutate();

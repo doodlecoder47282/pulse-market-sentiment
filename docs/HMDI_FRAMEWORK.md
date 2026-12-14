@@ -246,6 +246,10 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
     390, 1024 and 1920 px.
   - `W7`: Customize on the Heatseeker tab (HMDI-3 part 4), measured against the base build at 390, 1024 and 1920 px
     with every difference under 0.5 px. Its speed stays under Part `H`'s gates, unchanged.
+  - `W8`: Customize on the Trade Desk tab (HMDI-3 part 5), measured against the base build at 390, 1024 and 1920 px
+    with every difference under 0.5 px, as the tab opens and with its four sections open. It also checks the links
+    from Signals into a card on Heatseeker and on the Trade Desk: a collapsed card is expanded and shown, and a hidden
+    one is said in a line.
   - `X` (not a Workspace part): the liquid glass without `:has()`, every tab at 390, 1024 and 1920 px.
     - **Gated on every branch, on the head alone:** `data-bc-holds` on exactly the elements that hold a card, the
       loose-text plate rule picking what the old `:has()` rule picked, no card wrapper with a background transition,

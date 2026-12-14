@@ -2,7 +2,7 @@
 //
 // The one panel registry (docs/HMDI_FRAMEWORK.md section 5.3). Each entry is the shared contract
 // (shared/workspacePanels.ts: key, title, ticker mode, sizes per screen class, priority, tabs) plus a lazy component
-// taking { ticker, instanceId, size }. The Signals, Regime, Outlook, Chart, Models and Heatseeker "Customize" stacks (WidgetStack) and the
+// taking { ticker, instanceId, size }. The Signals, Regime, Outlook, Chart, Models, Heatseeker and Trade Desk "Customize" stacks (WidgetStack) and the
 // Workspace boards both draw from here; there is no second registry.
 //
 // Components are the ones already on main, taking the ticker as a prop where they read one, and the HMDI-2 panels
@@ -42,7 +42,9 @@ const COMPONENTS: Record<string, PanelComponent> = {
   mag7: panel(() => import("@/components/Mag7Panel")),
   canary: panel(() => import("@/components/CanaryStrip")),
   "thermal-heatmap": panel(() => import("@/components/ThermalHeatmap")),
-  "order-flow": panel(() => import("@/components/OfiHistogram"), () => ({ glass: true })),
+  // Also a card of the Trade Desk tab (HMDI-3 part 5): there the plain panel in its charts section, a card of its own
+  // (glass) everywhere else, as before (tradedesk/DeskOrderFlow.tsx).
+  "order-flow": panel(() => import("@/components/tradedesk/DeskOrderFlow"), () => ({}), "DeskOrderFlowCard"),
   "regime-panel": panel(() => import("@/components/RegimePanel")),
   "ml-accuracy": panel(() => import("@/components/models/MLAccuracyCard")),
   // The Outlook tab's cards (HMDI-3): each brings the tab's shared reads when drawn off the tab.
@@ -87,6 +89,24 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "heat-profile": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatProfileCard"),
   "heat-sticky": panel(() => import("@/components/Heatseeker"), (p) => ({ ...p }), "HeatStickyCard"),
   "odte-forward": panel(() => import("@/components/heatseeker/HeatLiveCards"), () => ({}), "HeatForwardCard"),
+  // The Trade Desk tab's cards (HMDI-3 part 5): on the tab each is drawn as the tab drew it, inside its section; off the
+  // tab each says what it covers in a line (none follows a board ticker) and the feed cards bring the Window and Pivots
+  // picks. Cards on one request share one read and one poll (tradedesk/deskData.tsx).
+  "desk-close": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskCloseCard"),
+  "desk-board": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskBoardCard"),
+  "desk-playbook": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskPlaybookCard"),
+  "desk-intraday": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskIntradayCard"),
+  "desk-vix": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskVixCard"),
+  "desk-gamma": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskGammaCard"),
+  "desk-protocols": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskProtocolsCard"),
+  "desk-level-record": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskLevelRecordCard"),
+  "desk-setups": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskSetupsCard"),
+  "desk-odte-map": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskOdteMapCard"),
+  "desk-chart-levels": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskChartLevelsCard"),
+  "desk-events": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskEventsCard"),
+  "desk-regime-ahead": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskRegimeAheadCard"),
+  "desk-edge": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskEdgeCard"),
+  "desk-sizer": panel(() => import("@/components/TradeDesk"), (p) => ({ ...p }), "DeskSizerCard"),
   "price-chart": panel(() => import("./panels/PriceChartPanel"), (p) => ({ ...p })),
   "gex-heatmap": panel(() => import("@/components/TickerHeatmapCard"), sym),
   "greek-map": panel(() => import("@/components/Heatseeker"), (p) => ({ symbol: p.ticker ?? "$SPX", embedded: true })),

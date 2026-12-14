@@ -6,16 +6,33 @@ import EdgeInfo from "@/components/EdgeInfo";
 // Trade Desk — SPX/SPY/VIX intraday charts + pivots + gamma map + squeeze + playbook
 // Bloomberg dark aesthetic: near-black background, amber accents, monospace data,
 // tight rows. Zero-decorative — every pixel carries information.
+//
+// HMDI-3 part 5 (docs/HMDI_FRAMEWORK.md section 4): the tab's sections are cards of their own, each registered in the
+// one registry (client/src/workspace/registry.tsx) and drawn by the tab's WidgetStack in the order the tab always drew
+// them, so each can be moved, hidden, collapsed to its header or put on a Workspace board:
+//   desk-close         Into the close: the magnet and the priced band
+//   desk-board         the level board: the index's two cases and the nearest levels by ticker
+//   desk-playbook      the daily playbook and the squeeze tally            ┐
+//   desk-intraday      the S&P 500 and SPY intraday charts with pivots     │ "desk-charts": one More detail section
+//   order-flow         signed tick volume (the panel Regime also shows)    │ while they sit together, drawn from the
+//   desk-vix           the VIX intraday chart with pivots                  │ desk's one intraday feed
+//   desk-gamma         the gamma map and dealer hedge zones (SPY chain)    ┘
+//   desk-protocols, desk-level-record, desk-setups                           "desk-rules"
+//   desk-odte-map, desk-chart-levels                                         "desk-map"
+//   desk-events, desk-regime-ahead, desk-edge, desk-sizer                    "desk-research"
+// Each card's own drawing and arithmetic is here (or in its own component) as it was. The reads several cards share are
+// in tradedesk/deskData.tsx under the react-query keys they always had; the list of cards, the sections and the Copy
+// for AI lines are in lib/deskStack.ts. A card that is hidden, collapsed or inside a closed section is not mounted, so
+// it asks for nothing. The desk never places orders: no card here sends anything to a broker.
 
-import { useState, useMemo, useRef, useCallback } from "react";
+import { memo, useState, useMemo, useRef, useCallback, type ComponentType, type ReactNode } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import RegimePredictPanel from "@/components/RegimePredictPanel";
 import EdgeStatsPanel from "@/components/EdgeStatsPanel";
 import { PositionSizer } from "@/components/PositionSizer";
-import OfiHistogram from "@/components/OfiHistogram";
 import { RegimeChip } from "@/components/RegimeChip";
-import QuickDetails from "@/components/QuickDetails";
+import { QuickDetailsFrame, openQuickDetails, useQuickOpen } from "@/components/QuickDetails";
 import DeskBoard from "@/components/DeskBoard";
 import DeskProtocols from "@/components/DeskProtocols";
 import LevelRecordCard from "@/components/LevelRecordCard";
@@ -60,164 +77,96 @@ import { featureAllowed } from "@shared/edition";
 
 import { livePoll } from "@/lib/pollInterval";
 import IntoCloseCard from "@/components/IntoCloseCard";
-// --- Types matching /api/trade-desk payload ----------------------------------
-
-type Bar = { t: number; o: number | null; h: number | null; l: number | null; c: number | null; v: number | null };
-type QuoteSeries = {
-  symbol: string;
-  displayName: string;
-  price: number | null;
-  prevClose: number | null;
-  change: number | null;
-  changePct: number | null;
-  sessionOpen: number | null;
-  sessionHigh: number | null;
-  sessionLow: number | null;
-  bars: Bar[];
-  interval: string;
-  range: string;
-  asOf: number;
-};
-type ClassicPivots = { pp: number; r1: number; r2: number; r3: number; s1: number; s2: number; s3: number };
-type CamarillaPivots = { h1: number; h2: number; h3: number; h4: number; h5: number; h6: number; l1: number; l2: number; l3: number; l4: number; l5: number; l6: number; pp: number };
-type PivotBundle = {
-  symbol: string;
-  priorOhlc: { t: number; o: number; h: number; l: number; c: number };
-  classic: ClassicPivots;
-  fibonacci: ClassicPivots;
-  camarilla: CamarillaPivots;
-  range: number;
-  midpoint: number;
-};
-
-type GammaMap = {
-  zeroGamma: number | null;
-  distanceToFlip: number | null;
-  distanceToFlipPct: number | null;
-  hedgeZones: Array<{ strike: number; gex: number; zone: string; note: string }>;
-  regime: "positive" | "negative" | "neutral";
-  netGex: number;
-  narrative: string;
-  gexCrossoverStrike?: number | null;
-  /** Weight, expiry universe and dealer convention of zeroGamma. */
-  flipInputs?: { label: string };
-  gammaProfile?: { spot: number; gex: number }[];
-};
-
-type Squeeze = {
-  score: number;
-  probability: number;
-  direction: "up" | "down" | "neutral";
-  label: string;
-  triggers: string[];
-  riskFactors: string[];
-  timeHorizon: string;
-};
-
-type TradeLevels = {
-  side: "long" | "short" | "either";
-  entry: number | null;
-  stop: number | null;
-  target1: number | null;
-  target2: number | null;
-  rr1: number | null;
-  instruction: string;
-};
-
-type Playbook = {
-  headline: string;
-  bias: "bullish" | "bearish" | "neutral" | "volatile";
-  conviction: "high" | "moderate" | "low";
-  summary: string;
-  scenarios: Array<{
-    name: string;
-    trigger: string;
-    target: string;
-    invalidation: string;
-    odds: "primary" | "secondary" | "tail";
-    levels?: TradeLevels;
-  }>;
-  keyLevels: { resistance: Array<{ level: number; label: string }>; support: Array<{ level: number; label: string }> };
-  gameplan: string[];
-  newsPlaybook?: Array<{
-    event: string;
-    callWall: string;
-    putWall: string;
-  }>;
-};
-
-type TradeDeskPayload = {
-  capturedAt: number;
-  range: "1d" | "5d";
-  interval: string;
-  quotes: { spx: QuoteSeries | null; spy: QuoteSeries | null; vix: QuoteSeries | null };
-  pivots: { spx: PivotBundle | null; spy: PivotBundle | null; vix: PivotBundle | null };
-  // null with sections[k] = {dataState:"unavailable", reason} when Schwab
-  // cannot supply the snapshot (server/snapshotDegrade.ts tradeDeskDegraded).
-  gammaMap: GammaMap | null;
-  squeeze: Squeeze | null;
-  playbook: Playbook | null;
-  composite: { score: number; label: string } | null;
-  voicesBias: { score: number; sampleSize: number } | null;
-  dataState?: "ok" | "stale" | "partial";
-  dataStateReason?: string | null;
-  sections?: Partial<Record<"gammaMap" | "squeeze" | "playbook" | "composite", { dataState: string; reason: string | null; source: string }>>;
-};
-
-type PivotSystem = "classic" | "fib" | "cam" | "all";
+import WidgetStack, { type StackFrameView } from "@/components/WidgetStack";
+import { useWidgetLayout } from "@/components/widgetLayoutStore";
+import StackNoticeLine from "@/components/StackNoticeLine";
+import { DeskOrderFlowCard } from "@/components/tradedesk/DeskOrderFlow";
+import { AiContextButton, useAiCard } from "@/components/AiContext";
+import { useStackReveal } from "@/lib/useStackReveal";
+import type { PanelProps } from "@/workspace/registry";
+import { DESK_CARDS, DESK_SECTIONS, DESK_ZONE_LABEL, DESK_SECTION_KEYS, deskAiCard, deskFeedAi, deskScopeWords, deskSection, deskSectionIdFor, isDeskFeedCard, type DeskCard, type DeskSectionKey } from "@/lib/deskStack";
+import {
+  DeskSectionCtx, DeskTabProvider, useDeskFeed, useDeskSection, useDeskStack, useDeskTab,
+  type GammaMap, type PivotBundle, type PivotSystem, type Playbook, type QuoteSeries, type Squeeze, type TradeDeskPayload,
+} from "@/components/tradedesk/deskData";
 
 // -----------------------------------------------------------------------------
+// The tab: its cards in the Customize stack
+// -----------------------------------------------------------------------------
 
-export default function TradeDesk() {
+type CardProps = Partial<PanelProps>;
+
+/**
+ * A "More detail" section of the tab, holding its cards while they sit together (docs: the level board is the tab's
+ * main view, and everything else is one tap away, in four named sections that start closed and remember the reader's
+ * choice). A closed section does not mount its cards' panels, so it makes no requests either. The cards' places stay
+ * under it in every mode, so opening Customize never draws a panel again; while customizing, or while one of its cards
+ * is collapsed to its header, the body shows so those controls can be reached.
+ * The charts section also draws the feed's command bar (Window, Pivots, the feed's read time and state) above its
+ * cards while it is open and holds a feed card that is drawn: so a feed card is never drawn without the feed's state
+ * (loading, or why it cannot be read) above it, wherever the reader has moved it. The desk feed is observed only by
+ * what is mounted, so the board above never waits for it.
+ */
+function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: readonly string[]; children: ReactNode }) {
+  const tab = useDeskStack()!;
+  const { id, label } = deskSection(group, ids, tab.order);
+  const s = useQuickOpen(id, true);
+  const drawnHere = ids.filter((x) => tab.drawn.has(x));
+  const reach = tab.editing || drawnHere.length < ids.length;
+  const feed = drawnHere.some(isDeskFeedCard);
+  const state = useMemo(() => ({ open: s.open, feed }), [s.open, feed]);
+  if (drawnHere.length === 0) {
+    return <DeskSectionCtx.Provider value={state}><div className={reach ? "space-y-6" : undefined} hidden={!reach}>{children}</div></DeskSectionCtx.Provider>;
+  }
+  return (
+    <DeskSectionCtx.Provider value={state}>
+      <QuickDetailsFrame id={id} label={label} open={s.open} toggle={s.toggle} bodyShown={s.open || reach}>
+        {group === "charts" ? (
+          <div className="space-y-4">
+            {s.open && feed && <DeskFeedHead />}
+            {children}
+          </div>
+        ) : children}
+      </QuickDetailsFrame>
+    </DeskSectionCtx.Provider>
+  );
+}
+
+const DEFAULTS: string[] = [...DESK_CARDS];
+const FRAMES: ReadonlyArray<StackFrameView> = DESK_SECTION_KEYS.map((group): StackFrameView => ({
+  id: DESK_SECTIONS[group].id, ids: DESK_SECTIONS[group].cards,
+  render: ({ rows }) => <DeskSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</DeskSection>,
+}));
+
+/** The tab: the cross-tab regime chip, then every card in the Customize stack, then the play maker (personal edition). */
+export default function TradeDesk({ onCustomizingChange }: {
+  /** The page turns the tab swipe off while customizing. */
+  onCustomizingChange?: (on: boolean) => void;
+} = {}) {
   const edition = useEdition();
+  const { layout, ready, set } = useWidgetLayout("tradedesk", DEFAULTS);
+  // The cards drawn now: a read that only a hidden or collapsed card needs is not asked.
+  const drawn = useMemo(() => layout.order.filter((id) => !layout.collapsed.includes(id)), [layout]);
+  const [editing, setEditing] = useState(false);
+  const onEditing = useCallback((on: boolean) => { setEditing(on); onCustomizingChange?.(on); }, [onCustomizingChange]);
+  // A link on another tab asked for a card here (the Signals "Trade Desk ladder" link asks for the 0DTE map): a
+  // collapsed card is expanded and its section opened, then scrolled to; a hidden one stays hidden and a line says so.
+  const notice = useStackReveal("tradedesk", "Trade Desk", layout, ready, set, (id) => { const sec = deskSectionIdFor(layout.order, id); if (sec) openQuickDetails(sec); });
 
   return (
     <div className="space-y-4">
-      {/* Cross-tab regime conditioning chip */}
-      <div className="flex items-center gap-2">
-        <RegimeChip origin="tradedesk" />
-      </div>
+      <StackNoticeLine tab="tradedesk" notice={notice} />
+      {/* Answer first (master list V5): the level board is the tab's main view. Everything else is one tap away, in
+          four named sections that start closed and remember the reader's choice. Every section's cards are cards of
+          the tab's Customize stack (HMDI-3 part 5). */}
+      <DeskTabProvider whole order={layout.order} drawn={drawn} editing={editing}>
+        <WidgetStack tab="tradedesk" defaults={DEFAULTS} frames={FRAMES} bare spacing="space-y-4"
+          lead={<AiContextButton testId="ai-context-copy-tradedesk" className="!min-h-[44px] lg:!min-h-[36px]" />}
+          head={<DeskHead />} local={DESK_LOCAL} onEditingChange={onEditing} />
+      </DeskTabProvider>
 
-      {/* Into the close (shared/intoClose.ts): the magnet and the priced band from 60 minutes before the close; one quiet line before that. */}
-      <IntoCloseCard testId="desk-into-close" />
-
-      {/* Level board: the bull and bear case for the index and the nearest levels across tickers (server/deskBoard.ts) */}
-      <DeskBoard />
-
-      {/* Answer first (master list V5): the level board above is the tab's main view. Everything else is one
-          tap away, in four named sections that start closed and remember the reader's choice. A closed section
-          does not mount its panels, so it makes no requests either: the desk feed's own query lives inside
-          the charts section (DeskCharts), so the board above never waits for it. */}
-      <QuickDetails id="desk-charts" startClosed label="intraday charts, pivots, the gamma map, squeeze and the playbook">
-        <DeskCharts />
-      </QuickDetails>
-
-      <QuickDetails id="desk-rules" startClosed label="the rule book, the setup log, and how the levels have done">
-        {/* Protocol book: if-then rules for the index, the conditions met now, a counts-only record, and the level-hit log (server/protocolEngine.ts) */}
-        <DeskProtocols />
-        <LevelRecordCard />
-        {/* Setup event log: the rule book, why nothing fires now, the log and its graded summary (server/setupEngine.ts) */}
-        <SetupLogCard />
-      </QuickDetails>
-
-      <QuickDetails id="desk-map" startClosed label="today's option map, and your own chart levels against it">
-        {/* 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */}
-        <OdteMapCard />
-        {/* The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */}
-        <ChartLevelsCard />
-      </QuickDetails>
-
-      <QuickDetails id="desk-research" startClosed label="past releases, the regime read, the edge record and the sizer">
-        {/* Tier-1 releases against the record, and the desk's own chain store (server/researchStore.ts) */}
-        <EventReplayCard />
-        <RegimePredictPanel />
-        {/* Closed-loop edge tracking: rolling hit-rates + threshold tuning suggestions */}
-        <EdgeStatsPanel />
-        {/* Risk-first sizer + net-EV survival waterfall */}
-        <PositionSizer />
-      </QuickDetails>
-
-      {/* EOD Play Maker: personal edition only (trade setups are not offered to subscribers) */}
+      {/* EOD Play Maker: personal edition only (trade setups are not offered to subscribers). Not a card of the stack:
+          it stays mounted so typed values survive, and a registry key cannot depend on the edition. */}
       {edition != null && featureAllowed("eod-trade-setup", edition) && (
         <section>
           <EodPlayMaker />
@@ -227,36 +176,106 @@ export default function TradeDesk() {
   );
 }
 
+/** Cross-tab regime conditioning chip: above the cards, never moved or hidden (every card below is read in its light). */
+function DeskHead() {
+  return (
+    <div className="flex items-center gap-2">
+      <RegimeChip origin="tradedesk" />
+    </div>
+  );
+}
+
 /**
- * The intraday feed (quotes, pivots, gamma map, squeeze, playbook) with its own query. It lives inside the
- * charts section so the feed is asked for only while that section is open, and the level board above it
- * never waits on it.
+ * A Trade Desk card's frame. On the tab: the card as the tab draws it, and nothing while its section is closed.
+ * Elsewhere (a Workspace board, another tab's stack): the card with picks of its own, and a plain line that says what
+ * it covers; on a board, that it does not follow the board ticker.
  */
-function DeskCharts() {
-  const [range, setRange] = useState<"1d" | "5d">("1d");
-  const [pivotSystem, setPivotSystem] = useState<PivotSystem>("classic");
+function DeskCardShell({ card, onBoard, children }: { card: DeskCard; onBoard: boolean; children: ReactNode }) {
+  const tab = useDeskTab();
+  const sec = useDeskSection();
+  const one = useMemo(() => [card], [card]);
+  if (tab?.whole) return sec && !sec.open ? null : <>{children}</>;
+  return (
+    <DeskTabProvider whole={false} order={one} drawn={one}>
+      <div className="space-y-3" data-testid={`desk-card-off-tab-${card}`}>
+        <p className="px-1 text-[13px] text-muted-foreground" data-testid="desk-card-scope">{deskScopeWords(card, onBoard)}</p>
+        {children}
+      </div>
+    </DeskTabProvider>
+  );
+}
 
-  const { data, isLoading, isError, error } = useQuery<TradeDeskPayload>({
-    queryKey: ["/api/trade-desk", range],
-    queryFn: async () => {
-      const r = await apiRequest("GET", `/api/trade-desk?range=${range}`);
-      return r.json();
-    },
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
-    staleTime: 15_000,
-  });
+/** Into the close (shared/intoClose.ts): the magnet and the priced band from 60 minutes before the close; one quiet line before that. */
+export function DeskCloseCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-close" onBoard={size != null}><IntoCloseCard testId="desk-into-close" /></DeskCardShell>;
+}
+/** Level board: the bull and bear case for the index and the nearest levels across tickers (server/deskBoard.ts) */
+export function DeskBoardCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-board" onBoard={size != null}><DeskBoard /></DeskCardShell>;
+}
+/** Protocol book: if-then rules for the index, the conditions met now, a counts-only record, and the level-hit log (server/protocolEngine.ts) */
+export function DeskProtocolsCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-protocols" onBoard={size != null}><DeskProtocols /></DeskCardShell>;
+}
+/** The level record: what the index did the first time it reached each kind of level (server/levelRecord.ts). */
+export function DeskLevelRecordCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-level-record" onBoard={size != null}><LevelRecordCard /></DeskCardShell>;
+}
+/** Setup event log: the rule book, why nothing fires now, the log and its graded summary (server/setupEngine.ts) */
+export function DeskSetupsCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-setups" onBoard={size != null}><SetupLogCard /></DeskCardShell>;
+}
+/** 0DTE map: the day's dealer-gamma plan (shared/odteMap.ts); zones only in the personal edition */
+export function DeskOdteMapCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-odte-map" onBoard={size != null}><OdteMapCard /></DeskCardShell>;
+}
+/** The reader's own chart levels tagged against the map above (shared/levelConfluence.ts) */
+export function DeskChartLevelsCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-chart-levels" onBoard={size != null}><ChartLevelsCard /></DeskCardShell>;
+}
+/** Tier-1 releases against the record, and the desk's own chain store (server/researchStore.ts) */
+export function DeskEventsCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-events" onBoard={size != null}><EventReplayCard /></DeskCardShell>;
+}
+/** The regime read now, and what drives it. */
+export function DeskRegimeAheadCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-regime-ahead" onBoard={size != null}><RegimePredictPanel /></DeskCardShell>;
+}
+/** Closed-loop edge tracking: rolling hit-rates + threshold tuning suggestions */
+export function DeskEdgeCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-edge" onBoard={size != null}><EdgeStatsPanel /></DeskCardShell>;
+}
+/** Risk-first sizer + net-EV survival waterfall */
+export function DeskSizerCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-sizer" onBoard={size != null}><PositionSizer /></DeskCardShell>;
+}
 
-  if (isLoading) return <TradeDeskSkeleton />;
+// -----------------------------------------------------------------------------
+// The intraday feed's cards (quotes, pivots, gamma map, squeeze, playbook)
+// -----------------------------------------------------------------------------
 
-  // When the feed is 503 (Schwab cannot answer) or partial, the Schwab sections show the state and reason
-  // instead of the whole section collapsing to one error card.
-  const feedErr = isError || !data ? parseUnavailableError(error) : null;
-  const secReason = (k: "gammaMap" | "squeeze" | "playbook" | "composite") =>
+type FeedSection = "gammaMap" | "squeeze" | "playbook" | "composite";
+interface FeedProps { data: TradeDeskPayload; range: "1d" | "5d"; pivotSystem: PivotSystem }
+/** Why a part of the feed is missing: its own reason, else the feed's, as the tab always said it. */
+const secReasonOf = (data: TradeDeskPayload) => (k: FeedSection) =>
     data?.sections?.[k]?.reason ?? data?.dataStateReason ?? "Schwab did not answer";
 
-  if (!data) {
-    return (
+/**
+ * The feed's state above its cards on the tab: the skeleton while it loads, one card that says why when Schwab cannot
+ * answer, and otherwise the command bar. When the feed is 503 or partial, the Schwab sections show the state and
+ * reason instead of the whole section collapsing to one error card.
+ */
+function DeskFeedHead() {
+  const tab = useDeskTab()!;
+  const { data, isLoading, error } = useDeskFeed(tab.range);
+  if (isLoading) return <TradeDeskSkeleton />;
+  if (!data) return <DeskFeedUnavailable error={error} />;
+  return <DeskCommandBar data={data} />;
+}
+
+function DeskFeedUnavailable({ error }: { error: unknown }) {
+  const feedErr = parseUnavailableError(error);
+  return (
       <Card className="border-rose-500/30" data-testid="trade-desk-unavailable">
         <CardContent className="p-4">
           <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-500">
@@ -269,24 +288,13 @@ function DeskCharts() {
           />
         </CardContent>
       </Card>
-    );
-  }
-  return <TradeDeskFeed data={data} range={range} setRange={setRange} pivotSystem={pivotSystem} setPivotSystem={setPivotSystem} secReason={secReason} />;
+  );
 }
 
-function TradeDeskFeed({
-  data, range, setRange, pivotSystem, setPivotSystem, secReason,
-}: {
-  data: TradeDeskPayload;
-  range: "1d" | "5d";
-  setRange: (r: "1d" | "5d") => void;
-  pivotSystem: PivotSystem;
-  setPivotSystem: (p: PivotSystem) => void;
-  secReason: (k: "gammaMap" | "squeeze" | "playbook" | "composite") => string;
-}) {
+/** Command bar: the feed's liveness, read time and state, and the Window and Pivots picks every feed card follows. */
+function DeskCommandBar({ data }: { data: TradeDeskPayload }) {
+  const { range, setRange, pivotSystem, setPivotSystem } = useDeskTab()!;
   return (
-    <div className="space-y-4">
-      {/* Command bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/20 bg-gradient-to-r from-amber-500/5 to-transparent px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Crosshair className="h-4 w-4 text-amber-500" />
@@ -320,8 +328,35 @@ function TradeDeskFeed({
           />
         </div>
       </div>
+  );
+}
 
-      {/* Playbook + Squeeze header */}
+/**
+ * A feed card's body. It observes the desk feed itself (tradedesk/deskData.tsx: one request and one poll for every
+ * feed card), so the feed is asked for only while a feed card is mounted. On the tab the section's head says when the
+ * feed is loading or cannot be read, and the card draws nothing until there is a reply; off the tab the card says so
+ * itself and brings the command bar.
+ */
+function DeskFeedCard({ card, Body }: { card: DeskCard; Body: ComponentType<FeedProps> }) {
+  const tab = useDeskTab()!;
+  const { data, isLoading, error } = useDeskFeed(tab.range);
+  // The copied text is built once per reply, not on every draw.
+  const ai = useMemo(() => (data ? deskFeedAi(card, data, fmt.ts(data.capturedAt)) : deskAiCard(card, isLoading ? "loading" : "unavailable", null)), [card, data, isLoading]);
+  useAiCard(ai);
+  if (!data) {
+    if (tab.whole) return null;
+    return isLoading ? <Card><CardContent className="p-4 text-sm text-muted-foreground">Reading the Trade Desk feed…</CardContent></Card> : <DeskFeedUnavailable error={error} />;
+  }
+  // The bodies are memoised on the reply and the picks: a draw of the stack (Customize, another card's state) or of
+  // this wrapper does not draw a chart again.
+  const body = <Body data={data} range={tab.range} pivotSystem={tab.pivotSystem} />;
+  return tab.whole ? body : <div className="space-y-4"><DeskCommandBar data={data} />{body}</div>;
+}
+
+const PlaybookBody = memo(function PlaybookBody({ data }: FeedProps) {
+  const secReason = secReasonOf(data);
+  return (
+      /* Playbook + Squeeze header */
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-8">
           {data.playbook ? <PlaybookCard playbook={data.playbook} releaseCalendarNote={(data as any).releaseCalendarNote ?? null} /> : (
@@ -334,9 +369,17 @@ function TradeDeskFeed({
           )}
         </div>
       </section>
+  );
+});
+/** The daily playbook (model) and the gamma squeeze tally. */
+export function DeskPlaybookCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-playbook" onBoard={size != null}><DeskFeedCard card="desk-playbook" Body={PlaybookBody} /></DeskCardShell>;
+}
 
-      {/* Three intraday charts with pivot overlays */}
-      <section className="space-y-4">
+const IntradayBody = memo(function IntradayBody({ data, range, pivotSystem }: FeedProps) {
+  return (
+      /* Intraday charts with pivot overlays */
+      <>
         <IntradayChart
           title="S&P 500 Index"
           symbol="^GSPC"
@@ -355,7 +398,16 @@ function TradeDeskFeed({
           accent="emerald"
           range={range}
         />
-        <OfiHistogram />
+      </>
+  );
+});
+/** The S&P 500 and SPY intraday charts with pivot overlays. */
+export function DeskIntradayCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-intraday" onBoard={size != null}><DeskFeedCard card="desk-intraday" Body={IntradayBody} /></DeskCardShell>;
+}
+
+const VixBody = memo(function VixBody({ data, range, pivotSystem }: FeedProps) {
+  return (
         <IntradayChart
           title="Cboe Volatility Index (Schwab $VIX)"
           symbol="^VIX"
@@ -366,9 +418,17 @@ function TradeDeskFeed({
           range={range}
           inverted
         />
-      </section>
+  );
+});
+/** The VIX intraday chart with pivot overlays. */
+export function DeskVixCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-vix" onBoard={size != null}><DeskFeedCard card="desk-vix" Body={VixBody} /></DeskCardShell>;
+}
 
-      {/* Gamma Map */}
+const GammaBody = memo(function GammaBody({ data }: FeedProps) {
+  const secReason = secReasonOf(data);
+  return (
+      /* Gamma Map */
       <section>
         <div className="flex justify-end">
           <DataAgeChip asOfMs={(data as any).gammaAsOf ?? null} stale={(data as any).gammaStale ?? null} maxAgeMs={(data as any).gammaMaxAgeMs ?? null} label="gamma map · Schwab SPY chain" />
@@ -377,9 +437,26 @@ function TradeDeskFeed({
           <UnavailablePanel title="Gamma map" state="unavailable" reason={secReason("gammaMap")} testId="unavailable-gamma-map" />
         )}
       </section>
-    </div>
   );
+});
+/** The gamma map and dealer hedge zones (SPY chain). */
+export function DeskGammaCard({ size = null }: CardProps) {
+  return <DeskCardShell card="desk-gamma" onBoard={size != null}><DeskFeedCard card="desk-gamma" Body={GammaBody} /></DeskCardShell>;
 }
+
+/**
+ * The tab's own cards by registry key, for its stack: this module is loaded when the tab is, so the stack draws them at
+ * once in place of the registry's lazy copies of the same components (sixteen suspensions on every tab mount).
+ */
+const DESK_LOCAL: Readonly<Record<string, ComponentType<PanelProps>>> = Object.fromEntries(Object.entries({
+  "desk-close": DeskCloseCard, "desk-board": DeskBoardCard,
+  "desk-playbook": DeskPlaybookCard, "desk-intraday": DeskIntradayCard, "order-flow": DeskOrderFlowCard, "desk-vix": DeskVixCard, "desk-gamma": DeskGammaCard,
+  "desk-protocols": DeskProtocolsCard, "desk-level-record": DeskLevelRecordCard, "desk-setups": DeskSetupsCard,
+  "desk-odte-map": DeskOdteMapCard, "desk-chart-levels": DeskChartLevelsCard,
+  "desk-events": DeskEventsCard, "desk-regime-ahead": DeskRegimeAheadCard, "desk-edge": DeskEdgeCard, "desk-sizer": DeskSizerCard,
+  // Memoised: the stack gives a card the same three props on every draw, so a draw of the stack (Customize, a move,
+  // another card's control) does not draw the cards again. Each card follows its own reads and the picks.
+} as Record<string, ComponentType<PanelProps>>).map(([k, C]) => [k, memo(C) as unknown as ComponentType<PanelProps>]));
 
 // --- Subcomponents -----------------------------------------------------------
 
@@ -1159,13 +1236,8 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
   const zones = gammaMap.hedgeZones.slice().sort((a, b) => b.strike - a.strike);
   const maxAbs = Math.max(1, ...zones.map((z) => Math.abs(z.gex))); // for bar scale
 
-  const zoneLabel: Record<string, string> = {
-    "call-wall": "CALL WALL",
-    "put-wall": "PUT WALL",
-    "secondary-resistance": "RES",
-    "secondary-support": "SUP",
-    "local-extreme": "EXT",
-  };
+  // The labels are shared with the card's Copy for AI lines (lib/deskStack.ts), so the copied row says what is drawn.
+  const zoneLabel = DESK_ZONE_LABEL;
   const zoneColor: Record<string, string> = {
     "call-wall": "text-red-400",
     "put-wall": "text-emerald-400",

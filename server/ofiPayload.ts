@@ -63,7 +63,7 @@ export function ofiMethodLabel(
   }
   return {
     methodLabel: "Signed tick volume · 1m (SPY proxy)",
-    methodNote: "Signed tick volume: tick rule on 1-minute SPY closes; each bar's whole volume takes the sign of its close-to-close change (zero change keeps the last sign). Not Lee-Ready trade classification and not order-book OFI. The Schwab stream is not live, so no trade-level read.",
+    methodNote: "Signed tick volume: tick rule on 1-minute SPY closes; each bar's whole volume gets the sign of its close-to-close change (zero change keeps the last sign). Not Lee-Ready trade classification and not order-book OFI. The Schwab stream is not live, so no trade-level read.",
     tradeLevelCoveragePct: null,
   };
 }

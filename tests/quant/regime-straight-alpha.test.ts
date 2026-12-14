@@ -172,7 +172,10 @@ test("Board E on the Regime cards: poster capitals and the glass rim in the dark
   assert.doesNotMatch(css, /^\.bc-rg-head \{/m, "no unscoped poster rule: Solid and the light theme stay plain");
   assert.match(css, /@media \(max-width: 1023px\) \{\s*\.bc-regime \[data-testid\^="card-details-toggle-"\],/);
   // Signed tick volume is a glass card only in the Regime stack; inside Chart's and Trade Desk's sections it keeps its fill.
-  assert.match(read("client/src/workspace/registry.tsx"), /"order-flow": panel\(\(\) => import\("@\/components\/OfiHistogram"\), \(\) => \(\{ glass: true \}\)\)/);
+  // The registry draws it through tradedesk/DeskOrderFlow.tsx (HMDI-3 part 5): the plain panel on the Trade Desk tab, a
+  // card of its own (glass) everywhere else, as on Regime.
+  assert.match(read("client/src/workspace/registry.tsx"), /"order-flow": panel\(\(\) => import\("@\/components\/tradedesk\/DeskOrderFlow"\), \(\) => \(\{\}\), "DeskOrderFlowCard"\)/);
+  assert.match(read("client/src/components/tradedesk/DeskOrderFlow.tsx"), /if \(!tab\?\.whole\) return <OfiHistogram glass \/>;/);
   // Poster capitals only where it is a glass card (Regime): on Chart and Trade Desk the title keeps the plain look.
   const ofi = read("client/src/components/OfiHistogram.tsx");
   assert.equal((ofi.match(/\$\{glass \? "bc-rg-head " : ""\}/g) || []).length, 2);

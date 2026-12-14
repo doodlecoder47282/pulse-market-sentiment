@@ -5,9 +5,11 @@
 // now, and a counts-only record. Below it, the log of board levels each ticker crossed today.
 import { plainLevelName } from "@shared/plainLevelName";
 import { etTimeLabel, etTime } from "@shared/etTime";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAiCard } from "@/components/AiContext";
+import { deskAiCard } from "@/lib/deskStack";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import UnavailablePanel from "@/components/UnavailablePanel";
 import PlainRead from "@/components/PlainRead";
@@ -66,6 +68,16 @@ export default function DeskProtocols() {
     staleTime: 10 * 60_000,
     retry: false,
   });
+  // Copy for AI: the card's own sentence, then each rule with its state and record, as shown.
+  const ai = q.data;
+  useAiCard(useMemo(() => deskAiCard("desk-protocols", q.isLoading ? "loading" : q.isError || !ai ? "unavailable" : "ok", ai ? answer(ai) : null, {
+    at: ai?.evaluatedAt != null ? etTimeLabel(ai.evaluatedAt) : null,
+    states: [ai ? `book ${ai.bookVersion}, hand-set rules` : null, ai?.lastTickError ? `last check failed: ${ai.lastTickError}` : null],
+    details: ai ? [ai.note, ...ai.protocols.map((p) => `${plainLevelName(p.name)}: ${p.armedNow ? "armed" : `${p.conditions.filter((c) => c.met === true).length} of ${p.conditions.length} conditions met`}. If: ${plainLevelName(p.trigger)} Rule author's stated outcome (untested): ${p.expected} Cancelled when: ${p.cancel} Record: ${plainLevelName(p.record.text)}`)] : [],
+  }),
+    // Built once per reply, not on every draw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ai, q.isLoading, q.isError]));
   if (q.isLoading) return <Card data-testid="desk-protocols"><CardContent className="p-4 text-sm text-muted-foreground">Reading the protocol book…</CardContent></Card>;
   if (q.isError || !q.data) return <UnavailablePanel title="Protocols" error={q.error} testId="desk-protocols-unavailable" />;
   const l = q.data;

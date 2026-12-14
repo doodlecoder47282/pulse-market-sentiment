@@ -85,6 +85,13 @@ const MIN_PX: Record<string, number> = {
   // a ladder's first bands; the profile's 300 px chart with its title and Details; the zones' first row; the path's read
   // and chart.
   "heat-header": 300, "heat-grid": 360, "heat-bands": 200, "heat-profile": 440, "heat-sticky": 300, "odte-forward": 360,
+  // The Trade Desk tab's cards: the close card's headline, number and band; the board's two cases and first rows; the
+  // playbook's headline, levels and scenarios; two 240 px charts with their headers (one for the VIX); the gamma map's
+  // tiles and curve; a rule book's or a log's first rows; the level record's sentence; the 0DTE map's strikes; the
+  // chart-levels form and first rows; the release tiles; the regime read's three rows; the edge tables; the sizer's form.
+  "desk-close": 180, "desk-board": 320, "desk-playbook": 360, "desk-intraday": 440, "desk-vix": 360, "desk-gamma": 400,
+  "desk-protocols": 280, "desk-level-record": 140, "desk-setups": 280, "desk-odte-map": 360, "desk-chart-levels": 240,
+  "desk-events": 280, "desk-regime-ahead": 240, "desk-edge": 300, "desk-sizer": 320,
   "net-premium": 400, "flow-tide": 400, "contract-chart": 620, watchlist: 260,
 };
 
@@ -96,7 +103,7 @@ export const PANELS: readonly PanelMeta[] = [
   P("mag7", "Mag 7 Basket", "market", false, [12, 5], [12, 5], 10, 55, ["chart"], "Chart", "the seven largest names, one line each"),
   P("canary", "Canary Strip", "market", false, [4, 3], [12, 4], 6, 30, ["regime"], "Regime", "early-warning groups"),
   P("thermal-heatmap", "Thermal Gamma Map", "market", false, [6, 8], [6, 12], 14, 30, ["regime"], "Regime", "calls and puts per strike and expiry"),
-  P("order-flow", "Order Flow", "market", false, [4, 6], [6, 8], 10, 25, ["regime"], "Regime", "signed volume through the day"),
+  P("order-flow", "Order Flow", "market", false, [4, 6], [6, 8], 10, 25, ["regime", "tradedesk"], "Regime", "signed volume through the day"),
   P("regime-panel", "Regime Engine", "market", false, [6, 8], [12, 14], 16, 35, ["regime"], "Regime", "what kind of market this is"),
   P("depth-skew-flow", "Depth \u00b7 Skew \u00b7 Flow", "market", false, [4, 6], [6, 10], 12, 25, ["heatseeker"], "Heatseeker", "book depth, skew and flow"),
   P("odte-tracker", "Live 0DTE tracker", "market", false, [4, 6], [6, 10], 12, 45, ["heatseeker"], "Heatseeker", "same-day contracts as they trade"),
@@ -149,6 +156,28 @@ export const PANELS: readonly PanelMeta[] = [
   P("heat-profile", "Greek profile", "board", true, [6, 9], [12, 10], 11, 30, ["heatseeker"], "Heatseeker", "exposure curves across strikes"),
   P("heat-sticky", "Sticky zones", "board", true, [4, 6], [12, 8], 10, 30, ["heatseeker"], "Heatseeker", "the five strikes with the highest scores"),
   P("odte-forward", "Path to the close", "market", false, [6, 8], [12, 12], 14, 45, ["heatseeker"], "Heatseeker", "the 0DTE range to the close, S&P 500"),
+  // The Trade Desk tab's cards (HMDI-3 part 5): split from the one TradeDesk view, in the tab's order, with Order
+  // Flow above (key unchanged). None follows a board ticker ("market"), because none takes one on the tab: the level
+  // board has its own list (SPX, SPY, QQQ, the VIX, index futures); the intraday feed is SPX, SPY and the VIX; the
+  // rule book, the records, the setup log, the regime read and the 0DTE cards are built by the server for the S&P 500
+  // index; the edge record and the sizer read no ticker at all. So none reads an option chain of its own for a board
+  // ticker (chain: false): what the server reads for the index does not grow with the tickers on a board, which is
+  // what the 8-chain budget counts. On a board each says what it covers in a line.
+  P("desk-close", "Into the close", "market", false, [4, 4], [6, 6], 6, 58, ["tradedesk"], "Trade Desk", "the magnet and the priced band, S&P 500"),
+  P("desk-board", "Level board", "market", false, [4, 7], [12, 10], 12, 62, ["tradedesk"], "Trade Desk", "two cases and the nearest levels by ticker"),
+  P("desk-playbook", "Playbook and squeeze", "market", false, [6, 8], [12, 12], 16, 40, ["tradedesk"], "Trade Desk", "the model's scenarios and the squeeze tally"),
+  P("desk-intraday", "Intraday charts", "market", false, [6, 9], [12, 14], 18, 42, ["tradedesk"], "Trade Desk", "S&P 500 and SPY through the day, with pivots"),
+  P("desk-vix", "VIX chart", "market", false, [6, 8], [12, 10], 12, 28, ["tradedesk"], "Trade Desk", "the VIX through the day, with pivots"),
+  P("desk-gamma", "Gamma map", "market", false, [6, 8], [12, 14], 16, 36, ["tradedesk"], "Trade Desk", "dealer hedge zones on the SPY chain"),
+  P("desk-protocols", "Protocols", "market", false, [4, 6], [6, 10], 12, 30, ["tradedesk"], "Trade Desk", "the if-then rule book and its record"),
+  P("desk-level-record", "Level record", "market", false, [4, 4], [6, 6], 6, 22, ["tradedesk"], "Trade Desk", "what the index did at each kind of level"),
+  P("desk-setups", "Setup log", "market", false, [4, 6], [6, 10], 12, 22, ["tradedesk"], "Trade Desk", "the rule book, the log and its graded summary"),
+  P("desk-odte-map", "0DTE map", "market", false, [6, 8], [12, 12], 14, 48, ["tradedesk"], "Trade Desk", "the day's option map by strike, S&P 500"),
+  P("desk-chart-levels", "Your chart levels", "market", false, [4, 6], [6, 8], 10, 26, ["tradedesk"], "Trade Desk", "your own levels against the option map"),
+  P("desk-events", "Release replay", "market", false, [6, 6], [12, 10], 12, 18, ["tradedesk"], "Trade Desk", "past scheduled releases against the record"),
+  P("desk-regime-ahead", "Regime now", "market", false, [4, 6], [6, 8], 10, 24, ["tradedesk"], "Trade Desk", "the regime read and what drives it"),
+  P("desk-edge", "Edge loop", "market", false, [6, 7], [12, 12], 14, 16, ["tradedesk"], "Trade Desk", "the graded record of alerts and regime calls"),
+  P("desk-sizer", "Position sizer", "market", false, [4, 7], [6, 10], 14, 14, ["tradedesk"], "Trade Desk", "risk math on your own inputs"),
   // Workspace panels built from components already on main.
   P("price-chart", "Price chart", "board", true, [4, 6], [7, 9], 10, 90, [], "Chart", "candles with ceiling, floor and turning point"),
   P("gex-heatmap", "GEX heat map", "board", true, [3, 9], [5, 9], 12, 85, [], "Chart", "dealer gamma by strike and expiry"),

@@ -137,7 +137,7 @@ export function computeSqueezeIndicator(inp: SqueezeInputs): SqueezeIndicator {
   }
   if (distToPutWall > 0 && putWallPct < 1.5) {
     downFuel += 25;
-    triggers.push(`Spot within ${putWallPct.toFixed(2)}% of put wall ${gamma.putWall.toFixed(0)} — dealers short puts will amplify selling below`);
+    triggers.push(`Spot within ${putWallPct.toFixed(2)}% of put wall ${gamma.putWall.toFixed(0)} — in the model, dealer hedging leans with a move down below it`);
   }
 
   // 2. Gamma regime & zero-gamma proximity
@@ -251,14 +251,14 @@ export function buildGammaMap(gamma: GammaStructure, spot: number): GammaMap {
     strike: gamma.callWall,
     gex: gamma.callWallGex,
     zone: "call-wall",
-    note: "Dominant positive-GEX strike. Dealers long calls here. Price often stalls into this level as dealers sell into rallies.",
+    note: "Dominant positive-GEX strike. Dealers long calls here. Dealer hedging tends to push against rallies here, so price often stalls into this level.",
   });
 
   zones.push({
     strike: gamma.putWall,
     gex: gamma.putWallGex,
     zone: "put-wall",
-    note: "Dominant negative-GEX strike. Dealers short puts here. Price often finds support; breach below accelerates selling.",
+    note: "Dominant negative-GEX strike. Dealers short puts here. Price often finds support; a break below tends to speed the move down.",
   });
 
   // Find secondary walls: next-largest positive & negative GEX strikes (excluding primary)

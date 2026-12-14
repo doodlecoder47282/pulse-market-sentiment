@@ -1446,11 +1446,11 @@ jobs:
           SCAN_LOG=rep/demo/phone-scan.log
           trap 'mv -f rep/demo/phone-scan.log "rep/demo/phone-scan-$SHARD.log" 2>/dev/null || true' EXIT
           BASE_DEMO_URL=""
-          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,X,*)
+          case ",$SCAN_PARTS," in *,C,*|*,C2,*|*,C3,*|*,C5,*|*,W3,*|*,W5,*|*,W7,*|*,W8,*|*,X,*)
           # The base build (origin/main), served as a sample edition too, so the Heatseeker word count (Part C), the
           # Signals word count (Part C2), the Outlook word count (Part C3) and the Regime word count (Part C5) are
           # measured before and after in the same run. Informational for those parts: a base that does not serve is
-          # skipped. Parts W3, W5 and W7 measure the Chart, Models and Heatseeker tabs' defaults against it, and fail in CI when it is not served.
+          # skipped. Parts W3, W5, W7 and W8 measure the Chart, Models, Heatseeker and Trade Desk tabs' defaults against it, and fail in CI when it is not served.
           # Part X compares every tab's glass with it (printed, not gated) on a branch that changed the glass files or
           # Part X itself (tab-plan.mjs, glassBaseWanted); on any other branch it is not served and Part X runs its own
           # head-only checks.
@@ -1623,6 +1623,18 @@ jobs:
           done
           grep -q 'wide fit, all tabs and widths:' "$SCAN_LOG" || { echo "FAIL wide fit: the total did not print"; fail=1; }
           ;; esac
+          case ",$SCAN_PARTS," in *,W8,*)
+          # Customize on the Trade Desk tab (Part W8, HMDI-3 part 5) at 390, 1024 and 1920 px: the default as before against
+          # the base build (under 0.5 px, as the tab opens and with every section open), state kept over Customize, move,
+          # collapse, hide, reset, the controls' sizes, Copy for AI naming the collapsed and hidden cards, no request for a
+          # collapsed card's data, and Add to a board onto a Workspace board; each prints one line. Then the Signals links
+          # into a card on another tab (review of #377), with that card collapsed and hidden, at 1024 px.
+          for w in 390 1024 1920; do for l in "customize tradedesk at ${w}px:" "customize tradedesk keeps card state at ${w}px:" "customize tradedesk copy for AI at ${w}px:" "customize tradedesk copy for AI, every section open at ${w}px:" "customize tradedesk collapsed card reads at ${w}px:" "customize tradedesk add to a board at ${w}px:"; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done; done
+          for l in 'customize heatseeker path link on a collapsed card at 1024px:' 'customize heatseeker path link on a hidden card at 1024px:' 'customize tradedesk ladder link on a collapsed card at 1024px:' 'customize tradedesk ladder link on a hidden card at 1024px:'; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done ;; esac
           case ",$SCAN_PARTS," in *,X,*)
           # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
           # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The
