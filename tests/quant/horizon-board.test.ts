@@ -282,5 +282,11 @@ test("registry: every horizon card is a registered Models card with a short titl
   for (const id of ALL_HORIZON_CARDS) assert.ok(reg.includes(`"${id}"`), id);
   const cards = readFileSync(new URL("../../client/src/components/models/HorizonBoardCards.tsx", import.meta.url), "utf8");
   assert.ok(/horizon === want && symbol === "\^GSPC" && !years/.test(cards), "a card draws on its own view of SPX only");
+  // Copy image follows the view on screen (owner, 2026-12-14, 1:43 AM ET), never another view's picture: the week board
+  // on Week, the view's own board otherwise; no button on the years zoom; SPX only, said, on SPY.
+  const btn = readFileSync(new URL("../../client/src/components/models/WeekImageButton.tsx", import.meta.url), "utf8");
+  assert.ok(btn.includes('horizon === "weekly"\n    ? fetchWeekBoard(qc).then((b) => weekImageSpec(b, format))\n    : fetchHorizonBoard(qc, horizon as BoardHorizon).then((b) => horizonImageSpec(b, format))'));
+  assert.ok(btn.includes("if (years) return null;"));
+  assert.ok(btn.includes('const spxOnly = symbol !== "^GSPC";') && btn.includes('"Copy image: SPX only"') && btn.includes("`Copy ${word} image`"));
   for (const f of ["client/src/components/models/HorizonBoardCards.tsx", "client/src/components/models/WeekImageButton.tsx", "client/src/lib/shareCardImage.ts"]) assert.ok(!/:has\(|has-\[/.test(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")), f);
 });

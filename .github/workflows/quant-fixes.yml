@@ -1617,7 +1617,9 @@ jobs:
           # chart's title, Copy image and Full size read back from the canvas; each prints one line.
           for w in 390 1024 1920; do for k in today month quarter; do for l in "models ${k} board at ${w}px:" "models ${k} image at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
-          done; done; done ;; esac
+          done; done; done
+          # Copy image follows the view on screen (0DTE, Week, Month, 3 Months), none on the years zoom, SPX only on SPY.
+          for w in 390 1024; do grep -q "models copy image follows the view at ${w}px:" "$SCAN_LOG" || { echo "FAIL models copy image follows the view at ${w}px: did not run"; fail=1; }; done ;; esac
           case ",$SCAN_PARTS," in *,W8,*)
           # Customize on the Trade Desk tab (Part W8, HMDI-3 part 5) at 390, 1024 and 1920 px: the default as before against
           # the base build (under 0.5 px, as the tab opens and with every section open), state kept over Customize, move,

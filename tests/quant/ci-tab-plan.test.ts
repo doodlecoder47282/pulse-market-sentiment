@@ -303,7 +303,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-week" && x.scan_parts === "W6" && !x.base_demo));
   // W10 (the Models horizon boards and their share cards) has its own shard; it measures nothing against the base build.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-horizons" && x.scan_parts === "W10" && !x.base_demo));
-  for (const l of ["models ${k} board at ${w}px:", "models ${k} image at ${w}px:"]) assert.ok(wf.includes(l), l);
+  for (const l of ["models ${k} board at ${w}px:", "models ${k} image at ${w}px:", "models copy image follows the view at ${w}px:"]) assert.ok(wf.includes(l), l);
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W6,*)"), "the workflow checks the W6 lines");
   for (const l of ["models week board at ${w}px:", "models week image at ${w}px:", "models week customize at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   for (const l of ["models week board at ${width}px:", "models week image at ${width}px:", "models week customize at ${width}px:"]) assert.ok(scan.includes(l), l);

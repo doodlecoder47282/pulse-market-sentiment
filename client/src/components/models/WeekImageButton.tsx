@@ -20,7 +20,7 @@ const BTN = "inline-flex min-h-[44px] items-center gap-1.5 rounded-md border bor
 
 export default function WeekImageButton() {
   const qc = useQueryClient();
-  const { horizon } = useModels();
+  const { horizon, years, symbol } = useModels();
   const [busy, setBusy] = useState<ShareFormat | null>(null);
   const [said, setSaid] = useState<ShareOutcome | null>(null);
   const [shown, setShown] = useState<string | null>(null);
@@ -45,15 +45,22 @@ export default function WeekImageButton() {
     setSaid(out); setBusy(null);
   };
   const word = viewWordOf(horizon);
+  // The years zoom has no board of its own: no button there, rather than another view's picture (owner, Monday,
+  // December 14, 2026, 1:43 AM ET: "when copy of image from models on 3 month the output is only week").
+  if (years) return null;
+  // The boards are the S&P 500 index's (SPX): on SPY the buttons say so and make nothing, never an SPX picture unasked.
+  const spxOnly = symbol !== "^GSPC";
   return (
-    <span className="relative inline-flex gap-1.5" data-testid="models-week-image" data-view={horizon}>
-      <button type="button" onClick={() => void run("card")} disabled={!!busy} data-testid="models-week-image-copy" aria-label={`Copy an image of the ${word} board`} className={BTN}>
+    <span className="relative inline-flex gap-1.5" data-testid="models-week-image" data-view={horizon} data-symbol={symbol}>
+      <button type="button" onClick={() => void run("card")} disabled={!!busy || spxOnly} data-testid="models-week-image-copy" aria-label={spxOnly ? "Copy image covers SPX only: switch to SPX" : `Copy an image of the ${word} board`} title={spxOnly ? "The boards cover SPX only" : `Copy the ${word} board as an image`} className={BTN}>
         <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-        {busy === "card" ? "Making image" : "Copy image"}
+        {busy === "card" ? "Making image" : spxOnly ? "Copy image: SPX only" : `Copy ${word} image`}
       </button>
-      <button type="button" onClick={() => void run("full")} disabled={!!busy} data-testid="models-week-image-full" aria-label={`Copy the large image of the ${word} board`} className={BTN}>
-        {busy === "full" ? "Making image" : "Large image"}
-      </button>
+      {!spxOnly && (
+        <button type="button" onClick={() => void run("full")} disabled={!!busy} data-testid="models-week-image-full" aria-label={`Copy the large image of the ${word} board`} title={`Copy the ${word} board as a large image`} className={BTN}>
+          {busy === "full" ? "Making image" : "Large image"}
+        </button>
+      )}
       <span role="status" aria-live="polite" data-testid="models-week-image-said" data-outcome={said ?? undefined}
         className={said ? "absolute left-0 top-full z-20 mt-1 whitespace-nowrap rounded-md border border-border/60 bg-background px-2 py-1 text-[13px] text-foreground shadow" : "sr-only"}>
         {said ? SHARE_SAID[said] : ""}

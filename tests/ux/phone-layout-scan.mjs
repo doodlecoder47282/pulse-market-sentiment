@@ -5885,6 +5885,48 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
       } catch (e) { failed = true; console.log(`FAIL models ${key} board at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
       w10Rows[`${key}-${width}`] = row;
     }
+    // Copy image follows the view (owner, Monday, December 14, 2026, 1:43 AM ET: "when copy of image from models on 3 month
+    // the output is only week"): each view in turn, the picture's own text read back, its horizon line and its chart's
+    // title naming that view with its dates; no button on the years zoom; on SPY the button says SPX only and makes nothing.
+    if (width !== 1920) {
+      const want = {
+        daily: { head: /^0DTE · [A-Z][a-z]+, [A-Z][a-z]+ \d{1,2}, \d{4}$/, chart: /^(Today|Next session [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{4})$/, file: "batcave-spx-today-", word: "0DTE" },
+        weekly: { head: /^Week of [A-Z][a-z]{2} \d{1,2}(, \d{4})?–([A-Z][a-z]{2} )?\d{1,2}, \d{4}$/, chart: /^Week to [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{4}$/, file: "batcave-spx-week-", word: "Week" },
+        monthly: { head: /^Month · [A-Z][a-z]{2} \d{1,2}, \d{4} to [A-Z][a-z]{2} \d{1,2}, \d{4}$/, chart: /^Month to [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{4}$/, file: "batcave-spx-month-", word: "Month" },
+        quarterly: { head: /^3 Months · [A-Z][a-z]{2} \d{1,2}, \d{4} to [A-Z][a-z]{2} \d{1,2}, \d{4}$/, chart: /^3 months to [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{4}$/, file: "batcave-spx-quarter-", word: "3 Months" },
+      };
+      const bad = [];
+      const seen = {};
+      try {
+        for (const [view, w] of Object.entries(want)) {
+          await p.evaluate(() => window.scrollTo(0, 0));
+          await w2Click(p, `btn-horizon-${view}`);
+          await p.waitForFunction((v) => document.querySelector('[data-testid="models-week-image"]')?.getAttribute("data-view") === v, view, { timeout: 20000 }).catch(() => {});
+          const label = ((await p.locator('[data-testid="models-week-image-copy"]').first().textContent().catch(() => "")) || "").trim();
+          if (label !== `Copy ${w.word} image`) bad.push(`${view}: button says "${label}"`);
+          const t = await shareImageTake(p, "copy", `${OUT}/41-models-follow-${view}-${width}.png`);
+          const texts = (t.img?.texts ?? []).map((x) => x.text);
+          const head = texts.find((x) => w.head.test(x)) ?? null, chart = texts.find((x) => w.chart.test(x)) ?? null;
+          seen[view] = { head, chart, file: t.img?.file ?? null };
+          if (!head) bad.push(`${view}: no horizon line naming the view (texts start ${JSON.stringify(texts.slice(0, 6))})`);
+          if (!chart) bad.push(`${view}: the chart's title does not name the view`);
+          if (!(t.img?.file ?? "").startsWith(w.file)) bad.push(`${view}: file ${t.img?.file}`);
+        }
+        await w2Click(p, "btn-horizon-years");
+        await p.waitForTimeout(800);
+        const yearsBtn = await p.locator('[data-testid="models-week-image-copy"]').count();
+        if (yearsBtn) bad.push("the years zoom shows a Copy image button");
+        await w2Click(p, "btn-horizon-quarterly");
+        await w2Click(p, "btn-symbol-SPY");
+        await p.waitForTimeout(800);
+        const spy = await p.evaluate(() => { const b = document.querySelector('[data-testid="models-week-image-copy"]'); return b ? { text: b.textContent.trim(), disabled: b.disabled } : null; });
+        if (!spy || !spy.disabled || spy.text !== "Copy image: SPX only") bad.push(`SPY: button ${JSON.stringify(spy)}`);
+        await w2Click(p, "btn-symbol-SPX");
+        Object.assign(w10Rows, { [`follow-${width}`]: { seen, yearsBtn, spy, bad } });
+      } catch (e) { bad.push(String((e && e.message) || e).split("\n")[0]); }
+      console.log(`${bad.length ? "FAIL" : "PASS"} models copy image follows the view at ${width}px: ${Object.entries(seen).map(([v, x]) => `${v} "${x.head}" / "${x.chart}"`).join("; ")}; years zoom: no button; SPY: says SPX only${bad.length ? `; problems ${JSON.stringify(bad)}` : ""}`);
+      if (bad.length) failed = true;
+    }
     await closeCtx(ctx);
   } catch (e) { failed = true; console.log(`FAIL models horizons at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
