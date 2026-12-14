@@ -183,8 +183,8 @@ export default function MultiDayCone({ defaultSymbol = "^GSPC" }: { defaultSymbo
           </div>
         </div>
 
-        {/* Chart */}
-        <div className="hscroll-contain rounded border border-border/40 bg-black/40">
+        {/* Chart. From 1920 px the frame stops with the chart (896 px, its labels at their size) and sits centred. */}
+        <div className="hscroll-contain rounded border border-border/40 bg-black/40 3xl:mx-auto 3xl:max-w-4xl">
           <svg
             viewBox={`0 0 ${CHART_W} ${CHART_H}`}
             className="block w-full max-w-full 3xl:max-w-4xl"

@@ -184,8 +184,8 @@ const TrackerRow = memo(function TrackerRow({
     <tr
       onClick={() => onSelect(isSelected ? null : r.key)}
       className={`cursor-pointer border-b border-muted/20 font-mono hover:bg-muted/30 ${
-        isSelected ? "bg-sky-500/15 ring-1 ring-sky-500/40" :
-        isBuy ? "bg-emerald-500/5" : r.classification === "sell" && r.deltaVol > 0 ? "bg-rose-500/5" : ""
+        isSelected ? "[&>*]:bg-sky-500/15 ring-1 ring-sky-500/40" :
+        isBuy ? "[&>*]:bg-emerald-500/5" : r.classification === "sell" && r.deltaVol > 0 ? "[&>*]:bg-rose-500/5" : ""
       }`}
       data-testid={`row-odte-${r.key}`}
     >

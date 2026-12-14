@@ -41,10 +41,17 @@
 
   /* The Chart tab's One ticker column with its two panels (ChartPanel.tsx DeskColumn, while Net premium and the
      Contract chart sit together): the reading column keeps about the width it had, and the two panels sit beside it,
-     one over the other, staying on screen while the column is read. Not while customizing. */
+     one over the other. They stay on screen while the column is read only where the screen holds them whole (below).
+     Not while customizing. */
   .bc-wide-split:not([data-editing="1"] *) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 1.5rem; align-items: start; max-width: none; }
   .bc-wide-split:not([data-editing="1"] *) > * { grid-column: 1; min-width: 0; }
-  .bc-wide-split:not([data-editing="1"] *) > [data-widget-pair] { grid-column: 2; grid-row: 1 / span 60; margin-top: 0 !important; position: sticky; top: 7rem; grid-template-columns: minmax(0, 1fr); }
+  .bc-wide-split:not([data-editing="1"] *) > [data-widget-pair] { grid-column: 2; grid-row: 1 / span 60; margin-top: 0 !important; grid-template-columns: minmax(0, 1fr); }
+}
+/* The two panels together are about 1,190 px tall: on a 1080 px screen (1920 x 1080) a pinned pair would hide the
+   foot of the Contract chart until the end of the column, so it is pinned only on a screen at least 1,320 px tall
+   (2560 x 1440), and never taller than the screen below its top (Part W4 measures it at the real window size). */
+@media (min-width: 1920px) and (min-height: 1320px) {
+  .bc-wide-split:not([data-editing="1"] *) > [data-widget-pair] { position: sticky; top: 7rem; max-height: calc(100vh - 8rem); overflow-y: auto; }
 }
 @media (min-width: 2560px) {
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w4="3"], [data-w4n="3"], [data-w4n="3"] + *) { flex: 1 1 calc(3 / 12 * 100% - 1.5rem); }

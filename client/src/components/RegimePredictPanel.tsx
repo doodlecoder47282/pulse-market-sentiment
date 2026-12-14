@@ -275,6 +275,10 @@ export default function RegimePredictPanel() {
           </span>
         </div>
 
+        {/* The read and the scores: one under the other, and from 1920 px side by side (the read at the left, how the
+            drivers score each regime at the right), so neither runs across the whole card. */}
+        <div className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-8" data-testid="regime-now-read-row">
+        <div>
         {/* Plain-English headline */}
         <div
           className="mb-3 rounded-md border border-slate-600 bg-slate-800/30 p-3"
@@ -294,13 +298,17 @@ export default function RegimePredictPanel() {
         <p className="mb-3 text-xs leading-relaxed text-muted-foreground" data-testid="text-regime-no-projection">
           No flip-distance projection is made; this is the current regime carried forward. The scores are hand-set heuristic weights, not probabilities.
         </p>
+        </div>
 
+        <div>
         {/* How the drivers score each regime for the current read (not alternatives that may come next) */}
         <div className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">How the drivers score each regime for the current read</div>
-        <div className="space-y-1 mb-3 3xl:max-w-5xl">
+        <div className="space-y-1 mb-3">
           {top3.map((c) => (
             <CandidateRow key={c.regime} c={c} max={max} />
           ))}
+        </div>
+        </div>
         </div>
 
         {/* Expandable "Why" */}

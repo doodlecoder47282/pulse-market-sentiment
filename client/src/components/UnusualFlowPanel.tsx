@@ -690,7 +690,7 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds,
                 {/* Group header row */}
                 <tr
                   key={`grp-${g.expiration}`}
-                  className="cursor-pointer border-b border-border/40 bg-muted/30 hover:bg-muted/50"
+                  className="cursor-pointer border-b border-border/40 hover:bg-muted/50 [&>*]:bg-muted/30"
                   onClick={() => toggle(g.expiration)}
                   data-testid={`expiry-group-${g.expiration}`}
                 >
@@ -822,7 +822,7 @@ function UnusualFlowModal({
                   <tr
                     key={c.occ}
                     onClick={() => onRowClick(c)}
-                    className={`cursor-pointer border-b border-border/20 hover:bg-muted/30 ${isClicked ? "bg-sky-500/15 ring-1 ring-inset ring-sky-500/40" : ""}`}
+                    className={`cursor-pointer border-b border-border/20 hover:bg-muted/30 ${isClicked ? "[&>*]:bg-sky-500/15 ring-1 ring-inset ring-sky-500/40" : ""}`}
                     data-testid={`flow-modal-row-${c.occ}`}
                   >
                     <td className="px-3 py-1.5 text-[11px] text-muted-foreground whitespace-nowrap">

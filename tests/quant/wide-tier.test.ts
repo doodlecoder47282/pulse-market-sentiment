@@ -3,7 +3,7 @@
 // itself is measured by CI at ten widths (tests/ux/phone-layout-scan.mjs, Part W4).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 
 const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -100,30 +100,102 @@ test("from 640 to 1023 px the page ends clear of the pinned tab bar and the home
   assert.match(d, /paddingBottom: "env\(safe-area-inset-bottom\)",\s*paddingLeft: "env\(safe-area-inset-left\)",\s*paddingRight: "env\(safe-area-inset-right\)",/);
 });
 
-test("on the wide tier a list of a name and its figure, or a table, keeps a width, and notes that ran in one thin column go in columns", () => {
-  // A label far from its value (review of #380: on Signals and the Trade Desk the two sat up to 2300 px apart at 2560 px).
-  assert.match(src("client/src/components/TodayCard.tsx"), /className="space-y-3 3xl:grid 3xl:max-w-\[88rem\] 3xl:grid-cols-2 [^"]*" data-testid="today-levels"/);
-  assert.match(src("client/src/components/EventReplayCard.tsx"), /className="hscroll-contain hscroll-hint 3xl:max-w-6xl" data-testid="event-replay-rows"/);
-  assert.match(src("client/src/components/RegimePredictPanel.tsx"), /<div className="space-y-1 mb-3 3xl:max-w-5xl">\s*\{top3\.map/);
-  assert.match(src("client/src/components/TradeDesk.tsx"), /<div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl">\s*<div [^>]*data-testid="gamma-ladder-swipe-hint"/);
-  assert.match(src("client/src/components/TradeDesk.tsx"), /"mt-3 rounded-md border border-border bg-card\/20 p-2\.5 3xl:max-w-3xl"/);
-  assert.match(src("client/src/components/Heatseeker.tsx"), /<CardContent className="space-y-1\.5 3xl:max-w-5xl">\s*\{rows\.map/);
-  assert.match(src("client/src/components/DeskBoard.tsx"), /<div className="grid gap-2 md:grid-cols-2 3xl:max-w-\[88rem\]">/);
-  // Notes: two or three columns of short lines, never a paragraph split between two columns.
-  assert.match(src("client/src/components/models/ModelPathChart.tsx"), /3xl:columns-2 3xl:gap-x-8 4xl:columns-3 3xl:\[&>\*\]:break-inside-avoid" data-testid="batcave-chart-legend"/);
-  assert.match(src("client/src/components/StockProjectionCard.tsx"), /<div className="space-y-2 3xl:grid 3xl:grid-cols-3 3xl:gap-x-6 3xl:gap-y-2 3xl:space-y-0">/);
-  // Charts drawn as a picture stop at a width where their labels stay under 20 px (Part W4 gates it in the browser).
-  assert.match(src("client/src/components/StockProjectionCard.tsx"), /className="bc-chart w-full 3xl:max-w-4xl"/);
-  for (const f of ["client/src/components/models/MultiDayCone.tsx", "client/src/components/models/PivotProjection.tsx"]) assert.match(src(f), /className="block w-full max-w-full 3xl:max-w-4xl"/, f);
+test("wide: and ultra: are the wide tier on a tab's own page, never on the Workspace's panels", () => {
+  const tw = src("tailwind.config.ts");
+  assert.match(tw, /addVariant\("wide", '@media \(min-width: 1920px\) \{ :where\(main:not\(\[data-wide="1"\]\)\) & \}'\);/);
+  assert.match(tw, /addVariant\("ultra", '@media \(min-width: 2560px\) \{ :where\(main:not\(\[data-wide="1"\]\)\) & \}'\);/);
+  // The Workspace marks its <main> data-wide="1" (dashboard.tsx), so a card in a board panel keeps its own layout.
+  assert.match(src("client/src/pages/dashboard.tsx"), /data-wide=\{activeTab === "workspace" \? "1" : undefined\}/);
+  // A card laid out in columns from 1920 px does it with wide:, not 3xl: (3xl is the page's width and caps only).
+  for (const f of ["TodayCard", "DeskBoard", "ActiveFlowSection", "RegimePanel", "RegimePredictPanel", "EventReplayCard", "StockProjectionCard", "Heatseeker", "TradeDesk", "models/GamePlanCard", "models/ModelPathChart", "outlook/OutlookCards"]) {
+    const t = src(`client/src/components/${f}.tsx`);
+    assert.doesNotMatch(t, /(?<![\w-])[34]xl:(?!max-w-|mx-auto)/, `${f}: a layout class on 3xl or 4xl`);
+  }
 });
 
-test("Part W4 gates chart labels in a picture-scaled <svg> and a stretched <canvas>, lopsided rows and error cards", () => {
+test("on the wide tier each card is composed for the width: figures beside their chart, tables at their own width, notes in columns", () => {
+  // Signals: the two level cards share the row, and from 2560 px the rest card's rows go two across.
+  const today = src("client/src/components/TodayCard.tsx");
+  assert.match(today, /className="space-y-3 wide:grid wide:grid-cols-2 [^"]*" data-testid="today-levels"/);
+  assert.match(today, /className="bc-card bc-rest ultra:grid ultra:grid-cols-2 /);
+  // The projection: the chart (896 px) with the three figures beside it; its detail in three columns.
+  const proj = src("client/src/components/StockProjectionCard.tsx");
+  assert.match(proj, /wide:grid wide:grid-cols-\[minmax\(0,56rem\)_minmax\(0,1fr\)\][^"]*" data-testid="stock-projection-picture"/);
+  assert.match(proj, /className="grid gap-2 sm:grid-cols-3 wide:grid-cols-1 wide:gap-3" data-testid="stock-projection-figures"/);
+  assert.match(proj, /<div className="space-y-2 wide:grid wide:grid-cols-3 wide:gap-x-6 wide:gap-y-2 wide:space-y-0">/);
+  // The releases: the table at the left, the four summaries beside it, and no scroll edge where nothing scrolls.
+  const ev = src("client/src/components/EventReplayCard.tsx");
+  assert.match(ev, /wide:grid wide:grid-cols-\[minmax\(0,72rem\)_minmax\(0,1fr\)\]/);
+  assert.match(ev, /className="hscroll-contain hscroll-hint wide:col-start-1 wide:row-start-1 wide:bg-none" data-testid="event-replay-rows"/);
+  // Regime now: the read and the scores side by side. Level bands: tiles, the price's line across the card.
+  assert.match(src("client/src/components/RegimePredictPanel.tsx"), /className="wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-8" data-testid="regime-now-read-row"/);
+  const heat = src("client/src/components/Heatseeker.tsx");
+  assert.match(heat, /<CardContent className="space-y-1\.5 wide:grid wide:grid-cols-3 wide:gap-2 wide:space-y-0 ultra:grid-cols-4">/);
+  assert.match(heat, /data-testid="pivot-bands-spot"/);
+  // The Trade Desk: each pivot table beside its chart at the width its systems need; the gamma ladder keeps a width.
+  const desk = src("client/src/components/TradeDesk.tsx");
+  assert.match(desk, /wide:grid wide:grid-cols-\[minmax\(0,1fr\)_auto\][^"]*" data-testid=\{`pivot-chart-row-\$\{symbol\}`\}/);
+  assert.match(desk, /const wideCls = colCount === 3 \? "wide:w-\[52rem\]" : colCount === 2 \? "wide:w-\[36rem\]" : "wide:w-\[24rem\]";/);
+  assert.match(desk, /<div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl">/);
+  // The level board's rows start under the cases whether or not the plain read is drawn.
+  assert.match(src("client/src/components/DeskBoard.tsx"), /\$\{spx \? "wide:row-start-3" : "wide:row-start-2"\}/);
+  // Outlook: each window a tile across the card.
+  assert.match(src("client/src/components/outlook/OutlookCards.tsx"), /wide:grid wide:grid-cols-\[repeat\(auto-fit,minmax\(20rem,1fr\)\)\][^"]*" data-testid="outlook-window-rows"/);
+  // Notes: the Models chart's in two or three columns, never a paragraph split between two.
+  assert.match(src("client/src/components/models/ModelPathChart.tsx"), /wide:columns-2 wide:gap-x-8 ultra:columns-3 wide:\[&>\*\]:break-inside-avoid" data-testid="batcave-chart-legend"/);
+  // Charts drawn as a picture stop at 896 px (labels under 20 px; Part W4 gates it), and their frame stops with them.
+  assert.match(proj, /className="bc-chart w-full 3xl:max-w-4xl"/);
+  for (const f of ["client/src/components/models/MultiDayCone.tsx", "client/src/components/models/PivotProjection.tsx"]) {
+    assert.match(src(f), /className="block w-full max-w-full 3xl:max-w-4xl"/, f);
+    assert.match(src(f), /<div className="hscroll-contain rounded border border-border\/40 bg-black\/40 3xl:mx-auto 3xl:max-w-4xl">/, f);
+  }
+  // Running text in a <div> keeps about 100 characters a line from 1920 px too.
+  assert.match(src("client/src/components/WhaleFlowPanel.tsx"), /3xl:max-w-\[66ch\]" data-testid="performance-basis"/);
+  assert.match(src("client/src/components/OiFollowBlock.tsx"), /<div className="mt-1 text-xs text-muted-foreground 3xl:max-w-\[66ch\]">\{d\.note\}<\/div>/);
+  assert.match(src("client/src/components/ContractBuildList.tsx"), /\{d && <div className="mt-2 text-xs text-muted-foreground 3xl:max-w-\[66ch\]">\{d\.note\}<\/div>\}/);
+});
+
+test("the Chart tab's pinned pair is pinned only on a screen that holds it whole", () => {
+  const css = src("client/src/screens.css");
+  assert.ok(!/\[data-widget-pair\] \{[^}]*position: sticky[^}]*\}\n\}\n\/\* The two panels/.test(css), "not pinned in the 1920 px block");
+  assert.match(css, /@media \(min-width: 1920px\) and \(min-height: 1320px\) \{\n  \.bc-wide-split:not\(\[data-editing="1"\] \*\) > \[data-widget-pair\] \{ position: sticky; top: 7rem; max-height: calc\(100vh - 8rem\); overflow-y: auto; \}\n\}/);
+});
+
+test("no tinted table row: the glass's tint plate is a ::before, which a browser lays out as a cell of its own on a <tr>", () => {
+  // index.css plates a tinted box (bg-<colour>/<alpha>, bg-card/, bg-muted/ ...) with an absolute ::before. On a <tr>
+  // that pseudo-element becomes an anonymous cell and pushes the row's cells one column right (the Live 0DTE Tracker's
+  // tinted rows, on main too). A row's tint goes on its cells ([&>*]:bg-...), which the plate rules do not match.
+  const files: string[] = [];
+  const walk = (d: string) => { for (const n of readdirSync(d)) { const p = `${d}/${n}`; if (statSync(p).isDirectory()) walk(p); else if (p.endsWith(".tsx")) files.push(p); } };
+  walk(new URL("../../client/src", import.meta.url).pathname);
+  const tint = /(?<![\w:\[-])bg-(?:[a-z]+(?:-\d+)?\/|\[#|gradient-)/;
+  const bad: string[] = [];
+  for (const f of files) {
+    const t = readFileSync(f, "utf8");
+    for (const m of t.matchAll(/<(tr|TableRow)\b/g)) {
+      const at = t.indexOf("className=", m.index!);
+      if (at < 0 || at > m.index! + 500) continue;
+      let k = at + "className=".length, cls = "";
+      if (t[k] === '"') cls = t.slice(k + 1, t.indexOf('"', k + 1));
+      else if (t[k] === "{") { let depth = 0; for (let e = k; e < t.length; e++) { if (t[e] === "{") depth++; else if (t[e] === "}" && --depth === 0) { cls = t.slice(k, e + 1); break; } } }
+      if (tint.test(cls)) bad.push(`${f.split("client/src/")[1]}:${t.slice(0, m.index!).split("\n").length}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.match(src("client/src/components/LiveOdteTracker.tsx"), /isBuy \? "\[&>\*\]:bg-emerald-500\/5"/);
+});
+
+test("Part W4 gates chart labels, pinned blocks, table rows and line length with every section open", () => {
   const scan = src("tests/ux/phone-layout-scan.mjs");
   assert.match(scan, /const W4_CHART_TEXT = 20, W4_ROW_RATIO = 0\.6;/);
   assert.match(scan, /if \(scale > 1\.05 && size > 20\) chartText\.push/);
   assert.match(scan, /for \(const c of Array\.from\(main\.querySelectorAll\("canvas"\)\)\)/);
-  assert.match(scan, /row\.problems = cards\.length \+ \(m\.overflowX > 0 \? 1 : 0\) \+ m\.chartText\.length \+ lopsided\.length;/);
-  // The pictures: the whole page with every section open, and the Workspace at every width.
+  assert.match(scan, /row\.problems = cards\.length \+ \(m\.overflowX > 0 \? 1 : 0\) \+ m\.chartText\.length \+ lopsided\.length \+ row\.tooTall\.length \+ oc\.shifted\.length \+ longOpen\.length;/);
+  assert.match(scan, /function w4OpenChecks\(\)/);
+  // The pictures: the whole page drawn at its own height with the charts settled, the Workspace at every width, and
+  // what a reader sees at the window's real size.
   assert.match(scan, /const W4_OPEN_SHOT_MAX = 16000;/);
+  assert.match(scan, /await p\.setViewportSize\(\{ width, height: fullH \}\);/);
   assert.match(scan, /if \(W4_SHOTS\.has\(width\) \|\| view === "workspace"\) await p\.screenshot/);
+  assert.match(scan, /39-wide-view-\$\{view\}-\$\{width\}-\$\{tag\}\.png/);
 });

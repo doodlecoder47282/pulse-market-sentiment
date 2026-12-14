@@ -148,6 +148,10 @@ export default function StockProjectionCard() {
                 {heads.map((h) => <li key={h.key} data-testid={`stock-projection-headline-${h.key}`} className={h.key === "earnings" ? "text-amber-200/90" : undefined}>{h.text}</li>)}
               </ul>
             ) : null}
+            {/* From 1920 px the chart (with its key) and the three figures sit side by side: the chart stops at 896 px,
+                where its labels keep their size, and the figures take the rest of the card, one over the other. */}
+            <div className="space-y-3 wide:grid wide:grid-cols-[minmax(0,56rem)_minmax(0,1fr)] wide:items-center wide:gap-x-8 wide:space-y-0" data-testid="stock-projection-picture">
+            <div className="space-y-3">
             <Chart d={d} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" data-testid="stock-projection-legend">
               <span><span className="mr-1 inline-block h-2 w-4 rounded-sm bg-sky-400/30 align-middle" />middle half of {d.priceIsLastClose ? "the range" : "the pricing"}</span>
@@ -158,8 +162,9 @@ export default function StockProjectionCard() {
                 <span>green ends above today's price, red below</span></>}
               {d.levels.length > 0 && <span><span className="mr-1 inline-block h-0 w-4 border-t border-dashed border-amber-300 align-middle" />gamma map levels (a model)</span>}
             </div>
+            </div>
             {d.figures && (
-              <div className="grid gap-2 sm:grid-cols-3" data-testid="stock-projection-figures">
+              <div className="grid gap-2 sm:grid-cols-3 wide:grid-cols-1 wide:gap-3" data-testid="stock-projection-figures">
                 {[["The range", d.figures.range], [`If ${d.market} is strong`, d.figures.strong], [`If ${d.market} is weak`, d.figures.weak]].map(([label, text]) => (
                   <div key={label} className="rounded-xl border border-border/50 bg-background/40 p-3">
                     <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
@@ -168,10 +173,11 @@ export default function StockProjectionCard() {
                 ))}
               </div>
             )}
+            </div>
             {(d.sector || d.sides || d.gamma || d.earnings) ? (
               <QuickDetails id="stock-projection-detail" startClosed label="how each of those lines is worked out, and its limits">
                 {/* From 1920 px the notes sit side by side, each in a short line. */}
-                <div className="space-y-2 3xl:grid 3xl:grid-cols-3 3xl:gap-x-6 3xl:gap-y-2 3xl:space-y-0">
+                <div className="space-y-2 wide:grid wide:grid-cols-3 wide:gap-x-6 wide:gap-y-2 wide:space-y-0">
                   {d.earnings && <p className="text-[12px] text-amber-200/90" data-testid="stock-projection-earnings">{d.earnings.line}</p>}
                   {d.sector ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sector"><span className="text-foreground">Against its sector fund.</span> {d.sector.line}</p> : null}
                   {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is how the two sides differ." : ""}</p> : null}

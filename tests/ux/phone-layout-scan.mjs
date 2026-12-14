@@ -7225,7 +7225,7 @@ function w4Measure({ scrollOk }) {
   }
   const mr = main.getBoundingClientRect(), ms = cs(main);
   return { vw, overflowX: document.documentElement.scrollWidth - vw, height: document.documentElement.scrollHeight, texts, clipped, ellipsis, outside, scrollers, taps, smallText, chartText, wideRows,
-    left: Number.isFinite(left) ? Math.round(left) : null, right: Number.isFinite(right) ? Math.round(right) : null, widest, lines: lines.sort((a, c) => c.chars - a.chars).slice(0, 12),
+    left: Number.isFinite(left) ? Math.round(left) : null, right: Number.isFinite(right) ? Math.round(right) : null, widest, lines: lines.sort((a, c) => c.chars - a.chars).slice(0, 40),
     main: { left: Math.round(mr.left), width: Math.round(mr.width), maxWidth: ms.maxWidth, padLeft: parseFloat(ms.paddingLeft) } };
 }
 // Runs in the page: the strip of tabs in use (the row above the content from 1024 px, the bar at the bottom below it).
@@ -7273,6 +7273,44 @@ async function w4Strip() {
     if (!atStart || !atEnd) problems.push(`scrolls with no edge fade (${!atStart ? "right end at the start" : ""}${!atStart && !atEnd ? ", " : ""}${!atEnd ? "left end at the end" : ""})`);
   }
   return { kind, tabs: tabs.length, scrolls, rows, holds: box.scrollWidth, shows: box.clientWidth, fades, problems };
+}
+// Runs in the page at the window's real size, every section open (Part W4 from 1920 px).
+// - A block pinned to the page (position: sticky, no box of its own scrolling around it) fits the window below its top:
+//   one taller hides its foot until the page has scrolled past it.
+// - In every table each row's first cell starts where the header's first cell does: a box drawn on a <tr> (a ::before
+//   with position absolute) is laid out by the browser as a cell of its own and pushes the row's cells one column right.
+function w4OpenChecks() {
+  const main = document.querySelector("main");
+  const name = (el) => { const near = el.closest("[data-testid], [data-card], [data-widget]"); return near ? near.getAttribute("data-testid") || near.getAttribute("data-card") || near.getAttribute("data-widget") : el.tagName.toLowerCase(); };
+  const sticky = [], shifted = [];
+  if (!main) return { sticky, shifted };
+  for (const el of Array.from(main.querySelectorAll("*"))) {
+    const st = getComputedStyle(el);
+    if (st.position !== "sticky") continue;
+    const r = el.getBoundingClientRect();
+    if (r.height < 150 || r.width < 2) continue;
+    let inBox = false;
+    for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) { const qs = getComputedStyle(q); if (qs.overflowY !== "visible" || qs.overflowX !== "visible") { inBox = true; break; } }
+    if (inBox) continue;
+    const top = Math.round(parseFloat(st.top) || 0);
+    sticky.push({ what: name(el), height: Math.round(r.height), top, vh: innerHeight, fits: r.height <= innerHeight - top + 1 });
+  }
+  for (const t of Array.from(main.querySelectorAll("table"))) {
+    const tr = t.getBoundingClientRect();
+    if (tr.width < 2 || tr.height < 2) continue;
+    if (Array.from(t.querySelectorAll("td, th")).some((c) => c.rowSpan > 1)) continue;
+    const head = (t.tHead && t.tHead.rows[0]) || Array.from(t.rows).find((x) => x.querySelector("th"));
+    if (!head || !head.cells.length) continue;
+    const h0 = head.cells[0].getBoundingClientRect();
+    if (h0.width < 1) continue;
+    for (const row of Array.from(t.rows)) {
+      if (row === head || (t.tHead && t.tHead.contains(row)) || !row.cells.length) continue;
+      const c = row.cells[0].getBoundingClientRect();
+      if (c.width < 1 || c.height < 1) continue;
+      if (Math.abs(c.left - h0.left) > 2) { shifted.push(`${name(t)}: a row's first cell starts ${Math.round(c.left - h0.left)} px from the header's ("${String(row.cells[0].textContent || "").replace(/\s+/g, " ").trim().slice(0, 20)}")`); }
+    }
+  }
+  return { sticky, shifted };
 }
 async function w4Settle(p, maxMs = 9000) {
   const t0 = Date.now();
@@ -7379,21 +7417,46 @@ async function w4Width([width, height, touch]) {
         const m = await p.evaluate(w4Measure, { scrollOk: W4_SCROLL_OK });
         if (m.error) throw new Error(m.error);
         const lopsided = m.wideRows.filter((x) => x.ratio < W4_ROW_RATIO).map((x) => `${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})`);
-        await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, W4_OPEN_SHOT_MAX) }, animations: "disabled" }).catch(() => {});
+        // At the window's real size (not a full-page picture): every block pinned to the page fits the screen below its
+        // top, every table's rows start under its header, and no line of running text runs past W4_LINE_MAX characters.
+        const oc = await p.evaluate(w4OpenChecks);
+        const longOpen = m.lines.filter((x) => x.chars > W4_LINE_MAX).map((x) => `${x.what}: ${x.chars} characters (${x.px} px at ${x.font} px)`);
+        // What a reader sees on the screen: one picture mid-page, and on the Chart tab the One ticker column at its
+        // start and 1,600 px into it (the panels beside it pinned or not).
+        const shot = async (y, tag) => { await p.evaluate((t) => window.scrollTo(0, t), y); await p.waitForTimeout(900); await p.screenshot({ path: `${OUT}/39-wide-view-${view}-${width}-${tag}.png`, animations: "disabled" }).catch(() => {}); };
+        await shot(Math.round(m.height * 0.4), "mid");
+        if (view === "chart") {
+          const deskTop = await p.evaluate(() => { const el = document.querySelector('[data-testid="ticker-desk"]'); return el ? Math.round(el.getBoundingClientRect().top + scrollY) : null; });
+          if (deskTop != null) { await shot(Math.max(0, deskTop - 140), "desk"); await shot(deskTop + 1600, "desk-deep"); }
+        }
+        await p.evaluate(() => window.scrollTo(0, 0));
+        // The whole page: the window is made as tall as the page first and the charts are given time to finish drawing
+        // (a chart that animates draws again when the window changes size, and a full-page picture changes it), then
+        // the window is put back.
+        const fullH = Math.min(m.height, W4_OPEN_SHOT_MAX);
+        await p.setViewportSize({ width, height: fullH });
+        await p.waitForTimeout(2500);
+        await w4Settle(p, 5000);
+        await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, clip: { x: 0, y: 0, width, height: fullH }, animations: "disabled" }).catch(() => {});
+        await p.setViewportSize({ width, height });
+        await p.waitForTimeout(1200);
         if (view === "heatseeker" && width === 1920) await p.locator('[data-testid="quick-details-heat-profiles"]').first().screenshot({ path: `${OUT}/39-wide-heatseeker-profiles-1920.png`, animations: "disabled", timeout: 15000 }).catch(() => {});
         await p.waitForTimeout(600);
         const cards = [...new Set([...cardsBefore, ...(await errorCards(p))])];
-        Object.assign(row, { opened, errorCards: cards, overflowX: m.overflowX, chartText: m.chartText, wideRows: m.wideRows, lopsided, clipped: m.clipped, outside: m.outside, height: m.height });
-        row.problems = cards.length + (m.overflowX > 0 ? 1 : 0) + m.chartText.length + lopsided.length;
+        Object.assign(row, { opened, errorCards: cards, overflowX: m.overflowX, chartText: m.chartText, wideRows: m.wideRows, lopsided, clipped: m.clipped, outside: m.outside, height: m.height, sticky: oc.sticky, tooTall: oc.sticky.filter((x) => !x.fits).map((x) => `${x.what} ${x.height} px tall, pinned ${x.top} px from the top of a ${x.vh} px window`), shifted: oc.shifted, longOpen, widest: m.widest });
+        row.problems = cards.length + (m.overflowX > 0 ? 1 : 0) + m.chartText.length + lopsided.length + row.tooTall.length + oc.shifted.length + longOpen.length;
       } catch (e) { row.error = String((e && e.message) || e).split("\n")[0]; row.problems = 1; }
       w4Open.push(row);
       const ok = !row.error && row.problems === 0;
       if (!ok) failed = true;
-      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view}, every section open, at ${width}px: ${row.error ? `error ${row.error}` : `${row.opened} sections opened, page ${row.height} px tall, error cards ${row.errorCards.length}, sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, chart labels over ${W4_CHART_TEXT} px ${row.chartText.length}, shared rows ${row.wideRows.length} (${row.lopsided.length} with the shorter card under ${W4_ROW_RATIO * 100}% of the taller); printed: clipped ${row.clipped.length}, outside its card ${row.outside.length}`}`);
+      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view}, every section open, at ${width}px: ${row.error ? `error ${row.error}` : `${row.opened} sections opened, page ${row.height} px tall, error cards ${row.errorCards.length}, sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, chart labels over ${W4_CHART_TEXT} px ${row.chartText.length}, shared rows ${row.wideRows.length} (${row.lopsided.length} with the shorter card under ${W4_ROW_RATIO * 100}% of the taller), pinned blocks ${row.sticky.length} (${row.tooTall.length} taller than the window below their top), table rows out of line with their header ${row.shifted.length}, longest line ${row.widest} characters (${row.longOpen.length} over ${W4_LINE_MAX}); printed: clipped ${row.clipped.length}, outside its card ${row.outside.length}`}`);
       if (!row.error) {
         for (const x of row.errorCards) log.push(`  error card ${x}`);
         for (const x of row.chartText.slice(0, 8)) log.push(`  chart label ${x}`);
         for (const x of row.wideRows) log.push(`  shared row ${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})${x.ratio < W4_ROW_RATIO ? " LOPSIDED" : ""}`);
+        for (const x of row.sticky) log.push(`  pinned block ${x.what}: ${x.height} px tall, top ${x.top} px, ${x.vh} px window (${x.fits ? "fits" : "TOO TALL"})`);
+        for (const x of row.shifted.slice(0, 8)) log.push(`  table row out of line ${x}`);
+        for (const x of row.longOpen) log.push(`  long line ${x}`);
         for (const x of row.clipped.slice(0, 4)) log.push(`  clipped (printed) ${x}`);
         for (const x of row.outside.slice(0, 4)) log.push(`  outside (printed) ${x}`);
       }

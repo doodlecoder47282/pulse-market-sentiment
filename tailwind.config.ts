@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 export default {
   darkMode: ["class"],
@@ -114,5 +115,15 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
+  plugins: [
+    require("tailwindcss-animate"),
+    require("@tailwindcss/typography"),
+    // The wide tier inside a tab's own page (HMDI-5): `wide:` from 1920 px and `ultra:` from 2560 px, as 3xl and 4xl, but
+    // never on the Workspace (its <main> is data-wide="1"), where a card sits in a panel of the board's own size and a
+    // card laid out for the whole window would not fit it. No weight is added (:where), so they order as 3xl and 4xl.
+    plugin(({ addVariant }) => {
+      addVariant("wide", '@media (min-width: 1920px) { :where(main:not([data-wide="1"])) & }');
+      addVariant("ultra", '@media (min-width: 2560px) { :where(main:not([data-wide="1"])) & }');
+    }),
+  ],
 } satisfies Config;

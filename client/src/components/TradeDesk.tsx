@@ -953,6 +953,9 @@ function IntradayChart({
           </div>
         </div>
 
+        {/* The chart and its pivot table: one under the other, and from 1920 px side by side, the table at the width
+            its columns need (the chart takes the rest). */}
+        <div className="wide:grid wide:grid-cols-[minmax(0,1fr)_auto] wide:items-start wide:gap-5" data-testid={`pivot-chart-row-${symbol}`}>
         {/* Chart */}
         {chartData.length === 0 ? (
           <div className="flex h-[220px] items-center justify-center rounded-sm border border-dashed border-border text-xs text-muted-foreground">
@@ -1057,6 +1060,7 @@ function IntradayChart({
             system. This is the authoritative reference; the chart labels
             are just a convenience. */}
         {pivots && <PivotTable pivots={pivots} system={system} spot={quote?.price ?? null} symbol={symbol} />}
+        </div>
 
         {/* Legend + prior OHLC */}
         {pivots && (
@@ -1536,9 +1540,11 @@ function PivotTable({
     colCount === 3 ? "md:grid-cols-3"
     : colCount === 2 ? "md:grid-cols-2"
     : "md:grid-cols-1";
+  // From 1920 px the table sits beside its chart, as wide as its systems need.
+  const wideCls = colCount === 3 ? "wide:w-[52rem]" : colCount === 2 ? "wide:w-[36rem]" : "wide:w-[24rem]";
 
   return (
-    <div className="mt-3 rounded-md border border-border bg-card/20 p-2.5 3xl:max-w-3xl">
+    <div className={`mt-3 rounded-md border border-border bg-card/20 p-2.5 wide:mt-0 ${wideCls}`}>
       <div className="mb-2 flex items-center justify-between">
         <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           {symbol} Pivot Levels · Prior-Day Basis

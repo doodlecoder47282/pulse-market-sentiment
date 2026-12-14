@@ -64,10 +64,12 @@ export default function EventReplayCard({ symbol = "$SPX" }: { symbol?: string }
           <DataStateChip state={q.isError ? "unavailable" : !d ? "loading" : d.dataState} reason={d?.reason ?? null} asOf={d?.asOf ?? null} source="Schwab" testId="event-replay-state" />
         </div>
       </CardHeader>
-      <CardContent className="min-h-[160px] space-y-3">
+      {/* From 1920 px the table of sessions sits at the left at the width its columns need, and the four releases' summaries
+          beside it, one over the other (two by two from 2560 px); the notes run under the table. */}
+      <CardContent className="min-h-[160px] space-y-3 wide:grid wide:grid-cols-[minmax(0,72rem)_minmax(0,1fr)] wide:items-start wide:gap-x-8 wide:gap-y-3 wide:space-y-0 wide:[&>*]:min-w-0">
         {d && (
           <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="event-replay-summary">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 wide:col-start-2 wide:row-span-4 wide:row-start-1 wide:grid-cols-1 ultra:grid-cols-2" data-testid="event-replay-summary">
               {d.summary.map((s) => (
                 <div key={s.name} className="rounded border border-border/40 bg-muted/10 px-2 py-1.5">
                   <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{s.name} · {s.n} priced</div>
@@ -78,7 +80,7 @@ export default function EventReplayCard({ symbol = "$SPX" }: { symbol?: string }
               {d.summary.length === 0 && <div className="col-span-full text-[11px] text-muted-foreground">no priced release session yet in the loaded history</div>}
             </div>
 
-            <div className="hscroll-contain hscroll-hint 3xl:max-w-6xl" data-testid="event-replay-rows">
+            <div className="hscroll-contain hscroll-hint wide:col-start-1 wide:row-start-1 wide:bg-none" data-testid="event-replay-rows">
               <table className="w-full min-w-[560px] text-[11px]">
                 <thead className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                   <tr><th className="text-left">session</th><th className="text-left">release</th><th className="text-right">gap</th><th className="text-right">close</th><th className="text-right">range</th><th className="text-right">next day</th><th className="text-right">state</th></tr>
@@ -99,7 +101,7 @@ export default function EventReplayCard({ symbol = "$SPX" }: { symbol?: string }
               </table>
             </div>
 
-            <details className="text-[11px]">
+            <details className="text-[11px] wide:col-start-1">
               <summary className="flex min-h-[44px] cursor-pointer select-none list-none items-center gap-1.5 text-muted-foreground lg:min-h-0"><ChevronRight className="h-3 w-3" /> coming up ({future.length}) · coverage</summary>
               <div className="mt-1 space-y-0.5 text-muted-foreground" data-testid="event-replay-coverage">
                 {future.slice(0, 8).map((r) => <div key={`${r.date}-${r.name}`} className="font-mono">{r.date} {clock12(r.time)} ET · {r.name}{r.note ? ` · ${r.note}` : ""}</div>)}
@@ -107,12 +109,12 @@ export default function EventReplayCard({ symbol = "$SPX" }: { symbol?: string }
                 <div>calendar valid through {d.validThrough}; unknown after that.</div>
               </div>
             </details>
-            <p className="text-[11px] text-muted-foreground">{d.note}</p>
+            <p className="text-[11px] text-muted-foreground wide:col-start-1">{d.note}</p>
           </>
         )}
         {q.isError && <p className="text-[11px] text-rose-300">event replay unavailable</p>}
         {snaps.data && (
-          <p className="text-[11px] text-muted-foreground" data-testid="research-snapshots">
+          <p className="text-[11px] text-muted-foreground wide:col-start-1" data-testid="research-snapshots">
             <span className="font-mono uppercase tracking-wider">chain store</span> · {snaps.data.days} session{snaps.data.days === 1 ? "" : "s"}, {snaps.data.symbols} names, {snaps.data.contracts.toLocaleString("en-US")} contracts{snaps.data.latest ? `, latest ${snaps.data.latest}` : ""}. {snaps.data.note}{snaps.data.lastError ? ` Last error: ${snaps.data.lastError}` : ""}
           </p>
         )}

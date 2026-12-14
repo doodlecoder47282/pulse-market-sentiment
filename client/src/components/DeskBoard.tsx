@@ -95,7 +95,7 @@ export default function DeskBoard() {
         </CardTitle>
       </CardHeader>
       {/* From 1920 px the rows sit at the left and the notes beside them, so a ticker's levels stay near its name. */}
-      <CardContent className="space-y-3 3xl:grid 3xl:grid-cols-2 3xl:items-start 3xl:gap-x-6 3xl:gap-y-3 3xl:space-y-0 3xl:[&>*]:col-span-2 3xl:[&>*]:min-w-0 3xl:[&>p]:col-span-1 3xl:[&>p]:col-start-2">
+      <CardContent className="space-y-3 wide:grid wide:grid-cols-2 wide:items-start wide:gap-x-6 wide:gap-y-3 wide:space-y-0 wide:[&>*]:col-span-2 wide:[&>*]:min-w-0 wide:[&>p]:col-span-1 wide:[&>p]:col-start-2">
         {spx && <PlainRead testId="desk-board-plain" read={{ answer: boardAnswer(spx.label, spx.price, spx), detail: `${prefix}${plainLevelName(b.tech.text)} ${plainLevelName(b.vix.text)} ${plainLevelName(b.note)}` }} />}
         <div className="grid gap-2 md:grid-cols-2 3xl:max-w-[88rem]">
           <CaseBox c={b.cases.bull} tone="bull" />
@@ -108,13 +108,14 @@ export default function DeskBoard() {
               : `Option landmarks are from the last chain read${b.cases.optionsReason ? ` (${b.cases.optionsReason})` : ""} and are included.`}
           </p>
         )}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground 3xl:!col-span-1 3xl:col-start-2">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground wide:!col-span-1 wide:col-start-2">
           <span className="3xl:max-w-[66ch]" data-testid="desk-board-tech">{prefix}{plainLevelName(b.tech.text)}</span>
           <span className="3xl:max-w-[66ch]" data-testid="desk-board-vix">{prefix}{plainLevelName(b.vix.text)}</span>
         </div>
         {/* One line per ticker: price, the nearest level each way. Names, every level and the ticker's own
             caveat open on tap; a caveat shared by several tickers is said once under the list. */}
-        <ul className="divide-y divide-border/40 rounded-md border border-border/60 3xl:!col-span-1 3xl:col-start-1 3xl:row-span-4 3xl:row-start-3" data-testid="desk-board-rows">
+        {/* From 1920 px the rows start in the row under the cases: the third with the plain read above, else the second. */}
+        <ul className={`divide-y divide-border/40 rounded-md border border-border/60 wide:!col-span-1 wide:col-start-1 wide:row-span-4 ${spx ? "wide:row-start-3" : "wide:row-start-2"}`} data-testid="desk-board-rows">
           <li className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:grid" aria-hidden="true">
             <span>Ticker</span><span>Next level up</span><span>Next level down</span><span className="w-16" />
           </li>

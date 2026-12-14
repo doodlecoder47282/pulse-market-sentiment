@@ -932,7 +932,7 @@ function PerformanceCard() {
         </div>
       )}
       {snap?.priceBasisNote && (
-        <div className="mt-1.5 text-[11px] text-muted-foreground" data-testid="performance-basis">
+        <div className="mt-1.5 text-[11px] text-muted-foreground 3xl:max-w-[66ch]" data-testid="performance-basis">
           Whale rows: {snap.priceBasisNote}.{snap.midToMidNote ? ` ${snap.midToMidNote}.` : ""}
         </div>
       )}
