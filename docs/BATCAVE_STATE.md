@@ -4020,3 +4020,11 @@ section of that name).
   (Part X and the demo "no text straight on the backdrop" step would fail).
 - Still open: the click back to Heatseeker, 1.43 to 2.95 s (React mounting the tab, not the style rules).
 - Next step: review and merge outside 9:20 to 10:00 AM ET, then watch Heatseeker in Monday's session.
+
+## 2026-12-14 (12:00 AM ET onward): Models horizon boards and the share card
+
+Branch feat/models-horizon-boards: the 0DTE, Month and 3 Months boards (21 registered cards, one endpoint with a view
+parameter), one redesigned share card for all four views (16:9 default, Large image 2000 by 1300), a taller and clearer
+fractal chart with the option-priced bands, plain level names (no "target"), and the Game plan's Friday-evening guard
+shared with the week board. Detail: docs/MASTER_FIX_LIST.md, the section of that date. Next step: the owner's look at
+the share cards on the reports branch (demo/41-models-*-image-*.png, demo/36-models-week-image-*.png).

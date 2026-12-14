@@ -1,0 +1,302 @@
+// The Models horizon boards (owner, Sunday, December 13, 2026, 11:58 PM ET) and the share card for every horizon (owner,
+// Monday, December 14, 2026, 12:04 and 12:08 AM ET): the 0DTE, Month and 3 Months boards from real inputs only, odds
+// with their expiry, every face at most 40 words, no banned word anywhere the board can show, copy or draw, the share
+// chart's candles, bands that widen with the square root of trading time, level lines and labels, the gatherer's honest
+// "not read", the two formats, and the registry (shared/horizonBoard.ts, shared/shareChart.ts, server/horizonBoard.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { addDays, etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { buildGamePlan } from "../../shared/gamePlan";
+import { fixtureInputs } from "../../shared/gamePlanFixture";
+import { BANNED_WORDS_RE } from "../../shared/gamePlanRules";
+import { CARD_WORD_BUDGET } from "../../shared/aiContext";
+import { priceRegimes } from "../../shared/priceRegimes";
+import {
+  ALL_HORIZON_CARDS, BOARD_HORIZONS, CARD_TITLE, HORIZON_CARDS, HORIZON_GAPS, REGISTRY_TITLE, boardExpiries, boardTitle, buildHorizonBoard, cardId, cardOf,
+  horizonAi, horizonBannedWord, horizonBoardStrings, horizonDetails, horizonFaces, horizonImageSpec, horizonTag, type BoardHorizon, type HorizonBoardInputs,
+} from "../../shared/horizonBoard";
+import { faceStrings, faceWords, weekImageSpec, buildWeekBoard, type WeekBoardInputs } from "../../shared/weekBoard";
+import { BAND_SAMPLES, PAST_SHARE, SHARE_FORMATS, SHARE_NOTICE, buildShareChart, dayChange, quarterHourCandles, shareCardTexts, weeklyCandles } from "../../shared/shareChart";
+import { gatherHorizonInputs, type HorizonBoardDeps } from "../../server/horizonBoard";
+import { PANELS, STACK_KEYS } from "../../shared/workspacePanels";
+import { dayTable, timingWeeks, type DayBar } from "../../shared/dowTiming";
+
+const MON_1030 = etWallToEpochMs("2026-12-14", 10 * 60 + 30);
+const EMOJI = /\p{Extended_Pictographic}/u;
+const END: Record<BoardHorizon, string> = { daily: "2026-12-14", monthly: "2027-01-15", quarterly: "2027-03-19" };
+
+/** Made-up daily bars ending Friday, December 11, 2026 (sample data). */
+function bars(untilIso = "2026-12-11", n = 400): DayBar[] {
+  const out: DayBar[] = [];
+  let d = new Date(`${untilIso}T12:00:00Z`).getTime();
+  let c = 7066;
+  for (let k = 0; out.length < n; k++) {
+    const iso = new Date(d).toISOString().slice(0, 10), dow = new Date(d).getUTCDay();
+    if (dow >= 1 && dow <= 5) { const o = c - ((k * 7) % 23) + 11; out.push({ date: iso, open: o, high: Math.max(o, c) + 14 + (k % 5), low: Math.min(o, c) - 12 - (k % 4), close: c }); c = c - ((k * 13) % 17) + 8; }
+    d -= 86_400_000;
+  }
+  return out.reverse();
+}
+/** Made-up 5-minute bars of Friday, December 11 and Monday, December 14, 2026 to 10:30 AM. */
+function intraday(nowMs = MON_1030) {
+  const out: Array<{ t: number; o: number; h: number; l: number; c: number }> = [];
+  for (const iso of ["2026-12-11", "2026-12-14"]) for (let m = 570; m < 960; m += 5) {
+    const t = etWallToEpochMs(iso, m);
+    if (t >= nowMs) break;
+    const c = 7060 + Math.sin(m / 30) * 12;
+    out.push({ t, o: c - 2, h: c + 4, l: c - 5, c });
+  }
+  return out;
+}
+
+function inputs(h: BoardHorizon, nowMs = MON_1030, over: Partial<HorizonBoardInputs> = {}): HorizonBoardInputs {
+  const gi = fixtureInputs(h, nowMs);
+  const plan = buildGamePlan(gi);
+  const exps = boardExpiries(h, plan.window.startIso, plan.window.endIso);
+  const daily = bars();
+  return {
+    horizon: h, nowMs, sample: false, plan, cdf: gi.model!.cdf, oddsWhy: null, vixTerm: 1.08,
+    daily: { state: "ok", reason: null, asOfMs: nowMs, value: daily },
+    intraday: { state: "ok", reason: null, asOfMs: nowMs, value: intraday(nowMs) },
+    terms: { state: "ok", reason: null, asOfMs: nowMs, value: exps.map((e, k) => ({ expiry: e.iso, oneSigma: 58 * Math.sqrt(k + 1) * (h === "daily" ? 1 : 2) })) },
+    expiries: exps.map((e, k) => ({ ...e, heat: { state: "ok", reason: null, callWall: 7150 + k * 10, putWall: 7000 - k * 25, sign: k % 2 ? 1 : -1, readAtMs: nowMs - 180_000 }, maxPain: { value: 7075 + k * 25, reason: null } })),
+    maxPainAtMs: nowMs - 180_000,
+    stacks: { state: "ok", reason: null, asOfMs: nowMs, value: { h1: { alignment: "bull", line: 7061.4 }, m15: { alignment: "mixed", line: 7066.2 }, m5: { alignment: "bear", line: 7068 } } },
+    events: { state: "ok", reason: null, asOfMs: nowMs, value: [{ iso: "2026-12-14", events: [{ title: "Empire State 8:30am", time: "8:30am et", estimated: false }] }, { iso: "2026-12-16", events: [{ title: "FOMC Decision", time: "2:00 PM ET", estimated: false }] }, { iso: "2027-01-13", events: [{ title: "CPI Release", time: "8:30 AM ET", estimated: false }] }] },
+    eventsFrom: "the official calendars (sample)",
+    vix: { state: "ok", reason: null, asOfMs: nowMs, value: daily.slice(-40).map((b, k) => ({ date: b.date, close: 18 + (k % 7) * 0.8 })) },
+    vix1d: { value: 14.2, asOfMs: nowMs - 60_000, reason: null },
+    opening: h === "daily" ? { state: "rereading", inCharge: true, readAtMs: nowMs - 300_000, lockedAtMs: null, reason: null } : null,
+    path: h === "daily" ? { state: "ok", reason: null, asOfMs: nowMs, basis: "dealer overlay (heuristic, untested): pin pull", value: Array.from({ length: 27 }, (_, k) => ({ atMs: nowMs + k * 15 * 60_000 * (330 / 390), median: 7066 + k, up1: 7066 + k + 3 * Math.sqrt(k + 1), dn1: 7066 + k - 3 * Math.sqrt(k + 1) })).map((x, k) => ({ ...x, atMs: etWallToEpochMs("2026-12-14", 630 + k * 12) })) } : { state: "not_read", reason: "not asked on this view", asOfMs: null, value: [], basis: null },
+    years: h === "quarterly" ? { state: "ok", reason: null, asOfMs: nowMs, value: priceRegimes(Array.from({ length: 5200 }, (_, k) => ({ date: addDays("2006-01-02", Math.floor(k * 7 / 5)), close: 1200 * Math.exp(k / 2600) * (1 + 0.1 * Math.sin(k / 400)) }))) } : { state: "not_read", reason: "not asked on this view", asOfMs: null, value: null },
+    nested: [{ seg: "day", endIso: "2026-12-14", lo: 7008, hi: 7124 }, { seg: "week", endIso: "2026-12-18", lo: 6939, hi: 7193 }, { seg: "month", endIso: "2027-01-15", lo: 6851, hi: 7281 }],
+    ...over,
+  };
+}
+
+test("titles and horizon tags carry real dates with the year", () => {
+  assert.equal(horizonTag("week", "2026-12-18", "2026-12-14"), "Week to Fri Dec 18, 2026");
+  assert.equal(horizonTag("month", "2027-01-15", "2026-12-14"), "Month to Fri Jan 15, 2027");
+  assert.equal(horizonTag("quarter", "2027-03-19", "2026-12-14"), "3 months to Fri Mar 19, 2027");
+  assert.equal(horizonTag("day", "2026-12-14", "2026-12-14"), "Today");
+  assert.equal(horizonTag("day", "2026-12-14", "2026-12-13"), "Next session Mon Dec 14, 2026");
+  assert.equal(boardTitle("daily", "2026-12-14"), "SPX 0DTE, Monday, December 14, 2026");
+  assert.equal(boardTitle("monthly", "2027-01-15"), "SPX month to Friday, January 15, 2027");
+  assert.equal(boardTitle("quarterly", "2027-03-19"), "SPX 3 months to Friday, March 19, 2027");
+});
+
+test("the expiries each view lists: today's, each week's last to the month's end, each monthly to the 3-month end", () => {
+  assert.deepEqual(boardExpiries("daily", "2026-12-14", "2026-12-14"), [{ iso: "2026-12-14", tag: "daily" }]);
+  // Christmas and New Year's Day are Fridays in 2026: those weeks end on Thursday.
+  assert.deepEqual(boardExpiries("monthly", "2026-12-14", "2027-01-15").map((e) => `${e.iso}:${e.tag}`), ["2026-12-18:quarterly", "2026-12-24:weekly", "2026-12-31:weekly", "2027-01-08:weekly", "2027-01-15:monthly"]);
+  assert.deepEqual(boardExpiries("quarterly", "2026-12-14", "2027-03-19").map((e) => `${e.iso}:${e.tag}`), ["2026-12-18:quarterly", "2027-01-15:monthly", "2027-02-19:monthly", "2027-03-19:quarterly"]);
+});
+
+for (const h of BOARD_HORIZONS) {
+  test(`${h}: only real numbers, odds with their expiry, every face at most 40 words, no banned word anywhere`, () => {
+    const b = buildHorizonBoard(inputs(h));
+    assert.equal(b.endIso, END[h]);
+    const f = horizonFaces(b);
+    const faces = [f.trend, f.levels, f.range, f.expiries, f.events, f.strip, ...f.periods.cards];
+    for (const x of faces) {
+      assert.ok(faceWords(x) <= CARD_WORD_BUDGET, `${x.id}: ${faceWords(x)} words: ${faceStrings(x).join(" | ")}`);
+      // Every odds figure sits on a face that names its backing; option-priced odds carry the expiry's full date.
+      if (x.rows.some((r) => r.some((c) => c.odds))) {
+        assert.equal(x.odds?.basis, "option-priced", x.id);
+        assert.match(x.sub ?? "", /option-priced, [A-Z][a-z]{2} \d{1,2}, \d{4}$/, x.id);
+      }
+    }
+    assert.ok(b.levels.rows.length >= 3 && b.levels.rows.every((r) => r.odds != null), "levels with odds off the grid");
+    assert.equal(b.range.bands.length, 3);
+    assert.ok(b.chart && b.chart.candles.length > 5 && b.chart.bands.length === 3, "the chart has candles and three bands");
+    assert.equal(horizonBannedWord(b), null);
+    for (const s of horizonBoardStrings(b)) assert.ok(!EMOJI.test(s), s);
+    // Details and Copy for AI for every card of the view.
+    const d = horizonDetails(b), ai = horizonAi(b);
+    for (const id of HORIZON_CARDS[h]) { assert.ok(d[id]?.length >= 2, id); assert.ok(ai[id]?.title, id); }
+    // Each gap is said in the Details.
+    for (const g of HORIZON_GAPS[h]) assert.ok(Object.values(d).flat().some((x) => x.startsWith(`Not built: ${g.part.charAt(0).toLowerCase()}`)), g.part);
+  });
+}
+
+test("0DTE: price against the plan's levels, today's own priced move, VIX1D, the path to the close labelled as a heuristic", () => {
+  const b = buildHorizonBoard(inputs("daily"));
+  const f = horizonFaces(b);
+  assert.ok(f.range.rows.some((r) => r[0].t === "By the close"));
+  assert.equal(b.range.byClose?.sigma, 58);
+  assert.ok(f.strip.rows.some((r) => r[0].t === "VIX1D" && r[1].t === "14.20"));
+  assert.ok(f.trend.rows.map((r) => r[0].t).join(",") === "60 min,15 min,5 min,Day");
+  assert.ok(f.periods.cards.length >= 3 && f.periods.cards.length <= 7);
+  assert.match(f.periods.sub, /^Heuristic dealer overlay, untested; not a forecast$/);
+  assert.ok(f.levels.notes.some((n) => /^Levels from the opening re-read/.test(n)));
+  // Not read, with the reason, when the path is not built.
+  const nb = buildHorizonBoard(inputs("daily", MON_1030, { path: { state: "not_read", reason: "Heatseeker's 0DTE map was not built (the option chain was not read)", asOfMs: null, value: [], basis: null }, vix1d: { value: null, asOfMs: null, reason: "Schwab returned no $VIX1D quote" } }));
+  const g = horizonFaces(nb);
+  assert.match(g.periods.notRead ?? "", /^Not read: Heatseeker's 0DTE map was not built$/);
+  assert.ok(g.strip.rows.some((r) => r[0].t === "VIX1D" && r[1].t === "not read"));
+});
+
+test("Month and 3 Months: month pivots with odds, monthly expiries marked, weeks and months as steps from their own expiries", () => {
+  const m = buildHorizonBoard(inputs("monthly"));
+  assert.ok(m.levels.rows.some((r) => r.name === "Month R1") && m.levels.rows.some((r) => r.name === "Month S1"));
+  assert.equal(m.periods.cards.length, 5);
+  assert.equal(m.periods.cards[0].label, "Week to Fri Dec 18, 2026");
+  assert.ok(m.periods.cards.every((c) => c.priced));
+  assert.ok(horizonFaces(m).expiries.rows.some((r) => / M$/.test(r[0].t)));
+  const q = buildHorizonBoard(inputs("quarterly"));
+  assert.equal(q.periods.cards.length, 4);
+  assert.equal(q.periods.cards[3].label, "To Fri Mar 19, 2027");
+  const qs = horizonFaces(q).strip;
+  assert.equal(qs.title, "Years context");
+  assert.ok(qs.rows.length >= 1 && !qs.notRead, faceStrings(qs).join(" | "));
+});
+
+test("the share chart: real candles, the 50/75/90 bands opened from the price by the square root of trading time, boxes, routes, levels", () => {
+  const b = buildHorizonBoard(inputs("monthly"));
+  const c = b.chart!;
+  assert.equal(c.pastShare, PAST_SHARE);
+  assert.deepEqual(c.bands.map((x) => x.coverage), [0.9, 0.75, 0.5]);
+  for (const band of c.bands) {
+    assert.equal(band.pts.length, BAND_SAMPLES + 1);
+    assert.equal(band.pts[0].lo, c.spot); assert.equal(band.pts[0].hi, c.spot);
+    const mid = band.pts[BAND_SAMPLES / 4];
+    // A quarter of the way in trading time, the band is half as wide as at its end (the square root).
+    assert.ok(Math.abs((mid.hi - c.spot) - 0.5 * (band.hi - c.spot)) < 1e-9);
+    assert.equal(band.pts[BAND_SAMPLES].x, 1);
+  }
+  assert.ok(c.boxes.length === 5 && c.boxes.every((x) => x.x > c.nowX && x.x <= 1));
+  assert.ok(c.routes.length >= 2 && c.routes.every((r) => r.pts[0].price === c.spot && /^(Upper|Base|Lower) path [\d,]+$/.test(r.label)));
+  assert.ok(c.nested.some((n) => n.label === "Week to Fri Dec 18, 2026"));
+  assert.ok(c.levels.some((l) => l.name === "Ceiling" && l.style === "solid") && c.levels.some((l) => /^Call wall/.test(l.name) && l.tone === "call"));
+  assert.ok(c.legend.includes("Paths through model levels, not forecasts."));
+  // 15-minute candles inside the session only; weeks rolled from days.
+  assert.ok(quarterHourCandles(intraday()).every((k) => k.iso === "2026-12-11" || k.iso === "2026-12-14"));
+  assert.equal(weeklyCandles(bars(), 26).length, 26);
+  // No bands without option-priced odds, and it says so.
+  const nb = buildHorizonBoard(inputs("monthly", MON_1030, { cdf: null, oddsWhy: "the view's odds are not option-priced right now" }));
+  assert.equal(nb.chart!.bands.length, 0);
+  assert.ok(nb.chart!.notes.some((n) => /^Option-priced bands not drawn/.test(n)));
+  assert.ok(buildShareChart({ nowMs: MON_1030, spot: 7066, candles: [], candleKind: "daily", projStartMs: MON_1030, endIso: "2026-12-18", bands: [], bandsExpiry: null, bandsWhy: null, boxes: [], nested: [], routes: [], levels: [], current: "Week to Fri Dec 18, 2026" }).candles.length === 0);
+});
+
+test("the share card: 16:9 by default and the full picture, a headline row, at most four rail blocks, the strip, the ladders, the notice", () => {
+  assert.deepEqual(SHARE_FORMATS.card.out, [2400, 1350]);
+  assert.deepEqual(SHARE_FORMATS.full.out, [4000, 2600]);
+  for (const f of ["card", "full"] as const) assert.equal(Math.round(SHARE_FORMATS[f].width * SHARE_FORMATS[f].scale), SHARE_FORMATS[f].out[0]);
+  for (const h of BOARD_HORIZONS) {
+    const s = horizonImageSpec(buildHorizonBoard(inputs(h)));
+    assert.equal(s.format, "card");
+    // The 16:9 card: levels, priced range and walls, every row whole; the full picture adds the trend.
+    assert.deepEqual(s.rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Walls"]);
+    assert.deepEqual(horizonImageSpec(buildHorizonBoard(inputs(h)), "full").rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Trend", "Walls"]);
+    // One structure for every step card: above, the chop zone, below, then the event on its own line.
+    assert.ok(s.strip.cards.length >= 1 && s.strip.cards.length <= 5);
+    for (const c of s.strip.cards) {
+      assert.equal(c.lines.length, 4, c.lines.map((l) => l.t).join(" | "));
+      assert.match(c.lines[0].t, /^Above/); assert.match(c.lines[1].t, /^(Chop|Range not read)/); assert.match(c.lines[2].t, /^Below/);
+    }
+    assert.equal(s.ticker, "SPX"); assert.equal(s.price, "7,066");
+    assert.equal(s.notice, SHARE_NOTICE);
+    assert.equal(s.ladders.length, 2);
+    assert.ok(s.ladders.every((l) => /^(Above|Below) [\d,]+( · [\d,]+){0,3}$/.test(l)), s.ladders.join(" / "));
+    assert.match(s.rail[0].sub ?? "", /^close odds, [A-Z][a-z]{2} \d{1,2}, \d{4} expiry$/);
+    const t = shareCardTexts(s);
+    assert.ok(!t.some((x) => BANNED_WORDS_RE.test(x)), t.find((x) => BANNED_WORDS_RE.test(x)));
+    assert.ok(/\d{4}/.test(s.horizon), s.horizon);
+    assert.match(s.asOf, /^As of \d{1,2}:\d{2} (AM|PM) ET, [A-Z][a-z]+, [A-Z][a-z]+ \d{1,2}, \d{4}$/);
+    assert.equal(horizonImageSpec(buildHorizonBoard(inputs(h)), "full").file.endsWith("-full"), true);
+  }
+  assert.equal(horizonImageSpec(buildHorizonBoard({ ...inputs("monthly"), sample: true })).sample, true);
+  // The day's change: during the session the price against the last close; on a closed day the last two closes, dated.
+  const cl = [{ date: "2026-12-10", close: 7000 }, { date: "2026-12-11", close: 7066 }];
+  assert.equal(dayChange(7080, cl, MON_1030)?.text, "+14.00 (+0.20%) today");
+  assert.equal(dayChange(7066, cl, etWallToEpochMs("2026-12-13", 60))?.text, "+66.00 (+0.94%) on Fri Dec 11, 2026");
+});
+
+test("the Week image is the same share card: the week's candles, bands and day boxes, the levels with the year on wall names", () => {
+  const nowMs = MON_1030;
+  const gi = fixtureInputs("weekly", nowMs);
+  const daily = bars();
+  const WEEK = [0, 1, 2, 3, 4].map((d) => addDays("2026-12-14", d));
+  const wi: WeekBoardInputs = {
+    nowMs, sample: false, plan: buildGamePlan(gi), cdf: gi.model!.cdf, oddsWhy: null, vixTerm: 1.08,
+    daily: { state: "ok", reason: null, asOfMs: nowMs, value: daily },
+    terms: { state: "ok", reason: null, asOfMs: nowMs, value: WEEK.map((expiry, k) => ({ expiry, oneSigma: 58 * Math.sqrt(k + 1) })) },
+    vix: { state: "ok", reason: null, asOfMs: nowMs, value: daily.slice(-40).map((b, k) => ({ date: b.date, close: 18 + k * 0.1 })) },
+    stacks: { state: "ok", reason: null, asOfMs: nowMs, value: { h1: { alignment: "bull", line: 7061 }, m15: { alignment: "mixed", line: 7066 } } },
+    expiries: WEEK.map((iso, k) => ({ iso, heat: { state: "ok", reason: null, callWall: 7150 + k * 10, putWall: 7000 - k * 25, sign: -1, readAtMs: nowMs }, maxPain: { value: 7075, reason: null } })),
+    maxPainAtMs: nowMs, timing: { table: dayTable(timingWeeks(daily, null)), reason: null, passFace: null, detail: "" },
+    events: { state: "ok", reason: null, asOfMs: nowMs, value: [] },
+  };
+  const s = weekImageSpec(buildWeekBoard(wi));
+  assert.equal(s.horizon, "Week of Dec 14–18, 2026");
+  assert.ok(s.chart && s.chart.candles.length === 10 && s.chart.bands.length === 3 && s.chart.boxes.length === 5);
+  assert.ok(s.chart.levels.some((l) => l.name === "Call wall Dec 18, 2026" && l.tone === "call" && l.style === "dashed"));
+  assert.equal(s.strip.cards.length, 5);
+  assert.equal(s.rail.length, 3);
+  assert.equal(weekImageSpec(buildWeekBoard(wi), "full").rail.length, 4);
+  assert.deepEqual(s.strip.cards[0].lines.map((l) => l.t.split(" ")[0]), ["Above", "Chop", "Below", "No"]);
+});
+
+test("the gatherer: one chain read for every expiry, each part fails on its own with a plain reason, nothing filled in", async () => {
+  const asked: number[] = [];
+  const deps = (over: Partial<HorizonBoardDeps> = {}): HorizonBoardDeps => ({
+    sample: false,
+    plan: async (v) => buildGamePlan(fixtureInputs(v, MON_1030)),
+    models: async () => ({ data: { horizons: { monthly: { targetIso: "2027-01-15", vol: { termRatio: 1.1 }, audit: { scenarioProbSource: "risk-neutral-implied", impliedCdfGrid: { expiry: "2027-01-15", points: fixtureInputs("monthly", MON_1030).model!.cdf!.points } } } } }, reason: null }),
+    fractal: async () => ({ daily: { state: "ok", asOfMs: 1, value: bars() }, terms: { state: "ok", asOfMs: 1, value: [{ expiry: "2026-12-18", oneSigma: 100 }] } }),
+    heats: async (ex) => { asked.push(ex.length); return ex.map((iso) => ({ iso, data: { expiry: iso, chainAsOfMs: 5, totals: { callWall: 7200, putWall: 7000, gexSignAtSpot: 1 } }, reason: null })); },
+    audit: async () => ({ data: { chainAsOfMs: 9, audit: { expiries: [{ expiry: "2027-01-15", maxPain: 7080, oi: 10 }] } }, reason: null }),
+    stacks: async () => ({ asOf: 1, tfs: { "1h": { alignment: "bull", ema13: 7060 }, "15m": { alignment: "bear", ema13: 7070 }, "5m": { alignment: "mixed", ema13: 7065 } } }),
+    econ: async () => ({ data: { asOf: 1, days: [{ iso: "2026-12-16", events: [{ kind: "EARN", title: "MU AC", timeLabel: "4:05 PM ET" }, { kind: "ECON", title: "Retail Sales 8:30am", timeLabel: "8:30 AM ET" }] }] }, reason: null }),
+    vol: async () => [{ date: "2026-12-16", type: "fomc", label: "FOMC Decision" }, { date: "2027-01-13", type: "cpi", label: "CPI Release" }, { date: "2026-12-16", type: "vix_exp", label: "VIX Dec Exp" }],
+    vix: async () => ({ bars: bars().slice(-40).map((b) => ({ date: b.date, close: 20 })), reason: null, asOfMs: 1 }),
+    vix1d: async () => { throw new Error("socket hang up at 10.0.0.1"); },
+    intraday: async () => ({ bars: [], reason: "Schwab returned no 15-minute $SPX bars", asOfMs: null }),
+    opening: async () => null,
+    path: async () => ({ data: null, reason: "Heatseeker's 0DTE map was not built (the option chain was not read)" }),
+    history: async () => null,
+    ...over,
+  });
+  const i = await gatherHorizonInputs("monthly", MON_1030, deps());
+  assert.deepEqual(asked, [5], "one chain read for the five expiries");
+  assert.equal(i.expiries.length, 5);
+  assert.ok(i.cdf);
+  // Month: the earnings from the calendar read and the tier-one dates from the vol calendar, with Eastern times.
+  const ev = i.events.value.flatMap((d) => d.events.map((e) => `${d.iso} ${e.time} ${e.title}`));
+  assert.ok(ev.includes("2026-12-16 2:00 PM ET FOMC Decision") && ev.includes("2026-12-16 4:05 PM ET MU AC") && ev.includes("2027-01-13 8:30 AM ET CPI Release"), ev.join(" | "));
+  assert.ok(!ev.some((x) => /Retail Sales/.test(x)), "the month lists tier-one releases, not every weekly release");
+  const b = buildHorizonBoard(i);
+  assert.equal(horizonBannedWord(b), null);
+  // A thrown error's text never reaches a card.
+  const d = await gatherHorizonInputs("daily", MON_1030, deps());
+  assert.equal(d.vix1d.reason, "Schwab's $VIX1D quote was not read");
+  assert.equal(d.path.state, "not_read");
+  const db = buildHorizonBoard(d);
+  assert.ok(!horizonBoardStrings(db).some((s) => /10\.0\.0\.1|socket/.test(s)));
+});
+
+test("registry: every horizon card is a registered Models card with a short title; they draw on their own view only", () => {
+  assert.equal(ALL_HORIZON_CARDS.length, 21);
+  for (const id of ALL_HORIZON_CARDS) {
+    assert.ok(STACK_KEYS.includes(id), id);
+    const p = PANELS.find((x) => x.key === id)!;
+    assert.ok(p && p.home === "Models" && p.title.length <= 24, `${id}: ${p?.title}`);
+    const o = cardOf(id)!;
+    assert.equal(cardId(o.horizon, o.kind), id);
+    assert.equal(p.title, REGISTRY_TITLE[o.horizon][o.kind]);
+    assert.ok(CARD_TITLE[o.horizon][o.kind]);
+  }
+  const reg = readFileSync(new URL("../../client/src/workspace/registry.tsx", import.meta.url), "utf8");
+  for (const id of ALL_HORIZON_CARDS) assert.ok(reg.includes(`"${id}"`), id);
+  const cards = readFileSync(new URL("../../client/src/components/models/HorizonBoardCards.tsx", import.meta.url), "utf8");
+  assert.ok(/horizon === want && symbol === "\^GSPC" && !years/.test(cards), "a card draws on its own view of SPX only");
+  // Copy image follows the view on screen (owner, 2026-12-14, 1:43 AM ET), never another view's picture: the week board
+  // on Week, the view's own board otherwise; no button on the years zoom; SPX only, said, on SPY.
+  const btn = readFileSync(new URL("../../client/src/components/models/WeekImageButton.tsx", import.meta.url), "utf8");
+  assert.ok(btn.includes('horizon === "weekly"\n    ? fetchWeekBoard(qc).then((b) => weekImageSpec(b, format))\n    : fetchHorizonBoard(qc, horizon as BoardHorizon).then((b) => horizonImageSpec(b, format))'));
+  assert.ok(btn.includes("if (years) return null;"));
+  assert.ok(btn.includes('const spxOnly = symbol !== "^GSPC";') && btn.includes('"Copy image: SPX only"') && btn.includes("`Copy ${word} image`"));
+  for (const f of ["client/src/components/models/HorizonBoardCards.tsx", "client/src/components/models/WeekImageButton.tsx", "client/src/lib/shareCardImage.ts"]) assert.ok(!/:has\(|has-\[/.test(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")), f);
+});

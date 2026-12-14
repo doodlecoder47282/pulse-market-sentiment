@@ -1460,6 +1460,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(500).json({ message: e?.message ?? "Failed to build the week board" });
     }
   });
+  // The horizon boards (server/horizonBoard.ts, shared/horizonBoard.ts): the cards beside and under the model on the 0DTE,
+  // Month and 3 Months views and each share image's content, assembled from what the desk already computes.
+  app.get("/api/models/horizon-board", async (req, res) => {
+    try {
+      const view = String(req.query.view ?? "");
+      if (!["daily", "monthly", "quarterly"].includes(view)) return res.status(400).json({ message: "view must be daily, monthly or quarterly (the Week view has /api/models/week-board)" });
+      const { getHorizonBoard } = await import("./horizonBoard");
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await getHorizonBoard(view as "daily" | "monthly" | "quarterly"));
+    } catch (e: any) {
+      if (sendIfUnavailable(res, e)) return;
+      res.status(500).json({ message: "Failed to build the board" });
+    }
+  });
   // The plan scorecard (server/gamePlan.ts, shared/planScorecard.ts): ours beside every pasted plan, graded by the
   // same rules once each window has closed. ?demoState=sample (demo edition only): the sample scorecard.
   app.get("/api/models/plan-scorecard", async (req, res) => {

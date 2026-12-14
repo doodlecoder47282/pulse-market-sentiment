@@ -1,0 +1,314 @@
+// shared/shareChart.ts
+//
+// The chart at the centre of every Models share image (owner, Monday, December 14, 2026, 12:04 AM ET: "image should
+// display these levels on a real chart with real line bands outward to projected areas to look more realistic"), for
+// the 0DTE, Week, Month and 3 Months pictures alike. Pure: it lays out, in fractions of the plot, what the canvas draws
+// (client/src/lib/shareChartCanvas.ts). Nothing here is invented:
+//   - candles: Schwab's own bars (15-minute for 0DTE with the last session before it, daily for Week and Month,
+//     weekly for 3 Months), left of "now", each at its own slot
+//   - bands: right of "now", the central 50%, 75% and 90% of the option-priced distribution of the view's close (the
+//     same CDF grid the view's odds come from), opened from the price now with the square root of trading time, as
+//     shared/modelFractal.ts envelopeAt opens the priced ranges; no drift, no path of its own
+//   - step boxes: each step's own priced range (one standard deviation of that expiry's close, its middle half
+//     inside), at that expiry's close
+//   - nested ends: each shorter horizon's priced range at its own date ("Week to Fri Dec 18, 2026")
+//   - routes: the up, base and down routes through the model's real levels (shared/modelFractal.ts pivotRoutes), from
+//     the price to the priced move's edges, labelled as routes, not a forecast
+//   - levels: horizontal lines from the first candle to the plot's right edge, named with their price in the gutter
+// Every word drawn comes from here (shareChartTexts), so one test reads them all for the house's words.
+
+import { addDays, etClock, etDate, isTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
+import { sessionsBetween, type Route } from "./modelFractal";
+import { niceScale } from "./modelChartLayout";
+import { fullDate } from "./fullDate";
+
+const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const md = (iso: string) => `${MON[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}`;
+const dow = (iso: string) => DOW[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+/** An index level the way the desk writes it. */
+const px = (x: number) => Math.round(x).toLocaleString("en-US");
+
+/** Share of the plot's width the real candles take; the rest is the projection. */
+export const PAST_SHARE = 0.56;
+/** Points sampled along each band's edge, in trading time. */
+export const BAND_SAMPLES = 32;
+
+export type LevelTone = "call" | "put" | "hold" | "pivot" | "pain" | "plain";
+/** solid: a level the model or the plan names (ceiling, floor, hold line); dashed: a dealer wall or max pain of one expiry; dotted: a pivot. */
+export type LevelStyle = "solid" | "dashed" | "dotted";
+export interface ShareLevel { name: string; price: number; tone: LevelTone; style: LevelStyle }
+export type CandleKind = "15-minute" | "daily" | "weekly";
+
+export interface ShareChartIn {
+  nowMs: number;
+  spot: number;
+  /** Real bars, oldest first: ms is the bar's start (intraday) or its date's noon (daily, weekly). */
+  candles: Array<{ ms: number; iso: string; o: number; h: number; l: number; c: number }>;
+  candleKind: CandleKind;
+  /** Where the projection starts (now; before the session opens, its open) and the date it runs to (its close). */
+  projStartMs: number;
+  endIso: string;
+  /** The option-priced central bands of the close on `bandsExpiry`; empty when the view's odds are not option-priced. */
+  bands: Array<{ coverage: number; lo: number; hi: number }>;
+  bandsExpiry: string | null;
+  bandsWhy: string | null;
+  /** Each step's own priced range at that expiry's close. */
+  boxes: Array<{ iso: string; lo: number; hi: number; midLo: number; midHi: number }>;
+  /** Each shorter horizon's priced range at its own date. */
+  nested: Array<{ label: string; iso: string; lo: number; hi: number }>;
+  routes: Route[];
+  levels: ShareLevel[];
+  /** "Week to Fri Dec 18, 2026": the horizon drawn. */
+  current: string;
+}
+
+export interface ShareChart {
+  title: string;
+  candleKind: CandleKind;
+  pastShare: number;
+  /** x is the centre of the candle's slot, as a share of the plot's width. */
+  candles: Array<{ x: number; o: number; h: number; l: number; c: number }>;
+  slot: number;
+  nowX: number;
+  times: Array<{ x: number; text: string; future: boolean }>;
+  bands: Array<{ coverage: number; lo: number; hi: number; pts: Array<{ x: number; lo: number; hi: number }> }>;
+  boxes: Array<{ x: number; lo: number; hi: number; midLo: number; midHi: number }>;
+  /** Without option-priced bands: the steps' own priced moves joined from the price (one standard deviation each). */
+  stepBand: Array<{ x: number; lo: number; hi: number }> | null;
+  nested: Array<{ x: number; label: string; lo: number; hi: number }>;
+  routes: Array<{ kind: Route["kind"]; pts: Array<{ x: number; price: number }>; end: number; label: string }>;
+  levels: ShareLevel[];
+  /** Levels named for the view that sit outside the drawn price range (listed under the chart, not drawn). */
+  offScale: ShareLevel[];
+  spot: number;
+  yMin: number; yMax: number;
+  ticks: number[];
+  legend: string[];
+  notes: string[];
+}
+
+/** A route's name as the picture says it. */
+export const ROUTE_NAME: Record<Route["kind"], string> = { bull: "Upper path", base: "Base path", bear: "Lower path" };
+export const ROUTE_NOTE = "Paths through model levels, not forecasts.";
+
+/** The plain label of a level at the right edge: "Call wall 7,150". */
+export const levelLabel = (l: Pick<ShareLevel, "name" | "price">) => `${l.name} ${px(l.price)}`;
+/** A band's edge labels at the end: "90% 7,250" and "90% 6,880". */
+export const bandLabels = (b: { coverage: number; lo: number; hi: number }) => [`${Math.round(b.coverage * 100)}% ${px(b.hi)}`, `${Math.round(b.coverage * 100)}% ${px(b.lo)}`];
+export const routeLabel = (r: { kind: Route["kind"]; end: number }) => `${ROUTE_NAME[r.kind]} ${px(r.end)}`;
+
+/** A candle's tick on the time axis, Eastern: "Dec 11" for a day or week; "10:30 AM" for an intraday bar, "Dec 14" where a new day starts. */
+function candleTick(kind: CandleKind, c: { ms: number; iso: string }, prevIso: string | null): string {
+  if (kind !== "15-minute") return md(c.iso);
+  if (prevIso !== c.iso) return md(c.iso);
+  const k = etClock(c.ms);
+  const h = k.hh % 12 || 12;
+  return `${h}:${String(k.mm).padStart(2, "0")} ${k.hh < 12 ? "AM" : "PM"}`;
+}
+
+const closeOf = (iso: string) => sessionCloseMs(iso) ?? Date.parse(`${iso}T21:00:00Z`);
+
+/** The chart from its inputs. Pure. */
+export function buildShareChart(i: ShareChartIn): ShareChart {
+  const notes: string[] = [];
+  const candles = i.candles.filter((c) => [c.o, c.h, c.l, c.c].every(fin) && c.h >= c.l);
+  const pastShare = candles.length ? PAST_SHARE : 0.08;
+  const slot = candles.length ? pastShare / candles.length : 0;
+  const nowX = pastShare;
+  // The chart ends on the view's own last session. Bands priced for a close after it belong to another view, so they
+  // are not drawn here, and the note says why (the gatherers already set such a grid aside; this is the last guard).
+  const endIso = i.endIso;
+  const lateBands = !!(i.bands.length && i.bandsExpiry && i.bandsExpiry > i.endIso);
+  const endMs = closeOf(endIso);
+  const start = Math.min(i.projStartMs, endMs - 60_000);
+  const T = Math.max(1e-6, sessionsBetween(start, endMs));
+  // x of an instant right of now: linear in trading time (sessions; a half day counts as one).
+  const xAt = (ms: number) => nowX + (1 - nowX) * Math.max(0, Math.min(1, sessionsBetween(start, ms) / T));
+
+  const cs = candles.map((c, k) => ({ x: slot * (k + 0.5), o: c.o, h: c.h, l: c.l, c: c.c }));
+  const times: ShareChart["times"] = [];
+  candles.forEach((c, k) => times.push({ x: slot * (k + 0.5), text: candleTick(i.candleKind, c, k ? candles[k - 1].iso : null), future: false }));
+
+  // Bands: each edge at the end, opened from the price with the square root of trading time.
+  const bands = (lateBands ? [] : i.bands).filter((b) => fin(b.lo) && fin(b.hi) && b.hi > b.lo).slice().sort((a, b) => b.coverage - a.coverage).map((b) => ({
+    coverage: b.coverage, lo: b.lo, hi: b.hi,
+    pts: Array.from({ length: BAND_SAMPLES + 1 }, (_, k) => {
+      const f = k / BAND_SAMPLES, s = Math.sqrt(f);
+      return { x: nowX + (1 - nowX) * f, lo: i.spot - (i.spot - b.lo) * s, hi: i.spot + (b.hi - i.spot) * s };
+    }),
+  }));
+  if (!bands.length) notes.push(`Option-priced bands not drawn: ${lateBands ? `they price the close on ${fullDate(i.bandsExpiry!)}, after this view's last session` : i.bandsWhy ?? "the view's odds are not option-priced right now"}.`);
+
+  const inWindow = (iso: string) => closeOf(iso) > start && closeOf(iso) <= endMs + 1;
+  const boxes = i.boxes.filter((b) => inWindow(b.iso) && [b.lo, b.hi, b.midLo, b.midHi].every(fin)).map((b) => ({ x: xAt(closeOf(b.iso)), lo: b.lo, hi: b.hi, midLo: b.midLo, midHi: b.midHi }));
+  // A nested end right at now (a session that closes within the first few percent of the window) is left out: it
+  // would sit on the now line.
+  const nested = i.nested.filter((n) => inWindow(n.iso) && fin(n.lo) && fin(n.hi)).map((n) => ({ x: xAt(closeOf(n.iso)), label: n.label, lo: n.lo, hi: n.hi })).filter((n) => n.x - nowX > 0.04 * (1 - nowX));
+  // Without option-priced bands, the steps' own priced moves (each expiry's straddle, one standard deviation) joined
+  // from the price make the projected area: option-priced too, per expiry, and said so in the legend.
+  const stepBand = !bands.length && boxes.length ? [{ x: nowX, lo: i.spot, hi: i.spot }, ...boxes.slice().sort((a, b) => a.x - b.x).map((b) => ({ x: b.x, lo: b.lo, hi: b.hi }))] : null;
+  // Routes: stops spread evenly from now to the end; the spacing says nothing about when.
+  const routes = i.routes.filter((r) => r.stops.length >= 2 && fin(r.end)).map((r) => ({
+    kind: r.kind, end: r.end, label: routeLabel(r),
+    pts: r.stops.map((s, k) => ({ x: nowX + ((1 - nowX) * k) / (r.stops.length - 1), price: s.price })),
+  }));
+
+  // Future ticks: each step box's date, the nested ends and the end, as many as the drawer fits.
+  const futureIsos = [...new Set([...i.boxes.map((b) => b.iso), ...i.nested.map((n) => n.iso), endIso])].filter(inWindow).sort();
+  for (const iso of futureIsos) times.push({ x: xAt(closeOf(iso)), text: `${dow(iso)} ${md(iso)}`, future: true });
+
+  // The price range: the candles, the widest band, the boxes, the routes and the price; levels inside it are drawn.
+  const core = [i.spot, ...cs.flatMap((c) => [c.h, c.l]), ...bands.flatMap((b) => [b.lo, b.hi]), ...boxes.flatMap((b) => [b.lo, b.hi]),
+    ...nested.flatMap((n) => [n.lo, n.hi]), ...routes.map((r) => r.end)].filter(fin);
+  // The view's own plan levels (solid) are kept in range too: they are what the picture is about.
+  const own = i.levels.filter((l) => l.style === "solid").map((l) => l.price);
+  const lo0 = Math.min(...core, ...own), hi0 = Math.max(...core, ...own);
+  const pad = Math.max(1, (hi0 - lo0) * 0.05);
+  const sc = niceScale(lo0 - pad, hi0 + pad, 7);
+  const levels = i.levels.filter((l) => fin(l.price) && l.price >= sc.min && l.price <= sc.max);
+  const offScale = i.levels.filter((l) => fin(l.price) && !(l.price >= sc.min && l.price <= sc.max));
+  if (offScale.length) notes.push(`Outside the price range drawn: ${offScale.map(levelLabel).join(", ")}.`);
+
+  const kindWord = i.candleKind === "15-minute" ? "15-minute candles" : i.candleKind === "daily" ? "Daily candles" : "Weekly candles";
+  const legend = [
+    `${kindWord.charAt(0).toUpperCase()}${kindWord.slice(1)} (Schwab)`,
+    ...(bands.length ? [`Option-priced ${bands.slice().reverse().map((b) => `${Math.round(b.coverage * 100)}`).join("/")}% of the close${i.bandsExpiry ? `, ${fullDate(i.bandsExpiry)}` : ""}`] : []),
+    ...(boxes.length ? ["Each step's priced range"] : []),
+    ...(stepBand ? ["Band: each expiry's priced move, one standard deviation"] : []),
+    ...(routes.length ? [ROUTE_NOTE] : []),
+    "Price now",
+  ];
+  return { title: i.current, candleKind: i.candleKind, pastShare, candles: cs, slot, nowX, times, bands, stepBand, boxes, nested, routes, levels, offScale, spot: i.spot, yMin: sc.min, yMax: sc.max, ticks: sc.ticks, legend, notes };
+}
+
+/** Every string the chart can draw (the banned-word test and the scan read this). */
+export function shareChartTexts(c: ShareChart): string[] {
+  return [c.title, ...c.times.map((t) => t.text), ...c.legend, ...c.notes, ...c.levels.map(levelLabel), ...c.bands.flatMap(bandLabels), ...c.routes.map((r) => r.label),
+    ...c.nested.map((n) => n.label), `Price now ${px(c.spot)}`, "Now", ...c.ticks.map((t) => px(t))].filter(Boolean);
+}
+
+/** Schwab daily bars as candles (the last `n` finished sessions before `beforeMs`). */
+export function dailyCandles(bars: ReadonlyArray<{ date: string; open: number; high: number; low: number; close: number }>, n: number, beforeMs: number): ShareChartIn["candles"] {
+  return bars.filter((b) => [b.open, b.high, b.low, b.close].every(fin) && closeOf(b.date) <= beforeMs).slice().sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-n)
+    .map((b) => ({ ms: Date.parse(`${b.date}T17:00:00Z`), iso: b.date, o: b.open, h: b.high, l: b.low, c: b.close }));
+}
+
+/** Daily bars rolled into weeks (Monday to Friday), the last `n` weeks; a week still running is drawn as far as it has gone. */
+export function weeklyCandles(bars: ReadonlyArray<{ date: string; open: number; high: number; low: number; close: number }>, n: number): ShareChartIn["candles"] {
+  const ok = bars.filter((b) => [b.open, b.high, b.low, b.close].every(fin)).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+  const weeks = new Map<string, typeof ok>();
+  for (const b of ok) {
+    const d = new Date(`${b.date}T12:00:00Z`).getUTCDay();
+    const mon = addDays(b.date, -((d + 6) % 7));
+    (weeks.get(mon) ?? weeks.set(mon, []).get(mon)!).push(b);
+  }
+  return [...weeks.entries()].slice(-n).map(([mon, bs]) => ({ ms: Date.parse(`${mon}T17:00:00Z`), iso: mon, o: bs[0].open, h: Math.max(...bs.map((b) => b.high)), l: Math.min(...bs.map((b) => b.low)), c: bs[bs.length - 1].close }));
+}
+
+/** Intraday bars rolled into 15-minute candles inside the regular session (9:30 AM to the close), oldest first. */
+export function quarterHourCandles(bars: ReadonlyArray<{ t: number; o: number; h: number; l: number; c: number }>): ShareChartIn["candles"] {
+  const ok = bars.filter((b) => [b.o, b.h, b.l, b.c, b.t].every(fin)).slice().sort((a, b) => a.t - b.t);
+  const groups = new Map<string, typeof ok>();
+  for (const b of ok) {
+    const k = etClock(b.t);
+    const iso = etDate(b.t);
+    const open = sessionOpenMs(iso), close = sessionCloseMs(iso);
+    if (!isTradingDay(iso) || open == null || close == null || b.t < open || b.t >= close) continue;
+    const slot = Math.floor((k.hh * 60 + k.mm) / 15);
+    const key = `${iso}|${slot}`;
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(b);
+  }
+  return [...groups.entries()].map(([key, bs]) => ({ ms: bs[0].t, iso: key.split("|")[0], o: bs[0].o, h: Math.max(...bs.map((b) => b.h)), l: Math.min(...bs.map((b) => b.l)), c: bs[bs.length - 1].c }));
+}
+
+// ── The share card (owner, Monday, December 14, 2026, 12:08 AM ET: "make this look like the million dollar app it is") ──
+// One layout for all four horizons: a headline row (ticker and price, the day's change, the horizon with its full dates
+// and the as-of time), the hero chart, a slim rail of at most four stat blocks, one bottom strip and the ladders as two
+// short lines. Two formats from one drawing: a 16:9 card (1200 by 675 at 2x, the default copy) and the full picture
+// (2000 by 1300: drawn on a 1200 by 780 layout at 10/3x). Sizes are in layout px; no text under 22 device px.
+
+export type CardTone = "call" | "put" | "up" | "down" | "warn" | "muted" | "accent";
+export interface RailRow { name: string; value: string; note?: string | null; tone?: CardTone }
+/** A stat block: its label (upper case on the card), a short muted note on the same line (an expiry), and its rows. */
+export interface RailBlock { label: string; sub?: string | null; rows: RailRow[]; notRead: string | null }
+/**
+ * One step of the bottom strip (a day, an hour of the session, a week, a month), one structure for all (owner, Monday,
+ * December 14, 2026, 2:41 AM ET): Above to the range top, the chop zone, Below to the range bottom, then the step's event
+ * on its own line; a step not read says why in the same place.
+ */
+export interface StripLine { t: string; tone?: CardTone }
+export interface StripCard { label: string; lines: StripLine[]; muted: boolean }
+export type ShareFormat = "card" | "full";
+export const SHARE_FORMATS: Record<ShareFormat, { width: number; height: number; scale: number; out: [number, number] }> = {
+  card: { width: 1200, height: 675, scale: 2, out: [2400, 1350] },
+  full: { width: 1200, height: 780, scale: 10 / 3, out: [4000, 2600] },
+};
+/** No text under this many device px. */
+export const SHARE_MIN_TEXT_PX = 22;
+export const SHARE_MARK = "Batcave";
+export const SHARE_NOTICE = "Schwab data · option-priced figures are not forecasts · Not financial advice.";
+export const RAIL_MAX = 4;
+/** Labelled levels on the chart at most (the rest are faint lines without a label). */
+export const CHART_LABELS_MAX = 8;
+
+export interface ShareCardSpec {
+  format: ShareFormat;
+  file: string;
+  width: number; height: number; scale: number; minTextPx: number;
+  ticker: string;
+  price: string | null;
+  change: { text: string; tone: CardTone } | null;
+  /** "Week of Dec 14–18, 2026". */
+  horizon: string;
+  /** "As of 1:29 AM ET, Monday, December 14, 2026". */
+  asOf: string;
+  chips: string[];
+  sample: boolean;
+  chart: ShareChart | null;
+  chartNotRead: string | null;
+  rail: RailBlock[];
+  strip: { title: string; cards: StripCard[]; notRead: string | null };
+  ladders: string[];
+  mark: string;
+  notice: string;
+}
+
+/** Every string the card can draw (the scan and the banned-word tests read this). */
+export function shareCardTexts(s: ShareCardSpec): string[] {
+  return [
+    s.ticker, s.price ?? "", s.change?.text ?? "", s.horizon, s.asOf, ...s.chips, s.sample ? "SAMPLE DATA" : "", s.chartNotRead ?? "",
+    ...(s.chart ? shareChartTexts(s.chart) : []),
+    ...s.rail.flatMap((b) => [b.label, b.sub ?? "", b.notRead ?? "", ...b.rows.flatMap((r) => [r.name, r.value, r.note ?? ""])]),
+    s.strip.title, s.strip.notRead ?? "", ...s.strip.cards.flatMap((c) => [c.label, ...c.lines.map((l) => l.t)]),
+    ...s.ladders, s.mark.toUpperCase(), s.notice,
+  ].filter(Boolean);
+}
+
+/**
+ * The day's change for the headline: the price against the last close before today while today's session runs; after
+ * the close and on a day with no session, the last close against the one before it, dated.
+ */
+export function dayChange(spot: number | null, closes: ReadonlyArray<{ date: string; close: number }>, nowMs: number): { text: string; tone: CardTone } | null {
+  if (!fin(spot)) return null;
+  const cs = closes.filter((c) => fin(c.close) && c.close > 0).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+  const today = etDate(nowMs);
+  const open = sessionOpenMs(today), close = sessionCloseMs(today);
+  const live = open != null && close != null && nowMs >= open && nowMs < close;
+  const before = cs.filter((c) => c.date < today);
+  let from: { date: string; close: number } | undefined, to: number, on: string;
+  if (live) { from = before[before.length - 1]; to = spot; on = "today"; }
+  else {
+    const last = cs[cs.length - 1];
+    if (!last) return null;
+    from = cs[cs.length - 2]; to = last.close; on = `on ${dow(last.date)} ${fullDate(last.date)}`;
+  }
+  if (!from) return null;
+  const d = to - from.close, pct = (d / from.close) * 100;
+  const sign = d >= 0 ? "+" : "−";
+  return { text: `${sign}${Math.abs(d).toFixed(2)} (${sign}${Math.abs(pct).toFixed(2)}%) ${on}`, tone: d > 0 ? "up" : d < 0 ? "down" : "muted" };
+}
+
+/** A ladder as one short line: "Above 7,150 · 7,195 · 7,240" (at most four levels). */
+export const ladderLine = (word: "Above" | "Below", prices: readonly number[]) => (prices.length ? `${word} ${prices.slice(0, 4).map(px).join(" · ")}` : `${word}: none read`);

@@ -78,6 +78,29 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "models-week-expiries": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekExpiriesCard"),
   "models-week-dayodds": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekDayOddsCard"),
   "models-week-days": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekDaysCard"),
+  // The Models horizon boards (shared/horizonBoard.ts): on the tab each draws on its own view (0DTE, Month, 3 Months);
+  // elsewhere each shows its view and says it covers SPX.
+  "models-today-trend": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "TodayTrendCard"),
+  "models-today-levels": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "TodayLevelsCard"),
+  "models-today-range": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "TodayRangeCard"),
+  "models-today-expiries": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "TodayExpiriesCard"),
+  "models-today-events": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "TodayEventsCard"),
+  "models-today-strip": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "TodayStripCard"),
+  "models-today-periods": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "TodayPeriodsCard"),
+  "models-month-trend": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "MonthTrendCard"),
+  "models-month-levels": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "MonthLevelsCard"),
+  "models-month-range": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "MonthRangeCard"),
+  "models-month-expiries": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "MonthExpiriesCard"),
+  "models-month-events": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "MonthEventsCard"),
+  "models-month-strip": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "MonthStripCard"),
+  "models-month-periods": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "MonthPeriodsCard"),
+  "models-quarter-trend": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "QuarterTrendCard"),
+  "models-quarter-levels": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "QuarterLevelsCard"),
+  "models-quarter-range": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "QuarterRangeCard"),
+  "models-quarter-expiries": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "QuarterExpiriesCard"),
+  "models-quarter-events": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "QuarterEventsCard"),
+  "models-quarter-strip": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "QuarterStripCard"),
+  "models-quarter-periods": panel(() => import("@/components/models/HorizonBoardCards"), (p) => ({ ...p }), "QuarterPeriodsCard"),
   // The Heatseeker tab's cards (HMDI-3 part 4): on the tab they follow its ticker and expiry picks; on a board each map
   // card reads the board ticker's nearest expiry under the tab's own query key, so two on one ticker share one poll
   // (heatseeker/heatData.tsx). Depth · Skew · Flow, the tracker and the path are the panels they always were off the tab.

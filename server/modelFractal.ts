@@ -17,11 +17,12 @@
 // Schwab only. Each part fails on its own and says why; nothing is filled in. Held 60 seconds per symbol.
 // Read-only: nothing here is saved or graded.
 
+import { liveExpiryKeys } from "../shared/liveExpiries";
 import { getPriceHistory, getOptionChainLadder } from "./schwab";
 import { chainSpot } from "./schwabChainRows";
-import { etDate, isRegularSessionOpen } from "./exchangeCalendar";
+import { etDate } from "./exchangeCalendar";
 import { dailyBarEtDate } from "../shared/macroCalendar";
-import { etNowParts, quotesFromSchwabExpiry, straddleExpectedMove } from "./impliedScenario";
+import { quotesFromSchwabExpiry, straddleExpectedMove } from "./impliedScenario";
 import { MODEL_DTE_MAX } from "../shared/modelLevelRules";
 import { settledEndDateMs } from "./dailyBarsSettled";
 import { convertAreasByDay, type AreaDayRatio } from "../shared/fractalLevels";
@@ -73,11 +74,8 @@ export async function buildModelFractal(symbol: FractalSymbol, nowMs: number = D
       const spot = chainSpot(chain as any);
       if (!spot) return { ...terms, reason: "no price in the chain" };
       const calls = (chain as any).callExpDateMap, puts = (chain as any).putExpDateMap;
-      const et = etNowParts(new Date(nowMs));
-      const rth = isRegularSessionOpen(nowMs);
-      // As server/models.ts impliedContextFor: today's expiry only while the session is open.
-      const keys = Array.from(new Set([...Object.keys(calls || {}), ...Object.keys(puts || {})]))
-        .filter((k) => k.split(":")[0] > et.iso || (rth && k.split(":")[0] === et.iso)).sort();
+      // As server/models.ts impliedContextFor: today's expiry until today's close (shared/liveExpiries.ts).
+      const keys = liveExpiryKeys(Array.from(new Set([...Object.keys(calls || {}), ...Object.keys(puts || {})])), nowMs).sort();
       const tv: FractalResp["terms"]["value"] = [];
       for (const k of keys) {
         const s = straddleExpectedMove(quotesFromSchwabExpiry(calls, puts, k), spot);

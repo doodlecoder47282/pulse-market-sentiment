@@ -1,0 +1,120 @@
+// Two faults fixed with the horizon boards (owner, Sunday, December 13, 2026):
+//   1. the Models chart and model view printed "UPSIDE TARGET" and "DOWNSIDE TARGET": the levels now have plain names,
+//      on the chart's tags, the rail, the level derivation, the record's labels and the Game plan's ladder names;
+//   2. the Game plan card had the Friday-evening mismatch the week board fixed (next week's title over the ended week's
+//      levels, from Friday's close to midnight Eastern and on a holiday Friday): the same rule as the week board's
+//      (shared/gamePlan.ts staleWeekOf), at the same instants as tests/quant/week-board.test.ts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { etWallToEpochMs } from "../../shared/exchangeCalendar";
+import { buildHorizonDates } from "../../server/horizonDates";
+import { buildGamePlan, gamePlanAi, gamePlanDetails, gamePlanFace, gamePlanStrings, ladderPart, rungName, staleWeekOf, staleWeekWhy, bannedWordIn } from "../../shared/gamePlan";
+import { fixtureInputs } from "../../shared/gamePlanFixture";
+import { MODEL_LEVEL_WORDS, modelLevelTag } from "../../shared/modelLevelWords";
+import { DERIVATIONS } from "../../shared/levelDerivation";
+import { envelopeTag, horizonHead } from "../../shared/modelFractal";
+
+const TARGET = /\btargets?\b/i;
+
+test("no level is named a target: the chart's tags, their meanings, the derivation, the rail and the record", () => {
+  assert.equal(modelLevelTag("upsidePivot"), "ABOVE CEILING");
+  assert.equal(modelLevelTag("downsidePivot"), "BELOW FLOOR");
+  assert.equal(rungName("upsidePivot"), "Above ceiling");
+  assert.equal(rungName("downsidePivot"), "Below floor");
+  for (const [k, w] of Object.entries(MODEL_LEVEL_WORDS)) { assert.ok(!TARGET.test(w.tag), `${k} tag ${w.tag}`); assert.ok(!TARGET.test(w.means), `${k}: ${w.means}`); }
+  for (const d of DERIVATIONS) for (const s of [...d.names, d.rule, d.inputs, d.handSet ?? ""]) assert.ok(!TARGET.test(s), `${d.id}: ${s}`);
+  const panel = readFileSync(new URL("../../client/src/components/ModelsPanel.tsx", import.meta.url), "utf8");
+  assert.ok(!/UPSIDE TARGET|DOWNSIDE TARGET/.test(panel), "the rail and the strip under the chart");
+  assert.ok(panel.includes('<RailRow label="ABOVE CEILING"') && panel.includes('<RailRow label="BELOW FLOOR"'));
+  const bt = readFileSync(new URL("../../client/src/components/BacktestOverlay.tsx", import.meta.url), "utf8");
+  assert.ok(!/"(Upside|Downside) target"/.test(bt));
+  const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
+  assert.ok(!/name: "CHARM TARGET"|CHARM TGT/.test(models));
+  // The Discord prints use the same names (review of #382).
+  const card = readFileSync(new URL("../../server/discordBatcaveCard.ts", import.meta.url), "utf8");
+  assert.ok(!/"CHARM TARGET"|"UPSIDE TARGET"|"DOWNSIDE TARGET"/.test(card), "the Discord card's level names");
+  assert.ok(card.includes('t1Up: "ABOVE CEILING"') && card.includes('t1Down: "BELOW FLOOR"') && card.includes('charmTarget: "TOP LEVEL ABOVE"'));
+  const alert = readFileSync(new URL("../../server/discord.ts", import.meta.url), "utf8");
+  assert.ok(!/UPSIDE TARGET|DOWNSIDE TARGET/.test(alert), "the Discord level alert");
+  assert.ok(alert.includes("NEXT LEVEL UP ") && alert.includes("NEXT LEVEL DOWN "));
+  // The chart's envelope tags carry the real end dates with the year.
+  assert.equal(horizonHead("week", "2026-12-18", "2026-12-14"), "Week to Fri Dec 18, 2026");
+  assert.equal(horizonHead("month", "2027-01-15", "2026-12-14"), "Month to Fri Jan 15, 2027");
+  assert.equal(horizonHead("quarter", "2027-03-19", "2026-12-14"), "3 months to Fri Mar 19, 2027");
+  assert.equal(envelopeTag({ seg: "quarter", endIso: "2027-03-19", anchor: 7066, lo: 6700, hi: 7400, sizeFrom: "priced by options" }, "2026-12-14").full, "3 months to Fri Mar 19, 2027: 6,700 to 7,400");
+});
+
+test("the Game plan from Friday's close to midnight, and around a holiday Friday: next week's title, none of the ended week's levels", () => {
+  const cases: Array<[string, number, string, string | null]> = [
+    ["Friday 4:30 PM ET", etWallToEpochMs("2026-12-18", 16 * 60 + 30), "2026-12-21", "2026-12-18"],
+    ["Friday 10:00 PM ET", etWallToEpochMs("2026-12-18", 22 * 60), "2026-12-21", "2026-12-18"],
+    ["Saturday 1:00 AM ET", etWallToEpochMs("2026-12-19", 60), "2026-12-21", null],
+    ["Thursday 5:30 PM ET before Good Friday", etWallToEpochMs("2026-04-02", 17 * 60 + 30), "2026-04-06", "2026-04-03"],
+    ["Good Friday 11:00 AM ET", etWallToEpochMs("2026-04-03", 11 * 60), "2026-04-06", "2026-04-03"],
+    ["Monday 10:30 AM ET", etWallToEpochMs("2026-12-14", 10 * 60 + 30), "2026-12-14", null],
+    ["Friday 3:00 PM ET", etWallToEpochMs("2026-12-18", 15 * 60), "2026-12-14", null],
+  ];
+  for (const [name, now, monday, stale] of cases) {
+    const gi = fixtureInputs("weekly", now);
+    // The Week view's own last date as the server labels it at that instant.
+    const target = buildHorizonDates("weekly", now).targetIso;
+    const p = buildGamePlan({ ...gi, model: { ...gi.model!, targetIso: target } });
+    assert.equal(p.window.key, `weekly:${monday}`, `${name}: the titled week`);
+    assert.equal(staleWeekOf(p.window, target), stale, name);
+    assert.equal(p.staleWeek ?? null, stale, name);
+    const f = gamePlanFace(p), l = ladderPart(p);
+    if (!stale) {
+      assert.ok(p.hold && p.ceiling && p.floor && p.ladders.up.length > 0, name);
+      assert.equal(f.notRead, null, name);
+      continue;
+    }
+    const why = staleWeekWhy(stale);
+    assert.equal(why, `the Week view still prices the week that ended ${stale === "2026-12-18" ? "Dec 18, 2026" : "Apr 3, 2026"}`);
+    assert.equal(f.notRead, `Not read: ${why}`, name);
+    assert.deepEqual(f.tiles, []);
+    assert.equal(f.move, null); assert.equal(f.odds, null); assert.equal(f.expiry, null);
+    assert.deepEqual(l, { up: null, down: null, timing: null });
+    assert.equal(p.hold, null); assert.equal(p.ceiling, null); assert.equal(p.floor, null); assert.equal(p.pricedMove, null); assert.equal(p.bands, null);
+    assert.deepEqual(p.ladders, { up: [], down: [] });
+    assert.equal(p.dealer.sign, null);
+    assert.equal(p.expiry.callWall, null);
+    // Nothing of the ended week: no level, band or percentage in any string the card shows or copies.
+    const all = gamePlanStrings(p).join(" | ");
+    assert.ok(!/7,195|6,883|7,023|%/.test([f.notRead, ...gamePlanDetails(p)].join(" ")), `${name}: ${all.slice(0, 300)}`);
+    assert.equal(gamePlanAi(p).figures.length, 0);
+    assert.match(gamePlanDetails(p).join(" "), new RegExp(`Not read: ${why}\\. The plan is titled for the week ahead`));
+    assert.equal(bannedWordIn(gamePlanStrings(p)), null);
+  }
+  // Only the Week view: the other views' windows end on their own dates.
+  const gi = fixtureInputs("monthly", etWallToEpochMs("2026-12-18", 16 * 60 + 30));
+  assert.equal(buildGamePlan(gi).staleWeek ?? null, null);
+  // One rule for both: the week board's gatherer calls the same function.
+  const wb = readFileSync(new URL("../../server/weekBoard.ts", import.meta.url), "utf8");
+  assert.ok(wb.includes("staleWeekOf(plan.window, target)"));
+});
+
+test("a hold line outside the ceiling and floor is labelled as read, not moved (review of #382: 7,318 under the floor 7,321)", async () => {
+  const { holdPlace, gamePlanFace, gamePlanDetails } = await import("../../shared/gamePlan");
+  const base = { hold: { price: 7318, kind: "turning point" as const, from: "the model", record: null, recordWhy: "no record" }, ceiling: { price: 7400, next: null }, floor: { price: 7321, next: null } };
+  assert.equal(holdPlace(base), "below floor");
+  assert.equal(holdPlace({ ...base, hold: { ...base.hold, price: 7410 } }), "above ceiling");
+  assert.equal(holdPlace({ ...base, hold: { ...base.hold, price: 7350 } }), null);
+  assert.equal(holdPlace({ ...base, floor: null }), null);
+  const { gamePlanFixture } = await import("../../shared/gamePlanFixture");
+  const p = gamePlanFixture("daily", "ok");
+  const q = { ...p, hold: { ...p.hold!, price: p.floor!.price - 3 } };
+  assert.match(gamePlanFace(q).tiles[0].note ?? "", /below floor/);
+  assert.match(gamePlanDetails(q).join(" "), /sits below the floor .*two different reads of the same chain\. Shown as read, not moved\./);
+  assert.equal(q.hold.price < q.floor!.price, true, "the level itself is not moved");
+});
+
+test("each horizon card on a Workspace board has its own description (review of #382)", async () => {
+  const src = readFileSync(new URL("../../shared/workspacePanels.ts", import.meta.url), "utf8");
+  const descs = [...src.matchAll(/P\("(models-(?:today|month|quarter)-[a-z]+)",.*?"([^"]+)"\),/g)].map((m) => ({ id: m[1], d: m[2] }));
+  assert.equal(descs.length, 21);
+  assert.equal(new Set(descs.map((x) => x.d)).size, 21, "no two horizon cards share a description");
+  for (const x of descs) assert.ok(x.d.length <= 62, `${x.id}: ${x.d}`);
+  assert.ok(descs.find((x) => x.id === "models-today-strip")!.d.includes("VIX1D") && !descs.find((x) => x.id === "models-quarter-strip")!.d.includes("VIX1D"));
+  assert.match(descs.find((x) => x.id === "models-month-periods")!.d, /each week/);
+});

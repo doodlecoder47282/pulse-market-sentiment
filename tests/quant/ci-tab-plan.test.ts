@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W10", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -293,7 +293,7 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"];'), "W3, W5, W6, W7, W8 and X are known parts");
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W10", "H", "I", "X"];'), "W3, W5, W6, W7, W8, W10 and X are known parts");
   // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3; W4 stays free
   // for the wide widths (HMDI-5).
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
@@ -301,6 +301,9 @@ test("the phone scan refuses a part it does not know", () => {
   const wf = src(".github/workflows/quant-fixes.yml");
   // W6 (the Models week board and its share image) has its own shard; it measures nothing against the base build.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-week" && x.scan_parts === "W6" && !x.base_demo));
+  // W10 (the Models horizon boards and their share cards) has its own shard; it measures nothing against the base build.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-horizons" && x.scan_parts === "W10" && !x.base_demo));
+  for (const l of ["models ${k} board at ${w}px:", "models ${k} image at ${w}px:", "models copy image follows the view at ${w}px:"]) assert.ok(wf.includes(l), l);
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W6,*)"), "the workflow checks the W6 lines");
   for (const l of ["models week board at ${w}px:", "models week image at ${w}px:", "models week customize at ${w}px:"]) assert.ok(wf.includes(`"${l}"`), l);
   for (const l of ["models week board at ${width}px:", "models week image at ${width}px:", "models week customize at ${width}px:"]) assert.ok(scan.includes(l), l);

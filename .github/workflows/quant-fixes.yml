@@ -1611,6 +1611,18 @@ jobs:
           for w in 390 1024 1920; do for l in "customize heatseeker at ${w}px:" "customize heatseeker keeps card state at ${w}px:" "customize heatseeker copy for AI at ${w}px:" "customize heatseeker collapsed map reads at ${w}px:" "customize heatseeker add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done ;; esac
+          case ",$SCAN_PARTS," in *,W10,*)
+          # The Models horizon boards and their share cards (Part W10) at 390, 1024 and 1920 px on the 0DTE, Month and 3
+          # Months views: the cards and where they sit, the word budget, odds with their expiry, the view button and the
+          # chart's title, Copy image and Large image read back from the canvas; each prints one line. The 0DTE line also
+          # says its option-priced odds read the session's own expiry (review of #382).
+          for w in 390 1024 1920; do for k in today month quarter; do for l in "models ${k} board at ${w}px:" "models ${k} image at ${w}px:"; do
+            grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
+          done; done
+            grep -q "models today board at ${w}px:.*0DTE odds date = session date" "$SCAN_LOG" || { echo "FAIL models today board at ${w}px: the 0DTE odds date check did not run"; fail=1; }
+          done
+          # Copy image follows the view on screen (0DTE, Week, Month, 3 Months), none on the years zoom, SPX only on SPY.
+          for w in 390 1024; do grep -q "models copy image follows the view at ${w}px:" "$SCAN_LOG" || { echo "FAIL models copy image follows the view at ${w}px: did not run"; fail=1; }; done ;; esac
           case ",$SCAN_PARTS," in *,W8,*)
           # Customize on the Trade Desk tab (Part W8, HMDI-3 part 5) at 390, 1024 and 1920 px: the default as before against
           # the base build (under 0.5 px, as the tab opens and with every section open), state kept over Customize, move,
