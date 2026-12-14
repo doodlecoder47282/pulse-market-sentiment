@@ -103,7 +103,7 @@ export default function QuickDetails({ id, label, children, startClosed }: Props
  * mounts no panel). `bodyShown` shows the body while the section is closed (Customize, for those markers).
  */
 export function QuickDetailsFrame({ id, label, open, toggle, bodyShown = open, className = "", bodyClassName = "", children }: {
-  id: string; label: string; open: boolean; toggle: () => void; bodyShown?: boolean; className?: string; /** Added to the body's classes (the wide tier's rows, index.css "bc-wide-grid"). */ bodyClassName?: string; children: ReactNode;
+  id: string; label: string; open: boolean; toggle: () => void; bodyShown?: boolean; className?: string; /** Added to the body's classes (the wide tier's rows, screens.css "bc-wide-grid"). */ bodyClassName?: string; children: ReactNode;
 }) {
   return (
     <div data-testid={`quick-details-${id}`} data-open={open ? "1" : "0"} className={`bc-section space-y-6 ${className}`.trim()}>

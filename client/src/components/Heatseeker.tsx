@@ -1239,7 +1239,7 @@ function HeatSection({ group, ids, children }: { group: HeatSectionKey; ids: rea
 }
 
 const DEFAULTS: string[] = [...HEAT_CARDS];
-// From 1920 px the exposure curves and the sticky zones sit side by side (WidgetStack `wide`, twelve columns; index.css
+// From 1920 px the exposure curves and the sticky zones sit side by side (WidgetStack `wide`, twelve columns; screens.css
 // "bc-wide-grid"). The tracker is a wide table and keeps its row, and with it its sideways scroll over Customize.
 const WIDE = { "heat-profile": 6, "heat-sticky": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = (Object.keys(HEAT_SECTIONS) as HeatSectionKey[]).map((group): StackFrameView => ({

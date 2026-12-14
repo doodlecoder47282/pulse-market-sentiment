@@ -6849,14 +6849,6 @@ const xClick = (st, sel) => xBoth(st, (p) => p.evaluate((s) => { const el = docu
 async function xTab(st, t) {
   await xBoth(st, async (p) => { await gotoTab(p, t); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), t, { timeout: 20000 }); });
 }
-// The wide tier (HMDI-5): at 1920 px a base build from before it draws a 1440 px page, so every box on every tab differs
-// from the head's by design (and each differing state is measured four times, with two pictures). At that width the base
-// build is then left out, as on a branch where it is not served: the head's own checks, the gate, run as ever.
-async function xNoOlderPage(st, width) {
-  if (!st.base || !wideTierIsNew(`glass as before at ${width}px`, width, await pageWidth(st.base.p), await pageWidth(st.head.p))) return;
-  await closeCtx(st.base.ctx);
-  st.base = null;
-}
 async function xWidth(width, attach) {
   const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
   const lineOf = (t, states) => {
@@ -6881,7 +6873,6 @@ async function xWidth(width, attach) {
   try {
     const pair = { mode: "pass", seen: new Set(), held: [], closed: false };
     st = { pair, head: await xOpen(vp, base, attach, pair), base: process.env.BASE_DEMO ? await xOpen(vp, process.env.BASE_DEMO, attach, pair) : null, states: [] };
-    await xNoOlderPage(st, width);
     for (const t of tabs) {
       st.states = []; st.tab = t; st.width = width;
       try {
@@ -6908,7 +6899,6 @@ async function xWidth(width, attach) {
   try {
     const pair = { mode: "pass", seen: new Set(), held: [], closed: false };
     st = { pair, head: await xOpen(vp, base, attach, pair), base: process.env.BASE_DEMO ? await xOpen(vp, process.env.BASE_DEMO, attach, pair) : null, states: [] };
-    await xNoOlderPage(st, width);
     await xSettle([st.head.p, ...(st.base ? [st.base.p] : [])]);
     pair.mode = "hold";
     for (const t of tabs) {

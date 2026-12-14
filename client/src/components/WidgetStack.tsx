@@ -20,7 +20,7 @@
  *   components are lazy, and a lazy component suspends once even when its module is in memory: sixteen cards from one
  *   loaded module were sixteen suspensions on every tab mount (the Trade Desk). A card named here is drawn at once from
  *   the component given; the keys, titles and rules are still the registry's, and every other card is its lazy one.
- * - `wide`: from 1920 px the stack lays its cards on twelve columns (client/src/index.css, "The wide tier"): a card
+ * - `wide`: from 1920 px the stack lays its cards on twelve columns (client/src/screens.css, "The wide tier"): a card
  *   named here takes that many of them (and, with a second number, that many from 2560 px), so cards sit two or three
  *   across in the stack's own order where each stretched over a row; every other card keeps the whole row. Not while
  *   customizing: the stack is one column then, each card under its controls.

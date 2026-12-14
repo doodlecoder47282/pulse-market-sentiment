@@ -21,7 +21,7 @@ test("the wide breakpoints are 1920 and 2560 px, and the page takes up to 1920 a
 });
 
 test("a stack's wide rows: twelve columns, a share per card, one column while customizing, never :has()", () => {
-  const css = src("client/src/index.css");
+  const css = src("client/src/screens.css");
   const wide = css.slice(css.indexOf("/* The wide tier, from 1920 px"));
   const G = '.bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *)';
   assert.ok(wide.includes(`${G} { display: flex; flex-wrap: wrap;`), "rows that wrap, so a card alone on its row fills it");
@@ -67,6 +67,16 @@ test("the desktop tab row marks the ends it can scroll to, and fades there", () 
   const d = src("client/src/pages/dashboard.tsx");
   assert.match(d, /<div ref=\{stripRef\} className="tabs-scroll-container mb-4 hidden overflow-x-auto lg:block">/);
   assert.match(d, /el\.setAttribute\("data-more", v\); else el\.removeAttribute\("data-more"\);/);
-  const css = src("client/src/index.css");
+  const css = src("client/src/screens.css");
   for (const side of ["right", "left", "both"]) assert.ok(css.includes(`.tabs-scroll-container[data-more="${side}"] { -webkit-mask-image: linear-gradient(`), side);
+});
+
+test("under 1024 px the page ends clear of the pinned tab bar and the home-bar inset", () => {
+  const css = src("client/src/screens.css");
+  assert.match(css, /@media \(max-width: 1023px\) \{\n  \.batcave-shell main \{ padding-bottom: calc\(6rem \+ env\(safe-area-inset-bottom, 0px\)\); \}\n\}/);
+  // The shell keeps the side insets (the notch in landscape), the header the top one, the bar the bottom and side ones.
+  const d = src("client/src/pages/dashboard.tsx");
+  assert.match(d, /style=\{\{ paddingLeft: "env\(safe-area-inset-left\)", paddingRight: "env\(safe-area-inset-right\)" \}\}/);
+  assert.match(d, /style=\{\{ paddingTop: "env\(safe-area-inset-top\)" \}\}/);
+  assert.match(d, /paddingBottom: "env\(safe-area-inset-bottom\)",\s*paddingLeft: "env\(safe-area-inset-left\)",\s*paddingRight: "env\(safe-area-inset-right\)",/);
 });

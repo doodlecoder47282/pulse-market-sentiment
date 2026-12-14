@@ -373,7 +373,7 @@ export default function Dashboard() {
   }, [swipeDir, activeTab]);
 
   // The desktop tab row scrolls sideways when it cannot fit (1024 px, an iPad in landscape): each end that has more
-  // tabs past it is marked, and the row fades out there (index.css, "tabs-scroll-container[data-more]"), so the row
+  // tabs past it is marked, and the row fades out there (screens.css, "tabs-scroll-container[data-more]"), so the row
   // reads as one that scrolls. Set on the element itself: nothing is drawn again while it scrolls.
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

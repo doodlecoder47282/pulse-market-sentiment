@@ -133,7 +133,7 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
 }
 
 const DEFAULTS: string[] = [...DESK_CARDS];
-// From 1920 px the cards of a section sit two across (WidgetStack `wide`, twelve columns; index.css "bc-wide-grid"):
+// From 1920 px the cards of a section sit two across (WidgetStack `wide`, twelve columns; screens.css "bc-wide-grid"):
 // order flow beside the VIX chart, the level record beside the setup log, the option map beside the chart levels, and
 // the four research cards two by two. The playbook, the intraday charts, the gamma map and the rule book keep a row.
 const WIDE = { "order-flow": 6, "desk-vix": 6, "desk-level-record": 6, "desk-setups": 6, "desk-odte-map": 6, "desk-chart-levels": 6, "desk-events": 6, "desk-regime-ahead": 6, "desk-edge": 6, "desk-sizer": 6 } as const;

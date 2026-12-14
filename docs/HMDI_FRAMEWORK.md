@@ -127,7 +127,7 @@ computation where it is.
   width. The fixed tabs keep 1440 px up to 1919 px; from 1920 px the page takes up to 1920 px (1840 px of content),
   and from 2560 px up to 2480 px (2400 px of content). Tailwind names the two steps `3xl` and `4xl`.
 - **The wide tier on the fixed tabs (HMDI-5).** From 1920 px a Customize stack lays its cards on rows of twelve
-  columns (`WidgetStack` `wide`; `index.css`, "The wide tier"). A card takes the whole row unless the tab gives it a
+  columns (`WidgetStack` `wide`; `screens.css`, "The wide tier"). A card takes the whole row unless the tab gives it a
   share, so cards sit two or three across in the stack's one order. A card left alone on its row fills it. A share is
   at least six of twelve at 1920 px for a card laid out by the window's width, so no card is squeezed under about
   700 px. While customizing the stack is one column. Running text keeps about 100 characters a line.
