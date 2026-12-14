@@ -4022,22 +4022,26 @@ section of that name).
 - Next step: review and merge outside 9:20 to 10:00 AM ET, then watch Heatseeker in Monday's session.
 
 
-## 2026-12-13 (evening): every tab on every screen, HMDI-5 (branch feat/hmdi-wide-screens)
+## 2026-12-13 (evening): every tab on every screen, HMDI-5 (branch feat/hmdi-wide-screens, PR #380)
 
 Objective: the owner's "fit perfectly on any screen" for iPhone, iPad, laptop and desktop (docs/HMDI_FRAMEWORK.md
 sections 5.1 and 10).
 - Done: scan Part W4 (shard phone-wide): every tab and the Models Week view at 390, 768, 834, 1024, 1180, 1280, 1366,
-  1440, 1920 and 2560 px, then the iPhone and iPad safe areas. The wide tier: from 1920 px the page takes up to 1920 px
-  and from 2560 px up to 2480 px; a Customize stack lays its cards on rows of twelve columns (`WidgetStack` `wide`,
-  client/src/screens.css). Outlook's levels and expiries share a row from 768 px. The desktop tab row fades at each
-  end it can scroll to. The page ends clear of the pinned tab bar under 1024 px.
+  1440, 1920 and 2560 px, each Customize tab again with every section open at 1920 and 2560 px, then the iPhone and
+  iPad safe areas. The wide tier: from 1920 px the page takes up to 1920 px and from 2560 px up to 2480 px; cards of
+  about one height share a row (`WidgetStack` `wide`, client/src/screens.css), the others use the width inside
+  themselves. Outlook's levels and expiries share a row from 768 px. The desktop tab row fades at each end it can
+  scroll to. From 640 to 1023 px the page ends clear of the pinned tab bar (`sm:py-6` had undone its foot there).
+- Found on main and fixed: the Workspace fell over with React error 185 ("Maximum update depth exceeded") when the
+  window was resized (client/src/workspace/Workspace.tsx: a layout effect set state on every render with an updater
+  that built a fresh object). The scan now fails any part that leaves an error card in `<main>`.
 - Evidence: before, on main's code, 121 of 140 tab-and-width rows had a finding and the Customize tabs used 71% of a
-  1920 px window and 53% of a 2560 px one (run 49184626957); after, 0 of 140, 96% and 94% (run 49191077335).
-  Source pins: tests/quant/wide-tier.test.ts. No local build here (CI is the check). Not seen on a real iPad or a real
-  wide monitor, and not with live data.
-- Known risks: the wide rows were judged from CI pictures at 1920 and 2560 px, not by eye on a monitor. Between 1441
-  and 1919 px the page is still 1440 px wide. Line length is held to about 100 characters only from 1920 px on the
-  Customize tabs; under that, and on the five reading tabs, lines are as long as before (up to about 250 characters on
-  Cosmos). Parts W3, W5, W7 and W8 do not compare boxes at 1920 px with a base build from before the wide tier.
+  1920 px window and 53% of a 2560 px one (run 49184626957); after, none, 96% and 94% (the PR's last run). Source
+  pins: tests/quant/wide-tier.test.ts, tests/quant/workspace-layout.test.ts. No local build here (CI is the check).
+  Not seen on a real iPad or a real wide monitor, and not with live data.
+- Known risks: the wide layout was judged from CI pictures, not by eye on a monitor. Between 1441 and 1919 px the page
+  is still 1440 px wide. Line length is held to about 100 characters only from 1920 px on the Customize tabs; under
+  that, and on the five reading tabs, lines are as long as before (up to about 250 characters on Cosmos). Parts W3,
+  W5, W7 and W8 do not compare boxes at 1920 px with a base build from before the wide tier.
 - Next step: the owner looks at one Customize tab on the widest monitor to hand and on the iPad, and says which
   cards belong side by side.
