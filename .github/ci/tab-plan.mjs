@@ -309,6 +309,9 @@ export function shardsFor(tabs, { glassBase = false } = {}) {
     // button, the Models week board and a Workspace board's panels at 390 and 1024 px, each picture read back from the file
     // that comes down; eighteen page loads; nothing measured against the base build).
     { shard: "phone-copy-image", kind: "demo", scan_parts: "W9" },
+    // Part W9 on the Workspace (W9W): every panel of the four preset boards at 390 and 1024 px and every other panel type
+    // added to a board at 1024 px (nine page loads).
+    { shard: "phone-copy-image-workspace", kind: "demo", scan_parts: "W9W" },
     // Part G (the HMDI-2 panels: Net premium, Flow Tide, Contract chart, Watchlist, every state at 390 and 1232 px).
     { shard: "phone-panels", kind: "demo", scan_parts: "G" },
     // Part H (Heatseeker in the session at 390 px, CPU 4x slower: the long-task budgets and the tab click to Trade Desk).

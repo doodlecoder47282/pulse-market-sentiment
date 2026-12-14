@@ -33,7 +33,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/components/ui/panel-skeleton";
 import AddToBoard from "@/workspace/AddToBoard";
 import { AiCardTrack, aiTrackText, useAiContextTab, type AiCardTrackMap } from "@/components/AiContext";
-import { CardImageButton, CardImageMenu, innerCardTitle, innerCards, type CardImageEntry, type CardImageSource } from "@/components/CardImageButton";
+import { CardImageButton, CardImageMenu, discoveredEntries, innerCardTitle, innerCards, type CardImageEntry, type CardImageSource } from "@/components/CardImageButton";
 import { addWidget, hideWidget, moveWidget, setCollapsed, stackBlocks, type StackFrame, type StackPair } from "@shared/widgetStack";
 import { STACK_SAVE_TEXT, useWidgetLayout } from "@/components/widgetLayoutStore";
 import {
@@ -130,7 +130,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
     title: WIDGET_REGISTRY[id]?.title ?? id, key: id, nodes: () => cardNodes(id), aiText: () => aiTrackText(tracks.current.get(id), aiTab),
   });
   // The list the toolbar's Image button offers: each card drawn, then the cards inside it that carry their own name.
-  const imageEntries = (): CardImageEntry[] => {
+  const imageEntries = (self: HTMLElement | null): CardImageEntry[] => {
     const out: CardImageEntry[] = [];
     for (const id of layout.order) {
       if (!WIDGET_REGISTRY[id] || layout.collapsed.includes(id)) continue;
@@ -143,6 +143,10 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
         out.push({ id: `${id}--${sub}`, title, inner: true, source: { title, key: id, nodes: () => (el.isConnected ? [el] : []), aiText: () => aiTrackText(tracks.current.get(id), aiTab, (x) => x === sub || x.endsWith(`:${sub}`)) || aiTrackText(tracks.current.get(id), aiTab) } });
       }
     }
+    // Then the tab's other cards, outside the stack (Signals' Today card and Flow Tide, a tab's head), read the same way.
+    const root = rootRef.current;
+    const panel = (self?.closest("[role='tabpanel']") as HTMLElement | null) ?? null;
+    if (root && panel) out.push(...discoveredEntries(panel, (el) => root.contains(el) || el.contains(root)));
     return out;
   };
 

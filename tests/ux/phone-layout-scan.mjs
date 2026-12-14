@@ -147,12 +147,15 @@
 //                   sections; 0 requests for a collapsed card's own data; Add to a board onto a Workspace board, showing
 //                   data there; the Signals links into the Heatseeker path and the Trade Desk 0DTE map with that card
 //                   collapsed (expanded and shown) and hidden (said in a line). SCAN_OUT/38-customize-tradedesk-*.
-//   Part W9 (gate)  Copy image on every card (owner, 2026-12-13) at 390 and 1024 px: every card of each Customize stack
-//                   (Signals, Regime, Outlook, Chart, Models and its Week view, Heatseeker, Trade Desk) from the toolbar's
-//                   Image list, Flow Tide's Details-row button, and every panel of a Workspace board from its header; each
-//                   picture comes down as a file (headless Chromium has no image clipboard) and is read back: a PNG under
-//                   7.5 MB, not blank, captured (not the text fallback), holding the card asked for, with its header,
-//                   wordmark and notice, no banned word around it and nothing private. SCAN_OUT/40-copy-image-*.
+//   Part W9 (gate)  Copy image on every card (owner, 2026-12-13 and 2026-12-14) at 390 and 1024 px: on every tab, the
+//                   Customize stacks' cards from the toolbar's Image list and each tab's other cards (Cosmos, News, Take Five,
+//                   Edge Lab and Crypto from their own Image list), every section open, Models on each view; Flow Tide and
+//                   Net premium at 1D and 5D and the price chart at two timeframes, each pair two different pictures holding
+//                   their own state. Each picture comes down as a file (headless Chromium has no image clipboard) and is read
+//                   back: a PNG under 7.5 MB, not blank, captured (not the text fallback), holding the card asked for, with its
+//                   header, wordmark and notice, no banned word around it and nothing private. Part W9W (its own runner):
+//                   every panel of the four preset boards (header button and board list) and every other panel type added
+//                   to a board at 1024 px. SCAN_OUT/40-copy-image-*.
 //   Part H (gate)   Heatseeker in the session (2026-12-14), on its own runner: the sample server's clock is moved into the
 //                   session (BATCAVE_DEMO_CLOCK, server/demoClock.ts) and the page's clock by the same offset. At 390 x 844
 //                   with the CPU 4x slower: long tasks over 30 s with every section open, at the top (HEAT_PERF.longTaskMs)
@@ -188,6 +191,7 @@
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { judgeRow, isStarvedText } from "../../shared/phoneLayout.ts";
 import { CARD_WORD_BUDGET, wordCount, tokenCount } from "../../shared/aiContext.ts";
 import { isRegularSessionOpen } from "../../shared/exchangeCalendar.ts";
@@ -197,8 +201,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,W9,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,W9,W9W,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W9", "W9W", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -6577,7 +6581,11 @@ const W9_PRIVATE = /[\w.+-]+@[\w-]+\.[\w.]+|access[ _-]?key|api[ _-]?key|passwor
 // The cards whose pictures are kept for the report (tab, the list's id or a button's test id, the file's card name).
 const W9_KEEP = { "signals:card-image-signals-tide-flow-tide": "flow-tide", "chart:net-premium": "net-premium", "chart:chart-price": "chart-price", "heatseeker:heat-grid": "heat-grid",
   "heatseeker:heat-header": "heat-header", "models-week:models-view": "week-board", "models-week:models-week-days": "week-days", "tradedesk:desk-board": "desk-board", "tradedesk:desk-close": "desk-close",
-  "workspace:flow-tide": "flow-tide", "workspace:options-flow": "options-flow", "regime:regime-panel": "regime-panel", "outlook:outlook-header": "outlook-header" };
+  "workspace:flow-tide": "flow-tide", "workspace:options-flow": "options-flow", "regime:regime-panel": "regime-panel", "outlook:outlook-header": "outlook-header",
+  "signals:flow-tide-5d": "flow-tide-5d", "chart:net-premium-1d": "net-premium-1d", "chart:net-premium-5d": "net-premium-5d", "chart:chart-price-first": "chart-price-first-tf", "chart:chart-price-1m": "chart-price-1m",
+  "models:models-view": "today-view", "models-month:models-view": "month-view", "models-quarter:models-view": "quarter-view",
+  "workspace:confluence-flow-tide": "confluence-flow-tide", "workspace:gex-sniper-greek-map": "gex-sniper-greek-map", "workspace:flow-net-premium": "flow-net-premium", "workspace:mag7-premium-net-premium": "mag7-net-premium",
+  "workspace:type-ticker-flow": "type-ticker-flow", "workspace:type-whale-flow": "type-whale-flow", "workspace:type-desk-sizer": "type-desk-sizer" };
 const w9Rows = [];
 // Runs in the page: strings that only the card asked for holds (its heading and its longest short texts).
 function w9CardStrings([kind, tab, id]) {
@@ -6673,12 +6681,16 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   const missing = want.filter((s) => !nodeText.includes(s.replace(/\s+/g, " ").toLowerCase()));
   if (h && want.length && want.length - missing.length < Math.min(2, want.length)) why.push(`the captured card does not hold ${JSON.stringify(missing)} (captured ${JSON.stringify(h.nodes ?? [])})`);
   if (h && W9_PRIVATE.test(`${all} ${h.nodeText || ""}`)) why.push(`private text: ${(`${all} ${h.nodeText || ""}`).match(W9_PRIVATE)[0]}`);
+  // A card found on the tab by its own name: the picture's node holds that name.
+  if (h && kind === "dom" && !/^Card \d/.test(title) && !nodeText.includes(String(title).replace(/\s+/g, " ").toLowerCase().slice(0, 40))) why.push(`the captured card does not hold its name "${title}"`);
   const nodeBanned = W6_BANNED.test(h?.nodeText || "") ? (h.nodeText.match(W6_BANNED) || [])[0] : null;
   if (said && !(W9_SAID.includes(said.text) && said.shown)) why.push(`said "${said.text}"`);
   if (h && h.outcome !== "saved" && h.outcome !== "copied" && h.outcome !== "shared") why.push(`outcome ${h.outcome}`);
-  const keep = W9_KEEP[`${tab}:${keepId ?? id}`];
-  if (buf && keep) writeFileSync(`${OUT}/40-copy-image-${tab === "models-week" ? "models" : tab}-${keep}-${width}.png`, buf);
+  // Kept for the report: the named ones, and the first two cards of each tab with no stack.
+  const keep = W9_KEEP[`${tab}:${keepId ?? id}`] ?? (kind === "dom" && /^tab-[12]-/.test(id) && !W9_STACKS.has(tab) ? id.slice(0, 40) : null);
+  if (buf && keep) writeFileSync(`${OUT}/40-copy-image-${tab.startsWith("models") ? "models" : tab}-${keep}-${width}.png`, buf);
   return { tab, width, id, title, ok: why.length === 0, why, ms, bytes: buf?.length ?? 0, png, share: r?.share ?? null, colors: r?.colors ?? null, nodeBanned, want,
+    hash: w9Hash(buf), nodeText: h?.nodeText ?? "", viewText: (h?.nodeText ?? "").replace(/\s+/g, " ").slice(0, 400),
     facts: h ? { width: h.width, height: h.height, scale: h.scale, cardWidth: h.cardWidth, cardHeight: h.cardHeight, cut: h.cut, fallback: h.fallback, fonts: h.fonts, skipped: h.skipped, ms: h.ms, outcome: h.outcome } : null, buf: keep ? null : buf };
 }
 // CI's headless Chromium refuses the image clipboard and has no share sheet; both are made to say so here, whatever
@@ -6706,10 +6718,13 @@ async function w9Stack(p, tab, width, label = tab, only = null) {
     return { id: el.getAttribute("data-testid").slice("widgets-image-item-".length), title: el.textContent.trim(), h: Math.round(r.height), inner: el.className.includes("pl-6") };
   }), tab);
   await p.keyboard.press("Escape").catch(() => {});
-  const stackItems = items.filter((x) => !x.inner && (!only || only(x))), innerItems = only ? [] : items.filter((x) => x.inner).slice(0, 2);
-  for (const it of [...stackItems, ...innerItems]) {
+  // The stack's cards, two of the cards inside them, then the tab's other cards (ids "tab-<n>"), at most W9_TAB_CAP.
+  const isTab = (x) => x.id.startsWith("tab-");
+  const stackItems = items.filter((x) => !x.inner && !isTab(x) && (!only || only(x))), innerItems = only ? [] : items.filter((x) => x.inner).slice(0, 2);
+  const tabItems = only ? [] : items.filter(isTab).slice(0, W9_TAB_CAP);
+  for (const it of [...stackItems, ...innerItems, ...tabItems]) {
     const sub = it.inner ? it.id.split("--").slice(1).join("--") : it.id;
-    rows.push(await w9Press(p, { tab: label, width, kind: it.inner ? "inner" : "stack", id: sub, title: it.title, click: async () => {
+    rows.push(await w9Press(p, { tab: label, width, kind: isTab(it) ? "dom" : it.inner ? "inner" : "stack", id: sub, title: it.title, click: async () => {
       await open();
       await p.locator(`[data-testid="widgets-image-item-${it.id}"]`).click({ timeout: 8000 });
       return `[data-testid="widgets-image-said-${tab}"]`;
@@ -6719,91 +6734,210 @@ async function w9Stack(p, tab, width, label = tab, only = null) {
   const small = width < 1024 ? [...(tb && (tb.height < 44 || tb.width < 44) ? [`toolbar ${Math.round(tb.width)}x${Math.round(tb.height)}`] : []), ...items.filter((x) => x.h < 44).map((x) => `${x.id} ${x.h}px`)] : [];
   return { rows, offered: items.length, small };
 }
-if (PARTS.has("W9")) for (const width of [390, 1024]) {
+// Every section a tab can open, opened (QuickDetails ids; the Trade Desk's four), so every card is drawn and pressed.
+const W9_QUICK = ["chart-context", "chart-older-outlook", "coin-projection-detail", "coin-projection-macro-detail", "crypto-context", "crypto-structure", "heat-forward", "heat-levels", "models-detail", "models-longer", "models-record", "oi-follow-lines",
+  "regime-seasonality-research", "regime-themes", "regime-web", "signals-detail", "signals-flow", "stock-projection-detail", "ticker-flow", "ticker-map", "ticker-moves", "ticker-offexchange", "ticker-range", "today-spx-moves", ...W8_SECTIONS];
+const W9_STACKS = new Set(["signals", "regime", "outlook", "chart", "models", "heatseeker", "tradedesk"]);
+// A tab's run: which tab, and for Models which view (each pressed again on its own view).
+const W9_VIEWS = { "models-week": "btn-horizon-weekly", "models-month": "btn-horizon-monthly", "models-quarter": "btn-horizon-quarterly" };
+const W9_TAB_RUNS = ["signals", "regime", "outlook", "chart", "models", "models-week", "models-month", "models-quarter", "heatseeker", "tradedesk", "cosmos", "news", "takefive", "edgelab", "crypto"];
+const W9_PRESETS = ["gex-sniper", "confluence", "flow", "mag7-premium"];
+// Cards found on a tab beyond its stack (the "tab-" entries) pressed per run, so a long tab stays inside the shard's time.
+const W9_TAB_CAP = 24;
+async function w9Open(vp, tab) {
+  const ctx = await b.newContext({ viewport: vp, isMobile: vp.width < 1024, hasTouch: vp.width < 1024, deviceScaleFactor: 1 });
+  await ctx.addInitScript((ids) => { try { for (const id of ids) localStorage.setItem(`batcave:quick:${id}`, "1"); } catch { /* storage blocked */ } }, W9_QUICK);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(45000);
+  await p.goto(`${base}/#/`, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {});
+  await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+  await gotoTab(p, tab);
+  await p.locator(W9_STACKS.has(tab) ? `[data-testid="widgets-${tab}"]` : `[data-testid="tab-image-bar-${tab}"]`).first().waitFor({ timeout: 60000 });
+  await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+  await p.waitForTimeout(3000);
+  return { ctx, p };
+}
+// One card pressed in two states of its own switch (a timeframe): the pictures differ and each holds its state.
+async function w9Switch(p, { tab, width, label, press, flip, mark, keep }) {
+  const a = await press(`${label}-a`, null);
+  await flip();
+  await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  const z = await press(`${label}-b`, keep);
+  const why = [];
+  if (!a.hash || !z.hash || a.hash === z.hash) why.push("the two pictures are the same");
+  const ma = mark(a.nodeText || ""), mz = mark(z.nodeText || "");
+  if (!(ma.ok && mz.ok)) why.push(`the captured cards do not show their own state (${ma.said}; ${mz.said})`);
+  return { tab, width, id: `${label} (two states)`, title: label, ok: why.length === 0 && a.ok && z.ok, why: [...why, ...a.why, ...z.why], ms: a.ms + z.ms, bytes: Math.max(a.bytes, z.bytes), png: z.png, share: z.share, facts: z.facts, states: [ma.said, mz.said] };
+}
+const w9Hash = (buf) => (buf ? createHash("sha1").update(buf).digest("hex").slice(0, 12) : null);
+const w9Views = {};
+for (const width of [390, 1024]) {
   const vp = { width, height: width < 1024 ? 844 : 768 };
-  const runs = [...W9_TABS.map((t) => ({ tab: t })), { tab: "models-week" }, { tab: "workspace" }];
+  const runs = [...(PARTS.has("W9") ? W9_TAB_RUNS.map((t) => ({ tab: t, label: t })) : []),
+    ...(PARTS.has("W9W") ? [...W9_PRESETS.map((id) => ({ tab: "workspace", board: id, label: `workspace-${id}` })), ...(width === 1024 ? [{ tab: "workspace", types: true, label: "workspace-types" }] : [])] : [])];
+  const wsSeen = new Set();
   for (const run of runs) {
     let ctx;
-    const label = run.tab;
+    const label = run.label;
     try {
       let p, rows = [], offered = 0, small = [];
       if (run.tab === "workspace") {
         const o = await wsOpen(vp); ctx = o.ctx; p = o.p;
-        await wsPick(p, "preset-confluence");
-        await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-        await p.waitForTimeout(2500);
-        const panels = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((el) => ({ id: el.getAttribute("data-panel-id"), key: el.getAttribute("data-panel-key") })));
-        offered = panels.length;
-        for (const pn of panels) {
-          const btn = p.locator(`[data-testid="ws-panel-image-${pn.id}"]`).first();
-          await btn.scrollIntoViewIfNeeded().catch(() => {});
-          await p.waitForFunction((id) => document.querySelector(`[data-panel-id="${id}"]`)?.getAttribute("data-on-screen") === "1", pn.id, { timeout: 10000 }).catch(() => {});
+        const boardPanels = () => p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((el) => ({ id: el.getAttribute("data-panel-id"), key: el.getAttribute("data-panel-key") })));
+        let targets = [];
+        if (run.types) {
+          // Every panel type no preset holds, added to boards on screen (the demo keeps them on screen only), 30 a board.
+          await p.click('[data-testid="ws-add"]');
+          const keys = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="ws-add-"]')).map((el) => el.getAttribute("data-testid").slice(7)).filter((k) => !["search", "close", "list"].includes(k)));
+          await p.click('[data-testid="ws-add-close"]').catch(() => {});
+          const missing = keys.filter((k) => !wsSeen.has(k));
+          offered = keys.length;
+          for (const [bi, chunk] of [missing.slice(0, 30), missing.slice(30, 60), missing.slice(60)].entries()) {
+            if (!chunk.length) continue;
+            await wsPick(p, ["preset-flow", "preset-confluence", "preset-gex-sniper"][bi]);
+            const have = new Set((await boardPanels()).map((x) => x.id));
+            for (const k of chunk) {
+              await p.click('[data-testid="ws-add"]').catch(() => {});
+              await p.fill('[data-testid="ws-add-search"]', "").catch(() => {});
+              await p.click(`[data-testid="ws-add-${k}"]`, { timeout: 5000 }).catch(() => small.push(`could not add ${k}`));
+              await p.waitForTimeout(250);
+            }
+            const added = (await boardPanels()).filter((x) => !have.has(x.id) && chunk.includes(x.key));
+            for (const k of chunk) if (!added.some((x) => x.key === k)) small.push(`${k} not on the board`);
+            for (const pn of added) {
+              await w9NoClipboard(p);
+              await p.evaluate(() => window.scrollTo(0, 0));
+              rows.push(Object.assign(await w9Press(p, { tab: "workspace", width, kind: "ws", id: pn.id, keepId: `type-${pn.key}`, title: pn.key, click: async () => {
+                await p.locator('[data-testid="widgets-image-workspace"]').first().click({ timeout: 8000 });
+                await p.locator(`[data-testid="widgets-image-item-${pn.id}"]`).click({ timeout: 8000 });
+                return '[data-testid="widgets-image-said-workspace"]';
+              } }), { id: pn.key }));
+              await p.waitForTimeout(250);
+            }
+          }
+        } else {
+          await wsPick(p, `preset-${run.board}`);
+          await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
           await p.waitForTimeout(2500);
-          const bb = await btn.boundingBox().catch(() => null);
-          if (width < 1024 && bb && (bb.height < 44 || bb.width < 44)) small.push(`ws-panel-image-${pn.id} ${Math.round(bb.width)}x${Math.round(bb.height)}`);
-          await w9NoClipboard(p);
-          const row = await w9Press(p, { tab: "workspace", width, kind: "ws", id: pn.id, keepId: pn.key, title: pn.key, click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="ws-panel-image-${pn.id}-said"]`; } });
-          row.id = pn.key;
-          rows.push(row);
-          await p.waitForTimeout(300);
+          targets = await boardPanels();
+          offered = targets.length;
+          for (const [i, pn] of targets.entries()) {
+            wsSeen.add(pn.key);
+            const btn = p.locator(`[data-testid="ws-panel-image-${pn.id}"]`).first();
+            const header = (await btn.count()) > 0 && i % 2 === 0;
+            await w9NoClipboard(p);
+            if (header) {
+              // The panel's own header button (every other panel), on screen and drawn first.
+              await btn.scrollIntoViewIfNeeded().catch(() => {});
+              await p.waitForFunction((id) => document.querySelector(`[data-panel-id="${id}"]`)?.getAttribute("data-on-screen") === "1", pn.id, { timeout: 10000 }).catch(() => {});
+              await p.waitForTimeout(2000);
+              const bb = await btn.boundingBox().catch(() => null);
+              if (width < 1024 && bb && (bb.height < 44 || bb.width < 44)) small.push(`ws-panel-image-${pn.id} ${Math.round(bb.width)}x${Math.round(bb.height)}`);
+            } else await p.evaluate(() => window.scrollTo(0, 0));
+            const row = await w9Press(p, { tab: "workspace", width, kind: "ws", id: pn.id, keepId: `${run.board}-${pn.key}`, title: pn.key, click: async () => {
+              if (header) { await btn.click({ timeout: 8000 }); return `[data-testid="ws-panel-image-${pn.id}-said"]`; }
+              await p.locator('[data-testid="widgets-image-workspace"]').first().click({ timeout: 8000 });
+              await p.locator(`[data-testid="widgets-image-item-${pn.id}"]`).click({ timeout: 8000 });
+              return '[data-testid="widgets-image-said-workspace"]';
+            } });
+            row.id = `${pn.key}${header ? " (header)" : " (board list)"}`;
+            rows.push(row);
+            await p.waitForTimeout(250);
+          }
         }
-        // The board's Image list (beside its Copy for AI) offers every panel: Flow Tide from it.
-        const tide = panels.find((x) => x.key === "flow-tide");
-        if (tide) {
-          await p.evaluate(() => window.scrollTo(0, 0));
-          await w9NoClipboard(p);
-          const row = await w9Press(p, { tab: "workspace", width, kind: "ws", id: tide.id, keepId: "flow-tide-list", title: "Flow Tide (board list)", click: async () => {
-            await p.locator('[data-testid="widgets-image-workspace"]').first().click({ timeout: 8000 });
-            await p.locator(`[data-testid="widgets-image-item-${tide.id}"]`).click({ timeout: 8000 });
-            return '[data-testid="widgets-image-said-workspace"]';
-          } });
-          row.id = "flow-tide (board list)";
-          rows.push(row);
-        } else small.push("no Flow Tide on the board");
       } else {
-        const tab = run.tab === "models-week" ? "models" : run.tab;
-        const o = await w2Open(vp, tab); ctx = o.ctx; p = o.p;
-        if (run.tab === "models-week") { await w6Week(p); }
+        const tab = run.tab.startsWith("models") ? "models" : run.tab;
+        const o = await w9Open(vp, tab); ctx = o.ctx; p = o.p;
+        if (W9_VIEWS[run.tab]) {
+          await w2Click(p, W9_VIEWS[run.tab]);
+          await p.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
+          if (run.tab === "models-week") await w6Week(p); else await p.waitForTimeout(4000);
+        }
         await w9NoClipboard(p);
-        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
-        await p.waitForTimeout(3000);
+        const press = (opts) => w9Press(p, { tab: run.tab, width, ...opts });
         if (run.tab === "signals") {
-          // Flow Tide's own button, at the right of its Details row.
+          // Flow Tide's own button at the right of its Details row, at 1D and at 5D.
           const id = "card-image-signals-tide-flow-tide";
           const btn = p.locator(`[data-testid="${id}"]`).first();
           await btn.scrollIntoViewIfNeeded().catch(() => {});
-          await p.locator('[data-testid="panel-signals-tide-flow-tide"]').first().waitFor({ timeout: 20000 }).catch(() => {});
           await p.waitForFunction(() => document.querySelector('[data-testid="panel-signals-tide-flow-tide"]')?.getAttribute("data-state") !== "loading", null, { timeout: 30000 }).catch(() => {});
           await p.waitForTimeout(1500);
           const bb = await btn.boundingBox().catch(() => null);
-          // The button sits inside the Details row's own height, at its bottom: 44 px under 1024 px.
           const rowBox = await p.locator('[data-testid="card-details-toggle-signals-tide-flow-tide"]').first().boundingBox().catch(() => null);
-          const row = await w9Press(p, { tab: "signals", width, kind: "details", id, title: "Flow Tide", click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="${id}-said"]`; } });
-          if (!bb || !rowBox || bb.height > rowBox.height + 1 || Math.abs(bb.y + bb.height - (rowBox.y + rowBox.height)) > 1 || (width < 1024 && (bb.height < 44 || bb.width < 44))) row.why.push(`the Details row button is ${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : "missing"} in a ${rowBox ? Math.round(rowBox.height) : "?"} px row`), row.ok = false;
-          rows.push(row);
+          const one = (keepId) => press({ kind: "details", id, keepId, title: "Flow Tide", click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="${id}-said"]`; } });
+          const r = await w9Switch(p, { tab: "signals", width, label: "flow-tide 1D to 5D",
+            press: (_l, keep) => one(keep ?? id), keep: "flow-tide-5d",
+            flip: async () => { await p.locator('[data-testid="signals-tide-flow-tide-range-5D"]').first().click({ timeout: 8000 }); },
+            mark: (t) => ({ ok: true, said: /times ET, 20\d\d/.test(t) ? "5D (times ET with the year)" : "1D" }) });
+          // The first picture is 1D (no year caption), the second 5D (the caption with the year).
+          if (!(r.states[0] === "1D" && r.states[1].startsWith("5D"))) { r.ok = false; r.why.push(`states ${r.states.join(" then ")}`); }
+          if (!bb || !rowBox || bb.height > rowBox.height + 1 || Math.abs(bb.y + bb.height - (rowBox.y + rowBox.height)) > 1 || (width < 1024 && (bb.height < 44 || bb.width < 44))) { r.ok = false; r.why.push(`the Details row button is ${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : "missing"} in a ${rowBox ? Math.round(rowBox.height) : "?"} px row`); }
+          rows.push(r);
+          await p.evaluate(() => window.scrollTo(0, 0));
         }
-        const s = await w9Stack(p, tab, width, run.tab, run.tab === "models-week" ? (it) => /^models-(view|week-)/.test(it.id) && !it.inner : null);
+        if (run.tab === "chart") {
+          // Net premium at 1D and 5D from its Details row; the price chart at its first timeframe and at 1M from the list.
+          const npId = await p.evaluate(() => document.querySelector('[data-testid^="card-image-"][data-testid$="-net-premium"]')?.getAttribute("data-testid") ?? null);
+          if (npId) {
+            const card = npId.slice("card-image-".length);
+            const btn = p.locator(`[data-testid="${npId}"]`).first();
+            await btn.scrollIntoViewIfNeeded().catch(() => {});
+            await p.waitForTimeout(1500);
+            rows.push(await w9Switch(p, { tab: "chart", width, label: "net-premium 1D to 5D", keep: "net-premium-5d",
+              press: (_l, keep) => press({ kind: "details", id: npId, keepId: keep ?? "net-premium-1d", title: "Net premium", click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="${npId}-said"]`; } }),
+              flip: async () => { await p.locator(`[data-testid="${card}-range-5D"]`).first().click({ timeout: 8000 }); },
+              mark: (t) => ({ ok: true, said: /times ET, 20\d\d/.test(t) ? "5D" : "1D" }) }));
+            const last = rows[rows.length - 1];
+            if (!(last.states[0] === "1D" && last.states[1] === "5D")) { last.ok = false; last.why.push(`states ${last.states.join(" then ")}`); }
+          } else small.push("no Net premium Details-row button on the Chart tab");
+          await p.evaluate(() => window.scrollTo(0, 0));
+          const tfNow = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="tf-"]')).find((el) => /bg-cyan/.test(el.className))?.textContent?.trim() ?? null);
+          const viaList = (keep) => press({ kind: "stack", id: "chart-price", keepId: keep, title: "Chart with overlays", click: async () => {
+            const tb = p.locator('[data-testid="widgets-image-chart"]').first();
+            await tb.scrollIntoViewIfNeeded().catch(() => {});
+            await tb.click({ timeout: 8000 });
+            await p.locator('[data-testid="widgets-image-item-chart-price"]').click({ timeout: 8000 });
+            return '[data-testid="widgets-image-said-chart"]';
+          } });
+          const candles = (t) => (t.match(/(\d[\d,]*) candles/) || [])[1] ?? null;
+          const r = await w9Switch(p, { tab: "chart", width, label: `chart-price ${tfNow ?? "?"} to 1M`, keep: "chart-price-1m",
+            press: (_l, keep) => viaList(keep ?? "chart-price-first"),
+            flip: async () => { const t = p.locator('[data-testid="tf-1M"]').first(); await t.scrollIntoViewIfNeeded().catch(() => {}); await t.click({ timeout: 8000 }); await p.waitForTimeout(2000); await p.evaluate(() => window.scrollTo(0, 0)); },
+            mark: (t) => ({ ok: !!candles(t), said: `${candles(t) ?? "no"} candles` }) });
+          if (r.states[0] === r.states[1]) { r.ok = false; r.why.push(`the same candle count at ${tfNow} and 1M`); }
+          rows.push(r);
+        }
+        const s = await w9Stack(p, tab, width, run.tab, W9_VIEWS[run.tab] ? (it) => /^models-/.test(it.id) && !it.inner : null);
         rows.push(...s.rows);
-        offered = s.offered; small = s.small;
+        offered = s.offered; small.push(...s.small);
+        if (tab === "models") { const v = s.rows.find((r) => r.id === "models-view"); if (v) w9Views[`${run.tab}:${width}`] = v.viewText ?? ""; }
       }
-      // The largest picture of the run is kept too.
       for (const r of rows) { if (r.buf) { r.keepBuf = r.buf; } }
       const okN = rows.filter((r) => r.ok).length;
       const fails = rows.filter((r) => !r.ok);
       const ok = rows.length > 0 && fails.length === 0 && small.length === 0;
       const biggest = rows.reduce((a, r) => (r.bytes > (a?.bytes ?? 0) ? r : a), null);
       if (biggest?.keepBuf) writeFileSync(`${OUT}/40-copy-image-${label}-largest-${width}.png`, biggest.keepBuf);
-      for (const r of rows) { delete r.buf; delete r.keepBuf; w9Rows.push(r); }
+      for (const r of rows) { delete r.buf; delete r.keepBuf; delete r.nodeText; w9Rows.push({ ...r, run: label }); }
       const kb = (r) => `${Math.round(r.bytes / 1024)} KB`;
-      console.log(`${ok ? "PASS" : "FAIL"} copy image ${label} at ${width}px: ${okN} of ${rows.length} pictures good (${offered} offered); largest ${biggest ? `${biggest.id} ${kb(biggest)} ${biggest.png ? `${biggest.png.w} by ${biggest.png.h}` : ""}` : "none"}; slowest ${Math.max(0, ...rows.map((r) => r.ms))} ms; controls under 44 px ${small.length}`);
-      for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} ${r.id} "${r.title}": ${kb(r)}${r.png ? ` ${r.png.w}x${r.png.h}` : ""}, drawn ${r.share != null ? (r.share * 100).toFixed(1) : "?"}%, ${r.ms} ms${r.facts ? `, card ${r.facts.cardWidth}x${r.facts.cardHeight} at ${r.facts.scale}x${r.facts.cut ? ", cut" : ""}, fonts ${r.facts.fonts?.embedded?.length ?? 0} in (${(r.facts.fonts?.missing ?? []).join(", ") || "none out"}), ${r.facts.skipped} left out` : ""}${r.nodeBanned ? `, card text holds "${r.nodeBanned}"` : ""}${r.why.length ? ` :: ${r.why.join("; ")}` : ""}`);
-      for (const x of small) console.log(`  under 44 px: ${x}`);
+      console.log(`${ok ? "PASS" : "FAIL"} copy image ${label} at ${width}px: ${okN} of ${rows.length} pictures good (${offered} offered); cards ${rows.map((r) => r.id).join(", ")}; largest ${biggest ? `${biggest.id} ${kb(biggest)} ${biggest.png ? `${biggest.png.w} by ${biggest.png.h}` : ""}` : "none"}; slowest ${Math.max(0, ...rows.map((r) => r.ms))} ms; problems ${small.length}`);
+      for (const r of rows) console.log(`  ${r.ok ? "ok  " : "BAD "} ${r.id} "${r.title}": ${kb(r)}${r.png ? ` ${r.png.w}x${r.png.h}` : ""}, drawn ${r.share != null ? (r.share * 100).toFixed(1) : "?"}%, ${r.ms} ms${r.facts ? `, card ${r.facts.cardWidth}x${r.facts.cardHeight} at ${r.facts.scale}x${r.facts.cut ? ", cut" : ""}, fonts ${r.facts.fonts?.embedded?.length ?? 0} in (${(r.facts.fonts?.missing ?? []).join(", ") || "none out"}), ${r.facts.skipped} left out` : ""}${r.states ? `, states ${r.states.join(" then ")}` : ""}${r.nodeBanned ? `, card text holds "${r.nodeBanned}"` : ""}${r.why.length ? ` :: ${r.why.join("; ")}` : ""}`);
+      for (const x of small) console.log(`  problem: ${x}`);
       if (!ok) failed = true;
       await closeCtx(ctx);
     } catch (e) { failed = true; console.log(`FAIL copy image ${label} at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
   }
+  // Models: the model view's picture is a different one on each view (each its own view's model).
+  if (PARTS.has("W9")) {
+    const views = ["models", "models-week", "models-month", "models-quarter"].map((v) => [v, w9Views[`${v}:${width}`] ?? null]);
+    const got = views.filter(([, t]) => t);
+    const distinct = new Set(got.map(([, t]) => t)).size === got.length && got.length === views.length;
+    console.log(`${distinct ? "PASS" : "FAIL"} copy image models views at ${width}px: the model view's picture on ${got.length} of ${views.length} views, each its own (${views.map(([v, t]) => `${v}: ${t ? JSON.stringify(t.slice(0, 60)) : "none"}`).join("; ")})`);
+    if (!distinct) failed = true;
+  }
 }
-if (PARTS.has("W9")) writeFileSync(`${OUT}/40-copy-image.json`, JSON.stringify(w9Rows, null, 1));
+if (PARTS.has("W9") || PARTS.has("W9W")) writeFileSync(`${OUT}/40-copy-image${PARTS.has("W9W") && !PARTS.has("W9") ? "-workspace" : ""}.json`, JSON.stringify(w9Rows, null, 1));
 // ── Part X: the liquid glass as before, without :has() ──────────────────────────────────────────────────────
 // The glass rules in index.css read "this element holds a card" from the attribute data-bc-holds (kept by
 // client/src/lib/glassCardMarks.ts) where they used :has(.bc-glass-card, .bg-card, .bc-surface). Nothing may look

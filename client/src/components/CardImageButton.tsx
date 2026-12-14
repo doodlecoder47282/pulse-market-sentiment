@@ -103,7 +103,7 @@ export interface CardImageEntry { id: string; title: string; inner: boolean; sou
  * The stack toolbar's "Image" button and its list. The list is read from the page when it opens (the cards drawn now,
  * and the cards inside each that carry their own name), so it costs nothing until it is opened.
  */
-export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entries: () => CardImageEntry[]; toolClass: string }) {
+export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entries: (self: HTMLElement | null) => CardImageEntry[]; toolClass: string }) {
   const { run, busy, said, shown, close } = useCardImage();
   const [list, setList] = useState<CardImageEntry[] | null>(null);
   const box = useRef<HTMLSpanElement | null>(null);
@@ -115,7 +115,7 @@ export function CardImageMenu({ tab, entries, toolClass }: { tab: string; entrie
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [list]);
-  const open = () => { if (list) { setList(null); return; } try { setList(entries()); } catch { setList([]); } };
+  const open = () => { if (list) { setList(null); return; } try { setList(entries(box.current)); } catch { setList([]); } };
   return (
     <span ref={box} className="relative inline-flex" data-bc-image-skip="">
       <button type="button" onClick={open} disabled={busy} aria-haspopup="menu" aria-expanded={!!list} data-testid={`widgets-image-${tab}`}
@@ -165,4 +165,53 @@ export function innerCards(nodes: HTMLElement[]): HTMLElement[] {
     out.push(el);
   }
   return out;
+}
+
+/** What counts as a card when a tab is read for its cards: a named card, or a glass or card box. */
+const CARD_LIKE = "[data-card], .bc-glass-card, .bg-card, .bc-surface";
+
+/**
+ * The cards drawn in `root` (a tab's panel), top to bottom: each named card (data-card) or card box, the outermost
+ * one unless it is taller than two and a half screens and holds cards of its own (a whole tab drawn in one box is
+ * offered card by card). `skip` leaves some out (a stack's own cards, listed by the stack).
+ */
+export function discoverCards(root: HTMLElement | null, skip?: (el: HTMLElement) => boolean): HTMLElement[] {
+  if (!root) return [];
+  const tall = Math.max(900, window.innerHeight * 2.5);
+  const shown = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    if (r.height < 48 || r.width < 160) return false;
+    const cv = (el as unknown as { checkVisibility?: (o: Record<string, boolean>) => boolean }).checkVisibility;
+    return typeof cv !== "function" || cv.call(el, { visibilityProperty: true, contentVisibilityAuto: true });
+  };
+  const all = Array.from(root.querySelectorAll<HTMLElement>(CARD_LIKE)).filter((el) => !el.closest("[data-bc-image-skip], [role='menu'], [role='dialog']") && !(skip?.(el)) && shown(el));
+  const kept: HTMLElement[] = [];
+  for (const el of all) {
+    if (kept.some((k) => k.contains(el))) continue;
+    if (el.getBoundingClientRect().height > tall && all.some((o) => o !== el && el.contains(o))) continue;
+    kept.push(el);
+  }
+  return kept;
+}
+
+/** The list entries for the cards `discoverCards` finds (ids "tab-<n>"), for a tab without a stack or beside one. */
+export function discoveredEntries(root: HTMLElement | null, skip?: (el: HTMLElement) => boolean): CardImageEntry[] {
+  return discoverCards(root, skip).map((el, i) => {
+    const title = innerCardTitle(el);
+    const slug = (el.getAttribute("data-card") ?? title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "card";
+    return { id: `tab-${i + 1}-${slug}`, title, inner: false, source: { title, nodes: () => (el.isConnected ? [el] : []) } };
+  });
+}
+
+/**
+ * Copy image for a tab with no Customize stack (Cosmos, News, Take Five, Edge Lab, Crypto): one "Image" button at the
+ * top right of the tab, listing every card the tab draws now.
+ */
+export function TabImageBar({ tab }: { tab: string }) {
+  return (
+    <div className="flex justify-end" data-bc-image-skip="" data-testid={`tab-image-bar-${tab}`}>
+      <CardImageMenu tab={tab} toolClass="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-md border px-3 text-[12px] font-mono uppercase tracking-wider transition disabled:opacity-50 lg:min-h-[36px] lg:text-[13px]"
+        entries={(self) => discoveredEntries((self?.closest("[role='tabpanel']") as HTMLElement | null) ?? null)} />
+    </div>
+  );
 }
