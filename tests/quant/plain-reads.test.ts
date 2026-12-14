@@ -153,7 +153,7 @@ test("the model box: the model's read in words, the flip and walls placed agains
 test("the cone, whale follow-through, graded alerts and flow alerts: counts with their n, and unread said", () => {
   assert.equal(readCone({ spot: 7340, days: 10, q10: 6964.68, q90: 7736.66 }).answer, "The model puts 8 in 10 outcomes 10 sessions out between 6,965 and 7,737, from recent movement scaled by the VIX. No direction is assumed.");
   assert.equal(readCone(null).answer, "The forward range was not read.");
-  assert.equal(readWhalePerformance({ count: 49, wins: 4, losses: 45, winRate: 4 / 49, avgPct: -0.62 }, 7).answer, "Each flagged whale contract held from the ask, over the last 7 days: 4 of 49 closed positions made money after costs; the average result was −62%.");
+  assert.equal(readWhalePerformance({ count: 49, wins: 4, losses: 45, winRate: 4 / 49, avgPct: -0.62 }, 7).answer, "Whale contracts held from the ask, last 7 days: 4 of 49 closed positions made money after costs; the average result was −62%.");
   assert.equal(readWhalePerformance({ count: 0, wins: 0, losses: 0, winRate: null, avgPct: null, excludedNoFee: 22 }, 7).answer, "No whale position closed with a scoreable result in the last 7 days (22 left out for a missing quote or fee).");
   assert.equal(readWhalePerformance(null, 30).answer, "Whale follow-through was not read.");
   assert.match(readWhalePerformance({ count: 3, wins: 1, losses: 2, winRate: 1 / 3, avgPct: -0.004 }, 7).answer, /the average result was about 0%\./, "a small average is not printed as minus zero");

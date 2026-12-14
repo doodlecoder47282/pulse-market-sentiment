@@ -283,7 +283,7 @@ export function readWhalePerformance(r: { count: number; wins: number; losses: n
   if (scored === 0) return { answer: `No whale position closed with a scoreable result in the last ${windowDays} days${left ? ` (${left} left out for a missing quote or fee)` : ""}.`, detail };
   const a100 = fin(r.avgPct) ? Math.round(r.avgPct * 100) : null;
   const avg = a100 == null ? "" : `; the average result was ${a100 === 0 ? "about 0" : `${a100 > 0 ? "+" : "−"}${Math.abs(a100)}`}%`;
-  return { answer: `Each flagged whale contract held from the ask, over the last ${windowDays} days: ${r.wins} of ${scored} closed positions made money after costs${avg}.`, detail };
+  return { answer: `Whale contracts held from the ask, last ${windowDays} days: ${r.wins} of ${scored} closed positions made money after costs${avg}.`, detail };
 }
 
 /** Edge Lab headline: how many graded whale alerts finished up 30% or more at expiry (held to expiry, not a peak). `hit30Rate` is a fraction. */
