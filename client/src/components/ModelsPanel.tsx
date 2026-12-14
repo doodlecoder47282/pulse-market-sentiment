@@ -459,7 +459,7 @@ function RailRow({
         <DefineLevel label={label} value={value} sub={sub} color={color} />
         {backtestKind && backtestHorizon && <BacktestBadge horizon={backtestHorizon} kind={backtestKind} />}
       </span>
-      <div className="text-right xl:min-w-0 xl:[overflow-wrap:anywhere]">
+      <div className="text-right">
         <span className="font-semibold" style={{ color }}>{value}</span>
         {sub && <span className="ml-1 text-[11px] text-muted-foreground">({sub})</span>}
       </div>
@@ -527,7 +527,7 @@ function RightRail({ horizon }: { horizon: ModelHorizon }) {
     : a.charmZero != null ? fmtK(a.charmZero) : "—";
 
   return (
-    <div className="w-full border-t border-border/40 bg-black/30 px-3 py-2 font-mono text-[11px] sm:columns-2 sm:gap-6 xl:w-56 xl:flex-shrink-0 xl:columns-1 xl:overflow-y-auto xl:border-l xl:border-t-0 xl:px-2.5" data-testid="models-levels-rail">
+    <div className="w-full border-t border-border/40 bg-black/30 px-3 py-2 font-mono text-[11px] sm:columns-2 sm:gap-6 xl:w-56 xl:flex-shrink-0 xl:columns-1 xl:overflow-y-auto xl:overflow-x-hidden xl:border-l xl:border-t-0 xl:px-2.5" data-testid="models-levels-rail">
       <div className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">Levels</div>
 
       {/* Upside */}
