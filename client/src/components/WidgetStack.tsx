@@ -16,11 +16,16 @@
  * - `bare`: while not customizing, a card that is not collapsed is drawn with no box of its own; a hidden marker keeps its
  *   id and place (data-widget). The page's glass plates are given by structure (client/src/index.css, "Loose text"), so
  *   a tab split into cards keeps the elements it had, and with them the look it had (the Chart tab).
+ * - `local`: the components of cards whose module the tab has already loaded (the tab's own cards, by key). The registry's
+ *   components are lazy, and a lazy component suspends once even when its module is in memory: sixteen cards from one
+ *   loaded module were sixteen suspensions on every tab mount (the Trade Desk). A card named here is drawn at once from
+ *   the component given; the keys, titles and rules are still the registry's, and every other card is its lazy one.
  * - `head`: drawn under the toolbar and above the cards, in the stack's own spacing; never moved or hidden (the Models
  *   tab's rotation chip and Copy for AI, its control bar and the build's state, which every card below follows).
  */
-import { Fragment, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { REGISTRY, type PanelEntry } from "@/workspace/registry";
+import type { PanelProps } from "@/workspace/registry";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { PanelSkeleton } from "@/components/ui/panel-skeleton";
 import AddToBoard from "@/workspace/AddToBoard";
@@ -57,7 +62,7 @@ const SAVE_TONE: Record<string, string> = {
 /** A frame as a tab draws it: `rail` is the rail card (or null), `rows` each row of the frame's run as drawn. */
 export type StackFrameView = StackFrame & { render: (p: { rail: ReactNode | null; rows: Array<{ ids: string[]; node: ReactNode }> }) => ReactNode };
 
-export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, bare = false, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
+export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, local, bare = false, spacing = "space-y-4 sm:space-y-6", onEditingChange }: {
   tab: string;
   defaults: string[];
   /** Drawn at the left of the toolbar row (the tab's "Copy for AI"), so it takes no row of its own. */
@@ -68,6 +73,8 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   pairs?: ReadonlyArray<StackPair>;
   /** Cards drawn inside one box while they sit together (shared/widgetStack.ts stackBlocks). */
   frames?: ReadonlyArray<StackFrameView>;
+  /** Components already loaded with the tab, by card key: drawn in place of the registry's lazy one (same card). */
+  local?: Readonly<Record<string, ComponentType<PanelProps>>>;
   /** Cards drawn with no box of their own while not customizing (a hidden marker holds the id). */
   bare?: boolean;
   /** The gap between rows (Outlook keeps its own). */
@@ -99,7 +106,7 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   const item = (id: string, idx: number, inPair: boolean) => {
     const w = WIDGET_REGISTRY[id];
     if (!w) return null;
-    const Panel = w.component;
+    const Panel = (local?.[id] ?? w.component) as ComponentType<PanelProps>;
     const collapsed = layout.collapsed.includes(id);
     const panel = (
       <ErrorBoundary compact label={w.title}>

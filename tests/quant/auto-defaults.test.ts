@@ -96,9 +96,15 @@ test("levels held from an earlier read, for another session, or marked incomplet
 
 test("wiring: the chart-levels card reads the board's option-free list with the level board's own timing, and says the board's state", () => {
   const card = readFileSync("client/src/components/ChartLevelsCard.tsx", "utf8");
-  assert.match(card, /queryKey: \["\/api\/desk\/board"\]/);
+  // HMDI-3 part 5: the board's read is one hook (tradedesk/deskData.tsx) that both cards call, so the two share one
+  // request under one key, with the level board's own timing, and one poll.
   const desk = readFileSync("client/src/components/DeskBoard.tsx", "utf8");
-  for (const opt of ["refetchInterval: 30_000", "staleTime: 15_000"]) { assert.ok(card.includes(opt) && desk.includes(opt), `${opt} in both, so the two share one read`); }
+  const data = readFileSync("client/src/components/tradedesk/deskData.tsx", "utf8");
+  const read = data.slice(data.indexOf("export function useDeskBoardRead"), data.indexOf("export function useOdteMapRead"));
+  assert.match(read, /queryKey: \["\/api\/desk\/board"\]/);
+  for (const opt of ["refetchInterval: polls ? 30_000 : false", "staleTime: 15_000"]) assert.ok(read.includes(opt), `${opt}: the level board's own timing`);
+  assert.match(card, /const board = useDeskBoardRead<BoardSourceInput\["board"\]>\(\);/);
+  assert.match(desk, /const q = useDeskBoardRead<Board>\(\);/);
   assert.match(card, /boardSource\(\{ failed: board\.isError, board: board\.data, symbol \}\)/);
   assert.match(card, /boardChartLevels\(src\.levels, m\?\.spot \?\? null\)/);
   assert.doesNotMatch(card, /tickers\?\.find\([^)]*\)\?\.levels/, "never the full list");

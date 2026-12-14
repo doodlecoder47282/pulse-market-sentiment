@@ -34,7 +34,7 @@ export interface LevelRecordView {
 }
 
 const LIMITS = [
-  "A record of what happened, in counts. It does not say a level will hold or break next time.",
+  "A record of what happened, in counts. It does not say whether a level holds or breaks next time.",
   "Sessions next to each other in time are not independent events, and one unusual week moves every row.",
   "Only the first touch of each price in a session is counted. Levels at the same price are one touch with several names (counted once in the totals, once on each of its rows, so the rows do not add up to the total). Prices near each other but not equal are read separately, so one move can count once for each.",
   "Both outcomes are measured the same way: a 1-minute close 10 points from the level, back on the side price came from or beyond it, whichever comes first, the touch bar included. A wick that far with a close nearer the level counts as neither.",

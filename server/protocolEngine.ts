@@ -291,6 +291,6 @@ export async function getProtocolLog(nowMs: number = Date.now()): Promise<Protoc
     bookVersion: PROTOCOL_BOOK_VERSION, minGraded: PROTOCOL_MIN_GRADED, edition: editionFromEnv(),
     running: timer != null, sessionOpen: isRegularSessionOpen(nowMs), evaluatedAt, lastTickError,
     protocols, recent, hits, contextLog,
-    note: `Each protocol is a hand-set rule taken from the desk owner's description of his own read. ${protocols.some((p) => p.record.tested) ? "A rule counts as tested" : "None has been tested: a rule counts as tested"} only after ${PROTOCOL_MIN_GRADED} graded events, and the record shows counts only. A protocol arming is a condition being met, not a forecast. A protocol can arm again once its horizon has passed; events on the same day are not independent. The desk places no orders.`,
+    note: `Each protocol is a hand-set rule from the desk owner's description of his own read. ${protocols.some((p) => p.record.tested) ? "A rule counts as tested" : "None has been tested: a rule counts as tested"} only after ${PROTOCOL_MIN_GRADED} graded events, and the record shows counts only. A protocol arming is a condition being met, not a forecast. A protocol can arm again once its horizon has passed; events on the same day are not independent. The desk places no orders.`,
   };
 }
