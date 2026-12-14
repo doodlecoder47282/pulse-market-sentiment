@@ -80,7 +80,7 @@ export function freshestPrice(modelSpot: number, modelAtMs: number, tape: Intrad
 }
 
 /** The view's word on the Game plan's loading line, and the lead banner's word for the view. */
-export const viewWordOf = (horizon: Horizon) => (horizon === "daily" ? "Today" : horizon === "weekly" ? "Week" : horizon === "monthly" ? "Month" : "3M");
+export const viewWordOf = (horizon: Horizon) => (horizon === "daily" ? "0DTE" : horizon === "weekly" ? "Week" : horizon === "monthly" ? "Month" : "3 Months");
 export const viewLabelOf = (horizon: Horizon) => (horizon === "daily" ? "day" : horizon === "weekly" ? "week" : horizon === "monthly" ? "month" : "3 months");
 
 /** A failed read in a few words, for the card that says it was not read. */
@@ -212,7 +212,7 @@ export function useModels(): ModelsState {
 }
 
 /** What a Models card covers off the tab, by card (review of #374: one sentence for every "own" card was untrue for two). */
-export type ModelsScope = "spx" | "switches" | "week" | "record" | "longer" | "audit";
+export type ModelsScope = "spx" | "switches" | "week" | "today" | "month" | "quarter" | "record" | "longer" | "audit";
 
 /**
  * A Models card's frame. On the Models tab: the card as the tab draws it. Elsewhere (another tab's stack, a Workspace
@@ -245,6 +245,9 @@ const SCOPE_COVER: Record<ModelsScope, string> = {
   spx: "The Models tab covers the S&P 500 only (SPX, the Today view).",
   switches: "The Models tab covers the S&P 500 only (SPX or SPY, with the view picked below).",
   week: "The Models tab covers the S&P 500 only (SPX, the Week view).",
+  today: "The Models tab covers the S&P 500 only (SPX, the 0DTE view).",
+  month: "The Models tab covers the S&P 500 only (SPX, the Month view).",
+  quarter: "The Models tab covers the S&P 500 only (SPX, the 3 Months view).",
   // The record has no switch of its own: the backtest and the accuracy history are the S&P 500 index's.
   record: "The Models tab covers the S&P 500 only (SPX).",
   // The 10-session range has no switch (SPX); the pivot levels have their own index switch.

@@ -123,10 +123,18 @@
 //                   it at 390 px, the VIX strip under the model, the day cards beneath (one row from 1024 px); no sideways
 //                   scroll; no starved text; every face at most 40 words; every odds figure backed (counted with n=, or
 //                   option-priced with its expiry's full date); no banned word on the cards, in their Copy for AI blocks
-//                   or in the image's text; "Copy image" makes a 4000 by 2600 px PNG (2000 by 1300 at 2x) with drawn
-//                   pixels and no text under 22 px, and says which way it was handed over; move, collapse, hide and reset
-//                   with the week cards, Customize keeping the cards mounted; the Today view draws no week card.
-//                   SCAN_OUT/36-models-week-<width>.png, 36-models-week-image-<width>.png, 36-models-week.json.
+//                   or in the image's text; "Copy image" makes the 16:9 share card (2400 by 1350 px) and "Large image" the
+//                   4000 by 2600 px picture, each with drawn pixels, no text under 22 device px, a chart with candles and
+//                   at least the 50% band, level lines to the plot's right edge and no overlapping labels, and says which
+//                   way it was handed over; move, collapse, hide and reset with the week cards, Customize keeping the
+//                   cards mounted; the Today view draws no week card. SCAN_OUT/36-models-week-<width>.png,
+//                   36-models-week-image-<width>.png, 36-models-week-image-full-<width>.png, 36-models-week.json.
+//   Part W10 (gate) The Models horizon boards and their share cards (owner, 2026-12-13 and 12-14) at 390, 1024 and 1920 px
+//                   on the 0DTE, Month and 3 Months views: the seven cards of each drawn and placed (beside the chart block
+//                   from 1024 px, stacked at 390 px), no sideways scroll, no starved text, faces at most 40 words, odds with
+//                   their expiry, no banned word on screen or in Copy for AI, the view button and the chart's title naming
+//                   the view with its date, and Copy image and Large image as in W6. SCAN_OUT/41-models-<view>-<width>.png,
+//                   41-models-<view>-image-<width>.png, 41-models-<view>-image-full-<width>.png, 41-models-horizons.json.
 //   Part W7 (gate)  Customize on the Heatseeker tab (HMDI-3 part 4) at 390, 1024 and 1920 px (W6 is the Models week board):
 //                   the default measured against the base build once the map has loaded and the sizes hold still (each
 //                   section's left, width, height and gap, and the whole span, under 0.5 px; the push-down under the
@@ -191,8 +199,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,W8,W10,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "W8", "W10", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -5089,7 +5097,13 @@ if (PARTS.has("W3")) writeFileSync(`${OUT}/35-customize-chart.json`, JSON.string
 // SCAN_OUT/36-customize-models-*.
 // The week board's cards (shared/weekBoard.ts WEEK_CARDS) sit after the model view; on the Today view they draw nothing.
 const W6_CARDS = ["models-week-trend", "models-week-levels", "models-week-range", "models-week-expiries", "models-week-dayodds", "models-week-vix", "models-week-days"];
-const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS, "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
+// The horizon boards (shared/horizonBoard.ts, Part W10): the framed cards straight after the model view, then the week's
+// day cards and each view's periods card (the frame takes the run of its cards that sit together in the order).
+const W10_KINDS = ["trend", "levels", "range", "expiries", "events", "strip", "periods"];
+const W10_VIEWS = { daily: "today", monthly: "month", quarterly: "quarter" };
+const W10_FRAMED = Object.values(W10_VIEWS).flatMap((k) => W10_KINDS.filter((x) => x !== "periods").map((x) => `models-${k}-${x}`));
+const W10_BENEATH = Object.values(W10_VIEWS).map((k) => `models-${k}-periods`);
+const W5_DEFAULTS = ["models-lead", "models-opening", "models-game-plan", "models-view", ...W6_CARDS.filter((x) => x !== "models-week-days"), ...W10_FRAMED, "models-week-days", ...W10_BENEATH, "models-scorecard", "models-engine", "models-record", "models-longer", "models-chain-audit"];
 // The tab's sections in reading order (the base build has no stack). "^" measures the element's parent (the control bar
 // holds the Refresh button and has no id of its own). Structural: its height is compared too (the others hold live words).
 const W5_ANCHORS = [
@@ -5099,6 +5113,8 @@ const W5_ANCHORS = [
   ["opening", '[data-testid="models-opening-read"]', false],
   ["plan", '[data-testid="models-game-plan"]', false],
   ["view", '[data-testid="batcave-model-view"]', false],
+  // New with the horizon boards (Part W10): the 0DTE path card under the model on the Today view. Drawn on head only.
+  ["periods", '[data-testid="models-today-periods"]', false, "head-only"],
   ["score", '[data-testid="models-plan-scorecard"]', false],
   ["engine", '[data-testid="models-engine"]', false],
   ["record", '[data-testid="quick-details-models-record"]', true],
@@ -5157,8 +5173,10 @@ function w5Compare(h, bs) {
   let ph = null, pb = null;
   const px = (v) => Math.round(Math.abs(v));
   const f = (v) => Math.round(v * 100) / 100;
-  for (const [k, , structural] of W5_ANCHORS) {
+  for (const [k, , structural, headOnly] of W5_ANCHORS) {
     const x = h[k], y = bs[k];
+    // A section new on head (the 0DTE path card): allowed there; the next section's gap is taken from it on head.
+    if (headOnly && x && !y) { ph = x; continue; }
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
     const dl = px(x.left - y.left), dw = px(x.width - y.width);
     max = Math.max(max, dl, dw);
@@ -5173,16 +5191,21 @@ function w5Compare(h, bs) {
     ph = x; pb = y;
   }
   // The whole span, first section drawn on both to the last one drawn on both.
-  const both = W5_ANCHORS.map(([k]) => k).filter((k) => h[k] && bs[k]);
+  const both = W5_ANCHORS.filter(([, , , headOnly]) => !headOnly).map(([k]) => k).filter((k) => h[k] && bs[k]);
   let span = null;
+  // What the horizon boards change on purpose on the Today view, taken out of the span: the control bar's height (the
+  // view buttons read "0DTE", "Week", "Month", "3 Months", "Years"), the model view's height (the taller chart, its
+  // title and the 0DTE board inside it) and the 0DTE path card after the model view (its height and gap).
+  const allowed = (h.bar && bs.bar ? h.bar.height - bs.bar.height : 0) + (h.view && bs.view ? h.view.height - bs.view.height : 0)
+    + (h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0);
   if (both.length >= 2) {
     const a = both[0], z = both[both.length - 1];
-    span = (h[z].top - h[a].top) - (bs[z].top - bs[a].top);
+    span = (h[z].top - h[a].top) - allowed - (bs[z].top - bs[a].top);
     if (!(Math.abs(span) < 0.5)) diffs.push(`span ${a} to ${z}: ${f(bs[z].top - bs[a].top)} before, ${f(h[z].top - h[a].top)} now`);
   }
   // Not compared (the Customize row sits above the tab, as on the Chart tab): how far the whole tab moved down.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
-  return { diffs, max, shift, span: span == null ? null : f(span) };
+  return { diffs, max, shift, span: span == null ? null : f(span), allowed: f(allowed) };
 }
 async function w5Copy(p) {
   const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
@@ -5352,7 +5375,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0 && done.overflowX <= 0;
     Object.assign(row, { keep: { kept, bad: keepBad }, moved, sameOrder, collapsed: { planCards, planReads, scoreReads }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
     w5Rows[`models-${width}`] = row;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build (under 0.5 px each allowed), largest ${cmp.max} px, whole span ${cmp.span} px, the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build (under 0.5 px each allowed), largest ${cmp.max} px, whole span ${cmp.span} px (with ${cmp.allowed} px of the horizon boards' own changes taken out: the control bar's height, the model view's height and the 0DTE path card), the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
     for (const x of cmp.diffs) console.log(`  differs: ${x}`);
     if (before) for (const [k] of W5_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(8)} before ${y ? `${y.left}+${y.width} x ${y.height}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height}` : "missing"}`); }
     for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
@@ -5483,6 +5506,81 @@ function w6Measure(cards) {
     overflowX: document.documentElement.scrollWidth - innerWidth,
   };
 }
+// The share card (shared/shareChart.ts, client/src/lib/shareCardImage.ts), for Parts W6 and W10: press "Copy image" or
+// "Large image", wait for the status line, read the picture back from the canvas the demo keeps, save it.
+async function shareImageTake(p, which, file) {
+  const btn = p.locator(`[data-testid="models-week-image-${which}"]`).first();
+  await btn.scrollIntoViewIfNeeded().catch(() => {});
+  const btnBox = await btn.boundingBox().catch(() => null);
+  await p.evaluate(() => { if (window.__bcWeekImage) window.__bcWeekImage.outcome = null; const el = document.querySelector('[data-testid="models-week-image-said"]'); if (el) el.removeAttribute("data-outcome"); }).catch(() => {});
+  await btn.click({ timeout: 8000 });
+  await p.waitForFunction(() => !!document.querySelector('[data-testid="models-week-image-said"]')?.getAttribute("data-outcome") && !!window.__bcWeekImage?.outcome, null, { timeout: 90000 }).catch(() => {});
+  const said = await p.evaluate(() => { const el = document.querySelector('[data-testid="models-week-image-said"]'); return el ? { text: el.textContent.trim(), outcome: el.getAttribute("data-outcome"), shown: el.getBoundingClientRect().width > 1 && !el.classList.contains("sr-only") } : null; });
+  const img = await p.evaluate(() => {
+    const h = window.__bcWeekImage;
+    if (!h || !h.last || !h.last.canvas) return null;
+    const c = h.last.canvas, g = c.getContext("2d");
+    const bg = g.getImageData(3, c.height - 3, 1, 1).data;
+    let n = 0, lit = 0;
+    const colors = new Set();
+    for (let y = 20; y < c.height; y += 37) {
+      const line = g.getImageData(0, y, c.width, 1).data;
+      for (let x = 0; x < c.width; x += 11) {
+        const i = x * 4; n++;
+        if (Math.abs(line[i] - bg[0]) + Math.abs(line[i + 1] - bg[1]) + Math.abs(line[i + 2] - bg[2]) > 24) lit++;
+        colors.add(`${line[i] >> 4},${line[i + 1] >> 4},${line[i + 2] >> 4}`);
+      }
+    }
+    return { width: c.width, height: c.height, file: h.last.file, format: h.last.format, texts: h.last.texts, chart: h.last.chart, minTextPx: h.minTextPx, outcome: h.outcome, share: n ? lit / n : 0, colors: colors.size, bg: Array.from(bg), url: c.toDataURL("image/png") };
+  });
+  let png = null;
+  if (img?.url) { png = Buffer.from(img.url.split(",")[1], "base64"); writeFileSync(file, png); }
+  const pngSize = png && png.length > 24 && png.toString("ascii", 1, 4) === "PNG" ? { w: png.readUInt32BE(16), h: png.readUInt32BE(20) } : null;
+  return { said, img, png, pngSize, btnBox, file };
+}
+// The checks every share card passes: the status line, the size, drawn pixels on a dark ground, no text under 22 device
+// px, no banned or private word, the headline, the as-of time in Eastern, the notice and the mark; the chart with candles
+// and at least the 50% band, every level line reaching the plot's right edge, no two labels on the scale overlapping.
+function shareImageJudge(t, [W, H], width, extra) {
+  const { said, img, pngSize, btnBox } = t;
+  const bad = [];
+  const texts = (img?.texts ?? []).map((x) => x.text);
+  const all = texts.join(" \n ");
+  if (!said || !W6_SAID.includes(said.text) || !said.shown) bad.push(`status "${said?.text ?? "none"}"`);
+  if (!img) bad.push("no picture read back");
+  if (img && (img.width !== W || img.height !== H)) bad.push(`canvas ${img.width} by ${img.height}, wanted ${W} by ${H}`);
+  if (!pngSize || pngSize.w !== W || pngSize.h !== H) bad.push(`PNG ${pngSize ? `${pngSize.w} by ${pngSize.h}` : "not read"}`);
+  if (img && !(img.share > 0.03 && img.colors >= 12)) bad.push(`blank: ${(img.share * 100).toFixed(1)}% drawn, ${img.colors} colours`);
+  if (img && !(img.bg[0] + img.bg[1] + img.bg[2] < 120)) bad.push("not a dark ground");
+  const small = (img?.texts ?? []).filter((x) => x.px < 22);
+  if (small.length || (img && img.minTextPx !== 22)) bad.push(`${small.length} text(s) under 22 px: ${small.slice(0, 3).map((x) => `${x.px}px "${x.text}"`).join(", ")}`);
+  const banned = texts.filter((x) => W6_BANNED.test(x));
+  if (banned.length) bad.push(`banned: ${banned.slice(0, 3).join(" | ")}`);
+  if (texts.some((x) => /@|api[_ -]?key|token|password|account/i.test(x))) bad.push("private text");
+  const has = {
+    price: texts.includes("SPX") && texts.some((x) => /^[\d,]{5,}$/.test(x)),
+    asOf: /As of \d{1,2}:\d{2} (AM|PM) ET, [A-Z][a-z]+, [A-Z][a-z]+ \d{1,2}, \d{4}/.test(all),
+    notice: texts.includes("Schwab data · option-priced figures are not forecasts · Not financial advice."),
+    mark: texts.includes("BATCAVE"),
+    sample: texts.some((x) => /^SAMPLE DATA/.test(x)),
+    ...Object.fromEntries(Object.entries(extra).map(([k, f]) => [k, f(all, texts)])),
+  };
+  for (const [k, v] of Object.entries(has)) if (!v) bad.push(`not on it: ${k}`);
+  const c = img?.chart;
+  if (!c) bad.push("no chart drawn");
+  else {
+    if (!(c.candles > 0)) bad.push("no candles");
+    if (!c.bands.includes(0.5)) bad.push(`bands ${JSON.stringify(c.bands)}: no 50% band`);
+    const short = c.levelLines.filter((l) => Math.abs(l.x2 - c.plotRight) > 0.5);
+    if (!c.levelLines.length || short.length) bad.push(`level lines: ${c.levelLines.length}, ${short.length} short of the right edge`);
+    let over = 0;
+    for (let i = 0; i < c.labels.length; i++) for (let j = i + 1; j < c.labels.length; j++) { const a = c.labels[i], b = c.labels[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) over++; }
+    if (over) bad.push(`${over} label overlap(s) on the scale`);
+  }
+  if (!(width >= 1024 || !btnBox || (btnBox.height >= 44 && btnBox.width >= 44))) bad.push(`button ${Math.round(btnBox.width)}x${Math.round(btnBox.height)}`);
+  const line = `status "${said?.text ?? "none"}"; ${img ? `${img.width} by ${img.height}` : "no canvas"}, ${t.png ? Math.round(t.png.length / 1024) : 0} KB, drawn ${img ? (img.share * 100).toFixed(1) : 0}%; ${texts.length} texts; chart ${c ? `${c.candles} candles, bands ${c.bands.join("/")}, ${c.levelLines.length} level lines, ${c.labels.length} scale labels` : "none"}; ${bad.length ? `problems ${bad.length}` : "every check passed"}; saved ${t.file}`;
+  return { ok: bad.length === 0, bad, line, row: img ? { width: img.width, height: img.height, file: img.file, format: img.format, share: img.share, colors: img.colors, said, has, chart: c, texts: img.texts } : null };
+}
 async function w6Week(p) {
   await p.evaluate(() => window.scrollTo(0, 0));
   await w2Click(p, "btn-horizon-weekly");
@@ -5567,57 +5665,19 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
     for (const x of oddsBad) console.log(`  odds: ${x}`);
     if (!boardOk) failed = true;
 
-    // Copy image.
-    const btn = p.locator('[data-testid="models-week-image-copy"]').first();
-    await btn.scrollIntoViewIfNeeded().catch(() => {});
-    const btnBox = await btn.boundingBox().catch(() => null);
-    await btn.click({ timeout: 8000 });
-    await p.waitForFunction(() => !!document.querySelector('[data-testid="models-week-image-said"]')?.getAttribute("data-outcome"), null, { timeout: 60000 }).catch(() => {});
-    const said = await p.evaluate(() => { const el = document.querySelector('[data-testid="models-week-image-said"]'); return el ? { text: el.textContent.trim(), outcome: el.getAttribute("data-outcome"), shown: el.getBoundingClientRect().width > 1 && !el.classList.contains("sr-only") } : null; });
-    const img = await p.evaluate(() => {
-      const h = window.__bcWeekImage;
-      if (!h || !h.last) return null;
-      const c = h.last.canvas, g = c.getContext("2d");
-      // Read the picture back: a grid of pixels, and how many differ from the corner (the background).
-      const bg = g.getImageData(3, c.height - 3, 1, 1).data;
-      let n = 0, lit = 0;
-      const colors = new Set();
-      for (let y = 20; y < c.height; y += 37) {
-        const line = g.getImageData(0, y, c.width, 1).data;
-        for (let x = 0; x < c.width; x += 11) {
-          const i = x * 4; n++;
-          if (Math.abs(line[i] - bg[0]) + Math.abs(line[i + 1] - bg[1]) + Math.abs(line[i + 2] - bg[2]) > 24) lit++;
-          colors.add(`${line[i] >> 4},${line[i + 1] >> 4},${line[i + 2] >> 4}`);
-        }
-      }
-      return { width: c.width, height: c.height, file: h.last.file, texts: h.last.texts, minTextPx: h.minTextPx, outcome: h.outcome, share: n ? lit / n : 0, colors: colors.size, bg: Array.from(bg), url: c.toDataURL("image/png") };
+    // Copy image: the 16:9 card (the default copy) and the full picture.
+    const shot = await shareImageTake(p, "copy", `${OUT}/36-models-week-image-${width}.png`);
+    const full = await shareImageTake(p, "full", `${OUT}/36-models-week-image-full-${width}.png`);
+    const judged = shareImageJudge(shot, [2400, 1350], width, {
+      horizon: (all) => /Week of [A-Z][a-z]{2} \d{1,2}–([A-Z][a-z]{2} )?\d{1,2}, \d{4}/.test(all),
+      levels: (all, texts) => texts.some((t) => /^(Ceiling|Floor|Hold line)$/.test(t)),
+      days: (all, texts) => texts.filter((t) => /^(MON|TUE|WED|THU|FRI) [A-Z]{3} \d{1,2}$/.test(t)).length === 5,
     });
-    let png = null;
-    if (img?.url) { png = Buffer.from(img.url.split(",")[1], "base64"); writeFileSync(`${OUT}/36-models-week-image-${width}.png`, png); }
-    const pngSize = png && png.length > 24 && png.toString("ascii", 1, 4) === "PNG" ? { w: png.readUInt32BE(16), h: png.readUInt32BE(20) } : null;
-    const drawnText = (img?.texts ?? []).map((t) => t.text);
-    const smallText = (img?.texts ?? []).filter((t) => t.px < 22);
-    const imgBanned = drawnText.filter((t) => W6_BANNED.test(t));
-    const all = drawnText.join(" \n ");
-    const has = {
-      title: /SPX WEEK OF [A-Z]+, [A-Z]+ \d{1,2}(, \d{4})? TO [A-Z]+, [A-Z]+ \d{1,2}, \d{4}/.test(all),
-      asOf: /As of \d{1,2}:\d{2} (AM|PM) Eastern, [A-Z][a-z]+, [A-Z][a-z]+ \d{1,2}, \d{4}/.test(all),
-      source: /Source: Schwab prices and option chains/.test(all),
-      mark: drawnText.includes("BATCAVE"),
-      notice: drawnText.includes("Not financial advice. For education only."),
-      sample: /Sample data/i.test(all) || drawnText.includes("sample data"),
-      levels: drawnText.some((t) => /^(Ceiling|Floor|Hold line) [\d,]+$/.test(t)),
-      days: drawnText.filter((t) => /^(MON|TUE|WED|THU|FRI), [A-Z]{3} \d{1,2}, \d{4}$/.test(t)).length === 5,
-    };
-    const privateText = drawnText.filter((t) => /@|api[_ -]?key|token|password|account/i.test(t));
-    const dark = img ? img.bg[0] + img.bg[1] + img.bg[2] < 120 : false;
-    const imgOk = !!said && W6_SAID.includes(said.text) && said.shown && !!img && img.width === 4000 && img.height === 2600 && !!pngSize && pngSize.w === 4000 && pngSize.h === 2600
-      && img.share > 0.03 && img.colors >= 12 && dark && smallText.length === 0 && img.minTextPx === 22 && imgBanned.length === 0 && privateText.length === 0 && Object.values(has).every(Boolean)
-      && (width >= 1024 || !btnBox || (btnBox.height >= 44 && btnBox.width >= 44));
-    Object.assign(row, { image: img ? { width: img.width, height: img.height, file: img.file, share: img.share, colors: img.colors, bytes: png?.length ?? 0, said, has, texts: img.texts } : null });
-    console.log(`${imgOk ? "PASS" : "FAIL"} models week image at ${width}px: status "${said?.text ?? "none"}" (${said?.outcome ?? "no outcome"}), shown ${said?.shown ?? false}; canvas ${img ? `${img.width} by ${img.height}` : "missing"}, PNG ${pngSize ? `${pngSize.w} by ${pngSize.h}` : "not read"}, ${png ? Math.round(png.length / 1024) : 0} KB; drawn pixels ${img ? (img.share * 100).toFixed(1) : 0}% of a ${img ? img.colors : 0}-colour sample, dark background ${dark}; ${drawnText.length} texts, under 22 px ${smallText.length}, banned ${imgBanned.length}, private ${privateText.length}; on it ${JSON.stringify(has)}; button ${btnBox ? `${Math.round(btnBox.width)}x${Math.round(btnBox.height)}` : "not measured"}`);
-    for (const t of imgBanned.slice(0, 6)) console.log(`  banned: ${t}`);
-    for (const t of smallText.slice(0, 6)) console.log(`  under 22 px: ${t.px}px "${t.text}"`);
+    const judgedFull = shareImageJudge(full, [4000, 2600], width, {});
+    const imgOk = judged.ok && judgedFull.ok;
+    Object.assign(row, { image: judged.row, imageFull: judgedFull.row });
+    console.log(`${imgOk ? "PASS" : "FAIL"} models week image at ${width}px: card ${judged.line}; full picture ${judgedFull.line}`);
+    for (const t of [...judged.bad, ...judgedFull.bad].slice(0, 12)) console.log(`  image: ${t}`);
     if (!imgOk) failed = true;
 
     // Customize with the week cards: the same card elements after on and Done; move, collapse, hide, reset.
@@ -5677,6 +5737,140 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
   } catch (e) { failed = true; console.log(`FAIL models week board at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 if (PARTS.has("W6")) writeFileSync(`${OUT}/36-models-week.json`, JSON.stringify(w6Rows, (k, v) => (k === "url" ? undefined : v), 1));
+
+// ── Part W10: the Models horizon boards and their share cards (owner, Sunday, December 13, 2026, 11:58 PM ET) ───────
+// On the sample edition's 0DTE, Month and 3 Months views at 390, 1024 and 1920 px (shared/horizonBoard.ts,
+// models/HorizonBoardCards.tsx, lib/shareCardImage.ts). Two lines per view and width, each grepped by the workflow:
+//   "models <view> board at <w>px"  the seven cards drawn; the side cards in a column beside the model's chart block from
+//                                   1024 px and under it at 390 px, the strip under the chart, the periods card beneath;
+//                                   no sideways scroll; no starved text; each face at most 40 words; every odds figure
+//                                   backed (option-priced with the expiry's full date); no banned word on screen or in
+//                                   Copy for AI; the view button and the chart's title name the view with its real date.
+//   "models <view> image at <w>px"  Copy image (16:9, 2400 by 1350) and Large image (4000 by 2600): status line, drawn
+//                                   pixels, no text under 22 px, no banned word in the text drawn, the headline, the
+//                                   chart with candles and at least the 50% band, level lines to the right edge, no
+//                                   overlapping labels. SCAN_OUT/41-models-<view>-<width>.png, 41-models-<view>-image-<width>.png,
+//                                   41-models-<view>-image-full-<width>.png, 41-models-horizons.json.
+const w10Rows = {};
+const W10_WORD = { daily: "0DTE", monthly: "Month", quarterly: "3 Months" };
+const W10_TITLES = {
+  daily: ["Intraday trend", "Today's levels and odds", "Today's priced range", "Today's expiry", "Today's events", "VIX and VIX1D", "Path to the close"],
+  monthly: ["Trend by timeframe", "Month levels and odds", "Month range", "Expiries this month", "The month's events", "VIX", "Week by week"],
+  quarterly: ["Trend by timeframe", "3-month levels and odds", "3-month range", "Monthly expiries", "Major events", "Years context", "Month by month"],
+};
+function w10Measure(arg) {
+  const { cards, view } = arg;
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+  const box = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) }; };
+  const words = (root) => { const out = []; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const el = n.parentElement; if (!el || !n.textContent.trim() || el.closest('svg, canvas, script, style, [aria-hidden="true"]') || !shown(el)) continue; out.push(n.textContent); } return out.join(" ").replace(/\s+/g, " ").trim(); };
+  const drawn = {};
+  for (const id of cards) { const el = document.querySelector(`[data-testid="${id}"][data-board-card]`); drawn[id] = el ? el.getAttribute("data-state") : null; }
+  const faces = Array.from(document.querySelectorAll("[data-board-face]")).map((el) => ({ id: el.getAttribute("data-board-face"), text: words(el), basis: el.getAttribute("data-odds-basis"), odds: el.querySelectorAll('[data-odds="1"]').length }));
+  const loose = Array.from(document.querySelectorAll('[data-board-card] [data-odds="1"]')).filter((el) => !el.closest("[data-board-face][data-odds-basis]")).length;
+  const texts = [];
+  for (const root of Array.from(document.querySelectorAll("[data-board-card]"))) for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    if (el.ownerSVGElement || el.tagName === "svg") continue;
+    const nodes = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!nodes.length || !shown(el)) continue;
+    const tops = new Set();
+    for (const n of nodes) { const range = document.createRange(); range.selectNodeContents(n); for (const r of Array.from(range.getClientRects())) if (r.width > 1 && r.height > 1) tops.add(Math.round(r.top)); }
+    texts.push({ text: nodes.map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim(), width: el.getBoundingClientRect().width, lines: tops.size, clipped: el.scrollWidth > el.clientWidth + 1 });
+  }
+  const frame = document.querySelector('[data-testid="models-week-frame"]');
+  const btn = document.querySelector(`[data-testid="btn-horizon-${view}"]`);
+  return {
+    drawn, faces, loose, texts,
+    board: frame?.getAttribute("data-board") ?? null, inside: frame?.getAttribute("data-board-inside") ?? null,
+    main: box('[data-testid="models-board-top"] > [data-board-col="main"]'), side: box('[data-testid="models-board-top"] > [data-board-col="side"]'),
+    top: box('[data-testid="models-board-top"]'), below: box('[data-testid="models-board-below"]'), rest: box('[data-testid="models-board-rest"]'), view: box('[data-testid="batcave-model-view"]'),
+    periods: box(`[data-testid="${cards[cards.length - 1]}"]`),
+    button: btn ? btn.textContent.replace(/\s+/g, " ").trim() : null,
+    chartTitle: document.querySelector('[data-testid="models-chart-title"]')?.textContent?.trim() ?? null,
+    chartH: Math.round(document.querySelector('[data-testid="batcave-chart"]')?.getBoundingClientRect().height ?? 0),
+    bands: document.querySelectorAll('[data-testid^="batcave-chart-band-"]').length,
+    weekCards: document.querySelectorAll("[data-week-card]").length,
+    all: Array.from(document.querySelectorAll("[data-board-card]")).map((el) => words(el)).join(" "),
+    overflowX: document.documentElement.scrollWidth - innerWidth,
+  };
+}
+if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
+  const vp = { width, height: width < 1024 ? 844 : width >= 1920 ? 1080 : 768 };
+  let ctx;
+  try {
+    const o = await w5Open(vp, base);
+    ctx = o.ctx;
+    const p = o.p;
+    for (const [view, key] of Object.entries(W10_VIEWS)) {
+      const cards = W10_KINDS.map((k) => `models-${key}-${k}`);
+      const row = { width, view };
+      try {
+        await p.evaluate(() => window.scrollTo(0, 0));
+        if (view !== "daily") await w2Click(p, `btn-horizon-${view}`);
+        else { await w2Click(p, "btn-horizon-weekly"); await p.waitForTimeout(600); await w2Click(p, "btn-horizon-daily"); }
+        await p.waitForFunction((ids) => ids.every((id) => { const el = document.querySelector(`[data-testid="${id}"][data-board-card]`); return !!el && el.getAttribute("data-state") !== "loading"; }), cards, { timeout: 180000 }).catch(() => {});
+        await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await p.waitForTimeout(1500);
+        const m = await p.evaluate(w10Measure, { cards, view });
+        const missing = cards.filter((id) => m.drawn[id] == null);
+        const unread = cards.filter((id) => m.drawn[id] === "loading" || m.drawn[id] === "unavailable");
+        const wide = width >= 1024;
+        const place = [];
+        if (m.board !== view || m.inside !== "1") place.push(`frame board ${m.board}, inside ${m.inside}`);
+        if (!m.main || !m.side || !m.view || !m.below || !m.rest || !m.periods) place.push("a box is missing");
+        else {
+          if (wide) {
+            if (!(m.side.left >= m.main.right - 1)) place.push(`the side column is not beside the chart block (side left ${m.side.left}, block right ${m.main.right})`);
+            if (!(Math.abs(m.side.top - m.main.top) <= 3)) place.push("the side column does not start level with the chart block");
+            if (!(m.side.width >= 300 && m.side.width <= 340)) place.push(`the side column is ${m.side.width} px wide`);
+          } else if (!(m.side.top >= m.main.bottom - 1)) place.push("the side cards are not under the chart block");
+          if (!(m.below.top >= m.top.bottom - 1 && m.rest.top >= m.below.bottom - 1)) place.push("the strip does not sit under the two columns");
+          if (!(m.periods.top >= m.view.bottom)) place.push("the periods card is not beneath the model");
+        }
+        if (m.weekCards) place.push(`${m.weekCards} week card(s) drawn on the ${view} view`);
+        const starved = m.texts.filter((x) => isStarvedText(x.width, x.text) && (x.lines > 1 || x.clipped)).map((x) => `${Math.round(x.width)}px "${x.text.slice(0, 50)}"`);
+        const faceWords = m.faces.map((f) => ({ id: f.id, words: wordCount(f.text), text: f.text }));
+        const over = faceWords.filter((f) => f.words > CARD_WORD_BUDGET);
+        const oddsBad = [];
+        if (m.loose) oddsBad.push(`${m.loose} odds figure(s) outside a face that says how they are backed`);
+        for (const f of m.faces.filter((x) => x.odds > 0)) {
+          if (f.basis === "counted") { if (!/\bn=\d[\d,]*\b/.test(f.text)) oddsBad.push(`${f.id}: counted odds with no n`); }
+          else if (f.basis === "option-priced") { if (!/option-priced/.test(f.text) || !/\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/.test(f.text)) oddsBad.push(`${f.id}: option-priced odds with no expiry date`); }
+          else oddsBad.push(`${f.id}: odds with no backing named`);
+        }
+        const oddsFigures = m.faces.reduce((n, f) => n + f.odds, 0);
+        const banned = W6_BANNED.test(m.all) ? m.all.match(W6_BANNED)[0] : null;
+        const named = m.button === W10_WORD[view] && /^Model chart: /.test(m.chartTitle || "") && /\d{4}/.test(m.chartTitle || "") && (view !== "daily" || /0DTE/.test(m.chartTitle || ""));
+        const copied = await w5Copy(p);
+        const aiTitles = W10_TITLES[view].map((t) => `${t} (${W10_WORD[view]} board)`);
+        const aiMissing = aiTitles.filter((t) => !copied.includes(`## ${t}`));
+        const aiPart = copied.split(/\n(?=## )/).filter((x) => aiTitles.some((t) => x.startsWith(`## ${t}`))).join("\n");
+        const aiBanned = W6_BANNED.test(aiPart) ? aiPart.match(W6_BANNED)[0] : null;
+        await p.evaluate(() => window.scrollTo(0, 0));
+        await p.screenshot({ path: `${OUT}/41-models-${key}-${width}.png`, fullPage: true }).catch(() => {});
+        writeFileSync(`${OUT}/41-models-${key}-ai-${width}.txt`, aiPart);
+        const ok = missing.length === 0 && unread.length === 0 && place.length === 0 && m.overflowX <= 0 && starved.length === 0 && over.length === 0 && oddsBad.length === 0 && oddsFigures > 0 && !banned && named && m.bands >= 1 && aiMissing.length === 0 && !aiBanned;
+        Object.assign(row, { drawn: m.drawn, place, starved, faceWords, oddsBad, oddsFigures, banned, aiMissing, button: m.button, chartTitle: m.chartTitle, chartH: m.chartH, bands: m.bands, boxes: { view: m.view, main: m.main, side: m.side, below: m.below, rest: m.rest, periods: m.periods }, overflowX: m.overflowX });
+        console.log(`${ok ? "PASS" : "FAIL"} models ${key} board at ${width}px: ${cards.length - missing.length} of ${cards.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the chart block" : "side cards under the chart block"} ${place.length === 0}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; button "${m.button}", chart title "${m.chartTitle}" (chart ${m.chartH} px tall, ${m.bands} option-priced band(s)); Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}`);
+        for (const f of faceWords) console.log(`  ${f.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(f.words).padStart(3)} words [${f.id}] ${f.text.slice(0, 240)}`);
+        for (const x of [...starved, ...oddsBad].slice(0, 10)) console.log(`  problem: ${x}`);
+        if (!ok) failed = true;
+        // Copy image: the 16:9 card and the full picture of this view.
+        const shot = await shareImageTake(p, "copy", `${OUT}/41-models-${key}-image-${width}.png`);
+        const full = await shareImageTake(p, "full", `${OUT}/41-models-${key}-image-full-${width}.png`);
+        const extra = { horizon: (all) => (view === "daily" ? /0DTE · [A-Z][a-z]+, [A-Z][a-z]+ \d{1,2}, \d{4}/ : new RegExp(`${W10_WORD[view]} · [A-Z][a-z]{2} \\d{1,2}, \\d{4} to [A-Z][a-z]{2} \\d{1,2}, \\d{4}`)).test(all) };
+        const j1 = shareImageJudge(shot, [2400, 1350], width, extra), j2 = shareImageJudge(full, [4000, 2600], width, extra);
+        const imgOk = j1.ok && j2.ok;
+        Object.assign(row, { image: j1.row, imageFull: j2.row });
+        console.log(`${imgOk ? "PASS" : "FAIL"} models ${key} image at ${width}px: card ${j1.line}; full picture ${j2.line}`);
+        for (const t of [...j1.bad, ...j2.bad].slice(0, 12)) console.log(`  image: ${t}`);
+        if (!imgOk) failed = true;
+      } catch (e) { failed = true; console.log(`FAIL models ${key} board at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); }
+      w10Rows[`${key}-${width}`] = row;
+    }
+    await closeCtx(ctx);
+  } catch (e) { failed = true; console.log(`FAIL models horizons at ${width}px: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
+}
+if (PARTS.has("W10")) writeFileSync(`${OUT}/41-models-horizons.json`, JSON.stringify(w10Rows, (k, v) => (k === "url" ? undefined : v), 1));
 // ── Part W7: Customize on the Heatseeker tab (HMDI-3 part 4, docs/HMDI_FRAMEWORK.md section 4) ───────────────────
 // The Heatseeker tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:
 //   1. the default as before: the card order; the tab's sections measured against the base build (BASE_DEMO, origin/main)

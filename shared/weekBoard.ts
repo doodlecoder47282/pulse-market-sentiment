@@ -24,7 +24,7 @@
 // all (tests/quant/week-board.test.ts): at most 40 words a face, no banned word, every counted rate with its n.
 
 import { BANNED_WORDS_RE, TOUCH_AWAY_PTS } from "./gamePlanRules";
-import { centralBand, dealerFace, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, px, staleWeekWhy, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z } from "./modelFractal";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { DAY_SHORT, weekdayOf, type DayTable } from "./dowTiming";
@@ -32,6 +32,8 @@ import { addDays, etDate, holidayName, isTradingDay, sessionCloseMs } from "./ex
 import { fullDate } from "./fullDate";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
+import { pivotRoutes, routeLevels, type Route } from "./modelFractal";
+import { SHARE_FORMATS, SHARE_MARK, SHARE_MIN_TEXT_PX, SHARE_NOTICE, buildShareChart, dayChange, ladderLine, shareCardTexts, type RailBlock, type ShareCardSpec, type ShareChart, type ShareFormat, type ShareLevel, type StripCard } from "./shareChart";
 
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
 
@@ -49,10 +51,9 @@ export const WEEK_FACE_WORDS = 40;
 export const IMAGE_PAST_SESSIONS = 10;
 /** VIX closes shown. */
 export const VIX_SESSIONS = 30;
-/** The share image: drawn at 2000 by 1300 layout px, twice that in device px; no text under 22 layout px. */
-export const WEEK_IMAGE = { width: 2000, height: 1300, scale: 2, minTextPx: 22 } as const;
+/** The share image's formats and its words: shared/shareChart.ts (one layout for every horizon). */
 export const IMAGE_MARK = "Batcave";
-export const IMAGE_DISCLAIMER = "Not financial advice. For education only.";
+export const IMAGE_DISCLAIMER = "Not financial advice.";
 
 /** What the reference weekly sheet shows that the desk does not compute. Named, never filled in. */
 export const WEEK_BOARD_GAPS: ReadonlyArray<{ part: string; why: string }> = [
@@ -102,8 +103,8 @@ export function readWhenYear(ms: number | null, nowMs: number): string {
   return etDate(ms) === etDate(nowMs) ? `read ${etTimeLabel(ms)}` : `read ${fullDate(etDate(ms))}, ${etTimeLabel(ms)}`;
 }
 
-/** Why the week's levels are not read while the Week view still prices another week (Friday after the close, a holiday Friday). */
-export const staleWeekWhy = (endedIso: string) => `the Week view still prices the week that ended ${fullDate(endedIso)}`;
+/** Why the week's levels are not read while the Week view still prices another week (Friday after the close, a holiday Friday): one rule with the Game plan (shared/gamePlan.ts). */
+export { staleWeekWhy };
 
 /** A level's name in the house's words: the chart's "Downside target" reads "Downside level". */
 export function houseLevelName(s: string): string {
@@ -605,69 +606,88 @@ export function weekAi(b: WeekBoard): Record<WeekCard, WeekAi> {
 
 // ── The share image ─────────────────────────────────────────────────────────
 
-export interface WeekImageSpec {
-  file: string;
-  width: number; height: number; scale: number; minTextPx: number;
-  title: string;
-  /** "As of 1:29 AM Eastern, Sunday, December 13, 2026". */
-  asOf: string;
-  chips: string[];
-  price: string | null;
-  chart: WeekChart | null;
-  chartNotRead: string | null;
-  /** The chart's own words: axis days, the legend and each level's tag. */
-  chartText: { days: string[]; legend: string[]; levels: string[]; prices: string[] };
-  vix: Face;
-  side: Face[];
-  days: Face[];
-  plan: Face;
-  ladders: string[];
-  source: string;
-  mark: string;
-  disclaimer: string;
+/** The share card's chart: the week's daily candles, the option-priced bands, each day's priced box, the routes and the levels. */
+export function weekShareChart(b: WeekBoard): ShareChart | null {
+  const c = b.chart;
+  if (!c || b.spot == null) return null;
+  const p = b.plan;
+  const lv: ShareLevel[] = c.levels.map((l) => ({
+    name: l.name, price: l.price,
+    tone: l.tone === "call" ? "call" : l.tone === "put" ? "put" : l.tone === "hold" ? "hold" : /pivot/i.test(l.name) ? "pivot" : /Max pain/.test(l.name) ? "pain" : "plain",
+    style: l.tone === "call" || l.tone === "put" || /Max pain/.test(l.name) ? "dashed" : /pivot/i.test(l.name) ? "dotted" : "solid",
+  }));
+  // Most telling first: the hold line, ceiling and floor, then the walls and max pain, then the pivot.
+  const rank = (l: ShareLevel) => (l.tone === "hold" ? 0 : l.style === "solid" ? 1 : l.tone === "call" || l.tone === "put" ? 2 : l.tone === "pain" ? 3 : 4);
+  lv.sort((x, y) => rank(x) - rank(y));
+  const first = c.ahead[0];
+  const next = first ? b.days.find((d) => d.iso === first.iso)?.priced ?? null : null;
+  return buildShareChart({
+    nowMs: b.nowMs, spot: b.spot, candles: c.candles.map((k) => ({ ms: Date.parse(`${k.iso}T17:00:00Z`), iso: k.iso, o: k.o, h: k.h, l: k.l, c: k.c })), candleKind: "daily",
+    projStartMs: b.nowMs, endIso: p.window.endIso,
+    bands: b.modelWhy ? [] : b.range.bands, bandsExpiry: b.range.expiry, bandsWhy: b.modelWhy ?? b.range.why,
+    boxes: c.ahead.filter((a) => a.lo != null && a.hi != null && a.midLo != null && a.midHi != null).map((a) => ({ iso: a.iso, lo: a.lo as number, hi: a.hi as number, midLo: a.midLo as number, midHi: a.midHi as number })),
+    nested: first && next && first.iso < p.window.endIso ? [{ label: first.iso === etDate(b.nowMs) ? "Today" : `Next session ${DAY_SHORT[weekdayOf(first.iso)]} ${fullDate(first.iso)}`, iso: first.iso, lo: next.lo, hi: next.hi }] : [],
+    routes: b.modelWhy ? [] : planRoutesOf(p), levels: lv,
+    current: `Week to ${DAY_SHORT[weekdayOf(p.window.endIso)] ?? ""} ${fullDate(p.window.endIso)}`.trim(),
+  });
 }
 
-/** The share image's content, from the same faces the cards draw. */
-export function weekImageSpec(b: WeekBoard): WeekImageSpec {
-  const f = weekFaces(b);
+/** The up, base and down routes through the plan's levels, from the price to the priced move's edges (shared/modelFractal.ts pivotRoutes). */
+export function planRoutesOf(p: Pick<GamePlan, "spot" | "pricedMove" | "ladders" | "ceiling" | "floor" | "hold">): Route[] {
+  if (!fin(p.spot) || !p.pricedMove) return [];
+  const lv = [...p.ladders.up, ...p.ladders.down].map((r) => ({ kind: r.kind, price: r.price }));
+  for (const [k, x] of [["callWall", p.ceiling?.price], ["putWall", p.floor?.price], ["zeroGamma", p.hold?.price]] as const) if (fin(x) && !lv.some((l) => Math.abs(l.price - x) < 0.5)) lv.push({ kind: k, price: x });
+  return pivotRoutes(p.spot, routeLevels(lv, p.spot), { bull: p.pricedMove.hi, base: p.spot, bear: p.pricedMove.lo });
+}
+
+const stateChips = (state: GamePlanState) => (STATE_CHIP[state] && STATE_CHIP[state] !== "not read" ? [STATE_CHIP[state] as string] : []);
+
+/** The share card of the week (the 16:9 card by default; "full" for the 2000 by 1300 picture). */
+export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): ShareCardSpec {
+  const F = SHARE_FORMATS[format];
   const p = b.plan;
-  const dead = b.state === "not_read";
-  const plan = face("week-plan", "Week plan", dead ? { notRead: `Not read: ${shortWhy(b.notReadWhy)}` } : b.modelWhy ? { notRead: `Not read: ${b.modelWhy}` } : {
-    rows: [
-      [{ t: "Hold line" }, { t: p.hold ? px(p.hold.price) : "none" }],
-      [{ t: "Ceiling" }, { t: p.ceiling ? px(p.ceiling.price) : "none" }],
-      [{ t: "Floor" }, { t: p.floor ? px(p.floor.price) : "none" }],
-      ...(p.pricedMove ? [[{ t: p.pricedMove.optionPriced ? "Priced move" : "VIX estimate" }, { t: span(p.pricedMove.lo, p.pricedMove.hi) }]] : []),
-      ...(p.priorClose ? [[{ t: "Prior close" }, { t: px(p.priorClose.price) }]] : []),
-    ],
-    notes: [dealerFace(p.dealer.sign)],
+  const dead = b.state === "not_read" ? `Not read: ${shortWhy(b.notReadWhy)}` : null;
+  const stale = b.modelWhy ? `Not read: ${b.modelWhy}` : null;
+  const fri = addDays(b.mondayIso, 4);
+  const range = b.mondayIso.slice(0, 7) === fri.slice(0, 7) ? `${md(b.mondayIso)}–${+fri.slice(8, 10)}, ${fri.slice(0, 4)}`
+    : b.mondayIso.slice(0, 4) === fri.slice(0, 4) ? `${md(b.mondayIso)}–${md(fri)}, ${fri.slice(0, 4)}` : `${fullDate(b.mondayIso)}–${fullDate(fri)}`;
+  const L = b.levels;
+  const key = ["Ceiling", "Hold line", "Floor"];
+  const levelRows = [...L.rows.filter((r) => key.includes(r.name)), ...L.rows.filter((r) => !key.includes(r.name))].slice(0, 3).sort((x, y) => y.price - x.price);
+  const wk = b.expiries.rows.filter((r) => r.status === "ahead").slice(-1)[0] ?? null;
+  const T = b.trend.rows;
+  const rail: RailBlock[] = [
+    { label: L.oddsWhy || !L.expiry ? "Key levels" : `Key levels · close odds ${fullDate(L.expiry)}`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
+      rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `${pc(r.odds)} ${r.side}` : "odds not read", tone: r.kind === "hold" ? "accent" as const : undefined })) },
+    { label: b.range.expiry && b.range.bands.length ? `Priced range · ${fullDate(b.range.expiry)}` : "Priced range", notRead: dead ?? stale ?? (b.range.bands.length || b.range.pricedMove ? null : `Not read: ${shortWhy(b.range.why, 6)}`),
+      rows: b.range.bands.length ? b.range.bands.map((x) => ({ name: `${Math.round(x.coverage * 100)}%`, value: span(x.lo, x.hi) })) : b.range.pricedMove ? [{ name: b.range.pricedMove.optionPriced ? "Priced move" : "VIX estimate", value: span(b.range.pricedMove.lo, b.range.pricedMove.hi) }] : [] },
+    { label: "Trend", notRead: dead, rows: T.map((r) => ({ name: r.tf, value: TREND_WORD[r.state], note: r.line != null ? `${r.tf === "Week" || r.tf === "Day" ? "pivot" : "line"} ${px(r.line)}` : null, tone: r.state === "not_read" ? "muted" as const : undefined })) },
+    { label: wk ? `Walls · ${DAY_SHORT[weekdayOf(wk.iso)]} ${fullDate(wk.iso)}` : "Walls", notRead: dead ?? (wk && (wk.callWall != null || wk.putWall != null || wk.maxPain != null) ? null : `Not read: ${shortWhy(wk?.wallsWhy ?? "no expiry left this week")}`),
+      rows: wk ? [{ name: "Call wall", value: wk.callWall != null ? px(wk.callWall) : dash, tone: "call" as const }, { name: "Put wall", value: wk.putWall != null ? px(wk.putWall) : dash, tone: "put" as const }, { name: "Max pain", value: wk.maxPain != null ? px(wk.maxPain) : dash }] : [] },
+  ];
+  const cards: StripCard[] = b.days.map((d) => {
+    const label = `${DAY_SHORT[weekdayOf(d.iso)]} ${md(d.iso)}`;
+    const ev = d.events[0] ? `${d.events[0].time} ${d.events[0].title.split(/\s+/).slice(0, 2).join(" ")}`.trim() : null;
+    if (d.status === "closed") return { label, value: "Closed", sub: cleanWhy(d.closedWhy, "no session"), muted: true };
+    if (d.status === "done") return { label, value: d.bar ? px(d.bar.close) : "Done", sub: d.bar ? `Range ${span(d.bar.low, d.bar.high)}` : "Bar not read yet", muted: true };
+    return { label, value: d.priced ? span(d.priced.lo, d.priced.hi) : "Not read", sub: ev ?? (d.priced ? `Middle ${span(d.priced.midLo, d.priced.midHi)}` : "No priced range"), muted: !d.priced };
   });
-  const c = b.chart;
-  const ladder = (word: string, rs: GamePlan["ladders"]["up"]) => (rs.length ? `${word}: ${rs.map((r) => px(r.price)).join(" → ")}` : `${word}: none read`);
-  const ticks: string[] = [];
-  if (c) { const step = niceStep((c.yMax - c.yMin) / 6); for (let y = Math.ceil(c.yMin / step) * step; y <= c.yMax; y += step) ticks.push(px(y)); }
+  const closes = (b.chart?.candles ?? []).map((k) => ({ date: k.iso, close: k.c }));
   return {
-    file: `batcave-spx-week-${b.mondayIso}`,
-    ...WEEK_IMAGE,
-    title: b.title,
-    asOf: `As of ${b.readAtMs != null ? etFullLabel(b.readAtMs) : "a time not stated"}`,
-    chips: chipsOf(b),
-    price: b.spot != null ? `SPX ${px(b.spot)}` : null,
-    chart: c,
-    chartNotRead: c ? null : `Chart not read: ${shortWhy(b.notReadWhy ?? "no price read")}`,
-    chartText: {
-      days: c ? [...c.candles.map((x) => md(x.iso)), ...c.ahead.map((x) => wdShort(x.iso))] : [],
-      legend: c ? ["Daily candles", "Priced range by each close", "Middle half", "Price now"] : [],
-      levels: c ? c.levels.map((l) => `${l.name} ${px(l.price)}`) : [],
-      prices: ticks,
-    },
-    // The state chips are said once, in the image's header, not on every face.
-    vix: { ...f.vix, chips: [] }, side: [f.trend, f.levels, f.range, f.expiries, f.dayodds].map((x) => ({ ...x, chips: [] })), days: f.days.cards, plan,
-    ladders: dead || b.modelWhy ? [] : [ladder("Levels above", p.ladders.up), ladder("Levels below", p.ladders.down)],
-    source: `Source: Schwab prices and option chains; Batcave model. Option-priced figures are risk-neutral, not forecasts.${b.sample ? " Sample data from a simulated market." : ""}`,
-    mark: IMAGE_MARK, disclaimer: IMAGE_DISCLAIMER,
+    format, file: `batcave-spx-week-${b.mondayIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: SHARE_MIN_TEXT_PX,
+    ticker: "SPX", price: b.spot != null ? px(b.spot) : null, change: dayChange(b.spot, closes, b.nowMs),
+    horizon: `Week of ${range}`, asOf: `As of ${b.readAtMs != null ? etFullLabel(b.readAtMs).replace(" Eastern,", " ET,") : "a time not stated"}`,
+    chips: stateChips(b.state), sample: b.sample,
+    chart: dead ? null : weekShareChart(b), chartNotRead: dead ? `Chart not read: ${shortWhy(b.notReadWhy)}` : b.spot == null ? "Chart not read: no price read" : null,
+    rail,
+    strip: { title: "Day by day: each day's priced close (one standard deviation)", cards: dead ? [] : cards, notRead: dead },
+    ladders: dead || b.modelWhy ? [] : [ladderLine("Above", p.ladders.up.map((r) => r.price)), ladderLine("Below", p.ladders.down.map((r) => r.price))],
+    mark: SHARE_MARK, notice: SHARE_NOTICE,
   };
 }
+
+/** Every string the share card can draw (the scan and the banned-word test read this). */
+export const imageTexts = (s: ShareCardSpec) => shareCardTexts(s);
 
 /** A round step for a price axis: 1, 2, 2.5 or 5 times a power of ten. */
 export function niceStep(raw: number): number {
@@ -675,14 +695,6 @@ export function niceStep(raw: number): number {
   const pow = Math.pow(10, Math.floor(Math.log10(raw)));
   const m = raw / pow;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * pow;
-}
-
-/** Every string the image can draw (the scan and the banned-word test read this). */
-export function imageTexts(s: WeekImageSpec): string[] {
-  return [
-    s.title, s.asOf, ...s.chips, s.price ?? "", s.chartNotRead ?? "", ...s.chartText.days, ...s.chartText.legend, ...s.chartText.levels, ...s.chartText.prices,
-    ...[s.vix, ...s.side, ...s.days, s.plan].flatMap(faceStrings), ...s.ladders, s.source, s.mark, s.disclaimer,
-  ].filter(Boolean);
 }
 
 /** Every string the board can show, copy or draw. */

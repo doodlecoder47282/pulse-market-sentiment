@@ -86,6 +86,20 @@ export function planWindow(view: PlanView, nowMs: number, targetIso: string | nu
   return { view, startIso: session, endIso: end, label, key: `${view}:${end}` };
 }
 
+/**
+ * The Week view's own last date when it falls outside the plan's titled week, else null (one rule for the Game plan
+ * and the week board, server/weekBoard.ts). From Friday's close to midnight Eastern, and on a holiday Friday, the
+ * plan's window is already next week (planSession) while /api/models still prices the week that ended
+ * (server/horizonDates.ts): the view's levels, odds and priced move are then another week's.
+ */
+export function staleWeekOf(window: Pick<PlanWindow, "view" | "key">, targetIso: string | null | undefined): string | null {
+  if (window.view !== "weekly" || typeof targetIso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(targetIso)) return null;
+  const mon = window.key.replace(/^weekly:/, "");
+  return targetIso >= mon && targetIso <= addDays(mon, 4) ? null : targetIso;
+}
+/** Why the week's levels are not read while the Week view still prices another week. */
+export const staleWeekWhy = (endedIso: string) => `the Week view still prices the week that ended ${fullDate(endedIso)}`;
+
 // ── Inputs ──────────────────────────────────────────────────────────────────
 
 export interface PlanLevelIn { kind: string; price: number; band?: { low: number; high: number } }
@@ -161,6 +175,11 @@ export interface GamePlan {
   timing: { show: boolean; face: string | null; detail: string } | null;
   levelsFrom: string | null;
   notReadWhy: string | null;
+  /**
+   * Week only: the ended week's last date while the Week view still prices it under next week's title (staleWeekOf).
+   * The hold line, ceiling, floor, ladders, priced move, bands, expiry line and dealer line are then left out.
+   */
+  staleWeek?: string | null;
 }
 
 /**
@@ -254,7 +273,7 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
     ceiling: null, floor: null, ladders: { up: [], down: [] },
     expiry: { iso: null, putWall: null, callWall: null, maxPain: null, wallsWhy: null, maxPainWhy: null, wallsAtMs: null, maxPainAtMs: null },
     dealer: { sign: null, atMs: null, expiry: null, why: "not read" }, timing: i.view === "weekly" ? i.timing : null, levelsFrom: m?.levelsFrom ?? null,
-    notReadWhy: null,
+    notReadWhy: null, staleWeek: null,
   };
   if (!m || !fin(m.spot) || !(m.spot > 0)) return { ...base, notReadWhy: i.modelReason ?? "the view was not built" };
   const spot = m.spot;
@@ -316,6 +335,16 @@ export function buildGamePlan(i: GamePlanInputs): GamePlan {
   else if (m.session === "last-close") state = "closed";
   else if (m.chainLastSession || closedNow) state = "last_session";
   else if (missing.length || oldParts.some(Boolean)) state = "partial";
+  // Friday after the close to midnight, and a holiday Friday: next week's title over the ended week's model. Nothing
+  // of the ended week is shown (the same rule as the week board's).
+  const staleWeek = staleWeekOf(window, m.targetIso);
+  if (staleWeek) {
+    const why = staleWeekWhy(staleWeek);
+    return {
+      ...base, state, missing: [{ part: "the week's levels, odds and priced move", why }], spot, staleWeek, bandsWhy: why,
+      dealer: { sign: null, atMs: null, expiry: null, why }, expiry: { ...base.expiry, wallsWhy: why, maxPainWhy: why },
+    };
+  }
   // "partial" is said beside the other states too (as a second chip) when parts are missing.
   return {
     ...base, state, missing, spot, hold, pricedMove, bands: ob.bands, bandsWhy: ob.why, ceiling, floor,
@@ -373,6 +402,10 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   }
   // Beside a "last session", "closed" or "stale" chip the read time needs no "read".
   const chip = STATE_CHIP[p.state];
+  if (p.staleWeek) {
+    const c = chip && chip !== "partial" ? [chip] : [];
+    return { title, sub: readWhen(p.readAtMs, p.nowMs, c.length ? "" : "read"), chips: c, tiles: [], move: null, odds: null, expiry: null, dealer: dealerFace(null), notRead: `Not read: ${staleWeekWhy(p.staleWeek)}` };
+  }
   const sub = [
     p.priorClose ? `Prior close ${px(p.priorClose.price)}` : null,
     p.vix != null ? `VIX ${p.vix.toFixed(2)}` : null,
@@ -401,7 +434,7 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
 
 /** The ladders part, measured on its own (LADDER_WORD_BUDGET), with the timing line when it passed. */
 export function ladderPart(p: GamePlan): LadderPart {
-  if (p.state === "not_read") return { up: null, down: null, timing: null };
+  if (p.state === "not_read" || p.staleWeek) return { up: null, down: null, timing: null };
   const row = (rs: PlanRung[]) => (rs.length ? rs.map((r) => px(r.price)).join(" → ") : null);
   const up = row(p.ladders.up), down = row(p.ladders.down);
   return { up: up ? `Up ${up}` : "Up: none read", down: down ? `Down ${down}` : "Down: none read", timing: p.timing?.show ? p.timing.face : null };
@@ -430,6 +463,11 @@ export function gamePlanDetails(p: GamePlan): string[] {
   const view = PLAN_VIEW_NAME[p.view];
   out.push(`SPX ${p.view === "daily" ? `session of ${p.window.label}` : p.window.label}${p.priorClose ? ` · prior close ${px(p.priorClose.price)} (${fullDate(p.priorClose.date)})` : ""}${p.vix != null ? ` · VIX ${p.vix.toFixed(2)}` : ""} · ${when(p.readAtMs, p.nowMs)}. Laid out like an outside weekly plan from the Models tab's own ${view} numbers; nothing here is new math.`);
   if (p.state === "not_read") { out.push(`Not read: ${p.notReadWhy ?? "the view was not built"}.`); return out; }
+  if (p.staleWeek) {
+    out.push(`Not read: ${staleWeekWhy(p.staleWeek)}. The plan is titled for the week ahead, and the Week view moves to it at midnight Eastern after the week's last session; until then its hold line, ceiling, floor, ladders, priced move, odds, expiry walls and dealer line belong to the week that ended, so none is shown here.`);
+    out.push(`Rules version ${p.version} (shared/gamePlanRules.ts).`);
+    return out;
+  }
   out.push(stateLine(p));
   if (p.missing.length) out.push(`Parts not read: ${p.missing.map((x) => `${x.part} (${x.why})`).join("; ")}.`);
   if (p.hold) {

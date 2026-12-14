@@ -65,8 +65,8 @@ test("re-review of PR #344: a path's odds are dated to the expiry they are for w
 test("a scenario line names the path's end, the odds of that price, and the marked levels past it", () => {
   const live = { spot: 7249, move: 51, moveSource: "0dte-straddle" as const, horizon: "daily" as const, bullEnd: 7300, bearEnd: 7198, oddsSource: "risk-neutral-implied" as const };
   assert.equal(
-    scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: 0.32, past: [{ name: "CEILING", price: 7330 }, { name: "UPSIDE TARGET", price: 7348 }] }),
-    "BULL path · ends at 7,300, the top of the session's priced move (51 points above the price) · a close at or above it: 16% (what option prices imply, not a forecast) · touches it at some point: about 32% (roughly twice the close odds; a rule of thumb that holds only when option prices are centred on the price) · marked levels past it: ceiling 7,330 (30 pts past the move), upside target 7,348 (48 pts past the move)");
+    scenarioLine({ ...live, kind: "bull", target: 7300, pct: 16, pTouch: 0.32, past: [{ name: "CEILING", price: 7330 }, { name: "ABOVE CEILING", price: 7348 }] }),
+    "BULL path · ends at 7,300, the top of the session's priced move (51 points above the price) · a close at or above it: 16% (what option prices imply, not a forecast) · touches it at some point: about 32% (roughly twice the close odds; a rule of thumb that holds only when option prices are centred on the price) · marked levels past it: ceiling 7,330 (30 pts past the move), above ceiling 7,348 (48 pts past the move)");
   assert.equal(scenarioLine({ ...live, kind: "base", target: 7249, pct: 68 }), "BASE path · drawn flat at the price now, 7,249 · a close between 7,198 and 7,300: 68% (what option prices imply, not a forecast)");
   assert.equal(
     scenarioLine({ ...live, kind: "bear", target: 7198, pct: 16, touchWithheld: "option prices lean to one side of the current price", past: [{ name: "FLOOR", price: 7161 }] }),

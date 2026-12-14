@@ -632,8 +632,8 @@ function extractLevels(
     const charmTarget = charmBand.sort((a, b) => b.netGex - a.netGex)[0];
     if (charmTarget) {
       out.push({
-        label: `CHARM TGT ${fmtK(charmTarget.strike)}`,
-        name: "CHARM TARGET",
+        label: `TOP ABOVE ${fmtK(charmTarget.strike)}`,
+        name: "TOP LEVEL ABOVE",
         price: charmTarget.strike,
         kind: "charmTarget",
         gex: charmTarget.netGex,

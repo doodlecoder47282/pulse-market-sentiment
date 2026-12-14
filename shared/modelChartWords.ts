@@ -277,19 +277,19 @@ export function oddsPlainNote(i: OddsNoteIn): { lines: string[]; technical: stri
     const daily = (m.horizon ?? "daily") === "daily";
     const note = m.note ?? "";
     if (m.source === "0dte-straddle") {
-      lines.push(`The two targets sit one priced move from the price: ${size}. That size is what the at-the-money call and put for this session cost together.`);
+      lines.push(`The two ends sit one priced move from the price: ${size}. That size is what the at-the-money call and put for this session cost together.`);
     } else if (m.source === "implied-atm") {
-      lines.push(`The two targets sit one priced move from the price: ${size}. That size comes from the same option prices${m.expiry ? `, for the expiry on ${fullDate(m.expiry)}` : ""}.`);
+      lines.push(`The two ends sit one priced move from the price: ${size}. That size comes from the same option prices${m.expiry ? `, for the expiry on ${fullDate(m.expiry)}` : ""}.`);
       const gap = expiryGapNote(m.expiry, i.viewEnd);
       if (gap) lines.push(gap);
     } else if (m.source === "vix-scaled") {
       lines.push(daily
-        ? `The two targets sit one estimated move from the price: ${size}. Same-day option prices are not available right now, so that size is a fallback: the VIX (the fear gauge) scaled to one day, times 0.55.`
-        : `The two targets sit one estimated move from the price: ${size}. No usable option-price curve for this expiry right now, so that size is a fallback: the ${/VIX9D/.test(note) ? "9-day VIX" : "VIX"} (the fear gauge) scaled to this view's length${/0\.85/.test(note) ? ", times 0.85" : ""}.`);
+        ? `The two ends sit one estimated move from the price: ${size}. Same-day option prices are not available right now, so that size is a fallback: the VIX (the fear gauge) scaled to one day, times 0.55.`
+        : `The two ends sit one estimated move from the price: ${size}. No usable option-price curve for this expiry right now, so that size is a fallback: the ${/VIX9D/.test(note) ? "9-day VIX" : "VIX"} (the fear gauge) scaled to this view's length${/0\.85/.test(note) ? ", times 0.85" : ""}.`);
       if (daily) lines.push("The 0.55 is a hand-set figure for how much of a day's move is left. It is not measured.");
       else if (/0\.85/.test(note)) lines.push("The 0.85 is a hand-set figure. It is not measured.");
     } else {
-      lines.push(`The two targets sit one assumed move from the price: ${size}. The VIX and option prices are both unavailable, so that size is a fixed 1% a day${daily ? ", times 0.55" : " scaled to this view's length"}${/0\.85/.test(note) ? ", times 0.85" : ""}.`);
+      lines.push(`The two ends sit one assumed move from the price: ${size}. The VIX and option prices are both unavailable, so that size is a fixed 1% a day${daily ? ", times 0.55" : " scaled to this view's length"}${/0\.85/.test(note) ? ", times 0.85" : ""}.`);
       if (daily || /0\.85/.test(note)) lines.push(`The ${daily ? "0.55" : "0.85"} is a hand-set figure. It is not measured.`);
     }
   }

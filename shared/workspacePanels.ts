@@ -79,6 +79,10 @@ const MIN_PX: Record<string, number> = {
   // The Models week board: a title, a few rows of figures and the Details toggle; the day cards stack five high on a phone.
   "models-week-vix": 160, "models-week-trend": 200, "models-week-levels": 220, "models-week-range": 200, "models-week-expiries": 240,
   "models-week-dayodds": 200, "models-week-days": 260,
+  // The Models horizon boards: as the week board's cards; the periods card stacks its steps on a phone.
+  "models-today-trend": 200, "models-today-levels": 220, "models-today-range": 200, "models-today-expiries": 240, "models-today-events": 200, "models-today-strip": 160, "models-today-periods": 260,
+  "models-month-trend": 200, "models-month-levels": 220, "models-month-range": 200, "models-month-expiries": 240, "models-month-events": 200, "models-month-strip": 160, "models-month-periods": 260,
+  "models-quarter-trend": 200, "models-quarter-levels": 220, "models-quarter-range": 200, "models-quarter-expiries": 240, "models-quarter-events": 200, "models-quarter-strip": 160, "models-quarter-periods": 260,
   // HMDI-2 panels: the panel header, the chips, the two net figures, a 150 px chart, the legend, the summary line and
   // Details; the Contract chart holds a picker, its controls, a 140 px price pane and the 140 px volume pane.
   // The Heatseeker tab's cards: the header's price, level tiles and totals; the heatmap's header row and eight strikes;
@@ -146,6 +150,29 @@ export const PANELS: readonly PanelMeta[] = [
   P("models-week-expiries", "This week's expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for each day"),
   P("models-week-dayodds", "Low and high day odds", "market", false, [3, 5], [4, 6], 8, 35, ["models"], "Models", "which weekday held past weeks' low and high, with n"),
   P("models-week-days", "Day by day", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "one card per weekday: events, priced range, walls"),
+  // The Models horizon boards (shared/horizonBoard.ts): the 0DTE, Month and 3 Months views' cards, assembled by the server
+  // from what the desk already computes (/api/models/horizon-board; chain: false). On the tab each draws on its own view.
+  P("models-today-trend", "0DTE intraday trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "where the price sits against each timeframe's line"),
+  P("models-today-levels", "0DTE levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the view's levels with option-priced odds of the close"),
+  P("models-today-range", "0DTE priced range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of closes are priced"),
+  P("models-today-expiries", "0DTE expiry walls", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for its expiries"),
+  P("models-today-events", "0DTE events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "the window's scheduled events, Eastern times"),
+  P("models-today-strip", "0DTE VIX and VIX1D", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "VIX, VIX1D or the years context under the chart"),
+  P("models-today-periods", "0DTE path to the close", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "the view's steps: path, weeks or months"),
+  P("models-month-trend", "Month trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "where the price sits against each timeframe's line"),
+  P("models-month-levels", "Month levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the view's levels with option-priced odds of the close"),
+  P("models-month-range", "Month range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of closes are priced"),
+  P("models-month-expiries", "Month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for its expiries"),
+  P("models-month-events", "Month events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "the window's scheduled events, Eastern times"),
+  P("models-month-strip", "Month VIX strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "VIX, VIX1D or the years context under the chart"),
+  P("models-month-periods", "Month week by week", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "the view's steps: path, weeks or months"),
+  P("models-quarter-trend", "3-month trend", "market", false, [3, 5], [4, 6], 7, 45, ["models"], "Models", "where the price sits against each timeframe's line"),
+  P("models-quarter-levels", "3-month levels and odds", "market", false, [3, 5], [4, 6], 8, 50, ["models"], "Models", "the view's levels with option-priced odds of the close"),
+  P("models-quarter-range", "3-month range", "market", false, [3, 5], [4, 5], 7, 45, ["models"], "Models", "where 50%, 75% and 90% of closes are priced"),
+  P("models-quarter-expiries", "3-month expiries", "market", false, [4, 6], [5, 7], 9, 45, ["models"], "Models", "call wall, put wall and max pain for its expiries"),
+  P("models-quarter-events", "3-month events", "market", false, [3, 5], [4, 6], 8, 45, ["models"], "Models", "the window's scheduled events, Eastern times"),
+  P("models-quarter-strip", "Years context strip", "market", false, [3, 4], [4, 5], 7, 30, ["models"], "Models", "VIX, VIX1D or the years context under the chart"),
+  P("models-quarter-periods", "3-month month by month", "market", false, [6, 6], [12, 7], 24, 40, ["models"], "Models", "the view's steps: path, weeks or months"),
   // The Heatseeker tab's cards (HMDI-3 part 4): split from the one Heatseeker view, with Depth · Skew · Flow and the
   // tracker above (keys unchanged). On the tab they follow its ticker and expiry picks; on a board the map cards show
   // the board ticker's nearest expiry ("board") and each reads that ticker's option chain (chain: true), two on one
