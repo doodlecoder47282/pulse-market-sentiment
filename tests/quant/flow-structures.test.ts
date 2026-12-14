@@ -16,7 +16,7 @@ import {
   lastTradeText, whaleLabel, watchedKeys, watchKey, heavySteps, daysTo,
 } from "../../shared/flowRead";
 import { heavyStrikes } from "../../shared/flowAlerts";
-import { initChainReads, recordReads, pruneChunk, pruneInChunks, firstIdFrom, readsFor, parseOcc, readsStats, CHAIN_READS_SQL, type Db } from "../../server/chainReads";
+import { initChainReads, recordReads, pruneChunk, pruneInChunks, firstIdFrom, readsFor, parseOcc, readsStats, CHAIN_READS_SQL, READ_MIN_ADDED, type Db } from "../../server/chainReads";
 import { sampleActiveFlow, SAMPLE_STATES } from "../../server/activeFlowSample";
 import { etWallToEpochMs } from "../../shared/exchangeCalendar";
 
@@ -368,6 +368,7 @@ test("recorder: one read is one transaction; only rises are kept; a read stored 
   const db = await memDb(); initChainReads(db);
   const n = recordReads(db, "SPY", T0, 728.15, [delta(OCC, 1_200, 5_000), delta("SPY261218C00730000", 0, 900), delta("SPY261218P00720000", 300, 1_800)]);
   assert.equal(n, 2, "the contract that did not rise is not stored");
+  assert.equal(recordReads(db, "SPY", T0 + 5_000, 728.2, [delta(OCC, READ_MIN_ADDED - 1, 5_049)]), 0, "a read that added under the floor is left to the five-minute steps");
   assert.equal(recordReads(db, "SPY", T0, 728.15, [delta(OCC, 1_200, 5_000)]), 0, "the same read again: ignored");
   assert.equal(recordReads(db, "SPY", T0 + 30_000, 728.2, []), 0);
   const r = readsFor(db, "SPY", T0 - 1, 250);
@@ -378,7 +379,7 @@ test("recorder: one read is one transaction; only rises are kept; a read stored 
   assert.equal(readsFor(db, "SPY", T0 - 1, 500).reads.length, 1, "the floor applies to the read's own size");
   // A failed insert rolls the whole read back: none of its rows is kept.
   const failing: Db = { exec: (q: string) => db.exec(q), prepare: (q: string) => { const st = db.prepare(q); let c = 0; return { run: (...a: unknown[]) => { if (++c === 2) throw new Error("disk full (test)"); return st.run(...a); }, all: (...a: unknown[]) => st.all(...a), get: (...a: unknown[]) => st.get(...a) }; } };
-  assert.throws(() => recordReads(failing, "SPY", T0 + 60_000, 1, [delta(OCC, 10, 5_010), delta("SPY261218P00720000", 20, 1_820)]), /disk full/);
+  assert.throws(() => recordReads(failing, "SPY", T0 + 60_000, 1, [delta(OCC, 100, 5_100), delta("SPY261218P00720000", 120, 1_920)]), /disk full/);
   assert.equal(readsFor(db, "SPY", T0 + 59_000, 1).reads.length, 0, "rolled back");
   assert.deepEqual(parseOcc("SPXW261218P05500000"), { root: "SPXW", expiry: "2026-12-18", type: "P", strike: 5500 });
   assert.equal(parseOcc("nope"), null);

@@ -8,7 +8,8 @@
 // No extra Schwab request: rows come from the chain observer (server/contractVolume.ts recordChainVolumes), which sees
 // every fresh chain something already read. Bounded:
 //   - only contracts already past the 250-contract day gate (shared/contractBuild.ts KEEP_MIN_VOLUME: the observer
-//     hands over only the reads in which such a contract's running volume rose) and only the flow-scan tickers;
+//     hands over only the reads in which such a contract's running volume rose), only reads that added at least
+//     READ_MIN_ADDED contracts, and only the flow-scan tickers;
 //   - prices as whole cents and delta in thousandths (integers are 1 to 4 bytes in SQLite, a REAL is 8);
 //   - rows older than READ_KEEP_TRADING_DAYS sessions are pruned once a day at a quiet time, in chunks by row id with a
 //     pause between chunks, so the shared database is never held for long;
@@ -25,6 +26,12 @@ export interface Db {
 
 /** Sessions of per-read rows kept. */
 export const READ_KEEP_TRADING_DAYS = 3;
+/**
+ * A read is kept for a contract only when it added at least this many contracts. The structures reader pairs legs of
+ * 250 or more a read, so a smaller rise is never a leg; the five-minute steps still hold every rise. Without this floor
+ * a live session was estimated at about 0.9 million rows (115 MB); most reads add a handful of contracts.
+ */
+export const READ_MIN_ADDED = 50;
 /** Rows deleted per prune chunk, and the pause between chunks. */
 export const PRUNE_CHUNK = 5_000;
 export const PRUNE_PAUSE_MS = 50;
@@ -68,7 +75,7 @@ const milli = (x: number | null | undefined) => (x != null && Number.isFinite(x)
 
 /** Store one chain read's rises (contracts whose running volume rose), in one transaction. Returns the rows written. */
 export function recordReads(db: Db, symbol: string, readMs: number, spot: number | null, rows: readonly ReadDelta[]): number {
-  const keep = rows.filter((r) => r.occ && Number.isFinite(r.added) && r.added > 0 && Number.isFinite(r.cum));
+  const keep = rows.filter((r) => r.occ && Number.isFinite(r.added) && r.added >= READ_MIN_ADDED && Number.isFinite(r.cum));
   if (!keep.length || !Number.isFinite(readMs)) return 0;
   const stmt = db.prepare(
     `INSERT OR IGNORE INTO contract_reads (read_ms, symbol, occ, cum, added, last_c, bid_c, ask_c, trade_ms, delta_m, spot_c) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
@@ -121,7 +128,8 @@ export function pruneInChunks(db: Db, cutoffMs: number, done?: (n: number) => vo
     let n = 0;
     try { n = pruneChunk(db, cutoffMs); } catch (e) { console.warn("[chainReads] prune failed:", (e as Error).message); }
     total += n;
-    if (n > 0) setTimeout(tick, pauseMs).unref?.();
+    // The server's prune does not hold the process open (unref); a test's pause of 0 runs to the end.
+    if (n > 0) { const t = setTimeout(tick, pauseMs); if (pauseMs > 0) t.unref?.(); }
     else done?.(total);
   };
   tick();
