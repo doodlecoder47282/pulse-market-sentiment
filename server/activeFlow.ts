@@ -4,7 +4,7 @@
 // chart. Gathers what the terminal already keeps and hands it to the one assembler (shared/activeFlowAssemble.ts):
 //   - whale alerts (whale_alerts) and the follow-through tracker's positions (whaleFollowThrough.ts), Schwab only;
 //   - posted open interest per whale contract (activeFlowOi.ts) and the next-session figures (contractVolume.ts);
-//   - the five-minute chain-read steps for inferred spreads (contractVolume.ts, with the last trade's time);
+//   - the chain reads for inferred structures: per-read rows (chainReads.ts) and five-minute steps (contractVolume.ts);
 //   - FINRA's free off-exchange volume (finraOffExchange.ts; approved 2026-12-13 for this section only) and Schwab's
 //     daily bars for the dark pool levels.
 // No request to Schwab beyond one daily-bar read (cached by the Schwab layer); no FINRA request on this path except the
@@ -14,7 +14,8 @@
 import type { Express } from "express";
 import { editionFromEnv } from "../shared/edition";
 import { etDate, isRegularSessionOpen } from "../shared/exchangeCalendar";
-import { expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, SPREAD_MIN_CONTRACTS, type ActiveFlowResponse } from "../shared/activeFlow";
+import { expectedFinraDay, isIndexSymbol, ALERT_READ_CAP, WINDOW_DAYS, type ActiveFlowResponse } from "../shared/activeFlow";
+import { assembleStructures, LEG_MIN_CONTRACTS, type StructuresView } from "../shared/structures";
 import { assembleActiveFlow, type AssembleInput, type RawAlert, type RawFollow } from "../shared/activeFlowAssemble";
 import { gateSentence } from "../shared/whaleWords";
 import { coverage } from "../shared/scanCoverage";
@@ -71,21 +72,8 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
     whales.state = "not_read"; whales.reason = "read failed"; whales.detail = detailOf(e);
   }
 
-  // ── Spreads ──
-  const spreads: AssembleInput["spreads"] = { state: "ok", reason: null, stepsRead: 0, steps: [], posted: new Map() };
-  try {
-    const { spreadStepsFor, postedOiFor } = await import("./contractVolume");
-    const from = new Date(Date.parse(`${today}T12:00:00Z`) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
-    const names = isIndex ? [`$${symbol}`, symbol] : [symbol];
-    for (const n of names) {
-      const r = spreadStepsFor(n, from, today, SPREAD_MIN_CONTRACTS);
-      if (!r) { spreads.state = "not_read"; spreads.reason = "database read failed"; spreads.detail = "the chain-read record could not be read from the database"; break; }
-      spreads.stepsRead += r.stepsRead; spreads.steps.push(...r.steps);
-    }
-    if (spreads.state === "ok") spreads.posted = postedOiFor(spreads.steps.map((s) => s.occ));
-  } catch (e) {
-    spreads.state = "not_read"; spreads.reason = "read failed"; spreads.detail = detailOf(e);
-  }
+  // ── Structures ──
+  const structures = await readStructuresInput(rawSymbol, nowMs);
 
   // ── Dark pool ──
   const expected = expectedFinraDay(nowMs);
@@ -104,10 +92,71 @@ export async function buildActiveFlow(rawSymbol: string, nowMs: number = Date.no
     }
   }
 
-  return assembleActiveFlow({ symbol, nowMs, sessionOpen, whales, spreads, dark });
+  return assembleActiveFlow({ symbol, nowMs, sessionOpen, whales, structures, dark });
 }
 
+/**
+ * What the structures reader needs for a ticker over the window: the five-minute steps and per-read rows with at least
+ * LEG_MIN_CONTRACTS, each print's contract history that session (burst multiple), and the legs' posted open interest.
+ * Database reads only; no Schwab request.
+ */
+export async function readStructuresInput(rawSymbol: string, nowMs: number): Promise<AssembleInput["structures"]> {
+  const symbol = whaleSymbol(rawSymbol);
+  const today = etDate(nowMs);
+  const out: AssembleInput["structures"] = { state: "ok", reason: null, stepsRead: 0, readsRead: 0, steps: [], reads: [], posted: new Map() };
+  try {
+    const { spreadStepsFor, postedOiFor, stepHistoryFor, chainReadsFor } = await import("./contractVolume");
+    const from = new Date(Date.parse(`${today}T12:00:00Z`) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const fromMs = Date.parse(`${from}T00:00:00Z`);
+    const names = isIndexSymbol(rawSymbol) ? [`$${symbol}`, symbol] : [symbol];
+    for (const n of names) {
+      const r = spreadStepsFor(n, from, today, LEG_MIN_CONTRACTS);
+      const rd = chainReadsFor(n, fromMs, LEG_MIN_CONTRACTS);
+      if (!r || !rd) { out.state = "not_read"; out.reason = "database read failed"; out.detail = "the chain-read record could not be read from the database"; return out; }
+      out.stepsRead += r.stepsRead; out.steps.push(...r.steps);
+      out.readsRead += rd.readsRead; out.reads.push(...rd.reads);
+    }
+    // Each print's contract history that session, for its burst multiple.
+    const keys = [...out.steps.map((x) => ({ occ: x.occ, day: etDate(x.step) })), ...out.reads.map((x) => ({ occ: x.occ, day: etDate(x.read_ms) }))];
+    out.history = stepHistoryFor(keys) ?? undefined;
+    out.posted = postedOiFor([...out.steps.map((x) => x.occ), ...out.reads.map((x) => x.occ)]);
+  } catch (e) {
+    out.state = "not_read"; out.reason = "read failed"; out.detail = detailOf(e);
+  }
+  return out;
+}
+
+const heldStructures = new Map<string, { at: number; r: StructuresView }>();
+
 export function registerActiveFlowRoutes(app: Express): void {
+  // The Workspace "Structures" panel: the same reader as Active Flow, for the board's ticker. Database reads only.
+  app.get("/api/flow/structures", async (req, res) => {
+    const symbol = String(req.query.symbol ?? "").trim().toUpperCase();
+    if (!symbol || !SYMBOL_RE.test(symbol)) return res.status(400).json({ message: "symbol required (letters, digits, . - / $ ^; up to 15)" });
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (editionFromEnv() === "demo") {
+        const { sampleActiveFlow, SAMPLE_STATES } = await import("./activeFlowSample");
+        const st = req.query.demoState != null ? String(req.query.demoState) : "sample";
+        if (!SAMPLE_STATES.includes(st as any)) return res.status(404).json({ message: `demoState is one of ${SAMPLE_STATES.join(", ")}` });
+        return res.json(sampleActiveFlow(symbol, st as any).structures);
+      }
+      if (req.query.demoState != null) return res.status(404).json({ message: "demoState is a sample-edition example only" });
+      const key = whaleSymbol(symbol);
+      const hit = heldStructures.get(key);
+      if (hit && Date.now() - hit.at < HOLD_MS) return res.json(hit.r);
+      const nowMs = Date.now();
+      const input = await readStructuresInput(symbol, nowMs);
+      const r = assembleStructures({ symbol: key, nowMs, windowDays: WINDOW_DAYS, ...input });
+      heldStructures.set(key, { at: Date.now(), r });
+      if (heldStructures.size > 200) heldStructures.delete(heldStructures.keys().next().value as string);
+      res.json(r);
+    } catch (e: any) {
+      console.warn("[structures] read failed:", String(e?.message ?? e).slice(0, 200));
+      res.status(500).json({ message: "structures read failed" });
+    }
+  });
+
   app.get("/api/active-flow", async (req, res) => {
     const symbol = String(req.query.symbol ?? "").trim().toUpperCase();
     if (!symbol || !SYMBOL_RE.test(symbol)) return res.status(400).json({ message: "symbol required (letters, digits, . - / $ ^; up to 15)" });

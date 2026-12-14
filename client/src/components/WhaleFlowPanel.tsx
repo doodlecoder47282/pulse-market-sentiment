@@ -26,6 +26,26 @@ import { createContext, useContext } from "react";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
 import { fullDate } from "@shared/fullDate";
 import { whenText } from "@shared/activeFlow";
+import { ContractChip, QuietTag, SideTag, useWatched, useWhaleAlertsToday } from "@/components/flow/FlowBits";
+import { largestKeys } from "@shared/flowRead";
+import { repeatTag, type SideWord } from "@shared/flowRead";
+
+/** Where the flagged trade sat, from the scanner's lean (calls at the ask and puts at the bid were filed one way, calls
+ *  at the bid and puts at the ask the other): said as "call at ask", "put at bid", never as a lean word. */
+function sideOfLean(type: string, lean: string): SideWord {
+  const u = String(lean ?? "").toUpperCase();
+  if (u !== "BULLISH" && u !== "BEARISH") return "between";
+  const call = String(type).toUpperCase().startsWith("C");
+  return (u === "BULLISH") === call ? "ask" : "bid";
+}
+function LeanTag({ type, lean, testId }: { type: string; lean: string; testId?: string }) {
+  const side = sideOfLean(type, lean);
+  const t = String(type).toUpperCase().startsWith("C") ? "call" : "put";
+  return <SideTag side={side} label={side === "between" ? `${t} between` : `${t} at ${side}`} testId={testId} />;
+}
+/** Whale hits on one contract on one day, for the "×N today" tag; and the three largest by premium. */
+const WhaleSizeContext = createContext<{ reps: Map<string, number>; largest: Set<string>; watched: Set<string> }>({ reps: new Map(), largest: new Set(), watched: new Set() });
+const hitDayKey = (h: { occ: string }) => String(h.occ ?? "").replace(/\s+/g, "");
 const ConfluxContext = createContext<Set<string>>(new Set());
 // The row menus' "show only this contract" (HMDI-4) for the fresh whales list.
 const IsoContext = createContext<{ occ: string | null; toggle: (occ: string) => void }>({ occ: null, toggle: () => {} });
@@ -269,6 +289,7 @@ function WhaleRow({ hit }: { hit: WhaleHit }) {
   const iso = useContext(IsoContext);
   const conflux = useContext(ConfluxContext);
   const isConflux = conflux.has(confluxKey(hit.symbol, hit.type, hit.strike, hit.expiration));
+  const size = useContext(WhaleSizeContext);
   return (
     <div
       className={`rounded-md border text-xs ${isConflux ? "border-fuchsia-500/60 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/30" : "border-border/30 bg-card/40"}`}
@@ -284,27 +305,25 @@ function WhaleRow({ hit }: { hit: WhaleHit }) {
       >
         {open ? <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />}
         <span className="font-bold text-foreground text-sm" data-testid={`whale-ticker-${hit.occ}`}>{hit.symbol}</span>
-        <span className="font-mono text-muted-foreground" data-testid={`whale-contract-${hit.occ}`}>
-          {hit.strike}{hit.type} {hit.expiration.slice(5)} • {hit.dte}DTE
+        <span data-testid={`whale-contract-${hit.occ}`}>
+          <ContractChip symbol={hit.symbol} type={hit.type} strike={hit.strike} expiry={hit.expiration} spot={hit.spot ?? null} watched={size.watched} />
         </span>
-        <span className={`font-semibold ${sentimentColor(hit.sentiment)}`} data-testid={`whale-sentiment-${hit.occ}`}>
-          {hit.sentiment}
-        </span>
+        <LeanTag type={hit.type} lean={hit.sentiment} testId={`whale-sentiment-${hit.occ}`} />
+        {size.largest.has(hit.occ) && <QuietTag testId="whale-largest">largest</QuietTag>}
+        {repeatTag(size.reps.get(hitDayKey(hit))) && <QuietTag testId="whale-repeat">{repeatTag(size.reps.get(hitDayKey(hit)))}</QuietTag>}
         {isConflux && (
           <Badge variant="outline" className="border-fuchsia-500/60 bg-fuchsia-500/15 text-fuchsia-300 text-[11px] font-bold" data-testid={`whale-conflux-${hit.occ}`}>
             CONFLUX
           </Badge>
         )}
         {hit.isNewStrike ? (
-          <Badge variant="outline" className="border-cyan-500/50 bg-cyan-500/10 text-cyan-400 text-[11px]" data-testid={`whale-newstrike-${hit.occ}`}>
-            NEW STRIKE
-          </Badge>
+          <QuietTag testId={`whale-newstrike-${hit.occ}`}>new strike</QuietTag>
         ) : (
           <span className="font-mono text-muted-foreground" data-testid={`whale-voioi-${hit.occ}`}>
             vol/OI {hit.volOiRatio.toFixed(1)}x
           </span>
         )}
-        <span className="ml-auto font-mono font-semibold text-amber-400" data-testid={`whale-premium-${hit.occ}`}>
+        <span className="ml-auto font-mono font-semibold tabular-nums text-foreground" data-testid={`whale-premium-${hit.occ}`}>
           {fmtPrem(hit.premium)}
         </span>
       </button>
@@ -341,9 +360,8 @@ function WhaleRow({ hit }: { hit: WhaleHit }) {
 function TickerGroup({ ticker, whales, defaultOpen }: { ticker: string; whales: WhaleHit[]; defaultOpen: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   const totalPrem = whales.reduce((s, w) => s + w.premium, 0);
-  const bullCount = whales.filter(w => w.sentiment === "BULLISH").length;
-  const bearCount = whales.filter(w => w.sentiment === "BEARISH").length;
-  const dominant = bullCount > bearCount ? "BULLISH" : bearCount > bullCount ? "BEARISH" : "MIXED";
+  const calls = whales.filter((w) => w.type === "C").length;
+  const puts = whales.length - calls;
 
   return (
     <div className="rounded-md border border-border/40 bg-card/30" data-testid={`ticker-group-${ticker}`}>
@@ -355,13 +373,11 @@ function TickerGroup({ ticker, whales, defaultOpen }: { ticker: string; whales: 
       >
         {open ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
         <span className="font-bold text-base text-foreground" data-testid={`ticker-name-${ticker}`}>{ticker}</span>
-        <Badge variant="outline" className="text-[11px] border-amber-500/40 bg-amber-500/10 text-amber-400" data-testid={`ticker-count-${ticker}`}>
+        <Badge variant="outline" className="text-[11px] border-border/60 text-muted-foreground" data-testid={`ticker-count-${ticker}`}>
           {whales.length} {whales.length === 1 ? "whale" : "whales"}
         </Badge>
-        <span className={`text-[11px] font-semibold uppercase tracking-wider ${sentimentColor(dominant)}`}>
-          {dominant}
-        </span>
-        <span className="ml-auto font-mono font-semibold text-amber-400 text-sm" data-testid={`ticker-total-${ticker}`}>
+        <span className="text-[11px] tabular-nums"><span className="text-[rgb(var(--bc-call))]">{calls} call{calls === 1 ? "" : "s"}</span> <span className="text-muted-foreground">·</span> <span className="text-[rgb(var(--bc-put))]">{puts} put{puts === 1 ? "" : "s"}</span></span>
+        <span className="ml-auto font-mono font-semibold tabular-nums text-foreground text-sm" data-testid={`ticker-total-${ticker}`}>
           {fmtPrem(totalPrem)}
         </span>
       </button>
@@ -380,15 +396,15 @@ function TickerGroup({ ticker, whales, defaultOpen }: { ticker: string; whales: 
 //   HOT   — last volume tick within 30 min, still being printed → fresh smart money
 //   WARM  — bump within last 2 hours
 //   STALE — no fresh prints for >2h
-//   SOLD  — high conviction at entry, now bleeding: fadeStreak ≥3 AND down >25% from peak
-// Lets you eyeball which sold-off plays are dead weight vs which are fresh accumulation.
-type FreshnessTier = "HOT" | "WARM" | "STALE" | "SOLD";
+//   FADING — the mark has fallen for three reads in a row and is more than 25 points under its peak
+// (house words: "fading", never a word for a trade the data cannot see).
+type FreshnessTier = "HOT" | "WARM" | "STALE" | "FADING";
 function freshnessTier(pos: FollowPosition): FreshnessTier {
   // Server sends fractions (0.30 = +30%); the thresholds below are in percent.
   const peakPct = (pos.live.peakPctChange ?? 0) * 100;
   const pct = (pos.live.pctChange ?? 0) * 100;
   const fadedFromPeak = peakPct > 30 && pct < peakPct - 25;
-  if (pos.live.fadeStreak >= 3 && fadedFromPeak) return "SOLD";
+  if (pos.live.fadeStreak >= 3 && fadedFromPeak) return "FADING";
   const bumpMs = new Date(pos.live.lastVolumeBumpAt).getTime();
   if (!isFinite(bumpMs) || bumpMs <= 0) return "STALE";
   const ageMin = (Date.now() - bumpMs) / 60_000;
@@ -397,13 +413,13 @@ function freshnessTier(pos: FollowPosition): FreshnessTier {
   return "STALE";
 }
 function freshnessBadgeClass(t: FreshnessTier): string {
-  if (t === "HOT") return "border-cyan-500/50 bg-cyan-500/15 text-cyan-300";
-  if (t === "WARM") return "border-amber-500/40 bg-amber-500/10 text-amber-300";
-  if (t === "SOLD") return "border-rose-500/50 bg-rose-500/15 text-rose-300";
+  if (t === "HOT") return "border-foreground/40 text-foreground";
+  if (t === "WARM") return "border-foreground/20 text-foreground/80";
+  if (t === "FADING") return "border-muted-foreground/40 text-muted-foreground italic";
   return "border-muted-foreground/30 bg-muted/20 text-muted-foreground";
 }
 function freshnessLabel(t: FreshnessTier, pos: FollowPosition): string {
-  if (t === "SOLD") return `SOLD · fade×${pos.live.fadeStreak}`;
+  if (t === "FADING") return `fading · ${pos.live.fadeStreak} reads down`;
   const bumpMs = new Date(pos.live.lastVolumeBumpAt).getTime();
   // Plain words (master list S14): "no new trades for 3 hours", and overnight "no new trades since Nov 24, 3:58 PM ET",
   // never "STALE · 11.3H".
@@ -418,15 +434,13 @@ function TrackingRow({ pos }: { pos: FollowPosition }) {
   return (
     <div className="rounded-md border border-border/30 bg-card/40 px-3 py-2 text-xs space-y-1" data-testid={`tracking-row-${pos.occ}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-muted-foreground" data-testid={`tracking-contract-${pos.occ}`}>
-          {pos.strike}{pos.type === "C" ? "C" : "P"} {pos.expiration.slice(5)}
+        <span data-testid={`tracking-contract-${pos.occ}`}>
+          <ContractChip symbol={pos.symbol} type={pos.type === "C" ? "C" : "P"} strike={pos.strike} expiry={pos.expiration} />
         </span>
         <Badge variant="outline" className={`text-[11px] ${statusBadgeClass(pos.status)}`} data-testid={`tracking-status-${pos.occ}`}>
           {pos.status}
         </Badge>
-        <span className={`font-semibold ${sentimentColor(pos.side)}`} data-testid={`tracking-side-${pos.occ}`}>
-          {pos.side}
-        </span>
+        <LeanTag type={pos.type} lean={pos.side} testId={`tracking-side-${pos.occ}`} />
         <Badge variant="outline" className={`text-[11px] uppercase tracking-wider ${freshnessBadgeClass(fresh)}`} data-testid={`tracking-fresh-${pos.occ}`}>
           {freshnessLabel(fresh, pos)}
         </Badge>
@@ -437,8 +451,8 @@ function TrackingRow({ pos }: { pos: FollowPosition }) {
         <span className={pctColor(pos.live.pctChange)} data-testid={`tracking-pct-${pos.occ}`} title="mark vs entry mark (mid to mid, no fees)">{fmtPct(pos.live.pctChange * 100)} mid</span>
         <span className="text-emerald-400/70" data-testid={`tracking-peak-${pos.occ}`}>peak +{(pos.live.peakPctChange * 100).toFixed(1)}% mid</span>
         {pos.score?.netReturn != null ? (
-          <span className={pctColor(pos.score.netReturn)} data-testid={`tracking-net-${pos.occ}`} title="sold at the current bid, bought at the logged ask, fees $0.65/contract/side">
-            {fmtPct(pos.score.netReturn * 100)} if sold at bid
+          <span className={pctColor(pos.score.netReturn)} data-testid={`tracking-net-${pos.occ}`} title="exit at the current bid, entry at the logged ask, fees $0.65 a contract each way">
+            {fmtPct(pos.score.netReturn * 100)} at the bid now
           </span>
         ) : (
           <span className="text-muted-foreground" data-testid={`tracking-net-${pos.occ}`}>{isIndexFeeReason(pos.score?.reason) ? INDEX_FEE_SHORT : pos.score?.reason ?? "bid-exit n/a"}</span>
@@ -454,7 +468,7 @@ function ClosedRowGrouped({ pos }: { pos: FollowPosition }) {
 }
 
 // Per-ticker group of tracked positions. Collapsible. Header shows roll-up:
-// position count, total combined %, hot count, sold count, dominant sentiment.
+// position count, total combined %, hot count, fading count, calls and puts.
 function TrackedTickerGroup({
   ticker,
   positions,
@@ -467,12 +481,11 @@ function TrackedTickerGroup({
   const [open, setOpen] = useState(defaultOpen);
   const [showAll, setShowAll] = useState(false);
   const hotCount = positions.filter((p) => freshnessTier(p) === "HOT").length;
-  const soldCount = positions.filter((p) => freshnessTier(p) === "SOLD").length;
+  const fadingCount = positions.filter((p) => freshnessTier(p) === "FADING").length;
   // Sold rows sort last, so a long group can hide all of them: the button says how many are below.
-  const hiddenSold = positions.slice(TRACKED_ROWS_SHOWN).filter((p) => freshnessTier(p) === "SOLD").length;
-  const bull = positions.filter((p) => p.side === "BULLISH").length;
-  const bear = positions.filter((p) => p.side === "BEARISH").length;
-  const dominant = bull > bear ? "BULLISH" : bear > bull ? "BEARISH" : "MIXED";
+  const hiddenFading = positions.slice(TRACKED_ROWS_SHOWN).filter((p) => freshnessTier(p) === "FADING").length;
+  const calls = positions.filter((p) => p.type === "C").length;
+  const puts = positions.length - calls;
   const avgPct = positions.length
     ? (positions.reduce((a, p) => a + (p.live.pctChange ?? 0), 0) / positions.length) * 100
     : 0;
@@ -489,17 +502,15 @@ function TrackedTickerGroup({
         <Badge variant="outline" className="text-[11px] border-amber-500/40 bg-amber-500/10 text-amber-400">
           {positions.length} {positions.length === 1 ? "pos" : "posns"}
         </Badge>
-        <span className={`text-[11px] font-semibold uppercase tracking-wider ${sentimentColor(dominant)}`}>
-          {dominant}
-        </span>
+        <span className="text-[11px] tabular-nums"><span className="text-[rgb(var(--bc-call))]">{calls}C</span> <span className="text-muted-foreground">·</span> <span className="text-[rgb(var(--bc-put))]">{puts}P</span></span>
         {hotCount > 0 && (
-          <Badge variant="outline" className="text-[11px] border-cyan-500/50 bg-cyan-500/15 text-cyan-300" data-testid={`tracked-hot-${ticker}`}>
+          <Badge variant="outline" className="text-[11px] border-foreground/30 text-foreground" data-testid={`tracked-hot-${ticker}`}>
             {hotCount} hot
           </Badge>
         )}
-        {soldCount > 0 && (
-          <Badge variant="outline" className="text-[11px] border-rose-500/50 bg-rose-500/15 text-rose-300" data-testid={`tracked-sold-${ticker}`}>
-            {soldCount} sold
+        {fadingCount > 0 && (
+          <Badge variant="outline" className="text-[11px] border-muted-foreground/40 text-muted-foreground" data-testid={`tracked-fading-${ticker}`}>
+            {fadingCount} fading
           </Badge>
         )}
         <span className={`ml-auto whitespace-nowrap font-mono text-sm tabular-nums ${pctColor(avgPct)}`}>{fmtPct(avgPct)} avg mid</span>
@@ -514,7 +525,7 @@ function TrackedTickerGroup({
           {(showAll ? positions : positions.slice(0, TRACKED_ROWS_SHOWN)).map((p) => <TrackingRow key={p.occ} pos={p} />)}
           {positions.length > TRACKED_ROWS_SHOWN && (
             <button type="button" onClick={() => setShowAll((v) => !v)} className="min-h-[44px] w-full rounded border border-border/40 px-2 text-xs text-muted-foreground hover:text-foreground lg:min-h-[32px]" data-testid={`tracked-show-all-${ticker}`}>
-              {showAll ? `show the first ${TRACKED_ROWS_SHOWN} only` : `showing ${TRACKED_ROWS_SHOWN} of ${positions.length}${hiddenSold > 0 ? ` (${hiddenSold} sold row${hiddenSold === 1 ? " is" : "s are"} below)` : ""}: show all`}
+              {showAll ? `show the first ${TRACKED_ROWS_SHOWN} only` : `showing ${TRACKED_ROWS_SHOWN} of ${positions.length}${hiddenFading > 0 ? ` (${hiddenFading} fading row${hiddenFading === 1 ? " is" : "s are"} below)` : ""}: show all`}
             </button>
           )}
         </div>
@@ -578,7 +589,7 @@ function ClosedTickerGroup({
   );
 }
 
-// Group an array of FollowPositions by symbol. Sort groups by SOLD desc, HOT desc,
+// Group an array of FollowPositions by symbol. Sort groups by FADING desc, HOT desc,
 // then position count desc — so the most-actionable stuff floats to top.
 function groupPositionsByTicker(
   positions: FollowPosition[],
@@ -590,8 +601,8 @@ function groupPositionsByTicker(
     arr.push(p);
     map.set(p.symbol, arr);
   }
-  // Sort items within each group by freshness (HOT/WARM first, SOLD last) then by entry recency desc
-  const order: Record<FreshnessTier, number> = { HOT: 0, WARM: 1, STALE: 2, SOLD: 3 };
+  // Sort items within each group by freshness (HOT/WARM first, FADING last) then by entry recency desc
+  const order: Record<FreshnessTier, number> = { HOT: 0, WARM: 1, STALE: 2, FADING: 3 };
   for (const arr of map.values()) {
     arr.sort((a, b) => {
       const ta = freshnessTier(a);
@@ -622,10 +633,10 @@ function ClosedRow({ pos }: { pos: FollowPosition }) {
     <div className="rounded-md border border-border/20 bg-card/20 px-3 py-2 text-xs space-y-1 opacity-80" data-testid={`closed-row-${pos.occ}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-bold text-foreground" data-testid={`closed-ticker-${pos.occ}`}>{pos.symbol}</span>
-        <span className="font-mono text-muted-foreground" data-testid={`closed-contract-${pos.occ}`}>
-          {pos.strike}{pos.type === "C" ? "C" : "P"} {pos.expiration.slice(5)}
+        <span data-testid={`closed-contract-${pos.occ}`}>
+          <ContractChip symbol={pos.symbol} type={pos.type === "C" ? "C" : "P"} strike={pos.strike} expiry={pos.expiration} />
         </span>
-        <span className={`font-semibold ${sentimentColor(pos.side)}`} data-testid={`closed-side-${pos.occ}`}>{pos.side}</span>
+        <LeanTag type={pos.type} lean={pos.side} testId={`closed-side-${pos.occ}`} />
         <Badge variant="outline" className="text-[11px] border-muted-foreground/30 text-muted-foreground" data-testid={`closed-status-${pos.occ}`}>
           {pos.status}
         </Badge>
@@ -633,7 +644,7 @@ function ClosedRow({ pos }: { pos: FollowPosition }) {
       {cp && (
         <div className="flex flex-wrap items-center gap-3 font-mono text-muted-foreground">
           {pos.score?.netReturn != null ? (
-            <span className={pctColor(pos.score.netReturn)} data-testid={`closed-pct-${pos.occ}`} title="bought at the logged ask, sold at the bid, fees $0.65/contract/side">
+            <span className={pctColor(pos.score.netReturn)} data-testid={`closed-pct-${pos.occ}`} title="entry at the logged ask, exit at the bid, fees $0.65 a contract each way">
               {fmtPct(pos.score.netReturn * 100)} net
             </span>
           ) : (
@@ -666,15 +677,13 @@ function UoaRow({ cl }: { cl: UoaCluster }) {
       >
         {open ? <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3 w-3 text-muted-foreground shrink-0" />}
         <span className="font-bold text-foreground text-sm" data-testid={`uoa-ticker-${cl.key}`}>{cl.symbol}</span>
-        <span className="font-mono text-muted-foreground" data-testid={`uoa-contract-${cl.key}`}>
-          {cl.strike}{cl.type} {cl.expiration.slice(5)} • {cl.dte}DTE
+        <span data-testid={`uoa-contract-${cl.key}`}>
+          <ContractChip symbol={cl.symbol} type={cl.type} strike={cl.strike} expiry={cl.expiration} spot={cl.spot ?? null} />
         </span>
         <Badge variant="outline" className={`text-[11px] ${bucketBadge(cl.bucket)}`} data-testid={`uoa-bucket-${cl.key}`}>
           {cl.bucket}
         </Badge>
-        <span className={`font-semibold ${sentimentColor(cl.sentiment)}`} data-testid={`uoa-sentiment-${cl.key}`}>
-          {cl.sentiment}
-        </span>
+        <LeanTag type={cl.type} lean={cl.sentiment} testId={`uoa-sentiment-${cl.key}`} />
         <span className="font-mono text-muted-foreground/80" data-testid={`uoa-hits-${cl.key}`}>
           {cl.hitCount} hits
         </span>
@@ -683,7 +692,7 @@ function UoaRow({ cl }: { cl: UoaCluster }) {
             FIRED
           </Badge>
         )}
-        <span className="ml-auto font-mono font-semibold text-amber-400" data-testid={`uoa-totalprem-${cl.key}`}>
+        <span className="ml-auto font-mono font-semibold tabular-nums text-foreground" data-testid={`uoa-totalprem-${cl.key}`}>
           {fmtPrem(cl.totalPremium)}
         </span>
       </button>
@@ -1061,7 +1070,14 @@ export default function WhaleFlowPanel() {
     return intersection;
   })();
 
+  // Size: the three largest whales by premium, and how many whale alerts each contract fired today (whale_alerts).
+  const whaleToday = useWhaleAlertsToday();
+  const watchedSet = useWatched();
+  const allHits = whaleGroups.flatMap((g) => g.whales);
+  const sizeCtx = { reps: whaleToday.byOcc, largest: largestKeys(allHits, (h) => h.occ, (h) => h.premium, 3), watched: watchedSet };
+
   return (
+    <WhaleSizeContext.Provider value={sizeCtx}>
     <ConfluxContext.Provider value={confluxSet}>
     <Card className="border-cyan-500/20 bg-gradient-to-br from-card to-cyan-950/5" data-testid="card-whale-flow">
       <CardHeader className="pb-3">
@@ -1120,7 +1136,7 @@ export default function WhaleFlowPanel() {
             average -76%, all from one day. A list with that record is not put in front of the reader as a signal;
             it stays one click away, with the record said first, until a rule earns a better one. */}
         <details className="rounded border border-border/40 px-3 py-2" data-testid="fresh-whales-details">
-        <summary className="cursor-pointer text-xs text-muted-foreground">Largest single option buys today ({totalWhales}). Not a signal: of the 5 positions from this list that had closed when last counted (Nov 24), 1 finished ahead after costs. Open to see them anyway.</summary>
+        <summary className="cursor-pointer text-xs text-muted-foreground">Largest single option trades today ({totalWhales}). Not a signal: of the 5 positions from this list that had closed when last counted (Nov 24), 1 finished ahead after costs. Open to see them anyway.</summary>
         <section data-testid="section-fresh-whales" className="pt-2">
           <SectionHeader icon={<TrendingUp className="h-3.5 w-3.5" />} label="Fresh Whales" count={totalWhales} />
           {previewQuery.isLoading ? (
@@ -1214,5 +1230,6 @@ export default function WhaleFlowPanel() {
       </CardContent>
     </Card>
     </ConfluxContext.Provider>
+    </WhaleSizeContext.Provider>
   );
 }

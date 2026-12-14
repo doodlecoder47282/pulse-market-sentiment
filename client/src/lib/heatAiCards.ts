@@ -168,7 +168,7 @@ export function trackerShownRows<R extends TrackerRowLite>(contracts: R[], side:
 export function trackerDetailLines(minNotional: number, sizeMultiple: number): string[] {
   return [
     `ATM ±20 strikes · last-print side per snapshot delta (last vs mid, tick fallback; not trade-by-trade) · flagged on the ask side when notional ≥ ${fmtMoney(minNotional)} (${sizeMultiple} contracts at the average last price, at least $5K).`,
-    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. Exit inferred: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a bid-side print reaches the flag size; an inference from snapshots, not an observed sale.",
+    "Arm starts tracking a contract from its ask (else its last); the tracked P/L is per contract at the live bid, before fees. Exit inferred: the tracker marks a tracked contract exited when its volume fades below half its post-arm average while its last is under its last price at arm (not the ask used as the P/L entry), or a bid-side print reaches the flag size; an inference from snapshots, not an observed exit.",
   ];
 }
 

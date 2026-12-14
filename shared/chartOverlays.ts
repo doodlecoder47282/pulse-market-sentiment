@@ -16,6 +16,7 @@
 //                  feed, and nothing here calls a level a print.
 //
 // House words: no buy, sell, take, will, target or bias. Every count with its n. Full dates with the year, Eastern times.
+import { whaleLabel } from "./flowRead";
 import { compactUsd, price2, strikeLabel, type DarkPoolView, type OptType } from "./activeFlow";
 import { fullDate } from "./fullDate";
 import { etDate } from "./exchangeCalendar";
@@ -119,11 +120,14 @@ export function candleAt(ms: number, timesSec: readonly number[], span: number):
 }
 
 /**
- * "$5.5M call flow, whale alert" on a wide chart, "$5.5M call flow" on a phone (the switch names the kind). "Flow":
- * the day's traded premium on the contract, many trades, never one print.
+ * "$2.6M 710P Dec 14, whale alert" on a wide chart, "$2.6M 710P Dec 14" on a phone (the switch names the kind), drawn
+ * in the contract's colour (blue call, amber put). The premium is the day's traded premium on the contract, many
+ * trades, never one print. Without a strike or expiry: "$5.5M call flow".
  */
-export function flowMarkerLabel(type: OptType, premium: number): { wide: string; short: string } {
-  const short = `${compactUsd(premium)} ${type === "C" ? "call" : "put"} flow`;
+export function flowMarkerLabel(type: OptType, premium: number, strike?: number | null, expiry?: string | null): { wide: string; short: string } {
+  const short = strike != null && Number.isFinite(strike) && expiry && /^\d{4}-\d{2}-\d{2}/.test(expiry)
+    ? whaleLabel(compactUsd(premium), type, strike, expiry)
+    : `${compactUsd(premium)} ${type === "C" ? "call" : "put"} flow`;
   return { wide: `${short}, whale alert`, short };
 }
 
@@ -143,7 +147,7 @@ export function selectFlowMarkers(alerts: readonly FlowAlertIn[], candleTimesSec
     seen.add(key);
     const t = candleAt(a.detectedAt, times, span);
     if (t == null) continue;
-    const l = flowMarkerLabel(a.type, a.premium);
+    const l = flowMarkerLabel(a.type, a.premium, a.strike, a.expiry);
     placed.push({ key, t, detectedAt: a.detectedAt, type: a.type, strike: a.strike, expiry: a.expiry, premium: a.premium, occ: a.occ ?? null, label: { ...l, key } });
   }
   const top = [...placed].sort((x, y) => y.premium - x.premium || y.detectedAt - x.detectedAt).slice(0, Math.max(0, cap));
@@ -173,7 +177,7 @@ export function flowMarkerLine(m: FlowMarker): string {
 }
 
 /** What the markers are and are not, for Details. */
-export const FLOW_MARKER_HOW = "A whale alert marker is one alert from the terminal's own record (the whale scan of Schwab option chains). Its premium is the contract's traded premium for the day when the alert fired, an estimate at observed prices: many trades added up, not one print. Schwab's chain carries no single trades, and nothing here detects a sweep or a block. Blue is a call, amber a put. The marker's height on the chart is the candle's, not the option's price.";
+export const FLOW_MARKER_HOW = "A whale alert marker is one alert from the terminal's own record (the whale scan of Schwab option chains). Its premium is the contract's traded premium for the day when the alert fired, an estimate at observed prices: many trades added up, not one print. Schwab's chain carries no single trades, and nothing here detects a sweep or a block. Blue is a call, amber a put; the label names the contract (strike, type, expiry month and day; the year is the chart's). The marker's height on the chart is the candle's, not the option's price.";
 
 // ── Off-exchange levels ─────────────────────────────────────────────────────────────────────────────────────────
 

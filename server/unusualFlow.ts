@@ -37,6 +37,8 @@ export interface UnusualFlowContract {
   /** false: the quote could not place the last trade (shared/flowTag.ts); the tag is not a reading. Absent on older producers. */
   sideKnown?: boolean;
   sentiment: FlowSentiment;
+  /** The last trade's time (Schwab tradeTimeInLong, epoch ms); null when the chain carried none. */
+  tradeTimeMs?: number | null;
 }
 
 export interface UnusualFlowResponse {

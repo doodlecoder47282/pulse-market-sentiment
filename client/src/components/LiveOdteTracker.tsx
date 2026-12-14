@@ -31,6 +31,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Radio, Crosshair, DollarSign, Flame, ArrowUp, ArrowDown, Activity, ChevronDown, ChevronUp, Minimize2, Maximize2 } from "lucide-react";
 import OdteContractChart from "./OdteContractChart";
+import { ContractChip } from "@/components/flow/FlowBits";
+import { strikeText } from "@shared/flowRead";
+import { etDate } from "@shared/exchangeCalendar";
 import { SortableTh, type SortState } from "./SortableTh";
 import { fmtMoney, trackerAiCard, trackerDetailLines, trackerMinNotional, trackerShownRows } from "@/lib/heatAiCards";
 
@@ -107,23 +110,11 @@ interface TrackerSnapshot {
 // than being taken out and put back as Δvol goes to 0 and back on every poll: in the session that added and removed
 // about 22 badges a poll, and each one made the browser restyle the page (Part H, 390 px, CPU 4x slower).
 const HIDDEN = { display: "none" } as const;
+// Where the latest trade sat: teal at the ask, violet at the bid, grey between (flow/flow.css), never green and red.
 function clsBadge(c: Classification, dv: number) {
   const hide = dv === 0 ? HIDDEN : undefined;
-  if (c === "buy") {
-    return (
-      <Badge style={hide} className="h-5 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-400 hover:bg-emerald-500/20">
-        <ArrowUp className="mr-0.5 h-2.5 w-2.5" />at ask
-      </Badge>
-    );
-  }
-  if (c === "sell") {
-    return (
-      <Badge style={hide} className="h-5 border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-400 hover:bg-rose-500/20">
-        <ArrowDown className="mr-0.5 h-2.5 w-2.5" />at bid
-      </Badge>
-    );
-  }
-  return <Badge style={hide} variant="outline" className="h-5 text-[11px] opacity-60">between</Badge>;
+  const side = c === "buy" ? "ask" : c === "sell" ? "bid" : "between";
+  return <span style={hide} className={`bc-side bc-side--${side}`} data-side={side}>{side === "between" ? "between" : `at ${side}`}</span>;
 }
 
 /** Inline sparkline of recent volume deltas from the contract's event history: its own events of the last 15 minutes
@@ -138,8 +129,8 @@ const VolSpark = memo(function VolSpark({ ev }: { ev: TickEvent[] }) {
       {ev.slice(-24).map((e, i) => {
         const h = Math.max(2, (e.volume / maxV) * 20);
         const color =
-          e.kind === "buy" ? "bg-emerald-500"
-            : e.kind === "sell_inferred" ? "bg-rose-500"
+          e.kind === "buy" ? "bg-[rgb(var(--bc-ask))]"
+            : e.kind === "sell_inferred" ? "bg-[rgb(var(--bc-bid))]"
               : "bg-muted-foreground/40";
         return <div key={i} className={`w-[2px] ${color}`} style={{ height: `${h}px` }} title={`${etTimeLabel(e.ts)} · ${e.kind}`} />;
       })}
@@ -174,9 +165,9 @@ function useSparkEvents(events: TickEvent[], snapAt: number): (key: string) => T
 
 /** One contract's row of the tracker table. Memoized: see LiveTrackerView. */
 const TrackerRow = memo(function TrackerRow({
-  r, minNotional, isAlreadyTracked, isSelected, armPending, sparkEvents, onSelect, onArm,
+  r, minNotional, isAlreadyTracked, isSelected, armPending, sparkEvents, onSelect, onArm, today, spot,
 }: {
-  r: ContractRow; minNotional: number; isAlreadyTracked: boolean; isSelected: boolean; armPending: boolean;
+  r: ContractRow; minNotional: number; isAlreadyTracked: boolean; isSelected: boolean; armPending: boolean; today: string; spot: number | null;
   sparkEvents: TickEvent[]; onSelect: (k: string | null) => void; onArm: (key: string, minNotional: number) => void;
 }) {
   const isBuy = r.classification === "buy" && r.notional >= minNotional;
@@ -184,17 +175,12 @@ const TrackerRow = memo(function TrackerRow({
     <tr
       onClick={() => onSelect(isSelected ? null : r.key)}
       className={`cursor-pointer border-b border-muted/20 font-mono hover:bg-muted/30 ${
-        isSelected ? "bg-sky-500/15 ring-1 ring-sky-500/40" :
-        isBuy ? "bg-emerald-500/5" : r.classification === "sell" && r.deltaVol > 0 ? "bg-rose-500/5" : ""
+        isSelected ? "bg-foreground/[0.06] ring-1 ring-foreground/20" :
+        isBuy ? "bg-[rgb(var(--bc-ask)/0.05)]" : r.classification === "sell" && r.deltaVol > 0 ? "bg-[rgb(var(--bc-bid)/0.05)]" : ""
       }`}
       data-testid={`row-odte-${r.key}`}
     >
-      <td className="py-1 pr-2 font-semibold tabular-nums">{r.strike.toFixed(0)}</td>
-      <td className="py-1 pr-2">
-        <span className={r.side === "call" ? "text-emerald-400" : "text-rose-400"}>
-          {r.side === "call" ? "C" : "P"}
-        </span>
-      </td>
+      <td className="py-1 pr-2 font-sans"><ContractChip symbol={r.symbol} type={r.side === "call" ? "C" : "P"} strike={r.strike} expiry={r.expiry} spot={spot} today={today} short /></td>
       <td className="py-1 pr-2 text-right tabular-nums">{r.bid?.toFixed(2) ?? "—"}</td>
       <td className="py-1 pr-2 text-right tabular-nums">{r.ask?.toFixed(2) ?? "—"}</td>
       <td className="py-1 pr-2 text-right tabular-nums font-semibold">{r.last?.toFixed(2) ?? "—"}</td>
@@ -203,7 +189,7 @@ const TrackerRow = memo(function TrackerRow({
         {r.deltaVol > 0 ? `+${r.deltaVol}` : "—"}
       </td>
       <td className="py-1 pr-2 text-right tabular-nums text-muted-foreground">{r.openInterest.toLocaleString()}</td>
-      <td className={`py-1 pr-2 text-right tabular-nums ${r.notional >= minNotional ? "text-orange-400 font-semibold" : ""}`}>
+      <td className={`py-1 pr-2 text-right tabular-nums ${r.notional >= minNotional ? "text-foreground font-semibold" : ""}`}>
         {r.notional > 0 ? fmtMoney(r.notional) : "—"}
       </td>
       <td className="py-1 pr-2 text-center">{clsBadge(r.classification, r.deltaVol)}</td>
@@ -391,7 +377,7 @@ function CollapsedTracker({ data, onExpand }: { data: TrackerSnapshot; onExpand:
           </div>
           <div className="flex flex-col items-end">
             <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Ask-side flags</span>
-            <span className="font-mono text-sm font-bold tabular-nums text-orange-400">{buyFlags}</span>
+            <span className="font-mono text-sm font-bold tabular-nums text-foreground">{buyFlags}</span>
           </div>
           {activeCount > 0 && (
             <Badge className="bg-emerald-500/20 text-emerald-400">
@@ -441,6 +427,8 @@ const LiveTrackerView = memo(function LiveTrackerView({
 
   // Filter + sort (the same order the "Copy for AI" card lists: lib/heatAiCards.ts)
   const shown = useMemo(() => trackerShownRows(data.contracts, sideFilter, sort), [data.contracts, sideFilter, sort]);
+  // Today's ET date for the contract chips (once per draw, not per row).
+  const todayEt = etDate(data.asOf);
 
   const selectedRow = useMemo(
     () => selectedKey ? data.contracts.find(c => c.key === selectedKey) ?? null : null,
@@ -550,9 +538,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
                   >
                     <div className="flex items-center gap-2">
                       <Badge className="bg-emerald-500/20 text-emerald-400">LIVE</Badge>
-                      <span className="font-mono font-semibold">
-                        {t.strike.toFixed(0)}{t.side === "call" ? "C" : "P"}
-                      </span>
+                      <ContractChip symbol={data.symbol} type={t.side === "call" ? "C" : "P"} strike={t.strike} expiry={data.expiry ?? todayEt} spot={data.spot} today={todayEt} short />
                       <span className="text-muted-foreground">
                         entry ${entryPx.toFixed(2)}{t.buyAsk != null && t.buyAsk > 0 ? " ask" : " last"} · {etTimeLabel(t.buyTimestamp)}
                       </span>
@@ -584,9 +570,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
                 >
                   <div className="flex items-center gap-2">
                     <Badge className="bg-rose-500/20 text-rose-400">BID-SIDE INFERRED</Badge>
-                    <span className="font-mono font-semibold">
-                      {t.strike.toFixed(0)}{t.side === "call" ? "C" : "P"}
-                    </span>
+                    <ContractChip symbol={data.symbol} type={t.side === "call" ? "C" : "P"} strike={t.strike} expiry={data.expiry ?? todayEt} spot={data.spot} today={todayEt} short />
                     <span className="text-muted-foreground">
                       entry ${t.buyPrice.toFixed(2)} → exit ~${t.estExitPrice?.toFixed(2) ?? "—"}
                     </span>
@@ -608,8 +592,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
           <table className="w-full min-w-[780px] text-[11px]">
             <thead>
               <tr className="border-b text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
-                <SortableTh sortKey="strike" label="Strike" state={sort} onSort={setSort} defaultDir="asc" className="py-1 pr-2" align="left" testId="sort-odte-strike" />
-                <SortableTh sortKey="side" label="Side" state={sort} onSort={setSort} defaultDir="asc" className="py-1 pr-2" align="left" testId="sort-odte-side" />
+                <SortableTh sortKey="strike" label="Contract" state={sort} onSort={setSort} defaultDir="asc" className="py-1 pr-2" align="left" testId="sort-odte-strike" />
                 <SortableTh sortKey="bid" label="Bid" state={sort} onSort={setSort} className="py-1 pr-2" align="right" testId="sort-odte-bid" />
                 <SortableTh sortKey="ask" label="Ask" state={sort} onSort={setSort} className="py-1 pr-2" align="right" testId="sort-odte-ask" />
                 <SortableTh sortKey="last" label="Last" state={sort} onSort={setSort} className="py-1 pr-2" align="right" testId="sort-odte-last" />
@@ -636,6 +619,8 @@ const LiveTrackerView = memo(function LiveTrackerView({
                   sparkEvents={sparkFor(r.key)}
                   onSelect={setSelectedKey}
                   onArm={onArm}
+                  today={todayEt}
+                  spot={data.spot}
                 />
               ))}
             </tbody>
@@ -655,7 +640,7 @@ const LiveTrackerView = memo(function LiveTrackerView({
             <OdteContractChart
               meta={{
                 key: selectedRow.key,
-                label: `${selectedRow.strike.toFixed(0)}${selectedRow.side === "call" ? "C" : "P"} · ${selectedRow.symbol}`,
+                label: `${strikeText(selectedRow.strike)}${selectedRow.side === "call" ? "C" : "P"} · ${selectedRow.symbol}`,
                 strike: selectedRow.strike,
                 side: selectedRow.side,
                 expiry: selectedRow.expiry,

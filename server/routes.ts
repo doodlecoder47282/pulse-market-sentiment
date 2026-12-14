@@ -1098,7 +1098,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       notional: c.notional,
       iv: c.iv,
       tag: c.tag,
+      sideKnown: c.sideKnown !== false,
       sentiment: c.sentiment,
+      // The last trade's time (Schwab tradeTimeInLong) and the chain's delta at this read: the Options flow TIME column.
+      tradeTimeMs: c.tradeTimeMs ?? null,
     }));
     const callNotional = contracts.filter((c: any) => c.type === "C").reduce((a: number, b: any) => a + b.notional, 0);
     const putNotional = contracts.filter((c: any) => c.type === "P").reduce((a: number, b: any) => a + b.notional, 0);

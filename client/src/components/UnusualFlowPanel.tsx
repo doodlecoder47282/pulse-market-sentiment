@@ -8,10 +8,11 @@
 //   - Sort controls: Notional / Expiry asc / Expiry desc / Strike asc / Volume / Vol/OI / %chg-mark
 //   - Group by expiry toggle: collapsible sections per expiry date with subtotals
 //   - Math transparency tooltips on column headers
-//   - "NEW" badge for zero-OI opening positions (isNewStrike flag from server)
-//   - Days-to-expiry chip next to expiry date
+//   - Next-day open interest change once posted (/api/flow/oi-follow), else "new strike" for zero open interest
+//   - One contract chip per row (flow/FlowBits.tsx), the last trade's time in Eastern, the side as "call at ask"
+//   - Phones: the summary on one line and each row a stacked card, so rows fill the screen (owner, 2026-12-13)
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,12 +35,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ChevronDown, ChevronRight, Flame, TrendingUp, TrendingDown, Zap, HelpCircle, X, ArrowDown, ArrowUp, ChevronsUpDown, Clock, Activity, Layers } from "lucide-react";
+import { ChevronDown, ChevronRight, Flame, HelpCircle, ArrowDown, ArrowUp, ChevronsUpDown, Clock, Activity, Layers } from "lucide-react";
 import TrackButton from "@/components/signals/TrackButton";
 import { etTimeLabel } from "@shared/etTime";
 import { fullDate } from "@shared/fullDate";
 import { whenText } from "@shared/activeFlow";
 import { FlowRowMenu, IsolatedNote, type FlowRow } from "@/components/FlowRowMenu";
+import { ContractChip, QuietTag, SideTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
+import { heavySteps, largestKeys, lastTradeText, repeatTag, sideOfTag, sideTypeLabel, SIDE_LABEL, type SideWord } from "@shared/flowRead";
+import { etDate } from "@shared/exchangeCalendar";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -63,8 +67,14 @@ interface UnusualContract {
   notional: number;
   iv: number;
   tag: FlowTag;
+  sideKnown?: boolean;
   sentiment: FlowSentiment;
+  /** The last trade's time (Schwab tradeTimeInLong, epoch ms). */
+  tradeTimeMs?: number | null;
 }
+
+/** /api/flow/oi-follow: what last session's busy contracts did to open interest the next morning. */
+interface OiFollow { busyDay: string | null; readDay: string | null; lines: Array<{ expiry: string; strike: number; side: "C" | "P"; change: number | null }> }
 
 interface UnusualResponse {
   provider: "schwab";
@@ -144,31 +154,23 @@ function fmtExpiryShort(expiration: string): string {
 
 // ─── Style helpers ────────────────────────────────────────────────────────────
 
-function tagStyle(tag: FlowTag): { text: string; bg: string; border: string; label: string } {
-  switch (tag) {
-    case "ABOVE_ASK":
-      return { text: "text-rose-300", bg: "bg-rose-500/15", border: "border-rose-500/50", label: "ABOVE ASK" };
-    case "AT_ASK":
-      return { text: "text-amber-300", bg: "bg-amber-500/15", border: "border-amber-500/40", label: "AT ASK" };
-    case "AT_BID":
-      return { text: "text-cyan-300", bg: "bg-cyan-500/15", border: "border-cyan-500/40", label: "AT BID" };
-    case "BELOW_BID":
-      return { text: "text-sky-300", bg: "bg-sky-500/15", border: "border-sky-500/50", label: "BELOW BID" };
-    default:
-      return { text: "text-muted-foreground", bg: "bg-muted/20", border: "border-border/40", label: "MID" };
-  }
+/** Where the last trade sat: teal at the ask, violet at the bid, grey between (flow/flow.css), never a call or put colour. */
+function tagSide(tag: FlowTag, known = true): SideWord { return sideOfTag(tag, known); }
+function tagStyle(tag: FlowTag): { label: string; side: SideWord } {
+  const side = tagSide(tag);
+  return { side, label: tag === "ABOVE_ASK" ? "above ask" : tag === "BELOW_BID" ? "below bid" : SIDE_LABEL[side] };
 }
 
-function sentStyle(s: FlowSentiment): string {
-  if (s === "BULLISH") return "text-emerald-400";
-  if (s === "BEARISH") return "text-rose-400";
-  return "text-muted-foreground";
-}
+/** One-line figure, signed, in neutral ink: green and red are kept for changes. */
+const signed = (v: number) => `${v >= 0 ? "+" : "-"}${fmtMoney(Math.abs(v))}`;
 
-function typeStyle(t: "C" | "P"): string {
-  return t === "C"
-    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
-    : "bg-rose-500/15 text-rose-300 border-rose-500/40";
+/** "OI +6.7K next day" for a contract that was busy last session, once its next-morning figure is posted. */
+function oiNextText(f: OiFollow | undefined, c: { type: "C" | "P"; strike: number; expiration: string }): { text: string; title: string } | null {
+  const l = f?.lines?.find((x) => x.side === c.type && x.strike === c.strike && x.expiry === c.expiration);
+  if (!l || l.change == null || !f?.busyDay) return null;
+  const n = Math.abs(l.change);
+  const v = n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+  return { text: `OI ${l.change >= 0 ? "+" : "-"}${v} next day`, title: `Open interest ${l.change >= 0 ? "rose" : "fell"} by ${n.toLocaleString("en-US")} from ${fullDate(f.busyDay)} to ${f.readDay ? fullDate(f.readDay) : "the next session"}` };
 }
 
 // ─── Filtering ────────────────────────────────────────────────────────────────
@@ -324,54 +326,37 @@ function aggregateByStrike(contracts: UnusualContract[]): BuildRow[] {
   }).sort((a, b) => b.totalPremium - a.totalPremium);
 }
 
-// Map total premium to a bar-width percentage relative to the biggest row.
-function premiumBarPct(row: BuildRow, maxPremium: number): number {
-  if (maxPremium <= 0) return 0;
-  return Math.min(100, (row.totalPremium / maxPremium) * 100);
-}
-
-function BuildTable({ rows, onRowClick }: {
+function BuildTable({ rows, onRowClick, symbol, spot }: {
   rows: BuildRow[];
   onRowClick: (row: BuildRow) => void;
+  symbol: string;
+  spot: number | null;
 }) {
   const maxPremium = rows.length > 0 ? rows[0].totalPremium : 0;
+  const watched = useWatched();
   return (
     <div className="hscroll-contain rounded-md border border-border/40">
-      <table className="w-full text-[11px]">
+      <table className="w-full text-[12px]">
         <thead className="border-b border-border/40 bg-muted/20 sticky top-0 z-10">
           <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-            <th className="px-2 py-1.5">Type</th>
-            <th className="px-2 py-1.5">Strike</th>
-            <th className="px-2 py-1.5">Expiry</th>
+            <th className="px-2 py-1.5">Contract</th>
             <th className="px-2 py-1.5 text-right">
-              <MathTip content="Total premium $ built up on this strike-side across all prints in the current window. This is the 'where size is loading' signal.">Built $</MathTip>
+              <MathTip content="Dollars on this contract in the latest chain read: volume x mid x 100. Where size is loading.">Built $</MathTip>
             </th>
             <th className="px-2 py-1.5 text-right">Vol</th>
-            <th className="px-2 py-1.5 text-right">
-              <MathTip content="Number of individual prints that hit this strike-side.">Prints</MathTip>
-            </th>
-            <th className="px-2 py-1.5 text-right">
-              <MathTip content="Volume-weighted average fill price across all prints in this bucket.">Avg fill</MathTip>
-            </th>
             <th className="px-2 py-1.5 text-right">OI</th>
             <th className="px-2 py-1.5 text-right">Vol/OI</th>
             <th className="px-2 py-1.5">
-              <MathTip content="Dominant tape side weighted by premium — where most of the money crossed.">Dom. side</MathTip>
+              <MathTip content="Where the last trade sat against the quote at the read: at ask, at bid or between. One trade standing for the day, not a count.">Side</MathTip>
             </th>
-            <th className="px-2 py-1.5">
-              <MathTip content="Net bullish minus bearish premium within this bucket. Bullish calls + bearish puts score positive; bearish calls + bullish puts score negative.">Net lean</MathTip>
+            <th className="px-2 py-1.5 text-right">
+              <MathTip content="Calls at the ask and puts at the bid, less calls at the bid and puts at the ask, in dollars. A tally of sides, not a forecast.">Net of sides</MathTip>
             </th>
           </tr>
         </thead>
         <tbody className="font-mono tabular-nums">
           {rows.map((row) => {
             const ts = tagStyle(row.dominantTag);
-            const barPct = premiumBarPct(row, maxPremium);
-            const isCall = row.type === "C";
-            const leanPositive = row.netSentiment > 0;
-            const leanColor = row.netSentiment === 0
-              ? "text-muted-foreground"
-              : leanPositive ? "text-emerald-300" : "text-rose-300";
             return (
               <tr
                 key={row.key}
@@ -379,40 +364,16 @@ function BuildTable({ rows, onRowClick }: {
                 className="relative border-b border-border/20 last:border-b-0 hover:bg-muted/30 cursor-pointer"
                 data-testid={`build-row-${row.key}`}
               >
-                <td className="px-2 py-1.5">
-                  <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold ${typeStyle(row.type)}`}>
-                    {isCall ? "CALL" : "PUT"}
-                  </span>
+                <td className="px-2 py-2 font-sans"><ContractChip symbol={symbol} type={row.type} strike={row.strike} expiry={row.expiration} spot={spot} watched={watched} shortOnPhone /></td>
+                <td className="px-2 py-2 text-right font-semibold">
+                  {fmtMoney(row.totalPremium)}
+                  <SizeBar value={row.totalPremium} max={maxPremium} type={row.type} className="ml-auto mt-1 w-16" />
                 </td>
-                <td className="px-2 py-1.5 font-semibold">{row.strike.toFixed(2)}</td>
-                <td className="px-2 py-1.5">
-                  <span className="text-[11px] text-muted-foreground">{fmtExpiryShort(row.expiration)}</span>
-                  <span className="ml-1 inline-block rounded bg-muted/40 px-1 py-0.5 text-[11px] text-muted-foreground">{row.dte}d</span>
-                </td>
-                {/* Built $ cell — premium bar behind the value */}
-                <td className="relative px-2 py-1.5 text-right font-semibold">
-                  <div
-                    className={`absolute inset-y-1 right-0 rounded-sm ${isCall ? "bg-emerald-500/15" : "bg-rose-500/15"}`}
-                    style={{ width: `${barPct}%` }}
-                    aria-hidden
-                  />
-                  <span className="relative z-10">{fmtMoney(row.totalPremium)}</span>
-                </td>
-                <td className="px-2 py-1.5 text-right">{fmtNum(row.totalVolume)}</td>
-                <td className="px-2 py-1.5 text-right text-muted-foreground">{row.printCount}</td>
-                <td className="px-2 py-1.5 text-right text-muted-foreground">{row.avgPrice > 0 ? row.avgPrice.toFixed(2) : "—"}</td>
-                <td className="px-2 py-1.5 text-right text-muted-foreground">{fmtNum(row.openInterest)}</td>
-                <td className="px-2 py-1.5 text-right text-amber-300">
-                  {row.isNewStrike ? (
-                    <span className="inline-block rounded bg-violet-500/20 border border-violet-500/40 px-1.5 py-0.5 text-[11px] text-violet-300 font-semibold">NEW</span>
-                  ) : `${row.volOiRatio.toFixed(1)}×`}
-                </td>
-                <td className="px-2 py-1.5">
-                  <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold ${ts.border} ${ts.bg} ${ts.text}`}>{ts.label}</span>
-                </td>
-                <td className={`px-2 py-1.5 font-semibold ${leanColor}`}>
-                  {row.netSentiment === 0 ? "—" : `${leanPositive ? "+" : ""}${fmtMoney(row.netSentiment)}`}
-                </td>
+                <td className="px-2 py-2 text-right">{fmtNum(row.totalVolume)}</td>
+                <td className="px-2 py-2 text-right text-muted-foreground">{fmtNum(row.openInterest)}</td>
+                <td className="px-2 py-2 text-right text-muted-foreground">{row.isNewStrike ? "new strike" : `${row.volOiRatio.toFixed(1)}×`}</td>
+                <td className="px-2 py-2 font-sans"><SideTag side={ts.side} label={sideTypeLabel(row.type, ts.side)} /></td>
+                <td className="px-2 py-2 text-right text-foreground/90">{row.netSentiment === 0 ? "—" : signed(row.netSentiment)}</td>
               </tr>
             );
           })}
@@ -473,11 +434,13 @@ function MathTip({ content, children }: { content: string; children: React.React
 // ─── Contract row (shared) ────────────────────────────────────────────────────
 
 const TAG_WORDS: Record<FlowTag, string> = { ABOVE_ASK: "above the ask", AT_ASK: "at the ask", AT_BID: "at the bid", BELOW_BID: "below the bid", MID: "between the bid and the ask" };
+/** Row context the table computes once: the three largest by notional, the watched contracts, the next-day OI, the read. */
+interface RowCtx { largest: Set<string>; maxNotional: number; watched: Set<string>; oiFollow?: OiFollow; spot: number | null; readMs: number; /** Hits today per contract (spaces removed): five-minute steps of 1,000 or more (/api/flow/contract-alerts). */ hits: Map<string, number> }
 /** The row for its menu (HMDI-4): one line for Copy for AI, in the house words. */
 function flowRowOf(symbol: string, c: UnusualContract, asOf: number | null): FlowRow {
   return {
     symbol, occ: c.occ, type: c.type, strike: c.strike, expiry: c.expiration, source: "Unusual option activity",
-    read: `${symbol.toUpperCase()} ${c.strike} ${c.type === "C" ? "call" : "put"} expiring ${fullDate(c.expiration)}: ${c.volume.toLocaleString("en-US")} contracts traded against ${c.openInterest.toLocaleString("en-US")} open interest${c.isNewStrike ? " (a new strike)" : ` (${c.volOiRatio.toFixed(1)}x)`}, last ${c.last > 0 ? c.last.toFixed(2) : "n/a"}, bid ${c.bid.toFixed(2)} by ask ${c.ask.toFixed(2)}, notional about ${fmtMoney(c.notional)}, last trade ${TAG_WORDS[c.tag] ?? "side n/a"}`,
+    read: `${symbol.toUpperCase()} ${c.strike} ${c.type === "C" ? "call" : "put"} expiring ${fullDate(c.expiration)}: ${c.volume.toLocaleString("en-US")} contracts traded against ${c.openInterest.toLocaleString("en-US")} open interest${c.isNewStrike ? " (a new strike)" : ` (${c.volOiRatio.toFixed(1)}x)`}, last ${c.last > 0 ? c.last.toFixed(2) : "n/a"}${c.tradeTimeMs ? ` at ${lastTradeText(c.tradeTimeMs, (asOf ?? 0) * 1000)} ET` : ""}, bid ${c.bid.toFixed(2)} by ask ${c.ask.toFixed(2)}, notional about ${fmtMoney(c.notional)}, last trade ${TAG_WORDS[c.tag] ?? "side n/a"}`,
     readAt: asOf ? `${whenText(asOf * 1000)} (Schwab option chain read)` : null,
     details: ["Notional is volume x mid x 100; the side compares the last trade with the bid and ask at the read. Flagged at volume 100 or more, volume at least twice open interest (or a new strike), notional $25K or more, 90 days or less to expiry."],
   };
@@ -485,86 +448,59 @@ function flowRowOf(symbol: string, c: UnusualContract, asOf: number | null): Flo
 /** The menu's "show only this contract" for a table: the option symbol, or none. */
 export interface RowIsolate { occ: string | null; toggle: (occ: string) => void }
 
-function ContractRow({ c, onClick, symbol, trackedIds, iso, asOf }: { c: UnusualContract; onClick?: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso?: RowIsolate; asOf?: number | null }) {
+function ContractRow({ c, onClick, symbol, trackedIds, iso, asOf, ctx }: { c: UnusualContract; onClick?: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso?: RowIsolate; asOf?: number | null; ctx: RowCtx }) {
   const ts = tagStyle(c.tag);
+  const side = tagSide(c.tag, c.sideKnown !== false);
   // Tracking id matches server signalTracker.makeId format
   const trackId = `unusual-flow:${symbol.toUpperCase()}:${c.type}:${c.strike}:${c.expiration}`;
   const isTracked = trackedIds.has(trackId);
   const sideForTrack: "BULLISH" | "BEARISH" | "NEUTRAL" = c.sentiment;
+  const oiNext = oiNextText(ctx.oiFollow, c);
   return (
     <tr
       key={c.occ}
       onClick={onClick ? () => onClick(c) : undefined}
       className={`border-b border-border/20 last:border-b-0 hover:bg-muted/30 ${onClick ? "cursor-pointer" : ""}`}
       data-testid={`flow-row-${c.occ}`}
+      data-flow-row="1"
     >
       {iso && (
-        <td className="px-1 py-1">
+        <td className="px-1 py-2">
           <FlowRowMenu row={flowRowOf(symbol, c, asOf ?? null)} isolated={iso.occ === c.occ} onIsolate={() => iso.toggle(c.occ)} />
         </td>
       )}
-      {/* Time stub — the chain snapshot has no per-trade time; show expiry short */}
-      <td className="px-2 py-1.5 text-[11px] text-muted-foreground font-mono">
-        {fmtExpiryShort(c.expiration)}
+      {/* The last trade's time from the chain (tradeTimeInLong), Eastern: one trade, not a tape. */}
+      <td className="px-2 py-2 text-[12px] text-muted-foreground font-mono whitespace-nowrap" data-testid="flow-last-trade">
+        {lastTradeText(c.tradeTimeMs, ctx.readMs)}
       </td>
-      <td className="px-2 py-1.5">
-        <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold ${typeStyle(c.type)}`}>
-          {c.type === "C" ? "CALL" : "PUT"}
-        </span>
+      <td className="px-2 py-2 font-sans">
+        <div className="flex items-center gap-1.5">
+          <ContractChip symbol={symbol} type={c.type} strike={c.strike} expiry={c.expiration} spot={ctx.spot} watched={ctx.watched} />
+          {ctx.largest.has(c.occ) && <QuietTag testId="flow-largest">largest</QuietTag>}
+          {repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, ""))) && <QuietTag testId="flow-repeat">{repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, "")))}</QuietTag>}
+        </div>
       </td>
-      <td className="px-2 py-1.5 font-semibold font-mono tabular-nums">
-        {c.strike >= 100 ? c.strike.toFixed(2) : c.strike.toFixed(2)}
+      <td className="px-2 py-2 font-sans">
+        <SideTag side={side} label={c.tag === "ABOVE_ASK" || c.tag === "BELOW_BID" ? `${c.type === "C" ? "call" : "put"} ${ts.label}` : sideTypeLabel(c.type, side)} />
       </td>
-      <td className="px-2 py-1.5">
-        <span className="text-[11px] text-muted-foreground font-mono">
-          {fmtExpiryShort(c.expiration)}
-        </span>
-        <span className="ml-1 inline-block rounded bg-muted/40 px-1 py-0.5 text-[11px] text-muted-foreground">
-          {c.dte}d
-        </span>
+      <td className="px-2 py-2 text-right font-mono tabular-nums">{fmtNum(c.volume)}</td>
+      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums">{fmtNum(c.openInterest)}</td>
+      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums whitespace-nowrap" data-testid="flow-voloi">
+        {oiNext ? <span title={oiNext.title} data-testid="flow-oi-next">{oiNext.text}</span> : c.isNewStrike ? "new strike" : `${c.volOiRatio.toFixed(1)}×`}
       </td>
-      {/* Side */}
-      <td className="px-2 py-1.5">
-        <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold ${ts.border} ${ts.bg} ${ts.text}`}>
-          {ts.label}
-        </span>
+      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums text-[12px]">
+        {c.bid.toFixed(2)} × {c.ask.toFixed(2)}
       </td>
-      <td className="px-2 py-1.5 text-right font-mono tabular-nums">{fmtNum(c.volume)}</td>
-      <td className="px-2 py-1.5 text-right text-muted-foreground font-mono tabular-nums">{fmtNum(c.openInterest)}</td>
-      <td className="px-2 py-1.5 text-right text-amber-300 font-mono tabular-nums">
-        {c.isNewStrike ? (
-          <span className="inline-block rounded bg-violet-500/20 border border-violet-500/40 px-1.5 py-0.5 text-[11px] text-violet-300 font-semibold">
-            NEW
-          </span>
-        ) : (
-          `${c.volOiRatio.toFixed(1)}×`
-        )}
-      </td>
-      <td className="px-2 py-1.5 text-right text-muted-foreground font-mono tabular-nums text-[11px]">
-        {c.bid.toFixed(2)}×{c.ask.toFixed(2)}
-      </td>
-      <td className="px-2 py-1.5 text-right font-mono tabular-nums">{c.last > 0 ? c.last.toFixed(2) : "—"}</td>
-      <td className="px-2 py-1.5 text-right text-muted-foreground font-mono tabular-nums">
+      <td className="px-2 py-2 text-right font-mono tabular-nums">{c.last > 0 ? c.last.toFixed(2) : "—"}</td>
+      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums">
         {c.iv > 0 ? `${c.iv.toFixed(0)}%` : "—"}
       </td>
-      <td className="px-2 py-1.5 text-right font-semibold text-foreground font-mono tabular-nums">
+      <td className="px-2 py-2 text-right font-semibold text-foreground font-mono tabular-nums">
         {fmtMoney(c.notional)}
-      </td>
-      <td className={`px-2 py-1.5 font-semibold ${sentStyle(c.sentiment)}`}>
-        {c.sentiment === "BULLISH" ? (
-          <span className="inline-flex items-center gap-1">
-            <Zap className="h-2.5 w-2.5" /> BULL
-          </span>
-        ) : c.sentiment === "BEARISH" ? (
-          <span className="inline-flex items-center gap-1">
-            <Zap className="h-2.5 w-2.5" /> BEAR
-          </span>
-        ) : (
-          "NEUT"
-        )}
+        <SizeBar value={c.notional} max={ctx.maxNotional} type={c.type} className="ml-auto mt-1 w-16" />
       </td>
       {/* Track button — stops row click via onClick stopPropagation inside TrackButton */}
-      <td className="px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
+      <td className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
         <TrackButton
           source="unusual-flow"
           symbol={symbol}
@@ -580,6 +516,38 @@ function ContractRow({ c, onClick, symbol, trackedIds, iso, asOf }: { c: Unusual
         />
       </td>
     </tr>
+  );
+}
+
+/** A phone row: the contract chip and the dollars on the first line, side, volume and the last trade under it. */
+function ContractCard({ c, onClick, symbol, iso, asOf, ctx }: { c: UnusualContract; onClick?: (c: UnusualContract) => void; symbol: string; iso?: RowIsolate; asOf?: number | null; ctx: RowCtx }) {
+  const side = tagSide(c.tag, c.sideKnown !== false);
+  const oiNext = oiNextText(ctx.oiFollow, c);
+  return (
+    <li className="px-3 py-2" data-testid={`flow-card-${c.occ}`} data-flow-row="1">
+      <div className="flex items-center gap-2">
+        {iso && <FlowRowMenu row={flowRowOf(symbol, c, asOf ?? null)} isolated={iso.occ === c.occ} onIsolate={() => iso.toggle(c.occ)} />}
+        <button type="button" onClick={onClick ? () => onClick(c) : undefined} className="flex min-h-[44px] min-w-0 flex-1 flex-col justify-center gap-1 text-left">
+          <span className="flex w-full items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ContractChip symbol={symbol} type={c.type} strike={c.strike} expiry={c.expiration} spot={ctx.spot} watched={ctx.watched} short />
+              {ctx.largest.has(c.occ) && <QuietTag testId="flow-largest">largest</QuietTag>}
+              {repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, ""))) && <QuietTag testId="flow-repeat">{repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, "")))}</QuietTag>}
+            </span>
+            <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">{fmtMoney(c.notional)}</span>
+          </span>
+          <span className="flex w-full items-center justify-between gap-2 text-[12px] text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-2">
+              <SideTag side={side} label={sideTypeLabel(c.type, side)} />
+              <span className="font-mono tabular-nums">{fmtNum(c.volume)} vol</span>
+              <span className="font-mono tabular-nums">{oiNext ? oiNext.text : c.isNewStrike ? "new strike" : `${c.volOiRatio.toFixed(1)}× OI`}</span>
+            </span>
+            <span className="whitespace-nowrap font-mono tabular-nums" data-testid="flow-last-trade">last {lastTradeText(c.tradeTimeMs, ctx.readMs)}</span>
+          </span>
+          <SizeBar value={c.notional} max={ctx.maxNotional} type={c.type} className="w-full" />
+        </button>
+      </div>
+    </li>
   );
 }
 
@@ -625,38 +593,32 @@ function TableHead({ sortKey, onSort, menus = false }: FlowTableHeadProps) {
     <thead className="border-b border-border/40 bg-muted/20 sticky top-0 z-10">
       <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
         {menus && <th className="px-1 py-1.5" aria-label="Row actions" />}
-        <th className="px-2 py-1.5">Time</th>
-        <th className="px-2 py-1.5">{clickable("Type", "typeAsc", "typeAsc", "left", "sort-flow-type")}</th>
-        <th className="px-2 py-1.5">
-          {clickable(<MathTip content="Strike price of the option contract (in $).">Strike</MathTip>, "strikeAsc", "strikeDesc", "left", "sort-flow-strike")}
+        <th className="px-2 py-1.5 whitespace-nowrap">
+          <MathTip content="The time of the contract's last trade, Eastern, from Schwab's chain at the read. One trade, not a tape: Schwab gives no option trade-by-trade record.">Last trade</MathTip>
         </th>
         <th className="px-2 py-1.5">
-          {clickable(
-            <MathTip content="Expiration date · days-to-expiry chip shows calendar days remaining.">Expiry</MathTip>,
-            "expiryAsc", "expiryDesc", "left", "sort-flow-expiry",
-          )}
+          {clickable(<MathTip content="The contract: strike (blue call, amber put), expiry with its year, days to expiry. A dot: strike within 0.5% of the price. A ring: expires today. Dashed: followed in Tracked signals.">Contract</MathTip>, "strikeAsc", "strikeDesc", "left", "sort-flow-strike")}
         </th>
         <th className="px-2 py-1.5">{clickable("Side", "sideAsc", "sideAsc", "left", "sort-flow-side")}</th>
         <th className="px-2 py-1.5 text-right">{clickable("Vol", "volume", "volume", "right", "sort-flow-vol")}</th>
         <th className="px-2 py-1.5 text-right">OI</th>
         <th className="px-2 py-1.5 text-right">
           {clickable(
-            <MathTip content="Vol/OI ratio: Volume ÷ Open Interest. Ratio ≥ 2× flags unusual positioning (fresh money, not existing OI). 'NEW' = OI is zero — brand-new opening position.">Vol/OI</MathTip>,
+            <MathTip content="Volume over open interest; 2x or more is flagged. Once the next morning's open interest is posted for a contract busy last session, its change is shown instead. New strike: no open interest before today.">Vol/OI</MathTip>,
             "volOiRatio", "volOiRatio", "right", "sort-flow-voloi",
           )}
         </th>
         <th className="px-2 py-1.5 text-right">
-          <MathTip content="Bid × Ask market. Mid price = last if it falls in the spread, else (bid+ask)/2.">Bid×Ask</MathTip>
+          <MathTip content="Bid × ask at the read.">Bid × Ask</MathTip>
         </th>
         <th className="px-2 py-1.5 text-right">{clickable("Last", "lastDesc", "lastDesc", "right", "sort-flow-last")}</th>
         <th className="px-2 py-1.5 text-right">{clickable("IV", "ivDesc", "ivDesc", "right", "sort-flow-iv")}</th>
         <th className="px-2 py-1.5 text-right">
           {clickable(
-            <MathTip content="Notional = Volume × Mid Price × 100.">Notional</MathTip>,
+            <MathTip content="Notional = Volume × Mid Price × 100. The bar is this row against the largest; the three largest are tagged.">Notional</MathTip>,
             "notional", "notional", "right", "sort-flow-notional",
           )}
         </th>
-        <th className="px-2 py-1.5">Sentiment</th>
         <th className="px-2 py-1.5">Track</th>
       </tr>
     </thead>
@@ -665,7 +627,7 @@ function TableHead({ sortKey, onSort, menus = false }: FlowTableHeadProps) {
 
 // ─── Grouped view ─────────────────────────────────────────────────────────────
 
-function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds, iso, asOf }: { groups: ExpiryGroup[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso: RowIsolate; asOf: number | null }) {
+function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds, iso, asOf, ctx }: { groups: ExpiryGroup[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso: RowIsolate; asOf: number | null; ctx: RowCtx }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const toggle = useCallback((exp: string) => {
@@ -694,7 +656,7 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds,
                   onClick={() => toggle(g.expiration)}
                   data-testid={`expiry-group-${g.expiration}`}
                 >
-                  <td colSpan={15} className="px-2 py-2">
+                  <td colSpan={12} className="px-2 py-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         {isOpen ? (
@@ -716,14 +678,14 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds,
                         <span className="text-muted-foreground">
                           Total <span className="font-semibold text-foreground">{fmtMoney(g.totalNotional)}</span>
                         </span>
-                        <span className="text-emerald-300">C {fmtMoney(g.callNotional)}</span>
-                        <span className="text-rose-300">P {fmtMoney(g.putNotional)}</span>
+                        <span className="text-[rgb(var(--bc-call))]">C {fmtMoney(g.callNotional)}</span>
+                        <span className="text-[rgb(var(--bc-put))]">P {fmtMoney(g.putNotional)}</span>
                       </div>
                     </div>
                   </td>
                 </tr>
                 {/* Contract rows */}
-                {isOpen && sorted.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={asOf} />)}
+                {isOpen && sorted.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={asOf} ctx={ctx} />)}
               </>
             );
           })}
@@ -735,15 +697,40 @@ function GroupedTable({ groups, sortKey, onSort, onRowClick, symbol, trackedIds,
 
 // ─── Flat table view ──────────────────────────────────────────────────────────
 
-function FlatTable({ contracts, sortKey, onSort, onRowClick, symbol, trackedIds, iso, asOf }: { contracts: UnusualContract[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso: RowIsolate; asOf: number | null }) {
+/** True while the element is narrower than `px` (a board panel can be narrow on a wide screen): the rows become cards. */
+function useNarrow(px: number): [React.RefObject<HTMLDivElement>, boolean] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < px);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => { for (const e of entries) setNarrow(e.contentRect.width < px); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [px]);
+  return [ref, narrow];
+}
+
+function FlatTable({ contracts, sortKey, onSort, onRowClick, symbol, trackedIds, iso, asOf, ctx }: { contracts: UnusualContract[]; sortKey: SortKey; onSort: (k: SortKey) => void; onRowClick: (c: UnusualContract) => void; symbol: string; trackedIds: Set<string>; iso: RowIsolate; asOf: number | null; ctx: RowCtx }) {
+  // Under 640 px of panel (a phone, or a narrow board panel): one stacked card a row, so the rows fill the screen
+  // (owner, 2026-12-13: at 390 px the rows were cut off under the tiles and filters). Only one form is drawn.
+  const [ref, narrow] = useNarrow(640);
   return (
-    <div className="hscroll-contain rounded-md border border-border/40">
-      <table className="w-full text-[11px]">
-        <TableHead sortKey={sortKey} onSort={onSort} menus />
-        <tbody className="font-mono tabular-nums">
-          {contracts.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={asOf} />)}
-        </tbody>
-      </table>
+    <div ref={ref} className="min-w-0">
+      {narrow ? (
+        <ul className="divide-y divide-border/30 rounded-md border border-border/40" data-testid="flow-cards">
+          {contracts.map((c) => <ContractCard key={c.occ} c={c} onClick={onRowClick} symbol={symbol} iso={iso} asOf={asOf} ctx={ctx} />)}
+        </ul>
+      ) : (
+        <div className="hscroll-contain rounded-md border border-border/40" data-testid="flow-table">
+          <table className="w-full text-[12px]">
+            <TableHead sortKey={sortKey} onSort={onSort} menus />
+            <tbody className="font-mono tabular-nums">
+              {contracts.map((c) => <ContractRow key={c.occ} c={c} onClick={onRowClick} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={asOf} ctx={ctx} />)}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -768,8 +755,9 @@ function UnusualFlowModal({
 
   // Totals across the full visible flow list
   const totalNotional = allContracts.reduce((s, c) => s + c.notional, 0);
-  const bullishNotional = allContracts.filter(c => c.sentiment === "BULLISH").reduce((s, c) => s + c.notional, 0);
-  const bearishNotional = allContracts.filter(c => c.sentiment === "BEARISH").reduce((s, c) => s + c.notional, 0);
+  const callNotional = allContracts.filter((c) => c.type === "C").reduce((s, c) => s + c.notional, 0);
+  const putNotional = allContracts.filter((c) => c.type === "P").reduce((s, c) => s + c.notional, 0);
+  const watched = useWatched();
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
@@ -780,7 +768,7 @@ function UnusualFlowModal({
             Unusual Flow · {symbol}
             {clicked && (
               <span className="ml-2 inline-flex items-center gap-1.5 rounded border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] font-mono tabular-nums">
-                clicked: {clicked.type === "C" ? "CALL" : "PUT"} {clicked.strike} · exp {clicked.expiration}
+                <ContractChip symbol={symbol} type={clicked.type} strike={clicked.strike} expiry={clicked.expiration} spot={spot} watched={watched} />
               </span>
             )}
           </DialogTitle>
@@ -793,67 +781,42 @@ function UnusualFlowModal({
               <span className="text-muted-foreground">Spot <span className="font-mono tabular-nums text-foreground">{spot.toFixed(2)}</span></span>
             )}
             <span className="text-muted-foreground">Total <span className="font-mono tabular-nums text-foreground">{fmtMoney(totalNotional)}</span></span>
-            <span className="text-emerald-300">Bull {fmtMoney(bullishNotional)}</span>
-            <span className="text-rose-300">Bear {fmtMoney(bearishNotional)}</span>
-            <span className="ml-auto text-[11px] text-muted-foreground/80">{allContracts.length} prints in view</span>
+            <span className="text-[rgb(var(--bc-call))]">Calls {fmtMoney(callNotional)}</span>
+            <span className="text-[rgb(var(--bc-put))]">Puts {fmtMoney(putNotional)}</span>
+            <span className="ml-auto text-[11px] text-muted-foreground/80">{allContracts.length} contracts in view</span>
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[70vh]">
           <table className="w-full text-[11px]">
             <thead className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border/40">
               <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                <th className="px-3 py-1.5">Timestamp</th>
-                <th className="px-2 py-1.5">Type</th>
-                <th className="px-2 py-1.5">Strike</th>
-                <th className="px-2 py-1.5">Expiry</th>
+                <th className="px-3 py-1.5">Last trade</th>
+                <th className="px-2 py-1.5">Contract</th>
                 <th className="px-2 py-1.5">Side</th>
                 <th className="px-2 py-1.5 text-right">Vol</th>
                 <th className="px-2 py-1.5 text-right">Vol/OI</th>
                 <th className="px-2 py-1.5 text-right">Last</th>
                 <th className="px-2 py-1.5 text-right">Premium $</th>
-                <th className="px-2 py-1.5">Sentiment</th>
               </tr>
             </thead>
             <tbody className="font-mono tabular-nums">
               {allContracts.map((c) => {
-                const ts = tagStyle(c.tag);
+                const side = tagSide(c.tag, c.sideKnown !== false);
                 const isClicked = clicked && c.occ === clicked.occ;
                 return (
                   <tr
                     key={c.occ}
                     onClick={() => onRowClick(c)}
-                    className={`cursor-pointer border-b border-border/20 hover:bg-muted/30 ${isClicked ? "bg-sky-500/15 ring-1 ring-inset ring-sky-500/40" : ""}`}
+                    className={`cursor-pointer border-b border-border/20 hover:bg-muted/30 ${isClicked ? "bg-foreground/[0.06] ring-1 ring-inset ring-foreground/20" : ""}`}
                     data-testid={`flow-modal-row-${c.occ}`}
                   >
-                    <td className="px-3 py-1.5 text-[11px] text-muted-foreground whitespace-nowrap">
-                      {etTimeLabel(asOfMs, { seconds: true })}
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold ${typeStyle(c.type)}`}>
-                        {c.type === "C" ? "CALL" : "PUT"}
-                      </span>
-                    </td>
-                    <td className="px-2 py-1.5 font-semibold">{c.strike.toFixed(2)}</td>
-                    <td className="px-2 py-1.5 text-[11px] text-muted-foreground">
-                      {fmtExpiryShort(c.expiration)}
-                      <span className="ml-1 inline-block rounded bg-muted/40 px-1 py-0.5 text-[11px]">{c.dte}d</span>
-                    </td>
-                    <td className="px-2 py-1.5">
-                      <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold ${ts.border} ${ts.bg} ${ts.text}`}>
-                        {ts.label}
-                      </span>
-                    </td>
+                    <td className="px-3 py-1.5 text-[11px] text-muted-foreground whitespace-nowrap">{lastTradeText(c.tradeTimeMs, asOfMs)}</td>
+                    <td className="px-2 py-1.5 font-sans"><ContractChip symbol={symbol} type={c.type} strike={c.strike} expiry={c.expiration} spot={spot} watched={watched} /></td>
+                    <td className="px-2 py-1.5 font-sans"><SideTag side={side} label={sideTypeLabel(c.type, side)} /></td>
                     <td className="px-2 py-1.5 text-right">{fmtNum(c.volume)}</td>
-                    <td className="px-2 py-1.5 text-right text-amber-300">
-                      {c.isNewStrike ? (
-                        <span className="inline-block rounded bg-violet-500/20 border border-violet-500/40 px-1.5 py-0.5 text-[11px] text-violet-300 font-semibold">NEW</span>
-                      ) : `${c.volOiRatio.toFixed(1)}×`}
-                    </td>
+                    <td className="px-2 py-1.5 text-right text-muted-foreground">{c.isNewStrike ? "new strike" : `${c.volOiRatio.toFixed(1)}×`}</td>
                     <td className="px-2 py-1.5 text-right">{c.last > 0 ? c.last.toFixed(2) : "—"}</td>
                     <td className="px-2 py-1.5 text-right font-semibold text-foreground">{fmtMoney(c.notional)}</td>
-                    <td className={`px-2 py-1.5 font-semibold ${sentStyle(c.sentiment)}`}>
-                      {c.sentiment === "BULLISH" ? "BULL" : c.sentiment === "BEARISH" ? "BEAR" : "NEUT"}
-                    </td>
                   </tr>
                 );
               })}
@@ -861,7 +824,7 @@ function UnusualFlowModal({
           </table>
         </ScrollArea>
         <div className="border-t border-border/40 px-4 py-2 text-[11px] text-muted-foreground">
-          click any row to inspect that print · premium = volume × mid × 100
+          click a row to see that contract · premium = volume × mid × 100 · last trade: Schwab's chain at the read, Eastern
         </div>
       </DialogContent>
     </Dialog>
@@ -936,6 +899,36 @@ export default function UnusualFlowPanel({ symbol }: Props) {
 
   const expGroups = useMemo(() => groupByExpiry(processedContracts), [processedContracts]);
 
+  // Next-morning open interest of last session's busy contracts (shown in place of Vol/OI once posted).
+  const oiFollowQ = useQuery<OiFollow>({
+    queryKey: ["/api/flow/oi-follow", sym],
+    queryFn: async () => (await apiRequest("GET", `/api/flow/oi-follow?symbol=${encodeURIComponent(sym)}`)).json(),
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const watched = useWatched();
+  // Repeat hits: the contract's five-minute steps today that added 1,000 or more (the stored contract record).
+  const buildQ = useQuery<{ alerts?: Array<{ occ: string; steps: Array<{ volume: number }> }>; todayMostActive?: Array<{ occ: string; steps: Array<{ volume: number }> }> }>({
+    queryKey: ["/api/flow/contract-alerts", sym],
+    queryFn: async () => (await apiRequest("GET", `/api/flow/contract-alerts?symbol=${encodeURIComponent(sym)}`)).json(),
+    staleTime: 60_000,
+    refetchInterval: 2 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const hits = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of [...(buildQ.data?.alerts ?? []), ...(buildQ.data?.todayMostActive ?? [])]) m.set(String(a.occ).replace(/\s+/g, ""), heavySteps(a.steps));
+    return m;
+  }, [buildQ.data]);
+  // Size emphasis: the three largest by notional among the rows shown, and the bar's scale.
+  const ctx: RowCtx = useMemo(() => ({
+    largest: largestKeys(processedContracts, (c) => c.occ, (c) => c.notional, 3),
+    maxNotional: Math.max(0, ...processedContracts.map((c) => c.notional)),
+    watched, oiFollow: oiFollowQ.data, spot: data?.spot ?? null, readMs: (data?.asOf ?? 0) * 1000, hits,
+  }), [processedContracts, watched, oiFollowQ.data, data?.spot, data?.asOf, hits]);
+
   // Build-view rows: aggregate by strike+type+expiration across the filtered set
   const buildRows = useMemo(() => aggregateByStrike(processedContracts), [processedContracts]);
 
@@ -967,7 +960,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
       <Card data-testid="unusual-flow-panel-loading">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <Flame className="h-4 w-4 text-amber-400" /> Unusual Options Flow — {sym}
+            <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" /> Options flow · {sym}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -982,7 +975,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
       <Card data-testid="unusual-flow-panel-error">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <Flame className="h-4 w-4 text-amber-400" /> Unusual Options Flow — {sym}
+            <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" /> Options flow · {sym}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4 text-sm text-muted-foreground">
@@ -997,7 +990,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
       <Card data-testid="unusual-flow-panel">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <Flame className="h-4 w-4 text-amber-400" /> Unusual Options Flow — {sym}
+            <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" /> Options flow · {sym}
             <Badge variant="outline" className="ml-1 border-rose-500/40 text-[11px] text-rose-300">SCHWAB · {data.dataState === "delayed" ? "delayed (not used)" : "unavailable"}</Badge>
           </CardTitle>
         </CardHeader>
@@ -1012,28 +1005,20 @@ export default function UnusualFlowPanel({ symbol }: Props) {
 
   const s = data.summary;
   const callPutRatio = s.callPutNotionalRatio;
-  const leaning: "CALLS" | "PUTS" | "BALANCED" =
-    s.callNotional > s.putNotional * 1.25 ? "CALLS" : s.putNotional > s.callNotional * 1.25 ? "PUTS" : "BALANCED";
-  const netBias: "BULLISH" | "BEARISH" | "NEUTRAL" =
-    s.netSentimentNotional > 0 ? "BULLISH" : s.netSentimentNotional < 0 ? "BEARISH" : "NEUTRAL";
+  const readMs = data.asOf * 1000;
+  const sub = `${data.spot != null ? `${sym} ${data.spot.toFixed(2)} · ` : ""}read ${fullDate(etDate(readMs))}, ${etTimeLabel(readMs)}`;
 
   return (
     <Card data-testid="unusual-flow-panel">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Flame className="h-4 w-4 text-amber-400" /> Unusual Options Flow — {sym}
-            <Badge variant="outline" className="ml-1 border-amber-500/40 text-[11px] text-amber-300">
-              SCHWAB · chain as of {etTimeLabel(data.asOf * 1000)}
-            </Badge>
-          </CardTitle>
-          <div className="text-[11px] text-muted-foreground">
-            {data.spot != null && <>Spot {data.spot.toFixed(2)} · </>}
-            {etTimeLabel(data.asOf * 1000)}
-          </div>
-        </div>
+      <CardHeader className="space-y-1 pb-2">
+        <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" /> Options flow · {sym}
+          <Badge variant="outline" className="border-border/60 text-[11px] font-normal text-muted-foreground">Schwab chain</Badge>
+        </CardTitle>
+        {/* The card's sub-line carries the year: the phone rows' chips show the month and day. */}
+        <p className="text-[12px] text-muted-foreground tabular-nums" data-testid="unusual-flow-sub">{sub}</p>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         {data.note && (
           <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-300" data-testid="unusual-flow-note">
             {data.note}
@@ -1041,46 +1026,44 @@ export default function UnusualFlowPanel({ symbol }: Props) {
         )}
         {data.contracts.length === 0 && !data.note && (
           <div className="rounded-md border border-dashed border-border/40 bg-card/20 px-3 py-6 text-center text-xs text-muted-foreground" data-testid="unusual-flow-empty">
-            No unusual flow detected for {sym} — chain loaded but no contracts cleared Vol/OI ≥ 2 and $25K notional filters.
+            No unusual flow for {sym}: the chain loaded, and no contract cleared Vol/OI of 2 and $25K notional.
           </div>
         )}
-        {/* Summary row */}
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          <div className="rounded-md border border-border/40 bg-card/40 p-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Flagged contracts</div>
-            <div className="mt-0.5 font-mono text-lg font-bold tabular-nums">{s.flaggedCount}</div>
+        {/* Summary: one line on a phone, four quiet tiles from 768 px. */}
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] tabular-nums md:hidden" data-testid="unusual-flow-summary-line">
+          <span><span className="font-semibold text-foreground">{s.flaggedCount}</span> <span className="text-muted-foreground">flagged</span></span>
+          <span className="text-[rgb(var(--bc-call))]">calls {fmtMoney(s.callNotional)}</span>
+          <span className="text-[rgb(var(--bc-put))]">puts {fmtMoney(s.putNotional)}</span>
+          <span className="text-muted-foreground">P/C {callPutRatio != null ? callPutRatio.toFixed(2) : "—"}</span>
+        </p>
+        <div className="hidden grid-cols-4 gap-2 md:grid" data-testid="unusual-flow-tiles">
+          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Flagged</div>
+            <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums">{s.flaggedCount}</div>
             <div className="text-[11px] text-muted-foreground">Vol/OI ≥ 2 · $ ≥ 25K</div>
           </div>
-          <div className={`rounded-md border p-3 ${leaning === "CALLS" ? "border-emerald-500/50 bg-emerald-500/10" : leaning === "PUTS" ? "border-rose-500/50 bg-rose-500/10" : "border-border/40 bg-card/40"}`}>
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Call / Put $</div>
-            <div className="mt-0.5 flex items-baseline gap-2 font-mono text-sm tabular-nums">
-              <span className="text-emerald-300">{fmtMoney(s.callNotional)}</span>
+          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Calls / puts $</div>
+            <div className="mt-0.5 flex items-baseline gap-2 font-mono text-[15px] font-semibold tabular-nums">
+              <span className="text-[rgb(var(--bc-call))]">{fmtMoney(s.callNotional)}</span>
               <span className="text-muted-foreground">/</span>
-              <span className="text-rose-300">{fmtMoney(s.putNotional)}</span>
+              <span className="text-[rgb(var(--bc-put))]">{fmtMoney(s.putNotional)}</span>
             </div>
-            <div className="text-[11px] text-muted-foreground">
-              P/C $ ratio {callPutRatio != null ? callPutRatio.toFixed(2) : "—"} · {leaning}
-            </div>
+            <div className="text-[11px] text-muted-foreground">P/C $ ratio {callPutRatio != null ? callPutRatio.toFixed(2) : "—"}</div>
           </div>
-          <div className={`rounded-md border p-3 ${netBias === "BULLISH" ? "border-emerald-500/50 bg-emerald-500/10" : netBias === "BEARISH" ? "border-rose-500/50 bg-rose-500/10" : "border-border/40 bg-card/40"}`}>
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Net sentiment $</div>
-            <div className={`mt-0.5 flex items-center gap-1 font-mono text-lg font-bold tabular-nums ${netBias === "BULLISH" ? "text-emerald-300" : netBias === "BEARISH" ? "text-rose-300" : "text-muted-foreground"}`}>
-              {netBias === "BULLISH" ? <TrendingUp className="h-4 w-4" /> : netBias === "BEARISH" ? <TrendingDown className="h-4 w-4" /> : null}
-              {s.netSentimentNotional >= 0 ? "+" : ""}
-              {fmtMoney(s.netSentimentNotional)}
-            </div>
-            <div className="text-[11px] text-muted-foreground">Tape-side × call/put</div>
+          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Net of sides $</div>
+            <div className="mt-0.5 font-mono text-[15px] font-semibold tabular-nums text-foreground">{signed(s.netSentimentNotional)}</div>
+            <div className="text-[11px] text-muted-foreground">calls at ask + puts at bid, less the rest</div>
           </div>
-          <div className="rounded-md border border-border/40 bg-card/40 p-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Above ask / Below bid</div>
-            <div className="mt-0.5 flex items-baseline gap-2 font-mono text-sm tabular-nums">
-              <span className="text-rose-300">{fmtMoney(s.aboveAskNotional)}</span>
+          <div className="rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">At ask / at bid $</div>
+            <div className="mt-0.5 flex items-baseline gap-2 font-mono text-[15px] font-semibold tabular-nums">
+              <span className="bc-ask-ink">{fmtMoney(s.aboveAskNotional)}</span>
               <span className="text-muted-foreground">/</span>
-              <span className="text-sky-300">{fmtMoney(s.belowBidNotional)}</span>
+              <span className="bc-bid-ink">{fmtMoney(s.belowBidNotional)}</span>
             </div>
-            <div className="text-[11px] text-muted-foreground">
-              Top tag: {s.topTag ? tagStyle(s.topTag).label : "—"}
-            </div>
+            <div className="text-[11px] text-muted-foreground">most rows: {s.topTag ? tagStyle(s.topTag).label : "—"}</div>
           </div>
         </div>
 
@@ -1088,7 +1071,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
         <div className="flex flex-wrap items-center gap-3">
           {/* Expiry filter pills */}
           <div
-            className="flex flex-wrap gap-1"
+            className="-mx-1 flex max-w-full flex-nowrap gap-1 overflow-x-auto px-1 sm:flex-wrap sm:overflow-visible"
             role="group"
             aria-label="Filter by expiry bucket"
             data-testid="expiry-filter-pills"
@@ -1098,7 +1081,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                      className={`min-h-[32px] shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors lg:min-h-0 ${
                         expiryFilter === f.value
                           ? "border-primary bg-primary/20 text-primary"
                           : "border-border/40 bg-muted/10 text-muted-foreground hover:border-border hover:text-foreground"
@@ -1144,7 +1127,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-[11px]">
-                  Streaming per-print tape — newest prints on top.
+                  One row per contract from the latest chain read.
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -1167,7 +1150,7 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-[11px]">
-                  Cumulative by strike + side — where size is loading.
+                  Grouped by contract, largest dollars first: where size is loading.
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -1195,9 +1178,9 @@ export default function UnusualFlowPanel({ symbol }: Props) {
               </SelectContent>
             </Select>
 
-            {/* Group by expiry toggle — only meaningful in Live view */}
+            {/* Group by expiry toggle — only meaningful in Live view; from 640 px (a phone shows stacked cards). */}
             {viewMode === "live" && (
-              <div className="flex items-center gap-1.5 rounded-md border border-border/40 bg-muted/10 px-2.5 py-1">
+              <div className="hidden items-center gap-1.5 rounded-md border border-border/40 bg-muted/10 px-2.5 py-1 sm:flex">
                 <Checkbox
                   id="group-by-exp"
                   checked={groupByExp}
@@ -1233,12 +1216,12 @@ export default function UnusualFlowPanel({ symbol }: Props) {
             <div className="text-[11px] text-muted-foreground">
               Build view: {buildRows.length} unique strike-side bucket{buildRows.length !== 1 ? "s" : ""} · sorted by total premium
             </div>
-            <BuildTable rows={buildRows} onRowClick={handleBuildRowClick} />
+            <BuildTable rows={buildRows} onRowClick={handleBuildRowClick} symbol={sym} spot={data.spot} />
           </>
         ) : groupByExp ? (
-          <GroupedTable groups={expGroups} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={data.asOf ?? null} />
+          <GroupedTable groups={expGroups} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={data.asOf ?? null} ctx={ctx} />
         ) : (
-          <FlatTable contracts={processedContracts} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={data.asOf ?? null} />
+          <FlatTable contracts={processedContracts} sortKey={sortKey} onSort={setSortKey} onRowClick={setOpenModalFor} symbol={symbol} trackedIds={trackedIds} iso={iso} asOf={data.asOf ?? null} ctx={ctx} />
         )}
 
         <UnusualFlowModal
@@ -1253,8 +1236,8 @@ export default function UnusualFlowPanel({ symbol }: Props) {
 
         <div className="text-[11px] text-muted-foreground space-y-0.5">
           <div>
-            Flagged when volume ≥ 100 AND (volume/OI ≥ 2× OR OI=0 new-strike) AND notional ≥ $25K AND DTE ≤ 90.
-            Tape-side inferred from last-trade vs bid/ask. "NEW" = zero open interest (brand-new positioning).
+            Flagged when volume ≥ 100 and (volume/OI ≥ 2× or no open interest before today) and notional ≥ $25K and 90 days or less to expiry.
+            Largest: the three biggest rows by notional. ×N today: the contract added 1,000 or more in N five-minute steps today (the terminal's own chain reads). Side: the last trade against the quote at the read. Last trade: Schwab's chain at the read (no trade-by-trade record), Eastern. Open or close is known only from the next morning's open interest.
           </div>
           <div>
             Mid price = last-trade if it falls inside the bid-ask spread, else (bid+ask)/2.

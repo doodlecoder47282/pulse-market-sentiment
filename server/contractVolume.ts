@@ -7,7 +7,9 @@
 import { followThrough, type FollowThrough, type OiNextRow } from "../shared/oiFollowThrough";
 import { sqlite } from "./storage";
 import { etDate, isTradingDay, prevTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
-import { flattenSchwabChain } from "./schwabChainRows";
+import { chainSpot, flattenSchwabChain } from "./schwabChainRows";
+import { initChainReads, pruneInChunks, readsFor, recordReads, READ_KEEP_TRADING_DAYS, type Db } from "./chainReads";
+import { getFlowConfig } from "./flowConfig";
 import { applyRead, burstOf, describeBuild, isUnusual, stepStart, UNUSUAL_MIN_VOLUME, type BuildRead, type Burst, type BuildStep } from "../shared/contractBuild";
 import { etTime } from "../shared/etTime";
 
@@ -45,7 +47,9 @@ try {
   // The last trade's time at the step's last read (added 2026-12-13): Active Flow pairs inferred spreads by minute.
   // poi (2026-12-13): the open interest Schwab posted for the session, only from a chain judged posted and never a
   // carried-over figure (oiHold.ts), so Active Flow's spread legs are compared on posted figures alone.
-  for (const col of ["bid REAL", "ask REAL", "trade_ms INTEGER", "poi INTEGER"]) {
+  // delta and spot (2026-12-14): the chain's delta and the underlying at the step's last read, for the structures
+  // reader's net delta and its "at the price" rule (shared/structures.ts). Adding a column is instant in SQLite.
+  for (const col of ["bid REAL", "ask REAL", "trade_ms INTEGER", "poi INTEGER", "delta REAL", "spot REAL"]) {
     try { sqlite.exec(`ALTER TABLE contract_vol_5m ADD COLUMN ${col}`); } catch { /* already there */ }
   }
   // The next session's open interest for every contract that was busy the session before, whether or not it
@@ -70,6 +74,33 @@ try {
   ready = true;
 } catch (e) {
   console.warn("[contractVolume] init failed:", (e as Error).message);
+}
+// One row per chain read for the flow-scan tickers (server/chainReads.ts): created with its indexes while empty.
+const readsReady = ready && initChainReads(sqlite as unknown as Db);
+let lastReadsPruneDay = "";
+/** The flow-scan tickers (whale scan list), as Schwab is asked for them: "$SPX" is "SPX" there. */
+function onFlowScan(symbol: string): boolean {
+  try {
+    const cfg = getFlowConfig();
+    const s = symbol.replace(/^[$^]/, "").toUpperCase();
+    return cfg.priority.some((x) => x.toUpperCase() === s) || cfg.watchlist.some((x) => x.toUpperCase() === s);
+  } catch { return false; }
+}
+/** Per-read rows kept: from the open of the session READ_KEEP_TRADING_DAYS sessions back. */
+export function readsCutoffMs(day: string): number {
+  let d = day;
+  for (let i = 1; i < READ_KEEP_TRADING_DAYS; i++) d = prevTradingDay(d);
+  return Date.parse(`${d}T00:00:00Z`);
+}
+function pruneReadsWhenQuiet(day: string): void {
+  if (!readsReady || lastReadsPruneDay === day) return;
+  lastReadsPruneDay = day;
+  const run = () => {
+    if (!premiumIndexQuietTime(Date.now())) { setTimeout(run, 10 * 60_000).unref?.(); return; }
+    const t0 = Date.now();
+    pruneInChunks(sqlite as unknown as Db, readsCutoffMs(day), (n) => { if (n) console.log(`[chainReads] pruned ${n} rows in ${Date.now() - t0} ms (chunked)`); });
+  };
+  setTimeout(run, 60_000).unref?.();
 }
 
 // Two indexes for the premium panels (server/premiumRecord.ts, server/netPremium.ts): (symbol, day, step) lets a
@@ -182,11 +213,13 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   lastReadMs.set(symbol, asOfMs);
   if (day !== seenDay) { seenDay = day; restoreSeen(day); loadOiWanted(day); }
   let steps;
+  let spot: number | null = null;
   try {
+    try { spot = chainSpot(chain as any); } catch { spot = null; }
     const flat = flattenSchwabChain(chain as any);
     const rows = flat.map((c) => ({ occ: c.occ, side: c.side, expiry: c.expiry, strike: c.strike, volume: c.volume, 
       // Open interest of 0 is "not posted" or truly none: either way there is nothing to compare volume with.
-      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask, tradeMs: c.tradeTimeMs,
+      openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask, tradeMs: c.tradeTimeMs, delta: c.delta,
       poi: oiPosted && !c.oiHeld && c.openInterest != null && c.openInterest >= 0 ? Math.round(c.openInterest) : null }));
     noteWatched(symbol, day, rows);
     if (oiPosted) recordOiNext(day, flat, asOfMs);
@@ -198,17 +231,18 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   if (!steps.length) return 0;
   try {
     const stmt = sqlite.prepare(
-      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask, trade_ms, poi)
-       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask, @trade_ms, @poi)
+      `INSERT INTO contract_vol_5m (day, occ, step, symbol, expiry, strike, side, vol, cum, baseline, oi, last, prem, bid, ask, trade_ms, poi, delta, spot)
+       VALUES (@day, @occ, @step, @symbol, @expiry, @strike, @side, @vol, @cum, @baseline, @oi, @last, @prem, @bid, @ask, @trade_ms, @poi, @delta, @spot)
        ON CONFLICT(day, occ, step) DO UPDATE SET
          vol = vol + excluded.vol, cum = excluded.cum, oi = COALESCE(excluded.oi, oi),
          last = COALESCE(excluded.last, last), prem = prem + excluded.prem,
-         bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask), trade_ms = COALESCE(excluded.trade_ms, trade_ms), poi = COALESCE(excluded.poi, poi)`,
+         bid = COALESCE(excluded.bid, bid), ask = COALESCE(excluded.ask, ask), trade_ms = COALESCE(excluded.trade_ms, trade_ms), poi = COALESCE(excluded.poi, poi),
+         delta = COALESCE(excluded.delta, delta), spot = COALESCE(excluded.spot, spot)`,
     );
     const tx = sqlite.transaction(() => {
       for (const s of steps) {
         stmt.run({ day, occ: s.occ, step: s.step, symbol, expiry: s.expiry, strike: s.strike, side: s.side, vol: s.volume, cum: s.cum,
-          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0, bid: s.bid, ask: s.ask, trade_ms: s.tradeMs, poi: s.poi });
+          baseline: s.baseline, oi: s.openInterest, last: s.last, prem: s.last != null ? s.volume * s.last * 100 : 0, bid: s.bid, ask: s.ask, trade_ms: s.tradeMs, poi: s.poi, delta: s.delta ?? null, spot });
       }
     });
     tx();
@@ -220,6 +254,13 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   } catch (e) {
     console.warn("[contractVolume] store failed:", (e as Error).message);
     return 0;
+  }
+  // Every read, for the flow-scan tickers: the contracts whose running volume rose in this read (one transaction).
+  if (readsReady && onFlowScan(symbol)) {
+    try {
+      recordReads(sqlite as unknown as Db, symbol, asOfMs, spot, steps.filter((x) => x.volume > 0).map((x) => ({ occ: x.occ, added: x.volume, cum: x.cum, last: x.last, bid: x.bid, ask: x.ask, tradeMs: x.tradeMs, delta: x.delta ?? null })));
+    } catch (e) { console.warn("[chainReads] store failed:", (e as Error).message); }
+    pruneReadsWhenQuiet(day);
   }
   return steps.length;
 }
@@ -353,20 +394,47 @@ export function contractAlerts(symbol: string, nowMs: number = Date.now(), limit
  * pairSpreads). Also how many steps were read for the symbol in that span (so "none inferred" is told apart from
  * "nothing read"). Null when the read failed.
  */
-export function spreadStepsFor(symbol: string, fromDay: string, minExpiry: string, minVol: number): { steps: Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null }>; stepsRead: number } | null {
+export type StoredStep = { occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null; delta: number | null; spot: number | null };
+export function spreadStepsFor(symbol: string, fromDay: string, minExpiry: string, minVol: number): { steps: StoredStep[]; stepsRead: number } | null {
   if (!ready) return null;
   try {
     // Distinct five-minute steps (not contract rows): how many reads of the ticker's chain changed anything.
     const stepsRead = (sqlite.prepare(`SELECT COUNT(*) AS n FROM (SELECT DISTINCT day, step FROM contract_vol_5m WHERE symbol = ? AND day >= ?)`).get(symbol, fromDay) as { n: number }).n;
     const steps = sqlite.prepare(
-      `SELECT occ, step, expiry, strike, side, vol, last, bid, ask, trade_ms FROM contract_vol_5m
+      `SELECT occ, step, expiry, strike, side, vol, last, bid, ask, trade_ms, delta, spot FROM contract_vol_5m
        WHERE symbol = ? AND day >= ? AND expiry >= ? AND vol >= ? ORDER BY step DESC LIMIT 5000`,
-    ).all(symbol, fromDay, minExpiry, minVol) as Array<{ occ: string; step: number; expiry: string; strike: number; side: "C" | "P"; vol: number; last: number | null; bid: number | null; ask: number | null; trade_ms: number | null }>;
+    ).all(symbol, fromDay, minExpiry, minVol) as StoredStep[];
     return { steps, stepsRead };
   } catch (e) {
     console.warn("[contractVolume] spread steps read failed:", (e as Error).message);
     return null;
   }
+}
+
+/**
+ * Each contract's steps with volume on each session asked for ("occ|day" -> steps), for the structures reader's burst
+ * multiple (a step against the contract's usual step that session). Uses the (occ, day) index once it is built, the
+ * primary key's day prefix before that. Null when the read failed.
+ */
+export function stepHistoryFor(keys: ReadonlyArray<{ occ: string; day: string }>): Map<string, Array<{ step: number; vol: number }>> | null {
+  const out = new Map<string, Array<{ step: number; vol: number }>>();
+  if (!ready) return null;
+  const uniq = Array.from(new Map(keys.map((k) => [`${k.occ}|${k.day}`, k])).values()).slice(0, 1200);
+  try {
+    const q = sqlite.prepare(`SELECT step, vol FROM contract_vol_5m WHERE day = ? AND occ = ? AND vol > 0 ORDER BY step`);
+    for (const k of uniq) out.set(`${k.occ.replace(/\s+/g, "")}|${k.day}`, q.all(k.day, k.occ) as Array<{ step: number; vol: number }>);
+    return out;
+  } catch (e) {
+    console.warn("[contractVolume] step history read failed:", (e as Error).message);
+    return null;
+  }
+}
+
+/** The per-read rows of `symbol` since `fromMs` adding at least `minAdded` (server/chainReads.ts); null when the read failed. */
+export function chainReadsFor(symbol: string, fromMs: number, minAdded: number): ReturnType<typeof readsFor> | null {
+  if (!readsReady) return { reads: [], readsRead: 0 };
+  try { return readsFor(sqlite as unknown as Db, symbol, fromMs, minAdded); }
+  catch (e) { console.warn("[chainReads] read failed:", (e as Error).message); return null; }
 }
 
 /**

@@ -50,6 +50,9 @@ test("labels: \"$5.5M call flow, whale alert\" on a wide chart, \"$5.5M call flo
   for (const s of [flowMarkerLabel("C", 2.6e9).wide, flowMarkerLabel("P", 1).wide, flowMarkerLabel("C", 3e6).short]) { assert.ok(!BANNED.test(s), s); assert.doesNotMatch(s, /\bprints?\b/i, s); }
   assert.equal(OVERLAY_NAMES.flow, "Whale alerts");
   assert.match(FLOW_MARKER_HOW, /many trades added up, not one print/);
+  // With the contract (owner, 2026-12-13): "$2.6M 710P Dec 14", the strike never rounded (552.5 stays 552.5).
+  assert.deepEqual(flowMarkerLabel("P", 2_600_000, 710, "2026-12-14"), { wide: "$2.6M 710P Dec 14, whale alert", short: "$2.6M 710P Dec 14" });
+  assert.equal(flowMarkerLabel("C", 912_000, 552.5, "2027-01-15").short, "$912K 552.5C Jan 15");
 });
 
 test("the cap: the six largest by premium in the chart's window are drawn, in time order; the rule says how many of n", () => {
@@ -93,7 +96,7 @@ test("equal premiums: the later first; a duplicate alert (same id and time) is o
 test("one marker's line for Details: the label, strike, expiry with its year, and the alert's full date and Eastern time", () => {
   const sel = selectFlowMarkers([alert(1, "C", 5_500_000, at(14, 31))], SESSION);
   const line = flowMarkerLine(sel.shown[0]);
-  assert.equal(line, "$5.5M call flow, whale alert: 600C expiring Dec 18, 2026, whale alert at Dec 11, 2026, 2:31 PM ET");
+  assert.equal(line, "$5.5M 600C Dec 18, whale alert: 600C expiring Dec 18, 2026, whale alert at Dec 11, 2026, 2:31 PM ET");
   assert.ok(!BANNED.test(FLOW_MARKER_HOW.replace(/a sweep or a block/, "")), "the how-to names sweep and block only to say neither is detected");
   assert.match(FLOW_MARKER_HOW, /nothing here detects a sweep or a block/);
 });
@@ -174,7 +177,7 @@ test("the sample edition's Active Flow feeds the overlays: alerts on its candles
   const sel = selectFlowMarkers(r.whales.alerts.map((a) => ({ id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiry, detectedAt: a.detectedAt, premium: a.premium })), candles);
   assert.equal(sel.inWindow, r.whales.alerts.length);
   assert.equal(sel.shown.length, Math.min(FLOW_MARKER_CAP, r.whales.alerts.length));
-  assert.ok(sel.shown.every((m) => /^\$\d+(\.\d)?[KM] (call|put) flow, whale alert$/.test(m.label.wide)), JSON.stringify(sel.shown.map((m) => m.label.wide)));
+  assert.ok(sel.shown.every((m) => /^\$\d+(\.\d)?[KM] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}, whale alert$/.test(m.label.wide)), JSON.stringify(sel.shown.map((m) => m.label.wide)));
   const f = finraLines(r.darkPool);
   assert.equal(f.state.kind, "drawn");
   assert.ok(f.lines.length >= 1 && f.lines.every((l) => l.label.startsWith("FINRA off-exchange (inferred) ")));
