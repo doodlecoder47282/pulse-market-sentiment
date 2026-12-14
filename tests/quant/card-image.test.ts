@@ -59,8 +59,8 @@ test("the text fallback wraps lines and says when it is cut", () => {
 
 test("Copy image sits in the stacks, the Workspace panels and the HMDI-2 cards, and costs nothing until pressed", () => {
   const btn = read("client/src/components/CardImageButton.tsx");
-  assert.ok(btn.includes('const made = import("@/lib/cardImage").then((m) => m.madeForHandOver(target));'), "the capture is loaded at the press");
-  assert.ok(btn.indexOf('import("@/lib/cardImage")') < btn.indexOf("void handOverImage(made"), "the hand-over starts in the click");
+  assert.ok(btn.includes('return import("@/lib/cardImage").then((m) => m.madeForHandOver(target));'), "the capture is loaded at the press");
+  assert.ok(btn.indexOf("const made = (src.prepare") < btn.indexOf("void handOverImage(made"), "the hand-over starts in the click");
   // Nothing in the client imports the capture module statically.
   const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.(tsx?|mjs|js)$/.test(f) ? [p] : []; });
   const root = new URL("../../client/src", import.meta.url).pathname;
