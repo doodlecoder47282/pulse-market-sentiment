@@ -31,6 +31,13 @@ test("no level is named a target: the chart's tags, their meanings, the derivati
   assert.ok(!/"(Upside|Downside) target"/.test(bt));
   const models = readFileSync(new URL("../../server/models.ts", import.meta.url), "utf8");
   assert.ok(!/name: "CHARM TARGET"|CHARM TGT/.test(models));
+  // The Discord prints use the same names (review of #382).
+  const card = readFileSync(new URL("../../server/discordBatcaveCard.ts", import.meta.url), "utf8");
+  assert.ok(!/"CHARM TARGET"|"UPSIDE TARGET"|"DOWNSIDE TARGET"/.test(card), "the Discord card's level names");
+  assert.ok(card.includes('t1Up: "ABOVE CEILING"') && card.includes('t1Down: "BELOW FLOOR"') && card.includes('charmTarget: "TOP LEVEL ABOVE"'));
+  const alert = readFileSync(new URL("../../server/discord.ts", import.meta.url), "utf8");
+  assert.ok(!/UPSIDE TARGET|DOWNSIDE TARGET/.test(alert), "the Discord level alert");
+  assert.ok(alert.includes("NEXT LEVEL UP ") && alert.includes("NEXT LEVEL DOWN "));
   // The chart's envelope tags carry the real end dates with the year.
   assert.equal(horizonHead("week", "2026-12-18", "2026-12-14"), "Week to Fri Dec 18, 2026");
   assert.equal(horizonHead("month", "2027-01-15", "2026-12-14"), "Month to Fri Jan 15, 2027");
@@ -85,4 +92,19 @@ test("the Game plan from Friday's close to midnight, and around a holiday Friday
   // One rule for both: the week board's gatherer calls the same function.
   const wb = readFileSync(new URL("../../server/weekBoard.ts", import.meta.url), "utf8");
   assert.ok(wb.includes("staleWeekOf(plan.window, target)"));
+});
+
+test("a hold line outside the ceiling and floor is labelled as read, not moved (review of #382: 7,318 under the floor 7,321)", async () => {
+  const { holdPlace, gamePlanFace, gamePlanDetails } = await import("../../shared/gamePlan");
+  const base = { hold: { price: 7318, kind: "turning point" as const, from: "the model", record: null, recordWhy: "no record" }, ceiling: { price: 7400, next: null }, floor: { price: 7321, next: null } };
+  assert.equal(holdPlace(base), "below floor");
+  assert.equal(holdPlace({ ...base, hold: { ...base.hold, price: 7410 } }), "above ceiling");
+  assert.equal(holdPlace({ ...base, hold: { ...base.hold, price: 7350 } }), null);
+  assert.equal(holdPlace({ ...base, floor: null }), null);
+  const { gamePlanFixture } = await import("../../shared/gamePlanFixture");
+  const p = gamePlanFixture("daily", "ok");
+  const q = { ...p, hold: { ...p.hold!, price: p.floor!.price - 3 } };
+  assert.match(gamePlanFace(q).tiles[0].note ?? "", /below floor/);
+  assert.match(gamePlanDetails(q).join(" "), /sits below the floor .*two different reads of the same chain\. Shown as read, not moved\./);
+  assert.equal(q.hold.price < q.floor!.price, true, "the level itself is not moved");
 });

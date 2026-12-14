@@ -21,7 +21,7 @@
 // Every word on a face, in Details, in Copy for AI and on the image comes from here (tests/quant/horizon-board.test.ts).
 
 import { BANNED_WORDS_RE } from "./gamePlanRules";
-import { centralBand, dealerFace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
+import { centralBand, dealerFace, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
 import { eventLine, eventShort, periodPivotLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
@@ -197,7 +197,7 @@ export interface HorizonBoard {
   spot: number | null;
   plan: GamePlan;
   trend: { rows: TrendRow[] };
-  levels: { rows: LevelRow[]; expiry: string | null; gridPoints: number; oddsWhy: string | null; holdSide: "above" | "below" | null; from: string | null; opening: OpeningIn | null };
+  levels: { rows: LevelRow[]; expiry: string | null; gridPoints: number; oddsWhy: string | null; holdSide: "above" | "below" | null; holdPlace: "below floor" | "above ceiling" | null; from: string | null; opening: OpeningIn | null };
   range: { bands: Array<{ coverage: number; lo: number; hi: number }>; expiry: string | null; why: string | null; pricedMove: { lo: number; hi: number; optionPriced: boolean } | null; byClose: PeriodCard["priced"]; byCloseWhy: string | null };
   expiries: { rows: ExpiryRow[]; maxPainAtMs: number | null };
   events: { rows: EventRow[]; why: string | null; from: string };
@@ -271,7 +271,7 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
   }
   rows.sort((a, b) => b.price - a.price);
   const oddsWhy = pts ? null : cleanWhy(i.oddsWhy ?? p.bandsWhy, "the view's odds are not option-priced right now");
-  const levels = { rows, expiry: i.cdf?.expiry ?? null, gridPoints: pts?.length ?? 0, oddsWhy, holdSide: holdSide(p), from: p.levelsFrom, opening: i.opening };
+  const levels = { rows, expiry: i.cdf?.expiry ?? null, gridPoints: pts?.length ?? 0, oddsWhy, holdSide: holdSide(p), holdPlace: holdPlace(p), from: p.levelsFrom, opening: i.opening };
 
   // Range.
   const bands = pts ? WEEK_RANGE_COVERAGES.map((c) => centralBand(pts, c)).filter((b): b is { lo: number; hi: number; coverage: number } => !!b) : [];
@@ -433,7 +433,7 @@ export function horizonFaces(b: HorizonBoard): HorizonFaces {
     chips,
     sub: L.oddsWhy ? `Odds not read: ${shortWhy(L.oddsWhy, 6)}` : `Chance of the close, option-priced${L.expiry ? `, ${fullDate(L.expiry)}` : ""}`,
     rows: L.rows.slice(0, h === "daily" ? 5 : 6).map((r) => [{ t: r.name }, { t: px(r.price) }, r.odds != null ? { t: `${pc(r.odds)} ${r.side}`, odds: true } : { t: dash, tone: "muted" as Tone }]),
-    notes: [...(L.rows.length ? [] : ["No level read"]), ...(L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : []), ...(openNote ? [openNote] : [])],
+    notes: [...(L.rows.length ? [] : ["No level read"]), ...(L.holdSide ? [`Price ${L.holdSide === "above" ? "below" : "above"} the hold line`] : []), ...(L.holdPlace ? [`Hold line ${L.holdPlace}, as read`] : []), ...(openNote ? [openNote] : [])],
     odds: L.oddsWhy || !L.rows.some((r) => r.odds != null) ? null : { basis: "option-priced", expiry: L.expiry },
   });
 
@@ -562,6 +562,7 @@ export function horizonDetails(b: HorizonBoard): Record<string, string[]> {
     `Ceiling, floor and hold line come from ${L.from ?? "the model"}.${h === "daily" ? " The other rows are the nearest ladder level each way." : " Month R1 and S1 (and R2 and S2 on 3 Months) are the month's floor pivots from the prior month's high, low and close."}`,
     ...(h === "daily" && L.opening ? [`Opening re-read: ${L.opening.inCharge ? `in charge of today's ceiling, floor and turning point${L.opening.lockedAtMs ? `, locked ${etTimeLabel(L.opening.lockedAtMs)}` : ""}` : `not in charge (${L.opening.reason ?? L.opening.state.replace(/_/g, " ")}); the levels are the pre-market map's until 9:35 AM ET`}.`] : []),
     L.holdSide ? `The hold line sits ${L.holdSide} the price.` : "",
+    L.holdPlace ? `The hold line sits ${L.holdPlace === "below floor" ? "below the floor" : "above the ceiling"}: it is the view's turning point (where dealer gamma changes sign) and the ${L.holdPlace === "below floor" ? "floor is the put wall" : "ceiling is the call wall"}, two different reads of the same chain, shown as read.` : "",
     gap("Odds that a level is touched"),
   ];
   const R = b.range;

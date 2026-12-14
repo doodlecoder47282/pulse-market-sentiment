@@ -383,6 +383,19 @@ export function dealerFace(sign: 1 | -1 | null): string {
   return "Dealer gamma unknown";
 }
 
+/**
+ * Where the hold line sits against the ceiling and floor (review of #382: on the 0DTE and 3 Months views the hold line
+ * 7,318 sat under the floor 7,321). The hold line is the view's turning point (dealer gamma's zero line) and the floor is
+ * its put wall, two different reads of the chain, so a turning point under the put wall is real, not an error: it is
+ * labelled, never moved. Null when it sits between them or a part is missing.
+ */
+export function holdPlace(p: Pick<GamePlan, "hold" | "ceiling" | "floor">): "below floor" | "above ceiling" | null {
+  if (!p.hold) return null;
+  if (p.floor && p.hold.price < p.floor.price) return "below floor";
+  if (p.ceiling && p.hold.price > p.ceiling.price) return "above ceiling";
+  return null;
+}
+
 /** Where the hold line sits against the plan's price: "above" or "below" (null at the price, within 10 points). */
 export function holdSide(p: Pick<GamePlan, "hold" | "spot">): "above" | "below" | null {
   if (!p.hold || p.spot == null || !fin(p.spot)) return null;
@@ -415,7 +428,8 @@ export function gamePlanFace(p: GamePlan): GamePlanFace {
   const tiles: GamePlanFace["tiles"] = [];
   if (p.hold) {
     const side = holdSide(p);
-    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${p.hold.record ? ` · held ${p.hold.record.held} of ${p.hold.record.of}` : ""}` });
+    const place = holdPlace(p);
+    tiles.push({ name: "Hold", value: px(p.hold.price), note: `${p.hold.kind}${side ? ` · ${side} price` : ""}${place ? ` · ${place}` : ""}${p.hold.record ? ` · held ${p.hold.record.held} of ${p.hold.record.of}` : ""}` });
   } else tiles.push({ name: "Hold", value: "none", note: null });
   tiles.push({ name: "Ceiling", value: p.ceiling ? px(p.ceiling.price) : "none", note: null });
   tiles.push({ name: "Floor", value: p.floor ? px(p.floor.price) : "none", note: null });
@@ -482,6 +496,9 @@ export function gamePlanDetails(p: GamePlan): string[] {
       : side === "below"
         ? `The hold line sits below the price (${px(p.spot as number)}): "held" means no daily close below it by more than 0.2% of the level in the window; a close below it loses it.`
         : `The hold line sits at the price (within ${TOUCH_AWAY_PTS} points), so "held" is not graded for this plan.`);
+    const place = holdPlace(p);
+    if (place === "below floor") out.push(`The hold line (${px(p.hold.price)}) sits below the floor (${px(p.floor!.price)}): the hold line is the view's turning point, where dealer gamma changes sign, and the floor is its put wall, two different reads of the same chain. Shown as read, not moved.`);
+    else if (place === "above ceiling") out.push(`The hold line (${px(p.hold.price)}) sits above the ceiling (${px(p.ceiling!.price)}): the hold line is the view's turning point, where dealer gamma changes sign, and the ceiling is its call wall, two different reads of the same chain. Shown as read, not moved.`);
   }
   if (p.pricedMove) out.push(`Priced move ${p.view === "daily" ? "to the close" : `by ${fullDate(p.pricedMove.byIso)}`}: ${px(p.pricedMove.lo)} to ${px(p.pricedMove.hi)}, the price now plus and minus one standard deviation of this view's close (${SOURCE_WORDS[p.pricedMove.source ?? ""] ?? "source not stated"}). Not a forecast of the high or the low.`);
   if (p.bands) out.push(`Odds bands, option-priced (risk-neutral, not a forecast): ${Math.round(p.bands.inner.coverage * 100)}% of the distribution of the close between ${px(p.bands.inner.lo)} and ${px(p.bands.inner.hi)}, ${Math.round(p.bands.outer.coverage * 100)}% between ${px(p.bands.outer.lo)} and ${px(p.bands.outer.hi)}; both read off the same option-implied grid (${p.bands.gridPoints} points${p.bands.expiry ? `, expiry ${fullDate(p.bands.expiry)}` : ""}) the view's odds come from.`);
