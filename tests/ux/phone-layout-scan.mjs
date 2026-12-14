@@ -7041,6 +7041,7 @@ function xCompare(bs, hd) {
 async function xState(st, name, { open = false } = {}) {
   const pages = [st.head.p, ...(st.base ? [st.base.p] : [])];
   let res = null;
+  let prevDiff = null;
   for (let k = 0; k < GLASS_X.tries; k++) {
     // Everything that draws only once it has been on screen (charts, Workspace panels) is brought on screen on both
     // pages, and a section that appeared closed after the last pass is opened, before the pages are compared.
@@ -7058,6 +7059,10 @@ async function xState(st, name, { open = false } = {}) {
     res.ok = hd.badMarks.length === 0 && hd.badPlates.length === 0 && hd.badFades.length === 0 && glassOn && hd.marked === hd.holders;
     res.same = cmp.total === 0;
     if (res.ok && res.same) break;
+    // A structural difference (another element at the same place) seen twice in a row is the branch's own change, not a
+    // read still loading: measuring it twice more only spends time (the comparison is printed, not gated).
+    if (res.ok && cmp.structural && prevDiff === cmp.diffs[0]) break;
+    prevDiff = cmp.structural ? cmp.diffs[0] : null;
     await st.head.p.waitForTimeout(1500);
   }
   if (!res.ok || !res.same) {
