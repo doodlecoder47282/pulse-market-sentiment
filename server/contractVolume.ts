@@ -12,6 +12,7 @@ import { initChainReads, pruneInChunks, readsFor, readsStats, recordReads, READ_
 import { getFlowConfig } from "./flowConfig";
 import { applyRead, burstOf, describeBuild, isUnusual, stepStart, UNUSUAL_MIN_VOLUME, type BuildRead, type Burst, type BuildStep } from "../shared/contractBuild";
 import { etTime } from "../shared/etTime";
+import { observeBigOrders } from "./bigOrders";
 
 /** Reads are recorded until this long after the close. */
 export const AFTER_CLOSE_MS = 30 * 60_000;
@@ -214,9 +215,11 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
   if (day !== seenDay) { seenDay = day; restoreSeen(day); loadOiWanted(day); }
   let steps;
   let spot: number | null = null;
+  let flatRows: Array<{ occ: string; expiry: string; openInterest: number | null; oiHeld: boolean }> = [];
   try {
     try { spot = chainSpot(chain as any); } catch { spot = null; }
     const flat = flattenSchwabChain(chain as any);
+    flatRows = flat;
     const rows = flat.map((c) => ({ occ: c.occ, side: c.side, expiry: c.expiry, strike: c.strike, volume: c.volume, 
       // Open interest of 0 is "not posted" or truly none: either way there is nothing to compare volume with.
       openInterest: c.openInterest != null && c.openInterest > 0 ? c.openInterest : null, last: c.last, bid: c.bid, ask: c.ask, tradeMs: c.tradeTimeMs, delta: c.delta,
@@ -228,6 +231,8 @@ export function recordChainVolumes(symbol: string, chain: unknown, asOfMs: numbe
     console.warn("[contractVolume] read failed:", (e as Error).message);
     return 0;
   }
+  // Big orders (server/bigOrders.ts): this read's flags on every expiry, from the same steps. Never affects the record.
+  try { observeBigOrders(symbol, asOfMs, steps, flatRows, spot, oiPosted); } catch (e) { console.warn("[bigOrders] read failed:", (e as Error).message); }
   if (!steps.length) return 0;
   try {
     const stmt = sqlite.prepare(

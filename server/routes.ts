@@ -10,6 +10,7 @@ import { openEvidenceLedger, type EvidenceLedger } from "./evidenceLedger";
 import { registerEvidenceLedgerRoutes } from "./evidenceLedgerRoutes";
 import { registerInsiderRoutes } from "./insiderRoute";
 import { registerActiveFlowRoutes } from "./activeFlow";
+import { onScreenMiddleware, registerBigOrdersRoutes, startBigOrdersScan } from "./bigOrders";
 import { registerLevelAlertRoutes } from "./levelAlertRoutes";
 import { registerNetPremiumRoutes } from "./netPremium";
 import { registerWatchlistRoutes } from "./watchlistStore";
@@ -342,6 +343,8 @@ async function liveSpxOverSpy(): Promise<number | null> {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+  // Tickers a screen asks for are read first by the Big orders scanner (server/bigOrders.ts); before every other route.
+  app.use("/api", onScreenMiddleware);
   // Bounded read-only stock/ETF research; stays inside the existing API boundary.
   let evidenceLedger: EvidenceLedger | undefined;
   const getEvidenceLedger = () => evidenceLedger ??= openEvidenceLedger();
@@ -354,6 +357,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   registerInsiderRoutes(app);
   // Active Flow on the Chart tab (owner, 2026-12-13): whales still open, inferred spreads, inferred dark pool levels.
   registerActiveFlowRoutes(app);
+  registerBigOrdersRoutes(app);
   // Level alerts with iPhone push (owner, 2026-12-12): the Alerts sheet's rules, alerts sent and held back, device
   // tokens and a test push; the loop that watches the Signals card's levels in the session. Behind the /api gate.
   registerLevelAlertRoutes(app);
@@ -5829,6 +5833,8 @@ Describe the above in the JSON schema specified in the system prompt: what the n
   void Promise.all([import("./projectionRecordStore"), import("./stockProjection")]).then(([r, p]) => r.startProjectionRecord((s) => p.buildStockProjection(s))).catch((e: any) => console.warn(`[projectionRecord] not started: ${e?.message ?? e}`));
   // The unusual-volume areas of a short list, built once after each close so their record grows.
   void Promise.all([import("./volumeAreaRecord"), import("./volumeAreas")]).then(([r, a]) => r.startAreaRecord((s) => a.buildVolumeAreas(s))).catch((e: any) => console.warn(`[volumeAreaRecord] not started: ${e?.message ?? e}`));
+  // Big orders: every expiry of a wide list on a third of the request budget, on-screen tickers first.
+  try { startBigOrdersScan(); } catch (e: any) { console.warn(`[bigOrders] not started: ${e?.message ?? e}`); }
   void import("./flowCollector").then((m) => m.startFlowCollector()).catch((e: any) => console.warn(`[flowCollector] not started: ${e?.message ?? e}`));
   // FINRA's free daily off-exchange files for the Chart tab's dark pool levels (owner approval 2026-12-13); not in the demo edition.
   if (editionFromEnv() !== "demo") void import("./finraOffExchange").then((m) => m.startFinraDaily()).catch((e: any) => console.warn(`[finra] not started: ${e?.message ?? e}`));
