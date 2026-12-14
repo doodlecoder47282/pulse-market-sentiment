@@ -56,7 +56,7 @@ export default function CardDetails({
     try { window.localStorage.setItem(KEY(id), next ? "1" : "0"); } catch { /* per-device convenience only */ }
   };
   return (
-    <div className={`bc-section border-t border-border/30 pt-1 ${extra ? "relative " : ""}${className}`} data-testid={`card-details-${id}`} data-open={open ? "1" : "0"}>
+    <div className={`bc-section border-t border-border/30 pt-1 ${className}`} data-testid={`card-details-${id}`} data-open={open ? "1" : "0"}>
       <button
         type="button"
         onClick={toggle}
@@ -68,7 +68,8 @@ export default function CardDetails({
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
         <span>{open ? `Hide ${label.toLowerCase()}` : label}</span>
       </button>
-      {extra ? <span className="absolute right-0 top-1 z-10 flex">{extra}</span> : null}
+      {/* A line of no height under the toggle: the control hangs from it over the row's right end, at the row's height. */}
+      {extra ? <div className="relative h-0" data-bc-image-skip=""><span className="absolute bottom-0 right-0 z-10 flex">{extra}</span></div> : null}
       {kept != null && <div hidden={!open} className="space-y-1.5 pt-1" data-testid={`card-details-kept-${id}`}>{kept}</div>}
       {open && (
         <div id={`card-details-body-${id}`} className="space-y-1.5 pb-1 pt-1 text-[12px] leading-snug text-muted-foreground" data-testid={`card-details-body-${id}`}>

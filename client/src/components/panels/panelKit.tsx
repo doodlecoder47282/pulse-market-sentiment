@@ -105,13 +105,13 @@ export function Segmented<T extends string>({ value, options, onChange, testId, 
 
 /**
  * Copy image for a panel on a fixed tab (on a board the panel's header has it): at the right of its Details row, 44 px
- * under 1024 px and 32 from 1024 as the row is, over the row's empty right side. It pictures the panel's own card
+ * under 1024 px as the row is (24 px tall from 1024, inside the row there), over the row's empty right side. It pictures the panel's own card
  * (the nearest [data-card] around it) and falls back to the panel's own Copy for AI text.
  */
 export function PanelImageButton({ title, ticker, panelKey, testId }: { title: string; ticker?: string | null; panelKey: string; testId: string }) {
   const text = useAiContextText();
   return (
-    <CardImageButton testId={testId} size="h-11 w-11 lg:h-8 lg:w-8"
+    <CardImageButton testId={testId} size="h-11 w-11 lg:h-6 lg:w-8"
       source={{ title, ticker: ticker ?? null, key: panelKey, aiText: text, nodes: (self) => { const c = self?.closest<HTMLElement>("[data-card]"); return c ? [c] : []; } }} />
   );
 }

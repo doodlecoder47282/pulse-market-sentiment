@@ -121,7 +121,8 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
     const mark = Array.from(root.querySelectorAll<HTMLElement>("[data-widget]")).find((el) => el.getAttribute("data-widget") === id && el.closest(`[data-testid="widgets-${tab}"]`) === root);
     if (!mark || mark.getAttribute("data-collapsed") === "1") return [];
     const out: HTMLElement[] = [];
-    if (bare) for (let n = mark.nextElementSibling as HTMLElement | null; n && !n.hasAttribute("data-widget"); n = n.nextElementSibling as HTMLElement | null) out.push(n);
+    // A sibling that is, or holds, another card's marker (a pair or a frame) ends this card.
+    if (bare) for (let n = mark.nextElementSibling as HTMLElement | null; n && !n.hasAttribute("data-widget") && !n.querySelector("[data-widget]"); n = n.nextElementSibling as HTMLElement | null) out.push(n);
     else for (const k of Array.from(mark.children) as HTMLElement[]) if (!k.matches('[data-testid^="widget-controls-"]')) out.push(k);
     return out.filter((n) => n.getClientRects().length > 0);
   };

@@ -78,7 +78,7 @@ test("Copy image sits in the stacks, the Workspace panels and the HMDI-2 cards, 
     assert.ok(read(f).includes("extra={size ? null : <PanelImageButton"), `${f}: the Details row on a fixed tab`);
   }
   const details = read("client/src/components/CardDetails.tsx");
-  assert.ok(details.includes('{extra ? <span className="absolute right-0 top-1 z-10 flex">{extra}</span> : null}'), "over the row, not in its flow");
+  assert.ok(details.includes('{extra ? <div className="relative h-0" data-bc-image-skip=""><span className="absolute bottom-0 right-0 z-10 flex">{extra}</span></div> : null}'), "over the row, not in its flow");
 });
 
 test("the capture writes the card only, with no library, and keeps the picture under the limit", () => {

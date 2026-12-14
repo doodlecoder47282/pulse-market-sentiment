@@ -75,7 +75,7 @@ export interface CardImage {
 
 /** What the layout scan reads back. */
 export interface CardImageHook {
-  last: (Omit<CardImage, "blob"> & { title: string; ticker: string | null; bytes: number; type: string; nodeText: string; outcome: ShareOutcome | null }) | null;
+  last: (Omit<CardImage, "blob"> & { title: string; ticker: string | null; bytes: number; type: string; nodeText: string; nodes: string[]; outcome: ShareOutcome | null }) | null;
   count: number;
 }
 declare global { interface Window { __bcCardImage?: CardImageHook } }
@@ -91,10 +91,13 @@ function blobToDataUrl(b: Blob): Promise<string> {
 }
 const sameOrigin = (url: string): boolean => { try { return new URL(url, location.href).origin === location.origin; } catch { return false; } };
 const isData = (url: string) => /^data:/i.test(url);
+const isApi = (url: string) => { try { const u = new URL(url, location.href); return u.origin === location.origin && u.pathname.startsWith("/api/"); } catch { return true; } };
 const dataCache = new Map<string, Promise<string | null>>();
 /** A same-site file (or one served to any site, for fonts) as a data URL; null when it cannot be fetched. */
 function fetchData(url: string, cors = false): Promise<string | null> {
   const abs = new URL(url, location.href).href;
+  // Static files only (fonts and images): the API is never asked from here, and nothing carries the access key.
+  if (isApi(abs)) return Promise.resolve(null);
   let p = dataCache.get(abs);
   if (!p) {
     p = fetch(abs, cors ? { mode: "cors", credentials: "omit" } : { credentials: "same-origin" })
@@ -509,7 +512,7 @@ function frame(fr: Frame, bw: number, bh: number, scale: number, draw: (ctx: Can
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   const glow = ctx.createRadialGradient(W * 0.15, 0, 0, W * 0.15, 0, Math.max(W, 420));
   glow.addColorStop(0, "rgba(96,165,250,0.10)"); glow.addColorStop(1, "rgba(96,165,250,0)");
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, Math.min(H, 360));
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
 
   // Header: the name, the ticker pill, the ribbon; the time under them.
   const fTitle = `700 ${TITLE}px ${SANS}`, fPill = `600 12px ${MONO}`, fSmall = `500 12.5px ${SANS}`;
@@ -652,6 +655,6 @@ export async function madeForHandOver(t: CardTarget): Promise<{ blob: Blob; file
   const img = await makeCardImage(t);
   const { blob, ...rest } = img;
   hook.count++;
-  hook.last = { ...rest, title: t.title, ticker: t.ticker ?? null, bytes: blob.size, type: blob.type, nodeText: t.nodes.map((n) => n.innerText || "").join("\n").slice(0, 6000), outcome: null };
+  hook.last = { ...rest, title: t.title, ticker: t.ticker ?? null, bytes: blob.size, type: blob.type, nodeText: t.nodes.map((n) => n.innerText || "").join("\n").slice(0, 60000), nodes: t.nodes.map((n) => `${n.tagName.toLowerCase()}${n.getAttribute("data-testid") ? `[${n.getAttribute("data-testid")}]` : ""} ${Math.round(n.getBoundingClientRect().width)}x${Math.round(n.getBoundingClientRect().height)}`), outcome: null };
   return { blob, file: img.file };
 }

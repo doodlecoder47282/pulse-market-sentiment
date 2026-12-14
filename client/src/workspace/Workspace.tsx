@@ -21,7 +21,13 @@ import { ArrowDown, ArrowUp, Check, LayoutGrid, Maximize2, MoreHorizontal, Pin, 
 import ErrorBoundary from "@/components/ErrorBoundary";
 import CardDetails from "@/components/CardDetails";
 import { AiCardScope, AiCardTrack, AiContextButton, AiContextProvider, aiTrackText, type AiCardTrackMap } from "@/components/AiContext";
-import { CardImageButton } from "@/components/CardImageButton";
+import { CardImageButton, CardImageMenu, type CardImageEntry } from "@/components/CardImageButton";
+
+// Copy image: each panel's Copy for AI entries (its picture's text fallback), by panel id, for the panel's own button
+// and the board's Image list.
+const PANEL_TRACKS = new Map<string, AiCardTrackMap>();
+function panelTrack(id: string): AiCardTrackMap { let t = PANEL_TRACKS.get(id); if (!t) { t = new Map(); PANEL_TRACKS.set(id, t); } return t; }
+const panelNodes = (id: string): HTMLElement[] => { const b = document.querySelector(`[data-testid="ws-panel-body-${CSS.escape(id)}"]`); return b ? (Array.from(b.children) as HTMLElement[]) : []; };
 import {
   CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
   rectPx, resizeItem, snapCells, totalRows, type Item, type ScreenClass,
@@ -418,6 +424,13 @@ function BoardHeader(props: {
         {props.fitOn && props.fitTaller && <span className="inline-flex min-h-[28px] items-center rounded border border-border/60 px-2 text-[13px] text-muted-foreground" data-testid="ws-fit-taller">Fit: board taller than screen</span>}
         <span className="ml-auto flex items-center gap-2">
           <span className={`inline-flex min-h-[28px] items-center rounded border px-2 text-[13px] ${SAVE_TONE[state]}`} data-testid="ws-save-state" data-state={state} title={error ?? undefined}>{SAVE_TEXT[state]}</span>
+          <CardImageMenu tab="workspace" toolClass={BTN} entries={(): CardImageEntry[] => props.board.panels.flatMap((pn) => {
+            const meta = panelMeta(pn.key);
+            if (!meta || !panelNodes(pn.id).length) return [];
+            const ticker = meta.ticker === "board" ? panelTicker(props.board, pn) : null;
+            return [{ id: pn.id, title: `${meta.title}${ticker ? ` (${ticker})` : ""}`, inner: false,
+              source: { title: meta.title, ticker, key: pn.key, nodes: () => panelNodes(pn.id), aiText: () => aiTrackText(PANEL_TRACKS.get(pn.id), "Workspace") } }];
+          })} />
           <AiContextButton testId="ai-context-copy-workspace" className="min-h-[44px] lg:min-h-[34px]" />
         </span>
       </div>
@@ -524,8 +537,8 @@ function PanelCard(props: {
   const phone = cls === "phone";
   const heightPx = rectPx(item.h, rowPx, props.gap);
   const bodyRef = useRef<HTMLDivElement | null>(null);
-  // Copy image: this panel's Copy for AI entries (the text fallback), and its body's own elements as drawn.
-  const aiTrack = useRef<AiCardTrackMap>(new Map());
+  // Copy image: this panel's Copy for AI entries (the text fallback).
+  const aiTrack = useRef<AiCardTrackMap>(panelTrack(panel.id));
   const onScreen = useOnScreen(bodyRef);
   const [editPin, setEditPin] = useState(false);
   const [pinText, setPinText] = useState(panel.pin ?? "");
@@ -594,9 +607,12 @@ function PanelCard(props: {
             <button type="button" className={ICON_BTN} aria-label={`Move ${meta.title} down`} disabled={props.last} onClick={() => props.onPhoneMove(1)} data-testid={`ws-panel-down-${panel.id}`}><ArrowDown className="h-4 w-4" aria-hidden="true" /></button>
           </>
         )}
-        <CardImageButton testId={`ws-panel-image-${panel.id}`} size="h-11 w-11 lg:h-8 lg:w-8"
-          source={{ title: meta.title, ticker: meta.ticker === "board" ? ticker : null, key: panel.key, aiText: () => aiTrackText(aiTrack.current, "Workspace"),
-            nodes: () => (bodyRef.current ? (Array.from(bodyRef.current.children) as HTMLElement[]) : []) }} />
+        {/* A panel three columns wide or less keeps its header's room for its name: the board's Image list has it. */}
+        {(phone || item.w >= 4) && (
+          <CardImageButton testId={`ws-panel-image-${panel.id}`} size="h-11 w-11 lg:h-8 lg:w-8"
+            source={{ title: meta.title, ticker: meta.ticker === "board" ? ticker : null, key: panel.key, aiText: () => aiTrackText(aiTrack.current, "Workspace"),
+              nodes: () => (bodyRef.current ? (Array.from(bodyRef.current.children) as HTMLElement[]) : []) }} />
+        )}
         <button type="button" className={ICON_BTN} disabled={readOnly} aria-label={`Remove ${meta.title} from the board`} onClick={props.onClose} data-testid={`ws-panel-close-${panel.id}`}><X className="h-4 w-4" aria-hidden="true" /></button>
       </header>
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto" data-testid={`ws-panel-body-${panel.id}`}>

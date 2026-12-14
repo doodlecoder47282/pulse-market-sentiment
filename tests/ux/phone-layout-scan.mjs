@@ -6586,8 +6586,10 @@ function w9CardStrings([kind, tab, id]) {
     const root = document.querySelector(`[data-testid="widgets-${tab}"]`);
     const mark = root && Array.from(root.querySelectorAll("[data-widget]")).find((el) => el.getAttribute("data-widget") === id && el.closest(`[data-testid="widgets-${tab}"]`) === root);
     if (mark) {
-      if (mark.hasAttribute("hidden") || mark.nextElementSibling) for (let n = mark.nextElementSibling; n && !n.hasAttribute("data-widget"); n = n.nextElementSibling) nodes.push(n);
-      if (!nodes.length) nodes = Array.from(mark.children).filter((k) => !k.matches('[data-testid^="widget-controls-"]'));
+      // A bare stack's hidden marker: the card is what follows it, up to a sibling that is or holds another marker.
+      if (mark.hasAttribute("hidden")) { for (let n = mark.nextElementSibling; n && !n.hasAttribute("data-widget") && !n.querySelector("[data-widget]"); n = n.nextElementSibling) nodes.push(n); }
+      else nodes = Array.from(mark.children).filter((k) => !k.matches('[data-testid^="widget-controls-"]'));
+      nodes = nodes.filter((n) => n.getClientRects().length > 0);
     }
   } else if (kind === "inner") nodes = Array.from(document.querySelectorAll(`[data-card="${id}"]`)).slice(0, 1);
   else if (kind === "ws") { const b = document.querySelector(`[data-testid="ws-panel-body-${id}"]`); nodes = b ? Array.from(b.children) : []; }
@@ -6668,7 +6670,7 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   const nodeText = (h?.nodeText || "").replace(/\s+/g, " ").toLowerCase();
   // Strings read on the page just before the press; a clock that ticks between may miss one of three.
   const missing = want.filter((s) => !nodeText.includes(s.replace(/\s+/g, " ").toLowerCase()));
-  if (h && want.length && want.length - missing.length < Math.min(2, want.length)) why.push(`the captured card does not hold ${JSON.stringify(missing)}`);
+  if (h && want.length && want.length - missing.length < Math.min(2, want.length)) why.push(`the captured card does not hold ${JSON.stringify(missing)} (captured ${JSON.stringify(h.nodes ?? [])})`);
   if (h && W9_PRIVATE.test(`${all} ${h.nodeText || ""}`)) why.push(`private text: ${(`${all} ${h.nodeText || ""}`).match(W9_PRIVATE)[0]}`);
   const nodeBanned = W6_BANNED.test(h?.nodeText || "") ? (h.nodeText.match(W6_BANNED) || [])[0] : null;
   if (said && !(W9_SAID.includes(said.text) && said.shown)) why.push(`said "${said.text}"`);
@@ -6726,7 +6728,7 @@ if (PARTS.has("W9")) for (const width of [390, 1024]) {
       let p, rows = [], offered = 0, small = [];
       if (run.tab === "workspace") {
         const o = await wsOpen(vp); ctx = o.ctx; p = o.p;
-        await wsPick(p, "confluence");
+        await wsPick(p, "preset-confluence");
         await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
         await p.waitForTimeout(2500);
         const panels = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-panel"]')).map((el) => ({ id: el.getAttribute("data-panel-id"), key: el.getAttribute("data-panel-key") })));
@@ -6744,6 +6746,19 @@ if (PARTS.has("W9")) for (const width of [390, 1024]) {
           rows.push(row);
           await p.waitForTimeout(300);
         }
+        // The board's Image list (beside its Copy for AI) offers every panel: Flow Tide from it.
+        const tide = panels.find((x) => x.key === "flow-tide");
+        if (tide) {
+          await p.evaluate(() => window.scrollTo(0, 0));
+          await w9NoClipboard(p);
+          const row = await w9Press(p, { tab: "workspace", width, kind: "ws", id: tide.id, keepId: "flow-tide-list", title: "Flow Tide (board list)", click: async () => {
+            await p.locator('[data-testid="widgets-image-workspace"]').first().click({ timeout: 8000 });
+            await p.locator(`[data-testid="widgets-image-item-${tide.id}"]`).click({ timeout: 8000 });
+            return '[data-testid="widgets-image-said-workspace"]';
+          } });
+          row.id = "flow-tide (board list)";
+          rows.push(row);
+        } else small.push("no Flow Tide on the board");
       } else {
         const tab = run.tab === "models-week" ? "models" : run.tab;
         const o = await w2Open(vp, tab); ctx = o.ctx; p = o.p;
@@ -6760,10 +6775,10 @@ if (PARTS.has("W9")) for (const width of [390, 1024]) {
           await p.waitForFunction(() => document.querySelector('[data-testid="panel-signals-tide-flow-tide"]')?.getAttribute("data-state") !== "loading", null, { timeout: 30000 }).catch(() => {});
           await p.waitForTimeout(1500);
           const bb = await btn.boundingBox().catch(() => null);
-          const row = await w9Press(p, { tab: "signals", width, kind: "details", id, title: "Flow Tide", click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="${id}-said"]`; } });
-          // The button sits in the Details row's own height: 44 px under 1024 px, 32 from 1024.
+          // The button sits inside the Details row's own height, at its bottom: 44 px under 1024 px.
           const rowBox = await p.locator('[data-testid="card-details-toggle-signals-tide-flow-tide"]').first().boundingBox().catch(() => null);
-          if (!bb || !rowBox || Math.abs(bb.height - rowBox.height) > 1 || (width < 1024 && (bb.height < 44 || bb.width < 44))) row.why.push(`the Details row button is ${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : "missing"} in a ${rowBox ? Math.round(rowBox.height) : "?"} px row`), row.ok = false;
+          const row = await w9Press(p, { tab: "signals", width, kind: "details", id, title: "Flow Tide", click: async () => { await btn.click({ timeout: 8000 }); return `[data-testid="${id}-said"]`; } });
+          if (!bb || !rowBox || bb.height > rowBox.height + 1 || Math.abs(bb.y + bb.height - (rowBox.y + rowBox.height)) > 1 || (width < 1024 && (bb.height < 44 || bb.width < 44))) row.why.push(`the Details row button is ${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : "missing"} in a ${rowBox ? Math.round(rowBox.height) : "?"} px row`), row.ok = false;
           rows.push(row);
         }
         const s = await w9Stack(p, tab, width, run.tab, run.tab === "models-week" ? (it) => /^models-(view|week-)/.test(it.id) && !it.inner : null);
