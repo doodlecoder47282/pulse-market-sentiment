@@ -27,6 +27,7 @@ import { largestKeys, repeatCounts, repeatTag } from "@shared/flowRead";
 import { etDate } from "@shared/exchangeCalendar";
 import { ContractChip, QuietTag, SideTag, SizeBar, useWatched } from "@/components/flow/FlowBits";
 import { StructuresList } from "@/components/flow/StructuresList";
+import { BigOrdersBody, useBigOrders } from "@/components/flow/BigOrders";
 
 /** The Active Flow reply for a ticker; the chart's overlays read the same one (same key, one fetch). */
 export function useActiveFlow(symbol: string, opts: { enabled?: boolean } = {}) {
@@ -174,6 +175,8 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
   const r = activeFlowView(symbol, q.data, q.error, q.isLoading);
   // The row menus' "show only this contract", one per table.
   const isoAlerts = useIsolate(symbol), isoWhales = useIsolate(symbol);
+  // Big orders on every expiry for the chart ticker (shared/bigOrders.ts): the server's scan, not the whale rule.
+  const big = useBigOrders(symbol);
   if (!r) {
     return (
       <Card className="p-3" data-card="chart-flow-alerts" data-testid="active-flow" data-state="loading">
@@ -283,6 +286,20 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
             <DataTable testId="flow-whales-more" heads={WHALE_HEADS}><WhaleRows rows={whales.slice(FACE_ROWS)} symbol={r.symbol} iso={isoWhales} nowMs={nowMs} /></DataTable>
           )}
         </CardDetails>
+      </Card>
+
+      {/* Big orders on every expiry (UOA), ranked by premium, with spreads across expiries */}
+      <Card className="min-w-0 space-y-2 p-3" data-card="chart-flow-big-orders" data-testid="flow-big-orders-card" data-state={big.data?.state ?? "loading"}>
+        <Title testId="flow-big-orders-title">Big orders</Title>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip testId="flow-big-orders-every-expiry">every expiry</Chip>
+          {big.data?.sample && <Chip testId="flow-big-orders-sample">sample</Chip>}
+        </div>
+        {big.data ? (
+          <BigOrdersBody data={big.data} cardId="chart-flow-big-orders" face={5} title={`Active flow · big orders · ${symbol}`} showSymbol={false} />
+        ) : (
+          <p className="text-[13px] text-muted-foreground" data-testid="flow-big-orders-state">{big.isLoading ? "Reading the big orders." : "Big orders not read."}</p>
+        )}
       </Card>
 
       <div className="grid gap-3 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -49,8 +49,11 @@ html:not(.dark) { --bc-ask: 15 118 110; --bc-bid: 109 40 217; --bc-between: 100 
 .bc-tier { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; border-radius: 999px; padding: 0 6px; font-size: 11px; font-weight: 650; border: 1px solid hsl(var(--foreground) / 0.22); color: hsl(var(--foreground) / 0.85); }
 .bc-tier--A { border-color: hsl(var(--foreground) / 0.5); }
 
+/* Big orders: rows on a hairline. */
+.bc-big + .bc-big { border-top: 1px solid hsl(var(--foreground) / 0.07); padding-top: 10px; }
+
 /* Text at least 13 px from 1024 px up (docs/HMDI_FRAMEWORK.md section 3), as the panels' own small labels. */
 @media (min-width: 1024px) {
-  .bc-chip, .bc-side, .bc-qtag, .bc-tier { font-size: 13px; }
+  .bc-chip, .bc-side, .bc-qtag, .bc-tier, .bc-bucket { font-size: 13px; }
   .bc-qtag { line-height: 18px; }
 }

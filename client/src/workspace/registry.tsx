@@ -124,6 +124,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   watchlist: panel(() => import("@/components/chart/ChartDeskPanels"), (p) => ({ ...p }), "ChartWatchlistPanel"),
   // Structures: the board ticker's inferred two-leg structures (the Active Flow reader, /api/flow/structures).
   "flow-structures": panel(() => import("@/components/panels/StructuresPanel"), (p) => ({ ...p })),
+  // Big orders: every expiry, every scanned ticker, a ticker search (/api/flow/big-orders).
+  "flow-big-orders": panel(() => import("@/components/panels/BigOrdersPanel"), (p) => ({ ...p })),
 };
 
 export const REGISTRY: Readonly<Record<string, PanelEntry>> = Object.fromEntries(
