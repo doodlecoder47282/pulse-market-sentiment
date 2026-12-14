@@ -5858,6 +5858,11 @@ if (PARTS.has("W10")) for (const width of [390, 1024, 1920]) {
         const aiMissing = aiTitles.filter((t) => !copied.includes(`## ${t}`));
         const aiPart = copied.split(/\n(?=## )/).filter((x) => aiTitles.some((t) => x.startsWith(`## ${t}`))).join("\n");
         const aiBanned = W6_BANNED.test(aiPart) ? aiPart.match(W6_BANNED)[0] : null;
+        // The chart on its own, scrolled into view first (a full-page picture can leave a section far down the page undrawn).
+        const block = p.locator('[data-testid="batcave-chart-block"]').first();
+        await block.scrollIntoViewIfNeeded().catch(() => {});
+        await p.waitForTimeout(600);
+        await shoot(p, block, `${OUT}/41-models-${key}-chart-${width}.png`).catch(() => {});
         await p.evaluate(() => window.scrollTo(0, 0));
         await p.screenshot({ path: `${OUT}/41-models-${key}-${width}.png`, fullPage: true }).catch(() => {});
         writeFileSync(`${OUT}/41-models-${key}-ai-${width}.txt`, aiPart);
