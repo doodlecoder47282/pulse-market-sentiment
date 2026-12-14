@@ -51,8 +51,8 @@ function TopContracts({ symbol, id, visible }: { symbol: string; id: string; vis
       <div className="text-[12px] text-muted-foreground">Top 3 contracts</div>
       <ul className="space-y-1" data-word-budget="data">
         {top.map((c) => (
-          <li key={c.occ} className="flex items-center justify-between gap-2 text-[12px] tabular-nums" data-testid={`${id}-top-row`}>
-            <ContractChip symbol={symbol.replace(/^\$/, "")} type={c.side} strike={c.strike} expiry={c.expiry} watched={watched} shortOnPhone />
+          <li key={c.occ} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px] tabular-nums" data-testid={`${id}-top-row`}>
+            <ContractChip symbol={symbol.replace(/^\$/, "")} type={c.side} strike={c.strike} expiry={c.expiry} watched={watched} />
             <span className="flex items-center gap-3 font-mono">
               <span className="text-foreground">{usdShort(c.premium)}</span>
               <span className="bc-ask-ink">{c.askShare != null ? `${Math.round(c.askShare * 100)}% ask` : "ask n/a"}</span>

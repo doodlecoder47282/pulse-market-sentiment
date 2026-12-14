@@ -43,9 +43,9 @@ function ContractPicker({ id, symbol, contracts, chosen, extra, onPick }: { id: 
         const on = x.occ === chosen?.occ;
         return (
           <button key={x.occ} type="button" role="option" id={`${id}-opt-${x.occ}`} aria-selected={on} data-value={x.occ} tabIndex={-1} onClick={() => onPick(x.occ)}
-            className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md px-2 text-left text-[12px] tabular-nums lg:min-h-[34px] ${on ? "bg-foreground/[0.08]" : "hover:bg-foreground/[0.04]"}`}>
+            className={`flex min-h-[44px] w-full flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-md px-2 py-1 text-left text-[12px] tabular-nums lg:min-h-[34px] ${on ? "bg-foreground/[0.08]" : "hover:bg-foreground/[0.04]"}`}>
             <span className="flex min-w-0 items-center gap-1.5">
-              <ContractChip symbol={symbol} type={x.side} strike={x.strike} expiry={x.expiry} watched={watched} shortOnPhone />
+              <ContractChip symbol={symbol} type={x.side} strike={x.strike} expiry={x.expiry} watched={watched} />
               {x === extra && <span className="text-[11px] text-muted-foreground">from a flow row</span>}
             </span>
             <span className="flex shrink-0 items-center gap-3 font-mono text-muted-foreground">
