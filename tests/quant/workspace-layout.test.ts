@@ -516,3 +516,30 @@ test("HMDI-2: a saved Mag 7 premium board holding the retired slot takes the sev
   assert.match(readFileSync("server/workspaceBoards.ts", "utf8"), /panels = upgradeSavedPanels\(r\.preset,/);
   assert.match(readFileSync("client/src/workspace/Workspace.tsx", "utf8"), /if \(!p \|\| !it \|\| !REGISTRY\[p\.key\]\) return null;/);
 });
+
+test("the Workspace grid box: measuring the same box again asks for nothing, so a render cannot ask for another (React error 185)", async () => {
+  const { nextGridBox } = await import("../../shared/workspaceLayout");
+  const start = { w: 0, top: 0 };
+  const a = nextGridBox(start, 1839.6, 412.4);
+  assert.deepEqual(a, { w: 1840, top: 412 });
+  assert.equal(nextGridBox(a, 1839.6, 412.4), a, "the same object, not an equal one");
+  assert.equal(nextGridBox(a, 1840.9, 413.4), a, "within 1 px either way");
+  assert.notEqual(nextGridBox(a, 1825, 412), a, "a scrollbar's width is a change");
+  assert.notEqual(nextGridBox(a, 1840, 440), a, "the header wrapped: the top moved");
+  assert.equal(nextGridBox(a, Number.NaN, 412), a);
+  // The fault as it ran on main: the layout effect measures after every render. After a resize the observer's update
+  // (lower priority) sat first in the queue, so React replayed the effect's updater from the stale state on each
+  // synchronous render. The old updater built a fresh object every time, each render "changed" state, the effect ran
+  // again, and after 50 rounds React stopped the tab. Sixty replays of the old updater: sixty different objects.
+  const old = (m: { w: number; top: number }) => (Math.abs(m.top - 430) > 1 || Math.abs(m.w - 2545) > 1 ? { w: 2545, top: 430 } : m);
+  assert.equal(new Set(Array.from({ length: 60 }, () => old(start))).size, 60);
+  // Gated on the last box asked for: sixty measurements of one box ask once.
+  let asked = start, sets = 0;
+  for (let render = 0; render < 60; render++) { const next = nextGridBox(asked, 2545, 430); if (next !== asked) { asked = next; sets++; } }
+  assert.equal(sets, 1);
+  const { readFileSync } = await import("node:fs");
+  const ws = readFileSync("client/src/workspace/Workspace.tsx", "utf8");
+  assert.match(ws, /const next = nextGridBox\(askedBox\.current, r\.width, r\.top \+ window\.scrollY\);\s*if \(next === askedBox\.current\) return;\s*askedBox\.current = next;\s*setGridBox\(next\);/);
+  assert.match(ws, /useLayoutEffect\(measureGrid\);/);
+  assert.doesNotMatch(ws, /setGridBox\(\s*\(/, "no updater: a replayed update must give the same object");
+});
