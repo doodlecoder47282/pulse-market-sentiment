@@ -21,6 +21,8 @@ export interface CardImageSource {
   nodes: (self: HTMLElement | null) => HTMLElement[];
   /** The card's Copy for AI text, drawn if the capture does not work. */
   aiText?: () => string;
+  /** Brings the card on screen first, when it is drawn only there (a Workspace panel pauses off screen). */
+  prepare?: () => Promise<void>;
 }
 
 /** One picture at a time, what was said after it, and the press-and-hold picture in the iPhone app. */
@@ -41,13 +43,15 @@ export function useCardImage() {
   useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(t); }, [said]);
   const run = (src: CardImageSource, self: HTMLElement | null): void => {
     if (busyRef.current) return;
-    let nodes: HTMLElement[] = [];
-    try { nodes = src.nodes(self).filter((n) => n && n.isConnected); } catch { nodes = []; }
-    if (!nodes.length) { setSaid("failed"); return; }
     busyRef.current = true; setBusy(true); setSaid(null);
-    const target = { nodes, title: src.title, ticker: src.ticker ?? null, key: src.key ?? null, aiText: src.aiText ?? null, sample: demo };
     // Started here, in the click: the capture module is fetched while the clipboard write is already asked for.
-    const made = import("@/lib/cardImage").then((m) => m.madeForHandOver(target));
+    const made = (src.prepare ? src.prepare().catch(() => {}) : Promise.resolve()).then(() => {
+      let nodes: HTMLElement[] = [];
+      try { nodes = src.nodes(self).filter((n) => n && n.isConnected); } catch { nodes = []; }
+      if (!nodes.length) throw new Error("the card is not drawn");
+      const target = { nodes, title: src.title, ticker: src.ticker ?? null, key: src.key ?? null, aiText: src.aiText ?? null, sample: demo };
+      return import("@/lib/cardImage").then((m) => m.madeForHandOver(target));
+    });
     void handOverImage(made, setShown, (o) => { const h = window.__bcCardImage; if (h?.last) h.last.outcome = o; })
       .catch((): ShareOutcome => "failed")
       .then((o) => { setSaid(o); busyRef.current = false; setBusy(false); });

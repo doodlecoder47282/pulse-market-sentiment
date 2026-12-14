@@ -28,6 +28,17 @@ import { CardImageButton, CardImageMenu, type CardImageEntry } from "@/component
 const PANEL_TRACKS = new Map<string, AiCardTrackMap>();
 function panelTrack(id: string): AiCardTrackMap { let t = PANEL_TRACKS.get(id); if (!t) { t = new Map(); PANEL_TRACKS.set(id, t); } return t; }
 const panelNodes = (id: string): HTMLElement[] => { const b = document.querySelector(`[data-testid="ws-panel-body-${CSS.escape(id)}"]`); return b ? (Array.from(b.children) as HTMLElement[]) : []; };
+/** A panel off screen is paused (it draws "Paused off screen"): brought on screen and given a moment to draw first. */
+async function panelOnScreen(id: string): Promise<void> {
+  const el = document.querySelector<HTMLElement>(`[data-panel-id="${CSS.escape(id)}"]`);
+  if (!el) return;
+  const drawn = () => el.getAttribute("data-on-screen") === "1" && !el.querySelector('[data-testid="ws-panel-paused"]');
+  if (drawn()) return;
+  el.scrollIntoView({ block: "center" });
+  for (let i = 0; i < 40 && !drawn(); i++) await new Promise((r) => setTimeout(r, 100));
+  // Its first read: the panel's own requests answer within a moment on a warm page.
+  await new Promise((r) => setTimeout(r, 1200));
+}
 import {
   CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
   rectPx, resizeItem, snapCells, totalRows, type Item, type ScreenClass,
@@ -429,7 +440,7 @@ function BoardHeader(props: {
             if (!meta || !panelNodes(pn.id).length) return [];
             const ticker = meta.ticker === "board" ? panelTicker(props.board, pn) : null;
             return [{ id: pn.id, title: `${meta.title}${ticker ? ` (${ticker})` : ""}`, inner: false,
-              source: { title: meta.title, ticker, key: pn.key, nodes: () => panelNodes(pn.id), aiText: () => aiTrackText(PANEL_TRACKS.get(pn.id), "Workspace") } }];
+              source: { title: meta.title, ticker, key: pn.key, nodes: () => panelNodes(pn.id), aiText: () => aiTrackText(PANEL_TRACKS.get(pn.id), "Workspace"), prepare: () => panelOnScreen(pn.id) } }];
           })} />
           <AiContextButton testId="ai-context-copy-workspace" className="min-h-[44px] lg:min-h-[34px]" />
         </span>

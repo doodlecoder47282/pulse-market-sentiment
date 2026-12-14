@@ -113,16 +113,16 @@ export default function WidgetStack({ tab, defaults, lead, head, pairs, frames, 
   // The save state while customizing, and after it while a change is not saved (the demo: only once a change is made).
   const showState = editing || (state !== "saved" && (state !== "demo" || changed));
 
-  // A card's own element(s) as drawn: in a bare stack what follows its marker up to the next card's marker; otherwise
-  // what its wrapper holds besides the Customize row. Read at the click, so it follows moves, frames and slots.
+  // A card's own element as drawn: in a bare stack the element right after its marker (a panel draws one root; what
+  // follows it can be another card's section, closed and holding no marker); otherwise what its wrapper holds besides
+  // the Customize row. Read at the click, so it follows moves, frames and slots.
   const cardNodes = (id: string): HTMLElement[] => {
     const root = rootRef.current;
     if (!root) return [];
     const mark = Array.from(root.querySelectorAll<HTMLElement>("[data-widget]")).find((el) => el.getAttribute("data-widget") === id && el.closest(`[data-testid="widgets-${tab}"]`) === root);
     if (!mark || mark.getAttribute("data-collapsed") === "1") return [];
     const out: HTMLElement[] = [];
-    // A sibling that is, or holds, another card's marker (a pair or a frame) ends this card.
-    if (bare) for (let n = mark.nextElementSibling as HTMLElement | null; n && !n.hasAttribute("data-widget") && !n.querySelector("[data-widget]"); n = n.nextElementSibling as HTMLElement | null) out.push(n);
+    if (bare) { const n = mark.nextElementSibling as HTMLElement | null; if (n && !n.hasAttribute("data-widget") && !n.querySelector("[data-widget]")) out.push(n); }
     else for (const k of Array.from(mark.children) as HTMLElement[]) if (!k.matches('[data-testid^="widget-controls-"]')) out.push(k);
     return out.filter((n) => n.getClientRects().length > 0);
   };

@@ -6586,8 +6586,8 @@ function w9CardStrings([kind, tab, id]) {
     const root = document.querySelector(`[data-testid="widgets-${tab}"]`);
     const mark = root && Array.from(root.querySelectorAll("[data-widget]")).find((el) => el.getAttribute("data-widget") === id && el.closest(`[data-testid="widgets-${tab}"]`) === root);
     if (mark) {
-      // A bare stack's hidden marker: the card is what follows it, up to a sibling that is or holds another marker.
-      if (mark.hasAttribute("hidden")) { for (let n = mark.nextElementSibling; n && !n.hasAttribute("data-widget") && !n.querySelector("[data-widget]"); n = n.nextElementSibling) nodes.push(n); }
+      // A bare stack's hidden marker: the card is the element right after it.
+      if (mark.hasAttribute("hidden")) { const n = mark.nextElementSibling; if (n && !n.hasAttribute("data-widget") && !n.querySelector("[data-widget]")) nodes.push(n); }
       else nodes = Array.from(mark.children).filter((k) => !k.matches('[data-testid^="widget-controls-"]'));
       nodes = nodes.filter((n) => n.getClientRects().length > 0);
     }
@@ -6600,9 +6600,10 @@ function w9CardStrings([kind, tab, id]) {
     const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
     for (let t = tw.nextNode(); t; t = tw.nextNode()) {
       const el = t.parentElement, s = (t.textContent || "").replace(/\s+/g, " ").trim();
-      if (!el || s.length < 4 || s.length > 40 || seen.has(s) || el.closest("svg, [aria-hidden='true'], [data-bc-image-skip], [hidden]")) continue;
+      if (!el || s.length < 4 || s.length > 40 || seen.has(s) || el.closest("svg, [aria-hidden='true'], [data-bc-image-skip], [hidden], details:not([open]) > :not(summary)")) continue;
       const r = el.getBoundingClientRect();
-      if (!(r.width > 0 && r.height > 0) || getComputedStyle(el).visibility === "hidden") continue;
+      // Drawn: a closed <details> keeps its content laid out but not drawn (content-visibility), so ask the browser.
+      if (!(r.width > 0 && r.height > 0) || getComputedStyle(el).visibility === "hidden" || (typeof el.checkVisibility === "function" && !el.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }))) continue;
       seen.add(s); out.push(s);
     }
   }
