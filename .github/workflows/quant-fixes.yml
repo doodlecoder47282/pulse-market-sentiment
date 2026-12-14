@@ -1611,6 +1611,18 @@ jobs:
           for w in 390 1024 1920; do for l in "customize heatseeker at ${w}px:" "customize heatseeker keeps card state at ${w}px:" "customize heatseeker copy for AI at ${w}px:" "customize heatseeker collapsed map reads at ${w}px:" "customize heatseeker add to a board at ${w}px:"; do
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done ;; esac
+          case ",$SCAN_PARTS," in *,W4,*)
+          # Every tab on every screen (Part W4, HMDI-5): each tab and the Models Week view at ten widths from 390 to 2560 px
+          # (sideways scroll, clipping, starved text, tap sizes, the width used, line length, the tab strip), then the
+          # iPhone and iPad safe areas; one line per tab and width, one per device, and the total.
+          for w in 390 768 834 1024 1180 1280 1366 1440 1920 2560; do for t in signals workspace outlook chart models models-week heatseeker tradedesk regime cosmos news takefive edgelab crypto; do
+            grep -q "wide fit $t at ${w}px:" "$SCAN_LOG" || { echo "FAIL wide fit $t at ${w}px did not run"; fail=1; }
+          done; done
+          for d in "iPhone portrait" "iPhone landscape" "iPad portrait" "iPad landscape"; do
+            grep -q "wide fit safe area $d (" "$SCAN_LOG" || { echo "FAIL wide fit safe area $d did not run"; fail=1; }
+          done
+          grep -q 'wide fit, all tabs and widths:' "$SCAN_LOG" || { echo "FAIL wide fit: the total did not print"; fail=1; }
+          ;; esac
           case ",$SCAN_PARTS," in *,X,*)
           # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
           # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The

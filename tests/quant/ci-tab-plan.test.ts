@@ -177,7 +177,7 @@ test("the full-sweep shards run every check: every demo part, every scan part, t
   // Scan parts: the scan's own list, so a new part fails here until a shard runs it.
   const scanKnown = JSON.parse(src("tests/ux/phone-layout-scan.mjs").match(/const KNOWN_PARTS = (\[[^\]]+\]);/)![1]);
   assert.deepEqual([...list("scan_parts")].sort(), [...scanKnown].sort());
-  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
+  for (const p of ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "H", "I", "X"]) assert.ok(list("scan_parts").has(p), p);
   // UX viewports: the audit's own list.
   const uxKnown = [...src("tests/ux/ux-audit.mjs").matchAll(/\{ name: "([\w-]+)", width:/g)].map((m) => m[1]);
   assert.equal(uxKnown.length, 7);
@@ -292,12 +292,19 @@ test("the phone scan refuses a part it does not know", () => {
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize" && x.scan_parts === "W2"));
   // Part W3 (Customize on the Chart tab, HMDI-3 part 2) has its own shard too.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-chart" && x.scan_parts === "W3"));
-  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "H", "I", "X"];'), "W3, W5, W6, W7 and X are known parts");
-  // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3; W4 stays free
-  // for the wide widths (HMDI-5).
+  assert.ok(scan.includes('const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "H", "I", "X"];'), "W3, W4, W5, W6, W7 and X are known parts");
+  // W5 (Customize on the Models tab, HMDI-3 part 3) has its own shard with the base build served, like W3.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-customize-models" && x.scan_parts === "W5" && x.base_demo === "1"));
-  assert.ok(!scan.includes('"W4"'), "W4 is kept for the wide widths");
   const wf = src(".github/workflows/quant-fixes.yml");
+  // W4 (every tab on every screen, HMDI-5): its own shard, measured on the head alone; the workflow checks one line for
+  // every tab and width, each safe-area device and the total.
+  assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-wide" && x.scan_parts === "W4" && !x.base_demo));
+  assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W4,*)"), "the workflow checks the W4 lines");
+  assert.ok(wf.includes("for w in 390 768 834 1024 1180 1280 1366 1440 1920 2560; do for t in signals workspace outlook chart models models-week heatseeker tradedesk regime cosmos news takefive edgelab crypto; do"), "every tab at the ten widths");
+  assert.ok(wf.includes('grep -q "wide fit $t at ${w}px:"'), "one line per tab and width");
+  assert.ok(wf.includes("'wide fit, all tabs and widths:'"), "the W4 total");
+  assert.ok(scan.includes("wide fit ${view} at ${width}px:") && scan.includes("wide fit safe area ${device} (") && scan.includes("wide fit, all tabs and widths:"), "the scan prints the W4 lines");
+  assert.ok(scan.includes("const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];"), "the ten widths");
   // W6 (the Models week board and its share image) has its own shard; it measures nothing against the base build.
   assert.ok(plan.shardsFor([]).some((x: Record<string, string>) => x.shard === "phone-models-week" && x.scan_parts === "W6" && !x.base_demo));
   assert.ok(wf.includes("case \",$SCAN_PARTS,\" in *,W6,*)"), "the workflow checks the W6 lines");

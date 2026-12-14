@@ -180,8 +180,8 @@ const OUT = process.env.SCAN_OUT || "rep/demo";
 const SWEEP = `${OUT}/phone-sweep`;
 mkdirSync(SWEEP, { recursive: true });
 const tabs = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto", "workspace"];
-const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W5,W6,W7,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
-const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W5", "W6", "W7", "H", "I", "X"];
+const PARTS = new Set((process.env.SCAN_PARTS || "A,A2,A3,B,C,C2,C3,C4,C5,C6,D,E,F,G,W,W2,W3,W4,W5,W6,W7,H,I,X").split(",").map((x) => x.trim()).filter(Boolean));
+const KNOWN_PARTS = ["A", "A2", "A3", "B", "C", "C2", "C3", "C4", "C5", "C6", "D", "E", "F", "G", "W", "W2", "W3", "W4", "W5", "W6", "W7", "H", "I", "X"];
 for (const x of PARTS) if (!KNOWN_PARTS.includes(x)) { console.log(`FAIL phone scan: unknown part "${x}" in SCAN_PARTS (known: ${KNOWN_PARTS.join(", ")})`); process.exit(1); }
 const sweepTabs = process.env.SCAN_TABS ? process.env.SCAN_TABS.split(",").map((x) => x.trim()).filter(Boolean) : tabs;
 for (const t of sweepTabs) if (!tabs.includes(t)) { console.log(`FAIL phone sweep: unknown tab "${t}" in SCAN_TABS`); process.exit(1); }
@@ -6433,6 +6433,401 @@ if (PARTS.has("X")) {
     console.log(`  now (head): ${sp(now, t)}`);
   }
   writeFileSync(`${OUT}/38-glass-as-before.json`, JSON.stringify({ rows: xOut.rows.map((r) => ({ ...r, states: r.states.map((s) => ({ ...s })) })), speed: xOut.speed }, null, 1));
+}
+
+// ── Part W4: every tab on every screen (HMDI-5, docs/HMDI_FRAMEWORK.md sections 10 and 11) ───────────────────────
+// Owner: every tab fits any screen, iPhone, iPad, laptop and desktop. Each tab (the Models tab also on its Week view)
+// as served, at ten widths: iPhone 390; iPad portrait 768 and 834; 1024; iPad landscape 1180 and 1366; a 13-inch laptop
+// 1280 and 1440; desktop 1920 and 2560 px. Per tab and width, measured in the page (w4Measure):
+//   - sideways scroll: the document, and any inner box that scrolls sideways and is not a table's own box, a chart's
+//     strike grid or a strip of tabs or chips (W4_SCROLL_OK);
+//   - clipped: text or a chart, table or control cut by a box that does not scroll, with no ellipsis; and anything drawn
+//     outside its card's edge;
+//   - starved text (shared/phoneLayout.ts isStarvedText: under 80 px wide with more than 3 words, wrapped or cut) and
+//     text drawn over other text;
+//   - tap targets under 44 px (gated below 1024 px; printed for the two touch landscape widths);
+//   - controls with text under 13 px from 1024 px (printed, not gated);
+//   - the share of the window's width the content uses, and the empty margin left and right;
+//   - the longest line of running text in characters (W4_LINE_MAX);
+//   - the tab strip: every label whole, one row, and when it cannot fit it scrolls with an edge fade.
+// Gate: none of the first four on any tab at any width; at least W4_USED_MIN of the width used on the Customize tabs and
+// the Workspace (up to 1920 px; W4_USED_WIDE at 2560 px, where the stack stops at about 2400 px); no line of running text
+// over W4_LINE_MAX characters; the tab strip whole. Then the iPhone and iPad safe areas (the Capacitor shell): the
+// notch and home-bar insets set in the browser (Emulation.setSafeAreaInsetsOverride), portrait and landscape, with
+// everything drawn inside them. Pictures at 768, 834, 1366 and 2560 px: SCAN_OUT/39-wide-<tab>-<width>.png; the numbers
+// in SCAN_OUT/39-wide.json; the table at the end of the log.
+const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];
+const W4_TABS = ["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
+const W4_STACKS = new Set(["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime"]);
+const W4_SHOTS = new Set([768, 834, 1366, 2560]);
+const W4_USED_MIN = 0.85, W4_USED_WIDE = 0.85, W4_LINE_MAX = 112, W4_POOL = Number(process.env.W4_POOL) || 4;
+// Boxes that scroll sideways on purpose: a table's own box, a strip of tabs or chips, a chart's own strike grid.
+const W4_SCROLL_OK = 'table, [role="table"], [role="grid"], [role="tablist"], [data-scroll-x]';
+const w4Rows = [];
+
+// Runs in the page. Everything in <main> but the desktop tab strip, as drawn.
+function w4Measure({ scrollOk }) {
+  const vw = innerWidth, main = document.querySelector("main");
+  if (!main) return { error: "no <main>" };
+  const strip = document.querySelector(".tabs-scroll-container");
+  const CARD = "[data-card], .bc-glass-card, .bg-card, .bc-surface";
+  const styles = new WeakMap();
+  const cs = (el) => { let c = styles.get(el); if (!c) { c = getComputedStyle(el); styles.set(el, c); } return c; };
+  const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+  const name = (el) => { const near = el.closest("[data-testid], [data-card], [data-widget]"); return `${near ? near.getAttribute("data-testid") || near.getAttribute("data-card") || near.getAttribute("data-widget") : "?"} <${el.tagName.toLowerCase()}>`; };
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  // The boxes that cut an element's drawing, nearest first: itself and each ancestor with overflow set.
+  const chains = new WeakMap();
+  const chain = (el) => {
+    if (!el || el === document.body || el === document.documentElement) return [];
+    let c = chains.get(el);
+    if (c) return c;
+    const st = cs(el), ox = st.overflowX, oy = st.overflowY, up = chain(el.parentElement);
+    c = ox === "visible" && oy === "visible" ? up : [{ el, r: el.getBoundingClientRect(), x: ox !== "visible", y: oy !== "visible", scrolls: ox === "auto" || ox === "scroll", ellipsis: st.textOverflow === "ellipsis" }, ...up];
+    chains.set(el, c);
+    return c;
+  };
+  // Pinned (fixed or sticky) or hidden from readers (decoration): not judged.
+  const skips = new WeakMap();
+  const skip = (el) => {
+    if (!el || el === document.body) return false;
+    let v = skips.get(el);
+    if (v != null) return v;
+    const pos = cs(el).position;
+    v = pos === "fixed" || pos === "sticky" || el.getAttribute("aria-hidden") === "true" || el.classList.contains("sr-only") || skip(el.parentElement);
+    skips.set(el, v);
+    return v;
+  };
+  // One drawn box cut by the chain. `hit` is the box that cut part of it off without scrolling.
+  const cut = (b, ch) => {
+    let hit = null;
+    for (const c of ch) {
+      if (c.y && (b.bottom <= c.r.top + 1 || b.top >= c.r.bottom - 1)) return { box: null, hit: null };
+      if (c.x) {
+        if (b.right <= c.r.left + 2 || b.left >= c.r.right - 2) return { box: null, hit: null };
+        if (!c.scrolls && !hit && (c.r.left - b.left > 2 || b.right - c.r.right > 2)) hit = c;
+        b = { ...b, left: Math.max(b.left, c.r.left), right: Math.min(b.right, c.r.right) };
+      }
+      if (c.y) b = { ...b, top: Math.max(b.top, c.r.top), bottom: Math.min(b.bottom, c.r.bottom) };
+    }
+    return { box: b, hit };
+  };
+  const MEDIA = new Set(["CANVAS", "IMG", "VIDEO", "TABLE", "INPUT", "SELECT", "TEXTAREA", "BUTTON"]);
+  const texts = [], clipped = [], ellipsis = [], outside = [], lines = [];
+  let left = Infinity, right = -Infinity, widest = 0, n = 0;
+  const seenClip = new Set();
+  for (const el of Array.from(main.querySelectorAll("*"))) {
+    if (el.ownerSVGElement || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "OPTION") continue;
+    if (strip && strip.contains(el)) continue;
+    const nodes = Array.from(el.childNodes).filter((x) => x.nodeType === 3 && x.textContent.trim());
+    const media = MEDIA.has(el.tagName) || el.tagName === "svg";
+    const card = el.matches(CARD);
+    if (!nodes.length && !media && !card) continue;
+    if (!vis(el) || skip(el)) continue;
+    const raw = [];
+    if (nodes.length) for (const x of nodes) { const range = document.createRange(); range.selectNodeContents(x); for (const r of Array.from(range.getClientRects())) if (r.width > 1 && r.height > 1) raw.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }); }
+    else { const r = el.getBoundingClientRect(); raw.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }); }
+    const ch = nodes.length ? chain(el) : chain(el.parentElement);
+    const boxes = [];
+    let hit = null;
+    for (const b of raw) { const c = cut(b, ch); if (c.box && c.box.right - c.box.left > 2 && c.box.bottom - c.box.top > 2) { boxes.push(c.box); if (c.hit && !hit) hit = c.hit; } }
+    if (!boxes.length) continue;
+    const bl = Math.min(...boxes.map((x) => x.left)), br = Math.max(...boxes.map((x) => x.right));
+    left = Math.min(left, bl); right = Math.max(right, br);
+    const what = `${name(el)}${nodes.length ? ` "${clean(nodes.map((x) => x.textContent).join(" ")).slice(0, 60)}"` : ""}`;
+    if (hit && !card && !seenClip.has(el)) {
+      seenClip.add(el);
+      // An ellipsis is a label cut on purpose, with a mark that says so: listed, not a finding.
+      (hit.ellipsis && nodes.length && (hit.el === el || hit.el.contains(el)) ? ellipsis : clipped).push(`${what} cut by ${name(hit.el)} (${Math.round(hit.r.width)}px wide)`);
+    }
+    const home = (card ? el.parentElement : el)?.closest(CARD);
+    if (home && !card) { const hr = home.getBoundingClientRect(); const over = Math.max(hr.left - bl, br - hr.right); if (over > 3) outside.push(`${what} ${Math.round(over)}px outside its card`); }
+    if (!nodes.length) continue;
+    const text = clean(nodes.map((x) => x.textContent).join(" "));
+    const near = el.closest("[data-testid]");
+    texts.push({ id: n++, text: text.slice(0, 140), width: el.getBoundingClientRect().width, tid: near ? near.getAttribute("data-testid") : null, tag: el.tagName.toLowerCase(), clipped: el.scrollWidth > el.clientWidth + 1,
+      lines: new Set(boxes.map((x) => Math.round(x.top))).size,
+      boxes: boxes.map((x) => { const trim = (x.bottom - x.top) * 0.18; return { left: x.left, top: x.top + trim + scrollY, right: x.right, bottom: x.bottom - trim + scrollY }; }) });
+    // Running text: the element's own words and those of its inline children, line by line. Characters on a line are
+    // its drawn width over the element's average character width. Tables, code and the strip are not running text.
+    const all = clean(el.innerText);
+    if (all.length > 60 && all.split(" ").length >= 10 && !el.closest("table, pre, code")) {
+      const parts = [];
+      let chars = 0, sum = 0;
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = w.nextNode(); t; t = w.nextNode()) {
+        if (!t.textContent.trim()) continue;
+        let inline = true;
+        for (let q = t.parentElement; q && q !== el; q = q.parentElement) { const d = cs(q).display; if (d !== "inline" && d !== "contents") { inline = false; break; } }
+        if (!inline) continue;
+        const range = document.createRange(); range.selectNodeContents(t);
+        const rs = Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 1);
+        if (!rs.length) continue;
+        chars += clean(t.textContent).length + 1;
+        for (const r of rs) { sum += r.width; parts.push(r); }
+      }
+      if (chars > 40 && sum > 0) {
+        parts.sort((a, c) => a.top - c.top);
+        const rowsOf = [];
+        for (const r of parts) { const mid = (r.top + r.bottom) / 2; const row = rowsOf.find((x) => mid > x.top && mid < x.bottom); if (row) { row.w += r.width; row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); } else rowsOf.push({ top: r.top, bottom: r.bottom, w: r.width }); }
+        const per = sum / chars;
+        const most = Math.round(Math.max(...rowsOf.map((x) => x.w)) / per);
+        if (most > widest) widest = most;
+        lines.push({ chars: most, rows: rowsOf.length, px: Math.round(Math.max(...rowsOf.map((x) => x.w))), font: parseFloat(cs(el).fontSize), what: `${name(el)} "${all.slice(0, 70)}"` });
+      }
+    }
+  }
+  // Boxes that scroll sideways.
+  const scrollers = [];
+  for (const el of Array.from(main.querySelectorAll("*"))) {
+    if (el.scrollWidth <= el.clientWidth + 1 || el.clientWidth < 8) continue;
+    if (strip && strip.contains(el)) continue;
+    const ox = cs(el).overflowX;
+    if ((ox !== "auto" && ox !== "scroll") || !vis(el) || skip(el)) continue;
+    const meant = el.matches(scrollOk) || !!el.querySelector(scrollOk);
+    scrollers.push({ meant, what: `${name(el)} class="${String(el.getAttribute("class") || "").slice(0, 60)}" holds ${el.scrollWidth}px in ${el.clientWidth}px` });
+  }
+  // Controls: tap size (the whole page: the header and the bars are tapped too) and text size.
+  const taps = [], smallText = [];
+  for (const el of Array.from(document.querySelectorAll('button, a[href], [role="button"], [role="tab"], input, select, textarea, summary'))) {
+    if (!vis(el) || el.closest('[aria-hidden="true"]') || el.classList.contains("sr-only")) continue;
+    if (el.matches('[role="switch"], [role="checkbox"], [role="radio"], input[type="checkbox"], input[type="radio"], input[type="range"], input[type="hidden"], [data-tap-exempt]')) continue;
+    const r = el.getBoundingClientRect();
+    const st = cs(el);
+    // A link in a line of text is read with the line (WCAG 2.5.8, inline).
+    const inlineLink = el.tagName === "A" && st.display === "inline";
+    if (!inlineLink && (r.width < 43.5 || r.height < 43.5)) taps.push(`${name(el)} "${clean(el.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder")).slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+    let least = Infinity;
+    for (const q of [el, ...Array.from(el.querySelectorAll("*"))]) { if (q.ownerSVGElement) continue; if (Array.from(q.childNodes).some((x) => x.nodeType === 3 && x.textContent.trim()) && vis(q)) least = Math.min(least, parseFloat(cs(q).fontSize)); }
+    if (el.matches("input, select, textarea")) least = Math.min(least, parseFloat(st.fontSize));
+    if (least < 12.95) smallText.push(`${name(el)} "${clean(el.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder")).slice(0, 30)}" ${least}px`);
+  }
+  const mr = main.getBoundingClientRect(), ms = cs(main);
+  return { vw, overflowX: document.documentElement.scrollWidth - vw, height: document.documentElement.scrollHeight, texts, clipped, ellipsis, outside, scrollers, taps, smallText,
+    left: Number.isFinite(left) ? Math.round(left) : null, right: Number.isFinite(right) ? Math.round(right) : null, widest, lines: lines.sort((a, c) => c.chars - a.chars).slice(0, 12),
+    main: { left: Math.round(mr.left), width: Math.round(mr.width), maxWidth: ms.maxWidth, padLeft: parseFloat(ms.paddingLeft) } };
+}
+// Runs in the page: the strip of tabs in use (the row above the content from 1024 px, the bar at the bottom below it).
+async function w4Strip() {
+  const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+  const desk = document.querySelector(".tabs-scroll-container"), bar = document.querySelector(".bc-tabbar-strip");
+  const box = desk && vis(desk) ? desk : bar && vis(bar) ? bar : null;
+  if (!box) return { kind: "none", problems: ["no tab strip drawn"] };
+  const kind = box === desk ? "row" : "bar";
+  const tabs = Array.from(box.querySelectorAll('[role="tab"]')).filter(vis);
+  const wait = () => new Promise((r) => setTimeout(r, 250));
+  const scrolls = box.scrollWidth > box.clientWidth + 1;
+  const rows = new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top))).size;
+  const br = box.getBoundingClientRect();
+  const problems = [];
+  const cutLabels = [];
+  for (const t of tabs) {
+    const r = t.getBoundingClientRect(), range = document.createRange();
+    range.selectNodeContents(t);
+    const tr = range.getBoundingClientRect();
+    if (t.scrollWidth > t.clientWidth + 1 || tr.left < r.left - 1 || tr.right > r.right + 1 || tr.top < r.top - 1 || tr.bottom > r.bottom + 1) cutLabels.push(t.textContent.trim());
+    else if (!scrolls && (r.left < br.left - 1 || r.right > br.right + 1)) cutLabels.push(t.textContent.trim());
+  }
+  if (cutLabels.length) problems.push(`labels cut: ${cutLabels.join(", ")}`);
+  if (rows > 1) problems.push(`wrapped onto ${rows} rows`);
+  if (br.left < -1 || br.right > innerWidth + 1) problems.push("strip wider than the window");
+  // When it scrolls, each end that has more shows a fade (a gradient over the edge, or the strip's own mask).
+  let fades = null;
+  if (scrolls) {
+    const fade = (side) => {
+      const m = getComputedStyle(box).maskImage || getComputedStyle(box).webkitMaskImage;
+      if (m && m !== "none" && box.getAttribute("data-more") && new RegExp(`${side}|both`).test(box.getAttribute("data-more"))) return true;
+      const el = (box.parentElement || document).querySelector(`.bc-tabbar-fade--${side}, [data-tabs-fade="${side}"]`);
+      if (!el) return false;
+      const st = getComputedStyle(el), r = el.getBoundingClientRect();
+      return st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity) > 0.5 && r.width >= 8 && r.height >= 8 && st.backgroundImage !== "none";
+    };
+    const was = box.scrollLeft;
+    box.scrollTo({ left: 0, behavior: "instant" }); await wait();
+    const atStart = fade("right");
+    box.scrollTo({ left: box.scrollWidth, behavior: "instant" }); await wait();
+    const atEnd = fade("left");
+    box.scrollTo({ left: was, behavior: "instant" });
+    fades = { atStart, atEnd };
+    if (!atStart || !atEnd) problems.push(`scrolls with no edge fade (${!atStart ? "right end at the start" : ""}${!atStart && !atEnd ? ", " : ""}${!atEnd ? "left end at the end" : ""})`);
+  }
+  return { kind, tabs: tabs.length, scrolls, rows, holds: box.scrollWidth, shows: box.clientWidth, fades, problems };
+}
+async function w4Settle(p, maxMs = 9000) {
+  const t0 = Date.now();
+  let prev = null;
+  while (Date.now() - t0 < maxMs) {
+    await p.waitForTimeout(600);
+    const cur = await p.evaluate(() => `${document.getElementsByTagName("*").length}:${document.documentElement.scrollHeight}:${(document.querySelector("main")?.textContent || "").length}`).catch(() => "?");
+    if (cur === prev) return true;
+    prev = cur;
+  }
+  return false;
+}
+const w4Overlaps = (items) => {
+  const out = [];
+  const sorted = items.map((it) => ({ it, top: Math.min(...it.boxes.map((x) => x.top)), bottom: Math.max(...it.boxes.map((x) => x.bottom)) })).sort((a, c) => a.top - c.top);
+  const meet = (A, B) => A.boxes.some((a) => B.boxes.some((c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 4 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 4));
+  for (let i = 0; i < sorted.length && out.length < 20; i++) for (let j = i + 1; j < sorted.length && sorted[j].top < sorted[i].bottom - 4; j++) {
+    if (meet(sorted[i].it, sorted[j].it)) { out.push(`[${sorted[i].it.tid}] "${sorted[i].it.text.slice(0, 40)}" x "${sorted[j].it.text.slice(0, 40)}"`); if (out.length >= 20) break; }
+  }
+  return out;
+};
+async function w4Width([width, height, touch]) {
+  const ctx = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
+  await routeLiveTracker(ctx);
+  const p = await ctx.newPage();
+  const log = [];
+  try {
+    await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    for (const view of W4_TABS) {
+      const row = { tab: view, width, touch, error: null };
+      try {
+        if (view === "models-week") await p.locator('[data-testid="btn-horizon-weekly"]').first().click({ timeout: 8000 });
+        else { await gotoTab(p, view); await p.waitForFunction((x) => !!document.querySelector(`[role="tabpanel"][data-state="active"][id$="-content-${x}"]`), view, { timeout: 25000, polling: 100 }); }
+        await p.waitForTimeout(1500);
+        await w4Settle(p);
+        // Panels built when they come near the screen are brought into view once, then the page is measured from the top.
+        await p.evaluate(async () => { const H = document.documentElement.scrollHeight; for (let y = 0; y < H; y += Math.round(innerHeight * 0.8)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 100)); } window.scrollTo(0, 0); }).catch(() => {});
+        await w4Settle(p, 6000);
+        const m = await p.evaluate(w4Measure, { scrollOk: W4_SCROLL_OK });
+        if (m.error) throw new Error(m.error);
+        const strip = await p.evaluate(w4Strip);
+        const starved = m.texts.filter((it) => isStarvedText(it.width, it.text) && (it.lines > 1 || it.clipped)).map((it) => `[${it.tid}] <${it.tag}> ${Math.round(it.width)}px x ${it.lines} lines "${it.text.slice(0, 60)}"`);
+        const overlaps = w4Overlaps(m.texts);
+        const stray = m.scrollers.filter((x) => !x.meant).map((x) => x.what);
+        const long = m.lines.filter((x) => x.chars > W4_LINE_MAX).map((x) => `${x.chars} characters (${x.px}px at ${x.font}px) ${x.what}`);
+        const used = m.left == null ? 0 : (m.right - m.left) / m.vw;
+        const need = W4_STACKS.has(view) ? (width > 1920 ? W4_USED_WIDE : W4_USED_MIN) : 0;
+        Object.assign(row, { overflowX: m.overflowX, scrollers: stray, scrollersMeant: m.scrollers.length - stray.length, clipped: m.clipped, outside: m.outside, ellipsis: m.ellipsis.length, starved, overlaps,
+          taps: m.taps, smallText: m.smallText, used: Math.round(used * 1000) / 10, marginLeft: m.left, marginRight: m.left == null ? null : m.vw - m.right, widest: m.widest, long, strip, main: m.main, height: m.height, texts: m.texts.length });
+        const tapGate = width < 1024 ? m.taps.length : 0;
+        row.problems = (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
+        if (W4_SHOTS.has(width)) await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
+      } catch (e) { row.error = String((e && e.message) || e).split("\n")[0]; row.problems = 1; }
+      w4Rows.push(row);
+      const ok = !row.error && row.problems === 0;
+      if (!ok) failed = true;
+      log.push(`${ok ? "PASS" : "FAIL"} wide fit ${view} at ${width}px: ${row.error ? `error ${row.error}` : `sideways scroll ${row.overflowX > 0 ? `${row.overflowX}px` : "none"}, stray scrollers ${row.scrollers.length} (${row.scrollersMeant} meant), clipped ${row.clipped.length}, outside its card ${row.outside.length}, starved ${row.starved.length}, overlaps ${row.overlaps.length}, taps under 44 px ${row.taps.length}${width < 1024 ? "" : " (not gated here)"}, controls with text under 13 px ${width >= 1024 ? row.smallText.length : "n/a"} (not gated), width used ${row.used}%${W4_STACKS.has(view) ? ` (at least ${Math.round((width > 1920 ? W4_USED_WIDE : W4_USED_MIN) * 100)}%)` : ""}, empty margin ${row.marginLeft} and ${row.marginRight} px, longest line ${row.widest} characters (${row.long.length} over ${W4_LINE_MAX}), tab strip ${row.strip.kind} ${row.strip.scrolls ? "scrolls" : "fits"}${row.strip.problems.length ? `: ${row.strip.problems.join("; ")}` : ""}, ellipsis ${row.ellipsis}, ${row.texts} texts`}`);
+      if (!row.error) {
+        for (const x of row.scrollers.slice(0, 6)) log.push(`  stray scroller ${x}`);
+        for (const x of row.clipped.slice(0, 8)) log.push(`  clipped ${x}`);
+        for (const x of row.outside.slice(0, 8)) log.push(`  outside ${x}`);
+        for (const x of row.starved.slice(0, 8)) log.push(`  starved ${x}`);
+        for (const x of row.overlaps.slice(0, 8)) log.push(`  overlap ${x}`);
+        if (width < 1024 || touch) for (const x of row.taps.slice(0, 8)) log.push(`  tap ${x}`);
+        for (const x of row.long.slice(0, 5)) log.push(`  long line ${x}`);
+        if (width >= 1024) for (const x of row.smallText.slice(0, 4)) log.push(`  small control text ${x}`);
+      }
+    }
+  } catch (e) { failed = true; log.push(`FAIL wide fit at ${width}px stopped: ` + String((e && e.message) || e).split("\n")[0]); }
+  await closeCtx(ctx);
+  console.log(log.join("\n"));
+}
+// The safe areas of the Capacitor shell: the insets an iPhone and an iPad report, set in the browser.
+const W4_SAFE = [
+  ["iPhone portrait", 390, 844, { top: 59, left: 0, right: 0, bottom: 34 }],
+  ["iPhone landscape", 844, 390, { top: 0, left: 59, right: 59, bottom: 21 }],
+  ["iPad portrait", 834, 1194, { top: 24, left: 0, right: 0, bottom: 20 }],
+  ["iPad landscape", 1194, 834, { top: 24, left: 0, right: 0, bottom: 20 }],
+];
+// Runs in the page: everything drawn sits inside the insets. Sideways for all of it; top and bottom for what is pinned.
+function w4Safe(inset) {
+  const vw = innerWidth, vh = innerHeight;
+  const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true })); };
+  const name = (el) => { const near = el.closest("[data-testid]"); return `${near ? near.getAttribute("data-testid") : "?"} <${el.tagName.toLowerCase()}> "${String(el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 30)}"`; };
+  const pinned = (el) => { for (let q = el; q && q !== document.body; q = q.parentElement) { const pos = getComputedStyle(q).position; if (pos === "fixed") return true; } return false; };
+  const cutX = (el, r) => { let l = r.left, rt = r.right; for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) { if (getComputedStyle(q).overflowX !== "visible") { const c = q.getBoundingClientRect(); l = Math.max(l, c.left); rt = Math.min(rt, c.right); } } return [l, rt]; };
+  const side = [], pin = [];
+  const env = document.createElement("div");
+  env.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  document.body.appendChild(env);
+  const es = getComputedStyle(env), read = { top: parseFloat(es.paddingTop), right: parseFloat(es.paddingRight), bottom: parseFloat(es.paddingBottom), left: parseFloat(es.paddingLeft) };
+  env.remove();
+  let n = 0;
+  for (const el of Array.from(document.querySelectorAll("body *"))) {
+    if (el.ownerSVGElement || el.closest('[aria-hidden="true"]')) continue;
+    const own = Array.from(el.childNodes).some((x) => x.nodeType === 3 && x.textContent.trim());
+    if (!own && !el.matches("button, a[href], input, select, canvas, img")) continue;
+    if (!vis(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > vh) continue;
+    const [l, rt] = cutX(el, r);
+    if (rt - l <= 2) continue;
+    n++;
+    if (l < inset.left - 0.5 || rt > vw - inset.right + 0.5) side.push(`${name(el)} ${Math.round(l)} to ${Math.round(rt)}`);
+    if (pinned(el) && (r.top < inset.top - 0.5 || r.bottom > vh - inset.bottom + 0.5)) pin.push(`${name(el)} ${Math.round(r.top)} to ${Math.round(r.bottom)}`);
+  }
+  return { read, n, side, pin, overflowX: document.documentElement.scrollWidth - vw };
+}
+// Runs in the page, scrolled to the end: the last thing drawn in <main> rests above the bar at the bottom.
+function w4SafeEnd(inset) {
+  const nav = document.querySelector('[data-testid="mobile-bottom-nav"]');
+  const navTop = nav && nav.getBoundingClientRect().height > 0 && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : innerHeight - inset.bottom;
+  let last = 0;
+  for (const el of Array.from(document.querySelectorAll("main *"))) {
+    if (el.ownerSVGElement || !Array.from(el.childNodes).some((x) => x.nodeType === 3 && x.textContent.trim())) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 2 && r.height > 2 && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true }))) last = Math.max(last, r.bottom);
+  }
+  return { navTop: Math.round(navTop), last: Math.round(last) };
+}
+async function w4SafeArea([device, width, height, inset]) {
+  const ctx = await b.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  const out = { device, width, height, inset, tabs: [], error: null };
+  try {
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: inset });
+    await p.goto(`${base}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
+    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
+    for (const t of ["signals", "chart", "heatseeker", "takefive"]) {
+      await gotoTab(p, t);
+      await p.waitForTimeout(1500);
+      await w4Settle(p, 6000);
+      const top = await p.evaluate(w4Safe, inset);
+      await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await p.waitForTimeout(700);
+      const end = await p.evaluate(w4Safe, inset);
+      const rest = await p.evaluate(w4SafeEnd, inset);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      out.tabs.push({ tab: t, read: top.read, measured: top.n + end.n, side: [...new Set([...top.side, ...end.side])], pinned: [...new Set([...top.pin, ...end.pin])], overflowX: Math.max(top.overflowX, end.overflowX), rest });
+    }
+  } catch (e) { out.error = String((e && e.message) || e).split("\n")[0]; }
+  await closeCtx(ctx);
+  return out;
+}
+if (PARTS.has("W4")) {
+  const queue = [...W4_WIDTHS];
+  await Promise.all(Array.from({ length: W4_POOL }, async () => { while (queue.length) await w4Width(queue.shift()); }));
+  const safe = [];
+  for (const d of W4_SAFE) {
+    const s = await w4SafeArea(d);
+    safe.push(s);
+    const [device, width, height, inset] = d;
+    const readOk = !s.error && s.tabs.length > 0 && s.tabs.every((t) => t.read.top === inset.top && t.read.left === inset.left && t.read.right === inset.right && t.read.bottom === inset.bottom);
+    const ok = readOk && s.tabs.every((t) => t.side.length === 0 && t.pinned.length === 0 && t.overflowX <= 0 && t.rest.last <= t.rest.navTop + 1);
+    if (!ok) failed = true;
+    console.log(`${ok ? "PASS" : "FAIL"} wide fit safe area ${device} (${width} x ${height}, insets top ${inset.top} left ${inset.left} right ${inset.right} bottom ${inset.bottom}): ${s.error ? `error ${s.error}` : `${readOk ? "the page reads the insets" : `the page reads ${JSON.stringify(s.tabs[0]?.read)}`}; ${s.tabs.map((t) => `${t.tab}: ${t.measured} drawn, ${t.side.length} outside the side insets, ${t.pinned.length} pinned outside the top or bottom inset, last line at ${t.rest.last} over the bar at ${t.rest.navTop}, sideways scroll ${t.overflowX > 0 ? t.overflowX + "px" : "none"}`).join("; ")}`}`);
+    for (const t of s.tabs) { for (const x of t.side.slice(0, 5)) console.log(`  ${t.tab} side ${x}`); for (const x of t.pinned.slice(0, 5)) console.log(`  ${t.tab} pinned ${x}`); }
+  }
+  // The table: one row per tab, one cell per width: findings, the share of the width used, the smaller empty margin.
+  const cell = (r) => {
+    if (!r) return "not run";
+    if (r.error) return "error";
+    const f = [r.overflowX > 0 ? `scroll ${r.overflowX}` : "", r.scrollers.length ? `scroller ${r.scrollers.length}` : "", r.clipped.length ? `clip ${r.clipped.length}` : "", r.outside.length ? `out ${r.outside.length}` : "", r.starved.length ? `starved ${r.starved.length}` : "",
+      r.overlaps.length ? `overlap ${r.overlaps.length}` : "", r.width < 1024 && r.taps.length ? `tap ${r.taps.length}` : "", r.long.length ? `line ${r.widest}ch` : "", r.strip.problems.length ? "strip" : ""].filter(Boolean).join(" ");
+    return `${f || "ok"} / ${Math.round(r.used)}% / ${Math.min(r.marginLeft ?? 0, r.marginRight ?? 0)}`;
+  };
+  console.log(`wide fit table (findings / width used / smaller empty margin in px):`);
+  console.log(`| tab | ${W4_WIDTHS.map(([w]) => w).join(" | ")} |`);
+  console.log(`|---|${W4_WIDTHS.map(() => "---").join("|")}|`);
+  for (const t of W4_TABS) console.log(`| ${t} | ${W4_WIDTHS.map(([w]) => cell(w4Rows.find((r) => r.tab === t && r.width === w))).join(" | ")} |`);
+  const bad = w4Rows.filter((r) => r.problems > 0).length;
+  console.log(`wide fit, all tabs and widths: ${w4Rows.length} of ${W4_TABS.length * W4_WIDTHS.length} tab-and-width rows measured, ${bad} with findings, ${safe.filter((s) => s.error).length} safe-area runs in error`);
+  if (w4Rows.length !== W4_TABS.length * W4_WIDTHS.length) { failed = true; console.log("FAIL wide fit: not every tab and width was measured"); }
+  writeFileSync(`${OUT}/39-wide.json`, JSON.stringify({ rows: w4Rows, safe }, null, 1));
 }
 
 // ── Part B: every tab, everything opened, at 390 px ───────────────────────
