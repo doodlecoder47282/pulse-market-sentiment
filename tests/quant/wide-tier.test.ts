@@ -99,3 +99,31 @@ test("from 640 to 1023 px the page ends clear of the pinned tab bar and the home
   assert.match(d, /style=\{\{ paddingTop: "env\(safe-area-inset-top\)" \}\}/);
   assert.match(d, /paddingBottom: "env\(safe-area-inset-bottom\)",\s*paddingLeft: "env\(safe-area-inset-left\)",\s*paddingRight: "env\(safe-area-inset-right\)",/);
 });
+
+test("on the wide tier a list of a name and its figure, or a table, keeps a width, and notes that ran in one thin column go in columns", () => {
+  // A label far from its value (review of #380: on Signals and the Trade Desk the two sat up to 2300 px apart at 2560 px).
+  assert.match(src("client/src/components/TodayCard.tsx"), /className="space-y-3 3xl:grid 3xl:max-w-\[88rem\] 3xl:grid-cols-2 [^"]*" data-testid="today-levels"/);
+  assert.match(src("client/src/components/EventReplayCard.tsx"), /className="hscroll-contain hscroll-hint 3xl:max-w-6xl" data-testid="event-replay-rows"/);
+  assert.match(src("client/src/components/RegimePredictPanel.tsx"), /<div className="space-y-1 mb-3 3xl:max-w-5xl">\s*\{top3\.map/);
+  assert.match(src("client/src/components/TradeDesk.tsx"), /<div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl">\s*<div [^>]*data-testid="gamma-ladder-swipe-hint"/);
+  assert.match(src("client/src/components/TradeDesk.tsx"), /"mt-3 rounded-md border border-border bg-card\/20 p-2\.5 3xl:max-w-3xl"/);
+  assert.match(src("client/src/components/Heatseeker.tsx"), /<CardContent className="space-y-1\.5 3xl:max-w-5xl">\s*\{rows\.map/);
+  assert.match(src("client/src/components/DeskBoard.tsx"), /<div className="grid gap-2 md:grid-cols-2 3xl:max-w-\[88rem\]">/);
+  // Notes: two or three columns of short lines, never a paragraph split between two columns.
+  assert.match(src("client/src/components/models/ModelPathChart.tsx"), /3xl:columns-2 3xl:gap-x-8 4xl:columns-3 3xl:\[&>\*\]:break-inside-avoid" data-testid="batcave-chart-legend"/);
+  assert.match(src("client/src/components/StockProjectionCard.tsx"), /<div className="space-y-2 3xl:grid 3xl:grid-cols-3 3xl:gap-x-6 3xl:gap-y-2 3xl:space-y-0">/);
+  // Charts drawn as a picture stop at a width where their labels stay under 20 px (Part W4 gates it in the browser).
+  assert.match(src("client/src/components/StockProjectionCard.tsx"), /className="bc-chart w-full 3xl:max-w-4xl"/);
+  for (const f of ["client/src/components/models/MultiDayCone.tsx", "client/src/components/models/PivotProjection.tsx"]) assert.match(src(f), /className="block w-full max-w-full 3xl:max-w-4xl"/, f);
+});
+
+test("Part W4 gates chart labels in a picture-scaled <svg> and a stretched <canvas>, lopsided rows and error cards", () => {
+  const scan = src("tests/ux/phone-layout-scan.mjs");
+  assert.match(scan, /const W4_CHART_TEXT = 20, W4_ROW_RATIO = 0\.6;/);
+  assert.match(scan, /if \(scale > 1\.05 && size > 20\) chartText\.push/);
+  assert.match(scan, /for \(const c of Array\.from\(main\.querySelectorAll\("canvas"\)\)\)/);
+  assert.match(scan, /row\.problems = cards\.length \+ \(m\.overflowX > 0 \? 1 : 0\) \+ m\.chartText\.length \+ lopsided\.length;/);
+  // The pictures: the whole page with every section open, and the Workspace at every width.
+  assert.match(scan, /const W4_OPEN_SHOT_MAX = 16000;/);
+  assert.match(scan, /if \(W4_SHOTS\.has\(width\) \|\| view === "workspace"\) await p\.screenshot/);
+});

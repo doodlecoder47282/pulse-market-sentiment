@@ -1328,7 +1328,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         )}
 
         {/* Ladder */}
-        <div className="rounded-sm border border-border hscroll-contain">
+        <div className="rounded-sm border border-border hscroll-contain 3xl:max-w-5xl">
           <div className="border-b border-border/40 px-3 py-1 text-[11px] text-muted-foreground sm:hidden" data-testid="gamma-ladder-swipe-hint">
             swipe sideways for more columns
           </div>

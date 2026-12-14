@@ -573,7 +573,8 @@ function PivotBandsLadder({ bands, spot, expiry, dte, degraded }: { bands: Pivot
           <EdgeInfo id="pivot-bands" />
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-1.5">
+      {/* From 1920 px the bands keep a width, so a band's strength bar stays near its price. */}
+      <CardContent className="space-y-1.5 3xl:max-w-5xl">
         {rows.map((r, i) =>
           r.type === "spot" ? (
             <div key={`spot-${i}`} className="flex items-center gap-2 py-0.5" data-testid="pivot-bands-spot">

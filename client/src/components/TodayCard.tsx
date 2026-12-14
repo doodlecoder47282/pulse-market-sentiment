@@ -375,7 +375,7 @@ export default function TodayCard({ symbol = "$SPX", onOpenDesk, onOpenMap, acti
           </div>
         ) : (
           <>
-            <div className="space-y-3 3xl:grid 3xl:grid-cols-2 3xl:items-start 3xl:gap-3 3xl:space-y-0 3xl:[&>*]:min-w-0" data-testid="today-levels" data-card="today-levels">
+            <div className="space-y-3 3xl:grid 3xl:max-w-[88rem] 3xl:grid-cols-2 3xl:items-start 3xl:gap-3 3xl:space-y-0 3xl:[&>*]:min-w-0" data-testid="today-levels" data-card="today-levels">
               {/* SNIPR: only what passes the gate. No level inside the priced move, no priced move read, or option
                   data that is not current, and the card holds the line alone (no rows, no role colours, no gauge):
                   the tag is never put on a level that did not pass. */}

@@ -138,6 +138,9 @@ computation where it is.
     premium and the Contract chart beside it.
   - While customizing the stack is one column.
   - A chart drawn as a picture (an `<svg>` with a `viewBox`) stops at a width where its labels stay under 20 px.
+  - A list of names and figures, or a table, keeps a width (Signals' levels, the Trade Desk's releases, regime scores
+    and gamma ladder, Heatseeker's level bands), so a figure stays near its name; notes that ran as one thin column in
+    a wide card go in two columns (three from 2560 px): the Models chart's notes, the projection's detail.
   - Running text keeps about 100 characters a line on the Customize tabs and the Workspace (the 110ch rule
     `index.css` has had from 1024 px, narrowed to 66ch from 1920 px for plain paragraphs).
   - Take Five, News, Edge Lab, Crypto and Cosmos keep the reading width they had (1360 px), centred, and are
@@ -266,12 +269,13 @@ HMDI-2 decides whether it is needed, and if so brings it through review first.
     or drawn outside its card; no starved text and no text over text; controls at least 44 px under 1024 px; the tab
     row whole. On the Customize tabs and the Workspace: at least 85% of the width used, and from 1920 px no line of
     running text over about 110 characters. On every tab and width: no error card in `<main>`, before the row is
-    measured or after its picture is taken. From 1920 px: no label in a picture-scaled chart over 20 px, no row of
+    measured or after its picture is taken. From 1920 px: no label in a picture-scaled chart over 20 px and no `<canvas>` chart stretched past the pixels it
+    was drawn with, no row of
     cards with the shorter under 60% of the taller, each Customize tab again with every "More detail" section open,
     and a collapsed card taking a row of its own. Printed, not gated: line lengths under 1920 px and on the reading
     tabs (they are as before), and controls with text under 13 px. Then the iPhone and iPad safe areas, portrait and
-    landscape. Pictures at 768, 834, 1366 and 2560 px (`demo/39-wide-<tab>-<width>.png`), the open-section
-    pictures at 1920 and 2560 px (`demo/39-wide-open-<tab>-<width>.jpg`), numbers in `demo/39-wide.json`.
+    landscape. Pictures at 768, 834, 1366 and 2560 px (`demo/39-wide-<tab>-<width>.png`), the Workspace at every width, the open-section
+    pictures at 1920 and 2560 px, the whole page (`demo/39-wide-open-<tab>-<width>.jpg`), numbers in `demo/39-wide.json`.
     - Every scan part: an error card left in `<main>` when a page is closed fails the part, and page errors and the
       error boundary's own console line go to the log with their stacks.
     - Parts `W3`, `W5`, `W7` and `W8` do not compare boxes at 1920 px with a base build from before the wide tier

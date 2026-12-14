@@ -7030,7 +7030,8 @@ if (PARTS.has("X")) {
 // W4_LINE_FROM px no line of running text over W4_LINE_MAX characters (elsewhere the lines are printed); the tab strip whole. Then the iPhone and iPad safe areas (the Capacitor shell): the
 // notch and home-bar insets set in the browser (Emulation.setSafeAreaInsetsOverride; where the browser has no such
 // command, every env(safe-area-inset-*) in the served page, styles and scripts is given its px value), portrait and landscape, with
-// everything drawn inside them. Pictures at 768, 834, 1366 and 2560 px: SCAN_OUT/39-wide-<tab>-<width>.png; the numbers
+// everything drawn inside them. Pictures at 768, 834, 1366 and 2560 px, and the Workspace at every width:
+// SCAN_OUT/39-wide-<tab>-<width>.png; the numbers
 // in SCAN_OUT/39-wide.json; the table at the end of the log.
 const W4_WIDTHS = [[390, 844, true], [768, 1024, true], [834, 1194, true], [1024, 768, false], [1180, 820, true], [1280, 800, false], [1366, 1024, true], [1440, 900, false], [1920, 1080, false], [2560, 1440, false]];
 const W4_TABS = ["signals", "workspace", "outlook", "chart", "models", "models-week", "heatseeker", "tradedesk", "regime", "cosmos", "news", "takefive", "edgelab", "crypto"];
@@ -7038,10 +7039,13 @@ const W4_STACKS = new Set(["signals", "workspace", "outlook", "chart", "models",
 const W4_SHOTS = new Set([768, 834, 1366, 2560]);
 const W4_USED_MIN = 0.85, W4_USED_WIDE = 0.85, W4_LINE_MAX = 112, W4_POOL = Number(process.env.W4_POOL) || 4;
 // On the wide tier (from 1920 px): no label inside a chart over W4_CHART_TEXT px where the chart is drawn larger than it
-// was laid out (an <svg> scaled as a picture), and in a row that cards share the shorter is at least W4_ROW_RATIO of the taller.
+// was laid out (an <svg> scaled as a picture), no <canvas> chart stretched past the pixels it was drawn with, and in a
+// row that cards share the shorter is at least W4_ROW_RATIO of the taller.
 const W4_CHART_TEXT = 20, W4_ROW_RATIO = 0.6;
 // The Customize tabs measured again from 1920 px with every "More detail" section open (pictures 39-wide-open-<tab>-<width>.jpg).
 const W4_OPEN_TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tradedesk", "regime"];
+// The whole page in the picture (the tallest, Models and the Trade Desk with every section open, run to about 10,000 px).
+const W4_OPEN_SHOT_MAX = 16000;
 // Boxes that scroll sideways on purpose: a table's own box, a strip of tabs or chips, a chart's own strike grid.
 const W4_SCROLL_OK = 'table, [role="table"], [role="grid"], [role="tablist"], [data-scroll-x], .hscroll-contain';
 // Running text is held to W4_LINE_MAX characters a line from this width on the Customize tabs and the Workspace: the
@@ -7197,6 +7201,16 @@ function w4Measure({ scrollOk }) {
     const scale = Math.hypot(m.a, m.b), size = parseFloat(cs(t).fontSize) * scale;
     if (scale > 1.05 && size > 20) chartText.push(`${name(t)} "${clean(t.textContent).slice(0, 30)}" ${Math.round(size)}px (drawn at ${scale.toFixed(2)} times its size)`);
   }
+  // A chart drawn on a <canvas> stretched past the pixels it was drawn with: its labels are stretched with it. A canvas
+  // that draws its own text at the size it is shown (the charts' own: backing store = shown size x device pixels) is 1.
+  const dpr = window.devicePixelRatio || 1;
+  for (const c of Array.from(main.querySelectorAll("canvas"))) {
+    if (!vis(c) || !c.width || !c.height) continue;
+    const r = c.getBoundingClientRect();
+    if (r.width < 200 || r.height < 60) continue;
+    const scale = Math.max(r.width / (c.width / dpr), r.height / (c.height / dpr));
+    if (scale > 1.05) chartText.push(`${name(c)} <canvas> ${Math.round(r.width)}x${Math.round(r.height)} drawn from ${c.width}x${c.height} at ${dpr}x (stretched ${scale.toFixed(2)} times, its labels with it)`);
+  }
   // Rows of the wide tier: the cards that share a row, by name, with their heights.
   const wideRows = [];
   const cardName = (k) => k.getAttribute("data-widget") || (k.previousElementSibling && k.previousElementSibling.hidden ? k.previousElementSibling.getAttribute("data-widget") : null) || k.getAttribute("data-card") || k.getAttribute("data-testid") || (k.querySelector("[data-card], [data-testid]") ? k.querySelector("[data-card], [data-testid]").getAttribute("data-card") || k.querySelector("[data-card], [data-testid]").getAttribute("data-testid") : k.tagName.toLowerCase());
@@ -7316,7 +7330,7 @@ async function w4Width([width, height, touch]) {
         row.lopsided = width >= 1920 ? m.wideRows.filter((x) => x.ratio < W4_ROW_RATIO).map((x) => `${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})`) : [];
         row.wideRows = m.wideRows;
         row.problems = row.chartText.length + row.lopsided.length + (m.overflowX > 0 ? 1 : 0) + stray.length + m.clipped.length + m.outside.length + starved.length + overlaps.length + tapGate + long.length + strip.problems.length + (used < need ? 1 : 0);
-        if (W4_SHOTS.has(width)) await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
+        if (W4_SHOTS.has(width) || view === "workspace") await p.screenshot({ path: `${OUT}/39-wide-${view}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, width > 1920 ? 1700 : 2400) }, animations: "disabled" }).catch(() => {});
         // An error card before the row was measured, or once its picture is taken (the page is given a moment to fall over).
         await p.waitForTimeout(600);
         row.errorCards = [...new Set([...cardsBefore, ...(await errorCards(p))])];
@@ -7365,7 +7379,7 @@ async function w4Width([width, height, touch]) {
         const m = await p.evaluate(w4Measure, { scrollOk: W4_SCROLL_OK });
         if (m.error) throw new Error(m.error);
         const lopsided = m.wideRows.filter((x) => x.ratio < W4_ROW_RATIO).map((x) => `${x.names.join(" beside ")}: ${x.heights.join(" and ")} px (${x.ratio})`);
-        await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, 9000) }, animations: "disabled" }).catch(() => {});
+        await p.screenshot({ path: `${OUT}/39-wide-open-${view}-${width}.jpg`, type: "jpeg", quality: 72, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(m.height, W4_OPEN_SHOT_MAX) }, animations: "disabled" }).catch(() => {});
         if (view === "heatseeker" && width === 1920) await p.locator('[data-testid="quick-details-heat-profiles"]').first().screenshot({ path: `${OUT}/39-wide-heatseeker-profiles-1920.png`, animations: "disabled", timeout: 15000 }).catch(() => {});
         await p.waitForTimeout(600);
         const cards = [...new Set([...cardsBefore, ...(await errorCards(p))])];

@@ -805,7 +805,9 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
       </div>
 
       {!empty && (
-        <div className="mt-2 space-y-1.5 text-[12px] leading-snug text-muted-foreground" data-testid="batcave-chart-legend">
+        // From 1920 px the notes go in two columns (three from 2560 px), each line short, where one thin column left the
+        // rest of the card empty.
+        <div className="mt-2 space-y-1.5 text-[12px] leading-snug text-muted-foreground 3xl:columns-2 3xl:gap-x-8 4xl:columns-3 3xl:[&>*]:break-inside-avoid" data-testid="batcave-chart-legend">
           {ends.map((e) => (
             <div key={`lg-${e.path.kind}`} className="flex gap-2">
               <Swatch kind={e.path.kind} />

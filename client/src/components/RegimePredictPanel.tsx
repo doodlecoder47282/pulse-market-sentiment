@@ -297,7 +297,7 @@ export default function RegimePredictPanel() {
 
         {/* How the drivers score each regime for the current read (not alternatives that may come next) */}
         <div className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">How the drivers score each regime for the current read</div>
-        <div className="space-y-1 mb-3">
+        <div className="space-y-1 mb-3 3xl:max-w-5xl">
           {top3.map((c) => (
             <CandidateRow key={c.regime} c={c} max={max} />
           ))}

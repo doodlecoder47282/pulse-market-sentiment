@@ -170,7 +170,8 @@ export default function StockProjectionCard() {
             )}
             {(d.sector || d.sides || d.gamma || d.earnings) ? (
               <QuickDetails id="stock-projection-detail" startClosed label="how each of those lines is worked out, and its limits">
-                <div className="space-y-2">
+                {/* From 1920 px the notes sit side by side, each in a short line. */}
+                <div className="space-y-2 3xl:grid 3xl:grid-cols-3 3xl:gap-x-6 3xl:gap-y-2 3xl:space-y-0">
                   {d.earnings && <p className="text-[12px] text-amber-200/90" data-testid="stock-projection-earnings">{d.earnings.line}</p>}
                   {d.sector ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sector"><span className="text-foreground">Against its sector fund.</span> {d.sector.line}</p> : null}
                   {d.sides ? <p className="text-xs text-muted-foreground" data-testid="stock-projection-sides"><span className="text-foreground">Up side and down side, each by itself.</span> {d.sides.line}{d.sides.state === "ok" ? " The shaded bands below stay even on both sides; this line is how the two sides differ." : ""}</p> : null}
