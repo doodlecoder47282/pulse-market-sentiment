@@ -23,7 +23,7 @@ import CardDetails from "@/components/CardDetails";
 import { AiCardScope, AiContextButton, AiContextProvider } from "@/components/AiContext";
 import {
   CLASS_COLS, FIT_GAP_PX, GAP_PX, ROW_PX, autoArrange, classForWidth, columnStep, firstFit, fitRows, nudge, moveItem, phoneMove, phoneOrder, readingOrder,
-  rectPx, resizeItem, snapCells, totalRows, type Item, type ScreenClass,
+  nextGridBox, rectPx, resizeItem, snapCells, totalRows, type GridBox, type Item, type ScreenClass,
 } from "@shared/workspaceLayout";
 import {
   MAX_BOARDS, MAX_CHAIN_TICKERS, MAX_NAME, MAX_PANELS, PANELS, boardLayout, chainBudgetProblem, chainTickers, cleanName, newPanelId, normalizeTicker,
@@ -118,24 +118,33 @@ export default function Workspace({ onArrangingChange }: { /** Phone: the tab sw
 
   // Fit to screen height (desktop and wide): rows stretch so the board fills the screen with no page scroll.
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const [gridBox, setGridBox] = useState({ w: 0, top: 0 });
-  useEffect(() => {
-    const el = gridRef.current;
-    if (!el) return;
-    const measure = () => { const r = el.getBoundingClientRect(); setGridBox({ w: r.width, top: r.top + window.scrollY }); };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [board?.id, cls]);
-  // The grid's top moves when the header wraps (a chip, a notice): measured again after every render, kept only when it changed.
-  useLayoutEffect(() => {
+  const [gridBox, setGridBox] = useState<GridBox>({ w: 0, top: 0 });
+  // The grid's box is measured when its size changes (the observer) and after every render (its top moves when the
+  // header wraps a chip or a notice). State is set only when the box differs from the last one asked for, which is
+  // kept in a ref, and with a plain value. It used to be set from the layout effect on every render with an updater
+  // that made a fresh object: when the window was resized, the observer's own update (lower priority) could sit in
+  // the queue ahead of it, React replayed the updater on each synchronous render, got a new object each time, ran the
+  // layout effect again, and the tab fell over with "Maximum update depth exceeded" (React error 185; found by scan
+  // Part W4 when a full-page picture resized the window, and the same on a real resize or an iPad turned on its side).
+  const askedBox = useRef<GridBox>(gridBox);
+  const measureGrid = useCallback(() => {
     const el = gridRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const top = Math.round(r.top + window.scrollY), w = Math.round(r.width);
-    setGridBox((cur) => (Math.abs(cur.top - top) > 1 || Math.abs(cur.w - w) > 1 ? { w: r.width, top } : cur));
-  });
+    const next = nextGridBox(askedBox.current, r.width, r.top + window.scrollY);
+    if (next === askedBox.current) return;
+    askedBox.current = next;
+    setGridBox(next);
+  }, []);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    measureGrid();
+    const ro = new ResizeObserver(measureGrid);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [board?.id, cls, measureGrid]);
+  useLayoutEffect(measureGrid);
   const fitOn = fit && (cls === "desktop" || cls === "wide");
   const rows = totalRows(items);
   const gap = fitOn ? FIT_GAP_PX : GAP_PX;
