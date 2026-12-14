@@ -31,18 +31,20 @@
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w3="8"], [data-w3n="8"], [data-w3n="8"] + *) { flex: 1 1 calc(8 / 12 * 100% - 1.5rem); }
 
   /* Running text keeps a line a reader can follow however wide its card grows: 66ch is about 100 characters of the
-     text face (measured by Part W4: its zero is two thirds of an em), and 66 of the mono face. Only on the Customize
-     tabs and the Workspace, where the page grew (the reading tabs are marked data-reading and are as on main); only a
-     plain paragraph (one that is a box, a row or already has a width of its own is left alone); and with no
-     specificity (:where), so any class on the paragraph wins. */
-  :where(.batcave-shell main:not([data-reading]) p:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"], [class*="border"], [class*="rounded"], [class*="bg-"], [class*="max-w-"])) { max-width: 66ch; }
+     text face (measured by Part W4: its zero is two thirds of an em), and 66 of the mono face. index.css already
+     holds every paragraph in <main> to 110ch from 1024 px (".batcave-shell main p", about 170 characters); this is
+     that rule's own specificity, said later, and narrower in three ways. Only on the Customize tabs and the Workspace,
+     where the page grew (a reading tab marks <main> data-reading and is as on main). Only a plain paragraph: one that
+     is a box, a row, or has a width of its own keeps what it had. And the conditions sit in :where(), so they add no
+     weight of their own. */
+  .batcave-shell main p:where(:not([data-reading] p)):where(:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"], [class*="border"], [class*="rounded"], [class*="bg-"], [class*="max-w-"])) { max-width: 66ch; }
 
-  /* The Chart tab's One ticker column and its two panels (ChartPanel.tsx DeskColumn): the reading column keeps about
-     the width it had, and Net premium and the Contract chart sit beside it, one over the other, staying on screen
-     while the column is read. Alone, the reading column takes the row. Not while customizing. */
-  .bc-wide-split:not([data-editing="1"] *) { display: flex; align-items: flex-start; gap: 1.5rem; max-width: none; }
-  .bc-wide-split:not([data-editing="1"] *) > * { flex: 3 1 0; min-width: 0; margin-top: 0 !important; }
-  .bc-wide-split:not([data-editing="1"] *) > [data-widget-pair] { flex: 2 1 0; position: sticky; top: 7rem; grid-template-columns: minmax(0, 1fr); }
+  /* The Chart tab's One ticker column with its two panels (ChartPanel.tsx DeskColumn, while Net premium and the
+     Contract chart sit together): the reading column keeps about the width it had, and the two panels sit beside it,
+     one over the other, staying on screen while the column is read. Not while customizing. */
+  .bc-wide-split:not([data-editing="1"] *) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 1.5rem; align-items: start; max-width: none; }
+  .bc-wide-split:not([data-editing="1"] *) > * { grid-column: 1; min-width: 0; }
+  .bc-wide-split:not([data-editing="1"] *) > [data-widget-pair] { grid-column: 2; grid-row: 1 / span 60; margin-top: 0 !important; position: sticky; top: 7rem; grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 2560px) {
   .bc-wide-grid:not([hidden], [data-editing="1"], [data-editing="1"] *) :is([data-w4="3"], [data-w4n="3"], [data-w4n="3"] + *) { flex: 1 1 calc(3 / 12 * 100% - 1.5rem); }

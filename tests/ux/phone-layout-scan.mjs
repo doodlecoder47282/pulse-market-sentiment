@@ -4715,6 +4715,13 @@ function w3Shape() {
 function w3ShapeOk(s, width) {
   if (!s.rail || !s.symbol || !s.desk || !s.premium || !s.contract) return false;
   const railOk = width >= 1024 ? s.rail.right <= s.symbol.left && Math.abs(s.rail.width - 220) <= 2 : s.rail.bottom <= s.symbol.top;
+  // The wide tier (HMDI-5): from 1920 px the One ticker column takes the page's width, and Net premium and the
+  // Contract chart sit beside the reading column, one over the other. A build from before it keeps the centred
+  // 1120 px column with the two side by side under it (the form below, as at 1280 px).
+  if (width >= 1920 && s.desk.width > 1121) {
+    const besideOk = s.premium.left >= s.desk.left + s.desk.width * 0.5 && Math.abs(s.premium.left - s.contract.left) <= 2 && s.contract.top >= s.premium.bottom - 1 && s.contract.right <= s.desk.right + 1;
+    return railOk && besideOk;
+  }
   const deskOk = s.desk.width <= 1121 && Math.abs((s.desk.left + s.desk.right) / 2 - s.vw / 2) <= 30;
   const pairOk = width >= 1280 ? Math.abs(s.premium.top - s.contract.top) <= 2 && s.contract.left >= s.premium.right - 1 : s.contract.top >= s.premium.bottom - 1;
   return railOk && deskOk && pairOk;
@@ -6093,39 +6100,6 @@ for (const [width, key, pick, want] of [[390, "heat-header", "widget-board-new",
   } catch (e) { failed = true; console.log(`FAIL ${label}: ` + String((e && e.message) || e).split("\n")[0]); if (ctx) await closeCtx(ctx); }
 }
 if (PARTS.has("W7")) writeFileSync(`${OUT}/37-customize-heatseeker.json`, JSON.stringify(w7Rows, null, 1));
-
-// TEMPORARY (review of #380): the Workspace fell over after a full-page picture at 834, 1366 and 2560 px. The same
-// steps on the base build (origin/main) and on this build, to say where the fault is. Removed once it is answered.
-if (PARTS.has("W8") && process.env.BASE_DEMO) for (const [who, url] of [["base build", process.env.BASE_DEMO], ["this build", base]]) for (const [width, height, touch] of [[2560, 1440, false], [1232, 800, false], [1366, 1024, true]]) {
-  const ctx = await b.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
-  ctx.errorsMeant = true;
-  const errs = [];
-  const p = await ctx.newPage();
-  p.on("pageerror", (e) => errs.push(String((e && e.stack) || e)));
-  p.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
-  const has = () => p.evaluate(() => Array.from(document.querySelectorAll("main *")).filter((el) => el.children.length === 0 && /hit an error/.test(el.textContent || "")).map((el) => el.textContent + " | " + (el.closest("div.rounded-xl")?.querySelector("pre")?.textContent || ""))).catch(() => ["?"]);
-  try {
-    await p.goto(`${url}/#/`, { waitUntil: "load", timeout: 60000 }).catch(() => {});
-    await p.locator('[data-testid="button-premarket-acknowledge"]').click({ timeout: 8000 }).catch(() => {});
-    await gotoTab(p, "workspace");
-    await p.waitForTimeout(5000);
-    const a0 = await has();
-    const H = await p.evaluate(() => document.documentElement.scrollHeight);
-    await p.evaluate(async () => { const H = document.documentElement.scrollHeight; for (let y = 0; y < H; y += Math.round(innerHeight * 0.8)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 100)); } window.scrollTo(0, 0); });
-    await p.waitForTimeout(2500);
-    const a1 = await has();
-    await p.screenshot({ path: `${OUT}/39-probe-workspace-${who.replace(" ", "-")}-${width}.png`, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(H, 2400) }, animations: "disabled" }).catch(() => {});
-    await p.waitForTimeout(1500);
-    const a2 = await has();
-    console.log(`NOTE workspace probe, ${who} at ${width}px: page ${H}px tall; error card after the tab opened ${JSON.stringify(a0)}, after scrolling through it ${JSON.stringify(a1)}, after the full-page picture ${JSON.stringify(a2)}; ${errs.length} errors`);
-    for (const e of errs.slice(0, 6)) console.log(`  probe error (${who}, ${width}px): ${e.split("\n").slice(0, 16).join("\n      ")}`);
-    // The built code at the frame that threw (the build has no source map): 420 characters before it and 160 after.
-    const fr = errs.join("\n").match(/(https?:[^\s)]+Workspace-[^\s:)]+\.js):1:(\d+)/);
-    if (fr) { const src = await fetch(fr[1]).then((r) => r.text()).catch(() => ""); const at = Number(fr[2]); console.log(`  probe code (${who}, ${width}px) before the frame: ${src.slice(Math.max(0, at - 420), at)}\n  probe code at and after the frame: ${src.slice(at, at + 160)}`); }
-    console.log(`  probe window (${who}, ${width}px): ${JSON.stringify(await p.evaluate(() => ({ innerWidth, innerHeight, clientWidth: document.documentElement.clientWidth, scrollY, scrollHeight: document.documentElement.scrollHeight, fit: document.querySelector("[data-fit]")?.getAttribute("data-fit") ?? null })).catch(() => null))}`);
-  } catch (e) { console.log(`NOTE workspace probe, ${who} at ${width}px stopped: ${String((e && e.message) || e).split("\n")[0]}`); }
-  await closeCtx(ctx);
-}
 
 // ── Part W8: Customize on the Trade Desk tab (HMDI-3 part 5, docs/HMDI_FRAMEWORK.md section 4) ───────────────────
 // The Trade Desk tab split into registered cards in its WidgetStack, at 390, 1024 and 1920 px on the sample edition:

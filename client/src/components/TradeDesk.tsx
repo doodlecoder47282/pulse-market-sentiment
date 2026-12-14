@@ -134,9 +134,10 @@ function DeskSection({ group, ids, children }: { group: DeskSectionKey; ids: rea
 
 const DEFAULTS: string[] = [...DESK_CARDS];
 // From 1920 px cards of about one height sit two across inside their section (WidgetStack `wide`, twelve columns;
-// screens.css "bc-wide-grid"): the level record beside the setup log, the option map beside the chart levels, the edge
-// record beside the sizer. Every other card keeps a row: a chart beside a short list left half the row empty.
-const WIDE = { "desk-level-record": 6, "desk-setups": 6, "desk-odte-map": 6, "desk-chart-levels": 6, "desk-edge": 6, "desk-sizer": 6 } as const;
+// screens.css "bc-wide-grid"): the option map beside the chart levels, the edge record beside the sizer (Part W4
+// measures each row: the shorter card is at least 60% of the taller). Every other card keeps a row: a chart beside a
+// short list, or the 71 px level record beside the setup log, left half the row empty.
+const WIDE = { "desk-odte-map": 6, "desk-chart-levels": 6, "desk-edge": 6, "desk-sizer": 6 } as const;
 const FRAMES: ReadonlyArray<StackFrameView> = DESK_SECTION_KEYS.map((group): StackFrameView => ({
   id: DESK_SECTIONS[group].id, ids: DESK_SECTIONS[group].cards,
   render: ({ rows }) => <DeskSection group={group} ids={([] as string[]).concat(...rows.map((r) => r.ids))}>{rows.map((r) => r.node)}</DeskSection>,
@@ -1537,7 +1538,7 @@ function PivotTable({
     : "md:grid-cols-1";
 
   return (
-    <div className="mt-3 rounded-md border border-border bg-card/20 p-2.5">
+    <div className="mt-3 rounded-md border border-border bg-card/20 p-2.5 3xl:max-w-3xl">
       <div className="mb-2 flex items-center justify-between">
         <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           {symbol} Pivot Levels · Prior-Day Basis

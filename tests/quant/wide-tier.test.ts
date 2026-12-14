@@ -31,8 +31,9 @@ test("a stack's wide rows: twelve columns, a share per card, one column while cu
   assert.ok(!/:has\(|has-\[/.test(wide.replace(/\/\*[\s\S]*?\*\//g, "")));
   // Running text keeps a readable line on the wide tier.
   // No specificity, only on the Customize tabs and the Workspace, and never on a paragraph that is a box or has a width.
-  assert.ok(wide.includes(':where(.batcave-shell main:not([data-reading]) p:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"], [class*="border"], [class*="rounded"], [class*="bg-"], [class*="max-w-"])) { max-width: 66ch; }'));
-  assert.ok(!/\n\s*\.batcave-shell main p/.test(wide), "no rule on every paragraph");
+  // index.css already holds every <main> paragraph to 110ch at this same weight (0,1,2); the conditions add none.
+  assert.ok(wide.includes('.batcave-shell main p:where(:not([data-reading] p)):where(:not([class*="flex"], [class*="grid"], [class*="text-center"], [class*="text-right"], [class*="mx-auto"], [class*="border"], [class*="rounded"], [class*="bg-"], [class*="max-w-"])) { max-width: 66ch; }'));
+  assert.match(src("client/src/index.css"), /\.batcave-shell main p \{ max-width: 110ch; \}/);
   assert.match(src("client/src/pages/dashboard.tsx"), /data-reading=\{READING_TABS\.has\(activeTab\) \? "1" : undefined\}/);
   const ws = src("client/src/components/WidgetStack.tsx");
   assert.match(ws, /wide\?: Readonly<Record<string, number \| readonly \[number, number\]>>;/);
@@ -50,7 +51,7 @@ test("the tabs that pair cards name their shares, six of twelve each, and only c
   const tabs: Array<[string, string[][]]> = [
     ["client/src/components/ModelsPanel.tsx", [["models-record", "models-longer"]]],
     ["client/src/components/Heatseeker.tsx", [["heat-profile", "heat-sticky"]]],
-    ["client/src/components/TradeDesk.tsx", [["desk-level-record", "desk-setups"], ["desk-odte-map", "desk-chart-levels"], ["desk-edge", "desk-sizer"]]],
+    ["client/src/components/TradeDesk.tsx", [["desk-odte-map", "desk-chart-levels"], ["desk-edge", "desk-sizer"]]],
   ];
   for (const [file, pairs] of tabs) {
     const s = shares(file, "WIDE");

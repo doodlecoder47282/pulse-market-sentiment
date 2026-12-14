@@ -187,6 +187,19 @@ export function fitRows(items: readonly (Rect & { minPx: number })[], availPx: n
   return { rowPx, taller: rows > 0 && rowPx * rows + gap * (rows - 1) > availPx };
 }
 
+/** The grid's measured box: its width and its top in the page, in whole px. */
+export interface GridBox { w: number; top: number }
+/**
+ * The box to keep after a measurement: `cur` itself (the same object) when the measured width and top are within 1 px
+ * of it, else a new box of the rounded values. The caller sets state only when the result is not `cur`, so measuring
+ * the same box again, however often, asks for nothing (client/src/workspace/Workspace.tsx, the fit-to-height grid).
+ */
+export function nextGridBox(cur: GridBox, widthPx: number, topPx: number): GridBox {
+  const w = Math.round(widthPx), top = Math.round(topPx);
+  if (!Number.isFinite(w) || !Number.isFinite(top)) return cur;
+  return Math.abs(cur.top - top) > 1 || Math.abs(cur.w - w) > 1 ? { w, top } : cur;
+}
+
 /** Height in px of a panel `h` rows tall. */
 export function rectPx(h: number, rowPx = ROW_PX, gap = GAP_PX): number {
   return h * rowPx + Math.max(0, h - 1) * gap;
