@@ -17,14 +17,14 @@
 // Off in the demo edition (the sample builds its own; server/activeFlowSample.ts).
 import { sqlite } from "./storage";
 import { etDate, isTradingDay, prevTradingDay } from "./exchangeCalendar";
-import { expectedFinraDay, finraSymbol, DARK_WINDOW_DAYS, type DarkWeekly } from "../shared/activeFlow";
+import { expectedFinraDay, finraSymbol, DARK_KEEP_DAYS, DARK_WINDOW_DAYS, type DarkWeekly } from "../shared/activeFlow";
 import { readCapped, type FetchReply } from "./secEdgar";
 import { fullDate } from "../shared/fullDate";
 import { parseFinraDaily, weeklyFromRows, weeklyNotConnected } from "./finraParse";
 export { parseFinraDaily, weeklyFromRows, weeklyNotConnected };
 
 export const FINRA_DAILY_URL = (day: string) => `https://cdn.finra.org/equity/regsho/daily/CNMSshvol${day.replace(/-/g, "")}.txt`;
-const KEEP_DAYS = 45;
+const KEEP_DAYS = DARK_KEEP_DAYS;
 const USER_AGENT = "Batcave market terminal (FINRA public files reader)";
 
 let ready = false;

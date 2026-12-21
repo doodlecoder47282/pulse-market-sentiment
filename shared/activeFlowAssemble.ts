@@ -6,7 +6,7 @@
 import { etDate } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import {
-  darkPoolLevels, expiryNote, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
+  darkPoolLevels, offExDaily, expiryNote, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
   DARK_WINDOW_DAYS, WINDOW_DAYS,
   type ActiveFlowResponse, type AlertRow, type DarkDay, type DarkPoolView, type DarkWeekly, type OiRecord, type OptType,
   type WhaleRow,
@@ -162,7 +162,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
     const lastShare = last && last.volume && last.volume > 0 ? last.offExVolume / last.volume : null;
     const lagged = !!d.offEx.through && d.offEx.through < d.expected;
     dark = {
-      ...darkBase, levels, daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
+      ...darkBase, levels, daily: offExDaily(days), daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
       state: !levels.length ? "not_read" : lagged ? "lagged" : "ok",
       reason: !levels.length ? "no day had both a FINRA total and a Schwab bar" : lagged ? `newest file ${fullDate(d.offEx.through!)}, ${fullDate(d.expected)} not read yet` : null,
       detail: lagged ? (d.offEx.lastError ?? darkBase.detail) : darkBase.detail,
