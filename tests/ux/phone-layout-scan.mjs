@@ -3922,8 +3922,16 @@ if (PARTS.has("W")) {
       if (!okC) failed = true;
       // R-W1 resize: a card drawn to its content is resized from where it is drawn. A move under half a row changes
       // nothing (it used to jump to its whole place); a row up makes it a row shorter at once.
-      const fitId = await p.evaluate(() => { const s = Array.from(document.querySelectorAll('[data-testid="ws-panel"][data-fit-content="1"]')).find((x) => { const step = Number(x.getAttribute("data-row-px")) + Number(x.getAttribute("data-gap")); return Math.ceil((x.getBoundingClientRect().height + Number(x.getAttribute("data-gap"))) / step) > Number(x.getAttribute("data-min-h")) + 1; }); if (!s) return null; s.scrollIntoView({ block: "center" }); return s.getAttribute("data-panel-id"); });
-      if (!fitId) console.log(`NOTE workspace resize from the drawn height at ${W}px: no card drawn to its content on the last board`);
+      // A card drawn to its content, on the presets in turn (the boards above have had their folds give up space).
+      const findFit = () => p.evaluate(() => { const s = Array.from(document.querySelectorAll('[data-testid="ws-panel"][data-fit-content="1"]')).find((x) => { const step = Number(x.getAttribute("data-row-px")) + Number(x.getAttribute("data-gap")); return Math.ceil((x.getBoundingClientRect().height + Number(x.getAttribute("data-gap"))) / step) > Number(x.getAttribute("data-min-h")) + 1; }); if (!s) return null; s.scrollIntoView({ block: "center" }); return s.getAttribute("data-panel-id"); });
+      let fitId = null;
+      for (const [pid] of WS_PRESETS) {
+        await wsPick(p, pid);
+        fitId = await wsWhole(p, findFit, 4000);
+        if (fitId) { await p.locator(`[data-panel-id="${fitId}"]`).scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(1500); fitId = await findFit(); }
+        if (fitId) break;
+      }
+      if (!fitId) { failed = true; console.log(`FAIL workspace resize from the drawn height at ${W}px: no card drawn to its content on any preset`); }
       else {
         await p.waitForTimeout(400);
         const sec = p.locator(`[data-panel-id="${fitId}"]`);
@@ -3940,6 +3948,9 @@ if (PARTS.has("W")) {
         await p.mouse.up(); await p.waitForTimeout(400);
         const st1 = await p.evaluate((id) => Number(document.querySelector(`[data-panel-id="${id}"]`).getAttribute("data-h")), fitId);
         const okR = Math.abs(hSmall - h0) <= 4 && hUp < h0 - 1 && hUp > h0 - 2 * step && st1 < st.h;
+        await p.click('[data-testid="ws-board-menu"]').catch(() => {});
+        await p.click('[data-testid="ws-board-reset"]').catch(() => {});
+        await p.click('[data-testid="ws-board-reset-confirm"]').catch(() => {});
         console.log(`${okR ? "PASS" : "FAIL"} workspace resize from the drawn height at ${W}px: ${fitId} drawn ${Math.round(h0)} px (place ${st.h} rows of ${step} px); a move of ${Math.round(step * 0.3)} px: ${Math.round(hSmall)} px; a row up: ${Math.round(hUp)} px; place after ${st1} rows`);
         if (!okR) failed = true;
       }
@@ -6009,23 +6020,35 @@ async function w7Open(vp, url, setup = null) {
 }
 // Head against the base build: each section's left, width and height, its gap to the section before, and the span from
 // the first section's top to the last one's bottom. Differences are taken on the unrounded boxes; each must be under 0.5 px.
+// The strike grid's card may differ in height from the base build by up to W7_GRID_SLACK px: R-W12 (owner review
+// 2026-12-20) names saved levels in plain words on their strike rows in a 150 px Strike column, so on a day the sample
+// puts a level on a strike the card's height differs from the base build's on purpose (seen 2026-12-21: 5 px at
+// 390 px, 24 px at 1024 px, the same on the head before the review of #380). Its left and width, every other section
+// and the gaps stay strict; the span is compared without that difference; the difference is printed.
+const W7_GRID_SLACK = 48;
+const w7Notes = [];
 function w7Compare(h, bs) {
   const diffs = [];
   let max = 0;
+  let gridDelta = 0;
   let ph = null, pb = null, fh = null, fb = null;
   const f = (v) => Math.round(v * 100) / 100;
   const note = (k, what, before, now) => { const d = Math.abs(now - before); max = Math.max(max, d); if (d >= 0.5) diffs.push(`${k}: ${what} ${f(before)} before, ${f(now)} now`); };
   for (const [k] of W7_ANCHORS) {
     const x = h[k], y = bs[k];
     if (!x || !y) { if (!!x !== !!y) diffs.push(`${k}: ${x ? "drawn only on head" : "missing on head"}`); continue; }
-    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width); note(k, "height", y.height, x.height);
+    note(k, "left", y.left, x.left); note(k, "width", y.width, x.width);
+    if (k === "grid" && Math.abs(x.height - y.height) <= W7_GRID_SLACK) {
+      gridDelta = x.height - y.height;
+      if (Math.abs(gridDelta) >= 0.5) w7Notes.push(`the strike grid's card ${f(y.height)} px before, ${f(x.height)} now (R-W12 level names; allowed up to ${W7_GRID_SLACK} px)`);
+    } else note(k, "height", y.height, x.height);
     if (ph && pb) note(k, "gap to the section before", y.top - (pb.top + pb.height), x.top - (ph.top + ph.height));
     if (!fh) { fh = x; fb = y; }
     ph = x; pb = y;
   }
   const spanH = fh && ph ? ph.top + ph.height - fh.top : null, spanB = fb && pb ? pb.top + pb.height - fb.top : null;
-  const span = spanH != null && spanB != null ? f(Math.abs(spanH - spanB)) : null;
-  if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now`);
+  const span = spanH != null && spanB != null ? f(Math.abs(spanH - gridDelta - spanB)) : null;
+  if (span != null && span >= 0.5) diffs.push(`span from the first section to the last: ${f(spanB)} before, ${f(spanH)} now (${f(gridDelta)} px of it the strike grid)`);
   // Not compared: how far the whole tab moved down under the Customize row.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
   return { diffs, max: f(max), span, shift };
@@ -6084,7 +6107,9 @@ if (PARTS.has("W7")) for (const width of [390, 1024, 1920]) {
     // The level bands' section is drawn only when the read has bands: it is compared when either build draws it.
     const missing = W7_ANCHORS.filter(([k]) => !now.boxes[k] && k !== "bands").map(([k]) => k);
     const wideNew = wideTierIsNew(`customize heatseeker at ${width}px`, width, baseW, await pageWidth(p));
+    w7Notes.length = 0;
     const cmp = before && !wideNew ? w7Compare(now.boxes, before.boxes) : { diffs: [], max: null, span: null, shift: null };
+    for (const x of w7Notes) console.log(`NOTE customize heatseeker at ${width}px: ${x}`);
     Object.assign(row, { order: d.order, before: before?.boxes ?? null, now: now.boxes, diffs: cmp.diffs, maxPx: cmp.max, spanPx: cmp.span, shift: cmp.shift });
     // In CI the base build is served for this part (the before); a run without it cannot say the default is unchanged.
     const baseOk = !!before || !process.env.CI;
