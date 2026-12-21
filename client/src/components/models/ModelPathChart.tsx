@@ -319,7 +319,9 @@ export default function ModelPathChart({ horizon, spot, levels, paths, gammaZone
     // The change and the odds are two lines ("+0.3% by Tue 12/8", then "39% implied for Wed 12/9"), each wrapped to
     // the gutter. On a phone the chart's date is left to the envelope tag and the axis; the odds keep their own date.
     const move1 = fractal ? `${e.path.kind === "base" ? "0.0%" : pctText(tot)}${phone ? "" : ` ${byWords}`}`.trim() : null;
-    const head = fitAlways(lbl.head, 600), aimL = fitAlways(aim, 400);
+    // On a phone the path's aim ("top of the move") is left to the note under the chart: the gutter's height goes to the
+    // levels (the longer "UPPER PATH" and "LOWER PATH" names can wrap there, and the ceiling must keep its label).
+    const head = fitAlways(lbl.head, 600), aimL = phone && fractal ? [] : fitAlways(aim, 400);
     const aim2 = fractal ? [...(move1 ? fitAlways(move1, 600) : []), ...(odd ? fitAlways(odd, 600) : [])] : lbl.aim2 ? fitAlways(lbl.aim2, 400) : [];
     return { e, head, aim: aimL, aim2, routed: !!fractal, h: type.nameLine * (head.length + aimL.length + aim2.length) + 2 };
   });

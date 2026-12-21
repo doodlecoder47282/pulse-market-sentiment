@@ -96,6 +96,9 @@ function Progress({ v }: { v: OpeningView }) {
   );
 }
 
+// The share card's colours, as on the Game plan's tiles (owner review, Sunday, December 20, 2026, R-M11).
+const LEVEL_INK: Record<string, string> = { Ceiling: "text-[rgb(var(--bc-call))]", Floor: "text-[rgb(var(--bc-put))]" };
+
 export default function OpeningReadCard({ view, failed, loading, premarketLevels }: {
   view: OpeningView | null | undefined;
   /** The route itself failed (not the chain): its message. */
@@ -163,7 +166,7 @@ export default function OpeningReadCard({ view, failed, loading, premarketLevels
             {face.levels.map((l) => (
               <div key={l.name} className="min-w-0 rounded-lg border border-border/50 px-2.5 py-2" data-level={l.name}>
                 <div className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{l.name}</div>
-                <div className={`font-mono text-xl font-semibold leading-tight tabular-nums ${l.value === "none" ? "text-muted-foreground" : "text-foreground"}`}>{l.value}</div>
+                <div className={`font-mono text-xl font-semibold leading-tight tabular-nums ${l.value === "none" ? "text-muted-foreground" : LEVEL_INK[l.name] ?? "text-foreground"}`}>{l.value}</div>
               </div>
             ))}
           </div>
