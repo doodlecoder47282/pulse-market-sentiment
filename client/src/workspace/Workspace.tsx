@@ -609,9 +609,9 @@ function AddPanel({ board, onAdd, onClose }: { board: Board; onAdd: (key: string
           className="h-11 min-w-0 flex-1 rounded-md border border-border/60 bg-background px-2 text-[16px] text-foreground lg:h-[34px] lg:text-[14px]" />
         <button type="button" className={ICON_BTN} aria-label="Close the panel list" onClick={onClose} data-testid="ws-add-close"><X className="h-4 w-4" aria-hidden="true" /></button>
       </div>
-      <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1" data-testid="ws-add-groups">
+      <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1" data-testid="ws-addlist-groups">
         {groups.map((g) => (
-          <section key={g.home} aria-label={`Panels from ${g.home}`} data-testid="ws-add-group" data-home={g.home}>
+          <section key={g.home} aria-label={`Panels from ${g.home}`} data-testid="ws-addlist-group" data-home={g.home}>
             <h4 className={`mb-1 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider ${g.text}`}>
               <span className={`h-2 w-2 rounded-full ${g.dot}`} aria-hidden="true" />
               {g.home}

@@ -3855,7 +3855,7 @@ if (PARTS.has("W")) {
       await p.waitForTimeout(400);
       await p.evaluate(() => window.scrollTo(0, 0));
       await p.click('[data-testid="ws-add"]');
-      const groups = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-add-group"]')).map((gq) => {
+      const groups = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-addlist-group"]')).map((gq) => {
         const btn = gq.querySelector('button[data-testid^="ws-add-"]');
         return { home: gq.getAttribute("data-home"), n: gq.querySelectorAll('button[data-testid^="ws-add-"]').length, edge: btn ? getComputedStyle(btn).borderLeftColor : "", width: btn ? parseFloat(getComputedStyle(btn).borderLeftWidth) : 0 };
       }));
@@ -3872,7 +3872,7 @@ if (PARTS.has("W")) {
     // Every panel type, collapsed.
     try {
       await p.click('[data-testid="ws-add"]').catch(() => {});
-      const keys = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-add-groups"] button[data-testid^="ws-add-"]')).map((x) => x.getAttribute("data-testid").slice("ws-add-".length)));
+      const keys = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="ws-addlist-groups"] button[data-testid^="ws-add-"]')).map((x) => x.getAttribute("data-testid").slice("ws-add-".length)));
       await p.click('[data-testid="ws-add-close"]').catch(() => {});
       const all = [];
       for (let i = 0; i < keys.length; i += 20) {
