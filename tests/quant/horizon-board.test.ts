@@ -205,7 +205,7 @@ test("the share card: 16:9 by default and the full picture, a headline row, at m
     assert.equal(s.notice, SHARE_NOTICE);
     assert.equal(s.ladders.length, 2);
     assert.ok(s.ladders.every((l) => /^Ladder (up|down) [\d,]+( · [\d,]+){0,3}$/.test(l)), s.ladders.join(" / "));
-    assert.match(s.rail[1].sub ?? "", /^close odds, [A-Z][a-z]{2} \d{1,2}, \d{4} expiry$/);
+    assert.match(s.rail[1].sub ?? "", /^close odds, [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
     const t = shareCardTexts(s);
     assert.ok(!t.some((x) => BANNED_WORDS_RE.test(x)), t.find((x) => BANNED_WORDS_RE.test(x)));
     assert.ok(/\d{4}/.test(s.horizon), s.horizon);

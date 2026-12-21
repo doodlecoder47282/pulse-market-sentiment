@@ -676,7 +676,7 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const ex = b.expiries.rows.filter((r) => r.status === "ahead");
   const wk = ex.find((r) => r.iso === b.endIso) ?? ex[ex.length - 1] ?? null;
   const blocks = {
-    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)} expiry`, notRead: dead ?? (levelRows.length ? null : "No level read"),
+    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)}`, notRead: dead ?? (levelRows.length ? null : "No level read"),
       rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
     range: { label: R.bands.length || R.byClose || R.pricedMove?.optionPriced ? "Priced range" : "Estimated range", sub: R.expiry && R.bands.length ? `option-priced, ${fullDate(R.expiry)}` : R.bands.length || R.pricedMove?.optionPriced || R.byClose ? "option-priced" : "from VIX",
       notRead: dead ?? (R.bands.length || R.pricedMove || R.byClose ? null : `Not read: ${shortWhy(R.why, 6)}`),

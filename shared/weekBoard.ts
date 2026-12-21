@@ -709,7 +709,7 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
   const wk = b.expiries.rows.filter((r) => r.status === "ahead").slice(-1)[0] ?? null;
   const T = b.trend.rows;
   const blocks = {
-    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)} expiry`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
+    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)}`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
       rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
     range: { label: b.range.bands.length || b.range.pricedMove?.optionPriced ? "Priced range" : "Estimated range", sub: b.range.expiry && b.range.bands.length ? `option-priced, ${fullDate(b.range.expiry)}` : b.range.bands.length || b.range.pricedMove?.optionPriced ? "option-priced" : "from VIX",
       notRead: dead ?? stale ?? (b.range.bands.length || b.range.pricedMove ? null : `Not read: ${shortWhy(b.range.why, 6)}`),
@@ -725,7 +725,7 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
     const label = `${DAY_SHORT[weekdayOf(d.iso)]} ${md(d.iso)}`;
     const tag = d.status === "closed" ? null : earlyCloseTag(d.iso);
     const ev: StripLine = { t: eventLine(d.events, b.eventsWhy, { short: true }), tone: "muted", kind: "event" };
-    if (d.status === "closed") return { label, lines: [{ t: "Market closed", label: "Closed", value: "Market closed", kind: "main", tone: "muted" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted", kind: "sub" }], muted: true };
+    if (d.status === "closed") return { label, lines: [{ t: "Market closed", value: "Market closed", kind: "main", tone: "muted" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted", kind: "sub" }], muted: true };
     if (d.status === "done") return { label, tag, lines: d.bar ? [{ t: `Closed ${px(d.bar.close)}`, label: "Close", value: px(d.bar.close), kind: "main" }, { t: `Range ${span(d.bar.low, d.bar.high)}`, label: "Range", value: span(d.bar.low, d.bar.high), kind: "main" }, { t: reachedLine(d, true), tone: "muted", kind: "sub" }, ev] : [{ t: "Session bar not posted yet", kind: "sub" }, ev], muted: true };
     return { label, tag, lines: stepLines(d.read, d.pricedWhy ? shortWhy(d.pricedWhy, 6) : null, ev.t), muted: !d.read || !!d.read.why };
   });

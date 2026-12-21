@@ -242,32 +242,46 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   // At most as many pills as fit the plot's height; the least telling are left as lines only.
   const maxRows = Math.max(3, Math.floor((B - top) / (RH + GAP)) - 1);
   const keep = clusters.slice().sort((a, b) => a.rank - b.rank).slice(0, maxRows);
-  type Row = { id: string; y: number; price: string; name: string; kind: "now" | "level"; color: string };
-  // A cluster's names without the expiry's date (the rail's walls block carries it), two at most, then "+1 more".
-  const nameOf = (cl: Cluster, room: number) => {
+  type Row = { id: string; y: number; price: string; name: string; name2: string; kind: "now" | "level"; color: string };
+  // A cluster's names, most telling first (the expiry's date left to the rail's walls block when there are several):
+  // as many as fit on the line beside the pill, the rest on a second line under it, then "+n more" (review of #382:
+  // nearby levels share one tag, "7,500–7,525: max pain, floor").
+  const namesOf = (cl: Cluster, room: number): [string, string] => {
     const order = cl.names.map((n, k) => ({ n, r: cl.ranks[k], k })).sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.n);
-    const ns = order.length > 1 ? order.map((n) => n.replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")) : order;
-    const say = (k: number) => {
-      const head = ns.slice(0, k).map((n, j) => (j && !/^(Day|Week|Month) /.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(", ");
-      return ns.length > k ? `${head} +${ns.length - k} more` : head;
+    const ns = (order.length > 1 ? order.map((n) => n.replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")) : order).map((n, j) => (j && !/^(Day|Week|Month) /.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n));
+    const take = (from: number, w: number, last: boolean): [string, number] => {
+      let k = from, line = "";
+      while (k < ns.length) {
+        const next = line ? `${line}, ${ns[k]}` : ns[k];
+        const tail = last && k + 1 < ns.length ? ` +${ns.length - k - 1} more` : "";
+        if (measure(p, next + tail, T.small) > w && line) break;
+        line = next; k++;
+      }
+      if (last && k < ns.length) line += ` +${ns.length - k} more`;
+      return [line, k];
     };
-    for (let k = Math.min(ns.length, 3); k >= 1; k--) if (measure(p, say(k), T.small) <= room) return say(k);
-    return say(1);
+    const [l1, k1] = take(0, room, false);
+    if (k1 >= ns.length) return [l1, ""];
+    const [l2] = take(k1, room + 60, true);
+    return [`${l1},`, l2];
   };
   const rows: Row[] = [
-    { id: "now", y: ys, price: px(c.spot), name: "Now", kind: "now" as const, color: C.now },
+    { id: "now", y: ys, price: px(c.spot), name: "Now", name2: "", kind: "now" as const, color: C.now },
     ...keep.map((cl, k) => {
       const price = Math.round(cl.hi) - Math.round(cl.lo) >= 1 ? `${px(cl.lo)}–${px(cl.hi)}` : px(cl.lo);
-      return { id: `c${k}`, y: cl.y, price, name: nameOf(cl, X + W - 10 - (R + 7 + measure(p, price, T.small, 600) + 18)), kind: "level" as const, color: cl.color };
+      const [name, name2] = namesOf(cl, X + W - 10 - (R + 7 + measure(p, price, T.small, 600) + 18));
+      return { id: `c${k}`, y: cl.y, price, name, name2, kind: "level" as const, color: cl.color };
     }),
   ].filter((r) => r.y >= top - 2 && r.y <= B + 2);
-  const placed = new Map(layoutLabels(rows.map((r) => ({ id: r.id, y: r.y, h: RH })), top, B, GAP).map((q) => [q.id, q]));
+  const hOf = (r: Row) => (r.name2 ? RH + 14 : RH);
+  const placed = new Map(layoutLabels(rows.map((r) => ({ id: r.id, y: r.y, h: hOf(r) })), top, B, GAP).map((q) => [q.id, q]));
   const labels: ChartCheck["labels"] = [];
   const pillYs: number[] = [];
   for (const r of rows) {
     const q = placed.get(r.id); if (!q) continue;
-    const ly = q.labelY;
-    pillYs.push(ly);
+    // The pill sits at the top of its block; a second line of names under it.
+    const ly = q.labelY - (hOf(r) - RH) / 2;
+    pillYs.push(ly); if (r.name2) pillYs.push(ly + 14);
     if (Math.abs(ly - r.y) > 1) { ctx.strokeStyle = r.color; ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(R, r.y); ctx.lineTo(R + 6, ly); ctx.stroke(); ctx.globalAlpha = 1; }
     const pw = measure(p, r.price, T.small, 600) + 12, x0 = R + 7;
     ctx.fillStyle = r.color; ctx.globalAlpha = r.kind === "now" ? 1 : 0.94; rr(ctx, x0, ly - RH / 2, pw, RH, 5); ctx.fill(); ctx.globalAlpha = 1;
@@ -275,7 +289,9 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
     const nameW = X + W - 10 - (x0 + pw + 6);
     const nm = fit(p, measure(p, r.name, T.small) <= nameW ? r.name : r.name.replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, ""), T.small, nameW);
     text(p, nm, x0 + pw + 6, ly + 4, T.small, { color: r.kind === "now" ? C.text : "#aeb6c4", weight: r.kind === "now" ? 600 : 400 });
-    labels.push({ x: x0, y: ly - RH / 2, w: pw + 6 + measure(p, nm, T.small), h: RH, text: `${r.price} ${nm}` });
+    let w = pw + 6 + measure(p, nm, T.small);
+    if (r.name2) { const n2 = fit(p, r.name2, T.small, X + W - 10 - (x0 + 6)); text(p, n2, x0 + 6, ly + 18, T.small, { color: "#8f98a8" }); w = Math.max(w, 6 + measure(p, n2, T.small)); }
+    labels.push({ x: x0, y: ly - RH / 2, w, h: hOf(r), text: `${r.price} ${nm}${r.name2 ? ` ${r.name2}` : ""}` });
   }
   for (const t of c.ticks) {
     const y = yOf(t);
@@ -341,7 +357,7 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
   for (const c of s.chips) { const w = measure(p, c, T.small, 600) + 14; ctx.strokeStyle = C.put; ctx.lineWidth = 1; rr(ctx, cx, hy - 13, w, 18, 9); ctx.stroke(); text(p, c, cx + 7, hy, T.small, { color: C.put, weight: 600 }); cx += w + 10; }
 
   // Vertical budget: the footer, the ladders, the strip (taller on the full picture), then the chart and the rail.
-  const footY = H - 24, ladY = footY - 12, stripH = full ? 196 : 162;
+  const footY = H - 24, ladY = footY - 12, stripH = full ? 200 : 174;
   const cardsBot = ladY - 20, cy = cardsBot - stripH, titleY = cy - 8;
   const bodyTop = hy + 16, bodyBot = titleY - 16;
   const railW = full ? 300 : 282, gap = 14;
@@ -355,11 +371,11 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
   const fits: PanelFit[] = [];
   const rx = P + chartW + gap;
   const note = (panelName: string, t: string, baseline: number, size: number, panelBottom: number) => fits.push({ panel: panelName, text: t, bottom: Math.round((baseline + size * 0.25) * 10) / 10, panelBottom: Math.round(panelBottom * 10) / 10 });
-  const HEAD = 25, PAD = 10, VALUE = full ? T.mid + 1 : T.mid, NAME = T.small + 1, SLOT_MIN = VALUE + 2;
-  const compactH = (b: RailBlock) => HEAD + Math.ceil(Math.max(1, b.rows.length) / 2) * 18 + 8;
+  const HEAD = 24, PAD = 9, VALUE = full ? T.mid + 1 : T.mid, NAME = T.small + 1, SLOT_MIN = VALUE + 1;
+  const compactH = (b: RailBlock) => HEAD + Math.ceil(Math.max(1, b.rows.length) / 2) * 17 + 7;
   const fixed = s.rail.filter((b) => b.compact && !b.notRead).reduce((h, b) => h + compactH(b), 0);
   const flex = s.rail.filter((b) => !(b.compact && !b.notRead)).length;
-  const rgap = 10;
+  const rgap = 8;
   const flexH = flex ? (bodyBot - bodyTop - fixed - rgap * (s.rail.length - 1)) / flex : 0;
   let ry = bodyTop;
   s.rail.forEach((b) => {
@@ -381,7 +397,7 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
     if (isCompact) {
       const colW = (railW - 28) / 2;
       b.rows.forEach((r, i) => {
-        const yy = y + HEAD + 13 + Math.floor(i / 2) * 18, x0 = rx + 14 + (i % 2) * colW;
+        const yy = y + HEAD + 13 + Math.floor(i / 2) * 17, x0 = rx + 14 + (i % 2) * colW;
         text(p, r.name, x0, yy, NAME, { color: C.muted });
         text(p, r.value, x0 + colW - 12, yy, NAME, { weight: 600, color: toneColor(r.tone), align: "right" });
         note(b.label, `${r.name} ${r.value}`, yy, NAME, yb);
@@ -433,12 +449,13 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
         if (l.kind === "chop") { ctx.fillStyle = "rgba(252,211,77,0.08)"; rr(ctx, x0 + 6, yy + 3, cw - 12, ROW, 6); ctx.fill(); }
         const lab = (l.label ?? "").toUpperCase();
         const labCol = l.label === "Up" ? C.call : l.label === "Down" ? C.put : l.kind === "chop" ? "#e8c766" : C.muted;
-        text(p, lab, x0 + 12, base - (VS - T.small) * 0.3, T.small, { color: labCol, weight: 700, track: 0.6 });
+        if (lab) text(p, lab, x0 + 12, base - (VS - T.small) * 0.3, T.small, { color: labCol, weight: 700, track: 0.6 });
+        const vx = lab ? x0 + 12 + LBW : x0 + 12;
         const vcol = l.tone === "muted" ? C.muted : l.tone === "warn" ? C.put : C.text;
         const vs = l.tone === "muted" ? SUB + 1 : VS;
         const whole = l.value ?? l.t;
         const value = measure(p, whole, vs, 600) <= valueW ? whole : fit(p, l.valueShort ?? whole, vs, valueW, 600);
-        text(p, value, x0 + 12 + LBW, base, vs, { weight: 600, color: vcol });
+        text(p, value, vx, base, vs, { weight: 600, color: vcol });
         note("strip", l.t, base, VS, cyb);
         yy += ROW;
       } else {
