@@ -318,6 +318,11 @@ function cloneTree(orig: Node, st: CloneState, parentCs: CSSStyleDeclaration | n
   return copy;
 }
 
+/** One small draw of the card's image, so the browser lays out its fonts and images before the real draw. */
+function wake(img: HTMLImageElement): void {
+  try { const t = document.createElement("canvas"); t.width = 8; t.height = 8; t.getContext("2d")?.drawImage(img, 0, 0, 8, 8); releaseCanvas(t); } catch { /* the real draw says */ }
+}
+
 /** A child of a box drawn as it stands: moved by the box's scroll position, as the screen shows it. */
 function scrolled(c: HTMLElement, orig: Element, dx: number, dy: number): void {
   const cs = getComputedStyle(orig);
@@ -516,11 +521,10 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error("the browser did not draw the card")); });
   try { await img.decode(); } catch { /* loaded: drawn as it is */ }
-  // WebKit draws an SVG image's fonts and images a moment after it says it has loaded: one draw to wake it, then wait.
-  if (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent)) {
-    try { const t = document.createElement("canvas"); t.width = 8; t.height = 8; t.getContext("2d")?.drawImage(img, 0, 0, 8, 8); releaseCanvas(t); } catch { /* the real draw says */ }
-    await sleep(250);
-  } else await sleep(30);
+  // A browser draws an SVG image's fonts and images a moment after it says it has loaded (WebKit always; Chromium for
+  // a card of text alone, whose letters are its embedded fonts): one small draw to wake it, then wait.
+  wake(img);
+  await sleep(/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent) ? 250 : 60);
   return { img, width: W, height: H, cut, fonts: { embedded: fonts.embedded, missing: fonts.missing }, skipped: st.skipped };
 }
 
@@ -734,10 +738,17 @@ export async function makeCardImage(t: CardTarget, now: number = Date.now()): Pr
     const m = metrics(bw);
     const W = Math.max(MIN_W, bw + m.out * 2), H = m.head + bh + (cap.cut ? m.cutRow : 0) + m.foot;
     const scale = cardImageScale(W, H, 2 / k);
-    const r = await encode((s) => frame(fr, bw, bh, s, (ctx) => ctx.drawImage(cap.img, 0, 0, bw, bh)), scale, (c, s) => {
+    const draw = () => encode((s) => frame(fr, bw, bh, s, (ctx) => ctx.drawImage(cap.img, 0, 0, bw, bh)), scale, (c, s) => {
       // getImageData throws on a tainted canvas (SecurityError): the text fallback then.
       const d = drawnShare(c, s, bw, bh);
       if (d.lit < 40 && d.share < 0.004) throw new Error("the browser drew nothing");
+    });
+    // A bare first draw (the image's fonts not laid out yet) is drawn once more after a pause, before the text fallback.
+    const r = await draw().catch(async (e) => {
+      if (!/drew nothing/.test(String((e as Error)?.message))) throw e;
+      wake(cap.img);
+      await sleep(400);
+      return draw();
     });
     return { blob: r.blob, file: cardImageFile(t.title, now), width: Math.round(r.W * r.scale), height: Math.round(r.H * r.scale), scale: r.scale, cardWidth: cap.width, cardHeight: cap.height,
       fallback: false, reason: null, cut: cap.cut, texts: r.texts, fonts: cap.fonts, skipped: cap.skipped, ms: Math.round(performance.now() - t0) };

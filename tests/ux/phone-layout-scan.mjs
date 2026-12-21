@@ -6673,7 +6673,7 @@ async function w9Press(p, { tab, width, kind, id, title, click, keepId = null })
   if (png && png.w < 700) why.push(`only ${png.w} px wide`);
   if (r && !r.error && !(r.share >= 0.015 && r.colors >= 4)) why.push(`blank: ${(r.share * 100).toFixed(1)}% drawn, ${r.colors} colours`);
   if (r && r.corner && r.corner[0] + r.corner[1] + r.corner[2] > 120) why.push("the ground is not dark");
-  if (h?.fallback) why.push(`the text fallback (${h.reason})`);
+  if (h?.fallback) why.push(`the text fallback (${h.reason}; captured ${JSON.stringify(h.nodes ?? [])})`);
   const texts = h?.texts ?? [];
   const all = texts.join(" \n ");
   if (h && !texts.some((t) => t === h.title)) why.push("the card's name is not in the header");
