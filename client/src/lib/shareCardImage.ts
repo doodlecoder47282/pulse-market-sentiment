@@ -255,7 +255,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
     return say(1);
   };
   const rows: Row[] = [
-    { id: "now", y: ys, price: px(c.spot), name: "Now", kind: "now", color: C.now },
+    { id: "now", y: ys, price: px(c.spot), name: "Now", kind: "now" as const, color: C.now },
     ...keep.map((cl, k) => {
       const price = Math.round(cl.hi) - Math.round(cl.lo) >= 1 ? `${px(cl.lo)}–${px(cl.hi)}` : px(cl.lo);
       return { id: `c${k}`, y: cl.y, price, name: nameOf(cl, X + W - 10 - (R + 7 + measure(p, price, T.small, 600) + 18)), kind: "level" as const, color: cl.color };
