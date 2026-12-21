@@ -237,7 +237,7 @@ test("the sample edition: one of each named kind, the near miss unpaired, states
   assert.equal(sampleActiveFlow("SPY", "not_read", NOW).structures.state, "not_read");
   assert.equal(sampleActiveFlow("SPY", "not_scanned", NOW).structures.state, "not_read");
   const nr = assembleStructures({ symbol: "SPY", nowMs: NOW, windowDays: 7, state: "ok", steps: [], reads: [], stepsRead: 0, readsRead: 0, posted: new Map() });
-  assert.equal(structuresStateLine(nr), "Structures not read (no chain read for SPY in the last 7 days).");
+  assert.equal(structuresStateLine(nr), "Structures not read (no chain read for SPY in the last 7 days: nothing on the desk read its option chain during a session).");
 });
 
 test("Details say what can and cannot be known, and the caveat for each kind", () => {

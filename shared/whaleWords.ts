@@ -57,10 +57,21 @@ export function whaleWords(requiredTag: string = "AT_ASK"): WordEntry[] {
     // shared/volumeSince.ts: summed across sessions (Schwab's volume restarts each session); a floor.
     { term: "volume since flagged", meaning: "contracts traded in it since the flag, added up across the sessions the scanner read. Usually a floor: a session it never read is not counted." },
     // server/whaleScoreboard.ts.
-    { term: "W / L, WIN%", meaning: "on the Whale row: closed and expired positions with a result above zero, and those at or below zero, entered at the ask when flagged and exited at the bid at the end, after per-contract fees. Positions without both quotes, and index options while no index fee is set, are left out and counted. Other rows are mid to mid without fees and say so." },
-    { term: "burn", meaning: "on the Whale row: a position whose best bid while tracked would have returned at least 50% after costs, and that still ended at or below zero. Other rows use the mid." },
+    { term: "up / down, % up", meaning: "on the Whale row: closed and expired positions with a result above zero, and those at or below zero, entered at the ask when flagged and exited at the bid at the end, after per-contract fees. Positions without both quotes, and index options while no index fee is set, are left out and counted. Other rows are mid to mid without fees and say so." },
+    { term: "gave back", meaning: "on the Whale row: a position whose best bid while tracked would have returned at least 50% after costs, and that still ended at or below zero. Other rows use the mid." },
+    { term: "no quote", meaning: "a closed or expired position with no logged ask when it was flagged or no bid at the end: its result is not counted, and how many are left out is shown." },
   ];
 }
+
+/**
+ * The record table's three terms (owner review, Dec 20, 2026, R-S5: "unscored", "burn" and "W / L" meant nothing to the
+ * reader), each in plain words with the line a tap opens. One copy for the table and the tests.
+ */
+export const RECORD_TERMS = {
+  upDown: { label: "Up / down", explain: "Up: closed or expired positions that ended above zero, entered at the ask when flagged and exited at the bid, after fees. Down: those at or below zero." },
+  gaveBack: { label: "Gave back", explain: "Positions that were up 50% or more after costs at their best while followed, and still ended at or below zero." },
+  noQuote: { label: "no quote", explain: "No logged ask when flagged, or no bid at the end: the result is not known, so it is left out of up / down and counted here." },
+} as const;
 
 /**
  * Index options (SPX and the like): Schwab adds exchange fees on top of its commission for these, so no

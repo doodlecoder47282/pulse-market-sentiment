@@ -64,6 +64,29 @@ export const WHALE_LEGEND_FACE = "%LEFT is how much of the whale's new position 
 /** The symbol key, in Details. */
 export const WHALE_KEY = "Key: a ~ before a mark means there was no live two-sided quote, so the last trade is shown. A — under P&L means no P&L is shown: the side is not proven, or open interest shows the position closed and its exit price is not known. Grey rows are closed.";
 export const DARK_FACE_NOTE = "Off-exchange volume (dark pools and wholesalers), 30 days; inferred, not trade prints.";
+
+/** "Nov 4 – Dec 12, 2026" (one year) or "Dec 29, 2025 – Jan 9, 2026". */
+export function dateRange(from: string, to: string): string {
+  if (from === to) return fullDate(to);
+  const md = (d: string) => fullDate(d).replace(/, \d{4}$/, "");
+  return from.slice(0, 4) === to.slice(0, 4) ? `${md(from)} – ${fullDate(to)}` : `${fullDate(from)} – ${fullDate(to)}`;
+}
+
+/**
+ * What the levels were measured from and over which days, said plainly (owner review, Dec 20, 2026, R-C2 and R-C9):
+ * "FINRA off-exchange volume, Nov 4 – Dec 12, 2026 (30 sessions)". Null when no day was used.
+ */
+export function darkBasisLine(d: Pick<DarkPoolView, "from" | "through" | "daysUsed">): string | null {
+  if (!d.from || !d.through || !d.daysUsed) return null;
+  return `FINRA off-exchange volume, ${dateRange(d.from, d.through)} (${d.daysUsed} session${d.daysUsed === 1 ? "" : "s"})`;
+}
+
+/** A level's own days: "Dec 3 – Dec 9, 2026 · 4 days". */
+export function levelDays(l: Pick<DarkLevel, "days">): string {
+  const ds = l.days.slice().sort();
+  if (!ds.length) return "";
+  return `${dateRange(ds[0], ds[ds.length - 1])} · ${ds.length} day${ds.length === 1 ? "" : "s"}`;
+}
 export const DARK_AI_TITLE = "dark pool levels (inferred from off-exchange volume)";
 export const ruleLine = (name: string) => { const r = RULE_LINES.find((x) => x.name === name); return r ? `${r.name} (${r.value}): ${r.text}` : null; };
 
@@ -213,6 +236,8 @@ export interface AlertRow {
   sideN: number | null;
   sideBasis: "attributed" | "last_print" | "none";
   oi: OiRead;
+  /** The contract expired before today (owner review, Dec 20, 2026, R-C7): such an alert sits in the expired group. */
+  expired: boolean;
 }
 
 export type WhaleStatus = "open" | "closed" | "pending" | "not_read" | "no_rise";
@@ -241,6 +266,31 @@ export interface WhaleRow {
   pnl: number | null;
   proven: boolean;
   why: string | null;
+  /** "expires today, Dec 16, 2026" or "expires tomorrow, Dec 17, 2026"; null further out. */
+  expiryNote: string | null;
+  /**
+   * Closed by open interest and paired as a roll (shared/structures.ts: the next day's open interest fell on this
+   * contract and rose on another, each by at least half the size): the contract it moved to. Null for a plain close or
+   * when the open interest does not tell.
+   */
+  rolledTo: { type: OptType; strike: number; expiry: string } | null;
+}
+
+/**
+ * The expiry in words when it is near: today or the next calendar day, with the full date (R-C7: a whale "still
+ * open" that expires tomorrow says so). Null from two days out, or once expired.
+ */
+export function expiryNote(expiry: string, today: string): string | null {
+  if (expiry === today) return `expires today, ${fullDate(expiry)}`;
+  const t = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  if (expiry === t) return `expires tomorrow, ${fullDate(expiry)}`;
+  return null;
+}
+
+/** A closed whale's outcome in words: "rolled to 750C expiring Jan 16, 2027" or "closed". */
+export function closedText(w: Pick<WhaleRow, "status" | "rolledTo">): string | null {
+  if (w.status !== "closed") return null;
+  return w.rolledTo ? `rolled to ${strikeLabel(w.rolledTo.type, w.rolledTo.strike)} expiring ${fullDate(w.rolledTo.expiry)}` : "closed";
 }
 
 export function whaleStatus(oi: OiRead): WhaleStatus {
@@ -311,6 +361,8 @@ export interface DarkPoolView {
   levels: DarkLevel[];
   /** The newest FINRA daily file read, and the one that should be posted by now. */
   through: string | null;
+  /** The first trade day the levels used (with `through`, the date range they come from; R-C9). */
+  from?: string | null;
   expected: string | null;
   /** Trade days in the window with both a FINRA total and a Schwab bar. */
   daysUsed: number;
@@ -347,6 +399,11 @@ export interface ActiveFlowResponse {
     scanner: string | null;
     /** True when the read hit ALERT_READ_CAP: only the newest alerts were read, older ones in the window were not. */
     capped?: boolean;
+    /**
+     * Alerts and whales in the window whose contract expired before today: kept out of the live lists and shown as a
+     * marked group (owner review, Dec 20, 2026, R-C7: Dec 14 contracts were listed on Dec 16).
+     */
+    expired?: { alerts: AlertRow[]; whales: WhaleRow[] };
   };
   /** Two-leg structures inferred from the terminal's chain reads (shared/structures.ts): replaces the spreads block. */
   structures: StructuresView;
@@ -468,8 +525,13 @@ export function headerLine(r: ActiveFlowResponse): string {
 export function whaleStateLine(r: ActiveFlowResponse): { chip: string; text: string | null; tone: "quiet" | "warn" } {
   const w = r.whales;
   if (w.state === "not_read") return { chip: "not read", text: `Whales not read (${w.reason ?? "no reason given"}).`, tone: "warn" };
-  if (w.state === "not_scanned") return { chip: "not scanned", text: `Not read: ${r.symbol} is not on the whale scan list.`, tone: "warn" };
-  if (w.state === "none") return { chip: "none", text: `No whales on ${r.symbol} in the last ${r.windowDays} days.`, tone: "quiet" };
+  if (w.state === "not_scanned") return { chip: "not scanned", text: `Not read: ${r.symbol} is not on the whale scan list (the list is in Details). Big orders, below, reads it on every expiry.`, tone: "warn" };
+  if (w.state === "none") {
+    const ex = (w.expired?.alerts.length ?? 0) + (w.expired?.whales.length ?? 0);
+    return ex
+      ? { chip: "none live", text: `No live whales on ${r.symbol}: those of the last ${r.windowDays} days have expired (Expired, below).`, tone: "quiet" }
+      : { chip: "none", text: `No whales on ${r.symbol} in the last ${r.windowDays} days.`, tone: "quiet" };
+  }
   return { chip: `${w.alerts.length} alert${w.alerts.length === 1 ? "" : "s"}`, text: null, tone: "quiet" };
 }
 
@@ -520,12 +582,14 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
     r.whales.gate ? `Whale gate: ${r.whales.gate}` : null,
     "Each row is one whale alert: when it fired, the contract, the print side the scanner read (at ask n%: the share of attributed contracts printed at the ask, under 55% is not the ask side; (last): the last print only), the open interest after it, and the day premium at the fire (an estimate at observed prices).",
     r.whales.detail ? `Read detail: ${r.whales.detail}` : null,
+    "Expired: alerts whose contract expired before today are not in the list; they sit in the Expired group with the date.",
     "OI pend: the next session's open interest is not posted yet. OI +n: contracts the next session's posted open interest shows opened (at most the day volume). OI no rise: open interest did not rise, so the volume did not show as new positions. OI not read: no posted figure was read when it was due.",
     r.whales.scanner ? `Whale scanner now: ${r.whales.scanner}.` : null,
   ];
   const whales = [
     WHALE_KEY,
-    "Still open: whale contracts flagged in the window that have not expired, open ones first.",
+    "Still open: whale contracts flagged in the window that have not expired, open ones first. A contract expiring today or tomorrow says so, with the date. Expired ones leave this list and sit in the Expired group under it.",
+    "Rolled: open interest fell on this contract and rose on another of the same type the next day, each by at least half the size (the structures reader's roll). Closed: open interest fell and no such pair was read.",
     `%LEFT: the contracts still open above the whale-day start (posted open interest now less the posted figure on the whale's day), as a share of what opened (the next session's rise, at most the day volume). Open interest counts every holder of the contract, not only this one. Only figures Schwab has posted for the session are used, never one carried over from an earlier session.`,
     "ENTRY: the whale's average fill, the day premium over its contracts. MARK: the mid of Schwab's latest quote; ~ when there is no two-sided quote and the last trade is shown instead.",
     `P&L: shown only while the position is open and its side is proven, the prints on the ask or bid side and open interest rising by at least ${Math.round(OPENING_SHARE_MIN * 100)}% of the day volume. The ask side gains as the option's price rises, the bid side as it falls. Otherwise —.`,
@@ -541,6 +605,7 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
     ...DARK_SOURCES,
     d.reason ? `State: ${d.reason}.` : null,
     d.detail ? `Read detail: ${d.detail}` : null,
+    darkBasisLine(d) ? `Measured: ${darkBasisLine(d)}. Each level is worked out from that volume and Schwab's daily bars, not from trade prices.` : null,
     d.through ? `Newest FINRA daily file read: ${fullDate(d.through)}${d.expected && d.expected !== d.through ? `; ${fullDate(d.expected)} should be posted by now` : ""}. ${d.daysUsed} trade days used.` : null,
     d.lastShare != null ? `Last day${d.lastDay ? ` (${fullDate(d.lastDay)})` : ""}: off-exchange ${Math.round(d.lastShare * 100)}% of consolidated volume (${(d.lastOffEx ?? 0).toLocaleString("en-US")} of ${(d.lastVolume ?? 0).toLocaleString("en-US")} shares).` : null,
     "Symbols: class shares are matched with the separator written as a dot (BRK.B, BRK/B and BRK-B are one symbol), since FINRA's file layout gives no rule for it.",
@@ -555,4 +620,4 @@ export function detailLines(r: ActiveFlowResponse): { alerts: string[]; whales: 
 export const alertLine = (a: AlertRow, nowMs: number) =>
   `${whenText(a.detectedAt)} (${ageText(a.detectedAt, nowMs)}): ${strikeLabel(a.type, a.strike)} expiring ${fullDate(a.expiry)}, ${sideFull(a.side, a.sidePct, a.sideN)}, ${oiCell(a.oi)}, ${compactUsd(a.premium)}`;
 export const whaleLine = (w: WhaleRow) =>
-  `${fullDate(w.day)}: ${strikeLabel(w.type, w.strike)} expiring ${fullDate(w.expiry)}, premium ${compactUsd(w.premium)}, entry ${price2(w.entry)}, mark ${markCell(w.mark)}${w.mark.stale ? " (stale)" : ""}, left ${leftFull(w.oi)}, P&L ${pnlCell(w)}${w.why ? ` (${w.why})` : ""}${w.status === "closed" ? ", closed" : ""}, ${sideFull(w.side, w.sidePct, w.sideN)}`;
+  `${fullDate(w.day)}: ${strikeLabel(w.type, w.strike)} expiring ${fullDate(w.expiry)}${w.expiryNote ? ` (${w.expiryNote})` : ""}, premium ${compactUsd(w.premium)}, entry ${price2(w.entry)}, mark ${markCell(w.mark)}${w.mark.stale ? " (stale)" : ""}, left ${leftFull(w.oi)}, P&L ${pnlCell(w)}${w.why ? ` (${w.why})` : ""}${closedText(w) ? `, ${closedText(w)}${w.rolledTo ? " (open interest fell here and rose there the next day; inferred)" : ""}` : ""}, ${sideFull(w.side, w.sidePct, w.sideN)}`;

@@ -68,6 +68,9 @@ export function sampleActiveFlow(rawSymbol: string, state: SampleState = "sample
     // pending one and the larger closed one (grey).
     { type: "P", strike: k(-0.03), exp: exp2, day: w1, hh: 9, mm: 48, premium: 2_510_000, vol: 7_300, avg: 3.44, tag: "AT_ASK", reason: "$2.51M premium (at observed prices) • ask side: 68% of 7,000 attributed contracts printed at the ask (sample)", oi: [{ day: w1, oi: 300 }, { day: lastSession, oi: 7_000 }], scanOi: 300, bid: 2.9, ask: 3.0, last: 2.95 },
     { type: "C", strike: k(0.03), exp: exp2, day: w2, hh: 12, mm: 15, premium: 2_500_000, vol: 12_000, avg: 2.08, tag: "AT_ASK", reason: "$2.50M premium (at observed prices) • ask side: 88% of 11,800 attributed contracts printed at the ask (sample)", oi: [{ day: w2, oi: 0 }, { day: w1, oi: 11_100 }, { day: lastSession, oi: 0 }], scanOi: 0, bid: 2.5, ask: 2.6, last: 2.55 },
+    // Expired (owner review, Dec 20, 2026, R-C7): flagged on w2 on a contract that expired on w1; out of the live lists,
+    // in the Expired group.
+    ...(state === "sample" ? [{ type: "P" as const, strike: k(-0.01), exp: w1, day: w2, hh: 10, mm: 41, premium: 2_580_000, vol: 9_400, avg: 2.74, tag: "AT_ASK", reason: "$2.58M premium (at observed prices) • ask side: 79% of 9,100 attributed contracts printed at the ask (sample)", oi: [{ day: w2, oi: 900 }, { day: w1, oi: 9_600 }], scanOi: 900, bid: 0.01, ask: 0.05, last: 0.02 }] : []),
   ];
   const oiMap = new Map<string, OiRecord[]>();
   const follows: RawFollow[] = [];

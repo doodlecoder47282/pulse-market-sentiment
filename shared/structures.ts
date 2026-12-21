@@ -397,7 +397,7 @@ export function assembleStructures(x: {
 }): StructuresView {
   const base: StructuresView = { symbol: x.symbol, state: "not_read", reason: x.reason ?? null, detail: x.detail ?? null, rows: [], readsRead: x.readsRead, stepsRead: x.stepsRead, windowDays: x.windowDays, sample: x.sample || undefined, readAtMs: x.nowMs };
   if (x.state === "not_read") return base;
-  if (x.stepsRead === 0 && x.readsRead === 0) return { ...base, reason: `no chain read for ${x.symbol} in the last ${x.windowDays} days` };
+  if (x.stepsRead === 0 && x.readsRead === 0) return { ...base, reason: `no chain read for ${x.symbol} in the last ${x.windowDays} days: nothing on the desk read its option chain during a session` };
   if (x.posted == null) return { ...base, reason: "open interest read failed" };
   const today = etDate(x.nowMs);
   const prints = legPrints(x).filter((p) => p.expiry >= today);

@@ -17,7 +17,7 @@
 //
 // House words: no buy, sell, take, will, target or bias. Every count with its n. Full dates with the year, Eastern times.
 import { whaleLabel } from "./flowRead";
-import { compactUsd, price2, strikeLabel, type DarkPoolView, type OptType } from "./activeFlow";
+import { compactUsd, darkBasisLine, levelDays, price2, strikeLabel, type DarkPoolView, type OptType } from "./activeFlow";
 import { fullDate } from "./fullDate";
 import { etDate } from "./exchangeCalendar";
 import { etTimeLabel } from "./etTime";
@@ -30,8 +30,9 @@ export const OVERLAY_KEYS: readonly OverlayKey[] = ["flow", "finra", "schwab"];
 /** The name each overlay is shown and labelled by. */
 export const OVERLAY_NAMES: Readonly<Record<OverlayKey, string>> = {
   flow: "Whale alerts",
-  finra: "FINRA off-exchange (inferred)",
-  schwab: "Schwab sampled off-exchange",
+  // The basis said with confidence (owner review, Dec 20, 2026, R-C2): what was measured; the days are in each note.
+  finra: "FINRA off-exchange volume",
+  schwab: "Schwab off-exchange trades",
 };
 export type OverlayPrefs = Record<OverlayKey, boolean>;
 export const DEFAULT_OVERLAY_PREFS: Readonly<OverlayPrefs> = { flow: true, finra: true, schwab: true };
@@ -185,7 +186,7 @@ export const FLOW_MARKER_HOW = "A whale alert marker is one alert from the termi
 export type LevelSource = "finra" | "schwab";
 export interface LevelLine { key: string; source: LevelSource; price: number; label: string; note: string }
 
-/** "FINRA off-exchange (inferred) 512.30" / "Schwab sampled off-exchange 512.30". */
+/** "FINRA off-exchange volume 512.30" / "Schwab off-exchange trades 512.30". */
 export const levelLabel = (source: LevelSource, price: number) => `${OVERLAY_NAMES[source]} ${price2(price)}`;
 
 export type SourceStateKind = "drawn" | "none" | "not_read" | "too_few" | "not_applicable" | "reading" | "not_scanned";
@@ -205,10 +206,11 @@ export function finraLines(d: DarkPoolView | null | undefined, opts: { failed?: 
   if (d.state === "none" || !d.levels.length) return { lines: [], state: { kind: "none", chip: "none", text: `${name}: none; FINRA's daily files list no off-exchange volume for this ticker in the last ${d.windowDays} days (through ${through}).` } };
   const lines = d.levels.map((l, i): LevelLine => ({
     key: `finra:${i}:${l.price}`, source: "finra", price: l.price, label: levelLabel("finra", l.price),
-    note: `${levelLabel("finra", l.price)}: ${compactUsd(l.dollars)} of off-exchange volume (${l.shares.toLocaleString("en-US")} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"} (n=${l.days.length}), FINRA daily files through ${through}; inferred from daily volume and Schwab daily bars, not trade prices.`,
+    note: `${levelLabel("finra", l.price)}: ${compactUsd(l.dollars)} of off-exchange volume (${l.shares.toLocaleString("en-US")} shares) on ${l.days.length} day${l.days.length === 1 ? "" : "s"} (n=${l.days.length}): ${levelDays(l)}; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices (inferred).`,
   }));
   const lagged = d.state === "lagged";
-  return { lines, state: { kind: "drawn", chip: lagged ? "lagged" : null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from FINRA's daily files through ${through}${lagged && d.expected ? ` (${fullDate(d.expected)} should be posted by now)` : ""}, ${d.daysUsed} trade days used.` } };
+  const basis = darkBasisLine(d);
+  return { lines, state: { kind: "drawn", chip: lagged ? "lagged" : null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from ${basis ? basis.replace(/^FINRA off-exchange volume, /, "") : `FINRA's daily files through ${through}, ${d.daysUsed} sessions`}${lagged && d.expected ? `; ${fullDate(d.expected)} should be posted by now` : ""}.` } };
 }
 
 /** Schwab's sampled levels as lines (only from OFF_EXCHANGE_MIN_PRINTS sampled off-exchange trades up), and the state. */
@@ -223,13 +225,13 @@ export function schwabLines(v: OffExchangeViewLike | null | undefined, opts: { f
     key: `schwab:${i}:${l.price}`, source: "schwab", price: l.price, label: levelLabel("schwab", l.price),
     note: `${levelLabel("schwab", l.price)}: ${compactUsd(l.notional)} over ${l.trades.toLocaleString("en-US")} sampled trade${l.trades === 1 ? "" : "s"} (n=${l.trades}), ${l.shares.toLocaleString("en-US")} shares; a sample of the tape, one trade per quote read.`,
   }));
-  return { lines, state: { kind: "drawn", chip: null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from ${n.toLocaleString("en-US")} sampled off-exchange trades (n=${n}) on ${v.sample.days} day${v.sample.days === 1 ? "" : "s"}, out of ${v.sample.prints.toLocaleString("en-US")} trades sampled in the last ${v.windowDays} days.` } };
+  return { lines, state: { kind: "drawn", chip: null, text: `${name}: ${lines.length} level${lines.length === 1 ? "" : "s"} from ${n.toLocaleString("en-US")} off-exchange trades (n=${n}) on ${v.sample.days} day${v.sample.days === 1 ? "" : "s"}, of ${v.sample.prints.toLocaleString("en-US")} trades the desk read in Schwab quotes over the last ${v.windowDays} days.` } };
 }
 
 /** What the lines are and are not, for Details. */
 export const LEVEL_HOW = [
-  "FINRA off-exchange (inferred): FINRA's free daily files give each day's off-exchange share volume (dark pools and wholesalers together) and no prices; each level is the dollar-weighted typical price of the heaviest off-exchange days, from Schwab's daily bars. Inferred, never a trade's price.",
-  "Schwab sampled off-exchange: the last trade Schwab names in each quote the desk reads, kept when its venue is a FINRA reporting facility, added up by price. A sample (one trade per read, most trades never seen), not a print feed.",
+  "FINRA off-exchange volume: FINRA's free daily files give each day's off-exchange share volume (dark pools and wholesalers together) and no prices; each level is the dollar-weighted typical price of the heaviest off-exchange days, from Schwab's daily bars. Inferred, never a trade's price.",
+  "Schwab off-exchange trades: the last trade Schwab names in each quote the desk reads, kept when its venue is a FINRA reporting facility, added up by price. A sample (one trade per read, most trades never seen), not a print feed.",
   "A level outside the chart's price range is not drawn and is listed here. The lines do not say who traded or why, and are not a forecast.",
 ];
 

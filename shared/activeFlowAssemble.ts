@@ -6,7 +6,7 @@
 import { etDate } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
 import {
-  darkPoolLevels, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
+  darkPoolLevels, expiryNote, markOf, pnlPct, pnlProven, pnlWhy, printSide, readOi, sortWhales, whaleStatus,
   DARK_WINDOW_DAYS, WINDOW_DAYS,
   type ActiveFlowResponse, type AlertRow, type DarkDay, type DarkPoolView, type DarkWeekly, type OiRecord, type OptType,
   type WhaleRow,
@@ -87,7 +87,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
       ? { ...readOi({ whaleDay: day, today, dayVolume: 0, records: [] }), state: "not_read" as const }
       : readOi({ whaleDay: day, today, dayVolume, records: w.oi.get(norm(occ)) ?? [], scanOi });
 
-  const alerts: AlertRow[] = w.state !== "ok" ? [] : w.alerts
+  const allAlerts: AlertRow[] = w.state !== "ok" ? [] : w.alerts
     .filter((a) => a.detectedAt >= cutoff)
     .sort((a, b) => b.detectedAt - a.detectedAt)
     .map((a) => {
@@ -99,16 +99,29 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         id: a.id, occ: a.occ, type: a.type, strike: a.strike, expiry: a.expiration, detectedAt: a.detectedAt, premium: a.premium,
         side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis,
         oi: oiFor(a.occ, day, fDay === day ? dayVolumeOf(f, day) : null, fDay === day ? f!.entry.openInterest : null),
+        expired: a.expiration < today,
       };
     });
+  // Live alerts only; an alert on a contract that expired before today sits in the expired group (R-C7).
+  const alerts = allAlerts.filter((a) => !a.expired);
+  const expiredAlerts = allAlerts.filter((a) => a.expired);
 
   // The first alert of each contract carries the side the whale passed the gate on.
   const firstAlert = new Map<string, RawAlert>();
   for (const a of w.alerts.slice().sort((p, q) => p.detectedAt - q.detectedAt)) if (!firstAlert.has(norm(a.occ))) firstAlert.set(norm(a.occ), a);
 
-  const rows: WhaleRow[] = w.state !== "ok" ? [] : w.follows
-    .filter((f) => f.entry.detectedAt >= cutoff && !isTerminalExpired(f.status, f.expiration, today))
-    .map((f) => {
+  // Structures first: a closed whale paired as a roll (open interest fell on it and rose on another) is told apart.
+  const st = x.structures;
+  const structures = assembleStructures({ symbol: x.symbol, nowMs: x.nowMs, windowDays: WINDOW_DAYS, sample: x.sample, ...st });
+  const rollTo = new Map<string, { type: OptType; strike: number; expiry: string }>();
+  for (const s of structures.rows) {
+    if (s.kind !== "roll" || !s.roll) continue;
+    const to = s.legs.find((l) => l.occ === s.roll!.to);
+    if (to) rollTo.set(norm(s.roll.from), { type: to.type, strike: to.strike, expiry: to.expiry });
+  }
+
+  const inWindow = w.state !== "ok" ? [] : w.follows.filter((f) => f.entry.detectedAt >= cutoff);
+  const toRow = (f: RawFollow): WhaleRow => {
       const day = etDate(f.entry.detectedAt);
       const dayVolume = dayVolumeOf(f, day);
       const a = firstAlert.get(norm(f.occ));
@@ -118,18 +131,19 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
         : f.entry.volume > 0 ? f.entry.premium / (f.entry.volume * 100) : null;
       const mark = markOf(f.live, x.nowMs, x.sessionOpen);
       const proven = pnlProven(side.side, oi);
+      const status = whaleStatus(oi);
       return {
         occ: f.occ, type: f.type, strike: f.strike, expiry: f.expiration, day, detectedAt: f.entry.detectedAt, premium: f.entry.premium,
-        dayVolume: dayVolume ?? 0, entry, mark, side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis, oi, status: whaleStatus(oi),
+        dayVolume: dayVolume ?? 0, entry, mark, side: side.side, sidePct: side.pct, sideN: side.n, sideBasis: side.basis, oi, status,
         pnl: proven ? pnlPct(side.side, entry, mark.value) : null, proven, why: pnlWhy(side.side, oi),
+        expiryNote: expiryNote(f.expiration, today), rolledTo: status === "closed" ? rollTo.get(norm(f.occ)) ?? null : null,
       };
-    });
+  };
+  const rows: WhaleRow[] = inWindow.filter((f) => !isTerminalExpired(f.status, f.expiration, today)).map(toRow);
+  const expiredWhales: WhaleRow[] = inWindow.filter((f) => isTerminalExpired(f.status, f.expiration, today)).map(toRow);
   if (whaleState === "ok" && alerts.length === 0 && rows.length === 0) whaleState = "none";
   if (whaleState === "not_scanned" && !whaleReason) whaleReason = "not on the whale scan list";
 
-  // ── Structures ──
-  const st = x.structures;
-  const structures = assembleStructures({ symbol: x.symbol, nowMs: x.nowMs, windowDays: WINDOW_DAYS, sample: x.sample, ...st });
 
   // ── Dark pool ──
   const d = x.dark;
@@ -148,7 +162,7 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
     const lastShare = last && last.volume && last.volume > 0 ? last.offExVolume / last.volume : null;
     const lagged = !!d.offEx.through && d.offEx.through < d.expected;
     dark = {
-      ...darkBase, levels, daysUsed: days.length, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
+      ...darkBase, levels, daysUsed: days.length, from: days.length ? days.map((x) => x.day).sort()[0] : null, lastShare, lastDay: last?.day ?? null, lastOffEx: last?.offExVolume ?? null, lastVolume: last?.volume ?? null,
       state: !levels.length ? "not_read" : lagged ? "lagged" : "ok",
       reason: !levels.length ? "no day had both a FINRA total and a Schwab bar" : lagged ? `newest file ${fullDate(d.offEx.through!)}, ${fullDate(d.expected)} not read yet` : null,
       detail: lagged ? (d.offEx.lastError ?? darkBase.detail) : darkBase.detail,
@@ -157,7 +171,8 @@ export function assembleActiveFlow(x: AssembleInput): ActiveFlowResponse {
 
   return {
     symbol: x.symbol, readAtMs: x.nowMs, sample: x.sample || undefined, sessionOpen: x.sessionOpen, windowDays: WINDOW_DAYS,
-    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null, capped: !!w.capped },
+    whales: { state: whaleState, reason: whaleReason, detail: w.detail ?? null, gate: w.gate ?? null, alerts, rows: sortWhales(rows), scanner: w.scanner ?? null, capped: !!w.capped,
+      expired: { alerts: expiredAlerts, whales: expiredWhales.sort((a, b) => b.expiry.localeCompare(a.expiry) || b.premium - a.premium) } },
     structures,
     darkPool: dark,
   };

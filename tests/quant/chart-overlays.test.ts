@@ -103,11 +103,11 @@ test("one marker's line for Details: the label, strike, expiry with its year, an
   assert.match(FLOW_MARKER_HOW, /nothing here detects a sweep or a block/);
 });
 
-test("level labels name their source: FINRA off-exchange (inferred), Schwab sampled off-exchange; never a print", () => {
-  assert.equal(levelLabel("finra", 512.3), "FINRA off-exchange (inferred) 512.30");
-  assert.equal(levelLabel("schwab", 98), "Schwab sampled off-exchange 98.00");
-  assert.equal(OVERLAY_NAMES.finra, "FINRA off-exchange (inferred)");
-  assert.equal(OVERLAY_NAMES.schwab, "Schwab sampled off-exchange");
+test("level labels name their source and what was measured: FINRA off-exchange volume, Schwab off-exchange trades; never a print", () => {
+  assert.equal(levelLabel("finra", 512.3), "FINRA off-exchange volume 512.30");
+  assert.equal(levelLabel("schwab", 98), "Schwab off-exchange trades 98.00");
+  assert.equal(OVERLAY_NAMES.finra, "FINRA off-exchange volume");
+  assert.equal(OVERLAY_NAMES.schwab, "Schwab off-exchange trades");
   for (const s of Object.values(OVERLAY_NAMES)) assert.ok(!BANNED.test(s), s);
   for (const s of [OVERLAY_NAMES.finra, OVERLAY_NAMES.schwab, ...LEVEL_HOW]) {
     assert.ok(!BANNED.test(s), s);
@@ -117,7 +117,7 @@ test("level labels name their source: FINRA off-exchange (inferred), Schwab samp
 
 const dark = (over: Partial<DarkPoolView> = {}): DarkPoolView => ({
   state: "ok", reason: null, levels: [{ price: 512.3, dollars: 1.2e9, shares: 2_300_000, days: ["2026-12-09", "2026-12-10"] }, { price: 505.1, dollars: 8e8, shares: 1_600_000, days: ["2026-12-04"] }],
-  through: "2026-12-10", expected: "2026-12-10", daysUsed: 21, windowDays: 30, lastShare: 0.46,
+  through: "2026-12-10", from: "2026-11-10", expected: "2026-12-10", daysUsed: 21, windowDays: 30, lastShare: 0.46,
   weekly: { state: "not_connected", reason: null, weekOf: null, atsShares: null, otcShares: null, atsShare: null, tier: null }, ...over,
 });
 
@@ -125,10 +125,11 @@ test("FINRA lines: one per level, labelled by source with the price; each state 
   const ok = finraLines(dark());
   assert.equal(ok.state.kind, "drawn");
   assert.equal(ok.state.chip, null);
-  assert.deepEqual(ok.lines.map((l) => l.label), ["FINRA off-exchange (inferred) 512.30", "FINRA off-exchange (inferred) 505.10"]);
+  assert.deepEqual(ok.lines.map((l) => l.label), ["FINRA off-exchange volume 512.30", "FINRA off-exchange volume 505.10"]);
   assert.ok(ok.lines.every((l) => l.source === "finra"));
-  assert.match(ok.lines[0].note, /on 2 days \(n=2\), FINRA daily files through Dec 10, 2026; inferred/);
-  assert.match(ok.state.text, /2 levels from FINRA's daily files through Dec 10, 2026, 21 trade days used/);
+  assert.match(ok.lines[0].note, /on 2 days \(n=2\): Dec 9 – Dec 10, 2026 · 2 days; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices \(inferred\)/);
+  // The basis with its days (R-C2, R-C9): what was measured and over which sessions.
+  assert.match(ok.state.text, /^FINRA off-exchange volume: 2 levels from Nov 10 – Dec 10, 2026 \(21 sessions\)\.$/);
   const lag = finraLines(dark({ state: "lagged", expected: "2026-12-11" }));
   assert.equal(lag.state.chip, "lagged");
   assert.match(lag.state.text, /Dec 11, 2026 should be posted by now/);
@@ -153,9 +154,9 @@ const sampled = (over: Partial<OffExchangeViewLike> = {}, prints = 412): OffExch
 test("Schwab sampled lines: drawn only from 30 sampled off-exchange trades up, each with its n; under that, too few", () => {
   const ok = schwabLines(sampled());
   assert.equal(ok.state.kind, "drawn");
-  assert.deepEqual(ok.lines.map((l) => l.label), ["Schwab sampled off-exchange 601.00", "Schwab sampled off-exchange 598.00"]);
+  assert.deepEqual(ok.lines.map((l) => l.label), ["Schwab off-exchange trades 601.00", "Schwab off-exchange trades 598.00"]);
   assert.match(ok.lines[0].note, /over 140 sampled trades \(n=140\)/);
-  assert.match(ok.state.text, /412 sampled off-exchange trades \(n=412\) on 6 days, out of 1,900 trades sampled in the last 30 days/);
+  assert.match(ok.state.text, /412 off-exchange trades \(n=412\) on 6 days, of 1,900 trades the desk read in Schwab quotes over the last 30 days/);
   const few = schwabLines(sampled({}, 12));
   assert.deepEqual([few.state.kind, few.state.chip, few.lines.length], ["too_few", "too few", 0]);
   assert.match(few.state.text, /12 sampled off-exchange trades \(n=12\) is under the 30 needed/);
@@ -182,7 +183,7 @@ test("the sample edition's Active Flow feeds the overlays: alerts on its candles
   assert.ok(sel.shown.every((m) => /^\$\d+(\.\d)?[KM] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}, whale alert$/.test(m.label.wide)), JSON.stringify(sel.shown.map((m) => m.label.wide)));
   const f = finraLines(r.darkPool);
   assert.equal(f.state.kind, "drawn");
-  assert.ok(f.lines.length >= 1 && f.lines.every((l) => l.label.startsWith("FINRA off-exchange (inferred) ")));
+  assert.ok(f.lines.length >= 1 && f.lines.every((l) => l.label.startsWith("FINRA off-exchange volume ")));
 });
 
 test("the switches: stored as JSON, anything unreadable or missing takes the default (all on)", () => {

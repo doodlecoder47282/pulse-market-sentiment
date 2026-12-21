@@ -7,7 +7,7 @@ import { etDayTimeLabel } from "@shared/etTime";
 import PlainRead from "@/components/PlainRead";
 import { readWhalePerformance } from "@shared/plainReads";
 import { daySpreadAnswer, type DaySpread } from "@shared/whaleDays";
-import { whaleWords, INDEX_FEE_NOTE, INDEX_FEE_GLOSSARY, INDEX_FEE_SHORT, gateSentence, isIndexFeeReason } from "@shared/whaleWords";
+import { whaleWords, INDEX_FEE_NOTE, INDEX_FEE_GLOSSARY, INDEX_FEE_SHORT, gateSentence, isIndexFeeReason, RECORD_TERMS } from "@shared/whaleWords";
 import { useState } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import DataStateChip from "@/components/DataStateChip";
-import { Activity, TrendingUp, TrendingDown, Target, ChevronDown, ChevronRight, Zap, BarChart3, Archive } from "lucide-react";
+import { Activity, TrendingUp, TrendingDown, Target, ChevronDown, ChevronRight, Zap, BarChart3, Archive, HelpCircle } from "lucide-react";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -568,13 +568,13 @@ function ClosedTickerGroup({
           {positions.length} closed or expired
         </Badge>
         {wins > 0 && (
-          <span className="text-[11px] text-emerald-400/80">{wins}W</span>
+          <span className="text-[11px] text-emerald-400/80">{wins} up</span>
         )}
         {losses > 0 && (
-          <span className="text-[11px] text-rose-400/80">{losses}L</span>
+          <span className="text-[11px] text-rose-400/80">{losses} down</span>
         )}
         {unscored > 0 && (
-          <span className="text-[11px] text-muted-foreground" title="no logged entry ask or exit bid">{unscored} unscored</span>
+          <span className="text-[11px] text-muted-foreground" title={RECORD_TERMS.noQuote.explain}>{unscored} {RECORD_TERMS.noQuote.label}</span>
         )}
         <span className={`ml-auto font-mono text-xs ${scored.length ? pctColor(avgPct) : "text-muted-foreground"}`}>
           {scored.length ? `${fmtPct(avgPct)} avg net` : "no scored exits"}
@@ -813,6 +813,14 @@ function PerformanceCard() {
   const snap = perfQuery.data;
   const rows = snap?.bySource ?? [];
   const showRows = rows.filter((r) => r.count > 0 || (r.excludedNoQuote ?? 0) > 0 || (r.excludedNoFee ?? 0) > 0);
+  // A tap on a header term opens its plain meaning under the header (R-S5); a second tap closes it.
+  const [term, setTerm] = useState<keyof typeof RECORD_TERMS | null>(null);
+  const termBtn = (k: keyof typeof RECORD_TERMS, align = "justify-end") => (
+    <button type="button" onClick={() => setTerm((t) => (t === k ? null : k))} aria-expanded={term === k} aria-controls="perf-term"
+      className={`inline-flex min-h-[32px] w-full items-center ${align} gap-1 uppercase tracking-wider underline decoration-dotted underline-offset-2 hover:text-foreground`} data-testid={`perf-term-${k}`}>
+      {RECORD_TERMS[k].label}<HelpCircle className="h-3 w-3 opacity-60" aria-hidden="true" />
+    </button>
+  );
 
   return (
     <section data-testid="section-performance">
@@ -881,11 +889,16 @@ function PerformanceCard() {
           <div className="grid grid-cols-5 sm:grid-cols-[1.4fr_0.5fr_0.9fr_0.7fr_0.8fr_0.5fr] gap-2 px-3 py-1.5 bg-muted/20 text-[11px] uppercase tracking-wider text-muted-foreground font-mono">
             <div className="col-span-5 sm:col-span-1">source</div>
             <div className="text-right">n</div>
-            <div className="text-right">W / L</div>
-            <div className="text-right">win%</div>
+            <div className="text-right">{termBtn("upDown")}</div>
+            <div className="text-right">% up</div>
             <div className="text-right">avg net %</div>
-            <div className="text-right" title="peak ≥+50% but closed flat/red">burn</div>
+            <div className="text-right">{termBtn("gaveBack")}</div>
           </div>
+          {term && (
+            <p id="perf-term" role="note" className="border-t border-border/30 bg-muted/10 px-3 py-2 text-[12px] leading-snug text-foreground/90" data-testid="perf-term-text">
+              <span className="font-semibold">{RECORD_TERMS[term].label}:</span> {RECORD_TERMS[term].explain}
+            </p>
+          )}
           {showRows.map((r) => (
             <div
               key={r.source}
@@ -895,7 +908,7 @@ function PerformanceCard() {
               <div className="col-span-5 font-medium sm:col-span-1">
                 {sourceLabel(r.source)}
                 {r.priceBasis === "mid_to_mid" && <span className="ml-1 text-[11px] text-amber-400/80" title={snap?.midToMidNote}>mid to mid, no fees</span>}
-                {!!r.excludedNoQuote && <span className="ml-1 text-[11px] text-muted-foreground" title="no logged entry ask or exit bid">+{r.excludedNoQuote} unscored</span>}
+                {!!r.excludedNoQuote && <button type="button" onClick={() => setTerm((t) => (t === "noQuote" ? null : "noQuote"))} className="ml-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2" data-testid="perf-no-quote">+{r.excludedNoQuote} {RECORD_TERMS.noQuote.label}</button>}
                 {!!r.excludedNoFee && <span className="ml-1 text-[11px] text-muted-foreground" title="index option: set INDEX_OPTION_FEE_PER_CONTRACT to score these">+{r.excludedNoFee} no index fee</span>}
               </div>
               <div className="text-right font-mono text-muted-foreground">{r.count}</div>

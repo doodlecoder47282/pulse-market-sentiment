@@ -8,7 +8,7 @@ import {
   readOi, printSide, markOf, pnlProven, pnlPct, pnlWhy, darkPoolLevels, typicalPrice, expectedFinraDay,
   alertLine, whaleLine, headerLine, whaleStateLine, whalesCardChips, darkStateChip, weeklyChip,
   detailLines, leftCell, leftFull, oiCell, markCell, pnlCell, sideText, sideFull, hasBannedWord,
-  finraSymbol, darkStateText, ruleLine, DARK_FACE_NOTE, WHALE_KEY,
+  finraSymbol, darkStateText, ruleLine, DARK_FACE_NOTE, WHALE_KEY, expiryNote, closedText, darkBasisLine, levelDays, dateRange,
   LEGEND_FACE, WHALE_LEGEND_FACE, DARK_HOW, DARK_SOURCES, RULE_LINES, OPENING_SHARE_MIN, STALE_QUOTE_MS,
   type ActiveFlowResponse, type OiRead,
 } from "../../shared/activeFlow";
@@ -239,7 +239,7 @@ test("each sample state renders its own block states; none is never folded into 
   assert.match(whaleStateLine(sampleActiveFlow("NVDA", "none", NOW)).text!, /^No whales on NVDA in the last 7 days\.$/);
   assert.equal(whaleStateLine(sampleActiveFlow("NVDA", "not_read", NOW)).text, "Whales not read (database read failed).", "a short class on the face; the raw detail is in Details");
   assert.ok(detailLines(sampleActiveFlow("NVDA", "not_read", NOW)).alerts.some((l) => /^Read detail: the whale alert history could not be read/.test(l)));
-  assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_scanned", NOW)).text!, /^Not read: NVDA is not on the whale scan list\.$/);
+  assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_scanned", NOW)).text!, /^Not read: NVDA is not on the whale scan list \(the list is in Details\)\. Big orders, below, reads it on every expiry\.$/);
   assert.match(headerLine(sampleActiveFlow("NVDA", "none", NOW)), / · 0 alerts$/, "a real empty is a count of zero");
   for (const st of ["not_read", "not_scanned"] as const) assert.match(headerLine(sampleActiveFlow("NVDA", st, NOW)), / · alerts not read$/, `${st} is never a count of zero`);
   assert.equal(structuresStateLine(sampleActiveFlow("NVDA", "none", NOW).structures), "None inferred from 312 five-minute steps and 1,046 chain reads.");
@@ -299,6 +299,58 @@ test("assembler states: open interest store failed, no chain read, an index, fil
   const lagR = assembleActiveFlow(lag).darkPool;
   assert.equal(lagR.state, "lagged");
   assert.equal(lagR.reason, "newest file Dec 10, 2026, Dec 11, 2026 not read yet");
+});
+
+// ── Expired contracts (owner review, Dec 20, 2026, R-C7) ────────────────────────────────────────────────────────
+test("expired contracts: on Wednesday, Dec 16, 2026 the Dec 14 alerts and whales leave the live lists for the Expired group; Dec 17 says tomorrow", () => {
+  const D11 = "2026-12-11", D14 = "2026-12-14", D16 = "2026-12-16", D17 = "2026-12-17", D18 = "2026-12-18";
+  const now = etWallToEpochMs(D16, 11 * 60);
+  const x: AssembleInput = { ...baseInput(), nowMs: now };
+  const occ14 = "NVDA  261214C00185000", occ17 = "NVDA  261217P00170000", occ18 = "NVDA  261218C00190000";
+  x.whales.alerts = [
+    { id: 1, occ: occ14, type: "C", strike: 185, expiration: D14, detectedAt: etWallToEpochMs(D11, 600), premium: 3e6, tag: "AT_ASK", reason: "80% of 9,000 attributed contracts printed at the ask" },
+    { id: 2, occ: occ17, type: "P", strike: 170, expiration: D17, detectedAt: etWallToEpochMs(D14, 620), premium: 2.6e6, tag: "AT_ASK", reason: "70% of 8,000 attributed contracts printed at the ask" },
+    { id: 3, occ: occ18, type: "C", strike: 190, expiration: D18, detectedAt: etWallToEpochMs(D16, 610), premium: 2.5e6, tag: "AT_ASK", reason: "75% of 7,000 attributed contracts printed at the ask" },
+  ];
+  const follow = (occ: string, type: "C" | "P", strike: number, expiration: string, day: string) => ({ occ, type, strike, expiration, status: "OPEN", entry: { premium: 3e6, volume: 9_000, openInterest: 100, detectedAt: etWallToEpochMs(day, 600), avgTraded: 3.3 }, live: { bid: 4, ask: 4.2, quoteAt: now - 30_000 } });
+  x.whales.follows = [follow(occ14, "C", 185, D14, D11), follow(occ17, "P", 170, D17, D14), follow(occ18, "C", 190, D18, D16)];
+  const r = assembleActiveFlow(x);
+  assert.deepEqual(r.whales.alerts.map((a) => a.expiry), [D18, D17], "live alerts: no contract that expired before today");
+  assert.deepEqual(r.whales.expired!.alerts.map((a) => [a.expiry, a.expired]), [[D14, true]], "the Dec 14 alert sits in the expired group, marked");
+  assert.deepEqual(r.whales.rows.map((w) => w.expiry).sort(), [D17, D18]);
+  assert.deepEqual(r.whales.expired!.whales.map((w) => w.expiry), [D14]);
+  const tom = r.whales.rows.find((w) => w.expiry === D17)!;
+  assert.equal(tom.expiryNote, "expires tomorrow, Dec 17, 2026", "a whale still open that expires tomorrow says so with the full date");
+  assert.match(whaleLine(tom), /expiring Dec 17, 2026 \(expires tomorrow, Dec 17, 2026\)/);
+  assert.equal(r.whales.rows.find((w) => w.expiry === D18)!.expiryNote, null, "two days out: no note");
+  assert.equal(r.whales.state, "ok");
+  // Only expired ones left: the live lists are empty and the state line says where they went.
+  const y: AssembleInput = { ...baseInput(), nowMs: etWallToEpochMs(D18, 11 * 60) };
+  y.whales.alerts = [x.whales.alerts[0]]; y.whales.follows = [x.whales.follows[0]];
+  const ry = assembleActiveFlow({ ...y, nowMs: etWallToEpochMs("2026-12-15", 11 * 60) });
+  assert.equal(ry.whales.state, "none");
+  assert.equal(whaleStateLine(ry).text, "No live whales on NVDA: those of the last 7 days have expired (Expired, below).");
+  assert.equal(expiryNote(D16, D16), "expires today, Dec 16, 2026");
+  assert.equal(expiryNote("2027-01-01", "2026-12-31"), "expires tomorrow, Jan 1, 2027", "across the year end");
+  assert.equal(expiryNote(D14, D16), null);
+});
+
+test("rolled against closed: a closed whale paired as a roll by next-day open interest names the contract it moved to", () => {
+  assert.equal(closedText({ status: "closed", rolledTo: { type: "C", strike: 750, expiry: "2027-01-15" } }), "rolled to 750C expiring Jan 15, 2027");
+  assert.equal(closedText({ status: "closed", rolledTo: null }), "closed", "no pair read: closed, never a guessed roll");
+  assert.equal(closedText({ status: "open", rolledTo: null }), null);
+});
+
+test("dark pool basis said with confidence: what was measured and over which sessions; each level its own days (R-C2, R-C9)", () => {
+  assert.equal(darkBasisLine({ from: "2026-11-04", through: "2026-12-12", daysUsed: 30 }), "FINRA off-exchange volume, Nov 4 – Dec 12, 2026 (30 sessions)");
+  assert.equal(darkBasisLine({ from: null, through: "2026-12-12", daysUsed: 0 }), null);
+  assert.equal(dateRange("2025-12-29", "2026-01-09"), "Dec 29, 2025 – Jan 9, 2026");
+  assert.equal(levelDays({ days: ["2026-12-09", "2026-12-03", "2026-12-04", "2026-12-08"] }), "Dec 3 – Dec 9, 2026 · 4 days");
+  const ok = baseInput(); ok.dark.offEx = { days: [{ day: WED, totalVol: 2e6 }, { day: THU, totalVol: 1e6 }], through: THU, filesOk: 20, lastError: null };
+  ok.dark.bars = [{ day: WED, high: 11, low: 9, close: 10, volume: 4e6 }, { day: THU, high: 11, low: 9, close: 10, volume: 4e6 }];
+  const d = assembleActiveFlow(ok).darkPool;
+  assert.equal(d.from, WED);
+  assert.ok(detailLines(assembleActiveFlow(ok)).dark.some((l) => l.startsWith("Measured: FINRA off-exchange volume, Dec 9 – Dec 10, 2026 (2 sessions).")));
 });
 
 // ── House words ────────────────────────────────────────────────────────────────────────────────────────────────

@@ -34,7 +34,7 @@ test("the direction label is described as the gate makes it", () => {
 test("every label a new reader meets is explained, and the claims the first draft got wrong stay corrected", () => {
   const words = whaleWords();
   const by = (t: string) => words.find((w) => w.term.startsWith(t))!.meaning;
-  for (const t of ["whale", "call / put", "premium", "vol/OI", "NEW STRIKE", "CONFLUX", "UOA", "tracking", "entry / mark / mid", "peak", "volume since flagged", "W / L", "burn"]) assert.ok(by(t), t);
+  for (const t of ["whale", "call / put", "premium", "vol/OI", "NEW STRIKE", "CONFLUX", "UOA", "tracking", "entry / mark / mid", "peak", "volume since flagged", "up / down", "gave back", "no quote"]) assert.ok(by(t), t);
   assert.match(by("premium"), /an estimate of today's dollars traded/);
   assert.match(by("vol/OI"), /does not show whether trades opened or closed positions/);
   assert.match(by("UOA"), /scans of quotes, not individual trades/);
@@ -42,12 +42,12 @@ test("every label a new reader meets is explained, and the claims the first draf
   assert.match(by("UOA"), /market-cap tier \(index products use the top tier\)/);
   assert.match(by("entry / mark / mid"), /\(the day's average traded price when no quote was logged\)/);
   assert.match(by("entry / mark / mid"), /mid on a whale row is Schwab's mark, or the last trade when it sits inside the spread, otherwise the midpoint/);
-  assert.match(by("W / L"), /index options while no index fee is set, are left out and counted/);
+  assert.match(by("up / down"), /index options while no index fee is set, are left out and counted/);
   assert.match(by("CONFLUX"), /in both the whale list and the UOA cluster list/);
   assert.match(by("tracking"), /no exit was seen/);
   assert.match(by("volume since flagged"), /added up across the sessions the scanner read\. Usually a floor/);
-  assert.match(by("W / L"), /^on the Whale row: .* Other rows are mid to mid without fees and say so\.$/);
-  assert.match(by("burn"), /best bid while tracked .* Other rows use the mid\.$/);
+  assert.match(by("up / down"), /^on the Whale row: .* Other rows are mid to mid without fees and say so\.$/);
+  assert.match(by("gave back"), /best bid while tracked .* Other rows use the mid\.$/);
   assert.ok(words.every((w) => w.meaning.length > 20 && /[.)]$/.test(w.meaning)));
 });
 
@@ -82,4 +82,19 @@ test("wiring: the fee note once per tracked group, the short form on open and cl
   assert.match(ui, /whaleWords\(cfg\?\.requiredTag\)/);
   assert.match(ui, /<summary className="flex min-h-\[44px\]/, "a full tap target on phones");
   assert.doesNotMatch(ui, />volSE /);
+});
+
+// Owner review, Dec 20, 2026, R-S5: "unscored", "burn" and "W / L" meant nothing to the reader; plain words with a tap.
+test("whale record: plain words with a tap-to-explain line, never unscored, burn or W / L on the table", async () => {
+  const { RECORD_TERMS } = await import("../../shared/whaleWords.ts");
+  const { readFileSync } = await import("node:fs");
+  assert.deepEqual(Object.values(RECORD_TERMS).map((t) => t.label), ["Up / down", "Gave back", "no quote"]);
+  for (const t of Object.values(RECORD_TERMS)) {
+    assert.ok(t.explain.split(/\s+/).length <= 40, t.label);
+    assert.doesNotMatch(t.explain, /\b(buy\w*|bought|sell\w*|sold|take\w*|took|will|target\w*|bias\w*)\b/i);
+  }
+  assert.match(RECORD_TERMS.gaveBack.explain, /50% or more/);
+  const src = readFileSync(new URL("../../client/src/components/WhaleFlowPanel.tsx", import.meta.url), "utf8");
+  for (const old of [">W / L<", ">win%<", ">burn<", " unscored<", "}W<", "}L<"]) assert.ok(!src.includes(old), old);
+  assert.match(src, /data-testid=\{`perf-term-\$\{k\}`\}/, "each header term is a button that opens its line");
 });
