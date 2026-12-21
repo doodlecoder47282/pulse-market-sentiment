@@ -1653,6 +1653,14 @@ jobs:
             grep -q "$l" "$SCAN_LOG" || { echo "FAIL $l did not run"; fail=1; }
           done; done
           grep -q 'flow read options flow rows at 390px:' "$SCAN_LOG" || { echo "FAIL flow read options flow rows at 390px: did not run"; fail=1; } ;; esac
+          case ",$SCAN_PARTS," in *,R,*)
+          # The range picture (Part R): the Outlook picture at five widths and the Chart tab's range by date at two.
+          for w in 390 768 1024 1440 1920; do
+            grep -q "range picture outlook at ${w}px:" "$SCAN_LOG" || { echo "FAIL range picture outlook at ${w}px did not run"; fail=1; }
+          done
+          for w in 390 1440; do
+            grep -q "range picture chart at ${w}px:" "$SCAN_LOG" || { echo "FAIL range picture chart at ${w}px did not run"; fail=1; }
+          done ;; esac
           case ",$SCAN_PARTS," in *,X,*)
           # The liquid glass without :has() (Part X): every tab at 390, 1024 and 1920 px, gated on the head's own checks
           # (data-bc-holds exact, the plate rule, no fading wrapper); one line per tab and width, and the total. The

@@ -96,8 +96,8 @@ test("R-O1: each level's record is counts with n from the stored records, or its
   assert.ok(LEVEL_RECORD_KINDS.includes("pdh") && LEVEL_RECORD_KINDS.includes("pp"));
   assert.equal(levelRecordLine({ name: "prior-day high", set: "bars", key: "pdh" }, bar, none), "prior-day high: reached 2 times in 3 sessions read (n=3, first touch each session); 1 closed 10 points back first, 1 closed 10 points through first.");
   assert.equal(levelRecordLine({ name: "prior-week low", set: "bars", key: "pwl" }, bar, none), "prior-week low: not reached on a first touch in 3 sessions read (n=3).");
-  assert.match(levelRecordLine({ name: "ceiling above", set: "options", key: "wallAbove" }, bar, none), /^ceiling above: record not read: off in the demo edition: it keeps no map ledger\. Basis: today's option map/);
-  assert.match(levelRecordLine({ name: "prior-day high", set: "bars", key: "pdh" }, { record: null, why: "the request failed" }, none), /record not read: the request failed\. Basis: a high, low, close or pivot/);
+  assert.match(levelRecordLine({ name: "ceiling above", set: "options", key: "wallAbove" }, bar, none), /^ceiling above: record not read: off in the demo edition: it keeps no map ledger\.$/);
+  assert.match(levelRecordLine({ name: "prior-day high", set: "bars", key: "pdh" }, { record: null, why: "the request failed" }, none), /^prior-day high: record not read: the request failed\.$/);
   assert.match(levelRecordLine({ name: "max pain, Dec 24 expiry", set: "oi", key: null }, bar, none), /^max pain, Dec 24 expiry: no record kept for this kind of level\. Basis: max pain of one expiry/);
   assert.match(levelRecordLine({ name: "pin level", set: "options", key: "pin" }, bar, none), /no record kept for this kind of level/);
   assert.match(levelRecordLine({ name: "20-session high", set: "bars", key: "h20" }, bar, none), /no record kept/);

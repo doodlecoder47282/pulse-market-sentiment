@@ -38,6 +38,9 @@ export function rangeMethodLines(p: { sigmaAnnualizedPct: number; sigmaSource?: 
   ];
 }
 
+/** A price on the picture: two decimals under 1,000, whole dollars with a comma from there (the scale's gutter is narrow). */
+export const rangeMoney = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString("en-US") : n.toFixed(2));
+
 /** The levels kept for the picture: the nearest `max` to the price, one line per price. */
 export function nearestNamed(levels: ReadonlyArray<{ name: string; price: number }>, spot: number, max = 5): Array<{ name: string; price: number }> {
   const seen = new Set<string>();

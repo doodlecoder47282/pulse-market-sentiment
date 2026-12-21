@@ -71,24 +71,24 @@ const sessions = (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`;
 /**
  * One level's record in one line, counts only, each with its n: the first touch per session over the sessions read
  * (shared/levelRecord.ts for bar levels, shared/optionLevelRecord.ts for the morning's ceiling, floor and turning
- * point). A kind no record counts says so and gives the level's basis. A record that could not be read says why;
- * it is never shown as "not reached".
+ * point). A kind no record counts says so and gives the level's basis. A record that could not be read says why
+ * (its set's basis is in the set's own line); it is never shown as "not reached".
  */
 export function levelRecordLine(l: { name: string; set: LevelSetKey; key: string | null }, bar: RecordSource, option: RecordSource): string {
   const basis = `Basis: ${LEVEL_SETS[l.set].basis}.`;
   const counted = (r: LevelRecord, key: string, what: string): string => {
     const t = r.byLevel.find((x) => x.key === key);
     const n = sessions(r.sessions);
-    if (!r.sessions) return `${l.name}: record not read: no past session read yet. ${basis}`;
+    if (!r.sessions) return `${l.name}: record not read: no past session read yet.`;
     if (!t || !t.touches) return `${l.name}: ${what}not reached on a first touch in ${n} read (n=${r.sessions}).`;
     const rest = [t.neither ? `${t.neither} neither` : null, t.ungraded ? `${t.ungraded} not graded` : null].filter(Boolean).join(", ");
     return `${l.name}: ${what}reached ${times(t.touches)} in ${n} read (n=${r.sessions}, first touch each session); ${t.held} closed ${r.rules.awayPts} points back first, ${t.broke} closed ${r.rules.throughPts} points through first${rest ? `, ${rest}` : ""}.`;
   };
   if (l.set === "bars" && l.key && LEVEL_RECORD_KINDS.includes(l.key)) {
-    return bar.record ? counted(bar.record, l.key, "") : `${l.name}: record not read: ${bar.why ?? "the level record did not answer"}. ${basis}`;
+    return bar.record ? counted(bar.record, l.key, "") : `${l.name}: record not read: ${bar.why ?? "the level record did not answer"}.`;
   }
   if (l.set === "options" && l.key && OPTION_RECORD_KIND[l.key]) {
-    return option.record ? counted(option.record, OPTION_RECORD_KIND[l.key], "as a morning level, ") : `${l.name}: record not read: ${option.why ?? "the morning-level record did not answer"}. ${basis}`;
+    return option.record ? counted(option.record, OPTION_RECORD_KIND[l.key], "as a morning level, ") : `${l.name}: record not read: ${option.why ?? "the morning-level record did not answer"}.`;
   }
   return `${l.name}: no record kept for this kind of level. ${basis}`;
 }

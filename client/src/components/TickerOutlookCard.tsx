@@ -28,7 +28,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import RangeChart, { RANGE_BOX } from "@/components/RangeChart";
 import { buildRangeChart, pillGap } from "@shared/rangeChart";
-import { RANGE_WORDS, rangeByDateInput, rangeEndLine, rangeMethodLines, rangeTitle } from "@shared/rangeByDate";
+import { RANGE_WORDS, rangeByDateInput, rangeEndLine, rangeMethodLines, rangeMoney, rangeTitle } from "@shared/rangeByDate";
 import { etDate } from "@shared/exchangeCalendar";
 
 import AsOfNote from "@/components/AsOfNote";
@@ -530,7 +530,7 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                   </div>
                 )}
                 {proj.data && rangePicture && (
-                  <RangeChart chart={rangePicture.wide} narrow={rangePicture.narrow} px={(n) => fmtMoney(n)} testId="chart-projection"
+                  <RangeChart chart={rangePicture.wide} narrow={rangePicture.narrow} px={rangeMoney} testId="chart-projection"
                     ariaLabel={`${ticker}: daily candles, then the range by date for the next ${proj.data.sessionsForward} sessions, with lines to ${rangePicture.wide.levels.length} named levels`} />
                 )}
                 {proj.data && (

@@ -47,10 +47,11 @@ function Picture({ chart, px, className, tagRight = false }: {
   const w = Math.max(1.2, c.slot * 1000 * 0.62);
   const lineEnd = (x2: number) => Math.min(x2, 0.965);
   return (
-    <div className={`relative w-full overflow-hidden rounded-xl ${className}`}
+    <div className={`relative w-full overflow-hidden rounded-xl ${className}`} data-range-picture={tagRight ? "narrow" : "wide"}
+      data-candles={c.candles.length} data-bands={c.bands.length} data-levels={c.levels.length} data-marks={c.marks.length} data-edge={c.edge.length}
       style={{ background: "linear-gradient(180deg, rgba(148,163,184,0.07), rgba(2,6,23,0.28))", border: "1px solid rgba(148,163,184,0.16)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)" }}>
       {/* the plot: everything but the pills' gutter and the time axis */}
-      <div className="absolute left-0 top-2 bottom-6 right-[116px] sm:right-[156px]">
+      <div className="absolute left-10 top-2 bottom-6 right-[116px] sm:right-[156px]" data-range-plot="">
         <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
           {c.ticks.map((t) => <line key={t.price} x1="0" x2="1000" y1={U(t.y)} y2={U(t.y)} stroke="rgba(148,163,184,0.09)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           {/* the stretch ahead sits on a slightly lighter ground, so "now" reads as an edge */}
@@ -82,8 +83,6 @@ function Picture({ chart, px, className, tagRight = false }: {
           ))}
           <line x1={U(c.nowX)} x2={U(c.nowX)} y1="0" y2="1000" stroke="rgba(255,255,255,0.22)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         </svg>
-        {/* price scale, faint, on the left */}
-        {c.ticks.map((t) => <span key={t.price} className="absolute left-1.5 -translate-y-1/2 text-[10px] leading-none" style={{ ...NUM, top: pct(t.y), color: "rgba(148,163,184,0.82)" }}>{px(t.price)}</span>)}
         {/* the dated marks on the outer band: its two prices on that date */}
         {c.marks.map((m, k) => {
           const last = k === c.marks.length - 1;
@@ -101,21 +100,25 @@ function Picture({ chart, px, className, tagRight = false }: {
         <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: pct(c.nowX), top: pct(c.ySpot), background: "#fff", boxShadow: "0 0 0 3px rgba(255,255,255,0.16), 0 0 14px rgba(255,255,255,0.55)" }} />
         <span className="absolute whitespace-nowrap text-[11px] font-semibold leading-none" data-range-now=""
           style={{ ...NUM, left: tagRight ? `calc(${pct(c.nowX)} + 7px)` : `calc(${pct(c.nowX)} - 9px)`, top: pct(c.ySpot), transform: tagRight ? "translate(0, -150%)" : "translate(-100%, -135%)", color: "#f8fafc", background: "rgba(2,6,23,0.8)", border: "1px solid rgba(255,255,255,0.22)", borderRadius: 6, padding: "3px 6px" }}>now {px(c.spot)}</span>
-        {c.clipped.high && <span className="absolute left-12 top-0.5 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("high", c.clipped.high, px)}</span>}
-        {c.clipped.low && <span className="absolute bottom-0.5 left-12 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("low", c.clipped.low, px)}</span>}
+        {c.clipped.high && <span className="absolute left-1.5 top-0.5 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("high", c.clipped.high, px)}</span>}
+        {c.clipped.low && <span className="absolute bottom-0.5 left-1.5 text-[10px] leading-none" style={{ color: "rgba(148,163,184,0.88)" }}>{clipMark("low", c.clipped.low, px)}</span>}
+      </div>
+      {/* the price scale, in its own gutter on the left, so no candle prints on a number */}
+      <div className="absolute left-0 top-2 bottom-6 w-10">
+        {c.ticks.map((t) => <span key={t.price} className="absolute right-1.5 -translate-y-1/2 text-[10px] leading-none" style={{ ...NUM, top: pct(t.y), color: "rgba(148,163,184,0.82)" }}>{px(t.price)}</span>)}
       </div>
       {/* the gutter: each level's pill at its own price (pushed apart where two would print on each other) */}
       <div className="absolute right-0 top-2 bottom-6 w-[116px] sm:w-[156px]">
         {c.levels.map((l) => (
-          <span key={`${l.name}|${l.price}`} className="absolute left-0 right-1.5 flex -translate-y-1/2 flex-col rounded-md px-1.5 py-[3px]" title={`${l.name} ${px(l.price)}`}
+          <span key={`${l.name}|${l.price}`} className="absolute left-0 right-1.5 flex h-8 -translate-y-1/2 flex-col justify-center overflow-hidden rounded-md px-1.5" title={`${l.name} ${px(l.price)}`}
             style={{ top: pct(l.labelY), background: "rgba(2,6,23,0.78)", border: `1px solid ${TONE[l.tone].edge}`, backdropFilter: "blur(6px)" }} data-range-pill={l.tone}>
-            <span className="text-[11px] font-semibold leading-tight" style={{ ...NUM, color: TONE[l.tone].text }}>{px(l.price)}</span>
-            <span className="truncate text-[10px] leading-tight" style={{ color: "rgba(203,213,225,0.9)" }}>{l.name}</span>
+            <span className="truncate text-[11px] font-semibold" style={{ ...NUM, lineHeight: "13px", color: TONE[l.tone].text }}>{px(l.price)}</span>
+            <span className="truncate text-[10px]" style={{ lineHeight: "13px", color: "rgba(203,213,225,0.9)" }}>{l.name}</span>
           </span>
         ))}
       </div>
       {/* time axis */}
-      <div className="absolute bottom-0 left-0 h-6 right-[116px] sm:right-[156px]">
+      <div className="absolute bottom-0 left-10 h-6 right-[116px] sm:right-[156px]">
         {c.times.map((t, k) => {
           const last = t.ahead && k === c.times.length - 1;
           return <span key={`${t.text}|${k}`} className="absolute top-1 whitespace-nowrap text-[10px] leading-none" style={{ left: pct(last ? Math.min(t.x, 0.965) : t.x), transform: last ? "translateX(-100%)" : t.x < 0.06 ? "none" : "translateX(-50%)", color: t.ahead ? `rgba(${BAND},0.95)` : "rgba(148,163,184,0.85)" }}>{t.text}</span>;

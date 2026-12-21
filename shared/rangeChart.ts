@@ -58,10 +58,10 @@ export interface RangeChartIn {
   /** A narrow screen's picture: fewer candles, a smaller share for them, two dated marks. */
   narrow?: boolean;
 }
-/** The narrow picture's numbers (a phone: the plot is about 270 px wide). */
-export const RANGE_NARROW = { candles: 20, pastShare: 0.34, marks: 2 } as const;
-/** A pill is about 34 px tall: the gap between two pill centres (36 px) for a box `boxPx` tall (the plot is the box less 32 px). */
-export const pillGap = (boxPx: number) => 36 / Math.max(120, boxPx - 32);
+/** The narrow picture's numbers (a phone: the plot is about 180 px wide). */
+export const RANGE_NARROW = { candles: 16, pastShare: 0.34, marks: 2 } as const;
+/** A pill is 32 px tall: the gap between two pill centres (35 px) for a box `boxPx` tall (the plot is the box less 32 px). */
+export const pillGap = (boxPx: number) => 35 / Math.max(120, boxPx - 32);
 
 export interface RangeChart {
   yMin: number; yMax: number;

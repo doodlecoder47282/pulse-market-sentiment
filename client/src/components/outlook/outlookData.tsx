@@ -140,7 +140,7 @@ function useOutlookCompute(active: boolean) {
   const nearestRecordLines = chart ? basedLevels(chart.levels).kept.map((l) => levelRecordLine({ name: plainLevelName(l.short), set: levelSetOf(l.source)!, key: l.key }, barSource, optionSource)) : [];
   const nearestSetLines = nearest ? setLines(nearest.sets.map((x) => x.set), setTimes, now, board.data?.sessionOpen === false ? board.data.forSession ?? null : null) : [];
   const droppedLine = nearest && nearest.dropped > 0 ? `${nearest.dropped} ${nearest.dropped === 1 ? "level is" : "levels are"} left off: no record and no stated basis.` : null;
-  const rangeLegend = `Blue band: ${PRICED_RANGE_WORDS}; its dated marks give the two prices on that date. Candles: Schwab's finished daily bars. Each coloured line runs from now to the date its level belongs to and ends in a tag with its price.`;
+  const rangeLegend = `Blue band: ${PRICED_RANGE_WORDS}; its dated marks give the two prices on that date. Candles: Schwab's daily bars. Each coloured line runs from now to the date its level belongs to and ends in a tag with its price.`;
   const weekRecordView: OutlookRecordView | null = weekRecord.data ?? null;
   const weekRecordHeader = weekRecord.isError ? "not read: the record request failed" : !weekRecordView ? "reading the record" : weekRecordView.header ?? NO_WEEKS;
   const setOf = (source: string) => { const k = levelSetOf(source); return k ? LEVEL_SETS[k].name : null; };
