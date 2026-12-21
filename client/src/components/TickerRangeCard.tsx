@@ -37,7 +37,7 @@ function Strip({ q10, q25, q50, q75, q90, spot }: { q10: number; q25: number | n
   const w = (a: number, b: number) => `${(((b - a) / (hi - lo)) * 100).toFixed(2)}%`;
   const f = (n: number) => (spot >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2));
   return (
-    <div className="pt-1" data-testid="ticker-range-strip" role="img" aria-label={`Middle 80 percent ${f(q10)} to ${f(q90)}; price now ${f(spot)}`}>
+    <div className="pt-1" data-testid="ticker-range-strip" role="img" aria-label={`Priced 8 times in 10: ${f(q10)} to ${f(q90)}; price now ${f(spot)}`}>
       <div className="relative h-6 rounded bg-background/60">
         <div className="absolute inset-y-1 rounded bg-sky-500/25" style={{ left: at(q10), width: w(q10, q90) }} />
         {q25 != null && q75 != null && <div className="absolute inset-y-1 rounded bg-sky-500/50" style={{ left: at(q25), width: w(q25, q75) }} />}
@@ -48,7 +48,7 @@ function Strip({ q10, q25, q50, q75, q90, spot }: { q10: number; q25: number | n
         <span className="absolute -translate-x-1/2" style={{ left: at(q10) }}>{f(q10)}</span>
         <span className="absolute -translate-x-1/2" style={{ left: at(q90) }}>{f(q90)}</span>
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">Light band: middle 80%. Dark band: middle half. Thin line: the middle. Solid line: the price now, {f(spot)}.</p>
+      <p className="mt-1 text-[11px] text-muted-foreground" aria-hidden="true">Light band: 8 times in 10. Dark band: half the time. Thin line: the centre. Solid line: the price now, {f(spot)}.</p>
     </div>
   );
 }
@@ -124,18 +124,34 @@ export default function TickerRangeCard({ symbol }: { symbol: string }) {
             {read.range && read.range.q10 != null && read.range.q90 != null && d.spot != null && (
               <Strip q10={read.range.q10} q25={read.range.q25} q50={read.range.q50} q75={read.range.q75} q90={read.range.q90} spot={d.spot} />
             )}
-            <ul className="space-y-1 text-sm" data-testid="ticker-range-lines">
-              {read.lines.map((l, i) => <li key={i} className={read.state === "ok" ? "text-foreground" : "text-amber-200"}>{l}</li>)}
-            </ul>
+            {/* One plain line and how it is used (owner review, Dec 20, 2026, R-C14); the full lines, the saved range and
+                the record are behind Details. */}
+            {read.plain ? (
+              <>
+                <p className="text-sm font-medium leading-snug text-foreground" data-testid="ticker-range-plain">{read.plain.line}</p>
+                <p className="text-[13px] leading-snug text-muted-foreground" data-testid="ticker-range-use">{read.plain.use}</p>
+              </>
+            ) : (
+              <ul className="space-y-1 text-sm" data-testid="ticker-range-lines">
+                {read.lines.map((l, i) => <li key={i} className={read.state === "ok" ? "text-foreground" : "text-amber-200"}>{l}</li>)}
+              </ul>
+            )}
             {d.implied.state === "ok" && roughLine(d.implied.rough) && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-rough">{roughLine(d.implied.rough)}</p>}
             {d.implied.state === "ok" && d.implied.series && <p className="text-[12px] text-amber-200/90" data-testid="ticker-range-series">This was {d.implied.series}.</p>}
-            <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-saved">
-              {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok", !!read.range && (read.range.q10 != null || read.range.q90 != null || (read.range.q25 != null && read.range.q75 != null)))}
-            </p>
-            {d.record && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record">{d.record.ticker.sentence}</p>}
-            {d.record && d.record.all.logged > d.record.ticker.logged && <p className="text-[12px] text-muted-foreground" data-testid="ticker-range-record-all">{d.record.all.sentence}</p>}
+            <span className="inline-block rounded-full border border-border/50 px-2 py-0.5 text-[11px] text-muted-foreground" data-testid="ticker-range-saved-chip">{d.saved ? `saved ${etDayTimeLabel(d.saved.readMs)}` : "record: not saved yet"}</span>
             <details className="text-[12px] text-muted-foreground" data-testid="ticker-range-about">
-              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">What this is, and what it is not</summary>
+              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Details</summary>
+              {read.plain && (
+                <ul className="mt-1 space-y-1" data-testid="ticker-range-lines">
+                  {read.lines.map((l, i) => <li key={i}>{l}</li>)}
+                  <li>"8 times in 10" is the middle 80% of the pricing: options price one finish in ten below it and one in ten above it. "Half the time" is the middle half.</li>
+                </ul>
+              )}
+              <p className="mt-1" data-testid="ticker-range-saved">
+                {d.saved ? savedRangeLine(d.saved, etDayTimeLabel(d.saved.readMs)) : notSavedLine(d.chain, read.state === "ok", !!read.range && (read.range.q10 != null || read.range.q90 != null || (read.range.q25 != null && read.range.q75 != null)))}
+              </p>
+              {d.record && <p className="mt-1" data-testid="ticker-range-record">{d.record.ticker.sentence}</p>}
+              {d.record && d.record.all.logged > d.record.ticker.logged && <p className="mt-1" data-testid="ticker-range-record-all">{d.record.all.sentence}</p>}
               <p className="mt-1">{d.basis}</p>
               {d.strikesSeen && <p className="mt-1" data-testid="ticker-range-strikes">Strikes the chain returned for this expiry: {d.strikesSeen.all}{d.strikesSeen.lo != null ? `, from ${d.strikesSeen.lo} to ${d.strikesSeen.hi}` : ""}. With a two-sided quote: {d.strikesSeen.quoted}{d.strikesSeen.quotedLo != null ? `, from ${d.strikesSeen.quotedLo} to ${d.strikesSeen.quotedHi}` : ""}.{d.strikesSeen.sent != null ? ` Strikes asked for: ${d.strikesSeen.sent}.` : ""}{d.strikesSeen.plan ? ` How the request was sized: ${d.strikesSeen.plan}.` : ""}</p>}
               <p className="mt-1">A chance shown beside a level is the priced chance of the close on that day being past it, not of the price touching it on the way. The levels are the gamma map's, counted over every expiry it read (to 45 days); the range is this one expiry. Ranges are saved only for tickers someone opened, and ranges from the same week move together, so the counts are not independent tries. {d.implied.state === "ok" ? (d.implied.series ? `This one was ${d.implied.series}.` : `Read from ${d.implied.strikes} strikes.`) : ""}</p>
