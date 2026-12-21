@@ -95,12 +95,12 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
     <div className="min-w-0 space-y-2.5" data-testid="big-orders-body" data-state={data.state} data-last={lastMode ? "1" : "0"}>
       <p className="text-[12px] leading-snug text-muted-foreground" data-testid="big-orders-coverage">{cover}</p>
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Days to expiry" data-testid="big-orders-buckets">
+        <div className="-mx-1 flex max-w-full flex-nowrap gap-1 overflow-x-auto px-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Days to expiry" data-testid="big-orders-buckets">
           {DTE_BUCKETS.map((b) => {
             const on = !off.has(b);
             return (
               <button key={b} type="button" aria-pressed={on} onClick={() => toggle(b)} data-testid={`big-orders-bucket-${b}`} data-count={counts.get(b) ?? 0}
-                className={`bc-bucket min-h-[44px] rounded-full border px-3 text-[12px] tabular-nums lg:min-h-[32px] ${on ? "border-foreground/30 bg-foreground/[0.07] text-foreground" : "border-border/50 text-muted-foreground"}`}>
+                className={`bc-bucket min-h-[44px] shrink-0 whitespace-nowrap rounded-full border px-2.5 text-[12px] tabular-nums lg:min-h-[32px] ${on ? "border-foreground/30 bg-foreground/[0.07] text-foreground" : "border-border/50 text-muted-foreground"}`}>
                 {BUCKET_LABEL[b]} <span className="text-muted-foreground">{counts.get(b) ?? 0}</span>
               </button>
             );
@@ -125,7 +125,7 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
       </div>
       {rows.length && view === "horizon" ? (
         <div className="space-y-3" data-testid="big-orders-horizons">
-          {groups.map((g) => (
+          {groups.filter((g) => g.count > 0).map((g) => (
             <section key={g.id} className="bc-horizon space-y-1.5" data-testid={`big-orders-horizon-${g.id}`} data-count={g.count} aria-label={`${g.label}, ${g.span}`}>
               <header className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border/30 pb-1">
                 <span className="min-w-0 truncate">
@@ -142,6 +142,11 @@ export function BigOrdersBody({ data, cardId, face, title, showSymbol, search }:
               {g.structures.length > 0 && <StructuresList rows={g.structures} testId={`big-orders-structures-${g.id}`} />}
             </section>
           ))}
+          {groups.some((g) => g.count === 0) && (
+            <p className="text-[12px] text-muted-foreground" data-testid="big-orders-horizons-none">None flagged {groups.filter((g) => g.count === 0).map((g) => `${g.label.toLowerCase()} (${g.span})`).join("; ")}.</p>
+          )}
+          {/* Every horizon stays in the reading order for the scan and Copy for AI. */}
+          {groups.filter((g) => g.count === 0).map((g) => <span key={g.id} hidden data-testid={`big-orders-horizon-${g.id}`} data-count={0} />)}
         </div>
       ) : rows.length ? (
         <ol className="space-y-2.5" data-testid="big-orders-list">

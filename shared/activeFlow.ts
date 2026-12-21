@@ -65,23 +65,21 @@ export const WHALE_LEGEND_FACE = "%LEFT is how much of the whale's new position 
 export const WHALE_KEY = "Key: a ~ before a mark means there was no live two-sided quote, so the last trade is shown. A — under P&L means no P&L is shown: the side is not proven, or open interest shows the position closed and its exit price is not known. Grey rows are closed.";
 export const DARK_FACE_NOTE = "Off-exchange volume (dark pools and wholesalers), 30 days; inferred, not trade prints.";
 
-/** "Nov 4 – Dec 12, 2026" (one year) or "Dec 29, 2025 – Jan 9, 2026". */
+/** "Nov 4, 2026 – Dec 12, 2026": both ends full dates with the year (the house rule). */
 export function dateRange(from: string, to: string): string {
-  if (from === to) return fullDate(to);
-  const md = (d: string) => fullDate(d).replace(/, \d{4}$/, "");
-  return from.slice(0, 4) === to.slice(0, 4) ? `${md(from)} – ${fullDate(to)}` : `${fullDate(from)} – ${fullDate(to)}`;
+  return from === to ? fullDate(to) : `${fullDate(from)} – ${fullDate(to)}`;
 }
 
 /**
  * What the levels were measured from and over which days, said plainly (owner review, Dec 20, 2026, R-C2 and R-C9):
- * "FINRA off-exchange volume, Nov 4 – Dec 12, 2026 (30 sessions)". Null when no day was used.
+ * "FINRA off-exchange volume, Nov 4, 2026 – Dec 12, 2026 (30 sessions)". Null when no day was used.
  */
 export function darkBasisLine(d: Pick<DarkPoolView, "from" | "through" | "daysUsed">): string | null {
   if (!d.from || !d.through || !d.daysUsed) return null;
   return `FINRA off-exchange volume, ${dateRange(d.from, d.through)} (${d.daysUsed} session${d.daysUsed === 1 ? "" : "s"})`;
 }
 
-/** A level's own days: "Dec 3 – Dec 9, 2026 · 4 days". */
+/** A level's own days: "Dec 3, 2026 – Dec 9, 2026 · 4 days". */
 export function levelDays(l: Pick<DarkLevel, "days">): string {
   const ds = l.days.slice().sort();
   if (!ds.length) return "";
@@ -525,7 +523,7 @@ export function headerLine(r: ActiveFlowResponse): string {
 export function whaleStateLine(r: ActiveFlowResponse): { chip: string; text: string | null; tone: "quiet" | "warn" } {
   const w = r.whales;
   if (w.state === "not_read") return { chip: "not read", text: `Whales not read (${w.reason ?? "no reason given"}).`, tone: "warn" };
-  if (w.state === "not_scanned") return { chip: "not scanned", text: `Not read: ${r.symbol} is not on the whale scan list (the list is in Details). Big orders, below, reads it on every expiry.`, tone: "warn" };
+  if (w.state === "not_scanned") return { chip: "not scanned", text: `Not read: ${r.symbol} is not on the whale scan list; Big orders, below, reads every expiry.`, tone: "warn" };
   if (w.state === "none") {
     const ex = (w.expired?.alerts.length ?? 0) + (w.expired?.whales.length ?? 0);
     return ex

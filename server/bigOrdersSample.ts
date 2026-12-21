@@ -2,7 +2,7 @@
 // and the real structures reader, so the card, Details and Copy for AI show what the live read would. Every row is
 // sample data and says so. No Schwab request.
 
-import { etDate, isTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
+import { etDate, etWallToEpochMs, isTradingDay, prevTradingDay } from "../shared/exchangeCalendar";
 import { BIG_UNIVERSE, bare, flagRead, newMemory, rankOrders, rotationEveryMin, SCAN_BUDGET_PER_MIN, STRIKES_TEXT, type BigOrder, type BigOrdersResponse, type BigRow } from "../shared/bigOrders";
 import { readStructures, type LegPrint, type OiRecord } from "../shared/structures";
 
@@ -60,11 +60,14 @@ const TICKERS: Array<{ symbol: string; spot: number; legs: Leg[] }> = [
 ];
 
 export function sampleBigOrders(symbol: string | null, nowMs = Date.now()): BigOrdersResponse {
-  const today = etDate(nowMs);
+  // On a day with no session the sample is the last session's (its reads end at 3:50 PM ET that day), so a same-day
+  // order is still 0DTE and every bucket the card shows has rows.
+  const cal = etDate(nowMs);
+  const today = isTradingDay(cal) ? cal : prevTradingDay(cal);
   const flags: BigOrder[] = [];
   const legs: LegPrint[] = [];
   const posted = new Map<string, OiRecord[]>();
-  const readEnd = nowMs - 4 * 60_000;
+  const readEnd = today === cal ? nowMs - 4 * 60_000 : etWallToEpochMs(today, 15 * 60 + 50);
   for (const t of TICKERS) {
     const mem = newMemory();
     // Six reads a minute apart; the big read last. SPX gets a second big read (×2 today).

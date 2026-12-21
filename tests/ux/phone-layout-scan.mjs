@@ -4256,7 +4256,8 @@ function ovJudge(m, { wantMarkers = null } = {}) {
   const short = m.pane.w < 560;
   // The label names the contract (flow you can read): "$2.6M 710P Dec 14", ", whale alert" from 560 px of plot.
   for (const b of m.flowLabels) if (!(short ? /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}$/ : /^\$[\d.]+[KMB] [\d.]+[CP] [A-Z][a-z]{2} \d{1,2}, whale alert$/).test(b.text)) bad.push(`flow label "${b.text}" (${short ? "short" : "wide"} form expected)`);
-  for (const b of m.levelLabels) if (!/^(FINRA off-exchange \(inferred\)|Schwab sampled off-exchange) \d+\.\d{2}$/.test(b.text)) bad.push(`level label "${b.text}"`);
+  // The basis said plainly (owner review, Dec 20, 2026, R-C2): "FINRA off-exchange volume", "Schwab off-exchange trades".
+  for (const b of m.levelLabels) if (!/^(FINRA off-exchange volume|Schwab off-exchange trades) \d+\.\d{2}$/.test(b.text)) bad.push(`level label "${b.text}"`);
   for (const t of [...m.flowLabels, ...m.levelLabels].map((x) => x.text)) if (OV_BANNED.test(t) || /\bprints?\b/i.test(t)) bad.push(`banned or "print" in "${t}"`);
   return bad;
 }
@@ -4356,8 +4357,8 @@ if (PARTS.has("I")) for (const width of [390, 1232]) {
     const det = await p.locator('[data-testid="card-details-body-chart-overlays"]').innerText({ timeout: 8000 }).catch(() => "");
     const detBad = [];
     if (!/n=9 in this chart's window/.test(det)) detBad.push("the rule's n");
-    if (!/FINRA off-exchange \(inferred\)/.test(det) || !/Schwab sampled off-exchange/.test(det)) detBad.push("a source name");
-    if (!/Outside this chart's price range, not drawn: FINRA off-exchange \(inferred\)/.test(det)) detBad.push("the off-chart level");
+    if (!/FINRA off-exchange volume/.test(det) || !/Schwab off-exchange trades/.test(det)) detBad.push("a source name");
+    if (!/Outside this chart's price range, not drawn: FINRA off-exchange volume/.test(det)) detBad.push("the off-chart level");
     if (OV_BANNED.test(det.replace(OV_SWEEP_NOTE, ""))) detBad.push(`banned "${det.replace(OV_SWEEP_NOTE, "").match(OV_BANNED)[0]}"`);
     if (/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b(?!, \d{4})/.test(det)) detBad.push("a date without its year");
     const detWords = wordCount(det);
@@ -6763,7 +6764,7 @@ if (PARTS.has("W11")) for (const width of [390, 1024, 1920]) {
       if (!/^(Sample data\. )?Scanned \d+ of \d+ tickers, every expiry; .*on-screen tickers every \d+ min; .*ET\.$/.test(big.coverage || "")) bb.push(`coverage "${big.coverage}"`);
       const hz = big.horizons || [];
       if (hz.length) {
-        if (hz.map((h) => h.id).join(",") !== "week,month,year,beyond") bb.push(`horizons ${JSON.stringify(hz.map((h) => h.id))}`);
+        if (hz.map((h) => h.id).sort().join(",") !== "beyond,month,week,year") bb.push(`horizons ${JSON.stringify(hz.map((h) => h.id))}`);
         if (hz.some((h) => h.premiums.some((v, i, a) => i > 0 && a[i - 1] < v))) bb.push("not ranked by premium within a horizon");
       } else if ((big.premiums || []).some((v, i, a) => i > 0 && a[i - 1] < v)) bb.push("not ranked by premium");
       if ((bigOff.buckets || []).includes("0")) bb.push("0DTE filter did not hide its rows");

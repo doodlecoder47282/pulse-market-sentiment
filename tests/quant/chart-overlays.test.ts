@@ -127,9 +127,9 @@ test("FINRA lines: one per level, labelled by source with the price; each state 
   assert.equal(ok.state.chip, null);
   assert.deepEqual(ok.lines.map((l) => l.label), ["FINRA off-exchange volume 512.30", "FINRA off-exchange volume 505.10"]);
   assert.ok(ok.lines.every((l) => l.source === "finra"));
-  assert.match(ok.lines[0].note, /on 2 days \(n=2\): Dec 9 – Dec 10, 2026 · 2 days; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices \(inferred\)/);
+  assert.match(ok.lines[0].note, /on 2 days \(n=2\): Dec 9, 2026 – Dec 10, 2026 · 2 days; worked out from FINRA's daily volume and Schwab's daily bars, not from trade prices \(inferred\)/);
   // The basis with its days (R-C2, R-C9): what was measured and over which sessions.
-  assert.match(ok.state.text, /^FINRA off-exchange volume: 2 levels from Nov 10 – Dec 10, 2026 \(21 sessions\)\.$/);
+  assert.match(ok.state.text, /^FINRA off-exchange volume: 2 levels from Nov 10, 2026 – Dec 10, 2026 \(21 sessions\)\.$/);
   const lag = finraLines(dark({ state: "lagged", expected: "2026-12-11" }));
   assert.equal(lag.state.chip, "lagged");
   assert.match(lag.state.text, /Dec 11, 2026 should be posted by now/);

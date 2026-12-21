@@ -447,13 +447,11 @@ export function horizonOf(dte: number): Horizon {
   return "week";
 }
 const addDaysIso = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-/** The horizon's expiries from the session day: "Dec 20 – Dec 27, 2026"; the last one "after Dec 20, 2027". */
+/** The horizon's expiries from the session day: "Dec 20, 2026 – Dec 27, 2026"; the last one "after Dec 20, 2027". */
 export function horizonSpan(h: Horizon, day: string): string {
   const x = HORIZONS.find((y) => y.id === h)!;
   if (x.toDte == null) return `after ${fullDate(addDaysIso(day, x.fromDte - 1))}`;
-  const from = addDaysIso(day, x.fromDte), to = addDaysIso(day, x.toDte);
-  const md = (d: string) => fullDate(d).replace(/, \d{4}$/, "");
-  return from.slice(0, 4) === to.slice(0, 4) ? `${md(from)} – ${fullDate(to)}` : `${fullDate(from)} – ${fullDate(to)}`;
+  return `${fullDate(addDaysIso(day, x.fromDte))} – ${fullDate(addDaysIso(day, x.toDte))}`;
 }
 
 export interface HorizonGroup<S> { id: Horizon; label: string; span: string; orders: BigOrder[]; structures: S[]; count: number; premium: number }
@@ -467,7 +465,10 @@ export function byHorizon<S extends { legs: ReadonlyArray<{ expiry: string }>; d
   const dteOf = (e: string) => Math.round((Date.parse(`${e}T12:00:00Z`) - t) / 86_400_000);
   return HORIZONS.map((h) => {
     const os = orders.filter((o) => horizonOf(o.dte) === h.id).slice().sort(rankOrders);
+    // One row per contract on the face: its largest read (its other reads count in ×N today and in the totals).
+    const seen = new Set<string>();
+    const face = os.filter((o) => { const k = o.occ ?? o.id; if (seen.has(k)) return false; seen.add(k); return true; });
     const ss = structures.filter((s) => horizonOf(Math.max(...s.legs.map((l) => dteOf(l.expiry)))) === h.id).slice().sort((a, b) => (b.dollars ?? 0) - (a.dollars ?? 0));
-    return { id: h.id, label: h.label, span: horizonSpan(h.id, day), orders: os.slice(0, per), structures: ss.slice(0, per), count: os.length, premium: os.reduce((a, o) => a + o.premium, 0) };
+    return { id: h.id, label: h.label, span: horizonSpan(h.id, day), orders: face.slice(0, per), structures: ss.slice(0, per), count: os.length, premium: os.reduce((a, o) => a + o.premium, 0) };
   });
 }

@@ -239,7 +239,7 @@ test("each sample state renders its own block states; none is never folded into 
   assert.match(whaleStateLine(sampleActiveFlow("NVDA", "none", NOW)).text!, /^No whales on NVDA in the last 7 days\.$/);
   assert.equal(whaleStateLine(sampleActiveFlow("NVDA", "not_read", NOW)).text, "Whales not read (database read failed).", "a short class on the face; the raw detail is in Details");
   assert.ok(detailLines(sampleActiveFlow("NVDA", "not_read", NOW)).alerts.some((l) => /^Read detail: the whale alert history could not be read/.test(l)));
-  assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_scanned", NOW)).text!, /^Not read: NVDA is not on the whale scan list \(the list is in Details\)\. Big orders, below, reads it on every expiry\.$/);
+  assert.match(whaleStateLine(sampleActiveFlow("NVDA", "not_scanned", NOW)).text!, /^Not read: NVDA is not on the whale scan list; Big orders, below, reads every expiry\.$/);
   assert.match(headerLine(sampleActiveFlow("NVDA", "none", NOW)), / · 0 alerts$/, "a real empty is a count of zero");
   for (const st of ["not_read", "not_scanned"] as const) assert.match(headerLine(sampleActiveFlow("NVDA", st, NOW)), / · alerts not read$/, `${st} is never a count of zero`);
   assert.equal(structuresStateLine(sampleActiveFlow("NVDA", "none", NOW).structures), "None inferred from 312 five-minute steps and 1,046 chain reads.");
@@ -342,15 +342,15 @@ test("rolled against closed: a closed whale paired as a roll by next-day open in
 });
 
 test("dark pool basis said with confidence: what was measured and over which sessions; each level its own days (R-C2, R-C9)", () => {
-  assert.equal(darkBasisLine({ from: "2026-11-04", through: "2026-12-12", daysUsed: 30 }), "FINRA off-exchange volume, Nov 4 – Dec 12, 2026 (30 sessions)");
+  assert.equal(darkBasisLine({ from: "2026-11-04", through: "2026-12-12", daysUsed: 30 }), "FINRA off-exchange volume, Nov 4, 2026 – Dec 12, 2026 (30 sessions)");
   assert.equal(darkBasisLine({ from: null, through: "2026-12-12", daysUsed: 0 }), null);
   assert.equal(dateRange("2025-12-29", "2026-01-09"), "Dec 29, 2025 – Jan 9, 2026");
-  assert.equal(levelDays({ days: ["2026-12-09", "2026-12-03", "2026-12-04", "2026-12-08"] }), "Dec 3 – Dec 9, 2026 · 4 days");
+  assert.equal(levelDays({ days: ["2026-12-09", "2026-12-03", "2026-12-04", "2026-12-08"] }), "Dec 3, 2026 – Dec 9, 2026 · 4 days");
   const ok = baseInput(); ok.dark.offEx = { days: [{ day: WED, totalVol: 2e6 }, { day: THU, totalVol: 1e6 }], through: THU, filesOk: 20, lastError: null };
   ok.dark.bars = [{ day: WED, high: 11, low: 9, close: 10, volume: 4e6 }, { day: THU, high: 11, low: 9, close: 10, volume: 4e6 }];
   const d = assembleActiveFlow(ok).darkPool;
   assert.equal(d.from, WED);
-  assert.ok(detailLines(assembleActiveFlow(ok)).dark.some((l) => l.startsWith("Measured: FINRA off-exchange volume, Dec 9 – Dec 10, 2026 (2 sessions).")));
+  assert.ok(detailLines(assembleActiveFlow(ok)).dark.some((l) => l.startsWith("Measured: FINRA off-exchange volume, Dec 9, 2026 – Dec 10, 2026 (2 sessions).")));
 });
 
 // ── House words ────────────────────────────────────────────────────────────────────────────────────────────────

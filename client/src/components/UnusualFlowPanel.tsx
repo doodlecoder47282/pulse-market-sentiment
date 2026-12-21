@@ -495,7 +495,7 @@ function ContractRow({ c, onClick, symbol, trackedIds, iso, asOf, ctx }: { c: Un
       <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums whitespace-nowrap" data-testid="flow-voloi">
         {oiNext ? <span title={oiNext.title} data-testid="flow-oi-next">{oiNext.text}</span> : c.isNewStrike ? "new strike" : `${c.volOiRatio.toFixed(1)}×`}
       </td>
-      <td className="px-2 py-2 text-right text-muted-foreground font-mono tabular-nums text-[12px]">
+      <td className="whitespace-nowrap px-2 py-2 text-right text-muted-foreground font-mono tabular-nums text-[12px]">
         {c.bid.toFixed(2)} × {c.ask.toFixed(2)}
       </td>
       <td className="px-2 py-2 text-right font-mono tabular-nums">{c.last > 0 ? c.last.toFixed(2) : "—"}</td>
@@ -538,18 +538,16 @@ function ContractCard({ c, onClick, symbol, iso, asOf, ctx }: { c: UnusualContra
           <span className="flex w-full items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
               <ContractChip symbol={symbol} type={c.type} strike={c.strike} expiry={c.expiration} spot={ctx.spot} watched={ctx.watched} short />
-              {ctx.largest.has(c.occ) && <QuietTag testId="flow-largest">largest</QuietTag>}
               {repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, ""))) && <QuietTag testId="flow-repeat">{repeatTag(ctx.hits.get(c.occ.replace(/\s+/g, "")))}</QuietTag>}
             </span>
-            <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">{fmtMoney(c.notional)}</span>
+            <span className="flex-none pl-2 font-mono text-[13px] font-semibold tabular-nums text-foreground">{fmtMoney(c.notional)}</span>
           </span>
           <span className="flex w-full items-center justify-between gap-2 text-[12px] text-muted-foreground">
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2 overflow-hidden">
               <SideTag side={side} label={sideTypeLabel(c.type, side)} />
-              <span className="font-mono tabular-nums">{fmtNum(c.volume)} vol</span>
-              <span className="font-mono tabular-nums">{oiNext ? oiNext.text : c.isNewStrike ? "new strike" : `${c.volOiRatio.toFixed(1)}× OI`}</span>
+              <span className="truncate whitespace-nowrap font-mono tabular-nums">{fmtNum(c.volume)} · {oiNext ? oiNext.text : c.isNewStrike ? "new" : `${c.volOiRatio.toFixed(1)}×`}</span>
             </span>
-            <span className="whitespace-nowrap font-mono tabular-nums" data-testid="flow-last-trade">last {lastTradeText(c.tradeTimeMs, ctx.readMs)}</span>
+            <span className="flex-none whitespace-nowrap font-mono tabular-nums" data-testid="flow-last-trade">{lastTradeText(c.tradeTimeMs, ctx.readMs)}</span>
           </span>
           <SizeBar value={c.notional} max={ctx.maxNotional} type={c.type} className="w-full opacity-80" />
         </button>
@@ -1127,8 +1125,8 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                     }`}
                     data-testid="view-mode-live"
                   >
-                    <Activity className="h-3 w-3" />
-                    Live
+                    <Activity className="h-3 w-3" aria-hidden="true" />
+                    <span className="sr-only sm:not-sr-only">Live</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-[11px]">
@@ -1150,8 +1148,8 @@ export default function UnusualFlowPanel({ symbol }: Props) {
                     }`}
                     data-testid="view-mode-build"
                   >
-                    <Layers className="h-3 w-3" />
-                    Build
+                    <Layers className="h-3 w-3" aria-hidden="true" />
+                    <span className="sr-only sm:not-sr-only">Build</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="text-[11px]">

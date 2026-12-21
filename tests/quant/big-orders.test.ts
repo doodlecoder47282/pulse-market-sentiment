@@ -340,7 +340,7 @@ test("horizons: this week, this month, this year, beyond; biggest first in each,
   assert.deepEqual(HORIZONS.map((h) => h.label), ["This week", "This month", "This year", "Beyond a year"]);
   assert.deepEqual([0, 7, 8, 31, 32, 365, 366, 900].map(horizonOf), ["week", "week", "month", "month", "year", "year", "beyond", "beyond"]);
   const day = "2026-12-20";
-  assert.equal(horizonSpan("week", day), "Dec 20 – Dec 27, 2026");
+  assert.equal(horizonSpan("week", day), "Dec 20, 2026 – Dec 27, 2026");
   assert.equal(horizonSpan("month", day), "Dec 28, 2026 – Jan 20, 2027");
   assert.equal(horizonSpan("beyond", day), "after Dec 20, 2027");
   const o = (id: string, dte: number, premium: number) => ({ id, dte, premium, readMs: 0 }) as any;
@@ -351,4 +351,12 @@ test("horizons: this week, this month, this year, beyond; biggest first in each,
   assert.equal(g[0].premium, 10e6, "the horizon's dollars count every order in it, not only the three shown");
   assert.equal(g[1].structures.length, 1, "a calendar goes by its latest leg (Jan 15, 2027: this month)");
   assert.equal(g[3].structures[0].dollars, 9e6, "a two-year vertical sits beyond a year");
+});
+
+test("the sample on a day with no session is the last session's, so its same-day orders stay 0DTE", () => {
+  const sun = Date.UTC(2026, 11, 21, 2, 30); // Sunday, Dec 20, 2026, 9:30 PM ET
+  const r = sampleBigOrders(null, sun);
+  assert.equal(r.day, "2026-12-18");
+  assert.ok(r.rows.some((o) => o.bucket === "0"), JSON.stringify(r.rows.map((o) => o.bucket)));
+  assert.ok(r.rows.some((o) => o.bucket === "31-90" || o.bucket === "90+"));
 });

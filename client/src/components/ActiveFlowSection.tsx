@@ -63,7 +63,7 @@ function Chip({ children, warn = false, testId }: { children: ReactNode; warn?: 
 }
 
 /** The contract chip (strike in the call or put colour, the expiry and DTE muted), grey when closed; the row menu (HMDI-4) before it. */
-function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu, watched, tags }: { symbol: string; type: OptType; strike: number; expiry: string; closed?: boolean; sub?: string; menu?: ReactNode; watched: Set<string>; tags?: ReactNode }) {
+function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu, watched, tags, note }: { symbol: string; type: OptType; strike: number; expiry: string; closed?: boolean; sub?: string; menu?: ReactNode; watched: Set<string>; tags?: ReactNode; note?: ReactNode }) {
   return (
     <td className={`${TD} ${STICKY}`} data-col="strike">
       <div className="flex items-center gap-2">
@@ -71,6 +71,8 @@ function ContractCell({ symbol, type, strike, expiry, closed = false, sub, menu,
         <div className={closed ? "opacity-60 grayscale" : ""}>
           <ContractChip symbol={symbol} type={type} strike={strike} expiry={expiry} watched={watched} shortOnPhone />
           {(sub || tags) && <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">{sub}{tags}</div>}
+          {/* A note that wraps inside the sticky column (an expiry today or tomorrow, closed or rolled): never wider than it. */}
+          {note && <div className="mt-0.5 max-w-[11.5rem] whitespace-normal text-[11px] leading-snug text-muted-foreground">{note}</div>}
         </div>
       </div>
     </td>
@@ -141,7 +143,7 @@ function WhaleRows({ rows, symbol, iso, nowMs }: { rows: WhaleRow[]; symbol: str
         return (
           <tr key={w.occ} className={`border-t border-border/30 ${closed ? "opacity-80" : ""}`} data-testid="flow-whale-row" data-status={w.status} data-proven={w.proven ? "1" : "0"} data-occ={w.occ} data-expiry-note={w.expiryNote ?? ""} data-rolled={w.rolledTo ? "1" : "0"}>
             <ContractCell symbol={symbol} type={w.type} strike={w.strike} expiry={w.expiry} closed={closed} sub={`flagged ${fullDate(w.day)}`} watched={watched}
-              tags={<>{w.expiryNote && <QuietTag testId="flow-expiry-note">{w.expiryNote}</QuietTag>}{outcome && <QuietTag testId="flow-whale-outcome">{outcome}</QuietTag>}</>}
+              note={w.expiryNote || outcome ? <>{w.expiryNote && <span className="text-foreground/85" data-testid="flow-expiry-note">{w.expiryNote}</span>}{w.expiryNote && outcome ? " · " : ""}{outcome && <span data-testid="flow-whale-outcome">{outcome}</span>}</> : undefined}
               menu={<FlowRowMenu row={whaleRow(symbol, w, nowMs)} isolated={iso.occ === w.occ} onIsolate={() => iso.toggle(w.occ)} />} />
             <td className={`${TD} ${NUM} ${w.oi.state === "pending" || w.oi.state === "not_read" ? "text-amber-700 dark:text-amber-300" : closed ? "text-muted-foreground" : ""}`} data-testid="flow-left">{leftCell(w.oi)}</td>
             <td className={`${TD} ${NUM} ${w.proven ? "" : "text-muted-foreground"}`} data-testid="flow-pnl">{pnlCell(w)}</td>
@@ -381,7 +383,7 @@ export default function ActiveFlowSection({ symbol }: { symbol: string }) {
                   <div key={i} className="min-w-0 rounded-lg border border-border/50 bg-background/40 px-2 py-2 text-center" data-testid="flow-dark-level">
                     <div className="bc-poster truncate text-[1.25rem] leading-none text-foreground sm:text-[1.5rem]">{price2(l.price)}</div>
                     <div className={`mt-1 ${NUM} text-[12px] text-muted-foreground`}>{compactUsd(l.dollars)}</div>
-                    <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground tabular-nums" data-testid="flow-dark-level-days">{levelDays(l)}</div>
+                    <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground tabular-nums" data-testid="flow-dark-level-days" title={levelDays(l)}>{l.days.length} day{l.days.length === 1 ? "" : "s"}, last {fullDate(l.days.slice().sort().pop()!)}</div>
                   </div>
                 ))}
               </div>
