@@ -152,9 +152,26 @@ export function innerCardTitle(el: HTMLElement): string {
   if (t && t.length <= 60) return t;
   const id = el.getAttribute("data-card");
   if (id) return id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-  // A card with no heading and no id: its first line of text.
-  const first = (el.innerText || "").split("\n").map((x) => x.trim()).find((x) => x.length >= 3) ?? "Card";
+  // A card with no heading and no id: the label just above it (Cosmos's "Planet Positions"), else its first line.
+  const above = labelAbove(el);
+  if (above) return above;
+  const first = (el.innerText || "").split("\n").map((x) => x.replace(/\s+/g, " ").trim()).find((x) => x.length >= 3) ?? "Card";
   return first.length > 48 ? `${first.slice(0, 47)}…` : first;
+}
+
+/** The short label drawn just above a card (its own sibling, or its parent's when it is the parent's first child). */
+function labelAbove(el: HTMLElement): string | null {
+  let n: HTMLElement | null = el;
+  for (let i = 0; i < 2 && n; i++) {
+    const prev = n.previousElementSibling as HTMLElement | null;
+    if (prev) {
+      if (prev.matches("button, a, input, select, label, [data-bc-image-skip], [hidden]") || prev.querySelector(CARD_LIKE) || prev.matches(CARD_LIKE)) return null;
+      const t = (prev.innerText || "").replace(/\s+/g, " ").trim();
+      return t.length >= 3 && t.length <= 60 && !(prev.innerText || "").trim().includes("\n") ? t : null;
+    }
+    n = n.parentElement;
+  }
+  return null;
 }
 
 /** The cards inside a stack card that carry their own id (data-card), worth a picture of their own. */
@@ -171,7 +188,9 @@ export function innerCards(nodes: HTMLElement[]): HTMLElement[] {
 }
 
 /** What counts as a card when a tab is read for its cards: a named card, or a glass or card box. */
-const CARD_LIKE = "[data-card], .bc-glass-card, .bc-surface, [class*='bg-card'], .cm-card, [class*='take5-card'], [class*='crypto-card']";
+const CARD_LIKE = "[data-card], .bc-glass-card, .bc-surface, [class*='bg-card'], .cm-card, .take5-panel, [class*='crypto-card']";
+/** Controls: a small one is never a card, whatever its box looks like (Copy for AI is drawn on bg-card/40). */
+const CONTROL = "button, a, input, select, textarea, label, summary, [role='button'], [role='tab'], [role='menuitem']";
 
 /**
  * The cards drawn in `root` (a tab's panel), top to bottom: each named card (data-card) or card box, the outermost
@@ -187,7 +206,9 @@ export function discoverCards(root: HTMLElement | null, skip?: (el: HTMLElement)
     const cv = (el as unknown as { checkVisibility?: (o: Record<string, boolean>) => boolean }).checkVisibility;
     return typeof cv !== "function" || cv.call(el, { visibilityProperty: true, contentVisibilityAuto: true });
   };
-  const all = Array.from(root.querySelectorAll<HTMLElement>(CARD_LIKE)).filter((el) => !el.closest("[data-bc-image-skip], [role='menu'], [role='dialog']") && !(skip?.(el)) && shown(el));
+  // A control (or a box inside one) is not a card unless it is card-sized (a whole card drawn as a link or a button).
+  const control = (el: HTMLElement) => { const c = el.closest<HTMLElement>(CONTROL); return !!c && c.getBoundingClientRect().height < 120; };
+  const all = Array.from(root.querySelectorAll<HTMLElement>(CARD_LIKE)).filter((el) => !el.closest("[data-bc-image-skip], [role='menu'], [role='dialog']") && !control(el) && !(skip?.(el)) && shown(el));
   const kept: HTMLElement[] = [];
   for (const el of all) {
     if (kept.some((k) => k.contains(el))) continue;
@@ -198,7 +219,7 @@ export function discoverCards(root: HTMLElement | null, skip?: (el: HTMLElement)
   if (!kept.length) {
     let box: HTMLElement = root;
     while (box.children.length === 1 && box.firstElementChild instanceof HTMLElement) box = box.firstElementChild;
-    for (const el of Array.from(box.children) as HTMLElement[]) if (!el.closest("[data-bc-image-skip]") && !el.hasAttribute("data-bc-image-skip") && shown(el)) kept.push(el);
+    for (const el of Array.from(box.children) as HTMLElement[]) if (!el.closest("[data-bc-image-skip]") && !el.hasAttribute("data-bc-image-skip") && !control(el) && shown(el)) kept.push(el);
   }
   return kept;
 }

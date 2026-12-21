@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  CARD_IMAGE_AS_TEXT, CARD_IMAGE_CUT, CARD_IMAGE_MAX_BYTES, CARD_IMAGE_MAX_PIXELS, CARD_IMAGE_SAID, CARD_IMAGE_SAMPLE,
-  cardImageAsOf, cardImageFile, cardImageFooter, cardImageScale, cardImageSmaller, cardImageTextLines, cardImageTitle,
+  CARD_IMAGE_AS_TEXT, CARD_IMAGE_CUT, CARD_IMAGE_MAX_BYTES, CARD_IMAGE_MAX_H, CARD_IMAGE_MAX_PIXELS, CARD_IMAGE_SAID, CARD_IMAGE_SAMPLE,
+  cardImageAsOf, cardImageFile, cardImageFooter, cardImageMaxH, cardImageOpens, cardImageScale, cardImageSmaller, cardImageTextLines, cardImageTitle,
 } from "../../shared/cardImage.ts";
 import { BANNED_WORDS_RE } from "../../shared/gamePlanRules.ts";
 
@@ -44,6 +44,22 @@ test("the picture's scale: 2x, more for a narrow card, less where it would pass 
   assert.equal(cardImageSmaller(2), 1.5);
   assert.equal(cardImageSmaller(0.6), null);
   assert.ok(CARD_IMAGE_MAX_BYTES < 8 * 1024 * 1024, "under Discord's 8 MB");
+});
+
+test("a long card shows its top and a large scroll box is drawn as it stands, so the picture reads about 550 px wide", () => {
+  // A phone card (366 px) is drawn up to 1,400 px tall; a wide card up to 2,400 px.
+  assert.equal(cardImageMaxH(366), 1400);
+  assert.equal(cardImageMaxH(556), 1946);
+  assert.equal(cardImageMaxH(964), CARD_IMAGE_MAX_H);
+  assert.equal(CARD_IMAGE_MAX_H, 2400);
+  // A list that hides a few rows is opened; the thermal map's strike grid (590 px shown of 3,200) is not.
+  assert.equal(cardImageOpens("y", 320, 460), true);
+  assert.equal(cardImageOpens("y", 590, 3200), false);
+  assert.equal(cardImageOpens("y", 300, 300), false);
+  // A table a little wider than a phone card is opened; the 0DTE map's 1,600 px on a 366 px card is not.
+  assert.equal(cardImageOpens("x", 366, 480), true);
+  assert.equal(cardImageOpens("x", 366, 1600), false);
+  assert.equal(cardImageOpens("x", 964, 1600), false);
 });
 
 test("the text fallback wraps lines and says when it is cut", () => {

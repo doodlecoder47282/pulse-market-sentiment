@@ -6582,7 +6582,7 @@ const W9_SAID = ["Image saved", "Image copied", "Image ready to share"];
 const W9_PRIVATE = /[\w.+-]+@[\w-]+\.[a-z]{2,}\b|access[ _-]?key|password|BATCAVE_ACCESS_KEY|Sign out/i;
 // The cards whose pictures are kept for the report (tab, the list's id or a button's test id, the file's card name).
 const W9_KEEP = { "signals:card-image-signals-tide-flow-tide": "flow-tide", "chart:net-premium": "net-premium", "chart:chart-price": "chart-price", "heatseeker:heat-grid": "heat-grid",
-  "heatseeker:heat-header": "heat-header", "models-week:models-view": "week-board", "models-week:models-week-days": "week-days", "tradedesk:desk-board": "desk-board", "tradedesk:desk-close": "desk-close",
+  "heatseeker:heat-header": "heat-header", "regime:thermal-heatmap": "thermal-heatmap", "tradedesk:desk-odte-map": "odte-map", "chart:chart-ticker": "chart-ticker", "models:models-record": "models-record", "models-week:models-view": "week-board", "models-week:models-week-days": "week-days", "tradedesk:desk-board": "desk-board", "tradedesk:desk-close": "desk-close",
   "workspace:flow-tide": "flow-tide", "workspace:options-flow": "options-flow", "regime:regime-panel": "regime-panel", "outlook:outlook-header": "outlook-header",
   "signals:flow-tide-5d": "flow-tide-5d", "chart:net-premium-1d": "net-premium-1d", "chart:net-premium-5d": "net-premium-5d", "chart:chart-price-first": "chart-price-first-tf", "chart:chart-price-1m": "chart-price-1m",
   "models:models-view": "today-view", "models-month:models-view": "month-view", "models-quarter:models-view": "quarter-view",
@@ -6611,7 +6611,7 @@ function w9CardStrings([kind, tab, id]) {
     const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
     for (let t = tw.nextNode(); t; t = tw.nextNode()) {
       const el = t.parentElement, s = (t.textContent || "").replace(/\s+/g, " ").trim();
-      if (!el || s.length < 4 || s.length > 40 || seen.has(s) || el.closest("svg, [aria-hidden='true'], [data-bc-image-skip], [hidden], details:not([open]) > :not(summary)")) continue;
+      if (!el || s.length < 4 || s.length > 40 || seen.has(s) || el.closest("svg, [aria-hidden='true'], [data-bc-image-skip], [hidden], details:not([open]) > :not(summary), [role='tooltip'], .recharts-tooltip-wrapper")) continue;
       const r = el.getBoundingClientRect();
       // Drawn: a closed <details> keeps its content laid out but not drawn (content-visibility), so ask the browser.
       if (!(r.width > 0 && r.height > 0) || getComputedStyle(el).visibility === "hidden" || (typeof el.checkVisibility === "function" && !el.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }))) continue;
@@ -6647,6 +6647,9 @@ async function w9Read(b64) {
 // Presses one Copy image control and judges the picture that comes down.
 async function w9Press(p, { tab, width, kind, id, title, click, keepId = null }) {
   const before = await p.evaluate(() => window.__bcCardImage?.count ?? 0);
+  // The pointer off every card first: a chart's hover readout ("Strike 748") is not the card (it goes at the press).
+  await p.mouse.move(1, 1).catch(() => {});
+  await p.waitForTimeout(150);
   const want = await p.evaluate(w9CardStrings, [kind, tab === "models-week" ? "models" : tab, id]).catch(() => []);
   const dl = p.waitForEvent("download", { timeout: 90000 }).catch(() => null);
   const t0 = Date.now();

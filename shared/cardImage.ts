@@ -31,9 +31,29 @@ export const CARD_IMAGE_CUT = "Continues in the app";
 export const CARD_IMAGE_AS_TEXT = "The card as text (its picture could not be made)";
 
 /** The tallest card drawn, in layout px: below it the picture stops and says it continues in the app. */
-export const CARD_IMAGE_MAX_H = 4000;
+export const CARD_IMAGE_MAX_H = 2400;
 /** The widest card drawn (a table's sideways scroll is opened up to this). */
 export const CARD_IMAGE_MAX_W = 1600;
+/**
+ * The tallest a card `w` layout px wide is drawn: about three and a half of its widths, between 1,400 and 2,400 px. A
+ * chat shows a picture about 550 px wide (Discord), so a phone card's picture stays readable there and a very long card
+ * shows its top (its read and its key numbers) and says it continues in the app.
+ */
+export function cardImageMaxH(w: number): number {
+  if (!(w > 0)) return CARD_IMAGE_MAX_H;
+  return Math.min(CARD_IMAGE_MAX_H, Math.max(1400, Math.round(w * 3.5)));
+}
+/**
+ * Whether a box that scrolls inside a card is opened in the picture: when what it hides is small (up to half its own
+ * size again, and at most 1,000 px down or 480 px across). A larger one (the thermal map's strike grid, a wide table on
+ * a phone) is drawn as it stands on the screen, at its own scroll position (the app keeps the price in view there), and
+ * the picture says the card continues in the app.
+ */
+export function cardImageOpens(axis: "x" | "y", client: number, scroll: number): boolean {
+  if (!(scroll > client)) return false;
+  const hidden = scroll - client;
+  return scroll <= client * 1.5 && hidden <= (axis === "y" ? 1000 : 480);
+}
 /** A card wider than this is drawn at this width in the picture (its device px per layout px raised to keep its text). */
 export const CARD_IMAGE_DRAW_W = 1400;
 /** The picture's width in device px that a narrow card is drawn to at least (more px per layout px, never wider layout). */
