@@ -311,4 +311,4 @@ export function dayChange(spot: number | null, closes: ReadonlyArray<{ date: str
 }
 
 /** A ladder as one short line: "Above 7,150 · 7,195 · 7,240" (at most four levels). */
-export const ladderLine = (word: "Above" | "Below", prices: readonly number[]) => (prices.length ? `${word} ${prices.slice(0, 4).map(px).join(" · ")}` : `${word}: none read`);
+export const ladderLine = (word: "Ladder up" | "Ladder down", prices: readonly number[]) => (prices.length ? `${word} ${prices.slice(0, 4).map(px).join(" · ")}` : `${word}: none read`);

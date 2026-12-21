@@ -5,7 +5,7 @@
 // these labels used to move a day (and, on monthly OPEX evening, a month) ahead of the chain pricing.
 
 import { etDate, isTradingDay, nextTradingDay } from "../shared/exchangeCalendar";
-import { monthlyTarget } from "../shared/monthlyRoll";
+import { monthlyTargetAt } from "../shared/monthlyRoll";
 
 export type HorizonKey = "daily" | "weekly" | "monthly" | "quarterly";
 
@@ -66,7 +66,7 @@ export function buildHorizonDates(h: HorizonKey, nowMs: number = Date.now()): {
   if (h === "monthly") {
     // monthly: this month's third Friday while it is a week or more away, else the next month's (shared/monthlyRoll.ts,
     // the same rule as the chain pricing).
-    const [ty, tm, td] = monthlyTarget(etDate(nowMs)).iso.split("-").map(Number);
+    const [ty, tm, td] = monthlyTargetAt(nowMs).iso.split("-").map(Number);
     const target = new Date(ty, tm - 1, td, 12);
     const weeks = Math.max(1, Math.ceil((target.getTime() - now.getTime()) / (7 * 86400000)));
     const labels: string[] = [];

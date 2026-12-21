@@ -27,7 +27,7 @@ import { eventLine, eventShort, periodPivotLevels, periodRead, readLines, stepLi
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
-import { monthlyTarget } from "./monthlyRoll";
+import { monthlyTargetAt } from "./monthlyRoll";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { boxLabel, legLabel, longDate, type PriceRegimes } from "./priceRegimes";
 import {
@@ -178,7 +178,7 @@ export interface PeriodCard {
   path: PathPoint | null;
   callWall: number | null; putWall: number | null; maxPain: number | null;
   events: EventRow[];
-  /** Above, chop zone and below inside the step's priced range (shared/periodRead.ts). */
+  /** Upside, chop zone and downside inside the step's priced range (shared/periodRead.ts). */
   read: PeriodRead | null;
 }
 
@@ -397,13 +397,13 @@ export function buildHorizonBoard(i: HorizonBoardInputs): HorizonBoard {
     notReadWhy: p.state === "not_read" ? cleanWhy(p.notReadWhy, "the view was not built") : null,
     startIso, endIso, title: boardTitle(h, endIso), current, spot, plan: p, trend, levels, range,
     expiries: { rows: exRows, maxPainAtMs: i.maxPainAtMs }, events, strip, periods, routes, chart, closes: bars.slice(-5).map((x) => ({ date: x.date, close: x.close })), gaps: HORIZON_GAPS[h],
-    roll: h === "monthly" ? rollLine(todayIso, endIso) : null,
+    roll: h === "monthly" ? rollLine(i.nowMs, endIso) : null,
   };
 }
 
 /** "Rolled to the Jan 15, 2027 expiry: this month's, Dec 18, 2026, is less than a week away" when the Month view rolled. */
-export function rollLine(todayIso: string, endIso: string): string | null {
-  const t = monthlyTarget(todayIso);
+export function rollLine(nowMs: number, endIso: string): string | null {
+  const t = monthlyTargetAt(nowMs);
   return t.rolledFrom && tradingOnOrBeforeIso(t.iso) === endIso ? `Rolled to the ${fullDate(t.iso)} expiry: this month's, ${fullDate(t.rolledFrom)}, is less than a week away` : null;
 }
 const tradingOnOrBeforeIso = (iso: string) => { let d = iso; for (let k = 0; k < 10 && !isTradingDay(d); k++) d = addDays(d, -1); return d; };
@@ -690,24 +690,24 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const five = pick.map((k, j) => (h === "daily" ? { ...P.cards[k], events: P.cards.slice(j ? pick[j - 1] + 1 : 0, k + 1).flatMap((c) => c.events) } : P.cards[k]));
   const cards: StripCard[] = five.map((c) => {
     const label = h === "daily" ? c.label : h === "monthly" ? `Week to ${md(c.iso)}` : `To ${md(c.iso)}, ${c.iso.slice(0, 4)}`;
-    // On Month and 3 Months the event's day stands in for its time on the picture (the time is on the card and in Details).
-    const ev = eventLine(c.events.map((e) => ({ ...e, time: h === "daily" ? e.time : null, day: h === "daily" ? null : wdShort(e.iso) })), b.events.why);
+    // The event on its own line with its Eastern time; on Month and 3 Months its date first (no weekday, to fit the card).
+    const ev = eventLine(c.events.map((e) => ({ ...e, day: h === "daily" ? null : wdShort(e.iso) })), b.events.why, { short: true });
     const why = c.read ? null : c.pricedWhy ? shortWhy(c.pricedWhy, 6) : null;
     return { label, lines: stepLines(c.read, why, ev), muted: !c.read || !!c.read.why };
   });
-  const stripTitle = h === "daily" ? "Through the session: levels above and below the price to the 0DTE path's band (one standard deviation, Heatseeker's dealer overlay, heuristic), and the chop zone between"
-    : h === "monthly" ? "Week by week: levels above and below the price to each week's priced range (one standard deviation), and the chop zone between the nearest two"
-      : "Month by month: levels above and below the price to each monthly expiry's priced range (one standard deviation), and the chop zone between the nearest two";
+  const stripTitle = h === "daily" ? "Through the session: upside and downside levels to the 0DTE path's one-standard-deviation band (Heatseeker's dealer overlay, heuristic), and the chop zone between"
+    : h === "monthly" ? "Week by week: upside and downside levels to each week's priced range (one standard deviation), and the chop zone between the nearest two"
+      : "Month by month: upside and downside levels to each monthly expiry's priced range (one standard deviation), and the chop zone between the nearest two";
   const horizon = h === "daily" ? `0DTE · ${longDay(b.endIso)}` : `${HORIZON_HEAD[h]} · ${fullDate(b.startIso)} to ${fullDate(b.endIso)}`;
   return {
     format, file: `batcave-spx-${HKEY[h]}-${b.endIso}${format === "full" ? "-full" : ""}`, width: F.width, height: F.height, scale: F.scale, minTextPx: SHARE_MIN_TEXT_PX,
     ticker: "SPX", price: b.spot != null ? px(b.spot) : null, change: dayChange(b.spot, b.closes, b.nowMs),
     horizon, asOf: `As of ${b.readAtMs != null ? etFullLabel(b.readAtMs).replace(" Eastern,", " ET,") : "a time not stated"}`,
-    chips: [...(STATE_CHIP[b.state] && b.state !== "not_read" ? [STATE_CHIP[b.state] as string] : []), ...(b.roll ? [`rolled from ${md(monthlyTarget(etDate(b.nowMs)).rolledFrom!)}`] : [])], sample: b.sample,
+    chips: [...(STATE_CHIP[b.state] && b.state !== "not_read" ? [STATE_CHIP[b.state] as string] : []), ...(b.roll ? [`rolled from ${md(monthlyTargetAt(b.nowMs).rolledFrom!)}`] : [])], sample: b.sample,
     chart: dead ? null : b.chart, chartNotRead: dead ? `Chart not read: ${shortWhy(b.notReadWhy)}` : b.chart ? null : "Chart not read: no price read",
     rail,
     strip: { title: stripTitle, cards: dead ? [] : cards, notRead: dead ?? (cards.length ? null : `Not read: ${shortWhy(P.why)}`) },
-    ladders: dead ? [] : [ladderLine("Above", p.ladders.up.map((r) => r.price)), ladderLine("Below", p.ladders.down.map((r) => r.price))],
+    ladders: dead ? [] : [ladderLine("Ladder up", p.ladders.up.map((r) => r.price)), ladderLine("Ladder down", p.ladders.down.map((r) => r.price))],
     mark: SHARE_MARK, notice: SHARE_NOTICE,
   };
 }

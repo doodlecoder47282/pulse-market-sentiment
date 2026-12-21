@@ -132,6 +132,15 @@ test("Month rolls to the next monthly expiry when this month's is under a week a
   const mon = Date.parse("2026-12-14T15:00:00Z");
   assert.equal(horizonTargetIso("monthly", new Date(mon)), "2027-01-15");
   assert.equal(buildHorizonDates("monthly", mon).targetIso, "2027-01-15");
-  assert.equal(rollLine("2026-12-14", "2027-01-15"), "Rolled to the Jan 15, 2027 expiry: this month's, Dec 18, 2026, is less than a week away");
-  assert.equal(rollLine("2026-12-07", "2026-12-18"), null);
+  const { etWallToEpochMs } = await import("../../shared/exchangeCalendar");
+  const { monthlyTargetAt } = await import("../../shared/monthlyRoll");
+  assert.equal(rollLine(mon, "2027-01-15"), "Rolled to the Jan 15, 2027 expiry: this month's, Dec 18, 2026, is less than a week away");
+  assert.equal(rollLine(etWallToEpochMs("2026-12-07", 600), "2026-12-18"), null);
+  // Counted from the session the view projects: Friday Dec 11 before the close still holds the Dec 18 expiry (seven days
+  // out); after the close the view projects Monday, in the expiry week, and rolls; a Saturday too.
+  assert.equal(monthlyTargetAt(etWallToEpochMs("2026-12-11", 15 * 60)).iso, "2026-12-18");
+  assert.deepEqual(monthlyTargetAt(etWallToEpochMs("2026-12-11", 16 * 60 + 1)), { iso: "2027-01-15", rolledFrom: "2026-12-18" });
+  assert.equal(monthlyTargetAt(etWallToEpochMs("2026-12-12", 10 * 60)).iso, "2027-01-15");
+  assert.equal(horizonTargetIso("monthly", new Date(etWallToEpochMs("2026-12-11", 16 * 60 + 1))), "2027-01-15");
+  assert.equal(buildHorizonDates("monthly", etWallToEpochMs("2026-12-11", 16 * 60 + 1)).targetIso, "2027-01-15");
 });

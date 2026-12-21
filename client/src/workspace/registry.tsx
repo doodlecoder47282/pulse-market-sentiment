@@ -69,6 +69,8 @@ const COMPONENTS: Record<string, PanelComponent> = {
   "models-engine": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsEngineCard"),
   "models-record": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsRecordCard"),
   "models-longer": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsLongerCard"),
+  "models-cone": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsConeCard"),
+  "models-ml-lab": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsMlLabCard"),
   "models-chain-audit": panel(() => import("@/components/models/ModelsCards"), (p) => ({ ...p }), "ModelsChainAuditCard"),
   // The Models week board (shared/weekBoard.ts): on the tab they draw on the Week view; elsewhere each shows the week.
   "models-week-vix": panel(() => import("@/components/models/WeekBoardCards"), (p) => ({ ...p }), "WeekVixCard"),

@@ -251,7 +251,7 @@ const SCOPE_COVER: Record<ModelsScope, string> = {
   // The record has no switch of its own: the backtest and the accuracy history are the S&P 500 index's.
   record: "The Models tab covers the S&P 500 only (SPX).",
   // The 10-session range has no switch (SPX); the pivot levels have their own index switch.
-  longer: "The 10-session range is SPX. The pivot levels pick their own index, SPX first.",
+  longer: "The pivot levels pick their own index, SPX first.",
   // The chain audit's own bar picks the symbol.
   audit: "The Models tab covers the S&P 500 only (SPX or SPY, picked below).",
 };

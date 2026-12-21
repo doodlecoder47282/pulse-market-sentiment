@@ -7,7 +7,7 @@
 // No I/O. All prices are per share in index points (SPX: $100 per point per
 // contract; nothing here is a dollar P&L).
 
-import { monthlyTarget } from "../shared/monthlyRoll";
+import { monthlyTargetAt } from "../shared/monthlyRoll";
 import { black76, fitImpliedDistribution, type ImpliedDistribution, type OptionQuote } from "./breedenLitzenberger";
 import { settlementStyleOf, timeToExpiry } from "./timeToExpiry";
 import { normCdf } from "./greeks";
@@ -330,7 +330,7 @@ export function horizonTargetIso(h: "daily" | "weekly" | "monthly" | "quarterly"
   }
   const y = parseInt(et.iso.slice(0, 4), 10), m0 = parseInt(et.iso.slice(5, 7), 10) - 1;
   // This month's expiry while it is a week or more away, else the next month's (shared/monthlyRoll.ts).
-  if (h === "monthly") return monthlyTarget(et.iso).iso;
+  if (h === "monthly") return monthlyTargetAt(now.getTime()).iso;
   const m3 = m0 + 3;
   return thirdFridayIso(y + Math.floor(m3 / 12), m3 % 12);
 }

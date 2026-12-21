@@ -182,8 +182,11 @@ export interface DayCard {
   bar: { open: number; high: number; low: number; close: number } | null;
   callWall: number | null; putWall: number | null; maxPain: number | null;
   lowShare: number | null; highShare: number | null;
-  /** Above, chop zone and below, from the day's own pivots and the plan's and the expiry's levels (shared/periodRead.ts). */
+  /** Upside, chop zone and downside, from the day's own pivots and the plan's and the expiry's levels (shared/periodRead.ts). */
   read: PeriodRead | null;
+  /** A finished session (owner review, Sunday, December 20, 2026, R-M9): the plan's levels its bar reached, from its
+   *  own high and low; null when the bar or the plan's levels are not read. */
+  reached?: ReadLevel[] | null;
 }
 export interface WeekChart {
   candles: Array<{ iso: string; o: number; h: number; l: number; c: number }>;
@@ -331,7 +334,10 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
     if (!isTradingDay(iso)) return { ...base, status: "closed", closedWhy: cleanWhy(holidayName(iso), "no session"), priced: null, pricedWhy: null, bar: null };
     if (closedAt(iso)) {
       const b = bars.find((x) => x.date === iso);
-      return { ...base, status: "done", closedWhy: null, priced: null, pricedWhy: null, bar: b ? { open: b.open, high: b.high, low: b.low, close: b.close } : null };
+      // What the session did: its real bar and which of the plan's levels it reached (a past day is never shown as ahead).
+      const planLv: ReadLevel[] = modelWhy ? [] : [{ name: "Ceiling", price: p.ceiling?.price }, { name: "Hold line", price: p.hold?.price }, { name: "Floor", price: p.floor?.price }].filter((l): l is ReadLevel => fin(l.price));
+      const reached = b && planLv.length ? planLv.filter((l) => l.price >= b.low && l.price <= b.high) : null;
+      return { ...base, status: "done", closedWhy: null, priced: null, pricedWhy: null, bar: b ? { open: b.open, high: b.high, low: b.low, close: b.close } : null, reached };
     }
     const m = moves.get(iso) ?? null;
     const pricedWhy = m ? null : i.terms.state !== "ok" ? cleanWhy(i.terms.reason, "the option chain's priced moves were not read") : "no expiry of its own was priced for this day";
@@ -402,6 +408,13 @@ const TREND_WORD: Record<TrendRow["state"], string> = { above: "above", below: "
 const trendTone = (s: TrendRow["state"]): Tone | undefined => (s === "above" || s === "up" ? "up" : s === "below" || s === "down" ? "down" : "muted");
 
 export interface WeekFaces { vix: Face; trend: Face; levels: Face; range: Face; expiries: Face; dayodds: Face; days: { title: string; sub: string; cards: Face[] } }
+
+/** A finished day's levels reached: "Reached Ceiling 7,350, Hold line 7,321", "Reached no plan level", or not read. */
+export function reachedLine(d: Pick<DayCard, "reached" | "bar">, short = false): string {
+  if (!d.bar || d.reached == null) return "Levels reached not read";
+  if (!d.reached.length) return short ? "No plan level reached" : "Reached no plan level";
+  return `Reached ${d.reached.map((l) => (short ? l.name : `${l.name} ${px(l.price)}`)).join(", ")}`;
+}
 
 /** Every card's face, as the tab draws it and as the share image draws it. At most WEEK_FACE_WORDS words each (tested). */
 export function weekFaces(b: WeekBoard): WeekFaces {
@@ -483,7 +496,7 @@ export function weekFaces(b: WeekBoard): WeekFaces {
     // One layout for every day: above, the chop zone and below, then the day's first event in Eastern time.
     const ev = eventLine(d.events, b.eventsWhy);
     if (d.status === "done") {
-      const rows: Cell[][] = d.bar ? [[{ t: "Close" }, { t: px(d.bar.close) }], [{ t: "Range" }, { t: span(d.bar.low, d.bar.high) }], [{ t: ev }]] : [[{ t: "Session bar not posted yet" }], [{ t: ev }]];
+      const rows: Cell[][] = d.bar ? [[{ t: "Close" }, { t: px(d.bar.close) }], [{ t: "Range" }, { t: span(d.bar.low, d.bar.high) }], [{ t: reachedLine(d) }], [{ t: ev, tone: "muted" }]] : [[{ t: "Session bar not posted yet" }], [{ t: ev, tone: "muted" }]];
       return face(id, title, { chips: ["done"], rows });
     }
     const r = d.read;
@@ -565,12 +578,12 @@ export function weekDetails(b: WeekBoard): Record<WeekCard, string[]> {
   ];
   const days = [
     head, ...dead,
-    "Each day: Above lists the levels over the price, nearest first, up to the top of that day's priced range; Below lists those under it down to the range bottom. The priced range is the price now plus and minus one standard deviation of that day's close, from that day's own expiry's at-the-money straddle; nothing is scaled from another day. The chop zone runs between the nearest level below and above the price inside the range, where price has tended to stall; its chance of a close inside is shown only on the day whose expiry the week's option-implied distribution is for. Levels: the day's floor pivots (Pivot, R1, S1, R2, S2 from the prior session; a later day whose prior session has not traded uses the latest pivots, said so), the plan's Ceiling, Hold line and Floor, and that expiry's Call wall, Put wall and Max pain.",
+    "Each day: Upside lists the levels over the price, nearest first, up to the top of that day's priced range; Downside lists those under it down to the range bottom. The priced range is the price now plus and minus one standard deviation of that day's close, from that day's own expiry's at-the-money straddle; nothing is scaled from another day. The chop zone runs between the nearest level below and above the price inside the range, where price has tended to stall; its chance of a close inside is shown only on the day whose expiry the week's option-implied distribution is for. Levels: the day's floor pivots (Pivot, R1, S1, R2, S2 from the prior session; a later day whose prior session has not traded uses the latest pivots, said so), the plan's Ceiling, Hold line and Floor, and that expiry's Call wall, Put wall and Max pain.",
     ...b.days.map((d) => {
       const lead = `${longDay(d.iso, true)}:`;
       if (d.status === "closed") return `${lead} market closed (${d.closedWhy}).`;
       const ev = d.events.length ? `events ${d.events.map((e) => `${e.title} ${e.time}${e.estimated ? " (date estimated by a cadence rule)" : ""}`).join("; ")}` : b.eventsWhy ? `events not read (${b.eventsWhy})` : "no event listed";
-      if (d.status === "done") return `${lead} session finished${d.bar ? `: open ${px(d.bar.open)}, high ${px(d.bar.high)}, low ${px(d.bar.low)}, close ${px(d.bar.close)}` : "; its daily bar is not posted yet"}; ${ev}.`;
+      if (d.status === "done") return `${lead} session finished${d.bar ? `: open ${px(d.bar.open)}, high ${px(d.bar.high)}, low ${px(d.bar.low)}, close ${px(d.bar.close)}; ${reachedLine(d).toLowerCase()} (the plan's current ceiling, hold line and floor against the session's high and low)` : "; its daily bar is not posted yet"}; ${ev}.`;
       const r = d.read;
       const L = r ? readLines(r, { names: true }) : null;
       return `${lead} ${d.priced ? `priced range ${px(d.priced.lo)} to ${px(d.priced.hi)} (one standard deviation, ${Math.round(d.priced.sigma)} points)` : `priced range not read (${d.pricedWhy})`}. ${L ? `${L.above}. ${L.chop}${r?.chop?.odds != null && r.chop.expiry ? ` (option-priced, ${fullDate(r.chop.expiry)} expiry)` : ""}. ${L.below}. ${r?.levelsFrom}.` : ""} Call wall ${d.callWall != null ? px(d.callWall) : "n/a"}, put wall ${d.putWall != null ? px(d.putWall) : "n/a"}, max pain ${d.maxPain != null ? px(d.maxPain) : "n/a"}; ${ev}.`;
@@ -648,7 +661,7 @@ export function planRoutesOf(p: Pick<GamePlan, "spot" | "pricedMove" | "ladders"
 const stateChips = (state: GamePlanState) => (STATE_CHIP[state] && STATE_CHIP[state] !== "not read" ? [STATE_CHIP[state] as string] : []);
 
 /** The bottom strip's title on the Week picture: what each line of a day is. */
-export const STRIP_TITLE_DAYS = "Day by day: levels above and below the price to the day's priced range (one standard deviation), and the chop zone between the nearest two";
+export const STRIP_TITLE_DAYS = "Day by day: upside and downside levels to each day's priced range (one standard deviation), and the chop zone between the nearest two";
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The share card of the week (the 16:9 card by default; "full" for the 2000 by 1300 picture). */
@@ -680,9 +693,9 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
   // One structure for every day (owner, Monday, December 14, 2026, 2:41 AM ET): above, chop zone, below, the event.
   const cards: StripCard[] = b.days.map((d) => {
     const label = `${DAY_SHORT[weekdayOf(d.iso)]} ${md(d.iso)}`;
-    const ev = eventLine(d.events, b.eventsWhy);
+    const ev = eventLine(d.events, b.eventsWhy, { short: true });
     if (d.status === "closed") return { label, lines: [{ t: "Market closed" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted" }], muted: true };
-    if (d.status === "done") return { label, lines: d.bar ? [{ t: `Close ${px(d.bar.close)}` }, { t: `Range ${span(d.bar.low, d.bar.high)}` }, { t: ev, tone: "muted" }] : [{ t: "Session bar not posted yet" }, { t: ev, tone: "muted" }], muted: true };
+    if (d.status === "done") return { label, lines: d.bar ? [{ t: `Closed ${px(d.bar.close)}` }, { t: `Range ${span(d.bar.low, d.bar.high)}` }, { t: reachedLine(d, true) }, { t: ev, tone: "muted" }] : [{ t: "Session bar not posted yet" }, { t: ev, tone: "muted" }], muted: true };
     return { label, lines: stepLines(d.read, d.pricedWhy ? shortWhy(d.pricedWhy, 6) : null, ev), muted: !d.read || !!d.read.why };
   });
   const closes = (b.chart?.candles ?? []).map((k) => ({ date: k.iso, close: k.c }));
@@ -694,7 +707,7 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
     chart: dead ? null : weekShareChart(b), chartNotRead: dead ? `Chart not read: ${shortWhy(b.notReadWhy)}` : b.spot == null ? "Chart not read: no price read" : null,
     rail,
     strip: { title: STRIP_TITLE_DAYS, cards: dead ? [] : cards, notRead: dead },
-    ladders: dead || b.modelWhy ? [] : [ladderLine("Above", p.ladders.up.map((r) => r.price)), ladderLine("Below", p.ladders.down.map((r) => r.price))],
+    ladders: dead || b.modelWhy ? [] : [ladderLine("Ladder up", p.ladders.up.map((r) => r.price)), ladderLine("Ladder down", p.ladders.down.map((r) => r.price))],
     mark: SHARE_MARK, notice: SHARE_NOTICE,
   };
 }

@@ -194,12 +194,12 @@ test("the share card: 16:9 by default and the full picture, a headline row, at m
     assert.ok(s.strip.cards.length >= 1 && s.strip.cards.length <= 5);
     for (const c of s.strip.cards) {
       assert.equal(c.lines.length, 4, c.lines.map((l) => l.t).join(" | "));
-      assert.match(c.lines[0].t, /^Above/); assert.match(c.lines[1].t, /^(Chop|Range not read)/); assert.match(c.lines[2].t, /^Below/);
+      assert.match(c.lines[0].t, /^Upside/); assert.match(c.lines[1].t, /^(Chop zone|Range not read)/); assert.match(c.lines[2].t, /^Downside/);
     }
     assert.equal(s.ticker, "SPX"); assert.equal(s.price, "7,066");
     assert.equal(s.notice, SHARE_NOTICE);
     assert.equal(s.ladders.length, 2);
-    assert.ok(s.ladders.every((l) => /^(Above|Below) [\d,]+( · [\d,]+){0,3}$/.test(l)), s.ladders.join(" / "));
+    assert.ok(s.ladders.every((l) => /^Ladder (up|down) [\d,]+( · [\d,]+){0,3}$/.test(l)), s.ladders.join(" / "));
     assert.match(s.rail[0].sub ?? "", /^close odds, [A-Z][a-z]{2} \d{1,2}, \d{4} expiry$/);
     const t = shareCardTexts(s);
     assert.ok(!t.some((x) => BANNED_WORDS_RE.test(x)), t.find((x) => BANNED_WORDS_RE.test(x)));
@@ -236,7 +236,7 @@ test("the Week image is the same share card: the week's candles, bands and day b
   assert.equal(s.strip.cards.length, 5);
   assert.equal(s.rail.length, 3);
   assert.equal(weekImageSpec(buildWeekBoard(wi), "full").rail.length, 4);
-  assert.deepEqual(s.strip.cards[0].lines.map((l) => l.t.split(" ")[0]), ["Above", "Chop", "Below", "No"]);
+  assert.deepEqual(s.strip.cards[0].lines.map((l) => l.t.split(/[ :]/)[0]), ["Upside", "Chop", "Downside", "No"]);
 });
 
 test("the gatherer: one chain read for every expiry, each part fails on its own with a plain reason, nothing filled in", async () => {

@@ -3,11 +3,11 @@
 // One read for every period card, on the tab and in the share picture (owner, Monday, December 14, 2026, 2:41 AM ET:
 // "each day should offer every upside and downside to chop areas at price pivots"): the Week image's days, the 0DTE
 // session's hours, the Month view's weeks and the 3 Months view's months. From real levels only:
-//   - Above: the levels over the price, nearest first, up to the top of the period's own priced range
-//   - Chop: the zone between the nearest level below and above the price inside that range (shared/modelFractal.ts
+//   - Upside: the levels over the price, nearest first, up to the top of the period's own priced range
+//   - Chop zone: the zone between the nearest level below and above the price inside that range (shared/modelFractal.ts
 //     chopBox), named by its two levels, with the option-priced chance of a close inside it only when the view's grid
 //     is for that period's own expiry
-//   - Below: the levels under the price, nearest first, down to the range's bottom
+//   - Downside: the levels under the price, nearest first, down to the range's bottom
 // The levels are the period's floor pivots (Pivot, R1, S1, R2, S2 from its prior period) when that prior period has
 // traded, else the latest pivots, labelled so; with the plan's Ceiling, Floor and Hold line, and the period expiry's Call
 // wall, Put wall and Max pain. No level, range or chance is made up: a missing part says "not read" with why.
@@ -104,15 +104,27 @@ export function periodRead(i: {
   return { lo, hi, up, down, chop, levelsFrom: i.levelsFrom, why: lo == null || hi == null ? (i.rangeWhy ?? "priced range not read") : null };
 }
 
-/** The read as card lines (sentence case, one term per thing). Each line short enough for a card. */
+/** Why no chop zone was found inside a read range: the side with no level, in a few words. */
+function chopMissing(r: PeriodRead): string {
+  if (r.lo == null || r.hi == null) return "Chop zone not read";
+  if (!r.up.length && !r.down.length) return "Chop zone: no level on either side";
+  if (!r.up.length) return "Chop zone: no level above";
+  if (!r.down.length) return "Chop zone: no level below";
+  return "Chop zone: levels too near the price";
+}
+
+/**
+ * The read as card lines (owner, Monday, December 14, 2026, 2:41 AM ET: "every upside and downside to chop areas at
+ * price pivots"): Upside, Chop zone and Downside, sentence case, one name for each everywhere (tab, image, Details).
+ */
 export function readLines(r: PeriodRead, opts: { names?: boolean } = {}): { above: string; chop: string; below: string } {
   const list = (xs: ReadLevel[]) => xs.map((l) => (opts.names ? `${px(l.price)} ${l.name}` : px(l.price))).join(" → ");
-  const above = r.hi == null ? "Above: priced range not read"
-    : r.up.length ? `Above ${list(r.up)} (range top ${px(r.hi)})` : `Above: no level to the range top ${px(r.hi)}`;
-  const below = r.lo == null ? "Below: priced range not read"
-    : r.down.length ? `Below ${list(r.down)} (range bottom ${px(r.lo)})` : `Below: no level to the range bottom ${px(r.lo)}`;
-  const chop = !r.chop ? (r.lo == null ? "Chop zone not read" : "Chop zone: no level on both sides")
-    : `Chop ${px(r.chop.lo)}–${px(r.chop.hi)} (${r.chop.loName} to ${r.chop.hiName})${r.chop.odds != null ? `, close inside ${pc(r.chop.odds)}` : ""}`;
+  const above = r.hi == null ? "Upside: priced range not read"
+    : r.up.length ? `Upside ${list(r.up)} (range top ${px(r.hi)})` : `Upside: no level before the range top ${px(r.hi)}`;
+  const below = r.lo == null ? "Downside: priced range not read"
+    : r.down.length ? `Downside ${list(r.down)} (range bottom ${px(r.lo)})` : `Downside: no level before the range bottom ${px(r.lo)}`;
+  const chop = !r.chop ? chopMissing(r)
+    : `Chop zone ${px(r.chop.lo)}–${px(r.chop.hi)} (${r.chop.loName} to ${r.chop.hiName})${r.chop.odds != null ? `, ${pc(r.chop.odds)} chance of a close inside` : ""}`;
   return { above, chop, below };
 }
 
@@ -144,21 +156,27 @@ export function eventShort(title: string | null | undefined): string {
 /** The read as short lines for the share picture's step cards: at most `n` levels each way, then the range edge. */
 export function readShort(r: PeriodRead, n = 2): { above: string; chop: string; below: string } {
   const list = (xs: ReadLevel[]) => xs.slice(0, n).map((l) => px(l.price)).join(", ");
-  const above = r.hi == null ? "Above: range not read" : r.up.length ? `Above ${list(r.up)} to ${px(r.hi)}` : `Above: open to ${px(r.hi)}`;
-  const below = r.lo == null ? "Below: range not read" : r.down.length ? `Below ${list(r.down)} to ${px(r.lo)}` : `Below: open to ${px(r.lo)}`;
-  const chop = !r.chop ? (r.lo == null ? "Chop zone not read" : "Chop zone: none")
-    : `Chop ${px(r.chop.lo)}–${px(r.chop.hi)}${r.chop.odds != null ? ` · ${pc(r.chop.odds)}` : ""}`;
+  const above = r.hi == null ? "Upside: range not read" : r.up.length ? `Upside ${list(r.up)} to ${px(r.hi)}` : `Upside: no level to ${px(r.hi)}`;
+  const below = r.lo == null ? "Downside: range not read" : r.down.length ? `Downside ${list(r.down)} to ${px(r.lo)}` : `Downside: no level to ${px(r.lo)}`;
+  const chop = !r.chop ? chopMissing(r)
+    : `Chop zone ${px(r.chop.lo)}–${px(r.chop.hi)}${r.chop.odds != null ? ` · ${pc(r.chop.odds)} inside` : ""}`;
   return { above, chop, below };
 }
 
-/** A step's event line: its time and whole short name, "+n more" when there are more, or why there is none. */
-export function eventLine(events: ReadonlyArray<{ time?: string | null; title: string; estimated?: boolean; day?: string | null }>, eventsWhy: string | null): string {
+/**
+ * A step's event line, on its own line: the day (Month and 3 Months), the Eastern time and the whole name ("Wed Dec 16,
+ * 8:30 AM ET, Jobs report"), "+n more" when there are more, or why there is none. `short` leaves out the weekday and
+ * "more" for the share picture's narrow cards.
+ */
+export function eventLine(events: ReadonlyArray<{ time?: string | null; title: string; estimated?: boolean; day?: string | null }>, eventsWhy: string | null, opts: { short?: boolean } = {}): string {
   // The step's most telling event first: one the rules name (Fed decision, CPI, Jobs report...), else the first listed.
   const known = new Set(EVENT_NAMES.map(([, n]) => n));
   const e = events.find((x) => known.has(eventShort(x.title))) ?? events[0];
   if (!e) return eventsWhy ? "Events not read" : "No scheduled event";
-  const head = [e.day ?? "", e.time ?? "", eventShort(e.title)].filter(Boolean).join(" ");
-  return `${head}${e.estimated ? " (est.)" : ""}${events.length > 1 ? ` +${events.length - 1}` : ""}`;
+  const day = e.day ? (opts.short ? e.day.replace(/^[A-Z][a-z]{2} /, "") : e.day) : "";
+  const when = [day, e.time ?? ""].filter(Boolean).join(" ");
+  const more = events.length > 1 ? (opts.short ? ` +${events.length - 1}` : ` (+${events.length - 1} more)`) : "";
+  return `${when ? `${when}, ` : ""}${eventShort(e.title)}${e.estimated ? " (est.)" : ""}${more}`;
 }
 
 /** The share picture's step card lines: above, chop, below and the event; or why the step is not read, and the event. */
@@ -167,8 +185,8 @@ export function stepLines(read: PeriodRead | null, notReadWhy: string | null, ev
   // The same four lines when the step's priced range is not read: why in place of the chop zone, the nearest levels.
   if (read.why) {
     const near = (xs: ReadLevel[]) => xs.slice(0, 2).map((l) => px(l.price)).join(", ");
-    return [{ t: read.up.length ? `Above ${near(read.up)}` : "Above: no level read" }, { t: `Range not read: ${notReadWhy ?? read.why}`, tone: "warn" },
-      { t: read.down.length ? `Below ${near(read.down)}` : "Below: no level read" }, { t: event, tone: "muted" }];
+    return [{ t: read.up.length ? `Upside ${near(read.up)}` : "Upside: no level read" }, { t: `Range not read: ${notReadWhy ?? read.why}`, tone: "warn" },
+      { t: read.down.length ? `Downside ${near(read.down)}` : "Downside: no level read" }, { t: event, tone: "muted" }];
   }
   const s = readShort(read);
   return [{ t: s.above }, { t: s.chop }, { t: s.below }, { t: event, tone: "muted" }];

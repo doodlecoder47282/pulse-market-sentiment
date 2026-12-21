@@ -3,7 +3,11 @@
 // The Month view's expiry (review of #382, should-fix 6): this month's monthly expiry (the third Friday) while it is a
 // week or more away; when it is less than a week away (or has passed), the next month's. The view then always spans at
 // least a week of sessions, and the board says it rolled. One rule for the chart's dates (server/horizonDates.ts) and
-// the chain pricing (server/impliedScenario.ts horizonTargetIso), so the two never disagree.
+// the chain pricing (server/impliedScenario.ts horizonTargetIso), so the two never disagree. The day counted from is
+// the session the view projects: today until its close, then the next session (so on the Friday evening before an
+// expiry week the Month view already rolls, as the 0DTE view already reads Monday).
+
+import { etDate, isTradingDay, nextTradingDay, sessionCloseMs } from "./exchangeCalendar";
 
 /** The third Friday of a month (YYYY-MM-DD). */
 export function thirdFridayIso(year: number, month0: number): string {
@@ -26,3 +30,13 @@ export function monthlyTarget(todayIso: string): { iso: string; rolledFrom: stri
   if (daysBetween(todayIso, tf) < MONTH_ROLL_DAYS) return { iso: next, rolledFrom: tf };
   return { iso: tf, rolledFrom: null };
 }
+
+/** The session the Month view projects at `nowMs`: today until its close, else the next session. */
+export function monthSession(nowMs: number): string {
+  const today = etDate(nowMs);
+  if (!isTradingDay(today)) return nextTradingDay(today);
+  return nowMs < (sessionCloseMs(today) ?? Number.POSITIVE_INFINITY) ? today : nextTradingDay(today);
+}
+
+/** monthlyTarget counted from the session the view projects at `nowMs`. */
+export const monthlyTargetAt = (nowMs: number) => monthlyTarget(monthSession(nowMs));

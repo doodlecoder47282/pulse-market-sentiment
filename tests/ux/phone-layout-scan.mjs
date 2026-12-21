@@ -5142,6 +5142,8 @@ function w5Measure(anchors) {
     const r = el.getBoundingClientRect();
     const c = (v) => Math.round(v * 100) / 100;
     boxes[k] = { top: c(r.top + scrollY), left: c(r.left), width: c(r.width), height: c(r.height) };
+    // The Game plan's Hold tile names a hold line outside the ceiling or floor (review of #382): one more note line.
+    if (k === "plan") boxes[k].holdPlace = /\b(below floor|above ceiling)\b/.test(el.textContent || "");
   }
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
@@ -5202,11 +5204,23 @@ function w5Compare(h, bs) {
   // The whole span, first section drawn on both to the last one drawn on both.
   const both = W5_ANCHORS.filter(([, , , headOnly]) => !headOnly).map(([k]) => k).filter((k) => h[k] && bs[k]);
   let span = null;
-  // What the horizon boards change on purpose on the Today view, taken out of the span: the control bar's height (the
-  // view buttons read "0DTE", "Week", "Month", "3 Months", "Years"), the model view's height (the taller chart, its
-  // title and the 0DTE board inside it) and the 0DTE path card after the model view (its height and gap).
-  const allowed = (h.bar && bs.bar ? h.bar.height - bs.bar.height : 0) + (h.view && bs.view ? h.view.height - bs.view.height : 0)
-    + (h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0);
+  // What the horizon boards change on purpose on the Today view, taken out of the span, each measured on its own and
+  // bounded (review of #382): the control bar's height (the view buttons read "0DTE", "Week", "Month", "3 Months",
+  // "Years"; at most 60 px), the model view's height (the taller chart, its title and the 0DTE board inside it; it may
+  // only grow), the 0DTE path card after the model view (its height and gap; head only), and the Game plan's height only
+  // when its Hold tile names a hold line below the floor or above the ceiling (one note line, at most 24 px). Anything
+  // past a bound stays in the span and fails it.
+  const parts = [];
+  const dBar = h.bar && bs.bar ? h.bar.height - bs.bar.height : 0;
+  if (dBar !== 0) parts.push(["control bar", dBar, dBar >= 0 && dBar <= 60]);
+  const dView = h.view && bs.view ? h.view.height - bs.view.height : 0;
+  if (dView !== 0) parts.push(["model view", dView, dView > 0]);
+  const dPath = h.periods && h.view && !bs.periods ? h.periods.top + h.periods.height - (h.view.top + h.view.height) : 0;
+  if (dPath !== 0) parts.push(["0DTE path card", dPath, dPath > 0]);
+  const dPlan = h.plan && bs.plan ? h.plan.height - bs.plan.height : 0;
+  if (dPlan !== 0 && h.plan.holdPlace) parts.push(["Game plan hold line note", dPlan, dPlan > 0 && dPlan <= 24]);
+  const allowed = parts.filter(([, , okd]) => okd).reduce((n, [, v]) => n + v, 0);
+  for (const [name, v, okd] of parts) if (!okd) diffs.push(`${name} changed ${f(v)} px, past its bound`);
   if (both.length >= 2) {
     const a = both[0], z = both[both.length - 1];
     span = (h[z].top - h[a].top) - allowed - (bs[z].top - bs[a].top);
@@ -5214,7 +5228,7 @@ function w5Compare(h, bs) {
   }
   // Not compared (the Customize row sits above the tab, as on the Chart tab): how far the whole tab moved down.
   const shift = h.copy && bs.copy ? f(h.copy.top - bs.copy.top) : null;
-  return { diffs, max, shift, span: span == null ? null : f(span), allowed: f(allowed) };
+  return { diffs, max, shift, span: span == null ? null : f(span), allowed: f(allowed), parts: parts.map(([n, v, okd]) => `${n} ${f(v)}${okd ? "" : " (past its bound)"}`) };
 }
 async function w5Copy(p) {
   const btn = p.locator('[data-testid="ai-context-copy-models"]').first();
@@ -5384,7 +5398,7 @@ if (PARTS.has("W5")) for (const width of [390, 1024, 1920]) {
     const ok = defOk && swipeOff && moved && (sameOrder ?? true) && collapsedOk && hidOk && headOk && resetOk && small.length === 0 && tiny.length === 0 && over.length === 0 && banned.length === 0 && demoOk && midOverflow <= 0 && e0.overflowX <= 0 && done.overflowX <= 0;
     Object.assign(row, { keep: { kept, bad: keepBad }, moved, sameOrder, collapsed: { planCards, planReads, scoreReads }, saveText, head, resetOrder: r.order, small, tiny, words, ok });
     w5Rows[`models-${width}`] = row;
-    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build (under 0.5 px each allowed), largest ${cmp.max} px, whole span ${cmp.span} px (with ${cmp.allowed} px of the horizon boards' own changes taken out: the control bar's height, the model view's height and the 0DTE path card), the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
+    console.log(`${ok ? "PASS" : "FAIL"} ${label}: default ${defOk ? "as before" : "differs"} (order ${d.order.join(", ")}; ${before ? `${cmp.diffs.length} difference(s) from the base build (under 0.5 px each allowed), largest ${cmp.max} px, whole span ${cmp.span} px (with ${cmp.allowed} px of this branch's own changes taken out: ${cmp.parts.length ? cmp.parts.join(", ") : "none"}), the tab ${cmp.shift} px lower under the Customize row` : `base build not served${process.env.CI ? " (required in CI)" : ""}`}${missing.length ? `; missing ${missing.join(", ")}` : ""}); swipe off while customizing ${swipeOff}; moved ${moved}${sameOrder == null ? "" : `, same order at 390 and 1920 px ${sameOrder}`}; collapsed models-game-plan ${collapsedOk} (cards drawn ${planCards}, plan reads on a view change ${planReads}, scorecard reads ${scoreReads}), header with Expand ${headOk}${head ? ` (${head.btnW}x${head.btnH})` : ""}; hid models-chain-audit ${hidOk}; reset ${resetOk}; save "${saveText}"; controls under 44 px ${small.length}, text under 13 px ${tiny.length}, words at most ${maxWords} (budget ${CARD_WORD_BUDGET}), banned ${banned.length}; overflowX ${Math.max(now.overflowX, e0.overflowX, midOverflow, done.overflowX)}`);
     for (const x of cmp.diffs) console.log(`  differs: ${x}`);
     if (before) for (const [k] of W5_ANCHORS) { const x = now.boxes[k], y = before.boxes[k]; console.log(`  ${k.padEnd(8)} before ${y ? `${y.left}+${y.width} x ${y.height}` : "missing"}, now ${x ? `${x.left}+${x.width} x ${x.height}` : "missing"}`); }
     for (const x of small.slice(0, 8)) console.log(`  under 44 px: ${x}`);
@@ -5676,7 +5690,7 @@ if (PARTS.has("W6")) for (const width of [390, 1024, 1920]) {
     writeFileSync(`${OUT}/36-models-week-ai-${width}.txt`, aiWeek);
     const boardOk = todayOk && missing.length === 0 && unread.length === 0 && m.week === "1" && place.length === 0 && m.overflowX <= 0 && starved.length === 0 && over.length === 0 && oddsBad.length === 0 && oddsFigures > 0 && counted > 0 && !banned && yearOk && aiMissing.length === 0 && !aiBanned;
     Object.assign(row, { drawn: m.drawn, place, starved, faceWords, oddsBad, oddsFigures, banned, aiMissing, today: { drawn: today.drawn, week: today.week, frameExtra: today.frameExtra }, boxes: { view: m.view, main: m.main, side: m.side, rest: m.rest, vix: m.vix, trend: m.trend, days: m.days }, emptyBeside, overflowX: m.overflowX });
-    console.log(`${boardOk ? "PASS" : "FAIL"} models week board at ${width}px: ${W6_CARDS.length - missing.length} of ${W6_CARDS.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the model's chart block, VIX strip and lower sections full width" : "side cards stacked under the model's chart block"} ${place.length === 0}${wide ? ` (${emptyBeside} px empty under the shorter column: the chart block ends at ${m.mainEnd}, the side cards at ${m.sideEnd}; model ${m.view ? m.view.bottom - m.view.top : 0} px tall)` : ""}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}${view === "daily" ? `, 0DTE odds date = session date ${oddsDates.length ? oddsDates.join(" ") : "(no option-priced face)"}` : ""}; banned ${banned ?? "none"}; full dates with the year ${yearOk}; Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}; Today view draws no week card ${todayOk}`);
+    console.log(`${boardOk ? "PASS" : "FAIL"} models week board at ${width}px: ${W6_CARDS.length - missing.length} of ${W6_CARDS.length} cards drawn${unread.length ? ` (not read: ${unread.join(", ")})` : ""}; ${wide ? "side column beside the model's chart block, VIX strip and lower sections full width" : "side cards stacked under the model's chart block"} ${place.length === 0}${wide ? ` (${emptyBeside} px empty under the shorter column: the chart block ends at ${m.mainEnd}, the side cards at ${m.sideEnd}; model ${m.view ? m.view.bottom - m.view.top : 0} px tall)` : ""}${place.length ? ` ${JSON.stringify(place)}` : ""}; overflowX ${m.overflowX}; starved ${starved.length}; faces ${faceWords.length}, most ${Math.max(0, ...faceWords.map((f) => f.words))} words (budget ${CARD_WORD_BUDGET}), over ${over.length}; odds figures ${oddsFigures}, unbacked ${oddsBad.length}; banned ${banned ?? "none"}; full dates with the year ${yearOk}; Copy for AI blocks ${aiTitles.length - aiMissing.length} of ${aiTitles.length}${aiBanned ? `, banned ${aiBanned}` : ""}; Today view draws no week card ${todayOk}`);
     for (const f of faceWords) console.log(`  ${f.words > CARD_WORD_BUDGET ? "OVER" : "ok  "} ${String(f.words).padStart(3)} words [${f.id}] ${f.text.slice(0, 260)}`);
     for (const x of starved.slice(0, 10)) console.log(`  starved: ${x}`);
     for (const x of oddsBad) console.log(`  odds: ${x}`);

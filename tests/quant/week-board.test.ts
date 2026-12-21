@@ -143,9 +143,9 @@ test("day cards: Monday to Friday, a finished session shows its real bar, a holi
   // One layout for every day ahead: Above to the range top, the chop zone named by its two levels, Below to the bottom.
   for (const c of f.days.cards.slice(2)) {
     const t = faceStrings(c);
-    assert.ok(t.some((x) => /^Above [\d,]+( → [\d,]+)* \(range top [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
-    assert.ok(t.some((x) => /^Chop [\d,]+–[\d,]+ \([A-Z][\w ]+ to [A-Z][\w ]+\)(, close inside (<1%|>99%|\d+%))?$/.test(x)), `${c.title}: ${t.join(" | ")}`);
-    assert.ok(t.some((x) => /^Below [\d,]+( → [\d,]+)* \(range bottom [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+    assert.ok(t.some((x) => /^Upside [\d,]+( → [\d,]+)* \(range top [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+    assert.ok(t.some((x) => /^Chop zone [\d,]+–[\d,]+ \([A-Z][\w ]+ to [A-Z][\w ]+\)(, (<1%|>99%|\d+%) chance of a close inside)?$/.test(x)), `${c.title}: ${t.join(" | ")}`);
+    assert.ok(t.some((x) => /^Downside [\d,]+( → [\d,]+)* \(range bottom [\d,]+\)$/.test(x)), `${c.title}: ${t.join(" | ")}`);
   }
   // The chance of a close in the chop zone only on the day whose expiry the week's grid is for (Friday).
   const reads = b.days.filter((d) => d.read?.chop).map((d) => ({ iso: d.iso, odds: d.read!.chop!.odds }));
@@ -277,8 +277,8 @@ test("the share image: the 16:9 card by default and the full picture, the headli
   assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Key levels", "Priced range (options)", "Trend", "Walls"]);
   assert.equal(s.strip.cards.length, 5);
   // Every day the same lines: above, chop zone, below, the event (owner, Monday, December 14, 2026, 2:41 AM ET).
-  for (const c of s.strip.cards) assert.deepEqual(c.lines.map((l) => l.t.split(/[ :]/)[0]).slice(0, 3), ["Above", "Chop", "Below"], c.lines.map((l) => l.t).join(" | "));
-  assert.deepEqual(s.ladders.map((l) => l.split(" ")[0]), ["Above", "Below"]);
+  for (const c of s.strip.cards) assert.deepEqual(c.lines.map((l) => l.t.split(/[ :]/)[0]).slice(0, 3), ["Upside", "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
+  assert.deepEqual(s.ladders.map((l) => l.split(" ").slice(0, 2).join(" ")), ["Ladder up", "Ladder down"]);
   // The chart: ten real candles, the week's option-priced bands, its sessions' priced boxes, the levels inside the axis.
   assert.equal(s.chart!.candles.length, 10);
   assert.deepEqual(s.chart!.bands.map((x) => x.coverage), [0.9, 0.75, 0.5]);
@@ -376,7 +376,7 @@ test("off the Models tab each card says its own cover: the record SPX, the longe
   const cards = readFileSync(new URL("../../client/src/components/models/ModelsCards.tsx", import.meta.url), "utf8");
   assert.ok(!data.includes("picks its own index with its own switches"), "the one sentence for every card is gone");
   assert.ok(data.includes('record: "The Models tab covers the S&P 500 only (SPX)."'));
-  assert.ok(data.includes('longer: "The 10-session range is SPX. The pivot levels pick their own index, SPX first."'));
+  assert.ok(data.includes('longer: "The pivot levels pick their own index, SPX first."'));
   assert.ok(data.includes('audit: "The Models tab covers the S&P 500 only (SPX or SPY, picked below)."'));
   assert.ok(data.includes('week: "The Models tab covers the S&P 500 only (SPX, the Week view)."'));
   for (const [card, scope] of [["models-record", "record"], ["models-longer", "longer"], ["models-chain-audit", "audit"]]) assert.ok(cards.includes(`<ModelsCardShell card="${card}" onBoard={size != null} scope="${scope}">`), card);
@@ -641,4 +641,29 @@ test("the week frame: the side column ends with the model's top block, the table
   const cards = readFileSync(new URL("../../client/src/components/models/WeekBoardCards.tsx", import.meta.url), "utf8");
   assert.ok(cards.includes("return `max-content repeat(${n - 1}, minmax(0,1fr))`;"));
   assert.ok(cards.includes('n > 3 && i === 0 ? "whitespace-nowrap" : "break-words"'));
+});
+
+test("copied on a Wednesday at 9 PM ET the picture is current: Monday to Wednesday show their real result and levels reached, Thursday and Friday their read (owner review, R-M9)", () => {
+  const WED_2100 = etWallToEpochMs("2026-12-16", 21 * 60);
+  const daily = bars("2026-12-16");
+  const b = buildWeekBoard(inputs(WED_2100, { daily: { state: "ok", reason: null, asOfMs: WED_2100, value: daily } }));
+  assert.deepEqual(b.days.map((d) => d.status), ["done", "done", "done", "ahead", "ahead"]);
+  for (const d of b.days.slice(0, 3)) {
+    const bar = daily.find((x) => x.date === d.iso)!;
+    assert.deepEqual(d.bar, { open: bar.open, high: bar.high, low: bar.low, close: bar.close });
+    assert.ok(Array.isArray(d.reached) && d.reached.every((l) => l.price >= bar.low && l.price <= bar.high), JSON.stringify(d.reached));
+  }
+  const s = weekImageSpec(b);
+  assert.equal(s.strip.cards.length, 5);
+  for (const c of s.strip.cards.slice(0, 3)) {
+    assert.match(c.lines[0].t, /^Closed [\d,]+$/);
+    assert.match(c.lines[1].t, /^Range [\d,]+–[\d,]+$/);
+    assert.match(c.lines[2].t, /^(Reached [A-Z]|No plan level reached)/);
+    assert.equal(c.muted, true);
+  }
+  for (const c of s.strip.cards.slice(3)) assert.match(c.lines[0].t, /^Upside/);
+  // The tab's cards say the same.
+  const f = weekFaces(b);
+  assert.ok(faceStrings(f.days.cards[2]).some((t) => /^(Reached [A-Z]|Reached no plan level)/.test(t)), faceStrings(f.days.cards[2]).join(" | "));
+  assert.ok(faceStrings(f.days.cards[3]).some((t) => /^Upside/.test(t)));
 });

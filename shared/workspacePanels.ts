@@ -75,7 +75,7 @@ const MIN_PX: Record<string, number> = {
   // tiles, lines and ladders; the model view's header, reads and chart (with its own control bar off the tab); the
   // scorecard's rows; the engine's ranges; a closed section's toggle and its first panel.
   "models-lead": 180, "models-opening": 240, "models-game-plan": 280, "models-view": 480, "models-scorecard": 240,
-  "models-engine": 200, "models-record": 140, "models-longer": 140, "models-chain-audit": 120,
+  "models-engine": 200, "models-record": 140, "models-longer": 140, "models-chain-audit": 120, "models-cone": 200, "models-ml-lab": 200,
   // The Models week board: a title, a few rows of figures and the Details toggle; the day cards stack five high on a phone.
   "models-week-vix": 160, "models-week-trend": 200, "models-week-levels": 220, "models-week-range": 200, "models-week-expiries": 240,
   "models-week-dayodds": 200, "models-week-days": 260,
@@ -138,7 +138,10 @@ export const PANELS: readonly PanelMeta[] = [
   P("models-scorecard", "Plans vs outcome", "market", false, [4, 5], [6, 9], 11, 40, ["models"], "Models", "past plans graded against the session"),
   P("models-engine", "Physics engine", "market", false, [4, 5], [6, 8], 10, 25, ["models"], "Models", "the physics engine, in testing"),
   P("models-record", "Model record", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the backtest and the accuracy history"),
-  P("models-longer", "Longer range", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the 10-session range, monthly and quarterly levels"),
+  P("models-longer", "Longer range", "market", false, [4, 4], [6, 10], 10, 20, ["models"], "Models", "the monthly and quarterly pivot levels"),
+  // Off the Models tab's default layout (owner review, Sunday, December 20, 2026, R-M4 and R-M6), under Customize, Add.
+  P("models-cone", "Multi-day forward cone", "market", false, [4, 6], [6, 10], 12, 10, ["models"], "Models", "a 10-session range from volatility"),
+  P("models-ml-lab", "ML lab", "market", false, [4, 6], [6, 10], 12, 5, ["models"], "Models", "the ML lab, when its service runs"),
   P("models-chain-audit", "Full chain audit", "market", false, [6, 4], [12, 10], 8, 15, ["models"], "Models", "exposure by strike, skew and term tables"),
   // The Models week board (shared/weekBoard.ts): the cards beside and under the model on the Week view, assembled by
   // the server from what the desk already computes (/api/models/week-board; chain: false, no chain of their own). On

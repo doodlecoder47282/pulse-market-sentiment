@@ -81,7 +81,6 @@ const CryptoPanel = lazy(() => import("@/components/CryptoPanel"));
 const StockProjectionCard = lazy(() => import("@/components/StockProjectionCard"));
 const ModelsPanel = lazy(() => import("@/components/ModelsPanel"));
 const Outlook = lazy(() => import("@/components/Outlook"));
-const DailyPlaybookChart = lazy(() => import("@/components/DailyPlaybookChart"));
 const TabHeadline = lazy(() => import("@/components/TabHeadline"));
 import QuickDetails from "@/components/QuickDetails";
 
@@ -111,7 +110,6 @@ const GexChart = lazy(() => import("@/components/GexChart"));
 const Heatseeker = lazy(() => import("@/components/Heatseeker"));
 const CanaryStrip = lazy(() => import("@/components/CanaryStrip"));
 const BreadthCard = lazy(() => import("@/components/BreadthCard"));
-const MLProjectionPanel = lazy(() => import("@/components/MLProjectionPanel"));
 
 // These are lighter but still benefit from lazy loading on non-default tabs
 const ChartPanelEager = lazy(() => import("@/components/ChartPanel"));
@@ -780,27 +778,9 @@ export default function Dashboard() {
               <Suspense fallback={null}><StockProjectionCard /></Suspense>
             </ErrorBoundary>
 
-            <QuickDetails id="models-detail" startClosed label="ML lab and the daily playbook">
-            <>
-            {/* ── ML Lab ── */}
-            <Separator className="my-2" />
-            <h2 className="text-lg font-semibold sm:text-xl">ML Lab</h2>
-            <ErrorBoundary label="ML Lab">
-              <Suspense fallback={<div className="space-y-2"><p className="text-sm text-muted-foreground">loading ml lab...</p><PanelSkeleton variant="card" /></div>}>
-                <MLProjectionPanel />
-              </Suspense>
-            </ErrorBoundary>
-
-            {/* ── Daily Playbook (additive) ── */}
-            <Separator className="my-2" />
-            <h2 className="text-lg font-semibold sm:text-xl">Daily Playbook</h2>
-            <ErrorBoundary label="Daily Playbook">
-              <Suspense fallback={<div className="space-y-2"><p className="text-sm text-muted-foreground">loading playbook...</p><PanelSkeleton variant="chart" /></div>}>
-                <DailyPlaybookChart symbol="SPY" />
-              </Suspense>
-            </ErrorBoundary>
-            </>
-            </QuickDetails>
+            {/* Owner review, Sunday, December 20, 2026: one chart per view. The daily playbook repeated the chart with
+                other levels (R-M2; it stays on the Trade Desk), and the ML lab (R-M4) is empty: it is a card under
+                Customize, Add (models-ml-lab), off by default. */}
           </TabsContent>
 
           {/* ── Heatseeker tab (lazy) ─ 0DTE live Greeks + sticky zones ── */}

@@ -2430,7 +2430,7 @@ const MODELS_AI_CARDS: Record<ModelsCard, string> = {
   "models-scorecard": "Plans vs outcome (past plans graded against the session)",
   "models-engine": "Physics engine (in testing)",
   "models-record": "Model record (the backtest and the accuracy history)",
-  "models-longer": "Longer range (the 10-session range and the monthly and quarterly levels)",
+  "models-longer": "Longer range (the monthly and quarterly pivot levels)",
   "models-chain-audit": "Full chain audit (exposure by strike, skew, term structure and volatility premium)",
 };
 /** The week board's cards for the copied text when hidden or collapsed (shared/weekBoard.ts; drawn on the Week view). */
