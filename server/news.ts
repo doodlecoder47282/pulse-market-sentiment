@@ -29,6 +29,7 @@ import {
   readEdgarCurrent8K, readEdgarWatchlist, readNasdaqEcon, type SourceRead,
 } from "./sources/official";
 import { tierItems, mergeTiered, mergeEconEvents, type TieredItem } from "./sources/merge";
+import { isSampleEdition, SAMPLE_NOT_READ } from "./sampleCalendars";
 import { classifyRelease, familyOfEventName, auctionPlacementEt, auctionImportance, type IcsEvent, type EdgarFiling } from "./sources/parse";
 
 export type NewsTopic = "FED" | "INFLATION" | "JOBS" | "GROWTH" | "GEO" | "EARNINGS" | "RATES" | "OIL" | "OTHER";
@@ -281,6 +282,10 @@ export function summarizeHeadlineFeed(
 
 export async function fetchMarketHeadlineFeed(): Promise<HeadlineFeed> {
   const now = Date.now();
+  // The sample edition reads no headline feed (server/sampleCalendars.ts): it says so, the same on every read.
+  if (isSampleEdition()) {
+    return { items: [], status: "unavailable", sources: [], maxAgeHours: HEADLINE_FEED_MAX_AGE_HOURS, undatedDropped: 0, asOf: now, note: `headlines ${SAMPLE_NOT_READ}; Schwab has no news API` };
+  }
   const defs = HEADLINE_FEEDS.filter((d) => SIGNALS_FEED_IDS.includes(d.id));
   const reads = await Promise.all(defs.map((d) => readFeed(d).catch(() => null)));
   return summarizeHeadlineFeed(reads.map((r, i) => {
@@ -742,7 +747,9 @@ export async function buildNewsSnapshot(): Promise<NewsResponse> {
     watchVal && watchVal.failedTickers.length ? `failed: ${watchVal.failedTickers.join(", ")}` : undefined);
   const filingStates = statuses.filter((x) => x.id === "sec_edgar_current" || x.id === "sec_edgar_submissions").map((x) => x.state);
   const filingsState = aggregateState(filingStates);
-  const filingsNote = filingStates.every((x) => x === "not_configured")
+  const filingsNote = isSampleEdition()
+    ? `SEC EDGAR filings ${SAMPLE_NOT_READ}`
+    : filingStates.every((x) => x === "not_configured")
     ? "SEC EDGAR not configured: set BATCAVE_SEC_USER_AGENT (app name + contact email) per the SEC fair-access policy"
     : "SEC EDGAR: watchlist filings (last 7 days) and the latest 8-K wire, acceptance time from EDGAR";
 

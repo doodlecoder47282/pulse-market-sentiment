@@ -1,0 +1,166 @@
+{
+ "_about": "Sample edition fixture (server/sampleCalendars.ts): the Nasdaq earnings calendar's row shape for the same four-week template block. Report dates repeat every 28 days and are sample dates, not company announcements; no last-year figures are given.",
+ "2026-12-02": [
+  {
+   "symbol": "CRWD",
+   "name": "CrowdStrike Holdings, Inc.",
+   "marketCap": "$95,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$0.94",
+   "lastYearEPS": "",
+   "noOfEsts": "30",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-03": [
+  {
+   "symbol": "DG",
+   "name": "Dollar General Corporation",
+   "marketCap": "$27,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$1.10",
+   "lastYearEPS": "",
+   "noOfEsts": "22",
+   "time": "time-pre-market",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-08": [
+  {
+   "symbol": "AZO",
+   "name": "AutoZone, Inc.",
+   "marketCap": "$62,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$32.10",
+   "lastYearEPS": "",
+   "noOfEsts": "18",
+   "time": "time-pre-market",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-09": [
+  {
+   "symbol": "ORCL",
+   "name": "Oracle Corporation",
+   "marketCap": "$520,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$1.64",
+   "lastYearEPS": "",
+   "noOfEsts": "28",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-10": [
+  {
+   "symbol": "ADBE",
+   "name": "Adobe Inc.",
+   "marketCap": "$165,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$5.40",
+   "lastYearEPS": "",
+   "noOfEsts": "24",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-11": [
+  {
+   "symbol": "AVGO",
+   "name": "Broadcom Inc.",
+   "marketCap": "$1,500,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$1.85",
+   "lastYearEPS": "",
+   "noOfEsts": "30",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  },
+  {
+   "symbol": "COST",
+   "name": "Costco Wholesale Corporation",
+   "marketCap": "$420,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$4.25",
+   "lastYearEPS": "",
+   "noOfEsts": "26",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-16": [
+  {
+   "symbol": "GIS",
+   "name": "General Mills, Inc.",
+   "marketCap": "$34,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$1.20",
+   "lastYearEPS": "",
+   "noOfEsts": "16",
+   "time": "time-pre-market",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-17": [
+  {
+   "symbol": "MU",
+   "name": "Micron Technology, Inc.",
+   "marketCap": "$140,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$2.95",
+   "lastYearEPS": "",
+   "noOfEsts": "26",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  },
+  {
+   "symbol": "FDX",
+   "name": "FedEx Corporation",
+   "marketCap": "$66,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$4.10",
+   "lastYearEPS": "",
+   "noOfEsts": "22",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-18": [
+  {
+   "symbol": "NKE",
+   "name": "NIKE, Inc.",
+   "marketCap": "$110,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$0.38",
+   "lastYearEPS": "",
+   "noOfEsts": "28",
+   "time": "time-after-hours",
+   "lastYearRptDt": ""
+  },
+  {
+   "symbol": "PAYX",
+   "name": "Paychex, Inc.",
+   "marketCap": "$48,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$1.25",
+   "lastYearEPS": "",
+   "noOfEsts": "14",
+   "time": "time-pre-market",
+   "lastYearRptDt": ""
+  }
+ ],
+ "2026-12-22": [
+  {
+   "symbol": "CCL",
+   "name": "Carnival Corporation & plc",
+   "marketCap": "$33,000,000,000",
+   "fiscalQuarterEnding": "{REF_MON}",
+   "epsForecast": "$0.25",
+   "lastYearEPS": "",
+   "noOfEsts": "18",
+   "time": "time-pre-market",
+   "lastYearRptDt": ""
+  }
+ ]
+}

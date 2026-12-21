@@ -37,6 +37,7 @@
 import { isUs } from "./sources/nasdaqClock";
 import { readBlsCalendar, readBeaCalendar, readNasdaqEcon } from "./sources/official";
 import { classifyRelease, familyOfEventName, type IcsEvent } from "./sources/parse";
+import { isSampleEdition, sampleNasdaqJson } from "./sampleCalendars";
 
 const UA = "Mozilla/5.0 (compatible; Batcave/1.0)";
 
@@ -534,16 +535,21 @@ async function fetchMag7Earnings(days: Date[]): Promise<EconChip[]> {
     days.map(async (d) => {
       const date = isoDay(d);
       const url = `https://api.nasdaq.com/api/calendar/earnings?date=${date}`;
-      // 4s timeout to keep the feed responsive even when Nasdaq is slow.
-      const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), 4000);
-      const r = await fetch(url, {
-        headers: { "User-Agent": UA, Accept: "application/json" },
-        signal: ctrl.signal,
-      }).catch(() => null);
-      clearTimeout(to);
-      if (!r || !r.ok) { failedDays++; return; }
-      const j: any = await r.json().catch(() => null);
+      let j: any;
+      // The sample edition answers from its fixtures (server/sampleCalendars.ts) and makes no request.
+      if (isSampleEdition()) j = await sampleNasdaqJson(url).catch(() => null);
+      else {
+        // 4s timeout to keep the feed responsive even when Nasdaq is slow.
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 4000);
+        const r = await fetch(url, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: ctrl.signal,
+        }).catch(() => null);
+        clearTimeout(to);
+        if (!r || !r.ok) { failedDays++; return; }
+        j = await r.json().catch(() => null);
+      }
       if (!j) { failedDays++; return; }
       const rows: any[] = j?.data?.rows ?? [];
       for (const row of rows) {

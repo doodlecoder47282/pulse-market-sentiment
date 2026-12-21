@@ -1,0 +1,41 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Batcave sample edition//BLS release schedule fixture//EN
+X-WR-CALNAME:BLS release schedule (sample fixture)
+X-WR-TIMEZONE:US-Eastern
+BEGIN:VEVENT
+UID:sample-bls-jolts
+DTSTART;TZID=US-Eastern:20261201T100000
+SUMMARY:Job Openings and Labor Turnover Survey for {REF_MONTH}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bls-empsit
+DTSTART;TZID=US-Eastern:20261204T083000
+SUMMARY:Employment Situation for {REF_MONTH}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bls-cpi
+DTSTART;TZID=US-Eastern:20261210T083000
+SUMMARY:Consumer Price Index for {REF_MONTH}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bls-realer
+DTSTART;TZID=US-Eastern:20261210T083000
+SUMMARY:Real Earnings for {REF_MONTH}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bls-ppi
+DTSTART;TZID=US-Eastern:20261211T083000
+SUMMARY:Producer Price Index for {REF_MONTH}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bls-ximpim
+DTSTART;TZID=US-Eastern:20261215T083000
+SUMMARY:U.S. Import and Export Price Indexes for {REF_MONTH}
+END:VEVENT
+BEGIN:VEVENT
+UID:sample-bls-laus
+DTSTART;TZID=US-Eastern:20261222T100000
+SUMMARY:State Employment and Unemployment for {REF_MONTH}
+END:VEVENT
+END:VCALENDAR
