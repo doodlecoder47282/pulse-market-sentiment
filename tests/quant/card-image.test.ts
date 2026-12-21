@@ -154,7 +154,7 @@ test("a desktop card is laid out at a chat's width, keeps its caveats, and its t
   assert.match(cap, /export const REFLOW_W = (\d+);/);
   const w = Number(/export const REFLOW_W = (\d+);/.exec(cap)![1]);
   assert.ok(w >= 440 && w <= 720, `the chat width ${w}`);
-  assert.ok(cap.includes("const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W) : null;"), "a wide card is reflowed");
+  assert.ok(cap.includes("const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W"), "a wide card is reflowed");
   assert.ok(cap.includes(".recharts-responsive-container, [data-chart-engine='lightweight']"), "both chart libraries are redrawn");
   assert.ok(cap.includes("finally { restore(); }"), "the page's chart gets its width back");
   // The text gate's measure: body text at 550 px wide, from font size times the picture's scale.

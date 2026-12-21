@@ -78,7 +78,7 @@ export interface CardImage {
   skipped: number;
   ms: number;
   /** Laid out again at a chat's width (REFLOW_W), with how many charts redrawn; false: drawn as it stands. */
-  reflowed: boolean; charts: number;
+  reflowed: boolean; charts: number; reflowWhy?: string | null;
   /** The card's text when the picture is shown 550 px wide (a chat): its smallest and its body text, in px. */
   text550: { min: number; body: number } | null;
   /** The card's caveats (data-bc-image-caveat), and those drawn in the frame because the cut passed them. */
@@ -527,6 +527,22 @@ const REFLOW_MIN = 450;
 const CHART_HOSTS = ".recharts-responsive-container, [data-chart-engine='lightweight'], [data-bc-chart-host]";
 
 interface Reflow { cards: HTMLElement[]; origOf: Map<Element, Element>; done: () => void; charts: number; width: number }
+/** Why the last card could not be laid out again (the widest thing that held it wide), for the scan. */
+let reflowWhy: string | null = null;
+/** The second try for a card that does not fit: what the page fixes in px may shrink (min-content, a chart's or a table's set width). */
+const SHRINK = "*{min-width:0!important}svg,canvas,img,video,table{max-width:100%!important}svg{height:auto}";
+/** The element that holds a card wider than `w`: the deepest one that reaches past the frame's edge. */
+function widest(card: HTMLElement, w: number): string {
+  const left = card.getBoundingClientRect().left;
+  let found: Element | null = null;
+  for (const el of Array.from(card.querySelectorAll("*"))) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.right - left > w + 4) found = el;
+  }
+  if (!found) return `the card is ${Math.round(card.scrollWidth)} px wide`;
+  const r = found.getBoundingClientRect();
+  return `${found.localName}${found.getAttribute("data-testid") ? `[${found.getAttribute("data-testid")}]` : ""}.${String(found.getAttribute("class") ?? "").split(/\s+/).slice(0, 4).join(".")} ${Math.round(r.width)} px`;
+}
 
 /** Every element of `copy` paired with the page's own (the copy is a deep clone, so the trees match). */
 function pairTrees(orig: Element, copy: Element, map: Map<Element, Element>): void {
@@ -639,7 +655,17 @@ async function reflow(nodes: HTMLElement[], w: number): Promise<Reflow | null> {
     const hostCopies = cards.flatMap((c) => Array.from(c.querySelectorAll<HTMLElement>(CHART_HOSTS)));
     const hostStyle = hostCopies.map((h) => h.getAttribute("style"));
     for (const h of hostCopies) h.style.setProperty("overflow", "hidden", "important");
-    const wider = cards.some((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4);
+    const tooWide = () => cards.some((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4);
+    let wider = tooWide();
+    if (wider) {
+      // Once more with what the page fixes in px allowed to shrink (a table's min-content, an SVG's set width).
+      const st = doc.createElement("style");
+      st.textContent = SHRINK;
+      doc.head.appendChild(st);
+      await frameTick();
+      wider = tooWide();
+      if (wider) reflowWhy = widest(cards.find((c) => c.scrollWidth > w + 4 || c.getBoundingClientRect().width > w + 4) ?? cards[0], w);
+    }
     hostCopies.forEach((h, i) => { const v = hostStyle[i]; if (v == null) h.removeAttribute("style"); else h.setAttribute("style", v); });
     if (wider) { done(); return null; }
     // A short card (one line "Into the close") gets a frame its own size: its content's width, at least 352 px.
@@ -718,7 +744,7 @@ function textSizes(root: HTMLElement, H: number): { min: number; body: number } 
 interface Captured {
   img: HTMLImageElement; width: number; height: number; cut: boolean; fonts: { embedded: string[]; missing: string[] }; skipped: number;
   /** Laid out again at a chat's width (and how many charts were redrawn for it), or drawn as it stands. */
-  reflowed: boolean; charts: number;
+  reflowed: boolean; charts: number; reflowWhy: string | null;
   /** Text sizes in layout px (textSizes). */
   text: { min: number; body: number };
   /** Caveats under the cut, drawn in the frame instead; and every caveat the card has. */
@@ -740,6 +766,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   };
   const PAD = 12;
   // A desktop card is laid out again at a chat's width (its padding inside that width); a phone card is drawn as it is.
+  reflowWhy = null;
   const rf = wide > REFLOW_MIN ? await reflow(shown, REFLOW_W - (bareOf(shown[0]) ? PAD * 2 : 0)) : null;
   const W0 = rf ? rf.width : wide;
   const defaults = new Defaults();
@@ -843,7 +870,7 @@ async function capture(nodes: HTMLElement[]): Promise<Captured> {
   // a card of text alone, whose letters are its embedded fonts): one small draw to wake it, then wait.
   wake(img);
   await sleep(/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent) ? 250 : 60);
-  return { img, width: W, height: H, cut, fonts: { embedded: fonts.embedded, missing: fonts.missing }, skipped: st.skipped, reflowed: !!rf, charts: rf?.charts ?? 0, text,
+  return { img, width: W, height: H, cut, fonts: { embedded: fonts.embedded, missing: fonts.missing }, skipped: st.skipped, reflowed: !!rf, charts: rf?.charts ?? 0, reflowWhy: rf ? null : reflowWhy, text,
     caveatsBelow, caveats: caveatAt.map((c) => c.text) };
 }
 
@@ -1112,7 +1139,7 @@ export async function makeCardImage(t: CardTarget, now: number = Date.now()): Pr
     });
     return { blob: r.blob, file: cardImageFile(t.title, now), width: Math.round(r.W * r.scale), height: Math.round(r.H * r.scale), scale: r.scale, cardWidth: cap.width, cardHeight: cap.height,
       fallback: false, reason: null, cut: cap.cut, texts: r.texts, fonts: cap.fonts, skipped: cap.skipped, ms: Math.round(performance.now() - t0),
-      reflowed: cap.reflowed, charts: cap.charts, text550, caveats: cap.caveats, caveatsInFrame: cap.caveatsBelow };
+      reflowed: cap.reflowed, charts: cap.charts, reflowWhy: cap.reflowWhy, text550, caveats: cap.caveats, caveatsInFrame: cap.caveatsBelow };
   } catch (e) {
     const reason = String((e as Error)?.message ?? e).slice(0, 160);
     const r = await textPicture(t, fr0, nodeText);
