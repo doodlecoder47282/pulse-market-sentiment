@@ -1976,6 +1976,13 @@ function WeeklyTrajectoryPanel({ traj, symbol }: { traj: WeeklyTrajectory; symbo
 const listWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** One sentence on where ceiling, floor and turning point come from (server/sharedLevels.ts). */
+/** The level source in a few words with its read time ("Levels: the Signals map of today's expiry, read 3:10 PM ET"). */
+export function levelSourceSummary(ls: LevelSourceView): string {
+  if (ls.openingLine) return "Levels: the 0DTE opening re-read";
+  const at = ls.readAtMs != null ? `, read ${etDayTimeLabel(ls.readAtMs)}` : "";
+  if (!ls.shared.length) return `Levels: this model's own count${at}`;
+  return `Levels: the Signals map of ${ls.view === "today" ? "today's" : "this week's"} expiry${at}`;
+}
 export function levelSourceLine(ls: LevelSourceView): string {
   if (ls.openingLine) return ls.openingLine;
   // From the expiry the levels were read for, not the viewer's clock (a build can be half an hour old):
@@ -2078,7 +2085,14 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
         <PlainRead testId="models-vix-plain" read={readVixTerm(horizon.vol.vix, horizon.vol.termRatio)} />
         {/* With shared levels the scope note ("these differ from other tabs") would be untrue for the three it names. */}
         {horizon.levelSource
-          ? <p className="px-1 text-[11px] text-muted-foreground" data-testid="models-level-source">{levelSourceLine(horizon.levelSource)}</p>
+          ? (
+            // Owner review, Sunday, December 20, 2026 (R-X3, R-S2): the method note behind one tap, its set and read time
+            // on the line itself.
+            <details className="px-1 text-[11px] text-muted-foreground" data-testid="models-level-source-details">
+              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline-offset-2 hover:underline lg:min-h-[24px]" data-testid="models-level-source-summary">{levelSourceSummary(horizon.levelSource)}</summary>
+              <p data-testid="models-level-source">{levelSourceLine(horizon.levelSource)}</p>
+            </details>
+          )
           : <LevelScopeNote panel="models" horizon={horizon.horizon} className="px-1" />}
       </div>
 
@@ -2158,8 +2172,13 @@ function ModelView({ horizon, session, stale = false, symbol, lead, all, years =
       )}
 
       {/* ── Schwab intraday tape (SPX only, daily/weekly views) ── */}
+      {/* One chart per view (owner review, Sunday, December 20, 2026, R-M2): the 5-minute tape repeated the model chart
+          with other levels, so it is one tap away. */}
       {tapeShown(horizon.horizon, symbol) && (
-        <SpxIntradayChart symbol={symbol} horizon={horizon} />
+        <details className="border-t border-border/30 px-3 py-1 text-[11px] text-muted-foreground" data-testid="models-intraday-details">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center lg:min-h-[24px]">SPX 5-minute tape (the model chart below is this view's chart)</summary>
+          <SpxIntradayChart symbol={symbol} horizon={horizon} />
+        </details>
       )}
 
     </>
