@@ -33,7 +33,7 @@ import { fullDate } from "./fullDate";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
 import { pivotRoutes, routeLevels, type Route } from "./modelFractal";
-import { eventLine, isPivotName, latestPivotsNote, periodPivotLevels, periodRead, readChartLevels, readLines, repeatLines, repeatsOf, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { eventLine, isPivotName, latestPivotsNote, periodPivotLevels, periodRead, readChartLevels, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { SHARE_FORMATS, SHARE_MARK, SHARE_NOTICE, minTextPxOf, buildShareChart, dayChange, earlyCloseTag, ladderLine, shareCardTexts, type RailBlock, type ShareCardSpec, type ShareChart, type ShareFormat, type ShareLevel, type StripCard, type StripLine } from "./shareChart";
 
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
@@ -709,7 +709,7 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
   const wk = b.expiries.rows.filter((r) => r.status === "ahead").slice(-1)[0] ?? null;
   const T = b.trend.rows;
   const blocks = {
-    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)}`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
+    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? `close odds not read: ${shortWhy(L.oddsWhy ?? "no option-priced grid", 6)}` : `close odds, ${fullDate(L.expiry)}`, notRead: dead ?? stale ?? (levelRows.length ? null : "No level read for the week"),
       rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
     range: { label: b.range.bands.length || b.range.pricedMove?.optionPriced ? "Priced range" : "Estimated range", sub: b.range.expiry && b.range.bands.length ? `option-priced, ${fullDate(b.range.expiry)}` : b.range.bands.length || b.range.pricedMove?.optionPriced ? "option-priced" : "from VIX",
       notRead: dead ?? stale ?? (b.range.bands.length || b.range.pricedMove ? null : `Not read: ${shortWhy(b.range.why, 6)}`),
@@ -721,18 +721,14 @@ export function weekImageSpec(b: WeekBoard, format: ShareFormat = "card"): Share
   // Four blocks on both formats (review of #382: the owner's reference had the trend): the trend compact, two to a line.
   const rail: RailBlock[] = [blocks.trend, blocks.levels, blocks.range, blocks.walls];
   // One structure for every day (owner, Monday, December 14, 2026, 2:41 AM ET): up, the chop zone, down, the event.
-  // A day that repeats an earlier day's levels exactly is drawn short (review of #382).
-  const aheadDays = b.days.filter((d) => d.status === "ahead");
-  const rep = repeatsOf(aheadDays.map((d) => ({ label: DAY_SHORT[weekdayOf(d.iso)], read: d.read })));
-  const sameAs = new Map(aheadDays.map((d, k) => [d.iso, rep[k]] as const).filter((x): x is readonly [string, string] => !!x[1]));
+  // Every day prints its own Up, chop zone (with its chance) and Down, even when they match the day before (third
+  // review of #382: a short "Levels as Mon" card dropped the chance).
   const cards: StripCard[] = b.days.map((d) => {
     const label = `${DAY_SHORT[weekdayOf(d.iso)]} ${md(d.iso)}`;
     const tag = d.status === "closed" ? null : earlyCloseTag(d.iso);
     const ev: StripLine = { t: eventLine(d.events, b.eventsWhy, { short: true }), tone: "muted", kind: "event" };
-    if (d.status === "closed") return { label, lines: [{ t: "Market closed", value: "Market closed", kind: "main", tone: "muted" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted", kind: "sub" }], muted: true };
+    if (d.status === "closed") return { label, lines: [{ t: "Market closed", value: "Closed", kind: "main", tone: "muted" }, { t: cleanWhy(d.closedWhy, "no session"), tone: "muted", kind: "sub" }], muted: true };
     if (d.status === "done") return { label, tag, lines: d.bar ? [{ t: `Closed ${px(d.bar.close)}`, label: "Close", value: px(d.bar.close), kind: "main" }, { t: `Range ${span(d.bar.low, d.bar.high)}`, label: "Range", value: span(d.bar.low, d.bar.high), kind: "main" }, { t: reachedLine(d, true), tone: "muted", kind: "sub" }, ev] : [{ t: "Session bar not posted yet", kind: "sub" }, ev], muted: true };
-    const same = sameAs.get(d.iso);
-    if (same && d.read) return { label, tag, lines: repeatLines(d.read, same, ev.t), muted: false, repeat: true };
     return { label, tag, lines: stepLines(d.read, d.pricedWhy ? shortWhy(d.pricedWhy, 6) : null, ev.t), muted: !d.read || !!d.read.why };
   });
   const ahead = b.days.filter((d) => d.status === "ahead");

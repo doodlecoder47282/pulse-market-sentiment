@@ -129,10 +129,7 @@ const closeOf = (iso: string) => sessionCloseMs(iso) ?? Date.parse(`${iso}T21:00
 /** The chart from its inputs. Pure. */
 export function buildShareChart(i: ShareChartIn): ShareChart {
   const notes: string[] = [];
-  const candles = i.candles.filter((c) => [c.o, c.h, c.l, c.c].every(fin) && c.h >= c.l);
-  const pastShare = candles.length ? PAST_SHARE : 0.08;
-  const slot = candles.length ? pastShare / candles.length : 0;
-  const nowX = pastShare;
+  const all = i.candles.filter((c) => [c.o, c.h, c.l, c.c].every(fin) && c.h >= c.l);
   // The chart ends on the view's own last session. Bands priced for a close after it belong to another view, so they
   // are not drawn here, and the note says why (the gatherers already set such a grid aside; this is the last guard).
   const endIso = i.endIso;
@@ -140,6 +137,33 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   const endMs = closeOf(endIso);
   const start = Math.min(i.projStartMs, endMs - 60_000);
   const T = Math.max(1e-6, sessionsBetween(start, endMs));
+  const inWindow = (iso: string) => closeOf(iso) > start && closeOf(iso) <= endMs + 1;
+  const bandsIn = (lateBands ? [] : i.bands).filter((b) => fin(b.lo) && fin(b.hi) && b.hi > b.lo).slice().sort((a, b) => b.coverage - a.coverage);
+  const boxesIn = i.boxes.filter((b) => inWindow(b.iso) && [b.lo, b.hi, b.midLo, b.midHi].every(fin));
+  const routesIn = i.routes.filter((r) => r.stops.length >= 2 && fin(r.end));
+
+  // The price range (third review of #382: a real chart with the bands fanning out): the widest band (else each step's
+  // priced range), the price, the path ends and the current session's candles, with 8% padding. Levels inside it are
+  // drawn; a level outside is tagged at the edge. Older candles past it are clipped, their extreme marked with its date,
+  // and history starts at the first of the latest run of candles that reach the range (no empty time on the axis).
+  const lastIso = all.length ? all[all.length - 1].iso : "";
+  const current = i.candleKind === "15-minute" ? all.filter((c) => c.iso === lastIso) : all.slice(-1);
+  const core = [i.spot, ...current.flatMap((c) => [c.h, c.l]), ...bandsIn.slice(0, 1).flatMap((b) => [b.lo, b.hi]),
+    ...(bandsIn.length ? [] : boxesIn.flatMap((b) => [b.lo, b.hi])), ...routesIn.map((r) => r.end)].filter(fin);
+  const lo0 = Math.min(...core), hi0 = Math.max(...core);
+  const pad = Math.max(1, (hi0 - lo0) * 0.08);
+  const yMin = lo0 - pad, yMax = hi0 + pad;
+  let first = all.length;
+  while (first > 0 && all[first - 1].h >= yMin && all[first - 1].l <= yMax) first--;
+  const candles = all.slice(Math.min(first, Math.max(0, all.length - 1)));
+  const lowC = all.filter((c) => c.l < yMin).sort((a, b) => a.l - b.l)[0];
+  const highC = all.filter((c) => c.h > yMax).sort((a, b) => b.h - a.h)[0];
+  const clipped = { low: lowC ? { price: lowC.l, iso: lowC.iso } : null, high: highC ? { price: highC.h, iso: highC.iso } : null };
+
+  // History's share of the width follows the candles kept: up to PAST_SHARE, so a few daily candles do not stretch.
+  const pastShare = candles.length ? Math.max(0.14, Math.min(PAST_SHARE, candles.length * 0.045)) : 0.08;
+  const slot = candles.length ? pastShare / candles.length : 0;
+  const nowX = pastShare;
   // x of an instant right of now: linear in trading time (sessions; a half day counts as one).
   const xAt = (ms: number) => nowX + (1 - nowX) * Math.max(0, Math.min(1, sessionsBetween(start, ms) / T));
 
@@ -148,17 +172,16 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   candles.forEach((c, k) => { const text = candleTick(i.candleKind, c, k ? candles[k - 1].iso : null); if (text) times.push({ x: slot * (k + 0.5), text, future: false }); });
 
   // Bands: each edge at the end, opened from the price with the square root of trading time.
-  const bands = (lateBands ? [] : i.bands).filter((b) => fin(b.lo) && fin(b.hi) && b.hi > b.lo).slice().sort((a, b) => b.coverage - a.coverage).map((b) => ({
+  const bands = bandsIn.map((b) => ({
     coverage: b.coverage, lo: b.lo, hi: b.hi,
     pts: Array.from({ length: BAND_SAMPLES + 1 }, (_, k) => {
-      const f = k / BAND_SAMPLES, s = Math.sqrt(f);
-      return { x: nowX + (1 - nowX) * f, lo: i.spot - (i.spot - b.lo) * s, hi: i.spot + (b.hi - i.spot) * s };
+      const f = k / BAND_SAMPLES, sq = Math.sqrt(f);
+      return { x: nowX + (1 - nowX) * f, lo: i.spot - (i.spot - b.lo) * sq, hi: i.spot + (b.hi - i.spot) * sq };
     }),
   }));
   if (!bands.length) notes.push(`Option-priced bands not drawn: ${lateBands ? `they price the close on ${fullDate(i.bandsExpiry!)}, after this view's last session` : i.bandsWhy ?? "the view's odds are not option-priced right now"}.`);
 
-  const inWindow = (iso: string) => closeOf(iso) > start && closeOf(iso) <= endMs + 1;
-  const boxes = i.boxes.filter((b) => inWindow(b.iso) && [b.lo, b.hi, b.midLo, b.midHi].every(fin)).map((b) => ({ x: xAt(closeOf(b.iso)), lo: b.lo, hi: b.hi, midLo: b.midLo, midHi: b.midHi }));
+  const boxes = boxesIn.map((b) => ({ x: xAt(closeOf(b.iso)), lo: b.lo, hi: b.hi, midLo: b.midLo, midHi: b.midHi }));
   // A nested end right at now (a session that closes within the first few percent of the window) is left out: it
   // would sit on the now line.
   const nested = i.nested.filter((n) => inWindow(n.iso) && fin(n.lo) && fin(n.hi)).map((n) => ({ x: xAt(closeOf(n.iso)), label: n.label, lo: n.lo, hi: n.hi })).filter((n) => n.x - nowX > 0.04 * (1 - nowX));
@@ -166,35 +189,17 @@ export function buildShareChart(i: ShareChartIn): ShareChart {
   // from the price make the projected area: option-priced too, per expiry, and said so in the legend.
   const stepBand = !bands.length && boxes.length ? [{ x: nowX, lo: i.spot, hi: i.spot }, ...boxes.slice().sort((a, b) => a.x - b.x).map((b) => ({ x: b.x, lo: b.lo, hi: b.hi }))] : null;
   // Routes: stops spread evenly from now to the end; the spacing says nothing about when.
-  const routes = i.routes.filter((r) => r.stops.length >= 2 && fin(r.end)).map((r) => ({
+  const routes = routesIn.map((r) => ({
     kind: r.kind, end: r.end, label: routeLabel(r),
-    pts: r.stops.map((s, k) => ({ x: nowX + ((1 - nowX) * k) / (r.stops.length - 1), price: s.price })),
+    pts: r.stops.map((st, k) => ({ x: nowX + ((1 - nowX) * k) / (r.stops.length - 1), price: st.price })),
   }));
 
   // Future ticks: each step box's date, the nested ends and the end, as many as the drawer fits.
   const futureIsos = [...new Set([...i.boxes.map((b) => b.iso), ...i.nested.map((n) => n.iso), endIso])].filter(inWindow).sort();
   for (const iso of futureIsos) times.push({ x: xAt(closeOf(iso)), text: `${dow(iso)} ${md(iso)}`, future: true });
 
-  // The price range (review of #382: fit what matters): the candles, the widest band, the boxes, the routes and the
-  // price. A level a little past that (within an eighth of the span) widens it; a level farther out is not drawn on the
-  // plot but tagged at its edge ("Put wall 7,350" with an arrow), so it never leaves a fifth of the plot empty.
-  // The candles that set the scale are the recent ones (review of #382): the last five sessions (daily), the last five
-  // weeks (weekly), the last session (15-minute). Older candles past the range are clipped at the frame, their extreme marked.
-  const lastIso = cs.length ? cs[cs.length - 1].iso : "";
-  const recent = i.candleKind === "15-minute" ? cs.filter((c) => c.iso === lastIso) : cs.slice(-5);
-  const core = [i.spot, ...recent.flatMap((c) => [c.h, c.l]), ...bands.flatMap((b) => [b.lo, b.hi]), ...boxes.flatMap((b) => [b.lo, b.hi]),
-    ...(stepBand ?? []).flatMap((b) => [b.lo, b.hi]), ...routes.map((r) => r.end)].filter(fin);
-  let lo0 = Math.min(...core), hi0 = Math.max(...core);
-  const reach = Math.max(1, (hi0 - lo0) * 0.125);
-  const near = i.levels.filter((l) => fin(l.price) && l.price >= lo0 - reach && l.price <= hi0 + reach).map((l) => l.price);
-  lo0 = Math.min(lo0, ...near); hi0 = Math.max(hi0, ...near);
-  const pad = Math.max(1, (hi0 - lo0) * 0.045);
-  const yMin = lo0 - pad, yMax = hi0 + pad;
   const sc = niceScale(yMin, yMax, 6);
   const ticks = sc.ticks.filter((t) => t >= yMin && t <= yMax);
-  const lowC = cs.filter((c) => c.l < yMin).sort((a, b) => a.l - b.l)[0];
-  const highC = cs.filter((c) => c.h > yMax).sort((a, b) => b.h - a.h)[0];
-  const clipped = { low: lowC ? { price: lowC.l, iso: lowC.iso } : null, high: highC ? { price: highC.h, iso: highC.iso } : null };
   const levels = i.levels.filter((l) => fin(l.price) && l.price >= yMin && l.price <= yMax);
   const offScale = i.levels.filter((l) => fin(l.price) && !(l.price >= yMin && l.price <= yMax));
   if (offScale.length) notes.push(`Outside the price range drawn, tagged at its edge: ${offScale.map(levelLabel).join(", ")}.`);
@@ -365,3 +370,50 @@ export function dayChange(spot: number | null, closes: ReadonlyArray<{ date: str
 
 /** A ladder as one short line: "Above 7,150 · 7,195 · 7,240" (at most four levels). */
 export const ladderLine = (word: "Ladder up" | "Ladder down", prices: readonly number[]) => (prices.length ? `${word} ${prices.slice(0, 4).map(px).join(" · ")}` : `${word}: none read`);
+
+// ── The scale's pills (third review of #382) ───────────────────────────────
+
+/** How telling a level is on the scale: the hold line, ceiling and floor, then the levels the step cards name, the walls, max pain. */
+export function levelRank(l: ShareLevel): number {
+  return l.tone === "hold" ? 0 : l.style === "solid" && /^(Ceiling|Floor)$/.test(l.name) ? 1 : l.card ? 1.5 : l.tone === "call" || l.tone === "put" ? 2 : l.tone === "pain" ? 3 : l.style === "solid" ? 4 : 5;
+}
+/** A key level (hold line, ceiling, floor, walls, max pain): named on its own pill, never folded into another key level. */
+export const isKeyLevel = (l: ShareLevel) => { const r = levelRank(l); return r !== 1.5 && r <= 3; };
+export interface ScaleGroup { members: ShareLevel[]; lead: ShareLevel; y0: number; y1: number }
+/**
+ * The scale's pills: each names one level (its lead, the most telling) at its own price. Nearby levels join a pill only
+ * on the same side of the price, within two rows, and never two key levels in one pill; past `maxRows` the least telling
+ * pill folds into its nearest neighbour on the same side. Every level drawn is in exactly one pill (its "+n").
+ */
+export function scaleGroups(levels: readonly ShareLevel[], spot: number, yOf: (v: number) => number, rowPx: number, maxRows: number): ScaleGroup[] {
+  const side = (l: ShareLevel) => (l.price >= spot ? 1 : -1);
+  const groups: ScaleGroup[] = [];
+  for (const l of levels.slice().sort((a, b) => yOf(a.price) - yOf(b.price))) {
+    const y = yOf(l.price), g = groups[groups.length - 1];
+    const join = g && side(g.lead) === side(l) && y - g.y1 < rowPx && y - g.y0 < 2 * rowPx && !(isKeyLevel(l) && g.members.some(isKeyLevel));
+    if (join) { g.members.push(l); g.y1 = y; if (levelRank(l) < levelRank(g.lead)) g.lead = l; }
+    else groups.push({ members: [l], lead: l, y0: y, y1: y });
+  }
+  while (groups.length > Math.max(1, maxRows)) {
+    const worst = groups.reduce((w, g, j) => (levelRank(g.lead) > levelRank(groups[w].lead) ? j : w), 0);
+    const g = groups[worst];
+    const nb = [worst - 1, worst + 1].filter((j) => j >= 0 && j < groups.length && side(groups[j].lead) === side(g.lead))
+      .sort((a, b) => Math.abs(yOf(groups[a].lead.price) - yOf(g.lead.price)) - Math.abs(yOf(groups[b].lead.price) - yOf(g.lead.price)))[0];
+    if (nb == null) break;
+    groups[nb].members.push(...g.members); groups.splice(worst, 1);
+  }
+  return groups;
+}
+
+/**
+ * An event line that fits a card: whole, else without "+n more", else without its clock time; never without "(est.)"
+ * (third review of #382), which a last-resort cut keeps at the end. `cut(text, keep)` shortens text to leave room for keep.
+ */
+export function eventFit(whole: string, fits: (s: string) => boolean, cut: (s: string, keep: string) => string): string {
+  const noMore = whole.replace(/ \+\d+ more$/, "");
+  const noTime = noMore.replace(/^(?:[A-Z][a-z]{2} \d{1,2} )?\d{1,2}:\d{2} (?:AM|PM) ET, /, "");
+  const found = [whole, noMore, noTime, whole === "No scheduled event" ? "No event" : ""].filter(Boolean).find(fits);
+  if (found) return found;
+  const est = / \(est\.\)$/.test(noTime) ? " (est.)" : "";
+  return `${cut(noTime.replace(/ \(est\.\)$/, ""), est)}${est}`;
+}

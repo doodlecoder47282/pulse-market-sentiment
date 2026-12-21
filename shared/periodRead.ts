@@ -284,35 +284,3 @@ export function readChartLevels(reads: ReadonlyArray<{ read: PeriodRead | null |
 }
 /** Whether a read level is a floor pivot (drawn dotted). */
 export const isPivotName = (n: string) => /\b(pivot|[RS][12])$/i.test(n);
-
-/** The step's levels as one key (the first two each way and the chop zone), or null when not read. */
-export function levelsKey(r: PeriodRead | null | undefined): string | null {
-  if (!r || r.why) return null;
-  const p = (xs: ReadLevel[]) => xs.slice(0, 2).map((l) => Math.round(l.price)).join(",");
-  return `${p(r.up)}|${r.chop ? `${Math.round(r.chop.lo)}-${Math.round(r.chop.hi)}` : "-"}|${p(r.down)}`;
-}
-
-/**
- * Steps that repeat an earlier step's levels exactly (review of #382: Tue–Thu printed Monday's lines four times) are
- * drawn short: "Levels as Mon", their own priced range, their event. `steps[k].read` is the step's read; returns,
- * for each step, the label of the step it repeats, or null.
- */
-export function repeatsOf(steps: ReadonlyArray<{ label: string; read: PeriodRead | null | undefined }>): Array<string | null> {
-  let ref: { key: string; label: string } | null = null;
-  return steps.map((s) => {
-    const key = levelsKey(s.read);
-    if (!key) return null;
-    if (ref && ref.key === key) return ref.label;
-    ref = { key, label: s.label };
-    return null;
-  });
-}
-
-/** A repeated step's card lines: what differs (its own priced range, its event), the rest said once. */
-export function repeatLines(read: PeriodRead, sameAs: string, event: string): StepLine[] {
-  return [
-    { t: `Levels as ${sameAs}`, tone: "muted", kind: "sub" },
-    { t: `Priced range ${px(read.lo as number)}–${px(read.hi as number)}`, label: "Range", value: `${px(read.lo as number)}–${px(read.hi as number)}`, kind: "main" },
-    { t: event, tone: "muted", kind: "event" },
-  ];
-}

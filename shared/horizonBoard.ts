@@ -23,7 +23,7 @@
 import { BANNED_WORDS_RE } from "./gamePlanRules";
 import { centralBand, dealerFace, holdPlace, holdSide, px, type CdfPoint, type GamePlan, type GamePlanState } from "./gamePlan";
 import { MIDDLE_HALF_Z, horizonHead, type SegKey, type Route } from "./modelFractal";
-import { eventLine, eventShort, isPivotName, latestPivotsNote, periodPivotLevels, readChartLevels, repeatLines, repeatsOf, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { eventLine, eventShort, isPivotName, latestPivotsNote, periodPivotLevels, readChartLevels, periodRead, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { periodPivots, type PivotDayBar } from "./floorPivots";
 import { addDays, etDate, holidayName, isTradingDay, nextTradingDay, sessionCloseMs, sessionOpenMs } from "./exchangeCalendar";
 import { fullDate } from "./fullDate";
@@ -676,7 +676,7 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const ex = b.expiries.rows.filter((r) => r.status === "ahead");
   const wk = ex.find((r) => r.iso === b.endIso) ?? ex[ex.length - 1] ?? null;
   const blocks = {
-    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? "close odds not read" : `close odds, ${fullDate(L.expiry)}`, notRead: dead ?? (levelRows.length ? null : "No level read"),
+    levels: { label: "Key levels", sub: L.oddsWhy || !L.expiry ? `close odds not read: ${shortWhy(L.oddsWhy ?? "no option-priced grid", 6)}` : `close odds, ${fullDate(L.expiry)}`, notRead: dead ?? (levelRows.length ? null : "No level read"),
       rows: levelRows.map((r) => ({ name: r.name, value: px(r.price), note: r.odds != null ? `close ${r.side} ${pc(r.odds)}` : null, tone: r.kind === "hold" ? "accent" as const : undefined })) },
     range: { label: R.bands.length || R.byClose || R.pricedMove?.optionPriced ? "Priced range" : "Estimated range", sub: R.expiry && R.bands.length ? `option-priced, ${fullDate(R.expiry)}` : R.bands.length || R.pricedMove?.optionPriced || R.byClose ? "option-priced" : "from VIX",
       notRead: dead ?? (R.bands.length || R.pricedMove || R.byClose ? null : `Not read: ${shortWhy(R.why, 6)}`),
@@ -696,15 +696,11 @@ export function horizonImageSpec(b: HorizonBoard, format: ShareFormat = "card"):
   const pick = P.cards.length <= 5 ? P.cards.map((_, k) => k) : h === "daily" ? [0, 1, 2, 3, 4].map((k) => Math.round((k * (P.cards.length - 1)) / 4)) : [0, 1, 2, 3, 4];
   const five = pick.map((k, j) => (h === "daily" ? { ...P.cards[k], events: P.cards.slice(j ? pick[j - 1] + 1 : 0, k + 1).flatMap((c) => c.events) } : P.cards[k]));
   const label = (c: PeriodCard) => (h === "daily" ? c.label : h === "monthly" ? `Week to ${md(c.iso)}` : `To ${md(c.iso)}, ${c.iso.slice(0, 4)}`);
-  // A step that repeats an earlier step's levels exactly is drawn short (review of #382).
-  const short = (c: PeriodCard) => (h === "daily" ? c.label.replace(/ (AM|PM) ET$/, "") : md(c.iso));
-  const rep = repeatsOf(five.map((c) => ({ label: short(c), read: c.read })));
-  const cards: StripCard[] = five.map((c, k) => {
+  const cards: StripCard[] = five.map((c) => {
     // The event on its own line with its Eastern time; on Month and 3 Months its date first (no weekday, to fit the card).
     const ev = eventLine(c.events.map((e) => ({ ...e, day: h === "daily" ? null : wdShort(e.iso) })), b.events.why, { short: true });
     const why = c.read ? null : c.pricedWhy ? shortWhy(c.pricedWhy, 6) : null;
     const tag = h === "monthly" ? earlyCloseTag(c.iso) : null;
-    if (rep[k] && c.read) return { label: label(c), tag, lines: repeatLines(c.read, rep[k] as string, ev), muted: false, repeat: true };
     return { label: label(c), tag, lines: stepLines(c.read, why, ev), muted: !c.read || !!c.read.why };
   });
   const note = h === "daily" ? null : latestPivotsNote(five.map((c) => ({ name: md(c.iso), latestAsOf: c.read?.latestAsOf })), h === "monthly" ? "week" : "month");

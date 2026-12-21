@@ -279,9 +279,8 @@ test("the share image: the 16:9 card by default and the full picture, the headli
   assert.deepEqual(weekImageSpec(b, "full").rail.map((x) => x.label), ["Trend", "Key levels", "Priced range", "Walls"]);
   assert.equal(s.strip.cards.length, 5);
   // Every day the same lines: above, chop zone, below, the event (owner, Monday, December 14, 2026, 2:41 AM ET).
-  // A day that repeats an earlier day's levels says so and shows its own priced range (review of #382).
-  for (const c of s.strip.cards) assert.deepEqual(c.lines.filter((l) => l.label).map((l) => l.t.split(/[ :]/)[0]), c.repeat ? ["Priced"] : ["Upside", c.lines.some((l) => l.label === "At") ? "Price" : "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
-  assert.ok(s.strip.cards.some((c) => c.repeat) && /^Levels as (Mon|Tue|Wed|Thu)$/.test(s.strip.cards.find((c) => c.repeat)!.lines[0].t));
+  // Every day prints its own Up, chop zone and Down, even when they match the day before (third review of #382).
+  for (const c of s.strip.cards) assert.deepEqual(c.lines.filter((l) => l.label).map((l) => l.t.split(/[ :]/)[0]), ["Upside", c.lines.some((l) => l.label === "At") ? "Price" : "Chop", "Downside"], c.lines.map((l) => l.t).join(" | "));
   assert.deepEqual(s.ladders.map((l) => l.split(" ").slice(0, 2).join(" ")), ["Ladder up", "Ladder down"]);
   // The chart: ten real candles, the week's option-priced bands, its sessions' priced boxes, the levels inside the axis.
   assert.equal(s.chart!.candles.length, 10);
@@ -670,9 +669,9 @@ test("copied on a Wednesday at 9 PM ET the picture is current: Monday to Wednesd
     assert.match(c.lines[2].t, /^(Reached [A-Z]|No plan level reached)/);
     assert.equal(c.muted, true);
   }
-  // Thursday reads in full; Friday, when its levels repeat Thursday's, says so and shows its own range (review of #382).
+  // Thursday and Friday read in full (third review of #382: no short repeat card).
   assert.match(s.strip.cards[3].lines[0].t, /^Upside/);
-  for (const c of s.strip.cards.slice(4)) assert.match(c.lines[0].t, c.repeat ? /^Levels as Thu$/ : /^Upside/);
+  for (const c of s.strip.cards.slice(4)) assert.match(c.lines[0].t, /^Upside/);
   // The tab's cards say the same.
   const f = weekFaces(b);
   assert.ok(faceStrings(f.days.cards[2]).some((t) => /^(Reached [A-Z]|Reached no plan level)/.test(t)), faceStrings(f.days.cards[2]).join(" | "));

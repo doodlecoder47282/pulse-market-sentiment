@@ -5653,6 +5653,8 @@ function shareImageJudge(t, [W, H], width, extra) {
     let over = 0;
     for (let i = 0; i < c.labels.length; i++) for (let j = i + 1; j < c.labels.length; j++) { const a = c.labels[i], b = c.labels[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) over++; }
     if (over) bad.push(`${over} label overlap(s) on the scale`);
+    // A real chart (third review of #382): the 90% band (else each step's priced range) fills at least 60% of the plot's height.
+    if (c.bandShare == null || !(c.bandShare >= 0.6)) bad.push(`the widest band fills ${c.bandShare == null ? "no" : `${Math.round(c.bandShare * 100)}% of the`} plot height, wanted at least 60%`);
   }
   // Every line in a rail block or a step card ends at least 8 px above its panel's bottom (review of #382: the last rail
   // row ran into the panel's edge).
@@ -5662,7 +5664,7 @@ function shareImageJudge(t, [W, H], width, extra) {
   else if (tight.length) bad.push(`${tight.length} line(s) under 8 px from the panel bottom: ${tight.slice(0, 3).map((f) => `"${f.text}" ${(f.panelBottom - f.bottom).toFixed(1)}px in ${f.panel}`).join(", ")}`);
   const minGap = fits && fits.length ? Math.min(...fits.map((f) => f.panelBottom - f.bottom)) : null;
   if (!(width >= 1024 || !btnBox || (btnBox.height >= 44 && btnBox.width >= 44))) bad.push(`button ${Math.round(btnBox.width)}x${Math.round(btnBox.height)}`);
-  const line = `panel text at least ${minGap != null ? minGap.toFixed(1) : "n/a"} px above its panel bottom; status "${said?.text ?? "none"}"; ${img ? `${img.width} by ${img.height}` : "no canvas"}, ${t.png ? Math.round(t.png.length / 1024) : 0} KB, drawn ${img ? (img.share * 100).toFixed(1) : 0}%; ${texts.length} texts; chart ${c ? `${c.candles} candles, bands ${c.bands.join("/")}, ${c.levelLines.length} level lines, ${c.labels.length} scale labels` : "none"}; ${bad.length ? `problems ${bad.length}` : "every check passed"}; saved ${t.file}`;
+  const line = `panel text at least ${minGap != null ? minGap.toFixed(1) : "n/a"} px above its panel bottom; status "${said?.text ?? "none"}"; ${img ? `${img.width} by ${img.height}` : "no canvas"}, ${t.png ? Math.round(t.png.length / 1024) : 0} KB, drawn ${img ? (img.share * 100).toFixed(1) : 0}%; ${texts.length} texts; chart ${c ? `${c.candles} candles, bands ${c.bands.join("/")} filling ${c.bandShare != null ? Math.round(c.bandShare * 100) : "n/a"}% of the height, ${c.levelLines.length} level lines, ${c.labels.length} scale labels` : "none"}; ${bad.length ? `problems ${bad.length}` : "every check passed"}; saved ${t.file}`;
   return { ok: bad.length === 0, bad, line, row: img ? { width: img.width, height: img.height, file: img.file, format: img.format, share: img.share, colors: img.colors, said, has, chart: c, texts: img.texts } : null };
 }
 async function w6Week(p) {

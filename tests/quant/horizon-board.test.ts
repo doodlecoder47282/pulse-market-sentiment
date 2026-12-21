@@ -194,8 +194,8 @@ test("the share card: 16:9 by default and the full picture, a headline row, at m
     // One structure for every step card: Up, the chop zone (and its edges by name), Down, then the event on its own line.
     assert.ok(s.strip.cards.length >= 1 && s.strip.cards.length <= 5);
     for (const c of s.strip.cards) {
-      // A step that repeats an earlier step's levels says so, with its own priced range and event (review of #382).
-      if (c.repeat) { assert.match(c.lines[0].t, /^Levels as /); assert.match(c.lines[1].t, /^Priced range [\d,]+–[\d,]+$/); assert.equal(c.lines[2].kind, "event"); continue; }
+      // Every step prints its own three lines, even when they match the step before (third review of #382).
+      assert.ok(!c.repeat && !c.lines.some((l) => /^Levels as /.test(l.t)), c.label);
       const main = c.lines.filter((l) => l.kind === "main" || l.kind === "chop");
       assert.deepEqual(main.map((l) => (l.label === "At" ? "Chop" : l.label)), ["Up", "Chop", "Down"], c.lines.map((l) => l.t).join(" | "));
       assert.match(main[0].t, /^Upside/); assert.match(main[1].t, /^(Chop zone|Price at a level cluster)/); assert.match(main[2].t, /^Downside/);
@@ -417,3 +417,36 @@ test("the chart draws only the walls block's expiry's walls; the scale fits the 
 });
 import { fullDate as fullDateOf } from "../../shared/fullDate";
 import { clipTag as clipTagOf } from "../../shared/shareChart";
+
+test("scale pills: one named level at its own price, never across the price, never two key levels, nothing dropped (third review of #382)", async () => {
+  const { scaleGroups, isKeyLevel } = await import("../../shared/shareChart");
+  const L = (name: string, price: number, tone: "hold" | "plain" | "put" | "call" | "pivot" | "pain" = "plain", style: "solid" | "dashed" | "dotted" = "solid", card = false) => ({ name, price, tone, style, ...(card ? { card } : {}) });
+  // The sample's Week: floor 7,522, put wall 7,500, week pivot 7,471, day pivot 7,530, hold line 7,568 over a price of 7,552.55.
+  const lv = [L("Ceiling", 7650), L("Call wall Dec 24, 2026", 7650, "call", "dashed"), L("Hold line", 7568, "hold"), L("Prior-week high", 7557, "plain", "solid", true),
+    L("Floor", 7522), L("Put wall Dec 24, 2026", 7500, "put", "dashed"), L("Day pivot", 7530, "pivot", "dotted", true), L("Week pivot", 7471, "pivot", "dotted")];
+  const yOf = (v: number) => 300 - (v - 7430) * (300 / 250);
+  for (const rows of [3, 4, 8]) {
+    const g = scaleGroups(lv, 7552.55, yOf, 34, rows);
+    assert.equal(g.reduce((n, x) => n + x.members.length, 0), lv.length, "every level in one pill");
+    for (const x of g) {
+      assert.ok(x.members.every((m) => (m.price >= 7552.55) === (x.lead.price >= 7552.55)), `${x.lead.name}: across the price`);
+      assert.ok(x.members.includes(x.lead));
+    }
+    if (rows === 8) for (const x of g) assert.ok(x.members.filter(isKeyLevel).length <= 1, x.members.map((m) => m.name).join(", "));
+  }
+  // With room, the put wall and the floor each name their own pill.
+  const wide = scaleGroups(lv, 7552.55, yOf, 34, 8);
+  assert.ok(wide.some((x) => x.lead.name.startsWith("Put wall")) && wide.some((x) => x.lead.name === "Floor"));
+});
+
+test("an event line on a card never loses \"(est.)\": it drops \"+n more\" and the time first (third review of #382)", async () => {
+  const { eventFit } = await import("../../shared/shareChart");
+  const w = "8:30 AM ET, Jobless claims (est.) +2 more";
+  const under = (n: number) => (s: string) => s.length <= n;
+  const cut = (s: string, keep: string) => s.slice(0, Math.max(1, 14 - keep.length)) + "…";
+  assert.equal(eventFit(w, under(99), cut), w);
+  assert.equal(eventFit(w, under(34), cut), "8:30 AM ET, Jobless claims (est.)");
+  assert.equal(eventFit(w, under(21), cut), "Jobless claims (est.)");
+  assert.match(eventFit(w, under(12), cut), / \(est\.\)$/);
+  assert.equal(eventFit("No scheduled event", under(8), cut), "No event");
+});
