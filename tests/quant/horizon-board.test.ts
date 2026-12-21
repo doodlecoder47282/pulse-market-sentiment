@@ -450,3 +450,28 @@ test("an event line on a card never loses \"(est.)\": it drops \"+n more\" and t
   assert.match(eventFit(w, under(12), cut), / \(est\.\)$/);
   assert.equal(eventFit("No scheduled event", under(8), cut), "No event");
 });
+
+test("a cluster line keeps its close-inside chance; one chop-or-cluster rule across the steps (fourth review of #382)", async () => {
+  const { periodRead, stepLines, unifyClusters } = await import("../../shared/periodRead");
+  const cdf = { expiry: "2027-01-15", points: [{ k: 7300, p: 0 }, { k: 7800, p: 1 }] };
+  const r = periodRead({ spot: 7552.55, levels: [{ name: "Put wall", price: 7546 }, { name: "Prior-week high", price: 7559 }], range: { lo: 7452, hi: 7652 }, cdf, expiryIso: "2027-01-15", levelsFrom: "x" });
+  assert.equal(r.chop?.cluster, true);
+  const sub = stepLines(r, null, "No scheduled event").find((l) => l.kind === "sub")!;
+  assert.match(sub.t, /^cluster: .+ · \d+% close inside$/);
+  // The same zone on a wider step would be a chop zone; across one board it reads as the first step had it.
+  const wide = periodRead({ spot: 7552.55, levels: [{ name: "Put wall", price: 7546 }, { name: "Prior-week high", price: 7559 }], range: { lo: 7540, hi: 7565 }, cdf: null, expiryIso: "2027-01-08", levelsFrom: "x" });
+  unifyClusters([r, wide]);
+  assert.equal(wide.chop?.cluster, r.chop?.cluster);
+  // On the Month board every step's chop line or cluster line carries its chance where the grid is its own expiry.
+  const b = buildHorizonBoard(inputs("monthly"));
+  const last = horizonImageSpec(b).strip.cards.at(-1)!;
+  if (b.periods.cards.at(-1)!.read?.chop?.odds != null) assert.ok(last.lines.some((l) => /\d+% close inside$/.test(l.t)), last.lines.map((l) => l.t).join(" | "));
+});
+
+test("the scale pill's count always says \"more\" (fourth review of #382: \"Floor +5\" read as five points)", () => {
+  const src = readFileSync(new URL("../../client/src/lib/shareCardImage.ts", import.meta.url), "utf8");
+  const block = src.slice(src.indexOf("const namesOf = (g: Group"), src.indexOf("type Row = { id: string; y: number; price: string; name: string; kind:"));
+  assert.ok(block.length > 100);
+  assert.ok(!/` \+\$\{[^}]+\}`/.test(block), "a bare +n");
+  assert.equal((block.match(/ more`/g) ?? []).length >= 2, true);
+});

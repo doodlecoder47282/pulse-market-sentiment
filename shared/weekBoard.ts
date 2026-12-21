@@ -33,7 +33,7 @@ import { fullDate } from "./fullDate";
 import { etFullLabel, etTimeLabel } from "./etTime";
 import { wordCount } from "./aiContext";
 import { pivotRoutes, routeLevels, type Route } from "./modelFractal";
-import { eventLine, isPivotName, latestPivotsNote, periodPivotLevels, periodRead, readChartLevels, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
+import { eventLine, isPivotName, unifyClusters, latestPivotsNote, periodPivotLevels, periodRead, readChartLevels, readLines, stepLines, type PeriodRead, type ReadLevel } from "./periodRead";
 import { SHARE_FORMATS, SHARE_MARK, SHARE_NOTICE, minTextPxOf, buildShareChart, dayChange, earlyCloseTag, ladderLine, shareCardTexts, type RailBlock, type ShareCardSpec, type ShareChart, type ShareFormat, type ShareLevel, type StripCard, type StripLine } from "./shareChart";
 
 export const WEEK_BOARD_VERSION = "1 (2026-12-13)";
@@ -364,6 +364,8 @@ export function buildWeekBoard(i: WeekBoardInputs): WeekBoard {
     const read = periodRead({ spot, levels: lv, range: m, rangeWhy: pricedWhy, cdf: modelWhy ? null : i.cdf, expiryIso: iso, levelsFrom: piv.from, latestAsOf: piv.latestAsOf });
     return { ...base, read, status: "ahead", closedWhy: null, priced: m, pricedWhy, bar: null };
   });
+
+  unifyClusters(days.map((d) => d.read));
 
   // The share image's chart.
   let chart: WeekChart | null = null;

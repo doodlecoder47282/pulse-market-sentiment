@@ -5641,8 +5641,8 @@ function shareImageJudge(t, [W, H], width, extra) {
   const minPx = W === 2400 ? 48 : 22;
   const small = (img?.texts ?? []).filter((x) => x.px < minPx);
   if (small.length || (img && img.minTextPx !== minPx)) bad.push(`${small.length} text(s) under ${minPx} px: ${small.slice(0, 3).map((x) => `${x.px}px "${x.text}"`).join(", ")}`);
-  // The 16:9 card cuts nothing (third review of #382): no line drawn on it ends in "…".
-  const cutTexts = W === 2400 ? texts.filter((x) => /…$/.test(x)) : [];
+  // The 16:9 card cuts nothing (third review of #382): no line drawn on it holds "…".
+  const cutTexts = W === 2400 ? texts.filter((x) => /…/.test(x)) : [];
   if (cutTexts.length) bad.push(`${cutTexts.length} cut line(s): ${cutTexts.slice(0, 3).map((x) => `"${x}"`).join(", ")}`);
   const banned = texts.filter((x) => W6_BANNED.test(x));
   if (banned.length) bad.push(`banned: ${banned.slice(0, 3).join(" | ")}`);
@@ -5667,6 +5667,9 @@ function shareImageJudge(t, [W, H], width, extra) {
     let over = 0;
     for (let i = 0; i < c.labels.length; i++) for (let j = i + 1; j < c.labels.length; j++) { const a = c.labels[i], b = c.labels[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5) over++; }
     if (over) bad.push(`${over} label overlap(s) on the scale`);
+    // Band labels keep their order (fourth review of #382): 90% above 75% above 50%, never swapped.
+    const bt = (c.bandTags ?? []).slice().sort((a, b) => b.coverage - a.coverage);
+    for (let i = 1; i < bt.length; i++) if (!(bt[i - 1].y < bt[i].y)) bad.push(`band label ${Math.round(bt[i - 1].coverage * 100)}% drawn below ${Math.round(bt[i].coverage * 100)}%`);
     // A real chart (third review of #382): the 90% band (else each step's priced range) fills at least 60% of the plot's height.
     if (c.bandShare == null || !(c.bandShare >= 0.6)) bad.push(`the widest band fills ${c.bandShare == null ? "no" : `${Math.round(c.bandShare * 100)}% of the`} plot height, wanted at least 60%`);
   }

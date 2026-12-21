@@ -20,7 +20,7 @@
 // checks (candles, bands, level line ends, label boxes) are left on window.__bcWeekImage for the layout scan.
 
 import type { CardTone, RailBlock, ShareCardSpec, ShareChart, ShareLevel, StripCard, StripLine } from "@shared/shareChart";
-import { clipTag, edgeTag, eventFit, levelLabel, levelRank, scaleGroups, type ScaleGroup } from "@shared/shareChart";
+import { clipTag, edgeTag, eventFit, isKeyLevel, levelLabel, levelRank, scaleGroups, type ScaleGroup } from "@shared/shareChart";
 import { fullDate as fullDateOf } from "@shared/fullDate";
 import { layoutLabels } from "@shared/modelChartLayout";
 import { handOverImage, releaseCanvas, toBlob, type ShareOutcome } from "@/lib/imageHandOff";
@@ -37,7 +37,7 @@ const toneColor = (t: CardTone | undefined, fallback = C.text) => (t === "call" 
 const levelColor = (l: ShareLevel) => (l.tone === "call" ? C.call : l.tone === "put" ? C.put : l.tone === "hold" ? "#e5e7eb" : l.tone === "pain" ? "#c4b5fd" : l.tone === "pivot" ? "#9aa3b2" : "#cbd5e1");
 const px = (x: number) => Math.round(x).toLocaleString("en-US");
 
-export interface ChartCheck { candles: number; bands: number[]; plotRight: number; /** The widest band's (else the priced range's) share of the plot's height. */ bandShare: number | null; levelLines: Array<{ name: string; x2: number }>; labels: Array<{ x: number; y: number; w: number; h: number; text: string }> }
+export interface ChartCheck { candles: number; bands: number[]; plotRight: number; /** Each band label drawn and its baseline y (smaller is higher). */ bandTags: Array<{ coverage: number; y: number }>; /** The widest band's (else the priced range's) share of the plot's height. */ bandShare: number | null; levelLines: Array<{ name: string; x2: number }>; labels: Array<{ x: number; y: number; w: number; h: number; text: string }> }
 /** A line of text drawn inside a rail or strip panel: where its box ends and where the panel ends (layout px). */
 export interface PanelFit { panel: string; text: string; bottom: number; panelBottom: number }
 export interface ShareImage { canvas: HTMLCanvasElement; texts: Array<{ text: string; px: number }>; width: number; height: number; file: string; chart: ChartCheck | null; fits: PanelFit[] }
@@ -179,9 +179,12 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   // expiry's walls and max pain, dotted for a pivot.
   const levelLines: ChartCheck["levelLines"] = [];
   const dash = (st: ShareLevel["style"]) => (st === "dashed" ? [6, 4] : st === "dotted" ? [1.5, 3.5] : []);
+  // The 16:9 card draws the key levels and the cards' levels, lighter, so the fan reads as a fan (fourth review of #382);
+  // the full picture draws every level.
   for (const l of c.levels) {
+    if (o.compact && !(isKeyLevel(l) || l.card)) continue;
     const y = Math.round(yOf(l.price)) + 0.5;
-    ctx.strokeStyle = levelColor(l); ctx.globalAlpha = l.style === "solid" ? 0.8 : 0.6; ctx.lineWidth = l.style === "solid" ? 1.2 : 1; ctx.setLineDash(dash(l.style));
+    ctx.strokeStyle = levelColor(l); ctx.globalAlpha = (l.style === "solid" ? 0.8 : 0.6) * (o.compact ? 0.6 : 1); ctx.lineWidth = l.style === "solid" ? 1.2 : 1; ctx.setLineDash(dash(l.style));
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
     levelLines.push({ name: l.name, x2: R });
   }
@@ -221,8 +224,18 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   ctx.restore();
   // Tags kept apart, the paths' first; one that cannot fit is left out.
   const TH = fs + 4, TX = 8 * fs;
-  const keptTags: typeof tags = [];
-  for (const t of tags) {
+  // Band labels first, each at its own edge and never moved, so 90% stays above 75% above 50% (fourth review of #382:
+  // a path label pushed "75%" above "90%"); a band label that would overlap another is left out. Path labels then
+  // move or drop around them.
+  const keptTags: Array<(typeof tags)[number] & { band?: number }> = [];
+  const bandTags: Array<{ coverage: number; y: number }> = [];
+  c.bands.forEach((b, j) => {
+    const t = tags[tags.length - c.bands.length + j];
+    const y = t.y;
+    if (y < top + fs || y > B - 2 || keptTags.some((q) => Math.abs(q.y - y) < TH && Math.abs(q.x - t.x) < TX)) return;
+    keptTags.push({ ...t, y, band: b.coverage }); bandTags.push({ coverage: b.coverage, y });
+  });
+  for (const t of tags.slice(0, tags.length - c.bands.length)) {
     let y = Math.max(top + fs + 2, Math.min(B - 4, t.y));
     for (let n = 0; n < 6 && keptTags.some((q) => Math.abs(q.y - y) < TH && Math.abs(q.x - t.x) < TX); n++) y += t.want < (top + B) / 2 ? -TH : TH;
     if (y < top + fs || y > B - 2 || keptTags.some((q) => Math.abs(q.y - y) < TH && Math.abs(q.x - t.x) < TX)) continue;
@@ -261,7 +274,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const maxRows = Math.max(3, Math.floor((B - top) / (RH + GAP)) - 1 - (c.offScale.length ? 1 : 0));
   // Levels at the price itself are named on the "Now" pill (third review of #382: hold line, floor and price at one
   // price drew three stacked pills).
-  const atNow = c.levels.filter((l) => Math.abs(l.price - c.spot) < 0.5).sort((a, b) => rankOf(a) - rankOf(b));
+  const atNow = c.levels.filter((l) => Math.abs(l.price - c.spot) <= 1).sort((a, b) => rankOf(a) - rankOf(b));
   const groups = scaleGroups(c.levels.filter((l) => !atNow.includes(l)), c.spot, yOf, RH + GAP, maxRows);
   const dateLess = (n: string) => n.replace(/ ([A-Z][a-z]{2} \d{1,2}), \d{4}$/, (_m, d) => (c.wallsIso && n.endsWith(fullDateOf(c.wallsIso)) ? "" : ` ${d}`));
   const lower = (n: string) => (/^(Day|Week|Month) /.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1));
@@ -269,14 +282,14 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   const namesOf = (g: Group, room: number): string => {
     const ns = [g.lead, ...g.members.filter((m) => m !== g.lead).sort((a, b) => rankOf(a) - rankOf(b))].map((m, j) => (j ? lower(dateLess(m.name)) : dateLess(m.name)));
     for (let k = ns.length; k >= 1; k--) {
-      const more = ns.length - k, t = `${ns.slice(0, k).join(", ")}${more ? ` +${more}` : ""}`;
+      const more = ns.length - k, t = `${ns.slice(0, k).join(", ")}${more ? ` +${more} more` : ""}`;
       if (measure(p, t, fs) <= room) return t;
     }
     // A short name for the lead rather than a cut one (third review of #382: "Shelf bel… +2" reads "Shelf +2").
-    const more = ns.length > 1 ? ` +${ns.length - 1}` : "";
+    const more = ns.length > 1 ? ` +${ns.length - 1} more` : "";
     const short = shortLevelName(ns[0]);
     for (const t of [short, short.replace(/ [A-Z][a-z]{2} \d{1,2}$/, ""), short.split(" ")[0]]) if (measure(p, `${t}${more}`, fs) <= room) return `${t}${more}`;
-    return more ? more.trim() : short.split(" ")[0];
+    return `${short}${more}`;
   };
   type Row = { id: string; y: number; price: string; name: string; kind: "now" | "level" | "edge"; color: string };
   const nameRoom = (price: string) => X + W - 10 - (R + 7 + measure(p, price, fs, 600) + 18);
@@ -335,7 +348,7 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   ctx.strokeStyle = C.hair; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, B + 0.5); ctx.lineTo(R, B + 0.5); ctx.stroke();
   const wide = c.bands[0] ? { lo: c.bands[0].lo, hi: c.bands[0].hi } : c.stepBand ? { lo: Math.min(...c.stepBand.map((q) => q.lo)), hi: Math.max(...c.stepBand.map((q) => q.hi)) } : null;
   const bandShare = wide ? Math.round(((yOf(wide.lo) - yOf(wide.hi)) / (B - top)) * 1000) / 1000 : null;
-  return { candles: c.candles.length, bands: c.bands.map((b) => b.coverage), plotRight: R, bandShare, levelLines, labels };
+  return { candles: c.candles.length, bands: c.bands.map((b) => b.coverage), plotRight: R, bandShare, bandTags, levelLines, labels };
 }
 
 // ── The card ────────────────────────────────────────────────────────────────
@@ -386,7 +399,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
   const bodyTop = ry + 16, bodyBot = keyY - F - 10;
   const railW = 320, gap = 12, chartW = W - 2 * P - railW - gap;
   let check: ChartCheck | null = null;
-  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: F, gutter: 250, compact: true });
+  if (s.chart) check = drawChart(p, s.chart, P, bodyTop, chartW, bodyBot - bodyTop, { fs: F, gutter: 290, compact: true });
   else { panel(ctx, P, bodyTop, chartW, bodyBot - bodyTop); text(p, fit(p, s.chartNotRead ?? "Chart not read", F, chartW - 48), P + 24, bodyTop + 48, F, { color: C.put }); }
 
   // The rail: the trend (arrows, two to a line) and the close odds of the plan's levels; the priced ranges are the
@@ -408,7 +421,7 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
     const lw = text(p, label, rx + 14, by + 28, F, { color: C.muted, weight: 600, track: 0.8 });
     note(b.label, label, by + 28, F, yb);
     // The trend's arrows explained; the odds' expiry; or why the close odds are not read (on its own line below).
-    const sub = b.compact ? "↑ above or up" : oddsRead ? (b.sub ?? "").replace(/^close odds, /, "") : "";
+    const sub = b.compact ? "↑ up  → mixed" : oddsRead ? (b.sub ?? "").replace(/^close odds, /, "") : "";
     if (sub && measure(p, sub, F) <= railW - 28 - lw - 10) { text(p, sub, rx + railW - 14, by + 28, F, { color: C.faint, align: "right" }); note(b.label, sub, by + 28, F, yb); }
     if (!b.compact && !oddsRead && !b.notRead) {
       const why = (b.sub ?? "close odds not read").replace(/^close odds not read: /, "");
@@ -497,10 +510,11 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
       }
       const fits = (v: string) => measure(p, v, F) <= inner;
       if (l.kind === "event") {
-        const one = eventFit(l.t, fits, (v, w) => `${v}${w}`);
+        // The event is always on the card: one row where it fits, else two (the names above give way first).
+        const one = eventFit(l.t, fits, (v) => v);
         const noTime = l.t.replace(/ \+\d+ more$/, "").replace(/^(?:[A-Z][a-z]{2} \d{1,2} )?\d{1,2}:\d{2} (?:AM|PM) ET, /, "");
         if (fits(one)) plan.push({ l, rows: [one], alt: [] });
-        else plan.push({ l, rows: [], alt: [wrap2(l.t.replace(/ \+\d+ more$/, ""), inner) ?? wrap2(noTime, inner) ?? [noTime]] });
+        else plan.push({ l, rows: wrap2(noTime, inner) ?? wrap2(l.t.replace(/ \+\d+ more$/, ""), inner) ?? [noTime], alt: [] });
         continue;
       }
       // The chop line: its chance and its edges' names.
@@ -514,7 +528,13 @@ function drawCompact(p: Pen, s: ShareCardSpec): { chart: ChartCheck | null; fits
     }
     // Fit the rows: first the planned one-row forms; then names give way; then spare rows widen lines to two rows.
     let used = plan.reduce((n, x) => n + x.rows.length, 0);
-    for (const x of plan) if (used > capacity && x.l && x.l.kind === "sub" && !/close inside$/.test(x.rows[0] ?? "")) { used -= x.rows.length; x.rows = []; x.alt = []; }
+    for (const x of plan) {
+      if (used <= capacity || !x.l || x.l.kind !== "sub") continue;
+      // The names give way; a chance stays ("11% close inside").
+      const chance = /(\d+%|<1%|>99%) close inside$/.exec(x.l.t)?.[0] ?? null;
+      const keep = chance ? [chance] : [];
+      used -= x.rows.length - keep.length; x.rows = keep; x.alt = [];
+    }
     for (const x of plan.filter((q) => q.l?.kind === "event").concat(plan.filter((q) => q.l?.kind !== "event"))) {
       const a = x.alt?.[0];
       if (a && a.length > x.rows.length && used - x.rows.length + a.length <= capacity) { used += a.length - x.rows.length; x.rows = a; }

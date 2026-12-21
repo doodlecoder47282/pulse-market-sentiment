@@ -251,7 +251,7 @@ export function stepLines(read: PeriodRead | null, notReadWhy: string | null, ev
     { t: s.above, label: "Up", value: side(read.up, read.hi as number), valueShort: read.up.length ? two(read.up) : undefined, kind: "main", ...(read.up.length ? {} : { tone: "muted" as const }) },
     c && c.cluster ? { t: `Price at a level cluster ${px(c.lo)}–${px(c.hi)}`, label: "At", value: `${px(c.lo)}–${px(c.hi)}`, kind: "chop" }
       : c ? { t: `Chop zone ${px(c.lo)}–${px(c.hi)}`, label: "Chop", value: `${px(c.lo)}–${px(c.hi)}`, kind: "chop" } : { t: s.chop, label: "Chop", value: "none in range", kind: "chop", tone: "muted" },
-    ...(c ? [{ t: c.cluster ? `cluster: ${chopNames(c).replace(" to ", ", ")}` : `${chopNames(c)}${c.odds != null ? ` · ${pc(c.odds)} close inside` : ""}`, tone: "muted" as const, kind: "sub" as const }] : []),
+    ...(c ? [{ t: c.cluster ? `cluster: ${chopNames(c).replace(" to ", ", ")}${c.odds != null ? ` · ${pc(c.odds)} close inside` : ""}` : `${chopNames(c)}${c.odds != null ? ` · ${pc(c.odds)} close inside` : ""}`, tone: "muted" as const, kind: "sub" as const }] : []),
     { t: s.below, label: "Down", value: side(read.down, read.lo as number), valueShort: read.down.length ? two(read.down) : undefined, kind: "main", ...(read.down.length ? {} : { tone: "muted" as const }) },
     ev,
   ];
@@ -284,3 +284,17 @@ export function readChartLevels(reads: ReadonlyArray<{ read: PeriodRead | null |
 }
 /** Whether a read level is a floor pivot (drawn dotted). */
 export const isPivotName = (n: string) => /\b(pivot|[RS][12])$/i.test(n);
+
+/**
+ * One rule across the steps of a board (fourth review of #382): the same zone (7,550–7,557) reads the same on every
+ * step, a level cluster if the first step that shows it calls it one, else a chop zone. Mutates the reads in place.
+ */
+export function unifyClusters(reads: ReadonlyArray<PeriodRead | null | undefined>): void {
+  const seen = new Map<string, boolean>();
+  for (const r of reads) {
+    if (!r?.chop) continue;
+    const k = `${Math.round(r.chop.lo)}-${Math.round(r.chop.hi)}`;
+    if (!seen.has(k)) seen.set(k, !!r.chop.cluster);
+    r.chop.cluster = seen.get(k);
+  }
+}
