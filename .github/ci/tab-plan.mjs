@@ -34,12 +34,13 @@ export const TABS = ["signals", "outlook", "chart", "models", "heatseeker", "tra
 // Take Five is not here: its module also gives the shell's floating button, so a change to it is a full sweep.
 const C = "client/src/components/";
 export const TAB_ROOTS = {
-  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard", "TickerScanCard",
+  signals: ["TodayCard", "IntoCloseCard", "TodayCalendarLines", "TickerMovesCard", "ScoreboardCard", "VixLineCard",
     "BreadthCard", "Gauge", "GexChart", "GammaBasisStamp", "UnavailablePanel", "RegimeChip", "CollapsibleCard", "WidgetStack",
     "WhaleFlowPanel", "signals/TrackedSignalsPanel", "FlowPanel", "panels/FlowTidePanel"].map((x) => C + x),
   // Outlook's cards are registered panels in its WidgetStack (HMDI-3); Outlook.tsx imports them, so they are in its closure.
   outlook: [C + "Outlook"],
-  chart: [C + "ChartPanel", C + "TickerDesk"],
+  // The ticker box sits at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
+  chart: [C + "ChartPanel", C + "TickerDesk", C + "TickerScanCard"],
   models: [C + "ModelsPanel", C + "StockProjectionCard", C + "MLProjectionPanel", C + "DailyPlaybookChart"],
   heatseeker: [C + "Heatseeker", C + "OdteForward"],
   tradedesk: [C + "TradeDesk"],

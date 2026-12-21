@@ -17,6 +17,10 @@ import { useTickers } from "@/components/TickerContext";
 import { tickerSpelling } from "@shared/tickerFlow";
 import { readAtChip, readAtText } from "@shared/signalsCompact";
 import { Search } from "lucide-react";
+import { levelPair } from "@shared/levelTerms";
+
+// The desk's level names with the trade's term beside each (shared/levelTerms.ts): one table for every tab.
+const CEILING = levelPair("ceiling"), TURNING = levelPair("turning point"), FLOOR = levelPair("floor");
 
 interface Section { dataState: string; reason: string | null }
 interface Scan {
@@ -60,7 +64,8 @@ function SectionHead({ label, s, testId }: { label: string; s: Section; testId: 
 
 export default function TickerScanCard() {
   // One box, two actions (straight alpha, owner 2026-12-08; it replaces the separate "Look up a ticker" box):
-  // "Chart" opens the ticker on the Chart tab, where its read, levels and play card are; "Scan" reads it here.
+  // "Chart" shows the ticker on the Chart tab, where its read, levels and play card are; "Scan" reads it here.
+  // The card sits at the top of the Chart tab (owner review, December 20, 2026, R-S4; it was on Signals).
   const { focusChart } = useTickers();
   const [draft, setDraft] = useState("");
   const [symbol, setSymbol] = useState<string>(() => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } });
@@ -84,7 +89,7 @@ export default function TickerScanCard() {
   // is in its one Details, word for word, and in the tab's Copy for AI text.
   const details = [
     !symbol ? "Type a symbol Schwab serves. Five reads come back, each with its own state: instrument, quote, volume against its 20-session pace, per-name dealer gamma, and the chain's most active contracts." : null,
-    "Chart opens the ticker on the Chart tab: the read, every mapped level, where options price the week, what followed past moves, and how to play it. Scan reads it here.",
+    "Chart shows the ticker on the chart under this box: the read, every mapped level, where options price the week, and what followed past moves. Scan reads it here.",
     d?.instrument.description ? `Instrument: ${d.symbol} · ${d.instrument.description}${d.instrument.exchange ? ` · ${d.instrument.exchange}` : ""}.` : null,
     d?.instrument.found === false ? `Schwab lists no instrument called ${d.symbol}; the reads below are for whatever the quote service returned, if anything.` : null,
     symbol && q.isError ? `scan unavailable: ${String((q.error as any)?.message ?? "error").slice(0, 120)}` : null,
@@ -106,8 +111,8 @@ export default function TickerScanCard() {
           <form className="flex w-full items-center gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); openChart(); }}>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={symbol || "NVDA"} aria-label="ticker" autoCapitalize="characters"
               className="min-h-[44px] w-full min-w-0 flex-1 rounded-md border border-border/60 bg-background px-3 font-mono text-sm uppercase sm:min-h-[36px] sm:w-28 sm:flex-none" data-testid="ticker-scan-input" maxLength={10} />
-            {/* Enter opens the ticker on the Chart tab, as the "Look up a ticker" box did on main; Scan is the second action. */}
-            <button type="submit" disabled={!chartSym} className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50 sm:min-h-[36px]" data-testid="ticker-lookup-go" title="Open it on the Chart tab">Chart</button>
+            {/* Enter shows the ticker on the chart under this box; Scan is the second action. */}
+            <button type="submit" disabled={!chartSym} className="min-h-[44px] rounded-md border border-border/60 px-3 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50 sm:min-h-[36px]" data-testid="ticker-lookup-go" title="Show it on the chart below">Chart</button>
             <button type="button" onClick={submit} className="min-h-[44px] rounded-md border border-amber-500/40 bg-amber-500/10 px-4 text-xs font-semibold text-amber-300 sm:min-h-[36px] sm:px-3" data-testid="ticker-scan-go" title="Scan it here">Scan</button>
           </form>
         </div>
@@ -146,9 +151,9 @@ export default function TickerScanCard() {
             <div className="space-y-1.5" data-testid="ticker-scan-structure">
               <SectionHead label="gamma (45 DTE)" s={d.structure} testId="ticker-scan-structure-state" />
               <div data-word-budget="data" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                <Stat label="call wall" value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
-                <Stat label="gamma flip" value={px(d.structure.gammaFlip)} cls="text-amber-200" />
-                <Stat label="put wall" value={px(d.structure.putWall)} sub={d.structure.distToPutWallPct != null ? `${d.structure.distToPutWallPct.toFixed(2)}% from spot` : undefined} cls="text-emerald-300" />
+                <Stat label={CEILING} value={px(d.structure.callWall)} sub={d.structure.distToCallWallPct != null ? `${d.structure.distToCallWallPct.toFixed(2)}% from spot` : undefined} cls="text-rose-300" />
+                <Stat label={TURNING} value={px(d.structure.gammaFlip)} cls="text-amber-200" />
+                <Stat label={FLOOR} value={px(d.structure.putWall)} sub={d.structure.distToPutWallPct != null ? `${d.structure.distToPutWallPct.toFixed(2)}% from spot` : undefined} cls="text-emerald-300" />
                 <Stat label="regime" value={d.structure.regime === "positive" ? "long γ" : d.structure.regime === "negative" ? "short γ" : "unknown"} title="positive = dealer hedging dampens moves; negative = dealer hedging adds to moves" />
                 <Stat label="P/C OI · vol" value={`${px(d.structure.pcrOi)} · ${px(d.structure.pcrVol)}`} />
                 <Stat label="ATM IV · skew" value={`${d.structure.atmIv == null ? "—" : (d.structure.atmIv * 100).toFixed(0) + "%"} · ${d.structure.ivSkew25d == null ? "—" : (d.structure.ivSkew25d * 100).toFixed(1) + "pp"}`} title="nearest-strike IV (4 samples, 0-45 DTE); 8% OTM put IV minus 8% OTM call IV, all expiries" />
@@ -188,13 +193,13 @@ export default function TickerScanCard() {
         )}
         <CardDetails id="ticker-scan" lines={details} ai={{
           title: "Look up a ticker", order: 70,
-          read: d ? `${d.symbol}${d.instrument.description ? ` (${d.instrument.description})` : ""}: last ${px(d.quote.last)} (${pct(d.quote.changePct)}), call wall ${px(d.structure.callWall)}, gamma flip ${px(d.structure.gammaFlip)}, put wall ${px(d.structure.putWall)}` : symbol ? `${symbol}: ${q.isLoading ? "scanning" : q.isError ? "scan unavailable" : "no reply"}` : "no ticker scanned yet",
+          read: d ? `${d.symbol}${d.instrument.description ? ` (${d.instrument.description})` : ""}: last ${px(d.quote.last)} (${pct(d.quote.changePct)}), ${CEILING} ${px(d.structure.callWall)}, ${TURNING} ${px(d.structure.gammaFlip)}, ${FLOOR} ${px(d.structure.putWall)}` : symbol ? `${symbol}: ${q.isLoading ? "scanning" : q.isError ? "scan unavailable" : "no reply"}` : "no ticker scanned yet",
           readAt: d ? readAtText(d.asOf) : null,
           states: [d ? `session ${d.session}` : null, ...sectionStates].filter((x): x is string => !!x),
           figures: d ? [
             { label: "Last", value: px(d.quote.last) }, { label: "Change", value: pct(d.quote.changePct) },
             { label: "Volume vs 20-session average (paced)", value: x(d.volume.relative.relPaced), n: d.volume.relative.sessions },
-            { label: "Call wall", value: px(d.structure.callWall) }, { label: "Gamma flip", value: px(d.structure.gammaFlip) }, { label: "Put wall", value: px(d.structure.putWall) },
+            { label: CEILING, value: px(d.structure.callWall) }, { label: TURNING, value: px(d.structure.gammaFlip) }, { label: FLOOR, value: px(d.structure.putWall) },
             { label: "Most active contracts", value: d.chain.contracts.slice(0, 5).map((c) => `${px(c.strike, 2)}${c.type} ${c.expiration} vol ${big(c.volume)} OI ${big(c.openInterest)}`).join("; ") || "none" },
           ] : [],
         }} />

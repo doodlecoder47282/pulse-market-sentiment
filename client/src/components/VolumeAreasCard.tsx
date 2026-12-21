@@ -89,18 +89,22 @@ export default function VolumeAreasCard({ symbol }: { symbol: string }) {
                 </table>
               </div>
             )}
-            <p className="text-xs text-muted-foreground" data-testid="volume-areas-basis">
-              {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Dates are the sessions that put unusual volume in the area (New York dates).
-            </p>
-            {d.record && (
-              <div className="space-y-1 text-xs text-muted-foreground" data-testid="volume-areas-record">
-                <p>{d.record.ticker}</p>
-                <p>{d.record.all}</p>
-              </div>
-            )}
             <details className="text-xs text-muted-foreground" data-testid="volume-areas-method">
-              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How an area is found, and what this cannot say</summary>
-              <div className="mt-1 space-y-1.5">{d.notes.map((n) => <p key={n}>{n}</p>)}</div>
+              <summary className="inline-flex min-h-[44px] cursor-pointer items-center underline underline-offset-2 lg:min-h-[28px]">How an area is found, the record, and what this cannot say</summary>
+              {/* Straight alpha (owner review, December 20, 2026, R-X3, R-C13): what was read and the record of these areas
+                  sit here, one tap away, word for word. */}
+              <div className="mt-1 space-y-1.5">
+                <p data-testid="volume-areas-basis">
+                  {d.sessions} sessions, {d.barsRead.toLocaleString("en-US")} five-minute bars read; {d.unusualBars} were unusual{d.allDollars > 0 && d.unusualBars > 0 ? `, holding ${areaMoney(d.unusualDollars)} of ${areaMoney(d.allDollars)} traded` : ""}. Share is of the unusual dollars{d.areas.length > 0 ? `; the areas listed hold ${Math.round(d.shownShare * 100)}% of them` : ""}. Dates are the sessions that put unusual volume in the area (New York dates).
+                </p>
+                {d.record && (
+                  <div className="space-y-1" data-testid="volume-areas-record">
+                    <p>{d.record.ticker}</p>
+                    <p>{d.record.all}</p>
+                  </div>
+                )}
+                {d.notes.map((n) => <p key={n}>{n}</p>)}
+              </div>
             </details>
           </>
         )}

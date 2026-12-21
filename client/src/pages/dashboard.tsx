@@ -754,7 +754,10 @@ export default function Dashboard() {
                 (one ticker, three views: gamma map, unusual option activity, off-exchange levels; owner, 2026-12-01). */}
             <ErrorBoundary label="Chart Panel">
               <Suspense fallback={<PanelSkeleton variant="chart" />}>
-                <ChartPanelEager onCustomizingChange={setWsArranging} />
+                {/* The ticker box lives with the chart it opens (owner review, December 20, 2026, R-S4: "Look up a ticker"
+                    jumped straight to Chart, so it was moved here from Signals). One box, two actions: Chart shows the
+                    ticker on the chart under it; Scan reads it in the card (server/tickerScan.ts). */}
+                <ChartPanelEager onCustomizingChange={setWsArranging} top={<div data-testid="stock-research-workspace"><TickerScanCard /></div>} />
               </Suspense>
             </ErrorBoundary>
           </TabsContent>
@@ -908,12 +911,6 @@ export default function Dashboard() {
             <Suspense fallback={null}><TabHeadline tab="signals" /></Suspense>
             <SchwabRequiredNotice onConnect={() => setSettingsOpen(true)} what="option flow data" />
 
-
-            {/* One ticker box, two actions (straight alpha, owner 2026-12-08; it was two boxes, "Look up a ticker" and
-                "Scan any ticker"): Chart opens the ticker on the Chart tab; Scan reads it here (server/tickerScan.ts). */}
-            <div data-testid="stock-research-workspace">
-              <TickerScanCard />
-            </div>
 
             {/* Regime conditioning chip — pulled from /api/regime, shared across tabs */}
             <div className="flex items-center gap-2" data-card="signals-rotation">

@@ -71,7 +71,11 @@ export const RECORD_TERMS = {
   upDown: { label: "Up / down", explain: "Up: closed or expired positions that ended above zero, entered at the ask when flagged and exited at the bid, after fees. Down: those at or below zero." },
   gaveBack: { label: "Gave back", explain: "Positions that were up 50% or more after costs at their best while followed, and still ended at or below zero." },
   noQuote: { label: "no quote", explain: "No logged ask when flagged, or no bid at the end: the result is not known, so it is left out of up / down and counted here." },
+  noIndexFee: { label: "no index fee", explain: "Index options: the result after costs is not computed, because the fee per contract for index options is not set on this server. They are left out of up / down and counted here." },
 } as const;
+
+/** A closed group's count of positions left out, with the reason in the words themselves (a phone has no hover): "3 not scored (no quote)". */
+export const notScoredChip = (n: number): string => `${n} not scored (${RECORD_TERMS.noQuote.label})`;
 
 /**
  * Index options (SPX and the like): Schwab adds exchange fees on top of its commission for these, so no

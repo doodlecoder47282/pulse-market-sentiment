@@ -85,7 +85,12 @@ function DeskColumn({ children }: { children: ReactNode }) {
   return <section className="mx-auto w-full max-w-[1120px] space-y-4 !mt-6" data-testid="ticker-desk" aria-label={`One ticker: ${symbol}`}>{children}</section>;
 }
 
-export default function ChartPanel({ onCustomizingChange }: { /** The page turns the tab swipe off while customizing. */ onCustomizingChange?: (on: boolean) => void }) {
+export default function ChartPanel({ onCustomizingChange, top }: {
+  /** The page turns the tab swipe off while customizing. */
+  onCustomizingChange?: (on: boolean) => void;
+  /** Drawn above the stack, inside the tab's Copy for AI (the ticker lookup; owner review, December 20, 2026, R-S4). */
+  top?: ReactNode;
+}) {
   const { layout, ready, set } = useWidgetLayout("chart", DEFAULTS);
   // A flow row's action asked for a card here (FlowRowMenu.tsx): once the saved layout is read, a collapsed card is
   // expanded (saved like any change) and scrolled to; a hidden one stays hidden and a line says how to turn it on.
@@ -115,6 +120,7 @@ export default function ChartPanel({ onCustomizingChange }: { /** The page turns
     <AiContextProvider tab="Chart" expected={expected}>
       <ChartTabProvider>
         <div data-testid="chart-panel-wrapper">
+          {top ? <div className="mb-4" data-testid="chart-lookup">{top}</div> : null}
           {notice && (
             <p role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-1 text-[13px] text-amber-200" data-testid="chart-stack-notice">
               <span className="min-w-0 flex-1">{notice.text}</span>

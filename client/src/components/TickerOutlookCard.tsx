@@ -442,11 +442,6 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
                 {plainEnglishThesis(v, ticker, cal.data)}
               </p>
             )}
-            {v && (
-              <p className="mt-1 max-w-3xl text-xs text-muted-foreground" data-testid="text-lean-record" title={q.data?.leanRecord?.basis}>
-                {q.data?.leanRecord?.sentence ?? "Lean record: could not be read just now."}
-              </p>
-            )}
           </div>
 
           <span className="shrink-0 rounded border border-border/60 px-2 py-1 text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -497,6 +492,14 @@ export default function TickerOutlookCard({ ticker }: { ticker: string }) {
 
       {expanded && (
         <div className="space-y-3 p-3 sm:p-4">
+          {/* Straight alpha (owner review, December 20, 2026, R-X3): the record of this lean is one tap away, word for word. */}
+          {v && (
+            <details className="text-xs text-muted-foreground" data-testid="lean-record-details">
+              <summary className="flex min-h-[44px] cursor-pointer items-center lg:min-h-0">Record of this lean</summary>
+              <p className="mt-1 max-w-3xl" data-testid="text-lean-record">{q.data?.leanRecord?.sentence ?? "Lean record: could not be read just now."}</p>
+              {q.data?.leanRecord?.basis && <p className="mt-1 max-w-3xl">{q.data.leanRecord.basis}</p>}
+            </details>
+          )}
           {q.isLoading && !q.data && (
             <div className="flex h-16 items-center justify-center text-xs text-muted-foreground">
               building outlook…

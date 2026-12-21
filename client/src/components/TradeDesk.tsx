@@ -2,6 +2,7 @@ import { SlowNote } from "@/components/ui/panel-skeleton";
 import { etTimeLabel, etTime } from "@shared/etTime";
 import { isMonthlyExpirationDay } from "@shared/opexDay";
 import { etDate } from "@shared/exchangeCalendar";
+import { PLAYBOOK_LEAN_WORD, releaseLineWithYear } from "@shared/playbookEvents";
 import EdgeInfo from "@/components/EdgeInfo";
 // Trade Desk — SPX/SPY/VIX intraday charts + pivots + gamma map + squeeze + playbook
 // Bloomberg dark aesthetic: near-black background, amber accents, monospace data,
@@ -501,7 +502,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
     : "text-muted-foreground border-border bg-muted/30";
 
   return (
-    <Card className="border-amber-500/20" data-testid="card-playbook">
+    <Card className="border-amber-500/20" data-testid="card-playbook" data-face-rev="r-wording-1">
       <CardContent className="p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex-1 min-w-[260px]">
@@ -515,7 +516,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
           </div>
           <div className="flex gap-2">
             <Badge variant="outline" className={`font-mono text-[11px] uppercase ${biasColor}`} data-testid="badge-bias">
-              {playbook.bias}
+              {PLAYBOOK_LEAN_WORD[playbook.bias] ?? playbook.bias}
             </Badge>
             <Badge variant="outline" className="border-border bg-card font-mono text-[11px] uppercase text-muted-foreground">
               {playbook.conviction} conviction
@@ -555,7 +556,7 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
                   </Badge>
                 </div>
                 <Row k="trigger" v={s.trigger} />
-                <Row k="target" v={s.target} />
+                <Row k="next" v={s.target} />
                 <Row k="invalid" v={s.invalidation} />
                 {s.levels?.instruction && (
                   <div
@@ -614,12 +615,12 @@ function PlaybookCard({ playbook, releaseCalendarNote = null }: { playbook: Play
               <ul className="space-y-1">
                 {playbook.newsPlaybook.map((np, i) => (
                   <li key={i} className="font-mono text-[11px] font-semibold tracking-wider text-cyan-300" data-testid={`news-playbook-${i}`}>
-                    {np.event}
+                    {releaseLineWithYear(np.event, etDate(Date.now()))}
                   </li>
                 ))}
               </ul>
               <div className="mt-2 font-mono text-[11px] leading-snug text-muted-foreground" data-testid="news-playbook-levels">
-                Option-map levels on this read, as context and not entries, stops or targets: {playbook.newsPlaybook[0].callWall}; {playbook.newsPlaybook[0].putWall}.
+                Option-map levels on this read, as context only, not entry or exit prices: {playbook.newsPlaybook[0].callWall}; {playbook.newsPlaybook[0].putWall}.
               </div>
             </div>
           </div>
@@ -1252,7 +1253,7 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
     : "text-amber-500 border-amber-500/30 bg-amber-500/5";
 
   return (
-    <Card data-testid="card-gamma-map">
+    <Card data-testid="card-gamma-map" data-face-rev="r-wording-1">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Activity className="h-4 w-4 text-amber-500" />
@@ -1395,8 +1396,8 @@ function GammaMapCard({ gammaMap, spot }: { gammaMap: GammaMap; spot: number | n
         </div>
 
         <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
-          Red bars (right) = call-side hedging pressure (resistance — dealers sell shares as spot rises).
-          Green bars (left) = put-side (support — dealers buy as spot falls). Zero-γ flip is where net dealer hedging sign changes.
+          Red bars (right) = call-side hedging pressure (resistance: dealer hedging leans against a rise).
+          Green bars (left) = put-side (support: dealer hedging leans against a fall). Zero-γ flip is where net dealer hedging sign changes.
           Zone codes: RES = secondary resistance, SUP = secondary support, EXT = local extreme (largest exposure between the walls).
         </div>
       </CardContent>
@@ -1679,7 +1680,7 @@ const FIELD_TOOLTIPS: Record<string, string> = {
   "HVL": "High Volatility Level: the strike where volatility positioning peaks. Price near HVL = choppy, high-vol conditions. Good reference for intraday range expectations.",
   "Gamma Flip": "Price at which cumulative per-strike GEX flips sign — similar to Zero Gamma but uses the crossover centroid method. Regime boundary for positioning.",
   "MOPEX": "Max-pain strike over all expiries in the model's window (the strike minimising total intrinsic value across open interest), kept under its old MOPEX name. A level the model describes, not a pull the desk measures.",
-  "Vanna": "Vanna exposure level: rate of change of delta with respect to vol (dΔ/dσ). Rising vol = dealers buy delta above Vanna strike; falling vol = they sell. Amplifies vol-driven moves.",
+  "Vanna": "Vanna exposure level: rate of change of delta with respect to vol (dΔ/dσ). Rising vol adds dealer delta demand above the Vanna strike; falling vol removes it. Amplifies vol-driven moves.",
   "Zomma": "Zomma level: rate of change of gamma with respect to vol (dΓ/dσ). High zomma = gamma changes significantly when vol moves. Used to anticipate dealer re-hedging flows.",
   "Charm": "Charm (delta decay) level: rate of change of delta over time (dΔ/dt). Increases near expiry. Dealers must re-hedge as time passes — drives directional flows into close.",
   "1D IV %": "Implied daily move derived from the nearest-expiry options chain. The market's priced-in ±1 standard deviation range for the session.",
@@ -1757,7 +1758,7 @@ function LiveField({
           </span>
         )}
         {status === "lock" && (
-          <span className="text-[11px] font-bold tracking-wider text-amber-400" title="Locked target">LOCK</span>
+          <span className="text-[11px] font-bold tracking-wider text-amber-400" title="Locked level">LOCK</span>
         )}
         {status === "edit" && (
           <button
@@ -1992,7 +1993,7 @@ function EodPlayMaker() {
 
             {/* Weekly targets */}
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-amber-400 mb-1">Weekly Targets (Locked)</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.15em] text-amber-400 mb-1">Weekly levels (locked)</div>
               <FieldRow label="Upside">
                 <LiveField value={resolve("upside")} onChange={(v) => setOverride("upside", v)} onClear={() => clearOverride("upside")} status={isOverridden("upside") ? "edit" : isLive("upside") ? "live" : isLocked("upside") ? "lock" : "cold"} testId="input-upside" />
               </FieldRow>
@@ -2074,7 +2075,7 @@ function EodPlayMaker() {
                   {([["UP", result.derivedTargets.up], ["DOWN", result.derivedTargets.down]] as const).map(([dir, side]) => (
                     <div key={dir} className={`rounded-md border p-2.5 ${dir === "UP" ? "border-emerald-500/25 bg-emerald-500/5" : "border-rose-500/25 bg-rose-500/5"}`}>
                       <div className={`text-[11px] font-semibold uppercase tracking-[0.15em] ${dir === "UP" ? "text-emerald-400" : "text-rose-400"}`}>
-                        {dir} targets · walk-forward, a rule of thumb
+                        {dir} levels · walk-forward, a rule of thumb
                       </div>
                       {[["T1", side.t1], ["T2", side.t2]].map(([lbl, t]: any) => (
                         <div key={lbl} className="mt-1.5 flex items-baseline justify-between gap-2">
@@ -2185,12 +2186,12 @@ const LEGEND_GROUPS: Array<{
   items: Array<{ swatch: string; label: string; meaning: string }>;
 }> = [
   {
-    group: "Bias / Direction",
+    group: "Lean / direction",
     items: [
-      { swatch: "bg-emerald-500/30 border-emerald-500/60", label: "Bullish", meaning: "Upside scenario, support levels" },
-      { swatch: "bg-red-500/30 border-red-500/60", label: "Bearish", meaning: "Downside scenario, resistance levels" },
+      { swatch: "bg-emerald-500/30 border-emerald-500/60", label: "Leans up", meaning: "Upside scenario, support levels" },
+      { swatch: "bg-red-500/30 border-red-500/60", label: "Leans down", meaning: "Downside scenario, resistance levels" },
       { swatch: "bg-amber-500/30 border-amber-500/60", label: "Volatile / Pin", meaning: "Two-sided risk, chop, pin pressure" },
-      { swatch: "bg-muted border-border", label: "Neutral", meaning: "No bias, awaiting trigger" },
+      { swatch: "bg-muted border-border", label: "Neutral", meaning: "No lean, awaiting trigger" },
     ],
   },
   {

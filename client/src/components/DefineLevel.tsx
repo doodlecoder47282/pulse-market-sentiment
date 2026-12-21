@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { defineLevel } from "@shared/levelGlossary";
+import { levelOtherName } from "@shared/levelTerms";
 
 // Board E's look for the sheet (owner, 2026-12-12; the board's "Define" artboard): the name in poster capitals, the
 // price large in the level's role colour (the SNIPR rows' own colours, index.css "bc-define"), and a full-width
@@ -27,6 +28,8 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
   const d = defineLevel(label);
   if (!d) return <>{children ?? label}</>;
   const role = roleOf(d.name);
+  // The level's other name, one tap from the face (owner review, December 20, 2026, R-S3; shared/levelTerms.ts).
+  const other = levelOtherName(d.name);
   return (
     <>
       <button
@@ -64,6 +67,12 @@ export default function DefineLevel({ label, value, sub, color, dense = false, w
           </div>
           <SheetDescription className="mt-3 text-[15px] leading-relaxed text-foreground">{d.means}</SheetDescription>
           <dl className="mt-4 space-y-3 text-[13px] leading-relaxed">
+            {other && (
+              <div data-testid="define-level-term">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{other.label}</dt>
+                <dd className="mt-0.5 font-medium text-foreground">{other.value}</dd>
+              </div>
+            )}
             <div>
               <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Where the number comes from</dt>
               <dd className="mt-0.5 text-foreground/90">{d.from}</dd>

@@ -85,3 +85,22 @@ export function releaseCalendarNote(sources: ReadonlyArray<{ id?: unknown; state
   if (bad.length === 0) return null;
   return `Scheduled releases today: not known (the ${bad.length > 1 ? `${bad.slice(0, -1).join(", ")} and ${bad[bad.length - 1]}` : bad[0]} release calendar${bad.length === 1 ? " was" : "s were"} not read). ${tail}`;
 }
+
+/**
+ * A release line with its date in full (owner: full dates with the year). The calendars label a release
+ * "Mon, 12/21, 8:30 AM ET" or "Mon 11/23 · 8:30 AM ET"; on the day it is shown, `day` (the Eastern date, "2026-12-21")
+ * gives the year: "Monday, December 21, 2026, 8:30 AM ET". A label with no month/day, or one that is not `day`'s,
+ * passes through unchanged.
+ */
+export function releaseLineWithYear(line: string, day: string): string {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!d) return line;
+  return line.replace(/\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(\d{1,2})\/(\d{1,2})(,|\s+·)?/, (all, m: string, dd: string, sep: string | undefined) => {
+    if (Number(m) !== Number(d[2]) || Number(dd) !== Number(d[3])) return all;
+    const full = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), 12)));
+    return `${full}${sep ? (sep === "," ? "," : " ·") : ""}`;
+  });
+}
+
+/** The playbook's lean in the desk's plain words (owner review, December 20, 2026: no "bullish", "bearish" or "bias" on the card). */
+export const PLAYBOOK_LEAN_WORD: Record<string, string> = { bullish: "leans up", bearish: "leans down", volatile: "unstable", neutral: "no lean" };
