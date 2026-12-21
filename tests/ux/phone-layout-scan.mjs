@@ -4643,6 +4643,10 @@ function w3Measure(anchors) {
     const r = el.getBoundingClientRect();
     boxes[k] = { top: Math.round(r.top + scrollY), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) };
   }
+  // The overlay switches over the chart (not a section): their height, so a renamed switch that wraps differently is told
+  // apart from a moved section (owner review, Dec 20, 2026, R-C2: the source names were shortened).
+  const lg = document.querySelector('[data-overlay-legend="1"]');
+  boxes.__legend = lg ? { height: Math.round(lg.getBoundingClientRect().height) } : null;
   return { boxes, overflowX: document.documentElement.scrollWidth - innerWidth };
 }
 // The head's sections against the base build's: left and width, the gap to the section before, the structural heights.
@@ -4663,7 +4667,9 @@ function w3Compare(h, bs, width) {
     if (ph && pb) {
       const gh = x.top - (ph.top + ph.height), gb = y.top - (pb.top + pb.height);
       const besideSame = FLOW_GROWN.has(pk) && Math.abs((x.top - ph.top) - (y.top - pb.top)) <= 3;
-      if (Math.abs(gh - gb) > 3 && !besideSame) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
+      // The chart under the overlay switches: a change in the gap equal to the switches' own change in height passes.
+      const legendOnly = k === "chart" && h.__legend && bs.__legend && h.__legend.height !== bs.__legend.height && Math.abs((gh - gb) - (h.__legend.height - bs.__legend.height)) <= 3;
+      if (Math.abs(gh - gb) > 3 && !besideSame && !legendOnly) diffs.push(`${k}: gap to the section before ${gb} before, ${gh} now`);
     }
     ph = x; pb = y; pk = k;
   }
