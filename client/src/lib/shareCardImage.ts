@@ -248,7 +248,8 @@ function drawChart(p: Pen, c: ShareChart, X: number, Y: number, W: number, H: nu
   // nearby levels share one tag, "7,500–7,525: max pain, floor").
   const namesOf = (cl: Cluster, room: number): [string, string] => {
     const order = cl.names.map((n, k) => ({ n, r: cl.ranks[k], k })).sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.n);
-    const ns = (order.length > 1 ? order.map((n) => n.replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")) : order).map((n, j) => (j && !/^(Day|Week|Month) /.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n));
+    // Two expiries' walls at nearby prices read as one name once their dates are left out.
+    const ns = [...new Set(order.length > 1 ? order.map((n) => n.replace(/ [A-Z][a-z]{2} \d{1,2}, \d{4}$/, "")) : order)].map((n, j) => (j && !/^(Day|Week|Month) /.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n));
     const take = (from: number, w: number, last: boolean): [string, number] => {
       let k = from, line = "";
       while (k < ns.length) {
@@ -357,7 +358,7 @@ export function drawShareCard(s: ShareCardSpec, doc: Document = document, scale:
   for (const c of s.chips) { const w = measure(p, c, T.small, 600) + 14; ctx.strokeStyle = C.put; ctx.lineWidth = 1; rr(ctx, cx, hy - 13, w, 18, 9); ctx.stroke(); text(p, c, cx + 7, hy, T.small, { color: C.put, weight: 600 }); cx += w + 10; }
 
   // Vertical budget: the footer, the ladders, the strip (taller on the full picture), then the chart and the rail.
-  const footY = H - 24, ladY = footY - 12, stripH = full ? 200 : 174;
+  const footY = H - 24, ladY = footY - 12, stripH = full ? 200 : 178;
   const cardsBot = ladY - 20, cy = cardsBot - stripH, titleY = cy - 8;
   const bodyTop = hy + 16, bodyBot = titleY - 16;
   const railW = full ? 300 : 282, gap = 14;
